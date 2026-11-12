@@ -24,7 +24,9 @@ func run():
  main.menus=saved_menus;replacement.free();await refresh()
  party.state.remaining=40.2;await refresh();check(party._play_clock.text=="41s","clock advances to the current visible second")
  party.state.remaining=39.9;await refresh();check(party._play_clock.text=="40s","clock keeps advancing through cached frames")
- party.state.team_game.scores=[2,1];await refresh();check("Blue 2" in party._label.text and "Gold 1" in party._label.text,"goal scores immediately invalidate HUD content")
+ # b93: the match card shows the hub's event score line (state.event_metrics, refreshed by the hub tick from
+ # the module's team_score), not the module's own score string. The tick is frozen here, so refresh it as the tick does.
+ party.state.team_game.scores=[2,1];party.state.event_metrics=party._event_metrics();await refresh();check("Blue 2  ·  Gold 1" in party._label.text,"goal scores immediately invalidate HUD content")
  party.state.team_game.reset=1.0;party.state.team_game.notice="Blue goal";await refresh();check("GOAL · Blue goal" in party._label.text,"goal notice appears immediately")
  party.state.team_game.reset=0.0;await refresh();check("GOAL" not in party._label.text,"expired goal notice clears immediately")
  party.state.circuit_paused=true;await refresh();check("Host paused" in party._label.text,"host pause notice remains live")
@@ -34,7 +36,8 @@ func run():
  party.state.phase="playing";await refresh();check(not party._play_title.visible and not party._play_goal.visible,"playing hides countdown content after a cached transition")
  if not load("res://ui/touch_controls.gd").wanted():
   prompts.last_device="kb";await refresh();check(str(party._play_controls._rows[0].key).begins_with("Left click"),"keyboard device displays its kick binding")
-  var rebound:=InputEventKey.new();rebound.physical_keycode=KEY_Z;a11y.bind("jump",rebound);await refresh()
+  # Soccer's second hint row is Dive (the "bell" action) since b93's kind descriptor; it used to be Jump.
+  var rebound:=InputEventKey.new();rebound.physical_keycode=KEY_Z;a11y.bind("bell",rebound);await refresh()
   check("Z" in str(party._play_controls._rows[1].key),"rebinding updates an otherwise unchanged HUD immediately")
   a11y.reset_bindings();await refresh();check("Z" not in str(party._play_controls._rows[1].key),"resetting bindings clears the cached rebound hint")
   prompts.last_device="pad";await refresh();check(not str(party._play_controls._rows[0].key).begins_with("Left click"),"switching to a pad updates hints immediately")
@@ -42,16 +45,17 @@ func run():
  check(split_area.size.x<root.size.x and split_area.grow(1).encloses(party._play_card.get_global_rect()),"switching to six split views recomputes HUD geometry")
  root.size=Vector2i(390,844);await refresh();check(party.local_hud_area().grow(1).encloses(party._play_card.get_global_rect()),"portrait resize recomputes the cached split geometry")
  root.size=Vector2i(1280,800);party.set_camera_view("shared");await refresh()
+ # b93: "baseball" is Fluor Field Fort Fight (bat_chaos.gd). Its gauge (role, fort blocks, turret heat) replaced the
+ # old Longball power / combo / timing meter; it must stay live while the HUD layout is cached.
  party.stop_round();await begin("baseball")
- var game: RefCounted=party._game_module().baseball();var target: Dictionary=game._team_row(party.team_of("1"))
- target.power=37;target.combo=2;await refresh();check(party._launch_gauge.visible and party._launch_gauge.info.power==37 and party._launch_gauge.info.combo==2,"power and combo remain live while the HUD layout is cached")
- party.state.elapsed=20.1;party.state.longball.phase="launch";party.state.longball.phase_at=20.0;party.state.longball.next_at=25.0;target.phase="launch";await refresh()
- var timing: float=party._launch_gauge.info.timing;var clock: String=party._play_clock.text
- party.state.elapsed=20.2;await refresh();check(party._play_clock.text==clock and not is_equal_approx(timing,float(party._launch_gauge.info.timing)),"timing meter animates even when the visible countdown second is unchanged")
- target.phase="flight";await refresh();check(party._play_clock.text=="FLIGHT" and not party._launch_gauge.visible and party._play_controls.entries.is_empty(),"own launch hides inactive controls and shows FLIGHT immediately")
- target.phase="landed";target.distance=40;await refresh();check(party._play_clock.text=="LANDED" and not party._launch_gauge.visible,"landing remains current during the other team's launch window")
- party.state.longball.phase="rally";party.state.longball.next_at=32;target.phase="rally";target.power=0;await refresh()
- check(party._launch_gauge.visible and party._play_controls.entries.any(func(entry):return entry[1]=="Swing"),"next heat restores its gauge and Swing hint")
+ var game: RefCounted=party._game_module().baseball();var team: int=party.team_of("1")
+ check(party._launch_gauge.visible and int(party._launch_gauge.info.get("fort_total",0))>0,"Fort Fight shows its fort / role gauge under the match card")
+ var clock: String=party._play_clock.text
+ var gun: Dictionary=game.turret.row(team)
+ gun.gunner="1";gun.heat=0.4;await refresh()
+ check(not gun.is_empty() and party._play_clock.text==clock and party._launch_gauge.info.mounted and is_equal_approx(float(party._launch_gauge.info.heat),0.4),"manning the turret shows mount and heat while the visible clock second is unchanged")
+ gun.heat=0.8;await refresh();check(is_equal_approx(float(party._launch_gauge.info.heat),0.8),"turret heat keeps updating through cached frames")
+ gun.gunner="";gun.heat=0.0;await refresh();check(not party._launch_gauge.info.mounted and party._launch_gauge.visible,"hopping off returns the gauge to the rider's own role")
  party._finish();await refresh();check(party._result_card.visible and not party._play_card.visible,"results replace the playing HUD after cached frames")
  if load("res://ui/touch_controls.gd").wanted():
   root.content_scale_mode=Window.CONTENT_SCALE_MODE_CANVAS_ITEMS;root.content_scale_size=Vector2i(1280,800);root.size=Vector2i(640,400);await frames(3)

@@ -39,6 +39,44 @@ func run():
  var f:=PackedFloat32Array([1,0,0,at.x,0,1,0,at.y+1,0,0,1,at.z,1,0,0,at.x+side.x*40,0,1,0,at.y+1,0,0,1,at.z+side.z*40])
  var filtered: Dictionary=clipper.filtered_buffer(f,2,12,AABB(Vector3(-.5,-.5,-.5),Vector3.ONE),Transform3D.IDENTITY)
  check(filtered.hidden==1 and filtered.buffer[0]==0 and filtered.buffer[12]==1 and f[0]==1,"foliage filtering hides only corridor instance without mutating original buffer")
+ # b93: tree impostor cards. The mesh is a unit quad at the trunk's foot; the lease must test the card the shader draws
+ # (frame_w x frame_h about center_h) plus a canopy margin, hide every LOD batch alike, and restore the exact resource.
+ var card_material:=ShaderMaterial.new();card_material.shader=load("res://world/impostor.gdshader")
+ card_material.set_shader_parameter("frame_w",12.0);card_material.set_shader_parameter("frame_h",16.0);card_material.set_shader_parameter("center_h",8.0)
+ var quad:=QuadMesh.new();quad.size=Vector2.ONE;quad.material=card_material
+ var trees:=MultiMesh.new();trees.transform_format=MultiMesh.TRANSFORM_3D;trees.mesh=quad;trees.instance_count=3
+ var feet: Array[Vector3]=[at+side*17.0,at+side*21.5,at+side*60.0]  # canopy over the kerb; canopy within the margin; a tree down the block
+ for i in 3:trees.set_instance_transform(i,Transform3D(Basis.IDENTITY,feet[i]))
+ var grove:=MultiMeshInstance3D.new();grove.name="nature_willow_oak_card_0_0";grove.multimesh=trees;world.add_child(grove)
+ var tree_rows:=PackedFloat32Array()
+ for foot: Vector3 in feet:tree_rows.append_array(PackedFloat32Array([1,0,0,foot.x,0,1,0,foot.y,0,0,1,foot.z]))
+ var as_quads: Dictionary=clipper.filtered_buffer(tree_rows,3,12,quad.get_aabb(),Transform3D.IDENTITY)
+ check(as_quads.hidden==0,"the cause: a card's unit-quad box at the trunk never meets the corridor")
+ var frames: Array=clipper.card_frames(grove)
+ check(frames.size()==1 and frames[0].x==12.0 and frames[0].y==16.0 and frames[0].z==8.0 and clipper.is_tree_batch(grove,frames),"card batch recognised with its shader frame")
+ var as_cards: Dictionary=clipper.filtered_buffer(tree_rows,3,12,quad.get_aabb(),Transform3D.IDENTITY,frames,-1,true)
+ check(as_cards.hidden==2 and as_cards.buffer[7]==-4096 and as_cards.buffer[19]==-4096 and as_cards.buffer[31]==tree_rows[31] and as_cards.buffer[24]==1,"trees whose canopy reaches the corridor (plus margin) are hidden, the tree down the block stays")
+ check(as_cards.buffer[0]>0.0 and as_cards.buffer[0]<.001 and tree_rows[0]==1,"a hidden card keeps an invertible basis and the source buffer is untouched")
+ var high_rows:=tree_rows.duplicate();high_rows[7]=at.y-40.0
+ check(clipper.filtered_buffer(high_rows,3,12,quad.get_aabb(),Transform3D.IDENTITY,frames,-1,true).hidden==1,"a tree wholly below a raised lane stays")
+ var far_frames: Array=[Vector4(1,1,0,.5),Vector4(12,16,8,.5)];var layered:=PackedFloat32Array()
+ for i in 2:layered.append_array(PackedFloat32Array([1,0,0,feet[0].x,0,1,0,feet[0].y,0,0,1,feet[0].z,float(i),0,0,0]))
+ var by_layer: Dictionary=clipper.filtered_buffer(layered,2,16,quad.get_aabb(),Transform3D.IDENTITY,far_frames,12,true)
+ check(by_layer.hidden==1 and by_layer.buffer[7]==feet[0].y and by_layer.buffer[23]==-4096,"far-field cards use their own layer's frame (INSTANCE_CUSTOM.r)")
+ if trees.buffer.size()==36:  # a renderer with MultiMesh storage: the whole node path, and the leak proof
+  var tree_lease:=LEASE.new();root.add_child(tree_lease);tree_lease.setup(track,world);tree_lease.flush(1000000)
+  check(grove.multimesh!=trees and int(tree_lease.stats.get("trees",0))==2 and trees.get_instance_transform(0).origin.is_equal_approx(feet[0]),"race start leases a filtered copy of the tree batch once")
+  var began_idle:=Time.get_ticks_usec();for frame in 3:tree_lease._process(.016)
+  check(int(tree_lease.stats.get("trees",0))==2 and Time.get_ticks_usec()-began_idle<20000,"no per-frame tree filtering after the start")
+  tree_lease.restore()
+  var leaked:=0
+  for node in world.find_children("*","MultiMeshInstance3D",true,false):
+   leaked+=int(node.has_meta(LEASE.VISUAL_KEY))
+   for i in node.multimesh.instance_count:leaked+=int(node.multimesh.get_instance_transform(i).origin.y<-4000.0)
+  check(grove.multimesh==trees and leaked==0,"race end restores the exact tree batch: no hidden tree leaks into Story")
+  tree_lease.free()
+ else:print("RACE87_LEASE note: no MultiMesh storage on this renderer; node-path tree checks skipped")
+ grove.free()
  # A dense procedural city batch follows the pure-array worker path.
  var detail:=PlaneMesh.new();detail.size=Vector2(60,20);detail.subdivide_width=90;detail.subdivide_depth=30
  var source:=ArrayMesh.new();source.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES,detail.surface_get_arrays(0));wall.mesh=source

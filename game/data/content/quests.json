@@ -1521,7 +1521,7 @@
       "id": "q_mike_pizza",
       "giver": "main_st_mike",
       "title": "Hot Pizza, Cool Ride",
-      "description": "Borrow a delivery bike and pick up a hot pizza at Mike's. Deliver it to the neighbors at 5 McHan Street, then return to Mike to keep the bike and collect 400 Rabbit Bucks.",
+      "description": "Walk over to Mike's to pick up a hot pizza, then switch to his delivery bike and ride it to the neighbors at 5 McHan Street. Return to Mike to keep the bike and collect 400 Rabbit Bucks.",
       "steps": [
         {
           "type": "deliver",
@@ -1568,11 +1568,11 @@
       "giver": "ty_houck",
       "title": "One Trail, Many Lines",
       "region": "Unity Park",
-      "duration": "3–5 min",
-      "description": "Meet Ty and Calin together at Unity Park. Learn to read the Green, Blue, Orange and Gold Lines like a subway network, and help welcome festival visitors arriving by trail.",
-      "intro": "Cameron needs a way for festival visitors to reach downtown without everyone driving. Ty and Calin are waiting together at the Unity Park network board.",
-      "outro": "You can read the network now. Calin has one more question: who can use the connections?",
-      "completed_line": "Green, Blue, Orange and Gold: one connected network, with city and county working together.",
+      "duration": "4–6 min",
+      "description": "Help Ty light the Green and Orange Lines on the Unity Park network board: count trail users by passing them politely, then sketch a link toward a nearby neighborhood with wayfinding blazes.",
+      "intro": "Ty Houck counts trail users for the county. Grab his clicker and a stack of orange blazes; the network board's lines are still dark.",
+      "outro": "Green and Orange are lit. Calin has the next two lines, and a question: who is the network for?",
+      "completed_line": "Green and Orange are lit on the board. Thanks for the polite count and that clear Orange Line blaze: one trail, many lines.",
       "requires": "q_mike_pizza",
       "story": true,
       "repeatable": false,
@@ -1586,16 +1586,21 @@
       },
       "steps": [
         {
-          "type": "talk_to",
-          "npc": "calin_owens",
-          "scene": "trail:network",
-          "hint": "Talk with Calin beside Ty at the shared network board."
+          "type": "trail_network",
+          "task": "count",
+          "label": "Green Line · Trail count",
+          "hint": "Ride the green-dashed stretch north-west from the board. Ring before passing and give people room."
+        },
+        {
+          "type": "trail_network",
+          "task": "blaze",
+          "label": "Orange Line · Mind the gap",
+          "hint": "Follow the orange dashes of your sketch and plant a blaze at each stake."
         },
         {
           "type": "talk_to",
           "npc": "ty_houck",
-          "scene": "trail:partnership",
-          "hint": "Ask Ty how the county and city keep the journey connected."
+          "hint": "Back at the network board, Green and Orange are ready to light."
         }
       ],
       "_source": "Original fictional cooperative game activity. Ty and Calin retain their established professional roles; no real event, endorsement, construction project or personal quotation is claimed."
@@ -1604,29 +1609,35 @@
       "id": "q_ty_trail_connections",
       "giver": "calin_owens",
       "title": "Connections for Everyone",
-      "description": "Stay with Calin and Ty at the Unity Park network board. Help them think through an everyday journey for a visitor using an adaptive cycle, then bring their welcome message to the festival crew.",
+      "description": "Help Calin light the Blue and Gold Lines: give a neighbor a gentle trishaw ride to the South Hudson Street trailhead, then race Calin back to the board, trail against traffic.",
       "requires": "q_community_ride",
       "reward_bucks": 120,
       "unlock": null,
+      "untimed": true,
       "steps": [
         {
-          "type": "talk_to",
-          "npc": "ty_houck",
-          "scene": "trail:accessibility",
-          "hint": "Stay at the shared board and ask Ty about an accessible everyday journey."
+          "type": "trail_network",
+          "task": "trishaw",
+          "label": "Blue Line · A ride for everyone",
+          "hint": "Take your neighbor from the board to the South Hudson Street trailhead in the loaned trishaw. Gentle starts, slow corners."
+        },
+        {
+          "type": "trail_network",
+          "task": "race",
+          "label": "Gold Line · Beat the traffic",
+          "hint": "Race Calin back to the board: you on the trail, Calin on the streets around the river."
         },
         {
           "type": "talk_to",
           "npc": "calin_owens",
-          "scene": "trail:everyday",
-          "hint": "Finish the welcome plan with Calin and Ty together."
+          "hint": "Meet Calin and Ty at the board to open the network."
         }
       ],
-      "intro": "A line on a map is only the beginning. Calin and Ty want your help making the festival welcome useful to people of different ages, abilities and reasons for traveling.",
-      "completed_line": "Transportation, connectivity, accessibility and health all belong in the same conversation. Take that welcome back to the festival crew.",
-      "_source": "Original authored Story dialogue, informed by the official city and county trail maps. Game conversations are fictionalized.",
+      "intro": "A line on a map is only the beginning. Calin wants to show who the network is for, and how quickly it can take you across town.",
+      "completed_line": "All four lines are lit. Transportation, connectivity, accessibility and health all ride on the same network.",
+      "_source": "Original authored Story activity, informed by the official city and county trail maps. Game conversations are fictionalized; no real construction project, schedule or personal quotation is claimed.",
       "region": "Unity Park",
-      "duration": "3–5 min",
+      "duration": "4–6 min",
       "story": true,
       "world_mission": false,
       "repeatable": false
@@ -1685,41 +1696,14 @@
       "id": "q_shannon_tour",
       "giver": "shannon_lavrine",
       "title": "A Greenville Welcome",
-      "description": "Lead a Falls Park walk, climb the balloon stones for the runaway tour pennants, and bring Shannon a Main Street postcard.",
+      "description": "Guide the visiting delegates through Falls Park, catch their runaway pennants below the Liberty Bridge, take the group photo on Main Street, then catch their trolley on Shannon's e-bike.",
       "steps": [
         {
-          "type": "service",
-          "activity": "route",
+          "type": "greenville_welcome",
+          "task": "walk",
           "place": "story:tour_falls",
-          "label": "Lead the Falls Park welcome walk",
-          "mode": "walk",
-          "allowed_modes": [
-            "walk"
-          ],
-          "brief": "Walk the three stops and let the group catch up at each. Release movement in the marker until its hold bar fills. There's no timer. Falls Park began as a garden club's clean-up in 1967.",
-          "checkpoints": [
-            {
-              "place": "story:world_west_end_brick",
-              "label": "Regroup beside the riverwalk brickwork",
-              "note": "The visitors have caught up. Leave room for people passing through.",
-              "radius": 8.0,
-              "hold_seconds": 1.5
-            },
-            {
-              "place": "story:world_west_end_view",
-              "label": "Pause at the West End streetscape",
-              "note": "The group has its bearings: riverwalk behind you, neighborhood streets ahead.",
-              "radius": 8.0,
-              "hold_seconds": 1.5
-            },
-            {
-              "place": "story:tour_falls",
-              "label": "Bring the group back to Falls Park",
-              "note": "The whole group is back together at the falls where Greenville began. Now catch the runaway pennants by the bridge.",
-              "radius": 8.0,
-              "hold_seconds": 1.5
-            }
-          ],
+          "label": "Keep the group together",
+          "brief": "The delegates follow you from the river walk by the Main Street bridge into Falls Park. Call back anyone who wanders off, and answer their questions by pointing at the real landmark.",
           "lore": {
             "title": "A garden club starts a park",
             "text": "In 1967 the Carolina Foothills Garden Club began reclaiming the neglected land by the falls. Furman gave the first six acres, and decades of work led to Falls Park.",
@@ -1731,132 +1715,11 @@
           }
         },
         {
-          "type": "service",
-          "activity": "hop",
+          "type": "greenville_welcome",
+          "task": "pennants",
           "place": "story:tour_bridge",
-          "label": "Catch the runaway tour pennants",
-          "mode": "walk",
-          "offset": [
-            -10,
-            26
-          ],
-          "yaw_deg": 0,
-          "radius": 30,
-          "style": "balloon",
-          "spread": 1.2,
-          "item": "pennant",
-          "item_name": "pennants",
-          "course": [
-            [
-              0.0,
-              0.35,
-              -4.6,
-              2.1,
-              2.1
-            ],
-            [
-              3.08,
-              0.95,
-              -3.42,
-              2.1,
-              2.1
-            ],
-            [
-              4.57,
-              1.55,
-              -0.48,
-              2.1,
-              2.1
-            ],
-            [
-              3.72,
-              2.15,
-              2.7,
-              2.1,
-              2.1
-            ],
-            [
-              0.96,
-              2.75,
-              4.5,
-              2.1,
-              2.1
-            ],
-            [
-              -2.3,
-              3.35,
-              3.98,
-              2.1,
-              2.1
-            ],
-            [
-              -4.37,
-              3.65,
-              1.42,
-              2.1,
-              2.1,
-              "bob"
-            ],
-            [
-              -4.2,
-              3.95,
-              -1.87,
-              2.1,
-              2.1
-            ],
-            [
-              -1.87,
-              4.55,
-              -4.2,
-              2.1,
-              2.1
-            ],
-            [
-              1.42,
-              5.15,
-              -4.37,
-              2.1,
-              2.1
-            ],
-            [
-              3.98,
-              5.75,
-              -2.3,
-              2.1,
-              2.1
-            ],
-            [
-              4.5,
-              6.35,
-              0.96,
-              2.1,
-              2.1
-            ]
-          ],
-          "collect": [
-            [
-              3.72,
-              2.15,
-              2.7,
-              "Green pennant!"
-            ],
-            [
-              -4.2,
-              3.95,
-              -1.87,
-              "Blue pennant!"
-            ],
-            [
-              4.5,
-              6.35,
-              0.96,
-              "The tour flag!"
-            ]
-          ],
-          "brief": "A gust lifted the welcome group's pennants onto the festival's floating balloon stones. Hop up the spiral and bring all three back before the group crosses the bridge.",
-          "begin": "Start the climb",
-          "done_note": "Pennants back! The group can find you on the bridge",
-          "done_pop": "All pennants caught!",
+          "label": "Pennants in the wind",
+          "brief": "A gust took the tour pennants off the Liberty Bridge. Catch them as they drift down over the lawn: jump, or climb a low festival stage.",
           "lore": {
             "title": "One cable, two leaning towers",
             "text": "The Liberty Bridge opened on September 10, 2004. Designed by Miguel Rosales, it hangs from a single cable strung from two 90-foot towers that lean out over the gorge, and it cost $4.5 million.",
@@ -1868,9 +1731,11 @@
           }
         },
         {
-          "type": "photo",
-          "place": "story:tour_main",
-          "hint": "Save a Main Street postcard for the welcome album. The street's trees and wide sidewalks date to the 1979 redesign.",
+          "type": "greenville_welcome",
+          "task": "photo",
+          "place": "story:gw_group_photo",
+          "label": "Say Greenville!",
+          "brief": "Line the group up on Main Street, wave the stragglers in, and press the shutter when everyone is ready. The photo goes in the welcome album.",
           "lore": {
             "title": "A 1925 skyscraper",
             "text": "The 12-story Poinsett Hotel opened on Main Street in 1925 as one of Greenville's first skyscrapers. After a $20 million restoration it reopened as the Westin Poinsett in October 2000.",
@@ -1882,8 +1747,11 @@
           }
         },
         {
-          "type": "talk_to",
-          "npc": "shannon_lavrine",
+          "type": "greenville_welcome",
+          "task": "ebike",
+          "place": "story:shannon_city_hall",
+          "label": "Catch the trolley",
+          "brief": "Shannon lends you her e-bike: grab the welcome bags at City Hall, then catch the delegates' trolley on Main Street.",
           "lore": {
             "title": "Swims, skates and baptisms",
             "text": "The falls marker remembers when dams made pools for summer swimming and winter skating. Ministers baptized in the river, and bath houses charged 25 cents for a towel and soap.",
@@ -1901,7 +1769,8 @@
       "story": true,
       "repeatable": false,
       "vehicle_reward": "ebike",
-      "intro": "Shannon's visitors need a guide. Lead a short walk through Falls Park, climb the balloon stones for their runaway pennants, and photograph Main Street, rebuilt as a tree-lined walking street from 1979, for the group album.",
+      "untimed": true,
+      "intro": "Shannon's visitors need a guide. Keep the group together through Falls Park, catch their runaway pennants, and take their photo on Main Street, rebuilt as a tree-lined walking street from 1979.",
       "completed_line": "Our welcome tour is finished, and your guests loved it. That mission's complete — enjoy the e-bike!",
       "chapter": 3
     },
@@ -1954,76 +1823,19 @@
       "id": "q_tima_daycare",
       "giver": "tima_belge",
       "title": "Room to Grow",
-      "description": "Build Tina's daycare play yard piece by piece and carry the play kits downtown.",
+      "description": "Raise Tina's neighborhood play yard, ride the play kits on her cargo bike to the new play space at McDaniel Green, and hand them out on opening day.",
       "steps": [
         {
-          "type": "service",
-          "activity": "build",
+          "type": "room_to_grow",
+          "task": "yard",
           "place": "story:daycare_mchan",
-          "label": "Build the neighborhood play yard",
+          "label": "Raise the play yard",
           "mode": "walk",
           "offset": [
             -30,
             -13
           ],
-          "yaw_deg": 0,
-          "radius": 24,
-          "cell": 2.6,
-          "width": 4,
-          "height": 4,
-          "entry": 8,
-          "exit": 11,
-          "blocked": [],
-          "reserved": [],
-          "blocked_label": "Keep clear",
-          "pieces": [
-            {
-              "id": "play",
-              "name": "Play corner",
-              "short": "Play"
-            },
-            {
-              "id": "seat",
-              "name": "Carer seats",
-              "short": "Seats"
-            },
-            {
-              "id": "pickup",
-              "name": "Pickup desk",
-              "short": "Pickup"
-            },
-            {
-              "id": "garden",
-              "name": "Quiet garden",
-              "short": "Garden"
-            }
-          ],
-          "rules": [
-            {
-              "kind": "entry",
-              "a": "pickup",
-              "b": "",
-              "label": "Place pickup beside IN",
-              "distance": 1
-            },
-            {
-              "kind": "adjacent",
-              "a": "seat",
-              "b": "play",
-              "label": "Keep carer seats next to play",
-              "distance": 1
-            },
-            {
-              "kind": "apart",
-              "a": "play",
-              "b": "pickup",
-              "label": "Leave two tiles between play and pickup",
-              "distance": 2
-            }
-          ],
-          "brief": "Tina's crew dropped the play-yard pieces by the house. Carry each one onto the yard grid: pickup desk by the IN gate, carer seats beside the play corner, and play kept two tiles from pickup.",
-          "done_note": "The play yard works: a clear pickup route and a supervised play corner.",
-          "begin": "Start building",
+          "brief": "Carry the four play-yard pieces from the drop pile into the yard. The yard shows what works: the caregivers' sight line, the pickup path and the quiet garden.",
           "lore": {
             "title": "A train in the oldest park",
             "text": "McPherson Park, given to the city in 1884, is Greenville's oldest public park. Children once rode a miniature train there; its narrow concrete bridges still cross Richland Creek.",
@@ -2035,9 +1847,11 @@
           }
         },
         {
-          "type": "deliver",
+          "type": "room_to_grow",
+          "task": "kit_run",
+          "label": "Ride the play kits to the play space",
           "from": "story:daycare_mchan",
-          "to": "story:daycare_main",
+          "to": "story:rtg_play_space",
           "item": "neighborhood_play_kits",
           "lore": {
             "title": "80,000 square feet of play",
@@ -2050,8 +1864,10 @@
           }
         },
         {
-          "type": "talk_to",
-          "npc": "tima_belge",
+          "type": "room_to_grow",
+          "task": "opening",
+          "label": "Opening day",
+          "place": "story:rtg_play_space",
           "lore": {
             "title": "Care in community",
             "text": "In 1919 Hattie Logan Duckett founded Greenville's Phillis Wheatley Association, a community center serving Black girls, boys and families at a time when the city's facilities were segregated.",
@@ -2067,71 +1883,23 @@
       "story": true,
       "repeatable": false,
       "vehicle_reward": "cargo_bike",
-      "intro": "Mary sent you to the right person. Build the neighborhood play yard, then bring its play kits to the downtown team.",
-      "completed_line": "Room to Grow is all done — the kids have their new space. Thank you! The cargo bike is yours to keep.",
+      "untimed": true,
+      "intro": "Mary sent you to the right person. Raise the play yard at the Alta Vista house, ride the play kits to the new play space at McDaniel Green, then help on opening day.",
+      "completed_line": "Room to Grow is all done: the kids have their new space, and your play yard is open at the Alta Vista house. Thank you! The cargo bike is yours to keep.",
       "chapter": 5
     },
     {
       "id": "q_knox_district",
       "giver": "knox_white",
       "title": "The Next Falls Park Chapter",
-      "description": "The final chapter, and the hardest. Round up everyone you've helped against a friendly clock, then build the Falls Park Conference District on the surface lot behind the Grand Bohemian: clear the lot, dig the 1,250-space underground garage, raise the conference center, Hotel Annex, offices and homes on the site plan, and grow the Open Park down to the Reedy. Then meet Knox for the ribbon-cutting. Every finished job stays finished, and retries are free.",
+      "description": "The final chapter. Rally everyone you've helped into one parade through downtown, then build the Falls Park Conference District on the surface lot behind the Grand Bohemian with your own hands on every machine: swing the wrecking ball, drive the bulldozer, dig the 1,250-space garage on the beat, lower the conference center, Hotel Annex, offices and homes onto the plan from the tower crane, and grow the Open Park down to the Reedy. Then meet Knox for the ribbon-cutting. Every finished job stays finished, and nothing fails.",
       "steps": [
         {
-          "type": "service",
-          "activity": "timed_route",
+          "type": "district_finale",
+          "task": "convoy",
           "place": "story:conference_plan",
-          "label": "Round up the crew",
-          "mode": "bike",
-          "allowed_modes": [
-            "bike",
-            "ebike",
-            "cargo_bike",
-            "scooter",
-            "skates",
-            "handcycle"
-          ],
-          "time_limit": 450.0,
-          "gold_seconds": 255.0,
-          "silver_seconds": 330.0,
-          "brief": "Ride to each friend in order and stop in their marker to invite them. Finish with Tina at One City Plaza, then return to Knox. No conversation is needed. Menus pause the clock; retries are free.",
-          "checkpoints": [
-            {
-              "place": "story:mikes_pizza",
-              "label": "Tell Mike at Belladina's Pizzeria",
-              "note": "Mike's in. He's baking for the whole crowd.",
-              "radius": 10.0,
-              "hold_seconds": 1.0
-            },
-            {
-              "place": "story:festival_stage",
-              "label": "Tell Steve at the TD Stage",
-              "note": "Steve's bringing his guitar to the groundbreaking.",
-              "radius": 10.0,
-              "hold_seconds": 1.0
-            },
-            {
-              "place": "story:shannon_city_hall",
-              "label": "Tell Shannon at City Hall",
-              "note": "Shannon's bringing her visitors back for Fall for Greenville.",
-              "radius": 10.0,
-              "hold_seconds": 1.0
-            },
-            {
-              "place": "story:bike_valet",
-              "label": "Tell Mary at the Bike Walk Greenville valet",
-              "note": "Mary is organizing the festival bike valet beside the trail.",
-              "radius": 10.0,
-              "hold_seconds": 1.0
-            },
-            {
-              "place": "story:tina_one_city_plaza",
-              "label": "Meet Tina at One City Plaza",
-              "note": "The whole crew is coming! Tina's daycare kids want to help plant the park.",
-              "radius": 10.0,
-              "hold_seconds": 1.0
-            }
-          ],
+          "label": "Rally the crew",
+          "hint": "Follow the gold line through downtown; ride past each friend and they fall in behind you. Lead the parade back to Knox at the district gate.",
           "lore": {
             "title": "What a park can start",
             "text": "Falls Park cost about $13.5 million, mostly from the city's hospitality tax, and is credited with helping spur nearly $600 million of nearby development, including RiverPlace.",
@@ -2141,28 +1909,12 @@
           }
         },
         {
-          "type": "service",
-          "activity": "district",
-          "place": "story:conference_plan",
-          "label": "Return to Knox · break ground",
-          "mode": "walk",
-          "allowed_modes": [
-            "walk",
-            "bike",
-            "ebike",
-            "cargo_bike",
-            "scooter",
-            "skates",
-            "handcycle",
-            "trishaw",
-            "jetpack"
-          ],
-          "stages": [
-            "clear",
-            "dig"
-          ],
+          "type": "district_finale",
+          "task": "break_ground",
+          "place": "story:district_site",
+          "label": "Break ground",
           "scene": "district:groundbreaking",
-          "brief": "The six-acre surface lot behind the Grand Bohemian becomes the Falls Park Conference District. The lot is already closed and empty: drivers use the nearby garages now. Bring in the wrecking ball for the old kiosks, light-pole stands and low buildings, and the bulldozers to push the asphalt into piles from the low end, so rain keeps draining toward the Reedy (a zone goes once the zone below it is done); dump trucks haul it all away. Then dig the 1,250-space garage from its ramp on Calvin St. The clear-out clock only grades a medal. Leave any time: every job is saved.",
+          "brief": "The six-acre surface lot behind the Grand Bohemian becomes the Falls Park Conference District. The lot is already closed and empty: drivers use the nearby garages now. Swing the wrecking ball at the old kiosks and low buildings, drive the bulldozer to push the asphalt into your friends' dump trucks from the low end up, so rain keeps draining toward the Reedy, then dig the 1,250-space garage on the beat.",
           "lore": {
             "title": "A wall from 1819",
             "text": "Vardry McBee built a brick corn mill on the Reedy in 1819 and a stone grist mill in 1829. One wall of the brick mill still stands in Falls Park.",
@@ -2176,28 +1928,12 @@
           "ambience_db": -16.0
         },
         {
-          "type": "service",
-          "activity": "district",
+          "type": "district_finale",
+          "task": "raise_center",
           "place": "story:district_site",
           "label": "Raise the conference center and Hotel Annex",
-          "mode": "walk",
-          "allowed_modes": [
-            "walk",
-            "bike",
-            "ebike",
-            "cargo_bike",
-            "scooter",
-            "skates",
-            "handcycle",
-            "trishaw",
-            "jetpack"
-          ],
-          "stages": [
-            "conference",
-            "hotel"
-          ],
           "scene": "district:plan_review",
-          "brief": "Place the Grand Ballroom, the Junior Ballroom and the Hotel Annex on the site plan. A building that sits right on the planners' gold outline, turned to match, earns a gold fit; anywhere clear on the site still works. The glass sky bridge joins the Annex to the hotel across Falls Street.",
+          "brief": "Lower the Junior Ballroom, the Grand Ballroom and the Hotel Annex from the tower crane onto the planners' gold outlines. A centered, square drop earns a gold fit; an off drop still seats with a nudge. The glass sky bridge joins the Annex to the hotel across Falls Street.",
           "lore": {
             "title": "On the National Register",
             "text": "Both banks of the Reedy from the falls to Church Street were listed on the National Register in 1973 as the Reedy River Falls Historic Park and Greenway.",
@@ -2207,28 +1943,12 @@
           }
         },
         {
-          "type": "service",
-          "activity": "district",
+          "type": "district_finale",
+          "task": "raise_homes",
           "place": "story:district_site",
           "label": "Raise the offices and homes",
-          "mode": "walk",
-          "allowed_modes": [
-            "walk",
-            "bike",
-            "ebike",
-            "cargo_bike",
-            "scooter",
-            "skates",
-            "handcycle",
-            "trishaw",
-            "jetpack"
-          ],
-          "stages": [
-            "offices",
-            "homes"
-          ],
           "scene": "district:workers_lunch",
-          "brief": "Place Office 1 and Office 2 either side of the garage entrance, then the Multifamily building with about 250 homes along the north edge. Good fits put more of the land to work.",
+          "brief": "Lower Office 2 and Office 1 either side of the garage entrance, then the Multifamily building with about 250 homes along the north edge. The wind picks up: watch the flags. Good fits put more of the land to work.",
           "lore": {
             "title": "Paint shop, then mayonnaise",
             "text": "The Wyche Pavilion began in 1904 as the paint shop of the Greenville Coach Factory, designed by J. E. Sirrine. From 1925 Eugenia Duke made Duke's Mayonnaise in the building.",
@@ -2240,27 +1960,12 @@
           }
         },
         {
-          "type": "service",
-          "activity": "district",
+          "type": "district_finale",
+          "task": "park",
           "place": "story:district_site",
           "label": "Grow the Open Park",
-          "mode": "walk",
-          "allowed_modes": [
-            "walk",
-            "bike",
-            "ebike",
-            "cargo_bike",
-            "scooter",
-            "skates",
-            "handcycle",
-            "trishaw",
-            "jetpack"
-          ],
-          "stages": [
-            "park"
-          ],
           "scene": "district:tree_planting",
-          "brief": "Roll out the Open Park lawns, plant the trees with Tina's daycare kids, and lay the paths from the park to Falls Street and down to a new Reedy River overlook. Paths stay under a 1:12 grade so everyone can use them; a leg that is too steep is refused and another way works.",
+          "brief": "Ride the Open Park lawns to roll out the turf, plant trees where Tina's daycare kids wave, and ride the paths from the park to Falls Park and down to a new Reedy River overlook. Paths stay at 1:12 or gentler so everyone can use them; a leg that is too steep shows red, and another line works.",
           "lore": {
             "title": "A festival that grew",
             "text": "Fall for Greenville began in 1982 as a one-day festival in front of the Hyatt. About 14 restaurants took part, and roughly 20,000 people came: twice what organizers expected.",
@@ -2286,6 +1991,7 @@
       "reward_bucks": 1800,
       "unlock": "outfit_business",
       "requires": "q_tima_daycare",
+      "untimed": true,
       "story": true,
       "repeatable": false,
       "vehicle_reward": "trishaw",
@@ -2301,7 +2007,7 @@
       "reward_unlocks": [
         "access_riverfront_commons"
       ],
-      "outro": "The Falls Park Conference District is open, and it belongs to everyone who helped. Your district pass opens the crew's trick jam by the Conference District, you can rebuild the district for a better medal from its plaque, and neighbors all over town have Rabbit Bucks gigs for you.",
+      "outro": "The Falls Park Conference District is open, and it belongs to everyone who helped. Ride the gold ring at the district gate for a victory lap with the whole crew. Your district pass opens the crew's trick jam by the Conference District, you can rebuild the district for a better medal from its plaque, and neighbors all over town have Rabbit Bucks gigs for you.",
       "district_practice": {
         "access": "access_riverfront_commons",
         "name": "Conference District trick jam",

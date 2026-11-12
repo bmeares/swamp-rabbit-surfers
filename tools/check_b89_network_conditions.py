@@ -214,7 +214,9 @@ def run(profile, suite, transport="enet", shaft_delivery="early"):
                            "-s", "res://../tools/" + script, "--", "--role=" + role,
                            "--work=" + temporary, "--port=" + str(host_port if role == "host" else proxy.port)]
                 processes.append(subprocess.Popen(command, cwd=ROOT, env=env, stdout=stream, stderr=subprocess.STDOUT))
-            codes = [process.wait(timeout=480 if suite == "racing" else 120) for process in processes]
+            # b93 races are 3-4 laps (~8 km over the three courses); the real-time 30 Hz fixture drives them at
+            # 16 m/s, about 500 s of driving alone, so the b89 cap of 480 s no longer fits the racing suite.
+            codes = [process.wait(timeout=900 if suite == "racing" else 120) for process in processes]
             for stream in streams:
                 stream.close()
             for role in ("host", "guest"):

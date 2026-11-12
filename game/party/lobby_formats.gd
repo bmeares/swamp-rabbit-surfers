@@ -2,7 +2,7 @@ extends VBoxContainer
 # The format selector is a visual choice; the hidden OptionButton remains the
 # canonical value so saved sessions, network setup and accessibility share it.
 const OPTIONS := [
- ["Party Games", "Four events. One Blue and Gold team night.", "soccer", "soccer · foam tag · bounce bump · launch"],
+ ["Party Games", "Five events. One Blue and Gold team night.", "soccer", "soccer · foam tag · bounce bump · fort fight · duck derby"],
  ["Greenville Cup", "Three courses. Your favorite wheels.", "greenville_race", "ride · hop · overtake"],
  ["Practice", "Pick an event and find your rhythm", "platform_climb", "one event · instant rematches"]
 ]

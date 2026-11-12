@@ -30,16 +30,18 @@ func run():
  check(visual.material_override.texture_filter==BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC,"road uses mipmapped anisotropic sampling at grazing angles")
  var image: Image=visual.material_override.albedo_texture.get_image()
  if image!=null:check(image.has_mipmaps() and image.get_width()==64 and image.get_height()==64,"procedural asphalt has the full mip chain without added texture resolution")
- var source:=GDScript.new();source.source_code='extends "res://party/racing_dashboard.gd"\nvar calls: Array=[]\nfunc _text(at: Vector2,value: String,pixels: int,color:=PAPER,width:=-1.0):calls.append({"at":at,"value":value,"pixels":pixels})\n'
- check(source.reload()==OK,"actual dashboard text recorder compiles")
- var dashboard: Control=source.new()
+ # b93: the held-item name sits under the item slot (top-left); it must stay
+ # clear of the minimap and the standings tower in every view size.
+ var dashboard_script:=load("res://party/racing_dashboard.gd");var paint:=load("res://party/racing_hud_paint.gd")
  for size_value: Vector2 in [Vector2(1280,800),Vector2(640,800),Vector2(640,360)]:
-  var rect: Rect2=dashboard.map_rect(Rect2(Vector2.ZERO,size_value));var slot:=Rect2(Vector2(rect.position.x-65,rect.end.y-58),Vector2.ONE*58)
-  for item: String in dashboard.ITEM_NAMES:
-   var title: String=dashboard.ITEM_NAMES[item];dashboard._right(Vector2(slot.end.x,slot.position.y-7),title,10)
-   var call: Dictionary=dashboard.calls.back();var width:=ThemeDB.fallback_font.get_string_size(title,HORIZONTAL_ALIGNMENT_LEFT,-1,10).x
-   check(call.at.x>=0 and call.at.x+width<=rect.position.x-6.9,"held "+title+" label stays left of map at "+str(size_value))
- dashboard.free()
+  var layout: Dictionary=dashboard_script.view_layout(Rect2(Vector2.ZERO,size_value))
+  for item: String in dashboard_script.ITEM_NAMES:
+   var title: String=dashboard_script.ITEM_NAMES[item];var s: float=layout.scale
+   var label:=Rect2(Vector2(layout.item.position.x,layout.item.end.y+2*s),Vector2(paint.width(title,maxi(13,roundi(14*s)),"bold"),18*s))
+   var clear:=Rect2(Vector2.ZERO,size_value).encloses(label)
+   for key in ["map","tower","clock","position"]:
+    if layout.has(key):clear=clear and not label.intersects(layout[key])
+   check(clear,"held "+title+" label stays clear of the map/tower at "+str(size_value))
  party.state.kind="soccer";tags.sync(party.state.roster,party._riders(),main.local_riders())
  check(tags.labels["1"].text=="Zoë Rabbit" and tags.labels.local2.text=="Long Greenville" and tags.labels["1"].fixed_size and tags.labels["1"].font_size==36 and tags.labels["1"].visibility_range_begin==0 and tags.labels["1"].outline_size==10 and is_equal_approx(tags.labels["1"].pixel_size,.001),"leaving racing restores full readable shared-arena names and original label sizing")
  var original_tag:=Label3D.new();original_tag.name="CoopTag";main.me().add_child(original_tag)

@@ -24,27 +24,19 @@ func _draw():
  if DisplayServer.get_name()=="headless": return
  if not is_instance_valid(party) or not party.main or party.state.get("phase","") not in ["countdown","playing"]: return
  if party.state.get("kind","")=="baseball": return # Keep the launch bag and its flight unobstructed.
- var racing: bool=party.state.get("kind","") in ["race"]
  var module=party._game_module()
- if not racing and (module==null or not module.has_method("guidance_target")): return
+ if module==null or not module.has_method("guidance_target"): return
  var local: Array=party.main.local_riders()
  var coop: Node=party.main.get("coop")
  var shared: bool=coop==null or not coop.has_method("effective_shared") or coop.effective_shared()
  var full:=Rect2(Vector2.ZERO,get_viewport_rect().size)
- var seen_targets: Array[Vector3]=[]
  for i in local.size():
   if shared and i>0 and party.state.kind=="soccer": continue
   var rider: Node3D=local[i]
   var row: Dictionary=party.state.roster.get(party._id(rider),{})
-  var ring:=int(row.get("ring",0))
   if row.is_empty(): continue
-  var objective: Dictionary={}
-  if racing:
-   if ring>=party.rings.size(): continue
-   objective={"at":party.rings[ring]+(Vector3.UP*party.RACE_RING_LIFT if party.state.kind=="race" else Vector3.ZERO),"label":"Ring %d" % (ring+1)}
-  else:
-   objective=module.guidance_target(party._id(rider))
-   if objective.is_empty(): continue
+  var objective: Dictionary=module.guidance_target(party._id(rider))
+  if objective.is_empty(): continue
   var camera: Camera3D=party.main.get_viewport().get_camera_3d()
   var area:=full
   if not shared and coop:
@@ -56,9 +48,6 @@ func _draw():
       area=Rect2(member.view.box.position,member.view.box.size); camera=member.cam
   if not is_instance_valid(camera): continue
   var target: Vector3=objective.at
-  if shared and party.state.kind=="trail_sprint":
-   if seen_targets.any(func(at: Vector3): return at.distance_squared_to(target)<1): continue
-   seen_targets.append(target)
   var relative:=camera.global_transform.affine_inverse()*target
   var projected:=camera.unproject_position(target)
   var vp_size: Vector2=camera.get_viewport().get_visible_rect().size
@@ -94,11 +83,9 @@ func _draw():
     draw_colored_polygon(PackedVector2Array([point+direction*8,point-direction*5+side*5,point-direction*2,point-direction*5-side*5]),color)
   var short_label: String=str(objective.label).split(" · ")[0]
   if "BALL" in short_label.to_upper(): short_label="BALL"
-  if party.state.kind=="trail_sprint": short_label=short_label.replace("TRAIL CHECKPOINT","CHECKPOINT")
-  var label: String=short_label if shared and party.state.kind in ["soccer","trail_sprint"] else "P%d · %s" % [i+1,short_label]
+  var label: String=short_label if shared and party.state.kind=="soccer" else "P%d · %s" % [i+1,short_label]
   if area.size.x<280: label="P%d · %s" % [i+1,short_label]
   if area.size.x<110: label="P%d →" % (i+1)
-  if float(row.get("rocket",0))>0: label=("P%d BOOST" if area.size.x<110 else "P%d · ROCKET!") % (i+1)
   var font:=ThemeDB.fallback_font
   while label.length()>5 and font.get_string_size(label,HORIZONTAL_ALIGNMENT_LEFT,-1,12).x+16>area.size.x-8:
    label=label.left(label.length()-2)+"…"

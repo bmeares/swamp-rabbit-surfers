@@ -133,7 +133,7 @@ func fresh_story_save():
 	for k in ["done", "story_completed", "owned", "found", "flags", "cutscenes_seen"]: host.save[k] = []
 	host.save.free_play = false
 	host.save.quests = {}
-	for k in ["mission_lore", "friendships", "difficulty", "place_tiers", "ear_gifts", "friends", "retired_friends", "home", "tracked_world_mission"]: host.save.erase(k)
+	for k in ["mission_lore", "friendships", "difficulty", "place_tiers", "ear_gifts", "friends", "retired_friends", "home", "tracked_world_mission", "reedy_visit"]: host.save.erase(k)
 	host.save.bucks = 0
 	host.econ[1] = host.save
 	c._repaired = {}

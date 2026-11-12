@@ -204,6 +204,7 @@ func _caps(t: String, size := 13, col := ACCENT) -> Label:
 	var l := Label.new()
 	l.theme_type_variation = "SmallCaps"
 	l.text = t.to_upper()
+	l.uppercase = true  # b93: later text updates (parks count) stay in caps like the rest of the side panel
 	l.add_theme_font_size_override("font_size", size)
 	l.add_theme_color_override("font_color", col)
 	return l
@@ -280,6 +281,7 @@ func _build_panel():
 	rule.custom_minimum_size.y = 1
 	v.add_child(rule)
 	park_count.theme_type_variation = "SmallCaps"
+	park_count.uppercase = true  # b93: same caps as the side panel's other small-caps lines
 	park_count.add_theme_font_size_override("font_size", 15)
 	v.add_child(park_count)
 	for cl in ["all", "pocket", "neighborhood", "community", "regional"]:
@@ -438,6 +440,7 @@ func _foreign(n: Node):
 	if n.name == "WeatherLine" and n is Label:
 		_weather = n
 		n.theme_type_variation = "SmallCaps"
+		n.uppercase = true  # b93: weather.gd writes it in lower case; every other small-caps line here is upper case
 		n.add_theme_font_size_override("font_size", 14)
 		n.add_theme_color_override("font_color", Color(TEXT, 0.78))
 		n.clip_text = true

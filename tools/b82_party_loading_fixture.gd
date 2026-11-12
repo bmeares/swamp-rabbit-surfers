@@ -9,6 +9,7 @@ class Clock extends Node3D:
  func load_state(value: Dictionary):day=int(value.get("day",0));hour=float(value.get("hour",18.5));season=str(value.get("season","fall"));frozen=bool(value.get("frozen",false))
  func set_season(value: String):season=value
  func set_hour(value: float):hour=value
+ func refresh_session_profile():pass # env.gd hook main.gd calls on entering/leaving a Party session (2.56.0)
 class LoadingMenus extends CanvasLayer:
  var progress_src: Callable
  var title_ui=null

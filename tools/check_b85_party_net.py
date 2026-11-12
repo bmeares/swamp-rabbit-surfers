@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Run racing-series and Bounce Blasters production RPCs over isolated ENet peers."""
+"""Run the Greenville Cup racing-series production RPCs over isolated ENet peers (Bounce Blasters half removed in b93)."""
 import os
 from pathlib import Path
 import shutil

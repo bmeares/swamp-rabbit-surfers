@@ -1,4 +1,5 @@
 extends "res://../tools/check_b81_party_net.gd"
+# SRS-CHECK: peer - run by tools/check_b88_competition_net.py --suite=soccer
 func check(value: bool,label: String):
  print("SOCCER_NET88 ",role," ","PASS " if value else "FAIL ",label)
  if not value:failures+=1

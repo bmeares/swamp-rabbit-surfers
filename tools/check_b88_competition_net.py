@@ -91,7 +91,7 @@ def run(suite: str, script: str, prefix: str) -> None:
 
 if __name__ == '__main__':
     parser = argparse.ArgumentParser()
-    parser.add_argument('--suite', choices=('racing', 'soccer', 'bounce', 'shootout', 'physical-bat', 'all'), default='racing')
+    parser.add_argument('--suite', choices=('racing', 'soccer', 'bounce', 'shootout', 'physical-bat', 'all'), default='all')
     args = parser.parse_args()
     if args.suite in ('racing', 'all'):
         run('racing', 'check_b87_racing_net.gd', 'RACING87_NET')

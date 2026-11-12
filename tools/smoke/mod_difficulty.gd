@@ -90,6 +90,13 @@ func run(smoke) -> void:
 		var pl: float = spot_ok(DIFF.tier_key(host, "pizza_5", l), origins.q_mike_pizza)[2]
 		s.check(absf(pl - last_p) < 0.5, "%s pizza stop stays nearby (%.0f m vs %.0f m)" % [DIFF.name(l), pl, last_p])
 		last_p = pl
+	# b93 Room to Grow: every tier's kit run (yard to its own play space) is a 700-900 m street ride
+	var kits: Array = []
+	for l in 3:
+		var y0: Dictionary = DIFF.places().get(DIFF.tier_key(host, "daycare_mchan", l), {})
+		var off: Array = Q.q_tima_daycare.steps[0].offset
+		kits.append(float(spot_ok(DIFF.tier_key(host, "rtg_play_space", l), Vector2(float(y0.xz[0]) + float(off[0]), float(y0.xz[1]) + float(off[1])))[2]))
+	s.check(kits.all(func(m): return m >= 700.0 and m <= 900.0) and kits[2] >= kits[0], "Room to Grow kit runs are 700-900 m on every tier: %s" % [kits.map(func(m): return roundi(m))])
 	# 3. rewards
 	s.fresh_story_save()
 	DIFF.set_level(host, 2)

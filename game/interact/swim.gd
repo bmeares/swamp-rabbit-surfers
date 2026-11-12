@@ -331,6 +331,9 @@ func _len(c: String, fallback: float) -> float:
 
 func tick(dt: float):
 	var p: CharacterBody3D = ix.p
+	if p.party_stats.get("duck_derby", false):  # Duck Derby: the rider's body is a floating duck, never a swimmer (no lip push-back)
+		if swimming: _exit(p.global_position, false)
+		return
 	if _clip_t > 0.0:  # climbing out: the clip lifts the pelvis to the ledge, then the root steps onto it
 		_clip_t -= dt
 		if _clip_t <= 0.0:

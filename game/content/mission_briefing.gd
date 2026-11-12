@@ -56,9 +56,14 @@ static func _instruction(main: Node, id: String) -> String:
 	var qs: Dictionary = s.quests[id]
 	match sp.type:
 		"community_ride": return content.community_ride.instruction() if is_instance_valid(content.get("community_ride")) else str(sp.get("label", "Prepare the community ride"))
+		"trail_network": return content.describe(sp)  # b93: the task's own short objective
+		"room_to_grow": return content.describe(sp)  # b93: Tina's chapter beats (content/room_to_grow/)
+		"greenville_welcome": return content.describe(sp)  # b93: Shannon's chapter beats (content/greenville_welcome/)
+		"district_finale": return content.describe(sp)  # b93: Knox's finale jobs (district/jobs/)
 		"deliver":
 			if float(qs.get("n", 0.0)) == 0.0:
 				return "Collect %s at %s. Pickup happens automatically when you reach the marker." % [sp.item.replace("_", " "), content._name(sp.from)]
+			if id == content.FIRST_RIDE.QUEST and content.FIRST_RIDE.pending(content): return content.FIRST_RIDE.instruction(main)  # b93
 			var via: String = content.deliver_target(id)  # b39: waypoints first
 			if via != sp.to: return "Carry %s past %s on the way to %s. Reach each marker in turn." % [sp.item.replace("_", " "), content._name(via), content._name(sp.to)]
 			return "Bring %s to %s. Reach the marker to hand it over automatically." % [sp.item.replace("_", " "), content._name(sp.to)]
@@ -73,7 +78,7 @@ static func _instruction(main: Node, id: String) -> String:
 		"go_to": return "Reach %s. This step completes on arrival." % content._name(sp.place)
 		"service":
 			var allowed: Array = sp.get("allowed_modes", [sp.get("mode", "walk")])
-			if sp.get("activity", "") in ["hop", "tricks", "build"]: return "%s at %s. %s at the marker to start the round." % [sp.label, content._name(sp.place), action("use")]
+			if sp.get("activity", "") in ["hop", "tricks"]: return "%s at %s. %s at the marker to start the round." % [sp.label, content._name(sp.place), action("use")]
 			if main.me() and main.me().mode not in allowed:
 				return "Travel %s for this task. %s to choose your ride, then follow the marker." % [mode_names(allowed), action("cycle_mode")]
 			return "%s at %s. %s at the marker to begin." % [sp.label, content._name(sp.place), action("use")]
@@ -90,7 +95,7 @@ static func step_label(main: Node, sp: Dictionary) -> String:
 	var content = main.content
 	match sp.type:
 		"community_ride": return str(sp.get("label", "Prepare the community ride"))
-		"service", "concert", "valet": return sp.label
+		"service", "concert", "valet", "trail_network", "room_to_grow", "district_finale", "greenville_welcome": return sp.label
 		"talk_to": return "Talk to " + content.npc(sp.npc).get("name", sp.npc)
 		"photo": return "Save a postcard · " + content._name(sp.place)
 		"go_to": return "Visit " + content._name(sp.place)
@@ -114,15 +119,12 @@ static func activity_goal(sp: Dictionary) -> String:
 		"tricks":
 			if is_inf(float(sp.get("time_limit", 90))): return "Score %d points on the ramps at your own pace. A bike is lent to you if you need one." % int(sp.target)
 			return "Score %d points in %d seconds on the ramps. Optional: grab all %d letters of %s. A bike is lent to you if you need one." % [int(sp.target), int(sp.get("time_limit", 90)), str(sp.get("word", "REEDY")).length(), sp.get("word", "REEDY")]
-		"build": return "Carry each piece onto the ground grid in the world. Keep a path from IN to OUT and meet the goals; several arrangements work."
-		"district": return "%s at the Future home sign on Falls Street opens Build the District (%s). Every job saves as you go; leave and come back any time." % [action("use"), " and ".join(PackedStringArray(sp.get("stages", [])))]  # b36 DISTRICT
 	return "Complete the task at the marker, then follow the next objective."
 
 static func arena_controls(sp: Dictionary) -> String:
 	match sp.get("activity", ""):
 		"hop": return "Controls: move to run, %s to jump. Steer in the air. The timer runs until you collect the last %s." % [action("jump"), sp.get("item_name", "item").trim_suffix("s")]
 		"tricks": return "Controls: ride up a ramp to launch. In the air, steer to spin (180, 360, 540), %s for a Superman, %s for a Tabletop. Land facing forward or backward to keep the combo; chain jumps within two seconds to multiply it. Fly through floating letters for bonus points." % [action("jump"), action("sprint")]
-		"build": return "Controls: you carry the next piece above your head. Face a tile and %s to place it; %s a placed piece to pick it back up or swap. Green tiles show the open walking path." % [action("use"), action("use")]
 	return ""
 
 static func help(main: Node, id: String) -> String:
@@ -138,6 +140,10 @@ static func _help(main: Node, id: String) -> String:
 	var sp: Dictionary = content.step(id)
 	match sp.type:
 		"community_ride": text += "\n\nStop briefly beside a gold route board or banner roll to help. During setup, each rider can carry one roll while another prepares the welcome table on the meeting lawn. Stay by the table until its preparation fills; your checked route and the rest area then appear. Each delivered banner raises its own side. You can do every job on your own, in either order.\n\nThere is no countdown. Checked connections, the ready welcome area and delivered banners save immediately. If a carrier disconnects, flies away or fast-travels, their undelivered roll returns to the Spinks approach stands. Returning friends keep credit for their finished work, even if the ride finished while they were away."
+		"trail_network": text += "\n\n" + preload("res://content/trail_network_mission.gd").help(str(sp.get("task", "")))
+		"room_to_grow": text += "\n\n" + preload("res://content/room_to_grow/rules.gd").help(str(sp.get("task", "")))
+		"greenville_welcome": text += "\n\n" + preload("res://content/greenville_welcome/rules.gd").help(str(sp.get("task", "")))
+		"district_finale": text += "\n\n" + preload("res://district/jobs/finale.gd").help(str(sp.get("task", ""))) + "\n\nEvery finished job stays finished; nothing fails and there is no timer."
 		"deliver": text += "\n\nVisit the pickup first, then the destination. The card changes from ‘Collect’ to ‘Bring’ when the parcel is aboard. You can use an owned ride."
 		"photo":
 			var save_key := action("photo_save")
@@ -150,10 +156,9 @@ static func _help(main: Node, id: String) -> String:
 			if sp.has("brief"): text += "\n" + sp.brief
 			elif sp.has("question"): text += "\n" + sp.question
 			if sp.get("activity", "") in ["plan", "stencil", "echo", "layout"]: text += "\n\nYour work is kept when you close the activity. Experimenting and retries have no cost."
-			if sp.get("activity", "") == "district": text += "\n\nBuild the District: mouse or left stick to aim, click / A to work (hold and sweep), R / Y to turn a building, Tab or LB / RB for the next job, Esc / B to leave. Nothing is lost when you leave."
-			if sp.get("activity", "") in ["hop", "tricks", "build"]: text += "\n\n" + arena_controls(sp) + "\n\nA round lasts only while you play. Leaving the area ends it, and retries are free."
+			if sp.get("activity", "") in ["hop", "tricks"]: text += "\n\n" + arena_controls(sp) + "\n\nA round lasts only while you play. Leaving the area ends it, and retries are free."
 		"concert": text += "\n\nPlay one note at a time as it reaches its matching ring. Each lane has its own color and shape. Keep holding long notes through their tails. Keys: D F J on Easy, D F J K on Medium and Hard (arrow keys work too). Gamepad: X A B on Easy, X A B Y on Medium and Hard (the D-pad works too). Start leaves the concert. Finish the song before the result is counted. You can retry as often as you like; the next step appears after you pass."
-		"valet": text += "\n\nCarry one bike at a time. At DROP-OFF, take a bike and read its ticket. Move to the matching numbered rack to park it. When the owner returns at PICKUP, retrieve that bike and hand it back before patience runs out. Move with WASD, arrows, stick or D-pad; F / A interacts. Touch controls are on screen. Return the shift goal before the clock ends. Easy has fewer racks and longer patience; Hard brings more overlapping requests. Retries are free."
+		"valet": text += "\n\nRiders line up at DROP-OFF: tag a bike and park it in any open rack (its matching color rack pays a bonus). Owners soon come back to PICKUP with a claim tag; find that bike in the racks and hand it over before their patience runs out. Clean handoffs build a streak multiplier, arrivals speed up in waves, and a shift takes about a minute. Move with WASD, arrows, stick or D-pad; F / Space / A works a station; Y walks to the suggested station; tap a station on touch. Return a few bikes to pass; stars reward speed and streaks. Retries are free."
 	if sp.has("hint") and not str(sp.hint).is_empty(): text += "\n\nLocal direction: " + load("res://ui/input_prompts.gd").adapt(sp.hint)
 	text += about(sp)
 	return text

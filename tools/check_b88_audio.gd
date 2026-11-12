@@ -44,7 +44,9 @@ func run():
   check(sound.observe(value,["1"]).is_empty(),"held bumper event never repeats "+str(pair[0]))
  value.roster["1"].bounce_seq+=1;value.arcade.bump_seq+=1;value.arcade.landing_seq+=1
  var bumper_cues: Array=sound.observe(value,["1"])
- check(bumper_cues.size()==2 and bumper_cues[0]=="party_race_landing","gold landing takes priority over incidental spring and body contact")
+ # 2.59.0 / b91: in Bounce the real collision outranks a simultaneous gold landing (party/audio.gd _cue_priority;
+ # check_b91_bounce "a simultaneous landing cannot mask the actual collision"); the incidental spring is dropped.
+ check(bumper_cues==["party_bump","party_race_landing"],"body contact, then gold landing, take priority over the incidental spring "+str(bumper_cues))
  for voice in audio._pool2d+audio._pool3d:voice.stop()
  # Cross-pool cap is real: local and remote feedback cannot each allocate a
  # separate full volley, and a busy blaster must never silence a goal.

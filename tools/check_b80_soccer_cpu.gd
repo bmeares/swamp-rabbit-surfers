@@ -15,8 +15,12 @@ func run():
   for i in count-1: crew.append({"type":"bot","difficulty":"normal","vehicle":"bike"})
   while crew.size()<6: crew.append({"type":"open"})
   check(party.start_round("soccer","unity",{"participants":crew,"duration":45,"score_target":3}),"starts "+str(count)+" players")
+  # Since 2.54.1 a match is 90-120 s (competition.gd clamps config.duration) and a tie plays up to 60 s of golden
+  # goal (soccer_plays.overtime). Shorten the real clock through the hub API and bound the frames by
+  # 3 s countdown + 40 s clock + 60 s overtime + margin, so the clock/overtime path still has to end the round.
+  party.cap_clock(40.0)
   var max_kicks:=0; var max_goals:=0; var finite:=true; var frames_seen:=0
-  while party.state.phase!="results" and frames_seen<60*50:
+  while party.state.phase!="results" and frames_seen<60*110:
    await physics_frame; frames_seen+=1
    human._physics_process_body(1.0/60)
    var kicks:=0
@@ -24,7 +28,7 @@ func run():
    max_kicks=maxi(max_kicks,kicks); max_goals=maxi(max_goals,int(party.state.team_game.scores[0])+int(party.state.team_game.scores[1]))
    var body: RigidBody3D=party._game_module().soccer_body()
    finite=finite and body.position.is_finite() and body.linear_velocity.is_finite()
-  print("SOCCER_CPU_METRIC count=",count," kicks=",max_kicks," goals=",max_goals," frames=",frames_seen)
+  print("SOCCER_CPU_METRIC count=",count," kicks=",max_kicks," goals=",max_goals," frames=",frames_seen," phase=",party.state.phase," overtime=",party.state.team_game.get("overtime",false))
   check(max_kicks>=3,"CPUs use actual physical kicks for "+str(count)+" players")
   check(max_goals>=1,"CPUs can score through real giant-ball goals for "+str(count)+" players")
   check(finite and party.state.phase=="results","bounded physical round ends normally")

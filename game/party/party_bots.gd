@@ -94,7 +94,7 @@ func _physics_process(dt: float):
  var world: Node=party.main.get_node_or_null("World") if party.main else null
  var terrain=world.get("terrain") if world else null
  var human: Node=party.main.me() if party.main and party.main.has_method("me") else null
- if party.state.get("kind","") in ["race","jetpack_race","trail_sprint","market_relay","soccer","baseball"] and terrain and terrain.has_method("height") and is_instance_valid(human):
+ if party.state.get("kind","") in ["soccer","baseball"] and terrain and terrain.has_method("height") and is_instance_valid(human):
   for rider in actors.values():
    if rider.global_position.distance_to(human.global_position)<46: continue
    var cell:=Vector2i(floori(rider.global_position.x/16),floori(rider.global_position.z/16))
@@ -110,14 +110,12 @@ func _make_ground(cell: Vector2i,terrain: Node):
  var heights:=PackedFloat32Array(); heights.resize(33*33)
  var finite_count:=0
  var world: Node=party.main.get_node_or_null("World") if party.main else null
- var grounded_event: bool=party.state.get("kind","") in ["trail_sprint","market_relay","soccer","baseball","greenville_race"]
- var trail_surface: bool=party.state.get("kind","")=="trail_sprint" or party.state.get("kind","")=="greenville_race" and party.state.get("course","")=="unity"
  var holes=terrain.t3d.data if terrain.get("t3d")!=null and terrain.t3d.get("data")!=null else null
  for z in 33:
   for x in 33:
    var at:=Vector3(center.x+x-16,0,center.y+z-16)
    var height: float=terrain.height(at.x,at.z)
-   if grounded_event and world and world.has_method("ground_y"): height=world.ground_y(Vector2(at.x,at.z),trail_surface)
+   if world and world.has_method("ground_y"): height=world.ground_y(Vector2(at.x,at.z),false) # only soccer / Fort Fight build patches: both are grounded events off the trail
    elif holes and holes.get_control_hole(at): height=NAN
    if is_finite(height): finite_count+=1
    heights[z*33+x]=height if is_finite(height) else NAN
@@ -154,16 +152,6 @@ func receive(s: Dictionary):
   if dive_state.x>0 and rider._dive_t<=0 and rider.get_node_or_null("PartyDivePose")==null:rider.dive(Vector2(rider.velocity.x,rider.velocity.z))
   rider._dive_t=clampf(dive_state.x,0,rider.DIVE_DURATION);rider._dive_floor_time=clampf(dive_state.y,-1,rider.DIVE_SLIDE)
 
-func _nearest(rider: Node,all: Dictionary) -> Node:
- var nearest: Node=null; var distance:=INF
- for id in party.state.roster:
-  if id==str(rider.name) or party.state.roster[id].eliminated: continue
-  var other: Node=all.get(id)
-  if not is_instance_valid(other): continue
-  var d: float=rider.global_position.distance_squared_to(other.global_position)
-  if d<distance: nearest=other; distance=d
- return nearest
-
 func think(rider: Node,dt: float):
  rider.controls.clear()
  if not party._authority() or not party.active() or party.state.phase!="playing" or party.state.get("circuit_paused",false) or get_tree().paused or not party.state.roster.has(str(rider.name)): return
@@ -175,10 +163,7 @@ func think(rider: Node,dt: float):
  var at: Vector3=rider.global_position
  var goal: Vector3=at
  var pace: float=level.pace
- var all: Dictionary={}
- var target: Node
- if party.state.kind!="greenville_race":
-  all=party._riders();target=_nearest(rider,all)
+ if party.state.kind=="duck_derby": party._game_module().bot_controls(str(rider.name),rider,rider.controls,dt,level);return # Duck Derby owns its CPU river line (duck_derby_bots.gd)
  var module=party._game_module()
  if module:
   if party.state.kind=="greenville_race" and module.has_method("bot_controls"):
@@ -200,67 +185,12 @@ func think(rider: Node,dt: float):
     rider.controls.jump=1.0;memory.jump=.55
    if module.has_method("bot_dive_hint") and module.bot_dive_hint(str(rider.name),rider):party.rider_action(rider,"dive")
   if party.state.kind=="shootout":
-   target=module.opponent(str(rider.name),rider)
-   if is_instance_valid(target):
-    var distance: float=at.distance_to(target.global_position)
-    var offset: Vector3=target.global_position-at
-    var aim: Vector3=offset+target.velocity*preload("res://party/bounce_aim.gd").intercept(offset,target.velocity,module.projectile_speed())
-    var aim_yaw:=atan2(-aim.x,-aim.z)
-    var window: bool=fposmod(party._clock+float(rider.coop_index)*.67,3.8)>2.3 and distance<32
-    if window:
-     pace=0.0;goal=at;rider.rotation.y=lerp_angle(rider.rotation.y,aim_yaw,1-exp(-8.0*dt))
-    rider.set_meta("bot_aim",aim.normalized())
-    if _shot_ready(rider,target,dt,distance,38.0,absf(wrapf(aim_yaw-rider.rotation.y,-PI,PI))<.22):module.action(str(rider.name),"use")
-  if party.state.kind in ["jetpack_race","jetpack_battle"]:
-   var height_error: float=goal.y-at.y-float(rider.velocity.y)*0.35
-   if height_error>1.0: rider.controls.jump=1.0
-   elif height_error< -1.0: rider.controls.sprint=1.0
-   if party.state.kind=="jetpack_battle" and is_instance_valid(target):
-    var distance: float=at.distance_to(target.global_position)
-    var aim: Vector3=target.global_position+Vector3.UP+target.velocity*(distance/float(party.WEAPONS[row.weapon].speed))-(at+Vector3.UP)
-    rider.set_meta("bot_aim",aim.normalized())
-    if _shot_ready(rider,target,dt,distance,35.0,true): party.rider_action(rider,"use")
- elif party.state.kind=="race":
-  if party.rings.is_empty() or row.finish>=0: return
-  goal=party.rings[mini(int(row.ring),party.rings.size()-1)]
-  if row.item!="": party.rider_action(rider,"use")
-  if bool(party.state.config.get("items",true)):
-   for station in party.stations:
-    if station.kind=="gift" and at.distance_to(station.at)<3.5: party.rider_action(rider,"interact")
- elif party.state.kind=="bumper":
-  goal=party._bumper_game().bot_goal(str(rider.name),rider,target)
- else:
-  if not is_instance_valid(target): return
-  var dist: float=at.distance_to(target.global_position)
-  goal=target.global_position
-  if dist<5.0: goal=at+(at-target.global_position).normalized()*4.0
-  elif dist<11.0:
-   # Keep moving across the opponent's aim while staying at useful toy range.
-   var away: Vector3=(at-target.global_position).normalized()
-   var side: float=1.0 if sin(party._clock*.8+float(rider.coop_index))>=0 else -1.0
-   goal=at+Vector3(-away.z,0,away.x)*side*4.0
-   pace=level.pace*.75
-   # Brief aiming windows keep ordinary forward-fired toys useful between
-   # evasive runs; most of the cycle remains on the move.
-   if fposmod(party._clock+float(rider.coop_index)*.6,4.0)>=2.5: pace=0.0
-  memory.station=float(memory.station)-dt
-  if memory.station<=0 and row.weapon=="foam":
-   var station_goal: Dictionary={}; var station_distance:=INF
-   for station in party.stations:
-    if not party.WEAPONS.has(station.kind): continue
-    var distance: float=at.distance_squared_to(station.at)
-    if distance<station_distance: station_goal=station; station_distance=distance
-   if not station_goal.is_empty():
-    if station_distance<10.0: party.rider_action(rider,"interact"); memory.station=8.0
-    elif dist>12.0: goal=station_goal.at; pace=level.pace
-  var aim: Vector3=target.global_position+target.velocity*(dist/float(party.WEAPONS[row.weapon].speed))-at
-  var aim_yaw: float=atan2(-aim.x,-aim.z)+sin(party._clock*1.7+float(rider.coop_index))*float(level.aim)
-  if pace==0: rider.rotation.y=lerp_angle(rider.rotation.y,aim_yaw,1-exp(-7.0*dt))
-  if _shot_ready(rider,target,dt,dist,28.0,absf(wrapf(aim_yaw-rider.rotation.y,-PI,PI))<0.17): party.rider_action(rider,"use")
+   # Foam Tag owns its CPU aim, fire cadence, hops and deck routes (foam_bots.gd).
+   var plan: Dictionary=module.bot_combat(str(rider.name),rider,dt,level)
+   pace*=float(plan.pace);goal=plan.get("goal",goal)
  var delta: Vector3=goal-at
  var desired: float=atan2(-delta.x,-delta.z)
  var error: float=wrapf(desired-rider.rotation.y,-PI,PI)
- if party.state.kind in ["trail_sprint","market_relay"] and delta.length()>8 and absf(error)<.5: rider.controls.sprint=1.0
  var steer: float=clampf(error*1.6,-1,1)
  var throttle: float=pace*clampf(1.2-absf(error)*0.5,0.12,1.0)
  var stop_distance: float=.18 if party.state.kind=="baseball" else 1.0
@@ -277,48 +207,15 @@ func think(rider: Node,dt: float):
    rider.controls.move_back=0.8
   else: rider.controls.move_forward=throttle
   rider.controls.move_left=maxf(steer,0); rider.controls.move_right=maxf(-steer,0)
- if party.state.kind=="bumper" and party._bumper_game().should_hop(rider): rider.controls.jump=1.0
- # Jump a physical obstacle; recovery uses the same bounded race action as humans.
+ # Jump a physical obstacle.
  memory.jump=maxf(0.0,float(memory.jump)-dt)
  if memory.last.is_finite() and at.distance_to(memory.last)<0.03 and throttle>0.35: memory.stuck=float(memory.stuck)+dt
  else: memory.stuck=0.0
  memory.last=at
- if party.state.kind=="shootout" and is_instance_valid(target):
-  memory.combat_hop=float(memory.get("combat_hop",1.0+posmod(int(rider.coop_index),5)*.35))-dt
-  if float(memory.combat_hop)<=0 and at.distance_to(target.global_position)<16.0 and memory.jump<=0:
-   rider.controls.jump=1.0
-   memory.jump=1.2
-   memory.combat_hop=2.8+posmod(int(rider.coop_index),5)*.3
  if memory.stuck>0.6 and memory.jump<=0:
   rider.controls.jump=1.0; memory.jump=1.2
- if memory.stuck>3.0 and party.state.kind in ["race","trail_sprint","market_relay"]:
-  party.rider_action(rider,"rescue"); memory.stuck=0.0
 
-# Short volleys with breathing room, staggered first shots and actual scenery LOS.
-# Same fair cadence in ground and airborne toy battles; never target recovery shields.
+# Short volleys with breathing room and staggered first shots (Foam Tag CPUs, foam_bots.gd).
 static func shot_delay(level: String, shot: int, seat: int) -> float:
  var base: float=LEVELS.get(level,LEVELS.normal).shot
  return base+float(posmod(shot*17+seat*11,5))*.12+(1.2 if shot%3==0 else 0.0)
-
-func _shot_ready(rider: Node,target: Node,dt: float,distance: float,reach: float,aligned: bool) -> bool:
- var memory: Dictionary=rider.decisions
- if int(memory.get("fire_round",-1))!=int(party.state.round):
-  memory.fire_round=party.state.round
-  memory.shot=.75+posmod(int(rider.coop_index),6)*.18
-  memory.shot_count=0
- memory.shot=maxf(0,float(memory.shot)-dt)
- if memory.shot>0 or distance>reach or not aligned or not is_instance_valid(target): return false
- var target_row: Dictionary=party.state.roster.get(str(target.name),{})
- if float(target_row.get("shield",0))>0 or float(target.get("knock_t"))>0: return false
- if rider.is_inside_tree():
-  var ray:=PhysicsRayQueryParameters3D.create(rider.global_position+Vector3.UP,target.global_position+Vector3.UP,1)
-  var exclude: Array[RID]=[]
-  for actor in party._riders().values():
-   if actor is CollisionObject3D: exclude.append(actor.get_rid())
-  ray.exclude=exclude
-  if not rider.get_world_3d().direct_space_state.intersect_ray(ray).is_empty():
-   memory.shot=.2
-   return false
- memory.shot_count=int(memory.shot_count)+1
- memory.shot=shot_delay(str(rider.get_meta("bot_card").difficulty),int(memory.shot_count),int(rider.coop_index))
- return true

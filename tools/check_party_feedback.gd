@@ -1,10 +1,13 @@
 extends SceneTree
-const LABELS=preload("res://party/participant_labels.gd")
-const VICTORY=preload("res://party/victory_feedback.gd")
+# Loaded in run(), not preloaded: participant_labels -> profiles -> player.gd uses the ControllerUI autoload
+# (docs/TEST-SUITE.md "compile-time preload trap").
+var LABELS: GDScript
+var VICTORY: GDScript
 var checks:=0
 var failures:=0
 class RiderStub extends Node3D:
  var visual: Node3D
+ var coop_index:=0  # player.gd field read by first_person_visual.head_layer (label owner layer)
 class PartyStub extends Node3D:
  var state: Dictionary={}
  var main: Node
@@ -20,9 +23,11 @@ func ok(on: bool, detail: String):
  print("PARTY_FEEDBACK ","PASS " if on else "FAIL ",detail)
 func _initialize(): call_deferred("run")
 func run():
+ LABELS=load("res://party/participant_labels.gd")
+ VICTORY=load("res://party/victory_feedback.gd")
  for child in root.get_children(): child.process_mode=Node.PROCESS_MODE_DISABLED
  var roster: Dictionary={"bot2":{"bot":true},"local2":{"bot":false},"1":{"bot":false},"bot4":{"bot":true},"remote":{"bot":false}}
- var identities:=LABELS.identities(roster,["1","local2"])
+ var identities: Dictionary=LABELS.identities(roster,["1","local2"])
  ok(identities["1"].text=="P1" and identities.local2.text=="P2" and identities.remote.text=="P3","human numbers follow local roster order despite interleaved CPUs")
  ok(identities.bot2.text=="CPU 1" and identities.bot4.text=="CPU 2" and identities.bot2.color==LABELS.CPU_COLOR,"CPUs have separate unique gray numbers")
  var party:=PartyStub.new()
@@ -31,7 +36,7 @@ func run():
   var rider:=RiderStub.new(); rider.name=id; party.add_child(rider); party.actors[id]=rider
   rider.visual=Node3D.new(); rider.add_child(rider.visual)
   var original:=Label3D.new(); original.name="CoopTag"; rider.add_child(original)
- var labels:=LABELS.new(); labels.party=party; party.add_child(labels); labels.set_process(false)
+ var labels: Node3D=LABELS.new(); labels.party=party; party.add_child(labels); labels.set_process(false)
  var locals: Array=[party.actors["1"],party.actors.local2]
  labels.sync(roster,party.actors,locals)
  ok(labels.labels.size()==5 and labels.labels["1"].text=="P1","one readable participant label per active rider")
@@ -43,7 +48,7 @@ func run():
  ok(labels.labels["1"].physics_interpolation_mode==Node.PHYSICS_INTERPOLATION_MODE_OFF,"tag uses rendered rider transform without applying interpolation twice")
  labels.sync({},party.actors,locals)
  ok(labels.labels.is_empty() and party.actors["1"].get_node("CoopTag").visible,"leaving Party releases labels and restores exploration tags")
- var victory:=VICTORY.new(); victory.party=party; party.add_child(victory); victory.set_process(false)
+ var victory: Node=VICTORY.new(); victory.party=party; party.add_child(victory); victory.set_process(false)
  party.state={"phase":"results","round":1,"ranking":["1","local2","remote"]}
  ok(victory.winners()==["1","local2"],"shared first place celebrates every winner")
  victory.celebrate(victory.winners(),party.actors,false,false)

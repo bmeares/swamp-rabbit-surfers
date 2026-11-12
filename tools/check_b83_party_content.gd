@@ -11,9 +11,13 @@ class FixtureMain extends Node3D:
  var save: Dictionary={"bucks":321,"outfit":"casual"}
  var econ: Dictionary={}
  func anchor(_id: String,_slot: String,fallback: Vector3)->Vector3:return fallback
+ func ground(xz: Vector2,_under:=false,_lift:=true,_near:=NAN)->Vector3:return Vector3(xz.x,0,xz.y) # unity_destinations.gd places its sites
  func me():return null
 class WorldEntitySpy extends Node3D:
  var _world_entities_ready:=false
+ var talk: Control # content.gd panels that ControllerUI.screen() and explore.gd read from main.content
+ var menu: Control
+ var log_panel: Control
  var calls:=0
  func prepare_world_entities():
   calls+=1
@@ -34,6 +38,9 @@ func fixture(party: bool)->Array:
  main.process_mode=Node.PROCESS_MODE_DISABLED
  return [main,content]
 func run():
+ # Autoloads (Music, ControllerUI, lore notes) read current_scene.content every frame; the spy below is not a real
+ # content node, so keep them idle as the other Party fixtures do.
+ for node in root.find_children("*","Node",true,false):node.process_mode=Node.PROCESS_MODE_DISABLED;node.set_process(false);node.set_physics_process(false)
  probe=GDScript.new()
  probe.source_code="""extends "res://content/content.gd"
 var built: Array=[]
@@ -63,9 +70,14 @@ func _sync_stop_quality():built.append("quality")
  await process_frame;main.queue_free();await process_frame
  # The real Main.begin() hook must prepare pending Story entities on a
  # retained world, rather than relying on the low-level API being called.
- var fixture_script=load("res://../tools/b83_party_loading_fixture.gd")
+ # Stub only the Story exploration actors (community, lifestyle, KGMU planes) that _start_exploration adds since
+ # 2.56.0: the flat fixture has no landmarks. content.prepare_world_entities() is called by begin() itself.
+ var fixture_script:=GDScript.new()
+ fixture_script.source_code='extends "res://../tools/b83_party_loading_fixture.gd"\nfunc _start_exploration(_responsive:=false):_exploration_ready=true\n'
+ fixture_script.reload()
  var retained: Node=fixture_script.new();retained.name="Main";root.add_child(retained);current_scene=retained
  var spy:=WorldEntitySpy.new();retained.content=spy;retained.add_child(spy)
+ retained.process_mode=Node.PROCESS_MODE_DISABLED # its explore/sit helpers poll a full World; only begin() is under test
  await process_frame;await process_frame
  await retained.begin(false)
  check(spy.calls==1 and spy._world_entities_ready,"real Story begin explicitly completes deferred world entities")

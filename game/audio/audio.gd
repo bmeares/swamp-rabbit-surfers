@@ -32,21 +32,25 @@ const GROUND_RIDER_LOOPS := ["freehub_click_loop", "chain_pedal_loop", "tire_asp
 const LOOPS := ["freehub_click_loop", "chain_pedal_loop", "tire_asphalt", "tire_brick", "tire_grass", "tire_gravel", "tire_boards",
 	"jetpack_thrust_loop", "prop_engine_loop", "bus_roll_loop", "fountain_jets", "splash_pad",
 	"playground_kids_distant", "market_crowd_distant", "people_murmur"]
-const EVENTS := ["party_race_draft","party_race_carve","party_race_landing","party_spring","party_blaster_pew","party_race_boost","party_race_launch","party_race_hit","party_race_guard","party_race_pickup","party_race_lap","party_soccer_kick","party_soccer_bounce_soft","party_soccer_bounce_hard","party_soccer_goal","party_swing","party_bat_hit","party_bag_launch","party_bag_land","party_trail_warning","party_trail_penalty","party_countdown", "party_countdown_urgent", "party_finish", "party_shot_foam", "party_shot_paint", "party_shot_pickleball", "party_fall", "party_seek", "party_crown", "party_wave", "party_tick", "party_go", "party_ring", "party_pickup", "party_tag", "party_round", "party_cup", "party_pop", "party_bump", "freehub_click", "bus_door", "church_bell", "church_bell_noon", "ui_click", "ui_confirm", "ui_back", "coin_pickup",
+const EVENTS := ["party_comic_bonk","party_comic_pow","party_comic_bop","party_explosion","party_turret_fire","party_turret_overheat","party_knockdown","party_zap","party_powerup","party_drift","party_drift_boost","party_final_lap","party_fort_down","party_overtime","party_duck_squeak","party_duck_quack","party_duck_splash","party_falls_roar","party_duck_fanfare","party_race_draft","party_race_carve","party_race_landing","party_spring","party_blaster_pew","party_race_boost","party_race_launch","party_race_hit","party_race_guard","party_race_pickup","party_race_lap","party_soccer_kick","party_soccer_bounce_soft","party_soccer_bounce_hard","party_soccer_goal","party_swing","party_bat_hit","party_bag_launch","party_bag_land","party_trail_warning","party_trail_penalty","party_countdown", "party_countdown_urgent", "party_finish", "party_shot_foam", "party_shot_paint", "party_shot_pickleball", "party_fall", "party_seek", "party_crown", "party_wave", "party_tick", "party_go", "party_ring", "party_pickup", "party_tag", "party_round", "party_cup", "party_pop", "party_bump", "freehub_click", "bus_door", "church_bell", "church_bell_noon", "ui_click", "ui_confirm", "ui_back", "coin_pickup",
 	"quest_complete", "park_discovered", "photo_shutter", "hammock_creak", "plane_touchdown", "bicycle_bell", "fireworks_burst",
 	"thunder_distant", "trolley_bell", "demo_wrecking_ball", "demo_debris_crash", "demo_bulldozer_push", "demo_dump_truck_dump"]
 # b37 DISTRICT demolition loops (Audio.sfx_loop; not beds: no entry in all_streams) and the parade crowd bed
 const SFX_LOOPS := ["demo_bulldozer_loop", "demo_dump_truck_loop", "parade_crowd_cheer"]
 const BIRD_SPECIES := ["cardinal", "blue_jay", "mockingbird", "wren", "robin", "chickadee", "titmouse", "dove"]
-const VARIANTS := {"party_round": 3, "party_cup": 3, "fireworks_burst": 3, "thunder_distant": 3, "trolley_bell": 2, "demo_wrecking_ball": 3, "demo_debris_crash": 3, "demo_bulldozer_push": 2, "laugh": 6, "chatter": 6, "dog_bark": 4}  # play_event picks <name>_1..N at random (and bird_<species>: 3)
+const VARIANTS := {"party_comic_bonk": 3, "party_comic_pow": 3, "party_comic_bop": 3, "party_explosion": 2, "party_turret_fire": 4, "party_drift": 3, "party_duck_squeak": 3, "party_duck_splash": 2, "party_round": 3, "party_cup": 3, "fireworks_burst": 3, "thunder_distant": 3, "trolley_bell": 2, "demo_wrecking_ball": 3, "demo_debris_crash": 3, "demo_bulldozer_push": 2, "laugh": 6, "chatter": 6, "dog_bark": 4}  # play_event picks <name>_1..N at random (and bird_<species>: 3)
 const MUTED := ["horn"]  # traffic.gd honks at a blocking player: retired with the other traffic sounds (Bennett 2026-09-25)
-const COOLDOWN := {"church_bell_noon": 50.0, "church_bell": 4.0, "bicycle_bell@": 10.0, "bicycle_bell": 0.4, "trolley_bell": 4.0, "bus_door": 3.0, "thunder_distant": 6.0}
+const COOLDOWN := {"church_bell_noon": 50.0, "church_bell": 4.0, "bicycle_bell@": 10.0, "bicycle_bell": 0.4, "trolley_bell": 4.0, "bus_door": 3.0, "thunder_distant": 6.0,
+	# b93 Party: rapid cues rattle instead of stacking; round-state stings never double up
+	"party_turret_fire": 0.07, "party_comic_bonk": 0.05, "party_comic_pow": 0.05, "party_comic_bop": 0.05, "party_drift": 0.12,
+	"party_turret_overheat": 0.6, "party_final_lap": 2.0, "party_fort_down": 2.0, "party_overtime": 2.0,
+	"party_duck_squeak": 0.06, "party_duck_quack": 0.15, "party_duck_splash": 0.05, "party_falls_roar": 1.0, "party_duck_fanfare": 2.0}
 const FAR := ["church", "fireworks", "thunder"]   # positional events heard across town
 const POOL_2D := 4
 const POOL_3D := 6
 # A full couch should still hear hits and goals over a volley. This limit spans
 # both spatial remote shots and the local, centered shot feedback.
-const EVENT_VOICE_LIMITS := {"party_blaster_pew":2,"party_spring":2}
+const EVENT_VOICE_LIMITS := {"party_blaster_pew":2,"party_spring":2,"party_comic_bonk":3,"party_comic_pow":3,"party_comic_bop":3,"party_explosion":2,"party_turret_fire":3,"party_turret_overheat":1,"party_knockdown":2,"party_zap":3,"party_powerup":2,"party_drift":2,"party_drift_boost":2,"party_final_lap":1,"party_fort_down":1,"party_overtime":1,"party_duck_squeak":3,"party_duck_quack":2,"party_duck_splash":3,"party_falls_roar":1,"party_duck_fanfare":1}
 const MAX_VOICES := 18                            # every playing player Audio owns (beds, loops, points, pools): check_audio.gd
 const BIRD_CAP := 2                               # bird calls per 10 s, anywhere
 const PEOPLE := ["laugh", "chatter", "dog_bark"]  # people one-shots (tools/audio/fetch_field.sh -> import_field.py --oneshots)
@@ -243,7 +247,10 @@ func all_streams() -> Array:
 
 static func event_priority(event: String) -> int:
 	if event.begins_with("party_cup") or event in ["party_finish","party_soccer_goal","quest_complete"]:return 100
-	if event in ["party_race_hit","party_bag_launch","party_go"]:return 80
+	if event in ["party_final_lap","party_fort_down","party_overtime","party_duck_fanfare","party_falls_roar"]:return 100
+	if event in ["party_race_hit","party_go","party_explosion","party_knockdown"]:return 80
+	if event in ["party_comic_bonk","party_comic_pow","party_comic_bop","party_zap"]:return 70
+	if event in ["party_powerup","party_drift_boost","party_turret_overheat"]:return 50
 	if event in ["party_race_guard","party_race_lap","party_tag"]:return 70
 	if event.begins_with("ui_"):return 60
 	if event in ["party_race_landing","party_fall"]:return 50

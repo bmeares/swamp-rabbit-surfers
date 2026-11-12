@@ -38,10 +38,12 @@ func run():
  rider.party_locked=false
  rider.mode="walk"
  rider.dive(Vector2(0,-30))
- ok(is_equal_approx(rider._dive_t,1.05) and rider._dive_push.length()<=13.01 and rider.velocity.y>=4.19,"dive starts a bounded forward hop")
+ # 2.56.0 (348e3bd) lengthened the dive from 1.05 s to player.DIVE_DURATION (1.65 s) with a landing slide; the
+ # travel bound scales with that (measured 15.0 m from a 13 m/s push), still far below an unbounded slide.
+ ok(is_equal_approx(rider._dive_t,rider.DIVE_DURATION) and rider._dive_push.length()<=13.01 and rider.velocity.y>=4.19,"dive starts a bounded forward hop")
  var before: Vector3=rider.position
- for step in 80: rider._drive(1.0/60.0)
- ok(rider.position.z<before.z-2.0 and rider.position.z>before.z-15.0 and is_zero_approx(rider._dive_t),"dive carries the rider forward and expires without runaway momentum")
+ for step in ceili((rider.DIVE_DURATION+.1)*60): rider._drive(1.0/60.0)
+ ok(rider.position.z<before.z-2.0 and rider.position.z>before.z-16.5 and is_zero_approx(rider._dive_t),"dive carries the rider forward and expires without runaway momentum")
  rider.knock(Vector2.RIGHT*5)
  ok(audio.cues==["party_bump"],"collision emits one bonk cue without the old fall chime")
  var pose: Node=rider.get_node("PartyBonkPose")
@@ -53,7 +55,10 @@ func run():
  pose._process(.45)
  rider._follow_cam(.016)
  ok(not rider.visual.visible and pose.copy.visible,"camera cannot reveal a second rider during ragdoll")
- ok(absf(pose.rotation.z)>1.0 and pose.position.y<.1,"soft tumble stays bounded around the feet")
+ # 2.56.0: the bonk is the physical ragdoll (party/physical_ragdoll.gd), not a rotated kinematic copy. This fixture
+ # never runs the rider's physics tick (which drives the rig), so body placement is not meaningful here; the bounded
+ # tumble under real ticks is asserted by check_b88_ragdoll ("... retains one bounded physical rig ...").
+ ok(pose.state=="bonk" and pose==preload("res://party/physical_ragdoll.gd").find_pose(rider) and pose.bodies.size()==11,"knock reuses the one eleven-body physical rig in its bonk state")
  pose._process(rider.KNOCK_DUR-.451)
  var recovered:=true
  for index in pose.skeletons.size():
@@ -67,9 +72,9 @@ func run():
  rider.dive(Vector2(0,-10))
  rider._physics_process_body(.275)
  ok(rider.velocity==remote_velocity and rider._dive_t>0.0 and rider.get_node_or_null("PartyDivePose")!=null and not rider.visual.visible,"remote dive shows the gesture without changing peer-owned movement")
- rider._physics_process_body(.8)
+ rider._physics_process_body(rider.DIVE_DURATION-.275+.1) # past the 2.56.0 dive length
  var remote_pose: Node=rider.get_node_or_null("PartyDivePose")
- if remote_pose: remote_pose._process(1.1)
+ if remote_pose: remote_pose._process(rider.DIVE_DURATION)
  ok(is_zero_approx(rider._dive_t),"remote dive gesture expires")
  rider.set_multiplayer_authority(1)
  rider.knock_t=0.0

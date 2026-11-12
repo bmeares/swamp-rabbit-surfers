@@ -16,7 +16,7 @@ BACKUP=ROOT/'build/b78-audio-source'
 AUDIT=ROOT/'docs/audio-b78-profile.json'
 SOURCES={
  'game/assets/v3/audio/missions/gymnopedie.ogg':ROOT/'assets-src/audio/Gymnopede_Loop.mp3',
- 'game/assets/v3/audio/missions/liebestraume.ogg':ROOT/'assets-src/audio/Liebestraume.wav',
+ 'game/assets/v3/audio/missions/liebestraume.ogg':ROOT/'assets-src/audio/Liebestraume_Looped.wav',
  'game/assets/v3/audio/greenville.ogg':ROOT/'assets-src/audio/greenville.mp3'}
 
 def run(args):

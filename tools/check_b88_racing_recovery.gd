@@ -4,14 +4,14 @@ func check(value: bool,label: String):
  if not value:failures+=1
 func run():
  for node in root.get_children():node.process_mode=Node.PROCESS_MODE_DISABLED
- scene();fire();animate(.6)
+ scene();fire();animate(.9) # the shot needs ~0.35 s windup + 0.33 s travel to reach a rider 10 m ahead
  var row: Dictionary=owner.state.roster["2"];var attacker: Dictionary=owner.state.roster["1"]
  var until: float=row.race.get("recovery_until",0);var hits: int=attacker.race.poppers_hit
  check(row.slow==.85 and until>owner.state.elapsed and until<=owner.state.elapsed+2.0,"first real swept hit grants bounded recovery protection")
  row.slow=0;row.boost=.4;fire();animate(.6)
  check(attacker.race.poppers_hit==hits and row.slow==0 and row.boost==.4,"a second traveling shot cannot chain-stun or remove a recovering rider's boost")
  check(row.race.recovery_until==until,"another shot cannot extend the recovery timer")
- owner.state.racing.shots=[];owner.state.elapsed=until+.05;fire();animate(.6)
+ owner.state.racing.shots=[];owner.state.elapsed=until+.05;fire();animate(.9)
  check(attacker.race.poppers_hit==hits+1 and row.slow==.85 and row.boost==0,"protection expires and an honest later projectile remains effective")
  check(owner.effects.is_empty() and row.race.recoveries==0,"offensive items never knock, teleport or manufacture course recovery")
  var venue: Script=load("res://party/racing_venue.gd")

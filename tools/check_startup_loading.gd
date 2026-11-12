@@ -39,18 +39,10 @@ func run():
 	check(main._startup_focus()==unity,"nonfinite saved coordinates use actual default spawn")
 	main.save={"free_play":false,"position":[1000000,0,1000000]}
 	check(main._startup_focus()==unity,"saved coordinates outside the playable focus use default spawn")
-	main._party_launch={"kind":"race","course":"falls"}
-	check(main._startup_focus()==main.competitive_party().COURSES.falls.points[0],"Party race prepares its selected course instead of loading Unity Park first")
-	main._party_launch={"kind":"bumper","course":"falls"}
-	check(main._startup_focus()==Vector2(51,-87),"bumper prepares Falls Tower directly")
-	main._party_launch={"kind":"shootout","course":"unity"}
-	check(main._startup_focus()==Vector2(-950,-455),"shootout prepares its actual arena")
-	for kind in ["ctf","soccer"]:
-		main._party_launch={"kind":kind,"course":"downtown"}
-		check(main._startup_focus()==Vector2(-950,-455),kind+" prepares the team playground")
-	for kind in ["jetpack_race","jetpack_battle"]:
-		main._party_launch={"kind":kind,"course":"falls"}
-		check(main._startup_focus()==Vector2(-40,50),kind+" prepares the chosen flight course")
+	# b93: the reachable kinds only (the ring race, bumper, CTF and jetpack cases went with those kinds).
+	for item in [["soccer","unity",load("res://party/team_games.gd").CENTER],["shootout","unity",load("res://party/ground_shootout.gd").CENTER],["baseball","unity",Vector2(-680,380)],["manhunt","downtown",Vector2(170,-390)],["greenville_race","falls",load("res://party/racing_routes.gd").start_xz("falls")],["platform_climb","downtown",load("res://party/bounce_arena.gd").start_xz(int(main.competitive_party()._round)+1,"downtown")]]:
+		main._party_launch={"kind":item[0],"course":item[1]}
+		check(item[2]!=Vector2.ZERO and main._startup_focus()==item[2],str(item[0])+" prepares its own venue instead of loading Unity Park first")
 	main._party_launch.clear()
 	check(main.create_slot(3,"story",2),"scratch new Story slot creates successfully")
 	var slot = JSON.parse_string(FileAccess.get_file_as_string("user://slot_3.json"))

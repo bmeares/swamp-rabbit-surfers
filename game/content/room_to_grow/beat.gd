@@ -1,0 +1,93 @@
+extends RefCounted
+# Shared plumbing for one Room to Grow beat: its runtime props, its saved progress
+# (inside the active quest, so a reload resumes it), people built one per tick so
+# staging never hitches, and small helpers. Subclasses implement begin(), tick(),
+# marks(), instruction(), progress(), use(), prompt() and end().
+const RULES = preload("res://content/room_to_grow/rules.gd")
+const PROPS = preload("res://content/room_to_grow/props.gd")
+var mission: Node3D
+var step: Dictionary
+var root: Node3D
+var saved: Dictionary
+var _pending: Array = []   # [{row, at: Vector3, yaw, done: Callable}]
+
+func setup(owner: Node3D, sp: Dictionary):
+	mission = owner; step = sp
+	root = Node3D.new(); root.name = "Beat_" + str(sp.get("task", "")); mission.add_child(root)
+	saved = mission.progress_state()
+	if not saved.has("seconds"): saved.seconds = 0.0
+	begin()
+
+func begin(): pass
+func tick(_dt: float): pass
+func marks() -> Array: return []
+func instruction() -> String: return str(step.get("label", ""))
+func progress() -> Dictionary: return {"visible": false}
+func use(_p: Node3D) -> bool: return false
+func prompt() -> String: return ""
+func on_blocked(_blocked: bool): pass
+func end(): pass
+
+func teardown():
+	end()
+	if is_instance_valid(root): root.queue_free()
+	root = null
+
+func pump_people():
+	if _pending.is_empty(): return
+	var entry: Dictionary = _pending.pop_front()
+	var node := Node3D.new(); node.name = str(entry.row.id)
+	var body: Node3D = mission.content.npc_body(entry.row)
+	node.add_child(body)
+	var lod = body.get_meta("lod1", null)
+	if lod is Node3D: node.add_child(lod); body.remove_meta("lod1")
+	root.add_child(node)
+	node.global_position = entry.at
+	node.rotation.y = float(entry.yaw)
+	mission.clip(node, str(entry.get("clip", "idle")))
+	if entry.has("done"): entry.done.call(node)
+
+# A person appears at `at` facing `yaw`; `done` gets the node once built.
+func person(row: Dictionary, at: Vector3, yaw: float, done := Callable(), clip := "idle"):
+	var entry := {"row": row, "at": at, "yaw": yaw, "clip": clip}
+	if done.is_valid(): entry.done = done
+	_pending.append(entry)
+
+func rider() -> Node3D:
+	return mission.rider()
+
+func rider_xz() -> Vector2:
+	var at: Vector3 = rider().global_position
+	return Vector2(at.x, at.z)
+
+func ground(xz: Vector2) -> Vector3:
+	return mission.ground(xz)
+
+func add(node: Node3D, xz: Vector2, yaw := 0.0) -> Node3D:
+	root.add_child(node)
+	node.global_position = ground(xz)
+	node.rotation.y = yaw
+	return node
+
+func mark(xz: Vector2, label: String, near_action: String) -> Dictionary:
+	return {"position": ground(xz), "label": label, "near_action": near_action}
+
+func flat_speed() -> float:
+	var v: Vector3 = rider().velocity
+	return Vector2(v.x, v.z).length()
+
+func heading() -> Vector2:
+	var v: Vector3 = rider().velocity
+	if Vector2(v.x, v.z).length() > .8: return Vector2(v.x, v.z).normalized()
+	var f: Vector3 = -rider().global_basis.z
+	return Vector2(f.x, f.z).normalized() if Vector2(f.x, f.z).length() > .01 else Vector2(0, -1)
+
+func facing_yaw(from: Vector2, to: Vector2) -> float:
+	var d := to - from
+	return atan2(-d.x, -d.y)
+
+func say(text: String, seconds := 4.0, speaker := "Tina"):
+	mission.hud.say(speaker, text, seconds)
+
+func save_now():
+	mission.content.commit("")

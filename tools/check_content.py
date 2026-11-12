@@ -17,9 +17,12 @@ BAD = []
 bad = BAD.append
 NOTES = []
 
-npcs = J("data/npc/npcs.json"); dlg = J("data/npc/dialogue.json")
-quests = J("data/activities/quests.json")["quests"]; rest = J("data/activities/restaurants.json")["restaurants"]
-hams = J("data/activities/hammock_spots.json")["hammock_spots"]; tips = J("data/activities/tips.json")["tips"]
+# b93: validate what ships (game/data/content, read by the game). The data/ copies are stale mirrors since 2.57; they are
+# compared at the end as non-failing NOTEs, and the old data/ generators refuse --write until they match (srs_write_gate).
+SHIP = lambda name: J(f"game/data/content/{name}.json")
+npcs = SHIP("npcs"); dlg = SHIP("dialogue")
+quests = SHIP("quests")["quests"]; rest = J("data/activities/restaurants.json")["restaurants"]  # all OSM rows (coverage below)
+hams = SHIP("hammock_spots")["hammock_spots"]; tips = SHIP("tips")["tips"]
 lm = {l["id"] for l in J("game/data/landmarks.json")}
 
 def ids(rows, what):
@@ -94,7 +97,7 @@ for q in quests:
         if ty == "talk_to" and s["npc"] not in N: bad(f"{w}: npc {s['npc']} unknown")
         if ty == "eat_at" and s["business"] not in RS: bad(f"{w}: business {s['business']} unknown")
         if ty == "land_at" and s["place"] != "kgmu_downtown_airport": bad(f"{w}: land_at must be KGMU")
-        if ty not in {"go_to", "talk_to", "photo", "ride_mode_distance", "deliver", "eat_at", "hang_hammock", "fly_through", "land_at", "service", "concert", "parade", "valet", "purchase_powerup", "community_ride"}:
+        if ty not in {"go_to", "talk_to", "photo", "ride_mode_distance", "deliver", "eat_at", "hang_hammock", "fly_through", "land_at", "service", "concert", "parade", "valet", "purchase_powerup", "community_ride", "trail_network", "room_to_grow", "greenville_welcome", "district_finale"}:
             bad(f"{w}: step type {ty}")
 arc = [q["unlock"] for q in quests if not q.get("story") and q["unlock"] in ("bike", "ebike", "jetpack", "plane")]
 if arc != ["bike", "ebike", "jetpack", "plane"]: bad(f"main arc unlocks out of order: {arc}")
@@ -115,7 +118,7 @@ for h in hams:
 ARCH = {"craftsman", "shotgun", "ranch", "victorian", "foursquare", "tudor_cottage", "colonial", "cape_cod", "split_level",
         "mill_cottage", "brick_warehouse", "storefront", "townhouse_row", "mixed_use"}
 TREE = {"willow_oak", "red_maple", "southern_magnolia", "loblolly_pine", "crepe_myrtle", "dogwood"}
-hoods = J("data/neighborhoods/profiles.json")
+hoods = SHIP("profiles")
 geo = {f["properties"]["name"].upper() for f in J("data/geo/boundaries.geojson")["features"] if f["properties"]["kind"] == "neighborhood"}
 ICONIC = {"HAMPTON-PINCKNEY", "NORTH MAIN", "OVERBROOK", "AUGUSTA ROAD", "ALTA VISTA", "PETTIGRU", "EARLE STREET", "SANS SOUCI",
           "DUNEAN", "JUDSON", "WOODSIDE", "BRANDON", "POE MILL", "MONAGHAN", "VILLAGE OF WEST GREENVILLE", "DOWNTOWN",
@@ -143,7 +146,7 @@ for k, h in hoods.items():
     for p in h["notable_places"]:  # snake_case means an id and must resolve; anything else is a free-text name
         if re.fullmatch(r"[a-z0-9_]+", p): place(p, w)
 
-pk = J("data/activities/parks.json"); pnames = [f["properties"].get("name") for f in J("data/geo/parks.geojson")["features"]]
+pk = SHIP("parks"); pnames = [f["properties"].get("name") for f in J("data/geo/parks.geojson")["features"]]
 missing = sorted({n for n in pnames if n} - pk["parks"].keys())
 if len(pk["templates"]) < 12 or any("{name}" not in t for t in pk["templates"]): bad("parks: need 12 templates with {name}")
 for n in missing: bad(f"park {n}: no entry (run tools/content/build_parks.py)")
@@ -154,7 +157,7 @@ for b in [e["blurb"] for e in pk["parks"].values() if e["blurb"]] + [t.replace("
     if len(b.split()) > 30: bad(f"parks: blurb over 30 words: {b[:50]}")
 
 # lore cards, events, pedicab/trolley lines
-lore = J("data/activities/lore.json"); LK = {"landmark": lm, "neighborhood": set(hoods), "park": set(pk["parks"])}
+lore = SHIP("lore"); LK = {"landmark": lm, "neighborhood": set(hoods), "park": set(pk["parks"])}
 ids(lore["cards"], "lore")
 if not 60 <= len(lore["cards"]) <= 100: bad(f"lore: {len(lore['cards'])} cards (want 60..100)")
 for c in lore["cards"]:
@@ -163,7 +166,7 @@ for c in lore["cards"]:
     if len(c["detail"].split()) > 60: bad(f"{w}: detail over 60 words")
     if c["source_note"] not in lore["source_notes"]: bad(f"{w}: source_note {c['source_note']}")
     if not c["title"] or not c["one_liner"]: bad(f"{w}: title/one_liner")
-ev = J("data/events/events_content.json")["events"]; ids(ev, "event")
+ev = SHIP("events_content")["events"]; ids(ev, "event")
 _sea = {x["id"]: x for x in J("game/events/seasonal.json")["events"]}
 for e_id in ("saturday_market", "artisphere", "fall_for_greenville", "christmas_parade"):
     if len(_sea.get(e_id, {}).get("activities", [])) != 1: bad(f"event {e_id}: want exactly one seasonal.json activity")
@@ -182,7 +185,7 @@ for e in ev:
         for k in ("place", "from", "to"):
             if k in a: place(a[k], w)
         if "business" in a and a["business"] not in RS: bad(f"{w}: business {a['business']} unknown")
-rides = J("data/npc/rides.json")
+rides = SHIP("rides")
 if len(rides["pedicab"]["drivers"]) != 6: bad("rides: want 6 pedicab drivers")
 for d in rides["pedicab"]["drivers"]:
     if d["npc"] not in N or len(d["pickup"]) != 3 or len(d["dropoff"]) != 3: bad(f"rides: driver {d['npc']}")
@@ -224,15 +227,16 @@ for s in spots["spots"]:
 counts = dict(npcs=len(N), dialogue=len(dlg), quests=len(Q), restaurants=len(RS), hammocks=len(H), tips=len(T), neighborhoods=len(hoods), parks=len(pk["parks"]), lore=len(lore["cards"]), events=len(ev), spots=len(SI))
 for k, want in dict(npcs=57, quests=46, hammocks=12, tips=40).items():  # b88: cooperative Community Ride opening adventure.
     if counts[k] != want: bad(f"{k}: {counts[k]} (want {want})")
-# data/ sources vs the shipped game/data/content copies (osm_to_world.py CONTENT list plus the b35/b36 extras).
-# Byte-identical pairs are kept that way by patch_b35_story.py; the rest are minified in game/ and compared parsed.
+# The data/ mirrors vs the shipped game/data/content files (osm_to_world.py CONTENT list plus the b35/b36 extras). b93:
+# the shipped files are the source of truth and the mirrors have been stale since 2.57, so a difference is a NOTE, not a
+# problem; tools/srs_write_gate.py stops the data/ generators from writing while any of these differ.
 # restaurants.json is the exception: the game copy is the v3 focus-area subset (65ca384), every entry identical.
 SAME_BYTES = ["npc/npcs", "npc/dialogue", "npc/friends", "activities/quests", "activities/cutscenes", "activities/lore", "activities/photo_requests", "activities/home_mail"]
 SAME_JSON = ["activities/hammock_spots", "activities/tips", "activities/parks", "neighborhoods/profiles", "events/events", "events/events_content", "npc/rides"]
 for p in SAME_BYTES + SAME_JSON:
     a, b = ROOT / "data" / (p + ".json"), ROOT / "game/data/content" / (p.split("/")[1] + ".json")
-    if p in SAME_BYTES and a.read_bytes() != b.read_bytes(): bad(f"sync: data/{p}.json is not byte-identical to {b.relative_to(ROOT)}")
-    elif p in SAME_JSON and J(a.relative_to(ROOT)) != J(b.relative_to(ROOT)): bad(f"sync: data/{p}.json differs from {b.relative_to(ROOT)}")
+    if p in SAME_BYTES and a.read_bytes() != b.read_bytes(): NOTES.append(f"stale mirror (not shipped): data/{p}.json is not byte-identical to {b.relative_to(ROOT)}")
+    elif p in SAME_JSON and J(a.relative_to(ROOT)) != J(b.relative_to(ROOT)): NOTES.append(f"stale mirror (not shipped): data/{p}.json differs from {b.relative_to(ROOT)}")
 # b40 STORYTEXT: the story builds to the real Fall for Greenville; the old fictional "Community Opening" stays gone.
 for f in sorted((ROOT / "game/data/content").glob("*.json")) + [ROOT / "game/content/content.gd"]:
     if "community opening" in f.read_text().lower().replace("-", " "): bad(f"story: {f.relative_to(ROOT)} still says 'Community Opening' (it is Fall for Greenville)")

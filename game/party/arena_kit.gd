@@ -1,22 +1,5 @@
 extends RefCounted
 # Authored native details stay crisp in both desktop and mobile exports.
-static func block(party: Node,body: Node3D,size: Vector3,color: Color):
- var rubber:=Color("243b43")
- # Recessed panels, padded corners and brass fixings make the obstacles read
- # as portable playground equipment instead of anonymous solid cubes.
- for sign in [-1,1]:
-  var face:=BoxMesh.new(); face.size=Vector3(maxf(.2,size.x-.3),maxf(.15,size.y-.25),.035)
-  var panel: MeshInstance3D=party._mesh(face,Vector3(0,0,sign*(size.z*.5+.022)),color.lightened(.16),body)
-  panel.material_override=preload("res://party/arena_art.gd").mat("foam",color.lightened(.16))
-  for side in [-1,1]:
-   var guard:=BoxMesh.new(); guard.size=Vector3(.15,size.y+.04,.15)
-   var padded: MeshInstance3D=party._mesh(guard,Vector3(side*(size.x*.5-.05),0,sign*(size.z*.5-.05)),rubber,body)
-   padded.material_override=preload("res://party/arena_art.gd").mat("rubber",rubber)
-   var bolt:=SphereMesh.new(); bolt.radius=.045; bolt.height=.09; bolt.radial_segments=8; bolt.rings=4
-   party._mesh(bolt,Vector3(side*(size.x*.5-.23),size.y*.25,sign*(size.z*.5+.055)),Color("f0dba6"),body)
- var stripe:=BoxMesh.new(); stripe.size=Vector3(size.x*.62,.028,.14)
- for offset in [-.24,.24]: party._mesh(stripe,Vector3(0,size.y*.5+.025,offset*size.z),Color("fff1cb"),body)
-
 static func instances(party: Node,mesh: Mesh,transforms: Array[Transform3D],color: Color,style:="metal"):
  var multi:=MultiMesh.new(); multi.transform_format=MultiMesh.TRANSFORM_3D; multi.mesh=mesh; multi.instance_count=transforms.size()
  for i in transforms.size(): multi.set_instance_transform(i,transforms[i])

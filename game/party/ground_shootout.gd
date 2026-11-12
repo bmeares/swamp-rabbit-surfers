@@ -1,166 +1,321 @@
 extends RefCounted
-# A ground-level team sport: one clear tool, readable cover, fair recovery.
-# Authority owns darts and tags; each local camera owns its indicated aim.
+# Unity Park Foam Tag: two-storey laser tag. A dart hit physically knocks the
+# rival down; getting up grants short protection. The host owns darts, tags,
+# streaks and the power-up pad; every peer builds the arena (foam_arena.gd)
+# and presents host events (foam_fx.gd). CPU riders live in foam_bots.gd.
+const ARENA=preload("res://party/foam_arena.gd")
+const BOTS=preload("res://party/foam_bots.gd")
+const FX=preload("res://party/foam_fx.gd")
+const PHYSICS=preload("res://party/physical_ragdoll.gd")
 const CENTER:=Vector2(-950,-455)
-const HALF:=Vector2(32,23)
+const HALF:=ARENA.HALF
+const ROUND_NAME:="Unity Park Foam Tag"
+# Darts
 const SHOT_SPEED:=24.0
+const SHOT_LIFE:=1.95
+const COOLDOWN:=.50
+const MUZZLE:=1.0 # dart origin above the rider's feet
+const HIT_RADIUS:=.62 # around the capsule axis (capsule radius .35 + a forgiving dart)
+const AXIS_LOW:=.35
+const AXIS_HIGH:=1.5
+# Knockdown and recovery
+const KNOCKDOWN:=1.3 # seconds on the ground in the physical ragdoll
+const PROTECTION:=1.5 # seconds of visible protection after getting up; firing ends it
+const KNOCK_PUSH:=7.5 # m/s along the shot: enough to slide through a parapet gap
 const RETURN_PROTECTION:=2.4
-const RETURN_LANES:=[-12.0,0.0,12.0]
-const COLORS:=[Color("70baf0"),Color("e8c547")]
-const COVER:=[
- {"at":Vector2(-23,0),"size":Vector3(2.4,2.4,8)},
- {"at":Vector2(23,0),"size":Vector3(2.4,2.4,8)},
- {"at":Vector2(-23,-12),"size":Vector3(2.4,2.4,6.4)},
- {"at":Vector2(-23,12),"size":Vector3(2.4,2.4,6.4)},
- {"at":Vector2(23,-12),"size":Vector3(2.4,2.4,6.4)},
- {"at":Vector2(23,12),"size":Vector3(2.4,2.4,6.4)},
- {"at":Vector2(-12,-10),"size":Vector3(2.8,2.3,7)},
- {"at":Vector2(-12,10),"size":Vector3(2.8,2.3,7)},
- {"at":Vector2(12,-10),"size":Vector3(2.8,2.3,7)},
- {"at":Vector2(12,10),"size":Vector3(2.8,2.3,7)},
- {"at":Vector2(0,0),"size":Vector3(4.2,2.6,9)},
- {"at":Vector2(-2,-17),"size":Vector3(8,1.05,2)},
- {"at":Vector2(2,17),"size":Vector3(8,1.05,2)}
-]
+const RETURN_COOLDOWN:=4.0
+const FALL_LIMIT:=4.0 # below the arena floor counts as out of the arena
+const UNDER_DECK_PITCH:=.07 # a flatter own orbit under a deck keeps the rider in frame
+# Scoring
+const STREAK_BONUS_FROM:=2 # the 2nd consecutive tag without being tagged scores +2
+const COMEBACK_GAP:=5 # a team this far behind ...
+const COMEBACK_COOLDOWN:=.8 # ... reloads 20% faster
+# Power-up pad on the central bridge
+const POWER_FIRST:=10.0
+const POWER_RESPAWN:=18.0
+const POWERS:={"triple":8.0,"rapid":6.0}
+const RAPID_COOLDOWN:=.22
+const TRIPLE_SPREAD:=.13 # radians either side
+const PAD_REACH:=1.4
+const EVENT_KEEP:=8
+const HIT_WORDS:=["ZAP!","SPLAT!","POW!"]
+const RETURN_LANES:=ARENA.RETURN_LANES
+const COLORS:=ARENA.COLORS
 var party: Node
-var targets: Array=[] # Same indicated-target query, with no floating targets.
-var _round:=-1
+var targets: Array=[] # Same indicated-target query as Bounce Bump, with no floating targets.
+var arena: RefCounted
+var bots: RefCounted
 var floor_y:=0.0
-var _paths: Dictionary={}
-var _navigation:=AStar2D.new()
-var _cover_bounds: Array[AABB]=[]
+var _round:=-1
+var _exclude: Array[RID]=[]
+var _ray:=PhysicsRayQueryParameters3D.new() # one reused query for darts and sight lines
+
 func _init(owner: Node):
  party=owner
- for block: Dictionary in COVER:
-  var half:=Vector2(block.size.x,block.size.z)*.5+Vector2.ONE*.9
-  _cover_bounds.append(AABB(Vector3(block.at.x-half.x,-1,block.at.y-half.y),Vector3(half.x*2,2,half.y*2)))
+ _ray.collision_mask=ARENA.SHOT_MASK
+ arena=ARENA.new(CENTER,0.0)
+ bots=BOTS.new(self)
 func center() -> Vector2:return CENTER
-func floor_at(at: Vector2) -> Vector3:return party._ground(at)-Vector3.UP*1.12
+# ---- hub lifecycle hooks (party/game_kinds.gd documents the module contract) ----
+static func launch_xz(_kind: String,_course: String,_round: int) -> Vector2:return CENTER
+func spawn_yaw(id: String,_rider: Node) -> float:return -PI/2 if party.team_of(id)==0 else PI/2
+## The local target bracket and the transmitted shot use the same query; the host still simulates the dart.
+func action_aim(rider: Node,_action: String) -> Vector3:
+ var aim: Vector3=local_aim_solution(rider).aim
+ return aim.normalized() if aim.is_finite() and aim.length_squared()>.0001 else Vector3.FORWARD
+## A foam tag is a full ragdoll knockdown on every peer; its duration lives here.
+func apply_effect(rider: Node,kind: String,_at: Vector3,push: Vector2,_extra: String) -> bool:
+ if kind!="foam_tag":return false
+ preload("res://party/bonks.gd").apply(rider,push);knockdown_effect(rider)
+ return true
+func release_rider(rider: Node):
+ for helper in ["PartyToy","PartyAim"]:
+  var node: Node=rider.get_node_or_null(helper)
+  if node:rider.remove_child(node);node.queue_free()
+func floor_at(at: Vector2) -> Vector3:return Vector3(at.x,floor_y,at.y)
+func elapsed() -> float:return float(party.state.get("elapsed",0))
+func aim_mask() -> int:return ARENA.SHOT_MASK
+func projectile_speed() -> float:return SHOT_SPEED
+func _teammate(a: String,b: String) -> bool:return party.team_of(a)==party.team_of(b)
+
+# --------------------------------------------------------------- round setup
 func _ensure():
- if _round==int(party.state.round):return
- _round=int(party.state.round);floor_y=floor_at(center()).y;_paths.clear()
- if party._authority():party.state.shootout={"name":"Unity Park Foam Tag"}
-func spawn(id: String,index: int) -> Vector3:
+ if _round==int(party.state.get("round",-1)):return
+ var row: Dictionary=party.state.get("shootout",{})
+ if party._authority() and int(row.get("round",-1))!=int(party.state.round):
+  var levels:=_survey()
+  row={"name":ROUND_NAME,"round":int(party.state.round),"datum":levels.x,"low":levels.y,"event_seq":0,"events":[],"power":{"kind":"triple","ready_at":POWER_FIRST},"tally":{}}
+  party.state.shootout=row
+ if not row.has("datum"):
+  # A guest without the host snapshot yet: build nothing permanent from a guess.
+  floor_y=_survey().x;arena=ARENA.new(CENTER,floor_y);return
+ _round=int(party.state.round);floor_y=float(row.datum)
+ arena=ARENA.new(CENTER,floor_y);bots.reset(arena)
+# The park lawn is not flat. One level datum at its highest sampled point keeps
+# both teams' floor, decks and sight lines identical; the plinth fills below.
+func _survey() -> Vector2:
+ var high:=-INF;var low:=INF
+ for x in range(-int(HALF.x),int(HALF.x)+1,4):
+  for z in range(-int(HALF.y),int(HALF.y)+1,4):
+   var height: float=party._ground(CENTER+Vector2(x,z)).y-1.2
+   if is_finite(height):high=maxf(high,height);low=minf(low,height)
+ if not is_finite(high):high=0.0;low=0.0
+ return Vector2(high+.08,low)
+
+func spawn(id: String,_index: int) -> Vector3:
  _ensure()
  var team: int=party.team_of(id);var slot:=0
  for other: String in party.state.roster:
   if other==id:break
   if party.team_of(other)==team:slot+=1
- return floor_at(center()+Vector2(-27 if team==0 else 27,RETURN_LANES[slot%3]))+Vector3.UP*.03
+ return arena.return_point(team,RETURN_LANES[slot%3])+Vector3.UP*.03
 func return_spot(id: String,riders: Dictionary) -> Vector3:
- # Three separated pockets each have two exits. Prefer a sheltered pocket
- # away from opponents; a camper cannot force every return to the same lane.
+ # Three screened pockets each have two exits. Prefer one no rival can see
+ # (including from the decks), so a camper cannot force every return.
  var team: int=party.team_of(id);var best:=-INF;var assigned:=spawn(id,0);var chosen:=assigned
  for lane: float in RETURN_LANES:
-  var local:=Vector2(-27 if team==0 else 27,lane);var score:=0.0;var nearest:=24.0
+  var at: Vector3=arena.return_point(team,lane);var score:=0.0;var nearest:=24.0
   for other: String in riders:
    if other==id or not is_instance_valid(riders[other]):continue
-   var rival: Node3D=riders[other];var offset:=Vector2(rival.global_position.x,rival.global_position.z)-center()
-   var distance:=local.distance_to(offset)
+   var rival: Node3D=riders[other];var distance:=Vector2(rival.global_position.x-at.x,rival.global_position.z-at.z).length()
    if _teammate(id,other):
     if distance<3.0:score-=24.0
     continue
    nearest=minf(nearest,distance)
-   if _clear_line(local,offset):score-=18.0
+   if sight(rival.global_position+Vector3.UP*MUZZLE,at+Vector3.UP*MUZZLE):score-=18.0
   score+=nearest
-  # The ordinary assigned seat wins a true tie, keeping a dispersed crew.
-  if absf(assigned.z-center().y-lane)<.1:score+=.05
-  if score>best:best=score;chosen=floor_at(center()+local)+Vector3.UP*.03
+  if absf(assigned.z-at.z)<.1:score+=.05 # the ordinary seat wins a true tie
+  if score>best:best=score;chosen=at+Vector3.UP*.03
  return chosen
 func _return(id: String,riders: Dictionary):
  var row: Dictionary=party.state.roster[id]
- row.shield=RETURN_PROTECTION;row.shootout_returns=int(row.get("shootout_returns",0))+1
- row.shootout_notice={"text":"SAFE · CHOOSE AN EXIT","until":float(party.state.elapsed)+1.2}
+ row.shield=RETURN_PROTECTION;row.down_until=0.0;row.shootout_returns=int(row.get("shootout_returns",0))+1
+ row.shootout_notice={"text":"SAFE · CHOOSE AN EXIT","until":elapsed()+1.2}
  party._effect(id,"rescue",return_spot(id,riders),Vector2.ZERO)
+
 func prepare_rider(rider: Node,_row: Dictionary):
  _ensure()
  # Preparation runs every physics tick. Assigning Player.mode rebuilds the
  # visual even when unchanged, invalidating the held-tool and physical poses.
- # Keep the live skeleton and body until an actual mode transition is needed.
  if rider.mode!="walk":rider.mode="walk"
  rider.allowed=["walk"]
+ # Ground jumps (1.9 m) clear low walls and drop off decks; no air hops.
  rider.party_stats={"speed":6.8,"accel":25.0,"turn":250.0,"hops":0};rider.air_hops_max=0
+ if not rider.get_meta("party_waiting",false):rider.collision_mask|=ARENA.DECK_LAYER
+ _under_deck_camera(rider)
  var toy: Node3D=rider.get_node_or_null("PartyToy")
  if not is_instance_valid(toy):
   toy=preload("res://party/toy_visuals.gd").weapon("foam");toy.name="PartyToy";toy.set_meta("weapon","foam");toy.position=Vector3(.38,1.05,-.45);rider.add_child(toy)
-func _cover(at: Vector2,size: Vector3,color: Color):
- var low:=INF;var high:=-INF
- for x in [-.5,0,.5]:
-  for z in [-.5,0,.5]:
-   var height:=floor_at(center()+at+Vector2(size.x*x,size.z*z)).y
-   low=minf(low,height);high=maxf(high,height)
- # A deeper padded base is buried along the whole slope; no floating corners
- # or collider gaps under a long piece of cover.
- size.y+=high-low+.14
- var body:=StaticBody3D.new();body.position=Vector3(center().x+at.x,low-.12+size.y*.5,center().y+at.y);party._world.add_child(body)
- var collision:=CollisionShape3D.new();var shape:=BoxShape3D.new();shape.size=size;collision.shape=shape;body.add_child(collision)
- var art: Script=preload("res://party/arena_art.gd")
- art._batch(body,[art._part(art._box(size))],art.mat("foam",color))
- var trim: Array=[]
- for x in [-1,1]:
-  for z in [-1,1]:trim.append(art._part(art._box(Vector3(.12,size.y+.04,.12)),Vector3(x*(size.x*.5-.025),0,z*(size.z*.5-.025))))
- art._batch(body,trim,art.mat("rubber",Color("284b49")))
- var bands: Array=[]
- for side in [-1,1]:bands.append(art._part(art._box(Vector3(size.x+.03,.09,size.z+.03)),Vector3(0,side*size.y*.31,0)))
- art._batch(body,bands,art.mat("fabric",Color("f5e6bd")))
+
+# The third-person spring arm would collapse into the rider's head under a deck.
+# While a local rider is under one, flatten their orbit; restore it on leaving
+# unless they looked around meanwhile. Presentation only, on the owning device.
+func _under_deck_camera(rider: Node):
+ if not rider.is_multiplayer_authority() or rider.get_meta("party_bot",false) or rider.get("cam_pitch")==null or rider.get("_first_person_was")==true:return
+ var at: Vector3=rider.global_position
+ var under: bool=at.y<floor_y+1.0 and arena.on_walk(arena.local2(at),-.6)
+ if under:
+  if not rider.has_meta("foam_saved_pitch"):rider.set_meta("foam_saved_pitch",rider.cam_pitch)
+  rider.cam_pitch=minf(rider.cam_pitch,UNDER_DECK_PITCH)
+ elif rider.has_meta("foam_saved_pitch"):
+  if is_equal_approx(rider.cam_pitch,UNDER_DECK_PITCH):rider.cam_pitch=float(rider.get_meta("foam_saved_pitch"))
+  rider.remove_meta("foam_saved_pitch")
+
+# Hub teardown (competition._clear_stage): give back any flattened camera.
+func teardown():
+ for entry: Dictionary in party.participants.values():
+  var rider: Node=entry.ref.get_ref()
+  if is_instance_valid(rider) and rider.has_meta("foam_saved_pitch"):
+   rider.cam_pitch=float(rider.get_meta("foam_saved_pitch"));rider.remove_meta("foam_saved_pitch")
+
 func build_world():
  _ensure()
  var world: Node=party.main.get_node_or_null("World")
  if world:
   var lease:=preload("res://party/scenery_lease.gd").new();party._world.add_child(lease);lease.setup(world,Rect2(center()-HALF-Vector2.ONE*2,HALF*2+Vector2.ONE*4),true)
- # Follow the actual lawn, including a matching physical surface. This is
- # never a floating stage; the low boundary and cover sit on the same ground.
- var surface:=SurfaceTool.new();surface.begin(Mesh.PRIMITIVE_TRIANGLES)
- for x in 16:
-  for z in 12:
-   var a:=center()-HALF+Vector2(x*4,z*HALF.y/6);var b:=a+Vector2(4,0);var c:=b+Vector2(0,HALF.y/6);var d:=a+Vector2(0,HALF.y/6)
-   for at: Vector2 in [a,b,c,a,c,d]:surface.set_uv((at-center())*.22);surface.add_vertex(floor_at(at))
- surface.generate_normals();var mesh:=surface.commit()
- var grass:=MeshInstance3D.new();grass.name="FoamTagLawn";grass.mesh=mesh;grass.material_override=preload("res://party/arena_art.gd").mat("grass",Color("688f57"));party._world.add_child(grass)
- var ground_body:=StaticBody3D.new();ground_body.name="FoamTagGround";var ground_shape:=CollisionShape3D.new();ground_shape.shape=mesh.create_trimesh_shape();ground_body.add_child(ground_shape);party._world.add_child(ground_body)
- for i in COVER.size():_cover(COVER[i].at,COVER[i].size,COLORS[0] if COVER[i].at.x< -18 else COLORS[1] if COVER[i].at.x>18 else Color("76a99a") if i%2==0 else Color("c99965"))
- for team in 2:
-  for lane: float in RETURN_LANES:
-   var ring:=TorusMesh.new();ring.inner_radius=1.05;ring.outer_radius=1.17;ring.rings=24;ring.ring_segments=4
-   party._mesh(ring,floor_at(center()+Vector2(-27 if team==0 else 27,lane))+Vector3.UP*.025,COLORS[team],party._world)
- for side in [-1,1]:
-  for x in range(-28,29,8):_cover(Vector2(x,side*HALF.y),Vector3(7.8,1.1,.6),Color("5e8472"))
-  for z in [-18,-9,0,9,18]:_cover(Vector2(side*HALF.x,z),Vector3(.6,1.1,8.8),COLORS[0] if side<0 else COLORS[1])
- _build_navigation()
+ arena.build(party._world,float(party.state.get("shootout",{}).get("low",floor_y)))
+ if party._authority():bots.build_navigation() # CPU riders think on the host only
+ var fx:=FX.new();fx.name="FoamTagFx";party._world.add_child(fx);fx.setup(self)
  var layer:=CanvasLayer.new();layer.name="ShootoutAimLayer";layer.layer=5;party._world.add_child(layer)
  var feedback:=preload("res://party/bounce_feedback.gd").new();feedback.name="ShootoutAimFeedback";feedback.game=self;layer.add_child(feedback)
+
+# --------------------------------------------------------------------- rules
 func _allowed(id: String) -> bool:
  return party._authority() and party.state.get("phase","")=="playing" and not party.state.get("circuit_paused",false) and not party.get_tree().paused and not party.preparing_round() and party.state.roster.has(id) and not party.state.roster[id].get("eliminated",false)
+func down(id: String) -> bool:return float(party.state.roster.get(id,{}).get("down_until",0))>elapsed()
+func protected(id: String) -> bool:return float(party.state.roster.get(id,{}).get("shield",0))>0
+func power_of(id: String) -> String:
+ var row: Dictionary=party.state.roster.get(id,{})
+ return str(row.get("power","")) if float(row.get("power_until",0))>elapsed() else ""
+func cooldown(id: String) -> float:
+ var seconds:=RAPID_COOLDOWN if power_of(id)=="rapid" else COOLDOWN
+ var team: int=party.team_of(id)
+ if team_score(1-team)-team_score(team)>=COMEBACK_GAP:seconds*=COMEBACK_COOLDOWN
+ return seconds
 func action(id: String,which: String) -> bool:
  if not _allowed(id):return true
  var row: Dictionary=party.state.roster[id];var rider: Node3D=party._riders().get(id)
  if not is_instance_valid(rider):return true
+ # Knocked down: no shooting and no Return (the out-of-arena auto-return in tick stays).
+ if down(id):return true
  if which in ["interact","rescue"]:
   if party._clock>=float(row.get("return_ready",0)):
-   row.return_ready=party._clock+4;_return(id,party._riders())
+   row.return_ready=party._clock+RETURN_COOLDOWN;_return(id,party._riders())
   return true
  if which!="use" or party._clock<float(row.ready):return true
  var aim: Vector3=rider.get_meta("party_shot_aim",rider.get_meta("bot_aim",-rider.global_basis.z))
  if not aim.is_finite() or aim.length_squared()<.001:return true
- row.ready=party._clock+.50;row.shield=0.0;row.shot_seq=int(row.get("shot_seq",0))+1
+ row.ready=party._clock+cooldown(id);row.shield=0.0;row.shot_seq=int(row.get("shot_seq",0))+1
  if str(row.get("shootout_notice",{}).get("text","")).begins_with("SAFE"):row.erase("shootout_notice")
- var origin:=rider.global_position+Vector3.UP
- party.projectiles.append({"owner":id,"at":origin,"vel":aim.normalized()*SHOT_SPEED,"life":1.95,"weapon":"foam"});party._shot(origin,aim.normalized(),"foam")
+ var origin:=rider.global_position+Vector3.UP*MUZZLE;aim=aim.normalized()
+ var spread: Array=[0.0,-TRIPLE_SPREAD,TRIPLE_SPREAD] if power_of(id)=="triple" else [0.0]
+ for yaw: float in spread:
+  var direction:=aim.rotated(Vector3.UP,yaw) if yaw!=0.0 else aim
+  party.projectiles.append({"owner":id,"at":origin,"vel":direction*SHOT_SPEED,"life":SHOT_LIFE,"weapon":"foam"});party._shot(origin,direction,"foam")
  return true
-func award_tag(attacker: String,target: String):
- if not _allowed(attacker) or not party.state.roster.has(target) or _teammate(attacker,target):return
- var row: Dictionary=party.state.roster[attacker]
- row.points=int(row.points)+1;row.shootout_notice={"text":"+1 TAG","until":float(party.state.elapsed)+1.0}
- party.state.roster[target].shootout_tagged_until=float(party.state.elapsed)+.8
+
 func tick(dt: float,riders: Dictionary):
  if not party._authority():return
+ _ensure()
  for id: String in party.state.roster:
   var rider: Node3D=riders.get(id)
   if not is_instance_valid(rider):continue
-  var at:=Vector2(rider.global_position.x,rider.global_position.z)
-  if not rider.global_position.is_finite() or rider.global_position.y<floor_y-6 or not Rect2(center()-HALF-Vector2.ONE*5,HALF*2+Vector2.ONE*10).has_point(at):
-   _return(id,riders)
- party._projectile_tick(dt,riders)
+  var at: Vector3=rider.global_position
+  if not at.is_finite() or at.y<floor_y-FALL_LIMIT or not arena.inside(at,3.0):_return(id,riders)
+ _power_tick(riders)
+ bots.observe(dt,riders)
+ projectile_tick(dt,riders)
+
+func _power_tick(riders: Dictionary):
+ var power: Dictionary=party.state.shootout.power
+ if elapsed()<float(power.ready_at):return
+ var pad: Vector3=arena.pad_point()
+ for id: String in party.state.roster:
+  var rider: Node3D=riders.get(id)
+  if not is_instance_valid(rider) or down(id) or party.state.roster[id].get("eliminated",false):continue
+  var offset: Vector3=rider.global_position-pad
+  if Vector2(offset.x,offset.z).length()>PAD_REACH or absf(offset.y)>1.2:continue
+  var kind: String=power.kind;var row: Dictionary=party.state.roster[id]
+  row.power=kind;row.power_until=elapsed()+float(POWERS[kind])
+  row.shootout_notice={"text":kind.to_upper()+"!","until":elapsed()+1.2}
+  power.kind="rapid" if kind=="triple" else "triple";power.ready_at=elapsed()+POWER_RESPAWN
+  _event("power",rider.global_position+Vector3.UP*2.2,party.team_of(id),kind.to_upper()+"!")
+  return
+
+# Darts sweep against the arena (floor, cover, decks and railings) and each
+# rival's capsule axis. A dart stopped by a panel cannot tag the rider behind it.
+func projectile_tick(dt: float,riders: Dictionary):
+ _refresh_exclude(riders)
+ var space: PhysicsDirectSpaceState3D=party.get_world_3d().direct_space_state
+ for index in range(party.projectiles.size()-1,-1,-1):
+  var p: Dictionary=party.projectiles[index]
+  if not party.state.roster.has(p.owner):party.projectiles.remove_at(index);continue
+  var before: Vector3=p.at
+  p.at=before+p.vel*dt;p.life=float(p.life)-dt
+  var blocked:=_cast(space,before,p.at)
+  if not blocked.is_empty():p.at=blocked.position;p.life=0.0
+  var victim:=_dart_contact(p,before,riders,space,not blocked.is_empty())
+  if victim!="":
+   tag(str(p.owner),victim,p.vel);p.life=0.0
+  if float(p.life)<=0:party.projectiles.remove_at(index)
+func _refresh_exclude(riders: Dictionary):
+ _exclude.clear()
+ for rider: Node in riders.values():
+  if rider is CollisionObject3D:_exclude.append(rider.get_rid())
+ _ray.exclude=_exclude
+func _cast(space: PhysicsDirectSpaceState3D,from: Vector3,to: Vector3) -> Dictionary:
+ _ray.from=from;_ray.to=to;return space.intersect_ray(_ray)
+func _dart_contact(p: Dictionary,before: Vector3,riders: Dictionary,space: PhysicsDirectSpaceState3D,stopped: bool) -> String:
+ var contact:="";var first:=INF;var segment: Vector3=p.at-before
+ for id: String in party.state.roster:
+  if id==p.owner or not riders.has(id) or _teammate(id,str(p.owner)) or protected(id) or party.state.roster[id].get("eliminated",false):continue
+  var feet: Vector3=riders[id].global_position
+  var closest:=Geometry3D.get_closest_points_between_segments(before,p.at,feet+Vector3.UP*AXIS_LOW,feet+Vector3.UP*AXIS_HIGH)
+  if closest[0].distance_to(closest[1])>HIT_RADIUS:continue
+  var t:=before.distance_to(closest[0])/maxf(segment.length(),.001)
+  if t>=first:continue
+  if stopped:
+   var back: Vector3=closest[0]-segment.normalized()*.06
+   if not _cast(space,back,closest[1]).is_empty():continue
+  contact=id;first=t
+ return contact
+func tag(attacker: String,target: String,velocity: Vector3):
+ if not _allowed(attacker) or not party.state.roster.has(target) or _teammate(attacker,target) or protected(target):return
+ var source: Dictionary=party.state.roster[attacker];var victim: Dictionary=party.state.roster[target];var now:=elapsed()
+ source.foam_streak=int(source.get("foam_streak",0))+1
+ var bonus: bool=int(source.foam_streak)>=STREAK_BONUS_FROM
+ source.points=int(source.points)+(2 if bonus else 1)
+ source.shootout_notice={"text":"+2 DOUBLE!" if bonus else "+1 TAG","until":now+1.0}
+ victim.foam_streak=0;victim.hits=int(victim.get("hits",0))+1
+ victim.shield=KNOCKDOWN+PROTECTION;victim.down_until=now+KNOCKDOWN;victim.shootout_tagged_until=now+KNOCKDOWN
+ var riders: Dictionary=party._riders();var hit_rider: Node3D=riders.get(target);var shooter: Node3D=riders.get(attacker)
+ var push:=Vector2(velocity.x,velocity.z)
+ if push.length()<.3 and is_instance_valid(hit_rider) and is_instance_valid(shooter):
+  push=Vector2(hit_rider.global_position.x-shooter.global_position.x,hit_rider.global_position.z-shooter.global_position.z)
+ push=push.normalized()*KNOCK_PUSH if push.length()>.01 else Vector2.ZERO
+ party._effect(target,"foam_tag",Vector3.ZERO,push)
+ var at: Vector3=hit_rider.global_position+Vector3.UP*1.3 if is_instance_valid(hit_rider) else arena.pad_point()
+ var shooter_level: int=arena.level_of(shooter.global_position) if is_instance_valid(shooter) else 0
+ var victim_level: int=arena.level_of(hit_rider.global_position) if is_instance_valid(hit_rider) else 0
+ var tally: Dictionary=party.state.shootout.tally;var key:="%s>%s"%["deck" if shooter_level==1 else "ground","deck" if victim_level==1 else "ground"]
+ tally[key]=int(tally.get(key,0))+1
+ _event("hit",at,party.team_of(attacker),HIT_WORDS[posmod(int(party.state.shootout.event_seq),HIT_WORDS.size())])
+ if bonus and is_instance_valid(shooter):_event("double",shooter.global_position+Vector3.UP*2.3,party.team_of(attacker),"DOUBLE!")
+func _event(kind: String,at: Vector3,team: int,word: String):
+ var row: Dictionary=party.state.shootout
+ row.event_seq=int(row.event_seq)+1
+ var events: Array=row.events
+ events.append({"seq":row.event_seq,"kind":kind,"at":at,"team":team,"word":word,"time":elapsed()})
+ while events.size()>EVENT_KEEP:events.remove_at(0)
+
+# The knockdown presentation on every peer (competition.apply_effect hook).
+# bonks.apply has already toppled the rider into the physical ragdoll.
+static func knockdown_effect(rider: Node):
+ var pose: Node=PHYSICS.find_pose(rider)
+ if pose and pose.get("duration")!=null:pose.duration=KNOCKDOWN
+ if rider.is_multiplayer_authority() and float(rider.knock_t)>0:
+  rider.knock_t=minf(float(rider.knock_t),KNOCKDOWN);rider._knock_duration=KNOCKDOWN
+
 func sync_visuals():pass
 func finished() -> bool:return false
 func ahead(a: String,b: String) -> bool:return int(party.state.roster[a].points)>int(party.state.roster[b].points)
@@ -170,28 +325,35 @@ func team_score(team: int) -> float:
   if party.team_of(id)==team:score+=int(party.state.roster[id].points)
  return score
 func status(id: String) -> String:
- var row: Dictionary=party.state.roster[id];var notice: Dictionary=row.get("shootout_notice",{})
- var elapsed:=float(party.state.get("elapsed",0));var cue:="TAGGED" if float(row.get("shootout_tagged_until",0))>elapsed else str(notice.get("text","")) if float(notice.get("until",0))>elapsed else "SAFE" if float(row.get("shield",0))>0 else ""
+ var row: Dictionary=party.state.roster[id];var notice: Dictionary=row.get("shootout_notice",{});var now:=elapsed()
+ var cue:="DOWN" if down(id) else str(notice.get("text","")) if float(notice.get("until",0))>now else ""
+ var power:=power_of(id)
+ if cue=="" and power!="":cue="%s %ds"%[power.to_upper(),ceili(float(row.power_until)-now)]
+ if cue=="" and protected(id):cue="SAFE"
  return "%s · %d tags"%["Blue" if party.team_of(id)==0 else "Gold",int(row.points)]+(" · "+cue if cue!="" else "")
 func camera_points() -> Array:return []
 func camera_target(_id: String) -> Vector3:return Vector3.INF
-func _teammate(a: String,b: String) -> bool:return party.team_of(a)==party.team_of(b)
-func projectile_speed() -> float:return SHOT_SPEED
+
+# ---------------------------------------------------------------------- aim
+func sight(from: Vector3,to: Vector3) -> bool:
+ if not party.is_inside_tree():return false
+ # Rider capsules never block sight. projectile_tick refreshes the reused list.
+ if _exclude.is_empty():_refresh_exclude(party._riders())
+ return _cast(party.get_world_3d().direct_space_state,from,to).is_empty()
 func local_aim_solution(rider: Node3D) -> Dictionary:
  var shared: bool=is_instance_valid(party.get("_arena_camera")) and party._arena_camera.enabled()
  var camera: Camera3D=local_aim_camera(rider)
  var raw: Vector3=-rider.global_basis.z if shared or not is_instance_valid(camera) else -camera.global_basis.z
  if shared:raw.y=0
- var origin:=rider.global_position+Vector3.UP;var point:=origin+raw*46.0
+ var origin:=rider.global_position+Vector3.UP*MUZZLE;var point:=origin+raw*46.0
  if not shared and is_instance_valid(camera):
   var exclusions: Array[RID]=[]
   for actor: Node3D in party._riders().values():
    if actor is CollisionObject3D:exclusions.append(actor.get_rid())
   # The over-shoulder camera and muzzle are not at the same position. Trace
-  # the center crosshair first, then converge the dart onto that world point.
-  # Parallel muzzle rays made downward aim hit the ground too early.
+  # the centre crosshair first (decks and railings included), then converge.
   point=camera.global_position+raw*(46.0+camera.global_position.distance_to(origin))
-  var hit: Dictionary=party.get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(camera.global_position,point,1,exclusions))
+  var hit: Dictionary=party.get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(camera.global_position,point,ARENA.SHOT_MASK,exclusions))
   if not hit.is_empty():point=hit.position
   if origin.distance_squared_to(point)>.001:raw=(point-origin).normalized()
  var solution:=target_query(party._id(rider),rider,origin,raw,shared,camera)
@@ -206,44 +368,17 @@ func local_aim_camera(rider: Node3D) -> Camera3D:
  return rider.get("cam")
 func target_query(id: String,rider: Node3D,origin: Vector3,raw: Vector3,shared:=false,camera: Camera3D=null) -> Dictionary:
  return preload("res://party/bounce_aim.gd").query(self,id,rider,origin,raw,shared,camera)
+# Nearest rival who can actually be tagged; protected riders are never chosen.
 func opponent(id: String,rider: Node3D) -> Node3D:
- var best: Node3D;var nearest:=INF
+ var best: Node3D;var nearest:=INF;var riders: Dictionary=party._riders()
  for other: String in party.state.roster:
-  if other==id or _teammate(id,other) or party.state.roster[other].get("eliminated",false):continue
-  var actor: Node3D=party._riders().get(other)
+  if other==id or _teammate(id,other) or party.state.roster[other].get("eliminated",false) or protected(other):continue
+  var actor: Node3D=riders.get(other)
   if not is_instance_valid(actor):continue
   var distance:=rider.global_position.distance_squared_to(actor.global_position)
   if distance<nearest:nearest=distance;best=actor
  return best
-func _clear_line(a: Vector2,b: Vector2) -> bool:
- var start:=Vector3(a.x,0,a.y);var finish:=Vector3(b.x,0,b.y)
- for bounds: AABB in _cover_bounds:
-  if bounds.has_point(start) or bounds.has_point(finish) or bounds.intersects_segment(start,finish)!=null:return false
- return true
-func _build_navigation():
- _navigation.clear()
- for x in range(-27,28,6):
-  for z in range(-18,19,6):
-   var at:=Vector2(x,z)
-   if _clear_line(at,at):_navigation.add_point(_navigation.get_available_point_id(),at)
- var ids:=_navigation.get_point_ids()
- for i in ids.size():
-  for j in range(i+1,ids.size()):
-   var a:=_navigation.get_point_position(ids[i]);var b:=_navigation.get_point_position(ids[j])
-   if a.distance_to(b)<9 and _clear_line(a,b):_navigation.connect_points(ids[i],ids[j])
-func bot_goal(id: String,rider: Node3D) -> Vector3:
- var target: Node3D=opponent(id,rider)
- if not is_instance_valid(target):return floor_at(center())
- var from:=Vector2(rider.global_position.x,rider.global_position.z)-center();var to:=Vector2(target.global_position.x,target.global_position.z)-center()
- var delta: Vector2=to-from;var side:=Vector2(-delta.y,delta.x).normalized()
- var desired:=to-delta.normalized()*12+side*(5 if posmod(id.hash(),2)==0 else -5)
- desired=desired.clamp(-HALF+Vector2.ONE*4,HALF-Vector2.ONE*4)
- if _clear_line(from,desired):return floor_at(center()+desired)
- if _navigation.get_point_count()==0:_build_navigation()
- var memory: Dictionary=_paths.get(id,{"until":-1.0,"path":PackedVector2Array(),"index":0})
- if float(party._clock)>=float(memory.until):
-  memory.path=_navigation.get_point_path(_navigation.get_closest_point(from),_navigation.get_closest_point(desired));memory.index=0;memory.until=float(party._clock)+.8;_paths[id]=memory
- var path: PackedVector2Array=memory.path
- while int(memory.index)<path.size() and from.distance_to(path[int(memory.index)])<=1.5:memory.index=int(memory.index)+1
- if int(memory.index)<path.size() and _clear_line(from,path[int(memory.index)]):return floor_at(center()+path[int(memory.index)])
- return floor_at(center()+(_navigation.get_point_position(_navigation.get_closest_point(from))))
+
+# ---------------------------------------------------------------------- bots
+func bot_goal(id: String,rider: Node3D) -> Vector3:return bots.goal(id,rider)
+func bot_combat(id: String,rider: Node3D,dt: float,level: Dictionary) -> Dictionary:return bots.combat(id,rider,dt,level)

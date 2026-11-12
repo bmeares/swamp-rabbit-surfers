@@ -25,23 +25,19 @@ func course_case(course: String):
  check(venue.track.setup(owner.state.racing.track),course+" published profile builds its actual road collision")
  game._venue=venue
  await physics_frame;await physics_frame
- check(game.skill_cuts.size()==2,course+" has two named landmark turns with optional inside cuts")
+ # b93 replaced the b89 ground-level inside cuts with rooftop runs (racing_routes.DESIGN "roofs"; skill_cuts() now
+ # names one landmark line per run). Their deck heights, gaps, gate roofs and street-beside progress are asserted by
+ # check_b93_cup_lines; this check keeps the continuous-progress guarantee along each landmark line.
+ var roofs: Array=load("res://party/racing_routes.gd").design(course).get("roofs",[])
+ check(game.skill_cuts.size()==roofs.size() and roofs.size()>=3,course+" names every authored rooftop run as a landmark line")
  for cut: Dictionary in game.skill_cuts:
-  var ordinary:=0.0;var shortcut:=0.0;var ray_hits:=0;var minimum_margin:=INF
-  var old_road: Vector3=game.at_distance(cut.start);var old_cut: Vector3=game.cut_position(cut,0)
+  var old_cut: Vector3=game.cut_position(cut,0)
   var row: Dictionary=owner.state.roster["1"];game._sync_progress(row,float(cut.start));row.race.corner_credit=1.0;row.race.motion_credit=8.0
   owner.actors["1"].position=old_cut;row.last=[old_cut.x,old_cut.y,old_cut.z]
   for index in range(1,111):
-   var distance:=float(cut.span)*index/110.0
-   var road: Vector3=game.at_distance(float(cut.start)+distance);var inside: Vector3=game.cut_position(cut,distance)
-   ordinary+=old_road.distance_to(road);shortcut+=old_cut.distance_to(inside);old_road=road;old_cut=inside
-   var hit: Dictionary=owner.main.get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(inside+Vector3.UP*2,inside-Vector3.UP*2,16384))
-   if not hit.is_empty() and absf(hit.position.y-inside.y)<.02:ray_hits+=1
-   minimum_margin=minf(minimum_margin,6.0-float(venue.track.nearest(Vector2(inside.x,inside.z)).distance))
+   var inside: Vector3=game.cut_position(cut,float(cut.span)*index/110.0)
    step("1",inside,.03)
-  print("RACE89_CUT ",course," ",cut.name," road_m=",ordinary," cut_m=",shortcut," margin_m=",minimum_margin," progress=",row.race.progress)
-  check(shortcut<ordinary-1.0,str(cut.name)+" saves measurable travel through a tighter physical arc")
-  check(ray_hits==110 and minimum_margin>2.5,str(cut.name)+" remains on solid road with generous recovery room")
+  print("RACE89_CUT ",course," ",cut.name," span_m=",cut.span," progress=",row.race.progress)
   check(row.race.tracked and absf(float(row.race.cursor)-float(cut.start)-float(cut.span))<.3 and row.race.recoveries==0,str(cut.name)+" advances legitimate continuous progress without waypoint resets")
 func run():
  for node in root.get_children():node.process_mode=Node.PROCESS_MODE_DISABLED
@@ -54,7 +50,9 @@ func run():
  scene();fire();animate(.20);owner.actors["2"].position.y=2.2;animate(1.3)
  check(owner.state.roster["2"].slow==0 and owner.state.roster["1"].race.get("poppers_hit",0)==0,"hopping above the warned ground shot avoids its actual swept contact")
  scene();var row: Dictionary=owner.state.roster["2"];game._sync_progress(row,10.0);row.race.safe_at=game.at_distance(10.0);row.race.safe_forward=game.forward_at(10.0)
- game._recover("2",true);row.shield=0;fire();animate(1.0)
- check(row.slow==0 and float(row.race.recovery_until)>owner.state.elapsed,"return grace survives a consumed Bubble and prevents an immediate unavoidable re-tag")
+ # b93 review: only the host's automatic rescue protects the rider while it lands;
+ # a manual Reset no longer does (it was a way to dodge a Popper; check_b93_cup_rules).
+ game._recover("2");row.shield=0;fire();animate(1.0)
+ check(row.slow==0 and float(row.race.recovery_until)>owner.state.elapsed,"automatic return grace survives a consumed Bubble and prevents an immediate unavoidable re-tag")
  owner.main.free();await process_frame
  print("RACE89_DEPTH_RESULT checks=",checks," failures=",failures);quit(1 if failures else 0)

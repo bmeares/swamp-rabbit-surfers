@@ -144,7 +144,7 @@ func run():
   await frames(6)
   var feedback: Control=party._world.find_child("ShootoutAimFeedback",true,false)
   check(feedback.entries().size()==2 and feedback.entries().all(func(entry):return entry.reticle.is_finite() and entry.bracket.is_finite()),"two actual individual cameras show crosshairs and distinct selected-opponent brackets")
-  party._clock+=1;party.state.roster[party._id(actors[0])].ready=0;party.rider_action(actors[0],"use");party._projectile_tick(.6,party._riders())
+  party._clock+=1;party.state.roster[party._id(actors[0])].ready=0;party.rider_action(actors[0],"use");game.projectile_tick(.6,party._riders())
   check(feedback.entries()[0].confirmed,"native controlled shot confirms a real opponent tag")
   await capture("foam-tag-confirmed-hit")
   check(feedback.entries()[1].tagged and float(party.state.roster[party._id(actors[1])].shield)>0,"the tagged rival has a visible protected state and victim cue")

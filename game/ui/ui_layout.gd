@@ -200,26 +200,35 @@ func _fit(r: Rect2, region: String, taken: Array, v: Rect2) -> Rect2:
 	return r
 
 # Panels owned by systems outside game/ui (registered here so those files stay untouched).
+# b93: every probed field goes through _ctl(): a panel freed with its owner (the arena banner after cancel / clear)
+# stays referenced there, and `freed is Control` is a script error every probe (~1,800 a run).
+static func _ctl(o, field: String) -> Control:
+	if o == null or not is_instance_valid(o): return null
+	var v = o.get(field)
+	if not is_instance_valid(v): return null  # first: even `is Object` errors on a freed instance
+	return v as Control
+
 func _discover():
 	if main == null or not is_instance_valid(main): return
 	var ix := get_node_or_null("/root/Interact")
 	if ix:
-		if ix.get("hud") is Control: add(ix.hud, "tl", 5)                      # Three Parks Loop line
+		if _ctl(ix, "hud"): add(ix.hud, "tl", 5)                      # Three Parks Loop line
 		var ex = ix.get("explore")
-		if ex and ex.get("toast") is Control:  # journal / sightings toast: its fade tween pauses while it is held
+		if _ctl(ex, "toast"):  # journal / sightings toast: its fade tween pauses while it is held
 			add(ex.toast, "tr", 14, {"group": "notice", "coop": true, "tween": func(): return ex.get("_toast_tw")})
-		if ex and ex.get("sit") and ex.sit.get("caption") is Control: add(ex.sit.caption, "free", 40)
+		var sit = ex.get("sit") if ex and is_instance_valid(ex) else null
+		if _ctl(sit, "caption"): add(sit.caption, "free", 40)
 	var ev := get_node_or_null("/root/Events")
-	if ev and ev.get("hud") is Control: add(ev.hud, "tl", 6)                   # festival / event line
+	if _ctl(ev, "hud"): add(ev.hud, "tl", 6)                   # festival / event line
 	var net := get_node_or_null("/root/Net")
-	if net and net.get("info") is Control: add(net.info, "tr", 3)
-	if net and net.get("log_label") is Control: add(net.log_label, "free", 30)
+	if _ctl(net, "info"): add(net.info, "tr", 3)
+	if _ctl(net, "log_label"): add(net.log_label, "free", 30)
 	var c = main.get("content")
-	if c and c.get("log_panel") is Control: add(c.log_panel, "tl", 4)         # quest log (J / D-pad up): first after the card
+	if _ctl(c, "log_panel"): add(c.log_panel, "tl", 4)         # quest log (J / D-pad up): first after the card
 	var wm = main.get("world_missions")
-	var ar = wm.get("arena") if wm else null
-	if ar and ar.get("banner") is Control: add(ar.banner, "tc", 1)
-	if ar and ar.get("popup") is Control: add(ar.popup, "free", 2)
+	var ar = wm.get("arena") if wm and is_instance_valid(wm) else null
+	if _ctl(ar, "banner"): add(ar.banner, "tc", 1)
+	if _ctl(ar, "popup"): add(ar.popup, "free", 2)
 
 # Checks: every visible, on-screen transient rect this frame.
 func visible_rects() -> Array:

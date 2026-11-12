@@ -52,7 +52,7 @@ func capture_run():
   rider.coop_index=id
   w.add_child(rider)
   w.locals.append(rider)
- var party:=PARTY.new()
+ var party: Node=PARTY.new()
  party.main=w
  w.add_child(party)
  party.set_physics_process(false)

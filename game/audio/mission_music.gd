@@ -1,6 +1,17 @@
 extends Node
 # Asset-level -18 LUFS normalization replaces the old Gymnopedie compensation.
 const TRACK_TRIM_DB := {"gymnopedie": 0.0}
+# Story mission -> looping score, first active match wins. Ben Lord's two recordings alternate along the
+# story chain so consecutive chapters change mood: Liebestraume (b93 looped recording) and Gymnopedie.
+const MISSION_TRACKS := {
+	"q_mike_pizza": "pizza_pedal",
+	"q_community_ride": "liebestraume",
+	"q_ty_trail_connections": "liebestraume",
+	"q_shannon_tour": "gymnopedie",
+	"q_mary_parade": "gymnopedie",
+	"q_tima_daycare": "liebestraume",
+	"q_knox_district": "liebestraume",
+}
 var main: Node
 var player := AudioStreamPlayer.new()
 var selected := ""
@@ -16,9 +27,10 @@ func _process(dt):
 		var wanted := ""
 		if main.me() and main.menus.title_ui == null and main.lifestyle.concert_return.is_empty():
 			var q: Dictionary = main.save.get("quests",{})
-			if q.has("q_mike_pizza"): wanted = "pizza_pedal"
-			elif q.has("q_mary_parade"): wanted = "gymnopedie"
-			elif q.has("q_tima_daycare") or q.has("q_shannon_tour") or q.has("q_knox_district"): wanted = "gymnopedie"  # b48: Ben Lord's Gymnopedie loop for the gentle neighborhood missions
+			for id in MISSION_TRACKS:
+				if q.has(id):
+					wanted = MISSION_TRACKS[id]
+					break
 		if wanted != selected:
 			selected = wanted
 			player.stop()

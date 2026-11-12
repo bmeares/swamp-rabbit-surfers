@@ -67,7 +67,7 @@ func run():
  await physics_frame;await physics_frame
  check(game.local_aim_solution(actor).target=="","solid scenery suppresses the bracket and the assisted selection")
  wall.free();await physics_frame
- actor.rotation.y=0;party.set_camera_view("shared");rival.position=actor.position+Vector3(3,9,-12);party._arena_camera._retry_at=0;party._arena_camera.sync();party._arena_camera.frame()
+ actor.rotation.y=0;party.set_camera_view("shared");rival.position=actor.position+Vector3(3,9,-12);party._arena_camera.sync();party._arena_camera.frame()
  solution=game.local_aim_solution(actor)
  check(party._arena_camera.enabled() and solution.shared and solution.target=="rider:local2","actual shared arena offers narrow facing assistance to an elevated rival")
  entries=feedback.entries();check(entries[0].facing.size()==3,"shared view shows one small facing chevron per local rider")
@@ -86,7 +86,9 @@ func run():
  party.state.kind="manhunt";party.state.playground={"pursuit_mode":true};tags.sync(party.state.roster,party._riders(),main.local_riders())
  check(tags.labels["1"].visible and tags.badges.is_empty(),"public Downtown Chase keeps names and removes Bounce badges")
  var coach: Control=party._hud.get_node("WarmupCoach")
- check("+2" in coach.tip_text() and "+3" in coach.tip_text() and "hunts" in coach.tip_text(),"Chase warmup explains refuge points tag points and rotating roles")
+ # b93 Downtown After Dark copy (warmup_tasks.gd GUIDES.manhunt): lanterns +1, refuge +2, Hunter tag +3, last heat x2.
+ var chase_tip: String=coach.tip_text()
+ check("+1" in chase_tip and "+2" in chase_tip and "+3" in chase_tip and "Hunter" in chase_tip and "x2" in chase_tip,"Chase warmup explains lantern, refuge and tag points and the double last heat",chase_tip)
  party.state.playground.pursuit_mode=false;tags.sync(party.state.roster,party._riders(),main.local_riders())
  check(not tags.labels["1"].visible and "+2" not in coach.tip_text(),"online hiding retains hidden names and appropriate cover instructions")
  party.state.kind="shootout";await clear()

@@ -1,4 +1,5 @@
 extends "res://../tools/check_b81_party_net.gd"
+# SRS-CHECK: peer - run by tools/check_b88_competition_net.py --suite=physical-bat
 # Actual ENet swing requests and snapshots, with both peers running real rigs.
 # The report compares local physical wrists by swing phase; it is not a WAN test.
 var session: Node3D
@@ -30,6 +31,7 @@ func _physics_process(dt: float) -> bool:
   # The host advances state.elapsed inside the upcoming Party tick; the guest
   # already extrapolates that clock from snapshot receipt time. Compare at the
   # host's scoring clock while retaining the unadvanced visual clock explicitly.
+  if role=="host" and party.state.get("kind","")=="baseball":sway_tee_ball(party._game_module().baseball())
   var before_party:=capture_sample("pre_party_physics",dt if party._authority() else 0.0)
   if not before_party.is_empty():samples.append(before_party)
   party._physics_process(dt)
@@ -44,6 +46,14 @@ func _physics_process(dt: float) -> bool:
      check(float(hit.history_bracket[0])<=float(hit.at)+.00001 and float(hit.history_bracket[1])>=float(hit.at)-.00001 and float(hit.distance)<=.62,"contact uses matching authoritative bag history and unchanged radius")
      contacts.append({"seq":hit.seq,"at":hit.at,"phase":hit.phase,"scoring_phase":hit.phase,"stage":"owned_physical_sample","tip":[hit.tip.x,hit.tip.y,hit.tip.z],"shaft":[[hit.base.x,hit.base.y,hit.base.z],[hit.tip.x,hit.tip.y,hit.tip.z]],"bag_at":[hit.bag.x,hit.bag.y,hit.bag.z],"history_bracket":hit.history_bracket,"history_bags":[[hit.history_bags[0].x,hit.history_bags[0].y,hit.history_bags[0].z],[hit.history_bags[1].x,hit.history_bags[1].y,hit.history_bags[1].z]],"bag_now":[hit.bag_now.x,hit.bag_now.y,hit.bag_now.z],"received_at":hit.received_at,"distance":hit.distance,"pre_sample_error_m":0.0})
  return false
+# The tethered tee ball settles and sleeps a second or two after each reset, so whether a contact
+# happened while it still moved was timing luck (b93). Keep the waiting ball in a deterministic
+# ~2 cm sway on the host so every contact compares a genuinely moving authoritative history.
+func sway_tee_ball(module: RefCounted):
+ var team: int=module.team_of(guest_id)
+ var body: RigidBody3D=module.toys().body(module.bag_id(team))
+ if not is_instance_valid(body) or str(module._team_row(team).get("phase",""))!="ready":return
+ body.sleeping=false;body.linear_velocity=Vector3(0,0,.15*cos(float(party.state.get("elapsed",0))*9.0))
 func _process(_dt: float) -> bool:
  if not live or not is_instance_valid(session) or sampled_frame==Engine.get_physics_frames() or party.state.is_empty():return false
  sampled_frame=Engine.get_physics_frames()

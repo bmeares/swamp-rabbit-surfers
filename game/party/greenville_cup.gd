@@ -1,9 +1,12 @@
 extends RefCounted
 # Pure session rules: callers retain movement/network authority; no saves or scene state.
-const EVENTS:=["soccer","shootout","platform_climb","baseball"]
-const MAX_EVENTS:=4
+const EVENTS:=["soccer","shootout","platform_climb","baseball","duck_derby"]
+const MAX_EVENTS:=5 # the finale (FINALE_WEIGHT) is always the last event: index MAX_EVENTS-1
 const MAX_ASSIGNMENTS:=32 # Six active seats; retained identities survive reconnects during a Cup.
 const TEAM_NAMES:=["Blue","Gold"]
+# b93: the last event of a Party Games series is the finale and counts double
+# (win 6, tie 2 each), so a two-event lead is never safe going into it.
+const FINALE_WEIGHT:=2
 static func _team(value: Variant) -> int:
  return value if typeof(value)==TYPE_INT and value in [0,1] else -1
 static func _id(value: Variant) -> String:
@@ -63,7 +66,7 @@ static func normalized(cup: Dictionary) -> Dictionary:
   if not event is Dictionary: continue
   var id:=_id(event.get("id",""))
   if id=="" or seen.has(id): continue
-  var row:=result(event.get("metrics",[]))
+  var row:=_weighted(result(event.get("metrics",[])),state.events.size())
   if not row.valid: continue
   row.id=id; state.events.append(row); seen[id]=true
   for team in 2: state.totals[team]+=int(row.points[team])
@@ -74,12 +77,17 @@ static func award(cup: Dictionary,event_id: Variant,eventmetrics: Variant) -> Di
  if id=="" or state.complete: return state
  for event in state.events:
   if event.id==id: return state
- var row:=result(eventmetrics)
+ var row:=_weighted(result(eventmetrics),state.events.size())
  if not row.valid: return state
  row.id=id; state.events.append(row)
  for team in 2: state.totals[team]+=int(row.points[team])
  state.complete=state.events.size()==MAX_EVENTS
  return state
+static func weight(index: int) -> int: return FINALE_WEIGHT if index==MAX_EVENTS-1 else 1
+static func finale_next(cup: Dictionary) -> bool: return normalized(cup).events.size()==MAX_EVENTS-1
+static func _weighted(row: Dictionary,index: int) -> Dictionary:
+ if row.valid and weight(index)!=1: row.points=[int(row.points[0])*weight(index),int(row.points[1])*weight(index)];row.finale=true
+ return row
 static func totals(cup: Dictionary) -> Array: return normalized(cup).totals
 static func standings(cup: Dictionary) -> Array:
  var state:=normalized(cup)

@@ -9,7 +9,7 @@ const PLAYER_HOLD:=1.8
 const PROP_HOLD:=8.0
 const IMMUNITY:=3.0
 const GHOST_COOLDOWN:=5.5
-const CALM_EVENTS:=["trail_sprint","soccer","baseball","market_relay","manhunt"]
+const CALM_EVENTS:=["soccer","baseball","manhunt"]
 var party: Node
 var _bodies: Dictionary={}
 var _rider_serials: Dictionary={}
@@ -30,12 +30,7 @@ func _state() -> Dictionary:
 func _now() -> float: return float(party.state.get("elapsed",0)) if is_instance_valid(party) else 0.0
 func _round() -> int: return int(party.state.get("round",0)) if is_instance_valid(party) else 0
 func _calm_event() -> bool: return is_instance_valid(party) and str(party.state.get("kind","")) in CALM_EVENTS
-func _prop_allowed(id: String,propid: String,row: Dictionary) -> bool:
- if not _calm_event(): return true
- if party.state.get("kind","")!="market_relay" or not propid.begins_with("market_basket_") or row.get("kind","")!="basket": return false
- var data: Variant=row.get("data",{})
- var team: Variant=party.state.get("roster",{}).get(id,{}).get("team")
- return data is Dictionary and typeof(team)==TYPE_INT and team in [0,1] and typeof(data.get("team"))==TYPE_INT and data.team==team
+func _prop_allowed(_id: String,_propid: String,_row: Dictionary) -> bool: return not _calm_event()
 func _playing() -> bool:
  return is_instance_valid(party) and party.state.get("phase","")=="playing" and not party.state.get("circuit_paused",false) and not get_tree().paused
 func _riders() -> Dictionary: return party._riders() if is_instance_valid(party) else {}
@@ -207,7 +202,7 @@ func grab_player(id: String,target: String) -> bool:
  return true
 func grab_or_throw(id: String,aim:=Vector3.ZERO) -> bool:
  if not authoritative() or not aim.is_finite() or not _active(id): return false
- if _calm_event() and (party.state.kind!="market_relay" or held_player(id)!=""): return false
+ if _calm_event(): return false
  if held_prop(id)!="" and not _prop_allowed(id,held_prop(id),prop_state(held_prop(id))): return false
  if not _state().holds.get(id,{}).is_empty(): release(id,true,aim); return true
  var actor:=_rider(id); var best:=""; var best_kind:=""; var distance:=REACH+.01
@@ -338,7 +333,7 @@ func prop_impact(id: String,other: Variant,speed: float,source:=0):
  if party.state.get("kind","")=="soccer" and id=="soccer_ball":
   var game=party._game_module()
   if game and game.has_method("ball_impact"): game.ball_impact(prop.global_position,speed,other)
- if _calm_event(): return # Sports and Market contacts keep physical motion without knockdown effects.
+ if _calm_event(): return # Sports contacts keep physical motion without knockdown effects.
  if not is_instance_valid(other) or not other is CharacterBody3D or speed<5 or _now()-float(row.get("thrown_at",-99))>2.2: return
  var target:=""
  for riderid in _riders():

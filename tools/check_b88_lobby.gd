@@ -33,6 +33,7 @@ func run():
  check(formats!=null and formats.cards.size()==3,"three large format choices")
  formats.cards[1].pressed.emit();await frames()
  check(panel.get_meta("racing_format",false),"visual racing choice configures the real lobby")
+ check(panel.find_child("CourseStrip",true,false).get_child_count()==3 and panel.find_child("PointsTable",true,false).is_visible_in_tree(),"Cup lobby shows its three circuits and the points per place")
  check(seats.seat_for_device(3)==0 and seats.seat_for_device(7)==1 and seats.seat_for_device(9)==2,"controller ownership maps to actual local seats")
  check(seats.seat_for_device(11)==-1,"unpaired controller cannot edit a rider")
  var before: Array=cards.config().duplicate(true)
@@ -72,8 +73,9 @@ func run():
   check(editor.find_child("RiderColumns",true,false).vertical==(size.x<700),"rider editor adapts columns "+str(size))
  cards.close_editor();root.size=Vector2i(1280,800);await frames(6)
  formats.cards[0].pressed.emit();await frames()
- await tap(JOY_BUTTON_Y,7);await tap(JOY_BUTTON_DPAD_DOWN,7);await tap(JOY_BUTTON_DPAD_DOWN,7)
- check(seats.fields[1]==0 and seats.field_count()==2,"foot events omit the vehicle field")
+ await tap(JOY_BUTTON_Y,7)
+ for field in seats.field_count():await tap(JOY_BUTTON_DPAD_DOWN,7)
+ check(seats.fields[1]==0 and not seats.field_keys().has("vehicle"),"foot events omit the vehicle field")
  await tap(JOY_BUTTON_B,7)
  party._close_menu();paused=false
  # Let the background title/Party loaders finish before engine teardown.

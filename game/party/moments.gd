@@ -3,7 +3,7 @@ extends Node
 # These awards and visual clips never change the match score or live bodies.
 const FRAMES:=18
 const INTERVAL:=.14
-const TITLES:={"tag":"Clean tag","bump":"Air bump","gold":"Gold landing","launch":"The big launch","finish":"Across the line","boost":"Smooth riding","throw":"Serial Yeeter","delivery":"Special Delivery","goal":"Golden Boot","bat_hit":"Big Hitter","prop_hit":"Troublemaker","ghost":"Helpful Ghost","air":"Frequent Flyer"}
+const TITLES:={"tag":"Clean tag","bump":"Air bump","gold":"Gold landing","launch":"The big launch","finish":"Across the line","boost":"Smooth riding","throw":"Serial Yeeter","goal":"Golden Boot","bat_hit":"Big Hitter","prop_hit":"Troublemaker","ghost":"Helpful Ghost","air":"Frequent Flyer"}
 var party: Node
 var stats: Dictionary={}
 var frames: Array=[]
@@ -31,7 +31,7 @@ func _store(id: String,kind: String,amount: float):
  var row: Dictionary=stats.get_or_add(id,{})
  if not row.has(kind) and row.size()>=16: return
  row[kind]=minf(1000000,float(row.get(kind,0))+minf(amount,1000))
- var weight: float={"throw":5,"delivery":7,"goal":9,"bat_hit":6,"prop_hit":4,"ghost":3,"tag":5,"bump":7,"gold":6,"launch":10,"finish":9,"boost":4}.get(kind,0)
+ var weight: float={"throw":5,"goal":9,"bat_hit":6,"prop_hit":4,"ghost":3,"tag":5,"bump":7,"gold":6,"launch":10,"finish":9,"boost":4}.get(kind,0)
  if weight>0 and frames.size()>=4 and weight>=float(best.get("weight",0)):
   best={"weight":weight,"actor":id,"kind":kind,"title":TITLES.get(kind,"Party Moment"),"frames":frames.duplicate(false)}
   _tail=0.0 if kind=="goal" else .7
@@ -147,7 +147,7 @@ func finish() -> Dictionary:
   _air[id]=0
  var awards: Array=[]
  var used: Dictionary={}
- for kind in ["goal","delivery","bat_hit","throw","prop_hit","ghost","air"]:
+ for kind in ["goal","bat_hit","throw","prop_hit","ghost","air"]:
   var winner:=""; var value:=0.0
   for id in stats:
    if used.has(id) or not party.state.get("roster",{}).has(id): continue

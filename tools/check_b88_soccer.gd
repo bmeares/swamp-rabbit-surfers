@@ -1,4 +1,4 @@
-extends "res://../tools/check_b81_soccer.gd"
+extends "res://../tools/soccer_check_base.gd"
 func check(value: bool,label: String):
  checks+=1;print("SOCCER88 ","PASS " if value else "FAIL ",label)
  if not value:failures+=1

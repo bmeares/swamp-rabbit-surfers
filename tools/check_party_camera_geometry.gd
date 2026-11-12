@@ -45,7 +45,7 @@ func run():
   if i == 0:
    coop._p1 = {"vp":vp}
    coop._p1_tag = tag
-  else: coop.members.append({"rider":null,"view":{"vp":vp},"tag":tag})
+  else: coop.members.append({"index":i+1,"rider":null,"view":{"vp":vp},"tag":tag})  # real members carry index (2-6); coop._exit_tree releases its actions
  coop.set_party_view(1)
  var disabled: bool = coop._p1.vp.render_target_update_mode == SubViewport.UPDATE_DISABLED
  for member in coop.members: disabled = disabled and member.view.vp.render_target_update_mode == SubViewport.UPDATE_DISABLED

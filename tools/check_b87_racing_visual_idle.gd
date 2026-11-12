@@ -11,8 +11,15 @@ func run():
  var venue:=VENUE.new();venue.game=game;owner.main.add_child(venue);venue.build();game._venue=venue
  venue.sync_visuals()
  check(not venue._sparks.visible and venue._spark_rows.all(func(row):return row.is_empty()),"idle spark pool stays hidden without changing bounded storage")
- owner.state.roster["1"].shield=3.0;owner.state.roster["1"].boost=1.0
+ owner.state.roster["1"].shield=3.0;owner.state.roster["1"].boost=0.0
  owner.actors["1"].position=Vector3(3,2,4)
+ venue.sync_visuals()
+ # Since 2.56.0 the start / return protection is quiet: the world bubble shows only for an activated bubble item
+ # (racing_venue.bubble_visible: shield and race.bubble_until).
+ check(not venue._effects[0].get_node("Shield").visible,"passive start / return protection draws no world bubble")
+ owner.state.roster["1"].boost=1.0
+ var race_row: Dictionary=owner.state.roster["1"].get_or_add("race",{})
+ race_row.bubble_until=float(owner.state.get("elapsed",0))+3.0
  owner.state.racing.shots=[{"at":Vector3(2,3,4),"forward":Vector3.FORWARD,"age":.1}]
  venue.sync_visuals()
  check(venue._effects[0].get_node("Shield").visible and venue._effects[0].get_node("Tailwind").visible and venue._effects[0].global_position==owner.actors["1"].global_position,"idle spark return still updates shield, boost and rider transforms")

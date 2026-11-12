@@ -1,13 +1,14 @@
 extends Node3D
-# b36 DISTRICT view: the site's 3D presentation for one saved state (district.gd refresh_world, build_mode.gd).
+# b36 DISTRICT view: the site's 3D presentation for one saved state (district.gd refresh_world; b93: the finale's jobs
+# animate its pieces, district/jobs/).
 #   "before"  the real lot (the World's own cars, lamps and buildings stay) + pay kiosks + the "Future home" sign
 #   "site"    construction: the lot closed and empty (the World's cars hidden: drivers use the nearby garages),
 #             hoarding round the two blocks (Webster St stays open) and a "Lot closed for construction" sign, what is
-#             left of the lot (poles, kiosks, old buildings, asphalt), the salvage bins while the clear-out runs,
+#             left of the lot (poles, kiosks, old buildings, asphalt),
 #             torn-up dirt, the garage bays, whatever is built, cranes
 #   "built"   the finished district: buildings, skybridge, garage ramp, plaza, lawns, trees, paths, lamps, benches, the
 #             Reedy overlook. Colliders for the buildings, skybridge, overlook and hoarding.
-# items[id] -> Node3D for every task-bearing piece, so the mode can animate it.
+# items[id] -> Node3D for every task-bearing piece, so the jobs can animate it.
 const KIT = preload("res://district/district_kit.gd")
 const DIRT := Color("8a6f52")
 const ASPHALT := Color("4b4d50")
@@ -116,21 +117,6 @@ func _closed_sign():
 	n.rotation.y = atan2(float(f[0]), float(f[1]))
 	_add(n, "closed_sign", 400.0)
 	_box_collider(Transform3D(n.basis, n.position + Vector3(0, 1.4, 0)), Vector3(4.4, 2.8, 0.4), "closed_sign")
-
-# The salvage bins (clear stage): light poles to the city lamp yard, pay kiosks to recycling
-func bin_xz(id: String) -> Vector2:
-	for b in district.data.before.get("salvage", {}).get("bins", []):
-		if str(b.id) == id: return district.to_world_uv(Vector2(float(b.at[0]), float(b.at[1])))
-	return district.sign_xz()
-
-func _bins():
-	for b in district.data.before.get("salvage", {}).get("bins", []):
-		var q: Vector2 = district.to_world_uv(Vector2(float(b.at[0]), float(b.at[1])))
-		var n := KIT.salvage_bin(str(b.name), Color(str(b.get("color", "3f6f8f"))))
-		n.position = Vector3(q.x, gy(q), q.y)
-		n.rotation.y = atan2(district.N.x, district.N.y) + PI
-		_add(n, "bin_" + str(b.id), 600.0)
-		_box_collider(Transform3D(n.basis, n.position + Vector3(0, 1.2, 0)), Vector3(6.4, 2.4, 2.4), "bin")
 
 # --- the construction site ---------------------------------------------------------------------------------------------
 func blocks_local() -> Array:
@@ -545,6 +531,10 @@ func _park(d: Dictionary, finished: bool):
 			var id := "tree_%d" % i
 			if d.done.has(id): _add(tree_node(i), id, 900.0)
 	for p in data.park.paths:
+		var drawn = d.get("drawn", {}).get(p.id) if d.get("drawn") is Dictionary else null
+		if drawn is Array and drawn.size() >= 2:  # b93: the path the player rode (district/jobs/paths_job.gd)
+			_add(drawn_path_node(p, drawn), str(p.id), 900.0)
+			continue
 		var n := int(d.paths.get(p.id, 0))
 		for k in range(1, n + 1):
 			_add(path_node(p, k), "%s:%d" % [p.id, k], 900.0)
@@ -631,6 +621,13 @@ func path_node(p: Dictionary, k: int) -> Node3D:
 	holder.set_meta("a", a)
 	holder.set_meta("b", b)
 	return holder
+
+func drawn_path_node(p: Dictionary, pts: Array) -> Node3D:
+	var w: Array = []
+	for q in pts: w.append(Vector2(float(q[0]), float(q[1])))
+	var st := KIT.begin()
+	KIT.ribbon(st, w, 3.0, Callable(self, "gy"), _ground_lift + 0.08, PATH, 3.0)
+	return KIT.mesh_node(st, KIT.vc_mat(0.85), "%s_drawn" % p.id, false)
 
 func overlook_node() -> Node3D:
 	var o: Dictionary = district.data.park.overlook

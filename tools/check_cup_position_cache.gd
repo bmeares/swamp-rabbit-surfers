@@ -38,10 +38,12 @@ func case_course(course: String):
  check(provisional.all(func(p):return p.is_finite()) and game._position_track_id==0 and game._feature_positions.is_empty() and game._supply_positions.is_empty(),course+" unbuilt track cannot cache provisional heights")
  var track:=install_track(owner.state.racing.track)
  var at:=samples();var sampled:=track.queries
- check(at.size()==8 and sampled==8 and game._feature_positions.size()+game._supply_positions.size()==8,course+" first use samples exactly eight bounded physical positions")
+ check(at.size()==game.features.size()+game.supplies.size() and sampled==at.size() and game._feature_positions.size()+game._supply_positions.size()==at.size(),course+" first use samples each bounded physical set-piece position exactly once")
  var exact:=true
  # Vector3 stores the result at the same precision as production coordinates.
- for p in at:exact=exact and p.is_finite() and p==Vector3(p.x,track.surface_y(Vector2(p.x,p.z)),p.z)
+ for index in at.size():
+  var p: Vector3=at[index];var lift:=float(game.features[index].get("height",0.0)) if index<game.features.size() else 0.0
+  exact=exact and p.is_finite() and is_equal_approx(p.y,track.surface_y(Vector2(p.x,p.z))+lift)
  check(exact,course+" every cached coordinate equals the actual physical road surface")
  corrected_estimate=corrected_estimate or at!=estimates
  track.queries=0;var stable:=true
@@ -56,11 +58,11 @@ func case_course(course: String):
  var prior_id:=track.get_instance_id();track=install_track(shifted)
  var moved:=samples();var translated:=true
  for i in at.size():translated=translated and moved[i].distance_to(at[i]+Vector3.UP*3)<.00001
- check(translated and track.queries==8 and game._position_track_id!=prior_id,course+" same-course replacement track invalidates all old heights")
+ check(translated and track.queries==game.features.size()+game.supplies.size() and game._position_track_id!=prior_id,course+" same-course replacement track invalidates all old heights")
  owner.state.round+=1;game._ensure()
  check(game._position_track_id==0 and game._feature_positions.is_empty(),course+" new round clears even a surviving track's samples")
  track.queries=0
- check(samples()==moved and track.queries==8,course+" new round resamples the surviving physical track once")
+ check(samples()==moved and track.queries==game.features.size()+game.supplies.size(),course+" new round resamples the surviving physical track once")
  track.free()
  check(samples()==estimates and game._position_track_id==0 and game._feature_positions.is_empty() and game._supply_positions.is_empty(),course+" freed track releases cache identity and safely restores uncached fallback")
  observations.append({"course":course,"positions":at})
@@ -79,9 +81,12 @@ func feature_cases():
  game._clear_position_cache();track.queries=0;game._features("1",actor)
  check(track.queries==0 and game._position_track_id==0,"cooling-down features skip even the first position query")
  row.race.feature_ready.clear()
- var spring:=2;var at: Vector3=game.feature_position(spring);var forward: Vector3=game.direction(game.features[spring].gate);var side:=forward.cross(Vector3.UP)
- actor.position=at+forward*2.01;game._features("1",actor)
- check(owner.effects.is_empty(),"spring's original two-metre forward boundary remains closed")
+ var spring:=-1
+ for i in game.features.size():
+  if spring<0 and str(game.features[i].kind)=="jump":spring=i
+ var at: Vector3=game.feature_position(spring);var forward: Vector3=game.forward_at(float(game.features[spring].fraction)*game.length);var side:=forward.cross(Vector3.UP)
+ actor.position=at+forward*(game.PAD_LENGTH+.01);game._features("1",actor)
+ check(owner.effects.is_empty(),"spring's forward boundary remains closed")
  actor.position=at+side*1.61;game._features("1",actor)
  check(owner.effects.is_empty(),"spring's original 1.6-metre side boundary remains closed")
  actor.position=at;actor.supported=false;game._features("1",actor)
@@ -98,7 +103,7 @@ func feature_cases():
  samples()
  check(game._position_track_id==0 and game._feature_positions.is_empty(),"course change cannot cache the previous venue's track")
  track=install_track(owner.state.racing.track)
- check(samples().size()==8 and track.queries==8,"replacement course owns a fresh eight-position cache")
+ check(samples().size()==game.features.size()+game.supplies.size() and track.queries==samples().size(),"replacement course owns a fresh position cache")
 func run():
  for node in root.get_children():node.process_mode=Node.PROCESS_MODE_DISABLED
  for course in ["unity","downtown","falls"]:case_course(course)

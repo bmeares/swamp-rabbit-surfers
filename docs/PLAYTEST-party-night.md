@@ -9,7 +9,7 @@ next major roster change.
 
 1. Use the ordinary game with four controllers and normal TV/speaker volume.
    Give the players the controllers without explaining the individual games.
-2. Start Quick Party. Let players choose whether to use Warm up. Record when they
+2. Start Party Games. Let players choose whether to use Warm up. Record when they
    need help finding the objective, important action, teammate or next button.
 3. Play a full Party Games session and Greenville Cup. Let the group decide what
    to replay. Avoid prompting them toward the designer's favorite event.

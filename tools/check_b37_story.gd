@@ -71,6 +71,21 @@ func run():
 	# accept without the dialogue tree
 	var cs = host._ensure_cutscenes()
 	finish_quest("q_mike_pizza")
+	finish_quest("q_community_ride")  # b93: Ty's and Calin's chapters come before Steve's
+	# complete without the tree (b93: Shannon's chapter now ends in its own played finale, so a chapter that still
+	# ends in a visit carries this half: Calin's)
+	c.start_quest("q_ty_trail_connections")
+	var tq: Dictionary = c.data.quests.q_ty_trail_connections
+	host.save.quests.q_ty_trail_connections.step = tq.steps.size() - 1
+	var friends0: int = int(host.save.get("friendships", {}).get(tq.giver, 0))
+	cs.mark("post:q_ty_trail_connections")  # no scene to play: the short greeting carries it
+	c.open_talk(tq.giver)
+	await frames(2)
+	check(c.talk.visible and buttons(c).any(func(t): return str(t).begins_with("Finish")), "a finishing visit offers one button: %s" % [buttons(c)])
+	check(press(c, "Finish") and c.quest_completed("q_ty_trail_connections"), "the button completes the mission")
+	check(int(host.save.get("friendships", {}).get(tq.giver, 0)) == friends0 + 1, "friendship is still granted")
+	c.close_talk()
+	await frames(2)
 	finish_quest("q_steve_concert")
 	cs.mark("pre:q_shannon_tour")
 	c.open_talk("shannon_lavrine")
@@ -79,16 +94,6 @@ func run():
 	check(press(c, "Accept") and host.save.quests.has("q_shannon_tour"), "the button starts the mission")
 	await frames(2)
 	check(not c.talk.visible, "the conversation closes after accepting")
-	# complete without the tree
-	var q: Dictionary = c.data.quests.q_shannon_tour
-	host.save.quests.q_shannon_tour.step = q.steps.size() - 1
-	var friends0: int = int(host.save.get("friendships", {}).get("shannon_lavrine", 0))
-	cs.mark("post:q_shannon_tour")  # no scene to play: the short greeting carries it
-	c.open_talk("shannon_lavrine")
-	await frames(2)
-	check(c.talk.visible and buttons(c).any(func(t): return str(t).begins_with("Finish")), "a finishing visit offers one button: %s" % [buttons(c)])
-	check(press(c, "Finish") and c.quest_completed("q_shannon_tour"), "the button completes the mission")
-	check(int(host.save.get("friendships", {}).get("shannon_lavrine", 0)) == friends0 + 1, "friendship is still granted")
 	# no mission: the ordinary chat stays
 	c.close_talk()
 	c.open_talk("june_okafor")

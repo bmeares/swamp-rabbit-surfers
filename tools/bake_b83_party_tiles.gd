@@ -211,7 +211,7 @@ func run():
 	var signature := cache_signature(constants.CACHE_DATA, context.version, constants.CACHE_VER, quality)
 	var venues := []
 	var venue_script: Script = load("res://party/venues.gd")
-	for kind: String in ["soccer", "baseball", "trail_sprint"]:
+	for kind: String in ["soccer", "baseball", "trail_sprint", "duck_derby"]:
 		var venue: Dictionary = venue_script.select(kind, 1)
 		venues.append({"kind":kind,"center":Vector2(float(venue.at[0]), float(venue.at[2]))})
 	# Cover every new selectable first venue, using its real course focus. These

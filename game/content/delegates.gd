@@ -8,7 +8,12 @@ extends Node
 #   step 2 (the Main Street postcard): they pose on the sidewalk at the postcard stop;
 #   step 3 (back to Shannon): they stay at the falls (the post scene: "half the group is still on the Liberty Bridge").
 # Gone when the quest is not under way, and while the rider is more than SHOW_M from the group. A child of content.
+# b93 A Greenville Welcome (content/greenville_welcome/): the chapter's beats direct the group themselves (direct():
+# they follow, wander off, ask questions, cheer from the bridge rail, pose, wave from the trolley). While a beat
+# directs them this node only builds, moves and clears the people; the step-by-step behaviour above stays the
+# fallback where no beat runs (an online guest sees the group standing at the current beat's spot).
 const QUEST := "q_shannon_tour"
+const MAX_PEOPLE := 6        # b93: the performance cap (ROWS has six; the welcome chapter never builds more)
 const SHOW_M := 260.0
 const WALK_V := 1.5          # m/s idle drift into a slot
 const CATCH_V := 5.5         # m/s at most while catching up with the rider
@@ -38,8 +43,10 @@ var _t := 0.0
 var _still := 0.0
 var _last := Vector3.INF
 var _centre := Vector3.INF
+var director: Object = null   # b93: the Greenville Welcome beat directing the group (it moves them; see direct())
 
 func _physics_process(dt: float):
+	if director != null: return
 	_t -= dt
 	if _t <= 0.0:
 		_t = 0.5
@@ -69,10 +76,10 @@ func _decide():
 				else:
 					want = "wait"
 					at = c.place(str(sp.get("place", "")))
-			1, 3:  # from the Falls Park lawn (the bridge's landmark origin is off its curved deck)
+			1:  # from the Falls Park lawn (the bridge's landmark origin is off its curved deck)
 				want = "watch"
 				at = c.place("story:tour_falls")
-			2:
+			2, 3:  # b93: the group photo, then the delegates' trolley (each step's place)
 				want = "pose"
 				at = c.place(str(sp.get("place", "")))
 	if want == "" or not at is Vector3 or not (at as Vector3).is_finite() \
@@ -235,3 +242,63 @@ func _clip(a: Node3D, c: String):
 	if ap and ap.has_animation(c) and ap.current_animation != c:
 		ap.play(c, 0.3)
 		if c != "walk": ap.speed_scale = 1.0
+
+# --- b93 A Greenville Welcome: a beat directs the group ------------------------------------------
+# The beat `by` takes the group: built here if needed (at most MAX_PEOPLE), standing round `at` facing `face`.
+# Returns the people; the beat moves them with walk_toward / face_toward / play until undirect().
+func direct(by: Object, at: Vector3, face: Vector3) -> Array:
+	director = by
+	_face = Vector3(face.x, 0.0, face.z).normalized() if Vector2(face.x, face.z).length() > .1 else Vector3.FORWARD
+	if mode != "directed" or people.is_empty():
+		_clear()
+		anchor = at
+		for i in mini(ROWS.size(), MAX_PEOPLE):
+			var row: Dictionary = ROWS[i].duplicate()
+			row.id = "boston_delegate_%d" % i
+			row.outfit_style = "business"
+			var a := Node3D.new()
+			a.name = row.id
+			var body: Node3D = preload("res://content/content.gd").npc_body(row)
+			a.add_child(body)
+			var lod = body.get_meta("lod1", null)
+			if lod is Node3D: a.add_child(lod); body.remove_meta("lod1")
+			content.add_child(a)
+			people.append(a)
+			var r: Vector2 = RING[i % RING.size()]
+			var spot := at + Vector3(cos(deg_to_rad(r.y)), 0.0, sin(deg_to_rad(r.y))) * (r.x + 1.0)
+			var g := _ground(spot, at.y)
+			a.global_position = g if g.is_finite() else at
+			a.rotation.y = atan2(-_face.x, -_face.z)
+			_clip(a, "idle")
+	mode = "directed"
+	return people
+
+func undirect():
+	director = null
+	_clear()
+
+# One step toward `goal` at up to `v` m/s on real footing; true once there (within 0.35 m).
+func walk_toward(a: Node3D, goal: Vector3, v: float, dt: float) -> bool:
+	if not is_instance_valid(a) or not goal.is_finite(): return true
+	var d := Vector2(goal.x - a.global_position.x, goal.z - a.global_position.z)
+	if d.length() < .35:
+		_clip(a, "idle")
+		return true
+	if d.length() > SNAP_M:
+		var landing := _ground(goal, goal.y)
+		if landing.is_finite(): a.global_position = landing
+		return true
+	_step(a, d, minf(v, d.length() / maxf(dt, .001)), dt, content.main.me())
+	return false
+
+func face_toward(a: Node3D, at: Vector3, dt: float):
+	if not is_instance_valid(a): return
+	var to := at - a.global_position
+	if Vector2(to.x, to.z).length() > .2: a.rotation.y = lerp_angle(a.rotation.y, atan2(-to.x, -to.z), 1.0 - exp(-6.0 * dt))
+
+func play(a: Node3D, c: String):
+	if is_instance_valid(a): _clip(a, c)
+
+func footing(at: Vector3) -> Vector3:
+	var g := _ground(at, at.y)
+	return g if g.is_finite() else at

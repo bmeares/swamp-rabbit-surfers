@@ -357,7 +357,7 @@ func run():
  await process_frame;await process_frame
  seed(8201)
  host.begin_party();party=host.competitive_party()
- if diagnostic=="fixed_ground":party._ground_shootout=load(output.get_base_dir().path_join("ground_shootout.gd")).new(party)
+ if diagnostic=="fixed_ground":party._modules["res://party/ground_shootout.gd"]=load(output.get_base_dir().path_join("ground_shootout.gd")).new(party)
  var cards: Array=[{"type":"human","id":"1"}]
  while cards.size()<count:cards.append({"type":"bot","difficulty":"normal"})
  var config: Dictionary={"format":"practice","season":"summer","duration":120,"participants":cards,"arena_camera":camera_mode}

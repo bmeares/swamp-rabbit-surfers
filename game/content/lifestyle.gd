@@ -353,7 +353,7 @@ func show_panel(title: String, detail := ""):
 	column = panel.column
 	if main.me(): main.me().parked = true
 
-func button(text: String, action: Callable):
+func button(text: String, action: Callable) -> Button:
 	var b := Button.new()
 	b.text = text
 	b.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -362,6 +362,7 @@ func button(text: String, action: Callable):
 	b.custom_minimum_size.y = 52 * (preload("res://ui/touch_scroll.gd").dp(get_viewport()) if preload("res://ui/touch_controls.gd").wanted() else 1.0)
 	b.pressed.connect(action)
 	column.add_child(b)
+	return b
 
 func close_panel():
 	if concert_time < 0: backing.stop()
@@ -525,12 +526,17 @@ func shop():
 		var before: int = main.save.get("owned", []).size()
 		main.world_missions._repair_keepsakes()
 		if main.save.get("owned", []).size() != before: save()
+	var new_ride := ""
+	if main.content and main.content.REEDY.due(main.content):  # b93: the after-chapter errand is done; show its ride
+		new_ride = main.content.REEDY.visited(main.content)
+		save()
 	if is_instance_valid(panel) and panel.name == "ReedyRides":
 		panel.refresh()
 		return
 	close_panel()
 	panel = preload("res://ui/ride_store.gd").new()
 	panel.life = self
+	if new_ride != "": panel.focus_vehicle(new_ride)
 	layer.add_child(panel)
 	if main.me(): main.me().parked = true
 
@@ -859,7 +865,8 @@ func sing():
 func scenery_tick():
 	if not main.me() or not main.content or inside: return
 	var completed: Array = main.content.st().get("story_completed", [])
-	var projects := [["daycare_mchan", "q_tima_daycare", "DAYCARE · Room to Grow"], ["daycare_main", "q_tima_daycare", "DAYCARE · Room to Grow"], ["conference_bowater", "q_knox_district", "FALLS PARK CONFERENCE DISTRICT"], ["mikes_pizza", "", "BELLADINA’S PIZZERIA"], ["store", "", "REEDY RIDES"]]
+	# b93: the Alta Vista play yard itself stands in the player's own layout (content/room_to_grow/mission.gd).
+	var projects := [["rtg_play_space", "q_tima_daycare", "PLAY SPACE · Room to Grow"], ["conference_bowater", "q_knox_district", "FALLS PARK CONFERENCE DISTRICT"], ["mikes_pizza", "", "BELLADINA’S PIZZERIA"], ["store", "", "REEDY RIDES"]]
 	for project in projects:
 		var at: Vector3 = Vector3(store_entry().x, 0, store_entry().z) if project[0] == "store" else main.content.place("story:" + project[0])
 		if project[0] == "store": at = main.ground(Vector2(at.x, at.z))
@@ -947,7 +954,7 @@ func _input(event):
 		get_viewport().set_input_as_handled()
 
 func celebrate(q: Dictionary, prize: String):
-	director.enqueue(q.title + " · Chapter complete", q.get("outro", "Your work made a difference. A new ride and a stronger friendship await." if prize != "" else "Your work made a difference. Greenville is growing with you."), func(): _show_reward(q,prize))
+	director.enqueue(q.title + " · Chapter complete", q.get("outro", "Your work made a difference. A stronger friendship, and a new ride waiting at Reedy Rides." if prize != "" else "Your work made a difference. Greenville is growing with you."), func(): _show_reward(q,prize))
 
 func _show_reward(q: Dictionary, prize: String):
 	if not main.me() or concert_time >= 0: return
@@ -980,14 +987,21 @@ func _show_reward(q: Dictionary, prize: String):
 		var tween := create_tween()
 		tween.tween_property(award, "modulate:a", 1.0, 0.5)
 		tween.tween_property(award, "self_modulate", Color("ffffff"), 0.5).from(Color("fff0a0"))
-		button("Take my new ride out", func():
-			close_panel()
-			if inside: leave()
-			main._apply_play(main.me())
-			main.me().mode = prize)
-	button("Visit Reedy Rides", shop)
-	button("Next adventure", close_panel)
+	# b93: the default next step is the trip to Reedy Rides (content/reedy_visit.gd); riding there instead leaves the
+	# guidance pointing at its door.
+	var reedy := button("Go to Reedy Rides" + (" · see your new %s" % str(main.content.VEHICLE_NAMES.get(prize, prize)).to_lower() if prize != "" else ""), go_to_reedy_rides)
+	reedy.name = "ReedyRidesButton"
+	button("Ride there myself" if main.content.REEDY.due(main.content) else "Next adventure", close_panel)
+	reedy.grab_focus()
 	ControllerUI.focus_screen(panel)
+
+func go_to_reedy_rides():
+	close_panel()
+	if main._travel_allowed(multiplayer.get_unique_id()):
+		main.visit_reedy_rides.rpc_id(1)  # the shared store trip: arrival at the door opens the store (lifestyle.shop)
+		return
+	shop()  # an accepted gig or World Mission keeps the rider here: the store opens in place, as Pause's shortcut does
+	main.msg = "Reedy Rides is open right here. Your mission keeps you in place, so no trip this time."
 
 # Mary's old quest key remains stable for saved chapters; the playable task is now bike valet.
 func choose_bike_valet():
@@ -1025,12 +1039,15 @@ func start_bike_valet(_legacy_festival := ""):
 	layer.add_child(panel)
 
 func finish_bike_valet(passed: bool, returned: int, mistakes: int):
-	var points: int = int(panel.score) if is_instance_valid(panel) and panel.name == "BikeValet" else 0
-	var all_returned: bool = is_instance_valid(panel) and panel.name == "BikeValet" and returned == int(panel.config.customers)
-	var stars := 3 if passed and all_returned and mistakes == 0 else 2 if passed else 0
+	var valet = panel if is_instance_valid(panel) and panel.name == "BikeValet" else null
+	var points: int = int(valet.score) if valet else 0
+	var stars: int = valet.stars() if valet else (2 if passed else 0)
+	var best_streak: int = int(valet.rules.best_combo) if valet else 0
+	var record := false
 	if passed:
-		var key: String = "valet:%d" % preload("res://content/difficulty.gd").level(main) if is_instance_valid(panel) and panel.name == "BikeValet" else "festival"
+		var key: String = "valet:%d" % preload("res://content/difficulty.gd").level(main) if valet else "festival"
 		var best: Dictionary = main.content.st().get_or_add("valet_best", {})
+		record = points > int(best.get(key, 0))
 		best[key] = maxi(int(best.get(key,0)),points)
 	end_story_concert()
 	close_panel()
@@ -1039,7 +1056,10 @@ func finish_bike_valet(passed: bool, returned: int, mistakes: int):
 		if "bwg_tricks" not in s.flags: s.flags.append("bwg_tricks")
 		if s.quests.has("q_mary_parade") and main.content.step("q_mary_parade").type == "valet": main.content.advance("q_mary_parade")
 		main.content.commit("")
-	show_panel("Bike valet complete!" if passed else "Another shift?", "%d bikes returned · %d points · %d stars · %d mistakes. " % [returned, points, stars, mistakes] + ("You kept the valet moving. Talk to Mary for your reward. She also showed you the town's riding tricks: Actions → Tricks." if passed else "Keep the ticket numbers matched and watch the pickup queue. Retries are free."))
+	var rating: String = "★".repeat(stars) + "☆".repeat(3 - stars)
+	var mary: String = ["", "Mary: \"We got through the rush together. Thank you!\"", "Mary: \"Smooth! The line never backed up.\"", "Mary: \"Valet legend! Want a permanent vest?\""][clampi(stars, 0, 3)]
+	var summary := "%s   %d bikes returned · %d points · best streak %d · %d mix-ups/walkouts.%s\n\n" % [rating, returned, points, best_streak, mistakes, "  New best!" if record else ""]
+	show_panel("Bike valet complete!" if passed else "Another shift?", summary + (mary + " Talk to Mary for your reward. She also showed you the town's riding tricks: Actions → Tricks." if passed else "Tag bikes as they arrive and hand back the bike that matches each claim tag. Retries are free and a shift takes about a minute."))
 	if not passed: button("Try again", choose_bike_valet)
 	button("Back to Falls Park", close_panel)
 	ControllerUI.focus_screen(panel)

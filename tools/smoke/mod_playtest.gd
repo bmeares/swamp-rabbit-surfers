@@ -134,13 +134,13 @@ func run(s):
 		if s.w._wet_at(at) or not s.w._poly_at(at).is_empty():
 			print("PICKUP_SUGGEST ", row.id, " ", main._travel_open_xz(at))
 		s.check(not s.w._wet_at(at) and s.w._poly_at(at).is_empty(), "Bonus pickup is dry and outside buildings: " + row.id)
-	var hard_yard: Vector2 = Vector2(555, -1375) + Vector2(-30, -13)
+	var hard_yard: Vector2 = Vector2(573, -1357) + Vector2(-30, -13)   # b93: moved onto level ground in McPherson Park
 	var yard_clear := true
 	for x in [-8.0, 0.0, 8.0]:
 		for z in [-8.0, 0.0, 8.0]:
 			var point := hard_yard + Vector2(x, z)
 			yard_clear = yard_clear and main.FOCUS.contains(point) and not s.w._wet_at(point) and s.w._poly_at(point).is_empty()
-	s.check(yard_clear and DIFF.places().daycare_morrah.xz == [555.0, -1375.0], "Tina's Hard daycare yard sits on dry open lawn safely inside the city")
+	s.check(yard_clear and DIFF.places().daycare_morrah.xz == [573.0, -1357.0], "Tina's Hard daycare yard sits on dry open lawn safely inside the city")
 	var hop := {"activity": "hop", "course": [[0, 2, 0], [10, 4, 8]], "collect": [[10, 4, 8]]}
 	var gaps := []
 	for level in 3:

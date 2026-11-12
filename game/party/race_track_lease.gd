@@ -132,6 +132,10 @@ func _queue(node: Node,from_retry:=false) -> int:
 			var box: AABB=node.multimesh.get_aabb()
 			# Dummy/headless and a just-assigned aggregate can have no renderer
 			# bounds yet. Remain conservative; the per-instance test is exact.
+			if not box.size.is_zero_approx() and not card_frames(node).is_empty():
+				# b93: a card batch's renderer box is its unit quads at the trunks' feet; the cards stand CARD_REACH out of it.
+				box.position-=Vector3(CARD_REACH.x,0,CARD_REACH.z);box.size+=Vector3(CARD_REACH.x*2.0,CARD_REACH.y,CARD_REACH.z*2.0)
+			elif not box.size.is_zero_approx() and str(node.name).begins_with("nature_"):box=box.grow(CANOPY_MARGIN)
 			candidate=box.size.is_zero_approx() or _coarse_candidate(node.global_transform*box)
 		if not candidate:stats.prefiltered+=1;return 0
 	if pending.size()>=MAX_PENDING:
@@ -383,16 +387,53 @@ func _candidates(box: AABB) -> Array[int]:
 				if _segment_bounds(i).intersects(box.grow(.001)):result.append(i)
 	return result
 
-func filtered_buffer(buffer: PackedFloat32Array,count: int,stride: int,bounds: AABB,to_world: Transform3D) -> Dictionary:
+# b93: trees. The city's trees are MultiMesh batches, and most of what stands beside a race is an impostor CARD batch
+# (world/impostor.gdshader per species, world/impostor_far.gdshader for the far field): its mesh is a unit quad the
+# vertex shader sizes from frame_w / frame_h / center_h, so the instance's mesh box was a 1 m square at the trunk's foot.
+# That box never met the corridor (and lay "below" every raised lane), so no tree was ever leased: canopies stood
+# beside the rooftop lanes and rose through them. A card instance is now tested with the box the shader draws, and any
+# tree (card or mesh, TREE_MIN_HEIGHT or taller) with CANOPY_MARGIN more room round it: the corridor is WIDTH wide and
+# the rooftop lanes and leap arcs lie inside it (racing_routes.ROOF_OUTER < WIDTH / 2), so this clears them too.
+const TREE_MIN_HEIGHT:=3.0
+const CANOPY_MARGIN:=4.0
+const CARD_REACH:=Vector3(14.0,48.0,14.0)  # the most a card stands out of its batch's flat instance box (prefilter)
+const CARD_SHADERS:={"res://world/impostor.gdshader":1,"res://world/impostor_far.gdshader":16}
+## The card frames [Vector4(frame_w, frame_h, center_h, _)] of an impostor batch; [] for a batch of real meshes.
+func card_frames(node: MultiMeshInstance3D,source: MultiMesh=null) -> Array:
+	var multimesh: MultiMesh=source if source!=null else node.multimesh
+	var material: Material=node.material_override
+	if material==null and multimesh!=null and multimesh.mesh!=null and multimesh.mesh.get_surface_count()>0:material=multimesh.mesh.surface_get_material(0)
+	var shaded:=material as ShaderMaterial
+	if shaded==null or shaded.shader==null or not CARD_SHADERS.has(shaded.shader.resource_path):return []
+	if int(CARD_SHADERS[shaded.shader.resource_path])==1:
+		return [Vector4(float(shaded.get_shader_parameter("frame_w")),float(shaded.get_shader_parameter("frame_h")),float(shaded.get_shader_parameter("center_h")),0)]
+	var frames: Variant=shaded.get_shader_parameter("frames");var out: Array=[]
+	if frames is Array or frames is PackedVector4Array:
+		for frame: Variant in frames:
+			if frame is Vector4:out.append(frame)
+	return out
+func is_tree_batch(node: MultiMeshInstance3D,cards: Array) -> bool:
+	return not cards.is_empty() or str(node.name).begins_with("nature_")
+
+func filtered_buffer(buffer: PackedFloat32Array,count: int,stride: int,bounds: AABB,to_world: Transform3D,cards: Array=[],custom:=-1,tree:=false) -> Dictionary:
 	var out:=buffer.duplicate();var hidden:=0
 	if buffer.size()<count*stride:return {"buffer":out,"hidden":0}
 	for index in count:
 		var offset:=index*stride
 		var basis:=Basis(Vector3(buffer[offset],buffer[offset+4],buffer[offset+8]),Vector3(buffer[offset+1],buffer[offset+5],buffer[offset+9]),Vector3(buffer[offset+2],buffer[offset+6],buffer[offset+10]))
 		if absf(basis.determinant())<.00001:continue
-		var position:=Vector3(buffer[offset+3],buffer[offset+7],buffer[offset+11]);var box: AABB=(to_world*Transform3D(basis,position))*bounds
+		var position:=Vector3(buffer[offset+3],buffer[offset+7],buffer[offset+11]);var box: AABB
+		if cards.is_empty():box=(to_world*Transform3D(basis,position))*bounds
+		else:
+			# What the card shader draws: frame_w wide about the trunk (it turns to the camera), frame_h tall about center_h.
+			var frame: Vector4=cards[clampi(int(buffer[offset+custom]+.5),0,cards.size()-1) if custom>=0 and cards.size()>1 else 0]
+			var foot: Vector3=to_world*position;var wide:=frame.x*.5*maxf(basis.x.length(),basis.z.length());var tall:=basis.y.length()
+			box=AABB(Vector3(foot.x-wide,foot.y+(frame.z-frame.y*.5)*tall,foot.z-wide),Vector3(wide*2.0,frame.y*tall,wide*2.0))
+		if tree and box.size.y>=TREE_MIN_HEIGHT:
+			box.position-=Vector3(CANOPY_MARGIN,0,CANOPY_MARGIN);box.size+=Vector3(CANOPY_MARGIN,0,CANOPY_MARGIN)*2.0
 		if not _bounds_hit(box):continue
-		for part in [0,1,2,4,5,6,8,9,10]:out[offset+part]=0
+		# A card keeps a (tiny) invertible basis: its shader inverts MODEL_MATRIX to face the camera.
+		for part in [0,1,2,4,5,6,8,9,10]:out[offset+part]=0.0 if cards.is_empty() else buffer[offset+part]*.0001
 		out[offset+7]=-4096;hidden+=1
 	return {"buffer":out,"hidden":hidden}
 
@@ -415,10 +456,12 @@ func consider(node: Node):
 		var prior: Dictionary=node.get_meta(VISUAL_KEY,{})
 		var original: MultiMesh=prior.get("original",node.multimesh) if prior.get("kind","")=="mm" else node.multimesh
 		var stride:=12+(4 if original.use_colors else 0)+(4 if original.use_custom_data else 0)
-		var result:=filtered_buffer(original.buffer,original.instance_count,stride,original.mesh.get_aabb(),node.global_transform)
+		var cards:=card_frames(node,original);var tree:=is_tree_batch(node,cards)
+		var result:=filtered_buffer(original.buffer,original.instance_count,stride,original.mesh.get_aabb(),node.global_transform,cards,12+(4 if original.use_colors else 0) if original.use_custom_data else -1,tree)
 		if result.hidden>0:
 			var leased: MultiMesh=original.duplicate();leased.buffer=result.buffer
 			_remember(node,"mm",original,leased);node.multimesh=leased;stats.instances+=result.hidden
+			if tree:stats["trees"]=int(stats.get("trees",0))+int(result.hidden)
 	elif node is MeshInstance3D:
 		if node.mesh==null or visuals.has(id) or _verified.get(id)==node.mesh or not _bounds_hit(node.global_transform*node.mesh.get_aabb()):return
 		var prior: Dictionary=node.get_meta(VISUAL_KEY,{})

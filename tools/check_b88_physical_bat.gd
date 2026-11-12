@@ -4,7 +4,7 @@ const RAGDOLL=preload("res://party/physical_ragdoll.gd")
 const SWING=preload("res://party/baseball_swing.gd")
 const DT:=1.0/60.0
 class Round extends Node3D:
- var state: Dictionary={"kind":"baseball","phase":"playing","round":1,"elapsed":0.0,"roster":{"1":{"swing_at":-99.0,"swing_seq":0,"swing_ready":0.0}},"longball":{"phase":"rally","heat":1}}
+ var state: Dictionary={"kind":"baseball","phase":"playing","round":1,"elapsed":0.0,"roster":{"1":{"swing_at":-99.0,"swing_seq":0,"swing_ready":0.0}},"longball":{"phase":"attack","heat":1}}
  func _game_module():return self
  func visual_time() -> float:return float(state.elapsed)
 var checks:=0
@@ -127,12 +127,12 @@ func run():
   swing.sync(party.state.elapsed)
   check(swing._prediction.is_empty() and absf(rider.rider_anim.current_animation_position-(float(party.state.elapsed)-predicted_at-.01))<.002,build_name+" acknowledgement reconciles elapsed phase without replaying the windup")
   for reason in ["round","heat","phase","pause","timeout","reset"]:
-   swing._clear_prediction();party.state.phase="playing";party.state.round=1;party.state.circuit_paused=false;party.state.longball={"phase":"rally","heat":1};party.state.roster["1"].swing_at=float(party.state.elapsed)-2;party.state.roster["1"].swing_seq=1
+   swing._clear_prediction();party.state.phase="playing";party.state.round=1;party.state.circuit_paused=false;party.state.longball={"phase":"attack","heat":1};party.state.roster["1"].swing_at=float(party.state.elapsed)-2;party.state.roster["1"].swing_seq=1
    var began: bool=swing.predict_swing(party.state.elapsed)
    match reason:
     "round":party.state.round=2
     "heat":party.state.longball.heat=2
-    "phase":party.state.longball.phase="launch"
+    "phase":party.state.longball.phase="result"
     "pause":party.state.circuit_paused=true
     "timeout":swing._prediction.expires=Time.get_ticks_msec()-1
     "reset":party.state.roster["1"].swing_at=-99.0

@@ -11,6 +11,12 @@ const MAX_BODIES:=11
 const MAX_LIFETIME:=2.2
 const RECOVERY:=.32
 const MAX_JOINT_DRIFT:=.18
+const RELAUNCH_COHERE:=8.0     # m/s of vertical relaunch above which the loose body moves as one
+const DRIFT_LIMIT:=4.5         # m a loose body may trail its capsule before a safety reset
+const FALL_DRIFT_LIMIT:=7.0    # m, only during a fast free fall (ring-out)
+const FREE_FALL_SPEED:=15.0    # m/s downward capsule speed that counts as that free fall
+const FALL_CATCHUP:=8.0       # m/s a loose body may fall slower than its airborne capsule before it is pulled along
+const RELAUNCH_RELATIVE:=2.5   # m/s: largest per-segment velocity kept relative to the rig's mass average
 class MuscleTargets extends SkeletonModifier3D:
  var lease: WeakRef
  var rig_index:=0
@@ -347,6 +353,7 @@ func _sample_owner(dt: float):
  var carry: Vector3=next_velocity-_owner_velocity
  if state!="upright":carry.y=0 # the solver owns ordinary falling gravity
  carry=carry.limit_length(40)*.90
+ if state!="upright":carry=_no_overshoot(carry,next_velocity)
  if carry.length_squared()>.0001:
   for body in bodies:body.apply_central_impulse(carry*body.mass)
  var grounded: bool=rider.grounded() if rider.is_multiplayer_authority() else rider.motion_hint.y>.5
@@ -363,11 +370,57 @@ func _sample_owner(dt: float):
   var lift:=clampf(next_velocity.y-average/maxf(mass,.001),0.0,64.0)
   if lift>.01:
    momentum_transfers+=1
+   # A hard relaunch (trampoline, stomp throw) moves the whole loose body as
+   # one: limbs that were still swinging or slamming the pad keep only a small
+   # relative velocity, so the uniform lift cannot tear a joint apart.
+   if lift>RELAUNCH_COHERE:_cohere_bodies(RELAUNCH_RELATIVE)
    for body in bodies:body.apply_central_impulse(Vector3.UP*lift*body.mass)
+ elif state!="upright" and not grounded and next_velocity.y<0:
+  # Falling past a pad rim (a ring-out) can leave limbs snagged on the rim while
+  # the capsule drops away; pull the whole loose body after it once it lags by
+  # more than FALL_CATCHUP so it never trips the 4.5 m drift reset.
+  var sink:=0.0;var weight:=0.0
+  for body in bodies:sink+=body.linear_velocity.y*body.mass;weight+=body.mass
+  var lag:=next_velocity.y-sink/maxf(weight,.001)
+  if lag< -FALL_CATCHUP:
+   momentum_transfers+=1
+   for body in bodies:body.apply_central_impulse(Vector3.UP*(lag+FALL_CATCHUP)*body.mass)
  _owner_velocity=next_velocity
  var flatten:=smoothstep(0,.28,elapsed) if state!="upright" else 0.0
  var height:=lerpf(_hip_height,.30 if diving else .38,flatten)
  _anchor=rider.global_position+Vector3.UP*height
+
+# A loose body in a free fall (a ring-out off a pad edge) may graze the rim and
+# trail its fast-dropping capsule by more than the ordinary leash for the few
+# ticks before the authoritative return; snapping it then would be the visible
+# glitch. Everywhere else the ordinary 4.5 m leash applies.
+func _drift_limit() -> float:
+ return FALL_DRIFT_LIMIT if state=="fall" and _owner_velocity.y< -FREE_FALL_SPEED else DRIFT_LIMIT
+
+# The shared steering carry assumes the loose body already moves with the
+# capsule. After a one-tick capsule spike (a dive push that then stops dead in
+# the air) it does not, and the full reverse delta would fling it the other way
+# past the capsule. Never push the body's mean horizontal velocity beyond the
+# capsule's own.
+func _no_overshoot(carry: Vector3,target: Vector3) -> Vector3:
+ var flat:=Vector3(carry.x,0,carry.z)
+ if flat.length_squared()<.0001:return carry
+ var average:=Vector3.ZERO;var mass:=0.0
+ for body in bodies:average+=body.linear_velocity*body.mass;mass+=body.mass
+ if mass<=.001:return carry
+ average/=mass
+ var room:=Vector3(target.x-average.x,0,target.z-average.z).dot(flat.normalized())
+ flat=flat.normalized()*clampf(room,0.0,flat.length())
+ return Vector3(flat.x,carry.y,flat.z)
+
+# Clamp every segment's velocity to within `relative` of the rig's mass-weighted
+# average (momentum-preserving for the average; no positions change).
+func _cohere_bodies(relative: float):
+ var average:=Vector3.ZERO;var mass:=0.0
+ for body in bodies:average+=body.linear_velocity*body.mass;mass+=body.mass
+ if mass<=.001:return
+ average/=mass
+ for body in bodies:body.linear_velocity=average+(body.linear_velocity-average).limit_length(relative)
 
 func _update_targets(dt: float,first:=false):
  if live_rigs.is_empty() or not is_instance_valid(live_rigs[0]):return
@@ -610,9 +663,10 @@ func _physics_process(dt: float):
  _brace_contacts(dt)
  # An unexpected disconnected joint or grossly stale peer never drags a
  # detached body across the map. Early visual recovery cannot move a player.
+ var leash:=_drift_limit()
  for i in bodies.size():
   physics_frames[i]=bodies[i].global_transform
-  if not physics_frames[i].is_finite() or physics_frames[i].origin.distance_to(rider.global_position)>4.5:
+  if not physics_frames[i].is_finite() or physics_frames[i].origin.distance_to(rider.global_position)>leash:
    safety_resets+=1;drift_resets+=1;reset_at_owner(true);return
  last_joint_error=0
  for i in range(1,records.size()):

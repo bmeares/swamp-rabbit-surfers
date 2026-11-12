@@ -3,7 +3,7 @@ extends RefCounted
 # Everything is built from district.json numbers at runtime, so the massing stays easy to adjust: a building is a few
 # boxes with the facade shader (district_facade.gdshader: window grid + night windows) plus vertex-coloured details and
 # glow parts (district_glow.gdshader: lit by the global `night`). Props: the lot (asphalt, stalls, light poles, pay
-# kiosks, the "Future home" sign), construction (cranes, an excavator, hoarding, the "Lot closed" sign, salvage bins, dust), and the park
+# kiosks, the "Future home" sign), construction (cranes, an excavator, hoarding, the "Lot closed" sign, dust), and the park
 # (draped lawns and paths, low-poly trees with seasonal leaves, benches, park lamps, the Reedy overlook).
 # All functions are static; `gy` is a Callable(Vector2 world xz) -> float ground height.
 const FACADE := preload("res://district/district_facade.gdshader")
@@ -644,37 +644,6 @@ static func closed_sign(lines: Array, w := 4.4) -> Node3D:
 		l.position = Vector3(0, 2.4 - i * 0.42, 0.06)
 		l.double_sided = false
 		root.add_child(l)
-	return root
-
-# A roll-off salvage bin with its name on a board (the clear stage sorts the light poles and pay kiosks for reuse).
-static func salvage_bin(label: String, col: Color) -> Node3D:
-	var root := Node3D.new()
-	root.name = "bin"
-	var st := begin()
-	var L := 6.2
-	var W := 2.4
-	box(st, Vector3(0, 0.15, 0), Vector3(L + 0.4, 0.3, W - 0.2), Color("3a3a3a"))
-	box(st, Vector3(0, 0.95, 0), Vector3(L, 0.12, W), col.darkened(0.2))  # the floor
-	for sgn in [-1.0, 1.0]:
-		box(st, Vector3(0, 1.45, sgn * W * 0.5), Vector3(L, 1.1, 0.1), col)
-		box(st, Vector3(sgn * L * 0.5, 1.45, 0), Vector3(0.1, 1.1, W), col)
-		for k in 4:  # ribs
-			box(st, Vector3(-L * 0.375 + k * L * 0.25, 1.45, sgn * (W * 0.5 + 0.06)), Vector3(0.12, 1.1, 0.06), col.darkened(0.15))
-	box(st, Vector3(0, 2.65, W * 0.5 + 0.1), Vector3(3.2, 0.7, 0.06), Color("f4f1ea"))
-	root.add_child(mesh_node(st, vc_mat(0.75), "bin"))
-	var l := Label3D.new()
-	l.text = label
-	l.font_size = 64
-	l.pixel_size = 0.0065
-	l.modulate = Color("1b1b1b")
-	l.outline_size = 0
-	l.position = Vector3(0, 2.65, W * 0.5 + 0.14)
-	l.double_sided = false
-	root.add_child(l)
-	var post := begin()
-	box(post, Vector3(-1.4, 2.3, W * 0.5 + 0.08), Vector3(0.08, 0.7, 0.06), Color("5b4a3a"))
-	box(post, Vector3(1.4, 2.3, W * 0.5 + 0.08), Vector3(0.08, 0.7, 0.06), Color("5b4a3a"))
-	root.add_child(mesh_node(post, vc_mat(), "posts"))
 	return root
 
 static func light_pole(h := 9.0) -> Node3D:

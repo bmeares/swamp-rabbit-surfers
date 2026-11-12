@@ -8,6 +8,7 @@ class Rider extends Node3D:
 class Host extends Node3D:
 	var world_ready := false
 	var begin_pending := true
+	var travel_pending := false  # main.gd field; coop.gd reads it when it hands the root 3D back (2.57.0)
 	var party_session := true
 	var msg := ""
 	var freecam = null

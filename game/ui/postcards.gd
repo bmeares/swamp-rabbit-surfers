@@ -81,7 +81,7 @@ func _ready():
 		if OS.has_feature("mobile"):
 			e.text = "No postcards yet. Open the postcard camera, frame a view, and tap Save."
 		elif preload("res://ui/input_prompts.gd").pad():
-			e.text = "No postcards yet. Press R1 to frame a view, then R2 to save it."
+			e.text = "No postcards yet. Press RB to frame a view, then RT to save it."
 		else:
 			e.text = "No postcards yet. Press P anywhere to step out of the moment, frame it, and press Enter to keep it."
 		e.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART

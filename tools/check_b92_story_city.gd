@@ -41,6 +41,27 @@ func clear_ui():
  if is_instance_valid(content.mission_complete):content.mission_complete.cancel()
  if host.lifestyle.director.panel:host.lifestyle.director.finish()
  host.lifestyle.director.queue.clear()
+# b93: the tasks themselves are played in tools/check_b93_trail_network.gd; here each finishes through its real completion hook.
+func finish_tasks(names: Array):
+ for task_name in names:
+  check(await until(func():return content.trail_network.task_name==task_name,5),"chapter task begins: "+task_name)
+  content.trail_network.complete({"seconds":0.0})
+  await frames(2)
+func board_exchange(id: String):
+ await until(func():return host.cutscenes.active() or (is_instance_valid(content.mission_complete) and content.mission_complete.active()),4)
+ if is_instance_valid(content.mission_complete) and content.mission_complete.active():content.mission_complete.dismiss()
+ # This fixture holds the director's own processing; step it by hand until the chapter's post scene is up.
+ for i in 900:
+  if host.cutscenes.active():break
+  if is_instance_valid(content.mission_complete) and content.mission_complete.active() and i%60==30:content.mission_complete.dismiss()
+  if host.lifestyle.director.panel and not host.lifestyle.director.borrowed and i%60==59:host.lifestyle.director.finish()
+  if is_instance_valid(host.lifestyle.panel) and i%60==45:host.lifestyle.close_panel()
+  host.lifestyle.director._process(1.0/60);await process_frame
+ check(host.cutscenes.active() and host.cutscenes.actors.has("ty_houck") and host.cutscenes.actors.has("calin_owens"),"board exchange stages both collaborators: "+id,[host.cutscenes.playing,host.cutscenes.actors.keys(),host.cutscenes.played,host.lifestyle.director.queue.size(),content.st().quests.keys()])
+ if render:
+  await frames(4);await RenderingServer.frame_post_draw
+  root.get_texture().get_image().save_png(output.path_join("conversation-"+id+".png"))
+ await skip_scene()
 func SITES_position(site: Node3D) -> Vector2:return Vector2(site.global_position.x,site.global_position.z)
 func run():
  render="--render" in OS.get_cmdline_user_args() and DisplayServer.get_name()!="headless"
@@ -91,34 +112,31 @@ func run():
   check(not hit.is_empty() and absf(hit.position.y-at.y)<.35,"collaborator stands on a physical surface",[actor.name,hit.get("position")])
  await capture("ty-and-calin",(ty.position+calin.position)*.5+Vector3.UP,Vector3(7,3,-7))
  check(content.next_mission().id=="q_community_ride" and content.is_chapter("q_community_ride") and content.is_chapter("q_ty_trail_connections"),"both new missions are ordered Story chapters")
- check(content.data.quests.q_community_ride.steps.all(func(step):return step.type=="talk_to" and step.has("scene")) and content.data.quests.q_ty_trail_connections.steps.all(func(step):return step.type=="talk_to" and step.has("scene")),"authored exchanges replace photo, scout and banner errands")
+ # b93: the chapters are played (trail count, blazes, trishaw ride, race), each ending in a board conversation.
+ check(content.data.quests.q_community_ride.steps.map(func(step):return step.get("task",step.type))==["count","blaze","talk_to"] and content.data.quests.q_ty_trail_connections.steps.map(func(step):return step.get("task",step.type))==["trishaw","race","talk_to"],"played tasks replace the talk-only exchanges")
  var briefing: String=load("res://content/mission_briefing.gd").instruction(host,"q_community_ride")
  check(briefing.contains("Meet Ty Houck at Unity Park") and not briefing.contains("at Ty Houck"),"actual guidance names person and place once",briefing)
  rider.position=content.conversation_spot(ty,rider);content.open_talk("ty_houck");await skip_scene()
  check(content.st().quests.has("q_community_ride"),"Ty's real opening scene accepts the first chapter")
- for id in ["calin_owens","ty_houck"]:
-  rider.position=content.conversation_spot(content.npcs[id],rider);content.open_talk(id);await frames(2)
-  check(host.cutscenes.active() and host.cutscenes.actors.has("ty_houck") and host.cutscenes.actors.has("calin_owens"),"story exchange stages both collaborators: "+id)
-  if render:
-   await frames(4);await RenderingServer.frame_post_draw
-   root.get_texture().get_image().save_png(output.path_join("conversation-"+id+".png"))
-  await skip_scene()
+ await finish_tasks(["count","blaze"])
+ rider.position=content.conversation_spot(content.npcs.ty_houck,rider);content.open_talk("ty_houck");await board_exchange("ty_houck")
  check(content.quest_completed("q_community_ride") and content.next_mission().id=="q_ty_trail_connections","first chapter hands off to Calin")
  clear_ui();calin=content.npcs.calin_owens;ty=content.npcs.ty_houck;rider.position=content.conversation_spot(calin,rider);content.open_talk("calin_owens");await skip_scene()
  check(content.st().quests.has("q_ty_trail_connections"),"Calin's actual opening starts the second chapter")
- for id in ["ty_houck","calin_owens"]:
-  rider.position=content.conversation_spot(content.npcs[id],rider);content.open_talk(id);await skip_scene()
+ await finish_tasks(["trishaw","race"])
+ rider.position=content.conversation_spot(content.npcs.calin_owens,rider);content.open_talk("calin_owens");await board_exchange("calin_owens")
  check(content.quest_completed("q_ty_trail_connections") and content.next_mission().id=="q_steve_concert","both chapters finish once and hand off to Steve")
  var all_text:=""
  for key in host.cutscenes.scenes:
-  if str(key).begins_with("trail:") or str(key).contains("q_ty_trail_connections") or str(key).contains("q_community_ride"):
+  if str(key).contains("q_ty_trail_connections") or str(key).contains("q_community_ride"):
    for line in host.cutscenes.scenes[key].get("lines",[]):all_text+=line.text+" "
- for phrase in ["Green Line","Blue Line","Orange Line","Gold Line","subway network","county","city","transportation","Connectivity","Accessibility","health"]:check(all_text.contains(phrase),"story includes "+phrase)
+ # b93: exact phrases from the shortened board scenes (the themes are now played as tasks).
+ for phrase in ["subway network: Green, Blue, Orange and Gold Lines","county greenways","Calin's with the city","Transportation, connectivity, accessibility and health","the city and county keep planning it together"]:check(all_text.contains(phrase),"story includes "+phrase)
  clear_ui()
  var before: Dictionary=host.save.duplicate(true)
  host.save.quests={"q_community_ride":{"step":3,"v":88,"n":2},"q_ty_trail_connections":{"step":2,"v":88,"n":0}}
  host.save.done=["q_mike_pizza"];host.save.story_completed=["q_mike_pizza"];content._repaired={};content.st()
- check(int(host.save.quests.q_community_ride.step)==0 and int(host.save.quests.q_ty_trail_connections.step)==0 and host.save.quests.q_community_ride.v==92,"old in-progress errands migrate to the new exchanges")
+ check(int(host.save.quests.q_community_ride.step)==0 and int(host.save.quests.q_community_ride.v)==93 and not host.save.quests.has("q_ty_trail_connections"),"old in-progress errands restart at the first played task; the early photo errand waits for chapter one")
  host.save.assign(before);content._repaired={};content.st()
  check(content.quest_completed("q_community_ride") and content.quest_completed("q_ty_trail_connections"),"completed story and earned rewards remain complete")
  if render:

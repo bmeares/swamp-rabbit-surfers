@@ -67,7 +67,7 @@ func run(s) -> void:
 		if s.check(valet != null and valet.name == "BikeValet", "tier %d: Mary opens the festival bike valet" % level):
 			life._process(.1)
 			s.check(life.backing.playing and not life.backing.stream_paused and life.backing.bus=="Music", "valet has looping music on the user Music bus")
-			s.check(float(valet.config.duration) >= 180.0 and int(valet.config.customers) >= 12, "valet has a full multi-minute shift")
+			s.check(int(valet.config.customers) >= 12 and int(valet.config.goal) <= int(valet.config.customers) / 2 and float(valet.config.gap[1]) < float(valet.config.gap[0]) and float(valet.config.duration) <= 150.0, "valet is a short shift with rising tempo and a forgiving goal")
 			valet.set_process(false)
 			valet.begin_shift()
 			if level==0:
@@ -102,7 +102,7 @@ func run(s) -> void:
 			var job = valet.job(valet.carrying)
 			valet.courier = valet.rack_cell(1)+Vector2i.DOWN; valet.interact()
 			s.check(valet.served==0 and job.state=="parked", "parking alone does not complete a valet return")
-			valet.tick(float(valet.config.visit)+.1)
+			valet.tick(float(valet.config.visit[1])+.1)
 			valet.interact(); valet.courier=Vector2i(8,3); valet.interact()
 			s.check(valet.served==1 and job.state=="done", "matching pickup returns a parked bike to its owner")
 			life.finish_bike_valet(true, int(valet.config.goal), 0)
@@ -124,6 +124,24 @@ func run(s) -> void:
 	s.check(["gear","jet_down","dive","pause"].all(func(a): return not Input.is_action_pressed(a))
 		and life.concert_return.is_empty() and not is_instance_valid(life.panel),"valet exit releases gameplay aliases and restores the rider")
 	s.check(not is_instance_valid(host.menus.pause_ui),"leaving valet with Start does not reopen pause")
+	# Review B2: Esc during the SHIFT DONE banner must not discard a passed shift.
+	host.save.quests={"q_mary_parade":{"step":0,"n":0.0,"v":62}}
+	life.start_bike_valet()
+	await s.frames(1)
+	var done=life.panel
+	if s.check(done!=null and done.name=="BikeValet","valet reopens for the finish-banner Back test"):
+		done.set_process(false); done.begin_shift()
+		done.rules.tutorial=false; done.rules.served=int(done.config.goal); done.rules.spawned=int(done.config.customers); done.rules.jobs.clear()
+		done.tick(.1)
+		var esc:=InputEventKey.new(); esc.keycode=KEY_ESCAPE; esc.physical_keycode=KEY_ESCAPE; esc.pressed=true
+		Input.parse_input_event(esc)
+		await s.frames(1)
+		esc=esc.duplicate(); esc.pressed=false; Input.parse_input_event(esc)
+		await s.until(func(): return int(host.save.quests.q_mary_parade.step)==1, done.FINISH_DELAY+1.5)
+		s.check(not is_instance_valid(host.menus.pause_ui),"Esc during the valet finish banner does not open Pause")
+		s.check(int(host.save.quests.q_mary_parade.step)==1 and life.concert_return.is_empty(),"Esc during the valet finish banner still records the pass and advances Mary's chapter")
+		life.close_panel()
+		await s.frames(1)
 	# Keep a failed input assertion from leaking a live modal into later modules.
 	if is_instance_valid(life.panel) and life.panel.name=="BikeValet": life.panel.cancel()
 	for action in ["gear","jet_down","dive","pause"]: Input.action_release(action)

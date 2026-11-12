@@ -23,7 +23,7 @@ func transport_run():
  var w:=World.new(); w.name="BattingFixture"; root.add_child(w)
  for id in [1,guest]:
   var rider:=Rider.new(); rider.name=str(id); rider.set_multiplayer_authority(id); w.players.add_child(rider)
- var party:=PARTY.new(); party.name="Party"; party.main=w; w.add_child(party); party.set_physics_process(false)
+ var party: Node=PARTY.new(); party.name="Party"; party.main=w; w.add_child(party); party.set_physics_process(false)
  if role=="host":
   await create_timer(.3).timeout
   ok(party.start_round("baseball","unity",{"participants":[{"type":"human","id":"1"},{"type":"human","id":str(guest)}]}),"authoritative derby starts")

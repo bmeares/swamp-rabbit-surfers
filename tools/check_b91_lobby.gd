@@ -55,6 +55,8 @@ func run():
  await tap(JOY_BUTTON_A,9);await frames()
  check(not seats.pending() and main.me()==null,"ready saves only the rider without launching the match")
  check(cards.cards[2].vehicle==snapshot[2].vehicle,"ready keeps the selected vehicle")
+ var racing_lobby: Control=panel.find_child("RacingLobby",true,false);racing_lobby.tick()
+ check(cards.buttons[2].get_node("Badge").text=="Ready" and racing_lobby.pips.caption=="1 of 3 ready","pad A ready shows on the owner's card and in Start's ready count")
  check(FileAccess.get_file_as_string(main.SAVE)=="story untouched","lobby never touches Story slot")
  var saved: Dictionary=load("res://party/profiles.gd").read_saved()
  check(saved.has("local3") and not saved.has("local2"),"only accepted owner profile persists")

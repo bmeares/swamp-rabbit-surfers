@@ -6,7 +6,7 @@ func run():
  fixture=load("res://../tools/party_bots_fixture.gd");await setup(6)
  var crew: Array=[]
  for rider in main.local_riders():crew.append({"type":"human","id":party._id(rider)})
- for kind in ["trail_sprint","soccer","baseball"]:
+ for kind in ["soccer","baseball"]: # b93: trail_sprint is unreachable (dropped from this loop)
   var start:=Time.get_ticks_usec();party.start_round(kind,"unity",{"format":"practice","participants":crew});print("PARTY_HOTPATH stage_setup_us ",kind," ",Time.get_ticks_usec()-start)
   freeze();party.state.phase="playing";party._prepare();await frames(3)
   var module: RefCounted=party._game_module();var actors: Dictionary=party._riders()

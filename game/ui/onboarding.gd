@@ -8,7 +8,11 @@ extends CanvasLayer
 # or holding View. Only on a new story slot, while Main St Mike's first job (q_mike_pizza) is under way. Remembered
 # per save ("first_steps") and per device (user://first_steps.json "tutorial"). World Missions → Help → "Replay first
 # steps" calls start_tips(). This node also feeds ui/input_prompts.gd the last-used device (note_event).
+# b93: a mission lesson (content/first_ride.gd: switch to Mike's bike after the pizza pickup) takes the same card over
+# while it is pending: no counter, no Skip, shown whenever play is (hidden under menus, the map and talk, back after
+# them); the tips wait underneath and resume after it.
 const PROMPTS = preload("res://ui/input_prompts.gd")
+const FIRST_RIDE = preload("res://content/first_ride.gd")
 const MENUS = preload("res://ui/menus.gd")
 const TOUCH = preload("res://ui/touch_controls.gd")
 const LAYOUT = preload("res://ui/ui_layout.gd")
@@ -44,6 +48,7 @@ var _rider_hooked: Object = null
 var _last_device := ""
 var _shown_t := 0.0          # b40 CAMTUNE: s the current tip has been on screen; actions count only once it was seen
 var _map_seen := false       # b40 CAMTUNE: the map was opened while the map tip was current (latched; the tip hides then)
+var lesson: Dictionary = {}  # b93: FIRST_RIDE.lesson() on the card now ({} when none)
 
 func _ready():
 	name = "FirstSteps"
@@ -168,7 +173,7 @@ func _reset_counters():
 	_map_seen = false
 
 func skip():
-	if stage != "tips": return
+	if stage != "tips" or not lesson.is_empty(): return
 	_finish("skipped")
 	if main: main.msg = "Tutorial skipped. Replay it any time from World Missions → Help."
 
@@ -189,6 +194,33 @@ func _render():
 	skip_b.text = {"touch": "Skip", "pad": "Skip · hold View", "kb": "Skip · Backspace"}[PROMPTS.device()]
 	glyph.queue_redraw()
 	_layout()
+
+func _render_lesson():
+	kicker.text = lesson.kicker
+	title.text = lesson.title
+	body.text = lesson.body
+	skip_b.hide()
+	glyph.queue_redraw()
+	_layout()
+
+# The pending lesson owns the card (true: the tips wait this tick). Shown whenever play is; hidden under menus, the
+# map and conversations, and back when they close.
+func _tick_lesson() -> bool:
+	var want: Dictionary = FIRST_RIDE.lesson(main)
+	if want.is_empty():
+		if lesson.is_empty(): return false
+		lesson = {}
+		skip_b.show()
+		panel.hide()
+		if stage == "tips" and _gap <= 0.0: _render()
+		return false
+	if want != lesson:
+		lesson = want
+		_render_lesson()
+	var talking: bool = main.content != null and main.content.get("talk_npc") != null and main.content.talk_npc != ""
+	var map_open: bool = main.get("map") != null and main.map.visible
+	panel.visible = not _blocked() and not (ControllerUI.blocks_gameplay() and not map_open) and not talking and not map_open
+	return true
 
 func _layout():
 	var touch: bool = TOUCH.wanted()
@@ -214,15 +246,22 @@ func _layout():
 
 # --- the device glyph --------------------------------------------------------------------------------------------
 
-const PAD := {"sprint": ["RT", "pill"], "jump": ["A", "a"], "map": ["LB", "pill"], "photo": ["RB", "pill"]}
-const KEYS := {"sprint": "Shift", "jump": "Space", "map": "M", "photo": "P"}
+const PAD := {"sprint": ["RT", "pill"], "jump": ["A", "a"], "map": ["LB", "pill"], "photo": ["RB", "pill"], "cycle_mode": ["Y", "a"]}
+const KEYS := {"sprint": "Shift", "jump": "Space", "map": "M", "photo": "P", "cycle_mode": "Tab"}
+const TOUCH_ICON := {"cycle_mode": "wheels"}  # touch_controls' icon where it differs from the action id
+const FACE := {"Y": Color(0.86, 0.64, 0.16), "B": Color(0.78, 0.26, 0.22), "X": Color(0.24, 0.44, 0.78)}  # A stays green
+
+# The action whose glyph the card shows: the lesson's, else the current tip's ("" for none).
+func glyph_id() -> String:
+	if not lesson.is_empty(): return str(lesson.glyph)
+	return tips[index].glyph if stage == "tips" and index < tips.size() else ""
 
 func _draw_glyph():
-	if stage != "tips" or index >= tips.size(): return
-	var id: String = tips[index].glyph
+	var id := glyph_id()
+	if id == "": return
 	var c := glyph.size * 0.5
 	var font: Font = MENUS._face(MENUS.SOURCE_SANS, {"wght": 720})
-	if _done_t > 0.0:  # a gold tick while the finished tip lingers
+	if _done_t > 0.0 and lesson.is_empty():  # a gold tick while the finished tip lingers
 		glyph.draw_circle(c, 20 * dp, Color(MENUS.ACCENT, 0.95))
 		glyph.draw_polyline(PackedVector2Array([c + Vector2(-9, 0) * dp, c + Vector2(-2, 7) * dp, c + Vector2(10, -7) * dp]), MENUS.INK, 3.5 * dp, true)
 		return
@@ -230,14 +269,14 @@ func _draw_glyph():
 		"touch":
 			glyph.draw_circle(c, 22 * dp, Color(MENUS.INK, 0.55))
 			glyph.draw_arc(c, 22 * dp, 0, TAU, 40, Color(MENUS.TEXT, 0.7), 1.5 * dp, true)
-			TOUCH.icon(glyph, id, c, 11.0 * dp, Color(MENUS.TEXT, 0.95))
+			TOUCH.icon(glyph, TOUCH_ICON.get(id, id), c, 11.0 * dp, Color(MENUS.TEXT, 0.95))
 		"pad":
 			var p: Array = PAD[id].duplicate()
 			var own: String = PROMPTS.key(id)  # b40 CAMTUNE: a rebound button shows itself
 			if own != "" and own != PROMPTS.LABELS[id][1]: p = [own, "a" if own in ["A", "B", "X", "Y"] else "pill"]
 			if p[1] == "a":
 				glyph.draw_circle(c + Vector2(0, 2) * dp, 19 * dp, Color(MENUS.INK, 0.6))
-				glyph.draw_circle(c, 19 * dp, Color(0.34, 0.62, 0.3))
+				glyph.draw_circle(c, 19 * dp, FACE.get(p[0], Color(0.34, 0.62, 0.3)))
 				glyph.draw_arc(c, 18 * dp, 0, TAU, 32, Color(1, 1, 1, 0.35), 1.4 * dp, true)
 			else:
 				var r := Rect2(c - Vector2(26, 15) * dp, Vector2(52, 30) * dp)
@@ -268,12 +307,12 @@ func _input(e: InputEvent):
 	PROMPTS.note_event(e)
 	if stage != "tips": return
 	if e.is_action_pressed("jump") and not e.is_echo(): _jumped = _jumped or (_current() == "jump" and _seen())
-	if e is InputEventKey and e.pressed and not e.echo and e.physical_keycode == KEY_BACKSPACE and panel.visible:
+	if e is InputEventKey and e.pressed and not e.echo and e.physical_keycode == KEY_BACKSPACE and panel.visible and lesson.is_empty():
 		skip()
 		get_viewport().set_input_as_handled()
 
 func _current() -> String:
-	return tips[index].id if stage == "tips" and index < tips.size() else ""
+	return tips[index].id if stage == "tips" and index < tips.size() and lesson.is_empty() else ""
 
 func _hook_photo():
 	var ix := get_node_or_null("/root/Interact")
@@ -316,8 +355,9 @@ func _process(dt):
 # One step. Public so headless checks can drive it with synthetic input.
 func tick(dt: float):
 	if main == null or main.get("menus") == null: return
+	if main.save.get("new_slot", false): fresh = true
+	if _tick_lesson(): return
 	if stage == "":
-		if main.save.get("new_slot", false): fresh = true
 		_offer_t -= dt
 		if _offer_t > 0.0: return
 		_offer_t = 0.5

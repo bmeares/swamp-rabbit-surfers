@@ -118,5 +118,8 @@ func run():
  await clear()
  var suffix: String="before" if "--baseline" in OS.get_cmdline_user_args() else "after"
  var path:=ProjectSettings.globalize_path("res://../build/b82-qa/poses/"+suffix+".json")
- FileAccess.open(path,FileAccess.WRITE).store_string(JSON.stringify(timings,"  "))
+ DirAccess.make_dir_recursive_absolute(path.get_base_dir()) # build/ is not versioned: create the report folder
+ var report:=FileAccess.open(path,FileAccess.WRITE)
+ check(report!=null,"timing report is writable under build/b82-qa/poses")
+ if report: report.store_string(JSON.stringify(timings,"  "))
  print("SPORTS_POSE_RESULT checks=",checks," failures=",failures);quit(failures)

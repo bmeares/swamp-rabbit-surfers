@@ -48,6 +48,9 @@ func room_focus(course: String):
  check(world.stream_extra==[human_at,human_at+Vector2(24,0)],course+" only the human motion prediction extends city streaming",world.stream_extra)
  human.velocity=Vector3.ZERO
  var frame:=0;var far_floor_frames:=0;var far_integrity:=true
+ # move_and_slide uses the engine's physics delta: step from inside a physics frame
+ # (outside one, bodies moved ~7x too far for the first 240 frames and fell off).
+ await physics_frame
  while frame<15000 and party.state.phase=="playing":
   for cpu in bots:cpu._physics_process(1.0/60)
   party._physics_process(1.0/60);frame+=1

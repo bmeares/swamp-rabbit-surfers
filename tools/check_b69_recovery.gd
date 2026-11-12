@@ -53,7 +53,8 @@ func run():
  host=load("res://main.tscn").instantiate()
  root.add_child(host)
  current_scene=host
- host.save={"owned":[],"free_play":false,"difficulty":2,"position":[-76.0,1.93,-93.0],"done":["q_mike_pizza","q_steve_concert"],"cutscenes_seen":["opening","post:q_mike_pizza","pre:q_steve_concert","post:q_steve_concert","pre:q_shannon_tour"],"quests":{"q_shannon_tour":{"step":0,"n":0.0,"tier":2,"v":66,"elapsed":5.0}}}
+ # b93: Shannon's chapter became untimed (content/greenville_welcome/), so the timed Hard retry is exercised on Mike's first shift.
+ host.save={"owned":[],"free_play":false,"difficulty":2,"position":[-76.0,1.93,-93.0],"done":[],"cutscenes_seen":["opening","pre:q_mike_pizza"],"quests":{"q_mike_pizza":{"step":0,"n":0.0,"tier":2,"v":66,"elapsed":5.0}}}
  await host.begin(false)
  var p:Node3D=host.me()
  if p.cam==null:
@@ -77,7 +78,7 @@ func run():
  var origin:Vector3=p.global_position
  c._mission_hit(1.0)
  check(await until(func():return not fades().is_empty(),5),"fault case starts a retry")
- var giver:Node3D=c.npcs.get("shannon_lavrine")
+ var giver:Node3D=c.npcs.get("main_st_mike")
  var target:Vector2=c.xz(giver.global_position)
  var erased:=[]
  for key:Vector2i in world._built:

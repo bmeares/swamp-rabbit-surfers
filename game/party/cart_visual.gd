@@ -1,7 +1,6 @@
 extends Node3D
 # A round-scoped appearance lease. The rider keeps the proven rolling controller;
 # only its borrowed board geometry is hidden and every visibility flag is restored.
-const GEO = preload("res://player/new_rides.gd")
 var rider_ref: WeakRef
 var color := Color("f0a45b")
 var cart: Node3D
@@ -36,30 +35,7 @@ func _install():
   if not child is Node3D or child==actor or child==rider.get("rider_lod1"): continue
   _hidden.append({"ref":weakref(child),"visible":child.visible}); child.visible=false
  cart=Node3D.new(); cart.name="PartyShoppingCart"; visual.add_child(cart)
- if style=="racing":
-  _racing_cart()
-  return
- var steel:=Color("c9d7d8"); var dark:=Color("314b58")
- GEO.box(cart,Vector3(.86,.08,1.28),Vector3(0,.28,-.48),color,"CartFloor")
- # Open wire basket, a rear handle and four oversized wobbling caster wheels.
- for side in [-1,1]:
-  GEO.tube(cart,Vector3(side*.43,.28,.14),Vector3(side*.50,1.04,.10),.026,steel,"BasketPost")
-  GEO.tube(cart,Vector3(side*.43,.28,-1.10),Vector3(side*.50,1.04,-1.16),.026,steel,"BasketPost")
-  GEO.tube(cart,Vector3(side*.50,1.04,.10),Vector3(side*.50,1.04,-1.16),.035,color,"BasketRim")
-  for level in [.47,.67,.86]:
-   GEO.tube(cart,Vector3(side*.46,level,.10),Vector3(side*.46,level,-1.13),.012,steel,"BasketWire")
-  for z in range(7):
-   GEO.tube(cart,Vector3(side*.43,.32,.08-z*.20),Vector3(side*.50,1.03,.08-z*.20),.010,steel,"BasketWire")
-  GEO.tube(cart,Vector3(side*.43,.32,.10),Vector3(side*.43,.98,.48),.035,steel,"HandleArm")
-  for z in [-.94,.08]:
-   GEO.tube(cart,Vector3(side*.37,.28,z),Vector3(side*.48,.16,z),.032,steel,"CasterFork")
-   var wheel=GEO.tube(cart,Vector3(side*.48-.06,.15,z),Vector3(side*.48+.06,.15,z),.15,dark,"CartWheel")
-   _wheels.append(wheel)
- for z in [.10,-1.16]:
-  GEO.tube(cart,Vector3(-.50,1.04,z),Vector3(.50,1.04,z),.035,color,"BasketRim")
-  for level in [.48,.68,.87]: GEO.tube(cart,Vector3(-.46,level,z),Vector3(.46,level,z),.012,steel,"BasketWire")
- GEO.tube(cart,Vector3(-.46,.99,.48),Vector3(.46,.99,.48),.055,color,"PushHandle")
- GEO.box(cart,Vector3(.34,.23,.026),Vector3(0,.78,-1.18),color,"NumberPlate")
+ _racing_cart() # the only style left: the Cup soapbox (the shopping-cart basket went with cart_race)
 
 func _racing_cart():
  cart.name="GreenvilleSoapbox"

@@ -7,6 +7,7 @@ const LENGTH := .66
 const CONTACT_TIME := .28
 const REACH := 1.65
 const RAGDOLL := preload("res://party/physical_ragdoll.gd")
+const SEATED := "sit"  # Fort Fight turret gunner: hands on the machine's grips, bat stowed
 var party: Node
 var rider: Node3D
 var rider_id := ""
@@ -92,7 +93,14 @@ func _sync_grips():
    display_grips[index]=grip
   if is_instance_valid(grip) and (changed or _display_layer!=layer):
    for mesh: MeshInstance3D in grip.find_children("*","MeshInstance3D",true,false):mesh.layers=layer
+  if is_instance_valid(grip): grip.visible=not _mounted()
  _display_layer=layer
+
+func _mounted() -> bool:
+ if not is_instance_valid(party) or rider_id=="": return false
+ for row in party.state.get("longball",{}).get("turrets",{}).values():
+  if str(row.get("gunner",""))==rider_id: return true
+ return false
 
 func predict_swing(elapsed: float) -> bool:
  # Only the guest's presentation starts immediately. The RPC still asks the
@@ -103,7 +111,7 @@ func predict_swing(elapsed: float) -> bool:
  var game: Dictionary=state.get("longball",{})
  var now:=Time.get_ticks_msec()
  if state.get("kind","")!="baseball" or state.get("phase","")!="playing" or state.get("circuit_paused",false) or get_tree().paused:return false
- if row.is_empty() or row.get("eliminated",false) or game.get("phase","")!="attack" or rider.party_locked or rider.knock_t>0:return false
+ if row.is_empty() or row.get("eliminated",false) or game.get("phase","")!="attack" or rider.party_locked or rider.knock_t>0 or _mounted():return false
  if now<_prediction_ready_ms or elapsed<float(row.get("swing_ready",0)) or not _prediction.is_empty():return false
  _prediction={"round":int(state.get("round",-1)),"heat":int(game.get("heat",0)),"phase":str(game.get("phase","")),"at":elapsed,"seq":int(row.get("swing_seq",0))+1,"authority_at":float(row.get("swing_at",-99)),"expires":now+1000}
  _prediction_ready_ms=now+roundi(LENGTH*1000)
@@ -213,6 +221,13 @@ func sync(elapsed: float):
   else:started=float(_prediction.at)
  var phase:=elapsed-started
  var state_phase: String=party.state.get("phase","")
+ if _mounted():
+  _release()
+  var seated: AnimationPlayer=rider.get("rider_anim")
+  rider.hold_clip=SEATED if is_instance_valid(seated) and seated.has_animation(SEATED) else ""
+  previous=started
+  return
+ if rider.hold_clip==SEATED: rider.hold_clip=""
  if state_phase=="playing" and phase>=0 and phase<LENGTH:
   rider.hold_clip=CLIP
   _sample(CLIP,phase,started!=previous and not acknowledged)
@@ -251,7 +266,7 @@ func shaft() -> Array[Vector3]:
 func finish():
  _clear_prediction()
  _release()
- if is_instance_valid(rider) and rider.hold_clip in [CLIP,READY]: rider.hold_clip=""
+ if is_instance_valid(rider) and rider.hold_clip in [CLIP,READY,SEATED]: rider.hold_clip=""
  for grip in grips:
   if is_instance_valid(grip): grip.queue_free()
  for grip in display_grips:

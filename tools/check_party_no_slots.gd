@@ -31,7 +31,7 @@ func choose_party() -> bool:
 	button.pressed.emit()
 	ok(host.party_session and not host.begin_pending, "Party opens staging immediately without loading or a save picker")
 	ok(is_instance_valid(host.party.panel), "staging is available before a player spawns")
-	var started: bool = await host.launch_party("race","unity",{})
+	var started: bool = await host.launch_party("soccer","unity",{}) # b93: was the unreachable ring "race"
 	await frames(5)
 	ok(started and not host.begin_pending and host.me() != null, "staged match loads and starts")
 	if host.begin_pending or host.me() == null: return false
@@ -66,7 +66,10 @@ func run():
 	ok(session_files() == fresh_files, "fresh Party creates no game save or slot index")
 
 	# Every slot is occupied, including an active story save with mission progress.
-	var original := {"bucks": 917, "owned": ["bike"], "found": ["story_marker"], "flags": [], "done": [], "tips": [], "quests": {"q_mike_pizza": {"step": 0, "n": 0.0, "v": 36, "tier": 0}}, "appearance": {"outfit": "cycling"}, "free_play": false, "time": {"hour": 10.5, "season": "spring", "day": 8}}
+	var original := {"bucks": 917, "owned": ["bike"], "found": ["story_marker"], "flags": [], "done": [], "tips": [], "quests": {"q_mike_pizza": {"step": 0, "n": 0.0, "v": 36, "tier": 0}}, "appearance": {"outfit": "cycling"}, "free_play": false, "time": {"hour": 10.5, "season": "spring", "day": 8},
+		# A complete district block, as every save since 2.14 carries: District.state() fills a missing one in place on
+		# its first read after Party returns, which made "return restores normal economy" depend on frame timing.
+		"district": {"v": 1, "stage": "clear", "done": {}, "dig": {}, "placed": {}, "paths": {}, "stars": 0, "built": false}}
 	for id in range(1, 7):
 		FileAccess.open("user://slot_%d.json" % id, FileAccess.WRITE).store_string(JSON.stringify(original))
 		FileAccess.open("user://slot_%d_thumb.jpg" % id, FileAccess.WRITE).store_string("thumbnail fixture %d" % id)
@@ -84,18 +87,19 @@ func run():
 	host.save_time()
 	host.menus.commit_look({"outfit": "casual"})
 	load("res://content/difficulty.gd").set_level(host, 2)
-	host.lifestyle.save()
+	if host.lifestyle: host.lifestyle.save() # b93: a standalone Party session boots without the lifestyle layer
 	host.coop.save_profiles()
 	# Exercise direct client persistence branches as well as main.set_save.
 	host.econ.clear()
-	host.get_node("ExploreSecrets").commit(host.save)
-	root.get_node("Interact").explore.commit()
-	host.get_node("Home").commit()
-	host.get_node("District").commit()
+	# b93: a standalone Party session boots without some story layers; exercise the ones that exist.
+	if host.get_node_or_null("ExploreSecrets"): host.get_node("ExploreSecrets").commit(host.save)
+	if root.get_node_or_null("Interact") and root.get_node("Interact").get("explore"): root.get_node("Interact").explore.commit()
+	if host.get_node_or_null("Home"): host.get_node("Home").commit()
+	if host.get_node_or_null("District"): host.get_node("District").commit()
 	ok(not load("res://ui/slot_info.gd").can_capture(host), "Party cannot replace a game slot thumbnail")
 	ok(session_files() == saved_files, "Party persistence paths preserve every slot, index, thumbnail and legacy save byte for byte")
 	if is_instance_valid(host.party.panel): host.party._close_menu()
-	ok(host.party.start_round("race"), "standalone Party can start a round")
+	ok(host.party.start_round("soccer"), "standalone Party can start a round") # b93: was the unreachable ring "race"
 	await frames()
 	host.save_time()
 	await return_to_title()

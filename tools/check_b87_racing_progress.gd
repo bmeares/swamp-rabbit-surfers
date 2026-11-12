@@ -56,12 +56,12 @@ func run():
  reset()
  check(game.line==owner.state.racing.track.center and game.line.size()==160,"distance follows the exact published dense physical profile")
  check(game.guidance_target("1").is_empty(),"race has no hovering waypoint marker")
- check(game.features.size()==4 and game.features.filter(func(feature):return feature.kind=="jump").size()==2,"racing supplies two optional lane springs alongside two boost strips")
+ check(game.features.filter(func(feature):return feature.kind=="boost").size()>=3 and game.features.filter(func(feature):return feature.kind in ["jump","kicker"]).size()>=2,"b93: boost pads and a launch kicker/springs are authored set pieces (rings need full-size roof gaps)")
  drive("1",0,game.length*2+.5)
  var row: Dictionary=owner.state.roster["1"]
  check(row.finish>=0 and absf(row.race.progress-game.length*2)<.01,"continuous movement completes exactly two laps without gate actions")
  check(row.race.lap_times.size()==2 and row.race.best_lap>0 and absf(row.race.lap_times[0]+row.race.lap_times[1]-row.finish)<.01,"two bounded lap times and best lap are authoritative")
- check(owner.state.remaining<=25 and owner.state.racing.events.filter(func(e):return e.kind=="lap").size()==1,"first finish starts grace and emits one first-lap cue")
+ check(owner.state.remaining<=game.GRACE and owner.state.racing.events.filter(func(e):return e.kind=="lap").size()==1,"first finish starts grace and emits one first-lap cue")
  check(row.race.recoveries==0 and owner.effects.is_empty(),"a full race never teleports or injects a bounce")
  reset();var quarter: float=game.length*.25;var a: Vector3=game.at_distance(0);var b: Vector3=game.at_distance(quarter)
  for i in range(1,101):step("1",a.lerp(b,float(i)/100),a.distance_to(b)/100/18.0)
@@ -81,8 +81,12 @@ func run():
  var skipped: Vector3=game.at_distance(90);step("1",skipped)
  check(row.race.progress==earned and not row.race.tracked and row.race.recoveries==0,"implausible movement earns no distance and causes no teleport")
  check(owner.actors["1"].position==skipped and owner.effects.is_empty(),"rejected scoring does not seize the player's controls or position")
- for i in 120:step("1",skipped)
+ # b93 review A1: an untracked rider is left alone for AUTO_RECOVER (3 s), then
+ # returned to the last accepted road position (it used to stay untracked for good).
+ for i in 100:step("1",skipped)
  check(row.race.progress==earned and row.finish<0 and row.race.recoveries==0,"waiting near a skipped section cannot manufacture progress or a reset")
+ for i in 30:step("1",skipped)
+ check(row.race.progress==earned and row.finish<0 and row.race.recoveries==1 and owner.effects.back().kind=="rescue" and owner.effects.back().at.distance_to(game.at_distance(earned)+Vector3.UP*.45)<.3,"b93: after 3 s untracked the host returns the rider to the last accepted road position, with no progress")
  owner.actors["1"].velocity=game.forward_at(earned)*11;owner._clock+=3;game.action("1","interact")
  var effect: Dictionary=owner.effects.back()
  check(effect.kind=="rescue" and effect.at.distance_to(game.at_distance(earned)+Vector3.UP*.45)<.3,"manual Return uses the latest accepted road position instead of a past gate")
@@ -102,8 +106,8 @@ func run():
  check(row.race.overtakes>=1 and row.race.overtakes<=2 and row.race.place==1,"genuine forward rank improvement records a bounded overtake")
  var station: Vector3=game.points[game.supplies[0]];row.item="";row.race.pickup_ready={};row.race.pickups=0;game._pickups("1",station)
  check(row.race.pickups==1 and row.item!="","supplies update the recap once")
- row.item="tailwind";row.ready=0;game.action("1","use");game.action("1","use")
- check(row.race.items_used==1 and row.race.boosts>=1 and row.item=="","one consumed item updates bounded use/boost recap once")
+ row.item="bubble";row.ready=0;game.action("1","use");game.action("1","use")
+ check(row.race.items_used==1 and float(row.shield)>0 and row.item=="","one consumed item updates the bounded use recap once")
  var before: Dictionary=owner.state.duplicate(true);owner.preparing=true
  step("1",game.at_distance(38));game.action("1","interact")
  before.elapsed=owner.state.elapsed

@@ -63,19 +63,24 @@ func rules(course: String):
  var safe: Vector3=row.race.safe_at;var forward: Vector3=row.race.safe_forward
  var outside:=safe+forward.cross(Vector3.UP)*30+Vector3.UP*.35
  actor.position=outside;before=float(row.race.progress)
- for n in 100:tick()
+ # b93 review A1: an untracked rider is left alone for AUTO_RECOVER (3 s), then
+ # returned to the last accepted road position (it used to stay untracked for good).
+ for n in 50:tick()
  check(actor.position.is_equal_approx(outside) and int(row.race.recoveries)==recoveries and float(row.race.progress)<before+1,course+" leaving road and waiting never triggers a waypoint teleport or free progress")
+ for n in 20:tick()
+ check(int(row.race.recoveries)==recoveries+1 and actor.position.distance_to(safe)<2 and float(row.race.progress)<before+1,course+" b93: 3 s off the road returns the rider to the last accepted road position with no free progress")
+ recoveries=int(row.race.recoveries);tick();tick()
  var warped: Vector3=game.at_distance(float(row.race.cursor)+game.length*.4)+Vector3.UP*.35
  actor.position=warped;before=float(row.race.progress);tick()
  check(actor.position.is_equal_approx(warped) and int(row.race.recoveries)==recoveries and float(row.race.progress)<before+10,course+" implausible pose jump grants no shortcut credit and never teleports")
  party.state.circuit_paused=true
  var paused_state: Dictionary=party.state.duplicate(true);game.action("1","interact");game.tick(.1,party._riders())
  check(party.state==paused_state and actor.position.is_equal_approx(warped),course+" pause blocks manual recovery and progress")
- party.state.circuit_paused=false;actor.velocity=forward*8;game.action("1","interact")
+ party.state.circuit_paused=false;actor.velocity=forward*8;party._clock+=3;game.action("1","interact") # (past the Return cooldown the automatic return started)
  check(int(row.race.recoveries)==recoveries+1 and actor.position.distance_to(safe)<2,course+" explicit Return recovers to last accepted road position")
  reset_rows()
  var distance:=-5.0;var at_lap_one:=false;var first_lap_correct:=true
- while distance<game.length*2+8:
+ while distance<game.length*game.laps+8:
   distance+=.75
   for id: String in party.state.roster:
    var index: int=party.state.roster.keys().find(id)
@@ -90,12 +95,12 @@ func rules(course: String):
  var finished:=true;var no_recovery:=true;var times:=true
  var diagnostics: Dictionary={}
  for data: Dictionary in party.state.roster.values():
-  finished=finished and data.finish>=0 and absf(float(data.race.progress)-game.length*2)<.1
+  finished=finished and data.finish>=0 and absf(float(data.race.progress)-game.length*game.laps)<.1
   no_recovery=no_recovery and int(data.race.recoveries)==0
-  times=times and data.race.lap_times.size()==2 and float(data.race.best_lap)>0
+  times=times and data.race.lap_times.size()==game.laps and float(data.race.best_lap)>0
   diagnostics[data.name]={"progress":data.race.progress,"cursor":data.race.cursor,"tracked":data.race.tracked,"finish":data.finish,"recoveries":data.race.recoveries,"splits":data.race.lap_times,"length":game.length}
- check(finished and no_recovery,course+" six moving riders complete exactly two continuous laps with zero recovery",diagnostics)
- check(times and party.state.remaining<=25,course+" lap splits and finish grace are authoritative")
+ check(finished and no_recovery,course+" six moving riders complete exactly the course's laps with zero recovery",diagnostics)
+ check(times and party.state.remaining<=game.GRACE,course+" lap splits and finish grace are authoritative")
  check(game.guidance_target("1").is_empty(),course+" racing never creates obsolete waypoint dot")
 func road_collision(course: String):
  check(is_instance_valid(game._venue) and game._venue.get("track")!=null,course+" actual dedicated track exists")
@@ -108,6 +113,9 @@ func road_collision(course: String):
  while distance<game.length:
   var center: Vector3=game.at_distance(distance);var side: Vector3=game.forward_at(distance).cross(Vector3.UP)
   for lane in [-3.5,0.0,3.5]:
+   # b93: rooftop decks are the high line (checked in check_b93_cup_geometry);
+   # this probes the street lanes beside them.
+   if game.roof_height(distance,-lane)>0.0 or game.roof_height(distance-2.5,-lane)>0.0 or game.roof_height(distance+2.5,-lane)>0.0 or absf(game._venue.track.bank_at(distance))>.001 or game._venue.track.lane_lift(distance,-lane)>0.0:continue
    var at: Vector3=center+side*lane
    var hit: Dictionary=space.intersect_ray(PhysicsRayQueryParameters3D.create(at+Vector3.UP*3,at-Vector3.UP*3,16384))
    floor_ok=floor_ok and not hit.is_empty() and hit.normal.y>.65 and absf(hit.position.y-at.y)<.75
@@ -146,7 +154,7 @@ func dashboard_checks(course: String):
    pickups=pickups and shot.items.size()==expected_pickups
   check(valid,course+" six minimaps fit real per-seat viewport boxes "+str(size))
   check(markers and pickups,course+" minimaps use all six canonical rider positions and current supplies "+str(size))
- check(dashboard.ITEM_NAMES.keys()==["tailwind","bubble","confetti"],course+" held item icons cover every authoritative pickup kind")
+ check(load("res://party/racing_items.gd").NAMES.keys().all(func(kind):return dashboard.ITEM_NAMES.has(kind) and load("res://party/racing_hud_paint.gd").ITEM_COLORS.has(kind)),course+" held item icons cover every authoritative pickup kind")
  main.coop._p1={}
  for member: Dictionary in main.coop.members:member.erase("view")
  layer.free()

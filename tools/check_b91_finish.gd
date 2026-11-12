@@ -14,22 +14,26 @@ func run():
  party.state.roster["1"].finish=42.0
  party._prepare();freeze();await frames(3)
  var presenter: Node=actor.get_node_or_null("PartyRaceFinish")
- check(presenter!=null and actor.party_locked and not other.party_locked,"only the finished racer loses gameplay control")
+ check(presenter!=null and not actor.party_locked and not other.party_locked and actor.collision_layer==0,"b93: the finisher stays unlocked as a ghost (no hard lock) for its victory lap")
  check(presenter.started and actor.trick_kind=="celebrate" and actor.hold_clip=="wave","finisher begins its actual mounted victory hop and wave")
  party.set_camera_view("shared");party._arena_camera.sync()
  var shared: Dictionary=party._arena_camera._view_data()
  check(shared.humans.size()==2 and shared.points.size()==2 and not shared.race_finished,"Shared camera frames the remaining live racer without including the parked finisher")
  var before: Vector3=actor.position
- for action in ["move_forward","move_left","jump","gear"]:Input.action_press(actor._act(action))
- for i in 20:actor._drive(1.0/60)
- for action in ["move_forward","move_left","jump","gear"]:Input.action_release(actor._act(action))
- check(actor.position==before and actor.speed==0 and actor.velocity==Vector3.ZERO,"held throttle, steering, jump and item cannot move finished racer")
+ var item_before:=str(party.state.roster["1"].item)
+ for action in ["move_left","jump","gear"]:Input.action_press(actor._act(action))
+ for i in 60:
+  actor._drive(1.0/60);await physics_frame
+ for action in ["move_left","jump","gear"]:Input.action_release(actor._act(action))
+ var along: float=Vector2(actor.velocity.x,actor.velocity.z).dot(Vector2(game.forward_at(0).x,game.forward_at(0).z))
+ check(actor.speed>2.0 and along>2.0 and actor.is_on_floor(),"b93: the victory-lap autopilot keeps the finisher riding forward (player steering/jump ignored)",[actor.speed,along])
+ check(str(party.state.roster["1"].item)==item_before and float(party.state.roster["1"].finish)==42.0,"the finisher cannot use items and its result is unchanged")
  var old_xf: Transform3D=actor.cam_xf
  for i in 120:presenter.camera(1.0/60)
- check(actor.cam_xf.is_finite() and actor.cam_xf.origin.distance_to(before)<12 and actor.cam_xf!=old_xf,"post-race camera eases to a bounded three-quarter follow")
+ check(actor.cam_xf.is_finite() and actor.cam_xf.origin.distance_to(actor.global_position)<12 and actor.cam_xf!=old_xf,"post-race camera swings to a bounded front three-quarter follow")
  check(actor.cam_fov<61 and actor.cam.global_transform.is_equal_approx(actor.cam_xf),"native camera and split-view source agree")
  presenter._process(3.5)
- check(actor.hold_clip=="" and actor.party_locked,"wave ends cleanly while the post-race lock remains")
+ check(actor.hold_clip=="" and not actor.party_locked and actor.get_node_or_null("PartyRaceFinish/../FinishedFlag")!=null,"wave ends cleanly; the ghost keeps its FINISHED flag")
  party.state.roster["local2"].finish=43.0
  party._prepare();freeze();await frames(2)
  var second: Node=other.get_node_or_null("PartyRaceFinish")

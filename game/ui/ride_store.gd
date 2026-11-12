@@ -194,10 +194,12 @@ func _ready():
 	content.add_child(controls)
 	add_button(controls,"‹ Previous",func(): index = wrapi(index-1,0,items.size()); refresh())
 	purchase = add_button(controls,"Buy",_primary)
-	add_button(controls,"Next ›",func(): index = wrapi(index+1,0,items.size()); refresh())
+	var next_b := add_button(controls,"Next ›",func(): index = wrapi(index+1,0,items.size()); refresh())
 	refresh()
 	get_viewport().size_changed.connect(layout)
 	layout()
+	# b93: a pad lands on the item's own action (Buy / Wear, else Next), not the header's Collection link
+	if is_inside_tree(): (purchase if not purchase.disabled else next_b).grab_focus()
 	ControllerUI.focus_screen(self)
 func add_button(parent: Node, text: String, action: Callable) -> Button:
 	var b := Button.new()
@@ -214,6 +216,10 @@ func in_category(it: Dictionary) -> bool:
 		"Gear": return it.kind in ["perk","upgrade"]
 		"Ride kit": return it.kind == "accessory" and str(it.slot) in GEAR.RIDE_SLOTS
 	return it.kind not in ["vehicle","outfit","perk","upgrade"] and not (it.kind == "accessory" and str(it.slot) in GEAR.RIDE_SLOTS)
+# b93: opened after a story chapter (lifestyle.shop), the store starts on that chapter's new ride. Call before _ready.
+func focus_vehicle(id: String):
+	category = "Vehicles"
+	index = maxi(0, life.catalog.store.filter(in_category).find_custom(func(it): return it.id == id))
 func worn(it: Dictionary) -> bool:
 	return it.kind == "accessory" and GEAR.equipped(life.main.PLAYER.saved_look(life.main.save), str(it.slot)) == it.id
 # b35 integration: EXPLORE's Swamp Rabbit ears are sold here too, beside the Ear Keeper's Cart on the sidewalk (same
@@ -380,10 +386,29 @@ func _refresh_ear(it: Dictionary):
 	elif it.kind == "legs": preload("res://explore/rabbit_legs.gd").legs_mesh(model, Vector3(0, 0.6, 0), 1.6)
 	else: preload("res://explore/glint.gd").ear_mesh(model, Vector3(0, 0.6, 0), 2.2, 0.9)
 	viewport.add_child(model)
-	preview_camera.position = Vector3(0, 1.3, 2.6)
-	preview_camera.look_at(Vector3(0, 1.0, 0))
 	preview_camera.fov = 36
+	_frame_model(model, Vector3(0, 1.3, 2.6), Vector3(0, 1.0, 0))
 	base_yaw = 0.0 if it.kind == "tail" else PI  # the warm inner face toward the camera
+
+# b93: fit the turning model inside the preview (the legs ran off the bottom of the frame at the old fixed pose): the
+# camera keeps the old direction and backs off until the model's bounding sphere fits the vertical field of view.
+func _frame_model(m: Node3D, eye: Vector3, at: Vector3):
+	var box := AABB()
+	var first := true
+	var inv := m.global_transform.affine_inverse()
+	for mi: MeshInstance3D in m.find_children("*", "MeshInstance3D", true, false):
+		var b: AABB = (inv * mi.global_transform) * mi.get_aabb()
+		box = b if first else box.merge(b)
+		first = false
+	if first:
+		preview_camera.position = eye
+		preview_camera.look_at(at)
+		return
+	var c: Vector3 = m.transform * box.get_center()
+	var r: float = maxf(0.05, box.size.length() * 0.5)
+	var dist: float = maxf((eye - at).length(), r / sin(deg_to_rad(preview_camera.fov * 0.5)) * 1.08)
+	preview_camera.position = c + (eye - at).normalized() * dist
+	preview_camera.look_at(c)
 func _process(dt):
 	elapsed += dt
 	if is_instance_valid(model): model.rotation.y = base_yaw - .6 + sin(elapsed*.4)*.5
@@ -394,3 +419,11 @@ func layout():
 	brand.add_theme_font_size_override("font_size",int(24*dp))
 	title.add_theme_font_size_override("font_size",int(21*dp))
 	for button in find_children("*","Button",true,false): button.custom_minimum_size.y = 44*dp
+	# b93: a phone in landscape (~420 design px tall at its touch scale) pushed Previous / Buy / Next off the bottom edge.
+	# Short screens drop the gear tip line and tighten the rows so the item's own actions always stay on screen.
+	var compact: bool = get_viewport().get_visible_rect().size.y / dp < 560.0
+	var tip: Control = content.get_node_or_null("TravelUpgradeTip")
+	if tip: tip.visible = not compact
+	content.add_theme_constant_override("separation", int((5 if compact else 10) * dp))
+	var box: Control = content.get_node_or_null("PreviewBox")
+	if box: box.custom_minimum_size.y = 72 if compact else 120

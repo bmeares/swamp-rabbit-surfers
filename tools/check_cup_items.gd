@@ -11,7 +11,7 @@ func run():
  for node in root.get_children():node.process_mode=Node.PROCESS_MODE_DISABLED
  arrange()
  var pool: Array=SUPPLIES.pool(owner.state.roster,"6",game.length,1)
- check(pool.size()==9 and pool.count("jetpack")==1 and pool.has("snack"),"a genuine last-half trailer has one Jetpack chance among nine weighted outcomes")
+ check(pool.count("jetpack")==1 and pool.count("confetti")>pool.count("bubble") and not pool.has("snack") and not pool.has("tailwind"),"b93: a genuine last-half trailer draws mostly Poppers with one Jetpack chance (speed now comes from power stacks)")
  check(not SUPPLIES.pool(owner.state.roster,"1",game.length,1).has("jetpack") and not SUPPLIES.pool(owner.state.roster,"3",game.length,1).has("jetpack"),"leaders and the front half cannot roll automatic catch-up")
  var roster: Dictionary=owner.state.roster.duplicate(true)
  roster["6"].race.furthest=90
@@ -39,8 +39,8 @@ func run():
  check(not SUPPLIES.active(row,1) and row.boost==1.8 and row.race.feedback.kind=="jetpack_burst","a held pack used after taking the lead becomes a normal controllable burst")
  arrange();row=owner.state.roster["6"];row.item="jetpack";owner.actors["6"].position.y+=3;game.action("6","use")
  check(row.item=="jetpack" and not row.race.has("jetpack_until") and row.race.feedback.kind=="jetpack_wait","airborne activation keeps the held item until there is a safe road line")
- arrange();row=owner.state.roster["6"];row.item="snack";row.slow=.85;game.action("6","use")
- check(row.item=="" and row.slow==0 and row.boost==1.1 and row.race.feedback.kind=="snack","Picnic snack clears a real slowdown and grants a short owned burst")
+ arrange();row=owner.state.roster["6"];row.race.power={"speed":2,"sprint":1,"jump":0};game._knock_loose("6",Vector3(1,0,1))
+ check(int(row.race.power.speed)==1 and owner.state.racing.drops.size()>=1 and str(owner.state.racing.drops.back().kind)=="speed","b93: a Popper hit knocks the highest power stack loose as a grabbable orb")
  for condition: String in ["client","paused","preparing","results"]:
   arrange();row=owner.state.roster["6"];row.item="jetpack"
   if condition=="client":owner.host=false

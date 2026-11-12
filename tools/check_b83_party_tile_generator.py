@@ -1,4 +1,6 @@
 #!/usr/bin/env python3
+# SRS-CHECK: input - verifies a finished tile bake: needs --report (bake report) and --provenance from a fresh
+#   packed tile derivation; run it right after such a bake, not from a check list.
 """Read-only generator checks against a completed fresh packed tile derivation."""
 import argparse
 import hashlib

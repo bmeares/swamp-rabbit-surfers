@@ -80,7 +80,9 @@ func run():
 	host.menus.open_pause(); await frames(2)
 	var pause_labels := labels(host.menus)
 	check("Party lobby" in pause_labels and "World Missions" not in pause_labels and "Actions" not in pause_labels and "Mission help" not in pause_labels,"Party pause exposes match actions instead of Story activities")
-	check(pause_labels.any(func(text): return "power shot" in text and "dive to defend" in text),"pause controls describe the active match")
+	# b93: the per-kind lines come from the soccer descriptor (its HUD hint words and its help paragraph).
+	var soccer: Dictionary=load("res://party/game_kinds.gd").of("soccer")
+	check(pause_labels.any(func(text): return str(soccer.help) in text and ": Kick" in text and ": Dive" in text and "power shot" in text),"pause controls describe the active match")
 	host.menus.close_pause()
 	await frames(2)
 	var interactions: Node = root.get_node("Interact")

@@ -137,7 +137,22 @@ static func key_name(action: String) -> String:
 
 static func pad_name(action: String) -> String:
 	var c := _code(action, "pad")
-	return str(PAD_NAMES.get(c, "Button %d" % c)) if c >= 0 else "—"
+	if c >= 0: return str(PAD_NAMES.get(c, "Button %d" % c))
+	var axes := axis_names(action)  # b93: stick / trigger bindings (move, sprint) read as such, not as "unbound"
+	return " / ".join(axes) if not axes.is_empty() else "—"
+
+# The stick / trigger directions bound to an action, Xbox names like the prompts ("Left stick up", "RT").
+static func axis_names(action: String) -> PackedStringArray:
+	var out := PackedStringArray()
+	if not InputMap.has_action(action): return out
+	for e in InputMap.action_get_events(action):
+		if not (e is InputEventJoypadMotion): continue
+		var neg: bool = e.axis_value < 0.0
+		var n: String = {JOY_AXIS_LEFT_X: "Left stick " + ("left" if neg else "right"), JOY_AXIS_LEFT_Y: "Left stick " + ("up" if neg else "down"),
+			JOY_AXIS_RIGHT_X: "Right stick " + ("left" if neg else "right"), JOY_AXIS_RIGHT_Y: "Right stick " + ("up" if neg else "down"),
+			JOY_AXIS_TRIGGER_LEFT: "LT", JOY_AXIS_TRIGGER_RIGHT: "RT"}.get(e.axis, "")
+		if n != "" and n not in out: out.append(n)
+	return out
 
 # For prompts: the player's own key / button when they rebound this action, else "" (the prompt keeps its label).
 static func rebound_label(action: String, pad: bool) -> String:

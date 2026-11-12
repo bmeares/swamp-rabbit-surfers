@@ -7,8 +7,8 @@ const PARTY_TRACK_DB := 0.0
 const BEN_TRACK := "res://assets/v3/audio/missions/liebestraume.ogg"
 const BEN_TRACKS := [BEN_TRACK, PARTY_TRACK]
 const CUE_CLOCK := {"round":-1,"phase":"","countdown":0.0,"remaining":999.0}
-const CUE_RIDER := {"searcher":false,"ring":0,"item":"","weapon":"","pickup":0.0,"points":0,"kick_seq":0,"swing_seq":0,"trail_off_returns":0,"trail_off_time":0.0,"bounce_seq":0}
-const CUE_GAMES := {"playground":{"headstart":0.0,"holder":"","wave":1},"team_game":{"goal_seq":0,"kick_seq":0,"bounce_seq":0},"longball":{"launch_seq":0,"land_seq":0,"hit_seq":0,"fort_seq":0,"tag_seq":0},"racing":{"event_seq":0},"arcade":{"bump_seq":0,"ringout_seq":0,"landing_seq":0}}
+const CUE_RIDER := {"searcher":false,"points":0,"kick_seq":0,"swing_seq":0,"bounce_seq":0}
+const CUE_GAMES := {"playground":{"headstart":0.0},"team_game":{"goal_seq":0,"kick_seq":0,"bounce_seq":0},"longball":{"launch_seq":0,"land_seq":0,"hit_seq":0,"fort_seq":0,"tag_seq":0},"racing":{"event_seq":0},"arcade":{"bump_seq":0,"ringout_seq":0,"landing_seq":0}}
 var _music_round := -1
 var _music_kind := ""
 var party: Node
@@ -78,17 +78,11 @@ func observe(s: Dictionary, local_ids: Array) -> Array:
   var old_game: Dictionary=previous.get("playground",{})
   if not game.is_empty() and not old_game.is_empty():
    if s.kind=="manhunt" and float(old_game.get("headstart",0))>0 and float(game.get("headstart",0))<=0: cues.append("party_seek")
-   if s.kind=="crown_chase" and str(game.get("holder",""))!="" and game.get("holder","")!=old_game.get("holder",""): cues.append("party_crown")
-   if s.kind=="bulldog" and int(game.get("wave",1))>int(old_game.get("wave",1)): cues.append("party_wave")
   for id in local_ids:
    var now: Dictionary=s.roster.get(id,{})
    var old: Dictionary=previous.get("roster",{}).get(id,{})
    if now.is_empty() or old.is_empty(): continue
    if s.kind=="manhunt" and bool(now.get("searcher",false)) and not bool(old.get("searcher",false)): cues.append("party_seek")
-   if s.kind!="greenville_race" and int(now.get("ring",0))>int(old.get("ring",0)): cues.append("party_ring")
-   elif s.kind!="greenville_race" and now.get("item","")!="" and old.get("item","")=="": cues.append("party_pickup")
-   if now.get("weapon","")!=old.get("weapon","") or float(now.get("pickup",0))>float(old.get("pickup",0)): cues.append("party_pickup")
-   if int(now.get("points",0))>int(old.get("points",0)) and s.kind=="shootout": cues.append("party_tag")
    if s.kind=="platform_climb" and int(now.get("bounce_seq",0))>int(old.get("bounce_seq",0)): cues.append("party_spring")
   if s.kind=="platform_climb":
    var arcade: Dictionary=s.get("arcade",{})
@@ -123,15 +117,13 @@ func observe(s: Dictionary, local_ids: Array) -> Array:
    if sports.is_empty() and int(game.get("bounce_seq",0))>int(old.get("bounce_seq",0)): sports.append("party_soccer_bounce_hard" if float(game.get("bounce_strength",0))>.5 else "party_soccer_bounce_soft")
   elif s.kind=="baseball":
    var game: Dictionary=s.get("longball",{});var old: Dictionary=previous.get("longball",{})
-   for entry in [["tag_seq","party_bump"],["fort_seq","party_bag_land"],["hit_seq","party_bat_hit"]]:
+   # Fort Fight tags already sound as party_explosion + party_knockdown (fort_fight_visuals.gd): one sound per event.
+   for entry in [["fort_seq","party_bag_land"],["hit_seq","party_bat_hit"]]:
     if int(game.get(entry[0],0))>int(old.get(entry[0],0)): sports.append(entry[1])
   for id in local_ids:
    var row: Dictionary=s.get("roster",{}).get(id,{});var old: Dictionary=previous.get("roster",{}).get(id,{})
    if row.is_empty() or old.is_empty(): continue
    if s.kind in ["soccer","baseball"] and int(row.get("kick_seq" if s.kind=="soccer" else "swing_seq",0))>int(old.get("kick_seq" if s.kind=="soccer" else "swing_seq",0)) and sports.is_empty(): sports.append("party_swing")
-   if s.kind=="trail_sprint":
-    if int(row.get("trail_off_returns",0))>int(old.get("trail_off_returns",0)): sports.append("party_trail_penalty")
-    elif float(row.get("trail_off_time",0))>=2 and float(old.get("trail_off_time",0))<2: sports.append("party_trail_warning")
  cues=sports+cues
  if "party_cup" in cues: cues.erase("party_cup");cues.erase("party_finish");cues.push_front("party_cup")
  elif "party_finish" in cues: cues.erase("party_finish");cues.push_front("party_finish")
@@ -199,7 +191,7 @@ func _process(_dt: float):
   if cue=="party_soccer_kick": at=_position(s.get("team_game",{}).get("kick_at_world",[]))
   elif cue.begins_with("party_soccer_bounce"):
    var game: Dictionary=s.get("team_game",{});at=_position(game.get("bounce_at",[]));volume=lerpf(-3,0,clampf(float(game.get("bounce_strength",0)),0,1))
-  elif s.kind=="baseball" and cue in ["party_bat_hit","party_bag_launch","party_bag_land","party_bump"]:
+  elif s.kind=="baseball" and cue in ["party_bat_hit","party_bag_land","party_bump"]:
    var game: Dictionary=s.get("longball",{});var field: String={"party_bump":"tag","party_bag_land":"fort"}.get(cue,"event")
    at=_position(game.get(field+"_at",[]));volume=lerpf(-4,0,clampf(float(game.get(field+"_strength",1)),0,1))
   elif cue=="party_swing": volume=-4 if s.kind=="soccer" else 0
@@ -230,7 +222,7 @@ func shot(at: Vector3, weapon: String, owned:=false):
   _flush_shot.call_deferred()
 
 func _shots_allowed() -> bool:
- return is_instance_valid(party) and not get_tree().paused and party.state.get("phase","")=="playing" and not party.state.get("circuit_paused",false) and party.state.get("kind","") in ["shootout","jetpack_battle"]
+ return is_instance_valid(party) and not get_tree().paused and party.state.get("phase","")=="playing" and not party.state.get("circuit_paused",false) and party.state.get("kind","")=="shootout"
 
 func _flush_shot():
  var shot_data:=_shot_pending

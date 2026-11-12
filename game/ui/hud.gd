@@ -212,6 +212,7 @@ func _pill(r := 18, a := 0.74) -> StyleBoxFlat:
 func _caps(size: int, col: Color) -> Label:
 	var l := Label.new()
 	l.theme_type_variation = "SmallCaps"
+	l.uppercase = true  # b93: every HUD small-caps line in caps (the clock read "3:00 pm" beside "ON FOOT")
 	l.add_theme_font_size_override("font_size", size)
 	l.add_theme_color_override("font_color", col)
 	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -369,7 +370,7 @@ func _build_clock():
 	clock.add_theme_stylebox_override("panel", sb)
 	clock.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	clock.modulate.a = 0.85
-	clock_l = _caps(14, Color(TEXT, 0.88))
+	clock_l = _caps(16, Color(TEXT, 0.92))  # b93: 14 px small caps read ~10 px on a phone / Deck
 	clock_l.name = "Time"
 	clock.add_child(clock_l)
 	root.add_child(clock)

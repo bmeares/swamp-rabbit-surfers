@@ -8,26 +8,24 @@ extends Node3D
 #                  cars: drivers use the nearby garages), fenced, with a "Lot closed for construction" sign, what is
 #                  left of the lot (asphalt, poles, kiosks, old buildings) and what is built; after: the finished district and the Falls Park expansion,
 #                  permanently (save.district.built). World parts are hidden through FIXES's World.set_district_cleared.
-#   the mode       "Build the District" (district/build_mode.gd): clear, dig, build, park; saved after every action.
-# State: save.district {v, unlocked, stage, done {id: true}, dig {id: 0..1}, placed {id: {u, v, rot, fit}},
-#                       paths {id: n}, stars, built, started, seen_reveal}.
+#   the work       b93: Knox's finale plays the build as jobs in the world (district/jobs/: the wrecking ball, the
+#                  bulldozer, the excavator, the tower crane, turf, trees, paths); district/jobs/finale.gd also runs the
+#                  plaque's rebuild and a free-play build. Every job saves into save.district as it happens.
+# State: save.district {v, unlocked, stage, done {id: true}, dig {id: 0..1}, placed {id: {u, v, rot, fit, iou, medal}},
+#                       paths {id: n}, drawn {id: [[x, z]...]}, stars, clear_secs, built, started, best_medal}.
 #
-# API (SOCIAL / content wiring calls these defensively through the "district" group):
-#   start_build(opts := {}) -> bool   opens the mode at the saved checkpoint. opts: {from_stage, until_stage, replay,
-#                                     on_done: Callable(summary), on_stage: Callable(stage_id)}. until_stage stops the
-#                                     mode after that stage (the mission interleaves crew scenes between stages).
+# API (content wiring calls these defensively through the "district" group):
+#   start_build(opts := {}) -> bool   b93: hands over to the finale's jobs (opts.replay rebuilds a built district)
 #   is_built() / stage() / stage_done(id) / progress() -> Dictionary / summary() -> Dictionary
 #   unlock()                          shows the "Build the District" prompt at the sign (old saves, free play)
 #   mark_built(auto_layout := true)   finishes the district on the planners' pads (old saves that finished Knox)
 #   reset(), active() -> bool, quotes() -> {knox, shannon}
-# Signals: stage_finished(id), finished(summary).
-signal stage_finished(id: String)
 signal finished(summary: Dictionary)
 
 const DATA := "res://district/district.json"
 const SITE := "res://district/district_site.json"
 const VIEW = preload("res://district/district_view.gd")
-const MODE_PATH := "res://district/build_mode.gd"  # loaded at run time (it reaches the UI scripts, which need the autoloads)
+const RULES = preload("res://district/jobs/rules.gd")
 var STAGES := ["clear", "dig", "conference", "hotel", "offices", "homes", "park", "done"]  # from district.json "stages" + "done"
 const PROMPT_R := 9.0
 
@@ -48,9 +46,7 @@ var patches: Array = []               # {id, rect [u0, v0, u1, v1], xz, y, below
 var zones: Array = []                 # b37: asphalt zones {id, patches [ids], xz, y, below}
 var pole_groups: Array = []           # b37: light-pole stands {id, members [pole ids], xz}
 var _site_built := false
-var _repaired := false
 var view: Node3D
-var mode: Node
 var _ready_world := false
 var _tick := 0.0
 var _host_parts := {}                 # part -> bool (what we asked World to hide)
@@ -154,23 +150,18 @@ func is_built() -> bool:
 func stage() -> String:
 	return str(state().stage)
 
-func is_build_stage(id: String) -> bool:
-	for b in data.buildings:
-		if str(b.get("stage", "")) == id: return true
-	return false
-
-func stage_buildings(id: String) -> Array:
-	var out := []
-	for b in data.buildings:
-		if str(b.get("stage", "")) == id: out.append(str(b.id))
-	return out
-
 func stage_done(id: String) -> bool:
 	if is_built(): return true
 	return STAGES.find(stage()) > STAGES.find(id)
 
+func finale() -> Node:
+	var c = main.get("content") if main else null
+	return c.get("district_finale") if c else null
+
+# A rebuild or free-play build is running (its scratch state is what the world shows).
 func active() -> bool:
-	return mode != null and is_instance_valid(mode)
+	var f := finale()
+	return f != null and f.free_active() and not f.free_run.tasks.has("lap")
 
 func unlock():
 	var d := state()
@@ -315,91 +306,6 @@ func _on_lot(w: Vector2) -> bool:
 		if Geometry2D.is_point_in_polygon(w, r): return true
 	return false
 
-# The salvage bin a clear-stage item goes to ("" for none): district.json before.salvage.bins
-func salvage_bin(kind: String) -> Dictionary:
-	for b in data.before.get("salvage", {}).get("bins", []):
-		if kind in b.takes: return b
-	return {}
-
-# Tasks of a stage still to do: [{id, kind, xz, label, blocked}]
-func tasks(stage_id: String, s := {}) -> Array:
-	var d: Dictionary = s if not s.is_empty() else state()
-	var done: Dictionary = d.done
-	var out := []
-	if is_build_stage(stage_id):
-		for b in data.buildings:
-			if str(b.get("stage", "")) == stage_id and not d.placed.has(b.id):
-				out.append({"id": str(b.id), "kind": "building", "xz": to_world_uv(Vector2(float(b.pad.u), float(b.pad.v))), "label": "Place the %s" % b.name})
-		return out
-	match stage_id:
-		"clear":
-			# b37: a wrecking ball takes the pole stands, the pay kiosks and the old buildings; a bulldozer pushes each
-			# asphalt zone into a pile; dump trucks haul it all away. No sorting, no towing.
-			for g in pole_groups:
-				var left := 0
-				for m in g.members:
-					if not done.has(m): left += 1
-				if left > 0:
-					out.append({"id": str(g.id), "kind": "poles", "xz": g.xz, "members": g.members, "label": "Wrecking ball: the old light-pole stands here (%d poles)" % g.members.size()})
-			for k in kiosks:
-				if not done.has(k.id): out.append({"id": k.id, "kind": "kiosk", "xz": k.xz, "members": [k.id], "label": "Wrecking ball: the old pay kiosk"})
-			for o in olds:
-				if not done.has(o.id): out.append({"id": o.id, "kind": "old", "xz": o.xz, "members": [o.id], "label": "Wrecking ball: the old low building"})
-			for z in zones:
-				var zleft := 0
-				for pid in z.patches:
-					if not done.has(pid): zleft += 1
-				if zleft > 0:
-					var below := zone_by_id(str(z.below))
-					var blocked := false
-					if not below.is_empty():
-						for pid in below.patches:
-							if not done.has(pid): blocked = true
-					out.append({"id": str(z.id), "kind": "zone", "xz": z.xz, "members": z.patches, "label": ("Bulldozer: push this asphalt into a pile (%d patches)" % z.patches.size()) if not blocked else "Bulldozer: the zone downhill goes first", "blocked": blocked,
-						"why": "Work uphill: the zone below this one goes first, so rain keeps draining toward the Reedy."})
-		"dig":
-			for g in data.garage.sections:
-				if float(d.dig.get(g.id, 0.0)) < 1.0:
-					var r: Array = g.rect
-					var linked := false
-					for l in data.garage.get("links", {}).get(g.id, ["ramp"]):
-						if str(l) == "ramp" or float(d.dig.get(str(l), 0.0)) >= 1.0: linked = true
-					out.append({"id": str(g.id), "kind": "dig", "xz": to_world_uv(Vector2((r[0] + r[2]) * 0.5, (r[1] + r[3]) * 0.5)), "label": "Dig the %s" % str(g.name).to_lower(),
-						"blocked": not linked, "why": "Dig from the ramp on Calvin St: this bay doesn't reach a dug bay yet."})
-		"park":
-			for l in data.park.lawns:
-				if not done.has(l.id):
-					out.append({"id": str(l.id), "kind": "lawn", "xz": to_world_uv(lawn_centre(l)), "label": "Roll out the %s" % str(l.name).to_lower()})
-			for i in data.park.trees.size():
-				var id := "tree_%d" % i
-				if not done.has(id): out.append({"id": id, "kind": "tree", "xz": to_world_uv(_v2(data.park.trees[i])), "label": "Plant a tree"})
-			for p in data.park.paths:
-				var n := int(d.paths.get(p.id, 0))
-				if n < p.nodes.size() - 1:
-					out.append({"id": "%s:%d" % [p.id, n + 1], "kind": "path", "xz": to_world_uv(_v2(p.nodes[n + 1])), "label": "Lay the %s" % str(p.name).to_lower(), "path": str(p.id)})
-					for dc in p.get("decoys", []):
-						if int(dc.at) == n:
-							out.append({"id": "%s:decoy:%d" % [p.id, n], "kind": "path", "decoy": true, "xz": to_world_uv(_v2(dc.uv)), "label": "Lay the path %s" % str(dc.label), "path": str(p.id), "uv": dc.uv})
-			if not done.has("overlook"):
-				var o: Dictionary = data.park.overlook
-				out.append({"id": "overlook", "kind": "overlook", "xz": to_world_uv(Vector2(float(o.u), float(o.v))), "label": "Build the Reedy River overlook",
-					"blocked": int(d.paths.get("to_reedy", 0)) < _path_len("to_reedy") - 1})
-	return out
-
-func _path_len(id: String) -> int:
-	for p in data.park.paths:
-		if str(p.id) == id: return p.nodes.size()
-	return 0
-
-func stage_total(stage_id: String) -> int:
-	var empty := {"done": {}, "dig": {}, "placed": {}, "paths": {}}
-	var n := 0
-	for t in tasks(stage_id, empty):
-		n += 1
-	if stage_id == "park":  # each path segment counts once (tasks() only lists the next one)
-		for p in data.park.paths: n += p.nodes.size() - 2
-	return n
-
 # The steepest grade along a path leg (site-frame ends), sampled every 2 m on the ground.
 func path_grade(a: Vector2, b: Vector2) -> float:
 	var wa := to_world_uv(a)
@@ -414,22 +320,9 @@ func path_grade(a: Vector2, b: Vector2) -> float:
 		prev = y
 	return worst
 
-# Footprint overlap with the planners' pad: area(intersection) / area(union) of the base footprints.
+# Footprint overlap with the planners' pad (jobs/rules.gd): area(intersection) / area(union).
 func fit_iou(id: String, u: float, v: float, rot: float) -> float:
-	var sp := spec(id)
-	var pad := Vector2(float(sp.pad.u), float(sp.pad.v))
-	var a := deg_to_rad(rot)
-	var ai := 0.0
-	var aa := 0.0
-	for poly in VIEW.KIT.footprints(sp):
-		var placed := PackedVector2Array()
-		var planned := PackedVector2Array()
-		for c in poly:
-			placed.append(Vector2(u, v) + c.rotated(a))
-			planned.append(pad + c.rotated(deg_to_rad(float(sp.pad.rot))))
-		aa += _poly_area(planned)
-		for inter in Geometry2D.intersect_polygons(placed, planned): ai += _poly_area(inter)
-	return clampf(ai / maxf(1.0, 2.0 * aa - ai), 0.0, 1.0)
+	return RULES.fit_iou(spec(id), u, v, rot)
 
 func fit_medal(iou: float) -> String:
 	var m: Dictionary = data.meter.medals.fit
@@ -458,214 +351,10 @@ func district_medal(s := {}) -> Dictionary:
 	if stars >= int(g.stars) and medal_stars(cm) >= medal_stars(str(g.clear)) and int(p.people) >= int(g.people): medal = "gold"
 	return {"medal": medal, "stars": stars, "max_stars": 3 * data.buildings.size(), "clear": cm, "clear_secs": float(d.get("clear_secs", 0.0)), "people": int(p.people), "people_gold": int(g.people)}
 
-# --- b37: placement rules and the "everything always fits" guarantee -------------------------------------------------------
-# Bennett: "I cannot find a place for Office 1 to fit ... Because I cannot fit the buildings, the game cannot progress."
-# Every building has a home (its pad, and the pads are disjoint and inside the site). A placement is only confirmed when
-# every building still to place can still be placed (plan_layout finds a layout: its own pad first, then other pads, then a
-# search), so a free placement can never box a later building out. Old saves are repaired on load (repair_placements).
-const GRID := 2.0
-
-var _fp_cache := {}
-
-func footprint_local(id: String, u: float, v: float, rot: float) -> Array:
-	if not _fp_cache.has(id): _fp_cache[id] = VIEW.KIT.footprints(spec(id))
-	var out := []
-	var a := deg_to_rad(rot)
-	for poly in _fp_cache[id]:
-		var p := PackedVector2Array()
-		for c in poly: p.append(Vector2(u, v) + c.rotated(a))
-		out.append(p)
-	return out
-
-static func _bounds(polys: Array) -> Rect2:
-	var r := Rect2(polys[0][0], Vector2.ZERO)
-	for pl in polys:
-		for q in pl: r = r.expand(q)
-	return r
-
-static func _overlap(a: PackedVector2Array, b: PackedVector2Array) -> bool:
-	for poly in Geometry2D.intersect_polygons(a, b):
-		if absf(_poly_signed(poly)) > 0.5: return true
-	return false
-
-static func _poly_signed(p: PackedVector2Array) -> float:
-	var s := 0.0
-	for i in p.size():
-		s += p[i].x * p[(i + 1) % p.size()].y - p[(i + 1) % p.size()].x * p[i].y
-	return s * 0.5
-
-# "" when the building fits there against the others in `placed` ({id: {u, v, rot}}), else the reason.
-func placement_problem_in(placed: Dictionary, id: String, u: float, v: float, rot: float, relaxed := false) -> String:
-	var fps := footprint_local(id, u, v, rot)
-	for fp in fps:
-		for q in fp:
-			if not Geometry2D.is_point_in_polygon(q, ring_local): return "Keep it on the site."
-	var bb := _bounds(fps)
-	for other in placed:
-		if str(other) == id: continue
-		var p: Dictionary = placed[other]
-		var ofps := footprint_local(str(other), float(p.u), float(p.v), float(p.get("rot", 0.0)))
-		if not bb.grow(0.5).intersects(_bounds(ofps)): continue
-		for ofp in ofps:
-			for fp in fps:
-				if _overlap(fp, ofp): return "Too close to the %s." % str(spec(str(other)).name)
-	if not relaxed:
-		for l in data.park.lawns:
-			var lp: PackedVector2Array = lawn_poly(l)
-			var lb := Rect2(lp[0], Vector2.ZERO)
-			for q in lp: lb = lb.expand(q)
-			if not bb.intersects(lb): continue
-			for fp in fps:
-				if _overlap(fp, lp): return "That's park land."
-	return ""
-
-func pad_placement(id: String) -> Dictionary:
-	var b: Dictionary = spec(id)
-	return {"u": float(b.pad.u), "v": float(b.pad.v), "rot": float(b.pad.rot)}
-
-func unplaced_ids(placed: Dictionary) -> Array:
-	var out := []
-	for b in data.buildings:
-		if not placed.has(b.id): out.append(str(b.id))
-	return out
-
-# The other building's pad as a home for `id` (its footprint centre on that pad's centre), turned to fit.
-func slot_placements(id: String, slot_id: String) -> Array:
-	var a: Dictionary = spec(id)
-	var ca: Vector2 = VIEW.KIT.footprint_bounds(a).get_center()
-	var cb: Vector2 = VIEW.KIT.footprint_bounds(spec(slot_id)).get_center()
-	var pb := pad_placement(slot_id)
-	var centre := Vector2(pb.u, pb.v) + cb.rotated(deg_to_rad(float(pb.rot)))
-	var out := []
-	var pr := float(a.pad.rot)
-	for r in [pr, pr + 90.0, pr + 180.0, pr + 270.0]:
-		var at: Vector2 = centre - ca.rotated(deg_to_rad(r))
-		out.append({"u": snappedf(at.x, 0.25), "v": snappedf(at.y, 0.25), "rot": fposmod(r, 360.0)})
-	return out
-
-# Does every building in `ids` fit, given the placed ones? The cheap proof first (each on its own pad, nothing in the
-# way); then a bounded search (own pad, other pads, a 6 m grid). Returns {ok, layout {id: {u, v, rot}}}.
-func plan_layout(placed: Dictionary, ids: Array, budget := 2500) -> Dictionary:
-	var cur := placed.duplicate()
-	var layout := {}
-	var easy := true
-	for id in ids:
-		var pp := pad_placement(str(id))
-		if placement_problem_in(cur, str(id), pp.u, pp.v, pp.rot) != "":
-			easy = false
-			break
-		cur[id] = pp
-		layout[id] = pp
-	if easy: return {"ok": true, "layout": layout}
-	# the search: biggest first
-	var order: Array = ids.duplicate()
-	order.sort_custom(func(a, b): return VIEW.KIT.footprint_bounds(spec(str(a))).get_area() > VIEW.KIT.footprint_bounds(spec(str(b))).get_area())
-	var cands := {}
-	var rb := _local_bounds()
-	for id in order:
-		var c := []
-		var pp2 := pad_placement(str(id))
-		c.append(pp2)
-		for sb in data.buildings:
-			if str(sb.id) != str(id): c.append_array(slot_placements(str(id), str(sb.id)))
-		var g := []
-		var pr := float(spec(str(id)).pad.rot)
-		var u := rb.position.x
-		while u <= rb.end.x:
-			var v := rb.position.y
-			while v <= rb.end.y:
-				for r in [pr, pr + 90.0]:
-					g.append({"u": u, "v": v, "rot": fposmod(r, 360.0)})
-				v += 6.0
-			u += 6.0
-		var pv := Vector2(pp2.u, pp2.v)
-		g.sort_custom(func(a, b): return Vector2(a.u, a.v).distance_squared_to(pv) < Vector2(b.u, b.v).distance_squared_to(pv))
-		c.append_array(g)
-		cands[id] = c
-	var state_b := [budget]
-	var cur2 := placed.duplicate()
-	var out := {}
-	if _search(order, 0, cur2, cands, state_b, out):
-		return {"ok": true, "layout": out}
-	return {"ok": false, "layout": {}}
-
-func _search(order: Array, i: int, cur: Dictionary, cands: Dictionary, bud: Array, out: Dictionary) -> bool:
-	if i >= order.size(): return true
-	var id: String = str(order[i])
-	for c in cands[id]:
-		if bud[0] <= 0: return false
-		bud[0] -= 1
-		if placement_problem_in(cur, id, c.u, c.v, c.rot) != "": continue
-		cur[id] = c
-		out[id] = c
-		if _search(order, i + 1, cur, cands, bud, out): return true
-		cur.erase(id)
-		out.erase(id)
-	return false
-
-func can_still_place(placed: Dictionary, ids: Array) -> bool:
-	return bool(plan_layout(placed, ids).ok)
-
 func recompute_stars(d: Dictionary):
 	var n := 0
 	for id in d.placed: n += medal_stars(str(d.placed[id].get("medal", "")))
 	d.stars = n
-
-# Old saves (and anything that went wrong): if some building could no longer be placed, put the blockers on their own pads
-# (a silver fit, so nobody gains stars from it), pick up anything still in the way, and re-open an earlier stage that is owed
-# a building. Returns true if the save changed.
-func repair_placements() -> bool:
-	_ensure_site()
-	var d := state()
-	if bool(d.get("built", false)): return false
-	var changed := false
-	# placements that are off the site or overlap each other are picked up first
-	for id in d.placed.keys():
-		var pl: Dictionary = d.placed[id]
-		if spec(str(id)).is_empty():
-			d.placed.erase(id)
-			changed = true
-			continue
-		var others: Dictionary = d.placed.duplicate()
-		others.erase(id)
-		if placement_problem_in(others, str(id), float(pl.u), float(pl.v), float(pl.get("rot", 0.0)), true) != "":
-			d.placed.erase(id)
-			changed = true
-	var left := unplaced_ids(d.placed)
-	if not can_still_place(d.placed, left):
-		var ids: Array = d.placed.keys()
-		ids.sort_custom(func(a, b): return float(d.placed[a].get("iou", 1.0)) < float(d.placed[b].get("iou", 1.0)))
-		for id in ids:
-			var pp := pad_placement(str(id))
-			var others2: Dictionary = d.placed.duplicate()
-			others2.erase(id)
-			if placement_problem_in(others2, str(id), pp.u, pp.v, pp.rot) == "":
-				if not (is_equal_approx(float(d.placed[id].u), pp.u) and is_equal_approx(float(d.placed[id].v), pp.v) and is_equal_approx(fposmod(float(d.placed[id].get("rot", 0.0)), 360.0), pp.rot)):
-					d.placed[id] = {"u": pp.u, "v": pp.v, "rot": pp.rot, "fit": false, "iou": 0.9, "medal": "silver", "repaired": true}
-					changed = true
-			else:
-				d.placed.erase(id)
-				changed = true
-			left = unplaced_ids(d.placed)
-			if can_still_place(d.placed, left): break
-		left = unplaced_ids(d.placed)
-		if not can_still_place(d.placed, left):  # the last resort: everything back on its own pad
-			for id in d.placed.keys():
-				var pp3 := pad_placement(str(id))
-				d.placed[id] = {"u": pp3.u, "v": pp3.v, "rot": pp3.rot, "fit": false, "iou": 0.9, "medal": "silver", "repaired": true}
-			changed = true
-	if changed:
-		recompute_stars(d)
-		# an earlier build stage that is owed a building opens again
-		var si: int = STAGES.find(str(d.stage))
-		for b in data.buildings:
-			if not d.placed.has(b.id):
-				var bi: int = STAGES.find(str(b.stage))
-				if bi >= 0 and bi < si:
-					d.stage = str(b.stage)
-					si = bi
-		commit("")
-	return changed
 
 # --- the meter ---------------------------------------------------------------------------------------------------------
 func surface_spaces() -> int:
@@ -756,7 +445,7 @@ func _process(dt: float):
 			refresh_world()
 		return
 	_legacy_tick()
-	# Knox's Break ground step closes the lot before the mode opens (Bennett: no towing; the lot is already closed and
+	# Knox's Break ground act closes the lot before the first job (Bennett: no towing; the lot is already closed and
 	# empty when the groundbreaking starts, fenced, with its "Lot closed for construction" sign)
 	if view and not active() and presentation() != view.pres:
 		refresh_world()
@@ -781,7 +470,7 @@ func host_ok() -> bool:
 	return w != null and w.has_method("set_district_cleared")
 
 # The presentation for the saved state: "before" (the real lot), "site" (construction: the lot closed, empty and
-# fenced), "built". The lot closes as soon as the build is under way: the mode opened once, any job done, or Knox's
+# fenced), "built". The lot closes as soon as the build is under way: a build started, any job done, or Knox's
 # Break ground step is the current one (the groundbreaking scene plays in front of the closed lot).
 func presentation(s := {}) -> String:
 	var d: Dictionary = s if not s.is_empty() else state()
@@ -794,10 +483,6 @@ func refresh_world(s := {}):
 	if not _ready_world: return
 	var d: Dictionary = s if not s.is_empty() else state()
 	_ensure_site()
-	if not _repaired and s.is_empty():
-		_repaired = true
-		if repair_placements(): print("B37D repaired the saved placements")
-		d = state()
 	var pres := presentation(d)
 	if pres == "before":
 		_host_set({})
@@ -812,49 +497,41 @@ func refresh_world(s := {}):
 	view.build(pres, d, active())
 	if _season != "": view.set_season(_season)
 
-# --- the mode ----------------------------------------------------------------------------------------------------------
+# --- building (b93: the finale's jobs, district/jobs/) ------------------------------------------------------------------
 func can_start() -> String:
 	if main == null or main.me() == null: return "No rider."
 	if active(): return "Already building."
 	if not _ready_world: return "The city is still loading."
 	if main.lifestyle and main.lifestyle.inside: return "Head outside first."
+	if finale() == null: return "The district crew isn't here."
 	return ""
 
+# Rebuild a built district for a better medal (the building acts on a scratch copy; the better layout is kept), or
+# a free-play build of whatever is left. The story's own steps never come through here.
 func start_build(opts := {}) -> bool:
 	var why := can_start()
 	if why != "":
 		if main: main.msg = why
 		return false
 	_ensure_site()
-	if not bool(opts.get("replay", false)): repair_placements()
-	var d := state()
-	if bool(opts.get("replay", false)) or is_built():
-		mode = load(MODE_PATH).new()
-		mode.replay = true
-	else:
-		mode = load(MODE_PATH).new()
-		d.started = true
-		if opts.has("from_stage") and STAGES.find(str(opts.from_stage)) > STAGES.find(str(d.stage)):
-			d.stage = str(opts.from_stage)
-	mode.district = self
-	mode.opts = opts
-	add_child(mode)
-	return true
+	return finale().start_free({"replay": bool(opts.get("replay", false)) or is_built()})
 
-# Called by build_mode when a stage's last task is done (not in replay).
+# A stage's work is done (old tools still advance stages by hand).
 func _stage_complete(id: String):
 	var d := state()
 	var i := STAGES.find(id)
-	if i >= 0 and STAGES.find(str(d.stage)) <= i:
-		d.stage = STAGES[i + 1]
+	if i >= 0 and STAGES.find(str(d.stage)) <= i: d.stage = STAGES[i + 1]
 	commit("")
-	stage_finished.emit(id)
 
-func _finish(s: Dictionary):
+# The district opens: built for good. A rebuild (`s` is its scratch copy) keeps its layout only when it earned more
+# planner's stars, so a rebuild never costs a medal.
+func _finish(s: Dictionary) -> Dictionary:
 	var d := state()
-	if s != d:  # a replay: keep the new layout
+	if not is_same(s, d) and int(s.get("stars", 0)) >= int(d.get("stars", 0)):
 		d.placed = s.placed.duplicate(true)
-		d.stars = s.stars
+		d.stars = int(s.stars)
+		var a := float(d.get("clear_secs", 0.0)); var b := float(s.get("clear_secs", 0.0))
+		d.clear_secs = b if a <= 0.0 else (minf(a, b) if b > 0.0 else a)
 	d.stage = "done"
 	d.built = true
 	commit("")
@@ -862,10 +539,6 @@ func _finish(s: Dictionary):
 	var sm := summary()
 	finished.emit(sm)
 	return sm
-
-func _mode_closed():
-	mode = null
-	refresh_world()
 
 # Old saves that finished Knox before b36, or a scripted skip: the planners' layout, all at once.
 func mark_built(auto_layout := true):
@@ -895,17 +568,18 @@ func _story_done() -> bool:
 func available() -> bool:
 	return bool(state().get("unlocked", false)) or _story_done() or (main and main.has_method("free_play") and main.free_play())
 
-# The story's own Build the District step (content step activity "district") owns the sign's prompt and Use.
+# Knox's finale is at the lot (any act after the convoy): it owns the sign's prompt and Use, and the lot is closed.
 func story_step_active() -> bool:
 	var c = main.get("content") if main else null
 	if c == null or not c.has_method("step"): return false
-	for id in c.st().quests:
-		if c.data.quests.has(id) and str(c.step(id).get("activity", "")) == "district": return true
-	return false
+	var quests: Dictionary = c.st().get("quests", {})
+	if not quests.has(RULES.QUEST) or not c.data.quests.has(RULES.QUEST): return false
+	var sp: Dictionary = c.step(RULES.QUEST)
+	return str(sp.get("type", "")) == RULES.STEP_TYPE and str(sp.get("task", "")) != "convoy"
 
 func prompt(p: Node3D) -> String:
 	if active() or not _ready_world or not _near_sign(p) or story_step_active(): return ""
-	if is_built(): return "F: rebuild the Falls Park Conference District (for fun)" if available() else ""
+	if is_built(): return "F: rebuild the district for a better medal" if available() else ""
 	if not available(): return "Future home of the Falls Park Conference District"
 	return "F: Build the District · %s" % _stage_name(stage())
 
@@ -965,7 +639,7 @@ func _legacy_tick():
 const MEETING_R := 55.0
 const SCENE_R := 45.0
 const WALKUP_R := 90.0
-const CREW := ["knox_white", "main_st_mike", "steve_eager", "shannon_lavrine", "mary_mcgowan", "tima_belge"]
+const CREW := ["knox_white", "main_st_mike", "steve_eager", "shannon_lavrine", "mary_mcgowan", "tima_belge", "ty_houck", "calin_owens"]
 var meeting_zones := {}      # id -> {center: Vector2, radius: float} (checks read it)
 var _meet_hidden: Array[Node3D] = []
 var _meet_t := 0.0

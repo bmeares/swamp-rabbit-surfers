@@ -107,8 +107,8 @@ func _layout():
 	var host := get_node_or_null("/root/Main")
 	var party := host.get_node_or_null("Party") if host else null
 	if party and party.engaged():
-		var kind: String = str(party.state.get("kind", ""))
-		if kind in ["trail_sprint", "soccer", "baseball", "market_relay", "manhunt"]:
+		var layout: Dictionary = _party_touch(party)
+		if layout.compact:
 			if s.x < 650.0:
 				stick_home = Vector2(l + STICK_R + 12.0, b - 90.0)
 				button("use").c = Vector2(r - 44.0, b - 55.0)
@@ -116,38 +116,49 @@ func _layout():
 					button("jump").c = Vector2(r - 44.0, b - 163.0)
 					button("sprint").c = Vector2(r - 44.0, b - 259.0)
 					button("mode").c = Vector2(r - 44.0, b - 353.0)
+					button("bell").c = Vector2(r - 136.0, b - 110.0)  # clear of the stick (a "mode_at":"bell" layout uses it too)
 				else:
 					button("use").c = Vector2(r - 44.0, b - 50.0)
 					button("jump").c = Vector2(r - 44.0, b - 158.0)
 					button("sprint").c = Vector2(r - 136.0, b - 242.0)
 					button("mode").c = Vector2(r - 136.0, b - 148.0)
-			if kind in ["soccer", "baseball"]:
-				button("bell").c = button("use").c
-			elif kind == "manhunt":
-				button("bell").c = button("mode").c
+					button("bell").c = Vector2(r - 136.0, b - 56.0)
+		# Slot swaps a game asks for (party/kinds/<kind>.gd "touch"): e.g. Fort Fight puts Swing on the
+		# Use slot and Use (turret) on the Mode slot.
+		var use_slot: Vector2 = button("use").c
+		var mode_slot: Vector2 = button("mode").c
+		var bell_slot: Vector2 = button("bell").c
+		if layout.bell_at == "use": button("bell").c = use_slot
+		elif layout.bell_at == "mode": button("bell").c = mode_slot
+		if layout.use_at == "mode": button("use").c = mode_slot
+		if str(layout.get("mode_at", "")) == "bell": button("mode").c = bell_slot
 	if stick_touch < 0:
 		stick_c = stick_home
 	queue_redraw()
 
 # The bell button is up only while the local rider is on wheels (bike, ebike, trishaw, skates).
 const WHEELS := ["bike", "ebike", "trishaw", "skates"]
+const PARTY_KINDS := preload("res://party/game_kinds.gd")
+## The running Party kind's touch layout (party/kinds/<kind>.gd "touch"); defaults outside a round.
+func _party_touch(party: Node) -> Dictionary:
+	return PARTY_KINDS.touch(str(party.state.get("kind", "")))
 func _party_results() -> bool:
 	var host:=get_node_or_null("/root/Main")
 	var party:=host.get_node_or_null("Party") if host else null
 	return party!=null and party.state.get("phase","")=="results"
 
-func _watching_launch() -> bool:
-	var host:=get_node_or_null("/root/Main")
-	var party:=host.get_node_or_null("Party") if host else null
-	var rider: Node=host.me() if host and host.has_method("me") else null
-	if not party or not party.engaged() or party.state.get("kind","")!="baseball" or not rider: return false
-	var info: Dictionary=party._game_module().phase_info(party._id(rider))
-	return info.get("target_phase","") in ["flight","landed"] or info.get("phase","") in ["flight","result","complete"]
-
+## The rider's body is parked (a turret seat) or is the vehicle itself (a derby duck).
 func _stationary_event() -> bool:
 	var host:=get_node_or_null("/root/Main")
 	var rider: Node=host.me() if host and host.has_method("me") else null
-	return _watching_launch() or (rider!=null and rider.get("party_stats") is Dictionary and bool(rider.party_stats.get("stationary",false)))
+	return rider!=null and rider.get("party_stats") is Dictionary and bool(rider.party_stats.get("stationary",false))
+
+## Stationary riders lose the move stick unless their game keeps it (a duck is steered with it).
+func _stick_blocked() -> bool:
+	if not _stationary_event(): return false
+	var host:=get_node_or_null("/root/Main")
+	var party:=host.get_node_or_null("Party") if host else null
+	return not (party and party.engaged() and bool(_party_touch(party).stick))
 
 func _freeplay_toy() -> Dictionary:
 	var host:=get_node_or_null("/root/Main")
@@ -163,8 +174,7 @@ func _bell_caption() -> String:
 	var party:=host.get_node_or_null("Party") if host else null
 	if party and party.engaged():
 		if _party_ghost(): return "Mischief"
-		var kind: String=str(party.state.get("kind",""))
-		return "Toss" if kind=="cornhole" else "Pop" if kind=="balloon_pop" else "Swing" if kind=="baseball" else "Item" if kind in ["race","rabbit_rally","bumper"] and party.state.get("config",{}).get("items",true) else "Kick" if kind=="soccer" else "Pass" if kind in ["hot_potato","delivery_disaster"] else "Turbo" if kind=="cart_race" else "Fire" if kind in ["shootout","jetpack_battle"] else "Dive" if kind in ["manhunt","crown_chase","bulldog","platform_climb"] else ""
+		return str(_party_touch(party).bell)
 	var toy:=_freeplay_toy()
 	if not toy.is_empty(): return "Use" if toy.item.get("item","")!="" else "Fire"
 	return ""
@@ -181,7 +191,7 @@ func _mode_caption() -> String:
 	var host:=get_node_or_null("/root/Main")
 	var party:=host.get_node_or_null("Party") if host else null
 	if not party or not party.engaged() or _party_ghost() or _rider_mode()!="walk": return ""
-	return "Dive" if party.state.get("kind","") in ["market_relay","soccer","shootout"] else ""
+	return str(_party_touch(party).mode)
 
 func _release_button(button: Dictionary):
 	var action: String=str(button.get("held_action",button.action))
@@ -195,14 +205,10 @@ func _shown(b: Dictionary) -> bool:
 	var party := party_host.get_node_or_null("Party") if party_host else null
 	if party and party.engaged():
 		if _party_results(): return b.name=="pause"
-		if _watching_launch(): return b.name=="pause"
-		if _stationary_event(): return b.name in ["bell","pause"]
-		if party.state.get("kind","")=="baseball": return b.name in ["bell","jump","sprint","pause"]
-		if party.state.get("kind","") in ["soccer","shootout"]: return b.name in ["bell","mode","jump","sprint","pause"]
-		if party.state.get("kind","")=="trail_sprint": return b.name in ["use","jump","sprint","pause"]
+		var layout: Dictionary = _party_touch(party)
+		if _stationary_event(): return b.name in layout.stationary_buttons
+		if not layout.buttons.is_empty(): return b.name in layout.buttons
 		if _party_ghost(): return b.name in ["bell","pause"]
-		if party.state.get("kind","")=="bumper": return b.name in ["jump", "sprint", "pause"] or (b.name=="bell" and party.state.get("config",{}).get("items",true))
-		if b.name=="use" and party.state.get("kind","")=="jetpack_battle": return false
 		if b.name=="mode": return _mode_caption()!=""
 		if b.name=="bell": return _bell_caption()!=""
 		return b.name in ["bell", "use", "jump", "sprint", "pause"]
@@ -223,11 +229,7 @@ func _use_caption() -> String:
 	var host:=get_node_or_null("/root/Main")
 	var party:=host.get_node_or_null("Party") if host else null
 	if party and party.engaged():
-		if party.state.get("kind", "") == "market_relay":
-			var rider: Node = host.me() if host.has_method("me") else null
-			var held: String = str(party.toybox().held_prop(party._id(rider))) if rider else ""
-			return "Pass" if held != "" else "Pick up"
-		return "Return" if party.state.get("kind","") in ["trail_sprint","platform_climb","shootout"] else "Grab / Throw" if party.state.get("kind","") in ["crown_chase","hot_potato","delivery_disaster","soccer","baseball","platform_climb"] else "Mount" if party.state.get("kind","")=="shootout" else "Rescue"
+		return str(_party_touch(party).use)
 	return ""
 
 func _hit(p: Vector2) -> Dictionary:
@@ -253,11 +255,12 @@ func _unhandled_input(e: InputEvent):
 				# A toy press never enters the bell action, so it cannot ring or fire twice.
 				b.held_action="" if not toy.is_empty() or ordinary_bell else b.action
 				if b.name=="bell" and host and preload("res://party/input_guard.gd").competition_active(host): b.held_action="bell" if _bell_caption()=="Dive" else "gear"
-				if b.name=="mode" and _mode_caption()=="Dive": b.held_action="bell"
+				# In a Party round the Mode slot is the game's Dive / Dodge (the HUD's "bell" hint), never Wheels.
+				if b.name=="mode" and _mode_caption()!="": b.held_action="bell"
 				if b.held_action!="": Input.action_press(b.held_action)
 				if not toy.is_empty(): toy.manager.request_action(toy.manager._id(toy.rider),"use")
 				elif ordinary_bell: host.ring_bell_action()
-			elif not _party_results() and not _party_ghost() and not _stationary_event() and e.position.x < get_viewport_rect().size.x * 0.42 and e.position.y > get_viewport_rect().size.y * 0.3 and stick_touch < 0:
+			elif not _party_results() and not _party_ghost() and not _stick_blocked() and e.position.x < get_viewport_rect().size.x * 0.42 and e.position.y > get_viewport_rect().size.y * 0.3 and stick_touch < 0:
 				stick_touch = e.index
 				stick_c = e.position if e.position.distance_to(stick_home) > STICK_R * 0.5 else stick_home
 				_stick(e.position)
@@ -339,7 +342,7 @@ func _process(dt):
 	if kind != _layout_kind:
 		_layout_kind = kind
 		_layout()
-	if _party_results() or _watching_launch(): _release_all()
+	if _party_results(): _release_all()
 	var ghost:=_party_ghost()
 	if ghost and not _ghost_up: _release_all()
 	_ghost_up=ghost
@@ -397,7 +400,7 @@ func _rider_mode() -> String:
 	return String(p.get("mode")) if p != null else ""
 
 func _draw():
-	if not _party_results() and not _party_ghost() and not _stationary_event():
+	if not _party_results() and not _party_ghost() and not _stick_blocked():
 		# joystick: resting ring (always), knob follows the thumb
 		var active := stick_touch >= 0
 		for i in 4:
@@ -427,7 +430,7 @@ func _draw():
 			ic = "jet"  # the one power button: hold = climb (same as Space); release and gravity descends
 		var caption:=_bell_caption() if b.name=="bell" else _use_caption() if b.name=="use" else _mode_caption() if b.name=="mode" else ""
 		if caption!="" and b.name=="bell": ic="ball" if caption=="Kick" else "gift" if caption in ["Item","Use"] else "toy"
-		if b.name=="mode" and caption=="Dive": ic="toy"
+		if b.name=="mode" and caption!="": ic="toy"
 		icon(self, ic, b.c, b.r * 0.5, Color(INK, 0.95) if held else Color(TEXT, 0.92))
 		if caption!="":
 			var font:=get_theme_default_font()

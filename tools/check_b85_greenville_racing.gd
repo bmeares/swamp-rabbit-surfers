@@ -7,6 +7,9 @@ func playing():
 func step_actor(game: RefCounted,id: String,at: Vector3,dt:=.05):
  party._clock+=dt;party.state.elapsed+=dt
  party._riders()[id].global_position=at;game.tick(dt,party._riders())
+func pop_flight(game: RefCounted):
+ for i in 60:
+  party._clock+=.025;party.state.elapsed+=.025;game._shot_tick(.025,party._riders())
 func run():
  for node in root.get_children():node.process_mode=Node.PROCESS_MODE_DISABLED
  fixture=load("res://../tools/party_bots_fixture.gd");await setup(6)
@@ -17,7 +20,10 @@ func run():
  for actor in main.local_riders():crew.append({"type":"human","id":party._id(actor),"vehicle":"cart" if actor.name=="1" else "bike"})
  for course in ROUTES.COURSES:
   var xzs: Array=ROUTES.sampled(course)
-  check(xzs.size()<=96 and xzs.size()>30 and ROUTES.description(course).length>850,"real closed route is long, finite and snapshot-bounded "+course)
+  # b93 shortened the West End (falls) lap to ~680 m and runs it for 4 laps (3-4 lap races of ~2-2.5 min,
+  # greenville_racing.GRACE); the race distance, not the lap, is what stays long.
+  var described: Dictionary=ROUTES.description(course)
+  check(xzs.size()<=96 and xzs.size()>20 and described.length>600 and described.length*int(described.laps)>2500,"real closed route is long, finite and snapshot-bounded "+course)
   var maximum:=0.0;var reverse:=false
   for i in xzs.size():
    maximum=maxf(maximum,xzs[i].distance_to(xzs[(i+1)%xzs.size()]))
@@ -43,59 +49,39 @@ func run():
    for j in i:distinct=distinct and spawns[i].distance_to(spawns[j])>1.5
   check(distinct,"six grid positions do not overlap "+course)
   var row: Dictionary=party.state.roster["1"];var actor: Node3D=main.me()
-  var gate: Vector3=game.points[1];var forward: Vector3=game.direction(1)
-  row.last=[gate.x+forward.x,gate.y,gate.z+forward.z]
-  step_actor(game,"1",gate-forward)
-  check(row.ring==1,"reverse checkpoint crossing earns no gate "+course)
-  row.last=[gate.x-forward.x,gate.y,gate.z-forward.z]
-  step_actor(game,"1",gate+forward)
-  check(row.ring==2 and row.race.gate_seq==1,"forward swept crossing awards exactly one gate "+course)
-  var before: int=row.ring
-  row.last=[actor.position.x,actor.position.y,actor.position.z]
-  step_actor(game,"1",game.points[8])
-  check(row.ring==before and row.race.recoveries==1,"teleport cannot skip gates and recovers to earned progress "+course)
-  actor.position=row.race.expected;row.race.pending=false;party._clock+=3
-  game.action("1","interact");var recovery_count: int=row.race.recoveries;game.action("1","interact")
-  check(row.race.recoveries==recovery_count,"recovery has a bounded cooldown "+course)
-  # Physical path crossings, including interpolated finish time, without changing gate order.
-  row.race.pending=false
-  for n in range(int(row.ring),game.points.size()*2+1):
-   var index:=posmod(n,game.points.size());var at: Vector3=game.points[index];var dir: Vector3=game.direction(index)
-   row.last=[at.x-dir.x*.3,at.y,at.z-dir.z*.3]
-   step_actor(game,"1",at+dir*.3)
-  check(row.finish>=0 and row.ring==game.points.size()*2+1 and party.state.remaining<=25,"two ordered laps finish and start a twenty-five-second grace period "+course)
-  check(game.guidance_target("1").is_empty() and "FINISH" in game.status("1") and game.status("1").begins_with("1/6"),"finished riders receive place and finish feedback "+course)
-  row.finish=-1;row.ring=1;row.race.pending=false;row.item="";row.race.pickup_ready={}
-  for station in game.supplies:
-   row.item="";game._pickups("1",game.points[station])
-   check(row.item in ["tailwind","bubble","confetti"],"every supplies station is usable "+course+" "+str(station))
-  row.item="tailwind";row.ready=0;var previous: int=party.state.racing.event_seq
+  check(RACE.crossed(game.points[1]+game.direction(1),game.points[1]-game.direction(1),game.points[1],game.direction(1),6)<0,"reverse checkpoint crossing earns no gate "+course)
+  # The b85 gate-crossing model (ring / gate_seq, teleport-to-gate recovery, two laps, 25 s grace) was replaced by
+  # continuous distance tracking (b87) and 3-4 lap races with a 45 s grace (b93). Laps, finish, grace, teleports,
+  # manual Return and its cooldown: check_b87_racing_progress; late samples, pace and corridor: check_b93_cup_rules.
+  row.race.pending=false;row.item="";row.race.pickup_ready={}
+  # b93: each supply row is three crates across the road (racing_items.NAMES: Bubble, Trail Popper, Jetpack).
+  for index in game.supplies.size():
+   row.item="";row.race.pickup_ready={};game._pickups("1",game.supply_position(index))
+   check(row.item in RACE.ITEMS.keys(),"every supplies station is usable "+course+" "+str(index))
+  row.item="bubble";row.ready=0;row.shield=0;var previous: int=party.state.racing.event_seq
   game.action("1","use");game.action("1","use")
-  check(row.boost>=1.8 and row.item=="" and party.state.racing.event_seq==previous+1,"one item press consumes one pickup and emits one semantic event "+course)
+  check(row.shield>=3.0 and float(row.race.bubble_until)>float(party.state.elapsed) and row.item=="" and party.state.racing.event_seq==previous+1,"one item press consumes one pickup and emits one semantic event "+course)
+  row.shield=0
   for i in 20:game._event("boost","1",actor.position)
   check(party.state.racing.events.size()==8,"feedback history remains bounded "+course)
-  for feature: Dictionary in game.features:
-   if feature.kind!="roof":continue
-   var center: Vector3=game.points[feature.gate]
-   var query:=PhysicsRayQueryParameters3D.create(center+Vector3.UP*5,center+Vector3.UP,1)
-   await physics_frame
-   var hit: Dictionary=main.get_world_3d().direct_space_state.intersect_ray(query)
-   check(not hit.is_empty() and absf(hit.position.y-center.y-2.4)<.2,"optional high line has real supported roof collision "+course)
-  if course=="unity":
-   for other in party._riders().values():other.position=Vector3(200,0,200)
-   actor.position=Vector3(-950,.2,-492);actor.rotation.y=0
-   var target: Node3D=party._riders()["local2"];target.position=actor.position+Vector3.FORWARD*9
-   var victim: Dictionary=party.state.roster["local2"];victim.slow=0;victim.shield=0
-   var blocker:=StaticBody3D.new();var shape:=BoxShape3D.new();shape.size=Vector3(3,3,1)
-   var collision:=CollisionShape3D.new();collision.shape=shape;blocker.add_child(collision);main.add_child(blocker);blocker.position=actor.position+Vector3.FORWARD*4+Vector3.UP
-   await physics_frame;await physics_frame
-   row.item="confetti";row.ready=0;game.action("1","use")
-   check(victim.slow==0,"confetti cannot tag through actual world collision")
-   blocker.free();await physics_frame;await physics_frame
-   victim.shield=2;row.item="confetti";row.ready=0;game.action("1","use")
-   check(victim.shield==0 and victim.slow==0,"guard absorbs one direct confetti hit")
-   row.item="confetti";row.ready=0;game.action("1","use")
-   check(victim.slow==.75,"clear direct hit applies a bounded slowdown")
+  # The b85 roof "features" became b93 rooftop runs; their real collision is check_b93_cup_lines.
+  # Trail Popper (b89+): a travelling shot after a windup, stopped by world collision on the racing layer.
+  for other in party._riders().values():other.position=Vector3(4000,0,4000)
+  var station: float=float(game.length)*.5;var ahead: Vector3=game.forward_at(station)
+  actor.global_position=game.at_distance(station);actor.global_basis=Basis.looking_at(ahead)
+  var target: Node3D=party._riders()["local2"];target.global_position=game.at_distance(station+9.0)
+  var victim: Dictionary=party.state.roster["local2"];victim.slow=0;victim.shield=0;victim.race.recovery_until=0.0
+  var blocker:=StaticBody3D.new();blocker.collision_layer=16384;var shape:=BoxShape3D.new();shape.size=Vector3(6,3,1)
+  var collision:=CollisionShape3D.new();collision.shape=shape;blocker.add_child(collision);main.add_child(blocker)
+  blocker.global_transform=Transform3D(Basis.looking_at(ahead),actor.global_position+ahead*4.5+Vector3.UP)
+  await physics_frame;await physics_frame
+  row.item="confetti";row.ready=0;game.action("1","use");pop_flight(game)
+  check(victim.slow==0 and party.state.racing.shots.is_empty(),"Trail Popper cannot tag through actual world collision "+course)
+  blocker.free();await physics_frame;await physics_frame
+  victim.shield=2;row.item="confetti";row.ready=0;game.action("1","use");pop_flight(game)
+  check(victim.shield==0 and victim.slow==0 and int(victim.race.get("blocks",0))==1,"guard absorbs one direct Popper hit "+course)
+  row.item="confetti";row.ready=0;game.action("1","use");pop_flight(game)
+  check(victim.slow==.85 and float(victim.race.recovery_until)>float(party.state.elapsed),"clear direct hit applies a bounded slowdown and a brief re-tag grace "+course)
   party.state.circuit_paused=true;var paused_state: Dictionary=party.state.duplicate(true)
   game.action("1","interact");game.tick(.2,party._riders())
   check(party.state==paused_state,"pause freezes gates, items, recovery and sounds "+course)
@@ -105,7 +91,9 @@ func run():
  var profiles: Array=[]
  for id in WHEELS.RACE_CHOICES:
   var profile: Dictionary=WHEELS.race_profile(id);profiles.append(Vector3(profile.speed,profile.turn,profile.hops))
-  check(profile.speed>=15.0 and profile.speed<=17.5 and profile.hops>=1 and profile.hops<=3 and profile.hop_scale>=.9 and profile.hop_scale<=1.2,"distinct vehicle stays in competitive handling bounds "+id)
+  # 2.59.0 (b91) raised every Cup cruise speed by 25% (docs/CHECKPOINT-b91-cup.md: 19.25-21.625 m/s); b93 gave the
+  # e-bike its 22 m/s street-line motor. Relative strengths stay inside one narrow competitive band.
+  check(profile.speed>=19.0 and profile.speed<=22.0 and profile.hops>=1 and profile.hops<=3 and profile.hop_scale>=.9 and profile.hop_scale<=1.2,"distinct vehicle stays in competitive handling bounds "+id)
  check(profiles.size()==9 and profiles[0]!=profiles[1] and profiles[2]!=profiles[3],"nine choices use distinct real movement profiles")
  var standings: Dictionary={"a":{"finish":10.0},"b":{"finish":10.0},"c":{"finish":11.0}}
  check(RACE.series_awards(["a","b","c"],standings)=={"a":12,"b":12,"c":7},"photo ties share best place points without hidden ID wins")

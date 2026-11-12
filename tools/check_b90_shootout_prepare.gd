@@ -14,7 +14,7 @@ func run():
  var negative:=false
  for argument in OS.get_cmdline_user_args():
   if argument.begins_with("--baseline-script="):
-   party._ground_shootout=load(argument.trim_prefix("--baseline-script=")).new(party);negative=true
+   party._modules["res://party/ground_shootout.gd"]=load(argument.trim_prefix("--baseline-script=")).new(party);negative=true
  check(party.start_round("shootout","unity",{"format":"practice","participants":crew,"arena_camera":"split"}),"actual six-rider shootout starts")
  freeze();main.process_mode=Node.PROCESS_MODE_DISABLED;party.state.phase="playing"
  var saved: Dictionary={}

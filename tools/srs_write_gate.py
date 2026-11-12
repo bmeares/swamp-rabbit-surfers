@@ -36,8 +36,36 @@ def allowed():
     return "--write" in sys.argv[1:] or os.environ.get("SRS_ALLOW_DATA_WRITE") == "1"
 
 
-def require(what, watch=WATCH):
+# b93: the old story generators (build_b27_activities, build_b30_games, build_b32_lore, build_world_missions) write the
+# data/ mirrors AND game/data/content. The mirrors have been stale since 2.57, so a write from them would revert the
+# shipped quests / dialogue. require(..., mirrors=True) refuses until every mirror matches its shipped file.
+MIRRORS = ("npc/npcs", "npc/dialogue", "activities/quests", "activities/cutscenes", "activities/lore")
+
+
+def stale_mirrors():
+    out = []
+    for m in MIRRORS:
+        a = os.path.join(ROOT, "data", m + ".json")
+        b = os.path.join(ROOT, "game/data/content", m.split("/")[1] + ".json")
+        try:
+            same = open(a, "rb").read() == open(b, "rb").read()
+        except OSError:
+            same = False
+        if not same:
+            out.append("data/%s.json" % m)
+    return out
+
+
+def require(what, watch=WATCH, mirrors=False):
     prog = os.path.relpath(os.path.abspath(sys.argv[0]), ROOT)
+    stale = stale_mirrors() if mirrors else []
+    if stale:
+        sys.stderr.write(
+            "%s: refusing to run: it rebuilds game/data/content from the data/ mirrors, and these differ from the shipped\n"
+            "  files, so it would revert shipped story content: %s.\n"
+            "  game/data/content is the source of truth (tools/check_content.py). Copy each shipped file over its mirror\n"
+            "  (and review the diff) before using this generator.\n" % (prog, ", ".join(stale)))
+        sys.exit(3)
     if not allowed():
         sys.stderr.write(
             "%s: refusing to run: it rewrites shipped data (%s).\n"

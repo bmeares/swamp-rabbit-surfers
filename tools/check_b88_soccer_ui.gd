@@ -20,7 +20,7 @@ func run():
    fits=fits and root.get_visible_rect().encloses(entries[i].rect)
    for j in range(i+1,entries.size()):overlaps=overlaps or entries[i].rect.intersects(entries[j].rect)
   check(cue.visible and fits and not overlaps,str(size)+" six charge cues fit without overlapping each other")
-  check(entries.all(func(entry):return entry.label=="PASS" and entry.charge>.45 and entry.charge<.55),str(size)+" local cues reflect each player's real host charge")
+  check(entries.all(func(entry):return entry.label=="LOW PASS" and entry.charge>.45 and entry.charge<.55),str(size)+" local cues reflect each player's real host charge")
  game.cancel_charges("local2")
  check(not game.charge_info("local2").active and game.charge_info("1").active and cue.entries().size()==5,"one player's modal cancel preserves every other held kick")
  party.state.circuit_paused=true;cue._process(.016)

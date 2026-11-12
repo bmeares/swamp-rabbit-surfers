@@ -30,12 +30,15 @@ func run():
  load("res://world/deck_clean.gd").clean(source.world_json)
  source.terrain = terrain.new(true)
  for action in ["_path_grade_apply", "_xing_grade", "_falls_srt_south_grade", "_lm_pad_grade", "_paperclip_prepare", "_srt_level_across"]:source.call(action)
+ source.terrain.grade_deck_pads()  # b93: prepare_ground_raster's last step (deck abutment pads)
  var count := get_node_count()
  var task: RefCounted = prepared.start_party_ground_preparation(prepared, terrain)
  var frames := 0
  while not task.ready():await process_frame;frames += 1
  check(frames > 0 and get_node_count() == count, "worker leaves SceneTree unchanged and lets UI frames continue")
- check(task._result.get("tile_cache_signature_suffix", "") == expected_suffix and original.CACHE_DATA.size() == 70, "worker hashes all 70 original inputs in the exact existing order")
+ # The input list grows with the world (70 in b88, 71 since 2.60.0): count it, never hardcode it.
+ var worker_suffix: String = task._result.get("tile_cache_signature_suffix", "")
+ check(worker_suffix == expected_suffix and worker_suffix.split("|").size() == original.CACHE_DATA.size() + 1 and original.CACHE_DATA.size() >= 70, "worker hashes all %d original inputs in the exact existing order" % original.CACHE_DATA.size())
  var target: Node = prepared.new();target.party_boot = true
  check(target.adopt_party_ground(task), "matching World adopts the explicit prepared ground handle")
  OS.set_environment("SRS_TILE_CACHE", "1")

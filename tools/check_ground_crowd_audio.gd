@@ -75,7 +75,8 @@ func run():
 	a._loops(1.0/60.0)
 	ok(not p.is_on_floor() and silent(a),"takeoff stops all tire chain and freehub playback immediately and resets fades")
 	ok(a.ring_bell(p),"bike bell remains available in the air")
-	ok(a.loops.breath_normal_loop.playing,"airborne movement retains rider breathing")
+	# 5c08ba0 (Oct 2026) retired the rider breathing loops; the bell above is the airborne feedback that remains.
+	ok(not a.loops.has("breath_normal_loop") and not a.loops.has("breath_hard_loop"),"retired breathing loops are not recreated")
 	p.throttle = 1.0
 	for i in 120:
 		await physics_frame

@@ -176,6 +176,15 @@ func _directional_neighbor(c: Control, controls: Array[Control], direction: Vect
 		for o in controls: if o == c or sc.is_ancestor_of(o): inner.append(o)
 		var hit := _neighbor_in(c, inner, direction)
 		if hit != c: return hit
+		# b93: at the end of a scrolled list, step out from where the control shows (clamped into the scroll's view), not
+		# from its unscrolled spot below the fold: the footer (Back, Done) sat "above" the list's tail and was unreachable.
+		var view := sc.get_global_rect()
+		var r := c.get_global_rect()
+		var at := Vector2(clampf(r.position.x, view.position.x, maxf(view.position.x, view.end.x - r.size.x)),
+			clampf(r.position.y, view.position.y, maxf(view.position.y, view.end.y - r.size.y)))
+		var outer: Array[Control] = []
+		for o in controls: if not sc.is_ancestor_of(o): outer.append(o)
+		return _neighbor_in(c, outer, direction, Rect2(at, r.size))
 	return _neighbor_in(c, controls, direction)
 
 func _scroll_of(c: Control) -> ScrollContainer:
@@ -186,8 +195,8 @@ func _scroll_of(c: Control) -> ScrollContainer:
 		p = p.get_parent()
 	return null
 
-func _neighbor_in(c: Control, controls: Array[Control], direction: Vector2) -> Control:
-	var rect := c.get_global_rect()
+func _neighbor_in(c: Control, controls: Array[Control], direction: Vector2, from := Rect2()) -> Control:
+	var rect := from if from.has_area() else c.get_global_rect()
 	var centre := rect.get_center()
 	var vertical := direction.y != 0
 	var axis := 1 if vertical else 0      # the axis we move along

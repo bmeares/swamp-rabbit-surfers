@@ -4,7 +4,7 @@ import copy
 import json
 from pathlib import Path
 
-import os as _o, sys as _s; _s.path.insert(0, _o.path.join(_o.path.dirname(_o.path.abspath(__file__)), ".")); import srs_write_gate; srs_write_gate.require("data/activities + data/npc + game/data/content json")  # b36: real data build only with --write (docs/TESTING.md)
+import os as _o, sys as _s; _s.path.insert(0, _o.path.join(_o.path.dirname(_o.path.abspath(__file__)), ".")); import srs_write_gate; srs_write_gate.require("data/activities + data/npc + game/data/content json", mirrors=True)  # b36: real data build only with --write (docs/TESTING.md)
 ROOT = Path(__file__).resolve().parents[1]
 def read(path): return json.loads((ROOT / path).read_text())
 def write(path, value): (ROOT / path).write_text(json.dumps(value, indent=2, ensure_ascii=False) + "\n")

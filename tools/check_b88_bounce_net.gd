@@ -1,4 +1,5 @@
 extends "res://../tools/check_b81_party_net.gd"
+# SRS-CHECK: peer - run by tools/check_b88_competition_net.py --suite=bounce
 # Two actual ENet peers: the host detects spatial contact, each player owns
 # capsule movement, and reliable effects/snapshots carry recovery and scoring.
 func check(value: bool,label: String):

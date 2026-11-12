@@ -28,6 +28,10 @@ while [ $# -gt 0 ]; do
 done
 [ $# -ge 1 ] || { sed -n '2,12p' "$0"; exit 2; }
 NAME=$1; shift
+# Checks that build the whole city headlessly need more than the default when the machine is busy (b93: 150 s idle, timed out under load).
+case "$(basename "$NAME" .gd)" in
+	check_downtown_geometry) [ "$TO" = 180 ] && TO=900 ;;
+esac
 [ "${1:-}" = "--" ] && shift
 F=""
 for c in "$NAME" "tools/$NAME" "tools/$NAME.gd" "tools/$NAME.py" "tools/$NAME.sh"; do

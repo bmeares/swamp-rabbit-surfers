@@ -1,4 +1,8 @@
 extends SceneTree
+# SRS-CHECK: fixture - extended by ~60 Party checks; its b81 lobby audit is archive/check_b81_party_ui_legacy.gd
+# b93: FIXTURE ONLY (World / LocalViews stubs, setup / freeze / clear / check / frames and the HUD + touch helpers) for the
+# ~60 checks that extend it. Its own run() audited the b81 three-event Cup lobby opening on trail_sprint plus Market Relay
+# touch cases (unreachable kinds) and lives in tools/archive/check_b81_party_ui_legacy.gd.
 # Headless real-widget/input checks. Native rendering separately reviews gameplay imagery.
 const SIZES:=[Vector2i(1280,800),Vector2i(390,844),Vector2i(844,390),Vector2i(640,360)]
 const KINDS:=["trail_sprint","soccer","baseball","manhunt"]
@@ -257,84 +261,4 @@ func launch_watch_controls_check():
  check(screen.stick_touch==8 and Input.is_action_pressed("move_forward"),"our unfinished team can still acquire and use the real touch joystick")
  down.pressed=false;screen._unhandled_input(down);screen._release_all();screen.free()
 func run():
- for node in root.get_children(): node.process_mode=Node.PROCESS_MODE_DISABLED
- root.content_scale_mode=Window.CONTENT_SCALE_MODE_DISABLED
- fixture=load("res://../tools/party_bots_fixture.gd")
- profile_checks()
- for humans in range(1,7):
-  await setup(humans)
-  for size in SIZES:
-   root.size=size; await frames(1); party._last_config={}; party.open_menu(); await frames(4); party._fit_lobby_panel(); await frames(2)
-   var panel: Control=party.panel; var cards=panel.get_meta("participant_cards")
-   var format: OptionButton=panel.find_child("CircuitFormat",true,false); var picker: OptionButton=panel.find_child("GameChoice",true,false)
-   var start: Button=panel.find_child("StartParty",true,false); var preview: TextureRect=panel.find_child("GameplayPreview",true,false)
-   var stamp: String="%d humans %s" % [humans,str(size)]; var view:=root.get_visible_rect().grow(1)
-   check(format.item_count==2 and format.selected==0 and picker.disabled and "Greenville Cup" in start.text and "Three events" in format.get_item_text(0) and not picker.visible,stamp+" Cup is the default first format")
-   check(view.encloses(panel.get_global_rect()) and view.encloses(start.get_global_rect()),stamp+" lobby and actual Start fit",{"view":view,"panel":panel.get_global_rect(),"start":start.get_global_rect()})
-   if humans==1 and size==Vector2i(390,844) and panel.size.x>view.size.x:
-    for control: Control in panel.find_children("*","Control",true,false):
-     if control.get_combined_minimum_size().x>view.size.x-32: print("PARTY_UI81_MINIMUM ",control.get_path()," min=",control.get_combined_minimum_size())
-   check(cards.cards.size()==6 and cards.cards.filter(func(card):return card.type=="human").size()==humans,stamp+" all human seats remain assigned")
-   var cpu_count: int=cards.cards.filter(func(card):return card.type=="bot").size()
-   check(cpu_count==(1 if humans<6 else 0),stamp+" fresh setup starts with only one CPU opponent")
-   var expected_visible:=humans+cpu_count+(1 if humans+cpu_count<6 else 0)
-   check(cards.buttons.filter(func(button):return button.visible).size()==expected_visible,stamp+" setup shows active cards and a single open seat")
-   check(panel.find_child("FillCPUs",true,false)==null and panel.find_child("ShuffleCPUs",true,false)==null and panel.find_child("CupEvents",true,false).get_child_count()==3,stamp+" simple setup has three events without fill/shuffle clutter")
-   var portraits:=true
-   for index in 6:
-    var portrait: TextureRect=cards.buttons[index].get_node("Content/Portrait")
-    portraits=portraits and portrait.visible==(cards.cards[index].type!="open") and (cards.cards[index].type=="open" or portrait.get_meta("portrait_key","")!="")
-   check(portraits,stamp+" active portraits requested and open seats stay clean")
-   var forbidden:=false
-   for text in texts(panel):
-    if ["Mayhem","Quick Party","Custom playlist","8 rounds","6 rounds","Chaos","Gentle collisions","Extra hop","Market Relay"].any(func(word):return word.to_lower() in text.to_lower()): forbidden=true
-   check(not forbidden and panel.find_child("CustomPlaylist",true,false)==null,stamp+" lobby omits retired chaos formats and settings")
-   var settings: CheckButton=panel.find_child("OptionsToggle",true,false)
-   settings.button_pressed=true; await frames(2); party._fit_lobby_panel(); await frames(1)
-   check(view.encloses(panel.get_global_rect()) and view.encloses(start.get_global_rect()),stamp+" expanded Match settings remain on screen",{"panel":panel.get_global_rect(),"start":start.get_global_rect()})
-   settings.button_pressed=false; await frames(1)
-   format.select(1); format.item_selected.emit(1); await frames(1)
-   check(not picker.disabled and picker.visible and "Play " in start.text,stamp+" Practice is the second explicit format")
-   for index in KINDS.size():
-    picker.select(index); picker.item_selected.emit(index)
-    if humans==1 and size==SIZES[0]: preview_check(preview,KINDS[index])
-   format.select(0); format.item_selected.emit(0)
-   await editor_check(cards,stamp,humans)
-   start.pressed.emit(); await frames(2); freeze()
-   check(not paused and party.state.get("config",{}).get("format","")=="cup" and party.state.config.playlist.size()==3 and party.state.config.circuit_rounds==3,stamp+" actual Start launches advertised three-event Cup")
-   await hud_check("trail_sprint",stamp+" countdown")
-   party.state.phase="playing"; party._prepare(); await hud_check("trail_sprint",stamp+" shared")
-   tags.sync(party.state.roster,party._riders(),main.local_riders())
-   var legible: bool=tags.labels.size()==party.state.roster.size()
-   for id in tags.labels:
-    var tag: Label3D=tags.labels[id]; legible=legible and tag.fixed_size and tag.font_size>=30 and tag.modulate==[Color("70baf0"),Color("e8c547")][party.team_of(str(id))]
-   check(legible,stamp+" fixed-size player tags retain Cup team colors")
-   party.stop_round(); await frames(1)
-  root.size=Vector2i(1280,800); await frames(1); party._last_config={}; party.open_menu(); await frames(4)
-  var same_panel: Control=party.panel
-  for size in [Vector2i(1280,800),Vector2i(390,844),Vector2i(844,390),Vector2i(1280,800)]:
-   root.size=size; await frames(4); party._fit_lobby_panel(); await frames(3)
-   var view:=root.get_visible_rect().grow(1); var start: Control=party.panel.find_child("StartParty",true,false)
-   check(party.panel==same_panel and view.encloses(party.panel.get_global_rect()) and view.encloses(start.get_global_rect()),"%d humans same open lobby resizes to %s" % [humans,str(size)],{"panel":party.panel.get_global_rect(),"start":start.get_global_rect(),"density":party.panel.get_meta("participant_cards").dp})
-  party._close_menu(); await frames(1)
-  await clear()
- await setup(6)
- for kind in ["soccer","baseball"]:
-  check(party.start_round(kind,"unity",{"format":"practice","participants":main.local_riders().map(func(rider):return {"type":"human","id":party._id(rider)})}),"six-human HUD starts "+kind)
-  freeze(); party.state.phase="playing"; party._prepare()
-  for size in SIZES:
-   root.size=size; await frames(1); await hud_check(kind,kind+" six shared "+str(size))
-  if kind=="baseball":
-   for size in SIZES:
-    root.size=size;party.set_camera_view("split");await frames(2);await hud_check(kind,kind+" six split "+str(size))
-   party.set_camera_view("shared")
-   await launch_meter_check()
-   await launch_watch_controls_check()
-  party.stop_round(); await frames(1)
- await clear(); await setup(1)
- touch=load("res://ui/touch_controls.gd").new(); root.add_child(touch)
- for size in SIZES:
-  for kind in KINDS: await touch_case(kind,size)
- await clear()
- if not pending_previews.is_empty(): print("PARTY_UI81_PENDING_THUMBNAILS ",pending_previews.keys())
- print("PARTY_UI81_RESULT checks=",checks," failures=",failures); quit(failures)
+ print("PARTY_UI81 fixture only since b93: run check_b91_lobby / check_b88_lobby / check_b93_touch_kinds");quit(2)

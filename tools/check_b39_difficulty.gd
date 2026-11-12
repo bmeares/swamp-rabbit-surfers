@@ -135,7 +135,11 @@ func run():
 	check(c._name("story:daycare_mchan") == "Alta Vista neighborhood daycare", "Easy daycare is the Alta Vista house")
 	var line: String = Q.q_mike_pizza.completed_line
 	check(c.completed_line("q_mike_pizza") == line and DIFF.text(host, "One pizza to 5 McHan Street, plus 400 Rabbit Bucks.", ["q_mike_pizza"]) == "One pizza to 5 McHan Street, plus 400 Rabbit Bucks.", "Easy text is unchanged")
-	check(is_same(host.world_missions.tiered(Q.q_knox_district.steps[0]), Q.q_knox_district.steps[0]), "Easy steps are the 2.17 steps (no tiered copy)")
+	# b93: tiered() always hands back a copy; on Easy that copy must equal Knox's authored steps (nothing re-tuned), and
+	# the finale is untimed (district/jobs/: the jobs scale with the level, no mission clock or car-hit retry).
+	var knox_same := true
+	for sp in Q.q_knox_district.steps: knox_same = knox_same and host.world_missions.tiered(sp) == sp
+	check(knox_same and Q.q_knox_district.get("untimed", false), "Easy steps are Knox's authored steps (no tiered changes); the finale is untimed")
 	check(c.victory_entry("q_mike_pizza").bucks == 400, "Easy victory card shows 400")
 
 	# ------------------------------------------------------------------ 2. every destination, every tier
@@ -173,15 +177,23 @@ func run():
 		check(bad.is_empty() and strict > 0, "%s: all %d story destinations resolve; the %d b39 ones are dry, clear, level and connected%s" % [DIFF.name(l), count, strict, (" · " + "; ".join(bad)) if not bad.is_empty() else ""])
 	# tiered alternates: farther, and the build yard is clear
 	var easy_pizza: float = spot_ok("pizza_5", origins.q_mike_pizza)[2]
-	var easy_yard: float = spot_ok("daycare_mchan", origins.q_tima_daycare)[2]
-	var last_y := easy_yard
+	# b93 Room to Grow: each tier's kit run (its yard to its own play space) is a 700-900 m street ride, and Hard's is
+	# not shorter than Easy's by accident.
+	var kit_easy := 0.0
+	for l in [0, 1, 2]:
+		var yk0 := DIFF.tier_key(host, "daycare_mchan", l)
+		var off: Array = Q.q_tima_daycare.steps[0].offset
+		var y0: Dictionary = DIFF.places().get(yk0, {})
+		var yard_c := Vector2(float(y0.xz[0]) + float(off[0]), float(y0.xz[1]) + float(off[1]))
+		var sk := DIFF.tier_key(host, "rtg_play_space", l)
+		var kr: Array = spot_ok(sk, yard_c)
+		if l == 0: kit_easy = float(kr[2])
+		check(kr[0] and float(kr[2]) >= 700.0 and float(kr[2]) <= 900.0 and (l < 2 or float(kr[2]) >= kit_easy), "%s: kit run %s -> %s is %.0f m by street (Easy %.0f)%s" % [DIFF.name(l), yk0, sk, float(kr[2]), kit_easy, "" if kr[0] else " · " + str(kr[1])])
 	for l in [1, 2]:
 		var pk := DIFF.tier_key(host, "pizza_5", l)
 		var yk := DIFF.tier_key(host, "daycare_mchan", l)
 		var pl: float = spot_ok(pk, origins.q_mike_pizza)[2]
-		var yl: float = spot_ok(yk, origins.q_tima_daycare)[2]
-		check(absf(pl - easy_pizza) < 0.5 and (yl > last_y * 1.2 if l == 1 else yl > 0.0), "%s: pizza %s %.0f m (Easy %.0f), daycare %s %.0f m (Easy %.0f)" % [DIFF.name(l), pk, pl, easy_pizza, yk, yl, easy_yard])
-		last_y = yl
+		check(absf(pl - easy_pizza) < 0.5, "%s: pizza %s %.0f m (Easy %.0f)" % [DIFF.name(l), pk, pl, easy_pizza])
 		var yard := yard_ok(yk, Q.q_tima_daycare.steps[0].offset)
 		check(yard[0], "%s: the play-yard grid at %s is open, dry and level (bad %d, rise %.2f m)" % [DIFF.name(l), yk, yard[1], yard[2]])
 
@@ -196,6 +208,8 @@ func run():
 	clear_ui()
 	check(int(host.save.bucks) - b0 == 600, "Hard pays 1.5x for Mike's pizza (+%d)" % (int(host.save.bucks) - b0))
 	check(c.victory_entry("q_mike_pizza").bucks == 600 and c.victory_entry("q_mike_pizza").difficulty == "Hard", "Hard victory card: 600, Hard")
+	for id in ["q_community_ride", "q_ty_trail_connections"]:  # b93: Ty's and Calin's chapters now come before Steve's
+		if Q.has(id): finish_quest(id); clear_ui()
 	finish_quest("q_steve_concert")
 	clear_ui()
 	check("q_steve_concert" in ears.gifts and "q_steve_concert" in ears.granted, "Hard: Steve's chapter brings its ear and the Ear Keeper's gift")
@@ -213,18 +227,21 @@ func run():
 	# ------------------------------------------------------------------ 4. mid-mission change
 	fresh_story_save()
 	finish_quest("q_mike_pizza"); clear_ui()
+	for id in ["q_community_ride", "q_ty_trail_connections"]:  # b93: Ty's and Calin's chapters now come before Steve's
+		if Q.has(id): finish_quest(id); clear_ui()
 	finish_quest("q_steve_concert"); clear_ui()
 	finish_quest("q_shannon_tour"); clear_ui()
 	finish_quest("q_mary_parade"); clear_ui()
 	check(DIFF.level(host) == 0, "Easy run")
 	c.start_quest("q_tima_daycare")
+	check(host.save.quests.has("q_tima_daycare"), "Tina's chapter starts after Mary's")
 	var yard_easy = c.place("story:daycare_mchan")
 	DIFF.set_level(host, 2)
 	var yard_after = c.place("story:daycare_mchan")
 	check(yard_easy is Vector3 and yard_after is Vector3 and yard_easy.distance_to(yard_after) < 0.5, "the active play-yard step stays at Alta Vista after switching to Hard")
 	check(int(host.save.quests.q_tima_daycare.tier) == 0, "the mission remembers it was played on Easy")
-	c.advance("q_tima_daycare")  # build done -> deliver
-	check(str(host.save.quests.q_tima_daycare.step) == "1" and c.deliver_target("q_tima_daycare") == "story:daycare_mchan", "the deliver pickup is still the yard that was built")
+	c.advance("q_tima_daycare")  # b93: yard raised -> kit run (content/room_to_grow/)
+	check(str(host.save.quests.q_tima_daycare.step) == "1" and c.deliver_target("q_tima_daycare") == "story:daycare_mchan" and c.room_to_grow.yard_center().distance_to(c.place("story:daycare_mchan")) < 40.0, "the kit run starts from the yard that was built")
 	var b1 := int(host.save.bucks)
 	finish_quest("q_tima_daycare"); clear_ui()
 	check(int(host.save.bucks) - b1 == int(Q.q_tima_daycare.reward_bucks), "switched to Hard mid-mission: paid at Easy (+%d)" % (int(host.save.bucks) - b1))

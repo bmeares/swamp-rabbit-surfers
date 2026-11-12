@@ -15,6 +15,15 @@ func apply_seed(settings: Dictionary) -> Dictionary:
  var out: Dictionary={};helper._seed(settings,out);return out
 func json_file(name: String,value: Dictionary) -> String:
  var path:="user://"+name+".json";FileAccess.open(path,FileAccess.WRITE).store_string(JSON.stringify(value));return path
+## Why the shipped payload would be rejected: live sources whose md5 differs from the manifest, a different archive digest
+## or tile signature (the same checks party_tile_seed._seed makes before publishing anything).
+func stale_inputs(settings: Dictionary) -> Array:
+ var out: Array=[]
+ for source: String in metadata.get("source_files",{}):
+  if FileAccess.file_exists(source) and FileAccess.get_md5(source)!=metadata.source_files[source]:out.append("source changed since the bake: "+source)
+ if FileAccess.get_sha256(settings.archive)!=metadata.get("archive_sha256",""):out.append("archive digest differs from its manifest")
+ if metadata.get("tile_signature_files",[])!=settings.inputs:out.append("tile signature inputs differ")
+ return out
 func run():
  for node in root.find_children("*","Node",true,false):node.process_mode=Node.PROCESS_MODE_DISABLED;node.set_process(false);node.set_physics_process(false)
  for arg in OS.get_cmdline_user_args():
@@ -27,6 +36,11 @@ func run():
  check(metadata.source_files==bootstrap.files and metadata.tile_signature_files==current_inputs,"seed records full current geometry provenance and exact ordered tile signature")
  var good:=config("seed-good");var result:=apply_seed(good)
  check(result.status=="ready" and result.tiles==expected_tiles and result.written==metadata.entries.size(),"fresh seed publishes every complete archived tile")
+ if result.status!="ready" or not result.has("key"):
+  # Every later case needs the published folder. A rejected shipped payload is a data problem (usually a rebake
+  # in progress or sources edited after it), not a reason to hang: say which input disagrees and stop.
+  print("PARTY_TILE83 shipped %s payload rejected (%s): %s"%[seed_quality,str(result.get("status","")),str(stale_inputs(good))])
+  print("PARTY_TILE83_RESULT checks=",checks," failures=",failures);quit(1);return
  var folder: String=str(good.root).path_join(result.key);var snapshots: Dictionary={}
  for name: String in metadata.entries:
   var path:=folder.path_join(name);check(FileAccess.get_sha256(path)==metadata.entries[name].sha256,"original array/manifest bytes retained: "+name);snapshots[name]=[FileAccess.get_sha256(path),FileAccess.get_modified_time(path)]

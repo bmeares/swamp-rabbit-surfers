@@ -66,6 +66,14 @@
       -482.77
     ]
   },
+  "gw_group_photo": {
+    "name": "Main Street · Joel Poinsett statue lawn",
+    "xz": [
+      72.0,
+      -209.4
+    ],
+    "note": "b93 A Greenville Welcome: the delegates' group photo line on the open lawn beside Main Street (content/greenville_welcome/rules.gd PHOTO_LINE)."
+  },
   "daycare_mchan": {
     "name": "Alta Vista neighborhood daycare",
     "xz": [
@@ -82,6 +90,38 @@
       -108,
       -151
     ]
+  },
+  "rtg_play_space": {
+    "name": "McDaniel Green play space, Cleveland Park",
+    "xz": [
+      813.0,
+      -58.0
+    ],
+    "note": "b93 Room to Grow opening day: the neighborhood's first shared play space (fictional event) on the McDaniel Green lawn, about 840 m by street from the Alta Vista yard. Room for the opening-day scene, beside McDaniel Avenue.",
+    "medium": "rtg_play_space_wg",
+    "hard": "rtg_play_space_mcp"
+  },
+  "rtg_play_space_wg": {
+    "name": "Douthit Street community corner",
+    "xz": [
+      -1561.0,
+      -192.0
+    ],
+    "note": "b93 Medium alternate for rtg_play_space: an open corner lot beside Douthit Street, about 830 m by street from the West Greenville yard.",
+    "replaces": {
+      "at McDaniel Green": "on Douthit Street"
+    }
+  },
+  "rtg_play_space_mcp": {
+    "name": "Thompson Gardner Park play space",
+    "xz": [
+      -7.0,
+      -1643.0
+    ],
+    "note": "b93 Hard alternate for rtg_play_space: the lawn at Thompson Gardner Park beside Viola Street, about 870 m by street from the McPherson Park yard.",
+    "replaces": {
+      "at McDaniel Green": "at Thompson Gardner Park"
+    }
   },
   "conference_plan": {
     "name": "Falls Park Conference District: Bohemian site",
@@ -459,10 +499,10 @@
   "daycare_morrah": {
     "name": "McPherson Park neighborhood daycare",
     "xz": [
-      555.0,
-      -1375.0
+      573.0,
+      -1357.0
     ],
-    "note": "Hard alternate for daycare_mchan: fictional daycare on the open lawn at McPherson Park, well inside the city and world boundary. Play yard centre = place + [-30, -13] = [525, -1388]. Legacy key preserves difficulty latches and mission saves.",
+    "note": "Hard alternate for daycare_mchan: fictional daycare on the open lawn at McPherson Park, well inside the city and world boundary. b93: moved onto level ground (rise about 1.1 m over the 12.8 m yard; the b39 spot had 3.2 m and kerb points). Play yard centre = place + [-30, -13] = [543, -1370]. Legacy key preserves difficulty latches and mission saves.",
     "replaces": {
       "at the Alta Vista house": "at McPherson Park",
       "play-yard pieces by the house": "play-yard pieces by the park"

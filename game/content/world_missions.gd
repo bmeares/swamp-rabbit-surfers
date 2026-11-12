@@ -5,8 +5,8 @@ extends Node
 const TRACKED := "tracked_world_mission"
 const ROUTE_KEY := "world_route"
 const WORK_KEY := "world_activity"
-const ACTIVITIES := ["plan", "stencil", "echo", "route", "layout", "timed_route", "batting", "hop", "tricks", "build", "district"]  # b36 district: Build the District (district/)
-const PRACTICE_ACTIVITIES := ["plan", "stencil", "echo", "layout", "timed_route", "batting", "hop", "tricks", "build"]
+const ACTIVITIES := ["plan", "stencil", "echo", "route", "layout", "timed_route", "batting", "hop", "tricks"]  # b93: Knox's district steps became district/jobs/
+const PRACTICE_ACTIVITIES := ["plan", "stencil", "echo", "layout", "timed_route", "batting", "hop", "tricks"]  # b93: Tina's grid build became content/room_to_grow/
 const BRIEFING = preload("res://content/mission_briefing.gd")
 const DIFF = preload("res://content/difficulty.gd")  # b39 story difficulty
 var main: Node
@@ -159,6 +159,16 @@ func tracked_text() -> String:
 
 func guidance_progress() -> Dictionary:
 	if _scene_owns_guidance() or (arena != null and arena.active()): return {"visible": false}
+	var tracked := tracked_id()
+	var chapter: bool = main.content != null and (tracked.is_empty() or main.content.is_chapter(tracked))  # b93: a tracked World Mission keeps its own readout
+	var trail: Node = main.content.get("trail_network") if chapter else null
+	if trail and trail.active(): return trail.guidance_progress()  # b93: count, blazes, comfort, race
+	var yard: Node = main.content.get("room_to_grow") if chapter else null
+	if yard and yard.active(): return yard.guidance_progress()  # b93: Tina's yard signals, kit stack, opening day
+	var welcome: Node = main.content.get("greenville_welcome") if chapter else null
+	if welcome and welcome.active(): return welcome.guidance_progress()  # b93: Shannon's beats show their one readout themselves
+	var finale: Node = main.content.get("district_finale") if chapter else null
+	if finale and finale.active(): return finale.guidance_progress()  # b93: Knox's finale shows its one readout itself
 	var id := _mission_id_for_help()
 	if id.is_empty() or not step_running(id): return {"visible": false}
 	var status := route_status(id)
@@ -389,8 +399,6 @@ func use_step(id: String) -> bool:
 	if not state().quests.has(id): return false
 	var sp: Dictionary = main.content.step(id)
 	if sp.get("activity", "") not in ACTIVITIES: return false
-	if sp.activity == "district":  # b36: Knox's final chapter, Build the District (district/district.gd)
-		return district_use(id, sp)
 	if main.free_play():
 		main.msg = "World Missions use a Story save. Choose a Story slot from the title screen."
 		return true
@@ -406,50 +414,6 @@ func use_step(id: String) -> bool:
 	track(id, false)
 	_open_activity(id, int(state().quests[id].step))
 	return true
-
-# b36 DISTRICT: a "district" step runs some stages of Build the District ("stages": [first, ..., last]). The crew's
-# scene for the step ("scene", a cutscenes.json id, once) plays first, with optional quiet music ("ambience": Steve's
-# background song at the groundbreaking; nobody performs). The step advances when its last stage is finished; a save
-# whose district is already past it (or built) advances at once. Every action inside the mode is saved as it happens.
-func district_use(id: String, sp: Dictionary) -> bool:
-	var d = get_tree().get_first_node_in_group("district")
-	if d == null:
-		main.msg = "The district site isn't ready yet."
-		return true
-	var stages: Array = sp.get("stages", [])
-	if stages.is_empty(): return false
-	var last := str(stages[-1])
-	if d.is_built() or d.stage_done(last):
-		main.content.advance(id)
-		return true
-	var index := int(state().quests[id].step)
-	var start := func():
-		if not state().quests.has(id) or int(state().quests[id].step) != index: return
-		d.start_build({"from_stage": str(stages[0]), "until_stage": last, "story": true, "on_stage": func(done_id: String):
-			if done_id == last and state().quests.has(id) and int(state().quests[id].step) == index: main.content.advance(id)})
-	var scene := str(sp.get("scene", ""))
-	var cs = main.get("cutscenes")
-	if scene != "" and cs and cs.scenes.has(scene) and not cs.seen(scene) and not cs.active():
-		var amb := str(sp.get("ambience", ""))
-		# b37: AUDIO's one-track arbiter (calm_morning, never Steve's song under the crew scene); the district's own
-		# ambience player is only the fallback while that API is absent.
-		var mus = _music()
-		if amb != "" and mus != null: mus.play(amb.get_file().get_basename(), {"priority": 50, "fade": 2.5})
-		elif amb != "" and d.has_method("play_ambience"): d.play_ambience(amb, float(sp.get("ambience_db", -15.0)))
-		if d.has_method("stage_scene_rider"): d.stage_scene_rider()  # b38: the rider at the open site gate, no fence between the crew and the rider
-		cs.play(scene, func():
-			if mus != null and mus.has_method("stop_story"): mus.stop_story(2.0)
-			elif d.has_method("stop_ambience"): d.stop_ambience()
-			start.call())
-	else:
-		start.call()
-	track(id, false)
-	return true
-
-func _music():
-	var a = get_node_or_null("/root/Audio")
-	var m = a.get("music") if a else null
-	return m if m != null and m.has_method("play") and m.has_method("stop_story") else null
 
 func _open_activity(id: String, index: int, practice := false, bonus: Dictionary = {}):
 	_cancel_session()
@@ -477,7 +441,7 @@ func _open_activity(id: String, index: int, practice := false, bonus: Dictionary
 		"batting":
 			batting_game = preload("res://content/mission_batting.gd").new(self)
 			batting_game.build()
-		"hop", "tricks", "build":
+		"hop", "tricks":
 			_label(sp.get("brief", ""))
 			_label(BRIEFING.arena_controls(sp))
 			if practice: _label("Practice never repeats story rewards.")
@@ -1062,9 +1026,21 @@ func _arena_records(id: String) -> Array:
 	return out
 
 func arena_use(p: Node) -> bool:
+	var yard: Node = main.content.get("room_to_grow") if main.content else null  # b93: Tina's beats own Use (pieces, the cargo bike)
+	if yard and yard.use(p): return true
+	var welcome: Node = main.content.get("greenville_welcome") if main.content else null  # b93: Shannon's beats own Use (call back, point, fix, the e-bike)
+	if welcome and welcome.use(p): return true
+	var finale: Node = main.content.get("district_finale") if main.content else null  # b93: Knox's machines own Use
+	if finale and finale.use(p): return true
 	return arena != null and arena.use(p)
 
 func arena_prompt() -> String:
+	var yard: Node = main.content.get("room_to_grow") if main.content else null
+	var line: String = yard.prompt() if yard else ""
+	if line != "": return line
+	var welcome: Node = main.content.get("greenville_welcome") if main.content else null
+	line = welcome.prompt() if welcome else ""
+	if line != "": return line
 	return arena.prompt() if arena else ""
 
 func retry_trial(id: String):

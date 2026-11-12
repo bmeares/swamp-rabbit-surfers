@@ -2192,5 +2192,383 @@
   "gain_db": 0.0,
   "loop": false,
   "source": "Original b88 physical cue; tools/audio/build_party_b88.py"
+ },
+ "party_comic_bonk_1": {
+  "ch": 1,
+  "secs": 0.4,
+  "lufs": -24.95,
+  "tp": -8.93,
+  "gain_db": 0.0,
+  "loop": false,
+  "source": "Original b93 Party synthesis; tools/audio/build_party_b93.py; no samples"
+ },
+ "party_comic_bonk": {
+  "ch": 1,
+  "secs": 0.4,
+  "lufs": -24.95,
+  "tp": -8.93,
+  "gain_db": 0.0,
+  "loop": false,
+  "source": "Original b93 Party synthesis; tools/audio/build_party_b93.py; no samples"
+ },
+ "party_comic_bonk_2": {
+  "ch": 1,
+  "secs": 0.4,
+  "lufs": -25.07,
+  "tp": -8.34,
+  "gain_db": 0.0,
+  "loop": false,
+  "source": "Original b93 Party synthesis; tools/audio/build_party_b93.py; no samples"
+ },
+ "party_comic_bonk_3": {
+  "ch": 1,
+  "secs": 0.4,
+  "lufs": -25.02,
+  "tp": -8.38,
+  "gain_db": 0.0,
+  "loop": false,
+  "source": "Original b93 Party synthesis; tools/audio/build_party_b93.py; no samples"
+ },
+ "party_comic_pow_1": {
+  "ch": 1,
+  "secs": 0.42,
+  "lufs": -25.02,
+  "tp": -9.26,
+  "gain_db": 0.0,
+  "loop": false,
+  "source": "Original b93 Party synthesis; tools/audio/build_party_b93.py; no samples"
+ },
+ "party_comic_pow": {
+  "ch": 1,
+  "secs": 0.42,
+  "lufs": -25.02,
+  "tp": -9.26,
+  "gain_db": 0.0,
+  "loop": false,
+  "source": "Original b93 Party synthesis; tools/audio/build_party_b93.py; no samples"
+ },
+ "party_comic_pow_2": {
+  "ch": 1,
+  "secs": 0.42,
+  "lufs": -25.03,
+  "tp": -8.56,
+  "gain_db": 0.0,
+  "loop": false,
+  "source": "Original b93 Party synthesis; tools/audio/build_party_b93.py; no samples"
+ },
+ "party_comic_pow_3": {
+  "ch": 1,
+  "secs": 0.42,
+  "lufs": -25.08,
+  "tp": -8.97,
+  "gain_db": 0.0,
+  "loop": false,
+  "source": "Original b93 Party synthesis; tools/audio/build_party_b93.py; no samples"
+ },
+ "party_comic_bop_1": {
+  "ch": 1,
+  "secs": 0.28,
+  "lufs": -26.53,
+  "tp": -9.67,
+  "gain_db": 0.0,
+  "loop": false,
+  "source": "Original b93 Party synthesis; tools/audio/build_party_b93.py; no samples"
+ },
+ "party_comic_bop": {
+  "ch": 1,
+  "secs": 0.28,
+  "lufs": -26.53,
+  "tp": -9.67,
+  "gain_db": 0.0,
+  "loop": false,
+  "source": "Original b93 Party synthesis; tools/audio/build_party_b93.py; no samples"
+ },
+ "party_comic_bop_2": {
+  "ch": 1,
+  "secs": 0.28,
+  "lufs": -26.56,
+  "tp": -9.1,
+  "gain_db": 0.0,
+  "loop": false,
+  "source": "Original b93 Party synthesis; tools/audio/build_party_b93.py; no samples"
+ },
+ "party_comic_bop_3": {
+  "ch": 1,
+  "secs": 0.28,
+  "lufs": -26.53,
+  "tp": -9.43,
+  "gain_db": 0.0,
+  "loop": false,
+  "source": "Original b93 Party synthesis; tools/audio/build_party_b93.py; no samples"
+ },
+ "party_explosion_1": {
+  "ch": 1,
+  "secs": 0.95,
+  "lufs": -24.88,
+  "tp": -7.18,
+  "gain_db": 0.0,
+  "loop": false,
+  "source": "Original b93 Party synthesis; tools/audio/build_party_b93.py; no samples"
+ },
+ "party_explosion": {
+  "ch": 1,
+  "secs": 0.95,
+  "lufs": -24.88,
+  "tp": -7.18,
+  "gain_db": 0.0,
+  "loop": false,
+  "source": "Original b93 Party synthesis; tools/audio/build_party_b93.py; no samples"
+ },
+ "party_explosion_2": {
+  "ch": 1,
+  "secs": 0.95,
+  "lufs": -25.28,
+  "tp": -7.19,
+  "gain_db": 0.0,
+  "loop": false,
+  "source": "Original b93 Party synthesis; tools/audio/build_party_b93.py; no samples"
+ },
+ "party_turret_fire_1": {
+  "ch": 1,
+  "secs": 0.16,
+  "lufs": -30.41,
+  "tp": -8.34,
+  "gain_db": 0.0,
+  "loop": false,
+  "source": "Original b93 Party synthesis; tools/audio/build_party_b93.py; no samples"
+ },
+ "party_turret_fire": {
+  "ch": 1,
+  "secs": 0.16,
+  "lufs": -30.41,
+  "tp": -8.34,
+  "gain_db": 0.0,
+  "loop": false,
+  "source": "Original b93 Party synthesis; tools/audio/build_party_b93.py; no samples"
+ },
+ "party_turret_fire_2": {
+  "ch": 1,
+  "secs": 0.16,
+  "lufs": -30.58,
+  "tp": -8.71,
+  "gain_db": 0.0,
+  "loop": false,
+  "source": "Original b93 Party synthesis; tools/audio/build_party_b93.py; no samples"
+ },
+ "party_turret_fire_3": {
+  "ch": 1,
+  "secs": 0.16,
+  "lufs": -30.5,
+  "tp": -8.81,
+  "gain_db": 0.0,
+  "loop": false,
+  "source": "Original b93 Party synthesis; tools/audio/build_party_b93.py; no samples"
+ },
+ "party_turret_fire_4": {
+  "ch": 1,
+  "secs": 0.16,
+  "lufs": -30.47,
+  "tp": -9.23,
+  "gain_db": 0.0,
+  "loop": false,
+  "source": "Original b93 Party synthesis; tools/audio/build_party_b93.py; no samples"
+ },
+ "party_drift_1": {
+  "ch": 1,
+  "secs": 0.38,
+  "lufs": -28.9,
+  "tp": -16.59,
+  "gain_db": 0.0,
+  "loop": false,
+  "source": "Original b93 Party synthesis; tools/audio/build_party_b93.py; no samples"
+ },
+ "party_drift": {
+  "ch": 1,
+  "secs": 0.38,
+  "lufs": -28.9,
+  "tp": -16.59,
+  "gain_db": 0.0,
+  "loop": false,
+  "source": "Original b93 Party synthesis; tools/audio/build_party_b93.py; no samples"
+ },
+ "party_drift_2": {
+  "ch": 1,
+  "secs": 0.38,
+  "lufs": -28.82,
+  "tp": -15.44,
+  "gain_db": 0.0,
+  "loop": false,
+  "source": "Original b93 Party synthesis; tools/audio/build_party_b93.py; no samples"
+ },
+ "party_drift_3": {
+  "ch": 1,
+  "secs": 0.38,
+  "lufs": -28.77,
+  "tp": -14.85,
+  "gain_db": 0.0,
+  "loop": false,
+  "source": "Original b93 Party synthesis; tools/audio/build_party_b93.py; no samples"
+ },
+ "party_turret_overheat": {
+  "ch": 1,
+  "secs": 1.05,
+  "lufs": -26.02,
+  "tp": -14.4,
+  "gain_db": 0.0,
+  "loop": false,
+  "source": "Original b93 Party synthesis; tools/audio/build_party_b93.py; no samples"
+ },
+ "party_knockdown": {
+  "ch": 1,
+  "secs": 0.62,
+  "lufs": -24.54,
+  "tp": -7.48,
+  "gain_db": 0.0,
+  "loop": false,
+  "source": "Original b93 Party synthesis; tools/audio/build_party_b93.py; no samples"
+ },
+ "party_zap": {
+  "ch": 1,
+  "secs": 0.36,
+  "lufs": -26.52,
+  "tp": -12.8,
+  "gain_db": 0.0,
+  "loop": false,
+  "source": "Original b93 Party synthesis; tools/audio/build_party_b93.py; no samples"
+ },
+ "party_powerup": {
+  "ch": 1,
+  "secs": 0.8,
+  "lufs": -24.37,
+  "tp": -12.96,
+  "gain_db": 0.0,
+  "loop": false,
+  "source": "Original b93 Party synthesis; tools/audio/build_party_b93.py; no samples"
+ },
+ "party_drift_boost": {
+  "ch": 1,
+  "secs": 0.62,
+  "lufs": -24.62,
+  "tp": -8.91,
+  "gain_db": 0.0,
+  "loop": false,
+  "source": "Original b93 Party synthesis; tools/audio/build_party_b93.py; no samples"
+ },
+ "party_final_lap": {
+  "ch": 1,
+  "secs": 1.25,
+  "lufs": -22.55,
+  "tp": -11.3,
+  "gain_db": 0.0,
+  "loop": false,
+  "source": "Original b93 Party synthesis; tools/audio/build_party_b93.py; no samples"
+ },
+ "party_fort_down": {
+  "ch": 1,
+  "secs": 1.7,
+  "lufs": -21.53,
+  "tp": -7.85,
+  "gain_db": 0.0,
+  "loop": false,
+  "source": "Original b93 Party synthesis; tools/audio/build_party_b93.py; no samples"
+ },
+ "party_overtime": {
+  "ch": 1,
+  "secs": 1.3,
+  "lufs": -22.52,
+  "tp": -9.84,
+  "gain_db": 0.0,
+  "loop": false,
+  "source": "Original b93 Party synthesis; tools/audio/build_party_b93.py; no samples"
+ },
+ "party_duck_squeak_1": {
+  "ch": 1,
+  "secs": 0.28,
+  "lufs": -27.24,
+  "tp": -18.03,
+  "gain_db": 0.0,
+  "loop": false,
+  "source": "Original b93 Party synthesis; tools/audio/build_party_b93.py; no samples"
+ },
+ "party_duck_squeak": {
+  "ch": 1,
+  "secs": 0.28,
+  "lufs": -27.24,
+  "tp": -18.03,
+  "gain_db": 0.0,
+  "loop": false,
+  "source": "Original b93 Party synthesis; tools/audio/build_party_b93.py; no samples"
+ },
+ "party_duck_squeak_2": {
+  "ch": 1,
+  "secs": 0.24,
+  "lufs": -27.39,
+  "tp": -17.85,
+  "gain_db": 0.0,
+  "loop": false,
+  "source": "Original b93 Party synthesis; tools/audio/build_party_b93.py; no samples"
+ },
+ "party_duck_squeak_3": {
+  "ch": 1,
+  "secs": 0.33,
+  "lufs": -27.09,
+  "tp": -18.5,
+  "gain_db": 0.0,
+  "loop": false,
+  "source": "Original b93 Party synthesis; tools/audio/build_party_b93.py; no samples"
+ },
+ "party_duck_splash_1": {
+  "ch": 1,
+  "secs": 0.52,
+  "lufs": -25.16,
+  "tp": -7.35,
+  "gain_db": 0.0,
+  "loop": false,
+  "source": "Original b93 Party synthesis; tools/audio/build_party_b93.py; no samples"
+ },
+ "party_duck_splash": {
+  "ch": 1,
+  "secs": 0.52,
+  "lufs": -25.16,
+  "tp": -7.35,
+  "gain_db": 0.0,
+  "loop": false,
+  "source": "Original b93 Party synthesis; tools/audio/build_party_b93.py; no samples"
+ },
+ "party_duck_splash_2": {
+  "ch": 1,
+  "secs": 0.58,
+  "lufs": -25.12,
+  "tp": -7.91,
+  "gain_db": 0.0,
+  "loop": false,
+  "source": "Original b93 Party synthesis; tools/audio/build_party_b93.py; no samples"
+ },
+ "party_duck_quack": {
+  "ch": 1,
+  "secs": 0.3,
+  "lufs": -26.07,
+  "tp": -15.41,
+  "gain_db": 0.0,
+  "loop": false,
+  "source": "Original b93 Party synthesis; tools/audio/build_party_b93.py; no samples"
+ },
+ "party_falls_roar": {
+  "ch": 1,
+  "secs": 2.0,
+  "lufs": -24.32,
+  "tp": -10.24,
+  "gain_db": 0.0,
+  "loop": false,
+  "source": "Original b93 Party synthesis; tools/audio/build_party_b93.py; no samples"
+ },
+ "party_duck_fanfare": {
+  "ch": 1,
+  "secs": 1.75,
+  "lufs": -22.26,
+  "tp": -14.48,
+  "gain_db": 0.0,
+  "loop": false,
+  "source": "Original b93 Party synthesis; tools/audio/build_party_b93.py; no samples"
  }
 }

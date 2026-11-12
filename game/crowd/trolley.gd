@@ -246,7 +246,13 @@ func _ring():
 	bell_t = 0.0
 
 func riding_me() -> bool:
-	return crowd.main.get("content") != null and crowd.main.content.riding is Dictionary and crowd.main.content.riding.get("node") == t.node
+	# b93: Events can still tick while main is freed (shutdown, a check freeing the host): never read through a freed main
+	if crowd == null or not is_instance_valid(crowd): return false
+	var m = crowd.get("main")
+	if m == null or not is_instance_valid(m): return false
+	var c = m.get("content")
+	if c == null or not is_instance_valid(c): return false
+	return c.riding is Dictionary and c.riding.get("node") == t.node
 
 func _pos() -> Vector3:
 	return Vector3(t.xz.x, crowd.main.ground(t.xz).y, t.xz.y)

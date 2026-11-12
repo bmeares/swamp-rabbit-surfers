@@ -19,6 +19,7 @@ var pulse := 0.0
 var animation := ""
 var guide_tiles: Array[MeshInstance3D] = []
 var destination: MeshInstance3D
+var hop := 0.0
 
 func setup(state: Control):
  valet = state
@@ -157,14 +158,36 @@ func bicycle(shade: Color) -> Node3D:
    mesh.material_override = material
  return bicycle
 
+func shade_of(j: Dictionary) -> Color:
+ return PALETTE[int(j.get("color",j.id))%PALETTE.size()]
+
+# Bike colour matches one rack's colour: parking it there pays the colour bonus.
 func create_job(j: Dictionary):
  var root := Node3D.new(); stage.add_child(root)
- var patron := person("valet_patron_%d" % int(j.id),PALETTE[int(j.id)%PALETTE.size()])
+ var patron := person("valet_patron_%d" % int(j.id),shade_of(j))
  root.add_child(patron)
- var bike := bicycle(PALETTE[int(j.id)%PALETTE.size()]); stage.add_child(bike)
- var ticket := text(root,"",Vector3(0,2.2,0),PALETTE[int(j.id)%PALETTE.size()],.010)
- var parked_ticket := text(bike,"#%02d" % (int(j.id)+1),Vector3(0,1.65,0),PALETTE[int(j.id)%PALETTE.size()],.009)
- jobs[int(j.id)] = {"root":root,"bike":bike,"label":ticket,"parked_ticket":parked_ticket}
+ var bike := bicycle(shade_of(j)); stage.add_child(bike)
+ var ticket := text(root,"",Vector3(0,2.45,0),shade_of(j),.010)
+ var parked_ticket := text(bike,valet.Rules.tag(j),Vector3(0,1.65,0),shade_of(j),.009)
+ # Patience bar: dark track plus a fill that shrinks and reddens.
+ var bar := Node3D.new(); bar.position=Vector3(0,2.05,0); root.add_child(bar)
+ GEAR.box(bar,Vector3(1.0,.09,.09),Vector3.ZERO,Color("1b2b2d"))
+ var fill := GEAR.box(bar,Vector3(1.0,.11,.11),Vector3.ZERO,Color("9be38a"))
+ fill.material_override = fill.material_override.duplicate()  # GEAR caches shared materials by colour
+ jobs[int(j.id)] = {"root":root,"bike":bike,"label":ticket,"parked_ticket":parked_ticket,"bar":bar,"fill":fill}
+
+# Floating score/reaction text that rises and fades; freed when done.
+func pop(at: Vector2i, value: String, color: Color, big := false):
+ if not is_instance_valid(stage): return
+ var label := text(stage,value,cell(at)+Vector3(0,2.6,0),color,.012 if big else .008)
+ var t := label.create_tween().set_parallel()
+ t.tween_property(label,"position:y",label.position.y+(1.6 if big else 1.1),.9).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_CUBIC)
+ t.tween_property(label,"modulate:a",0.0,.9).set_delay(.35)
+ t.chain().tween_callback(label.queue_free)
+
+# Little character beat: the volunteer hops on each handoff.
+func react(_at: Vector2i, _value: String):
+ hop = .35
 
 func _process(dt: float):
  if not is_instance_valid(valet) or not is_instance_valid(stage): return
@@ -178,7 +201,7 @@ func _process(dt: float):
   destination.position=cell(goal)+Vector3(0,.085,0)
   destination.scale=Vector3.ONE*(1.0+.04*sin(pulse*4.0))
   for slot in valet.racks.size():
-   if goal==valet.rack_cell(slot): goal+=Vector2i.DOWN if slot<3 else Vector2i.UP; break
+   if goal==valet.rack_cell(slot): goal=valet.rules.rack_front(slot); break
   var path: Array[Vector2i]=valet.path_to(goal)
   for i in mini(path.size(),guide_tiles.size()):
    guide_tiles[i].position=cell(path[i])+Vector3(0,.05,0); guide_tiles[i].visible=true
@@ -190,19 +213,22 @@ func _process(dt: float):
   courier.rotation.y = lerp_angle(courier.rotation.y,facing,1.0-exp(-dt*20.0))
  var clip := "walk" if moving else "idle"
  var anim: AnimationPlayer = courier_body.get_meta("anim",null)
+ hop = maxf(0.0,hop-dt)
+ courier_body.position.y = sin(hop/.35*PI)*.35 if hop>0.0 else 0.0
  if anim and animation!=clip:
   if anim.has_animation(clip): anim.play(clip,.12)
   animation=clip
  courier_bike.visible = valet.carrying>=0
  if valet.carrying>=0:
-  courier_bike.get_node("CarryTicket").text = "#%02d" % (int(valet.carrying)+1)
+  courier_bike.get_node("CarryTicket").text = valet.Rules.tag(valet.job(valet.carrying))
  stage.get_node("CourierTag").position = courier.position+Vector3(0,2.2,0)
  var in_line:=0; var out_line:=0
  for j in valet.jobs:
   if not jobs.has(int(j.id)): create_job(j)
   var v: Dictionary=jobs[int(j.id)]
   var active: bool = j.state not in ["done","missed"]
-  v.root.visible = j.state in ["drop","pickup","carry_out"]
+  var waiting: bool = j.get("waiting",false) and j.state in ["pickup","carry_out"]
+  v.root.visible = j.state=="drop" or waiting
   v.bike.visible = j.state in ["drop","parked","pickup"]
   v.parked_ticket.visible = j.state in ["parked","pickup"]
   if not active:
@@ -211,22 +237,27 @@ func _process(dt: float):
   var at := cell(valet.rack_cell(int(j.slot))) if int(j.slot)>=0 else cell(Vector2i(0,3))
   v.bike.position = at+Vector3(0,.06,0)
   v.bike.rotation.y = .5
-  var left: int = maxi(0,ceili(float(j.deadline)-valet.elapsed))
+  var share: float = valet.rules.patience_fraction(j)
   if j.state=="drop":
    v.root.position = Vector3(-8.3,0,2.2-float(in_line)*1.25)
    v.root.rotation.y = -PI*.5
    v.bike.position = v.root.position+Vector3(.65,0,0)
    v.bike.rotation.y = PI*.5
    in_line+=1
-  elif j.state in ["pickup","carry_out"]:
+  elif waiting:
    v.root.position = Vector3(8.3,0,2.2-float(out_line)*1.25)
    v.root.rotation.y = PI*.5; out_line+=1
-  v.label.text = "#%02d" % (int(j.id)+1) + (" · %ds" % left if not valet.tutorial else "")
-  v.label.modulate = Color("ff8c79") if left<9 else PALETTE[int(j.id)%PALETTE.size()]
+  v.label.text = valet.Rules.tag(j)
+  var low: bool = share<=valet.Rules.LOW_PATIENCE
+  v.label.modulate = Color("ff8c79") if low and sin(pulse*10.0)>0 else shade_of(j)
+  v.bar.visible = not valet.tutorial
+  v.fill.scale.x = maxf(.02,share); v.fill.position.x = -.5*(1.0-share)
+  (v.fill.material_override as StandardMaterial3D).albedo_color = Color("ff6e5e").lerp(Color("9be38a"),clampf(share*1.6-.2,0.0,1.0))
+ # A requested bike's rack blinks once its hint is revealed (at once on Easy).
  for slot in rack_lights.size():
   var ready:=false
   for j in valet.jobs:
-   if int(j.slot)==slot and j.state=="pickup": ready=true; break
+   if int(j.slot)==slot and valet.rules.hint_visible(j): ready=true; break
   rack_lights[slot].visible = not ready or sin(pulse*6.0)>-.35
 
 # Parent supplies local board pixels. This only projects; the controller validates

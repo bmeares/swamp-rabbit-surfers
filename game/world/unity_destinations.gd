@@ -258,8 +258,61 @@ func _network(site: Node3D):
  box(site,Vector3(0,1.55,0),Vector3(3.5,2.2,.16),"193d35",true)
  for x in [-1.5,1.5]:box(site,Vector3(x,.65,0),Vector3(.12,1.3,.12),"9b7850")
  label(site,"SWAMP RABBIT TRAIL",Vector3(0,2.43,.1),.0035,45)
- var colors: Array[String]=["66b76b","62a9de","e99a49","e6c65e"]
+ # b93: the board is the Trail Network scoreboard. Each line starts dark and
+ # lights when its Story task is done (content/trail_network_mission.gd).
  for i in 4:
-  box(site,Vector3(-1.18+i*.12,1.97-i*.38,.105),Vector3(.7,.055,.025),colors[i])
-  label(site,["GREEN LINE","BLUE LINE","ORANGE LINE","GOLD LINE"][i],Vector3(.47,1.97-i*.38,.11),.0038,34,colors[i])
- label(site,"ONE NETWORK · MANY JOURNEYS",Vector3(0,.65,.11),.0028,30)
+  var line: String=NETWORK_LINES[i];var y:=1.97-i*.38
+  var bar:=MeshInstance3D.new();bar.mesh=BoxMesh.new();bar.mesh.size=Vector3(1.75-i*.1,.07,.03)
+  bar.position=Vector3(-.62+i*.05,y,.1);bar.material_override=StandardMaterial3D.new();site.add_child(bar)
+  var stops: Array[MeshInstance3D]=[]
+  for k in 3:
+   var stop:=MeshInstance3D.new();stop.mesh=SphereMesh.new();stop.mesh.radius=.06;stop.mesh.height=.12;stop.mesh.radial_segments=10;stop.mesh.rings=5
+   stop.position=Vector3(-1.32+i*.1+k*.68,y,.12);stop.material_override=StandardMaterial3D.new();site.add_child(stop);stops.append(stop)
+  var name_label:=label(site,line.to_upper()+" LINE",Vector3(.95,y,.11),.0038,34,NETWORK_COLORS[line])
+  network[line]={"bar":bar,"stops":stops,"label":name_label,"lit":false}
+ network_status=label(site,"",Vector3(0,.65,.11),.0028,30)
+ set_lines({})
+
+const NETWORK_LINES: Array[String]=["green","blue","orange","gold"]
+const NETWORK_COLORS:={"green":"66b76b","blue":"62a9de","orange":"e99a49","gold":"e6c65e"}
+const NETWORK_DARK:="34403d"
+var network:={}
+var network_status: Label3D
+var _next_line:=""
+var _celebrate_t:=0.0
+
+# lit: {line: bool}; next: the line whose task is under way (it pulses).
+func set_lines(lit: Dictionary, next:=""):
+ _next_line=next
+ var count:=0
+ for line in network:
+  var on: bool=bool(lit.get(line,false));count+=int(on)
+  var entry: Dictionary=network[line];entry.lit=on
+  _paint(entry,Color(NETWORK_COLORS[line]) if on else Color(NETWORK_DARK),1.3 if on else 0.0)
+  entry.label.modulate=Color(NETWORK_COLORS[line]) if on else Color("8a948f")
+ if network_status:network_status.text="NETWORK OPEN · ONE NETWORK, MANY JOURNEYS" if count==4 else "LIGHT THE NETWORK · %d / 4 LINES" % count
+
+func _paint(entry: Dictionary,color: Color,glow: float):
+ for mesh: MeshInstance3D in [entry.bar]+entry.stops:
+  var finish: StandardMaterial3D=mesh.material_override
+  finish.albedo_color=color;finish.emission_enabled=glow>0.0;finish.emission=color;finish.emission_energy_multiplier=glow
+
+# A short "network open" chase of lights along every lit line.
+func celebrate(_all:=true):
+ _celebrate_t=9.0
+
+func _process(dt: float):
+ if network.is_empty() or (_next_line=="" and _celebrate_t<=0.0):return
+ _clock+=dt
+ if _celebrate_t>0.0:
+  _celebrate_t-=dt
+  for i in NETWORK_LINES.size():
+   var entry: Dictionary=network[NETWORK_LINES[i]]
+   if not entry.lit:continue
+   for k in entry.stops.size():
+    var on: bool=_celebrate_t>0.0 and int(_clock*6.0+i)%3==int(k)
+    var finish: StandardMaterial3D=entry.stops[k].material_override
+    finish.emission_energy_multiplier=4.0 if on else 1.3
+ if _next_line!="" and network.has(_next_line) and not network[_next_line].lit:
+  var pulse:=.5+.5*sin(_clock*4.0)
+  _paint(network[_next_line],Color(NETWORK_DARK).lerp(Color(NETWORK_COLORS[_next_line]),.25+.35*pulse),.25*pulse)

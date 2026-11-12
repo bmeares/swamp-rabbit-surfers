@@ -17,7 +17,9 @@ func drive_owned(world: Node3D,gid: String,tag: String):
  var projected: Dictionary=game._projection(actor.position,0,40)
  var distance: float=projected.get("distance",-5.0)
  var frame:=0;var done:=false
- while frame<ceili((game.length*2+100)/(16*step))+400:
+ # Sync lag under machine load can land the guest's finish well after the host's
+ # own: keep ticking (bounded) until both finishes are accepted.
+ while frame<ceili((game.length*game.laps+100)/(16*step))*2+900:
   await physics_frame
   if float(party.state.roster[own_id].finish)<0:
    distance+=16*step
@@ -33,7 +35,18 @@ func drive_owned(world: Node3D,gid: String,tag: String):
  if role=="host":party._publish()
  else:mark(tag+"_driven")
  if role=="host":await barrier(tag+"_driven")
- check(float(party.state.roster[own_id].race.progress)>=game.length*2-.1 and party.state.roster[own_id].race.lap_times.size()==2,tag+" peer sees exactly two accepted laps")
+ check(float(party.state.roster[own_id].race.progress)>=game.length*game.laps-.1 and party.state.roster[own_id].race.lap_times.size()==game.laps,tag+" peer sees exactly the course's accepted laps")
+ # b93: a finisher keeps riding a ghosted victory lap from its own peer.
+ if role=="guest":
+  var start: Vector3=actor.position
+  check(await until(func():return actor.get_node_or_null("PartyRaceFinish")!=null and not actor.party_locked),tag+" guest's own finished rider is an unlocked ghost")
+  for n in 90:actor._physics_process_body(1.0/60);await physics_frame
+  check(actor.position.distance_to(start)>3.0,tag+" guest's own finished rider keeps riding its victory lap (owner-peer autopilot)")
+  mark(tag+"_victory")
+ else:
+  var guest_actor: Node3D=world.players.get_node(gid);var seen_at: Vector3=guest_actor.position
+  await barrier(tag+"_victory")
+  check(await until(func():return guest_actor.position.distance_to(seen_at)>2.0 and guest_actor.collision_layer==0),tag+" host sees the guest's ghosted victory lap move through real Sync")
  check(int(party.state.roster[own_id].race.recoveries)==0,tag+" normal network racing never triggers automatic recovery")
 func owned_projectiles(world: Node3D,gid: String):
  var game: RefCounted=party._game_module()
@@ -118,12 +131,12 @@ func run():
     for id: String in party.state.roster:expected[id]=0
    await barrier(tag+"_countdown")
    party.state.phase="playing";party.state.circuit_paused=true;party.state.elapsed=0;party._clock=10
-   party.state.roster[gid].item="tailwind";party.state.roster[gid].ready=0;party.state.roster["1"].item="bubble"
+   party.state.roster[gid].item="bubble";party.state.roster[gid].ready=0;party.state.roster["1"].item="confetti"
    party._publish();await barrier(tag+"_invalid");await create_timer(.15).timeout
-   check(party.state.roster[gid].item=="tailwind" and party.state.roster["1"].item=="bubble","paused/spoofed/stale item requests cannot spend another rider's item")
+   check(party.state.roster[gid].item=="bubble" and party.state.roster["1"].item=="confetti","paused/spoofed/stale item requests cannot spend another rider's item")
    party.state.circuit_paused=false;party._publish();mark(tag+"_use_go");await barrier(tag+"_used")
    check(await until(func():return party.state.roster[gid].item==""),"owned item request is accepted once")
-   check(party.state.roster["1"].item=="bubble" and party.state.roster[gid].boost>0,"item effect belongs only to sender")
+   check(party.state.roster["1"].item=="confetti" and float(party.state.roster[gid].shield)>0 and float(party.state.roster["1"].get("race",{}).get("bubble_until",0))<=float(party.state.elapsed),"item effect belongs only to sender")
    party._publish();mark(tag+"_drive_go")
   else:
    check(await until(func():return party.state.get("phase","")=="countdown" and party.state.get("stage_number",0)==index+1),"guest receives correct countdown")

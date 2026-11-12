@@ -1,4 +1,6 @@
 extends RefCounted
+const KINDS := preload("res://party/game_kinds.gd")
+const PLAYLIST := preload("res://party/playlist.gd")
 # Remember successfully started settings and local seat choices, never scores,
 # ballots, controller device IDs or network identities. Looks live in profiles.
 const PATH := "user://party_config.json"
@@ -12,8 +14,8 @@ static func read_saved() -> Dictionary:
  var schema: Variant=value.get("schema",0)
  if typeof(schema) not in [TYPE_INT,TYPE_FLOAT] or float(schema) not in [3.0,4.0,5.0,6.0]: return {}
  if value.get("kind","") in ["market_relay","trail_sprint"]: value.kind="greenville_race";value.config={"format":"racing"}
- if not value.get("kind",null) is String or value.kind not in ["soccer","shootout","baseball","platform_climb","manhunt","greenville_race"]: return {}
- if not value.get("course",null) is String or value.course not in ["falls","downtown","unity"]: return {}
+ if not value.get("kind",null) is String or not KINDS.has(value.kind): return {}
+ if not value.get("course",null) is String or value.course not in PLAYLIST.COURSES: return {}
  if not value.get("config",null) is Dictionary: return {}
  var config: Dictionary={}
  var types := {"format":[TYPE_STRING],"practice":[TYPE_BOOL],"build":[TYPE_STRING],"vehicle":[TYPE_STRING],"twist":[TYPE_STRING],"arena_camera":[TYPE_STRING],"duration":[TYPE_INT,TYPE_FLOAT],"score_target":[TYPE_INT,TYPE_FLOAT],"circuit_rounds":[TYPE_INT,TYPE_FLOAT],"gentle":[TYPE_BOOL],"course_vote":[TYPE_BOOL],"playlist":[TYPE_ARRAY],"items":[TYPE_BOOL],"crew_team":[TYPE_BOOL]}

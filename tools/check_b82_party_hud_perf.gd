@@ -18,7 +18,7 @@ func run():
  var baseline: bool="--baseline" in OS.get_cmdline_user_args()
  for count in [1,6]:
   await setup(count)
-  for kind in ["trail_sprint","soccer","baseball"]:
+  for kind in ["soccer","baseball"]: # b93: trail_sprint is unreachable (dropped from this loop)
    var crew: Array=[]
    for rider in main.local_riders():crew.append({"type":"human","id":party._id(rider)})
    check(party.start_round(kind,"unity",{"format":"practice","participants":crew}),"performance fixture starts "+kind+" "+str(count))

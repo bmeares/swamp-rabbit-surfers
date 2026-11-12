@@ -3,14 +3,12 @@ extends RefCounted
 #   hop     a floating platform climb on foot: jump between stones, collect every item
 #   tricks  a ramp park on wheels: launch off kickers, spin (steer in the air), grab
 #           (Jump / Sprint in the air), chain combos and grab the R-E-E-D-Y letters
-#   build   carry real props onto a ground grid in the world; Use places / picks up.
-#           The same solver-checked rules as the old layouts (mission_layout.gd).
+# (b93: the grid "build" round's only user, Tina's play yard, is now content/room_to_grow/.)
 # A round lives only while you play it. Leaving the area, fast travel or ending the
 # round from Help costs nothing; story steps advance exactly once.
 const MENUS = preload("res://ui/menus.gd")
-const LAYOUT = preload("res://content/mission_layout.gd")
 const BRIEFING = preload("res://content/mission_briefing.gd")
-const KINDS := ["hop", "tricks", "build"]
+const KINDS := ["hop", "tricks"]
 const TRICK_MODES := ["bike", "ebike", "cargo_bike", "scooter", "skates"]
 const AIR_GRACE := 0.08
 const COMBO_WINDOW := 2.2
@@ -27,10 +25,6 @@ var popup_time := 0.0
 var _items: Array = []          # hop collectibles / trick letters: {node, at, label, taken}
 var _ramps: Array = []          # {origin, forward, side, length, width, height}
 var _bobbers: Array = []        # {body, base, phase}
-var _tiles: Array = []          # build ground tiles
-var _props: Dictionary = {}     # build piece id -> Node3D
-var _carry_node: Node3D
-var _cursor: MeshInstance3D
 var _last_pos := Vector3.INF
 
 func _init(owner_node: Node): wm = owner_node
@@ -64,7 +58,6 @@ func start(id: String, index: int, practice: bool, spec: Dictionary, bonus := fa
 	match spec.activity:
 		"hop": _start_hop(p)
 		"tricks": _start_tricks(p)
-		"build": _start_build(p)
 	_last_pos = p.global_position
 	main().msg = spec.get("start_note", "Round started. " + _controls_line())
 	return true
@@ -82,16 +75,12 @@ func clear():
 				if p.mode == "bike" and p.mode not in run.old_allowed: p.mode = run.old_mode if run.old_mode in run.old_allowed else "walk"
 	if is_instance_valid(scene): scene.queue_free()
 	if is_instance_valid(hud): hud.queue_free()
-	if is_instance_valid(_carry_node): _carry_node.queue_free()
 	scene = null
 	hud = null
-	_carry_node = null
-	_cursor = null
+	banner = null; popup = null  # b93: they were freed with the HUD (ui_layout probed the stale banner every frame)
 	_items.clear()
 	_ramps.clear()
 	_bobbers.clear()
-	_tiles.clear()
-	_props.clear()
 	run = {}
 
 func cancel(message := "Round ended. Use the mission marker to start again; retries are free."):
@@ -161,7 +150,6 @@ func sync(dt: float):
 	match run.kind:
 		"hop": _tick_hop(p, dt)
 		"tricks": _tick_tricks(p, dt)
-		"build": _tick_build(p, dt)
 	_update_banner()
 
 func _complete():
@@ -172,7 +160,6 @@ func _complete():
 			var medal := ""
 			if spec.has("gold_seconds"): medal = " · Gold" if t <= float(spec.gold_seconds) else " · Silver" if t <= float(spec.silver_seconds) else " · Bronze"
 			_finish(true, "%s · %.1f s%s." % [spec.get("done_note", "Course complete!"), t, medal])
-		"build": _finish(true, run.spec.get("done_note", "It works! The path is clear and every goal is met."))
 		"tricks":
 			var spec: Dictionary = run.spec
 			var score := int(run.score)
@@ -184,22 +171,12 @@ func _complete():
 			if passed: _finish(true, "%s · %d points · %s.%s" % [spec.get("done_note", "Session landed!"), score, medal, extra])
 			else: _finish(false, "Time! %d of %d points." % [score, int(spec.target)])
 
-func use(p: Node) -> bool:
-	# Use belongs to the round while building; other kinds leave Use alone.
-	if run.is_empty() or run.kind != "build" or float(run.finish_in) >= 0.0: return false
-	_build_use(p)
-	return true
+# Use and the prompt line belonged to the retired build round; hop and tricks leave Use alone.
+func use(_p: Node) -> bool:
+	return false
 
 func prompt() -> String:
-	if run.is_empty() or run.kind != "build" or float(run.finish_in) >= 0.0: return ""
-	var cell := int(run.get("target", -1))
-	if cell < 0: return "Stand on the grid and face a tile"
-	var occupant := _piece_at(cell)
-	var carry: String = run.get("carry", "")
-	if not carry.is_empty() and not _cell_open(cell): return "This tile stays clear"
-	if carry.is_empty(): return "Pick up %s" % _piece(occupant).name if not occupant.is_empty() else "Face a placed piece to pick it up"
-	if not occupant.is_empty(): return "Swap for %s" % _piece(occupant).name
-	return "Place %s" % _piece(carry).name
+	return ""
 
 func mark() -> Array:
 	if run.is_empty(): return []
@@ -216,7 +193,6 @@ func _controls_line() -> String:
 	match run.kind:
 		"hop": return "%s to jump. Collect all the %s." % [BRIEFING.action("jump"), run.spec.get("item_name", "items")]
 		"tricks": return "Ride off the ramps. In the air: steer to spin, %s or %s to grab." % [BRIEFING.action("jump"), BRIEFING.action("sprint")]
-		"build": return "Face a tile and %s to place what you carry; %s a placed piece to move it." % [BRIEFING.action("use"), BRIEFING.action("use")]
 	return ""
 
 # ---------------------------------------------------------------- shared helpers
@@ -366,16 +342,6 @@ func _update_banner():
 			var letters := ""
 			for i in _items.size(): letters += word[i] if _items[i].taken else "_"
 			goal = "Goal %d  ·  Letters %s  ·  Steer in the air to spin; %s / %s to grab" % [int(run.spec.target), letters, BRIEFING.action("jump"), BRIEFING.action("sprint")]
-		"build":
-			var checks := LAYOUT.goals(run.spec, run.positions)
-			var met := 0
-			var next := ""
-			for g in checks:
-				if g.met: met += 1
-				elif next.is_empty(): next = g.text
-			var carry: String = run.get("carry", "")
-			line = "%d/%d goals  ·  %s" % [met, checks.size(), ("Carrying " + _piece(carry).name) if not carry.is_empty() else "Hands free"]
-			goal = ("Next: " + next) if not next.is_empty() else "All goals met!"
 	banner_line.text = line
 	banner_goal.text = goal
 
@@ -682,208 +648,3 @@ func _bank_combo():
 	if int(run.combo_mult) > 1: _pop("Combo banked  +%d" % total, 1.4)
 	run.combo_points = 0
 	run.combo_mult = 0
-
-# ---------------------------------------------------------------- build
-
-func _piece(id: String) -> Dictionary:
-	for piece in run.spec.pieces:
-		if piece.id == id: return piece
-	return {"id": id, "name": id, "short": id}
-
-func _piece_at(cell: int) -> String:
-	for id in run.positions:
-		if int(run.positions[id]) == cell: return id
-	return ""
-
-func _cell_open(cell: int) -> bool:
-	var sp: Dictionary = run.spec
-	var fixed: Array[int] = LAYOUT.indices(sp.get("blocked", [])) + LAYOUT.indices(sp.get("reserved", []))
-	return cell >= 0 and cell < int(sp.width) * int(sp.height) and cell not in fixed and cell not in [int(sp.entry), int(sp.exit)]
-
-func _cell_local(cell: int) -> Vector2:
-	var sp: Dictionary = run.spec
-	var size := float(sp.get("cell", 2.6))
-	return Vector2((float(cell % int(sp.width)) - (float(sp.width) - 1.0) * 0.5) * size, (float(cell / int(sp.width)) - (float(sp.height) - 1.0) * 0.5) * size)
-
-func _cell_world(cell: int) -> Vector3:
-	var l := _cell_local(cell)
-	return main().ground(_local(l.x, l.y))
-
-func _start_build(p: Node):
-	if p.mode != "walk": p.mode = "walk"
-	var sp: Dictionary = run.spec
-	run.positions = {}
-	run.carry = sp.pieces[0].id
-	run.target = -1
-	var size := float(sp.get("cell", 2.6))
-	for cell in int(sp.width) * int(sp.height):
-		var at := _cell_world(cell)
-		var tile := _box(scene, Vector3(size - 0.18, 0.05, size - 0.18), Vector3.ZERO, Color.WHITE, true)
-		tile.global_position = at + Vector3.UP * 0.05
-		tile.rotation.y = run.yaw
-		_tiles.append(tile)
-		if cell == int(sp.entry) or cell == int(sp.exit):
-			_text(scene, "IN" if cell == int(sp.entry) else "OUT", at + Vector3.UP * 1.3, 64, Color("efc77d"))
-			var arch := Node3D.new()
-			scene.add_child(arch)
-			arch.global_position = at
-			arch.rotation.y = run.yaw
-			for s in [-1.0, 1.0]: _cyl(arch, 0.07, 2.3, Vector3(s * size * 0.4, 1.15, 0), Color("efc77d"))
-			_box(arch, Vector3(size * 0.86, 0.12, 0.12), Vector3(0, 2.3, 0), Color("efc77d"))
-		elif cell in LAYOUT.indices(sp.get("blocked", [])):
-			var pool := _box(scene, Vector3(size - 0.3, 0.35, size - 0.3), Vector3.ZERO, Color("5f9fbf"))
-			pool.global_position = at + Vector3.UP * 0.1
-			pool.rotation.y = run.yaw
-			_text(scene, sp.get("blocked_label", "Keep clear"), at + Vector3.UP * 0.9, 36, Color("cfe8f2"))
-	_cursor = _box(scene, Vector3(size - 0.05, 0.08, size - 0.05), Vector3.ZERO, Color(1.0, 0.85, 0.4, 0.55), true)
-	_cursor.rotation.y = run.yaw
-	_refresh_build(p)
-
-func _tick_build(p: Node, _dt: float):
-	if p.mode != "walk": p.mode = "walk"
-	run.elapsed = float(run.elapsed) + _dt
-	var sp: Dictionary = run.spec
-	var ahead: Vector3 = p.global_position - p.global_basis.z * float(sp.get("cell", 2.6)) * 0.75
-	var c: Vector3 = run.center
-	var yaw: float = run.yaw
-	var dx := ahead.x - c.x
-	var dz := ahead.z - c.z
-	var lx := dx * cos(yaw) - dz * sin(yaw)
-	var lz := dx * sin(yaw) + dz * cos(yaw)
-	var size := float(sp.get("cell", 2.6))
-	var col := int(round(lx / size + (float(sp.width) - 1.0) * 0.5))
-	var row := int(round(lz / size + (float(sp.height) - 1.0) * 0.5))
-	var cell := row * int(sp.width) + col if col >= 0 and col < int(sp.width) and row >= 0 and row < int(sp.height) else -1
-	run.target = cell
-	if is_instance_valid(_cursor):
-		_cursor.visible = cell >= 0
-		if cell >= 0:
-			_cursor.global_position = _cell_world(cell) + Vector3.UP * 0.1
-			var ok: bool = _cell_open(cell) or (run.carry.is_empty() and not _piece_at(cell).is_empty())
-			var cursor_mat: StandardMaterial3D = _cursor.material_override
-			cursor_mat.albedo_color = Color(1.0, 0.85, 0.4, 0.6) if ok else Color(0.9, 0.3, 0.25, 0.55)
-	if is_instance_valid(_carry_node):
-		_carry_node.rotation.y += _dt * 1.2
-
-func _build_use(p: Node):
-	var cell := int(run.get("target", -1))
-	if cell < 0:
-		main().msg = "Step onto the grid and face a tile to place it."
-		return
-	var occupant := _piece_at(cell)
-	var carry: String = run.carry
-	if carry.is_empty():
-		if occupant.is_empty():
-			main().msg = "Nothing here to pick up. Face a placed piece."
-			return
-		run.positions.erase(occupant)
-		run.carry = occupant
-		_chime(440.0)
-	else:
-		if not _cell_open(cell):
-			main().msg = "Keep the entrance, exit and marked tiles clear."
-			_chime(200.0)
-			return
-		if not occupant.is_empty(): run.positions.erase(occupant)
-		run.positions[carry] = cell
-		run.carry = occupant
-		if run.carry.is_empty():
-			for piece in run.spec.pieces:
-				if not run.positions.has(piece.id):
-					run.carry = piece.id
-					break
-		_chime(620.0)
-	_refresh_build(p)
-	if LAYOUT.valid(run.spec, run.positions):
-		_pop(run.spec.get("done_pop", "Every goal met!"), 1.6)
-		run.finish_in = 1.2
-
-func _refresh_build(p: Node):
-	var sp: Dictionary = run.spec
-	var path := LAYOUT.walking_path(sp, run.positions)
-	var blocked := LAYOUT.indices(sp.get("blocked", []))
-	for i in _tiles.size():
-		var color := Color(0.93, 0.9, 0.82, 0.55)
-		if i == int(sp.entry) or i == int(sp.exit): color = Color(0.94, 0.78, 0.45, 0.85)
-		elif i in blocked: color = Color(0.37, 0.62, 0.75, 0.8)
-		elif i in path: color = Color(0.55, 0.82, 0.55, 0.8)
-		var tile_mat: StandardMaterial3D = _tiles[i].material_override
-		tile_mat.albedo_color = color
-	for id in _props.keys():
-		if not run.positions.has(id):
-			_props[id].queue_free()
-			_props.erase(id)
-	for id in run.positions:
-		var at := _cell_world(int(run.positions[id]))
-		if not _props.has(id):
-			var node := Node3D.new()
-			scene.add_child(node)
-			_build_prop(node, _piece(id))
-			_text(node, _piece(id).get("short", id), Vector3.UP * 2.6, 40)
-			_props[id] = node
-		_props[id].global_position = at + Vector3.UP * 0.06
-		_props[id].rotation.y = run.yaw
-	if is_instance_valid(_carry_node): _carry_node.queue_free()
-	_carry_node = null
-	if not run.carry.is_empty():
-		_carry_node = Node3D.new()
-		p.add_child(_carry_node)
-		_carry_node.position = Vector3(0, 2.25, 0)
-		_carry_node.scale = Vector3.ONE * 0.38
-		_build_prop(_carry_node, _piece(run.carry))
-
-func _build_prop(node: Node3D, piece: Dictionary):
-	var wood := Color("8a5f3c")
-	var cream := Color("f1e6cf")
-	match piece.id:
-		"seat":
-			for x in [-0.55, 0.55]:
-				_box(node, Vector3(0.08, 0.45, 0.4), Vector3(x, 0.22, 0), Color("3f3a35"))
-			_box(node, Vector3(1.4, 0.08, 0.45), Vector3(0, 0.46, 0), wood)
-			_box(node, Vector3(1.4, 0.4, 0.07), Vector3(0, 0.75, 0.2), wood)
-		"shade":
-			for x in [-0.8, 0.8]:
-				for z in [-0.8, 0.8]: _cyl(node, 0.05, 2.3, Vector3(x, 1.15, z), Color("3f3a35"))
-			_box(node, Vector3(2.0, 0.1, 2.0), Vector3(0, 2.35, 0), Color("2f8f88"))
-		"rack":
-			for x in [-0.7, 0.0, 0.7]:
-				for s in [-0.25, 0.25]: _box(node, Vector3(0.06, 0.8, 0.06), Vector3(x, 0.4, s), Color("5a6670"))
-				_box(node, Vector3(0.06, 0.06, 0.56), Vector3(x, 0.8, 0), Color("5a6670"))
-		"map", "sign":
-			_box(node, Vector3(0.12, 1.3, 0.12), Vector3(0, 0.65, 0), Color("3f3a35"))
-			_box(node, Vector3(1.2, 0.8, 0.08), Vector3(0, 1.45, 0), Color("2e5e4e"))
-			_box(node, Vector3(1.0, 0.6, 0.09), Vector3(0, 1.45, 0), cream, true)
-		"play":
-			_box(node, Vector3(1.6, 0.25, 1.6), Vector3(0, 0.12, 0), Color("e2c27a"))
-			var slide := _box(node, Vector3(0.5, 0.06, 1.8), Vector3(0.4, 0.75, 0), Color("e8724f"))
-			slide.rotation.x = 0.55
-			_box(node, Vector3(0.6, 1.2, 0.6), Vector3(-0.45, 0.6, -0.35), Color("6cb6d9"))
-		"pickup":
-			_box(node, Vector3(1.5, 0.9, 0.6), Vector3(0, 0.45, 0), wood)
-			_box(node, Vector3(1.6, 0.06, 0.7), Vector3(0, 0.92, 0), cream)
-			_box(node, Vector3(0.9, 0.45, 0.06), Vector3(0, 1.5, 0.25), Color("e8724f"))
-		"garden", "screen":
-			_box(node, Vector3(1.6, 0.45, 0.9), Vector3(0, 0.22, 0), wood)
-			for x in [-0.5, 0.0, 0.5]: _ball(node, 0.38, Vector3(x, 0.75, 0), Color("5e9a4c"))
-			if piece.id == "screen":
-				for x in [-0.55, 0.55]: _ball(node, 0.45, Vector3(x, 1.35, 0), Color("4c8540"))
-		"stage":
-			_box(node, Vector3(2.1, 0.45, 1.8), Vector3(0, 0.22, 0), Color("4a4038"))
-			_box(node, Vector3(2.1, 1.6, 0.1), Vector3(0, 1.25, 0.85), Color("b94e3a"))
-			_cyl(node, 0.04, 1.1, Vector3(0.4, 1.0, -0.2), Color("222222"))
-		"stall":
-			_box(node, Vector3(1.6, 0.85, 0.8), Vector3(0, 0.42, 0), wood)
-			for x in [-0.75, 0.75]: _cyl(node, 0.04, 2.1, Vector3(x, 1.05, 0.35), Color("3f3a35"))
-			for i in 4: _box(node, Vector3(0.42, 0.06, 1.0), Vector3(-0.63 + i * 0.42, 2.1, 0.1), Color("e8724f") if i % 2 == 0 else cream)
-		"bird", "rabbit", "tower":
-			for s in [-0.3, 0.3]:
-				var leg := _box(node, Vector3(0.06, 1.6, 0.06), Vector3(s, 0.8, 0), wood)
-				leg.rotation.z = -s * 0.25
-			var tint: Color = {"bird": Color("6cb6d9"), "rabbit": Color("b9a27a"), "tower": Color("c7b299")}[piece.id]
-			_box(node, Vector3(1.0, 0.8, 0.06), Vector3(0, 1.5, -0.05), Color("4a3524"))
-			_box(node, Vector3(0.84, 0.64, 0.07), Vector3(0, 1.5, -0.06), tint, true)
-		"group":
-			_cyl(node, 0.9, 0.04, Vector3(0, 0.03, 0), Color("d8b46a"))
-			for i in 3: _cyl(node, 0.18, 0.45, Vector3(cos(i * TAU / 3.0) * 0.55, 0.22, sin(i * TAU / 3.0) * 0.55), Color("6cb6d9"))
-		_:
-			_box(node, Vector3(1.0, 1.0, 1.0), Vector3(0, 0.5, 0), Color("c9a46c"))

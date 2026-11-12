@@ -8,7 +8,7 @@ func check(ok: bool,label: String):
 func run():
  for node in root.find_children("*","Node",true,false):node.process_mode=Node.PROCESS_MODE_DISABLED;node.set_process(false);node.set_physics_process(false)
  var fixture=load("res://../tools/b83_party_loading_fixture.gd")
- for kind in ["trail_sprint","soccer","baseball"]:
+ for kind in ["soccer","baseball"]: # b93: trail_sprint is unreachable (dropped from this loop)
   var main=fixture.new();main.name="Main";root.add_child(main);current_scene=main
   var previous: Dictionary={"bucks":241,"free_play":false,"time":{"season":"fall","hour":6.75,"day":9,"frozen":false}};main.save=previous.duplicate(true);main._enter_party_session()
   var pending: Array=[];var cards: Array=[{"type":"human","id":"1"}]

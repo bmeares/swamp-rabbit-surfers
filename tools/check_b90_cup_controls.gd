@@ -17,7 +17,7 @@ func run():
  box(Vector3(200,1,200),Vector3(0,-.5,0))
  rider=load("res://player/player.gd").new();rider.name="1";root.add_child(rider);rider.set_physics_process(false)
  var slow:=await corner(6,false);var fast:=await corner(16,false);var boosted:=await corner(26,false);var braked:=await corner(16,true);var gentle:=await corner(12,false,.25)
- check(float(slow.yaw)>float(fast.yaw)*1.5 and float(fast.yaw)>float(boosted.yaw)*1.15,"owned held input turns more calmly at race and boost speed")
+ check(float(slow.yaw)>float(fast.yaw)*1.2 and float(fast.yaw)>float(boosted.yaw)*1.15,"owned held input turns more calmly at race and boost speed (b93 arcade grip)")
  check(float(braked.yaw)>float(fast.yaw)*1.15 and float(braked.speed)<float(fast.speed)-4,"owned brake input physically slows and tightens the turn")
  check(float(gentle.yaw)>.03 and float(gentle.yaw)<float(fast.yaw)*.45,"ordinary partial controller input produces a useful gentle curve")
  check(turns.all(func(r):return r.grounded and r.distance>.6 and r.yaw>0 and is_finite(r.yaw)),"every steering sample moves the real grounded capsule continuously")

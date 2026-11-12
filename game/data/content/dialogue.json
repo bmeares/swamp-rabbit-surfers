@@ -2801,7 +2801,7 @@
         "effects": []
       },
       "brief": {
-        "text": "Lead the Falls Park welcome walk, climb the balloon stones for our runaway pennants, and save a Main Street postcard. Then come back and tell me how it felt.",
+        "text": "Show our visitors Falls Park and keep the group together. They'll have questions, so point them to the real thing. Then a group photo on Main Street, and I'll call you about their trolley.",
         "choices": [
           {
             "text": "Let's do it.",
@@ -2974,7 +2974,7 @@
         "effects": []
       },
       "brief": {
-        "text": "Build the neighborhood play yard piece by piece, pick up its play kits, and deliver them to the downtown team. Come back once the opening supplies are there.",
+        "text": "Raise the play yard at the Alta Vista house, ride the play kits on my cargo bike to the new play space at McDaniel Green, then help me hand them out on opening day.",
         "choices": [
           {
             "text": "Let's do it.",
@@ -3274,7 +3274,7 @@
         "effects": []
       },
       "quiet": {
-        "text": "Then take the final chapter one piece at a time. Every finished step stays finished, and the commons will have places to rest as well as places to gather.",
+        "text": "Then take the final chapter one piece at a time. Every finished step stays finished, and the new park will have places to rest as well as places to gather.",
         "choices": [
           {
             "text": "That sounds like my kind of afternoon.",
@@ -3290,7 +3290,7 @@
         ]
       },
       "bold": {
-        "text": "Then this chapter is for you: a ride against the clock, a delivery, a commons you build by hand, a high climb and one more song. Every skill you've learned, all at once.",
+        "text": "Then this chapter is for you: a parade of everyone you've helped, a wrecking ball, a bulldozer and a tower crane, and a park you plant by hand. Every skill you've learned, all at once.",
         "choices": [
           {
             "text": "I'll try putting my own spin on it.",
@@ -3320,7 +3320,7 @@
         "effects": []
       },
       "brief": {
-        "text": "This is the final chapter. Round up everyone you've helped, then build the Falls Park Conference District where the surface lot is today: clear the lot, dig the 1,250-space garage, raise the buildings on the site plan and grow the Open Park down to the Reedy. It's the biggest job yet, but nothing is lost if a try goes wrong.",
+        "text": "This is the final chapter. Rally everyone you've helped, then build the Falls Park Conference District where the surface lot is today: clear the lot, dig the 1,250-space garage, raise the buildings onto the site plan and grow the Open Park down to the Reedy. It's the biggest job yet, but nothing is lost if a try goes wrong.",
         "choices": [
           {
             "text": "Let's do it.",
@@ -3561,6 +3561,12 @@
     "nodes": {
       "start": {
         "text": "I'm Ty, on the county greenways side. Calin and I are here together because a useful trail has to connect across the city and county. What would you like to talk about?",
+        "text_if": [
+          {
+            "condition": "completed:q_ty_trail_connections",
+            "text": "All four lines are lit on the board now: Green, Blue, Orange and Gold. Thanks for helping us light the network. What would you like to talk about?"
+          }
+        ],
         "choices": [
           {
             "text": "Tell me about the colored lines.",
@@ -3701,6 +3707,12 @@
     "nodes": {
       "start": {
         "text": "I'm Calin, working on the city's connections. Ty and I read the Swamp Rabbit Trail as a subway network: Green, Blue, Orange and Gold Lines. What journey would you like to make?",
+        "text_if": [
+          {
+            "condition": "completed:q_ty_trail_connections",
+            "text": "The whole board is lit, and every line takes somebody somewhere useful. What journey would you like to make next?"
+          }
+        ],
         "choices": [
           {
             "text": "Tell me about the colored lines.",

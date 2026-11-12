@@ -13,15 +13,17 @@ func run():
   for kind in kinds:
    var main=sports.SportsWorld.new(); main.name="Main"; root.add_child(main); current_scene=main
    var floor:=StaticBody3D.new(); var shape:=CollisionShape3D.new(); var box:=BoxShape3D.new(); box.size=Vector3(2500,.4,2000); shape.shape=box; floor.add_child(shape); floor.position=Vector3(-500,-.2,-400); main.add_child(floor)
-   var human=fx.Human.new(); human.name="1"; main.players.add_child(human); human._build_visual()
+   # b93: the input-less host seat plays as a CPU (real bot brain + rider physics), so 1v1 is a real match.
+   var human=load("res://party/party_bot_rider.gd").new(); human.name="1"; human.set_meta("party_bot",true); human.set_meta("bot_card",{"difficulty":"normal"}); main.players.add_child(human)
    var party=load("res://party/competition.gd").new(); party.main=main; main.party=party; main.add_child(party)
    var crew: Array=[{"type":"human","id":"1"}]
    for i in count-1: crew.append({"type":"bot","difficulty":"normal"})
    while crew.size()<6: crew.append({"type":"open"})
    check(party.start_round(kind,"unity",{"participants":crew,"duration":90,"practice":true}),kind+" starts with "+str(count)+" competitors")
+   human.manager=party._bots
    var frames:=0; var kicks:=0; var hits:=0; var swings:=0; var finite:=true; var contained:=true; var runs:=0; var recoveries:=0; var bounces:=0
-   while party.state.phase!="results" and frames<60*135:
-    await physics_frame; frames+=1; human._physics_process_body(1.0/60)
+   while party.state.phase!="results" and frames<60*200:
+    await physics_frame; frames+=1
     var ks:=0; var hs:=0; var ss:=0; var rs:=0
     for row in party.state.roster.values(): ks+=int(row.get("kicks",0)); hs+=int(row.get("kick_hits",0)); ss+=int(row.get("swing_seq",0)); rs+=int(row.points)
     kicks=maxi(kicks,ks); hits=maxi(hits,hs); swings=maxi(swings,ss); runs=maxi(runs,rs)

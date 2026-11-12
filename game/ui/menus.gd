@@ -11,9 +11,9 @@ const INK := Color(0.07, 0.045, 0.03)       # warm near-black brown: scrims, pan
 const FRAUNCES := "res://ui/fonts/fraunces/Fraunces.ttf"          # OFL, variable: opsz wght SOFT WONK
 const SOURCE_SANS := "res://ui/fonts/sourcesans3/SourceSans3.ttf"  # OFL, variable: wght
 const TIME_PRESETS := ["Sunrise", "Noon", "Sunset", "Midnight"]
-const CONTROLS_PAD := "Move: left stick     Sprint: L2 or R2, including while riding     Jump: A     Dive: B\nUse: X     Map: LB     Postcard camera: R1     Save postcard: R2     Actions: D-pad right     Switch ride: Y     View: D-pad left     Pause: Start\nQuest log: D-pad up     Bike Taxi: D-pad down     Actions: L3 click\nRiding: release stick to coast; pull back to brake. Toys / items: B.\nTricks: hold R3 for a wheelie / board manual; tap R3 in the air for a trick. Skates: tap R3 to twirl.\nPhoto camera: left stick orbit/tilt     L2 + stick dolly     LB/RB zoom     D-pad grade/frame     Y grid     A hide player\nMenus: D-pad / left stick to move, A select, B back, LB / RB switch tabs, right stick scrolls.     Info card: View "
+const CONTROLS_PAD := "Move: left stick     Sprint: LT or RT, including while riding     Jump: A     Dive: B\nUse: X     Map: LB     Postcard camera: RB     Save postcard: RT     Actions: D-pad right     Switch ride: Y     View: D-pad left     Pause: Start\nQuest log: D-pad up     Bike Taxi: D-pad down     Hammock: L3 click\nRiding: release stick to coast; pull back to brake. Toys / items: B.\nTricks: hold R3 for a wheelie / board manual; tap R3 in the air for a trick. Skates: tap R3 to twirl.\nPhoto camera: left stick orbit/tilt     LT + stick dolly     LB/RB zoom     D-pad grade/frame     Y grid     A hide player\nMenus: D-pad / left stick to move, A select, B back, LB / RB switch tabs, right stick scrolls.     Info card: View "
 const CONTROLS_TOUCH := "Move: on-screen stick     Sprint: Sprint button     Jump: Jump button     Use: Use button\nMap, postcard camera, actions, and pause: top-right controls     Save a postcard: Save button\nRiding: release stick to coast; pull back to brake.\nSwitch ride: Wheels button     Bike Taxi: Bike Taxi button     Actions: Actions button\nPhoto camera: drag to orbit/tilt     Use the on-screen buttons to change the grade, hide the player, save, or leave."
-const CONTROLS_KEYBOARD := "Move: W A S D     Sprint: Shift (on foot and while riding)     Jump: Space     Dive: Ctrl\nUse: F     Map: M     Postcard camera: P     Save postcard: Enter     Actions: B     Switch ride: Tab     View: V\nQuest log: J     Bike Taxi: C     Actions: H     Pause: Esc\nRiding: release W to coast; S to brake. Toys / items: G.\nTricks: hold K for a wheelie / board manual; tap K in the air for a trick. Skates: tap K to twirl.\nPhoto camera: A/D orbit, W/S tilt, Shift + W/S dolly, Z/X zoom, V grade, N frame, H grid, O hide player."
+const CONTROLS_KEYBOARD := "Move: W A S D     Sprint: Shift (on foot and while riding)     Jump: Space     Dive: Ctrl\nUse: F     Map: M     Postcard camera: P     Save postcard: Enter     Actions: B     Switch ride: Tab     View: V\nQuest log: J     Bike Taxi: C     Hammock: H     Pause: Esc\nRiding: release W to coast; S to brake. Toys / items: G.\nTricks: hold K for a wheelie / board manual; tap K in the air for a trick. Skates: tap K to twirl.\nPhoto camera: A/D orbit, W/S tilt, Shift + W/S dolly, Z/X zoom, V grade, N frame, H grid, O hide player."
 
 func controls_text() -> String:
 	var text := CONTROLS_TOUCH if OS.has_feature("mobile") else CONTROLS_PAD if preload("res://ui/input_prompts.gd").pad() else CONTROLS_KEYBOARD
@@ -35,6 +35,10 @@ const WARDROBE = preload("res://ui/wardrobe.gd")
 const A11Y = preload("res://ui/a11y_prefs.gd")
 const TOUCH_SCROLL = preload("res://ui/touch_scroll.gd")
 const ICONS = preload("res://ui/icons.gd")
+const UI_FONTS = preload("res://ui/ui_fonts.gd")
+# b93: the symbol fallback chain is on the shared FontFiles before any theme / HUD label uses them (this script is
+# preloaded by main, hud and touch_controls, so its static init runs first).
+static var _fonts_ready: bool = UI_FONTS.install()
 
 # Codex menu_vista.json: camera position / look-at in the Liberty Bridge + Falls Park frame (fallback:
 # the deck looking over the cascade).
@@ -83,8 +87,10 @@ static func _box(bg: Color, border := Color(0, 0, 0, 0), bw := 0, radius := 4, m
 	return b
 
 # Sizes are in the 1280x720 design canvas (canvas_items stretch): x1.5 on a 1080p screen.
+static var _desk_switch: Array[Texture2D] = []
 static func make_theme() -> Theme:
 	var th := Theme.new()
+	UI_FONTS.install()
 	var display := _face(FRAUNCES, {"opsz": 144, "wght": 720, "SOFT": 100, "WONK": 1}, -1)  # poster weight, soft wonky display cut
 	var heading := _face(FRAUNCES, {"opsz": 72, "wght": 640, "SOFT": 100, "WONK": 1})
 	var body := _face(SOURCE_SANS, {"wght": 420})
@@ -129,6 +135,15 @@ static func make_theme() -> Theme:
 		th.set_color("font_outline_color", ty, shadow)
 		th.set_constant("outline_size", ty, 0)
 		th.set_constant("h_separation", ty, 12)
+	# b93: the same pill switches the phone theme draws (Godot's stock toggle was a near-invisible grey dot on these
+	# dark panels, e.g. Title > Settings > Color-blind-safe lane colors). Built once, shared by every theme.
+	if _desk_switch.is_empty():
+		var sw := Vector2i(40, 24)
+		_desk_switch = [_switch_icon(sw, true), _switch_icon(sw, false), _switch_icon(sw, true, 0.4), _switch_icon(sw, false, 0.4)]
+	for st in ["checked", "checked_mirrored"]: th.set_icon(st, "CheckButton", _desk_switch[0])
+	for st in ["unchecked", "unchecked_mirrored"]: th.set_icon(st, "CheckButton", _desk_switch[1])
+	th.set_icon("checked_disabled", "CheckButton", _desk_switch[2])
+	th.set_icon("unchecked_disabled", "CheckButton", _desk_switch[3])
 	th.set_type_variation("ChipButton", "Button")  # the time presets row
 	th.set_font_size("font_size", "ChipButton", 16)
 	for st in ["normal", "hover", "hover_pressed", "pressed", "disabled", "focus"]:
@@ -360,6 +375,7 @@ func show_title():
 	sv.add_child(_label("Settings", "Heading"))
 	sv.add_child(_button("Game updates", open_updates))
 	sv.add_child(_settings(false))
+	if TOUCH.wanted(): _touch_sized(sv, 48.0)  # b93: the title's dropdowns were 41 px tall on a phone (pause uses 52 dp)
 	sc.add_child(sv)
 	sets.add_child(sc)
 	# b51 (Bennett: the Deck cut the menu off; the co-op panel was confusing): one "Play with Friends" screen
@@ -1526,6 +1542,16 @@ func _open_pause_touch() -> void:
 	head.add_child(resume)
 	layout.add_child(head)
 	head.child_entered_tree.connect(func(n): if n.name == "ExploreLinks": n.queue_free())  # explore.gd decorates Resume's parent
+	# b93: weather.gd drops its forecast line into the first VBox it finds (this outer column), where it floated between
+	# the tabs and every page; it belongs on the Game page under the "Paused" heading and rule.
+	layout.child_entered_tree.connect(func(n):
+		if n.name == "WeatherLine" and n is Label:
+			(func():
+				var game_page: Node = layout.find_child("GamePage", true, false)
+				if is_instance_valid(n) and game_page and n.get_parent() == layout:
+					n.reparent(game_page, false)
+					game_page.move_child(n, mini(2, game_page.get_child_count() - 1))
+					n.add_theme_color_override("font_color", Color(TEXT, 0.78))).call_deferred())
 	var sc: ScrollContainer = TOUCH_SCROLL.new()
 	sc.follow_focus = true
 	sc.name = "TouchScroll"
@@ -1704,17 +1730,22 @@ func _open_pause_touch() -> void:
 
 func _party_controls_text(competition: Node) -> String:
 	var prompts=preload("res://ui/input_prompts.gd")
-	var fire: String=prompts.key("party_fire")
 	var text: String="Move: "+prompts.key("move")
 	text+="\n%s: jump / hop\n%s: pause" % [prompts.key("jump"),prompts.key("pause")]
 	var kind: String=str(competition.state.get("kind","")) if competition else ""
-	match kind:
-		"soccer":text+="\n%s: tap to pass; hold and release for a power shot\n%s: dive to defend" % [fire,prompts.key("bell")]
-		"baseball":text+="\n%s: swing the bat\nAim low to break rival cover (+1); loft baseballs to tag opponents (+3). Dodge incoming shots; swings are unlimited." % fire
-		"platform_climb":text+="\nLand on gold and bump rivals away. Jump near landing for extra height.\nGold landing +1; air bump +1; ring-out bonus +2. Gold stays for 4s; one claim each."
-		"shootout":text+="\n%s: fire foam darts\nAim with the crosshair, move between cover and tag the other team." % fire
-		"greenville_race":text+="\n%s: use your item\n%s: return to the course\nRelease forward to coast; pull back to brake. Draft behind rivals and land facing forward." % [fire,prompts.key("use")]
-		"manhunt":text+="\n%s: dive\nUse alleys and cover; follow the current objective." % prompts.key("bell")
+	# Per-kind lines come from the game's descriptor (party/kinds/<kind>.gd): the same hint words the HUD and the touch
+	# buttons use (the module's live hints when it has them, e.g. Duck Derby's toss / race), then its "help" paragraph.
+	var kinds: Script=load("res://party/game_kinds.gd")
+	if kinds.has(kind):
+		var copy: Dictionary=kinds.of(kind)
+		var hints: Array=copy.hud
+		var module: Variant=competition._game_module() if competition.has_method("_game_module") else null
+		if module and module.has_method("hud_entries"):hints=module.hud_entries(main.me() if main and main.has_method("me") else null)
+		for entry in hints:
+			var label: String=str(entry[1]).replace("●","").replace("○","").strip_edges()
+			text+="\n%s: %s" % [prompts.key(str(entry[0])),label]
+		var help: String=str(copy.help) if str(copy.help)!="" else str(copy.stage_goal)
+		if help!="":text+="\n"+help
 	return text+"\n\nMenus: D-pad / left stick, A select, B back. Start joins another controller."
 
 # b39: three chips (Easy / Medium / Hard) and the chosen level's one-line description; applies at once and saves.
@@ -2167,7 +2198,7 @@ func refresh_friends():
 	compete.name = "Competitive"
 	compete.disabled = _inviting
 	col.add_child(compete)
-	var play_hint := _label("Party Games: four events with Blue and Gold teams. Greenville Cup: three city races with your chosen wheels, pickups and hops. Practice: play one event, including Foam Tag, Bounce Bump and Downtown Chase. Seasons change automatically.", "")
+	var play_hint := _label("Party Games: five events with Blue and Gold teams, closing on a double-points Duck Derby. Greenville Cup: three city races with your chosen wheels, pickups and hops. Practice: play one event, including Foam Tag, Bounce Bump and Downtown Chase. Seasons change automatically.", "")
 	play_hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	play_hint.add_theme_font_size_override("font_size", 16)
 	col.add_child(play_hint)

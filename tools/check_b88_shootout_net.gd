@@ -1,6 +1,7 @@
 extends "res://../tools/check_b81_party_net.gd"
-func check(value: bool,label: String):
- print("SHOOTOUT_NET88 ",role," ","PASS " if value else "FAIL ",label)
+# SRS-CHECK: peer - run by tools/check_b88_competition_net.py --suite=shootout
+func check(value: bool,label: String,detail: Variant=""):
+ print("SHOOTOUT_NET88 ",role," ","PASS " if value else "FAIL ",label," "+str(detail) if not value else "")
  if not value:failures+=1
 func barrier(key: String):check(await until(func():return seen(key)),"barrier "+key)
 func run():
@@ -12,7 +13,7 @@ func run():
  var world:=SessionWorld.new();world.name="Main";root.add_child(world);current_scene=world;var fx: Script=load("res://../tools/party_bots_fixture.gd")
  for id: int in [1,guest]:
   var actor: Node3D=fx.Human.new();actor.name=str(id);world.players.add_child(actor);actor.set_multiplayer_authority(id)
-  actor.cam=Camera3D.new();actor.add_child(actor.cam)
+  actor.cam=Camera3D.new();actor.add_child(actor.cam);actor._build_visual()
  party=load("res://party/competition.gd").new();party.name="Party";party.main=world;world.party=party;world.add_child(party);party.set_physics_process(false)
  var crew: Array=[{"type":"human","id":"1"},{"type":"human","id":gid}]
  if role=="host":
@@ -39,6 +40,12 @@ func run():
   party.rider_action(own,"use");party.rider_action(own,"use");mark("fired")
   await barrier("hit")
   check(await until(func():return party.state.roster[gid].points==1 and party.state.roster["1"].hits==1),"authoritative ground tag returns to the bracket owner")
+  check(float(party.state.roster["1"].get("down_until",0))>float(party.state.elapsed) and float(party.state.roster["1"].shield)>1.5,"guest snapshot shows the host rider down and protected")
+  var pose: Node=load("res://party/physical_ragdoll.gd").find_pose(world.players.get_node("1"))
+  check(is_instance_valid(pose) and pose.state=="bonk" and absf(float(pose.duration)-game.KNOCKDOWN)<.01,"the knockdown ragdoll plays on the guest's copy of the host rider")
+  var presenter: Node=party._world.get_node_or_null("FoamTagFx")
+  if presenter:presenter._process(0)
+  check(presenter!=null and presenter.last_seq>=1 and int(party.state.shootout.event_seq)>=1,"the guest presents the replicated ZAP event once by its seq")
   mark("hit_seen");await barrier("away_go")
   own.cam.global_basis=Basis.looking_at(Vector3.BACK);solution=game.local_aim_solution(own)
   check(solution.target=="" and solution.aim==Vector3.BACK,"guest camera-away clears indication")
@@ -53,10 +60,11 @@ func run():
   check(party.projectiles[0].owner==gid and (party.projectiles[0].vel as Vector3).normalized().is_equal_approx(chosen),"host preserves exact guest-indicated direction instead of retargeting with its own camera")
   check(party.state.roster[gid].shot_seq==1 and party.state.roster["1"].get("shot_seq",0)==0,"spoof stale malformed and duplicate requests cannot create extra shots")
   check(await until(func():return world.players.get_node(gid).position.distance_to(game.floor_at(game.center()+Vector2(-18,9)))<.2),"actual owned rider position reaches host")
-  party._projectile_tick(.7,party._riders())
+  game.projectile_tick(.7,party._riders())
   check(party.projectiles.is_empty() and party.state.roster[gid].points==1 and party.state.roster["1"].hits==1,"the indicated dart makes a real host-owned swept contact")
+  check(world.me().knock_t>1.0 and game.down("1"),"the host's own rider is physically knocked down by the guest's dart",world.me().knock_t)
   party._publish();mark("hit");await barrier("hit_seen")
-  party._clock+=1;party.state.elapsed+=1;party.state.roster["1"].shield=0;party._publish();mark("away_go");await barrier("away_fired")
+  party._clock+=1;party.state.elapsed+=2;party.state.roster["1"].shield=0;party._publish();mark("away_go");await barrier("away_fired")
   check(await until(func():return party.projectiles.size()==1),"camera-away shot still fires normally")
   check((party.projectiles[0].vel as Vector3).normalized().is_equal_approx(Vector3.BACK),"host does not snap an away-facing guest shot back toward an opponent")
   mark("away_done")

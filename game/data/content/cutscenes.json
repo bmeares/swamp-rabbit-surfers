@@ -177,7 +177,7 @@
         {
           "speaker": "shannon_lavrine",
           "anim": "wave",
-          "text": "They loved it. Half the group is still standing on the Liberty Bridge taking photos."
+          "text": "They loved it. They waved from the trolley all the way down Main Street, and the group photo is already on my desk."
         },
         {
           "speaker": "shannon_lavrine",
@@ -215,7 +215,7 @@
         },
         {
           "speaker": "tima_belge",
-          "text": "Let's build a play yard the neighborhood can use, then carry the play kits downtown. Mind the pieces, they're heavier than they look."
+          "text": "Let's raise a play yard the neighborhood can use, then ride the play kits on my cargo bike to the neighborhood's first shared play space."
         }
       ]
     },
@@ -325,7 +325,7 @@
         },
         {
           "speaker": "knox_white",
-          "text": "First, round up Mike, Steve, Shannon, Mary and Tina. Ride into each marker and stop briefly to invite them. Then come back to me, and we'll break ground together."
+          "text": "First, round up the whole crew: Ty, Calin, Mary, Steve, Shannon, Mike and Tina are waiting along the way. Ride past each of them and they'll fall in behind you. Then lead them all back here, and we'll break ground together."
         }
       ]
     },
@@ -337,7 +337,9 @@
         "steve_eager",
         "shannon_lavrine",
         "mary_mcgowan",
-        "tima_belge"
+        "tima_belge",
+        "ty_houck",
+        "calin_owens"
       ],
       "lines": [
         {
@@ -399,7 +401,9 @@
         "main_st_mike",
         "shannon_lavrine",
         "mary_mcgowan",
-        "tima_belge"
+        "tima_belge",
+        "ty_houck",
+        "calin_owens"
       ],
       "lines": [
         {
@@ -414,19 +418,11 @@
         },
         {
           "speaker": "knox_white",
-          "text": "The lot's closed now, and the drivers use the garages nearby. So first the asphalt comes up, from the low end, so the rain keeps draining toward the Reedy. The wrecking ball takes the old poles, kiosks and low buildings, and the dump trucks haul it all off."
+          "text": "The lot's closed now, and the drivers use the garages nearby. The asphalt comes up from the low end, so the rain keeps draining toward the Reedy."
         },
         {
           "speaker": "knox_white",
-          "text": "Then the garage: 1,250 spaces underground, dug out from the ramp on Calvin Street. The cars go below. The people get the riverfront."
-        },
-        {
-          "speaker": "mary_mcgowan",
-          "text": "A golden shovel and a guitar. Greenville knows how to start a project."
-        },
-        {
-          "speaker": "knox_white",
-          "text": "Ready when you are. Step up to the sign and break ground."
+          "text": "Ready when you are. The wrecking ball's waiting for you."
         }
       ]
     },
@@ -449,11 +445,7 @@
         },
         {
           "speaker": "knox_white",
-          "text": "Put each one on its outline, turned the right way, and it fits the plan. Anywhere clear still works, but a good fit serves more people."
-        },
-        {
-          "speaker": "shannon_lavrine",
-          "text": "I'll be checking."
+          "text": "The crane's yours. Lower each one onto its gold outline, centered and square, and it fits the plan. A good fit serves more people."
         }
       ]
     },
@@ -859,78 +851,32 @@
       "lines": [
         {
           "speaker": "ty_houck",
-          "text": "Cameron sent you? Good timing. Calin and I are working on the festival welcome together. I'm on the county greenways side; Calin brings the city's projects. A visitor's journey doesn't stop at the city boundary."
+          "text": "Cameron sent you? Perfect timing. I'm on the county greenways side, Calin's with the city, and our network board is still dark."
         },
         {
           "speaker": "calin_owens",
-          "text": "And the welcome shouldn't begin at a parking lot. People can arrive on foot, by bike, or on an adaptive cycle. Let's start with this board. Think of the Swamp Rabbit Trail as a subway network, above ground."
+          "text": "We read the Swamp Rabbit Trail like a subway network: Green, Blue, Orange and Gold Lines. You'll light them by riding them."
         },
         {
           "speaker": "ty_houck",
-          "text": "Ask Calin about the colored lines. Once you see the network, you start seeing all the places it can take you."
-        }
-      ]
-    },
-    "trail:network": {
-      "title": "Read the network",
-      "actors": [
-        "ty_houck",
-        "calin_owens"
-      ],
-      "lines": [
-        {
-          "speaker": "calin_owens",
-          "text": "Green Line, Blue Line, Orange Line, Gold Line. The colors make a growing trail system easier to read, just like subway lines. A connection is where your journey can change direction; the destination is why you travel."
-        },
-        {
-          "speaker": "ty_houck",
-          "text": "The Green Line is the familiar spine through Greenville and Travelers Rest. The other lines and connecting paths help us think beyond one long ride. What neighborhood, school, workplace or park can someone reach?"
-        },
-        {
-          "speaker": "calin_owens",
-          "text": "Some pieces are established; others grow and change. A color on a planning map isn't a promise that every section is open. Clear signs and current route information matter as much as the idea."
-        },
-        {
-          "speaker": "ty_houck",
-          "text": "For our festival welcome, start here at Unity Park and show how the trail connects toward downtown. We want visitors to understand the journey, not memorize four colors."
-        }
-      ]
-    },
-    "trail:partnership": {
-      "title": "Across the boundary",
-      "actors": [
-        "ty_houck",
-        "calin_owens"
-      ],
-      "lines": [
-        {
-          "speaker": "ty_houck",
-          "text": "The county can help connect communities across a wider area. The city can connect streets, neighborhoods and destinations within Greenville. Neither part works well as an island."
-        },
-        {
-          "speaker": "calin_owens",
-          "text": "Exactly. We have to talk about crossings, signs, maintenance and the small links between projects. Someone riding to work needs a continuous route, even when different partners look after different pieces."
-        },
-        {
-          "speaker": "ty_houck",
-          "text": "That's the message for Cameron: the trail is transportation, and collaboration keeps it connected. Stay a moment; Calin wants to make sure our welcome includes everyone."
+          "text": "Here's my trail counter and a bundle of orange blazes. Count folks on the Green Line first, and pass them politely."
         }
       ]
     },
     "post:q_community_ride": {
-      "title": "A route is a beginning",
+      "title": "Two lines lit",
       "actors": [
         "ty_houck",
         "calin_owens"
       ],
       "lines": [
         {
-          "speaker": "calin_owens",
-          "text": "You've got the network. Now let's put a person on it. Imagine a visitor arriving on an adaptive cycle, meeting a friend, and heading downtown with us."
+          "speaker": "ty_houck",
+          "text": "Look at that: Green and Orange, lit. A count shows who really uses the trail; blazes show where a link could go. One trail, many lines."
         },
         {
-          "speaker": "ty_houck",
-          "text": "We'll stay right here. Talk to Calin when you're ready to work through that journey together."
+          "speaker": "calin_owens",
+          "text": "City pieces and county pieces only work when they meet. Next question: who is the network for? Find me when you're ready."
         }
       ]
     },
@@ -943,62 +889,16 @@
       "lines": [
         {
           "speaker": "calin_owens",
-          "text": "Our visitor needs more than a colored line. They need to enter the trail, cross safely, find their destination and have somewhere to rest. Where could a broken connection stop the whole trip?"
+          "text": "A line on a map is only a start. Accessibility means the trip works for someone who can't pedal a bike any more."
         },
         {
           "speaker": "ty_houck",
-          "text": "A narrow entrance, a confusing crossing or a missing link can do it. Accessibility belongs in the design from the beginning. Ask me about that first part of the journey."
-        }
-      ]
-    },
-    "trail:accessibility": {
-      "title": "Who gets to make the trip?",
-      "actors": [
-        "ty_houck",
-        "calin_owens"
-      ],
-      "lines": [
-        {
-          "speaker": "ty_houck",
-          "text": "Picture the visitor at the entrance on an adaptive cycle. Is the approach wide enough? Is the surface manageable? Can they see where to go without blocking people passing? Accessibility is the whole journey, not just one ramp."
-        },
-        {
-          "speaker": "calin_owens",
-          "text": "And think about a child walking with family, an older neighbor who needs a rest, or someone getting groceries without a car. Connected paths, understandable signs and welcoming places to stop help different people use the same network."
-        },
-        {
-          "speaker": "ty_houck",
-          "text": "The city and county have to listen together. People using the trail can tell us where the real barriers are. That's why we're talking with you here, rather than drawing lines alone in separate offices."
-        }
-      ]
-    },
-    "trail:everyday": {
-      "title": "A healthier everyday journey",
-      "actors": [
-        "ty_houck",
-        "calin_owens"
-      ],
-      "lines": [
-        {
-          "speaker": "calin_owens",
-          "text": "Transportation and health belong together. A useful route can put walking, cycling and time outside into an ordinary day: going to work, visiting a friend or coming to the festival."
-        },
-        {
-          "speaker": "ty_houck",
-          "text": "Connectivity gives people more choices about how to get there. Accessibility helps more neighbors share those choices. And a comfortable trip can make being active feel like part of life."
-        },
-        {
-          "speaker": "calin_owens",
-          "text": "Here's our welcome for Cameron: use the Green, Blue, Orange and Gold Lines to explain the network, show a clear connection toward downtown, and ask what each visitor needs along the way."
-        },
-        {
-          "speaker": "ty_houck",
-          "text": "That's the city and county working toward the same thing: a trail that connects people to places and to one another. Take that spirit back to the festival."
+          "text": "Our neighbor is waiting by the trishaw. Take her to the South Hudson Street trailhead, gently. Then Calin has a challenge for you."
         }
       ]
     },
     "post:q_ty_trail_connections": {
-      "title": "Take the connection with you",
+      "title": "Network open",
       "actors": [
         "ty_houck",
         "calin_owens"
@@ -1006,11 +906,15 @@
       "lines": [
         {
           "speaker": "calin_owens",
-          "text": "Thanks for thinking it through with both of us. We'll be here by the network board whenever you want to talk trails."
+          "text": "All four lines are lit! Blue was about who gets to ride. Gold showed the trail is a quick way across town."
         },
         {
           "speaker": "ty_houck",
-          "text": "Now you've helped with the welcome. Steve's putting the music together downtown. Go see how the next part of the festival is taking shape."
+          "text": "Transportation, connectivity, accessibility and health, all on one network, because the city and county keep planning it together."
+        },
+        {
+          "speaker": "calin_owens",
+          "text": "Thanks for riding it with us. Steve's putting the festival music together downtown. Go see what's next."
         }
       ]
     }

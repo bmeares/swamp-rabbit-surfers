@@ -3,6 +3,7 @@ extends Node3D
 # preferences and every borrowed camera remain owned by their original systems.
 const FOV := 52.0
 const EDGE := 0.80 # reserve screen edges for tags, scoreboard and control hints
+const KINDS := preload("res://party/game_kinds.gd")
 var party: Node
 var camera: Camera3D
 var _previous: WeakRef
@@ -38,8 +39,7 @@ func _sync(view: Dictionary):
   var old = _coop.get_ref()
   if is_instance_valid(old): old.set_party_view(-1)
   _coop = null
- var own_first_person: bool=preload("res://player/feel_prefs.gd").first_person() and int(view.local_count)==1
- var want: bool = (not own_first_person or view.flying) and (view.humans.size() > 1 or view.flying) and party.camera_view() == "shared"
+ var want: bool = view.humans.size() > 1 and party.camera_view() == "shared"
  if _coop: _coop.get_ref().set_party_view(1 if want else 0)
  if not want:
   fallback_reason = ""
@@ -59,7 +59,7 @@ func _sync(view: Dictionary):
   camera.make_current()
  if _key != next_key:
   _key = next_key
-  _pitch = 65.0 if party.state.kind == "bumper" else 45.0
+  _pitch = float(KINDS.of(str(party.state.kind)).camera_pitch)
   _pitch_until = 0
   _frame(0.0,view)
 
@@ -80,72 +80,40 @@ func human_riders() -> Array:
   if party.state.roster.has(id): humans.append(rider)
  return humans
 
-# A call-local snapshot: phase_info also computes timers/power, and repeatedly
-# querying it from nested flight/watch/target loops dominated six-player views.
-# Both phase and bag position belong to the team; read each team once, while
-# retaining one fit-point pair per human so centroid/pixel weighting is unchanged.
+# One call-local snapshot per frame: the local humans, the points to fit and the sight-line
+# targets. A module with rider_ghost() has riders that are "finished but still playing" (the
+# Cup's victory lap): they leave the fit while others race, and once every local rider has
+# finished the view follows the first finisher's own camera.
 func _view_data() -> Dictionary:
- var view: Dictionary={"local_count":0,"humans":[],"flying":false,"watch_only":false,"points":[],"targets":[],"race_finished":false,"post_race_rider":null}
+ var view: Dictionary={"local_count":0,"humans":[],"points":[],"targets":[],"race_finished":false,"post_race_rider":null}
  if not is_instance_valid(party) or not party.main or party.state.is_empty(): return view
  var locals: Array=party.main.local_riders()
  view.local_count=locals.size()
  var entries: Array=[]
- var phases: Dictionary={}
- var bags: Dictionary={}
- var baseball: bool=party.state.get("kind","")=="baseball"
- var racing: bool=party.state.get("kind","")=="greenville_race"
- var module: RefCounted=party._game_module() if baseball else null
- var active_batter:=false
+ var module: RefCounted=party._game_module()
+ var finishers: bool=module!=null and module.has_method("rider_ghost")
  for rider in locals:
   if not is_instance_valid(rider) or rider.get_meta("party_bot",false): continue
   var id: String=party._id(rider)
   if not party.state.roster.has(id): continue
   var row: Dictionary=party.state.roster[id]
-  var team: int=party.team_of(id) if baseball else -1
-  var target_phase: String=""
-  if baseball:
-   if not phases.has(team): phases[team]=module.phase_info(id)
-   var info: Dictionary=phases[team]
-   target_phase=str(info.get("target_phase",""))
-   if target_phase in ["flight","landed"] or info.get("phase","") in ["flight","result"]: view.flying=true
-   if target_phase in ["rally","launch"]: active_batter=true
   view.humans.append(rider)
-  entries.append({"id":id,"team":team,"position":rider.global_position,"eliminated":bool(row.get("eliminated",false)),"target_phase":target_phase,"finished":float(row.get("finish",-1))>=0,"finish":float(row.get("finish",-1)),"rider":rider})
- var racing_live: bool=racing and entries.any(func(entry):return not entry.finished and not entry.eliminated)
- if racing and not entries.is_empty() and not racing_live and entries.any(func(entry):return entry.finished):
+  entries.append({"position":rider.global_position,"eliminated":bool(row.get("eliminated",false)),"finished":finishers and module.rider_ghost(id,row),"finish":float(row.get("finish",-1)),"rider":rider})
+ var live: bool=finishers and entries.any(func(entry):return not entry.finished and not entry.eliminated)
+ if finishers and not entries.is_empty() and not live and entries.any(func(entry):return entry.finished):
   view.race_finished=true
   var first: Dictionary=entries[0]
   for entry: Dictionary in entries:
    if entry.finished and (not first.finished or entry.finish<first.finish):first=entry
   view.post_race_rider=first.rider
- view.watch_only=view.flying and not active_batter
- var seen_targets: Dictionary={}
  for entry: Dictionary in entries:
-  if entry.eliminated or not entry.position.is_finite() or (racing_live and entry.finished): continue
+  if entry.eliminated or not entry.position.is_finite() or (live and entry.finished): continue
   var at: Vector3=entry.position
-  if view.flying:
-   if not bags.has(entry.team): bags[entry.team]=module.camera_target(entry.id)
-   at=bags[entry.team]
-  if at.is_finite():
-   view.points.append(at);view.points.append(at+Vector3.UP*2.5)
-   if view.flying and entry.target_phase in ["rally","launch"]:
-    view.points.append(entry.position);view.points.append(entry.position+Vector3.UP*2.5)
-  var targets: Array=[at+Vector3.UP*.4] if view.flying else [entry.position+Vector3.UP*1.4]
-  # In a mixed phase even the watching team's riders still need a clear view
-  # while any local batter remains active, matching the original global policy.
-  if view.flying and not view.watch_only: targets.append(entry.position+Vector3.UP*1.4)
-  for target: Vector3 in targets:
-   if not seen_targets.has(target):
-    seen_targets[target]=true
-    view.targets.append(target)
+  view.points.append(at);view.points.append(at+Vector3.UP*2.5)
+  view.targets.append(at+Vector3.UP*1.4)
  return view
 
 # Fit rider silhouettes, never the whole lawn, course, flags or CPU positions.
-# Eliminated riders below the rooftop are spectators rather than fit targets.
-func launch_flight() -> bool:
- return _view_data().flying
-func launch_watch_only() -> bool:
- return _view_data().watch_only
 func frame_points() -> Array:
  return _view_data().points
 
@@ -187,10 +155,15 @@ func _frame(_dt: float,view: Dictionary):
  if points.is_empty(): return
  var size: Vector2 = party.main.get_viewport().get_visible_rect().size
  var aspect: float = size.x / maxf(1.0, size.y)
+ var module: RefCounted=party._game_module()
+ if module and module.has_method("arena_transform"): # the game frames its own Shared view (Duck Derby looks downstream along the river)
+  var own: Transform3D=module.arena_transform(points,aspect)
+  if own.origin.is_finite(): camera.global_transform=own if _dt<=0 else Transform3D(camera.global_transform.basis.slerp(own.basis,1.0-exp(-3.0*_dt)).orthonormalized(),camera.global_transform.origin.lerp(own.origin,1.0-exp(-3.5*_dt)))
+  return
  # Increase elevation if scenery blocks a participant, never spin the heading or
  # shorten the arm (which would crop other riders). A near-vertical final view
  # clears surrounding buildings and trees while preserving the same controls.
- var base_pitch := 65.0 if party.state.kind == "bumper" else 45.0
+ var base_pitch: float = KINDS.of(str(party.state.kind)).camera_pitch
  var base_fit := fit_transform(points, aspect, deg_to_rad(base_pitch))
  var desired := base_fit
  var center := Vector3.ZERO
@@ -202,9 +175,6 @@ func _frame(_dt: float,view: Dictionary):
  var exclude: Array[RID] = []
  for rider in riders.values():
   if rider is CollisionObject3D: exclude.append(rider.get_rid())
- if view.flying:
-  for body in party.toybox()._bodies.values():
-   if is_instance_valid(body): exclude.append(body.get_rid())
  var targets: Array=view.targets
  var space:=get_world_3d().direct_space_state
  var blocked := false

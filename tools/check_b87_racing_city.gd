@@ -33,11 +33,20 @@ func run():
  var shape:=CapsuleShape3D.new();shape.radius=.38;shape.height=1.8
  for i in track.center.size():
   var at: Vector3=track.center[i];var direction: Vector3=track.center[(i+1)%track.center.size()]-track.center[posmod(i-1,track.center.size())];direction.y=0;direction=direction.normalized();var side:=direction.cross(Vector3.UP)
-  for offset: float in [-5.1,0.0,5.1]:
+  for wanted: float in [-5.1,0.0,5.1]:
+   # b93: probe the drivable street (pinches narrow it; rooftop runs are solid set pieces).
+   var offset:=signf(wanted)*minf(absf(wanted),track.half[i]-.9)
+   var station: float=float(track.data.cumulative[i]);var near_roof:=false
+   for ds: float in [-3.0,0.0,3.0]:near_roof=near_roof or track.roof_height(station+ds,-offset)>0.0 or track.roof_height(station+ds,-offset*.5)>0.0
+   # Optional rollers are deliberate raised lanes (check_b88_racing_skills owns them).
+   if near_roof or track.lane_lift(station,-offset)>0.0 or track.lane_lift(station,-offset*.6)>0.0:continue
    var p:=at+side*offset;p.y=track.surface_y(Vector2(p.x,p.z));samples+=1
    var ray:=PhysicsRayQueryParameters3D.create(p+Vector3.UP*.5,p-Vector3.UP*.5,16384);ray.hit_back_faces=true;var hit:=space.intersect_ray(ray)
    var query:=PhysicsShapeQueryParameters3D.new();query.shape=shape;query.collision_mask=16384;query.transform=Transform3D(Basis.IDENTITY,p+Vector3.UP*.94)
    var contacts:=space.intersect_shape(query,8)
+   if hit.is_empty():
+    # A zero-width ray can slip through a shared triangle seam; nudge it 3 cm.
+    var nudged:=PhysicsRayQueryParameters3D.create(p+Vector3(.03,.5,.03),p+Vector3(.03,-.5,.03),16384);nudged.hit_back_faces=true;hit=space.intersect_ray(nudged)
    if hit.is_empty() or not contacts.is_empty():bad.append({"i":i,"offset":offset,"at":p,"hit":not hit.is_empty(),"contacts":contacts.map(func(h):return str(h.collider.get_path()))})
  var starts: Array=[];var gates:=ceili(float(data.length)/22.0)
  var forward: Vector3=_station(track,float(data.length)/gates)-_station(track,-float(data.length)/gates);forward.y=0;forward=forward.normalized();var side:=forward.cross(Vector3.UP)
@@ -51,6 +60,7 @@ func run():
   if not okay:bad.append({"seat":seat+1,"at":at,"start":true})
  while lease.busy():lease.flush(2500);await process_frame
  print("RACE87_CITY_SURVEY course=",course," stations=",track.center.size()," samples=",samples," bad=",bad.size()," starts=",starts)
+ for entry: Dictionary in bad.slice(0,8):print("RACE87_CITY_BAD ",entry)
  var lease_stats: Dictionary=lease.stats.duplicate();lease.restore()
  var result: Dictionary={"complete":true,"course":course,"length":data.length,"stations":track.center.size(),"samples":samples,"starts":starts,"bad":bad,"lease":lease_stats,"world":world.stats}
  FileAccess.open(output,FileAccess.WRITE).store_string(JSON.stringify(result,"\t"))

@@ -112,7 +112,7 @@ func sync(roster: Dictionary, riders: Dictionary, local_riders: Array):
   if label.outline_size!=outline:label.outline_size=outline
   var reach:=80.0 if racing else 180.0
   if label.visibility_range_end!=reach:label.visibility_range_end=reach
-  label.modulate=[Color("70baf0"),Color("e8c547")][party.team_of(str(id))] if party.state.get("kind","") in ["trail_sprint","soccer","baseball","platform_climb","shootout","market_relay"] else names[id].color
+  label.modulate=[Color("70baf0"),Color("e8c547")][party.team_of(str(id))] if party.state.get("kind","") in ["soccer","baseball","platform_climb","shootout"] else names[id].color
   if racing: label.modulate=COLORS[posmod(race_order.find(id),COLORS.size())]
   label.global_position=rider.get_global_transform_interpolated().origin+Vector3.UP*(2.25 if bonus_text!="" else 2.1)
   var own_layer: int=FP.head_layer(rider) if rider in local_riders and rider.get("coop_index")!=null else 0

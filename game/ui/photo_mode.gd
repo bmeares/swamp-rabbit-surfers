@@ -1,4 +1,4 @@
-# Photo mode (P / R1; docs/CHECKPOINT-explore.md). The world eases to a stop: Engine.time_scale glides 1 -> 0 over
+# Photo mode (P / RB; docs/CHECKPOINT-explore.md). The world eases to a stop: Engine.time_scale glides 1 -> 0 over
 # 0.7 s of real time (NPCs, crowds, wildlife, water particles and the day clock hold; the clock is also frozen) and
 # every other CanvasLayer hides. A free camera orbits the rider: A/D (left stick) orbit, W/S tilt, Shift + W/S dolly
 # 3-14 m, Z/X or LB/RB (mouse wheel) zoom gameplay-wide through 70 mm (full-frame vertical FOV), V / D-pad right cycles the grade
@@ -140,6 +140,9 @@ func can_enter() -> bool:
 	if m.map and m.map.visible:
 		return false
 	var c: Node = m.content
+	var welcome = c.get("greenville_welcome") if c else null  # b93: the group photo's viewfinder uses the Camera button as its shutter
+	if welcome != null and is_instance_valid(welcome) and welcome.owns_camera():
+		return false
 	return not (c and (c.talk.visible or c.menu.visible))
 
 func enter() -> bool:
@@ -614,8 +617,10 @@ func _refresh_chrome():
 	wide.position = Vector2(hp.position.x, hp.position.y + hp.size.y + 8.0) if hp.visible else Vector2(bx.position.x, bx.position.y + bx.get_combined_minimum_size().y + 10.0)
 	wide.size.x = minf(wide.get_combined_minimum_size().x, get_viewport().get_visible_rect().size.x - wide.position.x - 16.0)
 	var pad := preload("res://ui/input_prompts.gd").pad()
+	var hide_b := chrome.get_node_or_null("HidePlayer") as Button  # b93: follows the device like the key strip (read "(O)" on a pad)
+	if hide_b and not OS.has_feature("mobile"): hide_b.text = "Hide player (A)" if pad else "Hide player (O)"
 	var keys_t: String = ("Drag to frame · Pinch or − / + to zoom · Save a postcard" if OS.has_feature("mobile") or "--touch" in OS.get_cmdline_user_args() else
-		"LEFT STICK ORBIT · TILT     L2 + STICK DOLLY     LB/RB ZOOM     D-PAD GRADE · FRAME     Y GRID     R2 SAVE     A HIDE PLAYER     B DONE" if pad
+		"LEFT STICK ORBIT · TILT     LT + STICK DOLLY     LB/RB ZOOM     D-PAD GRADE · FRAME     Y GRID     RT SAVE     A HIDE PLAYER     B DONE" if pad
 		else "A D ORBIT     W S TILT     SHIFT DOLLY     Z X ZOOM     V GRADE     N FRAME     H GRID     ENTER POSTCARD     P LEAVE")
 	# b33 QA: keep each binding on one line when the strip wraps at 16:10 ("Y" ended one line, "GRID" began the next):
 	# no-break spaces inside a binding, ordinary spaces only between bindings (the 5-space gaps).

@@ -46,6 +46,9 @@ func run(smoke) -> void:
 		s.finish_quest(id)
 		s.clear_ui()
 	s.check(seq == s.CHAIN, "next_mission walks the chain in order: %s" % [seq])
+	# b93 Room to Grow: Tina's three steps are the played beats, each keeping its sourced lore card.
+	var tina_steps: Array = Q.q_tima_daycare.steps
+	s.check(tina_steps.map(func(sp): return str(sp.get("task", ""))) == ["yard", "kit_run", "opening"] and tina_steps.all(func(sp): return sp.type == "room_to_grow" and sp.has("lore")) and Q.q_tima_daycare.vehicle_reward == "cargo_bike" and is_instance_valid(c.get("room_to_grow")), "Room to Grow plays yard raising, kit run and opening day, lore kept")
 	s.check(ears.granted == s.CHAIN, "each chapter granted its ear: %s" % [ears.granted])
 	s.check(c.story_complete() and not c.next_gig().is_empty(), "story complete; gigs open")
 	# b40 FINALE: the finale opens Fall for Greenville (a story hold on the real event, Main St closed, a closing shot on it)
@@ -56,7 +59,7 @@ func run(smoke) -> void:
 	host.save.quests = {"q_knox_district": {"step": 0, "n": 0.0}}
 	s.check(c.gathering_crew("mary_mcgowan") and c.gathering_crew("tima_belge") and not c.gathering_crew("knox_white"), "gathering disables crew conversations but keeps Knox available")
 	host.save.quests.q_knox_district.step = 1
-	s.check(not c.gathering_crew("mary_mcgowan") and cs.scenes["district:groundbreaking"].actors.size() == 6, "crew dialogue returns for the group groundbreaking")
+	s.check(not c.gathering_crew("mary_mcgowan") and cs.scenes["district:groundbreaking"].actors.size() == 8, "crew dialogue returns for the group groundbreaking (b93: the whole convoy, Ty and Calin too)")
 	host.save.quests = {}
 	var fin: Dictionary = cs.scenes.get("finale", {})
 	if ev and ev.has_method("hold_story_festival"):

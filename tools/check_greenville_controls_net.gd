@@ -34,7 +34,7 @@ func run():
  party.state.roster={"1":{"eliminated":false,"team":0},str(guest):{"eliminated":false,"team":1}}
  world.add_child(party)
  var box: Node=party.toybox()
- for kind in ["trail_sprint","soccer","baseball","market_relay","manhunt"]:
+ for kind in ["soccer","baseball","manhunt"]: # b93: the reachable calm events; the Market Relay basket branches below are never entered (kind gone)
   if role=="host":
    box.reset(); party.state.kind=kind; party.state.round+=1
    box.spawn_prop("sports_ball","ball",Vector3(0,1,-1),{"grabbable":true})

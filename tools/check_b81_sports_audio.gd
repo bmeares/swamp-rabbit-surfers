@@ -22,7 +22,7 @@ func check(value: bool,label: String):
 func snapshot(kind: String,round_id:=10) -> Dictionary:
  var rows: Dictionary={}
  for id in ["1","local2","local3","local4","local5","local6"]: rows[id]={"kick_seq":0,"swing_seq":0,"ring":0,"points":0,"trail_off_time":0.0,"trail_off_returns":0}
- return {"round":round_id,"kind":kind,"phase":"playing","elapsed":5.0,"remaining":90.0,"countdown":0.0,"circuit_paused":false,"roster":rows,"team_game":{"kick_seq":0,"goal_seq":0,"goal_team":-1,"bounce_seq":0,"bounce_strength":.25,"bounce_at":[0.0,1.0,0.0],"kick_at_world":[0.0,1.0,0.0]},"longball":{"hit_seq":0,"launch_seq":0,"land_seq":0,"event_at":[2.0,1.0,0.0],"event_strength":.7}}
+ return {"round":round_id,"kind":kind,"phase":"playing","elapsed":5.0,"remaining":90.0,"countdown":0.0,"circuit_paused":false,"roster":rows,"team_game":{"kick_seq":0,"goal_seq":0,"goal_team":-1,"bounce_seq":0,"bounce_strength":.25,"bounce_at":[0.0,1.0,0.0],"kick_at_world":[0.0,1.0,0.0]},"longball":{"hit_seq":0,"launch_seq":0,"land_seq":0,"fort_seq":0,"event_at":[2.0,1.0,0.0],"event_strength":.7,"fort_at":[2.0,1.0,0.0],"fort_strength":.8}}
 func baseline(value: Dictionary):
  sound.previous={}; sound.observe(value,value.roster.keys())
 func process(value: Dictionary) -> Array:
@@ -65,8 +65,9 @@ func run():
  cues_case("soccer","team_game","goal_seq","party_soccer_goal",12)
  cues_case("soccer","team_game","bounce_seq","party_soccer_bounce_soft",13)
  cues_case("baseball","longball","hit_seq","party_bat_hit",14)
- cues_case("baseball","longball","launch_seq","party_bag_launch",15)
- cues_case("baseball","longball","land_seq","party_bag_land",16)
+ # 2.59.0: Fort Fight replaced the bag launch/land counters; a bat hit sounds party_bat_hit (no separate launch cue)
+ # and a block struck by a ball (longball.fort_seq) sounds party_bag_land.
+ cues_case("baseball","longball","fort_seq","party_bag_land",16)
  var value:=snapshot("soccer",17);value.team_game.bounce_strength=.9;baseline(value);value.team_game.bounce_seq=1
  check(process(value)==["party_soccer_bounce_hard"],"hard real bounces select their distinct impact cue")
  value=snapshot("soccer",18);baseline(value)
@@ -78,21 +79,13 @@ func run():
  value=snapshot("baseball",20);baseline(value)
  for row in value.roster.values():row.swing_seq+=1
  check(process(value)==["party_swing"],"six batters share one bounded swing cue")
- value=snapshot("trail_sprint",21);baseline(value)
- for row in value.roster.values():row.trail_off_time=1.99
- check(process(value).is_empty(),"brief trail excursions do not nag with warning sounds")
- for row in value.roster.values():row.trail_off_time=2.01
- check(process(value)==["party_trail_warning"],"grace expiry produces one warning across six local riders")
- check(process(value).is_empty(),"held off-trail warning never repeats each frame")
- for row in value.roster.values():row.trail_off_returns+=1;row.trail_off_time=0
- check(process(value)==["party_trail_penalty"],"an actual return penalty has distinct shared feedback")
- check(process(value).is_empty(),"a held penalty snapshot stays silent")
- value=snapshot("baseball",22);baseline(value);value.phase="results";value.longball.land_seq=1
+ # b93: the Trail Sprint off-trail warning / penalty cue cases left with that unreachable kind (party/audio.gd no longer observes them).
+ value=snapshot("baseball",22);baseline(value);value.phase="results";value.longball.fort_seq=1
  cues=process(value)
  check("party_bag_land" in cues and "party_finish" in cues and cues.size()==2,"a final landing and whistle both retain their feedback")
- value.longball.land_seq=2
+ value.longball.fort_seq=2
  check(process(value).is_empty(),"results cannot generate new physical action sounds")
- value=snapshot("baseball",23);baseline(value);value.phase="results";value.longball.land_seq=1;value.cup_complete=true
+ value=snapshot("baseball",23);baseline(value);value.phase="results";value.longball.fort_seq=1;value.cup_complete=true
  cues=process(value)
  check("party_bag_land" in cues and cues.any(func(cue):return str(cue).begins_with("party_cup_")) and cues.size()<=2,"Cup finale preserves climactic landing and Cup fanfare within the two-cue cap")
  value=snapshot("soccer",24);baseline(value);value.circuit_paused=true;value.team_game.kick_seq=1

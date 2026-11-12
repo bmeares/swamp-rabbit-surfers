@@ -5,6 +5,7 @@ const RANGE:=46.0
 const INDIVIDUAL_DOT:=0.9781476 # Twelve degrees, including camera pitch.
 const SHARED_DOT:=0.9510565 # Eighteen degrees either side of visible facing.
 const SHARED_VERTICAL:=0.8660254 # Shared cameras cannot pitch; cap elevation at sixty degrees.
+const HEAD:=1.5 # exposed-head aim point above the feet, for layered arenas
 
 static func intercept(delta: Vector3,velocity: Vector3,speed: float) -> float:
  # Constant-velocity interception uses the dart's actual speed. A fixed short
@@ -33,6 +34,10 @@ static func query(game: RefCounted,id: String,rider: Node3D,origin: Vector3,raw:
  if not party.state.get("roster",{}).has(id) or party.state.roster[id].get("eliminated",false):return result
  var candidates: Array=[];var riders: Dictionary=party._riders();var elapsed:=float(party.state.get("elapsed",0))
  var speed: float=game.projectile_speed()
+ # Layered arenas (Foam Tag decks) report their own ray mask; their riders can
+ # also be indicated by an exposed head above a parapet or low wall.
+ var mask: int=game.aim_mask() if game.has_method("aim_mask") else 1
+ var heights: Array=[1.0,HEAD] if game.has_method("aim_mask") else [1.0]
  var excluded: Array[RID]=[]
  for other: String in riders:
   var actor: Node3D=riders[other]
@@ -56,11 +61,14 @@ static func query(game: RefCounted,id: String,rider: Node3D,origin: Vector3,raw:
   var alignment:=Vector3(forward.x,0,forward.z).normalized().dot(Vector3(delta.x,0,delta.z).normalized()) if shared else forward.dot(delta.normalized())
   entry.score=alignment-current.length()*.00005;entry.aim=delta.normalized();eligible.append(entry)
  eligible.sort_custom(func(a,b):return float(a.score)>float(b.score))
+ var space: PhysicsDirectSpaceState3D=party.get_world_3d().direct_space_state
  for entry: Dictionary in eligible:
-  var ray:=PhysicsRayQueryParameters3D.create(origin,entry.lead,1,excluded)
-  if not party.get_world_3d().direct_space_state.intersect_ray(ray).is_empty():continue
-  if camera:
-   ray=PhysicsRayQueryParameters3D.create(camera.global_position,entry.at,1,excluded)
-   if not party.get_world_3d().direct_space_state.intersect_ray(ray).is_empty():continue
-  result.target=entry.target;result.at=entry.at;result.aim=entry.aim;break
+  var lift:=-1.0
+  for height: float in (heights if str(entry.target).begins_with("rider:") else [1.0]):
+   var raise:=Vector3.UP*(height-1.0)
+   if not space.intersect_ray(PhysicsRayQueryParameters3D.create(origin,entry.lead+raise,mask,excluded)).is_empty():continue
+   if camera and not space.intersect_ray(PhysicsRayQueryParameters3D.create(camera.global_position,entry.at+raise,mask,excluded)).is_empty():continue
+   lift=height-1.0;break
+  if lift<0:continue
+  result.target=entry.target;result.at=entry.at+Vector3.UP*lift;result.aim=(entry.lead+Vector3.UP*lift-origin).normalized();break
  return result

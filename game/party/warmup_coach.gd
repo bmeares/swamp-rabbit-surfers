@@ -10,14 +10,6 @@ var _round:=-1
 var _progress_text:=""
 const TASKS=preload("res://party/warmup_tasks.gd")
 var _key: Array=[]
-const TIPS:={
- "soccer":"Tap Fire to pass · Hold and release to shoot · Dive to defend",
- "platform_climb":"Gold: one claim each; contest it for 4s · Bump rivals away · Jump on landing for extra height",
- "shootout":"Aim with the crosshair · Tag the other team · Use cover · Most team tags wins",
- "greenville_race":"Follow the road · Draft behind a rider · Hop and land facing forward",
- "baseball":"Bat your team's baseball · Break cover +1 · Tag rivals +3 · Dodge incoming shots",
- "manhunt":"Learn the alleys · Use cover and change direction"
-}
 func _ready():
  name="WarmupCoach";mouse_filter=Control.MOUSE_FILTER_IGNORE
  card=PanelContainer.new();add_child(card)
@@ -35,8 +27,8 @@ func _ready():
 func showing() -> bool:
  return is_instance_valid(party) and party.active() and party.state.get("config",{}).get("warmup",false) and not get_tree().paused and not party.preparing_round()
 func tip_text() -> String:
- if party.state.get("kind","")=="manhunt" and party.state.get("playground",{}).get("pursuit_mode",false):return "+2 for a different refuge · +3 for a hunter tag · Everyone hunts"
- return str(TASKS.GUIDES.get(str(party.state.get("kind","")),"Try your controls. Start when everyone is ready.")).format({"fire":preload("res://ui/input_prompts.gd").key("party_fire"),"jump":preload("res://ui/input_prompts.gd").key("jump"),"look":preload("res://ui/input_prompts.gd").key("look")})
+ if party.state.get("kind","")=="manhunt" and not party.state.get("playground",{}).get("pursuit_mode",false):return "Hiders: keep moving, every hider is pinged. Searchers: follow the pings and tag."
+ return str(TASKS.GUIDES.get(str(party.state.get("kind","")),"Try your controls. Start when everyone is ready.")).format({"fire":preload("res://ui/input_prompts.gd").key("party_fire"),"jump":preload("res://ui/input_prompts.gd").key("jump"),"look":preload("res://ui/input_prompts.gd").key("look"),"dive":preload("res://ui/input_prompts.gd").key("cycle_mode")})
 
 func _update_progress():
  var round_id:=int(party.state.get("round",-1))

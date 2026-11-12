@@ -1,4 +1,5 @@
 extends "res://../tools/check_b88_physical_bat_net.gd"
+# SRS-CHECK: peer - run by tools/check_b89_network_conditions.py --suite=batting
 # The same physical-shaft assertions and 30 Hz owner scoring, now driven
 # through the external seeded UDP delay/loss proxy. Preserve old evidence.
 var sent_aims: Dictionary={}

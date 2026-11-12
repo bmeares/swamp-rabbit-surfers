@@ -1,4 +1,6 @@
 extends "res://../tools/check_b81_party_ui.gd"
+# b93: Unity extent follows the 2.57.0 compact yard (44.6 m radius); score balloons and foam darts left Bounce Bump
+# (gold pad + bumps, check_b88_bounce_bump); a Shared view no longer falls back to split for far riders (2.58.0).
 # Real two-venue playground, physical pads, scoring, routing and camera contracts.
 func check(value: bool,label: String,detail: Variant=""):
  checks+=1;print("BOUNCE87 ","PASS " if value else "FAIL ",label," "+str(detail) if not value else "")
@@ -44,8 +46,8 @@ func run():
   check(party.prepare_round("platform_climb",course,{"format":"practice","arena_camera":"shared","participants":crew}),course+" actual round prepares")
   var game: RefCounted=party._game_module();var expected:=13 if course=="unity" else 7
   check(game.pads.size()==expected,course+" has correct authored trampoline count")
-  check(is_equal_approx(game.orbit()*2,114.0 if course=="unity" else 55.6),course+" has coherent full play extent")
-  check(game.targets.size()==(5 if course=="unity" else 2),course+" keeps deliberate score balloons")
+  check(is_equal_approx(game.orbit()*2,89.2 if course=="unity" else 55.6),course+" has coherent full play extent")
+  check(game.targets.is_empty(),course+" has no removed score balloons")
   check(party.state.get("toybox",{}).get("props",{}).is_empty() and party.toybox().get_children().filter(func(n):return n is RigidBody3D).is_empty(),course+" spawns no loose balls, crates or bouncing props")
   var finite:=true;var reachable:=true
   for i in game.pads.size():
@@ -86,16 +88,6 @@ func run():
    collisions=collisions and not hit.is_empty() and absf(hit.position.y-pad.at.y)<.05
   check(bounces,course+" every island repeatedly launches real riders and refreshes three air hops")
   check(collisions,course+" every landing has real membrane collision at authored height")
-  var target: Vector3=game._target_at(2 if course=="unity" else 0)
-  var before: int=row.points
-  party.projectiles=[{"owner":"1","at":target-Vector3.RIGHT*3,"vel":Vector3.RIGHT*27,"life":2.0,"weapon":"foam","airborne":true}]
-  game._targets_tick(.2)
-  check(row.points==before+2 and party.projectiles.is_empty(),course+" a real swept dart tags a score balloon for two airborne points")
-  if course=="unity":
-   var radii: Array=[]
-   for i in game.targets.size():
-    var at: Vector3=game._target_at(i);radii.append(Vector2(at.x-game.center().x,at.z-game.center().y).length())
-   check(radii.any(func(r):return r>40) and radii.any(func(r):return r>24 and r<32),"Unity balloons encourage inner and outer island encounters")
   party.state.circuit_paused=true;rider.position=game.pads[0].at+Vector3.UP*.2;rider.velocity=Vector3.DOWN
   var paused_state: Dictionary=party.state.duplicate(true);game.tick(.2,party._riders());game.action("1","use")
   check(party.state==paused_state and rider.velocity.y<0,course+" pause freezes pad launches, scores and shots")
@@ -120,8 +112,10 @@ func run():
   if course=="unity":
    main.players.get_node("1").position=game.pads[7].at+Vector3.UP*10
    main.players.get_node("local2").position=game.pads[10].at+Vector3.UP*10
-   camera._retry_at=0;camera.sync();camera.frame()
-   check(not camera.enabled() and camera.fallback_reason!="","far-separated humans get close follow/split views rather than tiny silhouettes")
+   camera.sync();camera.frame()
+   var both: bool=camera.enabled() and camera.fallback_reason==""
+   for actor: Node3D in [main.players.get_node("1"),main.players.get_node("local2")]:both=both and camera.camera.is_position_in_frustum(actor.global_position)
+   check(both,"far-separated humans stay in the chosen Shared view, zoomed out to contain both")
   check(party.state.get("toybox",{}).get("props",{}).is_empty(),course+" gameplay never introduces removed loose props")
   party.stop_round();await frames(3)
  await physical_cpu_round()

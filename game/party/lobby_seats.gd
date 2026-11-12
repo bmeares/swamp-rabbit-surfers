@@ -183,7 +183,7 @@ func refresh_card(index: int):
  if label==null:
   label=Label.new();label.name="SeatControls";label.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
   label.mouse_filter=Control.MOUSE_FILTER_IGNORE
-  label.add_theme_font_size_override("font_size",roundi(13*cards.dp));summary.add_child(label)
+  label.add_theme_font_size_override("font_size",roundi(13*cards.dp));label.add_theme_constant_override("line_spacing",roundi(-4*cards.dp));summary.add_child(label)
  var card: Dictionary=cards.cards[index]
  if drafts.has(index) and str(card.get("id",""))!=str(drafts[index].get("id","")):
   drafts.erase(index);fields.erase(index);name_carets.erase(index)
@@ -206,20 +206,32 @@ func refresh_card(index: int):
    "hair":
     for entry in cards.PLAYER.wardrobe().hair:
      if entry.id==look.get("hair",""):value=entry.display
-  label.text="‹ %s: %s ›\n↑↓ field · A ready · X name" % [{"costume":"Costume","head":"Hat","vehicle":"Wheels","build":"Body type","skin_tone":"Skin tone","hair":"Hair","hair_colour":"Hair color"}[key],value]
+  label.text="‹ %s: %s ›" % [{"costume":"Costume","head":"Hat","vehicle":"Wheels","build":"Body type","skin_tone":"Skin tone","hair":"Hair","hair_colour":"Hair color"}[key],value]
   label.add_theme_color_override("font_color",Color("f4ce89"))
  else:
-  label.text="Y · Customize your rider" if index==seat_for_device(cards.party.main.coop.host_device()) else "A / Y · Customize your rider"
-  if ready_seats.get(str(card.get("id","")),false):label.text="READY · Y to change"
+  var host: bool=index==seat_for_device(cards.party.main.coop.host_device())
+  var what:="rider and wheels" if cards.panel.get_meta("racing_format",false) else "your rider"
+  label.text=("Y" if host else "A / Y")+" · Customize "+what
+  if ready_seats.get(str(card.get("id","")),false):label.text="Y · Change "+what
   label.add_theme_color_override("font_color",Color("b6cabd"))
- if cards.panel.get_meta("racing_format",false):
-  summary.get_node("WheelsStats").visible=not name_carets.has(index) and card.get("type","")!="open"
-  summary.get_node("VehicleStats").visible=not name_carets.has(index) and card.get("type","")!="open"
  if editing and name_carets.has(index):
   var value:=str(card.get("name",""))
   var caret:=clampi(int(name_carets[index]),0,maxi(0,value.length()-1))
-  label.text="Name: %s[%s]%s\n↑↓ letter · ←→ cursor\nLB delete · RB add · A done" % [value.substr(0,caret),value.substr(caret,1),value.substr(caret+1)]
- button.custom_minimum_size.y=(176 if editing else 124)*cards.dp
- if cards.panel.get_meta("racing_format",false):button.custom_minimum_size.y=maxf(button.custom_minimum_size.y,226*cards.dp)
+  label.text="Name: %s[%s]%s" % [value.substr(0,caret),value.substr(caret,1),value.substr(caret+1)]
+ _edit_help(index,label,editing)
+ if cards.panel.get_meta("racing_format",false):button.custom_minimum_size.y=cards.card_height*cards.dp
+ else:button.custom_minimum_size.y=(176 if editing else 124)*cards.dp
+ cards._render_badge(index)
+ button.add_theme_stylebox_override("normal",cards._card_style(index,str(card.get("type","open"))))
+
+# Racing cards keep a fixed height: while editing, the perk line becomes the
+# private help so the value line never pushes content off the card.
+func _edit_help(index: int,label: Label,editing: bool):
+ var help:="↑↓ letter · ←→ move · LB − · RB + · A done" if name_carets.has(index) else "↑↓ field · A ready · X name · B undo"
+ var racing: bool=cards.panel.get_meta("racing_format",false)
+ if editing and not racing:label.text+="\n"+help
+ if not racing or not editing:return
+ var perk: Label=cards.buttons[index].get_node("Content/Summary/Garage/StatsColumn/WheelsStats")
+ perk.text=help;perk.add_theme_color_override("font_color",Color("f4ce89"))
 
 func pending() -> bool:return not drafts.is_empty()

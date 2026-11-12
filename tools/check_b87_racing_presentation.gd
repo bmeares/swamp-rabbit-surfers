@@ -42,7 +42,8 @@ func run():
  var model: Dictionary=dashboard.recap_model()
  check(model.series and not model.complete and columns(model)==["TIME","EARNED","TOTAL"],"mid-Cup recap distinguishes time, earned points and cumulative total")
  check(entry(model,"1").values==["38.2s","+12","12"] and entry(model,"local2").values==["40.1s","+9","9"],"mid-Cup cells reflect actual authoritative event awards")
- check(entry(model,"local3").values==["DNF · 25%","+7","7"],"unfinished racer has explicit two-lap DNF percentage and earned points")
+ var laps: int=int(party.state.racing.laps)
+ check(entry(model,"local3").values==["DNF · %d%%"%roundi(50.0/laps),"+7","7"],"unfinished racer's DNF percentage uses the published lap count (%d) and earned points"%laps)
  next_race();finish([35.0,42.0,39.0]);model=dashboard.recap_model()
  check(model.ranking==["1","local3","local2"] and entry(model,"1").values==["35.0s","+12","24"] and entry(model,"local3").values==["39.0s","+9","16"],"race-two order and earned/+total come from current ledger")
  next_race();finish([43.0,37.0,40.0]);model=dashboard.recap_model()
@@ -58,21 +59,27 @@ func run():
  check(party.start_round("greenville_race","unity",{"format":"practice","participants":crew}),"actual practice race starts")
  freeze();dashboard.set_process(false);party.state.roster.local3.race.progress=party._game_module().length
  finish([36.0,39.0,-1.0]);model=dashboard.recap_model()
- check(not model.series and not model.complete and columns(model)==["TIME"] and entry(model,"1").values==["36.0s"] and entry(model,"local3").values==["DNF · 50%"],"practice has times and DNF labels without Cup columns")
+ check(not model.series and not model.complete and columns(model)==["TIME"] and entry(model,"1").values==["36.0s"] and entry(model,"local3").values==["DNF · %d%%"%roundi(100.0/int(party.state.racing.laps))],"practice has times and DNF labels without Cup columns")
  party.state.phase="playing";party.state.cup_complete=false
  var row: Dictionary=party.state.roster["1"];row.finish=-1;row.race.lap_times=[]
  dashboard._previous.clear();dashboard._ages.clear();dashboard._process(0)
  row.race.place=3;row.ring=100000
  check(dashboard._place("1")==3,"live placement follows authoritative race.place rather than row iteration or ring")
- row.race.lap_times=[50.0];dashboard._process(0)
- check(dashboard._ages["1"].lap==0,"first completed lap starts one final-lap celebration")
+ # Final lap begins after laps-1 completed laps (state.racing.laps per course).
+ var final_laps: int=int(party.state.racing.laps)-1
+ row.race.lap_times=[]
+ for i in final_laps-1:row.race.lap_times.append(50.0+i)
+ dashboard._process(0)
+ check(final_laps<=1 or dashboard._ages["1"].lap>1,"an earlier lap is not a final-lap celebration")
+ row.race.lap_times.append(50.0);dashboard._process(0)
+ check(dashboard._ages["1"].lap==0,"completing lap %d of %d starts one final-lap celebration"%[final_laps,final_laps+1])
  dashboard._process(.75)
  var game: RefCounted=party._game_module()
- game._sync_progress(row,game.length-.1);dashboard._process(.1)
- game._sync_progress(row,game.length+.1);dashboard._process(.1)
+ game._sync_progress(row,game.length*final_laps-.1);dashboard._process(.1)
+ game._sync_progress(row,game.length*final_laps+.1);dashboard._process(.1)
  check(dashboard._ages["1"].lap>.9,"reversing and recrossing start cannot replay final-lap celebration")
  row.race.lap_times.append(51.0);dashboard._process(.1)
- check(dashboard._ages["1"].lap>1,"second lap does not restart the first-lap celebration")
+ check(dashboard._ages["1"].lap>1,"finishing the last lap does not restart the final-lap celebration")
  var max_hops: Array=[3,1,2];var used_hops: Array=[2,0,2]
  var budgets: Array=[{"maximum":3,"remaining":1},{"maximum":1,"remaining":1},{"maximum":2,"remaining":0}]
  for i in 3:main.players.get_node(IDS87[i]).air_hops_max=max_hops[i];main.players.get_node(IDS87[i]).air_hops_used=used_hops[i]

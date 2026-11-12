@@ -6,6 +6,15 @@ const HALF:=Vector2(172.5,157.5)
 const SPAWNS:=[Vector2(145,-451),Vector2(86.22,-340.27),Vector2(214,-304),Vector2(60,-495),Vector2(-20,-382),Vector2(233,-431)]
 const HIDES:=[Vector2(95,-355),Vector2(106,-426),Vector2(218,-521),Vector2(31,-249),Vector2(-18,-391),Vector2(233,-434),Vector2(274,-371),Vector2(64,-498)]
 const SCREENS:=[[Vector2(95,-355),Vector3(5,2.0,.35)],[Vector2(106,-426),Vector3(.35,2.0,4)]]
+# b93 separate-screen hiding: every hider is pinged to the searchers on a
+# timer that tightens through the round, so finding stays fair and the end
+# builds. Hiders see the same countdown (status) and can relocate before it.
+const PING_FIRST:=20.0
+const PING_MIN:=7.0
+const PING_SHRINK:=.78
+const PING_SHOW:=2.5           # s a ping stays on searcher guidance
+const PING_MEMORY:=5.0         # s a CPU searcher keeps heading for a ping
+const MAX_EVENT_COUNTER:=1000000000
 var party: Node
 var graph:=AStar2D.new()
 var memory: Dictionary={}
@@ -71,7 +80,9 @@ func bot_goal(id: String,rider: Node3D) -> Vector3:
    if rider.global_position.distance_squared_to(target.global_position)<9 and float(row.ready)<=party._clock: party._game_module().action(id,"use")
    memory[id]=entry
    return target.global_position if rider.global_position.distance_squared_to(target.global_position)<9*9 else route(id,at,entry.target)
-  if party._clock>float(entry.seen_until):
+  var ping:=nearest_ping(rider.global_position)
+  if ping.is_finite():entry.target=Vector2(ping.x,ping.z);entry.seen_until=party._clock+PING_MEMORY
+  elif party._clock>float(entry.seen_until):
    # Patrol different blocks, not the exact coordinates of an unseen human.
    entry.target=HIDES[posmod(floori(party._clock/12)+id.hash(),HIDES.size())]
   memory[id]=entry
@@ -91,8 +102,30 @@ func bot_goal(id: String,rider: Node3D) -> Vector3:
  if at.distance_to(nearest(entry.target))<2.0: return rider.global_position
  return route(id,at,entry.target)
 func solo_goal(from: Vector2,to: Vector2) -> Vector3: return route("solo",from,to)
+
+func ping_tick(dt: float,survivors: Array,riders: Dictionary):
+ var game: Dictionary=party.state.playground
+ game.ping_left=float(game.get("ping_left",PING_FIRST))-dt
+ if float(game.ping_left)>0:return
+ game.ping_every=maxf(PING_MIN,float(game.get("ping_every",PING_FIRST))*PING_SHRINK);game.ping_left=game.ping_every
+ var spots: Array=[]
+ for id in survivors:
+  var rider: Node3D=riders.get(id)
+  if is_instance_valid(rider) and rider.global_position.is_finite():spots.append([rider.global_position.x,rider.global_position.y,rider.global_position.z])
+ game.pings=spots;game.ping_until=float(party.state.elapsed)+PING_SHOW
+ game.ping_seq=mini(MAX_EVENT_COUNTER,int(game.get("ping_seq",0))+1)
+
+func nearest_ping(from: Vector3) -> Vector3:
+ var game: Dictionary=party.state.get("playground",{})
+ if float(game.get("ping_until",-1))<float(party.state.get("elapsed",0)):return Vector3.INF
+ var best:=Vector3.INF
+ for raw in game.get("pings",[]):
+  var at:=Vector3(raw[0],raw[1],raw[2])
+  if not best.is_finite() or from.distance_squared_to(at)<from.distance_squared_to(best):best=at
+ return best
 func build_world(public_pursuit:=false):
  memory.clear(); _routes.clear()
+ var fx:=preload("res://party/downtown_fx.gd").new();fx.name="DowntownFX";fx.party=party;party._world.add_child(fx)
  # Short boundary pennants follow the ground; no enormous floating field line.
  for axis in 2:
   var span: float=HALF.x if axis==0 else HALF.y

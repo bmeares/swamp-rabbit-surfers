@@ -1,83 +1,266 @@
 extends Control
-# Each separate camera gets a dashboard; Shared view gets one map and clock
-# with a compact card for each local seat. Course geometry stays cached.
+# Greenville Cup HUD. Each separate camera gets its own layout (full / tall /
+# compact by its size); Shared view gets one clock, tower and map with a chip per
+# local seat. Everything is derived from the replicated state snapshot plus each
+# local rider's own visible properties, so guests and the host draw the same HUD.
+# The canvas re-records only when a displayed value changes or an animation runs.
 const FEEL=preload("res://player/feel_prefs.gd")
 const PROMPTS=preload("res://ui/input_prompts.gd")
-const INK=Color("132b2c")
-const PAPER=Color("f6efdc")
-const MINT=Color("79ddc4")
-const GOLD=Color("f4ce76")
+const PAINT=preload("res://party/racing_hud_paint.gd")
+const MODEL=preload("res://party/racing_hud_model.gd")
+const BOARD=preload("res://party/racing_results_board.gd")
 const RACE_ITEMS=preload("res://party/racing_items.gd")
-const ITEM_NAMES={"tailwind":"TAILWIND","bubble":"BUBBLE","confetti":"TRAIL POPPER","snack":"PICNIC SNACK","jetpack":"JETPACK"}
+const INK=PAINT.INK
+const PAPER=PAINT.PAPER
+const MINT=PAINT.MINT
+const GOLD=PAINT.GOLD
+const ITEM_NAMES=RACE_ITEMS.NAMES
+# Animation lengths (seconds).
+const ROULETTE:=.7
+const PLACE_POP:=.4
+const POWER_POP:=.6
+const CHIP_POWER_W:=68.0
+const FINAL_LAP_BANNER:=2.4
+const FINISH_SPLASH:=2.6
+const GO_TIME:=1.0
+const COUNTDOWN_POP:=.35
+# Layout tiers: a view at least this big gets the full HUD.
+const FULL_SIZE:=Vector2(880,480)
+const TALL_SIZE:=Vector2(560,600)
+const MIN_TEXT:=13
+# Warning copy: [headline, glyph action or "", verb, colour key].
+const WARN_COPY:={
+ "incoming":["Popper incoming","jump","hop",&"coral"],"incoming_guarded":["Popper incoming · guarded","","",&"sky"],
+ "wrongway":["Wrong way","","",&"coral"],"offtrack":["Off the road","use","reset",&"gold"],
+ "hit":["Popper hit!","","",&"gold"],"tagged":["Tagged · slowed","","",&"coral"],"block":["Bubble blocked it","","",&"sky"],
+ "blocked":["Rival's bubble blocked it","","",&"sky"],"ring":["Boost ring!","","",&"mint"],"sturdy":["Sturdy · kept your power","","",&"sky"],
+ "landing":["Smooth landing","","",&"mint"],
+ "jetpack_wait":["Land first, then launch","","",&"gold"],"jetpack_burst":["Short jetpack burst","","",&"gold"],"recovery":["Safe return","","",&"sky"],
+ "rocket":["Rocket start!","","",&"mint"],"late":["Good start","","",&"mint"],"stall":["Too early · stalled","","",&"coral"],"turbo":["Turbo!","","",&"mint"]}
+const URGENT:=["incoming","wrongway","offtrack","tagged"]
+const TONES:={&"coral":PAINT.CORAL,&"sky":PAINT.SKY,&"gold":GOLD,&"mint":MINT}
+const ALARMS:=["incoming","incoming_guarded","wrongway"]
+const AGE_KEYS:=["item","lap","finish","use","place"]
+const PROMPT_REFRESH:=.5
+const MAP_REFRESH:=.25
 var party: Node
+var model: RefCounted
+var minimap: Control
 var _round:=-1
 var _phase:=""
 var _phase_age:=0.0
 var _ages: Dictionary={}
 var _previous: Dictionary={}
-var _route_cache: Dictionary={}
-var _styles: Dictionary={}
 var _calm:=false
 var _finish_window_age:=20.0
 var _finish_window:=false
 var _prompt_key: Array=[]
 var _prompts: Dictionary={}
+var _pad:=false
+var _names: Dictionary={}
+var _names_age:=10.0
+var _strings: Dictionary={}
+var _signature:=PackedInt64Array()
+var _last_signature:=PackedInt64Array()
+var _map_key:=""
+var _prompt_wait:=0.0
+var _map_wait:=0.0
+var _frame_views: Array=[]
+var _frame_ids: Array=[]
+var _frame_models: Array=[]
+var _frame_shared:=false
+var _frame_stamp:=-1
+var _layouts: Dictionary={}
+var _shared_cache: Dictionary={}
+var live: Control
+var _power_prev: Dictionary={}
+var _power_ages: Dictionary={}
+var _rocket:=-1.0
+var draw_count:=0
+var recap_count:=0
+var draw_usec:=0
 
 func _ready():
  mouse_filter=Control.MOUSE_FILTER_IGNORE
  set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+ model=MODEL.new(party)
+ minimap=load("res://party/racing_minimap.gd").new();minimap.name="RaceMinimaps";minimap.dashboard=self;add_child(minimap)
+ live=load("res://party/racing_hud_live.gd").new();live.name="RaceLive";live.dashboard=self;add_child(live)
 
 func _active() -> bool:
  return is_instance_valid(party) and party.main!=null and party.state.get("kind","")=="greenville_race"
 
 func _process(dt: float):
  if not _active():
-  if visible: hide()
+  if visible:hide()
   return
  show()
+ if model==null:model=MODEL.new(party)
  _calm=FEEL.reduce_motion()
- var bindings: Array=party._hud_bindings_key([["jump",""],["gear",""],["use",""]])
- if bindings!=_prompt_key:
-  _prompt_key=bindings
-  for action: String in ["jump","gear","use"]:_prompts[action]=PROMPTS.key(action)
+ _prompt_wait-=dt
+ if _prompt_wait<=0:_prompt_wait=PROMPT_REFRESH;_refresh_prompts()
  var state: Dictionary=party.state
  if _round!=int(state.get("round",-1)):
-  _round=int(state.round);_ages.clear();_previous.clear();_route_cache.clear();_phase="";_finish_window=false
+  _round=int(state.round);_ages.clear();_previous.clear();_names.clear();_phase="";_finish_window=false
+  if is_instance_valid(minimap):minimap.reset()
  if _phase!=str(state.phase):_phase=str(state.phase);_phase_age=0
  _phase_age+=dt
  var grace: bool=float(state.get("racing",{}).get("finished_at",-1))>=0
  if grace and not _finish_window:_finish_window_age=0
  _finish_window=grace;_finish_window_age+=dt
- for id: String in state.roster:
-  var row: Dictionary=state.roster[id]
-  var values: Array=[str(row.get("item","")),row.get("race",{}).get("lap_times",[]).size(),float(row.get("finish",-1)),int(row.get("race",{}).get("item_seq",0))]
-  var before: Array=_previous.get(id,values)
-  var ages: Dictionary=_ages.get(id,{"item":10.0,"lap":10.0,"finish":10.0,"use":10.0})
-  for key: String in ages: ages[key]=minf(20,float(ages[key])+dt)
-  if values[0]!=before[0] and values[0]!="":ages.item=0.0
-  if values[0]=="" and before[0]!="":ages.use=0.0
-  if int(values[1])>int(before[1]) and int(values[1])==1:ages.lap=0.0
-  if float(values[2])>=0 and float(before[2])<0:ages.finish=0.0
-  _ages[id]=ages;_previous[id]=values
- queue_redraw()
+ _names_age+=dt
+ if _names_age>1.0:_names_age=0;_names.clear()
+ _begin_frame()
+ _track_ages(dt)
+ _map_wait-=dt
+ if _map_wait<=0:_map_wait=MAP_REFRESH;_update_maps()
+ if _needs_redraw():queue_redraw()
+ if is_instance_valid(live):live.observe()
+
+# One pass per frame: local views, their models and layouts are shared by the
+# main canvas, the live layer and the minimap instead of being rebuilt by each.
+func _begin_frame():
+ _frame_stamp=Engine.get_process_frames()
+ model.begin_frame()
+ _refresh_views();_frame_ids.clear();_frame_models.clear()
+ for view: Dictionary in _frame_views:
+  _frame_ids.append(view.id);_frame_models.append(model.view(view.id,view.rider))
+ _frame_shared=shared_view(_frame_views)
+ _track_power()
+
+# Power stacks are the rider's own replicated property: a rise ticks the new
+# pip up, a fall (knocked loose) flashes the lost pip out.
+func _track_power():
+ for i in _frame_ids.size():
+  var id: String=_frame_ids[i];var power: Dictionary=_frame_models[i].power
+  var before: Dictionary=_power_prev.get(id,{});var ages: Dictionary=_power_ages.get(id,{})
+  if ages.is_empty():_power_ages[id]=ages
+  for kind: String in MODEL.POWER_KINDS:
+   var now:=int(power.get(kind,0));var was:=int(before.get(kind,now))
+   if now!=was:ages[kind]=0.0;ages[kind+"_delta"]=now-was
+  _power_prev[id]=power.duplicate()
+
+func layout_for(area: Rect2) -> Dictionary:
+ if not _layouts.has(area):
+  if _layouts.size()>24:_layouts.clear()
+  _layouts[area]=view_layout(area)
+ return _layouts[area]
+
+func _refresh_prompts():
+ var bindings: Array=party._hud_bindings_key([["jump",""],["gear",""],["use",""],["sprint",""],["move_forward",""]])
+ if bindings==_prompt_key:return
+ _prompt_key=bindings;_pad=PROMPTS.device()=="pad"
+ for action: String in ["jump","gear","use","sprint"]:_prompts[action]=PROMPTS.key(action)
+ _prompts.move_forward="RT" if _pad else "W"
+
+# Per-rider change detection for one-shot animations (item roulette, place
+# pop, final lap, finish). Local seats also get the final-lap sound cue.
+func _track_ages(dt: float):
+ var laps: int=model.laps()
+ for id: String in party.state.roster:
+  var row: Dictionary=party.state.roster[id];var race: Dictionary=row.get("race",{})
+  var item:=str(row.get("item",""));var done: int=race.get("lap_times",[]).size();var finish:=float(row.get("finish",-1));var place:=_place(id)
+  var ages: Dictionary=_ages.get(id,{})
+  if ages.is_empty():ages={"item":10.0,"lap":10.0,"finish":10.0,"use":10.0,"place":10.0,"gain":0};_ages[id]=ages
+  var before: Dictionary=_previous.get(id,{})
+  if before.is_empty():before={"item":item,"laps":done,"finish":finish,"place":place};_previous[id]=before
+  for key: String in AGE_KEYS:ages[key]=minf(20,float(ages[key])+dt)
+  if item!=before.item and item!="":ages.item=0.0
+  if item=="" and before.item!="":ages.use=0.0
+  if done>int(before.laps) and done==laps-1 and finish<0:
+   ages.lap=0.0
+   if id in _frame_ids:_cue("party_final_lap")
+  if finish>=0 and float(before.finish)<0:ages.finish=0.0
+  if place!=int(before.place):ages.place=0.0;ages.gain=signi(int(before.place)-place)
+  before.item=item;before.laps=done;before.finish=finish;before.place=place
+ for ages: Dictionary in _power_ages.values():
+  for kind: String in MODEL.POWER_KINDS:ages[kind]=minf(20,float(ages.get(kind,10.0))+dt)
+
+func _cue(cue: String):
+ var audio: Node=get_node_or_null("/root/Audio")
+ if audio and cue in audio.get("EVENTS"):audio.play_event(cue,null,0.0,1.0,90)
+
+func _local_ids() -> Array:
+ if not _frame_ids.is_empty() or not _active():return _frame_ids
+ var ids: Array=[]
+ for rider in party.main.local_riders():
+  var id: String=party._id(rider)
+  if party.state.roster.has(id):ids.append(id)
+ return ids
+
+func _animating() -> bool:
+ var phase:=str(party.state.get("phase",""))
+ if phase=="countdown" or phase=="results" and _phase_age<1.6:return true
+ if phase=="playing" and float(party.state.get("elapsed",10))<GO_TIME+.1:return true
+ for i in _frame_ids.size():
+  var ages: Dictionary=_ages.get(_frame_ids[i],{})
+  if float(ages.get("item",10))<ROULETTE+.3 or float(ages.get("place",10))<PLACE_POP or float(ages.get("lap",10))<FINAL_LAP_BANNER or float(ages.get("finish",10))<FINISH_SPLASH+.4 or float(ages.get("use",10))<.5:return true
+  if str(_frame_models[i].warning) in ALARMS:return true
+  var power_ages: Dictionary=_power_ages.get(_frame_ids[i],{})
+  for kind: String in MODEL.POWER_KINDS:
+   if float(power_ages.get(kind,10))<POWER_POP:return true
+ return false
+
+# Bounded integer signature of everything on the main canvas; it re-records
+# only when that changes or a timed animation runs. Speed, sprint and clocks are
+# on the live layer, so they never force this larger redraw.
+func _needs_redraw() -> bool:
+ if _animating():return true
+ _signature.resize(0)
+ var state: Dictionary=party.state;var size_value:=get_viewport_rect().size
+ _signature.append(hash(state.get("phase","")));_signature.append(int(_frame_shared));_signature.append(int(size_value.x)*10000+int(size_value.y));_signature.append(_prompt_key.hash())
+ _signature.append(int(_finish_window and _finish_window_age<2.2))
+ for i in _frame_views.size():
+  var view: Dictionary=_frame_views[i];var m: Dictionary=_frame_models[i]
+  _signature.append(m.place*1000+m.lap*10+int(m.finished));_signature.append(hash(m.item));_signature.append(hash(m.warning));_signature.append(m.power.hash())
+  _signature.append(int(view.area.position.x)*100000+int(view.area.size.x));_signature.append(int(view.area.position.y)*100000+int(view.area.size.y))
+ # Standings tower: order and half-second gaps.
+ for id: String in model.standings(_frame_ids,3):_signature.append(hash(id));_signature.append(floori(model.gap(id)*2))
+ # Finish board rows cover every rider: finished count and summed laps.
+ var finished:=0;var laps:=0
+ for row: Dictionary in state.roster.values():
+  finished+=int(float(row.get("finish",-1))>=0);laps+=row.get("race",{}).get("lap_times",[]).size()
+ _signature.append(finished*10000+laps)
+ # Results: the recap must paint once a moment replay ends, and its
+ # "Next ... in Ns" footer must tick even when nothing animates.
+ _signature.append(int(_replay_active()))
+ if str(state.get("phase",""))=="results":_signature.append(ceili(float(state.get("next_in",0))));_signature.append(state.get("ranking",[]).hash())
+ if _signature==_last_signature:return false
+ _last_signature=_signature.duplicate()
+ return true
+
+func _replay_active() -> bool:
+ return is_instance_valid(party.get("_replay")) and party._replay.active()
 
 func views() -> Array:
  var result: Array=[]
- if not _active():return result
- var local: Array=party.main.local_riders()
- var coop: Node=party.main.get("coop")
- for i in local.size():
-  var rider: Node3D=local[i]
-  var id: String=party._id(rider)
-  if not party.state.roster.has(id):continue
-  var area:=Rect2(Vector2.ZERO,get_viewport_rect().size)
-  if coop and not coop.effective_shared():
-   if i==0 and not coop._p1.is_empty():area=coop._p1.box.get_global_rect()
-   else:
-    for member: Dictionary in coop.members:
-     if member.rider==rider and member.has("view"):area=member.view.box.get_global_rect()
-  result.append({"id":id,"rider":rider,"area":area,"number":i+1,"hops":hop_state(rider)})
+ _fill_views(result)
  return result
+
+# The per-frame copy reuses its view dictionaries in place (no allocation once
+# the seat count is stable); views() returns fresh ones for other callers.
+func _refresh_views():_fill_views(_frame_views)
+
+func _fill_views(out: Array):
+ var count:=0
+ if _active():
+  var local: Array=party.main.local_riders();var coop: Node=party.main.get("coop")
+  var split: bool=coop!=null and not coop.effective_shared();var full:=Rect2(Vector2.ZERO,get_viewport_rect().size)
+  for i in local.size():
+   var rider: Node3D=local[i];var id: String=party._id(rider)
+   if not party.state.roster.has(id):continue
+   var area:=full
+   if split:
+    if i==0 and not coop._p1.is_empty():area=coop._p1.box.get_global_rect()
+    else:
+     for member: Dictionary in coop.members:
+      if member.rider==rider and member.has("view"):area=member.view.box.get_global_rect()
+   if count>=out.size():out.append({"hops":{}})
+   var view: Dictionary=out[count];count+=1
+   view.id=id;view.rider=rider;view.area=area;view.number=i+1
+   var maximum:=clampi(int(rider.air_hops_max),0,3)
+   view.hops.maximum=maximum;view.hops.remaining=clampi(maximum-int(rider.air_hops_used),0,maximum)
+ out.resize(count)
 
 static func hop_state(rider: Node) -> Dictionary:
  var maximum:=clampi(int(rider.air_hops_max),0,3)
@@ -87,373 +270,535 @@ func shared_view(local: Array) -> bool:
  var coop: Node=party.main.get("coop") if _active() else null
  return local.size()>1 and is_instance_valid(coop) and coop.effective_shared()
 
+static func tier(area: Rect2) -> String:
+ if area.size.x>=FULL_SIZE.x and area.size.y>=FULL_SIZE.y:return "full"
+ if area.size.x>=TALL_SIZE.x and area.size.y>=TALL_SIZE.y:return "tall"
+ return "compact"
+
+# One rectangle per HUD element of a single camera view. Static so layout
+# checks can prove "no overlap, nothing off-screen" for every split size.
+static func view_layout(area: Rect2,kind:="") -> Dictionary:
+ if kind=="":kind=tier(area)
+ var s:=clampf(minf(area.size.x/1280.0,area.size.y/800.0),.8,1.35) if kind=="full" else clampf(minf(area.size.x/640.0,area.size.y/400.0),.72,1.0)
+ var m:=roundf(clampf(minf(area.size.x,area.size.y)*.025,10,26))
+ var o:=area.position;var e:=area.end
+ var out: Dictionary={"kind":kind,"scale":s,"margin":m}
+ var slot:=(92.0 if kind=="full" else 62.0)*s
+ out.item=Rect2(o+Vector2(m,m),Vector2(slot,slot))
+ var position_size:=Vector2(250 if kind=="full" else 170,118 if kind=="full" else 80)*s
+ out.position=Rect2(Vector2(o.x+m,e.y-m-position_size.y),position_size)
+ var gauge:=Vector2(210 if kind=="full" else 150,104 if kind=="full" else 76)*s
+ out.gauge=Rect2(Vector2(area.get_center().x-gauge.x*.5,e.y-m-gauge.y),gauge)
+ out.banner_y=o.y+area.size.y*(.25 if kind=="full" else .3)
+ var power_size:=Vector2(3*(92 if kind=="full" else 62),30 if kind=="full" else 22)*s
+ out.power=Rect2(Vector2(area.get_center().x-power_size.x*.5,out.gauge.position.y-power_size.y-4*s),power_size)
+ if kind!="compact":
+  var tower_size:=Vector2(240 if kind=="full" else 200,30*6+8)*s
+  out.tower=Rect2(Vector2(e.x-m-tower_size.x,o.y+m),tower_size)
+  var map_size:=Vector2(clampf(area.size.x*.2,170,270),clampf(area.size.y*.24,130,210))*(s if kind=="full" else 1.0)
+  out.map=Rect2(e-Vector2(m,m)-map_size,map_size)
+  # Ensure the speed gauge never meets the map on narrower tall views.
+  if out.gauge.end.x>out.map.position.x-8:
+   out.gauge.position.x=maxf(out.position.end.x+8,out.map.position.x-8-gauge.x)
+   out.power.position.x=out.gauge.get_center().x-out.power.size.x*.5
+ if kind=="full":out.clock=Rect2(Vector2(area.get_center().x-100*s,o.y+m),Vector2(200,58)*s)
+ return out
+
 static func shared_layout(area: Rect2,count: int) -> Dictionary:
- # Each seat owns one compact card. A single clock and map belong to the
- # shared scene; a viewport-sized _view is never drawn once per local rider.
- var margin:=10.0;var gap:=8.0;var available:=maxf(1,area.size.x-margin*2)
- var max_columns:=maxi(1,floori((available+gap)/176.0))
- var rows:=ceili(float(clampi(count,1,6))/max_columns)
- var columns:=ceili(float(clampi(count,1,6))/rows)
- var width:=minf(244,(available-gap*(columns-1))/columns)
+ # Each seat owns one chip along the bottom; a single clock, standings tower and
+ # map belong to the shared scene and are never drawn once per local rider.
+ var s:=clampf(minf(area.size.x/1280.0,area.size.y/800.0),.72,1.3)
+ var m:=roundf(clampf(minf(area.size.x,area.size.y)*.02,10,24));var gap:=8.0*s
+ var map_size:=Vector2(clampf(area.size.x*.18,120,260),clampf(area.size.y*.22,96,200))
+ var map_area:=Rect2(area.end-map_size-Vector2.ONE*m,map_size)
+ # Landscape: chips share the bottom row(s) left of the map. Portrait: chips
+ # use the full width two per row and the map sits above them on the right.
+ var portrait:=area.size.y>area.size.x
+ var chip_room:=area.size.x-m*2 if portrait else map_area.position.x-area.position.x-m*2
+ var chip:=Vector2(minf(214*s,(chip_room-gap*(1 if portrait else 2))/(2.0 if portrait else 3.0)),88*s)
+ var columns:=clampi(floori((chip_room+gap)/(chip.x+gap)),1,6)
+ var rows:=ceili(float(clampi(count,1,6))/columns)
  var cards: Array[Rect2]=[]
  for i in count:
-  var row:=i/columns;var in_row:=mini(columns,count-row*columns)
-  var row_width:=width*in_row+gap*(in_row-1)
-  var x:=area.get_center().x-row_width*.5+(i%columns)*(width+gap)
-  cards.append(Rect2(Vector2(x,area.position.y+44+row*100),Vector2(width,92)))
- var map_size:=Vector2(clampf(area.size.x*.19,126,194),clampf(area.size.y*.22,90,144))
- var map_area:=Rect2(area.end-map_size-Vector2.ONE*margin,map_size)
- return {"cards":cards,"map":map_area,"timer":Rect2(Vector2(area.end.x-142,area.position.y+9),Vector2(132,28)),"title":Rect2(area.position+Vector2(10,8),Vector2(maxf(1,area.size.x-168),28)),"center":Vector2(area.get_center().x,lerpf(area.position.y+44+rows*100,area.end.y,.5))}
+  var row:=i/columns;var column:=i%columns
+  cards.append(Rect2(Vector2(area.position.x+m+column*(chip.x+gap),area.end.y-m-(rows-row)*(chip.y+gap)+gap),chip))
+ if portrait and not cards.is_empty():map_area.position.y=cards[0].position.y-gap-map_size.y
+ var timer:=Rect2(area.position+Vector2(m,m),Vector2(220,62)*s)
+ var tower:=Rect2(Vector2(area.end.x-m-236*s,area.position.y+m),Vector2(236,30*6+8)*s)
+ var title:=Rect2(Vector2(timer.end.x+gap,area.position.y+m),Vector2(maxf(1,tower.position.x-timer.end.x-gap*2),28*s))
+ return {"cards":cards,"map":map_area,"timer":timer,"title":title,"tower":tower,"scale":s,"center":Vector2(area.get_center().x,lerpf(area.position.y+m,cards[0].position.y if count>0 else area.end.y,.45))}
 
-func _shared_notice(id: String,row: Dictionary) -> Dictionary:
- var race: Dictionary=row.get("race",{});var elapsed:=float(party.state.get("elapsed",0))
- if float(row.get("finish",-1))>=0:return {"text":"FINISHED · "+_ordinal(_place(id)),"color":GOLD,"urgent":false}
- if RACE_ITEMS.active(row,elapsed):return {"text":"JETPACK · GUIDED %.1fs"%maxf(0,float(race.jetpack_until)-elapsed),"color":GOLD,"urgent":false}
- if not party._game_module().incoming(id).is_empty():
-  return {"text":"POPPER · GUARD ON" if float(row.get("shield",0))>0 else "POPPER · HOP / GUARD","color":Color("92d7ff") if float(row.get("shield",0))>0 else Color("f2b47f"),"urgent":true}
- if float(race.get("wrongway",0))>.7:return {"text":"WRONG WAY","color":Color("f2b47f"),"urgent":true}
- if float(race.get("offtrack",0))>1:return {"text":str(_prompts.get("use",""))+" · RETURN TO ROAD","color":GOLD,"urgent":true}
- if float(race.get("feedback",{}).get("until",-1))>elapsed:
-  var feedback:=str(race.feedback.get("kind",""))
-  return {"text":{"hit":"POPPER HIT!","tagged":"TAGGED · BRIEF SLOW","block":"BUBBLE BLOCK!","blocked":"RIVAL BLOCKED","draft":"SLIPSTREAM BOOST","carve":"CLEAN CORNER!","landing":"SMOOTH LANDING!","snack":"SNACK · SLOW CLEARED","jetpack_wait":"JETPACK · LAND TO USE","jetpack_burst":"JETPACK · SHORT BURST"}.get(feedback,""),"color":Color("92d7ff") if feedback in ["block","blocked"] else GOLD,"urgent":feedback=="tagged"}
- if float(row.get("shield",0))>0:return {"text":"GUARD · %.1fs"%float(row.shield),"color":Color("92d7ff"),"urgent":false}
- if float(race.get("recovery_until",0))>elapsed:return {"text":"SAFE RETURN","color":Color("92d7ff"),"urgent":false}
- if float(party.state.get("racing",{}).get("finished_at",-1))>=0:return {"text":"FINISH BEFORE 0:00","color":GOLD,"urgent":true}
- if float(_ages.get(id,{}).get("lap",10))<2.2:return {"text":"FINAL LAP","color":GOLD,"urgent":false}
- return {"text":"","color":MINT,"urgent":false}
+func _name(id: String) -> String:
+ if not _names.has(id):_names[id]=party.participant_name(id)
+ return _names[id]
 
-# The renderer consumes this exact seat model. Keeping layout and ownership
-# explicit also lets the focused check inspect real two-to-six-player state.
+func _color(id: String) -> Color:
+ return party.COLORS[posmod(party.state.roster.keys().find(id),party.COLORS.size())]
+
+func _place(id: String) -> int:
+ return model.place(id) if model else clampi(int(party.state.roster.get(id,{}).get("race",{}).get("place",1)),1,maxi(1,party.state.roster.size()))
+
+func _ordinal(place: int) -> String:
+ return str(place)+PAINT.suffix(place)
+
+# Cached formatted strings: key -> String, bounded by clearing when large.
+func _fmt(kind: String,value: int) -> String:
+ var key:=Vector2i(hash(kind),value)
+ if _strings.size()>4000:_strings.clear()
+ if not _strings.has(key):
+  match kind:
+   "clock":_strings[key]="%d:%04.1f"%[value/600,fposmod(value/10.0,60.0)]
+   "gap":_strings[key]="+%.1f"%(value/10.0)
+   "delta":_strings[key]=("−%.1f" if value<0 else "+%.1f")%(absi(value)/10.0)
+   "lap":_strings[key]="Lap %d/%d"%[value/100,value%100]
+   "seconds":_strings[key]="%d:%02d"%[value/60,value%60]
+   "mph":_strings[key]=str(value)
+   _:_strings[key]=str(value)
+ return _strings[key]
+
+# Map entries for the minimap child: one per view that shows a map, or one
+# shared map. Rebuilt only when the views/supplies change.
+func _update_maps():
+ if not is_instance_valid(minimap):return
+ var entries: Array=[];var phase:=str(party.state.get("phase",""))
+ if phase in ["countdown","playing"] and not (is_instance_valid(party.get("_replay")) and party._replay.active()):
+  var ids: Array=_frame_ids.duplicate()
+  if _frame_shared:entries.append({"rect":shared_layout(get_viewport_rect(),_frame_views.size()).map,"own":ids,"emphasis":"","items":[]})
+  else:
+   for view: Dictionary in _frame_views:
+    var layout:=layout_for(view.area)
+    if layout.has("map"):entries.append({"rect":layout.map,"own":ids,"emphasis":view.id,"items":[]})
+  var drops: Array=_map_drops()
+  for entry: Dictionary in entries:
+   entry.items=_map_items(entry)
+   var data: Dictionary=minimap.route(entry.rect)
+   if not data.is_empty():entry.drops=drops.map(func(drop):return {"kind":drop.kind,"point":minimap.project(drop.at,data.bounds,data.inset)})
+ var key:=str(entries)
+ if key!=_map_key:_map_key=key;minimap.maps=entries;minimap.queue_redraw()
+
+# Live loose orbs: state.racing.drops = [{id, kind, at, until}].
+func _map_drops() -> Array:
+ var now:=float(party.state.get("elapsed",0))
+ return party.state.get("racing",{}).get("drops",[]).filter(func(drop):return drop is Dictionary and drop.get("at") is Vector3 and float(drop.get("until",0))>now)
+
+# Supply cooldowns are stamped with the host's own clock, which guests do not
+# share, so a guest shows every supply rather than guessing from its clock.
+func _pickup_ready(id: String,index: int) -> bool:
+ if not party._authority():return true
+ return float(party.state.roster.get(id,{}).get("race",{}).get("pickup_ready",{}).get(str(index),0))<=float(party._clock)
+
+func _map_items(entry: Dictionary) -> Array:
+ var out: Array=[]
+ var game: RefCounted=party._game_module()
+ if not party.state.config.get("items",true) or game==null or game.get("supplies")==null:return out
+ var data: Dictionary=minimap.route(entry.rect)
+ if data.is_empty():return out
+ var watchers: Array=entry.own if str(entry.emphasis)=="" else [entry.emphasis]
+ for index in game.supplies.size():
+  if watchers.any(func(id):return _pickup_ready(id,index)):
+   out.append(minimap.project(game.supply_position(index),data.bounds,data.inset))
+ return out
+
+# Shared (couch) seats for painting: layout and card dictionaries are built
+# once per screen size / seat list and refreshed in place each frame from the
+# models _begin_frame already made (no snapshot, map or string work here).
+func shared_frame() -> Dictionary:
+ if _frame_stamp!=Engine.get_process_frames():_begin_frame()
+ var area:=get_viewport_rect()
+ if _shared_cache.get("size",Vector2.ZERO)!=area.size or _shared_cache.get("ids",[])!=_frame_ids:
+  var layout:=shared_layout(area,_frame_views.size());var cards: Array=[]
+  for i in _frame_views.size():
+   var id: String=_frame_ids[i]
+   cards.append({"id":id,"number":_frame_views[i].number,"name":_name(id),"rect":layout.cards[i],"color":_color(id),"notice":{"text":"","color":MINT,"urgent":false}})
+  _shared_cache={"size":area.size,"ids":_frame_ids.duplicate(),"layout":layout,"cards":cards}
+ var cards: Array=_shared_cache.cards
+ for i in cards.size():
+  var card: Dictionary=cards[i];var m: Dictionary=_frame_models[i]
+  card.model=m;card.hops=_frame_views[i].hops;card.place=m.place;card.field=m.field;card.lap=m.lap;card.laps=m.laps;card.item=m.item;card.warning=m.warning
+  _fill_notice(card.notice,m)
+ _shared_cache.grace=float(party.state.get("racing",{}).get("finished_at",-1))>=0
+ _shared_cache.title=str(party.state.get("racing",{}).get("name","Greenville Cup"))
+ return _shared_cache
+
+# Shared seat model for checks/tools: the painted frame plus a map snapshot.
 func shared_model(local: Array=[],area:=Rect2()) -> Dictionary:
  if local.is_empty():local=views()
  if not shared_view(local):return {}
  if area.size==Vector2.ZERO:area=get_viewport_rect()
- var layout:=shared_layout(area,local.size());var cards: Array=[]
- var ids: Array=party.state.roster.keys();var local_ids: Array=[];var local_numbers: Dictionary={}
- for i in local.size():
-  var view: Dictionary=local[i];var id:=str(view.id);local_ids.append(id);local_numbers[id]=int(view.number)
-  var row: Dictionary=party.state.roster[id];var notice:=_shared_notice(id,row)
-  var mph:=roundi(absf(float(view.rider.speed))*2.236936)
-  if str(notice.text)=="":
-   var skill:=str(row.get("race",{}).get("skill",{}).get("label",""))
-   notice.text="TAILWIND · %d mph"%mph if float(row.get("boost",0))>0 else "%d mph"%mph+(" · "+skill if skill!="" else "")
-  cards.append({"id":id,"number":view.number,"name":party.participant_name(id),"rect":layout.cards[i],"place":_place(id),"field":ids.size(),"lap":mini(2,1+row.get("race",{}).get("lap_times",[]).size()),"item":str(row.get("item","")),"hops":hop_state(view.rider),"notice":notice,"color":party.COLORS[posmod(ids.find(id),party.COLORS.size())]})
- var map_view: Dictionary=local[0].duplicate();map_view.map=layout.map
- var map_data:=snapshot(map_view)
+ _begin_frame()
+ var frame: Dictionary=shared_frame().duplicate()
+ if area!=get_viewport_rect():frame.layout=shared_layout(area,local.size())
+ var local_ids: Array=_frame_ids.duplicate()
+ var map_data:=snapshot({"id":"","area":area,"map":frame.layout.map})
  for racer: Dictionary in map_data.racers:
   racer.own=str(racer.id) in local_ids
-  if racer.own:racer.number=local_numbers[str(racer.id)]
- # Supplies recharge per rider. Show a diamond while at least one local seat
- # can collect it, rather than borrowing only P1's cooldown for the whole couch.
- map_data.items=[]
- if party.state.config.get("items",true) and not map_data.get("route",{}).is_empty():
-  var game: RefCounted=party._game_module()
-  for index in game.supplies.size():
-   if local_ids.any(func(id):return float(party.state.roster[id].get("race",{}).get("pickup_ready",{}).get(str(index),0))<=float(party._clock)):
-    map_data.items.append(map_point(game.supply_position(index),map_data.route.bounds,map_data.route.inset))
+  if racer.own:racer.number=_frame_views[local_ids.find(racer.id)].number
+ map_data.items=_map_items({"rect":frame.layout.map,"own":local_ids,"emphasis":"","items":[]}) if is_instance_valid(minimap) else []
+ frame.map=map_data
  var remaining:=maxi(0,ceili(float(party.state.get("remaining",0))))
- return {"layout":layout,"cards":cards,"map":map_data,"clock":"%d:%02d"%[remaining/60,remaining%60],"grace":float(party.state.get("racing",{}).get("finished_at",-1))>=0,"title":str(party.state.get("racing",{}).get("name","Greenville Cup"))}
+ frame.clock="%d:%02d"%[remaining/60,remaining%60]
+ return frame
 
-static func map_rect(area: Rect2,touch:=false) -> Rect2:
- var width:=clampf(area.size.x*.27,94,194)
- var height:=clampf(area.size.y*.29,66,144)
- return Rect2(Vector2(area.end.x-width-10,area.position.y+48) if touch else area.end-Vector2(width+10,height+10),Vector2(width,height))
+func _fill_notice(notice: Dictionary,m: Dictionary):
+ if m.finished:notice.text="Finished "+_ordinal(m.place);notice.color=GOLD;notice.urgent=false
+ elif m.warning!="":notice.text=str(WARN_COPY[m.warning][0]);notice.color=_tone(WARN_COPY[m.warning][3]);notice.urgent=m.warning in URGENT
+ else:notice.text="";notice.color=MINT;notice.urgent=false
+
+func _tone(key: StringName) -> Color:
+ return TONES.get(key,PAPER)
+
+static func map_rect(area: Rect2,_touch:=false) -> Rect2:
+ var layout:=view_layout(area)
+ if layout.has("map"):return layout.map
+ var size_value:=Vector2(clampf(area.size.x*.27,94,170),clampf(area.size.y*.29,66,120))
+ return Rect2(area.end-size_value-Vector2(10,10),size_value)
 
 static func map_point(at: Vector3,bounds: Rect2,area: Rect2) -> Vector2:
- var scale_value:=minf(area.size.x/maxf(1,bounds.size.x),area.size.y/maxf(1,bounds.size.y))
- return (area.get_center()+(Vector2(at.x,at.z)-bounds.get_center())*scale_value).clamp(area.position,area.end)
+ return load("res://party/racing_minimap.gd").project(at,bounds,area)
 
-func _route(area: Rect2) -> Dictionary:
- var key:=str(area)
- if _route_cache.has(key):return _route_cache[key]
- var center: Array=party.state.get("racing",{}).get("track",{}).get("center",party.state.get("racing",{}).get("gates",[]))
- if center.size()<3:return {}
- var bounds:=Rect2(Vector2(center[0].x,center[0].z),Vector2.ONE)
- for at: Vector3 in center:bounds=bounds.expand(Vector2(at.x,at.z))
- var inset:=Rect2(area.position+Vector2(12,20),area.size-Vector2(24,30))
- var path:=PackedVector2Array()
- for at: Vector3 in center:path.append(map_point(at,bounds,inset))
- path.append(path[0])
- var data: Dictionary={"path":path,"bounds":bounds,"inset":inset,"center":center}
- _route_cache[key]=data
- return data
-
-# Useful to renderer-independent checks as well as to the canvas renderer.
+# Renderer-independent map snapshot (checks and Shared model).
 func snapshot(view: Dictionary) -> Dictionary:
- var touch: bool=PROMPTS.device()=="touch" and party.main.local_riders().size()==1
- var rect: Rect2=view.get("map",map_rect(view.area,touch))
- var route:=_route(rect)
+ var rect: Rect2=view.get("map",map_rect(view.area))
+ var route: Dictionary=minimap.route(rect) if is_instance_valid(minimap) else {}
  var racers: Array=[]
  if route.is_empty():return {"racers":racers,"items":[],"map":rect}
- var actors: Dictionary=party._riders()
- var ids: Array=party.state.roster.keys()
+ var actors: Dictionary=party._riders();var ids: Array=party.state.roster.keys()
  for id: String in ids:
   var rider: Node3D=actors.get(id)
   if not is_instance_valid(rider) or not rider.global_position.is_finite():continue
-  racers.append({"id":id,"point":map_point(rider.global_position,route.bounds,route.inset),"color":party.COLORS[posmod(ids.find(id),party.COLORS.size())],"own":id==view.id,"number":ids.find(id)+1,"yaw":rider.rotation.y,"finished":float(party.state.roster[id].get("finish",-1))>=0})
+  racers.append({"id":id,"point":map_point(rider.global_position,route.bounds,route.inset),"color":_color(id),"own":id==view.id,"number":ids.find(id)+1,"yaw":rider.rotation.y,"finished":float(party.state.roster[id].get("finish",-1))>=0})
  var items: Array=[]
- var module=party._game_module()
- if party.state.config.get("items",true) and module:
+ var game=party._game_module()
+ if party.state.config.get("items",true) and game:
   var row: Dictionary=party.state.roster.get(view.id,{})
-  for i in module.supplies.size():
-   if float(row.get("race",{}).get("pickup_ready",{}).get(str(i),0))>float(party._clock):continue
-   var at: Vector3=module.supply_position(i)
-   items.append(map_point(at,route.bounds,route.inset))
+  for i in game.supplies.size():
+   if not _pickup_ready(str(view.id),i):continue
+   items.append(map_point(game.supply_position(i),route.bounds,route.inset))
  return {"racers":racers,"items":items,"map":rect,"route":route}
-
-func _card(area: Rect2,color:=INK,edge:=Color("4f7470"),radius:=10):
- var key:=str(color)+str(edge)+str(radius)
- if not _styles.has(key):
-  var style:=StyleBoxFlat.new();style.bg_color=Color(color,.94);style.border_color=Color(edge,.7)
-  style.set_border_width_all(1);style.set_corner_radius_all(radius);_styles[key]=style
- draw_style_box(_styles[key],area)
-
-func _text(at: Vector2,value: String,pixels: int,color:=PAPER,width:=-1.0):
- draw_string(ThemeDB.fallback_font,at,value,HORIZONTAL_ALIGNMENT_LEFT,width,pixels,color)
-
-func _center(at: Vector2,value: String,pixels: int,color:=PAPER):
- var width:=ThemeDB.fallback_font.get_string_size(value,HORIZONTAL_ALIGNMENT_LEFT,-1,pixels).x
- _text(at-Vector2(width*.5,0),value,pixels,color)
-
-func _right(at: Vector2,value: String,pixels: int,color:=PAPER):
- var width:=ThemeDB.fallback_font.get_string_size(value,HORIZONTAL_ALIGNMENT_LEFT,-1,pixels).x
- _text(at-Vector2(width,0),value,pixels,color)
-
-func _icon(at: Vector2,kind: String,radius: float,color: Color):
- match kind:
-  "tailwind":
-   for i in 3:
-    var x:=at.x-radius*.65+i*radius*.62
-    draw_polyline(PackedVector2Array([Vector2(x-radius*.28,at.y-radius*.7),Vector2(x+radius*.28,at.y),Vector2(x-radius*.28,at.y+radius*.7)]),color,maxf(1.5,radius*.18),true)
-  "bubble":
-   draw_circle(at,radius*.82,Color(color,.16));draw_arc(at,radius*.82,0,TAU,32,color,maxf(1.5,radius*.13),true)
-   draw_arc(at,radius*.57,PI*1.13,PI*1.6,12,PAPER,maxf(1,radius*.12),true)
-  "confetti":
-   var bell:=PackedVector2Array([at+Vector2(-radius*.9,radius*.5),at+Vector2(-radius*.65,0),at+Vector2(-radius*.55,-radius*.5),at+Vector2(-radius*.25,-radius*.8),at+Vector2(radius*.25,-radius*.8),at+Vector2(radius*.55,-radius*.5),at+Vector2(radius*.65,0),at+Vector2(radius*.9,radius*.5)])
-   draw_colored_polygon(bell,color)
-   draw_line(at+Vector2(-radius,radius*.57),at+Vector2(radius,radius*.57),PAPER,maxf(1.3,radius*.12),true)
-   draw_circle(at+Vector2(0,radius*.85),radius*.18,color)
-   draw_arc(at+Vector2(0,-radius*.92),radius*.2,PI,TAU,10,color,maxf(1.2,radius*.1),true)
-  "snack":
-   var bread:=PackedVector2Array([at+Vector2(-radius*.85,-radius*.6),at+Vector2(radius*.85,-radius*.6),at+Vector2(radius*.65,radius*.65),at+Vector2(-radius*.65,radius*.65)])
-   draw_colored_polygon(bread,color);draw_line(at+Vector2(-radius*.7,0),at+Vector2(radius*.7,0),MINT,maxf(2,radius*.25),true)
-  "jetpack":
-   for side in [-1,1]:
-    draw_style_box(_jet_icon_box(color),Rect2(at+Vector2(side*radius*.45-radius*.23,-radius*.75),Vector2(radius*.46,radius*1.2)))
-    draw_colored_polygon(PackedVector2Array([at+Vector2(side*radius*.45-radius*.20,radius*.5),at+Vector2(side*radius*.45+radius*.20,radius*.5),at+Vector2(side*radius*.45,radius*1.1)]),Color("ff9e4b"))
-   draw_line(at-Vector2(radius*.35,0),at+Vector2(radius*.35,0),PAPER,maxf(1.5,radius*.15),true)
-  "pickup":
-   var box:=PackedVector2Array([at+Vector2(0,-radius),at+Vector2(radius,0),at+Vector2(0,radius),at+Vector2(-radius,0)])
-   draw_colored_polygon(box,color);_center(at+Vector2(0,radius*.5),"?",maxi(8,roundi(radius*1.5)),INK)
-  _:
-   draw_arc(at,radius*.68,0,TAU,20,Color(color,.45),1,true)
-   draw_line(at-Vector2(radius*.22,0),at+Vector2(radius*.22,0),Color(color,.45),1.5,true)
-
-func _jet_icon_box(color: Color) -> StyleBoxFlat:
- var key:="jet_"+str(color)
- if not _styles.has(key):
-  var style:=StyleBoxFlat.new();style.bg_color=color;style.set_corner_radius_all(3);_styles[key]=style
- return _styles[key]
-
-func _place(id: String) -> int:
- return clampi(int(party.state.roster.get(id,{}).get("race",{}).get("place",1)),1,maxi(1,party.state.roster.size()))
 
 func _draw():
  if not _active():return
- if is_instance_valid(party.get("_replay")) and party._replay.active():return
- if party.state.get("phase","")=="results":_recap();return
- if party.state.get("phase","") not in ["countdown","playing"]:return
- var local:=views()
- if shared_view(local):_shared(shared_model(local));return
- for view: Dictionary in local:_view(view)
+ var began:=Time.get_ticks_usec();draw_count+=1
+ if _replay_active():return
+ var phase:=str(party.state.get("phase",""))
+ if phase=="results":
+  _recap()
+ elif phase in ["countdown","playing"]:
+  if _frame_stamp!=Engine.get_process_frames():_begin_frame()
+  if _frame_shared:_shared(shared_frame())
+  else:
+   for i in _frame_views.size():_view(_frame_views[i],_frame_models[i])
+ draw_usec=Time.get_ticks_usec()-began
 
-func _shared(model: Dictionary):
- var layout: Dictionary=model.layout
- _text(layout.title.position+Vector2(0,20),_fit(str(model.title).to_upper(),16,layout.title.size.x),16,PAPER)
- _card(layout.timer,INK,GOLD if model.grace else Color("4f7470"))
- _center(layout.timer.get_center()+Vector2(0,5),("FINISH " if model.grace else "TIME ")+str(model.clock),14,GOLD if model.grace else PAPER)
- for card: Dictionary in model.cards:
-  var rect: Rect2=card.rect;var at:=rect.position
-  _card(rect,INK,card.color,9)
-  _text(at+Vector2(9,19),_fit("P%d · %s"%[card.number,card.name],14,rect.size.x-75),14,card.color)
-  _right(Vector2(rect.end.x-9,at.y+21),"%d/%d"%[card.place,card.field],22,GOLD)
-  _text(at+Vector2(10,39),"LAP %d/2"%card.lap,13)
-  var hops: Dictionary=card.hops;var hop_at:=Vector2(rect.end.x-44,at.y+34)
-  _right(hop_at-Vector2(6,-4),str(_prompts.get("jump",""))+" HOPS",11,MINT)
-  for index in int(hops.maximum):
-   var p:=hop_at+Vector2(index*11,0)
-   draw_circle(p,3.5,MINT if index<int(hops.remaining) else Color("3c5653"));draw_arc(p,3.5,0,TAU,12,Color("a7d3c5"),1,true)
-  _icon(at+Vector2(18,56),card.item,8,Color("92d7ff") if card.item=="bubble" else GOLD if card.item!="" else Color("99aea4"))
-  var item_text:=str(_prompts.get("gear",""))+" · "+str(ITEM_NAMES.get(card.item,card.item)) if card.item!="" else "ITEM · EMPTY"
-  _text(at+Vector2(32,61),_fit(item_text,13,rect.size.x-42),13,GOLD if card.item!="" else Color("99aea4"))
-  var notice: Dictionary=card.notice
-  if notice.urgent:draw_rect(Rect2(at+Vector2(1,69),Vector2(rect.size.x-2,22)),Color(notice.color,.12))
-  _text(at+Vector2(10,84),_fit(str(notice.text),13,rect.size.x-20),13,notice.color)
- _map(model.map,false)
- var center: Vector2=layout.center
- if party.state.phase=="countdown":
-  _center(center,str(ceili(float(party.state.get("countdown",0)))),54,GOLD)
-  _center(center+Vector2(0,25),"TWO LAPS · "+("RACE %d/3"%int(party.state.get("stage_number",1)) if party.state.config.get("format","")=="racing" else "PRACTICE"),14,PAPER)
- elif float(party.state.get("elapsed",10))<1.2:_center(center,"GO!",54,MINT)
+func _recap():
+ recap_count+=1
+ BOARD.recap(self,get_viewport_rect(),recap_model(),_phase_age,_calm)
 
-func _map(data: Dictionary,compact: bool):
- var rect: Rect2=data.map
- _card(rect,INK,Color("608b82"));_text(rect.position+Vector2(8,13),"COURSE",9,MINT)
- if data.get("route",{}).is_empty():return
- var route: Dictionary=data.route
- draw_polyline(route.path,Color("64817c"),6 if compact else 8,true)
- draw_polyline(route.path,Color("baccc0"),2 if compact else 3,true)
- var start: Vector2=route.path[0];draw_line(start-Vector2(4,3),start+Vector2(4,3),PAPER,2,true)
- for pickup: Vector2 in data.items:_icon(pickup,"pickup",3.5,GOLD)
- for own: bool in [false,true]:
-  for racer: Dictionary in data.racers:
-   if bool(racer.own)!=own:continue
-   var p: Vector2=racer.point
-   draw_circle(p,7.5 if own else 4.5,INK);draw_circle(p,6 if own else 3.3,racer.color)
-   _center(p+Vector2(0,3 if own else 2.5),str(racer.number),9 if own else 7,INK)
-   if own:
-    var direction:=Vector2(-sin(float(racer.yaw)),-cos(float(racer.yaw)));var side:=direction.orthogonal()
-    draw_colored_polygon(PackedVector2Array([p+direction*9,p+direction*4+side*3,p+direction*4-side*3]),PAPER)
-
-func _view(view: Dictionary):
+# ---------------------------------------------------------------- per view
+func _view(view: Dictionary,m: Dictionary):
  var area: Rect2=view.area
- if area.size.x<100 or area.size.y<80:return
- var compact:=area.size.x<600 or area.size.y<340
- var row: Dictionary=party.state.roster[view.id]
- var ages: Dictionary=_ages.get(view.id,{})
- var data:=snapshot(view)
- var rect: Rect2=data.map
- var color: Color=party.COLORS[posmod(party.state.roster.keys().find(view.id),party.COLORS.size())]
- var lap:=mini(2,1+row.get("race",{}).get("lap_times",[]).size())
- var place:=_place(view.id)
- var top:=area.position+Vector2(10,10)
- _card(Rect2(top,Vector2(122 if compact else 154,44 if compact else 54)),INK,color)
- _text(top+Vector2(9,29 if compact else 36),str(place),27 if compact else 36,GOLD)
- _text(top+Vector2(30 if compact else 39,23 if compact else 28),"/ %d"%party.state.roster.size(),12 if compact else 15)
- _text(top+Vector2(64 if compact else 79,19 if compact else 23),"P%d"%view.number,10 if compact else 12,color)
- _text(top+Vector2(64 if compact else 79,34 if compact else 43),"LAP %d/2"%lap,11 if compact else 14)
- if not compact:
-  var section_name:=preload("res://party/racing_routes.gd").section(str(party.state.get("course","unity")),maxf(0,float(row.get("race",{}).get("cursor",0)))/maxf(1,float(party.state.get("racing",{}).get("length",1))))
-  var upcoming: Dictionary=party._game_module().landmark_ahead(float(row.get("race",{}).get("cursor",0)))
-  _text(top+Vector2(0,73),str(upcoming.name) if not upcoming.is_empty() else section_name,16)
- var remaining:=maxi(0,ceili(float(party.state.get("remaining",0))))
- var time_text:="%d:%02d"%[remaining/60,remaining%60]
- var grace: bool=float(party.state.get("racing",{}).get("finished_at",-1))>=0 and float(row.get("finish",-1))<0
- if grace:
-  _card(Rect2(Vector2(area.end.x-118,top.y),Vector2(108,42)),INK,GOLD)
-  _text(Vector2(area.end.x-111,top.y+12),"FINISH WINDOW",9,GOLD)
- else:_card(Rect2(Vector2(area.end.x-70,top.y),Vector2(60,28)))
- _text(Vector2(area.end.x-62,top.y+(33 if grace else 20)),time_text,16)
- _card(rect,INK,Color("608b82"))
- _text(rect.position+Vector2(8,13),"COURSE",9,MINT)
- if not data.get("route",{}).is_empty():
-  var route: Dictionary=data.route
-  draw_polyline(route.path,Color("64817c"),6 if compact else 8,true)
-  draw_polyline(route.path,Color("baccc0"),2 if compact else 3,true)
-  # The start stripe and pickup diamonds are fixed landmarks on the map.
-  var start: Vector2=route.path[0]
-  draw_line(start-Vector2(4,3),start+Vector2(4,3),PAPER,2,true)
-  for pickup: Vector2 in data.items:_icon(pickup,"pickup",3.5,GOLD)
-  for own: bool in [false,true]:
-   for racer: Dictionary in data.racers:
-    if bool(racer.own)!=own:continue
-    var p: Vector2=racer.point
-    draw_circle(p,6 if own else 4.5,INK)
-    draw_circle(p,4.5 if own else 3.3,racer.color)
-    if own:
-     var direction:=Vector2(-sin(float(racer.yaw)),-cos(float(racer.yaw)))
-     var side:=direction.orthogonal()
-     draw_colored_polygon(PackedVector2Array([p+direction*9,p+direction*4+side*3,p+direction*4-side*3]),PAPER)
-    else:_center(p+Vector2(0,2.5),str(racer.number),7,INK)
- var item: String=str(row.get("item",""))
- var size_value:=42.0 if compact else 58.0
- var slot:=Rect2(Vector2(rect.position.x-size_value-7,rect.end.y-size_value),Vector2.ONE*size_value)
- var pulse:=1.0+sin(minf(1,float(ages.get("item",10))/.45)*PI)*.16 if not _calm and float(ages.get("item",10))<.45 else 1.0
- _card(slot,INK,GOLD if item!="" else Color("4f7470"))
- _icon(slot.get_center()-Vector2(0,4),item,size_value*.25*pulse,{"tailwind":MINT,"bubble":Color("92d7ff"),"confetti":Color("f29cb3")}.get(item,PAPER))
- _center(Vector2(slot.get_center().x,slot.end.y-4),str(_prompts.get("gear","")) if item!="" else "ITEM",9 if compact else 11,GOLD if item!="" else Color("99aea4"))
- if item!="" and not compact:_right(Vector2(slot.end.x,slot.position.y-7),ITEM_NAMES.get(item,item),10,GOLD)
- if not _calm and float(ages.get("use",10))<.5:draw_arc(slot.get_center(),size_value*(.4+float(ages.use)),0,TAU,32,Color(MINT,1-float(ages.use)*2),2,true)
- var footer:=area.position+Vector2(0,205) if PROMPTS.device()=="touch" and party.main.local_riders().size()==1 else Vector2(area.position.x,area.end.y)
- var recovery:=maxf(0,float(row.get("race",{}).get("recovery_until",0))-float(party.state.get("elapsed",0)))
- var stack_height:=80.0 if float(row.get("shield",0))>0 or recovery>0 else 62.0
- _card(Rect2(footer+Vector2(7,-stack_height-5),Vector2(112 if compact else 172,stack_height)),INK,Color("41645b"),8)
- var speed:=roundi(absf(float(view.rider.speed))*2.236936)
- _text(footer+Vector2(12,-12),"%d mph"%speed,12 if compact else 17,PAPER)
- var guided:=RACE_ITEMS.active(row,float(party.state.get("elapsed",0)))
- if float(row.get("boost",0))>0:
-  # Reduced motion keeps state feedback and suppresses only animated streaks.
-  if not _calm:
-   for i in 3:
-    var y:=area.position.y+area.size.y*(.45+i*.13)
-    draw_line(Vector2(area.position.x+4,y+12),Vector2(area.position.x+13,y-12),Color(MINT,.5),2,true)
-    draw_line(Vector2(area.end.x-4,y+12),Vector2(area.end.x-13,y-12),Color(MINT,.5),2,true)
-  _text(footer+Vector2(12,-32),"JETPACK" if guided else "TAILWIND",10,GOLD if guided else MINT)
-  var boost_remaining:=float(row.race.jetpack_until)-float(party.state.elapsed) if guided else float(row.boost)
-  draw_line(footer+Vector2(78,-35),footer+Vector2(78+25*clampf(boost_remaining/(RACE_ITEMS.JET_SECONDS if guided else 1.8),0,1),-35),GOLD if guided else MINT,3,true)
+ if area.size.x<160 or area.size.y<120:return
+ var layout:=layout_for(area)
+ var ages: Dictionary=_ages.get(view.id,{});var s: float=layout.scale
+ if party.state.phase=="countdown":_countdown(area,s*(1.0 if layout.kind=="full" else .8));return
+ var finish_age:=float(ages.get("finish",10))
+ if m.finished and finish_age<FINISH_SPLASH:_finish_splash(area,m,finish_age,s);return
+ _draw_item(layout.item,m,ages,s)
+ _draw_position(layout.position,m,ages,s,layout.kind)
+ if not m.power.is_empty():_draw_power(layout.power,m.power,_power_ages.get(view.id,{}),s,layout.kind)
+ if m.finished:_live_board(area,layout,view.id,s)
+ elif layout.has("tower"):_draw_tower(layout.tower,[view.id],s,layout.kind=="full")
+ _draw_banners(area,layout,m,ages,s)
+ if float(party.state.get("elapsed",10))<GO_TIME:_go(area,s)
+
+func _draw_item(rect: Rect2,m: Dictionary,ages: Dictionary,s: float):
+ var item: String=m.item;var age:=float(ages.get("item",10))
+ var edge: Color=GOLD if item!="" else Color(PAINT.MUTED,.35)
+ PAINT.plate(self,rect,edge,roundi(rect.size.x*.22),.82)
+ var shown:=item;var pulse:=1.0
+ if item!="" and age<ROULETTE and not _calm:
+  shown=PAINT.ITEM_ORDER[floori(age*16)%PAINT.ITEM_ORDER.size()]
+ elif item!="" and age<ROULETTE+.3 and not _calm:pulse=1.0+sin((age-ROULETTE)/.3*PI)*.22
+ PAINT.item_icon(self,rect.get_center(),shown,rect.size.x*.3*pulse,PAINT.ITEM_COLORS.get(shown,PAPER))
+ if item!="":
+  var glyph_size:=maxi(MIN_TEXT,roundi(15*s))
+  PAINT.glyph(self,Vector2(rect.end.x-glyph_size*.4,rect.end.y-glyph_size*.4),str(_prompts.get("gear","")),glyph_size,_pad)
+  if age>=ROULETTE and rect.size.x>=80:PAINT.text(self,Vector2(rect.position.x,rect.end.y+16*s),str(ITEM_NAMES.get(item,item)),maxi(MIN_TEXT,roundi(14*s)),PAPER,"bold",4)
+ # Use pulse stays inside the view's margin (the slot sits in its corner).
+ if not _calm and float(ages.get("use",10))<.5:draw_arc(rect.get_center(),rect.size.x*(.5+float(ages.use)*.2),0,TAU,32,Color(MINT,1-float(ages.use)*2),3,true)
+
+func _draw_position(rect: Rect2,m: Dictionary,ages: Dictionary,s: float,kind: String):
+ var big:=roundi((96 if kind=="full" else 64)*s)
+ var age:=float(ages.get("place",10));var pop:=1.0;var color: Color=GOLD if m.place==1 else PAPER
+ if age<PLACE_POP and not _calm:
+  pop=1.0+.28*(1.0-age/PLACE_POP)
+  color=color.lerp(MINT if int(ages.get("gain",0))>0 else PAINT.CORAL,1.0-age/PLACE_POP)
+ var baseline:=Vector2(rect.position.x,rect.position.y+big*.82)
+ PAINT.ordinal(self,baseline,m.place,big,color,pop)
+ var field_text:="of "+PAINT.number(m.field)
+ if kind=="full":
+  # Field size tucked under the raised suffix: "2nd" over "of 6".
+  var under:=Vector2(baseline.x+PAINT.width(PAINT.number(m.place),big,"display")+big*.1,baseline.y-big*.04)
+  PAINT.text(self,under,field_text,maxi(MIN_TEXT,roundi(big*.2)),Color(PAPER,.85),"bold",4)
+ var lap_size:=maxi(MIN_TEXT,roundi((22 if kind=="full" else 17)*s))
+ var lap_color: Color=GOLD if m.final and not m.finished else PAPER
+ var lap_text:=_fmt("lap",m.lap*100+m.laps) if not m.finished else "Finished"
+ PAINT.text(self,Vector2(rect.position.x+4*s,rect.end.y),lap_text,lap_size,lap_color,"bold",5)
+ # Small views: the field size follows the lap line instead of crowding the numeral.
+ if kind!="full":PAINT.text(self,Vector2(rect.position.x+4*s+PAINT.width(lap_text,lap_size,"bold")+10*s,rect.end.y),field_text,maxi(MIN_TEXT,roundi(14*s)),Color(PAPER,.75),"bold",4)
+
+func _draw_gauge(c: CanvasItem,rect: Rect2,m: Dictionary,hops: Dictionary,s: float,kind: String):
+ var center:=Vector2(rect.get_center().x,rect.end.y-rect.size.y*.18);var radius:=minf(rect.size.x*.42,rect.size.y*.74)
+ var from:=PI*1.12;var to:=PI*1.88
+ c.draw_arc(center,radius,from,to,40,Color(INK,.78),12*s,true)
+ # Sprint meter: the main arc (gold when full, bright while held). Item boost
+ # and the catch-up jetpack fill it in their own colours.
+ var sprinting: bool=m.motion==MODEL.KART.HINT_SPRINT;var turbo: bool=m.motion==MODEL.KART.HINT_TURBO
+ if m.guided or m.boost>0 or turbo:c.draw_arc(center,radius,from,to,40,Color(PAINT.SKY if m.guided else MINT,.9),8*s,true)
+ elif m.sprint>0.005:c.draw_arc(center,radius,from,lerpf(from,to,m.sprint),40,GOLD if m.sprint>=.999 else PAPER if sprinting else MINT,(10.0 if sprinting else 8.0)*s,true)
+ var speed_size:=roundi((40 if kind=="full" else 28)*s)
+ PAINT.text(c,center+Vector2(0,-speed_size*.12),_fmt("mph",m.speed),speed_size,MINT if m.boost>0 else PAPER,"display",maxi(3,roundi(speed_size*.1)),HORIZONTAL_ALIGNMENT_CENTER)
+ var label_size:=maxi(MIN_TEXT,roundi(13*s));var label_at:=center+Vector2(0,maxf(MIN_TEXT,13*s)+2)
+ if m.sprint>=.999 and not (m.guided or m.boost>0 or sprinting or turbo):
+  # Full tank: show the held sprint button itself.
+  var w:=PAINT.width("hold to sprint",label_size,"bold")+label_size*1.6
+  PAINT.glyph(c,Vector2(label_at.x-w*.5+label_size*.6,label_at.y-label_size*.35),str(_prompts.get("sprint","")),label_size,_pad)
+  PAINT.text(c,Vector2(label_at.x-w*.5+label_size*1.5,label_at.y),"hold to sprint",label_size,GOLD,"bold",4)
  else:
-  var skill: Dictionary=row.get("race",{}).get("skill",{})
-  var label:=str(skill.get("label",""))
-  if label!="":
-   var charge:=float(skill.get("draft" if label=="DRAFT" else "corner",0))
-   _text(footer+Vector2(12,-32),label,10,GOLD)
-   draw_line(footer+Vector2(60,-35),footer+Vector2(60+40*clampf(charge,0,1),-35),GOLD,3,true)
+  var label:="jetpack" if m.guided else "turbo" if turbo else "boost" if m.boost>0 else "sprinting" if sprinting else "mph"
+  PAINT.text(c,label_at,label,label_size,MINT if m.boost>0 or turbo or sprinting else Color(PAPER,.8),"bold",4,HORIZONTAL_ALIGNMENT_CENTER)
+ # Air hops: pips beside the gauge so the jump budget stays visible.
+ var count: int=hops.maximum
+ for i in count:
+  var p:=center+Vector2(radius+16*s,-4*s-i*12*s)
+  c.draw_circle(p,4.5*s,Color(INK,.8));c.draw_circle(p,3.4*s,MINT if i<int(hops.remaining) else Color("3c5653"))
 
- var hops:=hop_state(view.rider)
- var maximum: int=hops.maximum
- var left: int=hops.remaining
- var hop_at:=footer+Vector2(12,-47)
- for i in maximum:
-  var p:=hop_at+Vector2(i*12,0)
-  draw_circle(p,3.5,MINT if i<left else Color("3c5653"))
-  draw_arc(p,3.5,0,TAU,12,Color("a7d3c5"),1,true)
- _text(hop_at+Vector2(maximum*12+3,4),str(_prompts.get("jump","")) if compact else "AIR HOPS · "+str(_prompts.get("jump","")),9 if compact else 11,MINT)
- # Active protection is independent of a simultaneous speed burst.
- if float(row.get("shield",0))>0 or recovery>0:
-  var shield_at:=footer+Vector2(12,-65)
-  _icon(shield_at+Vector2(4,-3),"bubble",5,Color("92d7ff"))
-  draw_line(shield_at+Vector2(15,0),shield_at+Vector2(15+30*clampf(float(row.shield)/3 if float(row.get("shield",0))>0 else recovery/2,0,1),0),Color("92d7ff"),3,true)
-  _text(shield_at+Vector2(52,4),"GUARD" if float(row.get("shield",0))>0 else "RECOVERY",9,Color("92d7ff"))
- if party.state.phase=="countdown":
-  var tick:=ceili(float(party.state.get("countdown",0)))
-  var pop:=1.0-fposmod(float(party.state.countdown),1)
-  _center(area.get_center()+Vector2(0,14),str(tick),roundi((46 if compact else 76)*(1.0+(.15*sin(pop*PI) if not _calm else 0.0))),GOLD)
-  var series: bool=party.state.config.get("format","")=="racing"
-  _center(area.get_center()+Vector2(0,42 if compact else 62),"TWO LAPS · "+("RACE %d/3"%int(party.state.get("stage_number",1)) if series else "PRACTICE"),11 if compact else 16)
-  var vehicle: Dictionary=preload("res://party/vehicle_rules.gd").race_profile(str(row.get("tuning",{}).get("vehicle","bike")))
-  _center(area.get_center()+Vector2(0,62 if compact else 88),str(vehicle.name).to_upper()+" · %d AIR HOPS"%maximum,10 if compact else 13,MINT)
- elif float(row.get("finish",-1))>=0:
-  _banner(area,"FINISH · %s PLACE"%_ordinal(place),GOLD,compact)
-  _center(Vector2(area.get_center().x,area.position.y+(116 if compact else 154)),"Waiting for racers",10 if compact else 14,Color("b8d4c9"))
- elif guided:_banner(area,"JETPACK · GUIDING %.1fs"%maxf(0,float(row.race.jetpack_until)-float(party.state.elapsed)),GOLD,compact)
- elif not party._game_module().incoming(str(view.id)).is_empty():
-  _banner(area,"POPPER · HOP OR GUARD",Color("f2b47f"),compact)
- elif float(party.state.get("elapsed",10))<1.2:
-  _center(area.get_center()+Vector2(0,10),"GO!",46 if compact else 76,MINT)
- elif float(row.get("race",{}).get("feedback",{}).get("until",-1))>float(party.state.get("elapsed",0)):
-  var feedback: String=str(row.race.feedback.get("kind",""))
-  _banner(area,{"hit":"POPPER HIT!","tagged":"TAGGED · BRIEF SLOW","block":"BUBBLE BLOCK!","blocked":"RIVAL BLOCKED","draft":"SLIPSTREAM BOOST","carve":"CLEAN CORNER!","landing":"SMOOTH LANDING!","snack":"SNACK · SLOW CLEARED","jetpack_wait":"JETPACK · LAND TO USE","jetpack_burst":"JETPACK · SHORT BURST"}.get(feedback,""),Color("92d7ff") if feedback in ["block","blocked"] else GOLD,compact)
- elif grace and _finish_window_age<2.2:_banner(area,"FINISH BEFORE 0:00",GOLD,compact)
- elif float(row.get("race",{}).get("wrongway",0))>.7:_banner(area,"WRONG WAY",Color("f2b47f"),compact)
- elif float(row.get("race",{}).get("offtrack",0))>1:_banner(area,str(_prompts.get("use",""))+" · RETURN",GOLD,compact)
- elif float(ages.get("lap",10))<2.2:_banner(area,"FINAL LAP",GOLD,compact)
+func _draw_clock(c: CanvasItem,rect: Rect2,m: Dictionary,s: float):
+ var elapsed:=float(party.state.get("elapsed",0))
+ var grace: bool=float(party.state.get("racing",{}).get("finished_at",-1))>=0 and not m.finished
+ var size_value:=roundi(26*s)
+ if grace:
+  var remaining:=maxi(0,ceili(float(party.state.get("remaining",0))))
+  PAINT.text(c,Vector2(rect.get_center().x,rect.position.y+size_value),_fmt("seconds",remaining),size_value,PAINT.CORAL,"display",5,HORIZONTAL_ALIGNMENT_CENTER)
+  PAINT.text(c,Vector2(rect.get_center().x,rect.position.y+size_value+18*s),"Finish before the clock runs out",maxi(MIN_TEXT,roundi(13*s)),PAINT.CORAL,"bold",4,HORIZONTAL_ALIGNMENT_CENTER)
+  return
+ PAINT.text(c,Vector2(rect.get_center().x,rect.position.y+size_value),_fmt("clock",floori(elapsed*10)),size_value,PAPER,"display",5,HORIZONTAL_ALIGNMENT_CENTER)
+ if m.last_lap>0:
+  var line:=_fmt("clock",floori(m.last_lap*10))
+  var y:=rect.position.y+size_value+20*s;var small:=maxi(MIN_TEXT,roundi(15*s))
+  if is_nan(m.lap_delta):PAINT.text(c,Vector2(rect.get_center().x,y),"Last lap "+line,small,Color(PAPER,.9),"bold",4,HORIZONTAL_ALIGNMENT_CENTER)
+  else:
+   var delta:=_fmt("delta",roundi(m.lap_delta*10))
+   PAINT.text(c,Vector2(rect.get_center().x-4,y),line,small,Color(PAPER,.9),"bold",4,HORIZONTAL_ALIGNMENT_RIGHT)
+   PAINT.text(c,Vector2(rect.get_center().x+4,y),delta,small,MINT if m.lap_delta<0 else PAINT.CORAL,"bold",4)
 
-func _banner(area: Rect2,value: String,color: Color,compact: bool):
- var size_value:=13 if compact else 21
- var width:=ThemeDB.fallback_font.get_string_size(value,HORIZONTAL_ALIGNMENT_LEFT,-1,size_value).x+30
- var rect:=Rect2(Vector2(area.get_center().x-width*.5,area.position.y+(64 if compact else 100)),Vector2(width,30 if compact else 40))
- _card(rect,INK,color);_center(rect.position+Vector2(rect.size.x*.5,21 if compact else 28),value,size_value,color)
+func _split_clock(c: CanvasItem):
+ var size_value:=get_viewport_rect().size;var elapsed:=float(party.state.get("elapsed",0))
+ var text:=_fmt("clock",floori(elapsed*10));var font_size:=18
+ var grace: bool=float(party.state.get("racing",{}).get("finished_at",-1))>=0
+ if grace:text=_fmt("seconds",maxi(0,ceili(float(party.state.get("remaining",0)))))
+ var w:=PAINT.width(text,font_size,"display")+28
+ var rect:=Rect2(Vector2(size_value.x*.5-w*.5,size_value.y*.5-17),Vector2(w,34))
+ PAINT.plate(c,rect,PAINT.CORAL if grace else Color(MINT,.5),17,.9)
+ PAINT.text(c,Vector2(rect.get_center().x,rect.position.y+24),text,font_size,PAINT.CORAL if grace else PAPER,"display",0,HORIZONTAL_ALIGNMENT_CENTER)
 
-func _ordinal(place: int) -> String:
- return str(place)+("ST" if place==1 else "ND" if place==2 else "RD" if place==3 else "TH")
+func _draw_tower(rect: Rect2,emphasis: Array,s: float,show_gaps: bool):
+ var ids: Array=model.standings(_local_ids(),3)
+ var row_height:=30*s;var font_size:=maxi(MIN_TEXT,roundi(16*s))
+ var height:=row_height*mini(ids.size(),6)+8*s
+ PAINT.plate(self,Rect2(rect.position,Vector2(rect.size.x,height)),Color(0,0,0,0),12,.72)
+ for i in mini(ids.size(),6):
+  var id: String=ids[i];var y:=rect.position.y+4*s+i*row_height;var local: bool=id in emphasis or id in _local_ids()
+  if local:draw_style_box(PAINT.box(Color(_color(id),.24),Color(_color(id),.9),8,1),Rect2(Vector2(rect.position.x+3,y),Vector2(rect.size.x-6,row_height-2)))
+  var place:=_place(id)
+  if i>0 and place>_place(ids[i-1])+1:draw_line(Vector2(rect.position.x+12,y),Vector2(rect.end.x-12,y),Color(PAPER,.25),1)
+  var baseline:=y+row_height*.68
+  PAINT.text(self,Vector2(rect.position.x+10*s,baseline),PAINT.number(place),font_size,GOLD if place==1 else PAPER,"display")
+  draw_circle(Vector2(rect.position.x+38*s,y+row_height*.5),5*s,_color(id))
+  var gap_text:=""
+  var row: Dictionary=party.state.roster[id]
+  if float(row.get("finish",-1))>=0:gap_text="done"
+  elif show_gaps and place>1 and model.gap(id)>=.1:gap_text=_fmt("gap",roundi(model.gap(id)*10))
+  var gap_width:=PAINT.width(gap_text,font_size-2,"bold") if gap_text!="" else 0.0
+  PAINT.text(self,Vector2(rect.position.x+50*s,baseline),PAINT.fit(_name(id),font_size,rect.size.x-62*s-gap_width,"bold"),font_size,PAPER if local else Color(PAPER,.85),"bold")
+  if gap_text!="":PAINT.text(self,Vector2(rect.end.x-10*s,baseline),gap_text,font_size-2,MINT if gap_text=="done" else Color(PAPER,.75),"bold",0,HORIZONTAL_ALIGNMENT_RIGHT)
 
+func _draw_banners(area: Rect2,layout: Dictionary,m: Dictionary,ages: Dictionary,s: float):
+ var compact: bool=layout.kind=="compact";var y: float=layout.banner_y
+ if m.finished:return
+ if m.warning=="wrongway":_wrong_way(area,s,compact);return
+ if m.warning!="":
+  var copy: Array=WARN_COPY[m.warning]
+  _banner(Vector2(area.get_center().x,y),str(copy[0]),_tone(copy[3]),s*(.8 if compact else 1.0),str(copy[1]),str(copy[2]),m.warning.begins_with("incoming"))
+  return
+ var lap_age:=float(ages.get("lap",10))
+ if lap_age<FINAL_LAP_BANNER:_final_lap(area,y,lap_age,s*(.8 if compact else 1.0));return
+ if _finish_window and _finish_window_age<2.2:_banner(Vector2(area.get_center().x,y),"A rider finished · beat the clock",GOLD,s*(.8 if compact else 1.0),"","",false)
+
+func _banner(at: Vector2,value: String,color: Color,s: float,action: String,verb: String,alarm: bool):
+ var size_value:=maxi(MIN_TEXT+3,roundi(26*s));var glyph_size:=maxi(MIN_TEXT,roundi(16*s))
+ var tail:=0.0
+ if action!="":tail=PAINT.width(verb,glyph_size,"bold")+glyph_size*2.4+10*s
+ var w:=PAINT.width(value,size_value,"bold")+tail+40*s
+ var rect:=Rect2(Vector2(at.x-w*.5,at.y-size_value*1.15),Vector2(w,size_value*1.75))
+ PAINT.plate(self,rect,color,roundi(rect.size.y*.5),.9)
+ if alarm and not _calm:
+  var pulse:=.5+.5*sin(float(party.state.get("elapsed",0))*14.0)
+  draw_style_box(PAINT.box(Color(0,0,0,0),Color(color,pulse),roundi(rect.size.y*.5)+4,3),rect.grow(5))
+ var baseline:=rect.position.y+rect.size.y*.5+size_value*.34
+ PAINT.text(self,Vector2(rect.position.x+20*s,baseline),value,size_value,color,"bold")
+ if action!="":
+  var gx:=rect.end.x-20*s-PAINT.width(verb,glyph_size,"bold")-glyph_size*1.2
+  PAINT.glyph(self,Vector2(gx,rect.get_center().y),str(_prompts.get(action,"")),glyph_size,_pad)
+  PAINT.text(self,Vector2(gx+glyph_size*1.0,baseline-2),verb,glyph_size,PAPER,"bold")
+
+func _wrong_way(area: Rect2,s: float,compact: bool):
+ var c:=area.get_center()-Vector2(0,area.size.y*.08);var r:=(70.0 if not compact else 46.0)*s
+ var flash:=1.0 if _calm else .75+.25*sin(float(party.state.get("elapsed",0))*9.0)
+ draw_circle(c,r,Color(INK,.85));draw_arc(c,r,0,TAU,48,Color(PAINT.CORAL,flash),6*s,true)
+ # U-turn arrow.
+ draw_arc(c+Vector2(0,r*.08),r*.42,PI,TAU,24,PAPER,7*s,true)
+ draw_line(c+Vector2(-r*.42,r*.08),c+Vector2(-r*.42,r*.45),PAPER,7*s,true)
+ PAINT.chevron(self,c+Vector2(r*.42,r*.4),Vector2.DOWN,r*.36,PAPER,7*s)
+ PAINT.text(self,c+Vector2(0,r+34*s),"Wrong way",maxi(MIN_TEXT+3,roundi(30*s)),PAINT.CORAL,"display",6,HORIZONTAL_ALIGNMENT_CENTER)
+
+func _final_lap(area: Rect2,y: float,age: float,s: float):
+ var t:=1.0 if _calm else clampf(age/.3,0,1);var out:=1.0 if _calm else clampf((FINAL_LAP_BANNER-age)/.35,0,1)
+ var size_value:=roundi(46*s);var w:=PAINT.width("Final lap",size_value,"display")+120*s
+ var x:=lerpf(area.end.x+w*.5,area.get_center().x,1.0-pow(1.0-t,3))
+ var rect:=Rect2(Vector2(x-w*.5,y-size_value),Vector2(w,size_value*1.5))
+ draw_style_box(PAINT.box(Color(GOLD,.95*out),Color(INK,.8*out),roundi(rect.size.y*.5),3),rect)
+ PAINT.checker(self,Rect2(rect.position+Vector2(22*s,rect.size.y*.28),Vector2(36,rect.size.y*.44)*Vector2(s,1)),Vector2i(4,3))
+ PAINT.text(self,Vector2(rect.get_center().x+20*s,rect.position.y+rect.size.y*.5+size_value*.34),"Final lap",size_value,Color(INK,out),"display",0,HORIZONTAL_ALIGNMENT_CENTER)
+
+func _countdown(area: Rect2,s: float):
+ var value:=float(party.state.get("countdown",0));var tick:=ceili(value)
+ var frac:=fposmod(value,1.0);var pop:=1.0 if _calm else 1.0+.35*clampf((frac-(1.0-COUNTDOWN_POP))/COUNTDOWN_POP,0,1)
+ var c:=area.get_center()-Vector2(0,area.size.y*.14);var r:=minf(area.size.x,area.size.y)*.15
+ var color: Color=[MINT,GOLD,GOLD,PAINT.CORAL][clampi(tick,0,3)]
+ draw_circle(c,r,Color(INK,.82))
+ draw_arc(c,r,-PI*.5,-PI*.5+TAU*frac,64,color,7*s,true)
+ PAINT.text(self,c+Vector2(0,r*.42*pop),PAINT.number(maxi(1,tick)),roundi(r*1.25*pop),color,"display",0,HORIZONTAL_ALIGNMENT_CENTER)
+ var racing: Dictionary=party.state.get("racing",{});var series: bool=party.state.config.get("format","")=="racing"
+ var caption: String=(model.race_label() if series else "Practice")+"  ·  "+PAINT.number(model.laps())+" laps"
+ var small:=maxi(MIN_TEXT,roundi(18*s))
+ PAINT.text(self,c+Vector2(0,r+30*s),str(racing.get("name","Greenville Cup")),maxi(MIN_TEXT,roundi(24*s)),PAPER,"display",5,HORIZONTAL_ALIGNMENT_CENTER)
+ PAINT.text(self,c+Vector2(0,r+30*s+small*1.4),caption,small,MINT,"bold",4,HORIZONTAL_ALIGNMENT_CENTER)
+ var hint_y:=c.y+r+30*s+small*3.1
+ # Rocket start: holding throttle through the last part of "1" (kart tuning).
+ var window:=_rocket_window();var now: bool=tick==1 and value<=window
+ var glyph_size:=maxi(MIN_TEXT,roundi(16*s));var label:="Hold now!" if now else "Hold just before GO for a rocket start"
+ var w:=PAINT.width(label,glyph_size,"bold")+glyph_size*2.2
+ PAINT.glyph(self,Vector2(c.x-w*.5+glyph_size*.7,hint_y-glyph_size*.35),str(_prompts.get("move_forward","")),glyph_size,_pad,MINT if now else GOLD)
+ PAINT.text(self,Vector2(c.x-w*.5+glyph_size*1.9,hint_y),label,glyph_size,MINT if now else PAPER,"bold",4)
+
+func _rocket_window() -> float:
+ if _rocket<0:
+  var path:="res://party/racing_kart.gd"
+  _rocket=float(load(path).ROCKET_HOLD.y) if ResourceLoader.exists(path) else .6
+ return _rocket
+
+func _go(area: Rect2,s: float):
+ var t:=clampf(float(party.state.get("elapsed",0))/GO_TIME,0,1)
+ var size_value:=roundi(minf(area.size.x,area.size.y)*.22*(1.0 if _calm else 1.0+t*.35))
+ PAINT.text(self,area.get_center()+Vector2(0,size_value*.3),"GO!",size_value,Color(MINT,1.0-t*t),"display",maxi(4,roundi(size_value*.07)),HORIZONTAL_ALIGNMENT_CENTER)
+
+func _finish_splash(area: Rect2,m: Dictionary,age: float,s: float):
+ var t:=1.0 if _calm else clampf(age/.4,0,1)
+ var size_value:=roundi(minf(area.size.x,area.size.y)*.16*(1.6-.6*(1.0-pow(1.0-t,3))))
+ var c:=area.get_center()-Vector2(0,area.size.y*.08)
+ PAINT.text(self,c,"Finish!",size_value,GOLD,"display",maxi(4,roundi(size_value*.08)),HORIZONTAL_ALIGNMENT_CENTER)
+ var big:=roundi(size_value*.8);var w:=PAINT.width(PAINT.number(m.place),big,"display")+PAINT.width(PAINT.suffix(m.place),maxi(10,roundi(big*.38)),"display")
+ PAINT.ordinal(self,Vector2(c.x-w*.5,c.y+big*1.05),m.place,big,PAPER)
+ var line:=_fmt("clock",floori(m.finish*10))
+ PAINT.text(self,Vector2(c.x,c.y+big*1.05+34*s),line,maxi(MIN_TEXT,roundi(22*s)),MINT,"bold",4,HORIZONTAL_ALIGNMENT_CENTER)
+
+# Non-blocking finish order while the victory lap continues behind it.
+func _live_board(area: Rect2,layout: Dictionary,own: String,s: float):
+ var series: bool=party.state.config.get("format","")=="racing"
+ var rows: Array=[]
+ for id: String in model.ranked():
+  var row: Dictionary=party.state.roster[id];var done:=float(row.get("finish",-1))>=0;var place:=_place(id)
+  rows.append({"place":place,"name":_name(id),"color":_color(id),"done":done,"own":id==own,"value":_fmt("clock",floori(float(row.finish)*10)) if done else _fmt("lap",model.lap_of(row)*100+model.laps()),"points":load("res://party/greenville_racing.gd").series_points(place-1,party.state.roster.size()) if series and done else -1})
+ var kind: String=layout.kind
+ var w:=(320.0 if kind=="full" else 260.0)*s;var h:=(36.0+rows.size()*30.0)*s
+ var rect:=Rect2(Vector2(area.end.x-layout.margin-w,area.position.y+layout.margin),Vector2(w,h))
+ if kind=="compact":rect=Rect2(Vector2(area.get_center().x-w*.5,area.position.y+layout.margin),Vector2(w,minf(h,area.size.y*.62)))
+ BOARD.live(self,rect,rows,s,series)
+
+# ---------------------------------------------------------------- Shared view
+func _shared(shared: Dictionary):
+ var layout: Dictionary=shared.layout;var s: float=layout.scale;var area:=get_viewport_rect()
+ _draw_tower(layout.tower,_local_ids(),s,true)
+ for card: Dictionary in shared.cards:_chip(card,s)
+ if party.state.phase=="countdown":_countdown(Rect2(area.position,Vector2(area.size.x,layout.cards[0].position.y-area.position.y)) if not layout.cards.is_empty() else area,s)
+ elif float(party.state.get("elapsed",10))<GO_TIME:_go(area,s)
+ else:
+  # One celebratory banner for the whole couch (the most recent final lap).
+  for card: Dictionary in shared.cards:
+   var age:=float(_ages.get(card.id,{}).get("lap",10))
+   if age<FINAL_LAP_BANNER:_final_lap(area,area.position.y+area.size.y*.22,age,s);break
+
+func _shared_clock(c: CanvasItem,rect: Rect2,shared: Dictionary,s: float):
+ PAINT.plate(c,rect,PAINT.CORAL if shared.grace else Color(0,0,0,0),14,.8)
+ var elapsed:=float(party.state.get("elapsed",0))
+ var text:=_fmt("seconds",maxi(0,ceili(float(party.state.get("remaining",0))))) if shared.grace else _fmt("clock",floori(elapsed*10))
+ PAINT.text(c,rect.position+Vector2(14*s,32*s),text,roundi(28*s),PAINT.CORAL if shared.grace else PAPER,"display")
+ var label:="Finish before 0:00" if shared.grace else PAINT.fit(str(shared.title),maxi(MIN_TEXT,roundi(14*s)),rect.size.x-28*s,"bold")
+ PAINT.text(c,rect.position+Vector2(14*s,52*s),label,maxi(MIN_TEXT,roundi(14*s)),PAINT.CORAL if shared.grace else MINT,"bold")
+
+func _chip(card: Dictionary,s: float):
+ var rect: Rect2=card.rect;var m: Dictionary=card.model;var color: Color=card.color;var ages: Dictionary=_ages.get(card.id,{})
+ var urgent: bool=card.notice.urgent
+ draw_style_box(PAINT.box(Color(INK,.86),Color(card.notice.color if urgent else color,.95),12,3 if urgent else 2),rect)
+ draw_style_box(PAINT.box(color,Color(0,0,0,0),10),Rect2(rect.position+Vector2(3,3),Vector2(30*s,rect.size.y-6)))
+ PAINT.text(self,Vector2(rect.position.x+3+15*s,rect.position.y+rect.size.y*.5+7*s),"P"+PAINT.number(card.number),maxi(MIN_TEXT,roundi(15*s)),INK,"bold",0,HORIZONTAL_ALIGNMENT_CENTER)
+ var left:=rect.position.x+42*s;var big:=roundi(44*s)
+ var pop:=1.0
+ var age:=float(ages.get("place",10))
+ if age<PLACE_POP and not _calm:pop=1.0+.25*(1.0-age/PLACE_POP)
+ if m.finished:PAINT.ordinal(self,Vector2(left,rect.position.y+big*.95),m.place,big,GOLD,pop)
+ else:PAINT.ordinal(self,Vector2(left,rect.position.y+big*.95),m.place,big,GOLD if m.place==1 else PAPER,pop)
+ var small:=maxi(MIN_TEXT,roundi(14*s))
+ var slot:=Rect2(Vector2(rect.end.x-50*s,rect.position.y+8*s),Vector2(42,42)*s)
+ _draw_item_mini(slot,m,ages,s)
+ var info_x:=left+PAINT.width(PAINT.number(m.place),big,"display")+PAINT.width(PAINT.suffix(m.place),maxi(10,roundi(big*.38)),"display")+10*s
+ PAINT.text(self,Vector2(info_x,rect.position.y+24*s),PAINT.fit(str(card.name),small,slot.position.x-info_x-6*s,"bold"),small,color,"bold")
+ PAINT.text(self,Vector2(info_x,rect.position.y+44*s),"Finished" if m.finished else _fmt("lap",m.lap*100+m.laps),small,GOLD if m.final or m.finished else PAPER,"bold")
+ if str(card.notice.text)!="":PAINT.text(self,Vector2(left,rect.end.y-8*s),PAINT.fit(str(card.notice.text),small,rect.end.x-left-8*s,"bold"),small,card.notice.color,"bold")
+ elif not m.power.is_empty():
+  # Compact power counts lead the chip's bottom line: icon + tier number.
+  for g in 3:
+   var key: String=MODEL.POWER_KINDS[g];var at:=Vector2(left+g*22*s+6*s,rect.end.y-14*s);var count:=int(m.power.get(key,0))
+   PAINT.power_icon(self,at,key,5*s,PAINT.POWER_COLORS[key] if count>0 else Color(PAINT.MUTED,.6))
+   PAINT.text(self,at+Vector2(7*s,5*s),PAINT.number(count),MIN_TEXT,PAPER,"bold")
+
+# Fast-changing chip line (sprint meter and speed) lives on the live layer.
+func _chip_live(c: CanvasItem,card: Dictionary,s: float):
+ if str(card.notice.text)!="":return
+ var rect: Rect2=card.rect;var m: Dictionary=card.model;var left:=rect.position.x+42*s;var line_y:=rect.end.y-12*s;var small:=maxi(MIN_TEXT,roundi(14*s))
+ if not m.power.is_empty():left+=CHIP_POWER_W*s
+ var bar:=Rect2(Vector2(left,line_y-3*s),Vector2(maxf(10,rect.end.x-left-60*s),7*s))
+ PAINT.bar(c,bar,1.0 if m.boost>0 else maxf(0,m.sprint),MINT if m.boost>0 else GOLD if m.sprint>=.999 else MINT)
+ PAINT.text(c,Vector2(rect.end.x-10*s,line_y+4*s),_fmt("mph",m.speed),small,MINT if m.boost>0 else Color(PAPER,.85),"bold",0,HORIZONTAL_ALIGNMENT_RIGHT)
+
+func _draw_item_mini(rect: Rect2,m: Dictionary,ages: Dictionary,s: float):
+ var item: String=m.item;var age:=float(ages.get("item",10))
+ draw_style_box(PAINT.box(Color(PAINT.INK_SOFT,.9),GOLD if item!="" else Color(PAINT.MUTED,.3),9,2),rect)
+ var shown:=item
+ if item!="" and age<ROULETTE and not _calm:shown=PAINT.ITEM_ORDER[floori(age*16)%PAINT.ITEM_ORDER.size()]
+ PAINT.item_icon(self,rect.get_center(),shown,rect.size.x*.3,PAINT.ITEM_COLORS.get(shown,PAPER))
+ if item!="":PAINT.glyph(self,rect.end-Vector2(4,4)*s,str(_prompts.get("gear","")),maxi(MIN_TEXT,roundi(13*s)),_pad)
+
+# ---------------------------------------------------------------- results
 func recap_model() -> Dictionary:
  var series: bool=party.state.config.get("format","")=="racing"
  var complete: bool=series and party.state.get("cup_complete",false)
  var ranking: Array=party._result_ranking()
  var events: Array=party.state.get("race_series",{}).get("events",[])
  var earned: Dictionary=events.back().get("points",{}) if not events.is_empty() else {}
- var columns: Array=[[.50,"R1"],[.61,"R2"],[.72,"R3"],[.86,"TOTAL"]] if complete else [[.50,"TIME"],[.70,"EARNED"],[.86,"TOTAL"]] if series else [[.75,"TIME"]]
+ var columns: Array=[[.50,"R1"],[.60,"R2"],[.70,"R3"],[.80,"TOTAL"]] if complete else [[.46,"TIME"],[.64,"EARNED"],[.78,"TOTAL"]] if series else [[.70,"TIME"]]
+ var laps: int=model.laps()
  var rows: Array=[]
  for i in ranking.size():
   var id: String=ranking[i];var row: Dictionary=party.state.roster[id]
@@ -463,79 +808,29 @@ func recap_model() -> Dictionary:
    values.append(str(party.scores.get(id,0)))
   else:
    var finish:=float(row.get("finish",-1))
-   values.append("%.1fs"%finish if finish>=0 else "DNF · %d%%"%roundi(clampf(float(row.get("race",{}).get("progress",0))/maxf(1,float(party.state.racing.get("length",1))*2),0,1)*100))
+   values.append("%.1fs"%finish if finish>=0 else "DNF · %d%%"%roundi(clampf(float(row.get("race",{}).get("progress",0))/maxf(1,float(party.state.racing.get("length",1))*laps),0,1)*100))
    if series:values.append("+%d"%int(earned.get(id,0)));values.append(str(party.scores.get(id,0)))
   rows.append({"id":id,"place":party._result_place(i),"values":values})
  return {"series":series,"complete":complete,"ranking":ranking,"columns":columns,"rows":rows}
 
-func _recap():
- var full:=get_viewport_rect()
- draw_rect(full,Color(0.025,.065,.062,.91))
- var dp:=minf(1.3,minf(full.size.x/960.0,full.size.y/600.0))
- var margin:=24*dp
- var left:=Rect2(Vector2(margin,margin),Vector2(full.size.x-margin*3-maxf(190*dp,full.size.x*.24),full.size.y-margin*2))
- _card(left,INK,MINT,18)
- var model:=recap_model()
- var series: bool=model.series
- var complete: bool=model.complete
- _text(left.position+Vector2(22,30)*dp,"GREENVILLE CUP · FINAL STANDINGS" if complete else "GREENVILLE CUP · RACE RECAP" if series else "PRACTICE · RACE RECAP",roundi(16*dp),MINT)
- var heading: String=party.result_headline() if complete else str(party.state.get("racing",{}).get("name","Greenville")).to_upper()
- _text(left.position+Vector2(22,64)*dp,_fit(heading,roundi(27*dp),left.size.x-44*dp),roundi(27*dp),GOLD)
- var ranking: Array=model.ranking
- var podium_height:=120*dp
- var podium:=Rect2(left.position+Vector2(22,85)*dp,Vector2(left.size.x-44*dp,podium_height))
- var order: Array=[1,0,2]
- for i in mini(3,ranking.size()):
-  var rank:=int(order[i])
-  if rank>=ranking.size():continue
-  var id: String=ranking[rank]
-  var center:=podium.position+Vector2(podium.size.x*(.18+i*.32),0)
-  var age:=1.0 if _calm else clampf((_phase_age-float(rank)*.13)/.65,0,1)
-  var rise:=1-pow(1-age,3)
-  var height: float=(75 if rank==0 else 53 if rank==1 else 37)*dp*rise
-  var width:=podium.size.x*.27
-  var color: Color=party.COLORS[posmod(party.state.roster.keys().find(id),party.COLORS.size())]
-  var block:=Rect2(Vector2(center.x-width*.5,podium.end.y-height),Vector2(width,height))
-  draw_rect(block,Color(color,.24));draw_line(block.position,block.position+Vector2(width,0),color,3,true)
-  if rise>.1:
-   _center(block.position+Vector2(width*.5,25*dp),_ordinal(party._result_place(rank)),roundi(19*dp),GOLD if rank==0 else PAPER)
-   var name: String=party.participant_name(id)
-   while name.length()>5 and ThemeDB.fallback_font.get_string_size(name,HORIZONTAL_ALIGNMENT_LEFT,-1,roundi(13*dp)).x>width: name=name.left(-2)+"…"
-   _center(block.position+Vector2(width*.5,-8*dp),name,roundi(13*dp),color)
- var y:=podium.end.y+26*dp
- _text(Vector2(left.position.x+22*dp,y),"CUP PLACE / RACER" if complete else "RACE PLACE / RACER",roundi(11*dp),MINT)
- var columns: Array=model.columns
- for column: Array in columns:_text(Vector2(left.position.x+left.size.x*column[0],y),column[1],roundi(11*dp),MINT)
- y+=12*dp
- var row_height:=minf(40*dp,(left.end.y-y-105*dp)/maxi(1,ranking.size()))
- for i in ranking.size():
-  var id: String=ranking[i]
-  var row: Dictionary=party.state.roster[id]
-  var t:=1.0 if _calm else clampf((_phase_age-.15-i*.06)/.35,0,1)
-  var x:=left.position.x+12*dp+(1-t)*18*dp
-  var rect:=Rect2(Vector2(x,y+i*row_height),Vector2(left.size.x-24*dp,row_height-3*dp))
-  draw_rect(rect,Color(.25,.43,.38,.24*t))
-  var color: Color=party.COLORS[posmod(party.state.roster.keys().find(id),party.COLORS.size())]
-  draw_circle(rect.position+Vector2(14,rect.size.y*.5)*Vector2(dp,1),4*dp,color)
-  var name: String=_fit(party.participant_name(id),roundi(14*dp),left.size.x*.43-30*dp)
-  _text(rect.position+Vector2(26*dp,rect.size.y*.68),"%d  %s"%[party._result_place(i),name],roundi(14*dp))
-  var values: Array=model.rows[i]["values"]
-  for column in columns.size():_text(Vector2(left.position.x+left.size.x*columns[column][0],rect.position.y+rect.size.y*.68),values[column],roundi(14*dp),GOLD if column==columns.size()-1 or i==0 else PAPER)
- var best_id:="";var best:=INF
- for id: String in ranking:
-  var lap:=float(party.state.roster[id].get("race",{}).get("best_lap",-1))
-  if lap>0 and lap<best:best=lap;best_id=id
- var highlight:="TWO LAPS · BOOSTS, HOPS & TRAIL POPPERS"
- if best_id!="":highlight="BEST LAP HERE · "+party.participant_name(best_id)+" · %.1fs"%best
- _text(Vector2(left.position.x+22*dp,left.end.y-48*dp),highlight,roundi(11*dp),MINT)
- var route_titles: Dictionary=preload("res://party/racing_routes.gd").TITLES
- var next:=str(route_titles.get(party.state.get("scheduled_course","unity"),"Greenville"))
- var footer:="R1 TRAIL · R2 MAIN STREET · R3 BALLPARK" if complete else "12 · 9 · 7 · 5 · 3 · 1 POINTS BY PLACE" if series else "NEXT ROUND · %ds"%ceili(float(party.state.get("next_in",0)))
- _text(Vector2(left.position.x+22*dp,left.end.y-71*dp),footer,roundi(10*dp),MINT)
- _text(Vector2(left.position.x+22*dp,left.end.y-22*dp),"Restart for another Cup" if complete else "NEXT · "+next+"   ·   %ds"%ceili(float(party.state.get("next_in",0))) if series else "Jump, boost and find your racing line",roundi(12*dp),PAPER)
-
-func _fit(value: String,pixels: int,width: float) -> String:
- var font:=ThemeDB.fallback_font
- if font.get_string_size(value,HORIZONTAL_ALIGNMENT_LEFT,-1,pixels).x<=width:return value
- while value.length()>2 and font.get_string_size(value+"…",HORIZONTAL_ALIGNMENT_LEFT,-1,pixels).x>width:value=value.left(-1)
- return value+"…"
+# ---------------------------------------------------------------- power stacks
+func _draw_power(rect: Rect2,power: Dictionary,ages: Dictionary,s: float,kind: String):
+ var group:=rect.size.x/3.0;var r:=rect.size.y*.34
+ PAINT.plate(self,rect.grow(3*s),Color(0,0,0,0),roundi(rect.size.y*.5),.78)
+ for g in 3:
+  var key: String=MODEL.POWER_KINDS[g];var color: Color=PAINT.POWER_COLORS[key]
+  var count:=int(power.get(key,0));var top:=maxi(model.power_max(key),count)
+  var x:=rect.position.x+g*group+6*s;var cy:=rect.get_center().y
+  var age:=float(ages.get(key,10));var delta:=int(ages.get(key+"_delta",0));var fresh:=age<POWER_POP and not _calm
+  var icon_pop:=1.0+(.4*(1.0-age/POWER_POP) if fresh and delta>0 else 0.0)
+  PAINT.power_icon(self,Vector2(x+r,cy),key,r*icon_pop,color if count>0 else Color(PAINT.MUTED,.7))
+  var px:=x+r*2+6*s;var room:=group-(px-x)-8*s;var step:=room/maxf(1,top)
+  var pip:=Vector2(maxf(3,step-3*s),rect.size.y*.6)
+  for i in top:
+   var at:=Rect2(Vector2(px+i*step,cy-pip.y*.5),pip);var lit:=i<count
+   if lit and i==count-1 and delta>0 and fresh:at=at.grow(2.5*(1.0-age/POWER_POP)*s)
+   if lit:draw_style_box(PAINT.box(color,Color(0,0,0,0),2),at)
+   else:draw_style_box(PAINT.box(Color(PAINT.INK_SOFT,.9),Color(PAPER,.28),2,1),at)
+   if not lit and i==count and delta<0 and age<POWER_POP:
+    var fall:=at;fall.position.y+=10*s*(age/POWER_POP)
+    draw_style_box(PAINT.box(Color(PAINT.CORAL,1.0-age/POWER_POP),Color(0,0,0,0),2),fall)

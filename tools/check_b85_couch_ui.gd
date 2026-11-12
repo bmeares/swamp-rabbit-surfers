@@ -116,15 +116,21 @@ func case(count: int):
 	var party: Node=main.competitive_party();party.set_physics_process(false)
 	check(ui.screen()==party.panel and main.party_session and main.me()==null,"Friends opens standalone Party setup before world/player loading")
 	var cards=party.panel.get_meta("participant_cards")
-	await activate(cards.buttons[count-1])
-	check(is_instance_valid(cards.editor),"controller opens its selected participant editor")
-	if not is_instance_valid(cards.editor):return
+	# 2.59.0: A on a human card opens that pad's private in-card editor (party/lobby_seats.gd; check_b91_lobby covers
+	# its fields). The full participant editor is the pointer/touch path (cards.edit), which the pad then drives.
+	var seats: Node=cards.seat_controls
+	await activate(cards.buttons[0])
+	check(seats.drafts.has(0) and not is_instance_valid(cards.editor),"A on the host's card opens its private in-card editor")
+	await tap(JOY_BUTTON_B);await frames(2)
+	check(not seats.drafts.has(0) and is_instance_valid(party.panel) and ui.screen()==party.panel,"B closes only the private editor and stays in setup")
+	cards.edit(count-1);await frames(3)
+	check(is_instance_valid(cards.editor),"full participant editor opens for the selected seat")
+	if not is_instance_valid(cards.editor):party._close_menu();main.free();await frames(3);return
 	var field: LineEdit=cards.editor.find_child("PlayerName",true,false)
 	if count==1:await keyboard_checks(field)
 	else:
 		await activate(field);await keyboard_character("s");await keyboard_character("i");await keyboard_character("x");await tap(JOY_BUTTON_START);await frames(2)
-	await choose(cards.editor.find_child("CostumeChoice",true,false))
-	await choose(cards.editor.find_child("HatChoice",true,false))
+	# Costume and hat are left/right carousels since 2.59.0 (their OptionButtons stay hidden); check_b91_lobby covers them.
 	await activate(cards.editor.find_child("Wardrobe",true,false))
 	check(is_instance_valid(cards.wardrobe),"controller opens detailed dressing room")
 	if is_instance_valid(cards.wardrobe):
@@ -138,8 +144,13 @@ func case(count: int):
 	var saved: Dictionary=load("res://party/profiles.gd").read_saved().get(profile_key,{})
 	check(saved.get("name","")==cards.cards[count-1].name and saved.get("appearance",{})==cards.cards[count-1].appearance,"Ready persists the selected seat's name and complete costume/hat appearance")
 	if count==6:
-		await choose(party.panel.find_child("CircuitFormat",true,false),2)
-		await choose(party.panel.find_child("GameChoice",true,false))
+		# The format is chosen on visual cards since 2.59.0 (CircuitFormat stays as the hidden canonical value).
+		await activate(party.panel.find_child("FormatCards",true,false).cards[2])
+		check(party.panel.find_child("CircuitFormat",true,false).selected==2,"D-pad/A on the Practice card selects practice")
+		# Pick Soccer explicitly: the practice card no longer leaves the picker one step before it, and only kinds without
+		# a fixed clock (Soccer) show MatchDuration.
+		var picker: OptionButton=party.panel.find_child("GameChoice",true,false)
+		await choose(picker,posmod(party.CIRCUIT.find("soccer")-picker.selected,picker.item_count))
 	await activate(party.panel.find_child("OptionsToggle",true,false))
 	check(party.panel.find_child("CupSeason",true,false)==null,"atmosphere has no controller menu setting")
 	var duration: OptionButton=party.panel.find_child("MatchDuration",true,false)
@@ -157,7 +168,8 @@ func case(count: int):
 	if count==6:check(party.state.kind=="soccer" and int(party.state.config.duration)==90,"controller-selected practice and90-second duration reach gameplay")
 	party.set_physics_process(false);party.state.phase="playing";party._finish();party.set_physics_process(false);party._show_result_controls();await frames(3)
 	check(ui.screen()==party._results_scroll,"results own controller focus")
-	await activate(find_button(party._results_controls,"Restart cup" if party.state.get("cup_complete",false) else "Next stage"));await frames(4)
+	var next_text: String="Play again" if party.state.config.get("format","")=="practice" else "Restart Party Games" if party.state.get("cup_complete",false) else "Next event"
+	await activate(find_button(party._results_controls,next_text));await frames(4)
 	check(party.state.phase=="countdown","controller advances or replays results into a fresh round")
 	party.set_physics_process(false);party.state.phase="playing";party._finish();party._show_result_controls();await frames(2)
 	await tap(JOY_BUTTON_B);await frames(2)

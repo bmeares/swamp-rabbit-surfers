@@ -1,4 +1,5 @@
 extends "res://../tools/check_b87_racing_net.gd"
+# SRS-CHECK: peer - run by tools/check_b89_network_conditions.py --suite=racing
 # Real-time 30 Hz version of the complete three-course owned-movement/RPC
 # suite. The external proxy can now delay packets in ordinary wall-clock time.
 # Route positions are fixture-authored; this is transport/rules evidence.

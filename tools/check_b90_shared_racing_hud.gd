@@ -7,23 +7,21 @@ func check(ok: bool,label: String,detail: Variant=""):
  print("SHARED90_HUD ","PASS " if ok else "FAIL ",label," "+str(detail) if not ok else "")
 func geometry_cases():
  var script:=load("res://party/racing_dashboard.gd")
- for size_value: Vector2 in [Vector2(1280,800),Vector2(1280,720),Vector2(960,540),Vector2(640,360),Vector2(390,844),Vector2(844,390)]:
+ for size_value: Vector2 in [Vector2(1280,800),Vector2(1280,720),Vector2(1920,1080),Vector2(960,540),Vector2(640,360),Vector2(844,390),Vector2(390,844)]:
   for count in range(2,7):
    var area:=Rect2(Vector2(17,23),size_value);var layout: Dictionary=script.shared_layout(area,count)
-   var rectangles: Array=layout.cards.duplicate();rectangles.append_array([layout.map,layout.timer,layout.title])
+   var rectangles: Array=layout.cards.duplicate();rectangles.append_array([layout.map,layout.timer,layout.title,layout.tower])
    var valid: bool=layout.cards.size()==count
    for i in rectangles.size():
     valid=valid and area.encloses(rectangles[i])
     for j in range(i+1,rectangles.size()):valid=valid and not rectangles[i].intersects(rectangles[j])
    var readable:=true
+   var paint:=load("res://party/racing_hud_paint.gd")
    for card: Rect2 in layout.cards:
-    var limit:=card.size.x-20
-    for text in ["POPPER · HOP / GUARD","POPPER · GUARD ON","WRONG WAY","F · RETURN TO ROAD"]:
-     readable=readable and ThemeDB.fallback_font.get_string_size(text,HORIZONTAL_ALIGNMENT_LEFT,-1,13).x<=limit
-    # These two independent readouts share a line inside each card.
-    var lap_end:=10+ThemeDB.fallback_font.get_string_size("LAP 2/2",HORIZONTAL_ALIGNMENT_LEFT,-1,13).x
-    var hops_start:=card.size.x-50-ThemeDB.fallback_font.get_string_size("Space HOPS",HORIZONTAL_ALIGNMENT_LEFT,-1,11).x
-    readable=readable and hops_start>=lap_end+3
+    # b93 chips: the longest urgent copy fits beside the colour tab at >=13 px.
+    var limit:=card.size.x-42*float(layout.scale)-8*float(layout.scale)
+    for text in ["Popper incoming","Wrong way","Off the road","Tagged · slowed"]:
+     readable=readable and paint.width(text,maxi(13,roundi(14*float(layout.scale))),"bold")<=limit
    check(valid and readable,"%d seats at %s: disjoint cards/map/clock and readable urgent text"%[count,size_value],layout)
    evidence.layouts.append({"size":str(size_value),"seats":count,"valid":valid,"readable":readable})
 func card(model: Dictionary,id: String) -> Dictionary:
@@ -58,10 +56,10 @@ func state_cases():
  party.state.roster[local[3].id].race.offtrack=2
  party.state.roster[local[4].id].finish=45
  model=dashboard.shared_model()
- check(party.state.racing.shots.size()==1 and str(card(model,local[1].id).notice.text)=="POPPER · HOP / GUARD" and str(card(model,local[0].id).notice.text).find("POPPER")<0,"real Trail Popper warns its threatened local rider without borrowing the sender's card")
- check(card(model,local[2].id).notice.text=="WRONG WAY" and "RETURN TO ROAD" in card(model,local[3].id).notice.text and "FINISHED" in card(model,local[4].id).notice.text,"different per-seat warnings and finish state coexist")
+ check(party.state.racing.shots.size()==1 and str(card(model,local[1].id).notice.text)=="Popper incoming" and str(card(model,local[0].id).notice.text).find("Popper")<0,"real Trail Popper warns its threatened local rider without borrowing the sender's card")
+ check(card(model,local[2].id).notice.text=="Wrong way" and "Off the road" in card(model,local[3].id).notice.text and "Finished" in card(model,local[4].id).notice.text,"different per-seat warnings and finish state coexist")
  party.state.roster[local[1].id].shield=2.5;model=dashboard.shared_model()
- check(card(model,local[1].id).notice.text=="POPPER · GUARD ON" and card(model,local[1].id).notice.urgent,"threatened rider's own live guard changes only their counterplay cue")
+ check(card(model,local[1].id).notice.text=="Popper incoming · guarded" and not card(model,local[1].id).notice.urgent,"threatened rider's own live guard changes only their counterplay cue")
  var supply_count: int=game.supplies.size()
  for view: Dictionary in local:
   for i in supply_count:party.state.roster[view.id].race.pickup_ready[str(i)]=100
@@ -72,12 +70,12 @@ func state_cases():
  party.state.config.items=false
  check(dashboard.shared_model().map.items.is_empty(),"no-items rules remove common pickup diamonds")
  var source:=GDScript.new()
- source.source_code='extends "res://party/racing_dashboard.gd"\nvar shared_calls:=0\nvar view_calls:=0\nvar recap_calls:=0\nvar last_model: Dictionary={}\nfunc _shared(model: Dictionary):shared_calls+=1;last_model=model\nfunc _view(_view: Dictionary):view_calls+=1\nfunc _recap():recap_calls+=1\n'
+ source.source_code='extends "res://party/racing_dashboard.gd"\nvar shared_calls:=0\nvar view_calls:=0\nvar recap_calls:=0\nvar last_model: Dictionary={}\nfunc _shared(model: Dictionary):shared_calls+=1;last_model=model\nfunc _view(_view: Dictionary,_m: Dictionary):view_calls+=1\nfunc _recap():recap_calls+=1\n'
  check(source.reload()==OK,"production drawing dispatch recorder compiles")
  var recorder: Control=source.new();recorder.party=party;root.add_child(recorder);recorder.set_process(false)
  recorder._draw()
  check(recorder.shared_calls==1 and recorder.view_calls==0 and recorder.last_model.cards.size()==6,"Shared renderer dispatches one common model rather than six full viewport dashboards")
- main.coop.set_party_view(0);recorder._draw()
+ main.coop.set_party_view(0);recorder._begin_frame();recorder._draw()
  check(recorder.shared_calls==1 and recorder.view_calls==6 and recorder.shared_model().is_empty(),"separate views retain their original per-camera drawing path")
  main.coop.set_party_view(1);party.state.phase="results";recorder._draw()
  check(recorder.recap_calls==1 and recorder.shared_calls==1,"results retain the existing common Cup recap")

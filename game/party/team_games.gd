@@ -19,13 +19,17 @@ const PITCH_LIFT:=.12
 const MAX_EVENT_COUNTER:=1000000000
 const MAX_CHARGE:=.80
 const TEAM_COLORS:=[Color("70baf0"),Color("e8c547")]
+const PLAYS:=preload("res://party/soccer_plays.gd")
+const GOAL_KICKOFF:=1.4 # s ball hold after a goal
+const SCORER_WINDOW:=8.0 # s: the scoring team's last kicker still owns a deflected goal
+var plays: RefCounted
 var party: Node
 var markers: Dictionary={}
 var seen_round:=-1
 var _previous_ball:=Vector3.ZERO
 var _visual_elapsed:=-1.0
 var _received:=0
-func _init(owner: Node): party=owner
+func _init(owner: Node): party=owner;plays=PLAYS.new(self)
 func center() -> Vector2: return CENTER
 func half_length() -> float: return HALF_LENGTH
 func half_width() -> float: return HALF_WIDTH
@@ -38,7 +42,7 @@ func team_of(id: String) -> int:
  return int(party.state.roster.get(id,{}).get("team",0))
 func _ensure():
  if seen_round==int(party.state.round): return
- seen_round=int(party.state.round); _visual_elapsed=-1; _received=Time.get_ticks_msec()
+ seen_round=int(party.state.round); _visual_elapsed=-1; _received=Time.get_ticks_msec();plays.reset()
  if not party._authority(): return
  var index:=0
  for id in party.state.roster:
@@ -47,7 +51,7 @@ func _ensure():
   row.team=team_of(id); row.kicks=0; _ensure_kick_row(row); index+=1
  if not party.state.has("team_game"):
   var at:=ball_start()
-  party.state.team_game={"scores":[0,0],"ball":[at.x,at.y,at.z],"ball_velocity":[0.0,0.0],"last_touch":"","reset":0.0,"notice":"Kickoff","kick_seq":0,"kick_strength":0.0,"kick_at_world":[at.x,at.y,at.z],"goal_seq":0,"goal_team":-1,"bounce_seq":0,"bounce_strength":0.0,"bounce_at":[at.x,at.y,at.z],"bounce_ready":0.0,"recoveries":0}
+  party.state.team_game={"scores":[0,0],"ball":[at.x,at.y,at.z],"ball_velocity":[0.0,0.0],"last_touch":"","reset":0.0,"notice":"Kickoff","kick_seq":0,"kick_strength":0.0,"kick_at_world":[at.x,at.y,at.z],"goal_seq":0,"goal_team":-1,"bounce_seq":0,"bounce_strength":0.0,"bounce_at":[at.x,at.y,at.z],"bounce_ready":0.0,"recoveries":0,"tackle_seq":0,"save_seq":0,"overtime":false,"overtime_seq":0}
 func _position(raw: Array) -> Vector3: return Vector3(raw[0],raw[1],raw[2])
 func spawn(id: String,_index: int) -> Vector3:
  _ensure()
@@ -61,7 +65,7 @@ func _ensure_kick_row(row: Dictionary):
  if not row.has("kick_seq"):
   row.kick_seq=0; row.kick_at=-99.0; row.kick_pending=false; row.kick_hits=0; row.kick_aim=[0.0,0.0,-1.0]
  row.get_or_add("kick_charging_at",-1.0);row.get_or_add("kick_power",0.0);row.get_or_add("save_ready",0.0)
- for key in ["pass_hits","shot_hits","passes_completed","assists"]:row.get_or_add(key,0)
+ for key in ["pass_hits","shot_hits","passes_completed","assists","tackles","tackled","saves","goals"]:row.get_or_add(key,0)
 static func kick_profile(power: float) -> Dictionary:
  power=clampf(power,0,1)
  # A tap stays below a standing rider's waist even when the camera looks up.
@@ -87,7 +91,7 @@ func visual_time() -> float:
  return elapsed+clampf((now-_received)/1000.0,0,.25)
 func prepare_rider(rider: Node,row: Dictionary):
  if rider.mode!="walk": rider.mode="walk"
- rider.allowed=["walk"]; rider.party_stats={"speed":6.6,"accel":23.0,"turn":250.0,"hops":1,"vehicles":false}; rider.air_hops_max=1
+ rider.allowed=["walk"]; rider.party_stats={"speed":plays.speed_for(row,6.6,visual_time()),"accel":23.0,"turn":250.0,"hops":1,"vehicles":false}; rider.air_hops_max=1
  if party._authority(): _ensure_kick_row(row)
  # Each owner turns its own actor into the strike during the brief windup.
  # Peers keep their normal movement authority; the toe cannot shoot backward
@@ -243,6 +247,7 @@ func build_world():
  if party._authority():
   var ball: RigidBody3D=toys().spawn_prop(BALL_ID,"ball",ball_start(),{"radius":BALL_RADIUS,"mass":1.5,"bounce":.40,"color":Color("f5eacb"),"grabbable":false})
   ball.linear_damp=.12; ball.physics_material_override.friction=.42; ball.collision_mask|=BALL_NET_LAYER
+ var fx:=preload("res://party/soccer_fx.gd").new();fx.name="SoccerFX";fx.game=self;party._world.add_child(fx)
  _previous_ball=ball_start(); sync_visuals()
 func _allowed(id: String) -> bool:
  return party._authority() and party.state.get("phase","")=="playing" and not party.state.get("circuit_paused",false) and not party.get_tree().paused and party.state.roster.has(id) and not party.state.roster[id].get("eliminated",false)
@@ -312,6 +317,7 @@ func _record_kick(id: String,kind: String):
  elif prior!="" and party.state.roster.has(prior) and team_of(prior)!=team_of(id):game.assist_by=""
  row[kind+"_hits"]=int(row.get(kind+"_hits",0))+1
  game.last_kicker=id;game.last_kick_kind=kind;game.last_kick_time=now
+ game["kicker_%d"%team_of(id)]=[id,now]
 func ball_impact(at: Vector3,speed: float,other: Object):
  if not party._authority() or party.state.get("phase","")!="playing" or party.state.get("circuit_paused",false) or party.get_tree().paused or not at.is_finite() or not is_finite(speed): return
  if not is_instance_valid(other) or other is CharacterBody3D or speed<2.5: return
@@ -322,12 +328,13 @@ func _restart(delay: float,notice: String):
  var game: Dictionary=party.state.team_game; var at:=ball_start()
  toys().reset_prop(BALL_ID,at); game.ball=[at.x,at.y,at.z]; game.ball_velocity=[0.0,0.0]; game.reset=delay; game.notice=notice; _previous_ball=at
  game.last_touch="";game.last_kicker="";game.assist_by=""
+ game.erase("kicker_0");game.erase("kicker_1") # credit never survives a kickoff
 func _score(team: int):
  var game: Dictionary=party.state.team_game; game.scores[team]+=1; game.goal_seq=mini(MAX_EVENT_COUNTER,int(game.get("goal_seq",0))+1); game.goal_team=team
  game.goal_endpoint={}
  for id in party.state.roster: party.state.roster[id].points=int(game.scores[team_of(id)])
- var scorer:=str(game.last_touch)
- if party.state.roster.has(scorer) and team_of(scorer)==team:
+ var scorer:=_scorer(team)
+ if scorer!="":
   var ball:=soccer_body()
   if is_instance_valid(ball) and ball.global_transform.is_finite():
    # One scored endpoint, never a recorded clip or remote rider animation.
@@ -337,7 +344,16 @@ func _score(team: int):
  var assist:=str(game.get("assist_by",""))
  if assist!="" and assist!=scorer and party.state.roster.has(assist) and int(game.get("assist_team",-1))==team and float(game.get("assist_until",0))>=float(party.state.elapsed):
   party.state.roster[assist].assists=int(party.state.roster[assist].get("assists",0))+1
- _restart(1.4,"Blue goal" if team==0 else "Gold goal")
+ _restart(GOAL_KICKOFF,"Blue goal" if team==0 else "Gold goal")
+ plays.kickoff_rush(1-team,GOAL_KICKOFF)
+# The last toucher if they attack this goal; otherwise the scoring team's
+# latest kicker, so a defender's brush near the line cannot erase the goal.
+func _scorer(team: int) -> String:
+ var game: Dictionary=party.state.team_game;var touch:=str(game.last_touch)
+ if party.state.roster.has(touch) and team_of(touch)==team: return touch
+ var kick: Variant=game.get("kicker_%d"%team,[])
+ if kick is Array and kick.size()==2 and party.state.roster.has(str(kick[0])) and float(party.state.elapsed)-float(kick[1])<=SCORER_WINDOW: return str(kick[0])
+ return ""
 func tick(_dt: float,riders: Dictionary):
  _ensure()
  if not party._authority(): sync_visuals(); return
@@ -352,7 +368,7 @@ func tick(_dt: float,riders: Dictionary):
    party._effect(id,"rescue",spawn(id,0),Vector2.ZERO)
  if float(game.reset)>0:
   toys().reset_prop(BALL_ID,ball_start()); _previous_ball=ball_start()
- else: _ball_tick(_dt,riders)
+ else: plays.tackle_tick(riders);_ball_tick(_dt,riders)
  sync_visuals()
 func _ball_tick(_dt: float,riders: Dictionary):
  var body:=soccer_body()
@@ -389,7 +405,7 @@ func sync_visuals(_dt:=0.0):
 func _dive_save(body: RigidBody3D,previous: Vector3,at: Vector3,riders: Dictionary) -> bool:
  for id: String in party.state.roster:
   var rider: Node3D=riders.get(id);var row: Dictionary=party.state.roster[id]
-  if not is_instance_valid(rider) or float(rider.get("_dive_t"))<=0 or float(row.get("save_ready",0))>float(party.state.elapsed):continue
+  if not is_instance_valid(rider) or float(rider.get("_dive_t"))<=0 or float(row.get("save_ready",0))>float(party.state.elapsed) or not plays.in_save_zone(id,rider.global_position):continue
   var keeper:=rider.global_position+Vector3.UP*.55
   var pair:=Geometry3D.get_closest_points_between_segments(previous,at,keeper,keeper+rider.velocity.normalized()*.65)
   if pair.size()!=2 or pair[0].distance_to(pair[1])>BALL_RADIUS+.42:continue
@@ -401,32 +417,51 @@ func _dive_save(body: RigidBody3D,previous: Vector3,at: Vector3,riders: Dictiona
   body.global_position=pair[0]+Vector3(away.x,0,away.y)*.16
   row.save_ready=float(party.state.elapsed)+.9;row.saves=int(row.get("saves",0))+1
   var game: Dictionary=party.state.team_game;game.last_touch=id;game.kick_seq=mini(MAX_EVENT_COUNTER,int(game.get("kick_seq",0))+1)
+  game.save_seq=mini(MAX_EVENT_COUNTER,int(game.get("save_seq",0))+1);game.save_at=[pair[0].x,pair[0].y+.6,pair[0].z];game.save_team=team_of(id)
   game.last_kicker="";game.assist_by=""
   game.kick_at_world=[at.x,at.y,at.z];game.kick_strength=.75
   game.notice="Diving save!";game.notice_until=float(party.state.elapsed)+1.0
   return true
  return false
-func finished() -> bool: return false
+func finished() -> bool: return plays.decided()
 func team_score(team: int) -> float: return float(party.state.get("team_game",{}).get("scores",[0,0])[clampi(team,0,1)])
 func ahead(a: String,b: String) -> bool: return team_score(team_of(a))>team_score(team_of(b))
 func bot_goal(id: String,rider: Node3D) -> Vector3:
  _ensure()
  var ball: Vector3=_position(party.state.team_game.ball); var team:=team_of(id)
  var sign_x:=1 if team==0 else -1
- var aim: Vector3=(floor_at(center()+Vector2(sign_x*HALF_LENGTH,0))+Vector3.UP-ball).normalized(); rider.set_meta("bot_aim",aim)
+ # Aim for the far post from the nearest opponent on the ball, so two CPUs
+ # meeting at the ball do not kick it into each other forever (1v1 deadlock).
+ var post:=0.0;var riders: Dictionary=party._riders()
+ for other: String in party.state.roster:
+  var rival: Node3D=riders.get(other) if team_of(other)!=team else null
+  if is_instance_valid(rival) and rival.global_position.distance_to(ball)<3.0:post=-signf(rival.global_position.z-ball.z+.01)*GOAL_HALF_WIDTH*.65;break
+ var aim: Vector3=(floor_at(center()+Vector2(sign_x*HALF_LENGTH,post))+Vector3.UP-ball).normalized(); rider.set_meta("bot_aim",aim)
  var direction:=Vector3(aim.x,0,aim.z).normalized()
  var approach:=ball-direction*1.65
  if Vector2(rider.position.x-approach.x,rider.position.z-approach.z).length()<.80 and rider.position.distance_to(ball)<KICK_REACH-.2: action(id,"use")
- # The closest two teammates attack; a third covers the center against a counter.
  var mates: Array=party.state.roster.keys().filter(func(other): return team_of(str(other))==team)
  mates.sort_custom(func(a,b):
   var aa: Node3D=party._riders().get(a); var bb: Node3D=party._riders().get(b)
   return aa.position.distance_squared_to(ball)<bb.position.distance_squared_to(ball) if aa and bb else str(a)<str(b))
- if mates.size()>=3 and mates.find(id)>=2 and absf(ball.x-center().x)<HALF_LENGTH*.65: return party._ground(center()+Vector2(-sign_x*HALF_LENGTH*.43,clampf(ball.z-center().y,-9,9)))
+ # The closest two attack; the farthest of three keeps goal. Anyone near an
+ # opposing carrier may commit to a slide tackle.
+ var defence: Vector3=plays.bot_defend(id,rider,ball,mates)
+ if defence.is_finite(): return defence
  return approach
 func guidance_target(_id: String) -> Dictionary: return {"at":_position(party.state.team_game.ball),"label":"BALL","color":Color("f5eacb")}
+static func launch_xz(_kind: String,_course: String,_round: int) -> Vector2: return CENTER
+func overtime() -> float: return plays.overtime() if party._authority() else 0.0
+## Shared line under the team score: the goal / kickoff notice while the ball is held.
+func hud_notice() -> String:
+ var game: Dictionary=party.state.get("team_game",{})
+ return "GOAL · "+str(game.get("notice","Kickoff")) if float(game.get("reset",0))>0 else ""
+## Per-seat HUD line (the hub prefers this over status(), which is the shared scoreboard line).
+func rider_status(id: String) -> String:
+ var team:=team_of(id)
+ return ("Blue" if team==0 else "Gold")+" · %d goals" % int(party.state.get("team_game",{}).get("scores",[0,0])[team])
 func status(_id: String) -> String:
  var score: Array=party.state.team_game.scores
- return "Blue %d · Gold %d" % [int(score[0]),int(score[1])]
+ return "Blue %d · Gold %d%s" % [int(score[0]),int(score[1])," · GOLDEN GOAL" if party.state.team_game.get("overtime",false) else ""]
 func camera_points() -> Array:
  return [party._ground(center()+Vector2(-HALF_LENGTH,-HALF_WIDTH)),party._ground(center()+Vector2(HALF_LENGTH,HALF_WIDTH))+Vector3.UP*4]

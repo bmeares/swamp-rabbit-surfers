@@ -7,6 +7,8 @@
 extends Node3D
 const FOCUS = preload("res://world/focus.gd")
 const DIFF = preload("res://content/difficulty.gd")  # b39 story difficulty
+const FIRST_RIDE = preload("res://content/first_ride.gd")  # b93: Mike's shift teaches Switch wheels
+const REEDY = preload("res://content/reedy_visit.gd")  # b93: after each chapter the guidance points at Reedy Rides
 var _ground_diag_count := 0
 var _world_entities_ready := false
 
@@ -99,6 +101,10 @@ var photos := 0
 var friends: Node          # b36: content/friends.gd (friendship hearts, gifts)
 var photo_requests: Node   # b36: content/photo_requests.gd (photo requests, the photo album)
 var community_ride: Node3D # b88: ordinary-world cooperative opening adventure and persistent meet-up
+var trail_network: Node3D  # b93: content/trail_network_mission.gd (Ty and Calin's chapter tasks, the network board)
+var room_to_grow: Node3D   # b93: content/room_to_grow/mission.gd (Tina's chapter: yard raising, kit run, opening day)
+var greenville_welcome: Node3D   # b93: content/greenville_welcome/mission.gd (Shannon's chapter: the walk, pennants, group photo, e-bike dash)
+var district_finale: Node3D  # b93: district/jobs/finale.gd (Knox's finale: the crew convoy, the machines, the park)
 
 func _ready():
 	name = "Content"
@@ -160,6 +166,18 @@ func _ready():
 	community_ride = preload("res://content/community_ride.gd").new()
 	community_ride.content = self
 	add_child(community_ride)
+	trail_network = preload("res://content/trail_network_mission.gd").new()  # b93: Ty and Calin's played chapters
+	trail_network.content = self
+	add_child(trail_network)
+	room_to_grow = preload("res://content/room_to_grow/mission.gd").new()  # b93: Tina's played chapter
+	room_to_grow.content = self
+	add_child(room_to_grow)
+	greenville_welcome = preload("res://content/greenville_welcome/mission.gd").new()  # b93: Shannon's played chapter
+	greenville_welcome.content = self
+	add_child(greenville_welcome)
+	district_finale = preload("res://district/jobs/finale.gd").new()  # b93: Knox's played finale
+	district_finale.content = self
+	add_child(district_finale)
 	if not main.party_session:
 		prepare_world_entities()
 
@@ -214,13 +232,11 @@ func _repair_quests(s: Dictionary):
 	if not steve.is_empty() and int(steve.get("v", 0)) < 66:
 		if int(steve.get("step", 0)) >= 1: steve.step = 2
 		steve.v = 66
-	# b92 replaces the old scouting/carrying and photo errands with chapters.
-	# Keep completed quests/rewards; an in-progress old layout begins its new dialogue.
-	for quest_id in ["q_community_ride", "q_ty_trail_connections"]:
-		var previous: Dictionary = s.quests.get(quest_id, {})
-		if not previous.is_empty() and int(previous.get("v", 0)) < 92:
-			previous.step = 0; previous.n = 0.0; previous.elapsed = 0.0; previous.v = 92
-			for field in ["cargo", "world_route", "world_activity"]: previous.erase(field)
+	# b93: Ty's and Calin's chapters are played tasks. Completed chapters and rewards stay; an older in-progress
+	# layout (b88 errands, b92 conversations) restarts at its chapter's first task (trail_network/rules.gd).
+	preload("res://content/trail_network/rules.gd").migrate(s)
+	preload("res://content/room_to_grow/rules.gd").migrate(s)  # b93: an active Tina save lands in the matching beat
+	preload("res://content/greenville_welcome/rules.gd").migrate(s)  # b93: an active Shannon save lands in the matching beat
 	if "q_community_ride" not in s.get("done", []) and "q_community_ride" not in s.get("story_completed", []): s.trail_story_version = 92
 	var finished: Array = s.done + s.get("story_completed", [])
 	for id in s.quests.keys():
@@ -264,6 +280,9 @@ func _repair_quests(s: Dictionary):
 	if FINAL_CHAPTER in finished and not s.has("district") and not s.has("district_autobuild"):
 		s.district_autobuild = true
 		s.district_legacy = true
+	# b93: Knox's finale is played as jobs (district/jobs/). Its six steps map one to one; an active save keeps its step
+	# and every finished bit of the district (save.district is the source of truth).
+	preload("res://district/jobs/rules.gd").migrate(s)
 	_b39_cast_migrate(s)
 	_b41_gift_names_migrate(s)
 	# b87: these four-step walks replace litter chores without changing saved step indices or earned rewards.
@@ -936,7 +955,7 @@ func _wander(dt: float):
 # The invitation leg completes by visiting markers. Keep conversations from
 # stealing the action prompt or stopping riders at every friend.
 func gathering_crew(id: String) -> bool:
-	if id not in ["main_st_mike", "steve_eager", "shannon_lavrine", "mary_mcgowan", "tima_belge"]: return false
+	if id not in ["main_st_mike", "steve_eager", "shannon_lavrine", "mary_mcgowan", "tima_belge", "ty_houck", "calin_owens"]: return false  # b93: the convoy rides with all seven
 	var quest: Dictionary = st().get("quests", {}).get("q_knox_district", {})
 	return not quest.is_empty() and int(quest.get("step", -1)) == 0
 
@@ -988,9 +1007,6 @@ func stand_for_conversation(id: String) -> String:
 func open_talk(id: String, chat := false):
 	if preload("res://party/input_guard.gd").competition_active(main): return
 	if gathering_crew(id): return
-	if id == "knox_white" and int(st().quests.get("q_knox_district", {}).get("step", -1)) == 1 and main.world_missions:
-		main.world_missions.use_step("q_knox_district")
-		return
 	var cs = main.get("cutscenes")  # b34: a story mission's scene plays before the giver offers it (once)
 	if cs and cs.pre_for(id) != "":
 		var pre: String = cs.pre_for(id)
@@ -1004,15 +1020,6 @@ func open_talk(id: String, chat := false):
 			else:
 				open_talk(id))
 		return
-	# Authored chapter exchanges keep both collaborators visible and advance
-	# only after the conversation finishes (or the player intentionally skips).
-	if cs and not chat:
-		for quest_id in st().quests.keys():
-			var current_step: Dictionary = step(quest_id)
-			if current_step.get("type", "") == "talk_to" and current_step.get("npc", "") == id and current_step.has("scene"):
-				if friends and friends.on_talk(id): commit("")
-				cs.play(str(current_step.scene), func(): event("talk_to", id), true)
-				return
 	# b37: to accept or complete a mission, skip the dialogue tree (a mission with a scene goes straight to it).
 	var finishing := _finishing_quest(id)
 	if finishing != "":
@@ -1376,7 +1383,8 @@ func victory_entry(id: String, prize := "", first := true) -> Dictionary:
 	if is_chapter(id) and first and DIFF.ear_gift(main, id, tier): add.call("Ear Keeper's gift · another Swamp Rabbit ear")  # b39
 	var nxt := next_mission()
 	var next_text := ""
-	if not nxt.is_empty(): next_text = "%s%s · meet %s" % ["Final chapter · " if nxt.id == FINAL_CHAPTER else "", nxt.title, npc(nxt.giver).get("name", nxt.giver)]
+	if first and is_chapter(id) and REEDY.due(self): next_text = REEDY.next_line(self)  # b93: the store comes first
+	elif not nxt.is_empty(): next_text = "%s%s · meet %s" % ["Final chapter · " if nxt.id == FINAL_CHAPTER else "", nxt.title, npc(nxt.giver).get("name", nxt.giver)]
 	elif story_complete() and not main.free_play(): next_text = "Rabbit Bucks gigs are open · look for $ over neighbors"
 	var kicker := ""
 	if id == FINAL_CHAPTER: kicker = "★  Final chapter complete  ★"
@@ -1558,6 +1566,7 @@ func active_mission_summary() -> Dictionary:
 	if id == "" and photo_requests:  # b36: a tracked photo request (a light quest) on the map card
 		var pr: Dictionary = photo_requests.tracked_summary()
 		if not pr.is_empty(): return pr
+	if id == "" and REEDY.due(self): return REEDY.summary(self)  # b93
 	if id == "":
 		var nxt := next_mission()
 		if nxt.is_empty(): return {}
@@ -1662,7 +1671,7 @@ func start_quest(id: String):
 	if not quest_prerequisites(q):
 		main.msg = quest_locked_reason(q)
 		return
-	s.quests[id] = {"step": 0, "n": 0.0, "v": 92, "tier": DIFF.level(main)}  # v marks the step layout; tier keeps the lowest level played for rewards.
+	s.quests[id] = {"step": 0, "n": 0.0, "v": 93, "tier": DIFF.level(main)}  # v marks the step layout; tier keeps the lowest level played for rewards.
 	if main.world_missions: main.world_missions.on_started(q)
 	_step_begin(id)
 	if id == "q_steve_concert" and main.lifestyle:
@@ -1674,9 +1683,7 @@ func start_quest(id: String):
 		main.lifestyle.choose_bike_valet.call_deferred()
 	commit("New quest: %s (J for the log)" % q.title)
 	refresh_npc_tags()
-	if id == "q_mike_pizza" and "bike" not in s.owned and main.me():
-		main.me().mode = "bike"
-		main.msg = "Mike lent you a delivery bike! Finish the shift to keep it. Follow the mission card."
+	if id == FIRST_RIDE.QUEST: main.msg = "Walk over to Mike for the pizza. He'll lend you his delivery bike."  # b93: on foot first
 
 func step(id: String) -> Dictionary:
 	return data.quests[id].steps[int(st().quests[id].step)]
@@ -1741,6 +1748,7 @@ func _step_begin(id: String):
 	var qs: Dictionary = st().quests[id]
 	latch_step(sp)
 	if sp.type == "deliver" and int(qs.get("cargo", 0)) > 0: qs.n = 1.0
+	FIRST_RIDE.step_began(self, id)
 	if sp.type == "fly_through":
 		var c: Vector3 = place(sp.near)
 		for i in int(sp.rings):
@@ -1792,6 +1800,7 @@ func advance(id: String):
 		s.owned.append(q.unlock)
 	var prize: String = q.get("vehicle_reward", "") if first_completion else ""
 	if prize != "" and prize not in s.owned: s.owned.append(prize)
+	if first_completion and is_chapter(id): REEDY.begin(self, id, prize)  # b93: the next stop is Reedy Rides
 	if first_completion:
 		var friendships: Dictionary = s.get_or_add("friendships", {})
 		friendships[q.giver] = int(friendships.get(q.giver, 0)) + 1
@@ -1908,6 +1917,10 @@ func powerup_purchased() -> bool:
 func describe(sp: Dictionary) -> String:
 	match sp.type:
 		"community_ride": return community_ride.instruction() if is_instance_valid(community_ride) else str(sp.get("label", "Prepare the community ride"))
+		"trail_network": return trail_network.instruction() if is_instance_valid(trail_network) and trail_network.active() else str(sp.get("label", "Trail Network task"))
+		"room_to_grow": return room_to_grow.instruction() if is_instance_valid(room_to_grow) and room_to_grow.active() else str(sp.get("label", "Room to Grow"))
+		"greenville_welcome": return greenville_welcome.instruction() if is_instance_valid(greenville_welcome) and greenville_welcome.active() else str(sp.get("label", "A Greenville Welcome"))
+		"district_finale": return district_finale.instruction() if is_instance_valid(district_finale) and district_finale.instruction() != "" else str(sp.get("label", "The Conference District"))  # b93
 		"purchase_powerup": return "buy Ears, Tails, or Legs · Pause → Reedy Rides → Gear"
 		"service", "concert", "valet": return sp.label + " at " + _name(sp.place)
 		"go_to": return "go to " + _name(sp.place)
@@ -2083,6 +2096,7 @@ func _quest_tick(p: Node3D, dt: float):
 					qs.n += moved
 					if qs.n >= sp.meters: advance(id)
 			"deliver":
+				if FIRST_RIDE.holds(self, id, mode): continue  # b93: Mike's delivery waits for the switch to the bike
 				var target: String = deliver_target(id)
 				var dest = place(target)
 				if dest != null and here.distance_to(xz(dest)) < 12.0:
@@ -2093,6 +2107,7 @@ func _quest_tick(p: Node3D, dt: float):
 						commit("")
 						var first_stop := deliver_target(id)
 						main.msg = "Picked up the %s. %s" % [sp.item.replace("_", " "), ("Next stop: %s, then %s." % [_name(first_stop), _name(sp.to)]) if first_stop != sp.to else "Deliver it to %s." % _name(sp.to)]
+						FIRST_RIDE.picked_up(self, id)
 					elif target != sp.to:  # b39: a waypoint on the way (deliver "via", by difficulty)
 						qs.via = int(qs.get("via", 0)) + 1
 						_objective_jingle()
@@ -2115,11 +2130,21 @@ func _quest_tick(p: Node3D, dt: float):
 			if qs.n >= step(r[1]).rings: advance(r[1])
 
 func story_marks() -> Array:
+	var wm = main.world_missions
+	if wm:  # b93: a tracked World Mission or a live arena round owns the beacon, as it owns the card; then the chapters
+		var tracked_id: String = wm.tracked_id()
+		if (tracked_id != "" and not is_chapter(tracked_id)) or (wm.arena != null and wm.arena.active()):
+			var tracked: Array = wm.tracked_marks()
+			if not tracked.is_empty(): return tracked
 	if is_instance_valid(community_ride) and st().quests.has("q_community_ride") and step("q_community_ride").get("type", "") == "community_ride":
 		return community_ride.marks()
-	if main.world_missions:
-		var tracked: Array = main.world_missions.tracked_marks()
-		if not tracked.is_empty(): return tracked
+	if is_instance_valid(trail_network) and trail_network.active(): return trail_network.marks()  # b93
+	if is_instance_valid(room_to_grow) and room_to_grow.active(): return room_to_grow.marks()  # b93
+	if is_instance_valid(greenville_welcome) and greenville_welcome.active(): return greenville_welcome.marks()  # b93
+	if is_instance_valid(district_finale) and (district_finale.active() or not district_finale.current().is_empty()): return district_finale.marks()  # b93: Knox's finale
+	if wm:  # a running World Mission route
+		var running: Array = wm.tracked_marks()
+		if not running.is_empty(): return running
 	var out := []
 	var s := st()
 	for id in s.quests:
@@ -2137,6 +2162,9 @@ func story_marks() -> Array:
 		if side != "":
 			var dest = quest_destination(side)
 			if dest != null: out.append({"xz": xz(dest), "position": dest, "label": describe(step(side))})
+	if out.is_empty() and REEDY.due(self):  # b93: after a chapter, Reedy Rides before the next giver
+		var store := REEDY.mark(self)
+		if not store.is_empty(): out.append(store)
 	if out.is_empty():
 		var nxt := next_mission()  # b35: the next chapter, in story order
 		if not nxt.is_empty():
@@ -2160,6 +2188,7 @@ func mission_text() -> String:
 	if side != "":
 		var sq: Dictionary = data.quests[side]
 		return "%s · %d/%d\n%s" % [sq.title, int(s.quests[side].step) + 1, sq.steps.size(), preload("res://content/mission_briefing.gd").instruction(main, side)]
+	if REEDY.due(self): return REEDY.text(self)  # b93
 	var nxt := next_mission()
 	if not nxt.is_empty():
 		return ("Final chapter · " if nxt.id == FINAL_CHAPTER else "") + nxt.title + "\n" + preload("res://content/mission_briefing.gd").instruction(main, nxt.id)
@@ -2243,7 +2272,18 @@ func _sign(q: Array, text: String, c: Color, range_m: float):
 	l.text = text
 	l.position = at + Vector3.UP * 2.6
 	l.billboard = BaseMaterial3D.BILLBOARD_ENABLED
-	add_child(_tag(l, minf(range_m, 24.0)))
+	add_child(sign_tag(l, minf(range_m, 24.0)))
+
+# b93 (UI review: the Unity Park BCycle plate read as a smear of tiny text in the on-foot view): a place sign's tag is a
+# plate, not a name. A long "Name · what" line at the name size was 3-4 px tall and a metre wide at 12-20 m; the plate
+# stacks its parts (" · " -> lines) at 1.5x the name size, so it reads from the same distance a short name does.
+const SIGN_TAG_SIZE := 60
+static func sign_tag(l: Label3D, r: float) -> Label3D:
+	if l.text.length() > 18:
+		l.text = l.text.replace(" · ", "\n")
+	floating_tag(l, r)
+	style_tag(l, 0.0, true, SIGN_TAG_SIZE)
+	return l
 
 # Floating Label3D tags (sign names, NPC names, bus lines, and world_builder's landmark / placeholder names via
 # floating_tag) stay out of the view until the player is close and looking at them: alpha = near (full inside
@@ -3380,7 +3420,7 @@ func _process_body(_dt):
 			for r in main.coop.riders(): zones(r, true)
 	if banner.visible and main.clock > _banner_until:
 		banner.visible = false
-	if Input.is_action_just_pressed("quest_log") and (log_panel.visible or not ControllerUI.blocks_gameplay()):  # b33: D-pad up inside a menu is navigation
+	if Input.is_action_just_pressed("quest_log") and (log_panel.visible or not ControllerUI.blocks_gameplay()) and not (is_instance_valid(room_to_grow) and room_to_grow.owns_dpad()):  # b33: D-pad up inside a menu is navigation; b93: opening day's kit chooser owns the D-pad
 		# b40 UX: in a story J / D-pad up re-peeks the mission card (ui/mission_guide.gd); free play keeps the log
 		if log_panel.visible or not (main.lifestyle and main.lifestyle.guide and main.lifestyle.guide.on_quest_log()):
 			log_panel.visible = not log_panel.visible

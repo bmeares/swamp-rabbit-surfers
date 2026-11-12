@@ -137,30 +137,23 @@
   "stall_m2": 32,
   "closed_sign": {"u": 64, "v": 137, "lines": ["Lot closed for construction", "Please park in the nearby city garages"]},
   "closed_note": "Bennett: no towing. When Break ground starts the lot is already closed and empty (World.set_district_cleared(ring, true, ['cars'])), fenced, with a 'Lot closed for construction' sign; drivers use the nearby city garages.",
-  "drainage": "The asphalt comes up from the low end of the lot (toward the Reedy) uphill: a patch is free once the patch downhill of it is up, so rain keeps draining off the site. district.gd _ensure_site works it out from the terrain.",
-  "salvage": {
-   "note": "Light poles and pay kiosks are sorted for reuse. Pick the bin with Rotate (R / Y); a wrong bin only says where it goes. No penalty.",
-   "bins": [
-    {"id": "lamp_yard", "name": "City lamp yard", "takes": ["pole"], "at": [34, 16], "color": "2f5f7a", "say": "the city lamp yard, to be used again"},
-    {"id": "recycling", "name": "Recycling", "takes": ["kiosk"], "at": [46, 16], "color": "3d7a3f", "say": "recycling (pay kiosks are steel and electronics)"}
-   ]
-  }
+  "drainage": "The asphalt comes up from the low end of the lot (toward the Reedy) uphill: a patch is free once the patch downhill of it is up, so rain keeps draining off the site. district.gd _ensure_site works it out from the terrain."
  },
  "stages": [
   {"id": "clear", "name": "Clear the old lot", "short": "Clear",
-   "brief": "The lot is closed and empty: drivers use the nearby garages now. Tear up the asphalt from the low end, so rain keeps draining toward the Reedy (a patch comes up once the one below it is up). Sort the light poles and pay kiosks for reuse (Rotate picks the bin) and clear the old low buildings. Hold the button and sweep to work fast."},
+   "brief": "The lot is closed and empty: drivers use the nearby garages now. Swing the wrecking ball at the pay kiosks and old low buildings (the light-pole stands go down with them), then drive the bulldozer to push the asphalt into the dump trucks from the low end up, so rain keeps draining toward the Reedy."},
   {"id": "dig", "name": "Dig the underground garage", "short": "Garage",
-   "brief": "Dig each bay of the 1,250-space garage. The cars go underground; the land on top goes to buildings and park."},
+   "brief": "Dig each bay of the 1,250-space garage on the beat: scoop, then dump. The cars go underground; the land on top goes to buildings and park."},
   {"id": "conference", "name": "Raise the conference center", "short": "Conference",
-   "brief": "Place the Grand Ballroom and the Junior Ballroom. The highlighted pad is the planners' spot and earns a star, but any clear spot works."},
+   "brief": "Lower the Junior Ballroom and the Grand Ballroom from the tower crane onto the planners' gold outlines. A centered, square drop is a gold fit."},
   {"id": "hotel", "name": "Raise the Hotel Annex", "short": "Hotel",
-   "brief": "Place the Hotel Annex. A glass sky bridge joins it to the hotel across Falls Street."},
+   "brief": "Lower the Hotel Annex onto its outline. A glass sky bridge joins it to the hotel across Falls Street."},
   {"id": "offices", "name": "Raise the offices", "short": "Offices",
-   "brief": "Place Office 1 and Office 2 on either side of the garage entrance."},
+   "brief": "Lower Office 1 and Office 2 on either side of the garage entrance."},
   {"id": "homes", "name": "Raise the homes", "short": "Homes",
-   "brief": "Place the Multifamily building along the north edge: about 250 homes with two garden courtyards."},
+   "brief": "Lower the Multifamily building along the north edge: about 250 homes with two garden courtyards."},
   {"id": "park", "name": "Grow the Open Park", "short": "Park",
-   "brief": "Roll out the lawns, plant the trees and lay the paths that join the district to Falls Park and the Reedy."}
+   "brief": "Ride the lawns to roll out the turf, plant trees where Tina's daycare kids wave, and ride the paths to Falls Park and the Reedy at 1:12 or gentler."}
  ],
  "meter": {
   "title": "Land put to work",

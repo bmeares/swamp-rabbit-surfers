@@ -1417,8 +1417,8 @@ func _ground_patch(m: Dictionary, r: Node3D, d_p1: float):
 	data.resize(n * n)
 	var holes = t.t3d.data if t.get("t3d") != null and t.t3d.get("data") != null else null
 	var competition: Node=main.get_node_or_null("Party")
-	var grounded_match: bool=competition!=null and competition.engaged() and competition.state.get("kind","") in ["trail_sprint","soccer","shootout","baseball","greenville_race"]
-	var use_trail: bool=grounded_match and (competition.state.kind=="trail_sprint" or (competition.state.kind=="greenville_race" and competition.state.course=="unity"))
+	var grounded_match: bool=competition!=null and competition.engaged() and competition.state.get("kind","") in ["soccer","shootout","baseball","greenville_race"]
+	var use_trail: bool=grounded_match and competition.state.kind=="greenville_race" and competition.state.get("course","")=="unity"
 	for z in n:
 		for x in n:
 			var wx := c.x + float(x - n / 2)

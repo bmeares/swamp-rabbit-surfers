@@ -487,18 +487,8 @@ func launch_party(kind: String, course: String, config: Dictionary) -> bool:
 
 func _party_start_xz() -> Vector2:
 	var match_party := competitive_party()
-	match str(_party_launch.get("kind","")):
-		"greenville_race": return load("res://party/greenville_racing.gd").start_xz(str(_party_launch.get("course","unity")))
-		"platform_climb": return load("res://party/bounce_arena.gd").start_xz(int(match_party._round)+1,str(_party_launch.get("course","unity")))
-		"trail_sprint", "market_relay": return load("res://party/greenville_routes.gd").start_xz(str(_party_launch.kind))
-		"soccer": return load("res://party/team_games.gd").CENTER
-		"race": return match_party.COURSES[_party_launch.course].points[0]
-		"bumper": return Vector2(match_party.TOWER.x,match_party.TOWER.z)
-		"shootout", "ctf", "crown_chase", "hot_potato", "delivery_disaster", "cart_race", "rabbit_rally": return match_party.SHOOTOUT_CENTER
-		"manhunt": return Vector2(170,-390)
-		"baseball": return Vector2(-680,380)
-		"jetpack_race", "jetpack_battle": return {"unity":Vector2(-950,-455),"falls":Vector2(-40,50),"downtown":Vector2(75,-280)}.get(_party_launch.course,Vector2(-950,-455))
-	return Vector2.ZERO
+	# Each game module names where its riders gather (party/game_kinds.gd launch_xz).
+	return load("res://party/game_kinds.gd").launch_xz(str(_party_launch.get("kind","")),str(_party_launch.get("course","unity")),int(match_party._round))
 
 func party_context() -> Dictionary:
 	return {"path": SAVE, "save": save.duplicate(true), "econ": econ.duplicate(true), "time": env.state() if env else {}}
@@ -1431,7 +1421,10 @@ func _apply_play(p: Node):
 	p.free_play = fp
 	p.allowed = FREE_MODES.duplicate() if fp else ["walk"] + save.get("owned", [])
 	if save.get("bcycle_rented", false) and "ebike" not in p.allowed: p.allowed.append("ebike")
-	if save.get("quests", {}).has("q_mike_pizza") and "bike" not in p.allowed: p.allowed.append("bike")
+	if CONTENT.FIRST_RIDE.bike_lent(save) and "bike" not in p.allowed: p.allowed.append("bike")  # b93: Mike lends it with the pizza
+	if not fp and preload("res://content/trail_network_mission.gd").loans_trishaw(save) and "trishaw" not in p.allowed: p.allowed.append("trishaw")  # b93: Calin's Blue Line ride
+	if not fp and preload("res://content/room_to_grow/rules.gd").loans_cargo_bike(save) and "cargo_bike" not in p.allowed: p.allowed.append("cargo_bike")  # b93: Tina's kit run
+	if not fp and preload("res://content/greenville_welcome/rules.gd").loans_ebike(save) and "ebike" not in p.allowed: p.allowed.append("ebike")  # b93: Shannon's e-bike for the trolley dash
 	if fp and int(p.get("coop_index")) > 0: preload("res://content/free_play_unlocks.gd").apply_rider(self, p)  # local co-op guests
 
 # Cafe points: the v2 glb's `counter` / `entrance` empties when placed, else v1's local offsets.

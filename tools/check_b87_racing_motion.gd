@@ -11,6 +11,17 @@ func point(track: Node,distance: float,lane:=0.0) -> Vector3:
   if float(track.data.cumulative[i])<=d:index=i
  var a: Vector3=track.center[index];var b: Vector3=track.center[(index+1)%track.center.size()]
  var t: float=(d-float(track.data.cumulative[index]))/a.distance_to(b)
+ # b93: a fixed lane keeps to the street: inside pinch points, and on the
+ # street side wherever a rooftop run occupies that half of the road.
+ lane=signf(lane)*minf(absf(lane),float(track.half_at(d))-1.0)
+ if track.roof_height(d,-lane)>0.0 or track.roof_height(d+8.0,-lane)>0.0:lane=-lane
+ # Beside a run (either direction), keep >=1.7 m street clearance from its inner
+ # edge (ROOF_INNER 0.8) so a bend's corner-cut can't catch the run's end face.
+ for candidate: float in [lane,-lane,1.7,-1.7,3.0,-3.0]:
+  var clear:=true
+  for probe: float in [d-8.0,d,d+8.0]:
+   for margin: float in [-1.0,0.0,1.0]:clear=clear and track.roof_height(probe,-(candidate+margin))<=0.0
+  if clear:lane=candidate;break
  var direction:=b-a;direction.y=0;direction=direction.normalized();var out:=a.lerp(b,t)+direction.cross(Vector3.UP)*lane
  out.y=track.surface_y(Vector2(out.x,out.z));return out
 func drive(track: Node,lane: float,hops: bool,reverse:=false) -> Dictionary:
@@ -36,6 +47,10 @@ func drive(track: Node,lane: float,hops: bool,reverse:=false) -> Dictionary:
   if not is_finite(ground) or rider.position.y<ground-.15 or not rider.position.is_finite():bad=true;break
   max_height=maxf(max_height,rider.position.y-ground);max_lateral=maxf(max_lateral,float(nearest.distance))
   stuck=stuck+1 if Vector2(rider.position.x-previous.x,rider.position.z-previous.z).length()<.02 else 0
+  if "--debug" in OS.get_cmdline_user_args() and (stuck==1 or stuck==60 or (reverse and hops and f%20==0 and distance>480)):
+   var hits: Array=[]
+   for c in rider.get_slide_collision_count():hits.append([str(rider.get_slide_collision(c).get_collider().name),rider.get_slide_collision(c).get_position().snapped(Vector3.ONE*.1),rider.get_slide_collision(c).get_normal().snapped(Vector3.ONE*.01)])
+   print("MOTION_DBG d=",snappedf(distance,.1)," pos=",rider.position.snapped(Vector3.ONE*.1)," ground=",snappedf(ground,.1)," off=",snappedf(float(nearest.offset),.1)," vy=",snappedf(rider.velocity.y,.1)," floor=",rider.is_on_floor()," stuck=",stuck," hits=",hits)
   if stuck>90:bad=true;break
   if f%15==0:await physics_frame
  var result: Dictionary={"course":track.data.course,"lane":lane,"hops":hops,"reverse":reverse,"finished":distance>=float(track.data.length)-1,"distance":distance,"length":track.data.length,"frames":frame,"stuck":stuck,"bad":bad,"max_height":max_height,"max_lateral":max_lateral,"hops_made":hops_made,"at":rider.position}

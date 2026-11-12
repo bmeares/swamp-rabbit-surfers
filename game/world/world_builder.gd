@@ -98,6 +98,7 @@ func prepare_ground_raster(notify := true):
 	if notify: loading_tick()
 	_paperclip_prepare()
 	_srt_level_across()
+	terrain.grade_deck_pads()  # b93: no ground above a deck inside its walkable width (terrain.gd DECK_PADS); after every other edit
 	if notify: loading_tick()
 
 const ROAD_W = {"motorway": 14.0, "trunk": 12.0, "primary": 10.0, "secondary": 9.0, "tertiary": 8.0,
@@ -357,7 +358,7 @@ func build():
 	main_st_layer = null
 	_unity_trail_bridges.clear()
 	lamp_grid.clear(); lamp_pool.clear(); cobra_grid.clear(); cobra_pool.clear(); seats.clear(); food_trucks.clear(); market_tents.clear(); bcycle_docks.clear(); bcycle_refs.clear(); counters.clear(); leaf_cells.clear(); porch_grid.clear(); porch_pool.clear(); house_porch.clear(); house_counts.clear(); _house_spots.clear(); _emissive.clear(); night_on = false; _night_level = 0.0; _night_emissive_last = -1.0; night_emissive_update_count = 0; slides.clear(); elevators.clear(); trail_bridges.clear(); span_decks.clear(); berm = {}; _berm_rect = Rect2(); _berm_grass.clear(); trail_gates.clear(); kiosks.clear(); jets.clear(); path_lights = 0; windsocks.clear(); anchors.clear()
-	river_gaps = 0; _river_x.clear()
+	river_gaps = 0; _river_x.clear(); _river_tree_grid.clear()
 	nature.clear(); forest.clear(); _imps.clear(); _inv_cells.clear(); props.clear(); bld_spots.clear(); kit.clear(); seg_grid.clear(); bld_grid.clear(); stats.clear()
 	dt_shown.clear(); dt_detail_shown.clear(); _dt_fill_q.clear()
 	if is_instance_valid(dt_root): dt_root.free()
@@ -516,6 +517,7 @@ func build():
 	lm_keep.append(wt_ring)
 	# Playing surfaces and the trailside garden own their planting clearances.
 	lm_keep.append_array(preload("res://world/unity_destination_layout.gd").clearings())
+	_story_clear_index()
 	for ring in lm_keep:  # every landmark glb (statues too) and its pads: no tree, groundcover or prop on it
 		_index_poly(ring)
 		var r := Rect2(ring[0], Vector2.ZERO)
@@ -831,7 +833,7 @@ const BC_SKIP := ["terrain", "landmarks", "_glbs", "anchors", "bells", "_emissiv
 	"_head_mat", "_win_mat", "_sf_mats", "_sf_business_mats", "_reloading", "_stream_t", "_collide_t", "_lamp_t", "_jet_t", "_wet_t", "_wet_last",
 	"_prepared_party_ground", "_snow_last", "load_progress", "slow_steps", "_bc_rec", "_bc_journal", "_bc_path", "bc_stats", "season", "night_on",
 	"_seasoned", "_falls_h", "_falls_inv", "_bench_segs", "_bench_grid", "_bench_rect", "_kind_re", "pump_budget_ms", "_forest_trunk", "_tdup", "_dt_ready_c",
-	"_bc_objs", "_bc_oid", "_bc_fail", "_bc_dec_objs", "_bc_io", "_bc_tasks", "_sig_grid", "_trail_segs", "world_json", "dt_decks", "_dt_fill_q", "_river_x", "_ways", "_bc_late", "far_field", "srt_layer", "_mv_pos", "_mv_vel", "_glb_warm", "_lod_pairs", "_far_off", "_pre_inst", "b32_off", "_dt_held", "_poly_tris", "_free_tasks", "_glb_scan_at", "_glb_scan_skip", "_glb_scan_due", "_glb_inst_seen",
+	"_bc_objs", "_bc_oid", "_bc_fail", "_bc_dec_objs", "_bc_io", "_bc_tasks", "_sig_grid", "_trail_segs", "world_json", "dt_decks", "_dt_fill_q", "_river_x", "_river_tree_grid", "_ways", "_bc_late", "far_field", "srt_layer", "_mv_pos", "_mv_vel", "_glb_warm", "_lod_pairs", "_far_off", "_pre_inst", "b32_off", "_dt_held", "_poly_tris", "_free_tasks", "_glb_scan_at", "_glb_scan_skip", "_glb_scan_due", "_glb_inst_seen",
 	"_liberty_nodes", "_liberty_mat", "_river_seg", "_falls_plant", "_string_lights", "paperclip", "party_boot", "detail_cook_dir", "_static_detail", "_hero_shrunk", "_hero_cull", "main_st_layer", "_surface_memo", "_surface_memo_active"]
 var _bc_path := ""
 var _bc_rec := false
@@ -4319,13 +4321,23 @@ func _nb_playground():
 	# the pad field is one flat level: its top sits 3 cm over its high side (no grass through the rubber) and its 1.2 m
 	# skirt buries the low side (playtest: the old 0.36 m slab floated over the downhill grass)
 	var gy := clampf(mean, ys.max() - 0.03, ys.min() + 1.0)
+	# b93: on a park this steep (3.4 m across the field) one level left the downhill pads 3 m over the grass (their 1.2 m
+	# skirt showed a void below); each pad and piece now takes the same rule over its own 5 m square: a terraced field.
+	var level := func(q: Vector2) -> float:
+		var ps := []
+		for o in [Vector2.ZERO, Vector2(-2.5, -2.5), Vector2(2.5, -2.5), Vector2(-2.5, 2.5), Vector2(2.5, 2.5)]:
+			ps.append(_at(q + o).y)
+		var m := 0.0
+		for y: float in ps:
+			m += y
+		return clampf(m / ps.size(), ps.max() - 0.03, ps.min() + 1.0)
 	var yaw := PI
 	for i in pads.size():
 		var q: Vector2 = pads[i]
-		var pxf := Transform3D(Basis(Vector3.UP, (i % 4) * PI / 2.0), Vector3(q.x, gy, q.y))
+		var pxf := Transform3D(Basis(Vector3.UP, (i % 4) * PI / 2.0), Vector3(q.x, level.call(q), q.y))
 		props.get_or_add("playground_surface", []).append(pxf)
 		_nb_box(pxf, Vector3(5, 1.2, 5), Vector3(0, -0.57, 0))
-	var t := Transform3D(Basis(Vector3.UP, yaw), Vector3(tower_at.x, gy, tower_at.y))
+	var t := Transform3D(Basis(Vector3.UP, yaw), Vector3(tower_at.x, level.call(tower_at), tower_at.y))
 	props.get_or_add("playground_slide_tower", []).append(t)
 	for sx in [-1, 1]:  # posts, and the deck they carry (walkable: stairs up the +Y/-Z side)
 		for sz in [-1, 1]:
@@ -4346,7 +4358,7 @@ func _nb_playground():
 		var b: Vector2 = sp[i + 1]
 		var mid := (a + b) / 2.0
 		_nb_box(t, Vector3(a.distance_to(b) + 0.02, 0.08, 0.66), Vector3(mid.x, mid.y - 0.04, 0), atan2(b.y - a.y, b.x - a.x))
-	var sw := Transform3D(Basis(Vector3.UP, 0.0), Vector3(swing_at.x, gy, swing_at.y))
+	var sw := Transform3D(Basis(Vector3.UP, 0.0), Vector3(swing_at.x, level.call(swing_at), swing_at.y))
 	props.get_or_add("playground_swing_set", []).append(sw)
 	for e in [-1, 1]:
 		_nb_box(sw, Vector3(0.25, 2.45, 1.6), Vector3(e * 2.2, 1.225, 0))
@@ -4354,7 +4366,7 @@ func _nb_playground():
 		seats.append([sw * Vector3(x, 0.60, 0), sw.basis.get_euler().y])
 	for k in 2:  # rabbit spring riders on the field's south-east pad
 		var rq := c + Vector2(-0.4 + 1.1 * k, -5.8 + 0.8 * k)
-		var rx := Transform3D(Basis(Vector3.UP, -0.6 + k * 1.0), Vector3(rq.x, gy, rq.y))
+		var rx := Transform3D(Basis(Vector3.UP, -0.6 + k * 1.0), Vector3(rq.x, level.call(rq), rq.y))
 		props.get_or_add("playground_spring_rider", []).append(rx)
 		_nb_box(rx, Vector3(0.5, 1.0, 0.85), Vector3(0, 0.5, 0))
 		seats.append([rx * Vector3(0, 0.78, 0), rx.basis.get_euler().y])
@@ -4504,12 +4516,12 @@ func _lot_front(xf: Transform3D, md: Dictionary, prof: Dictionary, key: String):
 		var x := -half + 1.0
 		while x <= half - 1.0:
 			if absf(x - sx) > 1.6:  # gap at the stairs_entry
-				props.get_or_add(fk, []).append(xf * Transform3D(Basis(), Vector3(x, 0, z)))
+				props.get_or_add(fk, []).append(_on_lot_ground(xf * Transform3D(Basis(), Vector3(x, 0, z))))
 			x += 2.0
 		var bs := BoxShape3D.new()  # one collider per run side
 		bs.size = Vector3(half - 1.6, 1.1, 0.12)
-		_collide(bs, xf * Transform3D(Basis(), Vector3((-half + sx - 1.6) / 2.0, 0.55, z)))
-		_collide(bs, xf * Transform3D(Basis(), Vector3((half + sx + 1.6) / 2.0, 0.55, z)))
+		_collide(bs, _on_lot_ground(xf * Transform3D(Basis(), Vector3((-half + sx - 1.6) / 2.0, 0, z))) * Transform3D(Basis(), Vector3(0, 0.55, 0)))
+		_collide(bs, _on_lot_ground(xf * Transform3D(Basis(), Vector3((half + sx + 1.6) / 2.0, 0, z))) * Transform3D(Basis(), Vector3(0, 0.55, 0)))
 		fence_runs += 1
 	if rng.randf() < 0.3 and _has(FOLIAGE % "shrub_round"):  # foundation plantings on ~30% of lots: 1-2 shrubs in front
 		for i in 1 + rng.randi() % 2:  # of the porch, either side of the walk
@@ -4517,12 +4529,28 @@ func _lot_front(xf: Transform3D, md: Dictionary, prof: Dictionary, key: String):
 			var q := xf * Vector3(sx + sd * rng.randf_range(2.2, 4.2), 0, -(stairs + rng.randf_range(0.4, 1.0)))
 			_shrub(Vector2(q.x, q.z))
 	if prof.get("sidewalks", "one") == "none" and _has("res://assets/v2/props/mailbox_post.glb"):
-		props.get_or_add("mailbox_post", []).append(xf * Transform3D(Basis(), Vector3(sx + 1.5, 0, -(stairs + 2.5))))
+		props.get_or_add("mailbox_post", []).append(_on_lot_ground(xf * Transform3D(Basis(), Vector3(sx + 1.5, 0, -(stairs + 2.5)))))
 	if rng.randf() < 0.2 and _has("res://assets/v2/props/porch_swing.glb"):
 		var pm: Array = md.markers_godot_m.porch
 		var sw := xf * Transform3D(Basis(), Vector3(pm[0] + 1.6, pm[1], pm[2]))
 		props.get_or_add("porch_swing", []).append(sw)
 		seats.append([sw * Vector3(0, 0.55, 0), xf.basis.get_euler().y])
+
+# b93: a lot-front piece (fence section, mailbox) stands on the ground at its own spot, not at the house's floor level:
+# on sloping streets 296 picket sections were sunk up to 0.8 m into the front yard and 314 floated over it.
+func _on_lot_ground(t: Transform3D) -> Transform3D:
+	var y := surface_y(Vector2(t.origin.x, t.origin.z))
+	if is_finite(y):
+		t.origin.y = y
+	return t
+
+# b93: a street-furniture transform on the drawn surface at its own spot (walk band / lane lift included).
+func _grounded(t: Transform3D) -> Transform3D:
+	var p := Vector2(t.origin.x, t.origin.z)
+	var y := surface_y(p)
+	if is_finite(y):
+		t.origin.y = y + lift_at(p)
+	return t
 
 # A yard tree from the profile canopy (species weights, density = chance, age bias), behind the house.
 func _lot_tree(c: Vector2, fdir: Vector2, prof: Dictionary):
@@ -5403,8 +5431,13 @@ func lift_at(xz: Vector2) -> float:
 				best = maxf(best, Y.main_walk if _cw_kinds[_cw_ki[i]] == "zone" else Y.roads)
 		return best
 	for sg in _sg(_cell(xz)):
-		if sg[3] and xz.distance_to(Geometry2D.get_closest_point_to_segment(xz, sg[0], sg[1])) < 2.05:
+		if not sg[3]:
+			continue
+		var sd := xz.distance_to(Geometry2D.get_closest_point_to_segment(xz, sg[0], sg[1]))
+		if sd < 2.05:
 			return _trail_lift(xz)
+		if sd < 2.75:
+			best = maxf(best, Y.shoulder)  # b93: the shoulder band, as the packed path above (props placed during the build)
 	for e in _cws(_gcell(xz)):
 		if xz.distance_to(Geometry2D.get_closest_point_to_segment(xz, e[0], e[1])) < e[2]:
 			best = maxf(best, Y.main_walk if e[3] == "zone" else Y.roads)
@@ -5925,6 +5958,13 @@ func _tree(p: Vector2, species: String) -> bool:
 		crown_walk_stats.dropped += 1; crown_walk_stats["scatter_" + species + "_" + age] = crown_walk_stats.get("scatter_" + species + "_" + age, 0) + 1
 		return false
 	p = cp
+	if _in_river_water(p) or _story_clear(p):
+		# b93: a trunk in the drawn river, or at a Story spot. The yaw _yaw would have drawn, and the spot kept reserved (as a planted trunk's
+		# would be), leave the rest of the city's scatter exactly as it was.
+		rng.randf()
+		_inv_cells.get_or_add(Vector2i((p / 8.0).floor()), PackedVector2Array()).append(p)
+		stats.trees_in_river = int(stats.get("trees_in_river", 0)) + 1
+		return true  # (as planted: callers that count plantings try no extra spot, so the sequence stays the same)
 	nature.get_or_add(species + "_" + age, []).append(_yaw(p, sc))
 	nature._trees = nature.get("_trees", 0) + 1
 	tree_spots.append(p)
@@ -5936,6 +5976,74 @@ func _tree(p: Vector2, species: String) -> bool:
 		trunk.height = 4.0
 		_collide(trunk, Transform3D(Basis(), _plant_at(p, 2.0)))
 	return true
+
+# b93: is p in the river's drawn water (the 14 m ribbon at its flat level, not up a bank that rises out of it)?
+# 96 scattered trunks stood in the Reedy (Unity Park, by the Auro bridge, Cleveland Park) before this.
+var _river_tree_grid := {}
+func _in_river_water(p: Vector2, margin := 0.6) -> bool:
+	if _river_lines.is_empty():
+		return false
+	if _river_tree_grid.is_empty():
+		if OS.get_thread_caller_id() != OS.get_main_thread_id():
+			return false  # the forest workers read it; the main thread builds it (_forest_emit) before they start
+		_river_tree_grid[Vector2i(1 << 20, 0)] = []
+		for l: PackedVector2Array in _river_lines:
+			for i in l.size() - 1:
+				var r := Rect2(l[i], Vector2.ZERO).expand(l[i + 1]).grow(8.0)
+				for x in range(floori(r.position.x / 32.0), floori(r.end.x / 32.0) + 1):
+					for z in range(floori(r.position.y / 32.0), floori(r.end.y / 32.0) + 1):
+						_river_tree_grid.get_or_add(Vector2i(x, z), []).append([l[i], l[i + 1]])
+	for sg in _river_tree_grid.get(Vector2i(floori(p.x / 32.0), floori(p.y / 32.0)), []):
+		var c := Geometry2D.get_closest_point_to_segment(p, sg[0], sg[1])
+		if p.distance_to(c) < 7.0 + margin and not _in_falls(p):
+			if terrain.height(p.x, p.y) < river_level(c, sg[1] - sg[0]) + Y.river + 0.3:
+				return true
+	return false
+
+# The spot moved out to the water's edge (the bank side of the nearest river segment), when it is in the drawn water;
+# INF when the edge there is a road, a walk or a building.
+func _river_bank_spot(p: Vector2) -> Vector2:
+	if not _in_river_water(p):
+		return p
+	for sg in _river_tree_grid.get(Vector2i(floori(p.x / 32.0), floori(p.y / 32.0)), []):
+		var c := Geometry2D.get_closest_point_to_segment(p, sg[0], sg[1])
+		if p.distance_to(c) < 7.6 and p.distance_to(c) > 0.01:
+			var q := c + (p - c).normalized() * 7.8
+			if not _in_river_water(q) and not _tree_on_road(q) and not in_carriageway(q, 0.5) and _free_spot(q):
+				return q
+	return Vector2.INF  # no dry spot at the edge: left out
+
+# b93: no tree trunk within STORY_TREE_CLEAR m of a Story meeting / doorstep spot (data/content/story_places.json): the
+# chase camera framed Mike's door and the McHan Street doorsteps through a trunk 2-3 m behind the rider. Trees only (no
+# keep ring: a ring is also a building footprint). Read-only by the forest workers once built here.
+const STORY_TREE_CLEAR := 4.0
+var _story_clear_grid := {}
+func _story_clear_index():
+	_story_clear_grid.clear()
+	var f := "res://data/content/story_places.json"
+	var d = JSON.parse_string(FileAccess.get_file_as_string(f)) if FileAccess.file_exists(f) else null
+	if not d is Dictionary:
+		return
+	for k in d:
+		var e = d[k]
+		if not e is Dictionary:
+			continue
+		for key in ["xz", "face_xz"]:
+			var q = e.get(key)
+			if q is Array and q.size() >= 2:
+				var v := Vector2(float(q[0]), float(q[1]))
+				_story_clear_grid.get_or_add(Vector2i((v / 16.0).floor()), PackedVector2Array()).append(v)
+
+func _story_clear(p: Vector2) -> bool:
+	if _story_clear_grid.is_empty():
+		return false
+	var c := Vector2i((p / 16.0).floor())
+	for dx in range(-1, 2):
+		for dz in range(-1, 2):
+			for q: Vector2 in _story_clear_grid.get(c + Vector2i(dx, dz), PackedVector2Array()):
+				if q.distance_squared_to(p) < STORY_TREE_CLEAR * STORY_TREE_CLEAR:
+					return true
+	return false
 
 # Shrubs have their own cap (they took the whole GROUND_CAP from the grass, ferns and flowers once every house had some).
 const SHRUB_CAP = 14000
@@ -6721,11 +6829,17 @@ func _inventory_trees():
 			crown_walk_stats[bk] = crown_walk_stats.get(bk, 0) + 1
 			crown_walk_stats["kept_" + id] = crown_walk_stats.get("kept_" + id, 0) + 1
 			cp = p
-		p = cp
+		# b93: the surveyed spot stays the reservation (_near_inv), so the rest of the city's scatter is exactly as before;
+		# a bank tree whose spot the 14 m water ribbon covers stands at the water's edge, one at a Story spot is left out.
+		var reserved := cp
+		_inv_cells.get_or_add(Vector2i((reserved / 8.0).floor()), PackedVector2Array()).append(reserved)
+		p = _river_bank_spot(cp)
+		if p == Vector2.INF or _story_clear(p):
+			rng.randf()  # _yaw's draw
+			continue
 		nature.get_or_add(id, []).append(_yaw(p, b[o + 10] / 100.0))
 		tree_spots.append(p)
 		tree_species.append(id)
-		_inv_cells.get_or_add(Vector2i((p / 8.0).floor()), PackedVector2Array()).append(p)
 		if b[o + 9] > 0:
 			_collide(trunk, Transform3D(Basis(), _plant_at(p, 2.0)))
 		n += 1
@@ -6826,7 +6940,7 @@ func _forest_gen(k: Vector2i) -> Array:
 			if cov < 25.0:
 				continue
 			var cls := roundi(v.g * 255.0)
-			if u >= smoothstep(25.0, 80.0, cov) * (0.6 if cls >= 21 and cls <= 24 else 1.0) or n >= tcap or _near_inv(p) or not _free_spot(p):
+			if u >= smoothstep(25.0, 80.0, cov) * (0.6 if cls >= 21 and cls <= 24 else 1.0) or n >= tcap or _near_inv(p) or not _free_spot(p) or _in_river_water(p) or _story_clear(p):
 				continue
 			n += 1
 			var sp := _forest_species(cls, r.randf())
@@ -6954,8 +7068,8 @@ func _aerial_gen(k: Vector2i) -> Array:
 		var u := r.randf()  # drawn per record whether or not it is used: a record always grows the same tree
 		var jit := r.randf()
 		var yaw := r.randf() * TAU
-		if _in_falls(p) or _in_keep(p) or _near_inv(p):
-			continue
+		if _in_falls(p) or _in_keep(p) or _near_inv(p) or _in_river_water(p) or _story_clear(p):
+			continue  # (b93: a crown detected over the river is a bank tree leaning out: no trunk in the water)
 		p = _parking_tree_spot(p)
 		if p == Vector2.INF: continue  # canopy detections can be cars/shadows on pavement
 		var sp := _aerial_species((attr >> 3) & 3, attr & 1, u)
@@ -7059,6 +7173,7 @@ func _forest_emit(k: Vector2i) -> Array:
 	elif _canopy.is_empty():
 		return []
 	_tree_tables()
+	_in_river_water(Vector2.ZERO)  # b93: builds the river index here, on the main thread, before a worker reads it
 	if _in_pump and not _cm_sync and not OS.has_feature("web"):  # a worker makes the tile's trees and MultiMesh batches; the item waits for it
 		var res := []
 		_cm_seq += 1
@@ -7225,7 +7340,8 @@ func _prop(id: String, xf: Transform3D, box := Vector3.ZERO):
 
 func _facing_xf(at: Vector2, front: Vector2) -> Transform3D:
 	var f := Vector3(front.x, 0, front.y).normalized()
-	return Transform3D(Basis(Vector3.UP.cross(-f), Vector3.UP, -f), _at(at))
+	# b93: on the drawn surface (Main St's walk band, a shoulder, a lane) as riders and walkers are, not 2.5-17 cm into it
+	return Transform3D(Basis(Vector3.UP.cross(-f), Vector3.UP, -f), _at(at, lift_at(at)))
 
 # Lamp families on the Duke positions (Codex v2): the Main St lantern along Main St downtown and the
 # Cultural Corridor, the cobra head everywhere else; v1's lamp_post when the v2 files are missing.
@@ -7294,12 +7410,13 @@ func _furniture(w: Dictionary):
 			n += 1
 			if n % 4:
 				continue
-			var bench := t * Transform3D(Basis(), Vector3(-1, 0, -5.5))
+			# b93: each on the drawn walk at its own spot (the storefront's floor level buried them up to 1.3 m on S Main's grade)
+			var bench := _grounded(t * Transform3D(Basis(), Vector3(-1, 0, -5.5)))
 			_prop("bench", bench, Vector3(1.8, 1.0, 0.6))
-			_prop("bike_rack", t * Transform3D(Basis(), Vector3(1.3, 0, -5.5)))
+			_prop("bike_rack", _grounded(t * Transform3D(Basis(), Vector3(1.3, 0, -5.5))))
 			benches += 1
 			if benches % 3 == 0:
-				_prop("trash_can", bench * Transform3D(Basis(), Vector3(-1.4, 0, 0)))
+				_prop("trash_can", _grounded(bench * Transform3D(Basis(), Vector3(-1.4, 0, 0))))
 	# trail signs where the SRT crosses a road (one per 60 m cell, crossing angle > 30 deg), facing oncoming riders.
 	# Connector routes are skipped: they run on streets, so every node would count as a crossing.
 	var used := {}
@@ -8791,7 +8908,10 @@ func _ribbons(kind: String, lines: Array, width, up: float, c: Color, skip_falls
 				continue  # (streets on the city's S Main St bridge deck are drawn)
 			if kind in ["river", "riverbank"] and _at_crossing(a, b, 0.0 if kind == "river" else 9.0):
 				river_gaps += 1
-				continue  # a street crosses here on its level fill: the water passes under it, not over the road
+				if a.distance_to(b) < RIVER_CUT_PIECE * 2.0:
+					continue  # a street crosses here on its level fill: the water passes under it, not over the road
+				# b93: only the pieces under the street are left out (_river_cut_pieces); the whole 28-230 m segment was
+				# dropped, leaving ~480 m of channel dry beside 18 crossings (RiverPlace, the S Main arch, Unity Park).
 			if carriageway:
 				var hw: float = ws[li] * 0.5
 				var ja := _join(line,i,hw)
@@ -8847,7 +8967,8 @@ func _at_crossing(a: Vector2, b: Vector2, extra := 0.0) -> bool:  # does river s
 							continue
 						seen[sg] = true
 						var x = Geometry2D.segment_intersects_segment(l[i], l[i + 1], sg[0], sg[1])
-						if x != null and _bridge_probe(x, 1.0).is_empty():  # (a bridge deck passes over the water: no gap)
+						# (a bridge deck passes over the water: no gap; b93: nor under the S Main arch's openings)
+						if x != null and _bridge_probe(x, 1.0).is_empty() and not (terrain != null and terrain.s_main_in_arch(x, 0.0, terrain.S_MAIN_ARCH_HW)):
 							_river_x.append([x, sg[2] - 1.0])
 	for e in _river_x:
 		if Geometry2D.get_closest_point_to_segment(e[0], a, b).distance_to(e[0]) < e[1] + 2.0 + extra:
@@ -8953,7 +9074,58 @@ var _river_seg := []
 func _river_level(q: Vector2) -> float:
 	var a: Vector2 = _river_seg[0]
 	var b: Vector2 = _river_seg[1]
-	return river_level(Geometry2D.get_closest_point_to_segment(q, a, b), b - a)
+	var c := Geometry2D.get_closest_point_to_segment(q, a, b)
+	var level := river_level(c, b - a)
+	if _river_seg.size() > 3:  # b93: a segment a street crosses: never up the street's fill (_river_cut_caps)
+		var la: float = _river_seg[2]
+		var lb: float = _river_seg[3]
+		var cap := lb if is_inf(la) else (la if is_inf(lb) else lerpf(la, lb, clampf(a.distance_to(c) / maxf(a.distance_to(b), 0.001), 0.0, 1.0)))
+		if not is_inf(cap):
+			level = minf(level, cap + RIVER_CUT_SLACK)
+	return level
+
+# b93: a river / bank segment a street crosses is drawn piece by piece; only the pieces at the crossing itself are left
+# out. Water near the crossing keeps the level of the segment's ends away from the street (the channel), so it never
+# climbs the road's fill: the fill's ground covers the water's edge there, as at any bank.
+const RIVER_CUT_PIECE := 2.0
+const RIVER_CUT_SLACK := 0.15
+func _river_cut_pieces(a: Vector2, b: Vector2, pieces: Array, extra: float) -> Array:
+	if not _at_crossing(a, b, extra):
+		return pieces
+	var out := []
+	var L := a.distance_to(b)
+	for pc in pieces:
+		var m := maxi(1, ceili(L * (pc[1] - pc[0]) / RIVER_CUT_PIECE))
+		for q in m:
+			var s0 := lerpf(pc[0], pc[1], float(q) / m)
+			var s1 := lerpf(pc[0], pc[1], float(q + 1) / m)
+			if _at_crossing(a.lerp(b, s0), a.lerp(b, s1), extra):
+				continue
+			if not out.is_empty() and absf(out[-1][1] - s0) < 1e-6 and L * (s1 - out[-1][0]) <= DRAPE * 2.0:
+				out[-1][1] = s1
+			else:
+				out.append([s0, s1])
+	return out
+
+func _river_cut_caps(a: Vector2, b: Vector2) -> Array:
+	if not _at_crossing(a, b):
+		return []
+	var d := b - a
+	return [INF if _at_crossing(a, a, RIVER_CUT_PIECE) else river_level(a, d), INF if _at_crossing(b, b, RIVER_CUT_PIECE) else river_level(b, d)]
+
+# Audit hooks (tools/check_b93_world_polish.gd): is the river piece around q left out; the drawn water's top at q.
+func river_piece_cut(a: Vector2, b: Vector2, q: Vector2, piece: float) -> bool:
+	if _falls_upstream_bank((a + b) / 2.0) or a.distance_to(b) < RIVER_CUT_PIECE * 2.0:
+		return _at_crossing(a, b, 0.0)
+	var dir := (b - a).normalized() * piece * 0.5
+	return _at_crossing(q - dir, q + dir, 0.0)
+
+func river_water_y(a: Vector2, b: Vector2, q: Vector2) -> float:
+	var keep := _river_seg
+	_river_seg = [a, b] + _river_cut_caps(a, b)
+	var y := _river_level(q) + Y.river
+	_river_seg = keep
+	return y
 
 # The river ribbon's water level at centreline point c (flow direction dir); wildlife floats its ducks on it.
 func river_level(c: Vector2, dir: Vector2) -> float:
@@ -8962,7 +9134,15 @@ func river_level(c: Vector2, dir: Vector2) -> float:
 	var n := dir.normalized().orthogonal()
 	var hc := minf(terrain.height(c.x, c.y), minf(terrain.height(c.x + n.x * 3.5, c.y + n.y * 3.5), terrain.height(c.x - n.x * 3.5, c.y - n.y * 3.5)))
 	var he := minf(terrain.height(c.x + n.x * 7.0, c.y + n.y * 7.0), terrain.height(c.x - n.x * 7.0, c.y - n.y * 7.0))
+	if he - hc < RIVER_UNCARVED:
+		# b93: no banks rise out of the water here (the DEM has no channel: under the S Main arch, RiverPlace, Unity Park's
+		# crossings). The level a third of the way up nonexistent banks sat 0-10 cm over the grass, coplanar with it, and
+		# the river vanished; it lies a hand over the highest ground across its centre instead, as the Duck Derby's does.
+		var hm := maxf(terrain.height(c.x, c.y), maxf(terrain.height(c.x + n.x * 3.5, c.y + n.y * 3.5), terrain.height(c.x - n.x * 3.5, c.y - n.y * 3.5)))
+		return maxf(hc + clampf((he - hc) * 0.33, 0.0, 0.9), hm + RIVER_OVER_GRASS)
 	return hc + clampf((he - hc) * 0.33, 0.0, 0.9)
+const RIVER_UNCARVED := 0.35
+const RIVER_OVER_GRASS := 0.06
 
 func _rv(st: SurfaceTool, q: Vector2, u: float, v: float, code: float, wd: float, up: float, under: bool):
 	st.set_uv(Vector2(u, v))
@@ -9623,7 +9803,7 @@ func _ribbon_emit_run(pi: int, recs: PackedInt32Array, resume: int) -> Array:
 			st.set_meta("water_ribbon",kind in ["river","riverbank"])
 			if kind == "river" and RIVER_FLAT:
 				st.set_meta("river_flat", true)
-				_river_seg = [a, b]
+				_river_seg = [a, b] + _river_cut_caps(a, b)
 			var ja := _join(line, i, hw)
 			var jb := _join(line, i + 1, hw)
 			var shared_outline: PackedVector2Array = outlines[li][i] if outlines[li].size() > i and outlines[li][i] is PackedVector2Array else PackedVector2Array()
@@ -9691,6 +9871,8 @@ func _ribbon_emit_run(pi: int, recs: PackedInt32Array, resume: int) -> Array:
 						pieces = split_pieces
 				if kind == "trail" and not _trail_x.is_empty():
 					pieces = _trail_x_split(a, b, pieces)  # b36: cut exactly at a painted crossing's ends (the crosswalk owns its core)
+				if kind == "river" or kind == "riverbank":
+					pieces = _river_cut_pieces(a, b, pieces, 0.0 if kind == "river" else 9.0)
 			var nx := maxi(1, ceili(wd / (0.5 if bridge8_near else 6.0)))  # match the bridge8 ramp across its full width
 			for pci in range(start_piece, pieces.size()):
 				var pc: Array = pieces[pci]

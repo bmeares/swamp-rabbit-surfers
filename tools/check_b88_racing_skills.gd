@@ -63,8 +63,9 @@ func run():
   var profile: Dictionary=TRACK.profile(owner,course)
   check(TRACK.valid(profile),course+" published riding-lane profile passes bounded validation")
   var track: Node3D=TRACK.new();owner.main.add_child(track);check(track.setup(profile),course+" physical road builds")
-  var worst:=0.0;var minimum:=INF;var probes:=0
+  var worst:=0.0;var minimum:=INF;var probes:=0;var tallest:=0.0
   for lane: Dictionary in profile.riding_lanes:
+   tallest=maxf(tallest,float(lane.height))
    for along in range(0,int(lane.span)+1,2):
     var distance: float=float(lane.start)+along
     var nearest:=0
@@ -76,8 +77,12 @@ func run():
      var y: float=track.surface_y(Vector2(at.x,at.z))
      check(is_finite(y),course+" optional lane has continuous floor")
      minimum=minf(minimum,y-at.y);worst=maxf(worst,y-at.y);probes+=1
-  check(probes==0 or minimum>-.001 and worst<=.91,course+" rolling lane never digs into road or becomes a tall obstacle")
-  check(track._raised_faces.is_empty() if course=="downtown" else not track._raised_faces.is_empty(),course+" course has intended distinct physical treatment")
+  # 2.59.0 (b91) deliberately raised the optional rollers from .62/.85 m to 1.35/1.6 m ("real takeoffs",
+  # docs/CHECKPOINT-b91-party.md); the bound is now the authored roller height, capped at the tallest b91 roller.
+  check(probes==0 or minimum>-.001 and worst<=tallest+.01 and tallest<=1.6,course+" rolling lane never digs into road or becomes a tall obstacle")
+  # b93 (racing_routes.DESIGN): downtown has no rollers; rollers never sit under a roof run, in a pinch or on a bank,
+  # so a course gets raised road faces exactly where a roller survives those rules. Unity keeps its River roller.
+  check(track._raised_faces.is_empty()==profile.riding_lanes.is_empty() and (course!="downtown" or profile.riding_lanes.is_empty()) and (course!="unity" or not profile.riding_lanes.is_empty()),course+" course has intended distinct physical treatment")
   track.free()
  owner.main.free();await process_frame
  print("RACING88_RESULT checks=",checks," failures=",failures);quit(1 if failures else 0)

@@ -30,8 +30,7 @@ func run():
  s.phase="playing"
  ok(sound.observe(s,ids)==["party_go"],"GO occurs once at authoritative start")
  sound.observe(s,ids)
- for d in s.roster.values(): d.ring=1; d.item="tailwind"
- ok(sound.observe(s,ids)==["party_ring"],"six simultaneous checkpoints deduplicate to one clear cue")
+ # b93: the ring-race checkpoint / toy pickup cues left with the unreachable kinds; six-seat dedupe is asserted on party_seek below.
  s.remaining=10.1
  sound.observe(s,ids)
  s.remaining=10.0
@@ -58,18 +57,7 @@ func run():
  ok(sound.observe(s,ids).is_empty(),"held search state does not repeat cue")
  for row in s.roster.values(): row.searcher=true
  ok(sound.observe(s,ids)==["party_seek"],"simultaneous local search-team joins deduplicate")
- s.round=11; s.kind="crown_chase"; s.playground={"holder":""}
- sound.observe(s,ids)
- s.playground.holder="1"
- ok(sound.observe(s,ids)==["party_crown"],"crown pickup has a distinct cue")
- s.playground.holder="local2"
- ok(sound.observe(s,ids)==["party_crown"],"crown transfer has a distinct cue")
- ok(sound.observe(s,ids).is_empty(),"held crown does not repeat cue")
- s.round=12; s.kind="bulldog"; s.playground={"wave":1}
- sound.observe(s,ids)
- s.playground.wave=2
- ok(sound.observe(s,ids)==["party_wave"],"Bulldog next wave follows host snapshot")
- ok(sound.observe(s,ids).is_empty(),"held wave does not repeat cue")
+ ok(sound.observe(s,ids).is_empty(),"held search roles do not repeat cue") # b93: Crown Chase / Bulldog cue cases removed with those kinds
  sound.observe({},ids)
  ok(sound.observe(s,ids).is_empty(),"joining a playground game does not replay objective cues")
  var events: Array=[]

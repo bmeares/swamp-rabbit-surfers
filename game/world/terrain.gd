@@ -432,6 +432,181 @@ func _init(use_prepared := false):
 	_carve_lakes()
 	_smooth_park42_ridge()
 	_grade_s_main_bridge()
+	_carve_river_spans()
+
+# b93: no ground above a deck. A deck's ends take their level from one line (a truss: the terrain under its end point
+# + the trail's lift; the Eugenia Duke bridge and the walk up to it: the SRT's ground, ramped), and the raster beside
+# that line was left as surveyed: where the bank slopes across the deck, its uphill side stood 0.3-1.3 m over the
+# surface inside the walkable width, and the terrain collider blocked a rider on the deck (tools/b93_deck_audit.gd found
+# 10 of the world's 21 decks, 570 samples). Rows (from that audit on the built world):
+#   "level": a truss on the terrain. An abutment pad at each end in the plane of the deck's line, at the height the end
+#            already has (so the deck does not move), and nothing above that line under and beside the deck.
+#   "cut":   a deck / walk whose level does not come from this ground: nothing above the given heights along it.
+const DECK_PADS := [
+	["cut", Vector2(-79.5, -104.1), Vector2(-34.9, -88.6), 1.8, 2.70, 3.27],     # Eugenia Duke bridge: 21 samples, 0.86 m over at its west end (its walk, and so the deck, sits 3 cm over this ground)
+	# the walk from the SRT up to its west end, up to 1.04 m under the bank. Not its first 7 m: that ground shapes the
+	# SRT's own centreline, which this walk's level is tied to (a cut there lowered the trail, the walk and the deck 0.38 m).
+	["cut", Vector2(-86.4, -110.6), Vector2(-83.9, -107.7), 1.8, 2.37, 2.59, 3.0],
+	["cut", Vector2(-83.9, -107.7), Vector2(-79.5, -104.1), 1.8, 2.59, 2.90],
+	["level", Vector2(1109.7, 133.7), Vector2(1128.0, 157.5), 2.0],              # srt_bridge_2: 27 samples, 0.85 m over
+	["level", Vector2(1689.5, 885.8), Vector2(1675.8, 912.5), 2.0],              # srt_bridge_3: 144 samples, 1.30 m
+	["level", Vector2(2041.4, 2029.6), Vector2(2055.6, 2056.0), 2.0],            # srt_bridge_4: 28 samples, 0.29 m
+	["level", Vector2(268.2, 420.4), Vector2(289.1, 441.9), 2.0],                # srt_bridge_6: 7 samples, 0.87 m
+	["level", Vector2(-2005.7, -3059.7), Vector2(-1984.3, -3003.6), 2.0],        # srt_bridge_7: 135 samples, 1.24 m
+	["level", Vector2(-1813.7, -2092.2), Vector2(-1816.1, -2062.3), 2.0],        # srt_bridge_8: 95 samples, 1.27 m
+	["level", Vector2(-1735.8, -2213.2), Vector2(-1716.0, -2190.6), 2.0],        # srt_bridge_9: 92 samples, 0.87 m
+	["cut", Vector2(-1161.5, -787.4), Vector2(-1154.9, -795.1), 2.0, 5.60, 6.05, 3.0],  # Unity Park's Spinks deck, its east third: 18 samples, 0.09 m
+	["cut", Vector2(475.8, -359.4), Vector2(477.8, -365.0), 8.5, 15.60, 15.76, 3.0]]    # road bridge 3's north end: 3 samples, 0.05 m
+const DECK_PAD_REACH := 5.7  # a 4 m cell's diagonal: every pixel that shapes the ground inside the deck's width
+const DECK_END_PAD := 4.0    # the level abutment pad round a truss's end (beyond its half width)
+# Called by world_builder.prepare_ground_raster() as its LAST raster edit: _srt_level_across levels the ground 7.7 m
+# either side of the trail at the trail's own height, which is what holds a bank beside a truss's first metres.
+func grade_deck_pads() -> void:
+	if "--no-deck-pads" in OS.get_cmdline_user_args():  # A/B for the b93 probes (the b92 raster); never baked
+		return
+	for row: Array in DECK_PADS:
+		var a: Vector2 = row[1]
+		var b: Vector2 = row[2]
+		var hw: float = row[3]
+		var level: bool = row[0] == "level"
+		var ya: float = _grid_height(a.x, a.y) if level else float(row[4])
+		var yb: float = _grid_height(b.x, b.y) if level else float(row[5])
+		var reach: float = hw + (float(row[6]) if row.size() > 6 else DECK_PAD_REACH)
+		var box := Rect2(a, Vector2.ZERO).expand(b).grow(reach + px)
+		var lo := Vector2i(((box.position - origin) / px).floor())
+		var hi := Vector2i(((box.end - origin) / px).ceil())
+		var d := b - a
+		for j in range(maxi(lo.y, 0), mini(hi.y + 1, img.get_height())):
+			for i in range(maxi(lo.x, 0), mini(hi.x + 1, img.get_width())):
+				var p := origin + Vector2(i, j) * px
+				if level and minf(p.distance_to(a), p.distance_to(b)) <= hw + DECK_END_PAD:
+					# the pad lies in the plane of the deck's own line (level across it): the end keeps its height exactly
+					# (a plane is what the raster's triangles interpolate), and a steep deck's pad falls away with it
+					img.set_pixel(i, j, Color(lerpf(ya, yb, (p - a).dot(d) / maxf(d.length_squared(), 0.0001)), 0.0, 0.0))
+					continue
+				var t := clampf((p - a).dot(d) / maxf(d.length_squared(), 0.0001), 0.0, 1.0)
+				if p.distance_to(a + d * t) > reach:
+					continue
+				var target := lerpf(ya, yb, t)
+				if img.get_pixel(i, j).r > target:
+					img.set_pixel(i, j, Color(target, 0.0, 0.0))
+
+# b93: the Reedy keeps its channel under the decks that span it. The DEM's river carve (tools/osm river_carve) leaves
+# every crossing's ground in place (right for a street on its fill), and two raster edits above then cover the channel:
+# _s_main_valley rebuilds the floor under the S Main arch from the BANKS 25 m either side (1.0-1.3 m, over a bed of
+# 0.28 m), and _smooth_park42_ridge blurs the kept 6 m hump under Unity Park's SRT bridge 90 m up and down the carved
+# bed. The river ribbon lay under that ground (grass where the Reedy runs). Each span here is carved along the river's
+# centreline: a flat bed between the existing bed at the span's two ends, banks rising `slope` per m to the ground that
+# is there (only ever lowered). height(), Terrain3D, the web heightmap and the colliders all read this raster.
+const RIVER_SPANS := [  # [point on the river, reach along it either way (m), flat half width (m), bank rise per m]
+	[Vector2(-27.0, -54.0), 46.0, 7.5, 0.8],       # the S Main St arch (RiverPlace to the Falls approach)
+	# Unity Park's Willard St crossing and the whole reach _smooth_park42_ridge blurred. Kept ([from, to, half width]):
+	# Willard St's fill. A street crosses the river on its fill (the ribbon is left out under it, _at_crossing; cars
+	# drive it), and the SRT's deck (unity_trail_bridges.CROSSINGS[0]) lies 5 m beside the street on that same fill, so
+	# the water passes under both and the channel is open 10 m either side (it was filled for 115 m).
+	[Vector2(-1371.0, -986.0), 100.0, 6.5, 1.2, [[Vector2(-1383.7, -1016.8), Vector2(-1403.0, -999.7), 3.5],
+		[Vector2(-1379.3, -1014.0), Vector2(-1396.3, -999.2), 2.3]]],
+	# Unity Park's east SRT bridge (unity_trail_bridges.CROSSINGS[1]): the same kind of hump (62 m, 2.5 m), S Hudson St's
+	# fill 17 m downstream of the deck. The street keeps its fill; the deck now spans the channel.
+	[Vector2(-824.0, -477.3), 36.0, 5.5, 1.0, [[Vector2(-831.5, -466.9), Vector2(-818.2, -491.8), 4.0],
+		[Vector2(-843.8, -475.0), Vector2(-843.8, -475.0), 1.0], [Vector2(-830.3, -499.3), Vector2(-830.3, -499.3), 1.0]]]]
+const RIVER_KEEP_M := 5.7     # a 4 m raster cell's diagonal: no pixel that shapes the ground on a kept strip moves
+const RIVER_KEEP_WALL := 3.0  # beyond it the cut may deepen this much per m (the fill's bank)
+var river_spans := []  # [PackedVector2Array centreline, bed at its start, bed at its end, half width]: checks read it
+var _river_src: Array = []
+func _carve_river_spans() -> void:
+	if "--no-river-spans" in OS.get_cmdline_user_args():  # A/B for tools/probe_b93_river.gd (the b92 raster); never baked
+		_river_src = []
+		return
+	for span: Array in RIVER_SPANS:
+		var best := INF
+		var at := [-1, -1, 0.0]  # line, segment, t
+		for li in _river_src.size():
+			var line: Array = _river_src[li]
+			for i in line.size() - 1:
+				var a := Vector2(line[i][0], line[i][1])
+				var b := Vector2(line[i + 1][0], line[i + 1][1])
+				var d := b - a
+				var t := clampf((span[0] - a).dot(d) / maxf(d.length_squared(), 0.0001), 0.0, 1.0)
+				var dist: float = span[0].distance_to(a + d * t)
+				if dist < best:
+					best = dist
+					at = [li, i, t]
+		if best > 20.0:
+			continue
+		var line: Array = _river_src[at[0]]
+		var pts := PackedVector2Array()
+		var mid := Vector2(line[at[1]][0], line[at[1]][1]).lerp(Vector2(line[at[1] + 1][0], line[at[1] + 1][1]), at[2])
+		# upstream and downstream of `mid` by the reach, along the polyline
+		for dir in [-1, 1]:
+			var left: float = span[1]
+			var from := mid
+			var i: int = at[1] if dir < 0 else at[1] + 1
+			var side := PackedVector2Array()
+			while left > 0.0 and i >= 0 and i < line.size():
+				var to := Vector2(line[i][0], line[i][1])
+				var step := from.distance_to(to)
+				if step >= left:
+					side.append(from.lerp(to, left / maxf(step, 0.0001)))
+					left = 0.0
+				else:
+					if step > 0.05:
+						side.append(to)
+					left -= step
+					from = to
+					i += dir
+			if dir < 0:
+				side.reverse()
+				pts.append_array(side)
+				pts.append(mid)
+			else:
+				pts.append_array(side)
+		if pts.size() < 2:
+			continue
+		var total := 0.0
+		for k in pts.size() - 1:
+			total += pts[k].distance_to(pts[k + 1])
+		var bed := func(c: Vector2, n: Vector2) -> float:
+			return minf(_grid_height(c.x, c.y), minf(_grid_height(c.x + n.x * 3.0, c.y + n.y * 3.0), _grid_height(c.x - n.x * 3.0, c.y - n.y * 3.0)))
+		var bed0: float = bed.call(pts[0], (pts[1] - pts[0]).normalized().orthogonal())
+		var bed1: float = bed.call(pts[pts.size() - 1], (pts[pts.size() - 1] - pts[pts.size() - 2]).normalized().orthogonal())
+		var half: float = span[2]
+		var slope: float = span[3]
+		var keeps: Array = span[4] if span.size() > 4 else []
+		var box := Rect2(pts[0], Vector2.ZERO)
+		for q in pts:
+			box = box.expand(q)
+		box = box.grow(half + 16.0)
+		var lo := Vector2i(((box.position - origin) / px).floor())
+		var hi := Vector2i(((box.end - origin) / px).ceil())
+		for j in range(maxi(lo.y, 0), mini(hi.y + 1, img.get_height())):
+			for i in range(maxi(lo.x, 0), mini(hi.x + 1, img.get_width())):
+				var p := origin + Vector2(i, j) * px
+				var near := INF
+				var near_s := 0.0
+				var run := 0.0
+				var capped := false
+				for k in pts.size() - 1:
+					var d := pts[k + 1] - pts[k]
+					var seg := d.length()
+					var raw_t := (p - pts[k]).dot(d) / maxf(seg * seg, 0.0001)
+					var t := clampf(raw_t, 0.0, 1.0)
+					var dist := p.distance_to(pts[k] + d * t)
+					if dist < near:
+						near = dist
+						near_s = run + seg * t
+						capped = (k == 0 and raw_t < 0.0) or (k == pts.size() - 2 and raw_t > 1.0)
+					run += seg
+				if capped or near > half + 16.0:
+					continue  # beyond the span's ends: the DEM's own channel
+				var target := lerpf(bed0, bed1, near_s / maxf(total, 0.001)) + slope * maxf(near - half, 0.0)
+				var old := img.get_pixel(i, j).r
+				for keep: Array in keeps:
+					target = maxf(target, old - maxf(p.distance_to(Geometry2D.get_closest_point_to_segment(p, keep[0], keep[1])) - float(keep[2]) - RIVER_KEEP_M, 0.0) * RIVER_KEEP_WALL)
+				if target < old:
+					img.set_pixel(i, j, Color(target, 0.0, 0.0))
+		river_spans.append([pts, bed0, bed1, half])
+	_river_src = []
 
 # These are the complete inputs of _init's raster edits. Exported GDScript
 # sources can be remapped to bytecode, so their source MD5 comes from the real
@@ -545,6 +720,7 @@ func lake_level(pts: PackedVector2Array) -> float:
 func _carve_lakes():
 	var world: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/world.json"))
 	var extra: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://interact/lakes.json"))
+	_river_src = world.get("river", [])  # (_carve_river_spans: the one parse of world.json)
 	var polygons: Array = world.get("water", []).duplicate()
 	for lake in extra.get("lakes", []): polygons.append(lake.pts)
 	# Collect every level against the unmodified raster first.

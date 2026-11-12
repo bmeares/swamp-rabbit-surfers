@@ -63,7 +63,8 @@ var lod_cache := {}
 func lods(path: String) -> Array:
 	if lod_cache.has(path):
 		return lod_cache[path]
-	var src: Node3D = load(path).instantiate()
+	# b93: a limbed tree id (Canopy, b41) has a virtual foliage path; load what the world loads for it
+	var src: Node3D = load(path if ResourceLoader.exists(path) else preload("res://world/canopy.gd").src(path)).instantiate()
 	var mi: MeshInstance3D = null
 	for m: MeshInstance3D in src.find_children("*", "MeshInstance3D", true, false):
 		if not m.name.begins_with("trunk") and (mi == null or _nf(m.mesh) > _nf(mi.mesh)):

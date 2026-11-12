@@ -177,7 +177,7 @@ func _run_opening():
 	_close()
 	if story and main.content and opening_quest() != "":
 		main.content.start_quest(opening_quest())
-	main.msg = DIFF.text(main, "Welcome to Greenville! Pick up the pizza at Mike's, then follow the gold guide to 5 McHan St.") if story \
+	main.msg = DIFF.text(main, "Welcome to Greenville! Walk over to Mike's for the pizza; he'll lend you his delivery bike.") if story \
 		else "Welcome to Greenville! Free Play: every ride is yours. Explore anywhere."
 	await _fade_in()
 
@@ -609,7 +609,7 @@ func _trunk_line_clear(from: Vector3, to: Vector3) -> bool:
 	return true
 
 func _shot(actor: Node3D, p: Node3D, i: int, wide: bool) -> Transform3D:
-	if (playing.begins_with("trail:") or playing.contains("q_community_ride") or playing.contains("q_ty_trail_connections")) and actors.has("ty_houck") and actors.has("calin_owens"):
+	if (playing.contains("q_community_ride") or playing.contains("q_ty_trail_connections")) and actors.has("ty_houck") and actors.has("calin_owens"):
 		return _trail_pair_shot(p)
 	var head: Vector3 = (actor.global_position if actor else p.global_position) + Vector3.UP * 1.65
 	var from_dir: Vector3 = (p.global_position - head) if actor else p.global_basis.z
@@ -975,7 +975,7 @@ func _tour_kids(shot: Dictionary):
 	_tick_kids(0.0)
 	var audio := get_node_or_null("/root/Audio")
 	if audio and not tour_kids.is_empty():
-		_kids_audio = audio.sfx_loop("playground_kids_distant", tour_kids[0], 8.0)
+		_kids_audio = audio.sfx_loop("playground_kids_distant", tour_kids[0], -2.0)  # b93: dB like room_to_grow/opening_beat.gd (clip ~-23 dB mean); +8 was a slip
 		if _kids_audio: _kids_audio.bus = "Ambience"
 
 func _tick_kids(dt: float):

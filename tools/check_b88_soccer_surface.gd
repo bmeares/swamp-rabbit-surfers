@@ -1,4 +1,4 @@
-extends "res://../tools/check_b81_soccer.gd"
+extends "res://../tools/soccer_check_base.gd"
 # Real capsules and ball share the displayed pitch, including both goal mouths.
 var records: Array=[]
 var negative:=false
@@ -67,9 +67,11 @@ func run():
  for side in [-1,1]:
   var start: Vector2=game.center()+Vector2(side*(game.HALF_LENGTH-1),0)
   actor.position=game.floor_at(start)+Vector3.UP*.03;actor.rotation.y=-side*PI/2;actor.speed=0;actor.velocity=Vector3.ZERO
-  Input.action_press("move_forward");await step(36);Input.action_release("move_forward")
+  # Shared-view arena controls are screen-relative (forward = -z) since b88/b90: walk with left/right.
+  var out: String="move_left" if side<0 else "move_right";var back: String="move_right" if side<0 else "move_left"
+  Input.action_press(out);await step(36);Input.action_release(out)
   check(side*(actor.position.x-game.center().x)>game.HALF_LENGTH+1 and actor.grounded(),"real capsule crosses goal mouth without a lip or snag: "+str(side))
-  actor.rotation.y+=PI;Input.action_press("move_forward");await step(50);Input.action_release("move_forward")
+  actor.rotation.y+=PI;Input.action_press(back);await step(50);Input.action_release(back)
   check(side*(actor.position.x-game.center().x)<game.HALF_LENGTH-1 and actor.grounded(),"real capsule returns from goal without a lip or snag: "+str(side))
   var pocket: Vector2=game.center()+Vector2(side*(game.HALF_LENGTH+game.GOAL_DEPTH*.5),0)
   var goal_hit:=ray(pocket)

@@ -411,6 +411,10 @@ var appearance := {}:  # the wardrobe look (normalize()); replicated ON_CHANGE, 
 var hold_clip := ""          # activity pose (sit / lie) overriding locomotion; "" = none
 var party_stats := {} # session-only balanced competitive loadout
 var party_locked := false
+var race_kart: RefCounted = null # Greenville Cup only: owner-side kart state (party/racing_kart.gd)
+var race_sprint := 1.0       # Cup HUD contract: sprint meter 0..1 (owner side; remote riders keep 1.0)
+var race_power := {"speed":0,"sprint":0,"jump":0} # Cup HUD contract: power stacks 0..3 each (from the host roster)
+const RACE_KART_RIDER = preload("res://party/racing_kart_rider.gd")
 var speed_mult := 1.0        # restaurant speed buff
 var gear_regen := 1.0
 var gear_endurance := 1.0
@@ -944,7 +948,7 @@ func _physics_process_body(dt):
 			_drive(dt)
 		_trick_input(dt)
 		_feel_tick(dt)
-		motion_hint=Vector2(velocity.y,1.0 if grounded() else 0.0)
+		motion_hint=Vector2(velocity.y,(1.0 if grounded() else 0.0)+(RACE_KART_RIDER.hint(self) if party_stats.get("racing",false) else 0.0))
 	else:
 		if not party_locked and not get_meta("party_physics_hold",false):_dive_t = maxf(0.0, _dive_t - dt)
 	_animate(dt)
@@ -1274,6 +1278,7 @@ func _post_visual(dt: float):
 # --- b40 FEEL -------------------------------------------------------------------------------------------------------
 const PUFF = preload("res://player/hop_puff.gd")
 const CARRY = preload("res://player/carry.gd")  # b52 CARRY
+const DUCK_DERBY = preload("res://party/duck_derby.gd")
 
 # Lean into a turn on wheels: the roll a real rider needs for this speed and yaw rate (atan(v w / g)), capped per vehicle
 # and eased, from the synced rotation so remote riders lean too. Upright when parked, knocked down or doing air tricks.
@@ -1442,8 +1447,10 @@ func _drive(dt):
 		_bounce_press_age=99.0;_bounce_window=0.0;_bounce_air_control=false
 		velocity = Vector3.ZERO
 		speed = 0.0
+		if party_stats.get("racing",false): RACE_KART_RIDER.locked(self,dt) # Cup start: throttle timing into GO
 		_follow_cam(dt)
 		return
+	if party_stats.get("duck_derby",false) and DUCK_DERBY.drive(self,dt): return # Duck Derby: this body is the duck (party/duck_derby.gd)
 	if ControllerUI.blocks_gameplay():
 		_mouse_fire_pending = false
 		_mouse_fire_release_pending = false
@@ -1508,8 +1515,9 @@ func _drive(dt):
 	if CAMTUNE_ON:  # b40 CAMTUNE: a curve for the stick (small tilts steer gently); wheels also ease the input
 		steer = RACE_HANDLING.stick(steer) if party_stats.get("racing",false) else stick_curve(steer)
 		if coop_index > 0 or (not Input.is_physical_key_pressed(KEY_A) and not Input.is_physical_key_pressed(KEY_D) and not Input.is_physical_key_pressed(KEY_LEFT) and not Input.is_physical_key_pressed(KEY_RIGHT)):
-			steer *= FEEL.turn_sensitivity()
-		if mode != "walk" and mode != "jetpack":
+			if party_stats.get("racing",false): steer = RACE_HANDLING.sensitivity(steer, 1.0 if get_meta("party_bot",false) else FEEL.turn_sensitivity()) # Cup: shapes the stick, keeps full lock
+			else: steer *= FEEL.turn_sensitivity()
+		if mode != "walk" and mode != "jetpack" and not party_stats.get("racing",false): # Cup: the kart owns its steer ramp
 			_steer_s = move_toward(_steer_s, steer, STEER_EASE * dt)
 			steer = _steer_s
 	var race_guided := false
@@ -1520,6 +1528,9 @@ func _drive(dt):
 			if not guided.is_empty():
 				m=guided.drive; throttle=guided.throttle; steer=guided.steer
 				race_guided=bool(guided.get("guided",false))
+		var victory: Dictionary = preload("res://party/racing_finish.gd").autopilot(self,m,throttle,steer,dt) # Cup finishers cruise a victory lap
+		if not victory.is_empty():
+			m=victory.drive; throttle=victory.throttle; steer=victory.steer; race_guided=true
 	# world-content round (Bennett: "Shift = sprint on the bike too"): on foot and on wheels (bike, ebike, skates,
 	# trishaw) Shift / L3 gives extra speed while stamina lasts; wheels drain it a little slower
 	var ready := sprint_ready()
@@ -1529,7 +1540,7 @@ func _drive(dt):
 	var endurance: float = (1.0 if match_loadout else gear_walk_endurance) if mode == "walk" else .75 * (1.0 if match_loadout else gear_endurance)
 	var recovery: float = 1.0 if match_loadout else regen_mult * gear_regen
 	var capacity: int = 1 if match_loadout else maxi(1,stamina_rings)
-	var drain: float = STAMINA_DRAIN * endurance * (0.0 if free_play_boost() else 1.0)
+	var drain: float = STAMINA_DRAIN * endurance * (0.0 if free_play_boost() or party_stats.get("racing",false) else 1.0) # Cup: the kart has its own sprint meter
 	stamina = clampf(stamina + (-drain if sprinting else STAMINA_REGEN * recovery) * dt / capacity, 0.0, 1.0)
 	# Party supplies balanced ride stats, but sprint is still a real input ability.
 	# Exploration equipment bonuses stay outside matches; rocket sweeps stay bounded.
@@ -1539,7 +1550,9 @@ func _drive(dt):
 	var target: float = throttle * top * (1.0 if throttle >= 0 else 0.3)
 	var floor := grounded()
 	# Airborne riders carry launch momentum through sprint release or exhausted stamina.
-	if floor and mode in ROLLING.MODES:
+	if party_stats.get("racing",false): # Cup ride: slip, sprint meter, start turbo; turns rotation.y itself
+		RACE_KART_RIDER.drive(self, throttle, steer, top, m.accel, floor, sprint_input and not race_guided, dt)
+	elif floor and mode in ROLLING.MODES:
 		speed = ROLLING.step(speed, throttle, top, m.accel, get_floor_normal() if is_on_floor() else Vector3.UP, -global_basis.z, dt, mode)
 	elif floor or mode == "jetpack" or absf(target) > absf(speed) or bool(party_stats.get("bounce_bump", false)):
 		speed = move_toward(speed, target, drive_acceleration(mode, m.accel, throttle, speed, target) * dt)
@@ -1547,7 +1560,7 @@ func _drive(dt):
 		air_spin += deg_to_rad(AIR_SPIN_RATE) * steer * dt
 	else:
 		if party_stats.get("racing",false):
-			rotation.y += RACE_HANDLING.turn_rate(float(m.turn),speed,throttle,floor)*steer*dt
+			pass # the Cup kart step above already turned the heading
 		else:
 			rotation.y += deg_to_rad(m.turn) * steer * dt * (1.0 if mode == "walk" else (0.7 if mode == "jetpack" else clampf(absf(speed) / 2.0, 0.0, 1.0) * steer_speed_k(speed)))
 	var vy: float = velocity.y - gravity_acceleration() * dt
@@ -1657,6 +1670,10 @@ func _drive(dt):
 	_contact_push=_contact_push.lerp(Vector2.ZERO,1.0-exp(-(3.0 if party_stats.get("bounce_bump",false) else 5.0)*dt))
 	push+=Vector3(_contact_push.x,0,_contact_push.y)
 	velocity = (fps_direction.normalized()*speed if fps_walk else -transform.basis.z*speed) + push + Vector3.UP * vy
+	var race_planar := Vector2.INF
+	if race_kart != null and party_stats.get("racing",false): # Cup: heading and velocity are separate (slip)
+		race_planar = race_kart.planar
+		velocity = Vector3(race_planar.x, 0.0, race_planar.y) + push + Vector3.UP * vy
 	if _bounce_air_control and _trampoline_controls_enabled():
 		if floor and vy <= .0:
 			_bounce_air_control=false
@@ -1668,6 +1685,7 @@ func _drive(dt):
 	_move_with_curb_step(dt, floor)
 	if is_on_floor() and velocity.y < 0:
 		velocity.y = 0
+	if race_planar.is_finite(): RACE_KART_RIDER.after_move(self, race_planar, Vector2(push.x, push.z)) # Cup fence scrape
 	contact.after_move(dt)
 	if not contact.over_top:
 		_push_out()
@@ -1997,7 +2015,7 @@ func _follow_cam(dt: float, off := Vector3.ZERO):
 	if preload("res://party/spectator_view.gd").apply(self): return
 	if preload("res://party/racing_finish.gd").apply_camera(self,dt): return
 	if preload("res://party/launch_camera.gd").apply(self,dt): return
-	var first_person: bool = not get_meta("party_bot",false) and (indoors or (FEEL.first_person() and mode != "plane"))
+	var first_person: bool = not get_meta("party_bot",false) and (indoors or (FEEL.first_person() and mode != "plane" and not party_stats.get("duck_derby",false)))  # Duck Derby: always the chase view; the saved preference is untouched
 	var mounted := not indoors and mode in preload("res://player/first_person_visual.gd").MOUNTED
 	if first_person != _first_person_was or (first_person and mounted != _first_person_mounted_was):
 		cam_pitch = (FIRST_PERSON_PITCH if mounted else 0.0) if first_person else deg_to_rad(CAM_PITCH0)
@@ -2008,6 +2026,7 @@ func _follow_cam(dt: float, off := Vector3.ZERO):
 	if visual: visual.visible = get_node_or_null("PartyBonkPose") == null and not visual.has_meta("party_pose_hidden")
 	preload("res://player/first_person_visual.gd").apply(self,first_person)
 	var dist: float = CAM_DIST.get(mode, 4.5) if off == Vector3.ZERO else clampf(off.length() * 0.75, 3.5, 12.0)
+	dist *= float(get_meta("cam_dist_mult", 1.0))  # b93: a story beat may pull the follow camera back (content/greenville_welcome/pennant_beat.gd)
 	if _passive and _passive.handoff:  # b36: a passive state just ended (off the bus, up from the bench): go on from its view
 		var from: Transform3D = _passive.release()
 		if first_person:
@@ -2050,7 +2069,7 @@ func _follow_cam(dt: float, off := Vector3.ZERO):
 		if (_look_idle > 1.5 and absf(speed) > 1.0) or _cam_home > 0.0:  # recentre behind the rider once moving again (b36: or after a passive orbit)
 			var r := clampf(dt * 1.6, 0.0, 1.0)
 			cam_yaw = lerp_angle(cam_yaw, 0.0, r)
-			cam_pitch = lerpf(cam_pitch, deg_to_rad(CAM_PITCH0), r)
+			cam_pitch = lerpf(cam_pitch, deg_to_rad(CAM_PITCH0) + float(get_meta("cam_pitch_add", 0.0)), r)  # b93: and lift it a little
 	var hv := Vector3(velocity.x, 0.0, velocity.z)
 	var want_pivot := global_position + Vector3.UP * (CAM_HIP + CAM_LIFT - _canopy_duck) + hv.limit_length(12.0) * 0.1
 	if mode == "plane":
@@ -2202,7 +2221,7 @@ func _sprint_input(dt: float) -> bool:
 		_sprint_latch = not _sprint_latch
 		_sprint_idle = 0.0
 	_sprint_idle = _sprint_idle + dt if throttle <= 0.1 else 0.0
-	if _sprint_idle > TOGGLE_SPRINT_IDLE or sprint_exhausted:
+	if _sprint_idle > TOGGLE_SPRINT_IDLE or (sprint_exhausted and not party_stats.get("racing",false)): # Cup: Story stamina never ends a toggled sprint
 		_sprint_latch = false
 	return _sprint_latch
 
