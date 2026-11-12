@@ -1,7 +1,7 @@
 extends SceneTree
 # b93 Knox White's finale stills in the actual Story world (software renderer under Xvfb):
 #   python3 tools/render_b93_cup_ui.py render_b93_knox_finale.gd build/b93/knox-finale/stills --display=:198
-# 01 the convoy with the cast following, 02 the wrecking ball mid-swing with a CRASH pop, 03 the dozer pushing a slab,
+# 01 the rally: Mary in her gold ring where she stands, then invited (b95: nobody rides along), 02 the wrecking ball mid-swing with a CRASH pop, 03 the dozer pushing a slab,
 # 04 the excavator's pit, 05 a crane load over its gold outline, 06 a gold fit, 07 floors stacking, 08 turf unrolling,
 # 09 the kids pointing at tree spots, 10 a red too-steep path leg and the green path, 11 the ribbon-cutting with the
 # whole cast, 12 the victory lap. Layout and readability evidence only, not frame rate.
@@ -102,30 +102,25 @@ func run():
 	if host.get("tutorial"): host.tutorial = null
 	host._ensure_cutscenes()
 	rider.mode = "bike"
-	# ---- 01 the convoy: the whole cast riding behind you down Falls Street
+	# ---- 01 the rally (b95): Mary waits where she stands at the bike valet, in her gold ring; nobody rides along
 	set_step(0, [])
-	await teleport(Vector2(205.0, -250.0), 0.0)
+	var mary: Node3D = content.npcs.get("mary_mcgowan")
+	var mxz := xz(mary.global_position) if mary else Vector2(-40.0, -25.4)
+	await teleport(mxz + Vector2(0, 16), 0.0)
 	await job_is("convoy")
 	var cj = fin.job
-	cj.saved.joined = RULES.CREW.duplicate()
-	fin._end_job(); await job_is("convoy")
-	cj = fin.job
-	for k in 40: await physics(1)
-	var s0 := RULES.project(ROUTES.ROUTE, Vector2(205.0, -250.0))
-	for k in 70:   # ride the street (breadcrumbs) so the parade strings out behind
-		var at := RULES.at(ROUTES.ROUTE, s0 - 50.0 + k)
-		rider.global_position = host.ground(at) + Vector3.UP * .1
-		var along := RULES.tangent(ROUTES.ROUTE, s0 - 50.0 + k)
-		rider.rotation.y = atan2(-along.x, -along.y)
-		await physics(1)
-	var head := RULES.at(ROUTES.ROUTE, s0 + 20.0)
-	var tail := RULES.at(ROUTES.ROUTE, s0 - 6.0)
 	game_camera()
-	rider.set_meta("cam_dist_mult", 1.0 + 0.11 * 7)
-	await shot("00_convoy_gamecam", 40)
-	look(host.ground(head) + Vector3(-12, 7, 0), host.ground(tail) + Vector3.UP * 1.2, 55.0)
-	await shot("01_convoy_parade", 30)
+	await shot("00_rally_gamecam", 40)
+	var mat: Vector3 = mary.global_position if mary else host.ground(mxz, true, false)
+	look(mat + Vector3(7, 3.0, 10), mat + Vector3.UP * 1.0, 55.0)
+	await shot("01_rally_mary_ring", 30)
+	var my: float = mary.global_position.y if mary else host.ground(mxz, true, false).y
+	rider.global_position = Vector3(mxz.x, my + .1, mxz.y + 5.0)   # on the trail beside her (not the S Main St deck above)
+	await until(func(): return "mary_mcgowan" in cj.saved.visited, 6)
+	await shot("01b_rally_mary_invited", 10)
 	fin._end_job()
+	if only == "rally":  # b95: -- --only=rally renders just the rally stills
+		print("KNOX_RENDER_DONE"); host.free(); await frames(); quit(0); return
 	# ---- 02-04 break ground
 	set_step(1, ["district:groundbreaking"])
 	await teleport(fin.gate() + Vector2(0, -8), 0.0)

@@ -113,13 +113,13 @@ func run():
  await capture("ty-and-calin",(ty.position+calin.position)*.5+Vector3.UP,Vector3(7,3,-7))
  # 2.61.x: Ty's and Calin's two quests are one chapter, "County and City, One Trail" (q_ty_trail_connections).
  check(content.next_mission().id=="q_ty_trail_connections" and content.is_chapter("q_ty_trail_connections") and not content.is_chapter("q_community_ride") and not content.data.quests.has("q_community_ride"),"the trail is one ordered Story chapter")
- # b93: the chapter is played (trail count, blazes, trishaw ride, race), ending in one board conversation.
- check(content.data.quests.q_ty_trail_connections.steps.map(func(step):return step.get("task",step.type))==["count","blaze","trishaw","race","talk_to"],"played tasks: the county's half, the city's half, then the board")
+ # b93: the chapter is played (2.63: listening along the trail, the trishaw ride, the city link), ending in one board conversation.
+ check(content.data.quests.q_ty_trail_connections.steps.map(func(step):return step.get("task",step.type))==["listen","trishaw","link","talk_to"],"played tasks: the county's half, the city's half, then the board")
  var briefing: String=load("res://content/mission_briefing.gd").instruction(host,"q_ty_trail_connections")
  check(briefing.contains("Meet Ty Houck at Unity Park") and not briefing.contains("at Ty Houck"),"actual guidance names person and place once",briefing)
  rider.position=content.conversation_spot(calin,rider);content.open_talk("calin_owens");await skip_scene()
  check(content.st().quests.has("q_ty_trail_connections"),"the pair's real opening scene accepts the chapter (here from Calin)")
- await finish_tasks(["count","blaze","trishaw","race"])
+ await finish_tasks(["listen","trishaw","link"])
  rider.position=content.conversation_spot(content.npcs.ty_houck,rider);content.open_talk("ty_houck");await board_exchange("ty_houck")
  check(content.quest_completed("q_ty_trail_connections") and content.next_mission().id=="q_steve_concert","the chapter finishes once and hands off to Steve")
  var all_text:=""
@@ -132,7 +132,7 @@ func run():
  var before: Dictionary=host.save.duplicate(true)
  host.save.quests={"q_community_ride":{"step":3,"v":88,"n":2},"q_ty_trail_connections":{"step":2,"v":88,"n":0}}
  host.save.done=["q_mike_pizza"];host.save.story_completed=["q_mike_pizza"];content._repaired={};content.st()
- check(int(host.save.quests.get("q_ty_trail_connections",{}).get("step",-1))==0 and int(host.save.quests.get("q_ty_trail_connections",{}).get("v",0))==94 and not host.save.quests.has("q_community_ride"),"old in-progress errands restart at the first played task of the one chapter; the early photo errand is dropped",host.save.quests)
+ check(int(host.save.quests.get("q_ty_trail_connections",{}).get("step",-1))==0 and int(host.save.quests.get("q_ty_trail_connections",{}).get("v",0))==95 and not host.save.quests.has("q_community_ride"),"old in-progress errands restart at the first played task of the one chapter; the early photo errand is dropped",host.save.quests)
  host.save.assign(before);content._repaired={};content.st()
  check(content.quest_completed("q_ty_trail_connections"),"completed story and earned rewards remain complete")
  if render:

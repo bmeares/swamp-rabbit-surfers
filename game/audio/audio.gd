@@ -33,7 +33,7 @@ const LOOPS := ["freehub_click_loop", "chain_pedal_loop", "tire_asphalt", "tire_
 	"jetpack_thrust_loop", "prop_engine_loop", "bus_roll_loop", "fountain_jets", "splash_pad",
 	"playground_kids_distant", "market_crowd_distant", "people_murmur"]
 const EVENTS := ["party_comic_bonk","party_comic_pow","party_comic_bop","party_explosion","party_turret_fire","party_turret_overheat","party_knockdown","party_zap","party_powerup","party_drift","party_drift_boost","party_final_lap","party_fort_down","party_overtime","party_duck_squeak","party_duck_quack","party_duck_splash","party_falls_roar","party_duck_fanfare","party_race_draft","party_race_carve","party_race_landing","party_spring","party_blaster_pew","party_race_boost","party_race_launch","party_race_hit","party_race_guard","party_race_pickup","party_race_lap","party_soccer_kick","party_soccer_bounce_soft","party_soccer_bounce_hard","party_soccer_goal","party_swing","party_bat_hit","party_bag_launch","party_bag_land","party_trail_warning","party_trail_penalty","party_countdown", "party_countdown_urgent", "party_finish", "party_shot_foam", "party_shot_paint", "party_shot_pickleball", "party_fall", "party_seek", "party_crown", "party_wave", "party_tick", "party_go", "party_ring", "party_pickup", "party_tag", "party_round", "party_cup", "party_pop", "party_bump", "freehub_click", "bus_door", "church_bell", "church_bell_noon", "ui_click", "ui_confirm", "ui_back", "coin_pickup",
-	"quest_complete", "park_discovered", "photo_shutter", "hammock_creak", "plane_touchdown", "bicycle_bell", "fireworks_burst",
+	"quest_complete", "victory_chime", "park_discovered", "photo_shutter", "hammock_creak", "plane_touchdown", "bicycle_bell", "fireworks_burst",
 	"thunder_distant", "trolley_bell", "demo_wrecking_ball", "demo_debris_crash", "demo_bulldozer_push", "demo_dump_truck_dump"]
 # b37 DISTRICT demolition loops (Audio.sfx_loop; not beds: no entry in all_streams) and the parade crowd bed
 const SFX_LOOPS := ["demo_bulldozer_loop", "demo_dump_truck_loop", "parade_crowd_cheer"]
@@ -246,7 +246,7 @@ func all_streams() -> Array:
 	return a
 
 static func event_priority(event: String) -> int:
-	if event.begins_with("party_cup") or event in ["party_finish","party_soccer_goal","quest_complete"]:return 100
+	if event.begins_with("party_cup") or event in ["party_finish","party_soccer_goal","quest_complete","victory_chime"]:return 100
 	if event in ["party_final_lap","party_fort_down","party_overtime","party_duck_fanfare","party_falls_roar"]:return 100
 	if event in ["party_race_hit","party_go","party_explosion","party_knockdown"]:return 80
 	if event in ["party_comic_bonk","party_comic_pow","party_comic_bop","party_zap"]:return 70
@@ -1038,8 +1038,8 @@ func _poll_events(m: Node, p):
 		if now.done > _last.done:
 			# Content plays this at the beacon, including intermediate steps.
 			# Keep the save-poll fallback for older award paths without doubling it.
-			if _now - float(_recent.get("quest_complete", -1e9)) > 0.5:
-				play_event("quest_complete")
+			if _now - maxf(float(_recent.get("quest_complete", -1e9)), float(_recent.get("victory_chime", -1e9))) > 0.5:
+				play_event("victory_chime")  # b95: a finished mission chimes (content.gd plays it at the last objective)
 		elif now.found > _last.found:
 			play_event("park_discovered")
 		elif now.bucks > _last.bucks:

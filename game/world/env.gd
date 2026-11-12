@@ -1,6 +1,6 @@
 # Sky, sun, moon, fog and exposure for a ~85.5-real-minute day (DESIGN.md "Time and seasons") on top of
-# res://world/golden_hour.tres (sky.gdshader, AgX, glow, warm grade; SDFGI/SSAO/SSR/volumetric fog switched on
-# by apply() on Forward+ only). The sun follows the real solar path at Greenville (34.85 N) for the season;
+# res://world/golden_hour.tres (sky.gdshader, AgX, glow, warm grade; SSAO/SSR/volumetric fog switched on
+# by apply() on Forward+ only; SDFGI on no tier since b95, see TIER_FX). The sun follows the real solar path at Greenville (34.85 N) for the season;
 # game time runs at a different rate per band so days are long and night short: day 3240 s, evening golden
 # hour + dusk (sun 15 .. -2 deg) 1080 s, dawn 360 s, night 450 s (b68: clock runs at one third the previous rate). One sky shader (sky.gdshader) covers day,
 # twilight and night with moving clouds; its colours, the depth fog, the ambient light and the exposure come
@@ -31,7 +31,7 @@ const MOON_RADIUS = 36.0  # ~1.4 deg at 3 km, readable on screen like the proced
 const SUN_WARM = Color(1.0, 0.79, 0.6)    # ~4000 K near the horizon
 const SUN_HIGH = Color(1.0, 0.97, 0.92)
 const MOON_COLOR = Color(0.62, 0.72, 1.0)
-const NO_GI_FILL := 1.55  # ambient boost without SDFGI (Mobile, Low, High): stands in for the bounce light
+const NO_GI_FILL := 1.55  # ambient boost without SDFGI (every tier since b95): stands in for the bounce light
 const SHADOW_OPACITY := 0.62  # sun cast shadow: < 1 fills it toward the sky/ambient (a softer, brighter shadow). 1.0 is ink-black
 # The look, by sun elevation (deg), interpolated between rows: a painted palette per hour (DESIGN.md "Art
 # direction": Firewatch / Sable / A Short Hike), graded for mood, not measured. Colours sRGB.
@@ -458,8 +458,12 @@ func _update():
 # renderer: "mobile" (desktop Low / High, phones), "forward_plus" (desktop Ultra) or "gl_compatibility" (old GPUs).
 # Desktop tiers (world-content round: High moved to the Mobile renderer, docs/CHECKPOINT-world.md; reference boxes: the
 # M1 Mac Mini for High, an Intel Iris Xe laptop (System76 Lemur Pro) for Low; DESIGN.md "Art direction": 60 fps):
-#   Ultra  Forward+ (from the next launch): SDFGI, SSR, full-res SSAO, volumetric fog (64^3), 2 shadow cascades to
+#   Ultra  Forward+ (from the next launch): SSR, full-res SSAO, volumetric fog (64^3), 2 shadow cascades to
 #          240 m, 4096 shadow atlas, MSAA 2x, far DOF, the lamp pool lighting the trees: the look of the earlier rounds.
+#          b95: no SDFGI. Inside its cascades the engine REPLACES the ambient term with SDFGI's own occluded sky
+#          light (the painted sky's radiance, not LOOK.amb / NO_GI_FILL), so none of the ambient tuning above reached
+#          Ultra: shade in streets and under trees rendered navy-black (5th percentile luma 0.015 where High gives
+#          0.17, same place and hour, RTX 5060). Ultra now takes the same ambient fill as High; SSAO stays.
 #   High   (default) the Mobile renderer with the full world (density 1): no SDFGI / SSR / SSAO / volumetric fog (the
 #          renderer has none; ambient x NO_GI_FILL and a larger sky share stand in), one orthogonal shadow map over 80 m,
 #          native 3D resolution; street and trail meshes cut into 64 m pieces (world_builder SPLIT_M) so each sees its
@@ -471,7 +475,7 @@ const TIER_FX := {
 	"Basic": {"sdfgi": false, "ssr": false, "vol": false, "ssao": false, "cascades": 1, "shadow_m": 0.0, "atlas": 512, "vol_size": [16, 16], "vol_len": 80.0, "aa": "fxaa"},
 	"Low": {"sdfgi": false, "ssr": false, "vol": false, "ssao": false, "cascades": 1, "shadow_m": 60.0, "atlas": 1024, "vol_size": [32, 24], "vol_len": 120.0, "aa": "fxaa"},
 	"High": {"sdfgi": false, "ssr": false, "vol": true, "ssao": false, "cascades": 1, "shadow_m": 80.0, "atlas": 2048, "vol_size": [48, 32], "vol_len": 180.0, "aa": "fxaa"},
-	"Ultra": {"sdfgi": true, "ssr": true, "vol": true, "ssao": true, "cascades": 2, "shadow_m": 240.0, "atlas": 4096, "vol_size": [64, 64], "vol_len": 250.0, "aa": "msaa"},
+	"Ultra": {"sdfgi": false, "ssr": true, "vol": true, "ssao": true, "cascades": 2, "shadow_m": 240.0, "atlas": 4096, "vol_size": [64, 64], "vol_len": 250.0, "aa": "msaa"},
 }
 # Mobile-only tuning (build 3 mobile pass; Pixel 8 Pro / Mali-G715 class, docs/PERF.md "Mobile"):
 const MOBILE_SHADOW_M := 40.0

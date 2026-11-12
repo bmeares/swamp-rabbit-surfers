@@ -1,5 +1,5 @@
 extends RefCounted
-# Lightweight runtime props for the Trail Network chapters: vertex-coloured
+# Lightweight runtime props for the Trail Network chapter: vertex-coloured
 # primitives (one cached mesh per kind, like content/ride_props.gd), dashed
 # ground lines and a few existing models. No collision: nothing here can catch
 # a rider or change the cached city.
@@ -36,26 +36,53 @@ static func _instance(key: String, build: Callable) -> MeshInstance3D:
 	node.visibility_range_end = 180.0; node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	return node
 
-# A wayfinding blaze: a short post with its line's colour band and an arrow
-# plate pointing left, straight (up) or right as seen by the approaching rider.
-static func blaze(line: String, arrow: String) -> Node3D:
-	var color: Color = COLORS.get(line, CREAM)
-	return _instance("blaze:%s:%s" % [line, arrow], func(st: SurfaceTool):
-		RP._box(st, Vector3(.16, 1.7, .16), Vector3(0, .85, 0), WOOD)
-		RP._box(st, Vector3(.2, .32, .2), Vector3(0, 1.42, 0), color)
-		RP._box(st, Vector3(.62, .46, .05), Vector3(0, 1.05, .1), DARK)
-		var angle: float = {"left": PI / 2, "straight": 0.0, "right": -PI / 2}.get(arrow, 0.0)
-		var basis := Basis(Vector3.BACK, angle)
-		var center := Vector3(0, 1.05, .13)
-		RP._box(st, Vector3(.09, .22, .02), center + basis * Vector3(0, -.06, 0), color, Vector3(0, 0, angle))
-		RP._pennant(st, center + basis * Vector3(0, .17, 0), center + basis * Vector3(-.14, .02, 0), center + basis * Vector3(.14, .02, 0), color))
+# A neighbor's own spot beside the trail: a short run of picket fence with a gate and a mailbox, so they are clearly
+# standing at their place rather than out on the path.
+static func gate() -> Node3D:
+	return _instance("gate", func(st: SurfaceTool):
+		for x in [-1.9, -.55, .55, 1.9]: RP._box(st, Vector3(.1, 1.0, .1), Vector3(x, .5, 0), CREAM)
+		for y in [.35, .8]:
+			RP._box(st, Vector3(1.35, .06, .05), Vector3(-1.22, y, 0), CREAM)
+			RP._box(st, Vector3(1.35, .06, .05), Vector3(1.22, y, 0), CREAM)
+		for x in [-1.7, -1.45, -1.2, -.95, -.7, .7, .95, 1.2, 1.45, 1.7]: RP._box(st, Vector3(.08, .85, .03), Vector3(x, .45, .03), CREAM)
+		RP._box(st, Vector3(.08, 1.05, .08), Vector3(2.5, .52, .35), WOOD)
+		RP._box(st, Vector3(.3, .24, .44), Vector3(2.5, 1.12, .35), Color("4f6f8f")))
 
-# A marker where a decision is still open: a bare stake with a ring of colour.
-static func stake(line: String) -> Node3D:
-	var color: Color = COLORS.get(line, CREAM)
-	return _instance("stake:" + line, func(st: SurfaceTool):
-		RP._box(st, Vector3(.1, .9, .1), Vector3(0, .45, 0), WOOD)
-		RP._tube(st, .55, .05, Vector3(0, .03, 0), color))
+# Where a wished-for link would go: a small post with an orange band and the place's name, at the end of the dots.
+static func wish_sign(text: String) -> Node3D:
+	var node := _instance("wish_sign", func(st: SurfaceTool):
+		RP._box(st, Vector3(.1, 1.6, .1), Vector3(0, .8, 0), WOOD)
+		RP._box(st, Vector3(1.5, .46, .06), Vector3(0, 1.45, 0), DARK)
+		RP._box(st, Vector3(1.5, .07, .07), Vector3(0, 1.2, 0), COLORS.orange))
+	RP.caption(node, text, Vector3(0, 1.45, .045), 1.25)
+	return node
+
+# One side of a lamp gate on the city link: a dark post, a short arm and a lamp head that switches on (set_lamp).
+const LAMP_OFF := Color("5b5f5c")
+const LAMP_ON := Color("ffd98a")
+static var _lamp_glass := {}
+static func lamp() -> Node3D:
+	var node := _instance("lamp_post", func(st: SurfaceTool):
+		RP._box(st, Vector3(.13, 3.3, .13), Vector3(0, 1.65, 0), DARK)
+		RP._box(st, Vector3(.5, .26, .5), Vector3(0, .13, 0), DARK)
+		RP._box(st, Vector3(.07, .07, .62), Vector3(0, 3.22, -.3), DARK)
+		RP._box(st, Vector3(.36, .1, .36), Vector3(0, 3.26, -.62), DARK))
+	var head := MeshInstance3D.new(); head.name = "Lamp"
+	var bulb := SphereMesh.new(); bulb.radius = .17; bulb.height = .26; bulb.radial_segments = 10; bulb.rings = 5
+	head.mesh = bulb; head.position = Vector3(0, 3.07, -.62); head.visibility_range_end = 220.0
+	head.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	node.add_child(head)
+	set_lamp(node, false)
+	return node
+
+static func set_lamp(node: Node3D, on: bool):
+	if not _lamp_glass.has(on):
+		var glass := StandardMaterial3D.new(); glass.albedo_color = LAMP_ON if on else LAMP_OFF
+		if on:
+			glass.emission_enabled = true; glass.emission = Color("ffc46a"); glass.emission_energy_multiplier = 2.6
+		_lamp_glass[on] = glass
+	(node.get_node("Lamp") as MeshInstance3D).material_override = _lamp_glass[on]
+	node.set_meta("on", on)
 
 # Start/finish arch for a task: two poles and a banner with a caption.
 static func arch(line: String, text: String, width := 5.0) -> Node3D:
@@ -83,14 +110,6 @@ static func cone() -> Node3D:
 		var mesh := CylinderMesh.new(); mesh.top_radius = .04; mesh.bottom_radius = .17; mesh.height = .55; mesh.radial_segments = 10
 		RP._part(st, mesh, Vector3(0, .3, 0), COLORS.orange)
 		RP._box(st, Vector3(.4, .04, .4), Vector3(0, .02, 0), DARK))
-
-# Race checkpoint: a standing gold hoop the trail runs through.
-static func hoop(line: String) -> Node3D:
-	var color: Color = COLORS.get(line, CREAM)
-	return _instance("hoop:" + line, func(st: SurfaceTool):
-		var ring := TorusMesh.new(); ring.inner_radius = 2.75; ring.outer_radius = 3.0; ring.rings = 24; ring.ring_segments = 6
-		RP._part(st, ring, Vector3(0, 2.6, 0), color, Vector3(PI / 2, 0, 0))
-		for x in [-2.9, 2.9]: RP._box(st, Vector3(.12, 2.6, .12), Vector3(x, 1.3, 0), WOOD))
 
 static func stroller() -> Node3D:
 	return _instance("stroller", func(st: SurfaceTool):
@@ -131,31 +150,6 @@ static func dashed_line(route: Array, color: Color, ground: Callable, s0 := 0.0,
 	finish.albedo_color = color; finish.cull_mode = BaseMaterial3D.CULL_DISABLED
 	node.material_override = finish; node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	node.visibility_range_end = 260.0
-	return node
-
-# Bold chevrons painted on the ground from `from` toward `to`: the unmistakable way
-# the route leaves a decision post. Orange over a wider dark outline reads on both
-# asphalt and grass.
-static func chevrons(from: Vector2, to: Vector2, ground: Callable, color: Color, run := 14.0, every := 2.0) -> MeshInstance3D:
-	var st := SurfaceTool.new(); st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var dir := (to - from).normalized(); var side := dir.orthogonal()
-	var d := 1.6
-	while d <= run:
-		for layer in [[DARK, .5, .1], [color, .34, .13]]:
-			var c: Color = layer[0]; var w: float = layer[1]; var lift: float = layer[2]
-			var tip := from + dir * (d + .45)
-			for s in [-1.0, 1.0]:
-				var wing: Vector2 = from + dir * (d - .35) + side * float(s) * .75
-				var n: Vector2 = side * float(s) * w * .5
-				var q := [tip - dir * w * .5, tip + dir * w * .1, wing + n, wing - n]
-				var pts: Array = q.map(func(p: Vector2): return ground.call(p) + Vector3.UP * lift)
-				for i in [0, 1, 2, 0, 2, 3]:
-					st.set_color(c); st.set_normal(Vector3.UP); st.add_vertex(pts[i])
-		d += every
-	var node := MeshInstance3D.new(); node.mesh = st.commit()
-	var finish := StandardMaterial3D.new(); finish.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	finish.vertex_color_use_as_albedo = true; finish.cull_mode = BaseMaterial3D.CULL_DISABLED
-	node.material_override = finish; node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; node.visibility_range_end = 200.0
 	return node
 
 # A floating word that rises and fades: "+2", "Thanks!", "Whoa!".

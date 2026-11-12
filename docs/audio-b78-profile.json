@@ -7171,6 +7171,19 @@
       "source_sha256": "3ac64268364fbcab210fc7e947613e1e24e7c2c0f1d603e836a6733665c94ab0",
       "true_peak_dbfs": -4.5
     },
+    "game/assets/v2/audio/victory_chime.ogg": {
+      "channels": 1,
+      "codec": "vorbis",
+      "duration": 2.25,
+      "ffmpeg_lufs": -22.5,
+      "lufs": -22.5,
+      "nominal_bitrate": 64000,
+      "profile": "b78",
+      "sample_rate": 48000,
+      "sha256": "d0d65d4d478dc2c73508042962aa7b0b33979510bacb97581edbc2053246bcfe",
+      "source": "tools/audio/build_victory_chime.py",
+      "true_peak_dbfs": -10.19
+    },
     "game/assets/v2/audio/wind_light.ogg": {
       "applied_gain_db": 0.0,
       "channels": 2,

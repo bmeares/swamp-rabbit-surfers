@@ -1,13 +1,16 @@
 extends "res://content/trail_network/task.gd"
-# BLUE LINE · A ride for everyone. A neighbor who can't ride a bike any more
-# takes Calin's loaned trishaw from the board to the South Hudson Street
-# trailhead. A comfort meter rewards gentle starts and stops, slow corners, a
+# BLUE LINE · A ride for everyone. A grandmother who can't ride a bike any more (the grandmother one of the neighbors
+# wished the trail reached) goes home across the river: from the board, along the city's path over the Unity bridge,
+# to the South Hudson Street trailhead, in Calin's loaned trishaw. A comfort meter rewards gentle starts and stops, slow corners, a
 # slow bridge and trailhead, a bell before passing and no curb hops. The ride
 # always completes; comfort becomes one to three stars.
 const USERS = preload("res://content/trail_network/trail_users.gd")
 const PLAYER = preload("res://player/player.gd")
-const PASSENGER := {"id": "trail_network_passenger", "sex": "female", "age_band": "senior", "body_type": "average", "outfit_colour": "#7B5EA7", "hair": "crop"}
-const NAME := "Your passenger"
+# An older woman: the kit's elder body with a silver bun, glasses, a purple cardigan and a long skirt. Every part is
+# named, so no seeded pick can give her a beard or a suit (2.62: the unnamed face and outfit drew a bearded man).
+const PASSENGER := {"id": "trail_network_passenger", "sex": "female", "age_band": "senior", "body_type": "average", "face": "glasses", "hair": "bun",
+	"outfit_style": "cardigan", "outfit_colour": "#7B5EA7", "hair_colour": "#DAD6CF", "skin_colour": "#94603D"}
+const NAME := "Grandmother"
 const BOARD_REACH_M := 3.6
 const ARRIVE_M := 12.0
 const SAMPLE := .1
@@ -15,10 +18,10 @@ const CHECKPOINT_M := 90.0      # a reload resumes the ride at the last of these
 const REMARK_COOLDOWN := 6.0
 const REMARKS := {"jolt": "Oof! Gently on the brakes, dear.", "swerve": "Steady! Slow down for the corners.", "hop": "My hat! No curb hops, please.",
 	"slow": "Easy over this bit, please.", "rude": "Ring before we pass, love."}
-const CHATS := [[.1, "When the bus doesn't go my way, this trail still does. Wheels help."],
+const CHATS := [[.1, "The trail is the county's. This path to it is the city's. I need both to get home."],
 	[.33, "My doctor says get outside every day. Riding along counts as fresh air, doesn't it?"],
 	[.58, "A ramp here, a wide path there: that's the difference between staying home and going out."],
-	[.82, "Nearly there. My granddaughter meets me at the trailhead."]]
+	[.82, "Nearly there. My street is just past the trailhead."]]
 var length := 0.0
 var users: RefCounted
 var passenger: Node3D
@@ -186,7 +189,8 @@ func _board(p: Node3D):
 	_last_speed = 0.0; _last_heading = Vector2.ZERO
 	mission.sound("bicycle_bell")
 	if float(saved.cp) < 1.0:
-		_speak("Pedals and my knees don't agree anymore, but I love this trail. To Hudson Street, please!", 5.0)
+		mission.hud.clear_captions()  # the ride starts now: older lines from the trail give way
+		_speak("My grandson wishes the trail reached my street. Until it does, this path gets me home. To Hudson Street, please!", 5.5)
 		mission.say("Calin", "Smooth starts, slow corners and the bridge, and a bell before you pass. Comfort is the score.", 5.5)
 	else:
 		_speak("Off we go again. Nice and easy.", 3.0)
@@ -211,7 +215,7 @@ func _arrive():
 		"slow_misses": int(saved.comfort.slow_misses), "rude": int(saved.comfort.rude), "seconds": float(saved.seconds)}
 	mission.complete(result)
 	mission.say(NAME, ["Well, we made it! Next time, a little gentler.", "That was a lovely ride. Thank you!", "Smooth as the Reedy on a calm day. Thank you, dear!"][stars - 1], 4.5)
-	mission.say("Calin", "Nice ride! Now race me back to the board: I'm driving, you take the trail.", 5.0)
+	mission.say("Calin", "Thanks for getting her home. Now ride our link back to the board; Ty and I will meet you there.", 5.5)
 
 # The loaned trishaw goes back from every local rider (co-op seats too); their own wheels return.
 func _restore_ride(p: Node3D):
@@ -242,7 +246,7 @@ func _inside_any_zone() -> bool:
 	return false
 
 func marks() -> Array:
-	if not bool(saved.aboard): return [mark(Vector2(passenger.global_position.x, passenger.global_position.z), "Your passenger", "Ride up to the trishaw")]
+	if not bool(saved.aboard): return [mark(Vector2(passenger.global_position.x, passenger.global_position.z), NAME, "Ride up to the trishaw")]
 	var ahead := minf(length, _s + 60.0)
 	if length - _s < 70.0: return [mark(ROUTES.BLUE[-1], "Hudson Street trailhead", "Stop gently")]
 	return [mark(ROUTES.at(ROUTES.BLUE, ahead), "Hudson Street trailhead", "Follow the blue dashes")]

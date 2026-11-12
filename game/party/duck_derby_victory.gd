@@ -1,11 +1,24 @@
 extends CanvasLayer
-# Duck Derby victory: a diagonal split screen. Top-left triangle: the winning rider
-# celebrating on the bank (victory_pose.gd); bottom-right: the winning duck bobbing
-# with a crown. Two SubViewports share the live World3D and are composited by one
-# small canvas shader with a diagonal mask and a bold divider in the winner's colour.
-# Renders at RENDER_SCALE of the screen; everything is freed by finish()/_exit_tree.
+# Duck Derby victory: a diagonal split screen, both halves on the winner's duck (b95: the
+# top-left half used to show the winning rider on the bank; the owner wants the duck).
+# Top-left triangle: a close portrait of the crowned duck; bottom-right: the wider orbit
+# of it bobbing on the river. Two SubViewports share the live World3D and are composited
+# by one small canvas shader with a diagonal mask and a bold divider in the winner's colour.
+# Each view renders at the window's real pixel size (b95: was .55 of the canvas-unit rect,
+# i.e. 704x396 stretched over a 1080p screen) with the main view's own 3D scale / upscaler,
+# and while the split covers the screen the main views stop rendering 3D, so the pair costs
+# about two close-up views. Everything is freed by finish()/_exit_tree.
 const DUCK=preload("res://party/duck_derby_duck.gd")
-const RENDER_SCALE:=.55
+const HERO_DIST:=2.9             # portrait camera distance from the duck (m)
+const HERO_FOV:=44.0
+const DUCK_FOV:=40.0
+## Each triangle's subject sits at its centroid, not the screen centre: a lens shift (frustum offset) moves
+## it there, so the composite samples both views 1:1 with no offset (the old UV offset clamped the edge
+## rows into streaks along the bottom-left and top-right). Fractions of the view, + = right / down.
+const HERO_ANCHOR:=Vector2(.33,.35)
+const DUCK_ANCHOR:=Vector2(.67,.65)
+const HERO_SIDE:=deg_to_rad(18.0) # portrait: a little off the duck's nose
+const VIEW_FAR:=140.0            # both cameras only need the finish reach: far clutter is culled
 const CONFETTI:=42
 const HOP_AT:=.3                 # the hop/spin lands on the fanfare
 const HOP_TIME:=.75
@@ -14,7 +27,7 @@ const TROPHY_TURN:=35.0          # front three-quarter to the camera
 # Crown sits above (or tilted on) each accessory so both read.
 const CROWN_AT:={"top_hat":Vector3(0,1.6,-.36),"party_hat":Vector3(0,1.44,-.36),"captain":Vector3(0,1.33,-.36),"bow":Vector3(.04,1.3,-.36),"sunglasses":Vector3(0,1.2,-.36),"scarf":Vector3(0,1.2,-.36)}
 const SHADER:="shader_type canvas_item;
-uniform sampler2D rider_view:filter_linear,repeat_disable;
+uniform sampler2D hero_view:filter_linear,repeat_disable;
 uniform sampler2D duck_view:filter_linear,repeat_disable;
 uniform vec4 line_color:source_color=vec4(1.0,0.8,0.2,1.0);
 uniform float aspect=1.6;
@@ -23,8 +36,8 @@ void fragment(){
  vec2 uv=UV;
  float d=((uv.x-0.5)*aspect+(uv.y-0.5))/sqrt(aspect*aspect+1.0);
  float w=0.012;
- vec4 a=texture(rider_view,clamp(uv+vec2(0.17,0.15),0.0,1.0));
- vec4 b=texture(duck_view,clamp(uv-vec2(0.17,0.15),0.0,1.0));
+ vec4 a=texture(hero_view,uv);
+ vec4 b=texture(duck_view,uv);
  vec4 c=d<0.0?a:b;
  float edge=1.0-smoothstep(w,w+0.004,abs(d));
  float ink=1.0-smoothstep(w+0.004,w+0.009,abs(d));
@@ -35,15 +48,14 @@ void fragment(){
 var game: RefCounted
 var visuals: Node3D
 var winner:=""
-var _rider_port: SubViewport
+var _hero_port: SubViewport
 var _duck_port: SubViewport
-var _rider_cam: Camera3D
+var _hero_cam: Camera3D
 var _duck_cam: Camera3D
 var _screen: ColorRect
 var _title: Label
 var _confetti: Control
 var _crown: MeshInstance3D
-var _pose: Node
 var _time:=0.0
 var finished:=false
 var _tags: Array=[]
@@ -53,15 +65,15 @@ var _covered: Array=[]
 
 func setup(owner_game: RefCounted,owner_visuals: Node3D,winner_id: String):
 	game=owner_game;visuals=owner_visuals;winner=winner_id;layer=30
-	var size:=Vector2i((visuals.get_viewport().get_visible_rect().size*RENDER_SCALE).max(Vector2(64,64)))
-	_rider_port=_port(size);_duck_port=_port(size)
-	_rider_cam=Camera3D.new();_rider_cam.fov=56;_rider_port.add_child(_rider_cam);_rider_cam.current=true
-	_duck_cam=Camera3D.new();_duck_cam.fov=40;_duck_port.add_child(_duck_cam);_duck_cam.current=true
+	var size:=target_size()
+	_hero_port=_port(size);_duck_port=_port(size)
+	_hero_cam=Camera3D.new();_hero_cam.far=VIEW_FAR;_hero_port.add_child(_hero_cam);_hero_cam.current=true
+	_duck_cam=Camera3D.new();_duck_cam.far=VIEW_FAR;_duck_port.add_child(_duck_cam);_duck_cam.current=true
 	var lane: int=game.local_lane(winner)
 	var color:=DUCK.body_color(lane)
 	_screen=ColorRect.new();_screen.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT);_screen.mouse_filter=Control.MOUSE_FILTER_IGNORE
 	var material:=ShaderMaterial.new();var shader:=Shader.new();shader.code=SHADER;material.shader=shader
-	material.set_shader_parameter("rider_view",_rider_port.get_texture());material.set_shader_parameter("duck_view",_duck_port.get_texture())
+	material.set_shader_parameter("hero_view",_hero_port.get_texture());material.set_shader_parameter("duck_view",_duck_port.get_texture())
 	material.set_shader_parameter("line_color",color);_screen.material=material;add_child(_screen)
 	_confetti=Control.new();_confetti.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT);_confetti.mouse_filter=Control.MOUSE_FILTER_IGNORE
 	_confetti.draw.connect(_paint_confetti);add_child(_confetti)
@@ -75,8 +87,18 @@ func setup(owner_game: RefCounted,owner_visuals: Node3D,winner_id: String):
 	_hide_tags(true)
 	_layout()
 
+## The window's real pixels (not the canvas-unit visible rect, which canvas_items stretch keeps at the
+## 1280x720 base): the composite then samples each view 1:1.
+func target_size() -> Vector2i:
+	var window: Window=visuals.get_window()
+	var pixels: Vector2=Vector2(window.size) if window else visuals.get_viewport().get_visible_rect().size
+	return Vector2i(pixels.max(Vector2(64,64)))
+
 func _port(size: Vector2i) -> SubViewport:
 	var port:=SubViewport.new();port.size=size;port.render_target_update_mode=SubViewport.UPDATE_ALWAYS
+	# The quality tier's own 3D scale and upscaler (world/env.gd), so a Deck tier stays as cheap as it plays.
+	var main: Viewport=visuals.get_tree().root
+	port.scaling_3d_mode=main.scaling_3d_mode;port.scaling_3d_scale=main.scaling_3d_scale;port.screen_space_aa=main.screen_space_aa
 	port.msaa_3d=Viewport.MSAA_DISABLED;port.positional_shadow_atlas_size=0;add_child(port)
 	return port
 
@@ -102,20 +124,17 @@ func _crown_mesh() -> Mesh:
 func _layout():
 	var view:=visuals.get_viewport().get_visible_rect().size
 	_screen.material.set_shader_parameter("aspect",view.x/maxf(1.0,view.y))
+	var size:=target_size()
+	for port: SubViewport in [_hero_port,_duck_port]:
+		if is_instance_valid(port) and port.size!=size:port.size=size
+	var ratio:=float(size.x)/maxf(1.0,float(size.y))
+	_lens(_hero_cam,HERO_FOV,HERO_ANCHOR,ratio);_lens(_duck_cam,DUCK_FOV,DUCK_ANCHOR,ratio)
 	_title.add_theme_font_size_override("font_size",roundi(clampf(view.y/800.0,.55,2.0)*46))
 	_title.offset_bottom=-view.y*.05
 
 func _process(dt: float):
 	if finished:return
 	_time+=dt
-	var party: Node=game.party
-	var rider: Node3D=party._riders().get(winner)
-	var spot: Dictionary=game.podium()
-	var focus: Vector3=rider.global_position if is_instance_valid(rider) and rider.global_position.distance_to(spot.at)<4.0 else spot.at
-	var facing: Vector3=spot.facing
-	var side:=facing.cross(Vector3.UP).normalized()
-	_rider_cam.global_position=focus+facing*3.7+side*2.1+Vector3.UP*1.3
-	_rider_cam.look_at(focus+Vector3.UP*.95,Vector3.UP)
 	var duck: Node3D=visuals.duck_node(winner)
 	if is_instance_valid(duck):
 		var s: float=game.course.project_global(Vector2(duck.global_position.x,duck.global_position.z)).x
@@ -124,8 +143,7 @@ func _process(dt: float):
 		var base: Vector3=duck.global_position-Vector3.UP*trophy_lift()
 		_duck_cam.global_position=base+(-f*cos(orbit)*4.4+r*sin(orbit)*4.4)+Vector3.UP*1.35
 		_duck_cam.look_at(base+Vector3.UP*.85,Vector3.UP)
-	if _pose==null and _time>.35 and is_instance_valid(rider) and rider.get("visual") is Node3D and rider.visual.visible:
-		_pose=preload("res://party/victory_pose.gd").new();visuals.add_child(_pose);_pose.begin(rider.visual,rider,int(party.state.get("round",0)))
+		_aim_hero(base,duck.global_position)
 	var reveal:=clampf(_time/.35,0,1)*clampf((float(game.data().get("victory_left",1.0)))/.4,0,1)
 	_screen.material.set_shader_parameter("reveal",reveal)
 	_title.modulate.a=reveal;_confetti.modulate.a=reveal
@@ -136,6 +154,22 @@ func _process(dt: float):
 	_cover(reveal>=1.0)
 	_confetti.queue_redraw()
 
+## Same field of view as a perspective camera of `fov`, with the look direction landing on `anchor`.
+static func _lens(cam: Camera3D,fov: float,anchor: Vector2,ratio: float):
+	if not is_instance_valid(cam):return
+	var height:=2.0*cam.near*tan(deg_to_rad(fov)*.5)
+	cam.projection=Camera3D.PROJECTION_FRUSTUM;cam.size=height
+	cam.frustum_offset=Vector2((.5-anchor.x)*height*ratio,(anchor.y-.5)*height)
+
+## Portrait: in front of the duck's face (trophy_yaw turns it TROPHY_TURN past the orbit camera),
+## a little to one side, looking at the head as it hops and spins.
+func _aim_hero(base: Vector3,duck_at: Vector3):
+	var to: Vector3=_duck_cam.global_position-base;to.y=0
+	if to.length_squared()<.01:return
+	var face:=to.normalized().rotated(Vector3.UP,deg_to_rad(TROPHY_TURN)+HERO_SIDE)
+	_hero_cam.global_position=base+face*HERO_DIST+Vector3.UP*.95
+	_hero_cam.look_at(duck_at+Vector3.UP*.9,Vector3.UP)
+
 ## Once the split fully covers the screen, the main view (and couch split views) under it
 ## stop rendering 3D: only the two small SubViewports draw the world.
 func _cover(on: bool):
@@ -144,7 +178,7 @@ func _cover(on: bool):
 	if on:
 		var root: Viewport=visuals.get_tree().root
 		for port: Viewport in [root]+root.find_children("*","SubViewport",true,false):
-			if port==_rider_port or port==_duck_port or port.disable_3d:continue
+			if port==_hero_port or port==_duck_port or port.disable_3d:continue
 			_covered.append(weakref(port));port.disable_3d=true
 	else:
 		for ref: WeakRef in _covered:
@@ -188,7 +222,6 @@ func _paint_confetti():
 func finish():
 	if finished:return
 	finished=true
-	if is_instance_valid(_pose) and _pose.has_method("finish"):_pose.finish()
 	if is_instance_valid(_crown):_crown.queue_free()
 	_hide_tags(false)
 	_cover(false)
@@ -198,4 +231,3 @@ func _exit_tree():
 	_hide_tags(false)
 	_cover(false)
 	if is_instance_valid(_crown):_crown.queue_free()
-	if is_instance_valid(_pose) and _pose.has_method("finish"):_pose.finish()

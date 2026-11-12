@@ -26,7 +26,7 @@ func _init(owner: RefCounted, along: Array):
 func stage(count: int, s0: float, s1: float):
 	for i in count:
 		var row: Dictionary = PROPS.PEOPLE[i % PROPS.PEOPLE.size()].duplicate()
-		row.id = "trail_count_user_%d" % i
+		row.id = "trail_user_%d" % i
 		var s := lerpf(s0, s1, (float(i) + .5) / float(count))
 		_pending.append({"row": row, "s": s, "dir": 1 if i % 2 == 0 else -1})
 
@@ -69,15 +69,6 @@ func step(dt: float):
 		if float(user.thanks) > 0.0:
 			user.thanks = float(user.thanks) - dt
 			if float(user.thanks) <= 0.0: task.mission.content._clip(user.node, "walk")
-
-# Move people the rider has left behind back out ahead, so a count can always finish.
-func recycle(rider_s: float, need: bool):
-	if not need: return
-	for user in users:
-		if float(user.s) < rider_s - 18.0 and rider_s + 45.0 < length - 8.0:
-			user.s = minf(length - 8.0, rider_s + randf_range(45.0, 85.0))
-			user.dir = -1 if randf() < .5 else 1
-			_place(user)
 
 func _crowd_people(rider_xz: Vector2, dt: float) -> Array:
 	var crowd: Node = task.mission.get_node_or_null("/root/Crowd")

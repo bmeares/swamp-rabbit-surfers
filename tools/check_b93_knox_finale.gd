@@ -1,18 +1,18 @@
 extends SceneTree
 # b93 Knox White's finale (q_knox_district, district/jobs/), checked three ways:
-#   rules      node-free: pace, route, swing timing and aim, wreck targets, drainage groups, blade pushes, beat, bay order,
+#   rules      node-free: the rally stops, swing timing and aim, wreck targets, drainage groups, blade pushes, beat, bay order,
 #              sway, fit and the gold-fit magnet, turf cells, tree order, path grades and the gentle line, job/stage
 #              bookkeeping, save migration of every old step;
 #   migration  the same saves loaded into the actual Story world land in the matching job with finished work kept;
 #   play       the whole chapter in the actual Story world through real input: the movement actions, Use, Jump and the bell
 #              (the same actions keyboard, gamepad and the touch controls press). Two runs:
-#                strong  Easy: a quick convoy with bells and the pizza caught, aimed perfect swings, clean dozer pushes,
+#                strong  Easy: a quick rally (each friend visited where they stand, in the suggested order), aimed perfect swings, clean dozer pushes,
 #                        on-beat digging, centered crane drops, tidy turf passes, quick trees, gentle paths;
-#                clumsy  Hard: a slow convoy, mistimed and wide swings, a sloppy dozer, off-beat digging, off-centre drops,
+#                clumsy  Hard: a slow rally in another order (a ring ridden through first), mistimed and wide swings, a sloppy dozer, off-beat digging, off-centre drops,
 #                        steep path attempts first.
 #              Both must finish; rewards are granted once; the ribbon-cutting, finale and credits play; afterwards the
 #              plaque's rebuild, the trick jam and the victory lap work. Per-job timings and fixture assists are printed.
-#   tools/run_check.sh --fps --timeout=2400 check_b93_knox_finale [-- --only=rules|migration|strong|clumsy]
+#   tools/run_check.sh --fps --timeout=2400 check_b93_knox_finale [-- --only=rules|migration|strong|clumsy|rally]
 const RULES = preload("res://district/jobs/rules.gd")
 const ROUTES = preload("res://district/jobs/routes.gd")
 const DIFF = preload("res://content/difficulty.gd")
@@ -64,11 +64,11 @@ func release():
 func tap(action: String):
 	Input.action_press(action); await physics(2); Input.action_release(action); await physics(2)
 
-func teleport(at: Vector2, yaw := 0.0):
+func teleport(at: Vector2, yaw := 0.0, near_y := NAN):
 	release()
 	rider.velocity = Vector3.ZERO; rider.speed = 0.0
 	world.terrain.stream(at); world.stream_focus = at; world.stream([at])
-	rider.global_position = host.ground(at) + Vector3.UP * .3; rider.rotation.y = yaw
+	rider.global_position = host.ground(at, false, true, near_y) + Vector3.UP * .3; rider.rotation.y = yaw  # near_y: the trail under a deck stays the trail
 	await until(func(): return world.ring_progress(at, 40, false) >= .999, 30)
 	world.update_colliders([rider.global_position])
 	await physics(4)
@@ -141,7 +141,7 @@ func ride(path: Array, opts := {}) -> String:
 			var k := mini(i + 1, path.size() - 1)
 			i = k; best_i = k
 			var nxt: Vector2 = path[mini(k + 1, path.size() - 1)]
-			await teleport(path[k], atan2(-(nxt - path[k]).x, -(nxt - path[k]).y))
+			await teleport(path[k], atan2(-(nxt - path[k]).x, -(nxt - path[k]).y), rider.global_position.y)
 		await physics(1)
 	release()
 	return "timeout"
@@ -250,36 +250,128 @@ func why_blocked() -> Dictionary:
 		"victory": is_instance_valid(victory) and victory.active(), "panel": is_instance_valid(host.lifestyle.panel), "director": is_instance_valid(host.lifestyle.director.panel)}
 
 # --- Act 1 ---------------------------------------------------------------------------------------------------------------------
+# b95: the rally visits each friend where they stand (their resident in town) and stops in their ring; nobody rides along.
+# Strong rides the suggested order; clumsy goes in another order and first rides through a ring without stopping.
+var road: RefCounted
+# The street (or, for a friend on the trail under a bridge, the Swamp Rabbit Trail) route the guidance would draw.
+func road_path(from: Vector2, to: Vector2, trail := false) -> Array:
+	if road == null:
+		road = load("res://content/road_guidance.gd").new()
+		while not road.ready: road.update(Vector2.ZERO, Vector2(1, 1), 0.016); await physics(1)
+	var path: Array = [from]
+	var g: AStar2D = road.trail_graph if trail else road.graph
+	var a := g.get_closest_point(from); var b := g.get_closest_point(to)
+	if a >= 0 and b >= 0:
+		for q in g.get_point_path(a, b): path.append(q)
+	path.append(to)
+	return path
+
+# A guidance-graph point 25-70 m from a friend on the trail under a bridge, at their level all the way in.
+func low_approach(at: Vector2, level: float) -> Vector2:
+	var trail_pts := {}
+	for e: Vector2i in road.streets:
+		if str(road.names[road.streets[e]]) in road.TRAIL_NAMES: trail_pts[e.x] = true
+	var best := Vector2.INF
+	for i in trail_pts:
+		var q: Vector2 = road.points[i]
+		var d := q.distance_to(at)
+		if d < 25.0 or d > 70.0 or (best.is_finite() and d > best.distance_to(at)): continue
+		if absf(host.ground(q, false, false).y - level) > 1.5: continue   # out in the open on the trail, at her level
+		var ok := true
+		for k in range(1, 5):
+			if absf(host.ground(q.lerp(at, k / 5.0), true, false).y - level) > 1.5: ok = false; break
+		if ok: best = q
+	return best
+
+func under_deck() -> bool:
+	return host.ground(xz(rider.global_position)).y - rider.global_position.y > 2.0
+
+# Stop the way a player does: let go and hold back (the brake) until the ride is nearly still.
+func brake():
+	release()
+	var deadline := Engine.get_physics_frames() + 4 * 60
+	while Vector2(rider.velocity.x, rider.velocity.z).length() > 1.0 and Engine.get_physics_frames() < deadline:
+		Input.action_press("move_back"); await physics(1)
+	release()
+
 func convoy(label: String, strong: bool):
 	var c0 := game_seconds()
-	var path: Array = RULES.smooth(ROUTES.ROUTE)
-	path.push_front(xz(rider.global_position))
 	var job = finale.job
-	var rang := {}
-	var each := func():
-		if job == null or finale.job != job: return
-		for id in job.waiting:
-			var d: float = xz(rider.global_position).distance_to(job.waiting[id].at)
-			if strong and d < 26.0 and not rang.has(id):
-				rang[id] = true; host.ring_bell_action()
-		if strong and is_instance_valid(job._pizza):   # steer through the box: it lands on the route just ahead
-			var at: Vector2 = job._pizza.get_meta("xz")
-			if xz(rider.global_position).distance_to(at) < 40.0: steer_to(at, 0.0)
-	var joined_seen := 0
-	var res := await ride(path, {"throttle": 1.0 if strong else .5, "sprint": strong, "each": each, "timeout": 600.0, "reach": 6.0,
-		"stop": func(): return finale.job_id != "convoy"})
-	if finale.job_id == "convoy":   # arrived but not quite inside the ring
+	check(job.get("parade") == null and not job.has_method("_join"), label + ": the rally has no parade and no followers")
+	var order: Array = ROUTES.VISITS.map(func(e): return e.id)
+	if not strong: order = [order[1], order[0], order[2], order[4], order[3]]   # Steve first, Tina before Mike
+	var mark: Array = content.story_marks()
+	var first: String = ROUTES.VISITS[0].id
+	check(not mark.is_empty() and xz(mark[0].position).distance_to(job.friend_xz(first)) < 1.0 and str(mark[0].label) == finale.npc_name(first), label + ": the marker shows the first friend where they stand", mark[0].label if not mark.is_empty() else "")
+	check(content.mission_text().split("\n")[-1].begins_with("Visit "), label + ": the objective names the friend to visit", content.mission_text())
+	var stands := {}
+	for id in order:
+		var n: Node3D = content.npcs.get(id)
+		check(n != null and n.visible, "%s: %s stands in town" % [label, id])
+		stands[id] = job.friend_xz(id)
+	var passed_through := false
+	for id in order:
+		if finale.job != job: break
+		var at: Vector2 = job.friend_xz(id)
+		var level: float = job.friend_at(id).y
+		var below := absf(host.ground(at).y - level) > 2.0   # Mary: on the trail under the S Main St bridge
+		var n0: int = job.saved.visited.size()
+		var path: Array = await road_path(xz(rider.global_position), at, below or under_deck())
+		if below:   # come in along the trail at her level, not down off the deck above: first to a trail point out in the open
+			var w := low_approach(at, level)
+			if w.is_finite():
+				path = await road_path(xz(rider.global_position), w, true)
+				await ride(path, {"throttle": 1.0 if strong else .6, "sprint": strong, "timeout": 300.0, "reach": 6.0, "stop": func(): return xz(rider.global_position).distance_to(w) < 3.0})
+				if absf(rider.global_position.y - host.ground(w, false, false).y) > 2.0:
+					assist("trail approach " + id); await teleport(w, 0.0)
+				path = [xz(rider.global_position), at]
+			print("B93_KNOX RALLY-PATH ", id, " level=", snappedf(level, .1), " W=", w, " ground(W)=", snappedf(host.ground(w, false, false).y, .1) if w.is_finite() else NAN, " n=", path.size(), " last=", path.slice(-4))
+		await ride(path, {"throttle": 1.0 if strong else .6, "sprint": strong, "timeout": 300.0, "reach": 6.0,
+			"stop": func(): return xz(rider.global_position).distance_to(at) < RULES.VISIT_R * .6 or id in job.saved.visited})
+		if not strong and not passed_through:   # through the ring at speed: no visit until you stop
+			passed_through = true
+			# a run-up 25 m back along the way in (a wedge assist may have set the rider down right on the friend)
+			var back: Vector2 = path[path.size() - 2] if path.size() >= 2 else xz(rider.global_position)
+			var dir := (at - back).normalized() if back.distance_to(at) > 1.0 else Vector2(0, -1)
+			if xz(rider.global_position).distance_to(at) < 20.0:
+				await teleport(at - dir * 25.0, atan2(-dir.x, -dir.y), level)
+			var out := at + dir * 30.0
+			var fast := {"max": 0.0, "inside": 0.0}
+			await ride([xz(rider.global_position), at, out], {"throttle": 1.0, "sprint": true, "timeout": 30.0, "reach": 3.0, "each": func():
+				fast.max = maxf(fast.max, Vector2(rider.velocity.x, rider.velocity.z).length())
+				if xz(rider.global_position).distance_to(at) < RULES.VISIT_R: fast.inside += 1.0 / 60.0})
+			check(fast.inside > 0.0 and id not in job.saved.visited, label + ": riding through a ring without stopping does not invite them", [fast, job.saved.visited])
+			await ride([xz(rider.global_position), at], {"throttle": .5, "timeout": 30.0, "reach": 2.0, "stop": func(): return xz(rider.global_position).distance_to(at) < RULES.VISIT_R * .6})
+		await brake()
+		if xz(rider.global_position).distance_to(at) > RULES.VISIT_R * .8:   # coasted past: roll back in slowly
+			await ride([xz(rider.global_position), at], {"throttle": .3, "timeout": 30.0, "reach": 2.0, "stop": func(): return xz(rider.global_position).distance_to(at) < 4.0})
+			await brake()
+		await until(func(): return id in job.saved.visited, 8)
+		if id not in job.saved.visited:
+			assist("rally stop " + id)
+			print("B93_KNOX RALLY-DIAG ", id, " d=", xz(rider.global_position).distance_to(at), " dy=", rider.global_position.y - level, " v=", Vector2(rider.velocity.x, rider.velocity.z).length(), " mode=", rider.mode)
+			await teleport(at + Vector2(3, 3))
+			rider.global_position = Vector3(at.x + 3.0, level + .3, at.y + 3.0)   # at the friend's own level
+			await until(func(): return id in job.saved.visited, 8)
+		check(id in job.saved.visited and job.saved.visited.size() == n0 + 1, "%s: stopping by %s invites them" % [label, id], job.saved.visited)
+		var who: String = finale.npc_name(id)
+		var line: String = ROUTES.VISITS.filter(func(e): return e.id == id)[0].line
+		check(finale.hud.caption.text == "%s · %s" % [who, line] or finale.hud._queue.any(func(l): return str(l[0]) == who and str(l[1]) == line), "%s: %s answers in person" % [label, who], finale.hud.caption.text)
+	for id in stands:  # everyone stayed where they stand (nobody rides along)
+		var n: Node3D = content.npcs.get(id)
+		check(n != null and xz(n.global_position).distance_to(stands[id]) < 4.0, "%s: %s stays at their place after the visit" % [label, id], xz(n.global_position).distance_to(stands[id]) if n else -1)
+	check(finale.job == job and job.instruction() == "Ride back to Knox", label + ": with everyone visited the card says to ride back to Knox", job.instruction())
+	var home: Array = await road_path(xz(rider.global_position), ROUTES.HOME, under_deck())
+	var res := await ride(home, {"throttle": 1.0 if strong else .6, "sprint": strong, "timeout": 300.0, "reach": 6.0, "stop": func(): return finale.job_id != "convoy"})
+	if finale.job_id == "convoy":
 		await ride([xz(rider.global_position), ROUTES.HOME], {"throttle": .4, "timeout": 30.0, "stop": func(): return finale.job_id != "convoy"})
 	if finale.job_id == "convoy":
-		print("B93_KNOX CONVOY-STUCK joined=", finale.job.saved.joined, " waiting=", finale.job.waiting.keys(), " pending=", finale.job._pending.size(), " at=", xz(rider.global_position).round(), " home=", ROUTES.HOME, " blocked=", finale.blocked())
-	joined_seen = int(content.st().get(RULES.SAVE_KEY, {}).get("results", {}).get("convoy", {}).get("joined", 0))
+		print("B93_KNOX CONVOY-STUCK visited=", finale.job.saved.visited, " at=", xz(rider.global_position).round(), " home=", ROUTES.HOME, " blocked=", finale.blocked())
 	var result: Dictionary = content.st().get(RULES.SAVE_KEY, {}).get("results", {}).get("convoy", {})
-	check(joined_seen == RULES.CREW.size(), label + ": all seven friends joined the parade", result)
-	if strong: check(int(result.get("bells", 0)) >= 4, label + ": ringing the bell coming up makes friends whoop", result.get("bells"))
-	check(str(result.get("pace", "")) in (["gold", "silver"] if strong else ["silver", "bronze", "gold"]), label + ": the pace medal", result.get("pace"))
+	check(int(result.get("visited", 0)) == ROUTES.VISITS.size(), label + ": all five friends visited, then back to Knox", result)
 	print("B93_KNOX CONVOY ", label, " ", result, " ride=", res, " ", snappedf(game_seconds() - c0, .1), "s")
 	await until(func(): return host.cutscenes.active() and host.cutscenes.playing == "district:groundbreaking", 8)
-	check(host.cutscenes.playing == "district:groundbreaking" and host.cutscenes.scenes["district:groundbreaking"].actors.size() == 8, label + ": arriving with the parade plays the groundbreaking with the whole cast", host.cutscenes.playing)
+	check(host.cutscenes.playing == "district:groundbreaking" and host.cutscenes.scenes["district:groundbreaking"].actors.size() == 8, label + ": arriving back plays the groundbreaking with the whole cast", host.cutscenes.playing)
 	check(dist.presentation() == "site", label + ": the lot is closed for the groundbreaking")
 
 # --- Act 2 ---------------------------------------------------------------------------------------------------------------------
@@ -625,6 +717,12 @@ func migration():
 	var s0 := base.duplicate(true); s0.quests = {Q: {"step": 0, "n": 0.0, "v": 36, "elapsed": 120.0, "world_route": {"index": 3, "elapsed": 99.0}}}
 	var b := await migrate_case("active-timed-route", s0)
 	check(int(b.quests[Q].step) == 0 and int(b.quests[Q].df_v) == RULES.VERSION and not b.quests[Q].has("world_route") and b.job == "convoy", "migration: the old timed crew ride lands in the convoy", b.quests[Q])
+	# b95: a 2.61/2.62 save mid-parade (friends who had joined the convoy): they count as visited; nobody rides along
+	var s0b := base.duplicate(true)
+	s0b.quests = {Q: {"step": 0, "n": 0.0, "v": 36, "df_v": RULES.VERSION, "df": {"convoy": {"joined": ["ty_houck", "calin_owens", "mary_mcgowan", "steve_eager"], "bells": 2, "pizza": 0, "seconds": 61.5}}}}
+	var b2 := await migrate_case("active-2.61-parade", s0b)
+	var cv: Dictionary = b2.quests[Q].get("df", {}).get("convoy", {})
+	check(b2.job == "convoy" and cv.get("visited", []) == ["mary_mcgowan", "steve_eager"] and not cv.has("joined") and not cv.has("pizza") and int(b2.quests[Q].step) == 0, "migration: a 2.61 parade save keeps its friends as visited (Mary, Steve) and asks for the rest", cv)
 	# active at break ground, part of the clear-out done
 	dist._ensure_site()
 	var part := {"v": 1, "stage": "clear", "started": true, "done": {}, "dig": {}, "placed": {}, "paths": {}, "stars": 0, "built": false}
@@ -693,23 +791,20 @@ func migration():
 
 # --- pure rules -----------------------------------------------------------------------------------------------------------------------------
 func rules():
-	check(RULES.pace_medal(150.0, 1400.0, 0) == "gold" and RULES.pace_medal(230.0, 1400.0, 0) == "silver" and RULES.pace_medal(600.0, 1400.0, 0) == "bronze", "rules: convoy pace medals never fail")
-	check(RULES.pace_medal(170.0, 1400.0, 2) == "silver" and RULES.pace_medal(170.0, 1400.0, 0) == "gold", "rules: Hard asks a quicker pace for gold")
-	var L := RULES.length(ROUTES.ROUTE)
-	check(L > 1200.0 and L < 1900.0, "rules: the loop is about 1.2-1.9 km", snappedf(L, 1))
-	var reversal := false
-	for i in range(1, ROUTES.ROUTE.size() - 1):
-		var a: Vector2 = ROUTES.ROUTE[i] - ROUTES.ROUTE[i - 1]; var b: Vector2 = ROUTES.ROUTE[i + 1] - ROUTES.ROUTE[i]
-		if absf(a.angle_to(b)) > deg_to_rad(150.0): reversal = true
-	check(not reversal, "rules: the loop never doubles back")
-	var last_s := -1.0; var ordered := true; var near := true
-	for entry in ROUTES.RALLY:
-		var s := RULES.project(ROUTES.ROUTE, entry.at)
-		near = near and RULES.at(ROUTES.ROUTE, s).distance_to(entry.at) < 9.0
-		if s < last_s: ordered = false
-		last_s = s
-	check(near and ordered and ROUTES.RALLY.size() == RULES.CREW.size(), "rules: seven friends wait beside the loop, in riding order")
-	check(RULES.project(ROUTES.ROUTE, ROUTES.ROUTE[-1], 0.0) < 200.0 and RULES.project(ROUTES.ROUTE, ROUTES.ROUTE[-1], L - 60.0) > L - 30.0, "rules: progress along the loop counts forward where it passes a street twice")
+	# the rally (b95): the pre-2.61 round-up: five friends visited where they stand, a short spoken line each
+	var npcs_doc = JSON.parse_string(FileAccess.get_file_as_string("res://data/content/npcs.json"))
+	var places = JSON.parse_string(FileAccess.get_file_as_string("res://data/content/story_places.json"))
+	var ids: Array = ROUTES.VISITS.map(func(e): return e.id)
+	check(ids == ["mary_mcgowan", "steve_eager", "shannon_lavrine", "main_st_mike", "tima_belge"], "rules: the rally visits Mary, Steve, Shannon, Mike and Tina", ids)
+	var homes_ok := true
+	for id in ids:
+		var row: Array = npcs_doc.npcs.filter(func(r): return r.id == id)
+		homes_ok = homes_ok and row.size() == 1 and places.has(str(row[0].get("home", "")).trim_prefix("story:"))
+	check(homes_ok, "rules: every rally friend has a home place in town to be visited at")
+	check(ROUTES.VISITS.all(func(e): return str(e.line).length() > 0 and str(e.line).length() <= 48 and str(e.line).split(" ").size() <= 10), "rules: each friend's reply is one short line")
+	check(RULES.VISIT_HOLD > 0.0 and RULES.VISIT_STOP_SPEED <= 2.5 and RULES.VISIT_R >= 8.0, "rules: stop briefly in a friend's ring to invite them")
+	var help: String = RULES.help("convoy")
+	check(not help.contains("follow") and not help.contains("behind you") and help.contains("stop"), "rules: the rally help says to stop by each friend; nobody follows", help)
 	# wrecking ball
 	var P := 1.6
 	check(RULES.strike(P * .25, P, 0.0, 0) == "perfect" and RULES.strike(P * .25 + P * .14, P, 0.0, 0) == "good" and RULES.strike(P * .75, P, 0.0, 0) == "early" and RULES.strike(P * .25, P, 20.0, 0) == "wide", "rules: the forward peak is PERFECT, the forward half lands, the back whooshes, off-aim is wide")
@@ -814,6 +909,15 @@ func run():
 	await teleport(Vector2(119.9, 95.0) + Vector2(6, 4))
 	content._settle_npcs()
 	if only in ["", "migration"]: await migration()
+	if only == "rally":  # b95: just Act 1, both ways (a quick loop while working on the rally)
+		for strong in [true, false]:
+			fresh_save("rally_" + ("strong" if strong else "clumsy"), 0 if strong else 2)
+			_label = "rally_" + ("strong" if strong else "clumsy")
+			await accept(); rider.mode = "bike"
+			await until(func(): return finale.job_id == "convoy", 10)
+			await convoy(_label, strong)
+			await settle_ui()
+		_label = ""
 	if only in ["", "strong"]: await play("strong", true, 0)
 	if only in ["", "clumsy"]: await play("clumsy", false, 2)
 	for label in timings:

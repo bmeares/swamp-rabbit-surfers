@@ -105,7 +105,7 @@ var community_ride: Node3D # b88: ordinary-world cooperative opening adventure a
 var trail_network: Node3D  # b93: content/trail_network_mission.gd (Ty and Calin's chapter tasks, the network board)
 var room_to_grow: Node3D   # b93: content/room_to_grow/mission.gd (Tina's chapter: yard raising, kit run, opening day)
 var greenville_welcome: Node3D   # b93: content/greenville_welcome/mission.gd (Shannon's chapter: lead the delegation stop to stop, the photo, the e-bike)
-var district_finale: Node3D  # b93: district/jobs/finale.gd (Knox's finale: the crew convoy, the machines, the park)
+var district_finale: Node3D  # b93: district/jobs/finale.gd (Knox's finale: the crew rally, the machines, the park)
 
 func _ready():
 	name = "Content"
@@ -956,7 +956,7 @@ func _wander(dt: float):
 # The invitation leg completes by visiting markers. Keep conversations from
 # stealing the action prompt or stopping riders at every friend.
 func gathering_crew(id: String) -> bool:
-	if id not in ["main_st_mike", "steve_eager", "shannon_lavrine", "mary_mcgowan", "tima_belge", "ty_houck", "calin_owens"]: return false  # b93: the convoy rides with all seven
+	if id not in ["main_st_mike", "steve_eager", "shannon_lavrine", "mary_mcgowan", "tima_belge", "ty_houck", "calin_owens"]: return false  # b95: the rally visits them where they stand (no chats meanwhile)
 	var quest: Dictionary = st().get("quests", {}).get("q_knox_district", {})
 	return not quest.is_empty() and int(quest.get("step", -1)) == 0
 
@@ -1791,14 +1791,14 @@ func _step_begin(id: String):
 	if sp.type == "land_at":
 		qs.l0 = main.me().landings if main.me() else 0
 
-func _objective_jingle():
+func _objective_jingle(won := false):
 	var audio := get_node_or_null("/root/Audio")
-	if audio: audio.play_event("quest_complete")
+	if audio: audio.play_event("victory_chime" if won else "quest_complete")  # b95: the victory card's chime (was fireworks at chapter ends)
 
 func advance(id: String):
 	var s := st()
 	var qs: Dictionary = s.quests[id]
-	_objective_jingle()
+	_objective_jingle(int(qs.step) + 1 >= data.quests[id].steps.size())
 	_mission_lore(id, int(qs.step))
 	qs.step += 1
 	qs.n = 0.0

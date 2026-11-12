@@ -43,7 +43,6 @@ var _crew_face := Vector2.ZERO
 var _cheer_t := 0.0
 var _celebrated := ""
 var _lap_ring: Node3D
-var _hidden_residents: Array = []
 
 func _ready():
 	name = "DistrictFinale"
@@ -134,7 +133,7 @@ func _physics_process(dt: float):
 	var cuts: Node = content.main.get("cutscenes") if content and is_instance_valid(content.main) else null
 	hud.visible = not (cuts and cuts.active())
 	if not _available():
-		_end_job(); hud.hide_all(); _show_residents()
+		_end_job(); hud.hide_all()
 		return
 	_watch_celebration()
 	_pump_crew(dt)
@@ -142,7 +141,7 @@ func _physics_process(dt: float):
 	if cur.is_empty() or str(cur.task) in ["convoy", "lap"]:
 		if _crew_spot.is_finite() or not _crew.is_empty(): crew_hide()
 	if cur.is_empty():
-		_end_job(); _show_residents(); hud.show_meter("")
+		_end_job(); hud.show_meter("")
 		_sync_lap()
 		return
 	if _lap_ring: _lap_ring.visible = false
@@ -311,7 +310,7 @@ func _open_district():
 		d.commit("")
 	var medal := str(md.medal).to_upper()
 	hud.show_card("%s DISTRICT MEDAL%s" % [medal, ("\n+%d Rabbit Bucks" % bucks) if bucks > 0 else ""], 3.2, PROPS.GOLD)
-	sound("fireworks_burst")
+	sound("victory_chime")   # b95: a happy chime, never a fireworks bang
 	var c: Vector2 = d.to_world_uv(Vector2(80, 60))
 	PROPS.confetti(self, Vector3(c.x, d.gy(c) + 8.0, c.y), 120, 70.0)
 	summary.medal = md
@@ -420,12 +419,6 @@ func pop(at: Vector3, word: String, color: Color, size := 1.0):
 func explode(at: Vector3, radius: float, color: Color):
 	if is_instance_valid(fx): fx.explode(at, radius, color)
 
-func bell_age() -> float:
-	var audio := get_node_or_null("/root/Audio")
-	if audio == null: return INF
-	var recent: Dictionary = audio.get("_recent") if audio.get("_recent") is Dictionary else {}
-	return float(audio.get("_now")) - float(recent.get("bicycle_bell", -1e9))
-
 func npc_row(id: String) -> Dictionary:
 	var row: Dictionary = content.data_npc(id).duplicate() if content.has_method("data_npc") else {}
 	if row.is_empty(): row = {"id": id, "sex": "male", "age_band": "adult", "body_type": "average"}
@@ -433,7 +426,8 @@ func npc_row(id: String) -> Dictionary:
 	return row
 
 func npc_name(id: String) -> String:
-	return str(content.npc(id).get("name", id)).get_slice(" ", 0)
+	var full := str(content.npc(id).get("name", id))
+	return full.get_slice(" ", full.get_slice_count(" ") - 1) if full.begins_with("Main St ") else full.get_slice(" ", 0)  # "Main St Mike" is Mike
 
 # --- friends at the site: they watch the work, cheer each hit and stand in for the crew in the trucks -------------
 func crew_watch(center: Vector2, face_to: Vector2):
@@ -496,19 +490,6 @@ func crew_node(id: String) -> Node3D:
 	var n = _crew.get(id)
 	return n if is_instance_valid(n) else null
 
-# The convoy rides with the friends themselves: their own residents step out of town meanwhile.
-func hide_residents(ids: Array):
-	for id in ids:
-		var n = content.npcs.get(id)
-		if is_instance_valid(n) and n.visible:
-			n.visible = false
-			if n not in _hidden_residents: _hidden_residents.append(n)
-
-func _show_residents():
-	for n in _hidden_residents:
-		if is_instance_valid(n): n.visible = true
-	_hidden_residents.clear()
-
 # --- the ribbon-cutting and the victory lap -------------------------------------------------------------------------
 func _watch_celebration():
 	var cuts: Node = content.main.get("cutscenes")
@@ -522,7 +503,8 @@ func _watch_celebration():
 			if not is_inside_tree(): return
 			var off := Vector3(cos(k * 1.9) * 9.0, 9.0 + k, sin(k * 1.9) * 9.0)
 			PROPS.confetti(self, at + off, 90, 70.0)
-			sound("fireworks_burst"))
+			if k == 0: sound("victory_chime")   # b95: one chime with the first burst; the rest are silent (no fireworks bang)
+		)
 
 func lap_offered() -> bool:
 	return content.story_complete() and not bool(record().get("lap", false)) and free_run.is_empty()
@@ -546,4 +528,3 @@ func lap_start() -> Vector2:
 
 func _exit_tree():
 	_end_job()
-	_show_residents()

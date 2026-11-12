@@ -1568,27 +1568,14 @@
       "giver": "ty_houck",
       "partner": "calin_owens",
       "title": "County and City, One Trail",
-      "description": "Light the Unity Park network board with Ty Houck of Greenville County and Calin Owens of the City of Greenville. Ride the county's half (count trail users politely on the Green Line, then blaze an Orange Line link), then the city's half (a gentle trishaw ride to the South Hudson Street trailhead and a race against Calin's car back to the board), and meet them both at the board.",
+      "description": "Light the Unity Park network board with Ty Houck of Greenville County and Calin Owens of the City of Greenville. Ride the county's trail and hear where five neighbors wish it reached, give a grandmother a gentle trishaw ride home along the city's path, take your first ride on the city link back to the board, and meet them both there.",
       "steps": [
         {
           "type": "trail_network",
-          "task": "count",
+          "task": "listen",
           "place": "story:ty_trail_hub",
-          "label": "County · Count the Green Line",
-          "brief": "Ride the green-dashed stretch north-west from the board with Ty's counter. Ring before you pass and give people room: every polite pass clicks.",
-          "lore": {
-            "title": "Half a million riders",
-            "text": "More than 500,000 people use the Swamp Rabbit Trail each year, on foot, on wheels and on handcycles.",
-            "source": "SCETV · The Prisma Health Swamp Rabbit Trail",
-            "url": "https://scetv.org/stories/2020/scoop-prisma-health-swamp-rabbit-trail-greenville-county",
-            "cards": []
-          }
-        },
-        {
-          "type": "trail_network",
-          "task": "blaze",
-          "label": "County · Blaze the Orange Line",
-          "brief": "Follow the orange dashes off the trail and plant a blaze at each stake: your practice sketch of a link toward a neighborhood.",
+          "label": "County · Listen along the trail",
+          "brief": "Ride the county's Swamp Rabbit Trail north-west from the board. Ride up to each neighbor standing beside it and hear where they wish the trail reached.",
           "lore": {
             "title": "Rails to trail",
             "text": "The railroad was begun in 1888 as the Carolina, Knoxville and Western. After the last freight operator shut down, Greenville County bought 15 miles of corridor in 1999 for $1.3 million.",
@@ -1604,7 +1591,7 @@
           "task": "trishaw",
           "place": "story:ty_trail_hub",
           "label": "City · A ride for everyone",
-          "brief": "Back at the board, take your neighbor to the South Hudson Street trailhead in Calin's loaned trishaw. Gentle starts, slow corners.",
+          "brief": "Back at the board, a neighbor's grandmother needs a ride home across the river. Take her to the South Hudson Street trailhead in Calin's loaned trishaw. Gentle starts, slow corners.",
           "lore": {
             "title": "Linking both banks",
             "text": "Unity Park's footbridges tie its two halves, and the Swamp Rabbit Trail, together across the Reedy.",
@@ -1617,9 +1604,9 @@
         },
         {
           "type": "trail_network",
-          "task": "race",
-          "label": "City · Beat the traffic",
-          "brief": "Race Calin back to the board: you on the trail, Calin on the streets around the river.",
+          "task": "link",
+          "label": "City · First ride on the city link",
+          "brief": "From the Hudson Street trailhead, ride the city's link back to the board. The lamps come on as you pass; Ty and Calin wait where it meets the county's trail.",
           "lore": {
             "title": "About 22 Miles",
             "text": "The Prisma Health Swamp Rabbit Trail runs about 22 miles from Conestee Nature Preserve through downtown Greenville and Furman to just past Travelers Rest. Counting branches in Mauldin, Simpsonville and Fountain Inn, the county network is about 32 miles.",
@@ -1637,7 +1624,7 @@
             "calin_owens"
           ],
           "label": "Light the whole network",
-          "brief": "Meet Ty and Calin at the board, where the county's lines and the city's lines join.",
+          "brief": "Talk with Ty and Calin at the board, where the county's trail and the city's link join.",
           "lore": {
             "title": "Unity Park",
             "text": "Unity Park opened in May 2022 on 60 acres beside the Reedy. It takes in Mayberry Park, built in 1925 for Black children, and the site of Meadowbrook Park, the whites-only ballpark the city built on half of Mayberry's land in 1938.",
@@ -1661,7 +1648,7 @@
       "repeatable": false,
       "vehicle_reward": "longboard",
       "untimed": true,
-      "intro": "Ty works on Greenville County's greenways and Calin on the City of Greenville's projects. Ride the county's two lines, then the city's two, and light the network where they meet.",
+      "intro": "Ty works on Greenville County's greenways and Calin on the City of Greenville's projects. Ride the county's trail, then the city's link, and light the network where they meet.",
       "completed_line": "That mission's complete: all four lines are lit, county and city on one board. Neither of us could have built it alone. Enjoy the longboard!",
       "chapter": 2,
       "save_compatibility": "Legacy quest ID retained. q_community_ride (the county half) was merged in; content/trail_network/rules.gd migrates older saves without replaying or repaying a finished half.",
@@ -1917,14 +1904,14 @@
       "id": "q_knox_district",
       "giver": "knox_white",
       "title": "The Next Falls Park Chapter",
-      "description": "The final chapter. Rally everyone you've helped into one parade through downtown, then build the Falls Park Conference District on the surface lot behind the Grand Bohemian with your own hands on every machine: swing the wrecking ball, drive the bulldozer, dig the 1,250-space garage on the beat, lower the conference center, Hotel Annex, offices and homes onto the plan from the tower crane, and grow the Open Park down to the Reedy. Then meet Knox for the ribbon-cutting. Every finished job stays finished, and nothing fails.",
+      "description": "The final chapter. Visit everyone you've helped to invite them, then build the Falls Park Conference District on the surface lot behind the Grand Bohemian with your own hands on every machine: swing the wrecking ball, drive the bulldozer, dig the 1,250-space garage on the beat, lower the conference center, Hotel Annex, offices and homes onto the plan from the tower crane, and grow the Open Park down to the Reedy. Then meet Knox for the ribbon-cutting. Every finished job stays finished, and nothing fails.",
       "steps": [
         {
           "type": "district_finale",
           "task": "convoy",
           "place": "story:conference_plan",
           "label": "Rally the crew",
-          "hint": "Follow the gold line through downtown; ride past each friend and they fall in behind you. Lead the parade back to Knox at the district gate.",
+          "hint": "Visit each friend where they stand: ride into their gold ring and stop for a moment to invite them. Then ride back to Knox at the district gate.",
           "lore": {
             "title": "What a park can start",
             "text": "Falls Park cost about $13.5 million, mostly from the city's hospitality tax, and is credited with helping spur nearly $600 million of nearby development, including RiverPlace.",

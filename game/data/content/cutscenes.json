@@ -325,7 +325,7 @@
         },
         {
           "speaker": "knox_white",
-          "text": "First, round up the whole crew: Ty, Calin, Mary, Steve, Shannon, Mike and Tina are waiting along the way. Ride past each of them and they'll fall in behind you. Then lead them all back here, and we'll break ground together."
+          "text": "Ty and Calin are coming from the trail. Visit Mary, Steve, Shannon, Mike and Tina where they are, and stop briefly to invite each one. Then come back here, and we'll break ground together."
         }
       ]
     },
@@ -863,13 +863,13 @@
         {
           "speaker": "ty_houck",
           "unless_done": "q_community_ride",
-          "text": "Our board has four lines, and they only light where they meet. Ride the county's two with me first, then Calin has the city's two."
+          "text": "Our board's lines only light where they meet. Ride the county's trail with me first: the neighbors beside it will tell you where they wish it reached."
         },
         {
           "speaker": "ty_houck",
           "anim": "wave",
           "if_done": "q_community_ride",
-          "text": "Welcome back! Green and Orange are still lit from your county ride, so the county's half is done."
+          "text": "Welcome back! The county's Green Line is still lit from your ride, so the county's half is done."
         },
         {
           "speaker": "calin_owens",
@@ -879,7 +879,7 @@
         {
           "speaker": "calin_owens",
           "if_done": "q_community_ride",
-          "text": "Our neighbor is waiting by the trishaw. Take her to the South Hudson Street trailhead, gently, then race me back here."
+          "text": "A grandmother is waiting by the trishaw. Take her home to the South Hudson Street trailhead, gently, then ride our link back here."
         }
       ]
     },
@@ -893,11 +893,15 @@
         {
           "speaker": "calin_owens",
           "anim": "wave",
-          "text": "There it is: all four lines lit. The county's Green and Orange, the city's Blue and Gold, on one board."
+          "text": "There it is: the county's trail and the city's links, lit on one board."
         },
         {
           "speaker": "ty_houck",
           "text": "Someone riding from the county's trail onto a city link shouldn't notice the seam. That only happens when we plan it together."
+        },
+        {
+          "speaker": "calin_owens",
+          "text": "And the neighbors' wishes are solid lines on the board now. That's how the next links start."
         },
         {
           "speaker": "ty_houck",

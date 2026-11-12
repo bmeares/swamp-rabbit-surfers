@@ -62,6 +62,8 @@ func knock_response(_kind: String,extra: String) -> Dictionary:
  return {"pose":.45,"knock":.42,"damp":.4}
 func hud_gauge(id: String,own: Node) -> Dictionary:
  return baseball().phase_info(id,own) if party.state.kind=="baseball" else {}
+func hud_entries(own: Node) -> Array: # b95: Fort Fight swaps in the turret's aim/fire/hop-off hints while mounted
+ return baseball().hud_entries(own) if party.state.kind=="baseball" else preload("res://party/game_kinds.gd").of(str(party.state.kind)).hud.duplicate()
 func release_rider(rider: Node):
  if rider.has_meta("launch_round"):rider.remove_meta("launch_round")
 func baseball() -> RefCounted:

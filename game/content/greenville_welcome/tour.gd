@@ -16,7 +16,7 @@ const LINE_STEP_M := 1.0             # the gold line is sampled this often along
 const LINE_REFRESH_S := 1.5          # and laid again this often on the surfaces loaded round the rider
 const SLOT_GAP := 1.6                # m between the rows of the walking group
 const SLOT_SIDE := .85               # m either side of the line
-const SLOT_V := RULES.GROUP_V * 1.25 # a delegate closing on their place in the moving group
+const SLOT_V := RULES.CATCH_V * 1.15 # a delegate closing on their place in the moving group (b95: was GROUP_V x 1.25)
 const LOST_M := 14.0                 # a delegate this far from their place (held up by the ground) steps back into it
 const RACK := Vector3(0, 1.0, .78)   # the bags ride on the e-bike's rear rack
 const BIKE_USE_M := 3.0
@@ -120,14 +120,17 @@ func _lead(dt: float):
 	s_you = RULES.project(leg_pts, rider_xz())
 	var stop_xz: Vector2 = _stop(k).xz
 	var at_stop := rider_xz().distance_to(stop_xz) < RULES.ARRIVE_M
+	var was := s_group
 	s_group = RULES.group_step(s_group, s_you, leg_len, at_stop, dt)
-	_walk_group(dt)
+	_walk_group(dt, (s_group - was) / maxf(dt, .001))
 	gap = RULES.gap(s_you, s_group)
 	RULES.tally(gw, RULES.closeness(gap), dt)
 	_show_group(true)
 	if at_stop and s_group >= leg_len - RULES.GROUP_ARRIVE_M: _arrive(k)
 
-func _walk_group(dt: float):
+# b95: each delegate tracks their moving place at the group's own pace (plus a gentle pull for the distance off it),
+# so they walk steadily with the group instead of dashing at SLOT_V and stopping (a jog-stop stutter).
+func _walk_group(dt: float, pace := RULES.GROUP_V):
 	var p := rider()
 	for i in group.size():
 		var a: Node3D = group[i]
@@ -139,7 +142,8 @@ func _walk_group(dt: float):
 		var goal := at + side
 		if Vector2(a.global_position.x, a.global_position.z).distance_to(goal) > LOST_M:   # held up on a kerb or a slope: rejoin the group
 			a.global_position = footing(ground(goal))
-		if walk(a, Vector3(goal.x, a.global_position.y, goal.y), SLOT_V, dt):
+		var off := Vector2(a.global_position.x, a.global_position.z).distance_to(goal)
+		if walk(a, Vector3(goal.x, a.global_position.y, goal.y), clampf(pace + 2.0 * (off - .5), .6, SLOT_V), dt):
 			var to: Vector3 = p.global_position if p.global_position.distance_to(a.global_position) < 12.0 else a.global_position + Vector3(dir.x, 0, dir.y)
 			face(a, to, dt)
 
@@ -517,7 +521,8 @@ func place(a: Node3D, goal: Vector3, speed: float, dt: float) -> bool:
 			clip(a, "idle")
 		return true
 	a.set_meta("gw_moving", true)
-	walk(a, goal, speed, dt)
+	var d := Vector2(goal.x - a.global_position.x, goal.z - a.global_position.z).length()
+	walk(a, goal, clampf(d * .9, 1.4, speed), dt)   # b95: easing into place (a walk for the last metres, not a jog)
 	return false
 
 func walk(a: Node3D, goal: Vector3, speed: float, dt: float) -> bool:

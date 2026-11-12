@@ -56,7 +56,7 @@ func tick(dt: float):
 		if RULES.lap_complete(passed):
 			pop(ground(here) + Vector3.UP * 4.0, "WHAT A DAY!", PROPS.GOLD, 1.4)
 			PROPS.confetti(finale, ground(here) + Vector3.UP * 3.0, 100)
-			sound("fireworks_burst")
+			sound("victory_chime")   # b95: a happy chime, never a fireworks bang
 			done({"lap": true, "rings": passed})
 			return
 		_abandon("Too many rings missed: ride the gold ring at the gate to go again.")

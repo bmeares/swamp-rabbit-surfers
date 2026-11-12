@@ -25,6 +25,16 @@ var in_mode := false
 var leaf_mat: StandardMaterial3D
 var body: StaticBody3D
 var _ground_lift := 0.07
+# b95 (Bennett: "turf for Knox White mission clips through ground"): while the site is torn-up dirt (a drape over the
+# terrain, tyre tracks over that) the park's lawns, plaza and paths, and the finale's turf cells, were draped over the
+# terrain only, under the dirt: hidden, or cutting through it where the coarse dirt drape chords over a dip. They now
+# follow park_ground(): their usual lift over the terrain, but never less than OVER_SITE over the site's dirt and tracks
+# as actually drawn (site_top, from the dirt and track meshes themselves). Lawns drape finely (LAWN_SEG) so they follow
+# the terrain's 4 m quads. On the finished district (no dirt) they sit on the terrain as before.
+const OVER_SITE := 0.06
+const LAWN_SEG := 1.0
+const LAWN_LIFT := 0.11                # _ground_lift + 0.04: a lawn over the terrain
+var _site_tris := {}                   # Vector2i(4 m cell) -> [[a, b, c], ...] of the site's dirt and tyre-track drapes
 
 func _ready():
 	name = "DistrictView"
@@ -47,6 +57,7 @@ func clear_all():
 func build(p: String, d: Dictionary, mode_on := false):
 	clear_all()
 	pres = p
+	_site_tris.clear()
 	in_mode = mode_on
 	body = StaticBody3D.new()
 	body.name = "colliders"
@@ -230,7 +241,7 @@ func _lot_remains(d: Dictionary):
 			var w := PackedVector2Array()
 			for q in poly: w.append(district.to_world_uv(q))
 			KIT.drape_poly(st, w, Callable(self, "gy"), _ground_lift + 0.1, DIRT, 3.0)  # finer and a little higher: no grass through it
-		_add(KIT.mesh_node(st, KIT.vc_mat(0.95), "site_dirt", false), "", 1200.0)
+		_index_site(_add(KIT.mesh_node(st, KIT.vc_mat(0.95), "site_dirt", false), "", 1200.0))
 		_site_dressing()
 	else:
 		for pa in district.patches:
@@ -257,6 +268,10 @@ func _site_dressing():
 			var pp := PackedVector2Array()
 			for q in poly: pp.append(pad + q.rotated(deg_to_rad(float(b.pad.rot))))
 			pads.append(pp)
+	for l in district.data.park.lawns:  # b95: no trailer or soil mound where the park's lawns will be rolled out
+		var lp := PackedVector2Array()
+		for q in l.pts: lp.append(KIT_v2(q))
+		pads.append_array(Geometry2D.offset_polygon(lp, 4.0))  # clear of its edge too (a trailer is 7.5 m long)
 	var ring: PackedVector2Array = district.ring_local
 	var placed := 0
 	var k := 0
@@ -307,6 +322,7 @@ func _site_dressing():
 	_add(KIT.mesh_node(st, KIT.vc_mat(0.9), "site_dressing"), "", 700.0)
 	var trm := KIT.mesh_node(tr, KIT.vc_mat(0.95), "site_tracks", false)
 	_add(trm, "", 700.0)
+	_index_site(trm)
 
 func _patch(pa: Dictionary, torn: bool) -> Node3D:
 	var st := KIT.begin()
@@ -545,15 +561,62 @@ func lawn_world(l: Dictionary) -> PackedVector2Array:
 	for q in l.pts: w.append(district.to_world_uv(KIT_v2(q)))
 	return w
 
+# --- the site's drawn surface (b95) -------------------------------------------------------------------------------------
+func _index_site(mi: Node3D):
+	var m: MeshInstance3D = mi as MeshInstance3D
+	if m == null or m.mesh == null: return
+	for si in m.mesh.get_surface_count():
+		var arrays: Array = m.mesh.surface_get_arrays(si)
+		var verts: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+		var idx = arrays[Mesh.ARRAY_INDEX]
+		var indexed: bool = idx is PackedInt32Array and idx.size() > 0
+		var count: int = idx.size() if indexed else verts.size()
+		for t in range(0, count, 3):
+			var a: Vector3 = verts[idx[t]] if indexed else verts[t]
+			var b: Vector3 = verts[idx[t + 1]] if indexed else verts[t + 1]
+			var c: Vector3 = verts[idx[t + 2]] if indexed else verts[t + 2]
+			var tri := [a, b, c]
+			for i in range(floori(minf(a.x, minf(b.x, c.x)) / 4.0), floori(maxf(a.x, maxf(b.x, c.x)) / 4.0) + 1):
+				for j in range(floori(minf(a.z, minf(b.z, c.z)) / 4.0), floori(maxf(a.z, maxf(b.z, c.z)) / 4.0) + 1):
+					_site_tris.get_or_add(Vector2i(i, j), []).append(tri)
+
+# The top of what is drawn at xz: the terrain, or the site's dirt and tyre tracks where they are down.
+func site_top(xz: Vector2) -> float:
+	var y := gy(xz)
+	for tri in _site_tris.get(Vector2i(floori(xz.x / 4.0), floori(xz.y / 4.0)), []):
+		var a: Vector3 = tri[0]; var b: Vector3 = tri[1]; var c: Vector3 = tri[2]
+		var a2 := Vector2(a.x, a.z)
+		var area := Vector2(b.x - a.x, b.z - a.z).cross(Vector2(c.x - a.x, c.z - a.z))
+		if absf(area) < 1e-6: continue
+		var wb := (xz - a2).cross(Vector2(c.x - a.x, c.z - a.z)) / area
+		var wc := Vector2(b.x - a.x, b.z - a.z).cross(xz - a2) / area
+		if wb >= -1e-4 and wc >= -1e-4 and wb + wc <= 1.0001:
+			y = maxf(y, a.y * (1.0 - wb - wc) + b.y * wb + c.y * wc)
+	return y
+
+# Where a park surface lies at xz: `lift` over the terrain, and over the site's dirt and tracks while they are down (the
+# same order of layers kept: plaza, lawn, border, path).
+func park_ground(xz: Vector2, lift: float) -> float:
+	var y := gy(xz) + lift
+	if _site_tris.is_empty(): return y
+	return maxf(y, site_top(xz) + OVER_SITE + lift - _ground_lift)
+
+# park_ground(_, lift) as a drape callable, remembered per point (a drape asks for each shared vertex several times).
+func park_drape(lift: float) -> Callable:
+	var seen := {}
+	return func(xz: Vector2) -> float:
+		if not seen.has(xz): seen[xz] = park_ground(xz, lift)
+		return seen[xz]
+
 func lawn_node(l: Dictionary) -> Node3D:
 	var w := lawn_world(l)
 	var st := KIT.begin()
-	KIT.drape_poly(st, w, Callable(self, "gy"), _ground_lift + 0.04, LAWN, 4.0)
+	KIT.drape_poly(st, w, park_drape(LAWN_LIFT), 0.0, LAWN, LAWN_SEG)
 	var s2 := KIT.begin()  # a paver border
 	var loop := []
 	for q in w: loop.append(q)
 	loop.append(w[0])
-	KIT.ribbon(s2, loop, 0.6, Callable(self, "gy"), _ground_lift + 0.06, PAVING.darkened(0.08), 4.0)
+	KIT.ribbon(s2, loop, 0.6, park_drape(_ground_lift + 0.06), 0.0, PAVING.darkened(0.08), LAWN_SEG)
 	var n := Node3D.new()
 	n.name = str(l.id)
 	n.add_child(KIT.mesh_node(st, KIT.vc_mat(0.95, true), "grass", false))
@@ -568,7 +631,7 @@ func _plaza():
 	var w := PackedVector2Array()
 	for q in district.data.park.plaza: w.append(district.to_world_uv(KIT_v2(q)))
 	var st := KIT.begin()
-	KIT.drape_poly(st, w, Callable(self, "gy"), _ground_lift + 0.03, PAVING, 5.0)
+	KIT.drape_poly(st, w, park_drape(_ground_lift + 0.03), 0.0, PAVING, 2.0)
 	_add(KIT.mesh_node(st, KIT.vc_mat(0.85), "plaza", false), "plaza", 1200.0)
 
 static func KIT_v2(a) -> Vector2:
@@ -613,7 +676,7 @@ func path_node(p: Dictionary, k: int) -> Node3D:
 	var a: Vector2 = district.to_world_uv(KIT_v2(p.nodes[k - 1]))
 	var b: Vector2 = district.to_world_uv(KIT_v2(p.nodes[k]))
 	var st := KIT.begin()
-	KIT.ribbon(st, [a, b], 3.2, Callable(self, "gy"), _ground_lift + 0.08, PATH, 3.0)
+	KIT.ribbon(st, [a, b], 3.2, park_drape(_ground_lift + 0.08), 0.0, PATH, 3.0)
 	var n := KIT.mesh_node(st, KIT.vc_mat(0.85), "%s_%d" % [p.id, k], false)
 	var holder := Node3D.new()
 	holder.name = "%s:%d" % [p.id, k]
@@ -626,7 +689,7 @@ func drawn_path_node(p: Dictionary, pts: Array) -> Node3D:
 	var w: Array = []
 	for q in pts: w.append(Vector2(float(q[0]), float(q[1])))
 	var st := KIT.begin()
-	KIT.ribbon(st, w, 3.0, Callable(self, "gy"), _ground_lift + 0.08, PATH, 3.0)
+	KIT.ribbon(st, w, 3.0, park_drape(_ground_lift + 0.08), 0.0, PATH, 3.0)
 	return KIT.mesh_node(st, KIT.vc_mat(0.85), "%s_drawn" % p.id, false)
 
 func overlook_node() -> Node3D:

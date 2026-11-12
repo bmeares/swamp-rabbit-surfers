@@ -19,7 +19,7 @@ uniform float lit_share = 0.6;
 uniform float night_energy = 1.8;
 varying vec3 wn;
 varying vec2 wall;
-varying vec2 meta;
+varying flat vec2 meta;   // b95: per-mass constants (seed, mass height), uninterpolated (see building.gdshader wall_id)
 
 void vertex() {
 	wn = normalize((MODEL_MATRIX * vec4(NORMAL, 0.0)).xyz);

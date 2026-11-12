@@ -11,6 +11,7 @@ const SKILL:={
 	"hard":{"toss_error":.045,"chute":"fast","paddle":1.0,"burst_floor":1.0,"look":11.0,"miss":0.0,"hop":.9,"bump":.7,"gain":1.25},
 }
 
+const LOOK_SCALE:=1.4 # b95: the faster river (duck_derby_course.gd FLOW_*) gives a CPU the same reaction time per metre
 const CHUTE_ODDS:={"easy":[.05,.3,.65],"normal":[.3,.45,.25],"hard":[.7,.25,.05]} # fast, mid, safe
 
 static func level_name(level: Dictionary) -> String:
@@ -30,7 +31,7 @@ static func controls(game: RefCounted,id: String,rider: Node3D,out: Dictionary,_
 	if body==null or body.finished:return
 	var course: RefCounted=game.course
 	var lip: float=course.lip_s
-	var look:=float(skill.look)
+	var look:=float(skill.look)*LOOK_SCALE
 	var target: float=course.thread(body.s+look*.6)
 	# Pick a falls chute once the approach opens.
 	if body.s>course.lip_s-course.APPROACH and body.s<course.base_s:

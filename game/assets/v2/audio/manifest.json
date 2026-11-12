@@ -2570,5 +2570,14 @@
   "gain_db": 0.0,
   "loop": false,
   "source": "Original b93 Party synthesis; tools/audio/build_party_b93.py; no samples"
+ },
+ "victory_chime": {
+  "ch": 1,
+  "secs": 2.25,
+  "lufs": -22.5,
+  "tp": -10.19,
+  "gain_db": 0.0,
+  "loop": false,
+  "source": "Original b95 synthesis; tools/audio/build_victory_chime.py; no samples"
  }
 }

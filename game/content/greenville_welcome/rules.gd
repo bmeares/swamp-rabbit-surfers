@@ -80,10 +80,17 @@ const MAIN_STREET := [Vector2(1.2, -81.5), Vector2(12.6, -101.1), Vector2(14.5, 
 const CURB_M := 6.0                 # the trolley parks this far from Main Street's centre line
 
 # --- tuning ---------------------------------------------------------------------------------------
-const GROUP_V := 3.6                # m/s: the delegation's walking pace (you walk 4.8, sprint faster)
+# b95 (owner: "make the delegates walk faster"; was 3.6 m/s, together 14 m, apart 42 m, par 7:00/6:30/6:00): the
+# group keeps your own pace on foot (player.gd MODES.walk 4.8 m/s, so walking you are never held back) and hurries
+# to close a gap: from FAR_M behind they speed up, reaching CATCH_V at CATCH_M (a board at 10-11 m/s still pulls
+# ahead, but a wait at the stop is short). The together band widens a little with the pace (15 / 45 m) but a
+# sprint ahead on foot still shows: the group's catch-up stays under your sprint.
+const GROUP_V := 4.8                # m/s: the delegation's pace (your on-foot cruise; sprinting or wheels pull ahead)
+const CATCH_V := 5.8                # m/s: their pace when far behind you (ramps up from GROUP_V between FAR_M and CATCH_M)
+const CATCH_M := 90.0               # m: they hurry at full CATCH_V this far behind
 const TRAIL_M := 3.0                # they walk this far behind you along the line
-const CLOSE_M := 14.0               # the group within this of you along the line: together
-const FAR_M := 42.0                 # ... and this far: apart (the indicator falls off linearly between)
+const CLOSE_M := 15.0               # the group within this of you along the line: together
+const FAR_M := 45.0                 # ... and this far: apart (the indicator falls off linearly between)
 const MEET_M := 9.0                 # walking up to a waiting delegation this close rejoins them
 const ARRIVE_M := 6.0               # you at a stop this close ...
 const GROUP_ARRIVE_M := 4.0         # ... and the group's head this close to the end of the line: arrived
@@ -94,7 +101,7 @@ const TROLLEY_M := 10.0             # stopping this close to the trolley arrives
 const ARRIVE_V := 7.0
 const BIKE_SIDE_M := 2.4            # Shannon's e-bike waits this far beside you after the photo
 const TOGETHER_STAR := 0.7          # average together for the second star (generous: a brisk walker passes)
-const PAR_S_BY_LEVEL := [420.0, 390.0, 360.0]   # tour seconds for the third star (Easy, Medium, Hard)
+const PAR_S_BY_LEVEL := [360.0, 330.0, 300.0]   # tour seconds for the third star (Easy, Medium, Hard; b95: the faster group)
 
 # --- the photo stop (the line of delegates on the lawn beside Main Street, facing the photographer) --
 const PHOTO_LINE := Vector2(72.0, -209.4)
@@ -104,7 +111,7 @@ const LINE_GAP := 1.0
 const CAPTION := "A Greenville Welcome · The Harvard delegation on Main Street"
 
 static func help(_task := "") -> String:
-	return "A delegation from Harvard is visiting. They follow you as a group: lead them stop to stop along the gold line. They walk at their own pace, so if you get far ahead the group indicator shows the gap; slow down or wait and they catch up. Nobody gets lost and nothing fails. At each stop they gather and the stop's Greenville Note is filed. On Main Street, stand on the photographer's spot and press Use once for the group photo (it joins your postcards). Then Shannon lends you her e-bike: switch wheels and follow the same gold line past City Hall for the welcome bags to the delegation's trolley. Stars: finishing, keeping the group together, and the total time."
+	return "A delegation from Harvard is visiting. They follow you as a group: lead them stop to stop along the gold line. They keep up with you on foot and hurry when they fall behind, so if you race far ahead the group indicator shows the gap; slow down or wait and they catch up. Nobody gets lost and nothing fails. At each stop they gather and the stop's Greenville Note is filed. On Main Street, stand on the photographer's spot and press Use once for the group photo (it joins your postcards). Then Shannon lends you her e-bike: switch wheels and follow the same gold line past City Hall for the welcome bags to the delegation's trolley. Stars: finishing, keeping the group together, and the total time."
 
 # --- objectives ---------------------------------------------------------------------------------
 # phase: "wait" (the group stands at stop `at`, you are not with them), "lead" (on the way to stop at + 1),
@@ -206,12 +213,17 @@ static func leg(k: int) -> Array:
 static func new_progress() -> Dictionary:
 	return {"at": 0, "done": false, "mounted": false, "sum": 0.0, "time": 0.0, "seconds": 0.0}
 
-# One step of the delegation along the line: their head `s_group` walks at GROUP_V toward TRAIL_M behind your
-# place on the line `s_you` (all the way to the end once you stand at the stop). Never backwards, never past you.
+# One step of the delegation along the line: their head `s_group` walks toward TRAIL_M behind your place on the
+# line `s_you` (all the way to the end once you stand at the stop) at group_pace. Never backwards, never past you.
 static func group_step(s_group: float, s_you: float, line_len: float, at_stop: bool, dt: float) -> float:
 	var goal := line_len if at_stop else clampf(s_you - TRAIL_M, 0.0, line_len)
 	if goal <= s_group: return s_group
-	return minf(goal, s_group + GROUP_V * dt)
+	return minf(goal, s_group + group_pace(goal - s_group) * dt)
+
+# Their pace with `lag` metres still to cover: GROUP_V (your own on-foot pace) up to FAR_M, then hurrying, up to
+# CATCH_V by CATCH_M (a rider on wheels far ahead; a sprint ahead on foot still shows on the indicator).
+static func group_pace(lag: float) -> float:
+	return lerpf(GROUP_V, CATCH_V, clampf((lag - FAR_M) / (CATCH_M - FAR_M), 0.0, 1.0))
 
 # How far behind you the delegation is, along the line (standing beside the line or cutting a corner costs
 # nothing; walking on ahead does).

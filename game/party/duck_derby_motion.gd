@@ -8,10 +8,10 @@ extends RefCounted
 const COURSE=preload("res://party/duck_derby_course.gd")
 # ---- tuning --------------------------------------------------------------------------
 const DRAG:=1.7                 # how quickly a duck settles into the current (1/s)
-const STEER_ACCEL:=7.5          # across-current paddling
-const PADDLE_ACCEL:=2.2         # forward/back paddling
-const MAX_REL:=1.35              # paddled speed relative to the water
-const BURST_SPEED:=2.6          # paddle burst: extra relative speed for BURST_TIME
+const STEER_ACCEL:=9.0          # across-current paddling (b95: was 7.5, steering keeps up with the faster river)
+const PADDLE_ACCEL:=2.8         # forward/back paddling (b95: was 2.2)
+const MAX_REL:=1.8              # paddled speed relative to the water (b95: was 1.35)
+const BURST_SPEED:=3.2          # b95: was 2.6; paddle burst: extra relative speed for BURST_TIME
 const BURST_TIME:=.55
 const BURST_STAMINA:=3.0        # bursts in the tank
 const BURST_REGEN:=.42          # bursts per second
@@ -25,7 +25,7 @@ const LEDGE_DROP:=.45           # surface falling faster than this over 1.5 m la
 const BOUNCE_KEEP:=.46          # cascade landings bounce a fraction of their fall speed
 const BOUNCE_MIN:=3.2           # slower landings settle
 const SPIN_STEER:=.25
-const BOOST_SPEED:=1.7          # crumbs / boost waves / great toss: extra along speed
+const BOOST_SPEED:=2.2          # b95: was 1.7; crumbs / boost waves / great toss: extra along speed
 const CRUMB_BOOST:=.45
 const WAVE_BOOST:=1.4
 const STALL_SPEED:=.35          # progress m/s below which a duck counts as stalled

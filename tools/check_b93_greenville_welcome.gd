@@ -15,13 +15,16 @@ extends SceneTree
 #                clumsy  Hard: sprints ahead to every stop and waits there for the group, walks up to the
 #                        e-bike and presses Use.
 #              Every frame of both runs: one objective at a time (<= 8 words, constant over a leg), a gold line
-#              and one beacon on every leg, nobody wandering (each delegate near the group), no fail state.
+#              and one beacon on every leg, nobody wandering (each delegate near the group), no fail state;
+#              b95: every moving delegate on the walk / jog gait with its feet planted (stride x playback rate
+#              matches their real speed) at an adult cadence, the group at your own on-foot pace.
 #              Both must finish with one star card, pay Rabbit Bucks once at the played tier, grant the e-bike
 #              once, leave the Reedy Rides errand for the e-bike, file the four lore cards and unlock Mary's
 #              chapter. Timings are printed.
 #   tools/run_check.sh --fps --timeout=1800 check_b93_greenville_welcome [-- --only=rules|ground|migration|strong|clumsy]
 const RULES = preload("res://content/greenville_welcome/rules.gd")
 const DIFF = preload("res://content/difficulty.gd")
+const LOCO = preload("res://player/locomotion.gd")
 const Q := "q_shannon_tour"
 const BEFORE := ["q_mike_pizza", "q_ty_trail_connections", "q_steve_concert"]
 const PHASES := ["wait", "lead", "stop", "press", "mount", "ride", "card"]
@@ -153,6 +156,7 @@ func _monitor():
 		for a in t.group:
 			if xz(a.global_position).distance_to(c) > 12.0: watch.wander += 1
 		watch.min_close = minf(watch.min_close, RULES.closeness(t.gap))
+		_gait_sample(t)
 	for a in t.group:
 		var ap: AnimationPlayer = null
 		for ch in a.get_children(): if ch.has_meta("anim"): ap = ch.get_meta("anim")
@@ -164,8 +168,42 @@ func _monitor():
 	if card and not watch.card_was: watch.cards += 1
 	watch.card_was = card
 
+# b95: feet plant (the clip's stride speed at its playback rate matches how fast the delegate actually moves) and the
+# cadence stays an adult's, every moving frame of every delegate while leading.
+func _gait_sample(t):
+	var dt := 1.0 / float(Engine.physics_ticks_per_second)
+	for a in t.group:
+		var was = a.get_meta("b95_was") if a.has_meta("b95_was") else null
+		var frame := Engine.get_physics_frames()
+		var consecutive: bool = int(a.get_meta("b95_frame", -9)) == frame - 1
+		var now := xz(a.global_position)
+		a.set_meta("b95_was", now); a.set_meta("b95_frame", frame)
+		if not was is Vector2 or not consecutive: continue
+		var v: float = now.distance_to(was) / dt
+		if v < 1.0 or v > 9.0: continue   # standing, or set back beside the group
+		var ap: AnimationPlayer = null
+		for ch in a.get_children():   # the near body's player (delegates.gd _anim: the first; the last is the far LOD's)
+			if ch.has_meta("anim"): ap = ch.get_meta("anim"); break
+		var sk = a.get_meta("gait_skeleton") if a.has_meta("gait_skeleton") else null
+		watch.gait_n += 1
+		watch.gait_v += v
+		if ap == null or not sk is Skeleton3D or not ap.current_animation in ["motion/walk", "motion/run"]:
+			watch.gait_other += 1
+			if watch.gait_other <= 3: print("B93_GW GAIT_OTHER ", a.name, " clip=", ap.current_animation if ap else "-", " rig=", sk is Skeleton3D, " v=", snappedf(v, .1))
+			continue
+		var gait: String = ap.current_animation.trim_prefix("motion/")
+		var plant: float = ap.speed_scale / LOCO.cadence(sk, gait, 1.0)   # m/s the stance foot travels back
+		var slide := absf(plant - v) / v
+		watch.gait_slide += slide
+		watch.gait_slid += int(slide > .35)
+		var steps: float = 2.0 * ap.speed_scale / ap.current_animation_length
+		watch.gait_steps_max = maxf(watch.gait_steps_max, steps)
+		watch.gait_steps += steps
+		if gait == "run": watch.gait_jog += 1
+
 func new_watch():
-	watch = {"phases": {}, "bad": [], "objectives": {}, "leg_key": "", "leg_obj": "", "legs": {}, "wander": 0, "line_seen": 0, "line_off": 0, "min_close": 1.0, "cards": 0, "card_was": false}
+	watch = {"phases": {}, "bad": [], "objectives": {}, "leg_key": "", "leg_obj": "", "legs": {}, "wander": 0, "line_seen": 0, "line_off": 0, "min_close": 1.0, "cards": 0, "card_was": false,
+		"gait_n": 0, "gait_v": 0.0, "gait_other": 0, "gait_slide": 0.0, "gait_slid": 0, "gait_steps": 0.0, "gait_steps_max": 0.0, "gait_jog": 0}
 
 # --- movement bots (real movement actions; tank steering like the Story rider) -------------------------
 func steer_to(target: Vector2, throttle: float) -> float:
@@ -406,6 +444,13 @@ func play(label: String, strong: bool, level: int):
 	var owned_before: int = host.save.owned.count("ebike")
 	await key(KEY_ENTER)
 	await settle_ui()
+	# ---- b95: the delegation's gait (owner: "make the delegates walk faster"): feet plant, an adult's cadence
+	var gn := maxi(int(watch.gait_n), 1)
+	print("B93_GW GAIT ", label, " samples=", watch.gait_n, " mean_v=", snappedf(watch.gait_v / gn, .01), " jog=", watch.gait_jog, " other=", watch.gait_other,
+		" mean_slide=", snappedf(watch.gait_slide / gn, .001), " slid=", watch.gait_slid, " steps_mean=", snappedf(watch.gait_steps / gn, .01), " steps_max=", snappedf(watch.gait_steps_max, .01))
+	check(watch.gait_n > 600 and watch.gait_other == 0, label + ": moving delegates step on the walk or jog gait (never the old sliding walk clip)", [watch.gait_n, watch.gait_other])
+	check(watch.gait_slide / gn < .12 and watch.gait_slid <= watch.gait_n / 20, label + ": feet plant: stride speed x playback rate matches their real speed (mean slip < 12 %, > 35 % in at most 1 frame in 20)", [snappedf(watch.gait_slide / gn, .001), watch.gait_slid])
+	check(watch.gait_steps_max <= 4.5 and watch.gait_steps / gn <= 3.8, label + ": an adult's cadence, never a frantic sprint (<= 4.5 steps/s, mean <= 3.8)", [snappedf(watch.gait_steps / gn, .01), snappedf(watch.gait_steps_max, .01)])
 	# ---- the single rule held all the way
 	check(watch.bad.is_empty(), label + ": every frame: one objective (<= 8 words, constant per leg), a line and one beacon per leg, no childish clip, no fail", watch.bad.slice(0, 6))
 	check(watch.wander == 0, label + ": nobody wanders off (every delegate within 12 m of the group on every leg)", watch.wander)
@@ -531,9 +576,18 @@ func rules():
 	var line := [Vector2.ZERO, Vector2(0, -10), Vector2(10, -10)]
 	check(is_equal_approx(RULES.length(line), 20.0) and RULES.point_at(line, 15.0).is_equal_approx(Vector2(5, -10)) and is_equal_approx(RULES.project(line, Vector2(4, -12)), 14.0), "rules: the line's length, points and projection")
 	# the group's pace
+	# b95: your own on-foot pace while together, hurrying (never past CATCH_V) once you are far ahead
+	var player_gd: Script = load("res://player/player.gd")   # loaded here, not preloaded: it needs the global classes
+	var walk_v: float = player_gd.MODES.walk.speed
+	var sprint_v: float = walk_v * float(player_gd.SPRINT)
+	check(RULES.GROUP_V >= walk_v and RULES.CATCH_V > RULES.GROUP_V and RULES.CATCH_V < sprint_v, "rules: the delegation keeps your walking pace (%.1f m/s) and hurries up to %.1f m/s, under your sprint" % [RULES.GROUP_V, RULES.CATCH_V], [walk_v, sprint_v])
 	var sg := 0.0
 	for i in 60: sg = RULES.group_step(sg, 100.0, 200.0, false, 1.0 / 60.0)
-	check(is_equal_approx(sg, RULES.GROUP_V), "rules: the delegation walks at its own pace however far ahead you are", sg)
+	check(is_equal_approx(sg, RULES.CATCH_V), "rules: far behind you, the delegation hurries at its catch-up pace", sg)
+	var near := 0.0
+	for i in 60: near = RULES.group_step(near, near + RULES.TRAIL_M + 8.0, 200.0, false, 1.0 / 60.0)
+	check(is_equal_approx(near, RULES.GROUP_V), "rules: together, the delegation walks at your on-foot pace", near)
+	check(is_equal_approx(RULES.group_pace(RULES.FAR_M), RULES.GROUP_V) and is_equal_approx(RULES.group_pace(RULES.CATCH_M), RULES.CATCH_V) and RULES.group_pace((RULES.FAR_M + RULES.CATCH_M) / 2.0) > RULES.GROUP_V, "rules: the pace ramps up once they are far behind (FAR_M to CATCH_M)")
 	check(RULES.group_step(50.0, 20.0, 200.0, false, .1) == 50.0, "rules: they never walk backwards")
 	check(RULES.group_step(10.0, 12.0, 200.0, false, 1.0) == 10.0 and RULES.group_step(10.0, 30.0, 200.0, false, 100.0) == 30.0 - RULES.TRAIL_M, "rules: they stay a few metres behind you, never past")
 	check(RULES.group_step(190.0, 200.0, 200.0, true, 100.0) == 200.0, "rules: with you at the stop they walk all the way in")

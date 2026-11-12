@@ -19,7 +19,7 @@ var gauge_value := 0.0         # swing: -1 back .. +1 forward; beat: 0 .. 1 of t
 var gauge_sweet := 0.2         # swing: share of a period that is the sweet spot
 var gauge_flash := 0.0
 var gauge_flash_color := Color.WHITE
-var crew: Control              # the convoy's friends as small portraits under the readout (gold once riding)
+var crew: Control              # the rally stops as small portraits under the readout (gold once visited)
 var crew_names: Array = []
 var crew_on: Array = []
 var gauge_label := ""          # a word over the gauge's gold zone ("SWING!", "BEAT")

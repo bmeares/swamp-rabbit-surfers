@@ -1,7 +1,7 @@
 extends RefCounted
 # Knox White's finale (b93, Bennett: "Redesign the Knox White mission too"). Every rule and tuning number of
 # q_knox_district, free of nodes and scenes, so fixtures test them directly. One quest step per act:
-#   0 convoy        Rally the crew: ride the downtown loop; each friend you pass falls in behind you
+#   0 convoy        Rally the crew: visit each friend where they stand in town, then ride back to Knox (b95)
 #   1 break_ground  wreck (swing the ball onto the kiosks and old buildings), dozer (drive the asphalt into the
 #                   trucks, low end first), dig (scoop and dump on the beat)
 #   2 raise_center  crane drops: Junior Ballroom, Grand Ballroom, Hotel Annex (and its sky bridge)
@@ -18,21 +18,16 @@ const TASKS := ["convoy", "break_ground", "raise_center", "raise_homes", "park"]
 const JOBS := {"convoy": ["convoy"], "break_ground": ["wreck", "dozer", "dig"], "raise_center": ["crane"], "raise_homes": ["crane"], "park": ["turf", "trees", "paths"]}
 const DROPS := {"raise_center": ["junior_ballroom", "grand_ballroom", "hotel_annex"], "raise_homes": ["office_2", "office_1", "multifamily"]}
 const STAGES := ["clear", "dig", "conference", "hotel", "offices", "homes", "park", "done"]
-# The crew in the order the loop meets them (Ty and Calin ride together off the trail).
-const CREW := ["ty_houck", "calin_owens", "mary_mcgowan", "steve_eager", "shannon_lavrine", "main_st_mike", "tima_belge"]
-
-# --- Act 1 · Rally the crew -------------------------------------------------------------------------------------
-const PICKUP_R := 10.0          # m: ride this close past a friend and they join (no stopping, no hold)
+# --- Act 1 · Rally the crew (b95: the pre-2.61 round-up; each friend is visited where they stand) ------------------
+const VISIT_R := 10.0           # m from a friend: inside their ring
+const VISIT_STOP_SPEED := 2.0   # m/s: slower than this counts as stopped
+const VISIT_HOLD := 1.0         # s stopped in the ring to invite them
 const ARRIVE_R := 16.0          # m from the site gate with the whole crew: the groundbreaking
-const BELL_ZONE := 32.0         # m: ring the bell this close before a pickup and they whoop
-const CATCH_R := 3.6            # m: ride through Mike's pizza box to catch it
-const PIZZA_AHEAD := 30.0       # m along the route the box lands ahead of you
-const PIZZA_HOLD := 9.0         # s it hovers before Mike calls it a gift to the street
-const GOLD_PACE := [7.5, 8.0, 8.8]      # m/s along the loop by difficulty: a decent bike ride
-const SILVER_PACE := [5.0, 5.5, 6.0]
+
+# --- Victory lap parade (followers.gd) -----------------------------------------------------------------------------
 const FOLLOW_FIRST := 7.5       # m behind the leader for the first follower (clear of the chase camera)
 const FOLLOW_GAP := 3.1         # m between followers
-const MERGE_S := 1.4            # s a friend takes to roll from the curb into the parade
+const MERGE_S := 1.4            # s a friend takes to roll from the gate into the parade
 
 # --- Act 2 · Break ground -------------------------------------------------------------------------------------
 # Wrecking ball: the ball swings on its own; steer the boom onto the target and press Use while the ball is at the
@@ -115,7 +110,7 @@ static func lv(level: int, table: Array):
 
 static func help(job: String) -> String:
 	match job:
-		"convoy": return "Ride the gold loop through downtown. Each friend waits at the curb: ride past them (no need to stop) and they hop on their ride and follow you. Ring your bell as you come up for a whoop. Mike tosses a pizza box ahead of you: ride through it to catch it. Lead the whole crew back to Knox at the district gate. The pace readout shows a gold or silver pace; nothing fails and there is no timer."
+		"convoy": return "Visit Mary at the bike valet, Steve at the TD Stage, Shannon at City Hall, Mike at Belladina's and Tina at One City Plaza, in any order. Each friend waits where they always stand: ride into their gold ring and stop for a moment to invite them. The marker shows the next friend. Then ride back to Knox at the district gate. Nothing fails and there is no timer."
 		"wreck": return "Steer (left / right, the stick or the touch stick) to swing the boom onto the target, then press Use (F, gamepad X, the touch Use button) or Jump while the ball is at the far end of its swing: the gold sweet spot is a PERFECT hit, anywhere in the forward half still lands. A miss just swings past; the sweet spot and aim widen after a couple of misses."
 		"dozer": return "Drive the bulldozer (forward / back to drive, left / right to turn) and push the asphalt slabs into your friends' dump trucks. The lit zone comes up first: the lot is torn up from its low end so rain keeps draining toward the Reedy. A slab near a truck is pulled in; a truck waits patiently and backs up closer if you need it."
 		"dig": return "Dig the garage on the beat: Use (F, gamepad X, touch Use) to scoop, then Jump (Space, gamepad A, touch Jump) to dump into the truck. Pressing with the pulse digs a full load; off the beat still digs a little. Four bays make the 1,250-space garage."
@@ -125,19 +120,6 @@ static func help(job: String) -> String:
 		"paths": return "Ride from the plaza to each gold flag: the path is laid where you ride. Green means the grade is 1:12 or gentler, so strollers and wheelchairs can use it; red means too steep: swing wider or find another line. The path to the Reedy opens the river overlook."
 		"lap": return "An optional victory lap: ride the gold ring around the finished district with the whole crew behind you."
 	return ""
-
-# Convoy pace at `seconds` over `length` meters: "gold", "silver" or "bronze" (never a fail).
-static func pace_medal(seconds: float, length: float, level := 0) -> String:
-	if seconds <= 0.0: return "gold"
-	var speed := length / seconds
-	if speed >= float(lv(level, GOLD_PACE)): return "gold"
-	if speed >= float(lv(level, SILVER_PACE)): return "silver"
-	return "bronze"
-
-# The pace readout while riding: how the clock compares with a gold rider at the same point of the loop.
-static func pace_now(seconds: float, s_done: float, level := 0) -> String:
-	if s_done < 30.0: return "gold"
-	return pace_medal(seconds, s_done, level)
 
 # --- route geometry (Vector2 polylines, node-free) ---------------------------------------------------------------
 # Corners rounded (Chaikin, twice): the loop rides like streets do, without wedging a rider on a curb.

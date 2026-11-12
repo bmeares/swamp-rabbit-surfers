@@ -22,7 +22,10 @@ float nw_hash(vec3 p) {
 // Warm interior colour * brightness of one window cell, 0 when unlit or not yet switched on. cell = floor(grid),
 // seed = per building (any value, wrapped here), share = fraction of windows lit by full night.
 vec3 nw_cell(vec2 cell, float seed, float share) {
-	float h = nw_hash(vec3(mod(cell, 512.0), fract(seed) * 211.0));
+	// b95: the seed is snapped to one of 4096 steps and the cell to whole numbers, so a caller's float noise (an
+	// interpolated per-building value differs by an ulp between neighbouring pixels) cannot change the hash.
+	float s = (floor(fract(seed) * 4096.0) + 0.5) / 4096.0;
+	float h = nw_hash(vec3(mod(floor(cell + 0.5), 512.0), s * 211.0));
 	if (h >= share) {
 		return vec3(0.0);
 	}

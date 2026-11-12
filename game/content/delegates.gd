@@ -15,6 +15,13 @@ const SHOW_M := 260.0
 const WALK_V := 1.5          # m/s idle drift into a slot
 const CATCH_V := 5.5         # m/s at most while catching up with the rider
 const SNAP_M := 45.0         # farther than this behind the rider: they reappear just behind (out of a long sprint)
+# b95 (owner: "make the delegates walk faster"): while the tour directs them they move on the rider's own procedural
+# gaits (player/locomotion.gd, baked on their rig), stepped at the cadence their speed needs, so feet plant instead of
+# sliding: the long-stride walk while settling into place, an easy upright jog at the tour's pace (4.8-5.8 m/s is
+# the rider's own on-foot cruise; no walking stride plants at that speed).
+const LOCO = preload("res://player/locomotion.gd")
+const JOG_FROM_V := 2.2      # m/s: the jog above this, the walk below (with a little hysteresis)
+const GAIT_SCALE := Vector2(0.55, 1.6)   # cadence limits (x the clip's own): never a slow-motion jog or a frantic one
 const ROWS := [
 	{"sex": "female", "age_band": "adult", "body_type": "slim", "outfit_colour": "#2F3B52", "hair": "bob"},
 	{"sex": "male", "age_band": "adult", "body_type": "average", "outfit_colour": "#3A3D42"},
@@ -200,7 +207,7 @@ func _settle(p: Node3D, dt: float):
 		a.set_meta("gesture", g)
 		_clip(a, "talk" if g < 0.0 and i % 2 == 0 else "idle")
 
-func _step(a: Node3D, d: Vector2, v: float, dt: float, p: Node3D):
+func _step(a: Node3D, d: Vector2, v: float, dt: float, p: Node3D, gait := false):
 	if v < 0.05 or d.length() < 0.05:
 		_clip(a, "idle")
 		return
@@ -212,6 +219,7 @@ func _step(a: Node3D, d: Vector2, v: float, dt: float, p: Node3D):
 		return
 	a.global_position = footing
 	a.rotation.y = atan2(-mv.x, -mv.y)
+	if gait and _gait(a, mv.length() / maxf(dt, .001), dt): return
 	_clip(a, "walk")
 	var ap: AnimationPlayer = _anim(a)
 	if ap: ap.speed_scale = clampf(v / 1.4, 0.8, 2.2)
@@ -226,6 +234,36 @@ func _clip(a: Node3D, c: String):
 	if ap and ap.has_animation(c) and ap.current_animation != c:
 		ap.play(c, 0.3)
 		if c != "walk": ap.speed_scale = 1.0
+
+# b95: the directed delegation's gait at `v` m/s (smoothed, so a slot correction never flickers the clip): the
+# rider's walk or jog, at the cadence that plants their feet (locomotion.cadence on this body's rig). False when
+# this body has no baked gaits (the Codex fallback bodies): the caller plays its plain walk.
+func _gait(a: Node3D, v: float, dt: float) -> bool:
+	var ap := _anim(a)
+	var sk = a.get_meta("gait_skeleton") if a.has_meta("gait_skeleton") else null
+	if ap == null or not sk is Skeleton3D or not ap.has_animation("motion/run"): return false
+	var sv: float = lerpf(float(a.get_meta("gait_v", v)), v, 1.0 - exp(-8.0 * dt))
+	a.set_meta("gait_v", sv)
+	var jog: bool = sv > (JOG_FROM_V - .3 if ap.current_animation == "motion/run" else JOG_FROM_V)
+	var clip := "motion/run" if jog else "motion/walk"
+	if ap.current_animation != clip: ap.play(clip, 0.25)
+	ap.speed_scale = clampf(LOCO.cadence(sk, clip.trim_prefix("motion/"), sv), GAIT_SCALE.x, GAIT_SCALE.y)
+	return true
+
+# b95: bake the rider's gaits onto a delegate's rig once (locomotion.install caches the library per rig).
+func _install_gait(a: Node3D):
+	var ap := _anim(a)
+	if ap == null: return
+	var holder: Node = null
+	for ch in a.get_children():
+		if ch.has_meta("anim") and ch.get_meta("anim") == ap: holder = ch
+	var found: Array = holder.find_children("*", "Skeleton3D", true, false) if holder else []
+	if found.is_empty(): return
+	var sk: Skeleton3D = found[0]
+	for bone in ["hips", "spine", "neck", "head", "thigh.L", "shin.L", "foot.L", "toe.L", "upper_arm.L", "forearm.L", "hand.L"]:
+		if sk.find_bone(bone) < 0: return   # not the shared rig: keep the body's own walk
+	LOCO.install(ap, sk)
+	a.set_meta("gait_skeleton", sk)
 
 # --- A Greenville Welcome: the tour directs the group ------------------------------------------
 # The tour `by` takes the group: built here if needed (at most MAX_PEOPLE), standing round `at` facing `face`.
@@ -253,6 +291,7 @@ func direct(by: Object, at: Vector3, face: Vector3) -> Array:
 			var g := _ground(spot, at.y)
 			a.global_position = g if g.is_finite() else at
 			a.rotation.y = atan2(-_face.x, -_face.z)
+			_install_gait(a)
 			_clip(a, "idle")
 	mode = "directed"
 	return people
@@ -272,7 +311,7 @@ func walk_toward(a: Node3D, goal: Vector3, v: float, dt: float) -> bool:
 		var landing := _ground(goal, goal.y)
 		if landing.is_finite(): a.global_position = landing
 		return true
-	_step(a, d, minf(v, d.length() / maxf(dt, .001)), dt, content.main.me())
+	_step(a, d, minf(v, d.length() / maxf(dt, .001)), dt, content.main.me(), true)
 	return false
 
 func face_toward(a: Node3D, at: Vector3, dt: float):

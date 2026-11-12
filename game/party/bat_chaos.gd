@@ -552,6 +552,7 @@ func _fort_tick(elapsed: float):
 func tick(dt: float,riders: Dictionary):
  _ensure();sync_visuals()
  var playing: bool=party.state.get("phase","")=="playing" and not party.state.get("circuit_paused",false) and not party.get_tree().paused
+ if playing:turret.steer_local(dt) # W/A/S/D aim for a mounted local seat (host and guest owners alike)
  if not party._authority():
   _send_owned_shaft()
   if playing:turret.poll_local(visual_time());turret.cosmetic_tick(dt,visual_time())
@@ -623,7 +624,7 @@ func status(id: String) -> String:
  var info:=phase_info(id);var target:=_team_row(team_of(id))
  if visual_time()-float(target.get("last_hit_at",-99))<1.0:return str(info.feedback)
  if info.rebuilding:return "FORT DOWN · Rebuilding · Hold them off!"
- if info.mounted:return "OVERHEATED · Cooling…" if info.overheated else "Hold Swing to fire · Use to hop off"
+ if info.mounted:return "OVERHEATED · Cooling…" if info.overheated else "%s aim · Hold Swing to fire · Use to hop off"%load("res://ui/input_prompts.gd").key("turret_aim") # load, not preload: input_prompts -> menus needs the ControllerUI autoload (b89 diagnostic preloads this file)
  if info.near_turret:return "Use: man the turret"
  match str(info.role):
   "slugger":
@@ -631,5 +632,10 @@ func status(id: String) -> String:
    if info.ball_phase=="return":return "Ball returns in %.1fs"%info.seconds
    return "%s %d° · Swing the tee ball · Loft to bomb"%[info.launch_style,roundi(info.angle)]
  return "Charge! Swing to BONK riders, smash blocks · Dodge to roll"
+## Control hints: a mounted gunner sees its aim keys (W A S D on keyboard), Fire and Hop off.
+func hud_entries(own: Node) -> Array:
+ if is_instance_valid(own) and turret.gunner_team(party._id(own))>=0:
+  return ([] if load("res://ui/input_prompts.gd").device()=="touch" else [["turret_aim","Aim"]])+[["party_fire","Fire"],["use","Hop off"]]
+ return preload("res://party/game_kinds.gd").of("baseball").hud.duplicate()
 func camera_target(id: String) -> Vector3:return anchor(team_of(id))
 func camera_points() -> Array:return [anchor(0),anchor(1),turret.pivot(0),turret.pivot(1)]

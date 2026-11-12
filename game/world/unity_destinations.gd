@@ -270,19 +270,29 @@ func _network(site: Node3D):
    stop.position=Vector3(-1.32+i*.1+k*.68,y,.12);stop.material_override=StandardMaterial3D.new();site.add_child(stop);stops.append(stop)
   var name_label:=label(site,line.to_upper()+" LINE",Vector3(.95,y,.11),.0038,34,NETWORK_COLORS[line])
   network[line]={"bar":bar,"stops":stops,"label":name_label,"lit":false}
+  # 2.63: the Orange row starts as the neighbors' wishes, one dash each (dotted missing links), solid once lit.
+  if line=="orange":
+   var dashes: Array[MeshInstance3D]=[]
+   var span: float=bar.mesh.size.x/WISH_DASHES
+   for k in WISH_DASHES:
+    var dash:=MeshInstance3D.new();dash.mesh=BoxMesh.new();dash.mesh.size=Vector3(span*.62,.07,.03)
+    dash.position=bar.position+Vector3(-bar.mesh.size.x*.5+span*(k+.5),0,0);dash.material_override=StandardMaterial3D.new();site.add_child(dash);dashes.append(dash)
+   network[line].dashes=dashes
  network_status=label(site,"",Vector3(0,.65,.11),.0028,30)
  set_lines({})
 
 const NETWORK_LINES: Array[String]=["green","blue","orange","gold"]
 const NETWORK_COLORS:={"green":"66b76b","blue":"62a9de","orange":"e99a49","gold":"e6c65e"}
 const NETWORK_DARK:="34403d"
+const WISH_DASHES:=5
 var network:={}
 var network_status: Label3D
 var _next_line:=""
 var _celebrate_t:=0.0
 
-# lit: {line: bool}; next: the line whose task is under way (it pulses).
-func set_lines(lit: Dictionary, next:=""):
+# lit: {line: bool}; next: the line whose task is under way (it pulses); wishes: the neighbors heard so far, shown as
+# dashes on the Orange row until that line is lit.
+func set_lines(lit: Dictionary, next:="", wishes:=0):
  _next_line=next
  var count:=0
  for line in network:
@@ -290,9 +300,19 @@ func set_lines(lit: Dictionary, next:=""):
   var entry: Dictionary=network[line];entry.lit=on
   _paint(entry,Color(NETWORK_COLORS[line]) if on else Color(NETWORK_DARK),1.3 if on else 0.0)
   entry.label.modulate=Color(NETWORK_COLORS[line]) if on else Color("8a948f")
- # 2.61.x: the county's lines (Green, Orange) and the city's (Blue, Gold) meet on one board.
- var county:=int(bool(lit.get("green",false)))+int(bool(lit.get("orange",false)))
- if network_status:network_status.text="NETWORK OPEN · COUNTY + CITY, ONE TRAIL" if count==4 else "COUNTY %d / 2  ·  CITY %d / 2" % [county,count-county]
+  if entry.has("dashes"):
+   entry.bar.visible=on
+   for stop in entry.stops:stop.visible=on
+   for k in entry.dashes.size():
+    var heard: bool=k<wishes
+    var dash: MeshInstance3D=entry.dashes[k];dash.visible=not on
+    var finish: StandardMaterial3D=dash.material_override;var color:=Color(NETWORK_COLORS[line]) if heard else Color(NETWORK_DARK)
+    finish.albedo_color=color;finish.emission_enabled=heard;finish.emission=color;finish.emission_energy_multiplier=1.1
+   entry.label.text="ORANGE LINE" if on else "WISHES"
+   if wishes>0 and not on:entry.label.modulate=Color(NETWORK_COLORS[line])
+ # The county's trail (Green), the city's links (Blue, Gold) and the neighbors' wished-for links (Orange) on one board.
+ var city:=int(bool(lit.get("blue",false)))+int(bool(lit.get("gold",false)))
+ if network_status:network_status.text="NETWORK OPEN · COUNTY + CITY, ONE TRAIL" if count==4 else "COUNTY %d / 1  ·  CITY %d / 2  ·  WISHES %d / %d" % [int(bool(lit.get("green",false))),city,mini(wishes,WISH_DASHES),WISH_DASHES]
 
 func _paint(entry: Dictionary,color: Color,glow: float):
  for mesh: MeshInstance3D in [entry.bar]+entry.stops:

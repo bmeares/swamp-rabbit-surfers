@@ -1,6 +1,6 @@
 extends RefCounted
 # Runtime props for Knox's finale (b93): vertex-colored primitives cached per kind (like content/ride_props.gd),
-# friends on their rides, ground lines, slabs, flags, turf. Nothing here has collision or touches the cached city;
+# friends on their rides (the victory lap), ground lines, slabs, flags, the turf roller. Nothing here has collision or touches the cached city;
 # the district's own machines and buildings come from district_kit.gd.
 const RP = preload("res://content/ride_props.gd")
 const KIT = preload("res://district/district_kit.gd")
@@ -82,11 +82,6 @@ static func beacon(color := GOLD) -> Node3D:
 	node.material_override = unshaded(Color.WHITE)
 	node.material_override.vertex_color_use_as_albedo = true
 	return node
-
-static func pizza_box() -> Node3D:
-	return _instance("pizza", func(st: SurfaceTool):
-		RP._box(st, Vector3(.62, .1, .62), Vector3.ZERO, Color("f2ead7"))
-		RP._box(st, Vector3(.46, .02, .46), Vector3(0, .06, 0), Color("c4382b")))
 
 # A pile of torn-up asphalt (the dozer shoves it into a truck): chunky broken slabs, light-edged so they read on dark
 # asphalt, with fragments of the old yellow and white stall lines on top.
@@ -199,16 +194,6 @@ static func confetti(parent: Node, at: Vector3, amount := 70, spread := 55.0) ->
 	return burst
 
 # Turf cells as one MultiMesh of flat quads (one instance per unrolled cell, shown as they unroll).
-static func turf(count: int) -> MultiMeshInstance3D:
-	var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D
-	var quad := PlaneMesh.new(); quad.size = Vector2(RULES.CELL + .3, RULES.CELL + .3)
-	var grass := StandardMaterial3D.new(); grass.albedo_color = Color("5f9a40"); grass.roughness = .95
-	quad.material = grass
-	mm.mesh = quad; mm.instance_count = count; mm.visible_instance_count = 0
-	var node := MultiMeshInstance3D.new(); node.multimesh = mm; node.name = "turf"
-	node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; node.visibility_range_end = 600.0
-	return node
-
 # The turf roll behind a rider: a green cylinder on a short frame.
 static func roller() -> Node3D:
 	return _instance("roller", func(st: SurfaceTool):

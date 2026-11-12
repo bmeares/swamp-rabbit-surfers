@@ -3290,7 +3290,7 @@
         ]
       },
       "bold": {
-        "text": "Then this chapter is for you: a parade of everyone you've helped, a wrecking ball, a bulldozer and a tower crane, and a park you plant by hand. Every skill you've learned, all at once.",
+        "text": "Then this chapter is for you: a ride to invite everyone you've helped, a wrecking ball, a bulldozer and a tower crane, and a park you plant by hand. Every skill you've learned, all at once.",
         "choices": [
           {
             "text": "I'll try putting my own spin on it.",
@@ -3564,7 +3564,7 @@
         "text_if": [
           {
             "condition": "completed:q_ty_trail_connections",
-            "text": "All four lines are lit now: the county's Green and Orange, the city's Blue and Gold. Thanks for helping us join them."
+            "text": "The whole board is lit now, the county's trail and the city's links together. Thanks for helping us join them."
           }
         ],
         "choices": [
@@ -3605,7 +3605,7 @@
         "effects": []
       },
       "quiet": {
-        "text": "Then you'll like the count. Ride easy, leave room, and the trail shows you who it's for.",
+        "text": "Then you'll like the first ride. Take it easy and stop by each neighbor along the trail.",
         "choices": [
           {
             "text": "That sounds like my kind of afternoon.",
@@ -3651,7 +3651,7 @@
         "effects": []
       },
       "brief": {
-        "text": "Two halves. The county's is mine: count trail users on the Green Line, then blaze an Orange Line link. The city's is Calin's: a gentle trishaw ride and a race back here. Then we light the whole board.",
+        "text": "Two halves. The county's is mine: ride the trail and hear where the neighbors wish it reached. The city's is Calin's: a trishaw ride, then a ride on the city's link. Then we light the whole board.",
         "choices": [
           {
             "text": "Let's do it.",
@@ -3802,7 +3802,7 @@
         ]
       },
       "bold": {
-        "text": "Then you'll enjoy the race. I take the streets, you take the trail, and we'll see which is quicker.",
+        "text": "Then ride the city's link at your own pace and watch the lamps come on as you pass.",
         "choices": [
           {
             "text": "I'll try putting my own spin on it.",
@@ -3832,7 +3832,7 @@
         "effects": []
       },
       "brief": {
-        "text": "Ty starts you on the county's half: a trail count and three blazes. The city's half is mine: a gentle trishaw ride, then a race back here. Then we light the whole board together.",
+        "text": "Ty starts you on the county's half: ride the trail and listen to the neighbors. The city's half is mine: a gentle trishaw ride, then a ride on our link back here. Then we light the whole board together.",
         "choices": [
           {
             "text": "Let's do it.",

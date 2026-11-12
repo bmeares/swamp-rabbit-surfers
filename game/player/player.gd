@@ -1499,7 +1499,7 @@ func _drive(dt):
 		throttle = axes.length()
 		steer = 0.0
 	var arena_walk := false
-	if not fps_walk and mode == "walk" and not party_stats.is_empty() and party and is_instance_valid(party.get("_arena_camera")):
+	if not fps_walk and mode == "walk" and not party_stats.is_empty() and not party_stats.get("stationary", false) and party and is_instance_valid(party.get("_arena_camera")):  # b95: a seated turret gunner's W/A/S/D aim (party/fort_turret.gd steer_local), never a facing snap
 		var overview: bool = party._arena_camera.enabled()
 		# Bot steering already resolves the active view afresh at each AI tick.
 		arena_walk = overview if get_meta("party_bot", false) else _arena_walk_controls(overview, Vector2(steer, -throttle))
@@ -2026,7 +2026,6 @@ func _follow_cam(dt: float, off := Vector3.ZERO):
 	if visual: visual.visible = get_node_or_null("PartyBonkPose") == null and not visual.has_meta("party_pose_hidden")
 	preload("res://player/first_person_visual.gd").apply(self,first_person)
 	var dist: float = CAM_DIST.get(mode, 4.5) if off == Vector3.ZERO else clampf(off.length() * 0.75, 3.5, 12.0)
-	dist *= float(get_meta("cam_dist_mult", 1.0))  # b93: a story beat may pull the follow camera back (district/jobs/convoy_job.gd)
 	if _passive and _passive.handoff:  # b36: a passive state just ended (off the bus, up from the bench): go on from its view
 		var from: Transform3D = _passive.release()
 		if first_person:

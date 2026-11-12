@@ -22,7 +22,7 @@ func run():
 	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path("res://../build/b93/duck-derby"))
 	FileAccess.open("res://../build/b93/duck-derby/cpu-races.json",FileAccess.WRITE).store_string(JSON.stringify(rows,"  "))
 	var lengths: Array=rows.map(func(r):return r.winner_time)
-	check(rows.all(func(r):return r.winner_time>=60 and r.last_time<=115),"race length after the toss sits in the ~70-100 s window (winner >= 60 s, everyone home < 115 s)",lengths)
+	check(rows.all(func(r):return r.winner_time>=40 and r.winner_time<=66 and r.last_time<=80),"b95 livelier river: race length after the toss sits in the ~45-60 s window (winner 40-66 s, everyone home < 80 s; was 70-100 s)",lengths)
 	await clear();print("DUCK93_CPU_RESULT ",checks," checks ",failures," failures");quit(1 if failures else 0)
 
 func race(size: int,level: String):

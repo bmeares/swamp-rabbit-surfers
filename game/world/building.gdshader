@@ -30,9 +30,15 @@ varying vec4 wall;   // seed, along, wall length, 0
 varying vec2 span;   // base y, top y
 
 varying flat vec3 face_normal;
+// b95: the per-wall constants (building seed, wall length) go to the fragment stage uninterpolated. As smooth
+// varyings they came back a float ulp off from pixel to pixel (perspective interpolation of equal values is not
+// exact), and the night-window hash turns one ulp into a different lit state / tone: salt-and-pepper panes and
+// panes split along the wall's triangle edge (RTX 5060, build/b95/render/gpu/b3-fwd-win-before).
+varying flat vec2 wall_id;   // seed, wall length
 
 void vertex() {
 	face_normal = NORMAL;
+	wall_id = vec2(fract(UV.x), floor(UV.x));
 	wpos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	wall = vec4(fract(UV.x), UV.y, floor(UV.x), 0.0);
 	span = UV2;
@@ -59,7 +65,7 @@ void fragment() {
 	// limestone reading, but stop those walls from becoming blank white slabs.
 	float chalk = smoothstep(0.78, 0.96, min(base.r, min(base.g, base.b)));
 	base = mix(base, vec3(0.72, 0.66, 0.58), chalk * 0.48);
-	float seed = wall.x;
+	float seed = wall_id.x;
 	if (abs(fn.y) > 0.5) {  // roof: tar grey with a faint per-building shift and a lighter parapet line
 		bool low = span.y - span.x < 8.0;
 		float rg = clamp(atlas_detail(low ? 11 : 13, (wpos.xz + vec2(seed * 40.0, seed * 17.0)) / 3.0, grx / 3.0, gry / 3.0), 0.55, 1.5);
@@ -68,7 +74,7 @@ void fragment() {
 	} else {
 		float h = wpos.y - span.x;
 		float H = span.y - span.x;
-		float L = max(wall.z, 1.0);
+		float L = max(wall_id.y, 1.0);
 		float n = max(floor((L - 0.8) / 3.0), 0.0);          // window columns, centred on the wall
 		float u = (wall.y - (L - n * 3.0) * 0.5) / 3.0;
 		float inside = step(0.0, u) * step(u, n);
@@ -88,7 +94,11 @@ void fragment() {
 		vec3 lights = vec3(0.0);
 		if (night > 0.0) {
 			// per window cell (column, storey, wall length, building seed): one calm state; the shop band per building
-			vec3 cellc = nw_pixel(g, w, vec2(0.2, 0.25), vec2(0.8, 0.8), vec2(L * 3.7, 0.0), seed, lit_share) * nw_interior(fract(g), far);
+			// b95: the lit pattern is offset per wall PLANE (its facing), not per facet length. The City massings draw one
+			// wall as several coplanar facets of different lengths (stepped tiers); with the length in the hash, two facets
+			// whose window grids coincide disagreed about the same window, and it showed half lit along the facet edge.
+			vec2 plane_cell = vec2(floor(fn.x * 16.0 + 0.5) * 29.0 + floor(fn.z * 16.0 + 0.5) * 5.0, 0.0);
+			vec3 cellc = nw_pixel(g, w, vec2(0.2, 0.25), vec2(0.8, 0.8), plane_cell, seed, lit_share) * nw_interior(fract(g), far);
 			vec2 pf = (fract(g) - vec2(0.2, 0.25)) / vec2(0.6, 0.55);  // pane-local 0..1
 			vec3 near_l = cellc * inside * rows * nw_bars(pf, w / vec2(0.6, 0.55));
 			vec3 far_l = nw_avg(lit_share) * 0.33 * inside * rows;  // 0.33: pane share of a cell

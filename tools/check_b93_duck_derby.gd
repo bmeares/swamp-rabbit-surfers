@@ -85,7 +85,8 @@ func pure_motion():
 	check(results.all(func(r):return r.inside and r.above),"no duck leaves the corridor or sinks below the water surface")
 	check(results.all(func(r):return r.stall<2.0),"no stall longer than 2 s (the river nudges ducks back)",results.map(func(r):return r.stall))
 	check(results.all(func(r):return r.air>.4 and r.bounces>=1),"ducks go airborne and bounce down the cascade",results.map(func(r):return [r.air,r.bounces]))
-	check(results.all(func(r):return r.time>55 and r.time<120),"drift-only race time is in a sane window",results.map(func(r):return r.time))
+	check(results.all(func(r):return r.time>45 and r.time<90),"drift-only race time is in a sane window (b95 livelier river: 45-90 s, was 55-120 s)",results.map(func(r):return r.time))
+	check(c.current(c.start_s+30,c.thread(c.start_s+30)).x>=4.0,"b95: the ordinary reach's fast thread runs at >= 4 m/s (was 3.0)",c.current(c.start_s+30,c.thread(c.start_s+30)).x)
 	# Paddling + bursts are faster than drifting.
 	var drift:=float(results[1].time)
 	var b:=MOTION.Body.new();b.place(c,c.start_s,0.0);var t:=0.0
@@ -93,6 +94,8 @@ func pure_motion():
 		MOTION.step(b,{"steer":clampf((c.thread(b.s+4)-b.lat)*.8,-1,1),"paddle":1.0,"burst":fmod(t,1.1)<1.0/60},1.0/60,c,{"clock":t,"others":[]})
 		t+=1.0/60
 	check(t<drift-6.0,"active paddling beats a passive drift by several seconds",[t,drift])
+	print("DUCK93_PACE paddled=",snappedf(t,.01)," drift=",snappedf(drift,.01))
+	check(t<60.0,"b95: a paddling duck finishes in under a minute (was ~65 s)",t)
 	# Hop clears a rock; a rock hit spins.
 	var rock: Dictionary=c.rocks.filter(func(r):return r.chute=="")[0]
 	var h:=MOTION.Body.new();h.place(c,float(rock.s)-3.0,float(rock.lat))
@@ -232,9 +235,17 @@ func toss_and_race(view: String):
 	check(is_instance_valid(victory) and victory.find_children("*","SubViewport",true,false).size()==2,"the diagonal victory composites two SubViewports ("+view+")")
 	if is_instance_valid(victory):
 		victory._time=1.0;victory._process(1.0/60)
-		check(root.disable_3d and not victory._rider_port.disable_3d and not victory._duck_port.disable_3d,"once revealed, only the two victory views render 3D ("+view+")")
+		check(root.disable_3d and not victory._hero_port.disable_3d and not victory._duck_port.disable_3d,"once revealed, only the two victory views render 3D ("+view+")")
+		# b95: both halves show the winner's duck (never the rider), each at the window's real pixel size.
+		var head: Vector3=visuals.duck_node("1").global_position+Vector3.UP*.8;var rider_at: Vector3=party._riders()["1"].global_position+Vector3.UP
+		var framed:=func(cam: Camera3D,port: SubViewport,at: Vector3) -> bool:return not cam.is_position_behind(at) and cam.global_position.distance_to(at)<6.0 and (cam.unproject_position(at)/Vector2(port.size)-(victory.HERO_ANCHOR if cam==victory._hero_cam else victory.DUCK_ANCHOR)).length()<.15 # its triangle's centroid
+		check(framed.call(victory._hero_cam,victory._hero_port,head) and framed.call(victory._duck_cam,victory._duck_port,head),"both victory views frame the winner's duck ("+view+")")
+		check(not framed.call(victory._hero_cam,victory._hero_port,rider_at) and not framed.call(victory._duck_cam,victory._duck_port,rider_at),"neither view features the winner's rider on the bank ("+view+")")
+		check(visuals.find_children("*","",true,false).all(func(n):return n.get_script()==null or not str(n.get_script().resource_path).ends_with("victory_pose.gd")),"no rider victory pose is staged for the Derby ("+view+")")
+		var px:=Vector2i(root.get_window().size)
+		check(victory._hero_port.size==px and victory._duck_port.size==px,"each victory view renders at the window's pixel size %s (was .55 of the canvas rect)"%str(px),[victory._hero_port.size,victory._duck_port.size])
 	var shader: Shader=victory._screen.material.shader if is_instance_valid(victory) else null
-	check(shader!=null and "duck_view" in shader.code and "rider_view" in shader.code,"one canvas shader masks the diagonal")
+	check(shader!=null and "duck_view" in shader.code and "hero_view" in shader.code,"one canvas shader masks the diagonal")
 	_step(roundi(DERBY.VICTORY_SECONDS*60)+10)
 	await frames(2)
 	visuals._process(1.0/60)

@@ -1,7 +1,7 @@
 extends RefCounted
 # A parade behind the rider (b93): the leader's breadcrumb trail, and each friend riding a fixed distance back
 # along it, ground-following and facing the way the trail goes. Kinematic and cheap: no physics bodies, no
-# pathfinding, so a dozen friends cost a few transforms a frame. Used by the convoy and the victory lap.
+# pathfinding, so a dozen friends cost a few transforms a frame. Used by the victory lap (the rally has no followers).
 const RULES = preload("res://district/jobs/rules.gd")
 const PROPS = preload("res://district/jobs/props.gd")
 const SPACING := 0.6           # m between breadcrumbs

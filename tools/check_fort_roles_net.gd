@@ -115,6 +115,16 @@ func _gun(game: RefCounted):
   check(cosmetic>0,"guest draws the turret stream locally from the replicated fire window")
   check(int(party.state.roster[guest_id].get("swing_seq",0))==swings_before and actor.get_node("PartyBatSwing")._prediction.is_empty(),"mounted fire never starts a predicted bat swing")
   mark("gun_done");await barrier("gun_seen")
+  # b95: W/A/S/D steer the guest's own turret; the aim reaches the host only through batting_swing_up.
+  Input.action_press("move_left");await create_timer(.5).timeout;Input.action_release("move_left")
+  await create_timer(.4).timeout
+  var steered: float=game.turret.solve(team_g,game.local_aim(actor))[0]
+  check(steered>.4,"guest's A key swings its own turret aim left (yaw %.2f)"%steered)
+  end=Time.get_ticks_msec()+1200
+  while Time.get_ticks_msec()<end:
+   party.rider_action(actor,"use");await create_timer(.1).timeout
+  print("FORT_NET93_WASD guest yaw=",steered)
+  mark("wasd_done");await barrier("wasd_seen")
  else:
   await barrier("guest_mounted")
   check(str(game.turret.row(team_g).gunner)==guest_id,"host records the guest as the only gunner")
@@ -128,6 +138,10 @@ func _gun(game: RefCounted):
   check(int(game.turret.row(team_g).shot_seq)>=10 and int(party.state.roster[guest_id].swing_seq)==swings,"guest fire requests drive the turret, never a swing")
   check(int(party.state.longball.by_source.turret[team_g])>score_before,"the guest's barrage knocks the host rider down for points")
   party._publish();mark("gun_seen")
+  await barrier("wasd_done")
+  print("FORT_NET93_WASD host row yaw=",game.turret.row(team_g).yaw)
+  check(float(game.turret.row(team_g).yaw)>.4,"host turret follows the guest's W/A/S/D aim through the validated fire RPC (yaw %.2f)"%float(game.turret.row(team_g).yaw))
+  mark("wasd_seen")
 
 ## Spoofed / malformed turret traffic is rejected by the host.
 func _spoof(game: RefCounted):

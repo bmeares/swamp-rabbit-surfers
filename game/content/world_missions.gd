@@ -162,7 +162,7 @@ func guidance_progress() -> Dictionary:
 	var tracked := tracked_id()
 	var chapter: bool = main.content != null and (tracked.is_empty() or main.content.is_chapter(tracked))  # b93: a tracked World Mission keeps its own readout
 	var trail: Node = main.content.get("trail_network") if chapter else null
-	if trail and trail.active(): return trail.guidance_progress()  # b93: count, blazes, comfort, race
+	if trail and trail.active(): return trail.guidance_progress()  # b93: wishes heard, comfort, lamps
 	var yard: Node = main.content.get("room_to_grow") if chapter else null
 	if yard and yard.active(): return yard.guidance_progress()  # b93: Tina's yard signals, kit stack, opening day
 	var welcome: Node = main.content.get("greenville_welcome") if chapter else null

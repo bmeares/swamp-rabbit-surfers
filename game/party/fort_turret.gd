@@ -31,6 +31,8 @@ const BLOCK_IMPULSE:=.7        # a sustained burst can wobble a block, slowly
 const POOL:=28
 const MOUNT_GRACE:=.8           # host keeps a fresh mount while the guest's pin catches up
 const LEAVE_SLACK:=.8           # beyond the prompt ring by this much = left the turret
+const STEER_YAW_RATE:=1.6       # rad/s at full W/A/S/D (or that seat's left stick) while mounted
+const STEER_PITCH_RATE:=.7      # rad/s; the whole pitch arc takes ~0.75 s
 
 var game: RefCounted
 var balls: Array=[]             # fixed pool of Dictionaries
@@ -312,6 +314,42 @@ func poll_local(now: float):
 			_last_sent=now
 			party.batting_swing_up.rpc_id(1,int(party.state.round),now,aim.normalized())
 
+## Owner-side, every tick: W/A/S/D (a couch seat: its own prefixed move actions, i.e. its left stick) steer a
+## mounted seat's own look, which is its aim. The mouse / right stick / touch look keep working through the
+## same look, and guests still send that aim only through batting_swing_up. Bots aim with bot_aim instead.
+func steer_local(dt: float):
+	var party: Node=game.party
+	if not party.main or not party.main.has_method("local_riders"):return
+	for rider in party.main.local_riders():
+		if not is_instance_valid(rider) or rider.get_meta("party_bot",false) or rider.has_meta("bot_aim") or not rider.has_method("_iax"):continue
+		if not rider.is_multiplayer_authority() or float(rider.get("knock_t"))>0 or rider.get("cam_yaw")==null:continue
+		var team:=gunner_team(party._id(rider))
+		if team<0:continue
+		var stick:=Vector2(rider._iax("move_right","move_left"),rider._iax("move_back","move_forward")) # +x = left (yaw+), +y = up
+		if stick.x!=0.0:
+			var home:=_home(team)
+			var yaw:=clampf(wrapf(float(rider.rotation.y)+float(rider.cam_yaw)-home,-PI,PI),-YAW_LIMIT,YAW_LIMIT)
+			yaw=clampf(yaw+stick.x*STEER_YAW_RATE*dt,-YAW_LIMIT,YAW_LIMIT)
+			rider.rotation.y=wrapf(home+yaw,-PI,PI);rider.cam_yaw=0.0
+		if stick.y!=0.0:
+			# The look's pitch is -cam_pitch (follow and first-person views alike): clamp it to the barrel's arc.
+			rider.cam_pitch=clampf(float(rider.cam_pitch)-stick.y*STEER_PITCH_RATE*dt,-PITCH_MAX,-PITCH_MIN)
+
+## rotation.y that faces the team's forward (the turret's yaw 0).
+func _home(team: int) -> float:
+	var f: Vector3=game.forward(team)
+	return atan2(-f.x,-f.z)
+
+## A human seat's turret yaw from its look heading (rider facing + camera offset), clamped to the arc. The rider
+## turns to the clamped heading and the camera keeps the remainder, so the heading never feeds back into itself
+## (b95: before, any look offset in the follow view slewed the gun on to its stop).
+func _seat_yaw(rider: Node3D,team: int) -> float:
+	if rider.get("cam_yaw")==null:return solve(team,game.local_aim(rider))[0]
+	var heading:=float(rider.rotation.y)+float(rider.cam_yaw);var home:=_home(team)
+	var yaw:=clampf(wrapf(heading-home,-PI,PI),-YAW_LIMIT,YAW_LIMIT)
+	rider.cam_yaw=wrapf(heading-home-yaw,-PI,PI)
+	return yaw
+
 static func _held(rider: Node) -> bool:
 	if rider.has_method("_ip") and rider._ip("gear"):return true
 	return int(rider.get("coop_index"))==0 and Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT) and not rider.get_tree().paused
@@ -321,7 +359,7 @@ func pin(rider: Node3D,id: String):
 	var team:=gunner_team(id)
 	if team<0 or not rider.is_multiplayer_authority() or float(rider.get("knock_t"))>0:return
 	var yaw:=float(row(team).yaw)
-	if not rider.get_meta("party_bot",false) and not rider.has_meta("bot_aim"):yaw=solve(team,game.local_aim(rider))[0]
+	if not rider.get_meta("party_bot",false) and not rider.has_meta("bot_aim"):yaw=_seat_yaw(rider,team)
 	var at:=seat(team,yaw)
 	rider.global_position=at;rider.velocity=Vector3.ZERO
 	var facing: Vector3=game.forward(team).rotated(Vector3.UP,yaw)

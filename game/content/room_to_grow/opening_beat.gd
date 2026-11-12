@@ -325,7 +325,7 @@ func _celebrate():
 	_celebrate_t = CELEBRATE_S
 	mission.hud.show_chooser(false)
 	mission.hud.popup("Opening day!")
-	mission.sound("fireworks_burst", null, -4.0); mission.sound("party_cup")
+	mission.sound("victory_chime")   # b95: one happy chime (was a fireworks bang under the Party cup sting)
 	PROPS.confetti(root, ground(site + play_dir * 5.0) + Vector3.UP * 2.5, 90)
 	for kid in kids:
 		if is_instance_valid(kid.node): PROPS.hop(kid.node, true)

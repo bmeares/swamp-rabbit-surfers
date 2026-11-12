@@ -34,14 +34,16 @@ float hash(vec2 p) {
 }
 
 varying vec3 wpos;
+varying flat float wseed;   // b95: the per-face seed, uninterpolated (see building.gdshader wall_id)
 
 void vertex() {
 	wpos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+	wseed = COLOR.g;
 }
 
 void fragment() {
 	float sec = COLOR.r;
-	float seed = COLOR.g;
+	float seed = wseed;
 	float along = UV.x;
 	float h = UV.y;
 	vec3 albedo = precast_col;

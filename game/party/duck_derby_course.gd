@@ -9,24 +9,24 @@ extends RefCounted
 const DATA_PATH:="res://data/party_duck_derby.json"
 const SCHEMA:=1
 # ---- current field tuning (m/s) ------------------------------------------------
-const FLOW_REACH:=2.4          # along-current on an ordinary reach (thread speed ~1.25x)
+const FLOW_REACH:=3.6          # along-current on an ordinary reach (thread speed ~1.25x); b95: was 2.4 (owner: "make the ducks faster")
 const FLOW_EDGE:=.6            # fraction of the thread speed in the slack shallows
 const FLOW_THREAD_W:=.42        # thread half-width as a fraction of the half channel
-const FLOW_APPROACH:=4.0        # river speeding up over the last APPROACH metres to the lip
+const FLOW_APPROACH:=5.6        # b95: was 4.0; river speeding up over the last APPROACH metres to the lip
 const APPROACH:=36.0
-const FLOW_CASCADE:=6.2         # along speed while tumbling down the cascade
-const FLOW_POOL:=2.8            # plunge pool
-const FLOW_RUNOUT:=2.5          # sprint to the banner
+const FLOW_CASCADE:=7.4         # b95: was 6.2; along speed while tumbling down the cascade
+const FLOW_POOL:=4.2            # plunge pool (b95: was 2.8)
+const FLOW_RUNOUT:=3.8          # sprint to the banner (b95: was 2.5)
 const BANK_SHELF:=1.4           # metres of shallows along each bank
 const BANK_PUSH:=.55            # shallows nudge a beached duck back toward the flow
-const RAPID_BOOST:=2.1
+const RAPID_BOOST:=2.6         # b95: was 2.1
 const ROCK_SPLIT:=1.6           # water parts around a rock, carrying ducks past it
 const EDDY_SLOW:=.72            # fraction of along flow removed in a rock's lee
 const EDDY_BACK:=.45            # gentle upstream recirculation in the lee
 const SWIRL:=2.1                # whirlpool tangential speed
 const SWIRL_PULL:=.45           # whirlpool inward drift
 const LILY_SLOW:=.5
-const LOG_DRIFT:=2.3             # logs ride the current, so only a paddling duck catches one
+const LOG_DRIFT:=3.4             # b95: was 2.3 (keeps pace with the faster reach); logs ride the current, so only a paddling duck catches one
 const CHUTE_FAST:=1.9           # extra along speed in the fast falls chute
 const CHUTE_SAFE:=-.4          # the safe chute is a little slower
 # ---- shapes --------------------------------------------------------------------
