@@ -166,7 +166,7 @@ func guidance_progress() -> Dictionary:
 	var yard: Node = main.content.get("room_to_grow") if chapter else null
 	if yard and yard.active(): return yard.guidance_progress()  # b93: Tina's yard signals, kit stack, opening day
 	var welcome: Node = main.content.get("greenville_welcome") if chapter else null
-	if welcome and welcome.active(): return welcome.guidance_progress()  # b93: Shannon's beats show their one readout themselves
+	if welcome and welcome.active(): return welcome.guidance_progress()  # b93: Shannon's tour shows its one group indicator itself
 	var finale: Node = main.content.get("district_finale") if chapter else null
 	if finale and finale.active(): return finale.guidance_progress()  # b93: Knox's finale shows its one readout itself
 	var id := _mission_id_for_help()
@@ -1028,7 +1028,7 @@ func _arena_records(id: String) -> Array:
 func arena_use(p: Node) -> bool:
 	var yard: Node = main.content.get("room_to_grow") if main.content else null  # b93: Tina's beats own Use (pieces, the cargo bike)
 	if yard and yard.use(p): return true
-	var welcome: Node = main.content.get("greenville_welcome") if main.content else null  # b93: Shannon's beats own Use (call back, point, fix, the e-bike)
+	var welcome: Node = main.content.get("greenville_welcome") if main.content else null  # b93: Shannon's tour owns Use (the group photo, the e-bike)
 	if welcome and welcome.use(p): return true
 	var finale: Node = main.content.get("district_finale") if main.content else null  # b93: Knox's machines own Use
 	if finale and finale.use(p): return true

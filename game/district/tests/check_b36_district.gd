@@ -340,7 +340,7 @@ func run():
 	dist.state()
 	dist.refresh_world()
 	var c = main.content
-	main.save.done = ["q_mike_pizza", "q_community_ride", "q_ty_trail_connections", "q_steve_concert", "q_shannon_tour", "q_mary_parade", "q_tima_daycare"]
+	main.save.done = ["q_mike_pizza", "q_ty_trail_connections", "q_steve_concert", "q_shannon_tour", "q_mary_parade", "q_tima_daycare"]
 	main.save.story_completed = main.save.done.duplicate()
 	main.save.quests = {"q_knox_district": {"step": 1, "n": 0.0, "v": 36}}
 	c._repaired = {}; c.st()

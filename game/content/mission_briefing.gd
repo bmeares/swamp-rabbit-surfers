@@ -58,7 +58,7 @@ static func _instruction(main: Node, id: String) -> String:
 		"community_ride": return content.community_ride.instruction() if is_instance_valid(content.get("community_ride")) else str(sp.get("label", "Prepare the community ride"))
 		"trail_network": return content.describe(sp)  # b93: the task's own short objective
 		"room_to_grow": return content.describe(sp)  # b93: Tina's chapter beats (content/room_to_grow/)
-		"greenville_welcome": return content.describe(sp)  # b93: Shannon's chapter beats (content/greenville_welcome/)
+		"greenville_welcome": return content.describe(sp)  # b93: Shannon's chapter tour (content/greenville_welcome/)
 		"district_finale": return content.describe(sp)  # b93: Knox's finale jobs (district/jobs/)
 		"deliver":
 			if float(qs.get("n", 0.0)) == 0.0:

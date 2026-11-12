@@ -99,7 +99,8 @@ func on_blocked(blocked: bool):
 
 func _finish():
 	mission.complete({"planted": int(saved.planted), "wrong": int(saved.wrong), "seconds": float(saved.seconds)})
-	mission.say("Ty", "Three blazes, one clear sketch. Come see the board light up!", 5.0)
+	mission.say("Ty", "Three blazes, one clear sketch. That's the county's half on the board!", 5.0)
+	mission.say("Calin", "The city's half starts at the board. Our neighbor is waiting by the trishaw.", 5.5)
 
 func instruction() -> String:
 	if not _started: return "Follow the orange dashes off the trail"

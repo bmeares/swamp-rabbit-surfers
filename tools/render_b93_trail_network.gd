@@ -3,10 +3,13 @@ extends SceneTree
 # the board dark / partly lit / fully lit, each task's HUD and world markers,
 # the trishaw ride, the race and Calin's car. Run through the isolated display:
 #   python3 tools/render_b93_cup_ui.py render_b93_trail_network.gd build/b93/trail-network --display=:197
+# 2.61.x: one chapter (q_ty_trail_connections, steps count, blaze, trishaw, race, board talk). --quick renders only
+# the offer scene, the board mid-mission and the finish (victory card, network open, reward panel):
+#   python3 tools/render_b93_cup_ui.py render_b93_trail_network.gd build/b93/trail-merge --display=:197 -- --quick
 const RULES = preload("res://content/trail_network/rules.gd")
 const ROUTES = preload("res://content/trail_network/routes.gd")
-const Q1 := "q_community_ride"
-const Q2 := "q_ty_trail_connections"
+const Q := "q_ty_trail_connections"
+const V := 94
 var host: Node
 var content: Node
 var world: Node
@@ -71,7 +74,7 @@ func run():
 	load("res://world/env.gd").save_quality("High")
 	host = load("res://main.tscn").instantiate(); host.SAVE = "user://b93-trail-render.json"; root.add_child(host); await frames(2)
 	host.save.free_play = false; host.save.new_slot = false; host.save.quests = {}; host.save.done = ["q_mike_pizza"]; host.save.story_completed = ["q_mike_pizza"]; host.save.owned = ["bike"]; host.save.bucks = 400; host.save.difficulty = 0
-	host.save.cutscenes_seen = ["pre:q_community_ride", "pre:q_ty_trail_connections"]
+	var quick := "--quick" in OS.get_cmdline_user_args()
 	await host.begin(false)
 	await until(func(): return host.world_ready and host.me() != null and host.content != null, 400)
 	if host.menus.title_ui: host.menus.hide_title()
@@ -79,15 +82,31 @@ func run():
 	content = host.content; content.zones_enabled = false
 	world = host.get_node("World"); rider = host.me(); mission = content.trail_network
 	rider.mode = "bike"
+	# The offer: the pair's board scene, as every chapter giver's scene.
+	host.save.cutscenes_seen = []
+	await state({}, [])
+	var ty: Node3D = content.npcs.ty_houck
+	await place(xz(content.conversation_spot(ty, rider)), (xz(ty.global_position) - xz(content.conversation_spot(ty, rider))).normalized())
+	content.open_talk("ty_houck")
+	await until(func(): return host.cutscenes.active(), 20)
+	for i in 160: await physics_frame
+	await shot("00-offer-scene")
+	host.cutscenes._skip = true
+	await until(func(): return not host.cutscenes.active(), 20)
+	if host.lifestyle.director.panel: host.lifestyle.director.finish()
+	await frames(20)
 	# The board as the scoreboard.
 	await state({}, [])
 	await board_shots("01-board-dark")
-	await state({}, [Q1])
-	await board_shots("02-board-green-orange")
-	await state({}, [Q1, Q2])
-	await board_shots("03-board-all-lit")
+	await state({Q: {"step": 2, "n": 0.0, "v": V}}, [], {"lines": ["green", "orange"]})
+	await board_shots("02-board-county-half-lit")
+	await state({}, [Q])
+	if not quick: await board_shots("03-board-all-lit")
+	if quick:
+		await finale()
+		return
 	# Green: the count stretch, people ahead, HUD counter.
-	await state({Q1: {"step": 0, "n": 0.0, "v": 93}}, [])
+	await state({Q: {"step": 0, "n": 0.0, "v": V}}, [])
 	var along: Vector2 = ROUTES.tangent(ROUTES.COUNT, 30.0)
 	await place(ROUTES.at(ROUTES.COUNT, 24.0), along)
 	await until(func(): return mission.task_name == "count" and mission.task.users.users.size() >= 6, 30)
@@ -107,7 +126,7 @@ func run():
 	await shot("04b-green-buzz-whoa")
 	await shot("05-green-count-overview", look(host.ground(ROUTES.at(ROUTES.COUNT, 10.0)) + Vector3(-14, 16, 14), host.ground(ROUTES.at(ROUTES.COUNT, 60.0))))
 	# Orange: the chooser at the first stake, then the planted spur from above.
-	await state({Q1: {"step": 1, "n": 0.0, "v": 93}}, [], {"lines": ["green"]})
+	await state({Q: {"step": 1, "n": 0.0, "v": V}}, [], {"lines": ["green"]})
 	var leg: Vector2 = (ROUTES.ORANGE[1] - ROUTES.ORANGE[0]).normalized()
 	await place(ROUTES.ORANGE[0] + leg * 6.0, leg)
 	await until(func(): return mission.task_name == "blaze", 20)
@@ -123,7 +142,7 @@ func run():
 	await frames(20)
 	await shot("08-orange-blazes-overview", look(host.ground(ROUTES.ORANGE[2]) + Vector3(18, 22, -16), host.ground(ROUTES.ORANGE[2]), 60.0))
 	# Blue: the trishaw ride.
-	await state({Q2: {"step": 0, "n": 0.0, "v": 93}}, [Q1], {"lines": ["green", "orange"]})
+	await state({Q: {"step": 2, "n": 0.0, "v": V}}, [], {"lines": ["green", "orange"]})
 	await place(ROUTES.BLUE[0] + Vector2(-2, -6), ROUTES.tangent(ROUTES.BLUE, 2.0))
 	await until(func(): return mission.task_name == "trishaw", 20)
 	task = mission.task
@@ -144,7 +163,7 @@ func run():
 	await place(ROUTES.at(ROUTES.BLUE, hit), ROUTES.tangent(ROUTES.BLUE, hit))
 	await shot("11-blue-slow-zone")
 	# Gold: countdown, race strip, hoop and Calin's car.
-	await state({Q2: {"step": 1, "n": 0.0, "v": 93}}, [Q1], {"lines": ["green", "orange", "blue"]})
+	await state({Q: {"step": 3, "n": 0.0, "v": V}}, [], {"lines": ["green", "orange", "blue"]})
 	rider.mode = "bike"
 	await place(ROUTES.GOLD[0] + Vector2(-3, -2), ROUTES.tangent(ROUTES.GOLD, 2.0))
 	await until(func(): return mission.task_name == "race" and mission.task.phase == "count", 20)
@@ -159,8 +178,11 @@ func run():
 	var car: Node3D = mission.task._car
 	await place(xz(car.global_position) + Vector2(12, 8), (xz(car.global_position) - xz(rider.global_position)).normalized())
 	await shot("14-gold-calin-car", look(car.global_position + Vector3(7, 4, 8), car.global_position + Vector3.UP))
-	# Finale: both collaborators and the network flourish.
-	await state({Q2: {"step": 2, "n": 0.0, "v": 93}}, [Q1], {"lines": ["green", "orange", "blue", "gold"]})
+	await finale()
+
+# Finale: one talk at the board, both collaborators and the network flourish, then the standard reward panel.
+func finale():
+	await state({Q: {"step": 4, "n": 0.0, "v": V}}, [], {"lines": ["green", "orange", "blue", "gold"]})
 	var calin: Node3D = content.npcs.calin_owens
 	await place(xz(content.conversation_spot(calin, rider)), (xz(calin.global_position) - xz(content.conversation_spot(calin, rider))).normalized())
 	content.open_talk("calin_owens")
@@ -170,8 +192,12 @@ func run():
 	await shot("15-finale-victory-card")
 	victory.dismiss()
 	await until(func(): return host.cutscenes.active(), 20)
-	await frames(12)
+	for i in 200: await physics_frame
 	await shot("16-finale-network-open")
+	host.cutscenes._skip = true
+	await until(func(): return is_instance_valid(host.lifestyle.panel) and host.lifestyle.panel.find_child("ReedyRidesButton", true, false) != null, 30)
+	await frames(30)
+	await shot("17-finale-reward-panel")
 	print("B93_RENDER done ", shots.size())
 	host.free(); await frames()
 	quit()

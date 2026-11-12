@@ -168,7 +168,7 @@ func _build_buttons():
 		canvas.move_child(badges, -1)
 
 func input_style() -> String:
-	return "touch" if preload("res://ui/touch_controls.gd").wanted() else "pad" if ControllerUI.pad_active else "keys"
+	return "touch" if preload("res://ui/touch_controls.gd").wanted() else "pad" if preload("res://ui/input_prompts.gd").pad() else "keys"
 
 func layout():
 	if not is_inside_tree(): return
@@ -196,6 +196,7 @@ func layout():
 # Keys D F (J K) like the concert, Space = first trick; pad face buttons / D-pad as in the concert (2: A X, B Y also
 # work; 3: X A B; 4: X A B Y); touch buttons. Only presses matter: there is nothing to hold.
 func _input(e: InputEvent):
+	preload("res://ui/input_prompts.gd").note_event(e)  # labels follow the device last used, not a plugged-in pad
 	var index := -1
 	if e is InputEventKey and not e.echo:
 		index = CONCERT.key_slot_for(tricks.size(), e)

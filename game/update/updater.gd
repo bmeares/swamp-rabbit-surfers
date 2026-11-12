@@ -3,10 +3,10 @@ extends Node
 # an installer when changing it, autoloads, engine, permissions or native libraries.
 # ABI 3 (b40): per-ABI channel file, signed launch banner, kept (not deleted) packs after a failed launch,
 # user://updates3/, Windows reads the channel for messages. See docs/CHECKPOINT-b40-abi3.md.
-const ABI := 4
+const ABI := 5
 const BASE := "https://bmeares.com/greenville/update/"
-const DIR := "user://updates4/"
-const LEGACY_DIRS := ["user://updates2/", "user://updates3/"]
+const DIR := "user://updates5/"
+const LEGACY_DIRS := ["user://updates2/", "user://updates3/", "user://updates4/"]
 const ACTIVE := DIR + "active.json"
 const TRIAL := DIR + "starting"
 const FAILED := DIR + "failed.json"        # a selection that did not reach the title; its pack is kept
@@ -397,25 +397,32 @@ func open_menu(theme: Theme, dp := 1.0):
 	panel.theme = theme
 	panel.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	layer.add_child(panel)
+	# b93 UI polish: the same dimmed veil + centred themed panel as the title's other dialogs (was a full-screen sheet
+	# with the heading in the corner and the buttons stretched across the bottom edge).
 	var shade := ColorRect.new()
-	shade.color = Color(0.025, 0.035, 0.03, 0.96)
+	shade.color = Color(0.07, 0.045, 0.03, 0.82) if running != "0.0.0" else Color(0.025, 0.035, 0.03, 0.96)
 	shade.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	panel.add_child(shade)
-	var margin := MarginContainer.new()
-	margin.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	for side in ["left", "right", "top", "bottom"]: margin.add_theme_constant_override("margin_" + side, int(16 * dp))
-	panel.add_child(margin)
+	var center := CenterContainer.new()
+	center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	panel.add_child(center)
+	var card := PanelContainer.new()
+	card.name = "Card"
+	var view := get_viewport().get_visible_rect().size
+	card.custom_minimum_size.x = minf(view.x - 32 * dp, 600 * dp)
+	center.add_child(card)
 	var column := VBoxContainer.new()
 	column.name = "Column"
-	column.add_theme_constant_override("separation", int(8 * dp))
-	margin.add_child(column)
+	column.add_theme_constant_override("separation", int(10 * dp))
+	card.add_child(column)
 	var heading := Label.new()
+	heading.theme_type_variation = "Heading"
 	heading.text = "Download Greenville" if running == "0.0.0" else "Game updates · %s" % running
-	heading.add_theme_font_size_override("font_size", int(26 * dp))
+	if not theme.has_font_size("font_size", "Heading"): heading.add_theme_font_size_override("font_size", int(26 * dp))
 	column.add_child(heading)
 	status_label = Label.new()
 	status_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	status_label.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	status_label.custom_minimum_size.y = 48 * dp
 	column.add_child(status_label)
 	progress = ProgressBar.new()
 	progress.custom_minimum_size.y = 22
@@ -436,7 +443,7 @@ func open_menu(theme: Theme, dp := 1.0):
 	restore.pressed.connect(restore_bundled)
 	column.add_child(restore)
 	var close := Button.new()
-	close.text = "Close app · reopen after download" if running == "0.0.0" else "Back to game"
+	close.text = "Close app · reopen after download" if running == "0.0.0" else "Back"
 	close.custom_minimum_size.y = 48 * dp
 	close.pressed.connect(func(): get_tree().quit() if running == "0.0.0" else close_menu())
 	column.add_child(close)

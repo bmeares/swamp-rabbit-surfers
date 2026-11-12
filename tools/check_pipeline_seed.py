@@ -33,7 +33,7 @@ HELPER = ROOT / "tools/steamdeck/seed_pipelines.py"
 SPEC = importlib.util.spec_from_file_location("pipeline_seed", HELPER)
 SEED = importlib.util.module_from_spec(SPEC)
 SPEC.loader.exec_module(SEED)
-ENGINE = "4.8.beta1.official.4d10419ca"
+ENGINE = "4.8.beta3.official.c51ff06e8"
 GPU = {"vendor": 4098, "device": 5695, "driver": 109056099,
        "uuid": bytes(range(16)).hex(), "abi": 8}
 TARGET = "pipelines.forward_plus.amd_custom_gpu_0405_(radv_vangogh).cache"
@@ -152,7 +152,7 @@ class SeedTests(unittest.TestCase):
         self.assertEqual(self.install(hardware=[]), "GPU/driver mismatch")
 
     def test_engine_schema_renderer_and_process_abi_gates(self):
-        self.assertEqual(self.install(engine="4.8.beta1.official.othercommit"), "engine mismatch")
+        self.assertEqual(self.install(engine="4.8.beta3.official.othercommit"), "engine mismatch")
         for renderer in ("mobile", "gl_compatibility", "vulkan", ""):
             self.assertEqual(self.install(renderer=renderer), "renderer/architecture mismatch")
         with mock.patch.object(SEED.C, "sizeof", return_value=4):

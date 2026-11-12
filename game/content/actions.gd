@@ -152,7 +152,7 @@ func start(item: Array):
 		box(Vector3(0, 0.88, -0.5), Vector3(0.26, 0.09, 0.25), Color("272d32"))
 	elif kind == "yoga": box(Vector3(0, 0.03, 0), Vector3(0.7, 0.025, 1.8), Color("758aac"))
 	make_clip(p, item)
-	life.main.msg = active + " · Move or press " + ("X" if ControllerUI.pad_active else "F") + " to stop"
+	life.main.msg = active + " · Move or press " + ("X" if preload("res://ui/input_prompts.gd").pad() else "F") + " to stop"
 
 func box(at: Vector3, size: Vector3, color: Color):
 	var mesh := MeshInstance3D.new()

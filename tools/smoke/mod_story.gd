@@ -1,6 +1,6 @@
 extends RefCounted
 # Story chain and missions, live (from check_b35_story.gd and check_b39_cast.gd section 3): a new story starts with Mike,
-# next_mission walks the six chapters in order and each grants its ear, gigs wait for Mike's first shift and for their
+# next_mission walks the seven chapters in order and each grants its ear, gigs wait for Mike's first shift and for their
 # giver's chapter, every World Mission and reachable gig starts and completes at Easy / Medium / Hard with the final talk
 # to its real giver standing in town, every quest place resolves, the briefings name no invented people.
 
@@ -81,7 +81,7 @@ func run(smoke) -> void:
 	s.clear_ui()
 	s.check(short.is_empty() and live_ok, "victory cards hold for their reading time (>= 4 s + 60 ms a word; confirm only after %.1f s)%s" % [MC.SKIP_AFTER, s.list(short)])
 	var rows: Array = load("res://ui/journal.gd").mission_rows(c)
-	s.check(rows.size() == s.CHAIN.size() and str(rows[-1].title).begins_with("Final Chapter") and rows.all(func(r): return r.status == "done"), "journal: all eight story rows, the last the Final Chapter")
+	s.check(rows.size() == s.CHAIN.size() and str(rows[-1].title).begins_with("Final Chapter") and rows.all(func(r): return r.status == "done"), "journal: all seven story rows, the last the Final Chapter")
 	# gating after Mike's first shift (b39 CAST)
 	_reset(["q_mike_pizza"])
 	var gate_bad: Array = []

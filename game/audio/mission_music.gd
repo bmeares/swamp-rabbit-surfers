@@ -5,7 +5,6 @@ const TRACK_TRIM_DB := {"gymnopedie": 0.0}
 # story chain so consecutive chapters change mood: Liebestraume (b93 looped recording) and Gymnopedie.
 const MISSION_TRACKS := {
 	"q_mike_pizza": "pizza_pedal",
-	"q_community_ride": "liebestraume",
 	"q_ty_trail_connections": "liebestraume",
 	"q_shannon_tour": "gymnopedie",
 	"q_mary_parade": "gymnopedie",

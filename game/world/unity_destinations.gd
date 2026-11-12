@@ -290,7 +290,9 @@ func set_lines(lit: Dictionary, next:=""):
   var entry: Dictionary=network[line];entry.lit=on
   _paint(entry,Color(NETWORK_COLORS[line]) if on else Color(NETWORK_DARK),1.3 if on else 0.0)
   entry.label.modulate=Color(NETWORK_COLORS[line]) if on else Color("8a948f")
- if network_status:network_status.text="NETWORK OPEN · ONE NETWORK, MANY JOURNEYS" if count==4 else "LIGHT THE NETWORK · %d / 4 LINES" % count
+ # 2.61.x: the county's lines (Green, Orange) and the city's (Blue, Gold) meet on one board.
+ var county:=int(bool(lit.get("green",false)))+int(bool(lit.get("orange",false)))
+ if network_status:network_status.text="NETWORK OPEN · COUNTY + CITY, ONE TRAIL" if count==4 else "COUNTY %d / 2  ·  CITY %d / 2" % [county,count-county]
 
 func _paint(entry: Dictionary,color: Color,glow: float):
  for mesh: MeshInstance3D in [entry.bar]+entry.stops:

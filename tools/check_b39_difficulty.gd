@@ -208,7 +208,7 @@ func run():
 	clear_ui()
 	check(int(host.save.bucks) - b0 == 600, "Hard pays 1.5x for Mike's pizza (+%d)" % (int(host.save.bucks) - b0))
 	check(c.victory_entry("q_mike_pizza").bucks == 600 and c.victory_entry("q_mike_pizza").difficulty == "Hard", "Hard victory card: 600, Hard")
-	for id in ["q_community_ride", "q_ty_trail_connections"]:  # b93: Ty's and Calin's chapters now come before Steve's
+	for id in ["q_ty_trail_connections"]:  # 2.61.x: Ty and Calin's one chapter comes before Steve's
 		if Q.has(id): finish_quest(id); clear_ui()
 	finish_quest("q_steve_concert")
 	clear_ui()
@@ -227,7 +227,7 @@ func run():
 	# ------------------------------------------------------------------ 4. mid-mission change
 	fresh_story_save()
 	finish_quest("q_mike_pizza"); clear_ui()
-	for id in ["q_community_ride", "q_ty_trail_connections"]:  # b93: Ty's and Calin's chapters now come before Steve's
+	for id in ["q_ty_trail_connections"]:  # 2.61.x: Ty and Calin's one chapter comes before Steve's
 		if Q.has(id): finish_quest(id); clear_ui()
 	finish_quest("q_steve_concert"); clear_ui()
 	finish_quest("q_shannon_tour"); clear_ui()

@@ -29,6 +29,7 @@ var _arrow_id := 0
 var waypoint: Polygon2D
 var beacon: Node3D
 var near_action := "Meet here"
+var own_route := false        # the story draws its own route on the ground (A Greenville Welcome's gold line): no road arrows
 var target := Vector3.INF
 var timer := 0.0
 var summary := ""
@@ -265,6 +266,7 @@ func _process(dt):
 		card.text = short_objective(lines[1] if lines.size() > 1 else lines[0])
 		target = Vector3.INF
 		near_action = "Meet here"
+		own_route = false
 		if following_host:
 			var point: Array=shared.get("target",[])
 			if point.size()==3: target=Vector3(point[0],point[1],point[2])
@@ -273,6 +275,7 @@ func _process(dt):
 			var marks: Array = main.content.story_marks()
 			if not marks.is_empty():
 				near_action = marks[0].get("near_action", "Meet here")
+				own_route = bool(marks[0].get("own_route", false))
 				var at: Vector2 = marks[0].xz
 				target = marks[0].get("position", main.ground(at))
 				for npc in main.content.npcs.values():
@@ -464,7 +467,7 @@ func _tick_arrows(dt: float, at: Vector2):
 	_arrow_k = move_toward(_arrow_k, WALK_SCALE if _walking else 1.0, dt * 1.5)
 	var want := {}
 	var near_goal := not target.is_finite() or at.distance_to(Vector2(target.x, target.z)) < 15.0
-	if road.ready and road.path.size() >= 2 and not near_goal and (not road.has_method("show_arrows") or road.show_arrows(_diff_level())):  # b39 Hard: lighter arrows
+	if road.ready and road.path.size() >= 2 and not near_goal and not own_route and (not road.has_method("show_arrows") or road.show_arrows(_diff_level())):  # b39 Hard: lighter arrows
 		if road.version != _arrow_ver:
 			_arrow_ver = road.version
 			_arrow_s = road.progress

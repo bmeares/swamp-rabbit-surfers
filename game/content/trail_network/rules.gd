@@ -1,5 +1,5 @@
 extends RefCounted
-# Trail Network chapters (b93): every rule and tuning number, free of nodes and
+# Trail Network chapter (b93; one quest since 2.61.x): every rule and tuning number, free of nodes and
 # scenes, so fixtures can test them directly. Presentation lives in the task
 # modules beside this file; content.gd only forwards its hooks.
 
@@ -43,8 +43,18 @@ const CHECKPOINT_RADIUS := 11.0
 const COUNTDOWN_SECONDS := 3.0
 
 const LINES := ["green", "orange", "blue", "gold"]
-const CHAPTER_LINES := {"q_community_ride": ["green", "orange"], "q_ty_trail_connections": ["blue", "gold"]}
-const LAYOUT_VERSION := 93
+# 2.61.x: one chapter, "County and City, One Trail". The county's half (count, blaze) and the city's half (trishaw,
+# race) are steps 0-1 and 2-3; step 4 is the talk at the board. RETIRED was the county half's own quest until 2.61.0;
+# saves keep its id in done / story_completed, so it still lights its two lines and counts as that half paid.
+const QUEST := "q_ty_trail_connections"
+const RETIRED := "q_community_ride"
+const COUNTY_LINES := ["green", "orange"]
+const CITY_LINES := ["blue", "gold"]
+const COUNTY_STEPS := 2             # the city's half starts at this step
+const RETIRED_BASE_BUCKS := 240     # the county half's base pay in 2.61.0 (older saves without community_ride_reward)
+const CHAPTER_LINES := {RETIRED: COUNTY_LINES, QUEST: LINES}
+const LAYOUT_VERSION := 94          # 93: the two-quest layout; 94: one quest
+const PLAYED_VERSION := 93          # older layouts (b88 errands, b92 conversations) restart at their half's first task
 
 # --- count ------------------------------------------------------------------------
 static func count_target(busy: float) -> int:
@@ -160,15 +170,52 @@ static func light(save: Dictionary, line: String):
 	var lines: Array = record(save).lines
 	if line not in lines: lines.append(line)
 
-# Older chapter layouts (the b88 errands and the b92 conversations) restart at
-# the first task of their chapter. Finished chapters, rewards and keepsakes stay.
+static func _finished(save: Dictionary, id: String) -> bool:
+	return id in save.get("done", []) or id in save.get("story_completed", [])
+
+# The county's half was finished (and paid) as its own quest before the merge.
+static func county_half_paid(save: Dictionary) -> bool:
+	return _finished(save, RETIRED)
+
+# The step a newly accepted chapter starts at: the city's half when the county's is already done.
+static func first_step(save: Dictionary) -> int:
+	return COUNTY_STEPS if county_half_paid(save) else 0
+
+# What the county half actually paid (content.gd kept it in community_ride_reward), else its base pay.
+static func county_half_pay(save: Dictionary) -> int:
+	return int(save.get("community_ride_reward", RETIRED_BASE_BUCKS))
+
+# Save migration (content.gd repair, every load; idempotent).
+#  * Older layouts (b88 errands, b92 conversations) restart at the first task of their half.
+#  * The retired county quest in progress becomes this chapter at the same task (finished county work kept; a save
+#    waiting to talk to Ty goes on to the trishaw ride with Green and Orange lit).
+#  * The old city quest in progress keeps its task, shifted past the county's two steps.
+#  * A finished county half is never replayed or repaid (first_step, county_half_pay); finished chapters stay finished.
 static func migrate(save: Dictionary) -> void:
-	var quests: Dictionary = save.get("quests", {})
-	var done: Array = save.get("done", []) + save.get("story_completed", [])
-	for id in CHAPTER_LINES:
+	if not save.get("quests") is Dictionary: return
+	var quests: Dictionary = save.quests
+	for id in [RETIRED, QUEST]:
 		var previous: Dictionary = quests.get(id, {}) if quests.get(id) is Dictionary else {}
-		if previous.is_empty() or int(previous.get("v", 0)) >= LAYOUT_VERSION: continue
-		previous.step = 0; previous.n = 0.0; previous.elapsed = 0.0; previous.v = LAYOUT_VERSION
+		if previous.is_empty() or int(previous.get("v", 0)) >= PLAYED_VERSION: continue
+		previous.step = 0; previous.n = 0.0; previous.elapsed = 0.0; previous.v = PLAYED_VERSION
 		for field in ["cargo", "world_route", "world_activity", "ride_work", "tn"]: previous.erase(field)
-	# A pre-b92 photo errand could be under way before the first chapter: it waits for its turn.
-	if quests.has("q_ty_trail_connections") and "q_community_ride" not in done: quests.erase("q_ty_trail_connections")
+	var old_city = quests.get(QUEST)
+	# A pre-b92 photo errand could be under way before the county half: it waits for its turn.
+	if old_city is Dictionary and int(old_city.get("v", 0)) < LAYOUT_VERSION and not county_half_paid(save):
+		quests.erase(QUEST)
+	elif old_city is Dictionary and int(old_city.get("v", 0)) < LAYOUT_VERSION:
+		old_city.step = clampi(int(old_city.get("step", 0)), 0, 2) + COUNTY_STEPS
+		old_city.v = LAYOUT_VERSION
+	var county = quests.get(RETIRED)
+	if county is Dictionary:
+		quests.erase(RETIRED)
+		if not county_half_paid(save) and not _finished(save, QUEST) and not quests.has(QUEST):
+			var step := clampi(int(county.get("step", 0)), 0, COUNTY_STEPS)
+			if step >= COUNTY_STEPS:
+				for line in COUNTY_LINES: light(save, line)
+			county.step = step; county.n = 0.0; county.v = LAYOUT_VERSION
+			quests[QUEST] = county
+	# The chapter's ride arrived with the merge: a save that finished it before gets the longboard once.
+	if _finished(save, QUEST) and int(save.get("trail_merge", 0)) < LAYOUT_VERSION and not save.get("free_play", false):
+		if save.get("owned") is Array and "longboard" not in save.owned: save.owned.append("longboard")
+	if _finished(save, QUEST) or _finished(save, RETIRED) or quests.has(QUEST): save.trail_merge = LAYOUT_VERSION

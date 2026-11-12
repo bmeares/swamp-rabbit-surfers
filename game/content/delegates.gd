@@ -1,17 +1,14 @@
 extends Node
 # b48 (Bennett: "Add a small crowd of NPCs to represent the Boston delegates during the Shannon Lavrin mission"):
-# q_shannon_tour's visitors from Boston, six anonymous extras in business clothes (the same npc_body kit as every
-# resident; never named, never talkable: only the six real people are characters).
-#   step 0 (the Falls Park welcome walk): they wait in a cluster at the walk's start; once the route is running they
-#            follow the rider as a loose group (two rows behind), catching up at each regroup stop;
-#   step 1 (the runaway pennants): they watch from the Falls Park lawn below the bridge;
-#   step 2 (the Main Street postcard): they pose on the sidewalk at the postcard stop;
-#   step 3 (back to Shannon): they stay at the falls (the post scene: "half the group is still on the Liberty Bridge").
-# Gone when the quest is not under way, and while the rider is more than SHOW_M from the group. A child of content.
-# b93 A Greenville Welcome (content/greenville_welcome/): the chapter's beats direct the group themselves (direct():
-# they follow, wander off, ask questions, cheer from the bridge rail, pose, wave from the trolley). While a beat
-# directs them this node only builds, moves and clears the people; the step-by-step behaviour above stays the
-# fallback where no beat runs (an online guest sees the group standing at the current beat's spot).
+# q_shannon_tour's visiting delegation, six anonymous extras (the same npc_body kit as every resident; never
+# named, never talkable: only the six real people are characters). 2.62 (Bennett: "These are supposed to be
+# delegates from Harvard but they are acting like children"): a delegation from Harvard, adult faculty and
+# graduate researchers in plain professional clothes (blazers, suits, a cardigan; set hair, never a cap). They
+# stand, talk and walk; they never wave, hop or wander.
+# The chapter's tour (content/greenville_welcome/tour.gd) directs them (direct(): they walk the gold line
+# behind the rider, gather at each stop, line up for the photo, wait at the trolley). While it directs them
+# this node only builds, moves and clears the people. Where no tour runs (an online guest), they stand at the
+# current step's stop. Gone when the quest is not under way, and while the rider is more than SHOW_M away.
 const QUEST := "q_shannon_tour"
 const MAX_PEOPLE := 6        # b93: the performance cap (ROWS has six; the welcome chapter never builds more)
 const SHOW_M := 260.0
@@ -26,6 +23,16 @@ const ROWS := [
 	{"sex": "male", "age_band": "young_adult", "body_type": "athletic", "outfit_colour": "#26415E"},
 	{"sex": "female", "age_band": "senior", "body_type": "average", "outfit_colour": "#6B6F76", "hair": "crop"},
 ]
+# 2.62: the delegation's own look over ROWS (the community-ride neighbours reuse ROWS in running kit): plain
+# professional clothes from the kit's wardrobe and a set hairstyle each (a random pick could be a cap).
+const LOOK := [
+	{"outfit_style": "blazer", "hair": "bob"},
+	{"outfit_style": "business", "hair": "crop"},
+	{"outfit_style": "blazer", "hair": "swept"},
+	{"outfit_style": "pantsuit", "hair": "lowbun", "outfit_colour": "#4A3A44"},
+	{"outfit_style": "business", "hair": "crop", "body_type": "slim"},
+	{"outfit_style": "cardigan", "hair": "crop"},
+]
 # a standing group: a loose ring (radius m, angle deg) round a point beside the stop, chatting inward
 const RING := [Vector2(1.5, 0.0), Vector2(1.7, 62.0), Vector2(1.4, 118.0), Vector2(1.6, 180.0), Vector2(1.5, 240.0), Vector2(1.8, 300.0)]
 # following (x across, z behind the rider): wide of the rider, so the follow camera sees the group at its sides
@@ -36,14 +43,14 @@ const STOP_S := 1.0          # seconds the rider has to stand still before the g
 
 var content: Node
 var people: Array[Node3D] = []
-var mode := ""     # "", "wait", "follow", "watch", "pose"
+var mode := ""     # "", "pose" (an online guest's view), "directed" (the tour); "follow" (ride_neighbors.gd)
 var anchor := Vector3.INF
 var _face := Vector3.FORWARD
 var _t := 0.0
 var _still := 0.0
 var _last := Vector3.INF
 var _centre := Vector3.INF
-var director: Object = null   # b93: the Greenville Welcome beat directing the group (it moves them; see direct())
+var director: Object = null   # the Greenville Welcome tour directing the group (it moves them; see direct())
 
 func _physics_process(dt: float):
 	if director != null: return
@@ -65,50 +72,27 @@ func _decide():
 	var want := ""
 	var at = null
 	if p != null and qs is Dictionary and int(qs.get("step", 0)) < c.data.quests[QUEST].steps.size():
-		var step := int(qs.step)
 		var sp: Dictionary = c.step(QUEST)
-		match step:
-			0:
-				var wm = c.main.get("world_missions")
-				if wm and wm.step_running(QUEST):
-					want = "follow"
-					at = p.global_position
-				else:
-					want = "wait"
-					at = c.place(str(sp.get("place", "")))
-			1:  # from the Falls Park lawn (the bridge's landmark origin is off its curved deck)
-				want = "watch"
-				at = c.place("story:tour_falls")
-			2, 3:  # b93: the group photo, then the delegates' trolley (each step's place)
-				want = "pose"
-				at = c.place(str(sp.get("place", "")))
+		want = "pose"   # 2.62: the tour directs them; here (an online guest) they stand at the current step's stop
+		at = c.place(str(sp.get("place", "")))
 	if want == "" or not at is Vector3 or not (at as Vector3).is_finite() \
-			or (want != "follow" and Vector2(at.x - p.global_position.x, at.z - p.global_position.z).length() > SHOW_M):
+			or Vector2(at.x - p.global_position.x, at.z - p.global_position.z).length() > SHOW_M:
 		_clear()
 		return
-	if want != mode or (want != "follow" and (at as Vector3).distance_to(anchor) > 1.0):
-		var was_following := mode == "follow"
+	if want != mode or (at as Vector3).distance_to(anchor) > 1.0:
 		mode = want
 		anchor = at
-		if want == "follow":  # (a reload mid-walk) they start just behind the rider
-			var fwd := -p.global_basis.z
-			fwd.y = 0.0
-			_face = -fwd.normalized() if fwd.length() > 0.1 else Vector3.BACK
-			if people.is_empty(): _spawn_at_slots(p)
-		else:
-			var d: Vector3 = p.global_position - anchor  # the group faces where the rider comes from
-			d.y = 0.0
-			_face = d.normalized() if d.length() > 0.5 else Vector3.FORWARD
-			if people.is_empty() or not was_following: _spawn_at_slots(p)
-			else:
-				for i in people.size(): people[i].set_meta("goal", _slot(i))
+		var d: Vector3 = p.global_position - anchor  # the group faces where the rider comes from
+		d.y = 0.0
+		_face = d.normalized() if d.length() > 0.5 else Vector3.FORWARD
+		_spawn_at_slots(p)
 
 func _spawn_at_slots(p: Node3D):
 	if people.is_empty():
 		for i in ROWS.size():
 			var row: Dictionary = ROWS[i].duplicate()
-			row.id = "boston_delegate_%d" % i
-			row.outfit_style = "business"
+			row.merge(LOOK[i], true)
+			row.id = "harvard_delegate_%d" % i
 			var a := Node3D.new()
 			a.name = row.id
 			a.add_child(preload("res://content/content.gd").npc_body(row))
@@ -204,7 +188,7 @@ func _settle(p: Node3D, dt: float):
 		if d.length() > 0.3:
 			_step(a, d, minf(WALK_V + d.length() * 0.3, CATCH_V), dt, p)
 			continue
-		# standing: face the rider when near, else the group's facing; now and then a wave or a chat (a gesture)
+		# standing: face the rider when near, else the group's facing; now and then a word with a colleague
 		var to: Vector3 = p.global_position - a.global_position
 		to.y = 0.0
 		var inward: Vector3 = (_centre - a.global_position) if _centre.is_finite() else _face
@@ -214,7 +198,7 @@ func _settle(p: Node3D, dt: float):
 		var g: float = a.get_meta("gesture", 0.0) - dt
 		if g < -2.4: g = randf_range(3.0, 9.0)
 		a.set_meta("gesture", g)
-		_clip(a, ("wave" if mode == "pose" or i % 2 == 0 else "talk") if g < 0.0 else "idle")
+		_clip(a, "talk" if g < 0.0 and i % 2 == 0 else "idle")
 
 func _step(a: Node3D, d: Vector2, v: float, dt: float, p: Node3D):
 	if v < 0.05 or d.length() < 0.05:
@@ -243,9 +227,9 @@ func _clip(a: Node3D, c: String):
 		ap.play(c, 0.3)
 		if c != "walk": ap.speed_scale = 1.0
 
-# --- b93 A Greenville Welcome: a beat directs the group ------------------------------------------
-# The beat `by` takes the group: built here if needed (at most MAX_PEOPLE), standing round `at` facing `face`.
-# Returns the people; the beat moves them with walk_toward / face_toward / play until undirect().
+# --- A Greenville Welcome: the tour directs the group ------------------------------------------
+# The tour `by` takes the group: built here if needed (at most MAX_PEOPLE), standing round `at` facing `face`.
+# Returns the people; the tour moves them with walk_toward / face_toward / play until undirect().
 func direct(by: Object, at: Vector3, face: Vector3) -> Array:
 	director = by
 	_face = Vector3(face.x, 0.0, face.z).normalized() if Vector2(face.x, face.z).length() > .1 else Vector3.FORWARD
@@ -254,8 +238,8 @@ func direct(by: Object, at: Vector3, face: Vector3) -> Array:
 		anchor = at
 		for i in mini(ROWS.size(), MAX_PEOPLE):
 			var row: Dictionary = ROWS[i].duplicate()
-			row.id = "boston_delegate_%d" % i
-			row.outfit_style = "business"
+			row.merge(LOOK[i], true)
+			row.id = "harvard_delegate_%d" % i
 			var a := Node3D.new()
 			a.name = row.id
 			var body: Node3D = preload("res://content/content.gd").npc_body(row)

@@ -263,17 +263,17 @@ func _chain():
 		var old: Array = texts.filter(func(tx): return OLD_PHRASES.any(func(ph): return tx.to_lower().contains(ph)))
 		var reedy: Button = panel.find_child("ReedyRidesButton", true, false)
 		var buttons: Array = panel.find_children("*", "Button", true, false).map(func(b): return b.text)
-		check(old.is_empty() and reedy != null and reedy.text.begins_with("Go to Reedy Rides") and root.gui_get_focus_owner() == reedy and "Ride there myself" in buttons,
-			"%s: reward panel %s; Reedy Rides is the focused default, no new-ride option" % [id, buttons])
+		check(old.is_empty() and reedy != null and reedy.text.begins_with("Go to Reedy Rides") and root.gui_get_focus_owner() == reedy and reedy.text == "Go to Reedy Rides" and not buttons.any(func(tx): return "myself" in tx.to_lower() or tx == "Next adventure"),
+			"%s: reward panel %s; Go to Reedy Rides is the one focused next step (no ride-there choice, no new-ride option)" % [id, buttons])
 		if out_dir != "" and i == 0: await _still("post-mission-%s.png" % id)
 		match i:
-			0:  # the reward panel's default: the trip to the store's door
+			0:  # the reward panel's button: the store menu opens in place on the Gear tab; the rider does not move
+				var stood: Vector3 = p.position
 				reedy.pressed.emit()
-				var t := Time.get_ticks_msec() + 120000
-				while (host.travel_pending or host.lifestyle.panel == null) and Time.get_ticks_msec() < t: await process_frame
+				await frames(2)
 				var st = host.lifestyle.panel
-				check(st != null and st.name == "ReedyRides" and Vector2(p.position.x, p.position.z).distance_to(door) < 1.0 and st.category == "Vehicles" and st.items[st.index].id == prize,
-					"%s: Go to Reedy Rides arrives at the door and opens the store on the new %s" % [id, prize])
+				check(st != null and st.name == "ReedyRides" and not host.travel_pending and p.position.distance_to(stood) < .5 and st.category == "Gear",
+					"%s: Go to Reedy Rides opens the store menu in place on the Gear tab (moved %.2f m, tab %s)" % [id, p.position.distance_to(stood), st.category if st else "none"])
 				if out_dir != "": await _still("reedy-rides-arrival.png")
 			1:  # Pause → Reedy Rides · Shop
 				host.lifestyle.close_panel()

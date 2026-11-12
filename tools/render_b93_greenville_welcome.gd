@@ -1,12 +1,13 @@
 extends SceneTree
-# b93 A Greenville Welcome stills in the actual Story world (software renderer under Xvfb):
-#   python3 tools/render_b93_cup_ui.py render_b93_greenville_welcome.gd build/b93/greenville-welcome/stills --display=:197
-# 1 the group following with a stray and its thought bubble, 2 a pointing question with lit candidates,
-# 3 the pennant chase with the delegates on the Liberty Bridge, 4 the group photo's viewfinder with ready
-# chips, 5 the e-bike dash with the bags and the trolley, 6 the star card. Layout and readability evidence only.
+# A Greenville Welcome stills in the actual Story world (software renderer under Xvfb; 2.62 one-rule tour):
+#   python3 tools/render_b93_cup_ui.py render_b93_greenville_welcome.gd build/b93/welcome-simplify/stills --display=:197
+# 1 the start (the delegation waiting by the Main Street bridge), 2 a leg in Falls Park (the gold line, the
+# delegation following, the group indicator), 3 a stop (the delegation gathered, one line), 4 the photo stop
+# (the line of delegates, the spot, the one-press prompt), 5 the e-bike leg on Main Street, 6 the star card.
+# Layout and readability evidence only.
 const RULES = preload("res://content/greenville_welcome/rules.gd")
 const Q := "q_shannon_tour"
-const BEFORE := ["q_mike_pizza", "q_community_ride", "q_ty_trail_connections", "q_steve_concert"]
+const BEFORE := ["q_mike_pizza", "q_ty_trail_connections", "q_steve_concert"]
 var host: Node
 var content: Node
 var world: Node
@@ -58,12 +59,26 @@ func clear_ui():
 	host.lifestyle.director.queue.clear()
 	if is_instance_valid(host.lifestyle.director.panel): host.lifestyle.director.finish()
 	if is_instance_valid(host.lifestyle.panel): host.lifestyle.close_panel()
-	var notes = host.lifestyle.guide.get("lore_notes") if host.lifestyle.guide else null
 	await frames(5)
 
 func face(at: Vector2):
 	var d := at - xz(rider.global_position)
 	rider.rotation.y = atan2(-d.x, -d.y)
+
+func tour():
+	return mission.tour
+
+# Puts the group at their places along the current leg behind `s` (the head), as the tour would.
+func group_at(s: float):
+	var t = tour()
+	t.s_group = s
+	for i in t.group.size():
+		var back: float = float(i / 2) * t.SLOT_GAP
+		var p := RULES.point_at(t.leg_pts, maxf(s - back, 0.0))
+		var dir := RULES.dir_at(t.leg_pts, maxf(s - back, 0.0))
+		var side: Vector2 = Vector2(-dir.y, dir.x) * (t.SLOT_SIDE if i % 2 == 0 else -t.SLOT_SIDE)
+		t.group[i].global_position = t.footing(host.ground(p + side))
+		t.group[i].rotation.y = atan2(-dir.x, -dir.y)
 
 func run():
 	for arg in OS.get_cmdline_user_args():
@@ -84,99 +99,76 @@ func run():
 	content.start_quest(Q)
 	await clear_ui()
 	rider.mode = "walk"
-	# 1 the group following, a stray at the selfie railing with its thought bubble
-	await teleport(RULES.WALK[0] + Vector2(0, -6), PI)
-	await until(func(): return mission.beat_name == "walk" and mission.beat.group.size() == 6, 20)
-	var beat = mission.beat
-	beat.saved.started = true
-	var d: Dictionary = RULES.DISTRACTIONS[0]
-	await teleport(d.near + Vector2(-1.5, -3.0), 0.0)
-	face(RULES.WALK[2])
-	for a in beat.group: a.global_position = rider.global_position + Vector3(randf_range(-2, 2), 0, randf_range(2, 4))
-	await frames(40)
-	beat.tour.fired = []
-	for role in beat.roles: role.state = "follow"
-	beat._distractions()
-	await until(func(): return beat.roles.any(func(r): return str(r.state) == "stray"), 10)
-	var si := -1
-	for i in beat.roles.size(): if str(beat.roles[i].state) == "stray": si = i
-	if si >= 0:
-		beat.group[si].global_position = beat.roles[si].spot
-		beat.roles[si].t = 0.0
-	beat.tour.together = .7
-	await frames(20)
-	var r: Vector3 = rider.global_position
-	var sp: Vector3 = beat.group[si].global_position if si >= 0 else r
-	var across := (sp - r).normalized().cross(Vector3.UP)
-	look(r - (sp - r).normalized() * 5.0 + across * 3.0 + Vector3.UP * 3.0, (r + sp) * .5 + Vector3.UP * 1.4)
-	await shot("1-walk-stray", 10)
-	# 2 a question at the first stop: lit candidates, the reticle on the right one
-	for i in beat.roles.size(): if str(beat.roles[i].state) == "stray": beat._call_back(i, true)
-	await teleport(RULES.STOPS[0], 0.0)
-	await until(func(): return not beat.beacons.is_empty(), 10)
-	face(RULES.LANDMARKS.falls.xz)
+	# 1 the start: the delegation waits by the Main Street bridge, the beacon over them
+	await teleport(RULES.point_at(RULES.leg(1), 16.0), 0.0)
+	await until(func(): return tour() != null and tour().group.size() == 6, 20)
+	var t = tour()
+	face(RULES.STOPS[0].xz)
 	game_camera()
-	await frames(90)
-	await shot("2-walk-question", 5)
-	# 3 the pennants: two in the air, the delegates on the bridge rail
-	mission.complete({"stars": 3, "together": .9, "wrong": 0, "calls": 2, "self_returns": 0, "seconds": 80.0})
-	await clear_ui()
-	await until(func(): return mission.beat_name == "pennants", 10)
-	beat = mission.beat
-	await teleport(RULES.FIELD + Vector2(-2, 10), PI)
-	beat.state.clock = RULES.release_at(1) + 5.0
-	for i in 2: beat.state.list[i].state = "fly"
-	beat.state.list[0].t = RULES.flight_s(1) * .45; beat.state.list[1].t = RULES.flight_s(1) * .2
-	await frames(10)
-	var fa: Vector3 = beat._flag_at(0)
-	await teleport(Vector2(fa.x, fa.z) + Vector2(-2.5, 6.0), 0.0)
-	face(Vector2(fa.x, fa.z))
-	beat.state.list[0].t = RULES.flight_s(1) * .4; beat.state.list[1].t = RULES.flight_s(1) * .15
-	game_camera()
-	await frames(50)
-	beat.state.list[0].t = RULES.flight_s(1) * .4; beat.state.list[1].t = RULES.flight_s(1) * .15
-	beat._cheer_t = 0.0
-	await frames(3)
-	await shot("3-pennants", 2)
-	# 4 the group photo's viewfinder
-	for i in beat.state.list.size(): RULES.catch(beat.state, i)
-	await until(func(): return mission.beat_name == "photo", 20)
-	await clear_ui()
-	beat = mission.beat
-	await until(func(): return not mission.traveling, 60)
-	await teleport(xz(beat.spot) + Vector2(-.3, .2), 0.0)
-	rider.mode = "walk"
-	await until(func(): return beat.framing_now, 10)
-	beat.fix_one(2)
-	await frames(40)
-	beat.state.t = RULES.blink_period(1) - .2   # caught mid-blink
-	await shot("4-photo-viewfinder", 2)
-	# 5 the e-bike dash: the bags aboard, the trolley ahead, the delegates waving at its door
-	beat.state.t = .2
-	beat.fix_one(0); beat.fix_one(5)
-	await frames(40)
-	beat.state.t = .2
-	print("GW_DEBUG before snap framing=", beat.framing_now, " snapping=", beat._snapping, " traveling=", mission.traveling)
-	beat.snap()
-	await until(func(): return mission.beat_name == "ebike", 90)
-	print("GW_DEBUG after snap beat=", mission.beat_name, " snapping=", beat._snapping, " done=", beat._done)
-	await clear_ui()
-	beat = mission.beat
-	await frames(20)
-	rider.mode = "ebike"
-	beat._mount(rider)
-	beat._grab_bags(rider)
-	beat.dash.clock = 31.0; beat.dash.boost = 2.0
-	var tr: Vector3 = beat._trolley_at
-	var along := Vector2(-sin(beat._trolley_yaw), -cos(beat._trolley_yaw))
-	await teleport(xz(tr) - along * 22.0 + beat._sidewalk * 1.2, beat._trolley_yaw)
 	await frames(60)
+	await shot("1-start", 5)
+	# 2 a leg in Falls Park: the gold line, the delegation a little behind, the indicator
+	t.gw.at = 1; t.gw.done = true
+	content.st().quests[Q].step = 1   # as if the falls were reached (their card filed)
+	content.st().get_or_add("mission_lore", []).append(Q + ":0")
+	await teleport(RULES.STOPS[1].xz, 0.0)
+	t._start_lead()
+	var s_me := 30.0
+	var me := RULES.point_at(t.leg_pts, s_me)
+	await teleport(me, 0.0)
+	face(RULES.point_at(t.leg_pts, s_me + 8.0))
+	group_at(s_me - 9.0)
+	await frames(30)
+	group_at(s_me - 9.0)
+	t.gap = 20.0
+	var back := RULES.point_at(t.leg_pts, s_me - 22.0)
+	look(host.ground(back) + Vector3(0, 6.5, 0) + Vector3(-4, 0, 0), host.ground(RULES.point_at(t.leg_pts, s_me + 4.0)) + Vector3.UP * 1.0)
+	await shot("2-walk-leg", 4)
 	game_camera()
-	await frames(40)
-	await shot("5-ebike-trolley", 5)
+	face(RULES.point_at(t.leg_pts, s_me + 8.0))
+	await frames(20)
+	await shot("2b-walk-leg-player-view", 4)
+	# 3 a stop: the delegation gathered below the Liberty Bridge, one line
+	await teleport(RULES.STOPS[2].xz + Vector2(-2, 4), 0.0)
+	t.s_group = t.leg_len
+	for i in t.group.size(): t.group[i].global_position = t.footing(t._gather_spot(2, i))
+	t._arrive(2)
+	await clear_ui()
+	face(RULES.STOPS[2].look)
+	await frames(60)
+	var gat: Vector3 = host.ground(RULES.STOPS[2].xz)
+	look(gat + Vector3(-9, 4.5, 9), gat + Vector3(0, 1.2, 0))
+	await shot("3-stop", 4)
+	game_camera()
+	# 4 the photo stop: the line of delegates, the spot, one press
+	await clear_ui()
+	t.gw.at = RULES.PHOTO; t.gw.done = false
+	content.st().quests[Q].step = 3
+	await teleport(RULES.STOPS[RULES.PHOTO].xz + Vector2(.3, .2), 0.0)
+	t.phase = "wait"
+	for i in t.group.size(): t.group[i].global_position = t.footing(t._gather_spot(RULES.PHOTO, i))
+	await until(func(): return t.phase == "press", 10)
+	face(RULES.PHOTO_LINE)
+	await frames(80)
+	await shot("4-photo", 4)
+	# 5 the e-bike leg on Main Street: the gold line on the road
+	t.snap()
+	await until(func(): return t.phase == "mount", 20)
+	await clear_ui()
+	await frames(20)
+	await shot("5a-ebike-card", 4)
+	rider.mode = "ebike"; host._apply_play(rider)
+	await frames(10)
+	var s2 := 70.0
+	await teleport(RULES.point_at(t.leg_pts, s2), 0.0)
+	face(RULES.point_at(t.leg_pts, s2 + 10.0))
+	game_camera()
+	await frames(60)
+	await shot("5-ebike-leg", 4)
 	# 6 the star card
-	await teleport(xz(tr) - along * 6.0 + beat._sidewalk * 1.2, beat._trolley_yaw)
-	beat._arrive()
+	t.gw.sum = 210.0; t.gw.time = 240.0; t.gw.seconds = 281.0
+	t.gw.at = RULES.LAST; t.gw.done = true
+	t._show_card()
 	await until(func(): return mission.hud.card_showing(), 10)
 	await shot("6-star-card", 20)
 	print("GW_RENDER DONE")

@@ -9,6 +9,7 @@ const FOCUS = preload("res://world/focus.gd")
 const DIFF = preload("res://content/difficulty.gd")  # b39 story difficulty
 const FIRST_RIDE = preload("res://content/first_ride.gd")  # b93: Mike's shift teaches Switch wheels
 const REEDY = preload("res://content/reedy_visit.gd")  # b93: after each chapter the guidance points at Reedy Rides
+const TRAIL = preload("res://content/trail_network/rules.gd")  # 2.61.x: Ty and Calin's one chapter (and its merge)
 var _ground_diag_count := 0
 var _world_entities_ready := false
 
@@ -103,7 +104,7 @@ var photo_requests: Node   # b36: content/photo_requests.gd (photo requests, the
 var community_ride: Node3D # b88: ordinary-world cooperative opening adventure and persistent meet-up
 var trail_network: Node3D  # b93: content/trail_network_mission.gd (Ty and Calin's chapter tasks, the network board)
 var room_to_grow: Node3D   # b93: content/room_to_grow/mission.gd (Tina's chapter: yard raising, kit run, opening day)
-var greenville_welcome: Node3D   # b93: content/greenville_welcome/mission.gd (Shannon's chapter: the walk, pennants, group photo, e-bike dash)
+var greenville_welcome: Node3D   # b93: content/greenville_welcome/mission.gd (Shannon's chapter: lead the delegation stop to stop, the photo, the e-bike)
 var district_finale: Node3D  # b93: district/jobs/finale.gd (Knox's finale: the crew convoy, the machines, the park)
 
 func _ready():
@@ -166,7 +167,7 @@ func _ready():
 	community_ride = preload("res://content/community_ride.gd").new()
 	community_ride.content = self
 	add_child(community_ride)
-	trail_network = preload("res://content/trail_network_mission.gd").new()  # b93: Ty and Calin's played chapters
+	trail_network = preload("res://content/trail_network_mission.gd").new()  # b93: Ty and Calin's played chapter
 	trail_network.content = self
 	add_child(trail_network)
 	room_to_grow = preload("res://content/room_to_grow/mission.gd").new()  # b93: Tina's played chapter
@@ -232,11 +233,11 @@ func _repair_quests(s: Dictionary):
 	if not steve.is_empty() and int(steve.get("v", 0)) < 66:
 		if int(steve.get("step", 0)) >= 1: steve.step = 2
 		steve.v = 66
-	# b93: Ty's and Calin's chapters are played tasks. Completed chapters and rewards stay; an older in-progress
-	# layout (b88 errands, b92 conversations) restarts at its chapter's first task (trail_network/rules.gd).
-	preload("res://content/trail_network/rules.gd").migrate(s)
+	# b93: Ty's and Calin's chapter is played tasks; 2.61.x merged its two quests into one. Completed halves and rewards
+	# stay, an in-progress half keeps its task, and an older layout restarts at its half's first task (trail_network/rules.gd).
+	TRAIL.migrate(s)
 	preload("res://content/room_to_grow/rules.gd").migrate(s)  # b93: an active Tina save lands in the matching beat
-	preload("res://content/greenville_welcome/rules.gd").migrate(s)  # b93: an active Shannon save lands in the matching beat
+	preload("res://content/greenville_welcome/rules.gd").migrate(s)  # b93: an active Shannon save lands at the matching stop
 	if "q_community_ride" not in s.get("done", []) and "q_community_ride" not in s.get("story_completed", []): s.trail_story_version = 92
 	var finished: Array = s.done + s.get("story_completed", [])
 	for id in s.quests.keys():
@@ -1064,14 +1065,14 @@ func _finishing_quest(id: String) -> String:
 		if not data.quests.has(qid): continue
 		var q: Dictionary = data.quests[qid]
 		var i := int(st().quests[qid].step)
-		if i == q.steps.size() - 1 and q.steps[i].type == "talk_to" and q.steps[i].npc == id: return str(qid)
+		if i == q.steps.size() - 1 and q.steps[i].type == "talk_to" and (q.steps[i].npc == id or id in q.steps[i].get("also", [])): return str(qid)
 	return ""
 
 # The missions this giver can hand out right now (the same availability the dialogue used), story chain first.
 func _offered_quests(id: String) -> Array:
 	var out: Array = []
 	for q in data.quests.values():
-		if q.giver != id or not quest_available(q): continue
+		if not gives(q, id) or not quest_available(q): continue
 		if is_chapter(str(q.id)) and next_chapter().get("id", "") != q.id: continue
 		out.append(q)
 	out.sort_custom(func(a: Dictionary, b: Dictionary): return bool(a.get("opening_adventure", false)) and not bool(b.get("opening_adventure", false)))
@@ -1268,7 +1269,7 @@ func _after_line(id: String) -> String:
 	return "That mission is complete. Next up: “%s” with %s." % [nxt.title, npc(nxt.giver).get("name", nxt.giver)]
 
 # The story mission guidance points at next (the same pick as story_marks / mission_text), or {}.
-# b35: the six-chapter chain only, in order; World Missions are gigs after the final chapter.
+# b35: the chapter chain only, in order; World Missions are gigs after the final chapter.
 func next_mission() -> Dictionary:
 	return next_chapter()
 
@@ -1295,7 +1296,7 @@ func next_gig(from := Vector3.INF) -> Dictionary:
 func giver_done(id: String) -> bool:
 	var any := false
 	for q in data.quests.values():
-		if q.giver != id: continue
+		if not gives(q, id): continue
 		any = true
 		if not _quest_over(q.id): return false
 	return any
@@ -1307,11 +1308,10 @@ func npc_tag_text(n: Dictionary) -> String:
 		var offers := false
 		var gig := false
 		for q in data.quests.values():
-			if q.giver == n.id and quest_available(q):
+			if gives(q, n.id) and quest_available(q):
 				offers = true
 				gig = gig or is_gig(q)
-		if n.id == "ty_houck" and data.quests.has("q_community_ride") and quest_available(data.quests.q_community_ride): status = "\n! Trail story"
-		elif offers and gig: status = "\n$ Rabbit Bucks gig"  # b35: gigs are low-key side jobs, chapters keep the "!"
+		if offers and gig: status = "\n$ Rabbit Bucks gig"  # b35: gigs are low-key side jobs, chapters keep the "!"
 		elif offers: status = "\n! New mission"
 		elif giver_done(n.id): status = "\n✓ Mission complete"
 	if status == "" and photo_requests:  # b36: a photo request (light: shown only when no mission status is)
@@ -1337,7 +1337,7 @@ func npc_prompt(p: Node3D) -> String:
 			var n := npc(id)
 			var what := "talk"
 			for q in data.quests.values():
-				if q.giver == id and quest_available(q): what = ("talk · Rabbit Bucks gig" if is_gig(q) else ("talk · final chapter" if q.id == FINAL_CHAPTER else "talk · new mission"))
+				if gives(q, id) and quest_available(q): what = ("talk · Rabbit Bucks gig" if is_gig(q) else ("talk · final chapter" if q.id == FINAL_CHAPTER else "talk · new mission"))
 			if what == "talk" and giver_done(id): what = "talk · mission complete"
 			return "F to %s with %s" % [what, n.get("name", id)]
 	return ""
@@ -1358,7 +1358,8 @@ func victory_entry(id: String, prize := "", first := true) -> Dictionary:
 	var q: Dictionary = data.quests.get(id, {})
 	var rewards: Array[String] = []
 	var add := func(text: String): if text != "" and text not in rewards: rewards.append(text)
-	if q.has("souvenir"): add.call("Keepsake: " + str(q.souvenir.get("name", "")))
+	var half: bool = _half_credit.get(id, false)  # 2.61.x: the county half's keepsake and ear came with it
+	if q.has("souvenir"): add.call(("" if not half else "Already yours · ") + "Keepsake: " + str(q.souvenir.get("name", "")))
 	elif q.get("unlock"): add.call(VEHICLE_NAMES.get(q.unlock, str(q.unlock).replace("_", " ").capitalize()) + " unlocked")
 	if prize != "" and first: add.call(VEHICLE_NAMES.get(prize, prize.replace("_", " ").capitalize()) + " unlocked")
 	var store: Array = main.lifestyle.catalog.store if main.get("lifestyle") and main.lifestyle and main.lifestyle.get("catalog") else []
@@ -1378,7 +1379,7 @@ func victory_entry(id: String, prize := "", first := true) -> Dictionary:
 	if first and id in preload("res://explore/rabbit_legs.gd").LEG_MISSION_GIFTS: add.call("Swamp Rabbit Legs · +5% sprint speed")
 	if first and id == "q_mike_pizza": add.call("Mike’s Momentum · sprint uses 15% less energy")
 	if first and id == "q_shannon_tour": add.call("Shannon’s Breather · energy recovers 25% faster")
-	if is_chapter(id) and first: add.call("Swamp Rabbit ear · +1 midair hop")  # b35: each chapter's ear (EXPLORE's rabbit_ears)
+	if is_chapter(id) and first and not half: add.call("Swamp Rabbit ear · +1 midair hop")  # b35: each chapter's ear (EXPLORE's rabbit_ears)
 	var tier: int = _paid_tier.get(id, DIFF.level(main))
 	if is_chapter(id) and first and DIFF.ear_gift(main, id, tier): add.call("Ear Keeper's gift · another Swamp Rabbit ear")  # b39
 	var nxt := next_mission()
@@ -1389,7 +1390,7 @@ func victory_entry(id: String, prize := "", first := true) -> Dictionary:
 	var kicker := ""
 	if id == FINAL_CHAPTER: kicker = "★  Final chapter complete  ★"
 	elif is_gig(q) and not q.get("world_mission", false): kicker = "★  Gig complete  ★"
-	return {"id": id, "title": q.get("title", id), "bucks": DIFF.bucks(main, int(q.get("reward_bucks", 0)), tier), "rewards": rewards,
+	return {"id": id, "title": q.get("title", id), "bucks": paid_bucks(id, tier), "rewards": rewards,
 		"difficulty": DIFF.name(tier) if not main.free_play() else "", "base_bucks": int(q.get("reward_bucks", 0)), "lore": cards, "kicker": kicker,
 		"line": "%s: “%s”" % [npc(q.giver).get("name", q.giver), completed_line(id)] if q.has("giver") else "", "next": next_text}
 
@@ -1473,10 +1474,12 @@ func quest_prerequisites(q: Dictionary) -> bool:
 
 # --- b35: the story chain, the final chapter, and Rabbit Bucks gigs -----------------------------------------------
 # Bennett: story order Mike -> Steve -> Shannon -> Mary -> Tina -> Knox; "After Knox White, the community missions are
-# available". Every quest outside the six-chapter chain (side quests and World Missions) is a Rabbit Bucks gig that
+# available". Every quest outside the chapter chain (side quests and World Missions) is a Rabbit Bucks gig that
 # opens once the final chapter is done. In a Story slot an already started or finished gig is kept (old saves); Free
 # Play has no story, so nothing is gated there.
-const STORY_CHAIN := ["q_mike_pizza", "q_community_ride", "q_ty_trail_connections", "q_steve_concert", "q_shannon_tour", "q_mary_parade", "q_tima_daycare", "q_knox_district"]
+# 2.61.x: seven chapters. Ty and Calin's two quests became one (TRAIL.QUEST, chapter 2); q_community_ride is retired and
+# is only read from older saves (trail_network/rules.gd). Chapter numbers shown anywhere come from this order.
+const STORY_CHAIN := ["q_mike_pizza", "q_ty_trail_connections", "q_steve_concert", "q_shannon_tour", "q_mary_parade", "q_tima_daycare", "q_knox_district"]
 const FINAL_CHAPTER := "q_knox_district"
 
 static func is_chapter(id: String) -> bool:
@@ -1612,7 +1615,7 @@ func quest_locked_reason(q: Dictionary) -> String:
 
 func npc_available(n: Dictionary) -> bool:
 	for q in data.quests.values():
-		if q.giver == n.id and (st().quests.has(q.id) or quest_completed(q.id)): return true
+		if gives(q, n.id) and (st().quests.has(q.id) or quest_completed(q.id)): return true
 	if n.get("requires") and not quest_completed(n.requires): return false
 	var gate: String = n.get("quest_gate", "")
 	return gate.is_empty() or (data.quests.has(gate) and quest_prerequisites(data.quests[gate]))
@@ -1672,12 +1675,15 @@ func start_quest(id: String):
 		main.msg = quest_locked_reason(q)
 		return
 	s.quests[id] = {"step": 0, "n": 0.0, "v": 93, "tier": DIFF.level(main)}  # v marks the step layout; tier keeps the lowest level played for rewards.
+	if id == TRAIL.QUEST:  # 2.61.x: a county half finished before the merge is not replayed
+		s.quests[id].v = TRAIL.LAYOUT_VERSION
+		s.quests[id].step = TRAIL.first_step(s)
 	if main.world_missions: main.world_missions.on_started(q)
 	_step_begin(id)
 	if id == "q_steve_concert" and main.lifestyle:
 		main.lifestyle.start_story_concert.call_deferred(id)
 	var scened: bool = main.get("cutscenes") != null and main.cutscenes.has_pre(id)  # b34: its scene already set it up
-	if q.get("story", false) and id not in ["q_steve_concert","q_mary_parade", "q_community_ride"] and main.lifestyle and not scened:
+	if q.get("story", false) and id not in ["q_steve_concert","q_mary_parade"] and main.lifestyle and not scened:
 		main.lifestyle.director.enqueue(q.title, DIFF.text(main, q.get("intro", describe(q.steps[0])), [id]))
 	if id == "q_mary_parade" and main.lifestyle:
 		main.lifestyle.choose_bike_valet.call_deferred()
@@ -1736,6 +1742,22 @@ func prefers_trail(goal: Vector2) -> bool:
 	return false
 
 # The Rabbit Bucks a quest pays if finished now (mission cards, offers).
+# 2.61.x: a chapter can have a partner giver (quests.json "partner"): Ty and Calin offer, finish and befriend together.
+static func givers(q: Dictionary) -> Array:
+	var out: Array = [str(q.get("giver", ""))]
+	if str(q.get("partner", "")) != "": out.append(str(q.partner))
+	return out
+
+static func gives(q: Dictionary, npc_id: String) -> bool:
+	return q.get("giver", "") == npc_id or q.get("partner", "") == npc_id
+
+# What the last completion of id actually paid (victory card, reward panel); the tiered base before any completion.
+var _paid_bucks := {}
+var _half_credit := {}
+func paid_bucks(id: String, tier := -1) -> int:
+	if _paid_bucks.has(id): return int(_paid_bucks[id])
+	return DIFF.bucks(main, int(data.quests.get(id, {}).get("reward_bucks", 0)), tier)
+
 func quest_reward(id: String) -> int:
 	var q: Dictionary = data.quests.get(id, {})
 	var qs: Dictionary = st().get("quests", {}).get(id, {})
@@ -1790,7 +1812,11 @@ func advance(id: String):
 	var first_completion: bool = id not in s.get("story_completed", [])
 	var tier := mini(int(qs.get("tier", DIFF.level(main))), DIFF.level(main))  # b39: paid at the lowest level played
 	var pay := DIFF.bucks(main, int(q.reward_bucks), tier)
-	if id == "q_community_ride": s.community_ride_reward = pay
+	# 2.61.x: after a county half paid as its own quest, only the city's half is still owed (and no second ear or Ty heart).
+	var half: bool = id == TRAIL.QUEST and TRAIL.county_half_paid(s)
+	if half: pay = maxi(0, pay - TRAIL.county_half_pay(s))
+	_half_credit[id] = half
+	_paid_bucks[id] = pay
 	_paid_tier[id] = tier
 	s.quests.erase(id)
 	if id not in s.done: s.done.append(id)
@@ -1803,8 +1829,10 @@ func advance(id: String):
 	if first_completion and is_chapter(id): REEDY.begin(self, id, prize)  # b93: the next stop is Reedy Rides
 	if first_completion:
 		var friendships: Dictionary = s.get_or_add("friendships", {})
-		friendships[q.giver] = int(friendships.get(q.giver, 0)) + 1
-		if friends: friends.on_mission(q.giver)  # b36: hearts (the count above stays the per-giver mission tally)
+		for who in givers(q):
+			if half and who == q.giver: continue  # the county half already grew Ty's friendship
+			friendships[who] = int(friendships.get(who, 0)) + 1
+			if friends: friends.on_mission(who)  # b36: hearts (the count above stays the per-giver mission tally)
 	if friends: friends.on_quest_done(id)  # b36: HOME's key after q_mike_pizza
 	if main.world_missions: main.world_missions.record_completion(q)
 	if q.get("story", false): spawn_npcs()
@@ -1813,7 +1841,7 @@ func advance(id: String):
 	# b33: every mission ends with the victory card (ui/mission_complete.gd); a story chapter's scene follows it.
 	var chapter := Callable()
 	if q.get("story", false) and main.lifestyle: chapter = main.lifestyle.celebrate.bind(q, prize)
-	if first_completion and is_chapter(id):  # b35: every story chapter hands over a Swamp Rabbit ear (idempotent)
+	if first_completion and is_chapter(id) and not half:  # b35: every story chapter hands over a Swamp Rabbit ear (idempotent)
 		get_tree().call_group("rabbit_ears", "grant", id)
 		if DIFF.ear_gift(main, id, tier):  # b39: Medium / Hard chapters also bring the Ear Keeper's gift
 			get_tree().call_group("rabbit_ears", "gift", id)
@@ -1880,7 +1908,7 @@ func event(type: String, what: String):
 			continue
 		if type == "photo" and sp.has("species_any"): continue # Actual capture metadata owns these steps.
 		var key: String = {"talk_to": "npc", "eat_at": "business", "photo": "place", "hang_hammock": "near"}[type]
-		var ok: bool = sp[key] == what
+		var ok: bool = sp[key] == what or (type == "talk_to" and what in sp.get("also", []))  # 2.61.x: a pair of givers
 		if type in ["photo", "hang_hammock"]:  # `what` is unused; the rider must be near the place
 			var at = place(sp[key])
 			ok = at != null and xz(main.me().global_position).distance_to(xz(at)) < (60.0 if type == "photo" else 400.0)
@@ -2136,8 +2164,6 @@ func story_marks() -> Array:
 		if (tracked_id != "" and not is_chapter(tracked_id)) or (wm.arena != null and wm.arena.active()):
 			var tracked: Array = wm.tracked_marks()
 			if not tracked.is_empty(): return tracked
-	if is_instance_valid(community_ride) and st().quests.has("q_community_ride") and step("q_community_ride").get("type", "") == "community_ride":
-		return community_ride.marks()
 	if is_instance_valid(trail_network) and trail_network.active(): return trail_network.marks()  # b93
 	if is_instance_valid(room_to_grow) and room_to_grow.active(): return room_to_grow.marks()  # b93
 	if is_instance_valid(greenville_welcome) and greenville_welcome.active(): return greenville_welcome.marks()  # b93

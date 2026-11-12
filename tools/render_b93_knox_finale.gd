@@ -8,7 +8,7 @@ extends SceneTree
 const RULES = preload("res://district/jobs/rules.gd")
 const ROUTES = preload("res://district/jobs/routes.gd")
 const Q := "q_knox_district"
-const BEFORE := ["q_mike_pizza", "q_community_ride", "q_ty_trail_connections", "q_steve_concert", "q_shannon_tour", "q_mary_parade", "q_tima_daycare"]
+const BEFORE := ["q_mike_pizza", "q_ty_trail_connections", "q_steve_concert", "q_shannon_tour", "q_mary_parade", "q_tima_daycare"]
 var host: Node
 var content: Node
 var world: Node

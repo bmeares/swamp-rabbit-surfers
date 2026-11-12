@@ -22,10 +22,10 @@ def uuid(binary):
 
 
 data = Path(os.environ.get("XDG_DATA_HOME", str(Path.home() / ".local/share")))
-directory = data / "godot/export_templates/4.8.beta1"
+directory = data / "godot/export_templates/4.8.beta3"
 if not directory.exists():
-    directory = Path.home() / ".local/share/godot/export_templates/4.8.beta1"
-official = directory / "macos.official-beta1.zip"
+    directory = Path.home() / ".local/share/godot/export_templates/4.8.beta3"
+official = directory / "macos.zip"  # beta 3 needs no template workaround
 with zipfile.ZipFile(official) as source:
     expected = dict(uuid(source.read("macos_template.app/Contents/MacOS/godot_macos_release." + arch)) for arch in ["arm64", "x86_64"])
 with zipfile.ZipFile(sys.argv[1]) as archive:

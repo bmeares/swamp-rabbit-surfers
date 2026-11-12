@@ -2026,7 +2026,7 @@ func _follow_cam(dt: float, off := Vector3.ZERO):
 	if visual: visual.visible = get_node_or_null("PartyBonkPose") == null and not visual.has_meta("party_pose_hidden")
 	preload("res://player/first_person_visual.gd").apply(self,first_person)
 	var dist: float = CAM_DIST.get(mode, 4.5) if off == Vector3.ZERO else clampf(off.length() * 0.75, 3.5, 12.0)
-	dist *= float(get_meta("cam_dist_mult", 1.0))  # b93: a story beat may pull the follow camera back (content/greenville_welcome/pennant_beat.gd)
+	dist *= float(get_meta("cam_dist_mult", 1.0))  # b93: a story beat may pull the follow camera back (district/jobs/convoy_job.gd)
 	if _passive and _passive.handoff:  # b36: a passive state just ended (off the bus, up from the bench): go on from its view
 		var from: Transform3D = _passive.release()
 		if first_person:
@@ -2069,7 +2069,7 @@ func _follow_cam(dt: float, off := Vector3.ZERO):
 		if (_look_idle > 1.5 and absf(speed) > 1.0) or _cam_home > 0.0:  # recentre behind the rider once moving again (b36: or after a passive orbit)
 			var r := clampf(dt * 1.6, 0.0, 1.0)
 			cam_yaw = lerp_angle(cam_yaw, 0.0, r)
-			cam_pitch = lerpf(cam_pitch, deg_to_rad(CAM_PITCH0) + float(get_meta("cam_pitch_add", 0.0)), r)  # b93: and lift it a little
+			cam_pitch = lerpf(cam_pitch, deg_to_rad(CAM_PITCH0), r)
 	var hv := Vector3(velocity.x, 0.0, velocity.z)
 	var want_pivot := global_position + Vector3.UP * (CAM_HIP + CAM_LIFT - _canopy_duck) + hv.limit_length(12.0) * 0.1
 	if mode == "plane":

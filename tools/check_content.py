@@ -225,7 +225,7 @@ for s in spots["spots"]:
     frame_ok(s["reward"], w)
 
 counts = dict(npcs=len(N), dialogue=len(dlg), quests=len(Q), restaurants=len(RS), hammocks=len(H), tips=len(T), neighborhoods=len(hoods), parks=len(pk["parks"]), lore=len(lore["cards"]), events=len(ev), spots=len(SI))
-for k, want in dict(npcs=57, quests=46, hammocks=12, tips=40).items():  # b88: cooperative Community Ride opening adventure.
+for k, want in dict(npcs=57, quests=45, hammocks=12, tips=40).items():  # 2.61.x: the trail chapter is one quest (q_community_ride merged into q_ty_trail_connections).
     if counts[k] != want: bad(f"{k}: {counts[k]} (want {want})")
 # The data/ mirrors vs the shipped game/data/content files (osm_to_world.py CONTENT list plus the b35/b36 extras). b93:
 # the shipped files are the source of truth and the mirrors have been stale since 2.57, so a difference is a NOTE, not a

@@ -167,6 +167,7 @@ func jump_mission(id: String, step := -1) -> String:
  # An explicit step still stages that step for recordings, without opening an activity.
  if staged:
   save.quests[id] = {"step": step, "n": 0.0, "v": 62, "tier": DIFF.level(main), "elapsed": 0.0}
+  if id == c.TRAIL.QUEST: save.quests[id].v = c.TRAIL.LAYOUT_VERSION  # the one-quest trail layout, not a pre-merge save
   if main.world_missions: main.world_missions.on_started(q)
   c._step_begin(id)
  c._paid_tier.erase(id)

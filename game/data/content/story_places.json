@@ -74,6 +74,30 @@
     ],
     "note": "b93 A Greenville Welcome: the delegates' group photo line on the open lawn beside Main Street (content/greenville_welcome/rules.gd PHOTO_LINE)."
   },
+  "gw_overlook": {
+    "name": "Falls Park · by the falls",
+    "xz": [
+      -23.1,
+      62.6
+    ],
+    "note": "2.62 A Greenville Welcome: stop 1 of the delegation's tour (content/greenville_welcome/rules.gd STOPS)."
+  },
+  "gw_below_bridge": {
+    "name": "Falls Park · below the Liberty Bridge",
+    "xz": [
+      -38.0,
+      97.6
+    ],
+    "note": "2.62 A Greenville Welcome: stop 2 of the delegation's tour (content/greenville_welcome/rules.gd STOPS)."
+  },
+  "gw_lawn": {
+    "name": "Falls Park · lawn",
+    "xz": [
+      -40.0,
+      49.0
+    ],
+    "note": "2.62 A Greenville Welcome: stop 3 of the delegation's tour (content/greenville_welcome/rules.gd STOPS)."
+  },
   "daycare_mchan": {
     "name": "Alta Vista neighborhood daycare",
     "xz": [

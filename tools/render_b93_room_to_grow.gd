@@ -6,7 +6,7 @@ extends SceneTree
 # 8 the finished yard at the house. Evidence of layout and readability only, not frame rate.
 const RULES = preload("res://content/room_to_grow/rules.gd")
 const Q := "q_tima_daycare"
-const BEFORE := ["q_mike_pizza", "q_community_ride", "q_ty_trail_connections", "q_steve_concert", "q_shannon_tour", "q_mary_parade"]
+const BEFORE := ["q_mike_pizza", "q_ty_trail_connections", "q_steve_concert", "q_shannon_tour", "q_mary_parade"]
 var host: Node
 var content: Node
 var world: Node

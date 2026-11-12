@@ -100,7 +100,7 @@
         },
         {
           "speaker": "main_st_mike",
-          "text": "Do you have rhythm? Doesn't matter. Head to the TD Stage, down by the river behind the Peace Center, and tell him Mike sent you."
+          "text": "After the trail, do you have rhythm? Doesn't matter. Steve Eager is at the TD Stage, down by the river behind the Peace Center. Tell him Mike sent you."
         }
       ]
     },
@@ -163,7 +163,7 @@
         },
         {
           "speaker": "shannon_lavrine",
-          "text": "Visitors from Boston are coming to see how a city can turn its river into the heart of downtown."
+          "text": "A delegation from Harvard is coming, faculty and graduate researchers, to see how a city can turn its river into the heart of downtown."
         },
         {
           "speaker": "shannon_lavrine",
@@ -177,11 +177,11 @@
         {
           "speaker": "shannon_lavrine",
           "anim": "wave",
-          "text": "They loved it. They waved from the trolley all the way down Main Street, and the group photo is already on my desk."
+          "text": "The delegation left with pages of notes, and the group photo is already on my desk."
         },
         {
           "speaker": "shannon_lavrine",
-          "text": "One of them dropped this on the bridge and insisted you keep it: a Swamp Rabbit ear. Apparently they bring luck.",
+          "text": "One of them found this on the bridge and asked me to pass it on: a Swamp Rabbit ear. Locals say they bring luck.",
           "prop": "ear"
         },
         {
@@ -842,63 +842,49 @@
         "text": "And down on Main Street, the festival's already going. Go find something good to eat."
       }
     },
-    "pre:q_community_ride": {
-      "title": "One Trail, Many Lines",
-      "actors": [
-        "ty_houck",
-        "calin_owens"
-      ],
-      "lines": [
-        {
-          "speaker": "ty_houck",
-          "text": "Cameron sent you? Perfect timing. I'm on the county greenways side, Calin's with the city, and our network board is still dark."
-        },
-        {
-          "speaker": "calin_owens",
-          "text": "We read the Swamp Rabbit Trail like a subway network: Green, Blue, Orange and Gold Lines. You'll light them by riding them."
-        },
-        {
-          "speaker": "ty_houck",
-          "text": "Here's my trail counter and a bundle of orange blazes. Count folks on the Green Line first, and pass them politely."
-        }
-      ]
-    },
-    "post:q_community_ride": {
-      "title": "Two lines lit",
-      "actors": [
-        "ty_houck",
-        "calin_owens"
-      ],
-      "lines": [
-        {
-          "speaker": "ty_houck",
-          "text": "Look at that: Green and Orange, lit. A count shows who really uses the trail; blazes show where a link could go. One trail, many lines."
-        },
-        {
-          "speaker": "calin_owens",
-          "text": "City pieces and county pieces only work when they meet. Next question: who is the network for? Find me when you're ready."
-        }
-      ]
-    },
     "pre:q_ty_trail_connections": {
-      "title": "Connections for Everyone",
+      "title": "Where the lines meet",
       "actors": [
         "ty_houck",
         "calin_owens"
       ],
       "lines": [
         {
+          "speaker": "ty_houck",
+          "anim": "wave",
+          "unless_done": "q_community_ride",
+          "text": "Mike said you'd be by. I'm Ty Houck, with Greenville County's greenways, and this is Calin Owens, with the City of Greenville."
+        },
+        {
           "speaker": "calin_owens",
-          "text": "A line on a map is only a start. Accessibility means the trip works for someone who can't pedal a bike any more."
+          "unless_done": "q_community_ride",
+          "text": "Ty's greenways carry the long trail; my city projects make the links through town. Neither of us could build the network alone."
         },
         {
           "speaker": "ty_houck",
-          "text": "Our neighbor is waiting by the trishaw. Take her to the South Hudson Street trailhead, gently. Then Calin has a challenge for you."
+          "unless_done": "q_community_ride",
+          "text": "Our board has four lines, and they only light where they meet. Ride the county's two with me first, then Calin has the city's two."
+        },
+        {
+          "speaker": "ty_houck",
+          "anim": "wave",
+          "if_done": "q_community_ride",
+          "text": "Welcome back! Green and Orange are still lit from your county ride, so the county's half is done."
+        },
+        {
+          "speaker": "calin_owens",
+          "if_done": "q_community_ride",
+          "text": "The city's half is mine: Blue and Gold. Neither of us could build the network alone, and it only works where our lines meet."
+        },
+        {
+          "speaker": "calin_owens",
+          "if_done": "q_community_ride",
+          "text": "Our neighbor is waiting by the trishaw. Take her to the South Hudson Street trailhead, gently, then race me back here."
         }
       ]
     },
     "post:q_ty_trail_connections": {
-      "title": "Network open",
+      "title": "One network",
       "actors": [
         "ty_houck",
         "calin_owens"
@@ -906,15 +892,26 @@
       "lines": [
         {
           "speaker": "calin_owens",
-          "text": "All four lines are lit! Blue was about who gets to ride. Gold showed the trail is a quick way across town."
+          "anim": "wave",
+          "text": "There it is: all four lines lit. The county's Green and Orange, the city's Blue and Gold, on one board."
         },
         {
           "speaker": "ty_houck",
-          "text": "Transportation, connectivity, accessibility and health, all on one network, because the city and county keep planning it together."
+          "text": "Someone riding from the county's trail onto a city link shouldn't notice the seam. That only happens when we plan it together."
+        },
+        {
+          "speaker": "ty_houck",
+          "unless_done": "q_community_ride",
+          "text": "We saved you this: a Swamp Rabbit ear, from the county and the city both.",
+          "prop": "ear"
         },
         {
           "speaker": "calin_owens",
-          "text": "Thanks for riding it with us. Steve's putting the festival music together downtown. Go see what's next."
+          "text": "And keep the longboard. Unity Park's paths are made for carving."
+        },
+        {
+          "speaker": "calin_owens",
+          "text": "Steve Eager is putting the festival music together at the TD Stage, by the river behind the Peace Center. Take the trail; it's the quick way."
         }
       ]
     }

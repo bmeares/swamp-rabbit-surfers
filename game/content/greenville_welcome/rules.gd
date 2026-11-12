@@ -1,349 +1,294 @@
 extends RefCounted
-# A Greenville Welcome (b93, Bennett: "Redesign the Shannon Lavrine mission too"): every rule and
-# tuning number of Shannon Lavrin's chapter (q_shannon_tour), free of nodes, so fixtures test them
-# directly. You are the tour guide and the delegates are the game. Four beats, one quest step each
-# (the step indices and their lore keys predate b93, so saves map one to one):
-#   0 walk      Keep the group together: the delegates follow you from the West End riverwalk to
-#               Falls Park. Tourists peel off toward ducks, ice cream, a busker or a selfie; walk up
-#               and call them back (Use, or the bell). At three stops a delegate asks a question and
-#               you answer by pointing the camera at the real landmark and pressing Use.
-#   1 pennants  Pennants in the wind: a gust takes the tour pennants off the Liberty Bridge; catch
-#               them as they drift over the lower lawn (jump, or climb the low festival stages).
-#               A missed pennant settles low on the grass: never a fail.
-#   2 photo     Say Greenville!: compose the group photo on Main Street; wave stragglers in, get the
-#               phone put away, time the blinker, press the shutter. Any photo is accepted.
-#   3 ebike     Shannon lends her e-bike: fetch the welcome bags from City Hall and catch the
-#               delegates' trolley. The driver waits: the countdown only decides a star.
-# Nothing here fails. Presentation: greenville_welcome/*_beat.gd; coordinator: greenville_welcome/mission.gd.
+# A Greenville Welcome (Shannon Lavrin's chapter, q_shannon_tour): every rule, place and tuning number,
+# free of nodes, so checks test them directly. 2.62 rebuild (Bennett: "The tour group mission is now just
+# confusing" / "the whole chapter changes rules too often"; "These are supposed to be delegates from Harvard
+# but they are acting like children"). One rule for the whole chapter:
+#   The delegation follows you. Lead them stop to stop along the gold line.
+# A visiting delegation from Harvard (faculty and graduate researchers, never named) walks the line behind you
+# at an adult pace. Get too far ahead and the group indicator shows the gap; slow down or wait and they catch
+# up. Nobody wanders off, nothing fails. At each stop they gather, one of them says one line, and the stop's
+# lore card is filed. The only button press is the group photo on Main Street (Use on the spot). Then Shannon
+# lends her e-bike and the same gold line leads past City Hall (the welcome bags) to the delegation's trolley.
+# One star card at the end: a star for finishing, one for keeping the group together, one for the time.
+# Presentation: greenville_welcome/tour.gd; coordinator and hooks: greenville_welcome/mission.gd.
 
 const QUEST := "q_shannon_tour"
 const STEP_TYPE := "greenville_welcome"
-const BEATS := ["walk", "pennants", "photo", "ebike"]
-const BEAT_NAMES := {"walk": "Keep the group together", "pennants": "Pennants in the wind", "photo": "Say Greenville!", "ebike": "Catch the trolley"}
-const VERSION := 93                 # qs.gw_v: the step layout this save was migrated to
-const SAVE_KEY := "greenville_welcome"   # save-level record: each beat's stars and the group photo
-const GROUP := 6                    # delegates with you (the performance cap; delegates.gd builds at most this many)
+const VERSION := 94                 # qs.gw_v: the progress layout this save was migrated to (93 = the 2.61.0 beats)
+const SAVE_KEY := "greenville_welcome"   # save-level record: the tour result and the group photo (kept after the quest)
+const GROUP := 6                    # delegates (the performance cap; delegates.gd builds at most this many)
+const OBJECTIVE_WORDS := 8          # every objective line is this short or shorter
 
-# --- Beat 1 · keep the group together ------------------------------------------------------
-# The walk (world x/z): from the river walk just south of the Main Street bridge (the West End edge of
-# Falls Park), down the brick path along the river, past the Liberty Bridge's west end and the great lawn,
-# to the lower lawn below the bridge. Checked open and walkable in the actual world (check_b93_greenville_welcome).
-const WALK := [Vector2(-29.0, -12.0), Vector2(-26.0, -4.0), Vector2(-23.0, 12.0), Vector2(-22.0, 28.0), Vector2(-24.0, 42.0), Vector2(-30.0, 58.0),
-	Vector2(-40.0, 68.0), Vector2(-56.0, 84.0), Vector2(-66.0, 96.0), Vector2(-62.0, 108.0), Vector2(-50.0, 118.0), Vector2(-40.0, 122.0)]
-# A question waits at these points of the walk (in order): the group gathers and a delegate asks.
-const STOPS := [Vector2(-22.0, 28.0), Vector2(-66.0, 96.0), Vector2(-50.0, 118.0)]
-const STOP_M := 7.0                 # standing this close to a stop starts its question
-const ASK_M := 30.0                 # the question stays open while you are this close
-const WALK_END_M := 8.0
-# Landmarks the camera can point at: world x/z and the height (m above the ground there) the aim tests.
-const LANDMARKS := {
-	"falls": {"name": "Reedy River Falls", "xz": Vector2(21.0, 75.6), "dy": 1.0},
-	"liberty": {"name": "Liberty Bridge", "xz": Vector2(-10.0, 92.5), "dy": 3.0},
-	"main_bridge": {"name": "Main Street bridge", "xz": Vector2(-23.1, -48.6), "dy": 8.0},
-	"garden": {"name": "Stone terrace garden", "xz": Vector2(-49.4, 81.0), "dy": 1.2},
-	"lawn": {"name": "The great lawn", "xz": Vector2(-80.0, 100.0), "dy": .6},
+# --- the stops ---------------------------------------------------------------------------------
+# World x/z of each stop, the landmark the delegation turns to, the objective lines and the one spoken line.
+# `step`: the quest step that ends when you arrive (its lore card is that stop's; content.advance files it).
+# `press`: the stop needs one Use on the spot. `wheels`: reached on Shannon's e-bike (no group to lead).
+const STOPS := [
+	{"id": "meet", "name": "Main Street bridge", "xz": Vector2(-18.7, -7.4), "look": Vector2(-25.0, -14.0), "step": -1,
+		"meet": "Meet the delegation by the Main Street bridge",
+		"speaker": "Delegate", "line": "Thank you for meeting us. We'd like to see what the river did for downtown."},
+	{"id": "overlook", "name": "The falls", "xz": Vector2(-23.1, 62.6), "look": Vector2(21.0, 75.6), "step": 0,
+		"lead": "Lead the delegation to the falls", "meet": "Rejoin the delegation at the falls",
+		"speaker": "Delegate", "line": "A four-lane bridge hid these falls until 2002. Taking it down was a bold call."},
+	{"id": "bridge", "name": "Below the Liberty Bridge", "xz": Vector2(-38.0, 97.6), "look": Vector2(-10.0, 92.5), "step": 1,
+		"lead": "Lead the delegation below the Liberty Bridge", "meet": "Rejoin the delegation below the Liberty Bridge",
+		"speaker": "Delegate", "line": "Cables on one side only. I'd like to see the engineering drawings."},
+	{"id": "lawn", "name": "Falls Park lawn", "xz": Vector2(-40.0, 49.0), "look": Vector2(-60.0, 60.0), "step": 2,
+		"lead": "Lead the delegation to the Falls Park lawn", "meet": "Rejoin the delegation on the Falls Park lawn",
+		"speaker": "Delegate", "line": "A garden club started all this? Patient work, and it shows."},
+	{"id": "photo", "name": "Main Street", "xz": Vector2(79.0, -206.8), "look": Vector2(72.0, -209.4), "step": -1, "press": true, "lore": 3,
+		"lead": "Lead the delegation to Main Street", "meet": "Rejoin the delegation on Main Street",
+		"press_line": "Take the delegation's photo on the spot",
+		"speaker": "Delegate", "line": "Two lanes and trees where four lanes ran. That took nerve in 1979."},
+	{"id": "bags", "name": "City Hall", "xz": Vector2(89.0, -329.0), "look": Vector2(83.0, -326.0), "step": -1, "wheels": true,
+		"lead": "Ride to City Hall for the welcome bags",
+		"speaker": "Shannon", "line": "Thank you. Their trolley is waiting up Main Street."},
+	{"id": "trolley", "name": "The delegation's trolley", "xz": Vector2(226.0, -682.0), "look": Vector2(226.0, -682.0), "step": 3, "wheels": true,
+		"lead": "Ride the bags to the delegation's trolley",
+		"speaker": "Delegate", "line": "Thank you. We leave with pages of notes, mostly on how you paid for it."},
+]
+const MOUNT_LINE := "Hop on Shannon's e-bike"
+const LAST := 6
+const PHOTO := 4
+
+# The gold line of each leg on foot (leg k runs from stop k-1 to stop k), on walkable ground checked in the
+# actual world (check_b93_greenville_welcome; the paths are data/story_routes.json's walking network): the
+# Swamp Rabbit Trail along the river from the Main Street bridge to the falls and under the Liberty Bridge,
+# the Falls Park path up to the lawn and on up to Main Street, then Main Street's east sidewalk (10 m off the
+# centre line, clear of the carriageway) to the photographer's spot.
+const ROUTES := {
+	1: [Vector2(-18.7, -7.4), Vector2(-16.0, -3.8), Vector2(-12.6, 5.5), Vector2(-7.8, 12.1), Vector2(-4.3, 19.4), Vector2(-4.1, 27.6), Vector2(-4.7, 31.7),
+		Vector2(-7.0, 39.6), Vector2(-10.7, 46.9), Vector2(-13.2, 50.3), Vector2(-20.9, 58.4), Vector2(-23.1, 62.6)],
+	2: [Vector2(-23.1, 62.6), Vector2(-25.1, 66.9), Vector2(-27.7, 76.1), Vector2(-31.2, 84.1), Vector2(-38.0, 97.6)],
+	3: [Vector2(-38.0, 97.6), Vector2(-31.2, 84.1), Vector2(-27.7, 76.1), Vector2(-25.1, 66.9), Vector2(-23.1, 62.6), Vector2(-20.9, 58.4), Vector2(-13.2, 50.3),
+		Vector2(-18.0, 50.0), Vector2(-27.0, 50.0), Vector2(-28.0, 49.0), Vector2(-40.0, 49.0)],
+	4: [Vector2(-40.0, 49.0), Vector2(-52.0, 49.0), Vector2(-54.0, 47.0), Vector2(-57.0, 47.0), Vector2(-60.0, 50.0), Vector2(-61.0, 50.0), Vector2(-64.0, 49.5),
+		Vector2(-69.0, 47.0), Vector2(-69.0, 39.5), Vector2(-70.0, 37.0), Vector2(-72.7, 35.3), Vector2(-66.0, 27.0), Vector2(-62.1, 21.7),
+		Vector2(-58.4, 17.0), Vector2(-56.0, 13.9), Vector2(-52.3, 9.2), Vector2(-48.6, 4.4), Vector2(-45.8, 0.9), Vector2(-42.4, -4.0), Vector2(-40.2, -7.0),
+		Vector2(-36.8, -11.9), Vector2(-33.3, -16.8), Vector2(-29.9, -21.8), Vector2(-22.9, -31.6),
+		Vector2(-15.8, -41.7), Vector2(-9.7, -50.4), Vector2(-2.5, -60.0), Vector2(4.7, -69.6), Vector2(9.8, -76.5), Vector2(12.5, -79.1), Vector2(14.9, -83.2), Vector2(15.9, -86.8),
+		Vector2(21.3, -96.2), Vector2(26.4, -99.6), Vector2(29.0, -111.0), Vector2(31.0, -117.1), Vector2(36.0, -123.5), Vector2(35.2, -128.3), Vector2(39.4, -139.6), Vector2(43.6, -150.8),
+		Vector2(47.8, -162.1), Vector2(52.0, -173.3), Vector2(56.2, -184.5), Vector2(60.4, -195.8), Vector2(62.0, -201.0), Vector2(71.0, -203.0), Vector2(79.0, -206.8)],
 }
-# Each question names the answer, the candidates lit up, and the step whose lore card (unchanged text and
-# source) it files when answered.
-const QUESTIONS := [
-	{"id": "begin", "ask": "Where did Greenville begin?", "answer": "falls", "choices": ["falls", "main_bridge", "lawn"], "lore": 3,
-		"right": "Ooh! The falls, the cradle of Greenville!"},
-	{"id": "cable", "ask": "Which bridge hangs from a single cable?", "answer": "liberty", "choices": ["liberty", "main_bridge"], "lore": 1,
-		"right": "Ooh! One cable, two leaning towers!"},
-	{"id": "garden", "ask": "A garden club started this park. Where's a garden?", "answer": "garden", "choices": ["garden", "lawn", "liberty"], "lore": 0,
-		"right": "Ooh! Look at those flowers!"},
-]
-const AIM_DEG := 12.0               # a lit candidate within this heading of the view's centre is the one pointed at ...
-const AIM_PITCH_DEG := 28.0         # ... and within this much tilt (generous: the follow camera looks down at you)
-# Distractions along the walk: where the stray goes, and the walk point that sets it off.
-const DISTRACTIONS := [
-	{"kind": "selfie", "at": Vector2(-17.5, 4.0), "near": Vector2(-26.0, -4.0), "bubble": "Selfie!", "says": "Just one selfie by the river!"},
-	{"kind": "ice_cream", "at": Vector2(-32.0, 50.0), "near": Vector2(-24.0, 42.0), "bubble": "Ice cream!", "says": "Is that an ice-cream cart?"},
-	{"kind": "busker", "at": Vector2(-33.0, 66.0), "near": Vector2(-40.0, 68.0), "bubble": "Music!", "says": "Ooh, a fiddle player!"},
-	{"kind": "ducks", "at": Vector2(-22.0, 132.0), "near": Vector2(-50.0, 118.0), "bubble": "Ducks!", "says": "Ducks! Look at the ducks!"},
-]
-const DISTRACTIONS_BY_LEVEL := [3, 4, 4]   # Easy skips the last one
-const TRIGGER_M := 9.0              # passing this close to a distraction's point sets it off
-const CALL_M := 5.5                 # Use this close to a stray calls them back
-const BELL_CALL_M := 10.0           # the bell reaches farther
-const GROUP_M := 12.0               # a delegate this close to you counts as with the group
-const STRAY_V := 2.2                # m/s a stray wanders off
-const RETURN_V := 4.6               # m/s a called stray jogs back
-const STRAY_PATIENCE_S := 32.0      # a stray left this long, out of sight, comes back by itself (the meter pays for it)
-const TOGETHER_EASE := 1.4          # per second the meter eases toward the share of the group with you
-const TOGETHER_STARS := [0.76, 0.88]  # average together for the second and third star
-const WRONG_FOR_THIRD := 1          # at most this many wrong points for the third star
+# Main Street's centre line from the Falls Park end to past the trolley stop (data/world.json roads, in order):
+# the e-bike legs follow it.
+const MAIN_STREET := [Vector2(1.2, -81.5), Vector2(12.6, -101.1), Vector2(14.5, -104.5), Vector2(19.5, -115.0), Vector2(59.8, -222.6),
+	Vector2(62.9, -231.1), Vector2(64.9, -236.3), Vector2(66.9, -241.8), Vector2(70.1, -250.2), Vector2(80.2, -277.2), Vector2(96.3, -320.3),
+	Vector2(103.2, -338.6), Vector2(106.9, -348.5), Vector2(110.0, -356.8), Vector2(111.5, -360.8), Vector2(116.2, -373.4), Vector2(135.9, -426.2),
+	Vector2(145.5, -451.6), Vector2(149.2, -461.6), Vector2(153.9, -474.1), Vector2(192.0, -575.9), Vector2(193.2, -579.0), Vector2(196.1, -587.0),
+	Vector2(201.6, -600.8), Vector2(227.0, -665.4), Vector2(231.3, -676.3), Vector2(235.5, -687.9)]
+const CURB_M := 6.0                 # the trolley parks this far from Main Street's centre line
 
-# --- Beat 2 · pennants in the wind ----------------------------------------------------------
-# The lower lawn below the Liberty Bridge (world x/z of its centre; flat, open and dry), the bridge
-# rail the delegates lean on, and each pennant's wind path in field-local metres: x east, z south,
-# y above the lawn. The first point is at the deck; the path flutters down and along the lawn and
-# its last point is where a missed pennant settles (low, easy to grab).
-const FIELD := Vector2(-34.0, 121.0)
-const RAIL := [Vector2(-20.0, 87.8), Vector2(-15.0, 90.2), Vector2(-25.0, 85.3), Vector2(-10.0, 92.5), Vector2(-30.0, 82.6), Vector2(-5.0, 94.4)]
-const WIND := [
-	[Vector3(14.0, 8.5, -31.0), Vector3(10.0, 4.6, -20.0), Vector3(3.0, 3.4, -11.0), Vector3(-2.0, 2.4, -4.0), Vector3(-7.0, 1.0, 2.0)],
-	[Vector3(19.0, 8.5, -29.0), Vector3(16.0, 4.8, -18.0), Vector3(12.0, 3.2, -8.0), Vector3(9.0, 2.2, 0.0), Vector3(6.0, 1.0, 7.0)],
-	[Vector3(9.0, 8.5, -33.0), Vector3(1.0, 4.6, -22.0), Vector3(-8.0, 3.6, -12.0), Vector3(-14.0, 2.3, -5.0), Vector3(-17.0, 1.0, 3.0)],
-	[Vector3(24.0, 8.5, -28.0), Vector3(18.0, 4.4, -17.0), Vector3(10.0, 3.6, -5.0), Vector3(1.0, 2.5, 4.0), Vector3(-3.0, 1.0, 10.0)],
-	[Vector3(4.0, 8.5, -36.0), Vector3(-2.0, 5.0, -24.0), Vector3(-6.0, 3.6, -12.0), Vector3(-9.0, 2.4, 2.0), Vector3(-12.0, 1.0, 9.0)],
-]
-# Low festival stages (field-local x, z, deck height): a step up to the pennants while they are still high.
-const STAGES := [Vector3(2.0, -10.0, 1.0), Vector3(-8.0, -12.5, 1.0), Vector3(11.5, -6.0, 1.0), Vector3(-3.0, 0.5, 1.25)]
-const STAGE_SIZE := Vector2(2.6, 2.6)
-const PENNANTS_BY_LEVEL := [3, 4, 5]
-const FLIGHT_S_BY_LEVEL := [17.0, 15.0, 13.0]  # seconds each pennant drifts before it settles
-const RELEASE_GAP_S := 5.0          # a pennant leaves the rail this long after the one before
-const FIRST_RELEASE_S := 2.5
-const CATCH_R := 1.7                # m horizontally
-const CATCH_BELOW := .7             # the pennant may be this far below your feet ...
-const CATCH_ABOVE := 2.1            # ... or this far above them (arms up; a jump lifts your feet 1.9 m)
-const COMBO_S := 7.0                # catches this close together chain into a combo
-const FLUTTER_M := .55
+# --- tuning ---------------------------------------------------------------------------------------
+const GROUP_V := 3.6                # m/s: the delegation's walking pace (you walk 4.8, sprint faster)
+const TRAIL_M := 3.0                # they walk this far behind you along the line
+const CLOSE_M := 14.0               # the group within this of you along the line: together
+const FAR_M := 42.0                 # ... and this far: apart (the indicator falls off linearly between)
+const MEET_M := 9.0                 # walking up to a waiting delegation this close rejoins them
+const ARRIVE_M := 6.0               # you at a stop this close ...
+const GROUP_ARRIVE_M := 4.0         # ... and the group's head this close to the end of the line: arrived
+const PHOTO_SPOT_M := 2.6           # Use counts this close to the photographer's spot
+const STOP_HOLD_S := 4.5            # the group gathers and the line plays before the next leg starts
+const BAG_M := 7.0                  # riding this close to City Hall's bags picks them up
+const TROLLEY_M := 10.0             # stopping this close to the trolley arrives (slower than ARRIVE_V)
+const ARRIVE_V := 7.0
+const BIKE_SIDE_M := 2.4            # Shannon's e-bike waits this far beside you after the photo
+const TOGETHER_STAR := 0.7          # average together for the second star (generous: a brisk walker passes)
+const PAR_S_BY_LEVEL := [420.0, 390.0, 360.0]   # tour seconds for the third star (Easy, Medium, Hard)
 
-# --- Beat 3 · say Greenville! -----------------------------------------------------------------
-# The group lines up on the lawn beside Main Street at the Joel Poinsett statue (story:gw_group_photo),
-# the street's tree canopy and towers behind them; you frame them from the photographer's spot
-# PHOTO_BACK_M in front (world x/z of the line's centre, and the way the group faces: away from the street).
+# --- the photo stop (the line of delegates on the lawn beside Main Street, facing the photographer) --
 const PHOTO_LINE := Vector2(72.0, -209.4)
 const PHOTO_FACE := Vector2(0.936, 0.35)
-const PHOTO_BACK_M := 7.5
-const PHOTO_SPOT_M := 2.6           # standing this close to the spot raises the viewfinder
-const LINE_GAP := 1.0               # m between delegates in the line
-const FAR_OUT := 4.2                # m a straggler stands past the line's end
-const ISSUES := {0: "far", 5: "far", 2: "phone", 3: "blink"}
-const BLINK_PERIOD_BY_LEVEL := [2.4, 2.0, 1.6]
-const BLINK_SHUT_S := .55
-const FIX_S := .9                   # a waved-in straggler takes this long to shuffle in
-const FRAME_MARGIN := .06           # a delegate's head must be this far inside the frame edges
+const PHOTO_EYE_H := 1.55
+const LINE_GAP := 1.0
+const CAPTION := "A Greenville Welcome · The Harvard delegation on Main Street"
 
-# --- Finale · catch the trolley -------------------------------------------------------------------
-const BAGS_XZ := Vector2(89.0, -329.0)      # the welcome bags on the City Hall forecourt, beside Shannon
-const TROLLEY_XZ := Vector2(226.0, -682.0)  # near where the delegates' trolley waits (snapped to the Main Street curb)
-const BIKE_SIDE_M := 2.4            # Shannon's e-bike waits this far beside you after the photo
-const BAG_M := 7.0
-const TROLLEY_M := 10.0
-const BAGS := 6
-const DASH_S_BY_LEVEL := [62.0, 55.0, 50.0]   # the friendly countdown (the driver waits anyway)
-const BOOST_S := 1.2                # seconds of boost that count as having learned it
+static func help(_task := "") -> String:
+	return "A delegation from Harvard is visiting. They follow you as a group: lead them stop to stop along the gold line. They walk at their own pace, so if you get far ahead the group indicator shows the gap; slow down or wait and they catch up. Nobody gets lost and nothing fails. At each stop they gather and the stop's Greenville Note is filed. On Main Street, stand on the photographer's spot and press Use once for the group photo (it joins your postcards). Then Shannon lends you her e-bike: switch wheels and follow the same gold line past City Hall for the welcome bags to the delegation's trolley. Stars: finishing, keeping the group together, and the total time."
 
-static func help(task: String) -> String:
-	match task:
-		"walk": return "The delegates follow you as a loose group. Lead them along the gold markers from the West End riverwalk to Falls Park. Now and then someone wanders off toward ducks, ice cream, music or a selfie (a thought bubble shows where): walk up to them and press Use, or ring your bell nearby, to call them back. The together meter shows how close the group is; it is never a fail, and a stray left behind comes back by itself after a while. At each question stop, turn the camera toward the landmark that answers it (the lit candidates) and press Use. A wrong pick only gets a friendly \"not that one\"; try again."
-		"pennants": return "A gust took the tour pennants off the Liberty Bridge. Catch each one as it drifts down over the lawn: run under it and jump (or climb a low festival stage to reach the high ones). The delegates on the bridge point at the next one. A pennant you miss settles low on the grass where you can pick it up. Catches in the air and quick chains earn stars."
-		"photo": return "Stand on the photographer's spot to raise the viewfinder. Each delegate shows whether they are ready. Pick someone with left / right (arrow keys, D-pad, stick) and press Use (or tap them) to wave a straggler into the frame or ask for the phone to go away. One delegate blinks: press the shutter (Jump, Enter, the Camera button, or tap SNAP) when everyone is green. Any photo is accepted; a perfect one earns the third star. The postcard is saved to your postcards."
-		"ebike": return "Shannon lends you her e-bike: switch to it (Switch wheels) or press Use beside it. Ride to City Hall for the welcome bags, then on to the delegates' trolley on Main Street. Hold Sprint for the e-bike's boost. The countdown is friendly: the driver waits, arriving in time only earns a star."
-	return ""
+# --- objectives ---------------------------------------------------------------------------------
+# phase: "wait" (the group stands at stop `at`, you are not with them), "lead" (on the way to stop at + 1),
+# "stop" (arrived, the line plays), "press" (the photo is waiting), "mount" (the e-bike), "card".
+const FAREWELL := "Say goodbye to the delegation"
+static func objective(at: int, phase: String) -> String:
+	match phase:
+		"wait": return str(STOPS[at].meet)
+		"press": return str(STOPS[at].press_line)
+		"mount": return MOUNT_LINE
+		"lead": return str(STOPS[mini(at + 1, LAST)].lead)
+		"stop":   # the stop's moment: already the next thing to do, so the line never flips meaning on the way
+			if at >= LAST: return FAREWELL
+			if STOPS[at].get("press", false): return str(STOPS[at].press_line)
+			return str(STOPS[at + 1].lead)
+	return FAREWELL
 
-# ---------------------------------------------------------------------------- walk
-static func new_walk() -> Dictionary:
-	return {"together": 1.0, "sum": 0.0, "time": 0.0, "question": 0, "wrong": 0, "calls": 0, "self_returns": 0, "fired": [], "seconds": 0.0}
+static func words(text: String) -> int:
+	return text.split(" ", false).size()
 
-static func distractions(level: int) -> Array:
-	return DISTRACTIONS.slice(0, DISTRACTIONS_BY_LEVEL[clampi(level, 0, DISTRACTIONS_BY_LEVEL.size() - 1)])
+# --- the line ---------------------------------------------------------------------------------------
+static func lengths(pts: Array) -> PackedFloat32Array:
+	var out := PackedFloat32Array([0.0])
+	for i in range(1, pts.size()): out.append(out[-1] + (pts[i] as Vector2).distance_to(pts[i - 1]))
+	return out
 
-# One tick of the together meter: `with_you` of `total` delegates are with the group.
-static func together_tick(state: Dictionary, with_you: int, total: int, dt: float) -> void:
-	var target := float(with_you) / maxf(1.0, float(total))
-	var t := float(state.together)
-	t = move_toward(t, target, TOGETHER_EASE * dt) if absf(t - target) > .001 else target
-	state.together = t
-	state.sum = float(state.sum) + t * dt
-	state.time = float(state.time) + dt
+static func length(pts: Array) -> float:
+	return lengths(pts)[-1] if pts.size() > 1 else 0.0
+
+static func point_at(pts: Array, s: float) -> Vector2:
+	if pts.is_empty(): return Vector2.INF
+	if pts.size() == 1 or s <= 0.0: return pts[0]
+	var acc := 0.0
+	for i in range(1, pts.size()):
+		var seg: float = (pts[i] as Vector2).distance_to(pts[i - 1])
+		if acc + seg >= s: return (pts[i - 1] as Vector2).lerp(pts[i], (s - acc) / maxf(seg, .001))
+		acc += seg
+	return pts[-1]
+
+static func dir_at(pts: Array, s: float) -> Vector2:
+	var a := point_at(pts, s - 1.0)
+	var b := point_at(pts, s + 1.0)
+	return (b - a).normalized() if a.distance_to(b) > .01 else Vector2(0, -1)
+
+# Distance along the line of the point on it nearest `p`.
+static func project(pts: Array, p: Vector2) -> float:
+	var best := INF
+	var best_s := 0.0
+	var acc := 0.0
+	for i in range(1, pts.size()):
+		var a: Vector2 = pts[i - 1]; var b: Vector2 = pts[i]
+		var q := Geometry2D.get_closest_point_to_segment(p, a, b)
+		var d := q.distance_to(p)
+		if d < best: best = d; best_s = acc + a.distance_to(q)
+		acc += a.distance_to(b)
+	return best_s
+
+# The leg on wheels along Main Street: from `from` onto the street, along it, and off to `to`.
+static func road_leg(road: Array, from: Vector2, to: Vector2) -> Array:
+	var s0 := project(road, from)
+	var s1 := project(road, to)
+	var out: Array = [from]
+	out.append(point_at(road, s0))
+	var acc := 0.0
+	for i in road.size():
+		if i > 0: acc += (road[i] as Vector2).distance_to(road[i - 1])
+		if acc > minf(s0, s1) + 1.0 and acc < maxf(s0, s1) - 1.0: out.append(road[i])
+	if s1 < s0:
+		var mid := out.slice(2); mid.reverse(); out = out.slice(0, 2) + mid
+	out.append(point_at(road, s1))
+	out.append(to)
+	return out
+
+# The trolley parks at the Main Street curb nearest `target`, facing up the street: {xz, yaw, sidewalk}.
+static func trolley_spot(target := Vector2(226.0, -682.0)) -> Dictionary:
+	var best := target
+	var best_d := INF
+	var dir := Vector2(.35, -.94)
+	for k in MAIN_STREET.size() - 1:
+		var a: Vector2 = MAIN_STREET[k]; var b: Vector2 = MAIN_STREET[k + 1]
+		var q := Geometry2D.get_closest_point_to_segment(target, a, b)
+		if q.distance_to(target) < best_d: best_d = q.distance_to(target); best = q; dir = (b - a).normalized()
+	if dir.y > 0.0: dir = -dir
+	var across := Vector2(-dir.y, dir.x)
+	var curb := best + across * CURB_M
+	if (best - across * CURB_M).distance_to(target) < curb.distance_to(target): curb = best - across * CURB_M
+	return {"xz": curb, "yaw": atan2(-dir.x, -dir.y), "sidewalk": (curb - best).normalized()}
+
+# The line of leg k (to stop k). Legs on foot are authored; the two on wheels follow Main Street.
+static func leg(k: int) -> Array:
+	if ROUTES.has(k): return ROUTES[k]
+	if k == 5: return road_leg(MAIN_STREET, STOPS[PHOTO].xz, STOPS[5].xz)
+	if k == 6: return road_leg(MAIN_STREET, STOPS[5].xz, trolley_spot().xz)
+	return []
+
+# --- the group ------------------------------------------------------------------------------------
+# New progress kept inside the active quest (qs.gw): the stop the group last reached (`at`) and whether its
+# moment is over (`done`), the tour's clock and the together tally.
+static func new_progress() -> Dictionary:
+	return {"at": 0, "done": false, "mounted": false, "sum": 0.0, "time": 0.0, "seconds": 0.0}
+
+# One step of the delegation along the line: their head `s_group` walks at GROUP_V toward TRAIL_M behind your
+# place on the line `s_you` (all the way to the end once you stand at the stop). Never backwards, never past you.
+static func group_step(s_group: float, s_you: float, line_len: float, at_stop: bool, dt: float) -> float:
+	var goal := line_len if at_stop else clampf(s_you - TRAIL_M, 0.0, line_len)
+	if goal <= s_group: return s_group
+	return minf(goal, s_group + GROUP_V * dt)
+
+# How far behind you the delegation is, along the line (standing beside the line or cutting a corner costs
+# nothing; walking on ahead does).
+static func gap(s_you: float, s_group: float) -> float:
+	return maxf(0.0, s_you - s_group)
+
+# 1 with you, 0 far apart, linear between.
+static func closeness(gap: float) -> float:
+	return clampf(1.0 - (gap - CLOSE_M) / (FAR_M - CLOSE_M), 0.0, 1.0)
+
+static func indicator_words(gap: float) -> String:
+	var c := closeness(gap)
+	if c >= .999: return "With you"
+	if c > .4: return "A little behind you"
+	return "The delegation is behind you"
+
+static func tally(state: Dictionary, together: float, dt: float) -> void:
+	state.sum = float(state.get("sum", 0.0)) + together * dt
+	state.time = float(state.get("time", 0.0)) + dt
 
 static func together_avg(state: Dictionary) -> float:
-	return float(state.sum) / float(state.time) if float(state.time) > .01 else float(state.get("together", 1.0))
+	return float(state.sum) / float(state.time) if float(state.get("time", 0.0)) > .01 else 1.0
 
-# The landmark the view points at: the lit candidate nearest the view's centre, using the camera's full
-# direction: within AIM_DEG of heading and AIM_PITCH_DEG of tilt (a generous cone). "" when none.
-static func aimed(eye: Vector3, forward: Vector3, candidates: Dictionary) -> String:
-	var best := ""
-	var best_score := INF
-	var f := Vector2(forward.x, forward.z)
-	if f.length() < .01: return ""
-	var f_pitch := atan2(forward.y, f.length())
-	for id in candidates:
-		var to: Vector3 = (candidates[id] as Vector3) - eye
-		var flat := Vector2(to.x, to.z)
-		if flat.length() < .5: continue
-		var yaw := rad_to_deg(absf(f.angle_to(flat)))
-		var pitch := rad_to_deg(absf(atan2(to.y, flat.length()) - f_pitch))
-		if yaw > AIM_DEG or pitch > AIM_PITCH_DEG: continue
-		var score := yaw + pitch * .3
-		if score < best_score:
-			best_score = score; best = str(id)
-	return best
+static func par_s(level: int) -> float:
+	return PAR_S_BY_LEVEL[clampi(level, 0, PAR_S_BY_LEVEL.size() - 1)]
 
-# Pointing at `pick` for the current question: true when right (the next question is up).
-static func answer(state: Dictionary, pick: String) -> bool:
-	var i := int(state.question)
-	if i >= QUESTIONS.size() or pick == "": return false
-	if pick == str(QUESTIONS[i].answer):
-		state.question = i + 1
-		return true
-	state.wrong = int(state.wrong) + 1
-	return false
+# The star card: one for finishing, one for keeping the group together, one for the time.
+static func stars(state: Dictionary, level: int) -> int:
+	return 1 + int(together_avg(state) >= TOGETHER_STAR) + int(float(state.get("seconds", 0.0)) <= par_s(level))
 
-static func walk_stars(state: Dictionary) -> int:
-	var avg := together_avg(state)
-	return 1 + int(avg >= TOGETHER_STARS[0]) + int(avg >= TOGETHER_STARS[1] and int(state.wrong) <= WRONG_FOR_THIRD)
-
-# ---------------------------------------------------------------------------- pennants
-static func pennant_count(level: int) -> int:
-	return PENNANTS_BY_LEVEL[clampi(level, 0, PENNANTS_BY_LEVEL.size() - 1)]
-
-static func flight_s(level: int) -> float:
-	return FLIGHT_S_BY_LEVEL[clampi(level, 0, FLIGHT_S_BY_LEVEL.size() - 1)]
-
-static func new_pennants(level: int) -> Dictionary:
-	var list: Array = []
-	for i in pennant_count(level): list.append({"state": "wait", "t": 0.0, "air": false})
-	return {"list": list, "clock": 0.0, "caught": 0, "air": 0, "combo": 0, "best_combo": 0, "last_catch": -100.0, "seconds": 0.0}
-
-static func release_at(i: int) -> float:
-	return FIRST_RELEASE_S + RELEASE_GAP_S * i
-
-# Field-local position of a pennant `u` (0..1) along its wind path, with a readable flutter.
-static func drift(path: Array, u: float, flutter_t := 0.0) -> Vector3:
-	u = clampf(u, 0.0, 1.0)
-	var n := path.size() - 1
-	var f := u * n
-	var i := mini(int(floor(f)), n - 1)
-	var k := f - i
-	var p0: Vector3 = path[maxi(i - 1, 0)]; var p1: Vector3 = path[i]; var p2: Vector3 = path[i + 1]; var p3: Vector3 = path[mini(i + 2, n)]
-	var at := 0.5 * ((2.0 * p1) + (-p0 + p2) * k + (2.0 * p0 - 5.0 * p1 + 4.0 * p2 - p3) * k * k + (-p0 + 3.0 * p1 - 3.0 * p2 + p3) * k * k * k)
-	var calm := 1.0 - smoothstep(.85, 1.0, u)   # the flutter dies away as it settles
-	return at + Vector3(sin(flutter_t * 2.3) * FLUTTER_M, sin(flutter_t * 3.1) * FLUTTER_M * .5, cos(flutter_t * 1.7) * FLUTTER_M * .6) * calm
-
-# Advances the clock: releases pennants and settles the ones whose flight is over. Returns the events
-# ("released:i", "settled:i").
-static func pennants_tick(state: Dictionary, dt: float, level: int) -> Array:
-	var events: Array = []
-	state.clock = float(state.clock) + dt
-	state.seconds = float(state.get("seconds", 0.0)) + dt
-	# a quiet sky after a catch releases the next one at once (never wait for the clock with nothing to catch)
-	var busy: bool = state.list.any(func(p): return p.state == "fly" or p.state == "settled")
-	if not busy and int(state.caught) > 0:
-		for i in state.list.size():
-			if state.list[i].state == "wait":
-				state.clock = maxf(float(state.clock), release_at(i)); break
-	var flight := flight_s(level)
-	for i in state.list.size():
-		var p: Dictionary = state.list[i]
-		match str(p.state):
-			"wait":
-				if float(state.clock) >= release_at(i):
-					p.state = "fly"; p.t = 0.0; events.append("released:%d" % i)
-			"fly":
-				p.t = float(p.t) + dt
-				if float(p.t) >= flight:
-					p.state = "settled"; p.t = flight; events.append("settled:%d" % i)
-	return events
-
-# Can a rider standing at `feet` (field-local, y above the lawn) catch a pennant at `at`?
-static func reach(feet: Vector3, at: Vector3) -> bool:
-	if Vector2(feet.x - at.x, feet.z - at.z).length() > CATCH_R: return false
-	var dy := at.y - feet.y
-	return dy >= -CATCH_BELOW and dy <= CATCH_ABOVE
-
-static func catch(state: Dictionary, i: int) -> Dictionary:
-	var p: Dictionary = state.list[i]
-	if p.state != "fly" and p.state != "settled": return {}
-	var in_air: bool = p.state == "fly"
-	p.state = "caught"; p.air = in_air
-	state.caught = int(state.caught) + 1
-	if in_air: state.air = int(state.air) + 1
-	# only catches in the air chain (picking one up off the grass breaks the chain)
-	if not in_air: state.combo = 0
-	elif float(state.clock) - float(state.last_catch) <= COMBO_S: state.combo = int(state.combo) + 1
-	else: state.combo = 1
-	state.best_combo = maxi(int(state.best_combo), int(state.combo))
-	state.last_catch = state.clock
-	return {"air": in_air, "combo": int(state.combo)}
-
-static func pennants_done(state: Dictionary) -> bool:
-	return state.list.all(func(p): return p.state == "caught")
-
-# A star for finishing, one for two catches in the air, one for all but one in the air or a chain of three.
-static func pennant_stars(state: Dictionary) -> int:
-	var n: int = state.list.size()
-	return 1 + int(int(state.air) >= 2) + int(int(state.air) >= n - 1 or int(state.best_combo) >= 3)
-
-# ---------------------------------------------------------------------------- photo
-static func blink_period(level: int) -> float:
-	return BLINK_PERIOD_BY_LEVEL[clampi(level, 0, BLINK_PERIOD_BY_LEVEL.size() - 1)]
-
-static func new_photo() -> Dictionary:
-	var issues := {}
-	for k in ISSUES: issues[str(k)] = ISSUES[k]
-	return {"issues": issues, "fixed": [], "t": 0.0, "snaps": 0, "ready": 0, "seconds": 0.0, "fixes": 0}
-
-static func eyes_open(t: float, level: int) -> bool:
-	return fmod(t, blink_period(level)) < blink_period(level) - BLINK_SHUT_S
-
-# Why delegate i is not ready ("" when ready): "far" (out of frame), "phone", "blink". in_frame comes from the
-# actual camera (the beat projects each head).
-static func not_ready(state: Dictionary, i: int, in_frame: bool, level: int) -> String:
-	var issue := str(state.issues.get(str(i), ""))
-	if not in_frame: return "far"
-	if issue == "phone" and i not in state.fixed: return "phone"
-	if issue == "blink" and not eyes_open(float(state.t), level): return "blink"
-	return ""
-
-static func fixable(state: Dictionary, i: int) -> bool:
-	var issue := str(state.issues.get(str(i), ""))
-	return (issue == "far" or issue == "phone") and i not in state.fixed
-
-static func fix(state: Dictionary, i: int) -> bool:
-	if not fixable(state, i): return false
-	state.fixed.append(i)
-	state.fixes = int(state.fixes) + 1
-	return true
-
-static func photo_stars(ready: int, total: int) -> int:
-	return 3 if ready >= total else (2 if ready >= total - 1 else 1)
-
-# ---------------------------------------------------------------------------- finale
-static func dash_s(level: int) -> float:
-	return DASH_S_BY_LEVEL[clampi(level, 0, DASH_S_BY_LEVEL.size() - 1)]
-
-static func new_dash() -> Dictionary:
-	return {"phase": "bike", "clock": 0.0, "boost": 0.0, "bags": false, "seconds": 0.0}
-
-# A star for arriving, one for using the boost, one for beating the friendly countdown.
-static func dash_stars(state: Dictionary, level: int) -> int:
-	return 1 + int(float(state.boost) >= BOOST_S) + int(float(state.clock) <= dash_s(level))
-
-# ---------------------------------------------------------------------------- the whole chapter
-static func overall(stars: Dictionary) -> int:
-	var total := 0
-	for beat in BEATS: total += clampi(int(stars.get(beat, 1)), 1, 3)
-	return clampi(roundi(float(total) / BEATS.size()), 1, 3)
-
-# Stars in words for pop text and the mission card (the HUD draws star shapes; the UI font has no star glyph).
 static func star_text(n: int) -> String:
 	return "%d star%s" % [clampi(n, 0, 3), "" if clampi(n, 0, 3) == 1 else "s"]
 
-# ---------------------------------------------------------------------------- saves
-# An active pre-b93 save lands in the matching beat (the step indices are unchanged): mid-walk (service
-# route) restarts the walk, at the hop the pennant chase, photo pending the group photo, the talk with
-# Shannon the e-bike finale. Nothing finished is replayed; completed saves are never touched. Idempotent.
+static func clock_text(seconds: float) -> String:
+	return "%d:%02d" % [int(seconds) / 60, int(seconds) % 60]
+
+# --- saves -------------------------------------------------------------------------------------------
+# An active save from 2.61.0 (four beats: walk, pennants, photo, e-bike; gw_v 93) or older (the same step
+# indices) lands at the matching stop, so nobody repeats what they finished and nobody is stuck:
+#   old step 0 (the walk)      -> meet the delegation by the Main Street bridge (step 0)
+#   old step 1 (the pennants)  -> the group waits below the Liberty Bridge, next the lawn (step 2)
+#   old step 2 (the photo)     -> the group waits on Main Street for the photo (step 3)
+#   old step 3 (the e-bike)    -> the photo is done: Shannon's e-bike (step 3)
+# The steps' lore cards moved with their stops (old step i's card is new step LORE_MAP[i]); filed card keys
+# are renamed to match, so the journal keeps exactly the same cards. Completed saves are never touched.
+const LORE_MAP := [2, 1, 3, 0]
 static func migrate(s: Dictionary) -> void:
 	var quests = s.get("quests", {})
 	var qs = quests.get(QUEST) if quests is Dictionary else null
 	if not qs is Dictionary: return
 	if int(qs.get("gw_v", 0)) >= VERSION: return
-	if qs.has("gw"):  # started under b93 before the version key was written
-		qs.gw_v = VERSION
-		return
-	qs.step = clampi(int(qs.get("step", 0)), 0, BEATS.size() - 1)
+	var old := clampi(int(qs.get("step", 0)), 0, 3)
+	var gw := new_progress()
+	match old:
+		0: qs.step = 0; gw.at = 0; gw.done = false
+		1: qs.step = 2; gw.at = 2; gw.done = true
+		2: qs.step = 3; gw.at = PHOTO; gw.done = false
+		3: qs.step = 3; gw.at = PHOTO; gw.done = true
 	for field in ["cargo", "via", "world_activity", "world_route", "l0"]: qs.erase(field)
 	qs.n = 0.0
-	qs.gw = {}
+	qs.gw = gw
 	qs.gw_v = VERSION
+	var seen = s.get("mission_lore")
+	if seen is Array:
+		var renamed: Array = []
+		for key in seen:
+			var k := str(key)
+			if k.begins_with(QUEST + ":"):
+				var i := int(k.get_slice(":", 1))
+				k = "%s:%d" % [QUEST, LORE_MAP[i] if i >= 0 and i < LORE_MAP.size() else i]
+			renamed.append(k)
+		s.mission_lore = renamed
 
-# main._apply_play: Shannon's e-bike is lent for the finale.
+# main._apply_play: Shannon's e-bike is lent once the photo is taken.
 static func loans_ebike(save: Dictionary) -> bool:
 	var quests = save.get("quests", {})
 	var qs = quests.get(QUEST) if quests is Dictionary else null
-	return qs is Dictionary and int(qs.get("step", 0)) >= 3 and int(qs.get("gw_v", 0)) >= VERSION
+	if not (qs is Dictionary and int(qs.get("gw_v", 0)) >= VERSION and int(qs.get("step", 0)) >= 3): return false
+	var gw = qs.get("gw")
+	return gw is Dictionary and (int(gw.get("at", 0)) > PHOTO or (int(gw.get("at", 0)) == PHOTO and bool(gw.get("done", false))))

@@ -116,7 +116,7 @@ func run(s) -> void:
 	s.check(order == s.CHAIN, "chapters in story order: %s" % [order])
 	if Q.has("q_knox_district") and Q.has("q_tima_daycare") and Q.has("q_mary_parade"):
 		s.check(Q.q_mary_parade.get("requires") == "q_shannon_tour" and Q.q_tima_daycare.get("requires") == "q_mary_parade" and Q.q_knox_district.get("requires") == "q_tima_daycare"
-			and Array(Q.q_knox_district.get("requires_all", [])) == s.CHAIN.slice(0, s.CHAIN.size()-1), "requires chain Mike → Ty → Calin → Steve → Shannon → Mary → Tina → Knox")
+			and Array(Q.q_knox_district.get("requires_all", [])) == s.CHAIN.slice(0, s.CHAIN.size()-1), "requires chain Mike → Ty and Calin → Steve → Shannon → Mary → Tina → Knox")
 		var kinds: Array = Q.q_knox_district.steps.map(func(sp): return str(sp.get("task", sp.type)))  # b93: played jobs (district/jobs/)
 		s.check(kinds == ["convoy", "break_ground", "raise_center", "raise_homes", "park", "talk_to"] and Q.q_knox_district.get("final", false) and Q.q_knox_district.steps.all(func(sp): return sp.has("lore")), "Knox is the six-stage final chapter, every step keeping its lore: %s" % [kinds])
 	# 5. text rules: no invented names, no "Tima", never the hop maximum

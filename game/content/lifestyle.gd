@@ -526,9 +526,8 @@ func shop():
 		var before: int = main.save.get("owned", []).size()
 		main.world_missions._repair_keepsakes()
 		if main.save.get("owned", []).size() != before: save()
-	var new_ride := ""
-	if main.content and main.content.REEDY.due(main.content):  # b93: the after-chapter errand is done; show its ride
-		new_ride = main.content.REEDY.visited(main.content)
+	if main.content and main.content.REEDY.due(main.content):  # b93: the after-chapter errand is done
+		main.content.REEDY.visited(main.content)
 		save()
 	if is_instance_valid(panel) and panel.name == "ReedyRides":
 		panel.refresh()
@@ -536,7 +535,6 @@ func shop():
 	close_panel()
 	panel = preload("res://ui/ride_store.gd").new()
 	panel.life = self
-	if new_ride != "": panel.focus_vehicle(new_ride)
 	layer.add_child(panel)
 	if main.me(): main.me().parked = true
 
@@ -959,8 +957,8 @@ func celebrate(q: Dictionary, prize: String):
 func _show_reward(q: Dictionary, prize: String):
 	if not main.me() or concert_time >= 0: return
 	if q.get("final", false):  # b35: after the finale and credits, back to free roam with the gigs open
-		show_panel("The story is complete!", "%s\n+%d Rabbit Bucks · Friendship with %s grew.\nRabbit Bucks gigs are open now: look for $ over neighbors' heads, or just explore." % [q.title, q.reward_bucks, main.content.npc(q.giver).name])
-	else: show_panel("Chapter complete!", "%s\n+%d Rabbit Bucks · Friendship with %s grew." % [q.title, q.reward_bucks, main.content.npc(q.giver).name])
+		show_panel("The story is complete!", "%s\n+%d Rabbit Bucks · Friendship with %s grew.\nRabbit Bucks gigs are open now: look for $ over neighbors' heads, or just explore." % [q.title, main.content.paid_bucks(q.id), _friend_names(q)])
+	else: show_panel("Chapter complete!", "%s\n+%d Rabbit Bucks · Friendship with %s grew." % [q.title, main.content.paid_bucks(q.id), _friend_names(q)])
 	if not q.get("reward_unlocks", []).is_empty():
 		var names: Array[String] = []
 		for id in q.reward_unlocks:
@@ -976,7 +974,7 @@ func _show_reward(q: Dictionary, prize: String):
 		souvenir.text = "★ " + q.souvenir.name + " collected!\n" + q.souvenir.description
 		souvenir.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		column.add_child(souvenir)
-		button("Browse World Missions", main.world_missions.open_board)
+		if q.get("world_mission", false): button("Browse World Missions", main.world_missions.open_board)  # a story chapter keeps one next step
 	if prize != "":
 		var award := Label.new()
 		award.text = "★  " + prize.replace("_", " ").capitalize() + " unlocked!  ★"
@@ -987,21 +985,20 @@ func _show_reward(q: Dictionary, prize: String):
 		var tween := create_tween()
 		tween.tween_property(award, "modulate:a", 1.0, 0.5)
 		tween.tween_property(award, "self_modulate", Color("ffffff"), 0.5).from(Color("fff0a0"))
-	# b93: the default next step is the trip to Reedy Rides (content/reedy_visit.gd); riding there instead leaves the
-	# guidance pointing at its door.
-	var reedy := button("Go to Reedy Rides" + (" · see your new %s" % str(main.content.VEHICLE_NAMES.get(prize, prize)).to_lower() if prize != "" else ""), go_to_reedy_rides)
+	# After a chapter the one next step is the Reedy Rides store menu, opened in place: no trip to the door and no
+	# second "ride there" choice (owner's playtest, 2.61.1). The store opens on its Gear tab.
+	var reedy := button("Go to Reedy Rides", go_to_reedy_rides)
 	reedy.name = "ReedyRidesButton"
-	button("Ride there myself" if main.content.REEDY.due(main.content) else "Next adventure", close_panel)
 	reedy.grab_focus()
 	ControllerUI.focus_screen(panel)
 
+# The giver, and a chapter's partner giver (Ty and Calin), for the reward panel's friendship line.
+func _friend_names(q: Dictionary) -> String:
+	return " and ".join(main.content.givers(q).map(func(id): return str(main.content.npc(id).get("name", id))))
+
 func go_to_reedy_rides():
 	close_panel()
-	if main._travel_allowed(multiplayer.get_unique_id()):
-		main.visit_reedy_rides.rpc_id(1)  # the shared store trip: arrival at the door opens the store (lifestyle.shop)
-		return
-	shop()  # an accepted gig or World Mission keeps the rider here: the store opens in place, as Pause's shortcut does
-	main.msg = "Reedy Rides is open right here. Your mission keeps you in place, so no trip this time."
+	shop()
 
 # Mary's old quest key remains stable for saved chapters; the playable task is now bike valet.
 func choose_bike_valet():

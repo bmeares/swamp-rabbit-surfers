@@ -27,7 +27,7 @@ def main():
         installer = repo / 'tools/deck_install.sh'
         shutil.copy2(ROOT / 'tools/deck_install.sh', installer)
         shutil.copy2(ROOT / 'tools/deck_steam.py', repo / 'tools/deck_steam.py')
-        (repo / 'game/update/updater.gd').write_text('const ABI := 4\n')
+        (repo / 'game/update/updater.gd').write_text('const ABI := 5\n')
         shutil.copy2(ROOT / '.godot-version', repo / '.godot-version')
         # Probe the same Engine.get_version_info().string used by publication,
         # rather than reproducing the installer's formatting in its own fixture.
@@ -108,10 +108,10 @@ shutil.copyfile(downloads[url],destination)
             checksums.write_text(hashlib.sha256(archive.read_bytes()).hexdigest() + '  ' + archive.name + '\n')
             content = work / 'content.pck'
             content.write_bytes(b'verified fixture content')
-            channel = work / 'stable-abi4.json'
+            channel = work / 'stable-abi5.json'
 
             def envelope(version='9.1.0', data=content.read_bytes(), installer_url=None, content_url=None, **changes):
-                payload = {'schema': 1, 'abi': 4, 'engine': engine_string, 'version': version,
+                payload = {'schema': 1, 'abi': 5, 'engine': engine_string, 'version': version,
                            'platforms': {'linux': {'url': BASE + f'releases/{version}/linux-content.pck',
                                                   'installer': BASE + f'releases/{version}/{archive.name}',
                                                   'sha256': hashlib.sha256(data).hexdigest(), 'bytes': len(data)}}}
@@ -125,14 +125,14 @@ shutil.copyfile(downloads[url],destination)
                 return json.dumps({'payload': raw, 'signature': base64.b64encode(signature).decode()})
 
             old_content = b'previous healthy pack'
-            updates = user / 'updates4'
+            updates = user / 'updates5'
             updates.mkdir()
             old = envelope('9.0.0', old_content)
             (updates / 'active.json').write_text(old)
             (updates / (hashlib.sha256(old_content).hexdigest() + '.pck')).write_bytes(old_content)
             valid = envelope()
             channel.write_text(valid)
-            urls = {BASE + 'stable-abi4.json': str(channel), BASE + f'releases/9.1.0/{archive.name}': str(archive),
+            urls = {BASE + 'stable-abi5.json': str(channel), BASE + f'releases/9.1.0/{archive.name}': str(archive),
                     BASE + 'releases/9.1.0/SHA256SUMS': str(checksums), BASE + 'releases/9.1.0/linux-content.pck': str(content)}
             mapping.write_text(json.dumps(urls))
 
@@ -143,7 +143,7 @@ shutil.copyfile(downloads[url],destination)
                 return result
 
             dry = install('--dry-run')
-            assert 'ABI=4' in dry.stdout and 'stable-abi4.json' in dry.stdout and engine_string in dry.stdout and not log.exists()
+            assert 'ABI=5' in dry.stdout and 'stable-abi5.json' in dry.stdout and engine_string in dry.stdout and not log.exists()
             install()
             installed_process.wait(timeout=2)
             assert installed_process.returncode < 0 and unrelated_process.poll() is None
@@ -156,7 +156,7 @@ shutil.copyfile(downloads[url],destination)
             with tarfile.open(backup) as saved:
                 assert 'Swamp Rabbit Surfers/settings.json' in saved.getnames()
                 assert not any(name.endswith('.pck') or '/cache/' in name for name in saved.getnames())
-            print('DECK_INSTALL_CHECK PASS signed ABI4 install, exact-PID stop, backup, previous pack, untouched saves/settings/caches')
+            print('DECK_INSTALL_CHECK PASS signed ABI5 install, exact-PID stop, backup, previous pack, untouched saves/settings/caches')
 
             # A good cached pack is reused without a network download; recovery history remains intact.
             del urls[BASE + 'releases/9.1.0/linux-content.pck']
@@ -202,7 +202,7 @@ shutil.copyfile(downloads[url],destination)
             install('--art-only')
             assert all((game / f'Steam/{name}.png').is_file() for name in ['portrait', 'wide', 'hero', 'logo', 'icon'])
             assert (game / 'Steam/logo-position.json').is_file() and (game / 'icon.png').read_bytes() == b'icon'
-            del urls[BASE + 'stable-abi4.json']
+            del urls[BASE + 'stable-abi5.json']
             mapping.write_text(json.dumps(urls))
             install('--src', str(release), '--no-preseed')
             assert (updates / 'active.json').read_text() == valid

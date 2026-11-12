@@ -318,8 +318,8 @@ func settle_pending(content: Node):
  if guest(): return
  const id: String="q_community_ride"
  if id not in content.st().get("done",[]) and id not in content.st().get("story_completed",[]): return
- var q: Dictionary=content.data.quests.get(id,{})
- if q.is_empty(): return
+ # 2.61.x: the quest is retired (merged into the trail chapter); old receipts still settle once under its last title.
+ var q: Dictionary=content.data.quests.get(id,{"title":"One Trail, Many Lines","reward_bucks":240})
  var reward:=clampi(int(content.st().get("community_ride_reward",q.get("reward_bucks",0))),0,10000)
  for member in _local_members():
   var save: Dictionary=member.save

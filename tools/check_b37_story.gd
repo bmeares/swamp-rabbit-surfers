@@ -71,9 +71,8 @@ func run():
 	# accept without the dialogue tree
 	var cs = host._ensure_cutscenes()
 	finish_quest("q_mike_pizza")
-	finish_quest("q_community_ride")  # b93: Ty's and Calin's chapters come before Steve's
 	# complete without the tree (b93: Shannon's chapter now ends in its own played finale, so a chapter that still
-	# ends in a visit carries this half: Calin's)
+	# ends in a visit carries this half: Ty and Calin's, which comes before Steve's; one chapter since 2.61.x)
 	c.start_quest("q_ty_trail_connections")
 	var tq: Dictionary = c.data.quests.q_ty_trail_connections
 	host.save.quests.q_ty_trail_connections.step = tq.steps.size() - 1

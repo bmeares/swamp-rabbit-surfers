@@ -1535,10 +1535,10 @@
           "place": "story:shannon_city_hall"
         }
       ],
-      "personality": "City manager coordinating a visit by delegates from Boston and Harvard.",
+      "personality": "City manager hosting a visiting delegation from Harvard.",
       "greetings": [
-        "Your concert brought everyone together! Delegates from Boston and Harvard are visiting. Will you lead their Falls Park and Main Street tour?",
-        "Meet the delegates at each marked stop. Answer their questions about the river, Liberty Bridge and downtown, then report back.",
+        "Your concert brought everyone together. A delegation from Harvard is visiting to see how we rebuilt downtown around the river. Will you guide their tour?",
+        "Lead the delegation stop to stop along the gold line, at a pace they can keep.",
         "Good to see you again."
       ],
       "dialogue_id": "shannon_lavrine",

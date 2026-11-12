@@ -366,7 +366,7 @@ func _update_ui():
 	complete_button.visible = phase == "results" and contacts >= required()
 	timing_window.anchor_left = (duration(pitch) - WINDOW) / (duration(pitch) + WINDOW)
 	_layout_ui()
-	controls_label.text = "Tap Swing · gold band = contact" if preload("res://ui/touch_controls.gd").wanted() else "A: Swing · gold band = contact" if ControllerUI.pad_active else "Space / Enter: Swing · gold band = contact"
+	controls_label.text = "Tap Swing · gold band = contact" if preload("res://ui/touch_controls.gd").wanted() else "A: Swing · gold band = contact" if preload("res://ui/input_prompts.gd").pad() else "Space / Enter: Swing · gold band = contact"
 
 
 

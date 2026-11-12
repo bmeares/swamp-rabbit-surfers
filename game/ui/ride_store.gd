@@ -216,10 +216,6 @@ func in_category(it: Dictionary) -> bool:
 		"Gear": return it.kind in ["perk","upgrade"]
 		"Ride kit": return it.kind == "accessory" and str(it.slot) in GEAR.RIDE_SLOTS
 	return it.kind not in ["vehicle","outfit","perk","upgrade"] and not (it.kind == "accessory" and str(it.slot) in GEAR.RIDE_SLOTS)
-# b93: opened after a story chapter (lifestyle.shop), the store starts on that chapter's new ride. Call before _ready.
-func focus_vehicle(id: String):
-	category = "Vehicles"
-	index = maxi(0, life.catalog.store.filter(in_category).find_custom(func(it): return it.id == id))
 func worn(it: Dictionary) -> bool:
 	return it.kind == "accessory" and GEAR.equipped(life.main.PLAYER.saved_look(life.main.save), str(it.slot)) == it.id
 # b35 integration: EXPLORE's Swamp Rabbit ears are sold here too, beside the Ear Keeper's Cart on the sidewalk (same

@@ -1,9 +1,11 @@
 extends Node3D
-# b93 Trail Network chapters: Ty Houck's "One Trail, Many Lines" and Calin
-# Owens's "Connections for Everyone" are played, not just heard. Each quest step
-# of type "trail_network" names a task module; this coordinator starts it, feeds
-# it the rider, lights the shared network board and keeps the planted blazes.
-# Rules and tuning: trail_network/rules.gd. content.gd only forwards hooks.
+# b93 Trail Network chapter, played rather than heard. 2.61.x: Ty Houck (Greenville
+# County) and Calin Owens (City of Greenville) share one chapter, "County and City,
+# One Trail": the county's half (count, blaze) then the city's half (trishaw, race),
+# then one talk at the board. Each quest step of type "trail_network" names a task
+# module; this coordinator starts it, feeds it the rider, lights the shared network
+# board, cheers when a half joins the board and keeps the planted blazes.
+# Rules, tuning and save migration: trail_network/rules.gd. content.gd only forwards hooks.
 const RULES = preload("res://content/trail_network/rules.gd")
 const ROUTES = preload("res://content/trail_network/routes.gd")
 const PROPS = preload("res://content/trail_network/props.gd")
@@ -15,7 +17,7 @@ const TASKS := {
 	"race": preload("res://content/trail_network/race_task.gd"),
 }
 const TASK_LINE := {"count": "green", "blaze": "orange", "trishaw": "blue", "race": "gold"}
-const CHAPTERS := ["q_community_ride", "q_ty_trail_connections"]
+const QUEST := RULES.QUEST
 const POST_SHOW_M := 260.0
 var content: Node
 var hud: CanvasLayer
@@ -37,10 +39,10 @@ func _ready():
 	hud.chosen.connect(func(id: String): if task and task.has_method("on_choice"): task.on_choice(id))
 
 # Whether a rider may play a loaned trishaw (main.gd _apply_play): only while
-# the Blue Line passenger ride is the current step.
+# the Blue Line passenger ride (the city half's first step) is the current step.
 static func loans_trishaw(save: Dictionary) -> bool:
-	var qs = save.get("quests", {}).get("q_ty_trail_connections")
-	return qs is Dictionary and int(qs.get("step", -1)) == 0 and int(qs.get("v", 0)) >= RULES.LAYOUT_VERSION
+	var qs = save.get("quests", {}).get(QUEST)
+	return qs is Dictionary and int(qs.get("step", -1)) == RULES.COUNTY_STEPS and int(qs.get("v", 0)) >= RULES.LAYOUT_VERSION
 
 # Help (pause → mission help) for each task: what to do, how it is judged, what is forgiven.
 static func help(task_id: String) -> String:
@@ -48,17 +50,15 @@ static func help(task_id: String) -> String:
 		"count": return "Ride the green-dashed stretch of the Swamp Rabbit Trail. Each walker, jogger, skater, stroller or cyclist you pass courteously clicks Ty's counter: pass no faster than about 15 mph, leave a step of room, and ring your bell (B · gamepad X · the touch bell) before overtaking someone heading your way. Polite streaks multiply the clicks (x2 after 3, x3 after 6). Buzzing someone only resets the streak. Reaching the end arch always finishes the count."
 		"blaze": return "Follow the orange dashes off the trail. Stop at each stake and pick the arrow that matches where the dashes go next: left, straight or right (arrow keys or A / W / D, the D-pad or left stick, or tap). A wrong pick just wobbles; try again. Your three blazes stay in the world."
 		"trishaw": return "Walk up to the trishaw at the board (or switch to it: it is a loan for this ride) to take your passenger aboard. Start and stop gently (release to coast instead of braking hard), slow down for corners, keep under about 7 mph in the SLOW zones at the bridge and the trailhead, ring before passing, and never hop curbs. Comfort sets one to three stars; every finished ride completes the task. Changing rides lets your passenger wait where you stopped; after a reload she waits at the last checkpoint along the way."
-		"race": return "At the race start, wait for the countdown, then ride the trail back to the network board through the four gold hoops while Calin drives around by the streets. Hoops count in order. If Calin gets there first, retry instantly or ride on in: both finish the chapter."
+		"race": return "At the race start, wait for the countdown, then ride the trail back to the network board through the four gold hoops while Calin drives around by the streets. Hoops count in order. If Calin gets there first, retry instantly or ride on in: both light the Gold Line."
 	return ""
 
 func current() -> Dictionary:
 	if content == null or content.main == null or not content.data.has("quests"): return {}
 	var quests: Dictionary = content.st().get("quests", {})
-	for id in CHAPTERS:
-		if not quests.has(id) or not content.data.quests.has(id): continue
-		var sp: Dictionary = content.step(id)
-		if sp.get("type", "") == "trail_network": return {"quest": id, "task": str(sp.get("task", "")), "step": sp}
-		return {}
+	if not quests.has(QUEST) or not content.data.quests.has(QUEST): return {}
+	var sp: Dictionary = content.step(QUEST)
+	if sp.get("type", "") == "trail_network": return {"quest": QUEST, "task": str(sp.get("task", "")), "step": sp}
 	return {}
 
 func active() -> bool:
@@ -136,9 +136,11 @@ func complete(result: Dictionary):
 	RULES.light(content.st(), line)
 	r.times[task_name] = snappedf(float(result.get("seconds", 0.0)), .1)
 	r[task_name] = result
+	var joined := line == RULES.COUNTY_LINES[-1]  # the county's half is on the board; the city's starts at the trishaw
 	_end_task()
 	content.advance(quest)
 	_sync_board()
+	if joined: _cheer(false)
 
 # --- guidance hooks (content.gd / mission_briefing / world_missions) ----------------
 func instruction() -> String:
@@ -197,7 +199,7 @@ func _sync_board():
 
 func planted_blazes() -> int:
 	if RULES.lit_lines(content.st()).orange: return 3
-	var qs: Dictionary = content.st().get("quests", {}).get("q_community_ride", {})
+	var qs: Dictionary = content.st().get("quests", {}).get(QUEST, {})
 	var tn = qs.get("tn", {})
 	return int(tn.get("blaze", {}).get("planted", 0)) if tn is Dictionary and tn.get("blaze") is Dictionary else 0
 
@@ -238,16 +240,20 @@ func place_post(post: Node3D, i: int):
 func _watch_celebration():
 	var cuts: Node = content.main.get("cutscenes")
 	var playing: String = str(cuts.playing) if cuts and cuts.active() else ""
+	if playing == "": _celebrated = ""  # a scene that plays again later (a replay, another save) cheers again
 	if playing == _celebrated or not playing.begins_with("post:"): return
-	var quest := playing.trim_prefix("post:")
-	if quest not in CHAPTERS: return
+	if playing.trim_prefix("post:") != QUEST: return
 	_celebrated = playing
+	_cheer(true)
+
+# The board's light chase and confetti: small when the county's half joins it, big when the whole network opens.
+func _cheer(whole: bool):
 	var park := board()
-	if park and park.has_method("celebrate"): park.celebrate(quest == "q_ty_trail_connections")
+	if park and park.has_method("celebrate"): park.celebrate(whole)
 	var site: Node3D = park.sites.get("trail_board") if park and park.get("sites") else null
 	if site:
-		PROPS.confetti(self, site.global_position + Vector3.UP * 2.6, 90 if quest == "q_ty_trail_connections" else 50)
-	sound("fireworks_burst" if quest == "q_ty_trail_connections" else "party_cup")
+		PROPS.confetti(self, site.global_position + Vector3.UP * 2.6, 90 if whole else 50)
+	sound("fireworks_burst" if whole else "party_cup")
 
 func _exit_tree():
 	_end_task()

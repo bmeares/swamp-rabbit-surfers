@@ -3,9 +3,10 @@ extends RefCounted
 # now" choice is gone. Finishing a story chapter the first time leaves one errand in the save, "reedy_visit"
 # {quest, ride}. Until the rider opens the Reedy Rides store, the guidance between chapters (mission text, the guide's
 # card, beacon and route, the map card, the slot summary) points at the store's Washington Street door instead of the
-# next chapter's giver. Every way into the store counts: walking in at the door, the reward panel's "Go to Reedy Rides"
-# trip (main.visit_reedy_rides), the map's travel, or Pause → Reedy Rides · Shop. The store then opens on the chapter's
-# new ride. An active mission or accepted gig still comes first, and the next chapter can be started at any time (its
+# next chapter's giver. Every way into the store counts: the reward panel's "Go to Reedy Rides" button (it opens the
+# store menu in place, on the Gear tab; no trip), walking in at the door, the map's travel, or Pause → Reedy Rides ·
+# Shop. Since the reward panel's only button opens the store, the door guidance is seen only when a save is loaded
+# with the errand still pending. An active mission or accepted gig still comes first, and the next chapter can be started at any time (its
 # completion simply leaves the next errand). Older saves have no errand and keep pointing at the next chapter.
 const KEY := "reedy_visit"
 const ID := "reedy_rides"

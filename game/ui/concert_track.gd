@@ -148,7 +148,7 @@ static func gentle_chart(source: Array) -> Array:
 	return chart
 
 func input_style() -> String:
-	return "touch" if preload("res://ui/touch_controls.gd").wanted() else "pad" if ControllerUI.pad_active else "keys"
+	return "touch" if preload("res://ui/touch_controls.gd").wanted() else "pad" if preload("res://ui/input_prompts.gd").pad() else "keys"
 
 # b36: LB is also "map" (and yaw_left / photo_zoom_out); main.gd polls those actions, so a pad's LB here (the encore)
 # would open the map over the song. main.gd skips its map toggle while any "shoulder_capture" node says so.
@@ -333,7 +333,7 @@ func _process(_dt):
 		if phrase_hits>=8:energy=mini(100,energy+15);points+=500
 		phrase_hits=0;phrase=new_phrase;feedback_until=clock()+2
 	encore.disabled=energy<100
-	encore.text=("Encore charging %d%%" % energy) if energy<100 else "Encore ready!"+( "" if preload("res://ui/touch_controls.gd").wanted() else " · "+shoulder_label() if ControllerUI.pad_active else " · Space")
+	encore.text=("Encore charging %d%%" % energy) if energy<100 else "Encore ready!"+( "" if preload("res://ui/touch_controls.gd").wanted() else " · "+shoulder_label() if preload("res://ui/input_prompts.gd").pad() else " · Space")
 	while next_miss < notes.size() and float(notes[next_miss].t) < clock()-HIT_WINDOW:
 		if not judged.has(next_miss):
 			judged[next_miss] = false
@@ -343,6 +343,7 @@ func _process(_dt):
 	sparks = sparks.filter(func(sp): return now - float(sp.born) < .7)
 	queue_redraw()
 func _input(e):
+	preload("res://ui/input_prompts.gd").note_event(e)  # labels follow the device last used, not a plugged-in pad
 	if e is InputEventKey and not e.echo:
 		if e.physical_keycode==KEY_SPACE and e.pressed:boost();get_viewport().set_input_as_handled();return
 		var slot: int = key_slot(e)
@@ -577,12 +578,12 @@ func layout():
 	encore.size=Vector2(180,40)*dp
 	row.offset_top = -58*dp
 	back.set_anchors_preset(Control.PRESET_TOP_LEFT)
-	back.text = "Exit" if touch else "Exit · Start" if ControllerUI.pad_active else "Exit · Esc"
+	back.text = "Exit" if touch else "Exit · Start" if preload("res://ui/input_prompts.gd").pad() else "Exit · Esc"
 	back.size = Vector2(maxf(140*dp, back.get_combined_minimum_size().x), 44*dp)
 	back.position = Vector2(size.x-back.size.x-14*dp,12)
 	row.add_theme_constant_override("separation", int((14 if lanes == 2 else 10) * dp))
 	for i in lanes:
-		lane_buttons[i].text = color_names[i] if touch else pad_labels[i]+" · "+color_names[i] if ControllerUI.pad_active else key_labels[i]+" · "+color_names[i]
+		lane_buttons[i].text = color_names[i] if touch else pad_labels[i]+" · "+color_names[i] if preload("res://ui/input_prompts.gd").pad() else key_labels[i]+" · "+color_names[i]
 		lane_buttons[i].add_theme_font_size_override("font_size", int((20 if lanes < 4 else 18) * dp))
 		for state in ["font_color","font_hover_color","font_pressed_color","font_focus_color"]:
 			lane_buttons[i].add_theme_color_override(state,colors[i].lightened(.25))

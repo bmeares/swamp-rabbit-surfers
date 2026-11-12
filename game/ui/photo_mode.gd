@@ -140,7 +140,7 @@ func can_enter() -> bool:
 	if m.map and m.map.visible:
 		return false
 	var c: Node = m.content
-	var welcome = c.get("greenville_welcome") if c else null  # b93: the group photo's viewfinder uses the Camera button as its shutter
+	var welcome = c.get("greenville_welcome") if c else null  # b93: the group photo owns the camera while it is taken
 	if welcome != null and is_instance_valid(welcome) and welcome.owns_camera():
 		return false
 	return not (c and (c.talk.visible or c.menu.visible))

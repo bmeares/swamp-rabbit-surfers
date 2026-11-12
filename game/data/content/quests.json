@@ -1564,83 +1564,108 @@
       "chapter": 1
     },
     {
-      "id": "q_community_ride",
+      "id": "q_ty_trail_connections",
       "giver": "ty_houck",
-      "title": "One Trail, Many Lines",
-      "region": "Unity Park",
-      "duration": "4–6 min",
-      "description": "Help Ty light the Green and Orange Lines on the Unity Park network board: count trail users by passing them politely, then sketch a link toward a nearby neighborhood with wayfinding blazes.",
-      "intro": "Ty Houck counts trail users for the county. Grab his clicker and a stack of orange blazes; the network board's lines are still dark.",
-      "outro": "Green and Orange are lit. Calin has the next two lines, and a question: who is the network for?",
-      "completed_line": "Green and Orange are lit on the board. Thanks for the polite count and that clear Orange Line blaze: one trail, many lines.",
-      "requires": "q_mike_pizza",
-      "story": true,
-      "repeatable": false,
-      "untimed": true,
-      "reward_bucks": 240,
+      "partner": "calin_owens",
+      "title": "County and City, One Trail",
+      "description": "Light the Unity Park network board with Ty Houck of Greenville County and Calin Owens of the City of Greenville. Ride the county's half (count trail users politely on the Green Line, then blaze an Orange Line link), then the city's half (a gentle trishaw ride to the South Hudson Street trailhead and a race against Calin's car back to the board), and meet them both at the board.",
+      "steps": [
+        {
+          "type": "trail_network",
+          "task": "count",
+          "place": "story:ty_trail_hub",
+          "label": "County · Count the Green Line",
+          "brief": "Ride the green-dashed stretch north-west from the board with Ty's counter. Ring before you pass and give people room: every polite pass clicks.",
+          "lore": {
+            "title": "Half a million riders",
+            "text": "More than 500,000 people use the Swamp Rabbit Trail each year, on foot, on wheels and on handcycles.",
+            "source": "SCETV · The Prisma Health Swamp Rabbit Trail",
+            "url": "https://scetv.org/stories/2020/scoop-prisma-health-swamp-rabbit-trail-greenville-county",
+            "cards": []
+          }
+        },
+        {
+          "type": "trail_network",
+          "task": "blaze",
+          "label": "County · Blaze the Orange Line",
+          "brief": "Follow the orange dashes off the trail and plant a blaze at each stake: your practice sketch of a link toward a neighborhood.",
+          "lore": {
+            "title": "Rails to trail",
+            "text": "The railroad was begun in 1888 as the Carolina, Knoxville and Western. After the last freight operator shut down, Greenville County bought 15 miles of corridor in 1999 for $1.3 million.",
+            "source": "TrailLink · Prisma Health Swamp Rabbit Trail history",
+            "url": "https://www.traillink.com/trail-history/prisma-health-swamp-rabbit-trail",
+            "cards": [
+              "lore_srt_corridor"
+            ]
+          }
+        },
+        {
+          "type": "trail_network",
+          "task": "trishaw",
+          "place": "story:ty_trail_hub",
+          "label": "City · A ride for everyone",
+          "brief": "Back at the board, take your neighbor to the South Hudson Street trailhead in Calin's loaned trishaw. Gentle starts, slow corners.",
+          "lore": {
+            "title": "Linking both banks",
+            "text": "Unity Park's footbridges tie its two halves, and the Swamp Rabbit Trail, together across the Reedy.",
+            "source": "Post and Courier · Second Unity Park bridge opens",
+            "url": "https://www.postandcourier.com/greenville/business/2nd-unity-park-bridge-opens-early-linking-greenville-businesses/article_acc4e6aa-336d-11ec-8b88-0f987a7f8d28.html",
+            "cards": [
+              "lore_unity_bridges"
+            ]
+          }
+        },
+        {
+          "type": "trail_network",
+          "task": "race",
+          "label": "City · Beat the traffic",
+          "brief": "Race Calin back to the board: you on the trail, Calin on the streets around the river.",
+          "lore": {
+            "title": "About 22 Miles",
+            "text": "The Prisma Health Swamp Rabbit Trail runs about 22 miles from Conestee Nature Preserve through downtown Greenville and Furman to just past Travelers Rest. Counting branches in Mauldin, Simpsonville and Fountain Inn, the county network is about 32 miles.",
+            "source": "Greenville County Rec · Prisma Health Swamp Rabbit Trail",
+            "url": "https://greenvillerec.com/swamprabbit/",
+            "cards": [
+              "lore_srt_length"
+            ]
+          }
+        },
+        {
+          "type": "talk_to",
+          "npc": "ty_houck",
+          "also": [
+            "calin_owens"
+          ],
+          "label": "Light the whole network",
+          "brief": "Meet Ty and Calin at the board, where the county's lines and the city's lines join.",
+          "lore": {
+            "title": "Unity Park",
+            "text": "Unity Park opened in May 2022 on 60 acres beside the Reedy. It takes in Mayberry Park, built in 1925 for Black children, and the site of Meadowbrook Park, the whites-only ballpark the city built on half of Mayberry's land in 1938.",
+            "source": "Fox Carolina · Unity Park grand opening, May 2022",
+            "url": "https://www.foxcarolina.com/2022/05/19/greenville-community-celebrates-grand-opening-unity-park/",
+            "cards": [
+              "lore_unity"
+            ]
+          }
+        }
+      ],
+      "reward_bucks": 360,
       "unlock": "souvenir_community_ride",
       "souvenir": {
         "id": "souvenir_community_ride",
         "name": "Trail network pennant",
         "description": "Green, Blue, Orange and Gold: a reminder that every useful connection takes people working together."
       },
-      "steps": [
-        {
-          "type": "trail_network",
-          "task": "count",
-          "label": "Green Line · Trail count",
-          "hint": "Ride the green-dashed stretch north-west from the board. Ring before passing and give people room."
-        },
-        {
-          "type": "trail_network",
-          "task": "blaze",
-          "label": "Orange Line · Mind the gap",
-          "hint": "Follow the orange dashes of your sketch and plant a blaze at each stake."
-        },
-        {
-          "type": "talk_to",
-          "npc": "ty_houck",
-          "hint": "Back at the network board, Green and Orange are ready to light."
-        }
-      ],
-      "_source": "Original fictional cooperative game activity. Ty and Calin retain their established professional roles; no real event, endorsement, construction project or personal quotation is claimed."
-    },
-    {
-      "id": "q_ty_trail_connections",
-      "giver": "calin_owens",
-      "title": "Connections for Everyone",
-      "description": "Help Calin light the Blue and Gold Lines: give a neighbor a gentle trishaw ride to the South Hudson Street trailhead, then race Calin back to the board, trail against traffic.",
-      "requires": "q_community_ride",
-      "reward_bucks": 120,
-      "unlock": null,
-      "untimed": true,
-      "steps": [
-        {
-          "type": "trail_network",
-          "task": "trishaw",
-          "label": "Blue Line · A ride for everyone",
-          "hint": "Take your neighbor from the board to the South Hudson Street trailhead in the loaned trishaw. Gentle starts, slow corners."
-        },
-        {
-          "type": "trail_network",
-          "task": "race",
-          "label": "Gold Line · Beat the traffic",
-          "hint": "Race Calin back to the board: you on the trail, Calin on the streets around the river."
-        },
-        {
-          "type": "talk_to",
-          "npc": "calin_owens",
-          "hint": "Meet Calin and Ty at the board to open the network."
-        }
-      ],
-      "intro": "A line on a map is only the beginning. Calin wants to show who the network is for, and how quickly it can take you across town.",
-      "completed_line": "All four lines are lit. Transportation, connectivity, accessibility and health all ride on the same network.",
-      "_source": "Original authored Story activity, informed by the official city and county trail maps. Game conversations are fictionalized; no real construction project, schedule or personal quotation is claimed.",
-      "region": "Unity Park",
-      "duration": "4–6 min",
+      "requires": "q_mike_pizza",
       "story": true,
-      "world_mission": false,
-      "repeatable": false
+      "repeatable": false,
+      "vehicle_reward": "longboard",
+      "untimed": true,
+      "intro": "Ty works on Greenville County's greenways and Calin on the City of Greenville's projects. Ride the county's two lines, then the city's two, and light the network where they meet.",
+      "completed_line": "That mission's complete: all four lines are lit, county and city on one board. Neither of us could have built it alone. Enjoy the longboard!",
+      "chapter": 2,
+      "save_compatibility": "Legacy quest ID retained. q_community_ride (the county half) was merged in; content/trail_network/rules.gd migrates older saves without replaying or repaying a finished half.",
+      "_source": "Original authored Story activity, informed by the official city and county trail maps. Ty and Calin keep their established professional roles; game conversations are fictionalized, and no real construction project, schedule, endorsement or personal quotation is claimed."
     },
     {
       "id": "q_steve_concert",
@@ -1690,36 +1715,36 @@
         "helmet_west_end"
       ],
       "completed_line": "That mission's complete — we rocked the Peace Center, and the show's in the books! Keep the skates; the stage was yours.",
-      "chapter": 2
+      "chapter": 3
     },
     {
       "id": "q_shannon_tour",
       "giver": "shannon_lavrine",
       "title": "A Greenville Welcome",
-      "description": "Guide the visiting delegates through Falls Park, catch their runaway pennants below the Liberty Bridge, take the group photo on Main Street, then catch their trolley on Shannon's e-bike.",
+      "description": "Lead a visiting delegation from Harvard stop to stop through Falls Park and up Main Street, take their group photo, then ride Shannon's e-bike past City Hall with the welcome bags to their trolley.",
       "steps": [
         {
           "type": "greenville_welcome",
-          "task": "walk",
-          "place": "story:tour_falls",
-          "label": "Keep the group together",
-          "brief": "The delegates follow you from the river walk by the Main Street bridge into Falls Park. Call back anyone who wanders off, and answer their questions by pointing at the real landmark.",
+          "task": "overlook",
+          "place": "story:gw_overlook",
+          "label": "The falls",
+          "brief": "Meet the delegation on the river walk by the Main Street bridge and lead them along the gold line to the falls. They walk at their own pace, so keep the group together.",
           "lore": {
-            "title": "A garden club starts a park",
-            "text": "In 1967 the Carolina Foothills Garden Club began reclaiming the neglected land by the falls. Furman gave the first six acres, and decades of work led to Falls Park.",
-            "source": "HMdb · Restoration and Development (Falls Park)",
-            "url": "https://www.hmdb.org/m.asp?m=17380",
+            "title": "Swims, skates and baptisms",
+            "text": "The falls marker remembers when dams made pools for summer swimming and winter skating. Ministers baptized in the river, and bath houses charged 25 cents for a towel and soap.",
+            "source": "HMdb · Reedy River Falls: The Cradle of Greenville",
+            "url": "https://www.hmdb.org/m.asp?m=13733",
             "cards": [
-              "lore_camperdown"
+              "lore_bath_houses"
             ]
           }
         },
         {
           "type": "greenville_welcome",
-          "task": "pennants",
-          "place": "story:tour_bridge",
-          "label": "Pennants in the wind",
-          "brief": "A gust took the tour pennants off the Liberty Bridge. Catch them as they drift down over the lawn: jump, or climb a low festival stage.",
+          "task": "bridge",
+          "place": "story:gw_below_bridge",
+          "label": "Below the Liberty Bridge",
+          "brief": "Lead the delegation along the gold line, down below the Liberty Bridge.",
           "lore": {
             "title": "One cable, two leaning towers",
             "text": "The Liberty Bridge opened on September 10, 2004. Designed by Miguel Rosales, it hangs from a single cable strung from two 90-foot towers that lean out over the gorge, and it cost $4.5 million.",
@@ -1732,10 +1757,26 @@
         },
         {
           "type": "greenville_welcome",
-          "task": "photo",
+          "task": "lawn",
+          "place": "story:gw_lawn",
+          "label": "The Falls Park lawn",
+          "brief": "Lead the delegation along the gold line to the Falls Park lawn.",
+          "lore": {
+            "title": "A garden club starts a park",
+            "text": "In 1967 the Carolina Foothills Garden Club began reclaiming the neglected land by the falls. Furman gave the first six acres, and decades of work led to Falls Park.",
+            "source": "HMdb · Restoration and Development (Falls Park)",
+            "url": "https://www.hmdb.org/m.asp?m=17380",
+            "cards": [
+              "lore_camperdown"
+            ]
+          }
+        },
+        {
+          "type": "greenville_welcome",
+          "task": "main_street",
           "place": "story:gw_group_photo",
-          "label": "Say Greenville!",
-          "brief": "Line the group up on Main Street, wave the stragglers in, and press the shutter when everyone is ready. The photo goes in the welcome album.",
+          "label": "Main Street and the trolley",
+          "brief": "Lead the delegation up Main Street, stand on the photographer's spot and press Use once for the group photo. Then ride Shannon's e-bike past City Hall for the welcome bags to the delegation's trolley.",
           "lore": {
             "title": "A 1925 skyscraper",
             "text": "The 12-story Poinsett Hotel opened on Main Street in 1925 as one of Greenville's first skyscrapers. After a $20 million restoration it reopened as the Westin Poinsett in October 2000.",
@@ -1743,22 +1784,6 @@
             "url": "https://www.historichotels.org/us/hotels-resorts/the-westin-poinsett/history",
             "cards": [
               "lore_westin_poinsett"
-            ]
-          }
-        },
-        {
-          "type": "greenville_welcome",
-          "task": "ebike",
-          "place": "story:shannon_city_hall",
-          "label": "Catch the trolley",
-          "brief": "Shannon lends you her e-bike: grab the welcome bags at City Hall, then catch the delegates' trolley on Main Street.",
-          "lore": {
-            "title": "Swims, skates and baptisms",
-            "text": "The falls marker remembers when dams made pools for summer swimming and winter skating. Ministers baptized in the river, and bath houses charged 25 cents for a towel and soap.",
-            "source": "HMdb · Reedy River Falls: The Cradle of Greenville",
-            "url": "https://www.hmdb.org/m.asp?m=13733",
-            "cards": [
-              "lore_bath_houses"
             ]
           }
         }
@@ -1770,9 +1795,9 @@
       "repeatable": false,
       "vehicle_reward": "ebike",
       "untimed": true,
-      "intro": "Shannon's visitors need a guide. Keep the group together through Falls Park, catch their runaway pennants, and take their photo on Main Street, rebuilt as a tree-lined walking street from 1979.",
-      "completed_line": "Our welcome tour is finished, and your guests loved it. That mission's complete — enjoy the e-bike!",
-      "chapter": 3
+      "intro": "A delegation from Harvard, faculty and graduate researchers, has come to see how Greenville rebuilt its downtown around the river. Lead them stop to stop through Falls Park and up Main Street, rebuilt as a tree-lined walking street from 1979.",
+      "completed_line": "Our welcome tour is finished, and the delegation left with a notebook full of ideas. That mission's complete — enjoy the e-bike!",
+      "chapter": 4
     },
     {
       "id": "q_mary_parade",
@@ -1816,7 +1841,7 @@
         "helmet_falls_mist"
       ],
       "completed_line": "Every bike is back with its owner. Thanks for keeping the festival rolling! Enjoy your scooter.",
-      "chapter": 4,
+      "chapter": 5,
       "save_compatibility": "Legacy quest ID retained so completed chapters and later prerequisites survive the replacement."
     },
     {
@@ -1886,7 +1911,7 @@
       "untimed": true,
       "intro": "Mary sent you to the right person. Raise the play yard at the Alta Vista house, ride the play kits to the new play space at McDaniel Green, then help on opening day.",
       "completed_line": "Room to Grow is all done: the kids have their new space, and your play yard is open at the Alta Vista house. Thank you! The cargo bike is yours to keep.",
-      "chapter": 5
+      "chapter": 6
     },
     {
       "id": "q_knox_district",
@@ -1997,7 +2022,6 @@
       "vehicle_reward": "trishaw",
       "requires_all": [
         "q_mike_pizza",
-        "q_community_ride",
         "q_ty_trail_connections",
         "q_steve_concert",
         "q_shannon_tour",
@@ -2103,7 +2127,7 @@
         ]
       },
       "completed_line": "The Conference District is open, cars underground and people on the riverfront, and you helped build every piece of it. Our final chapter is complete. Thank you, neighbor.",
-      "chapter": 6,
+      "chapter": 7,
       "final": true
     },
     {

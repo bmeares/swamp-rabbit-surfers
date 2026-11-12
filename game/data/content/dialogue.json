@@ -2718,7 +2718,7 @@
     "start": "start",
     "nodes": {
       "start": {
-        "text": "Your concert brought everyone together! Delegates from Boston and Harvard are visiting. Will you lead their Falls Park and Main Street tour?",
+        "text": "Your concert brought everyone together. A delegation from Harvard is visiting to see how we rebuilt downtown around the river. Will you guide their tour?",
         "choices": [
           {
             "text": "Let's work on the project.",
@@ -2801,7 +2801,7 @@
         "effects": []
       },
       "brief": {
-        "text": "Show our visitors Falls Park and keep the group together. They'll have questions, so point them to the real thing. Then a group photo on Main Street, and I'll call you about their trolley.",
+        "text": "They're faculty and graduate researchers, so expect good questions. Lead them stop to stop along the gold line, at a pace they can keep. A group photo on Main Street, and I'll call you about their trolley.",
         "choices": [
           {
             "text": "Let's do it.",
@@ -3560,142 +3560,177 @@
     "start": "start",
     "nodes": {
       "start": {
-        "text": "I'm Ty, on the county greenways side. Calin and I are here together because a useful trail has to connect across the city and county. What would you like to talk about?",
+        "text": "I'm Ty, with Greenville County's greenways. Calin and I share this board because the county's trail and the city's links have to meet. Will you help us light the network?",
         "text_if": [
           {
             "condition": "completed:q_ty_trail_connections",
-            "text": "All four lines are lit on the board now: Green, Blue, Orange and Gold. Thanks for helping us light the network. What would you like to talk about?"
+            "text": "All four lines are lit now: the county's Green and Orange, the city's Blue and Gold. Thanks for helping us join them."
           }
         ],
         "choices": [
           {
-            "text": "Tell me about the colored lines.",
-            "next": "network"
+            "text": "Let's work on the project.",
+            "next": "brief",
+            "if": "available:q_ty_trail_connections"
           },
           {
-            "text": "Why plan together?",
-            "next": "together"
+            "text": "Tell me something about yourself.",
+            "next": "about"
+          },
+          {
+            "text": "Let's catch up.",
+            "next": "catchup"
           }
         ],
         "effects": [
           "set_flag:met_ty_houck"
         ]
       },
-      "rail": {
-        "text": "This was a rail corridor before it carried walkers and bikes. Keeping that connection together gave us a place to start. Turning it into a useful trail took funding, partnerships and plenty of practical decisions.",
+      "about": {
+        "text": "I like a trail that tells you where it goes. A clear sign at the right corner saves everybody a stop.",
         "choices": [
           {
-            "text": "The name stayed?",
-            "next": "name"
+            "text": "I enjoy taking things slowly.",
+            "next": "quiet"
           },
           {
-            "text": "So it is about connections.",
-            "next": "connections"
+            "text": "I like experimenting and trying a challenge.",
+            "next": "bold"
+          },
+          {
+            "text": "How does this connect to the neighborhood?",
+            "next": "connection"
           }
         ],
         "effects": []
       },
-      "name": {
-        "text": "The trail kept the old railroad’s Swamp Rabbit name. The train did not get as far as its owners hoped. People on bikes have found a pretty good use for the route.",
+      "quiet": {
+        "text": "Then you'll like the count. Ride easy, leave room, and the trail shows you who it's for.",
         "choices": [
           {
-            "text": "What should I notice as I ride?",
-            "next": "wayfinding"
+            "text": "That sounds like my kind of afternoon.",
+            "next": "catchup"
           },
           {
-            "text": "I will keep exploring.",
-            "next": "end"
+            "text": "Tell me about the project.",
+            "next": "brief"
+          }
+        ],
+        "effects": [
+          "remember:ty_houck=quiet"
+        ]
+      },
+      "bold": {
+        "text": "Try your own line through the junction sometime. Just ring first, and leave the next person room.",
+        "choices": [
+          {
+            "text": "I'll try putting my own spin on it.",
+            "next": "catchup"
+          },
+          {
+            "text": "Tell me about the project.",
+            "next": "brief"
+          }
+        ],
+        "effects": [
+          "remember:ty_houck=bold"
+        ]
+      },
+      "connection": {
+        "text": "A rider doesn't care which government built which piece. It has to feel like one trip, and the next marker shows where to help.",
+        "choices": [
+          {
+            "text": "What can I work on next?",
+            "next": "directions"
+          },
+          {
+            "text": "Back to our conversation.",
+            "next": "start"
           }
         ],
         "effects": []
       },
-      "wayfinding": {
-        "text": "Look at the crossings, directions and space people share. Clear markings help someone find their way without stopping in everyone else’s path. A considerate ride matters more than a fast one.",
+      "brief": {
+        "text": "Two halves. The county's is mine: count trail users on the Green Line, then blaze an Orange Line link. The city's is Calin's: a gentle trishaw ride and a race back here. Then we light the whole board.",
         "choices": [
           {
-            "text": "How do you know what people need?",
-            "next": "counts"
+            "text": "Let's do it.",
+            "next": "accept",
+            "if": "available:q_ty_trail_connections"
           },
           {
-            "text": "Who works on the city links?",
-            "next": "connections"
+            "text": "Show me my current task.",
+            "next": "directions",
+            "if": "active:q_ty_trail_connections"
+          },
+          {
+            "text": "I'll come back later.",
+            "next": null
           }
         ],
         "effects": []
       },
-      "counts": {
-        "text": "Counters turn the stream of walkers and riders into useful information. That helps when we discuss crossings and future connections. The trail should work for everyday journeys as well as a weekend ride.",
-        "choices": [
-          {
-            "text": "And the partnerships?",
-            "next": "partnerships"
-          },
-          {
-            "text": "Thanks, Ty.",
-            "next": "end"
-          }
-        ],
-        "effects": []
-      },
-      "partnerships": {
-        "text": "Sometimes progress starts with a simple conversation: could trail users share a parking lot, or find a restroom at an open business? Working together can make a route feel like part of the community.",
-        "choices": [
-          {
-            "text": "Who works on the city links?",
-            "next": "connections"
-          },
-          {
-            "text": "Thanks for the trail.",
-            "next": "end"
-          }
-        ],
-        "effects": []
-      },
-      "connections": {
-        "text": "Calin works on the City of Greenville’s projects. I work on the county’s greenways. A useful ride should feel connected even when several organizations helped build it. You can meet him near the Honor Tower approach here in Unity Park.",
-        "choices": [
-          {
-            "text": "I will say hello.",
-            "next": "end"
-          },
-          {
-            "text": "One more thing about wayfinding.",
-            "next": "wayfinding"
-          }
-        ],
-        "effects": []
-      },
-      "end": {
-        "text": "Enjoy the next stretch—and leave room for the next person.",
+      "accept": {
+        "text": "Your task is on the mission card. Help explains the controls and what counts. Come back whenever you want to talk.",
         "choices": [],
-        "effects": []
+        "effects": [
+          "give_quest:q_ty_trail_connections"
+        ]
       },
-      "network": {
-        "text": "Green, Blue, Orange and Gold make the network easier to understand. Think about how lines and connecting paths can help people reach work, school, parks and friends. Check current route information as the system grows.",
+      "catchup": {
+        "text": "How has the afternoon been treating you?",
         "choices": [
           {
-            "text": "And who is it for?",
-            "next": "everyone"
+            "text": "What should I do next?",
+            "next": "directions"
+          },
+          {
+            "text": "How did our project turn out?",
+            "next": "after",
+            "if": "completed:q_ty_trail_connections"
+          },
+          {
+            "text": "Good to see you. I'll keep exploring.",
+            "next": null
           }
         ],
-        "effects": []
+        "effects": [],
+        "text_if": [
+          {
+            "condition": "memory:ty_houck=quiet",
+            "text": "I remember you like to take things slowly. Found a good place to pause since we last talked?"
+          },
+          {
+            "condition": "memory:ty_houck=bold",
+            "text": "I remember you like to experiment. I hope the afternoon has given you something interesting to try."
+          }
+        ]
       },
-      "together": {
-        "text": "City projects and county greenways have to meet. A traveler needs one understandable journey, with safe crossings, useful connections and clear signs all the way through.",
+      "directions": {
+        "text": "Let's look at the project together.",
         "choices": [
           {
-            "text": "And who is it for?",
-            "next": "everyone"
+            "text": "Back to our conversation.",
+            "next": "start"
+          },
+          {
+            "text": "I've got it. See you soon.",
+            "next": null
           }
         ],
-        "effects": []
+        "effects": [],
+        "task_for": "q_ty_trail_connections"
       },
-      "everyone": {
-        "text": "People of different ages and abilities, traveling for different reasons. Transportation, connectivity, accessibility and health go together: an everyday trip can also be time outside and a chance to move.",
+      "after": {
+        "text": "I'm glad you came back. When somebody rides from the county's trail onto a city link without noticing the seam, the project is working.",
         "choices": [
           {
-            "text": "See you on the trail.",
-            "next": "end"
+            "text": "I'm glad we made it together.",
+            "next": "catchup"
+          },
+          {
+            "text": "See you around the neighborhood.",
+            "next": null
           }
         ],
         "effects": []
@@ -3706,138 +3741,177 @@
     "start": "start",
     "nodes": {
       "start": {
-        "text": "I'm Calin, working on the city's connections. Ty and I read the Swamp Rabbit Trail as a subway network: Green, Blue, Orange and Gold Lines. What journey would you like to make?",
+        "text": "I'm Calin, with the City of Greenville. Ty's lines run the county's trail and mine link it through town. Ready to help us join them?",
         "text_if": [
           {
             "condition": "completed:q_ty_trail_connections",
-            "text": "The whole board is lit, and every line takes somebody somewhere useful. What journey would you like to make next?"
+            "text": "The whole board is lit, county and city on one network. Every line takes somebody somewhere useful."
           }
         ],
         "choices": [
           {
-            "text": "Tell me about the colored lines.",
-            "next": "network"
+            "text": "Let's work on the project.",
+            "next": "brief",
+            "if": "available:q_ty_trail_connections"
           },
           {
-            "text": "Why plan together?",
-            "next": "together"
+            "text": "Tell me something about yourself.",
+            "next": "about"
+          },
+          {
+            "text": "Let's catch up.",
+            "next": "catchup"
           }
         ],
         "effects": [
           "set_flag:met_calin_owens"
         ]
       },
-      "space": {
-        "text": "Old rail corridors gave the network a useful start, but we cannot count on another one everywhere. We look at streets, sidewalks and development sites to find practical space for shared-use connections.",
+      "about": {
+        "text": "I look for the short piece that joins two longer ones. On a map it's tiny; for a neighbor it can be the whole trip.",
         "choices": [
           {
-            "text": "How does that become a network?",
-            "next": "pieces"
+            "text": "I enjoy taking things slowly.",
+            "next": "quiet"
           },
           {
-            "text": "What makes a link useful?",
-            "next": "everyday"
-          }
-        ],
-        "effects": []
-      },
-      "pieces": {
-        "text": "A short path can look isolated at first. It may be the piece the next project needs. The important part is keeping a plan for how those pieces will meet.",
-        "choices": [
-          {
-            "text": "What should I notice at this junction?",
-            "next": "look"
+            "text": "I like experimenting and trying a challenge.",
+            "next": "bold"
           },
           {
-            "text": "How do the city and county fit together?",
-            "next": "team"
+            "text": "How does this connect to the neighborhood?",
+            "next": "connection"
           }
         ],
         "effects": []
       },
-      "look": {
-        "text": "From a rider’s view, is it clear where this path goes? Can you see how it meets the main trail? Step aside before you stop for a picture so the route stays open.",
+      "quiet": {
+        "text": "Take the trishaw ride slowly, then. Comfort is the whole point of that one.",
         "choices": [
           {
-            "text": "Who is the connection for?",
-            "next": "everyday"
+            "text": "That sounds like my kind of afternoon.",
+            "next": "catchup"
           },
           {
-            "text": "I have something to look for now.",
-            "next": "end"
+            "text": "Tell me about the project.",
+            "next": "brief"
           }
         ],
-        "effects": []
+        "effects": [
+          "remember:calin_owens=quiet"
+        ]
       },
-      "everyday": {
-        "text": "Commuting, a shop trip, seeing someone across town—those everyday journeys matter too. A good route should help different people reach places, not just draw a nice line on a map.",
+      "bold": {
+        "text": "Then you'll enjoy the race. I take the streets, you take the trail, and we'll see which is quicker.",
         "choices": [
           {
-            "text": "What question starts a project?",
-            "next": "question"
+            "text": "I'll try putting my own spin on it.",
+            "next": "catchup"
           },
           {
-            "text": "How do the city and county fit together?",
-            "next": "team"
+            "text": "Tell me about the project.",
+            "next": "brief"
           }
         ],
-        "effects": []
+        "effects": [
+          "remember:calin_owens=bold"
+        ]
       },
-      "team": {
-        "text": "Ty focuses on the county’s greenways; I work with the city’s projects. People need a route that makes sense all the way through. That is a good reason to keep talking and planning together.",
+      "connection": {
+        "text": "Neither the city nor the county could build this network alone. The next marker shows where your help fits.",
         "choices": [
           {
-            "text": "What question starts a project?",
-            "next": "question"
+            "text": "What can I work on next?",
+            "next": "directions"
           },
           {
-            "text": "Thanks for explaining.",
-            "next": "end"
+            "text": "Back to our conversation.",
+            "next": "start"
           }
         ],
         "effects": []
       },
-      "question": {
-        "text": "Someone has to ask where the walking and biking connection goes. Sometimes asking that question early is what makes room for a useful path in a project.",
+      "brief": {
+        "text": "Ty starts you on the county's half: a trail count and three blazes. The city's half is mine: a gentle trishaw ride, then a race back here. Then we light the whole board together.",
         "choices": [
           {
-            "text": "I will keep my eyes open.",
-            "next": "end"
+            "text": "Let's do it.",
+            "next": "accept",
+            "if": "available:q_ty_trail_connections"
+          },
+          {
+            "text": "Show me my current task.",
+            "next": "directions",
+            "if": "active:q_ty_trail_connections"
+          },
+          {
+            "text": "I'll come back later.",
+            "next": null
           }
         ],
         "effects": []
       },
-      "end": {
-        "text": "Thanks for looking closely. Good connections start with noticing how people get around.",
+      "accept": {
+        "text": "Your task is on the mission card. Help explains the controls and what counts. Come back whenever you want to talk.",
         "choices": [],
-        "effects": []
+        "effects": [
+          "give_quest:q_ty_trail_connections"
+        ]
       },
-      "network": {
-        "text": "Green, Blue, Orange and Gold make the network easier to understand. Think about how lines and connecting paths can help people reach work, school, parks and friends. Check current route information as the system grows.",
+      "catchup": {
+        "text": "How has the afternoon been treating you?",
         "choices": [
           {
-            "text": "And who is it for?",
-            "next": "everyone"
+            "text": "What should I do next?",
+            "next": "directions"
+          },
+          {
+            "text": "How did our project turn out?",
+            "next": "after",
+            "if": "completed:q_ty_trail_connections"
+          },
+          {
+            "text": "Good to see you. I'll keep exploring.",
+            "next": null
           }
         ],
-        "effects": []
+        "effects": [],
+        "text_if": [
+          {
+            "condition": "memory:calin_owens=quiet",
+            "text": "I remember you like to take things slowly. Found a good place to pause since we last talked?"
+          },
+          {
+            "condition": "memory:calin_owens=bold",
+            "text": "I remember you like to experiment. I hope the afternoon has given you something interesting to try."
+          }
+        ]
       },
-      "together": {
-        "text": "City projects and county greenways have to meet. A traveler needs one understandable journey, with safe crossings, useful connections and clear signs all the way through.",
+      "directions": {
+        "text": "Let's look at the project together.",
         "choices": [
           {
-            "text": "And who is it for?",
-            "next": "everyone"
+            "text": "Back to our conversation.",
+            "next": "start"
+          },
+          {
+            "text": "I've got it. See you soon.",
+            "next": null
           }
         ],
-        "effects": []
+        "effects": [],
+        "task_for": "q_ty_trail_connections"
       },
-      "everyone": {
-        "text": "People of different ages and abilities, traveling for different reasons. Transportation, connectivity, accessibility and health go together: an everyday trip can also be time outside and a chance to move.",
+      "after": {
+        "text": "Good to see you. A network is only finished when people use it, so thanks for riding it.",
         "choices": [
           {
-            "text": "See you on the trail.",
-            "next": "end"
+            "text": "I'm glad we made it together.",
+            "next": "catchup"
+          },
+          {
+            "text": "See you around the neighborhood.",
+            "next": null
           }
         ],
         "effects": []

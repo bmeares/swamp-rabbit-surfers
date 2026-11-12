@@ -76,7 +76,7 @@ func has_pre(quest_id: String) -> bool:
 func pre_for(giver: String) -> String:
 	if main.content == null or main.free_play() or active(): return ""
 	for q in main.content.data.quests.values():
-		if q.giver == giver and q.get("story", false) and scenes.has("pre:" + q.id) and not seen("pre:" + q.id) and main.content.quest_available(q):
+		if main.content.gives(q, giver) and q.get("story", false) and scenes.has("pre:" + q.id) and not seen("pre:" + q.id) and main.content.quest_available(q):
 			return "pre:" + q.id
 	return ""
 
@@ -609,7 +609,7 @@ func _trunk_line_clear(from: Vector3, to: Vector3) -> bool:
 	return true
 
 func _shot(actor: Node3D, p: Node3D, i: int, wide: bool) -> Transform3D:
-	if (playing.contains("q_community_ride") or playing.contains("q_ty_trail_connections")) and actors.has("ty_houck") and actors.has("calin_owens"):
+	if playing.contains("q_ty_trail_connections") and actors.has("ty_houck") and actors.has("calin_owens"):
 		return _trail_pair_shot(p)
 	var head: Vector3 = (actor.global_position if actor else p.global_position) + Vector3.UP * 1.65
 	var from_dir: Vector3 = (p.global_position - head) if actor else p.global_basis.z
