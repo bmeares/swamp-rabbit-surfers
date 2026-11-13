@@ -79,6 +79,12 @@ def main():
             (stage/'legacy-channels'/channel.name).write_text(signed_for(raw, OLD, args.key))
         if not paths:
             raise SystemExit('No active channel artifacts found')
+        # Native installers also fetch this sidecar to verify the archive.
+        # It is implicit in the installer protocol, rather than a signed URL.
+        for name in tuple(paths):
+            checksums = str(Path(name).parent/'SHA256SUMS')
+            if (args.root/checksums).is_file():
+                paths.add(checksums)
         for metadata in args.root.glob('abi*.json'):
             shutil.copy2(metadata, stage/'update'/metadata.name)
         duplicates = {}

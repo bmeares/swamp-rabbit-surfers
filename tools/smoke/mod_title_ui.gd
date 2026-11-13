@@ -206,6 +206,20 @@ func run(smoke) -> void:
 	wd = host.menus.get_node_or_null("Wardrobe")
 	s.check(wd != null and wd.new_game, "Free play goes straight to the Wardrobe (no difficulty)")
 	if wd: _inside(wd.get_node_or_null("Panel"), "wardrobe fits a phone in portrait")
+	# Start on another pad must pair before shared Back / Wardrobe Start,
+	# even if the UI autoload sees the event before the co-op node.
+	var crew: Node=host.local_coop()
+	var prior_host: int=crew.host_device()
+	crew._claim_host(3)
+	var join_press:=InputEventJoypadButton.new()
+	join_press.device=0;join_press.button_index=JOY_BUTTON_START;join_press.pressed=true
+	s.root.get_node("ControllerUI")._input(join_press)
+	s.check(crew._choosers.has(0) and is_instance_valid(crew.join_panel) and is_instance_valid(wd) and host.begin_requests.is_empty(),"Free Play foreign Start opens player pairing without Back or starting P1's game")
+	crew.close_join()
+	crew._widen_p1()
+	if prior_host<0: Engine.remove_meta("coop_host_device")
+	else: Engine.set_meta("coop_host_device",prior_host)
+	crew._narrow_p1()
 	# Resize during queued deletion: deferred minimum-size notifications must not
 	# keep a dismissed wardrobe alive and exhaust Godot's message queue.
 	if wd: wd.back()

@@ -484,6 +484,11 @@ func _slider_repeat(dt: float):
 
 func _input(e: InputEvent):
 	var owned_screen := screen()
+	var main := get_node_or_null("/root/Main")
+	var coop: Node = main.get("coop") if main else null
+	if coop and coop.has_method("handle_join_input") and coop.handle_join_input(e):
+		get_viewport().set_input_as_handled()
+		return
 	# Route seat input before shared focus, including guest A/B and stick input.
 	# Node input order must never decide whose rider a controller edits.
 	if owned_screen and owned_screen.name == "PartyGames":

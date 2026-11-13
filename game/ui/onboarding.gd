@@ -150,7 +150,7 @@ func wanted() -> bool:
 	# b40 CAMTUNE (playtester on 2.19: "add back the tutorial"): every new story slot teaches the four steps again. b39
 	# also skipped it when this device had finished or skipped it once (user://first_steps.json), so anyone who played
 	# 2.18 never saw it in a new 2.19 game. The device file is still written (device_done() for anything that asks).
-	if main == null or not fresh or main.save.has("first_steps"): return false
+	if main == null or _party_mode() or not fresh or main.save.has("first_steps"): return false
 	if main.has_method("free_play") and main.free_play(): return false
 	return main.save.get("quests", {}).has(QUEST)
 
@@ -305,7 +305,7 @@ func _draw_glyph():
 
 func _input(e: InputEvent):
 	PROMPTS.note_event(e)
-	if stage != "tips": return
+	if stage != "tips" or _party_mode(): return
 	if e.is_action_pressed("jump") and not e.is_echo(): _jumped = _jumped or (_current() == "jump" and _seen())
 	if e is InputEventKey and e.pressed and not e.echo and e.physical_keycode == KEY_BACKSPACE and panel.visible and lesson.is_empty():
 		skip()
@@ -341,7 +341,11 @@ func photo_taken():
 func _seen() -> bool:
 	return _gap <= 0.0 and _shown_t > 0.0
 
+func _party_mode() -> bool:
+	return main != null and (bool(main.get("party_session")) or preload("res://party/input_guard.gd").competition_active(main))
+
 func _blocked() -> bool:
+	if _party_mode(): return true
 	var p = main.me()
 	if p == null or main.menus.title_ui != null or main.menus.pause_ui != null or get_tree().paused: return true
 	if main.get("cutscenes") and main.cutscenes and main.cutscenes.has_method("active") and main.cutscenes.active(): return true
@@ -355,6 +359,12 @@ func _process(dt):
 # One step. Public so headless checks can drive it with synthetic input.
 func tick(dt: float):
 	if main == null or main.get("menus") == null: return
+	# Pause Story tips and pending switch-wheels lessons throughout Party,
+	# including loading and time between rounds; resume them back in Story.
+	if _party_mode():
+		panel.hide()
+		hold_skip = 0.0
+		return
 	if main.save.get("new_slot", false): fresh = true
 	if _tick_lesson(): return
 	if stage == "":

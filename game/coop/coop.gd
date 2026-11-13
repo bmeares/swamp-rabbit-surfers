@@ -781,6 +781,28 @@ func _party_join() -> bool:
 	var party := main.get_node_or_null("Party") if main else null
 	return party != null and (party.engaged() or is_instance_valid(party.panel))
 
+func _setup_join_allowed(screen: Node) -> bool:
+	if screen == null or main == null or main.menus == null: return false
+	if screen == main.menus.title_ui or screen == main.menus.pause_ui: return true
+	if screen.name == "ModeChoice": return str(screen.get_meta("screen", "")) != "join_friend"
+	return screen.name == "Wardrobe" and bool(screen.get("new_game")) and int(screen.get("guest_player")) == 0
+
+# Shared menu Back and private editors must give an unpaired pad's Start to
+# co-op first, regardless of scene-tree input order. Chooser input also stays
+# with its owner when ControllerUI runs before this node.
+func handle_join_input(event: InputEvent) -> bool:
+	if not (event is InputEventJoypadButton or event is InputEventJoypadMotion): return false
+	if _choosers.has(event.device):
+		_input(event)
+		return true
+	if not event is InputEventJoypadButton or not event.pressed or event.button_index != JOY_BUTTON_START: return false
+	if event.device < 0 or event.device == host_device(): return false
+	if members.any(func(member): return int(member.device) == event.device and not member.get("disconnected", false)): return false
+	var screen: Node = get_node("/root/ControllerUI").screen()
+	if screen != null and not (_setup_join_allowed(screen) or screen.name == "PartyGames" or screen == join_panel): return false
+	_input(event)
+	return true
+
 func _reconnect_member(event: InputEvent) -> bool:
 	if not event is InputEventJoypadButton or not event.pressed or event.button_index != JOY_BUTTON_START:
 		return false
@@ -826,10 +848,13 @@ func _input(e: InputEvent):
 			for action in InputMap.get_actions():
 				if not String(action).begins_with("ui_") and not _local_action(String(action)) and e.is_action_pressed(action):
 					Input.action_press(action, e.get_action_strength(action))
+		if e is InputEventJoypadButton and e.pressed and e.button_index == JOY_BUTTON_START:
+			get_viewport().set_input_as_handled()
 		return  # the first controller belongs to P1, including a touchscreen-started game
 	var screen: Node = get_node("/root/ControllerUI").screen()
 	var menu_open := screen != null
 	var party_join_allowed := _party_join() and (not menu_open or screen.name == "PartyGames" or is_instance_valid(join_panel))
+	var setup_join_allowed := _setup_join_allowed(screen)
 	if menu_open and screen.name not in ["ConcertTrack", "ParadeTrack"]: _release_gameplay(e)
 	if dev in members.map(func(m): return m.device):
 		var party := main.get_node_or_null("Party") if main else null
@@ -880,10 +905,10 @@ func _input(e: InputEvent):
 		get_viewport().set_input_as_handled()
 		return
 	# Start is an explicit opt-in; A remains ordinary menu acceptance and gameplay.
-	if menu_open and not is_instance_valid(join_panel) and not party_join_allowed:
+	if menu_open and not is_instance_valid(join_panel) and not party_join_allowed and not setup_join_allowed:
 		_release_gameplay(e)
 		return
-	if not is_instance_valid(join_panel) and not party_join_allowed and not _drop_in_ok(): return
+	if not is_instance_valid(join_panel) and not party_join_allowed and not setup_join_allowed and not _drop_in_ok(): return
 	if e is InputEventJoypadButton and e.pressed and e.button_index == JOY_BUTTON_START and why_not() != "" and not is_instance_valid(join_panel):
 		if Time.get_ticks_msec() - _why_t > 4000:
 			_why_t = Time.get_ticks_msec()
@@ -898,6 +923,7 @@ func _input(e: InputEvent):
 			main.msg = "Controller paired · Customize your rider from your crew card"
 			get_viewport().set_input_as_handled()
 			return
+		if setup_join_allowed and not is_instance_valid(join_panel): open_join(screen as Control)
 		_choosers[dev] = {"index": index, "sel": 0, "choices": _slot_choices(), "btn": e.button_index, "t": Time.get_ticks_msec()}
 		_publish_pads()
 		_refresh_join()

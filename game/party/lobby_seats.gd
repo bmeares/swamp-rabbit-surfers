@@ -34,6 +34,8 @@ func _input(event: InputEvent):
 func handle_input(event: InputEvent) -> bool:
  if not (event is InputEventJoypadButton or event is InputEventJoypadMotion):return false
  if not is_instance_valid(cards.panel) or not cards.panel.is_visible_in_tree():return false
+ var join_coop: Node=cards.party.main.get("coop")
+ if is_instance_valid(join_coop) and join_coop.has_method("handle_join_input") and join_coop.handle_join_input(event):return true
  if is_instance_valid(cards.editor):
   var owner_device:=int(cards.panel.get_meta("editor_device",cards.party.main.coop.host_device()))
   return event.device!=owner_device

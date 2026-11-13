@@ -458,7 +458,7 @@ func show_friends():
 		show_join_friend())
 	join_b.name = "JoinFriend"
 	body.add_child(join_b)
-	var here := _choice_button("Play on this screen", "Up to six players, one controller each. Pick a game to load, then friends press Start on their controller to join.", dp, func():
+	var here := _choice_button("Play on this screen", "Up to six players, one controller each. Friends press Start on their controller to join before loading or while you play.", dp, func():
 		_close_slots(shade, false)
 		show_play_here())
 	here.name = "PlayHere"
@@ -485,7 +485,7 @@ func show_play_here():
 	var body: VBoxContainer = ui[1]
 	var dp: float = ui[3]
 	shade.set_meta("screen", "play_here")
-	var how := _label("Pick a game to load. Once you are riding, friends press Start on their controller to join as Players 2 through 6. Player 1 keeps the keyboard and the first controller.", "")
+	var how := _label("Friends press Start on their controller to join as Players 2 through 6, then choose Guest or a game slot. Pick a game to load when everyone has joined. Player 1 keeps the keyboard and the first controller.", "")
 	how.name = "How"
 	how.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	body.add_child(how)
