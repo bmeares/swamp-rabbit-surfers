@@ -2,6 +2,7 @@ extends PanelContainer
 # Bike Valet modal: input, HUD and feedback. Rules and state live in
 # bike_valet_rules.gd; the 3D diorama is bike_valet_board.gd.
 const Rules := preload("res://ui/bike_valet_rules.gd")
+const PROMPTS := preload("res://ui/input_prompts.gd")
 const DROP := Rules.DROP
 const PICKUP := Rules.PICKUP
 const STEP_TIME := .11          # seconds per grid step while a direction is held
@@ -44,6 +45,8 @@ var banner: Label
 var start_button: Button
 var use_button: Button
 var action_button: Button
+var leave_button: Button
+var prompt_device := ""
 var movement_hint: Label
 var board: Control
 
@@ -135,7 +138,7 @@ func build_ui():
 	start_button = control_button(controls, "A  Begin shift", begin_shift)
 	use_button = control_button(controls, "A  Interact", interact)
 	action_button = control_button(controls, "Y  Guide me", go_to_task)
-	control_button(controls, "B  Leave", cancel)
+	leave_button = control_button(controls, "B  Leave", cancel)
 	# Touch movement is available without taking space from the board on desktop.
 	if preload("res://ui/touch_controls.gd").wanted():
 		for entry in [["←", Vector2i.LEFT], ["↑", Vector2i.UP], ["↓", Vector2i.DOWN], ["→", Vector2i.RIGHT]]:
@@ -316,8 +319,40 @@ func refresh():
 	action_button.visible = running
 	use_button.visible = running
 	start_button.visible = not running and not finished
-	use_button.text = "A  " + interaction_label()
+	refresh_prompts()
 	board.queue_redraw()
+
+func refresh_prompts():
+	if not is_instance_valid(start_button): return
+	var device:=prompt_device if prompt_device!="" else PROMPTS.device()
+	var use_key:=""
+	var guide_key:=""
+	var back_key:=""
+	if device=="pad":
+		use_key="A  ";guide_key="Y  ";back_key="B  "
+		movement_hint.text="Left stick / D-pad  Move"
+	elif device=="kb":
+		var bindings: Script=load("res://ui/a11y_prefs.gd")
+		var use_name: String=bindings.key_name("use")
+		use_key="Space"+(" / "+use_name if use_name not in ["Space","Tab","Escape","Esc","—",""] else "")+"  "
+		guide_key="Tab  ";back_key="Esc  "
+		movement_hint.text=" / ".join([bindings.key_name("move_forward"),bindings.key_name("move_left"),bindings.key_name("move_back"),bindings.key_name("move_right")])+"  Move"
+	else:
+		movement_hint.text="Tap a station to move"
+	start_button.text=use_key+"Begin shift"
+	use_button.text=use_key+interaction_label()
+	action_button.text=guide_key+"Guide me"
+	leave_button.text=back_key+"Leave"
+
+func note_prompt_event(event: InputEvent):
+	var device:=""
+	if event is InputEventScreenTouch or event is InputEventScreenDrag: device="touch"
+	elif (event is InputEventJoypadButton and event.pressed) or (event is InputEventJoypadMotion and absf(event.axis_value)>STICK_DEADZONE): device="pad"
+	elif ((event is InputEventKey and event.pressed) or (event is InputEventMouseButton and event.pressed)) and event.device!=InputEvent.DEVICE_ID_EMULATION: device="kb"
+	if device=="":return
+	PROMPTS.note_event(event)
+	prompt_device=device
+	refresh_prompts()
 
 func interaction_label() -> String:
 	if rules.near(DROP): return "Tag bike" if carrying < 0 else "Hands full"
@@ -334,6 +369,7 @@ func is_back(event: InputEvent) -> bool:
 	return event is InputEventJoypadButton and event.pressed and event.button_index in [JOY_BUTTON_B, JOY_BUTTON_START]
 
 func pad_input(event: InputEvent) -> bool:
+	note_prompt_event(event)
 	# During the SHIFT DONE banner, Back must not reach lifestyle's close-panel
 	# handler: that would discard the result before it is reported.
 	# main polls the pause action itself, so mark this press consumed as cancel() does.
@@ -353,9 +389,9 @@ func pad_input(event: InputEvent) -> bool:
 		return true
 	if is_back(event):
 		cancel(); return true
-	if event is InputEventJoypadButton and event.pressed and event.button_index == JOY_BUTTON_Y:
+	if (event is InputEventJoypadButton and event.pressed and event.button_index == JOY_BUTTON_Y) or (event is InputEventKey and event.pressed and (event.physical_keycode==KEY_TAB or event.keycode==KEY_TAB)):
 		go_to_task(); return true
-	var use_pressed: bool = event.is_action_pressed("use") or event.is_action_pressed("interact") or (event is InputEventKey and event.physical_keycode == KEY_SPACE and event.pressed)
+	var use_pressed: bool = event.is_action_pressed("use") or event.is_action_pressed("interact") or (event is InputEventKey and event.pressed and (event.physical_keycode == KEY_SPACE or event.keycode == KEY_SPACE))
 	if event is InputEventJoypadButton and event.pressed and event.button_index == JOY_BUTTON_A: use_pressed = true
 	if use_pressed:
 		interact(); return true

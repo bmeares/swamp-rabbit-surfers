@@ -69,6 +69,10 @@ func run(s) -> void:
 			s.check(life.backing.playing and not life.backing.stream_paused and life.backing.bus=="Music", "valet has looping music on the user Music bus")
 			s.check(int(valet.config.customers) >= 12 and int(valet.config.goal) <= int(valet.config.customers) / 2 and float(valet.config.gap[1]) < float(valet.config.gap[0]) and float(valet.config.duration) <= 150.0, "valet is a short shift with rising tempo and a forgiving goal")
 			valet.set_process(false)
+			if level==0:
+				var start:=InputEventKey.new();start.physical_keycode=KEY_SPACE;start.pressed=true
+				valet.pad_input(start)
+				s.check(valet.running and valet.use_button.text.begins_with("Space") and valet.action_button.text.begins_with("Tab") and valet.leave_button.text.begins_with("Esc"),"Mary's keyboard labels match the actual Space / Tab / Esc controls")
 			valet.begin_shift()
 			if level==0:
 				var original: Vector2i=valet.courier
@@ -98,6 +102,7 @@ func run(s) -> void:
 				s.check(stopped==original+Vector2i.UP and valet.courier==stopped,"valet D-pad press and release move once and stop")
 				valet.reset_movement()
 				s.check(valet.manages_pad_focus() and valet.use_button.visible and valet.movement_hint.visible,"valet keeps movement and direct controller action prompts visible")
+				s.check(valet.use_button.text.begins_with("A  ") and valet.action_button.text.begins_with("Y  ") and valet.leave_button.text.begins_with("B  "),"Mary's controller input switches the visible labels to A / Y / B")
 			valet.courier = Vector2i(0,3); valet.interact()
 			var job = valet.job(valet.carrying)
 			valet.courier = valet.rack_cell(1)+Vector2i.DOWN; valet.interact()

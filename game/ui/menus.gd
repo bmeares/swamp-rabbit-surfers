@@ -1060,53 +1060,8 @@ func _settings(with_time: bool) -> VBoxContainer:
 	v.add_child(quality_note)
 	if OS.has_feature("mobile"):
 		v.add_child(_label("World detail changes take effect next launch.", "Small"))
-	# b40 CAMTUNE: right-stick (and right-drag mouse) look speed; 1.0 is the calmer b40 stick rate (player/feel_prefs.gd)
-	var CAMFEEL = load("res://player/feel_prefs.gd") if ResourceLoader.exists("res://player/feel_prefs.gd") else null
-	if CAMFEEL:
-		v.add_child(_label("Left stick / joystick turn sensitivity"))
-		var turn_label := _label("", "Small")
-		var turn_sens := HSlider.new()
-		turn_sens.name = "LeftStickSensitivity"
-		turn_sens.min_value = CAMFEEL.TURN_SENS_MIN
-		turn_sens.max_value = CAMFEEL.TURN_SENS_MAX
-		turn_sens.step = 0.05
-		turn_sens.scrollable = false
-		turn_sens.custom_minimum_size.x = 280
-		turn_sens.value = CAMFEEL.turn_sensitivity()
-		turn_label.text = "%d%% · Lower for gentler turns and a calmer following view" % roundi(turn_sens.value * 100)
-		turn_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		turn_sens.value_changed.connect(func(value):
-			CAMFEEL.set_turn_sensitivity(value)
-			turn_label.text = "%d%% · Lower for gentler turns and a calmer following view" % roundi(value * 100))
-		v.add_child(turn_sens)
-		v.add_child(turn_label)
-		v.add_child(_button("Reset turn sensitivity", func(): turn_sens.value = CAMFEEL.TURN_SENS_DEFAULT))
-		v.add_child(_label("Camera look sensitivity"))
-		var cam_sens := HSlider.new()
-		cam_sens.name = "CameraSensitivity"
-		cam_sens.min_value = CAMFEEL.CAM_SENS_MIN
-		cam_sens.max_value = CAMFEEL.CAM_SENS_MAX
-		cam_sens.step = 0.05
-		cam_sens.scrollable = false
-		cam_sens.custom_minimum_size.x = 280
-		cam_sens.value = CAMFEEL.camera_sensitivity()
-		cam_sens.tooltip_text = "How fast the right stick (or a right-button mouse drag) turns the camera."
-		cam_sens.value_changed.connect(func(value): CAMFEEL.set_camera_sensitivity(value))
-		v.add_child(cam_sens)
-	v.add_child(_label("Touch look sensitivity"))
-	var touch_sensitivity := HSlider.new()
-	touch_sensitivity.name = "TouchLookSensitivity"
-	touch_sensitivity.min_value = 0.25
-	touch_sensitivity.max_value = 2.0
-	touch_sensitivity.step = 0.05
-	touch_sensitivity.scrollable = false
-	touch_sensitivity.custom_minimum_size.x = 280
-	touch_sensitivity.value = TOUCH.look_sensitivity()
-	touch_sensitivity.value_changed.connect(func(value): TOUCH.set_look_sensitivity(value))
-	v.add_child(touch_sensitivity)
-	v.add_child(_button("Reset touch sensitivity", func():
-		touch_sensitivity.value = TOUCH.LOOK_DEFAULT
-		TOUCH.set_look_sensitivity(TOUCH.LOOK_DEFAULT)))
+	v.add_child(_controller_sensitivity())
+	if TOUCH.wanted(): v.add_child(_touch_sensitivity())
 	var unote: String = main.ENV.ultra_note()  # pack round: Ultra needs 12 GB of RAM (env.gd ULTRA_MIN_GB)
 	if main.ENV.steam_deck() and unote == "":
 		var deck_note := _label("Deck Ultra uses detailed assets, FSR with Auto resolution, sky lighting and shorter shadows.", "")
@@ -1245,6 +1200,50 @@ func _settings(with_time: bool) -> VBoxContainer:
 			volume.scrollable = false
 		v.add_child(volumes)
 	return v
+
+# Explicit page metadata keeps these controls in Controls when labels change.
+func _controller_sensitivity() -> VBoxContainer:
+	var feel: Script=load("res://player/feel_prefs.gd")
+	var panel:=VBoxContainer.new()
+	panel.name="ControllerSensitivity"
+	panel.set_meta("settings_group","Controls")
+	panel.add_theme_constant_override("separation",6)
+	panel.add_child(_label("Controller sensitivity","Heading"))
+	var note:=_label("Applies to all local controllers. Changes are saved automatically.","Small")
+	note.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
+	panel.add_child(note)
+	for spec in [
+		{"name":"LeftStickSensitivity","title":"Steering sensitivity (left stick)","min":feel.TURN_SENS_MIN,"max":feel.TURN_SENS_MAX,"value":feel.turn_sensitivity(),"default":feel.TURN_SENS_DEFAULT,"write":feel.set_turn_sensitivity,"help":"Lower for gentler turns and a calmer following camera."},
+		{"name":"CameraSensitivity","title":"Camera look sensitivity (right stick / mouse)","min":feel.CAM_SENS_MIN,"max":feel.CAM_SENS_MAX,"value":feel.camera_sensitivity(),"default":feel.CAM_SENS_DEFAULT,"write":feel.set_camera_sensitivity,"help":"Lower for slower right-stick camera movement and right-drag mouse look."}
+	]:
+		panel.add_child(_label(spec.title))
+		var slider:=HSlider.new()
+		slider.name=spec.name
+		slider.min_value=spec.min;slider.max_value=spec.max;slider.step=.05
+		slider.scrollable=false;slider.custom_minimum_size.x=280
+		slider.value=spec.value;slider.tooltip_text=spec.help
+		var value_label:=_label("%d%% · %s"%[roundi(slider.value*100),spec.help],"Small")
+		value_label.name=spec.name+"Value";value_label.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
+		slider.value_changed.connect(func(value):
+			spec.write.call(value)
+			value_label.text="%d%% · %s"%[roundi(value*100),spec.help])
+		panel.add_child(slider);panel.add_child(value_label)
+		var reset:=_button("Reset steering sensitivity" if spec.name=="LeftStickSensitivity" else "Reset camera sensitivity",func():slider.value=spec.default)
+		reset.name=spec.name+"Reset";panel.add_child(reset)
+	return panel
+
+func _touch_sensitivity() -> VBoxContainer:
+	var panel:=VBoxContainer.new();panel.name="TouchSensitivity"
+	panel.set_meta("settings_group","Controls")
+	panel.add_child(_label("Touch look sensitivity"))
+	var slider:=HSlider.new();slider.name="TouchLookSensitivity"
+	slider.min_value=.25;slider.max_value=2.0;slider.step=.05
+	slider.scrollable=false;slider.custom_minimum_size.x=280
+	slider.value=TOUCH.look_sensitivity()
+	slider.value_changed.connect(func(value):TOUCH.set_look_sensitivity(value))
+	panel.add_child(slider)
+	panel.add_child(_button("Reset touch sensitivity",func():slider.value=TOUCH.LOOK_DEFAULT))
+	return panel
 
 # b40 UX: Settings -> Controls -> Accessibility. Sprint hold / toggle and Reduce motion are FEEL's (player/feel_prefs.gd,
 # live); colour-blind-safe lane colours and caption size are ui/a11y_prefs.gd; the rebind list opens in the pause menu.
@@ -1688,8 +1687,9 @@ func _open_pause_touch() -> void:
 			group = SETTING_GROUP.get(String(c.text).to_upper(), group)
 		elif c.name == "UltraNote":
 			group = "Display"
+		var destination:=str(c.get_meta("settings_group",group))
 		all.remove_child(c)
-		pages[group].add_child(c)
+		pages[destination].add_child(c)
 	all.free()
 	var ctl := _label(_party_controls_text(competition) if competing else controls_text().replace("     ", "\n"), "")
 	ctl.name = "ControlsText"

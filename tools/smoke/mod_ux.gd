@@ -55,6 +55,14 @@ func run(smoke) -> void:
 		if gr.is_visible_in_tree() and prev and str(prev.name).ends_with("Section"): game_btns += gr.get_children().filter(func(b): return b is Button).size()
 	s.check(game_btns <= 12 and pu.find_child("GameToolsButton", true, false) != null and pu.find_child("ScrapbookButton", true, false) != null and pu.find_child("JournalButton", true, false) == null,
 		"pause Game tab: %d buttons, one Scrapbook and Game tools" % game_btns)
+	var controls: Node=pu.find_child("ControlsPage",true,false)
+	var steering: Node=controls.find_child("LeftStickSensitivity",true,false)
+	var camera: Node=controls.find_child("CameraSensitivity",true,false)
+	s.check(steering is HSlider and camera is HSlider,"pause Controls contains both controller sensitivity sliders")
+	s.check(preload("res://ui/touch_controls.gd").wanted() or pu.find_child("TouchLookSensitivity",true,false)==null,"desktop settings omit touch-only sensitivity")
+	pu.find_child("ControlsTab",true,false).pressed.emit();await s.frames(2)
+	s.check(steering!=null and camera!=null and steering.is_visible_in_tree() and camera.is_visible_in_tree(),"selecting Controls reveals steering and camera sensitivity")
+	pu.find_child("GameTab",true,false).pressed.emit();await s.frames(1)
 	var sb: Control = host.menus.open_scrapbook()
 	await s.frames(3)
 	if s.check(sb != null and sb.is_visible_in_tree(), "scrapbook: opens over the pause menu"):
