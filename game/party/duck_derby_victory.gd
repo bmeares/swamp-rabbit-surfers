@@ -5,7 +5,7 @@ extends CanvasLayer
 # of it bobbing on the river. Two SubViewports share the live World3D and are composited
 # by one small canvas shader with a diagonal mask and a bold divider in the winner's colour.
 # Each view renders at the window's real pixel size (b95: was .55 of the canvas-unit rect,
-# i.e. 704x396 stretched over a 1080p screen) with the main view's own 3D scale / upscaler,
+# i.e. 704x396 stretched over a 1080p screen), natively on Auto or at the explicit resolution,
 # and while the split covers the screen the main views stop rendering 3D, so the pair costs
 # about two close-up views. Everything is freed by finish()/_exit_tree.
 const DUCK=preload("res://party/duck_derby_duck.gd")
@@ -96,9 +96,11 @@ func target_size() -> Vector2i:
 
 func _port(size: Vector2i) -> SubViewport:
 	var port:=SubViewport.new();port.size=size;port.render_target_update_mode=SubViewport.UPDATE_ALWAYS
-	# The quality tier's own 3D scale and upscaler (world/env.gd), so a Deck tier stays as cheap as it plays.
+	# Auto cinematics use native pixels; explicit resolution choices still apply.
 	var main: Viewport=visuals.get_tree().root
-	port.scaling_3d_mode=main.scaling_3d_mode;port.scaling_3d_scale=main.scaling_3d_scale;port.screen_space_aa=main.screen_space_aa
+	port.scaling_3d_scale=preload("res://ui/viewport_pixels.gd").cinematic_scale(main)
+	port.scaling_3d_mode=main.scaling_3d_mode if port.scaling_3d_scale<1.0 else Viewport.SCALING_3D_MODE_BILINEAR
+	port.screen_space_aa=main.screen_space_aa
 	port.msaa_3d=Viewport.MSAA_DISABLED;port.positional_shadow_atlas_size=0;add_child(port)
 	return port
 

@@ -332,6 +332,7 @@ func _glow_ok() -> bool:
 
 func _process(dt):
 	var _pt := Time.get_ticks_usec()
+	_sync_cinematic_resolution()
 	_adapt_scale(dt)
 	_process_body(dt)
 	PerfTelemetry.add(&"env", Time.get_ticks_usec() - _pt)
@@ -610,6 +611,8 @@ func _apply_viewport():
 	_adapt_sc = sc
 	_adapt_ft.clear()
 	_adapt_gpu.clear()
+	_cinematic_native = false  # a settings/resize refresh replaces the saved scale
+	_sync_cinematic_resolution()
 	print("RENDER_RESOLUTION choice=%s output_h=%.0f internal_h=%.0f scale=%.4f renderer=%s mode=%s" % [
 		render_resolution, output_h, output_h * sc, sc, renderer, "FSR1" if fsr else "bilinear"])
 	if RenderingServer.get_current_rendering_method() == "forward_plus":
@@ -636,7 +639,28 @@ var _adapt_under := 0
 var _adapt_wait := 0.0
 var _adapt_check := 0.0  # the median before the last step down (its effect is checked once the wait is over)
 var _adapt_block := 0.0  # s: no step down (the last one did not help: script-bound)
+var _cinematic_native := false
+var _cinematic_scale := 1.0
+var _cinematic_mode := Viewport.SCALING_3D_MODE_BILINEAR
+
+func _sync_cinematic_resolution():
+	var wanted := render_resolution=="Auto" and get_tree().get_first_node_in_group("cinematic_render")!=null
+	var viewport := get_viewport()
+	if wanted:
+		if not _cinematic_native:
+			_cinematic_scale=viewport.scaling_3d_scale
+			_cinematic_mode=viewport.scaling_3d_mode
+		viewport.scaling_3d_scale=1.0
+		viewport.scaling_3d_mode=Viewport.SCALING_3D_MODE_BILINEAR
+	elif _cinematic_native:
+		viewport.scaling_3d_scale=_cinematic_scale
+		viewport.scaling_3d_mode=_cinematic_mode
+	_cinematic_native=wanted
+
 func _adapt_scale(dt: float) -> void:
+	if _cinematic_native:
+		_adapt_ft.clear();_adapt_gpu.clear()
+		return
 	if PerfTelemetry.b39_off or render_resolution != "Auto" or not ADAPT_FLOOR.has(quality) or not _desktop() or not is_inside_tree():
 		return
 	var vp := get_viewport()

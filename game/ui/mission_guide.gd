@@ -311,7 +311,7 @@ func _process(dt):
 			ucam = pv.cam
 			off = pv.rect.position
 			size = pv.rect.size
-		var point: Vector2 = off + ucam.unproject_position(aim + Vector3.UP * 1.0)
+		var point: Vector2 = preload("res://ui/viewport_pixels.gd").project(ucam,aim + Vector3.UP * 1.0,Rect2(off,size))
 		if ucam.is_position_behind(aim): point = off + Vector2(0 if local.x < 0 else size.x, size.y * .55)
 		var top: float = maxf((panel.position.y+panel.size.y if panel.visible else 0.0) + 24 * dp, 100 * dp)
 		var wp := Vector2(clampf(point.x, off.x + 24 * dp, off.x + size.x - 24 * dp), clampf(point.y, top, size.y - 120 * dp))

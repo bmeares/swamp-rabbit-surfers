@@ -5,6 +5,7 @@ extends RefCounted
 
 func run(s) -> void:
 	var host: Node = s.host
+	await _resolution(s,host)
 	var PL = load("res://player/player.gd")
 	var FEEL = load("res://player/feel_prefs.gd")
 	var roll_deg: float = PL.CAM_ROLL * float(PL.LEAN_MAX.bike)
@@ -93,3 +94,26 @@ func run(s) -> void:
 	ob.panel.hide()
 	ob.auto_check = true
 	DirAccess.remove_absolute(ob.DEVICE_FILE)
+
+func _resolution(s,host: Node):
+	var holder:=Control.new();holder.scale=Vector2(1.5,1.5);host.add_child(holder)
+	var box:=SubViewportContainer.new();box.stretch=true;holder.add_child(box)
+	var port:=SubViewport.new();port.render_target_update_mode=SubViewport.UPDATE_DISABLED;box.add_child(port)
+	var rect:=Rect2(0,0,400,200)
+	preload("res://ui/viewport_pixels.gd").fit(box,rect)
+	await s.frames(2)
+	var physical: Transform2D=s.root.get_final_transform()*holder.get_global_transform_with_canvas()
+	var expected: Vector2=(physical*rect.end).round()-(physical*rect.position).round()
+	s.check((Vector2(port.size)-expected).abs().x<=1 and (Vector2(port.size)-expected).abs().y<=1,"split/replay viewport uses actual displayed pixels through canvas/UI scaling")
+	holder.free()
+	var viewport: Viewport=host.get_viewport()
+	var prior_scale:=viewport.scaling_3d_scale
+	var prior_mode:=viewport.scaling_3d_mode
+	var prior_choice: String=host.env.render_resolution
+	host.env.render_resolution="Auto";viewport.scaling_3d_scale=.7
+	var cinematic: Node=load("res://ui/cutscene_player.gd").new();host.add_child(cinematic)
+	host.env._sync_cinematic_resolution()
+	s.check(is_equal_approx(viewport.scaling_3d_scale,1.0),"Auto cinematics restore native 3D resolution after a lowered gameplay scale")
+	cinematic.free();host.env._sync_cinematic_resolution()
+	s.check(is_equal_approx(viewport.scaling_3d_scale,.7),"cinematic exit restores the prior gameplay resolution")
+	viewport.scaling_3d_scale=prior_scale;viewport.scaling_3d_mode=prior_mode;host.env.render_resolution=prior_choice

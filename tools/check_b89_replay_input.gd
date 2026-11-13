@@ -41,6 +41,13 @@ func run():
  replay=load("res://party/moment_replay.gd").new();replay.party=party;party.add_child(replay);party._replay=replay;replay.set_process(false)
  ui=root.get_node("ControllerUI");ui.process_mode=Node.PROCESS_MODE_ALWAYS;ui.set_process(true);ui.set_process_input(true)
  await begin_clip()
+ var prior_size:=root.size;var prior_ui:=root.content_scale_factor
+ root.size=Vector2i(1920,1080);root.content_scale_factor=1.32;await frames(2)
+ replay._process(0);await frames(2)
+ var wanted:=Vector2(root.size)-Vector2(0,122*root.get_final_transform().y.length())
+ var pixel_error: Vector2=(Vector2(replay._viewport.size)-wanted).abs()
+ check(pixel_error.x<=1 and pixel_error.y<=1,"highlight resizes to physical 1080p pixels with enlarged UI",[replay._viewport.size,wanted])
+ root.size=prior_size;root.content_scale_factor=prior_ui;await frames(2);replay._process(0)
  check(ui.screen()==replay and ui.blocks_gameplay(),"active highlight owns the real ControllerUI screen")
  check(root.gui_get_focus_owner()==null,"periodic controller focus cannot select hidden result actions")
  await dispatch_pad(41,JOY_BUTTON_A)

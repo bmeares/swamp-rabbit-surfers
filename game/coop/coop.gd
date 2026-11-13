@@ -11,7 +11,7 @@ extends Node3D
 #   view framing everyone, with a calm hop back beside player 1 for whoever drifts too far.
 #   Player 1 keeps the root viewport's current camera (the world streams, the moon and labels follow it); in split mode a
 #   mirror of it renders into player 1's SubViewport and the root viewport's 3D is off. Every split view shares the
-#   World3D, at SPLIT_SCALE of the single view's 3D resolution, and the heavy screen effects (SDFGI, SSR, volumetric fog,
+#   World3D, at the selected 3D resolution in real display pixels, and the heavy screen effects (SDFGI, SSR, volumetric fog,
 #   far shadow cascades) are off until the split ends.
 # Calm rule: player 1 talks to people and starts missions; every controller can use the menus. While a conversation, scene, menu or the map is
 #   up, the screen is player 1's full view and every rider waits.
@@ -25,8 +25,6 @@ const PREFS := "user://coop.json"
 const COLORS := [Color("#E8C547"), Color("#5FC9B8"), Color("#F08A6C"), Color("#B59CF0"), Color("#7CB5EE"), Color("#F4A8CB")]
 const INK := Color(0.07, 0.045, 0.03)
 const TEXT := Color(0.97, 0.92, 0.83)
-const SPLIT_SCALE := 0.85     # each split view's 3D resolution vs the single view's
-const SPLIT_SCALE_MANY := 0.7 # b51: ... with 3–6 views (keeps smaller views cheaper)
 const DROP_IDLE := 12.0       # s: a drop-in chooser (a controller pressed Start during play) closes if nothing happens
 const SPLIT_LOD := 1.5        # mesh LOD threshold (px) multiplier in split views
 const SPLIT_SHADOW_M := 120.0 # sun shadow reach while split
@@ -1190,10 +1188,16 @@ func _frame_shared(p1: Node3D, dt: float):
 # --- split views ----------------------------------------------------------------------------------------------
 
 func _new_view(index: int) -> Dictionary:
-	var box := SubViewportContainer.new()
+	# HUD and gameplay projection use canvas coordinates. Only the image's
+	# inner container cancels UI stretch to allocate physical display pixels.
+	var box := Control.new()
 	box.name = "View%d" % index
-	box.stretch = true
 	box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var image := SubViewportContainer.new()
+	image.name = "Picture"
+	image.stretch = true
+	image.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	box.add_child(image)
 	var vp := SubViewport.new()
 	vp.name = "Viewport"
 	vp.world_3d = main.get_viewport().find_world_3d()
@@ -1203,7 +1207,7 @@ func _new_view(index: int) -> Dictionary:
 	# Hidden split cameras must not render behind the title, loading screen,
 	# pause menu or a shared camera. _set_split enables only visible views.
 	vp.render_target_update_mode = SubViewport.UPDATE_ALWAYS if _split else SubViewport.UPDATE_DISABLED
-	box.add_child(vp)
+	image.add_child(vp)
 	_views.add_child(box)
 	return {"box": box, "vp": vp}
 
@@ -1329,9 +1333,10 @@ func _layout():
 	for i in live.size():
 		_place_box(live[i].view.box, rects[i + 1])
 
-func _place_box(box: SubViewportContainer, r: Rect2):
-	if box.position != r.position: box.position = r.position
-	if box.size != r.size: box.size = r.size
+func _place_box(box: Control, r: Rect2):
+	if box.position != r.position: box.position=r.position
+	if box.size != r.size: box.size=r.size
+	preload("res://ui/viewport_pixels.gd").fit(box.get_node("Picture"),Rect2(Vector2.ZERO,r.size))
 
 func _hud_area(r: Rect2):
 	var hud: Node = main.get_node_or_null("HUD") if main else null
@@ -1370,7 +1375,7 @@ func _sync_views():
 		vp.use_taa = root.use_taa
 		vp.use_debanding = root.use_debanding
 		vp.scaling_3d_mode = root.scaling_3d_mode
-		vp.scaling_3d_scale = clampf(root.scaling_3d_scale * (SPLIT_SCALE if vps.size() <= 2 else SPLIT_SCALE_MANY), 0.4, 1.0)
+		vp.scaling_3d_scale = root.scaling_3d_scale
 		vp.fsr_sharpness = root.fsr_sharpness
 		vp.mesh_lod_threshold = root.mesh_lod_threshold * SPLIT_LOD
 		vp.positional_shadow_atlas_size = root.positional_shadow_atlas_size

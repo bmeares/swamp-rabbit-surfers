@@ -74,6 +74,8 @@ func _init():
 	process_mode = Node.PROCESS_MODE_ALWAYS
 
 func _ready():
+	add_to_group("cinematic_render")
+	_sync_render_resolution()
 	root = Control.new()
 	root.name = "StoryScene"
 	root.theme = MENUS.make_theme()
@@ -206,11 +208,19 @@ func _ready():
 	_layout()
 
 func _exit_tree():
+	remove_from_group("cinematic_render")
+	_sync_render_resolution()
 	if get_tree().node_added.is_connected(_on_node_added): get_tree().node_added.disconnect(_on_node_added)
 	if RenderingServer.frame_pre_draw.is_connected(_pre_draw): RenderingServer.frame_pre_draw.disconnect(_pre_draw)
 	if _paint.is_valid():
 		RenderingServer.free_rid(_paint)
 		_paint = RID()
+
+func _sync_render_resolution():
+	var main:=get_node_or_null("/root/Main")
+	var environment: Node=main.get("env") if main else null
+	if is_instance_valid(environment) and environment.is_inside_tree() and environment.has_method("_sync_cinematic_resolution"):
+		environment._sync_cinematic_resolution()
 
 func _label(variation: String, size: int, col: Color) -> Label:
 	var l := Label.new()

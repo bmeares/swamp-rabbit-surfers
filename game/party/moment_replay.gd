@@ -13,6 +13,7 @@ var _props: Dictionary={}
 var _hidden: Array=[]
 var _camera: Camera3D
 var _viewport: SubViewport
+var _picture: SubViewportContainer
 var _layer: CanvasLayer
 var _time:=0.0
 var _interval:=.14
@@ -84,8 +85,8 @@ func begin(clip: Dictionary):
  if focused:focused.release_focus()
  _layer=CanvasLayer.new();_layer.layer=30;add_child(_layer)
  var cover:=ColorRect.new();cover.color=Color("071b17");cover.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT);_layer.add_child(cover)
- var picture:=SubViewportContainer.new();picture.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT);picture.offset_top=58;picture.offset_bottom=-64;picture.stretch=true;picture.stretch_shrink=1;cover.add_child(picture)
- _viewport=SubViewport.new();_viewport.world_3d=get_world_3d();_viewport.size=Vector2i(640,360);_viewport.screen_space_aa=Viewport.SCREEN_SPACE_AA_FXAA;_viewport.render_target_update_mode=SubViewport.UPDATE_ALWAYS;_viewport.audio_listener_enable_3d=false;picture.add_child(_viewport)
+ _picture=SubViewportContainer.new();_picture.stretch=true;_picture.mouse_filter=Control.MOUSE_FILTER_IGNORE;cover.add_child(_picture)
+ _viewport=SubViewport.new();_viewport.world_3d=get_world_3d();_viewport.screen_space_aa=Viewport.SCREEN_SPACE_AA_FXAA;_viewport.render_target_update_mode=SubViewport.UPDATE_ALWAYS;_viewport.audio_listener_enable_3d=false;_picture.add_child(_viewport)
  _camera=Camera3D.new();_camera.fov=62;_camera.far=400;_viewport.add_child(_camera);_camera.make_current()
  var previous:=party.get_viewport().get_camera_3d()
  if previous:_camera.environment=previous.environment;_camera.attributes=previous.attributes
@@ -112,6 +113,11 @@ func _apply(copy: Node3D,a: Dictionary,b: Dictionary,blend: float):
 func _process(dt: float):
  if not active():return
  if not is_instance_valid(party) or party.state.get("phase","")!="results" or is_instance_valid(party.panel):finish();return
+ var view:=get_viewport().get_visible_rect().size
+ preload("res://ui/viewport_pixels.gd").fit(_picture,Rect2(Vector2(0,58),Vector2(view.x,maxf(1,view.y-122))))
+ var source:=party.get_viewport()
+ _viewport.scaling_3d_scale=preload("res://ui/viewport_pixels.gd").cinematic_scale(source)
+ _viewport.scaling_3d_mode=source.scaling_3d_mode if _viewport.scaling_3d_scale<1.0 else Viewport.SCALING_3D_MODE_BILINEAR
  _time+=dt
  if _time>=_duration:finish();return
  var sample:=clampf((_time-LEAD_HOLD)/maxf(.001,_playback_seconds),0,1)*float(_frames.size()-1)
@@ -171,7 +177,7 @@ func finish():
  if _own_root_lease and is_instance_valid(party):party.get_viewport().disable_3d=_root_disabled
  _own_root_lease=false
  if is_instance_valid(_layer):_layer.queue_free()
- _layer=null;_viewport=null;_camera=null
+ _layer=null;_viewport=null;_camera=null;_picture=null
  if _focus:
   var control: Control=_focus.get_ref()
   if is_instance_valid(control) and control.is_visible_in_tree():control.grab_focus.call_deferred()
