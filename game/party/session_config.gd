@@ -1,4 +1,5 @@
 extends RefCounted
+const SEATS=preload("res://coop/seat_limits.gd")
 const KINDS := preload("res://party/game_kinds.gd")
 const PLAYLIST := preload("res://party/playlist.gd")
 # Remember successfully started settings and local seat choices, never scores,
@@ -26,7 +27,7 @@ static func read_saved() -> Dictionary:
 static func clean_crew(value: Variant) -> Array:
  var out: Array=[]
  if not value is Array:return out
- for raw in value.slice(0,6):
+ for raw in value.slice(0,SEATS.MAX_PLAYERS):
   if not raw is Dictionary or raw.get("type","") not in ["human","bot"]:continue
   var vehicle: String=str(raw.get("vehicle","bike"))
   if vehicle not in ["bike","ebike","skates","scooter","cargo_bike","trishaw","longboard","bmx","cart"]:vehicle="bike"
@@ -45,7 +46,7 @@ static func write_saved(kind: String, course: String, config: Dictionary) -> boo
  saved.erase("warmup")
  var local_cards: Array=[]
  for card in config.get("participants",[]):
-  if card is Dictionary and (card.get("type","")=="bot" or str(card.get("id","")) in ["1","local2","local3","local4","local5","local6"]):local_cards.append(card)
+  if card is Dictionary and (card.get("type","")=="bot" or SEATS.local_id(str(card.get("id","")))):local_cards.append(card)
  var content := JSON.stringify({"schema":6,"kind":kind,"course":course,"config":saved,"crew":clean_crew(local_cards)})
  if content.to_utf8_buffer().size()>MAX_BYTES: return false
  var temporary := PATH+".tmp"

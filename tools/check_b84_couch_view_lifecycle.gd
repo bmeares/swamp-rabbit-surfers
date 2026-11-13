@@ -1,5 +1,5 @@
 extends SceneTree
-# Actual Coop view lifecycle with six lightweight rigs; headless, isolated XDG,
+# Actual Coop view lifecycle with twelve lightweight rigs; headless, isolated XDG,
 # Dummy audio. Root owns native pixels/GPU verification.
 class Rider extends Node3D:
 	var cam: Camera3D
@@ -39,12 +39,12 @@ func run():
 	var coop: Node = load("res://coop/coop.gd").new(); coop.main = host; host.coop = coop; host.add_child(coop)
 	coop.set_process(false); coop.set_physics_process(false); coop.shared = false
 	root.disable_3d = true
-	for index in range(2,7):
+	for index in range(2,13):
 		var rider := Rider.new(); rider.position = Vector3(index * 2, 0, 0); host.add_child(rider)
 		var member := {"index":index,"device":index-1,"rider":rider,"slot":0,"save":{},"earned":0,"dirty":false}
 		coop.members.append(member); coop._ensure_camera(member)
 	check(not coop._split and not coop._layer.visible, "loading-created split layer starts hidden before any split transition")
-	check(coop.members.all(func(member): return not member.view.box.visible), "all five prepared guest panes remain hidden under loading")
+	check(coop.members.all(func(member): return not member.view.box.visible), "all eleven prepared guest panes remain hidden under loading")
 	coop._set_split(false)
 	check(not coop._layer.visible and root.disable_3d, "first false-to-false split update hides its background without uncovering Main's loading viewport")
 	var original_modes := []

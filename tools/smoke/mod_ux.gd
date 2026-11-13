@@ -59,6 +59,8 @@ func run(smoke) -> void:
 	var steering: Node=controls.find_child("LeftStickSensitivity",true,false)
 	var camera: Node=controls.find_child("CameraSensitivity",true,false)
 	s.check(steering is HSlider and camera is HSlider,"pause Controls contains both controller sensitivity sliders")
+	var separate: Node=controls.find_child("SeparateCamera",true,false)
+	s.check(separate is CheckButton and separate.button_pressed==preload("res://player/feel_prefs.gd").separate_camera(),"Controls exposes the live separate-camera preference")
 	s.check(preload("res://ui/touch_controls.gd").wanted() or pu.find_child("TouchLookSensitivity",true,false)==null,"desktop settings omit touch-only sensitivity")
 	pu.find_child("ControlsTab",true,false).pressed.emit();await s.frames(2)
 	s.check(steering!=null and camera!=null and steering.is_visible_in_tree() and camera.is_visible_in_tree(),"selecting Controls reveals steering and camera sensitivity")

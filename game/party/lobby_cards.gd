@@ -1,5 +1,6 @@
 extends RefCounted
 # Session-only participant choices. No wardrobe/profile or story-save writes.
+const SEATS=preload("res://coop/seat_limits.gd")
 const PROFILES=preload("res://party/profiles.gd")
 const GEAR=preload("res://player/gear_visuals.gd")
 const PLAYER = preload("res://player/player.gd")
@@ -108,7 +109,7 @@ func _init(p: Node, root_panel: Control, body: Control, root_margin: Control, pa
  vehicle_previews=load("res://party/vehicle_preview.gd").new()
  vehicle_previews.process_mode=Node.PROCESS_MODE_ALWAYS
  panel.add_child(vehicle_previews)
- for index in 6:_build_card(index)
+ for index in SEATS.MAX_PLAYERS:_build_card(index)
  var prior: Array=party._last_config.get("participants",[])
  cards=prior.duplicate(true)
  seat_controls=load("res://party/lobby_seats.gd").new()
@@ -220,7 +221,7 @@ func _humans() -> Array:
   if rider.get_meta("party_bot",false): continue
   var net:=party.get_node_or_null("/root/Net")
   var rider_name: String=str(net.names.get(int(str(id)),"Player %d" % (humans.size()+1))) if net and net.online() else "Player %d" % (humans.size()+1)
-  var key: String="local%d" % int(rider.coop_index) if int(rider.get("coop_index")) in [2,3,4,5,6] else "1"
+  var key: String="local%d" % int(rider.coop_index) if int(rider.get("coop_index")) in range(2,SEATS.MAX_PLAYERS+1) else "1"
   var local: bool=party.main.has_method("local_riders") and rider in party.main.local_riders()
   var profile: Dictionary=_saved_profiles.get(key,{}) if local else {}
   var chosen: String=PROFILES.clean(rider.get_meta("party_name",profile.get("name",rider_name)),rider_name)
@@ -234,7 +235,7 @@ func _humans() -> Array:
   if coop and coop.get("members") is Array:
    for member in coop.members:
     humans.append({"id":"local%d" % int(member.index),"appearance":_saved_profiles.get("local%d" % int(member.index),{}).get("appearance",member.get("appearance",{})),"name":PROFILES.clean(_saved_profiles.get("local%d" % int(member.index),{}).get("name",""),"Player %d" % int(member.index))})
- return humans.slice(0,6)
+ return humans.slice(0,SEATS.MAX_PLAYERS)
 
 func refresh():
  if not is_instance_valid(panel): return
@@ -243,19 +244,19 @@ func refresh():
   var profile: Dictionary=_saved_profiles.get("1",{})
   if own and not profile.is_empty(): _advertised=party.set_profile(party._id(own),str(profile.get("name","")),profile.get("appearance",{}))
  var humans:=_humans()
- while cards.size()<6: cards.append(_default_card(cards.size()))
- cards=cards.slice(0,6)
+ while cards.size()<SEATS.MAX_PLAYERS: cards.append(_default_card(cards.size()))
+ cards=cards.slice(0,SEATS.MAX_PLAYERS)
  var human_ids:=humans.map(func(human): return human.id)
- for index in 6:
+ for index in SEATS.MAX_PLAYERS:
   if cards[index].get("type","")=="human" and cards[index].get("id","") not in human_ids: cards[index]=_default_card(index)
  for human in humans:
   var position: int=-1
-  for index in 6:
+  for index in SEATS.MAX_PLAYERS:
    if cards[index].get("type","")=="human" and cards[index].get("id","")==human.id: position=index; break
   if position<0:
    # A joining friend takes the first available seat, replacing a CPU there.
-   # Otherwise the default CPU leaves P2 at the end of a six-controller crew.
-   for index in 6:
+   # Otherwise the default CPU leaves P2 at the end of a full controller crew.
+   for index in SEATS.MAX_PLAYERS:
     if cards[index].get("type","")!="human": position=index; break
   if position<0: continue
   var card: Dictionary=cards[position]
@@ -271,21 +272,23 @@ func refresh():
   if joined or not card.get("appearance_edited",false):
    card.appearance=PLAYER.normalize(human.appearance)
    card.appearance_edited=false
- for index in 6:
+ for index in SEATS.MAX_PLAYERS:
   if cards[index].get("type","")=="bot": cards[index].id="bot%d" % (index+1)
   _render_card(index)
  var cpu_count:=cards.filter(func(card): return card.get("type","")=="bot").size()
  cpu_toggle.set_pressed_no_signal(cpu_count>0)
  cpu_toggle.text="Remove CPUs" if cpu_count>0 else "Add opponent"
- cpu_toggle.disabled=humans.size()>=6 or not party._authority()
+ cpu_toggle.disabled=humans.size()>=SEATS.MAX_PLAYERS or not party._authority()
  roster_note.text="%d player%s · %d CPU%s · Select a rider for %s" % [humans.size(),"" if humans.size()==1 else "s",cpu_count,"" if cpu_count==1 else "s","name, look and wheels" if panel.get_meta("racing_format",false) else "name and costume"]
  roster_note.visible=not panel.get_meta("racing_format",false)
- var full:=humans.size()+cpu_count>=6
+ var full:=humans.size()+cpu_count>=SEATS.MAX_PLAYERS
  panel.find_child("AddCPU",true,false).disabled=full or not party._authority()
  var shown_open:=false
  for index in cards.size():
   var open: bool=cards[index].get("type","")=="open"
-  buttons[index].visible=not open or not shown_open
+  # At six or more riders, the join hint above the grid advertises spare seats
+  # without adding a mostly empty row to an already full-height lobby.
+  buttons[index].visible=not open or (not shown_open and humans.size()+cpu_count<6)
   if open: shown_open=true
  if layout_changed.is_valid():layout_changed.call()
 

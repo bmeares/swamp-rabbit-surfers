@@ -149,13 +149,13 @@ func run():
 	FP.apply(cpu,true)
 	check(FP.head_layer(cpu)==0 and cpu.visual.get_meta("first_person_heads").all(func(r): return r[0].layers==r[1]),"host-owned CPUs stay completely visible in first person")
 	var layers := {}
-	for index: int in [0,2,3,4,5,6]:
+	for index: int in [0,2,3,4,5,6,7,8,9,10,11,12]:
 		var owner:=LayerOwner.new()
 		owner.coop_index=index
 		stage.add_child(owner)
 		layers[FP.head_layer(owner)]=true
 		owner.free()
-	check(layers.size()==6 and not layers.has(0),"all six local players receive distinct head layers, including player 1")
+	check(layers.size()==12 and not layers.has(0),"all twelve local players receive distinct head layers, including player 1")
 	check((FP.HEAD_LAYERS & (1 << 19))==0,"head layers preserve Photo Mode's independent hidden-subject layer")
 	FEEL.set_first_person(false)
 	stage.free()

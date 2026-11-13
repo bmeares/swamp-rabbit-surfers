@@ -19,6 +19,13 @@ func _new_host():
 	await s.frames(3)
 	var quick: Dictionary=load("res://party/quick_start.gd").selection(["1"],{"kind":"soccer","course":"unity","config":{"format":"cup"}}, {"1":{"name":"Rider"}})
 	s.check(host.menus.title_ui.get_node_or_null("Menu/QuickParty")==null and quick.config.participants.size()==2 and quick.config.participants[1].type=="bot","title omits Quick Party and the full Party setup retains a solo opponent")
+	host.menus.show_play_here()
+	await s.frames(3)
+	var pairing: Control=host.menus.title_ui.get_node("ModeChoice")
+	var mini: Node=pairing.find_child("CoopMiniLobby",true,false)
+	s.check(mini!=null and mini.find_child("HostWardrobe",true,false)!=null and pairing.find_child("ChooseGame",true,false)!=null and pairing.has_meta("coop_lobby"),"local co-op offers player pairing, wardrobe and controller hands before selecting a game")
+	host.menus._close_slots(pairing,false)
+	await s.frames(2)
 
 func _inside(c: Control, what: String):
 	if c == null:

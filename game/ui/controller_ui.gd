@@ -258,7 +258,9 @@ func _process(dt: float):
 	_slider_repeat(dt)
 	_refresh += dt
 	_sweep += dt
-	if pad_active: _scroll_stick(dt)
+	var active_screen:=screen()
+	var hands_active: bool=active_screen!=null and (active_screen.has_meta("coop_lobby") or active_screen.has_meta("participant_cards"))
+	if pad_active and not hands_active: _scroll_stick(dt)
 	if _refresh < 0.15: return
 	_refresh = 0.0
 	var root := screen()
@@ -491,6 +493,11 @@ func _input(e: InputEvent):
 		return
 	# Route seat input before shared focus, including guest A/B and stick input.
 	# Node input order must never decide whose rider a controller edits.
+	if owned_screen and owned_screen.has_meta("coop_lobby") and (e is InputEventJoypadButton or e is InputEventJoypadMotion):
+		var lobby: Node=owned_screen.get_meta("coop_lobby")
+		if is_instance_valid(lobby) and lobby.handle_input(e):
+			get_viewport().set_input_as_handled()
+			return
 	if owned_screen and owned_screen.name == "PartyGames":
 		var crew = owned_screen.get_meta("participant_cards", null)
 		if crew and is_instance_valid(crew.seat_controls) and crew.seat_controls.handle_input(e):

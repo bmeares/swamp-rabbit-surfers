@@ -2,6 +2,7 @@ extends Node
 # Independent controller editing lives on each crew card, without changing the
 # shared GUI focus. Only the paired controller can change its own draft.
 var cards: RefCounted
+var hands: Control
 var drafts: Dictionary={}
 var fields: Dictionary={}
 var _axis_latches: Dictionary={}
@@ -13,6 +14,9 @@ const LETTERS := " ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz012345678
 func setup(owner_cards: RefCounted):
  cards=owner_cards
  process_mode=Node.PROCESS_MODE_ALWAYS
+ hands=load("res://party/lobby_hands.gd").new()
+ hands.setup(self)
+ cards.panel.add_child(hands)
 
 func seat_for_device(device: int) -> int:
  var coop: Node=cards.party.main.get("coop")
@@ -46,7 +50,7 @@ func handle_input(event: InputEvent) -> bool:
   # Unpaired pads can explicitly join, but cannot press the host's focused UI.
   var coop: Node=cards.party.main.get("coop")
   if is_instance_valid(coop) and coop.has_method("_input"):coop._input(event)
-  return true
+  return hands.handle_input(event)
  var is_host: bool=event.device==cards.party.main.coop.host_device()
  if event is InputEventJoypadButton and event.pressed and event.button_index==JOY_BUTTON_Y:
   if not drafts.has(index):begin_edit(index)
@@ -54,13 +58,13 @@ func handle_input(event: InputEvent) -> bool:
   return true
  if not drafts.has(index):
   if event is InputEventJoypadButton and event.pressed:
-   if not is_host and event.button_index in [JOY_BUTTON_A,JOY_BUTTON_START]:
+   if not is_host and event.button_index==JOY_BUTTON_START:
     begin_edit(index);return true
    if is_host and event.button_index==JOY_BUTTON_START:
     var start: Button=cards.panel.find_child("StartParty",true,false)
     if start and not start.disabled:start.pressed.emit()
     return true
-  return not is_host
+  return hands.handle_input(event)
  if event is InputEventJoypadButton and event.pressed:
   match event.button_index:
    JOY_BUTTON_DPAD_UP:navigate(index,true,-1)

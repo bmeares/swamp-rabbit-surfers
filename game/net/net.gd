@@ -1,4 +1,4 @@
-# Net autoload: co-op listen server for up to 8 riders (DESIGN.md "Multiplayer").
+# Net autoload: co-op listen server for up to 12 riders (DESIGN.md "Multiplayer").
 # b51: friends join from the title (Play with Friends > Join a friend online); a game invites from Pause > Friends. b48 online (docs/CHECKPOINT-b48-online.md):
 # the main path is an online room through our relay (relay_peer.gd -> wss://swamprabbitsurfers.com/relay/): the host
 # gets a 5-character room code, friends type it, no router setup. LAN stays as a fallback over ENet: its join code is
@@ -12,7 +12,7 @@
 extends Node
 
 const PORT := 7777
-const MAX_PLAYERS := 8
+const MAX_PLAYERS := preload("res://coop/seat_limits.gd").MAX_PLAYERS
 const PHRASES := ["On your left!", "Hammock time", "Race to the Cafe?", "Look at that view", "Wave"]
 const ABC := "0123456789ABCDEFGHJKMNPQRSTVWXYZ"
 const FIRST := [10, 192, 172, 100, 127, 169]  # first octets a code can carry (6 bits, room for 64)
@@ -219,10 +219,12 @@ func _become_host(peer: MultiplayerPeer):
 		multiplayer.peer_disconnected.connect(_on_gone)
 	names = {1: my_name}
 	crowd_seed = randi()
+	var host_spawn: Variant=1
 	if m.me():
+		host_spawn={"id":1,"position":m.me().global_position,"rotation":m.me().rotation}
 		m.me().free()  # the offline rider becomes the replicated host rider
 	m.hello.rpc_id(1, m.save)  # econ first: content.gd reads it as soon as a rider exists
-	m.spawner.spawn(1)
+	m.spawner.spawn(host_spawn)
 	if m.menus and m.menus.title_ui:
 		var fresh := not FileAccess.file_exists(m.SAVE)
 		await m.begin(fresh)
@@ -536,7 +538,7 @@ func _patient(peer, id: int, connected := true):
 
 func _on_peer(id: int):
 	_patient(multiplayer.multiplayer_peer, id)
-	main().spawner.spawn(id)
+	main().spawner.spawn(main().online_spawn_data(id))
 	world_state.rpc_id(id, _state())
 
 func _on_gone(id: int):

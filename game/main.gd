@@ -645,6 +645,9 @@ func begin(new_game: bool, joining := false):  # b36 joining: a co-op client (ne
 	# The selected Party crew was restored before warmup. Late arrivals wait
 	# for normal join handling rather than adding unprepared rigs at handoff.
 	if not competitive_party().preparing_round() and get_tree().has_meta("coop_pending"): local_coop().restore_pending()  # b48: players who joined on the title
+	if not party_session and get_tree().has_meta("coop_host_look") and me():
+		menus.commit_look(get_tree().get_meta("coop_host_look"))
+		get_tree().remove_meta("coop_host_look")
 	if not joining and _party_launch.is_empty() and not is_instance_valid(competitive_party().panel) and (party_session or get_tree().has_meta("party_pending")):
 		if get_tree().has_meta("party_pending"): get_tree().remove_meta("party_pending")
 		competitive_party().open_menu.call_deferred()
@@ -1078,7 +1081,19 @@ func _join(ip: String):
 	multiplayer.server_disconnected.connect(func(): print("CLIENT server gone"); get_tree().quit(0 if check else 1))
 	_start()
 
-func _spawn_player(id) -> Node:
+func online_spawn_data(id: int) -> Dictionary:
+	var data: Dictionary={"id":id}
+	if not multiplayer.is_server():return data
+	# Spawn data comes from the server. A joining peer's own save must not
+	# send their rider to an unrelated old position or the Unity Park fallback.
+	var host: Node3D=players.get_node_or_null("1")
+	if is_instance_valid(host):
+		data.position=local_coop()._beside_spot(id,[])
+		data.rotation=Vector3(0,host.rotation.y,0)
+	return data
+
+func _spawn_player(data) -> Node:
+	var id: int=int(data.get("id",0)) if data is Dictionary else int(data)
 	var p: CharacterBody3D = PLAYER.new()
 	p.name = str(id)
 	if str(id) == str(multiplayer.get_unique_id()):
@@ -1094,6 +1109,9 @@ func _spawn_player(id) -> Node:
 		elif save.get("new_slot", false) and not free_play() and content:
 			p.position = ground(STORY_START) + Vector3.UP * .05
 			p.rotation.y = -0.358
+	if data is Dictionary and data.get("position") is Vector3 and data.position.is_finite() and FOCUS.contains(Vector2(data.position.x,data.position.z)):
+		p.position=data.position
+		if data.get("rotation") is Vector3 and data.rotation.is_finite():p.rotation=data.rotation
 	if party_session and not _party_launch.is_empty():
 		p.position = ground(_party_start_xz(), _party_launch.kind == "race" and _party_launch.course == "falls") + Vector3.UP
 	p.crashed.connect(_on_crash)

@@ -295,8 +295,8 @@ func tick():
   var is_ready: bool=cards.seat_controls.ready_seats.get(id,false)
   ready+=int(is_ready)
   seats.append({"color":party.COLORS[index],"ready":is_ready,"choosing":cards.seat_controls.drafts.has(index)})
- var open:=6-humans-bots
- var roster: String="%d %s%s racing%s" % [humans,"player" if humans==1 else "players"," and %d CPU%s" % [bots,"" if bots==1 else "s"] if bots>0 else "",(" · Press Start on another controller to join (%d open)" % open) if open>0 else " · All six seats filled"]
+ var open: int=party.MAX_PLAYERS-humans-bots
+ var roster: String="%d %s%s racing%s" % [humans,"player" if humans==1 else "players"," and %d CPU%s" % [bots,"" if bots==1 else "s"] if bots>0 else "",(" · Press Start on another controller to join (%d open)" % open) if open>0 else " · All twelve seats filled"]
  if roster!=who.text:
   # This wrapped line can gain or lose a row: refit the crew cards to the new non-card height.
   who.text=roster

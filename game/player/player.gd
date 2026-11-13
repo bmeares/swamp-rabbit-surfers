@@ -440,6 +440,7 @@ var cam: Camera3D
 var cam_xf := Transform3D()           # the camera pose, computed even headless (tools/check_camera.gd)
 var cam_pivot := Vector3.ZERO
 var cam_yaw := 0.0                    # look offset from the rider's heading, rad
+var _cam_rider_yaw := 0.0             # previous rider heading, for independent camera look
 var cam_pitch := deg_to_rad(CAM_PITCH0)
 var cam_fov := CAM_FOV
 var _cam_heading := 0.0
@@ -614,6 +615,7 @@ func _build_visual():
 	var rider: Node3D
 	if mode == "plane":  # rider hidden inside the plane until Codex's airplane.glb has a seat
 		_build_plane()
+		_keep_local_detail()
 		return
 	var rpath: String = RIDER % outfit if ResourceLoader.exists(RIDER % outfit) else RIDER_V1
 	var riding_helmet: bool = mode in ["cargo_bike", "scooter", "bike", "ebike", "trishaw", "skates", "longboard", "bmx", "jetpack"]
@@ -699,9 +701,20 @@ func _build_visual():
 	_gear_lamps = visual.find_children("HelmetLamp", "SpotLight3D", true, false)
 	if not _gear_lamps.is_empty(): _update_cycle_lights()
 	preload("res://player/first_person_visual.gd").prepare(self)
+	_keep_local_detail()
 	if not has_node("BodyMotion"):
 		var motion:=preload("res://player/body_motion.gd").new()
 		motion.name="BodyMotion";add_child(motion);motion.setup(self)
+
+func _keep_local_detail():
+	if not is_inside_tree() or visual==null or get_meta("party_bot",false):return
+	var main:=get_parent().get_parent() if get_parent() else null
+	var coop: Node=main.get("coop") if main else null
+	if coop_index<=0 and (coop==null or not coop.active()):return
+	# A wardrobe or vehicle switch rebuilds meshes between Coop's periodic
+	# checks. Preserve detail immediately so small split views cannot drop them.
+	for mesh: GeometryInstance3D in visual.find_children("*","GeometryInstance3D",true,false):mesh.lod_bias=8.0
+	visual.set_meta("lod_kept",true)
 
 func _vehicle_box(size: Vector3, at: Vector3, color: Color):
 	var m := MeshInstance3D.new()
@@ -2035,6 +2048,12 @@ func _follow_cam(dt: float, off := Vector3.ZERO):
 		elif from.origin.is_finite() and from.origin.distance_to(global_position) < 60.0:  # not after a teleport (fast travel)
 			cam_take_over(from)
 			_cam_fresh = false
+	var separate: bool = FEEL.separate_camera() and mode != "plane" and not get_meta("party_bot",false)
+	# Keep the world-space view heading as the left stick turns the rider. The
+	# right stick/mouse/touch remains the only source of look rotation.
+	if separate and not _cam_fresh and (not first_person or mounted):
+		cam_yaw = wrapf(cam_yaw + _cam_rider_yaw - rotation.y, -PI, PI)
+	_cam_rider_yaw = rotation.y
 	var sens: float = FEEL.camera_sensitivity() if CAMTUNE_ON else 1.0  # b40 CAMTUNE: Settings > Controls > Camera sensitivity
 	var look := (TOUCH.take_look() * Vector2(0.0055, 0.0045) * TOUCH.look_sensitivity() if coop_index == 0 else Vector2.ZERO) + _mouse_look * Vector2(0.0024, 0.0024) * sens
 	_mouse_look = Vector2.ZERO
@@ -2046,12 +2065,15 @@ func _follow_cam(dt: float, off := Vector3.ZERO):
 		else:
 			look += Vector2(lx * 2.4, ly * 1.6) * dt
 	if first_person:
-		rotation.y = wrapf(rotation.y-look.x,-PI,PI)
-		cam_yaw = 0.0
+		if separate and mounted: cam_yaw = wrapf(cam_yaw-look.x,-PI,PI)
+		else:
+			rotation.y = wrapf(rotation.y-look.x,-PI,PI)
+			cam_yaw = 0.0
+		_cam_rider_yaw = rotation.y
 		cam_pitch = clampf(cam_pitch + look.y, -1.35, 1.35)
 		cam_xf = Transform3D(Basis(Vector3.UP, rotation.y + cam_yaw) * Basis(Vector3.RIGHT, -cam_pitch), preload("res://player/first_person_visual.gd").eye(self,dt))
 		cam_fov = FIRST_PERSON_FOV
-		_cam_fresh = true
+		_cam_fresh = not (separate and mounted)
 		if cam:
 			cam.global_transform = cam_xf
 			cam.fov = cam_fov
@@ -2065,7 +2087,7 @@ func _follow_cam(dt: float, off := Vector3.ZERO):
 		cam_pitch = clampf(cam_pitch + look.y, deg_to_rad(CAM_PITCH_MIN), maxf(deg_to_rad(CAM_PITCH_MAX), minf(cam_pitch, cam_pitch + look.y)))  # b36: a higher orbit pitch handed over is never snapped down
 	else:
 		_look_idle += dt
-		if (_look_idle > 1.5 and absf(speed) > 1.0) or _cam_home > 0.0:  # recentre behind the rider once moving again (b36: or after a passive orbit)
+		if (not separate and _look_idle > 1.5 and absf(speed) > 1.0) or _cam_home > 0.0:  # united view follows movement; an explicit passive-camera handoff still eases home
 			var r := clampf(dt * 1.6, 0.0, 1.0)
 			cam_yaw = lerp_angle(cam_yaw, 0.0, r)
 			cam_pitch = lerpf(cam_pitch, deg_to_rad(CAM_PITCH0), r)
@@ -2147,6 +2169,7 @@ func cam_take_over(xf: Transform3D):
 		return
 	_cam_heading = atan2(v.x, v.z)
 	cam_yaw = wrapf(_cam_heading - rotation.y, -PI, PI)
+	_cam_rider_yaw = rotation.y
 	cam_pitch = clampf(asin(clampf(v.y / d, -1.0, 1.0)), deg_to_rad(CAM_PITCH_MIN), deg_to_rad(65.0))
 	v = Basis(Vector3.UP, _cam_heading) * Vector3(0.0, sin(cam_pitch), cos(cam_pitch)) * d  # as _follow_cam builds it
 	cam_pivot = xf.origin - v

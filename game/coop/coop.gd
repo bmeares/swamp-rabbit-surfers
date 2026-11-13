@@ -7,7 +7,7 @@ extends Node3D
 # Devices: player 1 keeps the keyboard, the mouse, touch and the first controller used intentionally. Each other player owns
 #   one pad: its actions are runtime copies ("p2_jump", ...) bound to that device only; player 1's "any pad" bindings
 #   (a rebind) follow that controller. project.godot is never touched.
-# Views: split screen by default (up to six views on every device), or Settings > Display > Shared camera: one
+# Views: split screen by default (up to twelve views on every device), or Settings > Display > Shared camera: one
 #   view framing everyone, with a calm hop back beside player 1 for whoever drifts too far.
 #   Player 1 keeps the root viewport's current camera (the world streams, the moon and labels follow it); in split mode a
 #   mirror of it renders into player 1's SubViewport and the root viewport's 3D is off. Every split view shares the
@@ -22,7 +22,8 @@ const PLAYER = preload("res://player/player.gd")
 const ENV = preload("res://world/env.gd")
 const FOCUS = preload("res://world/focus.gd")
 const PREFS := "user://coop.json"
-const COLORS := [Color("#E8C547"), Color("#5FC9B8"), Color("#F08A6C"), Color("#B59CF0"), Color("#7CB5EE"), Color("#F4A8CB")]
+const SEATS = preload("res://coop/seat_limits.gd")
+const COLORS = SEATS.COLORS
 const INK := Color(0.07, 0.045, 0.03)
 const TEXT := Color(0.97, 0.92, 0.83)
 const DROP_IDLE := 12.0       # s: a drop-in chooser (a controller pressed Start during play) closes if nothing happens
@@ -74,9 +75,9 @@ var _wardrobe_was_paused := false
 var _wardrobe_focus: WeakRef
 
 # Party Mode shares local riders, input and cameras with exploration co-op.
-# Six seats everywhere; each additional rider still needs its own controller.
+# Twelve seats everywhere; each additional rider still needs its own controller.
 static func max_players() -> int:
-	return 6
+	return SEATS.MAX_PLAYERS
 
 static func _prefs() -> Dictionary:
 	var d = JSON.parse_string(FileAccess.get_file_as_string(PREFS)) if FileAccess.file_exists(PREFS) else null
@@ -431,6 +432,22 @@ func _join_with_wardrobe(device: int, slot: int) -> Dictionary:
 		_open_next_wardrobe.call_deferred()
 	return member
 
+func edit_member_look(index: int):
+	if not members.any(func(member):return member.index==index):return
+	if index not in _wardrobe_queue:_wardrobe_queue.append(index)
+	_open_next_wardrobe.call_deferred()
+
+func pair_connected_controllers():
+	var devices:=Input.get_connected_joypads()
+	if devices.is_empty():
+		main.msg="No controllers detected. Connect controllers in your system settings, then press Start here."
+		return
+	if host_device()<0:_claim_host(devices[0])
+	for device in devices:
+		if device!=host_device() and not members.any(func(member):return member.device==device):
+			_join_with_wardrobe(device,0)
+	_refresh_join()
+
 func _open_next_wardrobe():
 	if is_instance_valid(guest_wardrobe) or _wardrobe_queue.is_empty(): return
 	var index: int = _wardrobe_queue.pop_front()
@@ -639,12 +656,20 @@ func open_join(host: Control) -> Control:
 	center.set_anchors_preset(Control.PRESET_FULL_RECT)
 	shade.add_child(center)
 	var panel := PanelContainer.new()
-	panel.custom_minimum_size.x = 560
+	panel.custom_minimum_size.x = minf(760,get_viewport().get_visible_rect().size.x-32)
 	center.add_child(panel)
+	var scroll:=ScrollContainer.new()
+	scroll.horizontal_scroll_mode=ScrollContainer.SCROLL_MODE_DISABLED
+	scroll.follow_focus=true
+	panel.add_child(scroll)
 	var col := VBoxContainer.new()
 	col.name = "Column"
 	col.add_theme_constant_override("separation", 10)
-	panel.add_child(col)
+	col.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	scroll.add_child(col)
+	var fit:=func():scroll.custom_minimum_size.y=minf(col.get_combined_minimum_size().y,maxf(120,get_viewport().get_visible_rect().size.y-64))
+	col.minimum_size_changed.connect(fit.call_deferred)
+	shade.resized.connect(fit)
 	host.add_child(shade)
 	join_panel = shade
 	_refresh_join()
@@ -689,6 +714,10 @@ func _refresh_join():
 	if _party_join(): body.text = "On another controller, press Start to join Party Mode (up to %d players). Everyone gets equal gear; all controllers can use the menus." % max_players()
 	col.add_child(body)
 	col.add_child(pad_row())
+	var pair: Button=mn._button("Pair connected controllers as players",pair_connected_controllers)
+	pair.name="PairConnectedControllers"
+	pair.disabled=why!=""
+	col.add_child(pair)
 	var p1row := HBoxContainer.new()
 	p1row.add_theme_constant_override("separation", 10)
 	var sw1 := ColorRect.new()
@@ -713,6 +742,9 @@ func _refresh_join():
 		l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		row.add_child(l)
 		var idx: int = m.index
+		var wardrobe: Button=mn._button("Wardrobe",func():edit_member_look(idx))
+		wardrobe.name="Wardrobe%d" % idx
+		row.add_child(wardrobe)
 		var b: Button = mn._button("Remove", func(): leave.call_deferred(idx))  # deferred: leave() rebuilds this panel
 		b.name = "Remove%d" % idx
 		row.add_child(b)
@@ -734,8 +766,11 @@ func _refresh_join():
 		col.add_child(box)
 	var taken := members.map(func(x): return x.index)
 	for d in _choosers: taken.append(_choosers[d].index)
+	var shown_open:=false
 	for i in range(2, max_players() + 1):
 		if i in taken: continue
+		if shown_open:continue
+		shown_open=true
 		var open := HBoxContainer.new()
 		open.name = "Open%d" % i
 		open.add_theme_constant_override("separation", 10)
@@ -745,7 +780,7 @@ func _refresh_join():
 		swo.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		open.add_child(swo)
 		var lo := Label.new()
-		lo.text = "Player %d · open: press Start on a controller" % i
+		lo.text = "%d open seats · press Start on another controller" % (max_players()-taken.size()-1)
 		lo.add_theme_color_override("font_color", Color(TEXT, 0.6))
 		open.add_child(lo)
 		col.add_child(open)
@@ -782,6 +817,7 @@ func _party_join() -> bool:
 func _setup_join_allowed(screen: Node) -> bool:
 	if screen == null or main == null or main.menus == null: return false
 	if screen == main.menus.title_ui or screen == main.menus.pause_ui: return true
+	if screen.name == "FriendsPage": return true
 	if screen.name == "ModeChoice": return str(screen.get_meta("screen", "")) != "join_friend"
 	return screen.name == "Wardrobe" and bool(screen.get("new_game")) and int(screen.get("guest_player")) == 0
 
@@ -928,12 +964,13 @@ func _input(e: InputEvent):
 		get_viewport().set_input_as_handled()
 
 const PAD_GLYPH = preload("res://coop/pad_glyph.gd")
-# The six seats as controller glyphs: P1-P6 in their colors, filled = playing, pulsing outline = press Start to join.
-func pad_row() -> HBoxContainer:
-	var row := HBoxContainer.new()
+# The local seats as controller glyphs: P1-P12 in their colors, filled = playing, pulsing outline = press Start to join.
+func pad_row() -> GridContainer:
+	var row := GridContainer.new()
+	row.columns = 3 if is_inside_tree() and get_viewport().get_visible_rect().size.x<480 else 6
 	row.name = "Seats"
-	row.alignment = BoxContainer.ALIGNMENT_CENTER
-	row.add_theme_constant_override("separation", 6)
+	row.add_theme_constant_override("h_separation", 6)
+	row.add_theme_constant_override("v_separation", 6)
 	var picking := {}
 	for d in _choosers: picking[int(_choosers[d].index)] = true
 	for i in range(1, max_players() + 1):
@@ -1051,7 +1088,7 @@ func _process(dt: float):
 		main.msg = "Local co-op ended: online play has one rider per device."
 		return
 	for m in members:
-		if m.rider == null and main.world_ready and main.me() != null and not main.begin_pending: _spawn(m)
+		if not is_instance_valid(m.rider) and main.world_ready and main.me() != null and not main.begin_pending: _spawn(m)
 	var want_split := not effective_shared() and not _want_full() and not riders().is_empty()
 	_set_split(want_split)
 	_split_fx(not effective_shared() and not riders().is_empty())
@@ -1108,9 +1145,16 @@ func _physics_process(dt: float):
 		# querying city terrain once more for every local racing camera's rider.
 		if not r.party_stats.get("racing",false):
 			var g: Vector3 = main.ground(xz, false, false, r.global_position.y)
-			if g.is_finite() and r.global_position.y < g.y - 6.0 and r.velocity.y < -12.0:  # falling through unstreamed ground
-				r.global_position = main.ground(xz) + Vector3.UP * 0.2
+			if g.is_finite() and r.global_position.y < g.y - 6.0 and not r.parked and not r.indoors:
+				# A missing terrain collider can leave a rider standing on lower
+				# geometry. Recover even when their falling velocity is already zero.
+				r.global_position = main.ground(xz,false,true,r.global_position.y) + Vector3.UP * 0.2
 				r.velocity = Vector3.ZERO
+				r.speed = 0.0
+				r._cam_fresh = true
+				r.reset_physics_interpolation()
+				m.note = "Back above ground"
+				m.note_t = 3.0
 	if effective_shared() and _party_view != 1 and not _want_full():
 		_frame_shared(p1, dt)
 	else:
@@ -1125,6 +1169,20 @@ func _place_beside(r: Node3D, index: int):
 	r.speed = 0.0
 	r._cam_fresh = true
 	r.reset_physics_interpolation()
+
+func regroup_local_players():
+	if main==null or main.me()==null:return
+	var party:=main.get_node_or_null("Party")
+	if party and party.engaged():return
+	for member in members:
+		if not is_instance_valid(member.rider):_spawn(member)
+		var rider: Node3D=member.rider
+		if rider.parked:continue
+		_place_beside(rider,int(member.index))
+		rider.visible=true
+		_ensure_camera(member)
+		member.note="Back with the group";member.note_t=3.0
+	_shared_fresh=true
 
 # A clear spot beside player 1 for rider `index` (spawn, fast travel, the shared camera's hop back). A rider must never
 # appear inside another body even for one tick: player 1 would stand on it and ride along when it moves (platform carry).
@@ -1314,9 +1372,9 @@ func _rects(n: int, s: Vector2) -> Array:
 		4:
 			var v := (s.y - gap) * 0.5
 			return [Rect2(0, 0, h, v), Rect2(h + gap, 0, h, v), Rect2(0, v + gap, h, v), Rect2(h + gap, v + gap, h, v)]
-	if n in [5,6]:
-		var cols := 3 if s.x >= s.y else 2
-		var rows := 2 if cols == 3 else 3
+	if n >= 5 and n <= max_players():
+		var cols := (3 if n <= 6 else 4) if s.x >= s.y else (2 if n <= 6 else 3)
+		var rows := ceili(float(n)/cols)
 		var cell := Vector2((s.x-gap*(cols-1))/cols,(s.y-gap*(rows-1))/rows)
 		var out := []
 		for i in n: out.append(Rect2(Vector2(i%cols,i/cols)*(cell+Vector2.ONE*gap),cell))

@@ -8,6 +8,11 @@ class ShootoutHost extends Node:
 # The movement itself (coyote, buffer, lean, squash, FOV, toggle sprint) is game/player/tests/check_b40_feel.gd (4 s).
 
 func run(s) -> void:
+	var local_seats: Script=load("res://coop/seat_limits.gd")
+	var coop_probe: Node=load("res://coop/coop.gd").new()
+	var panes: Array=coop_probe._rects(12,Vector2(1280,800))
+	s.check(local_seats.MAX_PLAYERS==12 and local_seats.COLORS.size()==12 and panes.size()==12 and panes.all(func(rect):return Rect2(0,0,1280,800).encloses(rect)),"twelve player seats have distinct colours and twelve on-screen split panes")
+	coop_probe.free()
 	var service = load("res://crowd/service_closure.gd")
 	var hold: Dictionary = service.advance(20.0,200.0,300.0,[[60.0,140.0]])
 	var waiting: Dictionary = service.advance(hold.s,200.0,300.0,[[60.0,140.0]],true)

@@ -2,7 +2,7 @@ extends RefCounted
 # Pure session rules: callers retain movement/network authority; no saves or scene state.
 const EVENTS:=["soccer","shootout","platform_climb","baseball","duck_derby"]
 const MAX_EVENTS:=5 # the finale (FINALE_WEIGHT) is always the last event: index MAX_EVENTS-1
-const MAX_ASSIGNMENTS:=32 # Six active seats; retained identities survive reconnects during a Cup.
+const MAX_ASSIGNMENTS:=32 # Twelve active seats; retained identities survive reconnects during a Cup.
 const TEAM_NAMES:=["Blue","Gold"]
 # b93: the last event of a Party Games series is the finale and counts double
 # (win 6, tie 2 each), so a two-event lead is never safe going into it.
@@ -26,7 +26,7 @@ static func assign(roster: Dictionary,existing: Dictionary={}) -> Dictionary:
  for key in roster:
   var id:=_id(key)
   if id!="" and roster[key] is Dictionary: rows[id]=roster[key]
-  if rows.size()>=6: break
+  if rows.size()>=preload("res://coop/seat_limits.gd").MAX_PLAYERS: break
  var members: Array[int]=[0,0]
  for id in rows:
   if out.has(id): members[out[id]]+=1

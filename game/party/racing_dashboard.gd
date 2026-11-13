@@ -292,6 +292,10 @@ static func view_layout(area: Rect2,kind:="") -> Dictionary:
  out.banner_y=o.y+area.size.y*(.25 if kind=="full" else .3)
  var power_size:=Vector2(3*(92 if kind=="full" else 62),30 if kind=="full" else 22)*s
  out.power=Rect2(Vector2(area.get_center().x-power_size.x*.5,out.gauge.position.y-power_size.y-4*s),power_size)
+ if kind=="compact" and area.size.x<480:
+  # 7–12 split views still keep the ordinal and speed gauge side by side.
+  out.gauge.position.x=e.x-m-gauge.x
+  out.power.position=Vector2(e.x-m-power_size.x,minf(out.gauge.position.y,out.position.position.y)-power_size.y-4*s)
  if kind!="compact":
   var tower_size:=Vector2(240 if kind=="full" else 200,30*6+8)*s
   out.tower=Rect2(Vector2(e.x-m-tower_size.x,o.y+m),tower_size)
@@ -317,7 +321,7 @@ static func shared_layout(area: Rect2,count: int) -> Dictionary:
  var chip_room:=area.size.x-m*2 if portrait else map_area.position.x-area.position.x-m*2
  var chip:=Vector2(minf(214*s,(chip_room-gap*(1 if portrait else 2))/(2.0 if portrait else 3.0)),88*s)
  var columns:=clampi(floori((chip_room+gap)/(chip.x+gap)),1,6)
- var rows:=ceili(float(clampi(count,1,6))/columns)
+ var rows:=ceili(float(clampi(count,1,preload("res://coop/seat_limits.gd").MAX_PLAYERS))/columns)
  var cards: Array[Rect2]=[]
  for i in count:
   var row:=i/columns;var column:=i%columns

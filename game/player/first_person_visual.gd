@@ -1,9 +1,9 @@
 extends RefCounted
 # Cull the complete local rig only from its own first-person camera.
 # Other players and split-screen cameras retain the intact animated rider.
-# Layers 14–19 belong to local riders; Photo Mode uses layer 20.
-const FIRST_HEAD_BIT := 13
-const HEAD_LAYERS := 63 << FIRST_HEAD_BIT
+# Layers 8–19 belong to twelve local riders; Photo Mode uses layer 20.
+const FIRST_HEAD_BIT := 7
+const HEAD_LAYERS := ((1 << preload("res://coop/seat_limits.gd").MAX_PLAYERS)-1) << FIRST_HEAD_BIT
 const PARTY_LABEL_OWNERS := &"party_label_owners"
 const KIT := preload("res://content/char_kit.gd")
 const MOUNTED := ["bike", "ebike", "cargo_bike", "bmx", "trishaw", "scooter"]
@@ -11,7 +11,7 @@ const MOUNTED := ["bike", "ebike", "cargo_bike", "bmx", "trishaw", "scooter"]
 static func head_layer(player: Node) -> int:
 	if not player.is_inside_tree() or not player.is_multiplayer_authority() or player.get_meta("party_bot",false): return 0
 	var index: int = maxi(1,int(player.coop_index))
-	return 1 << (FIRST_HEAD_BIT+clampi(index-1,0,5))
+	return 1 << (FIRST_HEAD_BIT+clampi(index-1,0,preload("res://coop/seat_limits.gd").MAX_PLAYERS-1))
 
 static func prepare(player: Node3D):
 	if not is_instance_valid(player.visual): return
@@ -42,7 +42,7 @@ static func prepare(player: Node3D):
 
 static func camera_mask(player: Node, base: int) -> int:
 	# Guest cameras inherit display settings from player 1, whose mask may
-	# already exclude a different rider. Restore all six before excluding own.
+	# already exclude a different rider. Restore all twelve before excluding own.
 	var mask := base | HEAD_LAYERS
 	var owner_layer := head_layer(player)
 	var label_owners: Dictionary = player.get_meta(PARTY_LABEL_OWNERS,{})

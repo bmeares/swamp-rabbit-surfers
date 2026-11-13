@@ -9,13 +9,14 @@ var role_labels := {}
 var hazards: Array = []
 var _downtown: RefCounted
 var _pursuit: RefCounted
+const PROXIMITY=preload("res://party/chase_proximity.gd")
 # ---- hub lifecycle hooks (party/game_kinds.gd documents the module contract) ----
 static func launch_xz(_kind: String,_course: String,_round: int) -> Vector2: return Vector2(170,-390)
 ## The hunter waits out the runners' head start.
 func rider_locked(_id: String,row: Dictionary) -> bool:
  return bool(row.get("searcher",false)) and float(party.state.get("playground",{}).get("headstart",0))>0
 func stage_goal() -> String:
- return "Reach lit refuges · Tag runners · Take turns hunting" if pursuit_mode() else "TEAL runs · RED tags · Tagged runners join RED"
+ return "Stay near the hunter to score · Grab lanterns · Reach refuges" if pursuit_mode() else "Stay near searchers to score · Escape tags · Caught hiders join RED"
 func pursuit() -> RefCounted:
  if _pursuit==null:_pursuit=preload("res://party/downtown_pursuit.gd").new(self)
  return _pursuit
@@ -43,6 +44,8 @@ func _ensure():
   row.dive_until = 0.0
   row.immunity = 0.0
   row.knock_until = 0.0
+  row.proximity_points=0
+  PROXIMITY.reset(row)
  party.state.playground.pursuit_mode=preload("res://party/downtown_pursuit.gd").should_use(party)
  if pursuit_mode():pursuit().setup()
 func spawn(id: String, _index: int) -> Vector3:
@@ -102,7 +105,8 @@ func _tag(id: String):
  var row: Dictionary=party.state.roster[id]
  if row.searcher: return
  row.searcher=true; row.tagged_at=float(party.state.elapsed); row.immunity=1.2
- row.points=int(party.state.elapsed)
+ row.points=int(party.state.elapsed)+int(row.get("proximity_points",0))
+ PROXIMITY.reset(row)
 func _survivors() -> Array:
  return party.state.roster.keys().filter(func(id): return not party.state.roster[id].searcher)
 func tick(dt: float, riders: Dictionary):
@@ -110,6 +114,7 @@ func tick(dt: float, riders: Dictionary):
  if not party._authority(): sync_visuals(); return
  if party.state.phase!="playing" or party.state.get("circuit_paused",false) or party.get_tree().paused: sync_visuals(); return
  var game: Dictionary=party.state.playground
+ var scoring_dt:=maxf(0,dt-minf(dt,float(game.headstart)))
  game.headstart=maxf(0,float(game.headstart)-dt)
  for id in party.state.roster:
   var row: Dictionary=party.state.roster[id]
@@ -120,10 +125,14 @@ func tick(dt: float, riders: Dictionary):
   if absf(offset.x)>half().x+2 or absf(offset.y)>half().y+2 or rider.global_position.y<party._ground(_at(rider)).y-8:
    var safe: Vector3=downtown().safe_recovery(_at(rider))
    party._effect(id,"rescue",safe,Vector2.ZERO)
- if pursuit_mode():pursuit().tick(dt,riders);sync_visuals(riders);return
+ if pursuit_mode():
+  pursuit().tick(dt,riders)
+  PROXIMITY.tick(self,scoring_dt,riders,pursuit().multiplier())
+  sync_visuals(riders);return
  if game.solo and float(game.headstart)<=0: _solo_seek(dt,riders)
  if not game.solo and float(game.headstart)<=0: downtown().ping_tick(dt,_survivors(),riders)
  if float(game.headstart)<=0: _contacts(riders)
+ PROXIMITY.tick(self,scoring_dt,riders)
  var live:=_survivors()
  var has_tag: bool=party.state.roster.values().any(func(row): return float(row.tagged_at)>=0)
  var ended: bool=(live.size()<=1 and party.state.roster.size()>1 and has_tag) or (game.solo and live.is_empty())
@@ -191,6 +200,7 @@ func ahead(a: String,b: String) -> bool:
  var aa: Dictionary=party.state.roster[a]; var bb: Dictionary=party.state.roster[b]
  if pursuit_mode():return int(aa.points)>int(bb.points)
  if aa.searcher!=bb.searcher: return not aa.searcher
+ if int(aa.get("proximity_points",0))!=int(bb.get("proximity_points",0)):return int(aa.get("proximity_points",0))>int(bb.get("proximity_points",0))
  return float(aa.tagged_at)>float(bb.tagged_at)
 func bot_goal(id: String,rider: Node3D) -> Vector3:
  _ensure()
@@ -202,7 +212,7 @@ func status(id: String) -> String:
  var game: Dictionary=party.state.playground; var row: Dictionary=party.state.roster[id]
  if pursuit_mode():return pursuit().status(id)
  var ping: String=" · Ping in %ds" % ceili(float(game.get("ping_left",downtown().PING_FIRST)))
- return ("Searcher · Wait %ds" % ceili(game.headstart) if float(game.headstart)>0 else "Searcher · Find hiders"+ping) if row.searcher else "Hider · %d left · Move before the ping!%s" % [_survivors().size(),ping]
+ return ("Searcher · Wait %ds" % ceili(game.headstart) if float(game.headstart)>0 else "Searcher · Find hiders"+ping) if row.searcher else "%d pts · Hider · %s%s" % [int(row.points),PROXIMITY.status(row),ping]
 
 func guidance_target(id: String) -> Dictionary:
  _ensure()

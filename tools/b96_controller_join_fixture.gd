@@ -8,3 +8,5 @@ class Cards extends RefCounted:
 	var party: Node
 	var panel: Control
 	var editor: Control
+	var buttons: Array[Button]=[]
+	var dp:=1.0

@@ -44,10 +44,10 @@ func run():
 	await tap(7,JOY_BUTTON_START)
 	check(coop.members.size()==2 and coop.members[1].device==7,"a friend joins while the host's Party card editor stays open")
 	check(is_instance_valid(cards.editor) and backs==0,"joining leaves the host editor and page intact")
-	for device in [9,11,13]: await tap(device,JOY_BUTTON_START)
-	check(coop.members.size()==5 and coop.members.map(func(member):return member.index)==[2,3,4,5,6],"six distinct controllers fill six seats without duplicates")
-	await tap(15,JOY_BUTTON_START)
-	check(coop.members.size()==5 and backs==0,"an extra controller cannot exceed six seats or close the page")
+	for device in [9,11,13,15,17,19,21,23,25]: await tap(device,JOY_BUTTON_START)
+	check(coop.members.size()==11 and coop.members.map(func(member):return member.index)==range(2,13),"twelve distinct controllers fill twelve seats without duplicates")
+	await tap(27,JOY_BUTTON_START)
+	check(coop.members.size()==11 and backs==0,"an extra controller cannot exceed twelve seats or close the page")
 	seats.free(); panel.remove_from_group("coop_join_panel"); panel.free(); party.free()
 	coop.leave_all(); main.party_session=false
 	var setup := Control.new(); setup.name="FreePlaySetup"

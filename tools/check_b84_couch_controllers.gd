@@ -114,22 +114,22 @@ func run():
 	check(coop.host_device() == 15 and Input.is_action_pressed("move_forward") and not Input.is_action_pressed("p2_move_forward"), "an unfamiliar replacement claims missing P1 and immediately drives only its action")
 	axis(15, 0.0)
 	reset(); await tap(3, JOY_BUTTON_START)
-	for device: int in [0, 6, 8, 9, 10]: await tap(device, JOY_BUTTON_START)
-	check(coop.members.size() == 5 and coop.members.map(func(member): return member.index) == [2,3,4,5,6], "six controller Start events fill exactly P1 through P6")
-	for index in 5:
+	for device: int in [0, 6, 8, 9, 10, 11, 12, 13, 14, 15, 16]: await tap(device, JOY_BUTTON_START)
+	check(coop.members.size() == 11 and coop.members.map(func(member): return member.index) == range(2,13), "twelve controller Start events fill exactly P1 through P12")
+	for index in 11:
 		var device: int = coop.members[index].device
 		event(device, JOY_BUTTON_X); await process_frame
 		var owner := -1; var readers := 0
-		for seat in range(2, 7):
+		for seat in range(2, 13):
 			if Input.is_action_pressed("p%d_use" % seat): owner = seat; readers += 1
-		check(owner == index + 2 and readers == 1 and not Input.is_action_pressed("use"), "six-seat device %d controls only P%d" % [device, index + 2])
+		check(owner == index + 2 and readers == 1 and not Input.is_action_pressed("use"), "twelve-seat device %d controls only P%d" % [device, index + 2])
 		event(device, JOY_BUTTON_X, false); await process_frame
 	await tap(22, JOY_BUTTON_START)
-	check(coop.members.size() == 5 and not coop.members.any(func(member): return member.device == 22), "an extra controller cannot claim an occupied seat at capacity")
+	check(coop.members.size() == 11 and not coop.members.any(func(member): return member.device == 22), "an extra controller cannot claim an occupied seat at capacity")
 	var sixth: Dictionary = coop.members[4]
 	Input.joy_connection_changed.emit(10, false)
 	await tap(10, JOY_BUTTON_START)
-	check(coop.members.size() == 5 and sixth.index == 6 and not sixth.get("disconnected", false), "P6 reconnect remains available while all six seats are reserved")
+	check(coop.members.size() == 11 and sixth.index == 6 and not sixth.get("disconnected", false), "P6 reconnect remains available while all twelve seats are reserved")
 	await setup_three()
 	var accessibility: Script = load("res://ui/a11y_prefs.gd")
 	var mouse := InputEventMouseButton.new(); mouse.button_index = MOUSE_BUTTON_MIDDLE

@@ -113,6 +113,7 @@ extends RefCounted
 #   manhunt         state.playground {pursuit_mode, headstart, done, seeker[2], solo, ping_seq, pings[], ... ;
 #                     pursuit mode adds the run/heat/lantern/refuge rows of downtown_pursuit.gd}
 #                   roster: searcher, dive_until, knock_until, pursuit_tags, tags_made, lanterns, pursuit_escapes
+#                     proximity_points/time/rate; playground proximity_seq/at/award/player drive close-call feedback
 #   greenville_race state.racing {schema, rules, course, name, laps, gates[], widths[], length, track, finished_at,
 #                     event_seq, events[], shots[], drops[]}
 #                   roster: race {round, cursor, progress, furthest, tracked, pending, lap, place, lap_times[], best_lap,

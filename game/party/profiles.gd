@@ -1,5 +1,6 @@
 extends RefCounted
 # Party identities and outfits are separate from Story saves and network peer IDs.
+const SEATS=preload("res://coop/seat_limits.gd")
 const PATH:="user://party_profiles.json"
 const PLAYER=preload("res://player/player.gd")
 static func clean(value: Variant,fallback:="") -> String:
@@ -13,19 +14,19 @@ static func clean(value: Variant,fallback:="") -> String:
  return out if out!="" else fallback
 static func read_saved() -> Dictionary:
  var file:=FileAccess.open(PATH,FileAccess.READ)
- if file==null or file.get_length()>16384: return {}
+ if file==null or file.get_length()>32768: return {}
  var raw: Variant=JSON.parse_string(file.get_as_text())
  if not raw is Dictionary or raw.get("schema",0)!=1 or not raw.get("profiles",{}) is Dictionary: return {}
  var out: Dictionary={}
  for key in raw.profiles:
-  if key not in ["1","local2","local3","local4","local5","local6","bot1","bot2","bot3","bot4","bot5","bot6"]: continue
+  if not SEATS.profile_id(str(key)): continue
   var row: Variant=raw.profiles[key]
   if row is Dictionary:
    var prefs: Array=preload("res://party/session_config.gd").clean_crew([{"type":"human","vehicle":row.get("vehicle","bike"),"build":row.get("build","balanced")}])
    out[key]={"name":clean(row.get("name","")),"appearance":PLAYER.normalize(row.get("appearance",{}) if row.get("appearance",{}) is Dictionary else {}),"vehicle":prefs[0].vehicle,"build":prefs[0].build}
  return out
 static func save(key: String,display_name: String,look: Dictionary,vehicle: String="",build: String="") -> bool:
- if key not in ["1","local2","local3","local4","local5","local6","bot1","bot2","bot3","bot4","bot5","bot6"]: return false
+ if not SEATS.profile_id(str(key)): return false
  var data:=read_saved()
  var prior: Dictionary=data.get(key,{})
  var prefs: Array=preload("res://party/session_config.gd").clean_crew([{"type":"human","vehicle":vehicle if vehicle!="" else prior.get("vehicle","bike"),"build":build if build!="" else prior.get("build","balanced")}])

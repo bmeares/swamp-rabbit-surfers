@@ -15,7 +15,8 @@ const DIVE_PUSH := 10.0
 const KNOCK_EFFECTS := ["bonk","hit","stagger"]
 const CUP=preload("res://party/greenville_cup.gd")
 const CORE=PLAYLIST.CORE
-const MAX_PLAYERS := 6
+const SEATS = preload("res://coop/seat_limits.gd")
+const MAX_PLAYERS := SEATS.MAX_PLAYERS
 const CIRCUIT := PLAYLIST.KINDS
 const RACE_KIND := "greenville_race" # the kind the Greenville Cup format (three courses, individual points) runs
 const LOADOUTS := {
@@ -25,7 +26,7 @@ const LOADOUTS := {
 }
 const WEAPONS := {"foam": {"speed":24.0,"cooldown":0.45,"push":9.0}} # dart visual speed (shot_visual); Foam Tag owns the rules
 const COURSES := PLAYLIST.COURSES # course keys a round may name: "falls", "downtown", "unity"
-const COLORS := [Color("e8c547"),Color("5fc9b8"),Color("f08a6c"),Color("b59cf0"),Color("70baf0"),Color("ef96bf")]
+const COLORS = SEATS.COLORS
 var main: Node
 var _launch_gauge: Control
 var _waiting: Dictionary={}
@@ -197,6 +198,8 @@ func _ready():
  var race_dashboard:=preload("res://party/racing_dashboard.gd").new()
  race_dashboard.name="RaceDashboard";race_dashboard.party=self
  _hud.add_child(race_dashboard)
+ var chase_radar:=preload("res://party/chase_radar.gd").new()
+ chase_radar.party=self;_hud.add_child(chase_radar)
  var warmup_coach: Control=load("res://party/warmup_coach.gd").new()
  warmup_coach.party=self;_hud.add_child(warmup_coach)
  _result_card=Panel.new()
@@ -325,7 +328,7 @@ static func normalized_config(c: Dictionary) -> Dictionary:
  var stages: Array=PLAYLIST.park_mix() if cup else []
  if racing:
   stages=[{"kind":RACE_KIND,"course":"unity"},{"kind":RACE_KIND,"course":"downtown"},{"kind":RACE_KIND,"course":"falls"}]
- return {"format":"racing" if racing else "cup" if cup else "practice","practice":not cup and not racing,"warmup":c.get("warmup",false)==true,"crew_team":false,"items":racing,"participants":c.get("participants",[]).slice(0,6) if c.get("participants",[]) is Array else [],"arena_camera":"split" if c.get("arena_camera","split" if racing else "shared")=="split" else "shared","playlist":stages,"course_vote":false,"build":build,"vehicle":vehicle,"duration":duration,"gentle":true,"score_target":12,"circuit_rounds":PLAYLIST.MAX_STAGES if cup else 3 if racing else 0,"twist":"standard","season":"summer"}
+ return {"format":"racing" if racing else "cup" if cup else "practice","practice":not cup and not racing,"warmup":c.get("warmup",false)==true,"crew_team":false,"items":racing,"participants":c.get("participants",[]).slice(0,MAX_PLAYERS) if c.get("participants",[]) is Array else [],"arena_camera":"split" if c.get("arena_camera","split" if racing else "shared")=="split" else "shared","playlist":stages,"course_vote":false,"build":build,"vehicle":vehicle,"duration":duration,"gentle":true,"score_target":12,"circuit_rounds":PLAYLIST.MAX_STAGES if cup else 3 if racing else 0,"twist":"standard","season":"summer"}
 
 func next_atmosphere(kind: String) -> Dictionary:
  return preload("res://party/round_atmosphere.gd").look_for(_round+1,kind)
@@ -472,7 +475,7 @@ func start_round(kind: String, course := "falls", config := {}, continuing := fa
    continue
   var net := get_node_or_null("/root/Net")
   var rider_name: String = str(net.names.get(int(id),"Player %d" % (i+1))) if net and id.is_valid_int() else "Player %d" % (i+1)
-  if riders[id].get_meta("party_bot",false): rider_name=load("res://party/party_bots.gd").NAMES[(int(str(id).trim_prefix("bot"))-1)%6]+" · CPU"
+  if riders[id].get_meta("party_bot",false): rider_name=load("res://party/party_bots.gd").NAMES[(int(str(id).trim_prefix("bot"))-1)%MAX_PLAYERS]+" · CPU"
   roster[id] = {"name":rider_name,"ring":0,"points":0,"item":"","weapon":"foam","ready":0.0,"shield":3.0,"boost":0.0,"slow":0.0,"eliminated":false,"finish":-1.0,"last":[],"hits":0,"pickup":0.0,"tuning":loadouts.get(id,_last_config).duplicate()}
   for card in _bots.cards:
    if card.id==id:
@@ -1413,6 +1416,9 @@ func _layout_match_hud(dp: float):
  var area:=local_hud_area()
  var width:=minf(340*dp,maxf(80*dp,area.size.x-20*dp))
  var origin:=area.position+Vector2(10,10)*dp
+ if state.get("kind","")=="manhunt":
+  var radar: Rect2=preload("res://party/chase_radar.gd").layout(area)
+  width=minf(width,maxf(80*dp,radar.position.x-origin.x-8*dp))
  var intro: bool=state.phase=="countdown"
  var own: Node=main.me() if main and main.has_method("me") else null
  var module:=_game_module()
@@ -1577,7 +1583,7 @@ func open_menu(host: Control = null) -> Control:
  var refresh_seats:=func():
   var count:=maxi(1,_riders().values().filter(func(rider): return not rider.get_meta("party_bot",false)).size())
   if main.me()==null and main.get("coop"): count+=main.coop.members.size()
-  seats.text="%d / 6 players · Press Start to join · Y to customize your own rider" % count
+  seats.text="%d / %d players · Left stick: hand · A: select · Right stick: scroll · Start: join · Y: wardrobe" % [count,MAX_PLAYERS]
   var coop: Node = main.get("coop")
   if coop:
    seats.tooltip_text = "P1 · " + (Input.get_joy_name(coop.host_device()) if coop.host_device() >= 0 else "Keyboard / touch")

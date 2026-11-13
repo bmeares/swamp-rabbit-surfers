@@ -55,6 +55,13 @@ static func first_person() -> bool:
 static func set_first_person(on: bool):
 	_write("first_person", on)
 
+# Missing preferences also use independent look when upgrading an existing save.
+static func separate_camera() -> bool:
+	return bool(_read().get("separate_camera", true))
+
+static func set_separate_camera(on: bool):
+	_write("separate_camera", on)
+
 # Register at runtime so existing ABI-4 installers also get the new control.
 static func ensure_view_action():
 	if InputMap.has_action("toggle_view"): return

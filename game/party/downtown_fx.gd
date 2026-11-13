@@ -20,10 +20,15 @@ func _process(_dt: float):
  var game: Dictionary=party.state.get("playground",{});var run: Dictionary=game.get("pursuit",{})
  if int(party.state.get("round",-1))!=_round or party.state.get("phase","")!="playing":
   _round=int(party.state.get("round",-1));seen.ping_seq=int(game.get("ping_seq",0))
+  seen.proximity_seq=int(game.get("proximity_seq",0))
   for key in PURSUIT_KEYS:seen[key]=int(run.get(key,0))
   return
  if int(game.get("ping_seq",0))>int(seen.get("ping_seq",0)):_pings(game)
  seen.ping_seq=int(game.get("ping_seq",0))
+ var near_seq:=int(game.get("proximity_seq",0))
+ if near_seq>int(seen.get("proximity_seq",0)):
+  POP.pop(party,POP.position(game.get("proximity_at")),"CLOSE CALL +%d" % int(game.get("proximity_award",1)),RUNNER,.85)
+ seen.proximity_seq=near_seq
  for key in PURSUIT_KEYS:
   var value:=int(run.get(key,0))
   if value>int(seen.get(key,0)):present(key,run,value)

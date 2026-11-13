@@ -458,7 +458,7 @@ func show_friends():
 		show_join_friend())
 	join_b.name = "JoinFriend"
 	body.add_child(join_b)
-	var here := _choice_button("Play on this screen", "Up to six players, one controller each. Friends press Start on their controller to join before loading or while you play.", dp, func():
+	var here := _choice_button("Play on this screen", "Up to twelve players, one controller each. Friends press Start on their controller to join before loading or while you play.", dp, func():
 		_close_slots(shade, false)
 		show_play_here())
 	here.name = "PlayHere"
@@ -485,10 +485,9 @@ func show_play_here():
 	var body: VBoxContainer = ui[1]
 	var dp: float = ui[3]
 	shade.set_meta("screen", "play_here")
-	var how := _label("Friends press Start on their controller to join as Players 2 through 6, then choose Guest or a game slot. Pick a game to load when everyone has joined. Player 1 keeps the keyboard and the first controller.", "")
-	how.name = "How"
-	how.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	body.add_child(how)
+	var staging: Control=load("res://coop/mini_lobby.gd").new()
+	body.add_child(staging)
+	staging.setup(self)
 	var first: Button = null
 	if FileAccess.file_exists(main.SAVE):
 		first = _choice_button("Continue", "Load your last game.", dp, _continue_game)
@@ -508,7 +507,14 @@ func show_play_here():
 		_close_slots(shade, false)
 		show_friends())
 	ControllerUI.focus_screen(shade)
-	(first if first else pick).grab_focus.call_deferred()
+	staging.find_child("HostWardrobe",true,false).grab_focus.call_deferred()
+
+func open_coop_host_wardrobe():
+	if is_instance_valid(wardrobe_ui):return
+	var look: Dictionary=get_tree().get_meta("coop_host_look",main.PLAYER.saved_look(main.save))
+	wardrobe_ui=WARDROBE.new(self,look)
+	wardrobe_ui.done.connect(func(chosen):get_tree().set_meta("coop_host_look",main.PLAYER.story_look(chosen)))
+	add_child(wardrobe_ui)
 
 const CODE_KEYS := "ABCDEFGHJKMNPQRSTVWXYZ0123456789"  # a room code's characters (net.gd ABC), letters first
 func show_join_friend():
@@ -917,7 +923,7 @@ var new_game := {}   # checks: {slot, mode, difficulty} while the new-game wardr
 func _new_game_wardrobe(slot_id: int, mode: String, level: int):
 	if wardrobe_ui and is_instance_valid(wardrobe_ui): return
 	new_game = {"slot": slot_id, "mode": mode, "difficulty": level}
-	wardrobe_ui = WARDROBE.new(self, main.PLAYER.normalize({}), {"new_game": true})
+	wardrobe_ui = WARDROBE.new(self, get_tree().get_meta("coop_host_look",main.PLAYER.normalize({})), {"new_game": true})
 	_title_chrome(false)  # keep the Greenville still behind the wardrobe; hide only the menu column
 	wardrobe_ui.done.connect(func(a): start_new_game(slot_id, mode, level, a))
 	wardrobe_ui.cancelled.connect(func():
@@ -935,6 +941,7 @@ func _title_chrome(on: bool):
 		if c and (on == false or n != "SettingsPanel"): c.visible = on
 
 func start_new_game(slot_id: int, mode: String, level: int, look: Dictionary):
+	if get_tree().has_meta("coop_host_look"):get_tree().remove_meta("coop_host_look")
 	var a: Dictionary = main.PLAYER.normalize(look)
 	var path := "user://slot_%d.json" % slot_id
 	preload("res://ui/slot_info.gd").delete_thumb(path)
@@ -1212,6 +1219,16 @@ func _controller_sensitivity() -> VBoxContainer:
 	var note:=_label("Applies to all local controllers. Changes are saved automatically.","Small")
 	note.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
 	panel.add_child(note)
+	var separate:=CheckButton.new()
+	separate.name="SeparateCamera"
+	separate.text="Separate camera from movement"
+	separate.tooltip_text="On: left stick moves your rider; right stick looks independently. Off: the camera turns with your rider and returns behind you."
+	separate.button_pressed=feel.separate_camera()
+	separate.toggled.connect(feel.set_separate_camera)
+	panel.add_child(separate)
+	var camera_note:=_label("On by default: move with the left stick and look with the right stick. Turn off to unite the camera with movement.","Small")
+	camera_note.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
+	panel.add_child(camera_note)
 	for spec in [
 		{"name":"LeftStickSensitivity","title":"Steering sensitivity (left stick)","min":feel.TURN_SENS_MIN,"max":feel.TURN_SENS_MAX,"value":feel.turn_sensitivity(),"default":feel.TURN_SENS_DEFAULT,"write":feel.set_turn_sensitivity,"help":"Lower for gentler turns and a calmer following camera."},
 		{"name":"CameraSensitivity","title":"Camera look sensitivity (right stick / mouse)","min":feel.CAM_SENS_MIN,"max":feel.CAM_SENS_MAX,"value":feel.camera_sensitivity(),"default":feel.CAM_SENS_DEFAULT,"write":feel.set_camera_sensitivity,"help":"Lower for slower right-stick camera movement and right-drag mouse look."}
@@ -2256,7 +2273,7 @@ func refresh_friends():
 		seats.columns = 3 if get_viewport().get_visible_rect().size.x < 512.0 else 6
 		seats.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 		seats.add_theme_constant_override("h_separation", 6)
-		var row: HBoxContainer = coop.pad_row()
+		var row: GridContainer = coop.pad_row()
 		for glyph in row.get_children():
 			row.remove_child(glyph)
 			seats.add_child(glyph)
@@ -2270,7 +2287,12 @@ func refresh_friends():
 		var why: String = coop.why_not() if coop else ""
 		add.disabled = why != "" or _inviting
 		col.add_child(add)
-		note.call("Opening your room. Wait for the code before inviting friends." if _inviting else (why if why != "" else "Or press Start on any extra controller while riding. Up to six players."))
+		note.call("Opening your room. Wait for the code before inviting friends." if _inviting else (why if why != "" else "Or press Start on any extra controller while riding. Up to twelve players."))
+		var recover:=_button("Regroup local players",func():main.local_coop().regroup_local_players())
+		recover.name="RegroupLocalPlayers"
+		var competition: Node=main.get_node_or_null("Party")
+		recover.disabled=not coop or not coop.active() or (competition!=null and competition.engaged())
+		col.add_child(recover)
 		first = add if not add.disabled else null
 		var cam := CheckButton.new()
 		cam.name = "SharedCamera"

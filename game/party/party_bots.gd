@@ -1,7 +1,8 @@
 extends Node3D
+const SEATS=preload("res://coop/seat_limits.gd")
 const PLAYER=preload("res://player/player.gd")
 const ACTOR=preload("res://party/party_bot_rider.gd")
-const NAMES:=["Juniper","River","Pepper","Clover","Sunny","Scout"]
+const NAMES:=["Juniper","River","Pepper","Clover","Sunny","Scout","Poppy","Maple","Fern","Aspen","Hazel","Robin"]
 const VEHICLES:=["bike","ebike","skates","scooter","cargo_bike","trishaw","longboard","bmx","cart"]
 const BUILDS:=["balanced","nimble","cruiser"]
 const LEVELS:={"easy":{"pace":0.64,"aim":0.18,"shot":2.2},"normal":{"pace":0.82,"aim":0.07,"shot":1.65},"hard":{"pace":1.0,"aim":0.025,"shot":1.2}}
@@ -15,7 +16,7 @@ static func normalized_participants(raw, humans: Dictionary) -> Array:
  var out: Array=[]
  var used: Dictionary={}
  var requested: Array=raw if raw is Array else []
- for i in mini(6,requested.size()):
+ for i in mini(SEATS.MAX_PLAYERS,requested.size()):
   var value: Dictionary=requested[i] if requested[i] is Dictionary else {}
   var kind: String=str(value.get("type","open"))
   if kind not in ["human","bot","open"]: kind="open"
@@ -45,9 +46,9 @@ static func normalized_participants(raw, humans: Dictionary) -> Array:
     if out[i].type!="human": seat=i; break
   var human: Dictionary={"type":"human","id":str(id),"vehicle":"bike","build":"balanced","difficulty":"normal","appearance":PLAYER.normalize(humans[id].get("appearance") if is_instance_valid(humans[id]) and humans[id].get("appearance") is Dictionary else {})}
   if seat>=0: out[seat]=human
-  elif out.size()<6: out.append(human)
+  elif out.size()<SEATS.MAX_PLAYERS: out.append(human)
   used[id]=true
- while out.size()<6:
+ while out.size()<SEATS.MAX_PLAYERS:
   var i: int=out.size()
   out.append({"type":"open","id":"","vehicle":"bike","build":"balanced","difficulty":"normal","appearance":PLAYER.normalize({})})
  return out

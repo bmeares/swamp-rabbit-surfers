@@ -67,6 +67,9 @@ try:
     run(['godot','--headless','--path','game','--export-release','Linux',str(OUT/'linux/swamp_rabbit_surfers.x86_64')],'linux-export.log')
     run(['godot','--headless','--path','game','--export-release','macOS',str(OUT/f'macos/swamp_rabbit_surfers-{VERSION}-macos.zip')],'macos-export.log')
     run(['godot','--headless','--path','game','--export-release','Windows',str(OUT/'windows/swamp_rabbit_surfers.exe')],'windows-export.log')
+    # An interrupted export can leave a large temporary pack beside the final
+    # one. Never carry that partial pack into a resumed Windows release zip.
+    for temporary in (OUT/'windows').glob('swamp_rabbit_surfers.pck-*'): temporary.unlink()
     # b39: Windows is a full (exe + pck) download, not a small launcher: updater.gd's platform_id() has no
     # windows entry and changing it would move the update ABI boundary. It cannot be run on this box.
     pe=subprocess.run(['file','-b',str(OUT/'windows/swamp_rabbit_surfers.exe')],capture_output=True,text=True,check=True).stdout

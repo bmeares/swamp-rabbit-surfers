@@ -1,6 +1,6 @@
 extends Node3D
 # Local presentation only. Labels never modify replicated rider transforms.
-const COLORS := [Color("e8c547"),Color("5fc9b8"),Color("f08a6c"),Color("b59cf0"),Color("70baf0"),Color("ef96bf")]
+const COLORS = preload("res://coop/seat_limits.gd").COLORS
 const CPU_COLOR := Color("b9bec5")
 const FP := preload("res://player/first_person_visual.gd")
 var party: Node

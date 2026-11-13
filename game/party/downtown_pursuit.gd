@@ -79,6 +79,7 @@ func _advance_heat():
  run.hunter=hunter;data.headstart=2.0
  for id: String in party.state.roster:
   var row: Dictionary=party.state.roster[id];row.searcher=id==hunter;row.immunity=2.0;row.tagged_at=-1.0
+  preload("res://party/chase_proximity.gd").reset(row)
 func tick(dt: float,riders: Dictionary):
  var data: Dictionary=party.state.playground;var run: Dictionary=data.pursuit
  if data.done:return
@@ -96,6 +97,7 @@ func tick(dt: float,riders: Dictionary):
     party.state.roster[hunter_id].points+=TAG_POINTS;party.state.roster[hunter_id].pursuit_tags+=1
     _seq(run,"tag_seq");run.tag_at=[rider.global_position.x,rider.global_position.y+1.6,rider.global_position.z]
     row.hits+=1;row.immunity=2.0;row.pursuit_next=float(party.state.elapsed)+3.0
+    preload("res://party/chase_proximity.gd").reset(row)
     var escape:=0;var farthest:=-1.0
     for i in REFUGES.size():
      var distance:=refuge(i).distance_squared_to(hunter.global_position)
@@ -224,7 +226,7 @@ func bot_goal(id: String,rider: Node3D) -> Vector3:
 func status(id: String) -> String:
  var data: Dictionary=party.state.playground.pursuit;var row: Dictionary=party.state.roster[id]
  var bonus:=" · FINAL HEAT x2" if final_heat() else ""
- return "%d pts · %s · %ds%s"%[int(row.points),"Hunter: tags +3" if row.searcher else "Runner: lanterns +1 · refuges +2",ceili(float(data.left)),bonus]
+ return "%d pts · %s · %ds%s"%[int(row.points),"Hunter: tags +3" if row.searcher else preload("res://party/chase_proximity.gd").status(row,multiplier())+" · Lanterns +1 · Refuges +2",ceili(float(data.left)),bonus]
 func guidance(id: String) -> Dictionary:
  var rider: Node3D=party._riders().get(id)
  if not is_instance_valid(rider):return {}
