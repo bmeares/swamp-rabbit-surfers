@@ -1,17 +1,9 @@
 extends RefCounted
-# b93 (Bennett): after each story mission the player goes to Reedy Rides by default; the reward panel's old "ride it
-# now" choice is gone. Finishing a story chapter the first time leaves one errand in the save, "reedy_visit"
-# {quest, ride}. Until the rider opens the Reedy Rides store, the guidance between chapters (mission text, the guide's
-# card, beacon and route, the map card, the slot summary) points at the store's Washington Street door instead of the
-# next chapter's giver. Every way into the store counts: the reward panel's "Go to Reedy Rides" button (it opens the
-# store menu in place, on the Gear tab; no trip), walking in at the door, the map's travel, or Pause → Reedy Rides ·
-# Shop. Since the reward panel's only button opens the store, the door guidance is seen only when a save is loaded
-# with the errand still pending. An active mission or accepted gig still comes first, and the next chapter can be started at any time (its
-# completion simply leaves the next errand). Older saves have no errand and keep pointing at the next chapter.
+# Finishing a story chapter leaves a shop visit in the save. The reward panel and pause shortcut open the shop in
+# place, and opening it from any entry clears the visit. Active missions take precedence over the shop reminder.
 const KEY := "reedy_visit"
 const ID := "reedy_rides"
 const TITLE := "Visit Reedy Rides"
-const NEAR_ACTION := "Enter Reedy Rides"
 
 # content.advance, on a chapter's first completion (prize: its vehicle_reward, or "").
 static func begin(content, quest_id: String, ride: String) -> void:
@@ -31,9 +23,8 @@ static func visited(content) -> String:
 	return r
 
 static func objective(content) -> String:
-	var r := ride(content)
-	var what: String = ("to see your new %s" % ride_name(content)) if r != "" else "to spend your reward on gear and rides"
-	return "Head to Reedy Rides on Washington Street %s. %s at the door to go in, or open it from Pause." % [what, load("res://ui/input_prompts.gd").action("use")]
+	var what := "see your new %s" % ride_name(content) if ride(content) != "" else "spend your reward"
+	return "Open Pause → Reedy Rides · Shop to %s." % what
 
 static func ride_name(content) -> String:
 	var r := ride(content)
@@ -42,14 +33,6 @@ static func ride_name(content) -> String:
 # content.mission_text: heading line, then the objective.
 static func text(content) -> String:
 	return TITLE + "\n" + objective(content)
-
-# content.story_marks: the store's door ({} if the store entry is missing).
-static func mark(content) -> Dictionary:
-	var life = content.main.get("lifestyle")
-	var v: Dictionary = life.store_entry() if life else {}
-	if v.is_empty(): return {}
-	var at := Vector2(float(v.x), float(v.z))
-	return {"xz": at, "position": content.main.ground(at), "label": "Reedy Rides", "near_action": NEAR_ACTION}
 
 # content.active_mission_summary (the map card, slot summary, co-op snapshot): the same keys as a mission's summary.
 static func summary(content) -> Dictionary:

@@ -123,3 +123,17 @@ func run(smoke) -> void:
 		host.coop._widen_p1()
 		Engine.remove_meta("coop_host_device")
 	host.save.quests = {}
+	host.save.erase("tracked_world_mission")
+	s.c.REEDY.begin(s.c, "q_mike_pizza", "bike")
+	var shop_hint: bool = await s.until(func(): return g.objective_text().contains("Pause → Reedy Rides · Shop") and not g.target.is_finite(), 3.0)
+	s.check(shop_hint and g.road.path.is_empty() and not g.navigation.visible, "Reedy Rides: the reminder points to the pause shortcut and clears the route (%s)" % g.objective_text())
+	host.menus.open_pause()
+	await s.frames(4)
+	var shortcut: Button = host.menus.pause_ui.find_child("ReedyRidesButton", true, false)
+	var rider: Node3D = host.me()
+	var before := rider.global_transform
+	if shortcut: shortcut.pressed.emit()
+	var store: Node = host.lifestyle.panel
+	s.check(store != null and store.name == "ReedyRides" and store.category == "Gear" and not s.c.REEDY.due(s.c) \
+		and not host.travel_pending and rider.global_transform.is_equal_approx(before), "Reedy Rides: the pause shortcut opens Gear in place and clears the reminder")
+	host.lifestyle.close_panel()

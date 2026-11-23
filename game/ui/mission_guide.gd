@@ -136,7 +136,7 @@ func _cinematic() -> bool:
 	return ex != null and ex.get("photo") != null and bool(ex.photo.get("active"))
 
 func objective_text() -> String:
-	if card == null or card.text == "" or not target.is_finite(): return ""
+	if card == null or card.text == "": return ""
 	return card.text + ((" · " + _obj_dist) if _obj_dist != "" else "")
 
 func _tick_objective(dt: float, showing: bool):
@@ -285,7 +285,8 @@ func _process(dt):
 		arrows.clear()
 		road.path.clear()
 		road.destination = Vector2.INF
-		navigation.text = "Explore, revisit friends, and enjoy Greenville."
+		_obj_dist = ""
+		navigation.hide()
 		return
 	var at := Vector2(p.global_position.x,p.global_position.z)
 	road.update(at,Vector2(target.x,target.z),dt)
@@ -302,6 +303,7 @@ func _process(dt):
 	if main and main.has_method("map_block_reason") and main.map_block_reason() != "": map_hint = ""  # b36: no map hint while a story beat blocks the map
 	_obj_dist = preload("res://ui/units.gd").distance(road.remaining if road.ready else distance) if distance >= 5 else near_action
 	navigation.text = "%s\n%s%s" % [near_action if distance < 5 else road.instruction if road.ready else direction, preload("res://ui/units.gd").distance(road.remaining if road.ready else distance), (" · " + map_hint) if map_hint != "" else ""]
+	navigation.show()
 	if distance > 4 and p.cam:
 		var size := get_viewport().get_visible_rect().size
 		var ucam: Camera3D = p.cam

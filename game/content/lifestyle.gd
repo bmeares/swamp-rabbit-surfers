@@ -985,9 +985,7 @@ func _show_reward(q: Dictionary, prize: String):
 		var tween := create_tween()
 		tween.tween_property(award, "modulate:a", 1.0, 0.5)
 		tween.tween_property(award, "self_modulate", Color("ffffff"), 0.5).from(Color("fff0a0"))
-	# After a chapter the one next step is the Reedy Rides store menu, opened in place: no trip to the door and no
-	# second "ride there" choice (owner's playtest, 2.61.1). The store opens on its Gear tab.
-	var reedy := button("Go to Reedy Rides", go_to_reedy_rides)
+	var reedy := button("Open Reedy Rides", shop)
 	reedy.name = "ReedyRidesButton"
 	reedy.grab_focus()
 	ControllerUI.focus_screen(panel)
@@ -995,10 +993,6 @@ func _show_reward(q: Dictionary, prize: String):
 # The giver, and a chapter's partner giver (Ty and Calin), for the reward panel's friendship line.
 func _friend_names(q: Dictionary) -> String:
 	return " and ".join(main.content.givers(q).map(func(id): return str(main.content.npc(id).get("name", id))))
-
-func go_to_reedy_rides():
-	close_panel()
-	shop()
 
 # Mary's old quest key remains stable for saved chapters; the playable task is now bike valet.
 func choose_bike_valet():

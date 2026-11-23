@@ -41,8 +41,9 @@ Never rsync the full update archive to this Linode: it does not fit. No full rep
 
 Installed launchers disable HTTP redirects and constrain artifact URLs to the old domain.
 `greenville-legacy.conf` replaces `/etc/nginx/greenville.locations.conf` on the old host:
-page requests redirect to the new domain, while update and WebSocket requests proxy over Tailscale
-with verified TLS to hsna. These compatibility routes must remain until old launchers are retired.
+page requests redirect to the new domain. Update requests proxy to the public release server with
+verified TLS. WebSocket requests proxy to hsna over Tailscale with verified TLS. These compatibility
+routes must remain until old launchers are retired.
 The original signed channel URLs are served through `/legacy-update/`; canonical `/update/` channels
 are signed for the new domain. Artifact hashes, versions and payload bytes are unchanged.
 The relay and release publisher use the new domain. The ABI 4 native updater bootstrap stays

@@ -1588,7 +1588,7 @@ func _open_pause_touch() -> void:
 	v.add_child(_label("Paused", "Heading"))
 	v.add_child(_rule(260))
 	if not competing:
-		var shop_shortcut := _button("Reedy Rides · Shop", func(): close_pause(); open_store())
+		var shop_shortcut := _button("Reedy Rides · Shop", open_store)
 		shop_shortcut.name = "ReedyRidesButton"
 		shop_shortcut.custom_minimum_size.y = min_h
 		v.add_child(shop_shortcut)
@@ -1657,7 +1657,6 @@ func _open_pause_touch() -> void:
 		else:
 			ibutton.call(explore_g, "Collection", "collection", func(): close_pause(); main.lifestyle.open_collection(), "Gear, perks & keepsakes")
 		var style_g: GridContainer = section.call("Rides, style & actions", "bike")
-		# b35 (Bennett): opens the Reedy Rides store where you stand; no trip to the shop (map fast travel is unchanged)
 		ibutton.call(style_g, "Wardrobe", "shirt", open_wardrobe)
 		ibutton.call(style_g, "Actions", "actions", func(): close_pause(); main.lifestyle.open_actions())
 	else:
@@ -1826,9 +1825,9 @@ func close_pause():
 	get_tree().paused = false
 	main.save_time()
 
-# b35: the pause menu's "Visit Reedy Rides" opens the store panel in place (no teleport). Not mid mini-game / arena.
 func open_store():
 	if main == null or main.lifestyle == null or main.me() == null: return
+	if pause_ui: close_pause()
 	var busy: bool = main.has_method("busy") and main.busy(multiplayer.get_unique_id()) and not main.free_play()
 	if busy or (main.world_missions and main.world_missions.arena and main.world_missions.arena.active()):
 		main.msg = "Finish or leave the mini-game before visiting Reedy Rides."

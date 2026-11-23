@@ -8,7 +8,7 @@ extends Node3D
 const FOCUS = preload("res://world/focus.gd")
 const DIFF = preload("res://content/difficulty.gd")  # b39 story difficulty
 const FIRST_RIDE = preload("res://content/first_ride.gd")  # b93: Mike's shift teaches Switch wheels
-const REEDY = preload("res://content/reedy_visit.gd")  # b93: after each chapter the guidance points at Reedy Rides
+const REEDY = preload("res://content/reedy_visit.gd")
 const TRAIL = preload("res://content/trail_network/rules.gd")  # 2.61.x: Ty and Calin's one chapter (and its merge)
 var _ground_diag_count := 0
 var _world_entities_ready := false
@@ -1949,7 +1949,7 @@ func describe(sp: Dictionary) -> String:
 		"room_to_grow": return room_to_grow.instruction() if is_instance_valid(room_to_grow) and room_to_grow.active() else str(sp.get("label", "Room to Grow"))
 		"greenville_welcome": return greenville_welcome.instruction() if is_instance_valid(greenville_welcome) and greenville_welcome.active() else str(sp.get("label", "A Greenville Welcome"))
 		"district_finale": return district_finale.instruction() if is_instance_valid(district_finale) and district_finale.instruction() != "" else str(sp.get("label", "The Conference District"))  # b93
-		"purchase_powerup": return "buy Ears, Tails, or Legs · Pause → Reedy Rides → Gear"
+		"purchase_powerup": return "buy Ears, Tails, or Legs · Pause → Reedy Rides · Shop → Gear"
 		"service", "concert", "valet": return sp.label + " at " + _name(sp.place)
 		"go_to": return "go to " + _name(sp.place)
 		"talk_to": return "talk to " + npc(sp.npc).get("name", sp.npc)
@@ -2188,10 +2188,7 @@ func story_marks() -> Array:
 		if side != "":
 			var dest = quest_destination(side)
 			if dest != null: out.append({"xz": xz(dest), "position": dest, "label": describe(step(side))})
-	if out.is_empty() and REEDY.due(self):  # b93: after a chapter, Reedy Rides before the next giver
-		var store := REEDY.mark(self)
-		if not store.is_empty(): out.append(store)
-	if out.is_empty():
+	if out.is_empty() and not REEDY.due(self):
 		var nxt := next_mission()  # b35: the next chapter, in story order
 		if not nxt.is_empty():
 			var dest = npcs[nxt.giver].position if npcs.has(nxt.giver) else story_meeting(nxt.giver)

@@ -9,8 +9,8 @@ extends SceneTree
 #     bike through the real input path (Input events -> player._mode_input), a wrong ride nudged, menus hide and re-show
 #     the card, then the delivery and Mike's return complete.
 # (b) Every story chapter in order: no "take my new ride" choice on the real reward panel, Reedy Rides is the focused
-#     default and the guidance (marks, mission text, map summary, victory card) points at its door until the store
-#     opens (reward-panel trip, Pause shortcut, store opening); the chain still reaches the end. Plus a text sweep.
+#     default and the guidance points to the pause shortcut without a waypoint until the store opens. Both the
+#     reward panel and the pause shortcut open the store where the rider stands. The chain still reaches the end.
 # Read-only: the save is user:// under run_check's temporary XDG_DATA_HOME.
 const QUEST := "q_mike_pizza"
 const OLD_PHRASES := ["take my new ride", "try out the new ride", "try out your new ride", "take your new ride out", "new ride out"]
@@ -237,14 +237,14 @@ func _chain():
 	clear_ui()
 	var chain: Array = c.STORY_CHAIN
 	var seq: Array = []
-	var store: Dictionary = host.lifestyle.store_entry()
-	var door := Vector2(float(store.x), float(store.z))
 	for i in chain.size():
 		var id: String = chain[i]
 		seq.append(c.next_mission().get("id", ""))
 		if not host.save.quests.has(id): c.start_quest(id)
 		var guard := 0
 		while host.save.quests.has(id) and guard < 16:
+			if c.step(id).type == "purchase_powerup":
+				check(c.story_marks().is_empty() and c.mission_text().contains("Pause → Reedy Rides · Shop"), "Steve's power-up step points to the shop shortcut with no waypoint")
 			c.advance(id)
 			guard += 1
 		clear_ui()
@@ -253,8 +253,11 @@ func _chain():
 		check(c.quest_completed(id), "%s completes" % id)
 		var marks: Array = c.story_marks()
 		var sm: Dictionary = c.active_mission_summary()
-		var guided: bool = not marks.is_empty() and marks[0].label == "Reedy Rides" and marks[0].xz.distance_to(door) < 1.0 and c.mission_text().begins_with(REEDY.TITLE) and sm.get("id", "") == REEDY.ID
-		check(REEDY.due(c) and REEDY.ride(c) == prize and guided and c.victory_entry(id, prize, true).next.begins_with("Reedy Rides"), "%s: the guidance points at the Reedy Rides door (%s)" % [id, c.mission_text().get_slice("\n", 1)])
+		var mission: String = c.mission_text()
+		var shortcut := "Pause → Reedy Rides · Shop"
+		var guided: bool = marks.is_empty() and mission.begins_with(REEDY.TITLE) and mission.contains(shortcut) \
+			and sm.get("id", "") == REEDY.ID and sm.get("objective", "").contains(shortcut)
+		check(REEDY.due(c) and REEDY.ride(c) == prize and guided and c.victory_entry(id, prize, true).next.begins_with("Reedy Rides"), "%s: the guidance points to the pause shortcut with no waypoint (%s)" % [id, mission.get_slice("\n", 1)])
 		host.lifestyle._show_reward(q, prize)
 		await frames(1)
 		var panel: Node = host.lifestyle.panel
@@ -263,8 +266,8 @@ func _chain():
 		var old: Array = texts.filter(func(tx): return OLD_PHRASES.any(func(ph): return tx.to_lower().contains(ph)))
 		var reedy: Button = panel.find_child("ReedyRidesButton", true, false)
 		var buttons: Array = panel.find_children("*", "Button", true, false).map(func(b): return b.text)
-		check(old.is_empty() and reedy != null and reedy.text.begins_with("Go to Reedy Rides") and root.gui_get_focus_owner() == reedy and reedy.text == "Go to Reedy Rides" and not buttons.any(func(tx): return "myself" in tx.to_lower() or tx == "Next adventure"),
-			"%s: reward panel %s; Go to Reedy Rides is the one focused next step (no ride-there choice, no new-ride option)" % [id, buttons])
+		check(old.is_empty() and reedy != null and reedy.text == "Open Reedy Rides" and root.gui_get_focus_owner() == reedy and not buttons.any(func(tx): return "myself" in tx.to_lower() or tx == "Next adventure"),
+			"%s: reward panel %s; Open Reedy Rides is the focused next step" % [id, buttons])
 		if out_dir != "" and i == 0: await _still("post-mission-%s.png" % id)
 		match i:
 			0:  # the reward panel's button: the store menu opens in place on the Gear tab; the rider does not move
@@ -273,23 +276,26 @@ func _chain():
 				await frames(2)
 				var st = host.lifestyle.panel
 				check(st != null and st.name == "ReedyRides" and not host.travel_pending and p.position.distance_to(stood) < .5 and st.category == "Gear",
-					"%s: Go to Reedy Rides opens the store menu in place on the Gear tab (moved %.2f m, tab %s)" % [id, p.position.distance_to(stood), st.category if st else "none"])
+					"%s: the reward button opens the store menu in place on the Gear tab (moved %.2f m, tab %s)" % [id, p.position.distance_to(stood), st.category if st else "none"])
 				if out_dir != "": await _still("reedy-rides-arrival.png")
 			1:  # Pause → Reedy Rides · Shop
 				host.lifestyle.close_panel()
 				host.menus.open_pause()
 				await frames(1)
-				var b: Node = host.menus.pause_ui.find_child("ReedyRidesButton", true, false)
+				var stood: Vector3 = p.global_position
+				var b: Button = host.menus.pause_ui.find_child("ReedyRidesButton", true, false)
 				if b: b.pressed.emit()
-				await frames(1)
-				check(host.lifestyle.panel != null and host.lifestyle.panel.name == "ReedyRides", "%s: Pause → Reedy Rides · Shop also counts as the visit" % id)
+				var st = host.lifestyle.panel
+				check(b != null and b.text == "Reedy Rides · Shop" and host.menus.pause_ui == null and not paused \
+					and st != null and st.name == "ReedyRides" and st.category == "Gear" \
+					and not host.travel_pending and p.global_position.is_equal_approx(stood), "%s: the pause shortcut immediately opens Gear in place" % id)
 			2:  # review B3: with a gig or World Mission accepted there is no trip, but the default button still opens the store
 				var gig: String = _a_gig()
 				host.save.quests[gig] = {"step": 0, "n": 0.0, "v": 93}
 				reedy.pressed.emit()
 				await frames(2)
 				var open: bool = host.lifestyle.panel != null and host.lifestyle.panel.name == "ReedyRides"
-				check(gig != "" and open and not host.msg.contains("mini-game"), "%s: Go to Reedy Rides with %s accepted opens the store in place (%s)" % [id, gig, host.msg])
+				check(gig != "" and open and not host.msg.contains("mini-game"), "%s: the reward button opens the store with %s accepted (%s)" % [id, gig, host.msg])
 				host.save.quests.erase(gig)
 			_:
 				host.lifestyle.close_panel()

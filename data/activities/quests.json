@@ -1583,9 +1583,8 @@
         },
         {
           "type": "purchase_powerup",
-          "place": "story:reedy_rides",
           "label": "Buy Ears, Tails, or Legs from Reedy Rides",
-          "brief": "Open Pause, choose Reedy Rides, then buy a Rabbit power-up in Gear. Your earlier purchase counts too."
+          "brief": "Open Pause → Reedy Rides · Shop, then buy a Rabbit power-up in Gear. Your earlier purchase counts too."
         },
         {
           "type": "talk_to",
