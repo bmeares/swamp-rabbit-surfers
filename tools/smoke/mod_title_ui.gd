@@ -78,7 +78,7 @@ func _launch_banner(m):
 		s.check(false, "GameUpdate has the ABI-3 launch banner")
 		return
 	var keep: Dictionary = gu.channel
-	gu.channel = {"message": {"id": "smoke-banner", "text": "Smoke banner: a new version needs a fresh install.", "severity": "warning", "url": "https://bmeares.com/greenville/update/"}}
+	gu.channel = {"message": {"id": "smoke-banner", "text": "Smoke banner: a new version needs a fresh install.", "severity": "warning", "url": "https://swamprabbitsurfers.com/"}}
 	gu._place_banner()
 	await s.frames(3)
 	var b: Control = m.title_ui.find_child("LaunchBanner", true, false)

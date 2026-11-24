@@ -3,10 +3,10 @@ extends Node
 # an installer when changing it, autoloads, engine, permissions or native libraries.
 # ABI 3 (b40): per-ABI channel file, signed launch banner, kept (not deleted) packs after a failed launch,
 # user://updates3/, Windows reads the channel for messages. See docs/CHECKPOINT-b40-abi3.md.
-const ABI := 5
-const BASE := "https://bmeares.com/greenville/update/"
-const DIR := "user://updates5/"
-const LEGACY_DIRS := ["user://updates2/", "user://updates3/", "user://updates4/"]
+const ABI := 6
+const BASE := "https://swamprabbitsurfers.com/update/"
+const DIR := "user://updates6/"
+const LEGACY_DIRS := ["user://updates2/", "user://updates3/", "user://updates4/", "user://updates5/"]
 const ACTIVE := DIR + "active.json"
 const TRIAL := DIR + "starting"
 const FAILED := DIR + "failed.json"        # a selection that did not reach the title; its pack is kept
@@ -264,15 +264,15 @@ func _completed(result: int, code: int, _headers: PackedStringArray, body: Packe
 		phase = ""
 		if not updatable():
 			var newer: bool = version_number(str(channel.get("version", ""))) > version_number(bundled)
-			status = "This edition updates through its download page." + ("\nVersion %s is out: bmeares.com/greenville/update" % channel.version if newer else "")
+			status = "This edition updates through its download page." + ("\nVersion %s is out at swamprabbitsurfers.com." % channel.version if newer else "")
 			manifest = {}
 			refresh()
 			return
 		if manifest.is_empty():
 			if not signed: fail("The update signature could not be verified. Nothing was changed."); return
-			status = "This release needs a newer app. Download the installer at bmeares.com/greenville/update."
+			status = "This release needs a newer app. Download the installer at swamprabbitsurfers.com."
 		elif not compatible(manifest):
-			status = "This release needs a newer app. Download the installer at bmeares.com/greenville/update."
+			status = "This release needs a newer app. Download the installer at swamprabbitsurfers.com."
 			manifest = {}
 		elif version_number(str(manifest.version)) <= version_number(running):
 			status = "You're up to date — version %s." % running

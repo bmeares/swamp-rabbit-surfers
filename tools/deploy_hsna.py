@@ -21,6 +21,7 @@ ROOT = Path(__file__).resolve().parents[1]
 OLD = 'https://bmeares.com/greenville/'
 NEW = 'https://swamprabbitsurfers.com/'
 REMOTE = '/srv/swamp-rabbit-surfers'
+LAST_LEGACY_ABI = 5
 
 
 def run(*args):
@@ -29,14 +30,23 @@ def run(*args):
 
 def signed_for(raw, origin, key):
     envelope = json.loads(raw)
-    payload = json.loads(envelope['payload'])
     with tempfile.TemporaryDirectory() as directory:
         signature = Path(directory) / 'signature'
         signature.write_bytes(base64.b64decode(envelope['signature']))
         subprocess.run(['openssl', 'dgst', '-sha256', '-verify', str(ROOT/'game/update/public.pem'),
                         '-signature', str(signature)], input=envelope['payload'].encode(), check=True,
                        stdout=subprocess.DEVNULL)
-    text = json.dumps(payload, separators=(',', ':'), sort_keys=True).replace(OLD, origin).replace(NEW, origin)
+    canonical = envelope['payload'].replace(OLD, NEW)
+    payload = json.loads(canonical)
+    if origin == OLD:
+        legacy = json.loads(canonical.replace(NEW, OLD))
+        if payload.get('installer_abi', 0) > payload['abi']:
+            # Old launchers pin their content URLs. The reinstall buttons open in a browser.
+            for field in ('installers', 'message'):
+                if field in payload:
+                    legacy[field] = payload[field]
+        payload = legacy
+    text = json.dumps(payload, separators=(',', ':'), sort_keys=True)
     if text == envelope['payload']:
         return raw
     signature = subprocess.run(['openssl', 'dgst', '-sha256', '-sign', str(key)],
@@ -74,9 +84,11 @@ def main():
         paths = set()
         for channel in args.root.glob('stable*.json'):
             raw = channel.read_text()
-            paths.update(artifact_paths(json.loads(json.loads(raw)['payload'])))
+            payload = json.loads(json.loads(raw)['payload'])
+            paths.update(artifact_paths(payload))
             (stage/'update'/channel.name).write_text(signed_for(raw, NEW, args.key))
-            (stage/'legacy-channels'/channel.name).write_text(signed_for(raw, OLD, args.key))
+            if payload['abi'] <= LAST_LEGACY_ABI:
+                (stage/'legacy-channels'/channel.name).write_text(signed_for(raw, OLD, args.key))
         if not paths:
             raise SystemExit('No active channel artifacts found')
         # Native installers also fetch this sidecar to verify the archive.

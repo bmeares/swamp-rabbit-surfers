@@ -39,16 +39,15 @@ Never rsync the full update archive to this Linode: it does not fit. No full rep
 
 ## Existing installed clients
 
-Installed launchers disable HTTP redirects and constrain artifact URLs to the old domain.
-`greenville-legacy.conf` replaces `/etc/nginx/greenville.locations.conf` on the old host:
-page requests redirect to the new domain. Update requests proxy to the public release server with
-verified TLS. WebSocket requests proxy to hsna over Tailscale with verified TLS. These compatibility
-routes must remain until old launchers are retired.
-The original signed channel URLs are served through `/legacy-update/`; canonical `/update/` channels
-are signed for the new domain. Artifact hashes, versions and payload bytes are unchanged.
-The relay and release publisher use the new domain. The ABI 4 native updater bootstrap stays
-byte-identical to its published boundary; move its BASE to the new domain when shipping the next
-installer ABI. The web stage has a separate bootstrap copy. The old host's relay service can remain disabled.
+Version 2.62.7 (installer ABI 6) uses `swamprabbitsurfers.com` for installers, first-run content,
+updates, browser play and online rooms. ABI 5 and earlier launchers pin their original update host
+and reject redirects. Players on those builds install the current version from the download page.
+Save slots and settings keep their existing paths.
+
+The legacy proxy can serve older launchers and their signed compatibility channels when the old
+host is available. Legacy channels point to the canonical site for the one-time reinstall. ABI 6
+and later channels are signed for the canonical `/update/` location. The old relay service can stay
+disabled.
 
 ## HTTPS and service maintenance
 

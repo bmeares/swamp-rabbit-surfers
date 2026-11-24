@@ -78,7 +78,8 @@ with tempfile.TemporaryDirectory(prefix='srs-update-test-') as directory:
  key=root/'private.pem'
  subprocess.run(['openssl','genpkey','-algorithm','RSA','-pkeyopt','rsa_keygen_bits:2048','-out',str(key)],check=True,capture_output=True)
  subprocess.run(['openssl','pkey','-in',str(key),'-pubout','-out',str(project/'update/public.pem')],check=True,capture_output=True)
- source=(ROOT/'game/update/updater.gd').read_text().replace('https://bmeares.com/greenville/update/',base)
+ source,count=re.subn(r'(?m)^const BASE := "https://swamprabbitsurfers\.com/update/"$', f'const BASE := "{base}"', (ROOT/'game/update/updater.gd').read_text())
+ assert count==1, 'Native updater must use the canonical release host.'
  source=source.replace('request.timeout = 8', 'request.timeout = 0.2 if \"--slow-check\" in OS.get_cmdline_user_args() else 8')
  (project/'update/updater.gd').write_text(source)
  shutil.copy2(ROOT/'game/update/patcher.gd',project/'update/patcher.gd')

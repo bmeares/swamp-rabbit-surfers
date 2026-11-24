@@ -15,8 +15,10 @@
 set -euo pipefail
 REPO=$(cd "$(dirname "$0")/.." && pwd)
 DECK=${DECK:-deck@192.168.0.77}
-BASE=https://bmeares.com/greenville/update/
-ABI=$(sed -n 's/^const ABI := \([0-9][0-9]*\)$/\1/p' "$REPO/game/update/updater.gd")
+UPDATER="$REPO/game/update/updater.gd"
+BASE=$(sed -n 's/^const BASE := "\(https:\/\/[^\"]*\/\)"$/\1/p' "$UPDATER")
+ABI=$(sed -n 's/^const ABI := \([0-9][0-9]*\)$/\1/p' "$UPDATER")
+[[ -n $BASE ]] || { echo "Cannot determine updater URL" >&2; exit 2; }
 [[ $ABI =~ ^[0-9]+$ ]] || { echo "Cannot determine updater ABI" >&2; exit 2; }
 CHANNEL="stable-abi$ABI.json"
 [[ $ABI -gt 2 ]] || CHANNEL=stable.json

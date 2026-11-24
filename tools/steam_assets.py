@@ -52,7 +52,7 @@ def stage(destination: Path) -> Path:
         "artwork": {"portrait": "portrait.png", "hero": "hero.png", "cover": "wide.png", "logo": "logo.png", "icon": "icon.png"},
         "logo_position": "logo-position.json",
         "controller": "Gamepad with Joystick Trackpad; native controller support",
-        "website": "https://bmeares.com/greenville/",
+        "website": "https://swamprabbitsurfers.com/",
     }
     (folder / "metadata.json").write_text(json.dumps(metadata, indent=2) + "\n")
     (folder / "README.txt").write_text(

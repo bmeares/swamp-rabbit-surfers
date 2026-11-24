@@ -299,10 +299,8 @@ def main():
                 txt = re.sub(r'"imported_formats": \[[^\]]*\]', '"imported_formats": ["s3tc_bptc"]', txt)
             write_new(dst, txt)
         elif rel == "update/updater.gd":
-            # Native ABI 4 pins this bootstrap byte for byte. Web never mounts native
-            # updates, so keep its page copy separate from that immutable launcher.
-            text = open(src).read().replace("https://bmeares.com/greenville/update/", "https://swamprabbitsurfers.com/update/")
-            text = text.replace("bmeares.com/greenville/update", "swamprabbitsurfers.com")
+            # The browser gets new content when the page reloads.
+            text = open(src).read()
             text = text.replace('if OS.has_feature("web"):\n\t\tstatus = "This edition updates through its download page."',
                                 'if OS.has_feature("web"):\n\t\tstatus = "Reload this page to get the latest browser edition."')
             write_new(dst, text)
