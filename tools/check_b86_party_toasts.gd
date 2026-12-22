@@ -103,7 +103,11 @@ func run():
  home._slow_tick()
  check(home.has_key() and world.save.home.key_from=="free_play","ordinary Free Play still grants cottage key")
  check(world.save.bucks==123 and world.econ[927].bucks==456,"Free Play key leaves both economies intact")
- check(explorer.toast.visible and explorer.toast.get_node("Kicker").text=="YOUR COTTAGE","ordinary cottage gift toast still appears after Party exit")
+ # A new Free Play slot starts with a key silently. Trigger an actual queued
+ # housing notice to verify the announcement path once Party has ended.
+ home._toasts.append(["Your cottage","A new letter","Find it in the mailbox."])
+ home._slow_tick()
+ check(explorer.toast.visible and explorer.toast.get_node("Kicker").text=="YOUR COTTAGE","ordinary queued cottage toast still appears after Party exit")
  var saved: Variant=JSON.parse_string(FileAccess.get_file_as_string(world.SAVE))
  check(saved is Dictionary and saved.get("home",{}).get("key",false),"ordinary key grant writes only isolated fixture save")
  explorer.show_toast("Sightings","A rabbit after the match","Free Play exploration works",1)

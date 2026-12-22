@@ -62,6 +62,9 @@ func run():
 	if not await choose_party(): quit(1); return
 	host.save_time()
 	ok(host.free_play() and not host.save.has("new_slot"), "Party has a fresh playable session without story setup")
+	var archive: Dictionary = host.save.get("info_cards", {}).duplicate(true)
+	host.get_node("InfoCards").remember("event:test", "Ice on Main", "Mid-round calendar change")
+	ok(host.save.get("info_cards", {}) == archive, "Party event notices cannot write a personal Scrapbook")
 	await return_to_title()
 	ok(session_files() == fresh_files, "fresh Party creates no game save or slot index")
 

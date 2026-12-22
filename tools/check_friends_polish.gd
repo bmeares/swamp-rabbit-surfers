@@ -42,7 +42,7 @@ func run():
 	var menus = host.menus
 	menus.show_play_here()
 	await settle()
-	check(menus.title_ui.find_child("How", true, false).text.contains("6"), "local setup explains six-player capacity")
+	check(menus.title_ui.find_child("CoopPlayerCount",true,false).text.contains("/ 12"), "local setup explains twelve-player capacity")
 	menus._close_slots(menus.title_ui.get_node("ModeChoice"), false)
 	menus.show_join_friend()
 	await settle()
@@ -112,7 +112,7 @@ func run():
 		var panel: Control = menus.friends_ui.find_child("Panel", true, false)
 		check(root.get_visible_rect().grow(1).encloses(panel.get_global_rect()), "Friends panel fits after resize to %s (%s)" % [size, panel.get_global_rect()])
 		var seats: GridContainer = panel.find_child("Seats", true, false)
-		check(seats.get_child_count() == 6 and seats.get_global_rect().position.x >= panel.get_global_rect().position.x and seats.get_global_rect().end.x <= panel.get_global_rect().end.x, "all six controller seats fit horizontally %s" % size)
+		check(seats.get_child_count() == 12 and seats.get_global_rect().position.x >= panel.get_global_rect().position.x and seats.get_global_rect().end.x <= panel.get_global_rect().end.x, "all twelve controller seats fit horizontally %s" % size)
 		friends_button.grab_focus()
 		var scroll: ScrollContainer = panel.find_child("Scroll", true, false)
 		scroll.scroll_vertical = 0

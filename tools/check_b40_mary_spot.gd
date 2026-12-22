@@ -74,17 +74,22 @@ func _initialize():
 		dn.exclude = [p.get_rid()]
 		var under := space.intersect_ray(dn)
 		var surface: String = str(under.collider.name) if not under.is_empty() else "-"
+		var away_from_traffic: bool = rc[0] > 0.5
 		if id == "mary_mcgowan":
-			for dz in [-2.0, -1.0, 0.0, 1.0, 2.0, 3.0, 4.0]:
-				var cq: Vector2 = q + Vector2(0.322, 0.947) * float(dz)
-				var d2 := PhysicsRayQueryParameters3D.create(host.ground(cq) + Vector3.UP * 3.0, host.ground(cq) + Vector3.DOWN * 2.0)
-				var u2 := space.intersect_ray(d2)
-				print("   toward street %+.0f m (%.1f, %.1f): %s, road %.1f" % [dz, cq.x, cq.y, str(u2.collider.name) if not u2.is_empty() else "-", road_clear(cq, wj, ms)[0]])
+			# In plan view the riverwalk passes through the street. Check both
+			# elevations and the player's stand on the same side of the deck.
+			var street: Vector3 = host.ground(q)
+			away_from_traffic = rc[1]=="South Main Street" and rc[0]<0 and street.y-spot.y>3.
+			var mary: Node3D = host.content.npcs.get(id)
+			if is_instance_valid(mary):
+				var stand: Vector3 = host.content.conversation_spot(mary,p)
+				away_from_traffic = away_from_traffic and absf(stand.y-spot.y)<1.2
+			print("   South Main deck %.2f m above the valet" % (street.y-spot.y))
 		var trees: int = world.trees_near(q, 1.2).size() if world.has_method("trees_near") else 0
 		var node: Node3D = host.content.npcs.get(id)
 		if not hits.is_empty(): print("   hits: ", hits.map(func(h): return str(h.collider.get_path()) + "/" + str(h.shape)))
-		var pass_: bool = rc[0] > 0.5 and hits.is_empty() and ring <= 3 and trees == 0
-		ok(id, pass_ or id != "mary_mcgowan" and rc[0] > 0.5, "on %s at (%.1f, %.1f): %.1f m clear of %s, %d collider overlaps, %d/8 blocked within 1 m, %d trees within 1.2 m, npc node %s" % [surface, q.x, q.y, rc[0], rc[1], hits.size(), ring, trees, str(node.position.round()) if node else "-"])
+		var pass_: bool = away_from_traffic and not under.is_empty() and hits.is_empty() and ring <= 3 and trees == 0
+		ok(id, pass_, "on %s at (%.1f, %.1f): %.1f m horizontal clearance from %s, %d collider overlaps, %d/8 blocked within 1 m, %d trees within 1.2 m, npc node %s" % [surface, q.x, q.y, rc[0], rc[1], hits.size(), ring, trees, str(node.position.round()) if node else "-"])
 	print("MARY COMPLETE failures=%d" % bad)
 	host.queue_free()
 	await frames(2)

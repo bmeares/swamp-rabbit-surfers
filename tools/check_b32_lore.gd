@@ -63,7 +63,11 @@ func run():
 	host = load("res://main.tscn").instantiate()
 	root.add_child(host)
 	await process_frame
-	host._offline()
+	# Start after the introduction. The opening film deliberately parks
+	# the rider and consumes Skip until it finishes.
+	host.save.new_slot = false
+	host.save.free_play = false
+	await host.begin(false)
 	await process_frame
 	host.menus.hide_title()
 	root.disable_3d = false
@@ -100,74 +104,28 @@ func run():
 	check(PROMPTS.adapt("Press F to talk") == "Press F to talk", "keyboard text unchanged")
 	check(BRIEFING.panel_controls().begins_with("Click"), "panel controls follow the keyboard")
 
-	# 3. Fresh slot: welcome, accept with the gamepad A button (ui_accept on the focused button).
+	# 3. Teaching now lives in Mike's opening quest. A fresh slot should
+	# have full control until it starts, including when no device flag exists.
 	ob.fresh = true
 	ob.tick(1.0)
-	check(ob.stage == "welcome" and ob.panel.visible and player.parked, "fresh slot offers the walkthrough and holds the rider still")
-	await frames(2)
-	check(root.gui_get_focus_owner() == ob.primary, "the 'Show me the basics' button has focus for pad and keyboard")
-	await still("b32_onboarding_welcome")
-	pad(JOY_BUTTON_A); await frames(1); pad(JOY_BUTTON_A, false)
-	await frames(3)
-	check(ob.stage == "tips" and not player.parked, "pad A accepts and frees the rider")
-	ob.tick(0.1)
-	check(ob.tips[ob.index].id == "move" and ob.body.text.contains("left stick"), "move tip names the left stick on a pad: " + ob.body.text.get_slice("\n", 0))
-	check(ob.body.text.contains("Hold View to skip"), "pad skip hint shown")
-	await still("b32_onboarding_move_pad")
-	key(KEY_D); key(KEY_D, false)
-	await frames(2)
-	ob.tick(0.1)
-	check(ob.body.text.contains("WASD"), "move tip switches to WASD after a key press")
-	check(ob.body.text.contains("Backspace skips"), "keyboard skip hint shown")
-	await still("b32_onboarding_move_kb")
-	for i in 10:
-		player.global_position += Vector3(1.0, 0, 0)
-		ob.tick(0.2)
-	check(ob.tips[ob.index].id == "look", "walking six metres finishes the move tip")
-	for i in 6:
-		var mm := InputEventMouseMotion.new()
-		mm.relative = Vector2(60, 0)
-		Input.parse_input_event(mm)
-		await frames(1)
-		ob.tick(0.1)
-	check(ob.tips[ob.index].id == "beacon", "turning the camera finishes the look tip (now %s)" % ob.tips[ob.index].id)
-	check(ob.progress.text.begins_with("3 /"), "progress counter %s" % ob.progress.text)
-	content.open_talk("main_st_mike")
-	ob.tick(0.1)
-	check(not ob.panel.visible, "tips step aside during a conversation")
-	content.close_talk()
-	ob.tick(0.1)
-	check(ob.tips[ob.index].id == "ride", "talking to Mike passes the beacon and talk tips (now %s)" % ob.tips[ob.index].id)
-	check(ob.body.text.contains("Mike's pizza job"), "ride tip waits until the rider has wheels")
-	content.start_quest("q_mike_pizza")
-	ob.tick(0.1)
-	ob.tick(0.1)
-	check(ob.body.text.contains("Tab"), "ride tip names Tab once Mike lends the bike: " + ob.body.text.get_slice("\n", 0))
-	player.mode = "walk"
-	ob.tick(0.1)
-	check(ob.tips[ob.index].id == "map", "switching ride finishes the ride tip (now %s)" % ob.tips[ob.index].id)
-	host.map.visible = true
-	ob.tick(0.1)
-	host.map.visible = false
-	check(ob.tips[ob.index].id == "help", "opening the map finishes the map tip")
-	ob.tick(0.1)
-	check(ob.panel.visible, "the last tip shows again once the map closes")
-	await still("b32_onboarding_help")
-	for i in 8: ob.tick(1.0)
-	check(ob.stage == "done" and host.save.get("first_steps", "") == "done" and ob.device_done(), "walkthrough completes and is remembered per save and per device")
-	ob.fresh = true
-	host.save.erase("first_steps")
-	ob.stage = ""
-	ob.tick(1.0)
-	check(ob.stage == "", "a device that finished it is not asked again")
-
+	check(ob.stage == "" and not ob.wanted() and not player.parked, "free to ride before meeting Mike")
+	host.save.quests[ob.QUEST] = {"step":0}
+	check(ob.wanted(),"Mike's first ride offers tips")
+	host.save.free_play = true
+	check(not ob.wanted(),"no tutorial in Free Play")
+	host.save.free_play = false
+	host.save.quests = {}
 	# 4. Skips: Backspace and holding View on the pad. Replay from Help.
 	ob.start_tips()
+	ob.tick(1.)
+	ob.tick(1.)
 	check(ob.stage == "tips", "Help can replay the walkthrough")
 	key(KEY_BACKSPACE); key(KEY_BACKSPACE, false)
 	await frames(2)
 	check(ob.stage == "done" and host.save.first_steps == "skipped", "Backspace skips the tips")
 	ob.start_tips()
+	ob.tick(1.)
+	ob.tick(1.)
 	pad(JOY_BUTTON_BACK)
 	await frames(1)
 	for i in 6: ob.tick(0.2)

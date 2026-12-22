@@ -220,6 +220,18 @@ func run():
 		venues.append({"kind":"greenville_race_"+course,"center":load("res://party/greenville_racing.gd").start_xz(course)})
 	for course: String in ["unity","downtown"]:
 		venues.append({"kind":"bounce_"+course,"center":load("res://party/bounce_arena.gd").start_xz(1,course)})
+	# Free Play and Story resume at the actual save, not a Party start.
+	# Use intersections of the existing 256 m cells so each ring covers
+	# both directions. In particular, resuming near North Main used to
+	# require four dense downtown tiles to be built on the handheld.
+	var city := {
+		"north_main":Vector2(256,-768), "heritage_green":Vector2(-256,-768),
+		"main_east":Vector2(256,-256), "westfield":Vector2(-512,-256),
+		"hudson":Vector2(-768,-512), "willard":Vector2(-1280,-1024),
+		"church":Vector2(256,256), "falls_south":Vector2(0,256),
+	}
+	for key: String in city:
+		venues.append({"kind":"city_"+key,"center":city[key]})
 	world = builder.new()
 	world.name = "World"
 	world.async_boot = true

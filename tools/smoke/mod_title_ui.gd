@@ -34,7 +34,7 @@ func _inside(c: Control, what: String):
 	var vr: Rect2 = s.root.get_visible_rect()
 	s.check(vr.grow(1.0).encloses(c.get_global_rect()), "%s (%s in %s)" % [what, c.get_global_rect(), vr.size])
 
-# The dressing room has a scrollable costume closet and two categories. Confirm
+# Story and Free Play separate everyday outfits from face and hair. Confirm
 # its primary actions/tabs stay outside the scroll, and every picker is reachable.
 func _start_visible(wd: Control):
 	var k0: float = s.root.content_scale_factor
@@ -49,11 +49,15 @@ func _start_visible(wd: Control):
 		var label: String = "wardrobe at %dx%d x%.2f" % [c[0], c[1], c[2]]
 		s.check(st != null and st.is_visible_in_tree() and vr.encloses(st.get_global_rect()) and vr.encloses(wd.panel.get_global_rect()) and vr.encloses(wd.footer.get_global_rect()),
 			label + ": panel and pinned Start stay on screen")
-		s.check(tabs != null and not tabs.is_visible_in_tree() and not wd.scroll.is_ancestor_of(wd.footer) and st != null and wd.footer.is_ancestor_of(st) and wd.scroll.is_ancestor_of(wd.rows_box),
-			label + ": simple Story screen keeps actions outside the picker scroll")
+		s.check(tabs != null and tabs.is_visible_in_tree() and vr.encloses(tabs.get_global_rect()) and not wd.scroll.is_ancestor_of(tabs) and not wd.scroll.is_ancestor_of(wd.footer) and st != null and wd.footer.is_ancestor_of(st) and wd.scroll.is_ancestor_of(wd.rows_box),
+			label + ": Story keeps both tabs and actions outside the picker scroll")
 		var reachable := true
-		for key in ["build","skin_tone","hair","hair_colour","face","outfit"]:
+		for key in ["outfit","build","skin_tone","hair","hair_colour","face"]:
+			if key in ["outfit","build"]:
+				wd.tab_buttons[0 if key=="outfit" else 1].pressed.emit()
+				await s.frames(3)
 			var row: Dictionary = wd.rows[key]
+			reachable = reachable and row.box.is_visible_in_tree() and not row.buttons.is_empty()
 			for choice: Button in row.buttons:
 				choice.grab_focus();wd.scroll.ensure_control_visible(choice)
 				await s.frames(2)

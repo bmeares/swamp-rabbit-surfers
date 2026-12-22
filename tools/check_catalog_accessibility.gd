@@ -102,9 +102,19 @@ func run():
 		check(catalog.detail_scroll.scroll_vertical == before, "same letter retains reader position %s" % resolution)
 		check(catalog.place_b.visible and root.gui_get_focus_owner() == catalog.list.get_child(0), "gift placement stays available without stealing reader focus %s" % resolution)
 		check(controller.scroller(catalog) == catalog.detail_scroll, "right-stick route selects reader %s" % resolution)
-		Input.action_press("look_down", 1.0)
+		# Scroll follows the right stick of the pad that owns the menu.
+		# Gameplay's remappable camera action must not drive another player's UI.
+		var stick := InputEventJoypadMotion.new()
+		stick.device = 0
+		stick.axis = JOY_AXIS_RIGHT_Y
+		stick.axis_value = 1.0
+		Input.parse_input_event(stick)
+		Input.flush_buffered_events()
 		controller._scroll_stick(0.2)
-		Input.action_release("look_down")
+		stick = stick.duplicate()
+		stick.axis_value = 0.
+		Input.parse_input_event(stick)
+		Input.flush_buffered_events()
 		check(catalog.detail_scroll.scroll_vertical > before, "actual right-stick handler advances reader %s" % resolution)
 		var motion := InputEventJoypadMotion.new()
 		motion.device = 0

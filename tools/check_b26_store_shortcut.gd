@@ -18,19 +18,32 @@ func run():
  var quests:=JSON.stringify(host.save.quests);var owned:=JSON.stringify(host.save.owned)
  p.mode="bike";p.speed=10;p.velocity=Vector3(2,0,3)
  host.menus.open_pause();await process_frame
- var buttons=host.menus.pause_ui.find_children("*","Button",true,false).filter(func(b):return b.text=="Visit Reedy Rides")
- check(buttons.size()==1,"pause Game page has Visit Reedy Rides")
+ var buttons=host.menus.pause_ui.find_children("ReedyRidesButton","Button",true,false)
+ check(buttons.size()==1,"pause has one Reedy Rides shop shortcut")
+ if buttons.is_empty():quit(1);return
  if "--render" in OS.get_cmdline_user_args():
   DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_WINDOWED);DisplayServer.window_set_size(Vector2i(720,1280));root.size=Vector2i(720,1280)
   for i in 5:await process_frame
   await RenderingServer.frame_post_draw
   root.get_texture().get_image().save_png("res://../build/b26-qa/pause-visit-store.png")
- buttons[0].pressed.emit();await settle(host)
+ var origin:Vector3=p.position
+ buttons[0].pressed.emit();await process_frame
+ check(not host.travel_pending and p.position.is_equal_approx(origin),"shopping from Pause keeps the rider in place")
+ check(is_instance_valid(host.lifestyle.panel) and host.lifestyle.panel.name=="ReedyRides","shortcut opens the live shop")
+ host.lifestyle.close_panel();await process_frame
+ # A chapter blocks travel, but never blocks shopping where you are.
+ host.visit_reedy_rides.rpc_id(1);await process_frame
+ check(not host.travel_pending and p.position.is_equal_approx(origin) and host.lifestyle.panel==null,"an active chapter blocks travel")
+ check(JSON.stringify(host.save.quests)==quests,"in-place purchases and blocked travel preserve the chapter")
+ host.save.quests={}
+ host.econ[1]=host.save
+ quests=JSON.stringify(host.save.quests)
+ host.visit_reedy_rides.rpc_id(1);await settle(host)
  var store:Dictionary=host.lifestyle.store_entry();var target:=Vector2(store.x,store.z)
  check(host.menus.pause_ui==null and not paused,"shortcut closes pause and resumes streaming")
  check(Vector2(p.position.x,p.position.z).distance_to(target)<.1,"arrives at real Reedy Rides entrance")
  check(p.mode=="walk" and p.speed==0 and p.velocity==Vector3.ZERO,"arrival dismounts and stops movement")
- check(host.lifestyle.panel.name=="ReedyRides" and p.parked,"fullscreen store opens automatically")
+ check(is_instance_valid(host.lifestyle.panel) and host.lifestyle.panel.name=="ReedyRides" and p.parked,"fullscreen store opens automatically")
  check(JSON.stringify(host.save.quests)==quests and host.save.bucks==500 and JSON.stringify(host.save.owned)==owned,"travel preserves missions, money and ownership")
  var support=p.get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(p.position+Vector3.UP,p.position-Vector3.UP*4,1,[p.get_rid()]))
  check(not support.is_empty(),"physical ground loaded at store before arrival")
@@ -40,9 +53,11 @@ func run():
   root.get_texture().get_image().save_png("res://../build/b26-qa/arrival-store.png")
  host.lifestyle.close_panel();await process_frame
  check(not p.parked and Vector2(p.position.x,p.position.z).distance_to(target)<.1,"closing store leaves player free at entrance")
- host.trial[1]={"next":1};host.visit_reedy_rides.rpc_id(1);await process_frame
- check(host.lifestyle.panel==null and not host.travel_pending and host.msg.contains("Finish or leave"),"Story mini-game restriction is explained")
+ host.trial[1]={"next":1};host.visit_reedy_rides.rpc_id(1);await settle(host)
+ check(not host.trial.has(1) and is_instance_valid(host.lifestyle.panel),"travel outside a chapter cancels the trial")
+ host.lifestyle.close_panel();await process_frame
  host.save.free_play=true
+ host.trial[1]={"next":1}
  host.visit_reedy_rides.rpc_id(1);await settle(host)
  check(not host.trial.has(1) and host.lifestyle.panel.name=="ReedyRides","Free Play ends mini-game then opens store")
  host.lifestyle.close_panel();await process_frame

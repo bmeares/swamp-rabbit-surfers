@@ -105,7 +105,7 @@ func run():
 		var ctl: Array[Control] = []
 		cui._focusables(t, ctl)
 		var off := ctl.filter(func(c): return not on_screen(c)).map(func(c): return "%s %s" % [c.name, c.get_global_rect()])
-		ok(ctl.size() >= 6 and off.is_empty(), "%s: all %d title controls on screen %s" % [tag, ctl.size(), " ".join(off)])
+		ok(ctl.size() == 4 and off.is_empty(), "%s: all %d title controls on screen %s" % [tag, ctl.size(), " ".join(off)])
 		var menu: Control = t.get_node("Menu")
 		ok(on_screen(menu), "%s: the menu column %s fits %s" % [tag, menu.get_global_rect(), vis])
 		await shot(tag + "_title")
@@ -117,7 +117,7 @@ func run():
 			if f == null: break
 			seen[String(f.name)] = true
 			await pad(JOY_BUTTON_DPAD_DOWN)
-		var want := ["Continue", "NewGame", "GameSlots", "Friends", "Settings", "Quit"]
+		var want := ["Continue", "Play", "Settings", "Quit"]
 		var missing := want.filter(func(n): return not seen.has(n))
 		ok(missing.is_empty(), "%s: D-pad reaches every title item (missing %s)" % [tag, missing])
 		# Settings beside the column: what the D-pad lands on is on screen
@@ -131,6 +131,15 @@ func run():
 		await pad(JOY_BUTTON_B)
 		await settle()
 		ok(not sets.visible and focused() == t.get_node("Menu/Settings"), "%s: B closes Settings, focus back on Settings" % tag)
+		t.get_node("Menu/Play").grab_focus()
+		await pad(JOY_BUTTON_A)
+		await settle()
+		ctl.clear()
+		cui._focusables(t,ctl)
+		ok(ctl.size()>=6 and ctl.all(func(c):return on_screen(c)), "%s: mode list fits" % tag)
+		var modes := await walk(tag+" modes",menu)
+		for id in ["NewGame","FreePlay","PartyMode","GameSlots","Friends","Back"]:
+			ok(modes.has(id),"%s: %s reachable" % [tag,id])
 		# Play with Friends
 		t.get_node("Menu/Friends").grab_focus()
 		await pad(JOY_BUTTON_A)
@@ -141,22 +150,22 @@ func run():
 		if tag == "deck_large": await shot(tag + "_friends")
 		var fs := await walk(tag + " friends", shade)
 		ok(fs.has("JoinFriend") and fs.has("PlayHere") and fs.has("Competitive") and fs.has("Back"), "%s: online / local / competitive / Back reachable %s" % [tag, fs.keys()])
-		shade.find_child("Competitive", true, false).grab_focus()
-		await pad(JOY_BUTTON_A)
-		await settle()
-		ok(host.get_tree().has_meta("party_pending"), "%s: competitive choice survives game selection" % tag)
-		await pad(JOY_BUTTON_B)
-		await settle()
-		ok(not host.get_tree().has_meta("party_pending"), "%s: backing out cancels competitive intent" % tag)
-		shade = t.get_node_or_null("ModeChoice")
-		if shade == null: continue
 		shade.find_child("PlayHere", true, false).grab_focus()
 		await pad(JOY_BUTTON_A)
 		await settle()
 		shade = t.get_node_or_null("ModeChoice")
 		ok(shade != null and shade.get_meta("screen", "") == "play_here", "%s: Play on this screen opens" % tag)
 		if shade:
-			var ph := await walk(tag + " play here", shade)
+			# This lobby has a per-controller pointer independent of GUI focus.
+			var hands = shade.get_meta("coop_lobby").hands
+			var ph := {}
+			hands.point_to(0,shade.find_child("HostWardrobe",true,false))
+			for step in 12:
+				var target = hands.target_at(hands.hands[0].position)
+				if target:
+					ph[str(target.name)] = true
+					if target.name=="Back": break
+				await pad(JOY_BUTTON_DPAD_DOWN)
 			ok(ph.has("Continue") and ph.has("ChooseGame") and ph.has("Back"), "%s: Continue / Choose a game / Back reachable %s" % [tag, ph.keys()])
 		await pad(JOY_BUTTON_B)
 		await settle()
@@ -208,5 +217,12 @@ func run():
 		await pad(JOY_BUTTON_B)
 		await settle()
 		ok(t.get_node_or_null("ModeChoice") == null and focused() == t.get_node("Menu/Friends"), "%s: B, B back to the title on Play with Friends (%s)" % [tag, focused().name if focused() else "none"])
+	# Party enters its own lobby directly and frees the title.
+	host.menus.show_friends()
+	await settle()
+	host.menus.title_ui.find_child("Competitive",true,false).grab_focus()
+	await pad(JOY_BUTTON_A)
+	await settle()
+	ok(host.party_session and is_instance_valid(host.competitive_party().panel),"Friends opens the Party lobby without a slot")
 	print("TITLE_FIT %s (%d failed)" % ["PASS" if fails == 0 else "FAIL", fails])
 	quit(1 if fails else 0)

@@ -677,7 +677,11 @@ func _initialize():
 	# b36: places.json (v3) has no polygon for these far profiles (outside the T2 kept set; JUDSON is listed as kept in
 	# docs/SCOPE-v3.md but its polygon is missing too: reported, not asserted)
 	var unresolved: Array = w.profiles.keys().filter(func(k): return k not in ["CLEVELAND PARK", "SANS SOUCI", "DUNEAN", "JUDSON", "BOTANY WOODS", "WELCOME"] and not pkeys.has(k))
-	var want_signs: int = w.nb_polys.filter(func(np): return w.profiles.get(np.key, {}).get("entry_sign", false)).size()
+	var sign_gates:={}
+	for np in w.nb_polys:
+		if w.profiles.get(np.key,{}).get("entry_sign",false):
+			sign_gates[[np.key,np.entry]]=true
+	var want_signs:=sign_gates.size()
 	var tops: Array = w.nb_house_counts.keys()
 	tops.sort_custom(func(x, y): return w.nb_house_counts[x].values().reduce(func(a, v): return a + v, 0) > w.nb_house_counts[y].values().reduce(func(a, v): return a + v, 0))
 	print("neighborhoods: %d profile polygons, %d profiles unresolved %s, entry signs %d/%d, churches %d, pocket park signs %d, trail counters %d (real sites %d)" % [

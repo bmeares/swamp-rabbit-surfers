@@ -17,14 +17,15 @@ scons platform=linux target=template_debug arch=x86_64 -j16
 scons platform=linux target=template_release arch=x86_64 -j16
 scons platform=windows target=template_release arch=x86_64 -j16
 scons platform=android target=template_release arch=arm64 -j16
-scons platform=macos target=template_debug arch=universal -j8
-scons platform=macos target=template_release arch=universal -j8
+scons platform=macos target=template_debug arch=universal macos_deployment_target=11.0 -j8
+scons platform=macos target=template_release arch=universal macos_deployment_target=11.0 -j8
 ```
 
 Windows needs MinGW-w64 with static C++ runtimes. Android was compiled with NDK
 28.2.13676358, exposed through an isolated SDK's `ndk/23.2.8568313` symlink because
-the pinned godot-cpp build script selects that path. macOS builds run on the Mac
-with Apple's compiler; both Intel and Apple Silicon slices are included.
+the pinned godot-cpp build script selects that path. The macOS commands above use
+Apple’s compiler and include Intel and Apple silicon. Set the deployment target
+explicitly so an SDK upgrade cannot silently raise the operating system requirement.
 Linux uses Ubuntu 22.04's GCC 11.4 and glibc 2.35 inside a Docker container,
 not the development host's newer runtime. Use a clean source/object directory
 for each toolchain. Verify the resulting ELF symbol versions before packaging.
@@ -37,14 +38,39 @@ Before importing a fresh Godot 4.8 game checkout, run
 `python3 tools/configure_texture_streaming.py --write`. It selects world textures for the
 new `streamed_texture_2d` importer without converting UI images.
 
-Godot 4.8 beta1's universal macOS exporter has an inverted selection check in
-[export_plugin.cpp](https://github.com/godotengine/godot/blob/4d10419ca/platform/macos/export/export_plugin.cpp#L2315).
-It skips the requested release slices and merges the debug slices, while copying
-release extensions. A native exported-app test caught the resulting missing debug
-framework. `tools/prepare_macos_template.py` works around that exact beta by swapping
-the debug/release entry names in the installed template ZIP. It preserves all
-official engine payload bytes, retains the original ZIP as
-`macos.official-beta1.zip`, and verifies payload hashes on subsequent runs.
-Both release builders invoke it before export; Godot still assembles and signs
-the app normally. Remove this version-specific workaround when upgrading beyond
-beta1. Android exports also require SDK Build-Tools 36.1.0 with this engine.
+## Full Mac app for 2.66.1
+
+The ABI 7 launcher was built with a terrain library targeting macOS 26. Its
+Info.plist describes the engine alone. The separate full app has a native
+library built from the same patched sources for Intel macOS 11 and Apple
+silicon macOS 13. These are deployment targets, not hardware test results.
+The existing channel, its small launcher and the ABI 7 native hashes stay intact.
+
+The Linux build uses Bash, Git, Python 3, uv, SCons 4.9.1 and Zig 0.14.1.
+Use a fresh staging directory on the build volume. The helper checks both
+archives against pinned SHA-256 values and changes only the staged game.
+
+```bash
+work=$(mktemp -d "$PWD/build/mac-release.XXXXXXXX")
+cp -a --reflink=auto game "$work/game"
+curl -fLsS https://codeload.github.com/TokisanGames/Terrain3D/tar.gz/0077405b52e353c5e5dc3a094e7ede49833ba6fe -o "$work/terrain.tar.gz"
+curl -fLsS https://codeload.github.com/godotengine/godot-cpp/tar.gz/6388e26dd8a42071f65f764a3ef3d9523dda3d6e -o "$work/godot-cpp.tar.gz"
+tools/native/build_terrain_macos.sh "$work/native" "$work/terrain.tar.gz" "$work/godot-cpp.tar.gz" "$work/game"
+godot --headless --path "$work/game" --export-release macOS "$work/portable.zip"
+PYTHONPATH=tools python3 -c 'from pathlib import Path
+from steam_assets import add_to_zip
+import sys
+add_to_zip(Path(sys.argv[1]))' "$work/portable.zip"
+python3 tools/check_macos_export.py "$work/portable.zip" --macos 15.7.4
+```
+
+Use Godot 4.8 stable with the official release templates. Leave room in both
+Mach-O headers for the signature load command. Godot signs the app and its
+framework during export. The archive check validates the engine UUIDs, code
+pages and deployment targets of both the engine and library. On a Mac,
+also run `codesign --verify --deep --strict --verbose=2` with the extracted
+app path and start a ride. This ad hoc signature has no Apple notarization.
+
+For an equivalent full download, compare the game pack with the signed release
+by path and file digest. An isolated export may store the same files in a
+different order. Do not substitute its pack for a signed content download.

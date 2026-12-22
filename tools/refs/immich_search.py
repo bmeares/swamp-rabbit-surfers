@@ -49,6 +49,23 @@ def bbox_filter(b):
     return (s, w, n, e)
 
 
+def images(body, mode, box):
+    """Filter geotags across pages, including older trips through the area."""
+    if mode == "smart" or not box:
+        yield from call(f"/search/{mode}", body)["assets"]["items"]
+        return
+    # A tiny park may only have one match in thousands of Greenville photos.
+    # Read coordinates in bulk instead of fetching every asset separately.
+    page = 1
+    while page:
+        result = call("/search/metadata", dict(body, size=1000, withExif=True, page=page))["assets"]
+        yield from result["items"]
+        next_page = int(result.get("nextPage") or 0)
+        if next_page <= page:
+            break
+        page = next_page
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("mode", choices=["smart", "metadata"])
@@ -72,18 +89,15 @@ def main():
         body["takenAfter"] = a.after + "T00:00:00.000Z"
     if a.mode == "smart":
         body["query"] = a.query
-        res = call("/search/smart", body)
-    else:
-        res = call("/search/metadata", body)
-    items = res["assets"]["items"]
+    items = images(body, a.mode, a.bbox)
 
     bb = bbox_filter(a.bbox)
     rows = []
     for it in items:
-        full = call(f"/assets/{it['id']}")
+        full = it if "exifInfo" in it else call(f"/assets/{it['id']}")
         ex = full.get("exifInfo") or {}
         lat, lon = ex.get("latitude"), ex.get("longitude")
-        if bb and (lat is None or not (bb[0] <= lat <= bb[2] and bb[1] <= lon <= bb[3])):
+        if bb and (lat is None or lon is None or not (bb[0] <= lat <= bb[2] and bb[1] <= lon <= bb[3])):
             continue
         rows.append({"file": it["originalFileName"], "path": host_path(it["originalPath"], a.library), "lat": lat, "lon": lon,
                      "taken": (ex.get("dateTimeOriginal") or "")[:19], "id": it["id"]})

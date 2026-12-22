@@ -45,18 +45,38 @@ func _initialize():
 		main.use_action.rpc_id(1)
 	log.append("photos of %d statues -> +%d msg=%s" % [main.statues.size(), main.save.bucks - before, main.msg])
 	var photo_ok: bool = main.save.bucks - before == 100 * main.statues.size() and main.statues.size() >= 5
-	# cafe delivery: start at the door, reach three targets
+	# The door is a race finish and a travel point. Bread is opt-in.
+	var bread_ok:=true
 	before = main.save.bucks
 	p.global_position = main.door() + Vector3.UP * 0.5
 	for i in 5: await physics_frame
+	bread_ok = not main.dlv.has(1) and main.target==null
+	p.global_position=main.counter()+Vector3.UP*.14
+	main.content.open_menu("swamp_rabbit_cafe")
+	var counter=main.content.menu
+	var button:int=counter.items.find_custom(func(row): return row.buff.has("job"))
+	if button>=0:
+		counter._select(button)
+		counter._place_order()
+	else: bread_ok=false
+	for i in 4: await physics_frame
+	bread_ok=bread_ok and main.dlv.has(1) and not main.dlv[1].timed and main.bakery.get("stop")==1
+	if main.dlv.has(1):
+		main.dlv[1].t0-=1000.
+		for i in 4: await physics_frame
+		bread_ok=bread_ok and main.dlv.has(1)
+	var visited:=[]
 	log.append("delivery pool=%d first target=%s (%.0f m from door)" % [main.dlv[1].pool.size() if main.dlv.has(1) else 0,
 		main.dlv[1].target.snappedf(0.1) if main.dlv.has(1) else null, main._flat(main.dlv[1].target, main.door()) if main.dlv.has(1) else -1.0])
 	for k in 3:
 		if not main.dlv.has(1): break
+		bread_ok=bread_ok and main.bakery.street not in visited and main.bakery.stop==k+1
+		visited.append(main.bakery.street)
 		p.global_position = main.dlv[1].target + Vector3.UP * 0.5
 		for i in 3: await physics_frame
 	log.append("3 deliveries -> +%d active=%s msg=%s" % [main.save.bucks - before, main.dlv.has(1), main.msg])
-	var dlv_ok: bool = main.save.bucks - before == 450 and not main.dlv.has(1)
+	log.append("bakery opt-in + untimed=%s streets=%s"%[bread_ok,visited])
+	var dlv_ok: bool = bread_ok and main.save.bucks-before==450 and not main.dlv.has(1) and main.bakery.is_empty() and main.save.get("bakery_loops")==1
 	# trishaw ride: refused on foot, then a scripted smooth drive (ramp 2 m/s^2 to 6 m/s, turn <= 60 deg/s)
 	before = main.save.bucks
 	p.set_physics_process(false)  # the script drives; no move_and_slide nudges
@@ -113,11 +133,13 @@ func _initialize():
 	log.append("fast travel sign->Unity Park -> at %s (%.1f m from hub) msg=%s" % [p.global_position.snappedf(0.1), main._flat(p.global_position, hub), main.msg])
 	p.global_position = main.door() + Vector3.UP * 0.5
 	for i in 5: await physics_frame
-	var at := p.global_position
-	main.fast_travel.rpc_id(1, 3)
-	for i in 3: await physics_frame
-	var blocked: bool = main.dlv.has(1) and p.global_position.distance_to(at) < 1.0 and main.msg.begins_with("No fast travel")
-	log.append("fast travel during delivery -> blocked=%s msg=%s" % [blocked, main.msg])
+	main.bakery_run.rpc_id(1,false)
+	var restart:bool=main.dlv.has(1)
+	main.fast_travel.rpc_id(1,3)
+	for i in 4: await physics_frame
+	while main.travel_pending: await process_frame
+	var cancelled:bool=restart and not main.dlv.has(1) and main.target==null and main.bakery.is_empty()
+	log.append("fast travel ends bread route=%s msg=%s" % [cancelled, main.msg])
 	# F1 debug free-fly: toggles a current camera and parks the rider
 	var f1 := InputEventKey.new()
 	f1.keycode = KEY_F1
@@ -131,7 +153,7 @@ func _initialize():
 	var saved = JSON.parse_string(FileAccess.get_file_as_string("user://save.json"))
 	log.append("save.json=%s allowed=%s" % [saved, p.allowed])
 	for l in log: print(l)
-	var ok: bool = tunnel_ok and photo_ok and dlv_ok and ride_ok and travel_ok and blocked and cam_on and cam_off and earned >= 500 and saved.bucks == earned - 500 + 250 + 100 * main.statues.size() + 450 + ride_award and saved.owned == ["bike"] and p.allowed == ["walk", "bike"]
+	var ok: bool = tunnel_ok and photo_ok and dlv_ok and ride_ok and travel_ok and cancelled and cam_on and cam_off and earned >= 500 and saved.bucks == earned - 500 + 250 + 100 * main.statues.size() + 450 + ride_award and saved.owned == ["bike"] and p.allowed == ["walk", "bike"]
 	if backup: FileAccess.open("user://save.json", FileAccess.WRITE).store_string(backup)
 	else: DirAccess.remove_absolute("user://save.json")
 	print("PASS" if ok else "FAIL")

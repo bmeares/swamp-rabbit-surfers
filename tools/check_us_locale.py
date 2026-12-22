@@ -90,6 +90,9 @@ def main() -> int:
 				for i, line in enumerate(fh, 1):
 					s = line.lstrip()
 					if s.startswith("#") or GD_SKIP_LINE.search(line): continue
+					# A mesh's near and far node identifiers are internal. Keep
+					# checking the real landmark label and every UI string.
+					if re.match(r'\w+\.name\s*=\s*"\w+"\s+if\s+lod\s*==\s*0\s+else\s+"\w+Far"\s*$', s): continue
 					for lit in STRING.findall(line):
 						if not prose(lit): continue
 						for kind, w in scan(lit):

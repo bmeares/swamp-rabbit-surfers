@@ -7,7 +7,14 @@ func check(ok: bool,text: String):
 func masses(host: Node) -> Array:
 	return host.find_children("buildings_dt_*","MeshInstance3D",true,false)
 func run():
+	check_streaming(true)
+	check_streaming(false)
+	print("POINSETT_LOD DONE failures=",failures); quit(1 if failures else 0)
+func check_streaming(prepared:bool):
 	var w=load("res://world/world_builder.gd").new(); w._dt_load()
+	if not prepared:
+		w._dt_prepared.clear()
+		w._dt_prepared_loaded=true
 	var b={}; var key:=Vector2i.ZERO
 	for k in w.dt_tiles:
 		for row in w.dt_tiles[k].b:
@@ -36,10 +43,12 @@ func run():
 	var paths: Array=w._dt_far_paths(key)
 	check(b.path in paths and not b.lod1 in paths,"threaded far prefetch requests original massing")
 	var scenes: Dictionary={}
-	for path in paths: scenes[path]=load(path)
+	# Keep the original prefetch keys, but resolve the same cooked scenes as
+	# WorldBuilder._dt_far() does. Also exercise a build without that cache.
+	for path in paths: scenes[path]=w._dt_scene(path)
 	var far:=Node3D.new(); w._dt_far_add(key,far,0,scenes)
 	var far_rows:=masses(far)
 	check(far_rows.size()==1 and far_rows[0].mesh==mesh,"far streaming uses the same roof mesh as near")
+	check(far.find_children("hero_facade_*","Node3D",true,false).size()==2,"far view retains both authored facades")
 	check(far.find_children("*","CollisionObject3D",true,false).is_empty(),"far visual does not add collision hulls")
 	far.free(); w.free()
-	print("POINSETT_LOD DONE failures=",failures); quit(1 if failures else 0)

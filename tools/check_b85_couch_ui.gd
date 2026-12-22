@@ -48,9 +48,30 @@ func navigate(target: Control) -> bool:
 		if root.gui_get_focus_owner()==before:break
 	check(false,"D-pad can reach "+str(target.name),{"focus":root.gui_get_focus_owner(),"screen":ui.screen()})
 	return false
+# Party uses an independent pointer for each seat. The controller's shared
+# focus is pinned to the start button, even while that hand edits a rider.
+func party_pointer(target: Control):
+	var view:Node=ui.screen()
+	if not is_instance_valid(view) or not view.has_meta("participant_cards"): return null
+	var cards=view.get_meta("participant_cards")
+	if is_instance_valid(cards.editor) or not is_instance_valid(target) or not view.is_ancestor_of(target): return null
+	return cards.seat_controls.hands
+
 func activate(target: Control):
-	if await navigate(target):await tap(JOY_BUTTON_A);await frames(2)
+	var hand=party_pointer(target)
+	if hand:
+		hand.point_to(3,target)
+		await frames(2)
+		check(hand.target_at(hand.hands[3].position)==target,"host pointer reaches "+str(target.name))
+		await tap(JOY_BUTTON_A)
+		await frames(2)
+	elif await navigate(target):await tap(JOY_BUTTON_A);await frames(2)
 func choose(option: OptionButton,down:=1):
+	if party_pointer(option):
+		var before:=option.selected
+		for i in down: await activate(option)
+		check(option.selected==posmod(before+down,option.item_count),"pointer advances "+str(option.name))
+		return
 	if not await navigate(option):return
 	if DisplayServer.get_name()=="headless":
 		# PopupMenu::_input_from_window_internal rejects joypads without an OS
@@ -110,7 +131,10 @@ func case(count: int):
 	for index in range(2,count+1):crew.members.append({"index":index,"device":index+2,"appearance":{}})
 	main.menus.show_title();await frames(3)
 	check(ui.screen()==main.menus.title_ui,"controller begins on actual title screen")
-	await activate(main.menus.title_ui.find_child("Friends",true,false))
+	await activate(main.menus.title_ui.find_child("Play",true,false))
+	var friends:Button=main.menus.title_ui.find_child("Friends",true,false)
+	check(friends.is_visible_in_tree(),"Play reveals the Friends route")
+	await activate(friends)
 	check(ui.screen().get_meta("screen","")=="friends","D-pad/A opens Friends from title")
 	await activate(ui.screen().find_child("Competitive",true,false))
 	var party: Node=main.competitive_party();party.set_physics_process(false)
@@ -119,7 +143,14 @@ func case(count: int):
 	# 2.59.0: A on a human card opens that pad's private in-card editor (party/lobby_seats.gd; check_b91_lobby covers
 	# its fields). The full participant editor is the pointer/touch path (cards.edit), which the pad then drives.
 	var seats: Node=cards.seat_controls
-	await activate(cards.buttons[0])
+	await frames(7)
+	var hand=seats.hands
+	hand.point_to(3,cards.buttons[0])
+	await tap(JOY_BUTTON_DPAD_LEFT)
+	check(hand.target_at(hand.hands[3].position)!=cards.buttons[0],"host D-pad navigates from their seat to game selection")
+	await tap(JOY_BUTTON_DPAD_RIGHT)
+	check(hand.target_at(hand.hands[3].position)==cards.buttons[0],"host D-pad returns to their seat")
+	await tap(JOY_BUTTON_A)
 	check(seats.drafts.has(0) and not is_instance_valid(cards.editor),"A on the host's card opens its private in-card editor")
 	await tap(JOY_BUTTON_B);await frames(2)
 	check(not seats.drafts.has(0) and is_instance_valid(party.panel) and ui.screen()==party.panel,"B closes only the private editor and stays in setup")
@@ -177,6 +208,7 @@ func case(count: int):
 	check(FileAccess.get_file_as_bytes(main.SAVE)==guard,"controller customization and round actions preserve Story file bytes")
 	party._close_menu();party.stop_round();paused=false;main.free();await frames(3)
 func run():
+	root.size=Vector2i(1280,800)
 	root.gui_embed_subwindows=true
 	for node in root.find_children("*","Node",true,false):
 		if node.name!="ControllerUI" and not root.get_node("ControllerUI").is_ancestor_of(node):node.process_mode=Node.PROCESS_MODE_DISABLED;node.set_process(false);node.set_physics_process(false)

@@ -5,7 +5,7 @@ Usage: python tools/publish_updates.py --build b18 --notes 'Release notes' [--me
 Channels: ABI 2 clients read stable.json (forever); ABI >= 3 clients read stable-abi<N>.json. Publishing ABI N re-signs
 every older channel with installer_abi=N, the new installers and a "fresh install" message (old clients ignore the
 fields; the ABI-2 farewell patcher and ABI >= 3 bootstraps show them on a launch banner). See docs/CHECKPOINT-b40-abi3.md.
-After publishing locally, run python3 tools/deploy_hsna.py to upload active releases.
+Publishing here is local only. Tell Bennett, then follow deploy/RELEASES.md: tools/deploy_hsna.py github, then promote.
 Signing key stays outside the repository/web root. stable.json is replaced last.
 """
 import argparse,base64,hashlib,html,json,os,re,shutil,subprocess,tempfile,zipfile

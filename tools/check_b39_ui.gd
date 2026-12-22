@@ -92,6 +92,12 @@ func _rumor():
 # --- 2. title: slot list and the new-game flow --------------------------------------------------------------------
 func _new_host() -> Node:
 	if host and is_instance_valid(host):
+		# Selecting a slot now starts the city asynchronously. Finish that
+		# transition before replacing the host for the next screen size.
+		if host.begin_pending:
+			if host.cutscenes: host.cutscenes.abort()
+			while host.begin_pending: await process_frame
+			await frames(2)
 		host.free()
 		await frames(2)
 	if root.has_meta("start_slot"): root.remove_meta("start_slot")

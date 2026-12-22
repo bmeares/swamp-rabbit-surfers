@@ -18,7 +18,7 @@ import zipfile
 
 import landing_page
 from publish_updates import BASE, ROOT, channel_name, digest, read_payload, sign, verify
-from steam_assets import add_to_zip, stage as stage_art
+from steam_assets import ART_SOURCE, add_to_zip, stage as stage_art
 
 
 def original_files(archive):
@@ -75,7 +75,7 @@ def prepare(args, payload, out):
               'base_installers': payload['installers'], 'platforms': payload['platforms'],
               'files': records, 'artwork': {'file': art.name, 'bytes': art.stat().st_size, 'sha256': digest(art)},
               'sources': {p: digest(ROOT / p) for p in ['tools/deck_steam.py', 'tools/steam_assets.py',
-                                                        'assets-src/steam/ingame/manifest.json']}}
+                                                        str(ART_SOURCE.relative_to(ROOT) / 'manifest.json')]}}
     (out / 'revision.json').write_text(json.dumps(record, indent=2) + '\n')
     (out / 'SHA256SUMS').write_text(''.join(f'{digest(p)}  {p.name}\n'
                                           for p in sorted(out.iterdir()) if p.is_file()))

@@ -8,7 +8,7 @@ from pathlib import Path
 ROOT=Path(__file__).resolve().parents[1]
 import sys,re
 ABI=int(re.search(r'const ABI := (\d+)',(ROOT/'game/update/updater.gd').read_text())[1])
-ENGINE_STRING='4.8-beta3 (official)'
+ENGINE_STRING='4.8-stable (official)'
 CH='stable.json' if ABI<=2 else f'stable-abi{ABI}.json'  # the channel this client reads
 LEGACY_REV='639b115'  # 2.19.0: the last ABI-2 bootstrap (updater.gd) in players' launchers
 def published(root=Path('/mnt/data_pool/greenville/update')):

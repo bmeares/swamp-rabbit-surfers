@@ -26,6 +26,7 @@ func _initialize():
 	var side: Vector3 = n.global_transform * Vector3(1.3 + 3.0, 0.5, -3.0)  # 3 m off the door side
 	var far: Vector3 = n.global_transform * Vector3(1.3 + 9.0, 0.5, 0.0)
 	var inside: Vector3 = n.global_transform * Vector3(0.2, 0.5, 2.0)
+	ok("under", c.bus_at(side - Vector3.UP * 6.) == null, "never board from a trail under a street bridge")
 	var d_side: float = c.bus_dist(b, side)
 	ok("dist", absf(d_side - 3.0) < 0.01 and c.bus_dist(b, inside) == 0.0, "3 m off the door side reads %.2f m, inside reads %.2f" % [d_side, c.bus_dist(b, inside)])
 	ok("bus_at", c.bus_at(side) == b and c.bus_at(far) == null, "beside a stopped bus boards it, 9 m off does not")

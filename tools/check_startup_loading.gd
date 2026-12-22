@@ -30,7 +30,16 @@ func run():
 	for i in 4: await process_frame
 	var unity := Vector2(main.lm.unity_park.x+10,main.lm.unity_park.z)
 	main.save={"free_play":true,"new_slot":true}
-	check(main._startup_focus()==unity,"new Free Play prepares its actual Unity Park spawn")
+	check(main._startup_focus()==main.FREE_START,"new Free Play prepares its trailhead")
+	check(main.create_slot(2,"free"),"new Free Play slot")
+	var fresh = JSON.parse_string(FileAccess.get_file_as_string("user://slot_2.json"))
+	check(fresh.calendar_month==4 and fresh.time.day==0 and fresh.time.hour==10.25,"Free Play opens on a spring morning")
+	var events = root.get_node("Events")
+	var month: int = events.epoch.month
+	events.use_calendar(fresh.calendar_month)
+	check(events.date(0).month==4 and events.date(30).month==5,"ride calendar advances")
+	events.use_calendar(0)
+	check(events.epoch.month==month,"default calendar restored")
 	main.save={"free_play":false,"new_slot":true}
 	check(main._startup_focus()==main.STORY_START,"new Story prepares the Main Street opening stage")
 	main.save={"free_play":false,"position":[-130,40,-181.9]}

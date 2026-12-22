@@ -142,10 +142,20 @@ func screen_contract(name: String, open: Callable, closes := true, traverse := t
 		var focusables: Array[Control] = []
 		cui._focusables(top, focusables)
 		if focusables.size() > 1:
-			await pad(JOY_BUTTON_DPAD_DOWN)
+			# Confirm buttons and the first two conversation replies sit side
+			# by side. Down must never activate a same-row alternative.
+			var horizontal := name == "pause_confirm"
+			if name == "conversation":
+				var rect := f.get_global_rect()
+				for option in focusables:
+					var other := option.get_global_rect()
+					if other.position.x >= rect.end.x and absf(other.get_center().y-rect.get_center().y)<rect.size.y*.45:
+						horizontal = true
+			await pad(JOY_BUTTON_DPAD_RIGHT if horizontal else JOY_BUTTON_DPAD_DOWN)
 			var g := focus_in(top)
 			check(g != null and g != f, "%s: D-pad moves focus (%s -> %s)" % [name, f.name, g.name if g else "none"])
-			await pad(JOY_BUTTON_DPAD_UP)
+			await pad(JOY_BUTTON_DPAD_LEFT if horizontal else JOY_BUTTON_DPAD_UP)
+			if horizontal: check(focus_in(top)==f, name+": Left returns to the first choice")
 	if audit and host.content: print("  AUDIT quest log visible after ", name, ": ", host.content.log_panel.visible)
 	measure(name, top)
 	if closes:

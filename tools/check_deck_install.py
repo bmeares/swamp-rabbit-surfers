@@ -25,7 +25,7 @@ def main():
     with tempfile.TemporaryDirectory(prefix='srs-deck-install-check-') as directory:
         work = Path(directory)
         repo = work / 'repo'
-        for sub in ['tools', 'game/update', 'assets-src/steam/ingame']:
+        for sub in ['tools', 'game/update', 'assets-src/steam/sunday']:
             (repo / sub).mkdir(parents=True)
         installer = repo / 'tools/deck_install.sh'
         shutil.copy2(ROOT / 'tools/deck_install.sh', installer)
@@ -40,8 +40,8 @@ def main():
         engine_string = next(line[7:] for line in info.stdout.splitlines() if line.startswith('ENGINE '))
         (repo / 'game/icon.png').write_bytes(b'fixture icon')
         for name in ['portrait', 'wide', 'hero', 'logo', 'icon']:
-            (repo / f'assets-src/steam/ingame/{name}.png').write_bytes(name.encode())
-        (repo / 'assets-src/steam/ingame/logo-position.json').write_text('{"version":1,"logoPosition":{"pinnedPosition":"CenterCenter","nWidthPct":"50","nHeightPct":"50"}}')
+            (repo / f'assets-src/steam/sunday/{name}.png').write_bytes(name.encode())
+        (repo / 'assets-src/steam/sunday/logo-position.json').write_text('{"version":1,"logoPosition":{"pinnedPosition":"CenterCenter","nWidthPct":"50","nHeightPct":"50"}}')
         private = work / 'fixture-private.pem'
         run(['openssl', 'genpkey', '-algorithm', 'RSA', '-pkeyopt', 'rsa_keygen_bits:2048', '-out', str(private)])
         run(['openssl', 'pkey', '-in', str(private), '-pubout', '-out', str(repo / 'game/update/public.pem')])

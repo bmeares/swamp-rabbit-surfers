@@ -25,7 +25,7 @@ CHANNEL="stable-abi$ABI.json"
 ENGINE=$(<"$REPO/.godot-version")
 [[ $ENGINE == *-* ]] || ENGINE="$ENGINE-stable"
 ENGINE="$ENGINE (official)"
-TEST_ROOT=""; SRC=""; ART="$REPO/assets-src/steam/ingame"; PRESEED=1; RESTART=1; MODE=install
+TEST_ROOT=""; SRC=""; ART="$REPO/assets-src/steam/sunday"; PRESEED=1; RESTART=1; MODE=install
 while [[ $# -gt 0 ]]; do
 	case $1 in
 		--src|--art|--channel|--test-root)
@@ -138,17 +138,17 @@ if pgrep -x 'gamescope|gamescope-wl' >/dev/null || systemctl --user is-active --
  touch "$stage/steam-owned-mask"
  # Graceful shutdown first, with automatic Upholds restarts temporarily blocked.
  steam -shutdown >/dev/null 2>&1 &
- for i in $(seq 1 10); do pgrep -f 'ubuntu12_32/steam( |$)' >/dev/null || break; sleep 1; done
+ for i in $(seq 1 10); do pgrep -f '(ubuntu12_32|steamrt64)/steam( |$)' >/dev/null || break; sleep 1; done
  systemctl --user stop steam-launcher.service
 else
  echo desktop > "$stage/steam-mode"
- if ! pgrep -f 'ubuntu12_32/steam( |$)' >/dev/null; then echo "Steam was not running"; exit 0; fi
+ if ! pgrep -f '(ubuntu12_32|steamrt64)/steam( |$)' >/dev/null; then echo "Steam was not running"; exit 0; fi
  touch "$stage/steam-desktop-stopped"
  steam -shutdown >/dev/null 2>&1 &
 fi
 quiet=0
 for i in $(seq 1 60); do
- if pgrep -f 'ubuntu12_32/steam( |$)' >/dev/null; then quiet=0; else quiet=$((quiet+1)); fi
+ if pgrep -f '(ubuntu12_32|steamrt64)/steam( |$)' >/dev/null; then quiet=0; else quiet=$((quiet+1)); fi
  [[ $quiet -lt 3 ]] || { echo "Steam stopped; configuration writes are safe"; exit 0; }
  sleep 1
  done
@@ -164,10 +164,10 @@ stage=$1
 mode=$(cat "$stage/steam-mode" 2>/dev/null || echo desktop)
 # An initially idle desktop is left idle. In Gaming Mode, unmask/start above
 # restores the actual launcher service; never start a second desktop client.
-if [[ $mode == desktop ]] && ! pgrep -f 'ubuntu12_32/steam( |$)' >/dev/null; then exit 0; fi
+if [[ $mode == desktop ]] && ! pgrep -f '(ubuntu12_32|steamrt64)/steam( |$)' >/dev/null; then exit 0; fi
 up=0
 for i in $(seq 1 120); do
- if pgrep -f 'ubuntu12_32/steam( |$)' >/dev/null; then up=$((up+1)); else up=0; fi
+ if pgrep -f '(ubuntu12_32|steamrt64)/steam( |$)' >/dev/null; then up=$((up+1)); else up=0; fi
  [[ $up -lt 3 ]] || { echo "Steam is running again ($mode)"; exit 0; }
  sleep 1
 done

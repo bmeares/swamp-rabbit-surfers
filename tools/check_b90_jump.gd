@@ -31,7 +31,9 @@ func run():
  rider.input_prefix="";InputMap.erase_action("p2_jump")
  var story_tap:=await apex(1,"walk",false)
  var story_hold:=await apex(25,"walk",false)
- check(absf(story_tap-story_hold)<.03,"Story jump height remains unchanged")
+ # The Controls page teaches tap/hold in solo play too. Check both
+ # ends of the range instead of asserting the retired fixed height.
+ check(story_tap>.15 and story_tap<.7 and story_hold>1.55 and story_hold<2.1,"Story tap hops a curb and a held jump clears a car")
  rider.party_stats={"bounce_bump":true};rider._party_jump_hold=.3
  rider.trampoline_bounce(18.0)
  check(rider._party_jump_hold==0 and rider.velocity.y>=18,"trampoline impulse clears manual hold control")

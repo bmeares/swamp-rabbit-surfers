@@ -19,13 +19,18 @@ func run():
 		check(matches.size()==1 and host.PLAYER.normalize({"helmet_colour":matches[0].value}).helmet_colour==matches[0].value,"new helmet tint supported "+id)
 	check(perks.size()==6,"six useful Greenville equipment upgrades")
 	for item in perks:
+		if item.id in ["perk_swamp_tank","perk_bwg_bearings"]:
+			var original: int=host.save.bucks
+			life.buy_item(item);await process_frame
+			check(original==host.save.bucks and item.id not in host.save.owned,"cannot upgrade missing vehicle "+item.id)
+			host.save.owned.append("jetpack" if item.id=="perk_swamp_tank" else "bike")
 		var bucks: int = host.save.bucks
 		life.buy_item(item);await process_frame
 		check(host.save.bucks==bucks-int(item.price) and item.id in host.save.owned,"buy "+item.id)
 		life.buy_item(item);await process_frame
 		check(host.save.bucks==bucks-int(item.price),"owned upgrade cannot charge twice "+item.id)
 	life.close_panel();await process_frame
-	check(p.gear_fuel==.8 and p.gear_endurance==.8 and p.gear_regen==1.2,"gear benefits applied")
+	check(is_equal_approx(p.gear_fuel,.65) and is_equal_approx(p.gear_endurance,.65) and is_equal_approx(p.gear_regen,1.5),"gear benefits applied")
 	check(is_equal_approx(p.JET_BURN,.16) and is_equal_approx(p.JET_HOVER_BURN,.032),"base jetpack lasts 25% longer")
 	var ix = root.get_node("Interact")
 	ix.explore.bind()
@@ -34,7 +39,7 @@ func run():
 	photo.adjust_zoom(1000)
 	check(photo.focal==120,"wildlife lens allows120mm")
 	photo.adjust_zoom(-1000)
-	check(photo.focal==24,"wide angle zoom floor24mm")
+	check(is_equal_approx(photo.fov_for(photo.focal),65.),"wide angle matches the gameplay field of view")
 	check(photo.max_distance()==22,"tripod expands orbit to22m")
 	if photo.chrome.has_node("Dolly/Slider"):
 		photo._refresh_chrome()

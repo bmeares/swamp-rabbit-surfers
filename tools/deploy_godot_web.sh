@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Publish a completed threaded Godot export and active downloads to hsna.
+# Publish a completed threaded Godot export to hsna /play/ (dry run unless --execute --notified-bennett NOTE).
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 BUILD="${SRS_GODOT_BUILD:-$ROOT/build/current-web-godot}"
@@ -13,4 +13,4 @@ for name in ['index.html', 'index.js', 'index.wasm', 'index.pck']:
     compressed = gzip.decompress((p / (name + '.gz')).read_bytes())
     assert hashlib.sha256(raw).digest() == hashlib.sha256(compressed).digest(), f'stale compressed {name}'
 PYCHECK
-exec python3 "$ROOT/tools/deploy_hsna.py" --web-build "$BUILD"
+exec python3 "$ROOT/tools/deploy_hsna.py" web --web-build "$BUILD" "$@"

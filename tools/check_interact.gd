@@ -1,7 +1,7 @@
 # Interactivity (game/interact/): the disturbance field fills when the rider moves through grass and
 # decays; entering the Reedy at a reach switches to swim (wheels parked, returned), the swimmer climbs out
 # at a bank; in the Falls Park lower pool the swimmer can't pass the lip; a glide launched from the Honor
-# Tower deck lands within 90 s under 3 m/s down (map fast travel blocked meanwhile); the Three Parks Loop
+# Tower deck lands within 90 s under 3 m/s down after consulting the map; the Three Parks Loop
 # checkpoints pay only in order; a tree shake drops a nut once per game day. Then explore (docs/CHECKPOINT-explore.md):
 # photo mode eases time to 0 and saves a postcard's metadata (headless: no capture), sitting on a bench runs the day
 # at 60x after 3 s idle and a key hands it back, 1.5 s looking at a mallard within 8 m stamps "first seen" (a squirrel
@@ -226,13 +226,16 @@ func _initialize():
 		main.map.visible = true
 	await process_frame
 	await process_frame
-	var blocked: bool = main.map != null and not main.map.visible
+	# A glide permits the travel map. Close it to resume the simulation.
+	var consulted: bool = main.map != null and main.map.visible and g.active
+	if main.map: main.map.visible = false
+	await frames(2)
 	var t0 := Time.get_ticks_msec()
 	while g.active and Time.get_ticks_msec() - t0 < 90000:
 		await physics_frame
 	var secs := (Time.get_ticks_msec() - t0) / 1000.0
-	ok("glide", w.elevators.size() > 0 and launched and blocked and not g.active and g.landings == 1 and -g.last_vy < 3.0 and g.hard == 0,
-		"Honor Tower deck y %.1f: launched=%s map blocked=%s; landed after %.1f s, %.0f m out, touchdown %.2f m/s down, clip %s, wing %s" % [vp.y, launched, blocked, secs,
+	ok("glide", w.elevators.size() > 0 and launched and consulted and not g.active and g.landings == 1 and -g.last_vy < 3.0 and g.hard == 0,
+		"Honor Tower deck y %.1f: launched=%s map opened=%s; landed after %.1f s, %.0f m out, touchdown %.2f m/s down, clip %s, wing %s" % [vp.y, launched, consulted, secs,
 		Vector2(p.global_position.x - vp.x, p.global_position.z - vp.z).length(), -g.last_vy, ix.clip("glide", "fly"), "glb" if g.WINGS.any(func(pth): return ResourceLoader.exists(pth)) else "placeholder arc"])
 	# 5. Three Parks Loop: out of order pays nothing, in order pays each
 	var lp: Node = ix.loop
@@ -312,8 +315,12 @@ func _explore(w: Node3D):
 	main.env.frozen = false
 	main.env.set_hour(17.5)
 	await frames(3)  # content respawns the residents on the hour change
-	var npc: Node3D = c.npcs.values()[0]
 	var entered: bool = ph.enter()
+	if not entered:
+		var blocking = root.get_node("ControllerUI").screen()
+		print("CAMERA BLOCKED by ", blocking.get_path() if blocking else null, " title=",main.menus.title_ui, " pause=",main.menus.pause_ui," map=",main.map.visible," talk=",c.talk.visible," choice=",c.menu.visible," player=",p.mode," msg=",main.msg," paused=",paused, " ph_active=",ph.active, " saving=",ph._saving)
+		ok("photo",false,"Could not open the camera on Liberty Bridge")
+		return
 	await process_frame
 	var hud_off: bool = not main.hud.get_parent().visible and ph.layer.visible and root.get_camera_3d() == ph.cam and c.photo_cam == ph.cam
 	# b36: "hide player" moves the rider's meshes to a photo-only render layer now (photo_mode._apply_photo_visibility)
@@ -325,17 +332,20 @@ func _explore(w: Node3D):
 	var h0: float = main.env.hour
 	await eased(ph, 0.0)  # the 0.7 s ease down: waited on (a real-time tween; a fixed 0.9 s read 0.74 under box load)
 	var ts := Engine.time_scale
+	# The scheduled cast can change while the clock eases to a halt.
+	var npc: Node3D = c.npcs.values()[0]
 	var n_at := npc.global_position
 	var clock0: float = main.clock
 	await real(0.6)
-	var still: bool = main.env.hour == h0 and main.env.frozen and npc.global_position == n_at and main.clock == clock0 and p.parked
-	var fov50: float = ph.cam.fov if ph.cam else 0.0  # not entered: a FAIL line below, not a script error
+	var still: bool = main.env.hour == h0 and main.env.frozen and is_instance_valid(npc) and npc.global_position == n_at and main.clock == clock0 and p.parked
+	var initial_mm: float = ph.focal
+	var initial_fov: float = ph.cam.fov if ph.cam else 0.0  # not entered: a FAIL line below, not a script error
 	Input.action_press("photo_zoom_in")
 	await real(0.5)
 	Input.action_release("photo_zoom_in")
 	await tap("photo_grade")
 	await tap("photo_grid")
-	var zoomed: bool = ph.focal > 55.0 and ph.focal <= ph.MM_MAX and ph.cam != null and absf(ph.cam.fov - ph.fov_for(ph.focal)) < 0.01 and absf(fov50 - 26.99) < 0.05
+	var zoomed: bool = ph.focal > initial_mm + 1.0 and ph.focal <= ph.max_focal() and ph.cam != null and absf(ph.cam.fov - ph.fov_for(ph.focal)) < 0.01 and absf(initial_fov - ph.fov_for(initial_mm)) < .05 and ph.cam.fov < initial_fov
 	var n0: int = j.postcards.size()
 	var photos0: int = c.photos
 	var meta: Dictionary = await ph.save_postcard()
@@ -351,8 +361,8 @@ func _explore(w: Node3D):
 	var back: bool = Engine.time_scale == 1.0 and main.hud.get_parent().visible and not main.env.frozen and not p.parked and not ph.layer.visible and c.photo_cam == null
 	print("photo conditions: entered %s hud_off %s ts %s still %s zoomed %s grade %s grid %s meta %s back %s" % [entered, hud_off, ts, still, zoomed, ph.grade, ph.grid, meta_ok, back])
 	ok("photo", entered and hud_off and player_hidden and player_restored and p.visible and ts == 0.0 and still and zoomed and ph.grade == 1 and ph.grid and meta_ok and back,
-		"entered=%s HUD off=%s; eased: time_scale %.2f, clock %.2f h held=%s (npc still, parked); 50 mm fov %.2f -> %d mm fov %.2f, grade %s, grid %s; postcard %s; out: time_scale %.2f, HUD %s, clock running %s" % [
-		entered, hud_off, ts, h0, still, fov50, int(round(ph.focal)), ph.cam.fov if ph.cam else ph.fov_for(ph.focal), ph.GRADES[ph.grade], ph.grid,
+		"entered=%s HUD off=%s; eased: time_scale %.2f, clock %.2f h held=%s (npc still, parked); initial fov %.2f -> %d mm fov %.2f, grade %s, grid %s; postcard %s; out: time_scale %.2f, HUD %s, clock running %s" % [
+		entered, hud_off, ts, h0, still, initial_fov, int(round(ph.focal)), ph.cam.fov if ph.cam else ph.fov_for(ph.focal), ph.GRADES[ph.grade], ph.grid,
 		{"place": meta.get("place"), "date": meta.get("date"), "season": meta.get("season"), "clock": meta.get("clock"), "file": meta.get("file"), "saved": dj.get("postcards", []).size()},
 		Engine.time_scale, main.hud.get_parent().visible, not main.env.frozen])
 	# 8. sit and watch: a park bench at 11:00; 3 s idle -> 60x (the day band), audio ducked, caption; a key stands up
@@ -471,7 +481,7 @@ func _explore(w: Node3D):
 	var base_no: bool = not j.spots.has("honor_tower_top")
 	await put(w.elevators[0][1] + Vector3.UP * 0.2)
 	await real(0.8)
-	var card_up: bool = sp.card.visible and sp.card.get_node("Box/Title").text == "Top of Honor Tower" and sp.card.get_node("Box/Kicker").text == "HIDDEN SPOT  ·  1 OF 8" \
+	var card_up: bool = sp.card.visible and sp.card.get_node("Box/Title").text == "Top of Honor Tower" and sp.card.get_node("Box/Kicker").text == "HIDDEN SPOT  ·  1 OF 9" \
 		and sp.card.get_node("Box/Lore").text == tower.lore and sp.card.get_node("Box/Reward").text == "POSTCARD FRAME UNLOCKED  ·  UNITY MEADOW" \
 		and sp.card.get_node("Box/Title").get_theme_font("font").base_font.resource_path == main.menus.FRAUNCES
 	await real(3.2)
@@ -480,15 +490,19 @@ func _explore(w: Node3D):
 	await put(w.elevators[0][1] + Vector3.UP * 0.2)
 	await real(0.6)
 	var once: bool = sp.shown == 1 and j.spots.size() == 1
-	await put(main.ground(Vector2(tun.x, tun.z)) + Vector3.UP * 0.2)  # the road embankment over the tunnel
-	await real(0.6)
-	var road_no: bool = not j.spots.has("springer_tunnel")
+	# Cross town via the travel flow so the embankment is collidable before
+	# gravity resumes. Setting a transform directly can drop through an unloaded tile.
+	var road: Vector3 = main.ground(Vector2(tun.x,tun.z))
+	await main.teleport(road + Vector3.UP*.2,true)
+	await real(.6)
+	var road_no: bool = not j.spots.has("springer_tunnel") and absf(p.global_position.y-road.y)<.65
+	print("TUNNEL road ",road," after travel ",p.global_position," floor ",main.ground(Vector2(tun.x,tun.z),true))
 	await put(main.ground(Vector2(tun.x, tun.z), true) + Vector3.UP * 0.2)  # the tunnel floor
 	await real(0.6)
 	dj = disk_journal()
 	var sp_ok: bool = base_no and card_up and card_gone and once and road_no and j.spots.has("springer_tunnel") and j.frames == ["unity_meadow", "tunnel_lamp"] \
 		and dj.get("spots", {}).has("honor_tower_top") and dj.get("frames", []) == ["unity_meadow", "tunnel_lamp"] and ph.frames().size() == 3 \
-		and j.spots.honor_tower_top.short == ev.date_text() and sp.card.get_node("Box/Kicker").text == "HIDDEN SPOT  ·  2 OF 8" \
+		and j.spots.honor_tower_top.short == ev.date_text() and sp.card.get_node("Box/Kicker").text == "HIDDEN SPOT  ·  2 OF 9" \
 		and not main.save.get("found", []).any(func(f): return str(f).begins_with("spot"))
 	ok("spots", sp_ok and by_glide, "found on the glide deck earlier=%s; tower base found=%s; deck: card \"%s\" / \"%s\" in Fraunces=%s, gone after 4 s=%s; again -> shown %d; tunnel road found=%s, floor found=%s; frames %s, on disk %s" % [
 		by_glide, not base_no, sp.card.get_node("Box/Kicker").text, sp.card.get_node("Box/Title").text, card_up, card_gone, sp.shown, not road_no, j.spots.has("springer_tunnel"), j.frames, dj.get("frames")])
@@ -497,7 +511,13 @@ func _explore(w: Node3D):
 	await process_frame
 	await process_frame
 	var pu: Control = main.menus.pause_ui
-	var links: Array = [pu.find_child("JournalButton", true, false), pu.find_child("PostcardsButton", true, false)].filter(func(b): return b is Button).map(func(b): return b.text)  # menus.gd pause-column Buttons
+	var entry: Control = pu.find_child("ScrapbookButton", true, false)
+	var book = main.menus.open_scrapbook()
+	book.show_tab("Journal")
+	await frames(3)
+	var links: bool = entry != null and book.current.name == "Journal" and book.buttons.has("Postcards")
+	book.close_book()
+	await frames(3)
 	var jp: Control = ex.open_page("Journal")
 	await process_frame
 	var jprog: String = jp.progress.text
@@ -515,6 +535,6 @@ func _explore(w: Node3D):
 	main.menus.close_pause()
 	await process_frame
 	var nsp: int = j.species.size()  # the mallard, plus anything the rider happened to watch on the way
-	ok("pages", links == ["Journal   %d / %d" % [nsp, NSPECIES], "Postcards   1"] and jprog == "%d / %d" % [nsp, NSPECIES] and stamp == ("First seen at %s, %s" % [m.get("place", ""), ev.date_text()]).to_upper()
-		and unseen == "Not seen yet." and sprog == "FOUND 2 / 8" and cards == 1 and painted and pplace == "Liberty Bridge" and jp_gone,
+	ok("pages", links and jprog == "%d / %d" % [nsp, NSPECIES] and stamp == "First seen at %s, %s" % [m.get("place", ""), m.get("short", m.get("date",""))]
+		and unseen == "Not seen yet." and sprog == "Found 2 / 9" and cards == 1 and painted and pplace == "Liberty Bridge" and jp_gone,
 		"links %s; Journal \"%s\", mallard \"%s\", unseen \"%s\", spots \"%s\"; Postcards %d card(s), painted (no capture headless)=%s \"%s\"" % [links, jprog, stamp, unseen, sprog, cards, painted, pplace])

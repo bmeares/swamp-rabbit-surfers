@@ -54,6 +54,7 @@ func _run() -> void:
 	await physics_frame
 	await physics_frame
 	print("colliders=", d.collision_count)
+	check_walk_coverage(proxy.segs)
 	# ---- benches: flat across, graded along, no steps > 0.12 except real stairs (<= 0.17 risers)
 	var worst_grade := 0.0
 	var worst_step := 0.0
@@ -209,3 +210,29 @@ func _run() -> void:
 				print("DBG ", dbg, " ", pf2.id, " dist=", snappedf(best, 0.01), " k=", bk, "/", (pf2.P as PackedVector2Array).size(), " h=", snappedf((pf2.h as PackedFloat32Array)[bk], 0.01), " env=", snappedf((pf2.env as PackedFloat32Array)[bk], 0.01), " hw=", pf2.hw)
 	print("FALLS_BENCH_CHECK ", "PASS" if fails == 0 else "FAIL(%d)" % fails)
 	quit(0 if fails == 0 else 1)
+
+# The outer edges of a turn project beyond either segment on the centerline.
+# Sample inside the actual polygons and on the grass outside the end caps.
+func check_walk_coverage(segments: Array):
+	var city = load("res://world/world_builder.gd").new()
+	city.falls_bench_register(segments)
+	var count := 0
+	var missing := 0
+	for seg in segments:
+		if seg.size() <= 6: continue
+		for side in [.01,.21,.5,.79,.99]:
+			var a: Vector2 = seg[6][0].lerp(seg[6][1],side)
+			var b: Vector2 = seg[6][3].lerp(seg[6][2],side)
+			for pos in [.005,.15,.5,.85,.995]:
+				count += 1
+				var q := a.lerp(b,pos)
+				if is_nan(city._falls_bench_y(q)):
+					missing += 1
+					if missing <= 5: print("MISSED WALK ",q)
+	print("WALK COVERAGE ",count," missing=",missing)
+	ok(count>60000 and missing==0,"height available inside every survey slab")
+	city.falls_bench_register([[Vector2.ZERO,Vector2(4.,0.),2.,2.,1.,false]])
+	ok(is_nan(city._falls_bench_y(Vector2(-.06,0.))),"explicitly rectangular start cap")
+	ok(is_nan(city._falls_bench_y(Vector2(4.06,0.))),"explicitly rectangular end cap")
+	ok(is_nan(city._falls_bench_y(Vector2(2.,1.03))),"no projection onto grass")
+	city.free()

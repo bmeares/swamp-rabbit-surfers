@@ -3,7 +3,7 @@
 # untouched; nothing story-side (cutscene, unlock toasts) fires; a local co-op guest gets the hops and perks too.
 # Run: XDG_DATA_HOME=$(mktemp -d /tmp/srs-data.XXXXXX) godot --headless --path game -s ../tools/check_freeplay_unlocks.gd
 extends SceneTree
-const FPU := preload("res://content/free_play_unlocks.gd")
+
 var fails := 0
 func ok(c: bool, what: String):
 	print(("PASS " if c else "FAIL ") + what)
@@ -22,7 +22,9 @@ func has_all(have, want: Array) -> bool:
 
 func run():
 	# --- the grant on plain dictionaries -------------------------------------------------------------------------------
-	var g := FPU.ids()
+	# Load after the game autoloads are present. The player uses ControllerUI.
+	var FPU = load("res://content/free_play_unlocks.gd")
+	var g: Dictionary = FPU.ids()
 	var store_ids: Array = []
 	var life_json = JSON.parse_string(FileAccess.get_file_as_string("res://data/lifestyle.json"))
 	for it in life_json.store + life_json.progression.items: store_ids.append(it.id)
@@ -68,7 +70,7 @@ func run():
 		if pg.lock_reason(it) != "": locked.append(it.id)
 	ok(locked.is_empty(), "nothing in the store is locked: %s" % [locked])
 	life.apply_gear()
-	ok(p.gear_jump > 1.2 and p.gear_regen > 1.5 and p.gear_endurance < 0.6 and p.gear_fuel < 0.65 and p.gear_walk_endurance < 0.7, "perks at strength: jump x%.2f regen x%.2f endurance x%.2f fuel x%.2f foot x%.2f" % [p.gear_jump, p.gear_regen, p.gear_endurance, p.gear_fuel, p.gear_walk_endurance])
+	ok(p.gear_jump > 1.2 and p.gear_regen > 1.5 and p.gear_endurance < 0.6 and is_equal_approx(p.gear_fuel, .65) and is_equal_approx(p.gear_fuel * p.gear_climb_fuel, .30) and p.gear_walk_endurance < 0.7, "perks at strength: jump x%.2f regen x%.2f endurance x%.2f fuel x%.2f foot x%.2f" % [p.gear_jump, p.gear_regen, p.gear_endurance, p.gear_fuel, p.gear_walk_endurance])
 	ok(float(pg.stats.get("magnet", 0.0)) >= 6.0 and float(pg.stats.get("tricks", 0.0)) > 0.2, "magnet and trick wax on")
 	var ear_node: Node = main.get_tree().get_first_node_in_group("rabbit_ears")
 	var tail_node: Node = main.get_tree().get_first_node_in_group("rabbit_tails")

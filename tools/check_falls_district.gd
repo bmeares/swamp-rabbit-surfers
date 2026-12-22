@@ -2,6 +2,7 @@ extends SceneTree
 
 class FlatTerrain:
 	extends Node
+	var tree_spots: Array[Vector2] = []
 	var terrain: Node
 	func _init() -> void:
 		terrain = self

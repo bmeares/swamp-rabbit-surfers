@@ -100,6 +100,7 @@ func _initialize():
 	root.add_child(main)
 	crowd.fixed = {"hour": 18.0, "day": 2, "season": "spring"}
 	p.global_position = at(where)
+	await crowd.ensure_ready(main)
 	for _i in 3: await physics_frame
 	var orig := ""  # --orig=res://crowd/traffic_orig_tmp.gd: run the same check against another traffic script (before/after)
 	for a in OS.get_cmdline_user_args():

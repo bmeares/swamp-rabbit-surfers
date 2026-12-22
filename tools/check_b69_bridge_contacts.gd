@@ -2,6 +2,7 @@ extends SceneTree
 # Exercise the actual contact/push paths at overlapping XZ on separate decks.
 const CONTACT = preload("res://player/vehicle_contact.gd")
 class Rider extends CharacterBody3D:
+ var party_stats:={}
  var parked:=false
  var mode:="walk"
  var on_roof:=false
@@ -10,6 +11,8 @@ class Rider extends CharacterBody3D:
  func knock(_push:Vector2,_side:float): knocks+=1
 class Traffic extends Node3D:
  var cars:=[]
+ func contact_bounds(car:Dictionary)->Vector3:
+  return load("res://crowd/traffic.gd").contact_bounds(car)
  var held:=0
  func _gy(car:Dictionary,_threshold:float)->float:return car.gy
  func player_down(_xz:Vector2,_seconds:float,_y:float):held+=1
@@ -45,13 +48,14 @@ func run():
    check((pushed.length()>0)==same,"%s at %.0f m: only the car's deck can push"%[mode,feet])
  check(traffic.held==2,"separate decks never trigger a traffic hold")
  rider.mode="walk"
- rider.position=Vector3(0,11.7,0)
+ var roof:float=car.gy+traffic.contact_bounds(car).y
+ rider.position=Vector3(0,roof+.15,0)
  rider.velocity=Vector3(0,-1,0)
  contact._list_frame=-1
  contact.carry(.016)
- rider.position.y=11.55
+ rider.position.y=roof-.04
  contact.after_move(.016)
- check(rider.on_roof and is_equal_approx(rider.position.y,11.55),"falling onto a vehicle still lands on its roof")
+ check(rider.on_roof and is_equal_approx(rider.position.y,roof),"falling onto a vehicle still lands on its roof")
  traffic.cars=[]
  var trolley:=Node3D.new()
  var body:=Node3D.new()

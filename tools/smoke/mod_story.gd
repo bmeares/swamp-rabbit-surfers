@@ -167,6 +167,7 @@ func run(smoke) -> void:
 	s.check(int(legacy.quests.q_mary_parade.step)==1,"a completed legacy activity still proceeds to Mary's final conversation")
 	var mary: Vector3=c.story_meeting("mary_mcgowan")
 	var under: Vector3=host.ground(Vector2(-40.0,-25.4),true)
+	print("VALET feet=",mary," trail=",under," street=",host.ground(Vector2(mary.x,mary.z)))
 	s.check(mary.distance_to(under)<.1 and host.ground(Vector2(mary.x,mary.z)).y>mary.y+2.0,"Mary stands beside the trail under Main Street, below its bridge deck")
 	host.save.quests={"q_mary_parade":{"step":0,"n":0.0,"v":62}}
 	host.travel.hide(); host._travel_menu()

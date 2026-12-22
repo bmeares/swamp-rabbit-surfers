@@ -14,6 +14,7 @@ class FakeMain extends Node:
 	var shop: Control
 	var _pause_escape_frame := -1
 	func me(): return null
+	func free_play(): return bool(save.get("free_play",false))
 class TravelWorld extends Node3D:
 	var terrain := Node.new()
 class TravelEnvironment extends Node3D:
@@ -108,6 +109,17 @@ func press(action: String):
 	await frames(2)
 	Input.action_release(action)
 	await frames(2)
+# First person hides only the local rider from its camera. Verify that
+# the same animated body remains available to the other players' views.
+func eye_view(p: Node3D) -> bool:
+	var rig=load("res://player/first_person_visual.gd")
+	var bit: int=rig.head_layer(p)
+	if bit==0 or not p.visual.visible or not p.visual.get_meta("first_person_active",false): return false
+	if (rig.camera_mask(p,0xfffff) & bit)!=0: return false
+	if is_instance_valid(p.cam) and (p.cam.cull_mask & bit)!=0: return false
+	var eye: Vector3=p.visual.get_meta("first_person_eye_smooth",Vector3.UP*1.62)
+	return eye.y>1.1 and eye.y<2.16 and p.cam_xf.origin.is_equal_approx(p.to_global(eye))
+
 func _initialize(): call_deferred("run")
 func run():
 	if rendering: root.size = Vector2i(1280, 800)
@@ -141,14 +153,14 @@ func run():
 	FEEL.set_first_person(false)
 	p.speed = 0
 	p._follow_cam(1.0 / 60)
-	check(is_equal_approx(p.cam_xf.origin.y - p.global_position.y, 1.62) and not p.visual.visible and absf(p.cam_pitch) < 0.001, "indoor default camera at eye height and level pitch")
+	check(eye_view(p) and absf(p.cam_pitch) < 0.001, "indoor default camera at eye height and level pitch")
 	p.indoors = false
 	p._follow_cam(1.0 / 60)
 	check(p.visual.visible and is_equal_approx(p.cam_pitch, deg_to_rad(p.CAM_PITCH0)), "outdoor default camera returns to third person with restored pitch")
 	FEEL.set_first_person(true)
 	FEEL.reload()
 	p._follow_cam(1.0 / 60)
-	check(FEEL.first_person() and not p.visual.visible and is_equal_approx(p.cam_xf.origin.y - p.global_position.y, 1.62), "outdoor first-person preference persists and applies")
+	check(FEEL.first_person() and eye_view(p), "outdoor first-person preference persists and applies")
 	FEEL.set_first_person(false)
 	FEEL.reload()
 	check(not FEEL.first_person(), "third-person setting persists")
@@ -235,7 +247,7 @@ func run():
 	p.parked = false
 	p.cam.make_current()
 	p._follow_cam(1.0 / 60)
-	check(not p._passive.handoff and not p.visual.visible and absf(p.cam_pitch) < 0.001 and absf(p.cam_yaw) < 0.001 and is_equal_approx(p.cam_xf.origin.y - p.global_position.y, 1.62), "leaving a passive orbit restores level first-person eye view")
+	check(not p._passive.handoff and eye_view(p) and absf(p.cam_pitch) < 0.001 and absf(p.cam_yaw) < 0.001, "leaving a passive orbit restores level first-person eye view")
 	FEEL.set_first_person(false)
 	p._follow_cam(1.0 / 60)
 	p._passive.last_xf = seat_camera.global_transform
@@ -414,7 +426,7 @@ func run():
 	taxi_crowd.player = p
 	travel.add_child(taxi_crowd)
 	taxi.crowd = taxi_crowd
-	var cab := {"s": 100.0}
+	var cab := {"s": 100.0, "lines": {}}
 	taxi.job = {"state": "ride", "cab": cab, "dest_name": "Test destination"}
 	p.parked = true
 	taxi._finish_ride(cab, true)

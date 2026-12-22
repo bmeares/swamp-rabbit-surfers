@@ -27,6 +27,14 @@ with zipfile.ZipFile(apk) as z,zipfile.ZipFile(content/'android-content.zip','w'
   if n.startswith('assets/') and not n.endswith('/'):dest.writestr(n[7:],z.read(n))
 stage=Path(tempfile.mkdtemp(prefix=f'srs-{a.build}-launcher-'))
 for folder in ['addons','launcher','update']:shutil.copytree(game/folder,stage/folder)
+# First install shares the city panorama, type and navigation colours with the
+# game. Package only this style's dependencies, independent of the city pack.
+style=['ui/ui_fonts.gd','ui/icons.gd','ui/palette.gd']
+style += [str(path.relative_to(game)) for path in sorted((game/'ui/fonts').rglob('*'))
+          if path.is_file() and (path.suffix in ('.ttf','.txt') or path.name.endswith('.ttf.import'))]
+for component in style:
+ (stage/component).parent.mkdir(parents=True,exist_ok=True)
+ shutil.copy2(game/component,stage/component)
 # The launcher IS the installed app, so it needs every icon the presets name (ABI 2 copied only icon.png: Android
 # fell back to Godot's default adaptive background and the Godot-logo monochrome icon).
 for icon in sorted(set(re.findall(r'"res://(icon[^"]*\.png)"',(game/'export_presets.cfg').read_text()))|{'icon.png'}):
@@ -53,7 +61,7 @@ for source in game.rglob('*.gd'):
  parent_type=base[1] if base else 'RefCounted'
  f.write_text(f'extends {parent_type}\nclass_name {c[1]}\n')
 env=dict(os.environ,XDG_DATA_HOME=tempfile.mkdtemp(prefix=f'srs-{a.build}-launcher-export-'),JAVA_HOME='/usr/lib/jvm/java-25-openjdk')
-gd=Path(env['XDG_DATA_HOME'])/'godot';gd.mkdir();(gd/'export_templates').symlink_to(Path.home()/'.local/share/godot/export_templates')
+gd=Path(env['XDG_DATA_HOME'])/'godot';gd.mkdir();(gd/'export_templates').symlink_to(Path(os.environ.get('XDG_DATA_HOME', Path.home()/'.local/share'))/'godot/export_templates')
 props=Path.home()/'projects/trail-counter/app-native/keystore.properties'
 v=dict(line.split('=',1) for line in props.read_text().splitlines() if '=' in line and not line.startswith('#'))
 env.update(GODOT_ANDROID_KEYSTORE_RELEASE_PATH=str(props.parent/'sra-upload.keystore'),GODOT_ANDROID_KEYSTORE_RELEASE_USER=v['KEY_ALIAS'],GODOT_ANDROID_KEYSTORE_RELEASE_PASSWORD=v['STORE_PASSWORD'])
@@ -72,7 +80,7 @@ run(['python3','tools/check_macos_export.py',str(mac)],'launcher-macOS-verify.lo
 with tarfile.open(out/f'swamp_rabbit_surfers-{version}-linux.tar.gz','w:gz') as z:z.add(out/'linux',arcname='SwampRabbitSurfers')
 for f in [mac,apk]:
  with zipfile.ZipFile(f) as z:assert z.testzip() is None
-sources=['game/launcher/main.gd','game/launcher/main.tscn','tools/build_small_launchers.py']
+sources=['game/launcher/main.gd','game/launcher/main.tscn','game/launcher/first_ride.gd','tools/build_small_launchers.py']+['game/'+path for path in style if not path.endswith('.import')]
 (out/'launcher-source.json').write_text(json.dumps({n:hashlib.sha256((ROOT/n).read_bytes()).hexdigest() for n in sources},indent=2)+'\n')
 files=sorted(p for p in out.rglob('*') if p.is_file() and p.name!='SHA256SUMS')
 (out/'SHA256SUMS').write_text(''.join(f'{hashlib.file_digest(p.open("rb"),"sha256").hexdigest()}  {p.relative_to(out)}\n' for p in files))

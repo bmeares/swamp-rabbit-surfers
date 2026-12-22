@@ -191,7 +191,7 @@ for d in rides["pedicab"]["drivers"]:
     if d["npc"] not in N or len(d["pickup"]) != 3 or len(d["dropoff"]) != 3: bad(f"rides: driver {d['npc']}")
 if rides["trolley"]["npc"] not in N or not all(rides["trolley"][k] for k in ("boarding", "stop_calls", "alighting")): bad("rides: trolley")
 
-# hidden spots (game/data/content/spots.json, interact/spots.gd): 8 real places, x/z = the TM projection of lat/lon
+# hidden spots (game/data/content/spots.json, interact/spots.gd): 9 real places, x/z = the TM projection of lat/lon
 # (data/geo/frame.json), a radius, a height band, a hint, two sentences of lore, a postcard frame reward.
 spots = J("game/data/content/spots.json")
 HEX = re.compile(r"#[0-9A-Fa-f]{6}")
@@ -209,8 +209,8 @@ except ImportError:  # the approx formula from frame.json: up to ~54 m off at th
     import math
     proj, tol = (lambda lat, lon: ((lon + 82.40113) * 111320 * math.cos(math.radians(34.84545)), -(lat - 34.84545) * 110574)), 60.0
 SI = ids(spots["spots"], "spot")
-if len(SI) != 8: bad(f"spots: {len(SI)} (want 8)")
-if len({s["reward"]["id"] for s in spots["spots"]} | {spots["default_frame"]["id"]}) != 9: bad("spots: frame ids must be unique")
+if len(SI) != 9: bad(f"spots: {len(SI)} (want 9)")
+if len({s["reward"]["id"] for s in spots["spots"]} | {spots["default_frame"]["id"]}) != len(SI) + 1: bad("spots: frame ids must be unique")
 for s in spots["spots"]:
     w = f"spot {s['id']}"
     if not (34.78 <= s["lat"] <= 34.98 and -82.50 <= s["lon"] <= -82.30): bad(f"{w}: {s['lat']},{s['lon']} outside bounds")

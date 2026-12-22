@@ -69,7 +69,10 @@ func run():
 	var host_file := FileAccess.get_file_as_bytes(host.SAVE)
 	var host_look: Dictionary = host.save.appearance.duplicate(true)
 	await tap(1, JOY_BUTTON_START)
-	ok(coop.members.size() == 1 and is_instance_valid(coop.guest_wardrobe), "one Start joins Party and offers Player 2's wardrobe")
+	ok(coop.members.size() == 1 and not is_instance_valid(coop.guest_wardrobe), "Start pairs the second controller without interrupting the lobby")
+	coop.edit_member_look(2)
+	await frames()
+	ok(is_instance_valid(coop.guest_wardrobe),"Player 2 opens the wardrobe from their crew card")
 	if not is_instance_valid(coop.guest_wardrobe): quit(1); return
 	var wardrobe: Control = coop.guest_wardrobe
 	ok(wardrobe.pad_device == 1 and root.get_node("ControllerUI").screen() == wardrobe, "joining controller owns the wardrobe above the lobby")

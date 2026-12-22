@@ -230,7 +230,7 @@ func run():
 	c.open_talk("cameron_campbell", true)
 	var tree_line := ""
 	for ch in c.talk.get_children(): if ch is Label: tree_line = ch.text; break
-	check(tree_line.begins_with("Cameron Campbell:"), "Just chat opens Cameron's own conversation: %s" % tree_line.left(70))
+	check(c.talk.friend_name.text == "Cameron Campbell" and c.talk.friend_name.is_visible_in_tree() and not tree_line.is_empty(), "Just chat opens Cameron's own conversation: %s" % tree_line.left(70))
 	c.close_talk()
 
 	# ------------------------------------------------------------------ 4. an old save with removed NPCs
@@ -268,8 +268,15 @@ func run():
 		var faces: Array = []
 		for g in [body, body.get_meta("lod1") if body.has_meta("lod1") else null]:
 			if g == null: continue
-			for mi in g.find_children("face_*", "MeshInstance3D", true, false):
-				if mi.visible: faces.append(str(mi.name))
+			# Both portrait LODs now have a single skinned surface. Read the
+			# face recorded at bake time, and still check separate face parts.
+			for mi in g.find_children("*", "MeshInstance3D", true, false):
+				if not mi.visible: continue
+				if mi.name.begins_with("face_"): faces.append(str(mi.name))
+				if mi.name=="kit_body" and mi.mesh and mi.mesh.has_meta("face"):
+					var part := str(mi.mesh.get_meta("face"))
+					check(part == "face_"+str(c.KIT.look(c.npc(id)).face),id+" uses the designed portrait")
+					faces.append(part)
 		check(not faces.has("face_glasses") and faces.size() == (2 if body.has_meta("lod1") else 1), "%s's built body (LOD0 + LOD1): %s, no glasses" % [id, faces])
 		if body.has_meta("lod1"): body.get_meta("lod1").free()
 		body.free()

@@ -18,7 +18,7 @@ func check(ok: bool,label: String):
  print("TREE_CAMERA ","PASS " if ok else "FAIL ",label)
  if not ok: failures+=1
 func run():
- for child in root.get_children(): child.set_process(false); child.set_physics_process(false)
+ for child in root.get_children(): child.process_mode=Node.PROCESS_MODE_DISABLED
  var fixture=load("res://../tools/party_bots_fixture.gd")
  var main=fixture.World.new(); main.name="Main"; root.add_child(main)
  var trees:=Trees.new(); trees.name="World"; main.add_child(trees)

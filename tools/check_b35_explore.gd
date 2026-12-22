@@ -35,16 +35,27 @@ func go(at: Vector3, exact := true):
 var _hops := 0
 func _on_hop(_i): _hops += 1
 
-func mash(n_frames: int) -> Array:  # [air hops, apex over the start]
+# Hold each jump until just before its apex. A two-frame tap is an
+# intentionally smaller hop, while these checks cover full-height reach.
+func chain_hops(n_frames: int) -> Array:
 	_hops = 0
 	var y0 := p.global_position.y
 	var top := y0
+	var remaining: int = p.air_hops_max
+	var rising := false
+	Input.action_press("jump")
 	for f in n_frames:
-		if f % 10 == 0: Input.action_press("jump")
-		elif f % 10 == 2: Input.action_release("jump")
 		await physics_frame
 		top = maxf(top, p.global_position.y)
-		if f > 20 and p.is_on_floor() and f % 10 > 3: break
+		if f > 2 and p.is_on_floor(): break
+		if Input.is_action_pressed("jump"):
+			if p.velocity.y > 1.5: rising = true
+			elif rising and not p.is_on_floor():
+				rising = false
+				Input.action_release("jump")
+		elif remaining > 0:
+			Input.action_press("jump")
+			remaining -= 1
 	Input.action_release("jump")
 	await frames(10)
 	return [_hops, top - y0]
@@ -88,14 +99,10 @@ func run():
 	main = load("res://main.tscn").instantiate()
 	root.add_child(main)
 	await process_frame
-	var deadline := Time.get_ticks_msec() + 240000
-	while not main.world_ready and Time.get_ticks_msec() < deadline: await process_frame
-	var nt := 0
-	while (main.menus == null or main.menus.title_ui == null) and nt < 600:
-		await process_frame
-		nt += 1
-	if main.menus and main.menus.title_ui: main.menus.hide_title()
-	main._offline()
+	# The title defers city loading until a mode has been chosen.
+	main.save.new_slot = false
+	main.save.free_play = false
+	await main.begin(false)
 	await frames(5)
 	p = main.me()
 	main.env.frozen = true
@@ -109,10 +116,12 @@ func run():
 	if not late:
 		main.save.rabbit_ears = []
 		# 1. hops on the flat Fluor Field outfield grass
+		# A new slot now starts on a bike. These apexes use the on-foot jump.
+		p.mode = "walk"
 		await go(main.ground(Vector2(-640.0, 330.0)), false)
 		await frames(30)
 		check(ears.count() == 0 and ears.max_hops() == 1, "0 ears: count 0, max_hops 1")
-		var r0 := await mash(200)
+		var r0 := await chain_hops(200)
 		report.append("0 ears: %d air hops, apex %.2f m" % r0)
 		check(r0[0] == 0 and r0[1] > PLAYER.reach_height(0) * 0.8 and r0[1] < PLAYER.reach_height(0) * 1.2,  # b38 JUMP_H 1.9: bounds follow the model
 			 "0 ears -> a single jump (%d midair hops, apex %.2f m)" % r0)
@@ -125,9 +134,10 @@ func run():
 		var ok4: bool = ears.buy()
 		check(ok1 and ok2 and ok3 and not ok4 and ears.count() == 3 and b0 - int(main.save.bucks) == 1800 and ears.next_price() == -1,
 			"Ear Keeper sells 3 ears at 300/600/900 (spent %d, count %d), a 4th refused" % [b0 - int(main.save.bucks), ears.count()])
-		var r3 := await mash(260)
+		await frames(3)  # gear recalculates the new allowance on the next tick
+		var r3 := await chain_hops(260)
 		report.append("3 ears: %d air hops, apex %.2f m (model %.2f)" % [r3[0], r3[1], PLAYER.reach_height(3)])
-		check(r3[0] == 3, "3 ears -> 3 midair hops (apex %.2f m)" % r3[1])
+		check(r3[0] == 3, "3 ears -> %d midair hops (apex %.2f m)" % r3)
 		# 3. story grants (STORY's call) up to 14 total; idempotent; capped
 		for q in ["q_a", "q_b", "q_c", "q_d", "q_e", "q_f", "q_a"]:
 			call_group("rabbit_ears", "grant", q)
@@ -136,7 +146,7 @@ func run():
 		check(ears.count() == 14 and ears.max_hops() == 15 and ears.owned().size() == 14, "capped at 14 ears, max_hops 15")
 		await frames(5)
 		check(p.air_hops_max == 14, "player.air_hops_max follows the ears (%d)" % p.air_hops_max)
-		var r14 := await mash(600)
+		var r14 := await chain_hops(600)
 		report.append("14 ears: %d air hops, apex %.2f m (model %.2f)" % [r14[0], r14[1], PLAYER.reach_height(14)])
 		check(r14[0] == 14 and r14[1] > PLAYER.reach_height(14) * 0.8 and r14[1] < PLAYER.reach_height(14) * 1.2,  # b38 JUMP_H 1.9
 			 "14 ears -> 15 chained hops (14 midair), apex %.2f m" % r14[1])
@@ -204,7 +214,15 @@ func run():
 		fnd += hp[k][0]
 	report.append("neighborhood_progress: " + JSON.stringify(hp))
 	check(tot == sec.all_secrets().size() and (late or fnd >= sec.all_secrets().size() - 1), "neighborhood_progress covers all %d secrets (%d found)" % [tot, fnd])
-	check(sec.collection().size() == tot and ears.entries().size() == 14, "collection rows: %d secrets, %d ear rows" % [sec.collection().size(), ears.entries().size()])
+	# Alternate locations remain discoverable after the 14-hop cap.
+	var rows: Array = ears.entries()
+	var slots: int = sec.data.story_ears + sec.data.shop.prices.size()
+	var available := 0
+	for e in sec.data.ears:
+		if preload("res://content/difficulty.gd").pickup_available(main, e):
+			available += 1
+			check(rows.any(func(row): return row.id == e.id), "collection includes " + e.id)
+	check(sec.collection().size() == tot and rows.size() == slots + available, "collection rows: %d secrets, %d ear rows" % [sec.collection().size(), ears.entries().size()])
 	# fresh secrets state for the reveal checks
 	main.save.rabbit_caches = []
 	main.save.rabbit_ears = []

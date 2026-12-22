@@ -31,8 +31,8 @@ func run():
 	root.add_child(camera)
 	camera.make_current()
 	var views=[
-		["chamber",Vector3(28,37,-341),Vector3(53,32,-368)],
-		["chamber_roof",Vector3(28,70,-341),Vector3(53,40,-368)],
+		["chamber",Vector3(94,31,-354),Vector3(132,34,-339)],
+		["chamber_roof",Vector3(94,70,-354),Vector3(132,54,-339)],
 		["judson",Vector3(116,32,-354),Vector3(84,24,-356)],
 		["court_square",Vector3(180,100,-320),Vector3(75,36,-365)],
 		["hotel",Vector3(145,90,-350),Vector3(78,65,-395)],
@@ -46,7 +46,7 @@ func run():
 
 	for view in views:
 		if not only.is_empty() and view[0] not in only: continue
-		if view[0] == "chamber": print("CHAMBER_CATALOG_ADMITTED ",world.dt_list.any(func(b): return b.slug == "dt_p0053_m0368")," skip=",world.dt_skip.get("dt_p0053_m0368","none"))
+		if view[0] == "chamber": print("CHAMBER_CATALOG_ADMITTED ",world.dt_list.any(func(b): return b.slug == "dt_p0132_m0339")," skip=",world.dt_skip.get("dt_p0132_m0339","none"))
 		if view[0] == "one_city_curb":
 			view[1].y=world.ground_y(Vector2(view[1].x,view[1].z),false,false)+1.7
 			view[2].y=world.ground_y(Vector2(view[2].x,view[2].z),false,false)+1.5
@@ -61,7 +61,7 @@ func run():
 			await process_frame
 		if view[0] == "chamber":
 			for mesh in world.find_children("*","MeshInstance3D",true,false):
-				if "chamber" in mesh.name or "dt_p0053_m0368" in mesh.name: print("CHAMBER_MESH ",mesh.get_path()," bounds=",mesh.global_transform*mesh.mesh.get_aabb()," visible=",mesh.is_visible_in_tree())
+				if "chamber" in mesh.name or "dt_p0132_m0339" in mesh.name: print("CHAMBER_MESH ",mesh.get_path()," bounds=",mesh.global_transform*mesh.mesh.get_aabb()," visible=",mesh.is_visible_in_tree())
 		if view[0] == "hotel":
 			print("HERO_CATALOG ",world.dt_hero_skins.get("dt_p0088_m0416",[]))
 			for label in world.find_children("*","Label3D",true,false):

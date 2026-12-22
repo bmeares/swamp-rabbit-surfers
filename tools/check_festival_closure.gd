@@ -20,6 +20,7 @@ class Stub extends Node3D:
 	var env = null
 	var content = null
 	var dedicated := false
+	var menus: Node
 	var detail_radius_m := 150.0
 	var terrain: Node3D
 	var p: Node3D
@@ -90,6 +91,8 @@ func _initialize():
 	main.add_child(p)
 	root.add_child(main)
 	crowd.fixed = {"hour": 14.0, "day": 2, "season": "spring"}
+	# The terrain stub is ready immediately, transit still has to load the street graph.
+	await crowd.ensure_ready(main)
 	for _i in 3: await physics_frame
 	var tr: Node = crowd.traffic
 	# the closure footprint, then back to no festival for the baseline

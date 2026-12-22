@@ -1,6 +1,11 @@
 extends SceneTree
 var checks:=0
 var failures:=0
+class SaveStub extends Node3D:
+ var director: Node
+ var panel: Control
+ var concert_return: Dictionary={}
+ func save():pass
 func _initialize():call_deferred("run")
 func check(ok: bool,label: String):
  checks+=1;failures+=int(not ok);print("COOP99 ","PASS " if ok else "FAIL ",label)
@@ -54,12 +59,37 @@ func run():
  check(coop.members.size()==2 and coop.members[1].index==3 and coop.members[1].device==9,"Friends confirms a new P3 without replacing the host or P2")
  coop._close_guest_wardrobe();coop.close_join();await frames()
  var controls: Control=menus._controller_sensitivity();var toggle: CheckButton=controls.find_child("SeparateCamera",true,false)
- check(toggle!=null and toggle.button_pressed,"Controls exposes separate camera enabled by default")
- toggle.button_pressed=false
+ check(toggle!=null and not toggle.button_pressed,"Controls exposes separate camera disabled by default")
+ toggle.button_pressed=true
  var feel: Script=load("res://player/feel_prefs.gd");feel.reload()
+ check(feel.separate_camera(),"Controls toggle saves the independent camera choice")
+ toggle.button_pressed=false;feel.reload()
  check(not feel.separate_camera(),"Controls toggle immediately saves the united camera choice")
- toggle.button_pressed=true;controls.free()
+ controls.free()
  paused=false
+ menus.pause_ui=null;pause.free()
+ var rider:=Node3D.new();rider.name="1";main.players.add_child(rider)
+ main.lifestyle=SaveStub.new();main.add_child(main.lifestyle)
+ var hud: Node=load("res://ui/hud.gd").new(main);main.add_child(hud);hud.set_process(false)
+ var cards: Node=load("res://ui/info_cards.gd").new();cards.main=main;main.add_child(cards);cards.set_process(false)
+ hud.show_card("Now entering North Main","Found during shared-camera play.")
+ cards._process(0.1)
+ check(cards.panel.visible,"Now entering card appears while sharing one view")
+ coop._set_split(true)
+ coop.members[0].view=coop._new_view(2)
+ coop._layout()
+ cards._process(0.1)
+ check(not cards.panel.visible,"an open Now entering card clears when split screen begins")
+ hud.show_card("Now entering Southernside","Found while the split-screen views are active.")
+ cards._process(0.1)
+ check(not cards.panel.visible,"Now entering card stays off split-screen views")
+ check(cards.state().history.any(func(entry):return entry.title=="Now entering Southernside"),"split-screen discovery is saved to the Scrapbook")
+ coop._set_split(false)
+ cards._process(0.1)
+ check(not cards.panel.visible,"a split-screen discovery does not pop up after leaving split screen")
+ hud.show_card("Now entering West End")
+ cards._process(0.1)
+ check(cards.panel.visible,"new discoveries can pop up again after leaving split screen")
  for key in ["coop_host_look","coop_pending"]:
   if has_meta(key):remove_meta(key)
  for path in main.BOOT_SCRIPTS:

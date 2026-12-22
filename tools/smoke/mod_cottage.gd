@@ -86,7 +86,7 @@ func run(s):
 	home.open_catalog("Storage")
 	await s.frames(6)
 	var catalog = life.panel
-	s.check(is_instance_valid(catalog) and catalog.tab == "Storage" and catalog.detail.get_parent() is ScrollContainer, "actual storage catalog scrolls its detail panel")
+	s.check(is_instance_valid(catalog) and catalog.tab == "Storage" and catalog.detail_scroll is ScrollContainer and catalog.detail_scroll.is_ancestor_of(catalog.detail), "actual storage catalog scrolls its detail panel")
 	catalog.tab = "Mail"
 	catalog.sel = ""
 	catalog.refresh()
@@ -94,7 +94,7 @@ func run(s):
 	if catalog.detail.visible:
 		catalog.desc_l.text += ("\nA longer letter from a Greenville friend, with room to read every line.").repeat(40)
 		await s.frames(8)
-		var detail_scroll: ScrollContainer = catalog.detail.get_parent()
+		var detail_scroll: ScrollContainer = catalog.detail_scroll
 		print("CATALOG_INTEGRATION_BOUNDS view=",s.root.get_visible_rect()," panel=",catalog.get_global_rect()," minimum=",catalog.get_combined_minimum_size()," reader=",detail_scroll.size," max=",detail_scroll.get_v_scroll_bar().max_value," page=",detail_scroll.get_v_scroll_bar().page," ui_scale=",s.root.content_scale_factor," letter=",catalog.sel)
 		s.check(s.root.get_visible_rect().encloses(catalog.get_global_rect()) and detail_scroll.get_v_scroll_bar().max_value > detail_scroll.get_v_scroll_bar().page, "long cottage mail stays within screen and can be scrolled")
 		var page := InputEventKey.new()
@@ -123,45 +123,54 @@ func run(s):
 	catalog.tab = "Shop"
 	catalog.refresh()
 	await s.frames(4)
-	var visit: Button
-	for button in catalog.list.get_children():
-		if button is Button and button.text.begins_with("Visit Reedy Rides"): visit = button
-	s.check(visit != null, "catalog Shop offers the real Interior Design Department")
-	var catalog_instance: int = catalog.get_instance_id()
-	if visit:
-		visit.pressed.emit()
-		await s.frames(8)
-	var shop = life.panel
-	var routed: bool = is_instance_valid(shop) and shop.get_instance_id() != catalog_instance and shop.get("category") == "Interior Design"
-	s.check(routed, "catalog Shop routes directly to Reedy Rides Interior Design")
-	if routed:
-		var catalog_ids: Array = home.store_items().map(func(row): return str(row.id))
-		var shop_ids: Array = shop.items.map(func(row): return str(row.id))
-		var all_listed := true
-		for id in catalog_ids: all_listed = all_listed and id in shop_ids
-		s.check(all_listed and shop_ids.size() == catalog_ids.size(), "Interior Design lists every purchasable decoration")
-		var plants: int = shop.items.filter(func(row): return row.cat == "Plants").size()
-		s.check(plants >= 8 and "mushroom_garden" in shop_ids, "shop includes the expanded plants and mushroom garden")
-		var index: int = shop_ids.find("mushroom_garden")
-		if index >= 0:
-			shop.index = index
-			shop.refresh()
-			var price: int = home.items.mushroom_garden.price
-			var before_n: int = home.stored_n("mushroom_garden")
-			var before_bucks: int = main.save.bucks
-			shop.purchase.pressed.emit()
-			await s.frames(5)
-			s.check(home.stored_n("mushroom_garden") == before_n + 1 and int(main.save.bucks) == before_bucks - price, "actual shop purchase deducts bucks and delivers to cottage storage")
-			life.close_panel()
-			home.open_catalog("Storage")
-			await s.frames(5)
-			catalog = life.panel
-			catalog.sel = "mushroom_garden"
-			catalog._detail()
-			s.check(catalog.price_l.text.contains("1 in storage") and catalog.place_b.visible and not catalog.place_b.disabled, "purchased mushroom appears in storage and can be placed")
-			catalog.place_b.pressed.emit()
-			await s.frames(5)
-			s.check(home.placing != null and home.held.get("id") == "mushroom_garden", "storage Place button starts decorating with purchased item")
+	# Shop now checks out in the catalog. Exercise the same shelf buttons
+	# as a player, including the complete set of items and a paid purchase.
+	var stock: Array = home.store_items().map(func(row): return str(row.id))
+	var listed: Array = []
+	var plants := 0
+	var next_shelf := catalog.shop_bar.get_child(-1) as Button
+	var ready: bool = catalog.shop_bar.visible and next_shelf != null and not catalog.shop_cats.is_empty()
+	s.check(ready,"catalog Shop has collection controls")
+	if ready:
+		for shelf in catalog.shop_cats.size():
+			for row in catalog.list.get_children():
+				if row is Button and row.has_meta("catalog_row"):
+					listed.append(row.get_meta("catalog_row"))
+					if catalog.shop_label.text == "Plants": plants += 1
+			next_shelf.pressed.emit()
+			await s.frames(2)
+		stock.sort()
+		listed.sort()
+		s.check(listed == stock, "catalog shelves list every purchasable decoration once")
+		s.check(plants >= 8 and "mushroom_garden" in listed, "shop includes the expanded plants and mushroom garden")
+		for shelf in catalog.shop_cats.size():
+			if catalog.shop_label.text == "Plants": break
+			next_shelf.pressed.emit()
+			await s.frames(2)
+		for row in catalog.list.get_children():
+			if row is Button and row.get_meta("catalog_row","") == "mushroom_garden":
+				row.pressed.emit()
+				await s.frames(3)
+				break
+	var selected: bool = catalog.sel == "mushroom_garden" and not catalog.place_b.disabled
+	s.check(selected,"selecting the garden enables checkout")
+	if selected:
+		var price: int = home.items.mushroom_garden.price
+		var before_n: int = home.stored_n("mushroom_garden")
+		var before_bucks: int = main.save.bucks
+		catalog.place_b.pressed.emit()
+		await s.frames(5)
+		s.check(home.stored_n("mushroom_garden") == before_n + 1 and int(main.save.bucks) == before_bucks - price, "actual shop purchase deducts bucks and delivers to cottage storage")
+		life.close_panel()
+		home.open_catalog("Storage")
+		await s.frames(5)
+		catalog = life.panel
+		catalog.sel = "mushroom_garden"
+		catalog._detail()
+		s.check(catalog.price_l.text.contains("1 in storage") and catalog.place_b.visible and not catalog.place_b.disabled, "purchased mushroom appears in storage and can be placed")
+		catalog.place_b.pressed.emit()
+		await s.frames(5)
+		s.check(home.placing != null and home.held.get("id") == "mushroom_garden", "storage Place button starts decorating with purchased item")
 	life.close_panel()
 	await home.leave_home(true)
 	await s.frames(8)

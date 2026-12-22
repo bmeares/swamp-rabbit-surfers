@@ -104,6 +104,9 @@ func _initialize():
 	root.add_child(main)
 	crowd.fixed = {"hour": 9.0, "day": 5, "season": "spring"}  # game Saturday
 	p.global_position = at("unity_park")
+	# Main waits for the worker's indexed paths and the traffic stage. The
+	# stub has no loading screen, so use the same readiness boundary here.
+	await crowd.ensure_ready(main)
 	await frames(2)
 	ok("load", crowd.main == main, "data + grids in %d ms: trail %d chains, sidewalks %d real segments, bike lanes %d, roads %d, quality %s budget %d" % [
 		Time.get_ticks_msec() - t0, crowd.lines.trail.size(), crowd.lines.sidewalk.size(), crowd.lines.bike.size(), crowd.lines.road.size(), crowd.quality, crowd.budget()])
@@ -180,7 +183,10 @@ func _initialize():
 	crowd.bell_heard()
 	ok("bell_route", crowd.stats.bell_waves == w0 and slow.aside == a0 and behind.aside == b0a, "player bell leaves NPC routes unchanged")
 	# world-content round: rider vs NPC collision (Crowd.push_out): a person on the rider's spot pushes it out to both radii
-	var po: Vector2 = crowd.push_out(slow.xz + Vector2(0.1, 0.0), 0.35)
+	var surface: float = slow.gy + slow.get("lift", 0.0)
+	var overlap: Vector2 = slow.xz + Vector2(0.1, 0.0)
+	var po: Vector2 = crowd.push_out(overlap, 0.35, surface)
+	ok("overpass", crowd.push_out(overlap, 0.35, surface + 7.5) == Vector2.ZERO, "a pedestrian on the riverwalk cannot block a rider on the bridge")
 	var pc: Vector2 = crowd.push_out(Vector2(1e6, 1e6), 0.35)
 	var bx: Vector2 = crowd._box_out(Vector2(0.5, 0.0), 0.4, Vector2.ZERO, 0.0, crowd.CAR_HALF)
 	ok("push_out", po.length() > 0.4 and pc == Vector2.ZERO and bx.length() > 0.8, "person overlap -> push %.2f m (radii 0.65), nobody near -> %s; inside a car box -> %.2f m out" % [po.length(), pc, bx.length()])

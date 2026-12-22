@@ -307,11 +307,13 @@ func run():
 	check(not RegEx.create_from_string("\\b[LR][12]\\b").search(pad_text) and pad_text.contains("Sprint: LT or RT"), "controls text: Xbox names only (LT / RT / LB / RB), no L2 / R1 mixed in")
 	check(not M.CONTROLS_KEYBOARD.contains("Actions: H") and M.CONTROLS_KEYBOARD.contains("Hammock: H"), "controls text: H / L3 is the Hammock, not a second 'Actions'")
 	M.open_pause(); await frames(2)
-	var wx := Label.new(); wx.name = "WeatherLine"; wx.text = "Clear all day"
-	var layout: Node = M.pause_ui.find_children("*", "VBoxContainer", true, false)[0]
-	layout.add_child(wx); layout.move_child(wx, 1)  # exactly what weather.gd _attach does
+	root.get_node("Weather")._attach()
 	await frames(3)
-	check(is_instance_valid(wx) and wx.get_parent() and wx.get_parent().name == "GamePage", "pause: the forecast line moves onto the Game page (in %s)" % (wx.get_parent().name if is_instance_valid(wx) and wx.get_parent() else "none"))
+	var wx: Label = M.pause_ui.find_child("WeatherLine", true, false)
+	check(is_instance_valid(wx) and wx.get_parent().name == "Weather" and wx.is_visible_in_tree(), "pause: forecast appears on the location card")
+	M.pause_ui.find_child("Settings",true,false).pressed.emit()
+	await frames(2)
+	check(is_instance_valid(wx) and not wx.is_visible_in_tree(), "pause: forecast stays off the settings pages")
 	M.close_pause(); await frames(2)
 	var th: Theme = M.make_theme()
 	var sw: Texture2D = th.get_icon("unchecked", "CheckButton")

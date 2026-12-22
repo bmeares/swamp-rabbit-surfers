@@ -39,7 +39,10 @@ func run():
 	host.menus.title_ui.get_node("Menu/Settings").grab_focus()
 	await tap(0,JOY_BUTTON_A)
 	ok(settings.visible and ui.screen() == settings,"real controller acceptance opens the Settings screen")
-	var scroller: ScrollContainer = settings.get_child(0)
+	await tap(0,JOY_BUTTON_RIGHT_SHOULDER)
+	await tap(0,JOY_BUTTON_RIGHT_SHOULDER)
+	var scroller: ScrollContainer = settings.find_child("SettingsScroll",true,false)
+	ok(settings.find_child("SoundPage",true,false).is_visible_in_tree(), "shoulder buttons open Sound")
 	var sliders: Array[Node] = settings.find_children("vol_*","HSlider",true,false)
 	ok(sliders.size() == 6, "Settings contains all six volume controls")
 	for config in CONFIGS:

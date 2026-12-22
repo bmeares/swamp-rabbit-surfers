@@ -100,7 +100,10 @@ func audio_cases():
  observer.free()
 
 func run():
- for node in root.get_children():node.process_mode=Node.PROCESS_MODE_DISABLED
+ # The sound regression plays the actual listener pool. Disabling Audio
+ # also disables those players and makes both events reuse a paused voice.
+ for node in root.get_children():
+  if node.name!="Audio":node.process_mode=Node.PROCESS_MODE_DISABLED
  FEEL.set_reduce_motion(false);FEEL.set_first_person(false);FEEL.set_sprint_toggle(false)
  fixture=load("res://../tools/party_bots_fixture.gd");await setup(2);party.name="Party"
  await controlled_cases("unity")

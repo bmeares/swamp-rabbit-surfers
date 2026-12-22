@@ -19,9 +19,10 @@ class RegionMain extends Node3D:
 	var lm := {}
 	var wj := {}
 	var rider := Node3D.new()
+	var at_title := false
 	func _init():
 		for node in [env,menus,content,rider]: add_child(node)
-	func me() -> Node3D: return rider
+	func me() -> Node3D: return null if at_title else rider
 func check(ok: bool,message: String):
 	print("MUSIC_VOLUME %s %s" % ["PASS" if ok else "FAIL",message])
 	failed=failed or not ok
@@ -92,6 +93,33 @@ func regional_changes(audio: Node):
 	current_scene=main
 	var music: Node=audio.music
 	audio.set_volume("music",0.5)
+	# The calendar can activate Ice on Main before the title has a world.
+	# Reproduce the first tick before that switch as well as a return from a ride.
+	var env=main.env
+	main.env=null
+	main.at_title=true
+	music.december=false
+	music._process_body(1.1)
+	music.december=true
+	for tick in 12:
+		music._process_body(1.0)
+	var title_voice: AudioStreamPlayer=music.players[music.cur]
+	check(music.score_on and music.mood=="porch_day" and title_voice.playing and title_voice.volume_db > -12.0,
+		"holiday events cannot silence the title during the fade-in")
+	music._score_rest=38.0
+	music._process_body(1.1)
+	check(music.want[music.cur]>0 and music._score_rest==0.0,"title playback clears outdoor listening breaks")
+	main.env=env
+	main.at_title=false
+	music._process_body(1.1)
+	check(not music.score_on and music.mood=="music_box","the holiday score takes over on entering the city")
+	main.env=null
+	main.at_title=true
+	music._process_body(1.1)
+	check(music.score_on and music.players[music.cur].playing and music.mood=="porch_day","returning from a holiday ride restores the title")
+	main.at_title=false
+	main.env=env
+	music.december=false
 	main.rider.position=Vector3(-950,10,-455)
 	audio._update_place(main,main.rider.global_position)
 	music._t=1.0

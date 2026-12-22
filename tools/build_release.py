@@ -22,7 +22,7 @@ STAGE=Path(os.environ.get('SRS_ANDROID_STAGE', f'/tmp/srs-{args.build}-android-s
 for platform in ['linux','android','macos','windows']: (OUT/platform).mkdir(parents=True, exist_ok=True)
 env = dict(os.environ, XDG_DATA_HOME=tempfile.mkdtemp(prefix=f'srs-{args.build}-export-'), JAVA_HOME='/usr/lib/jvm/java-25-openjdk')
 gd = Path(env['XDG_DATA_HOME'])/'godot';gd.mkdir()
-(gd/'export_templates').symlink_to(Path.home()/'.local/share/godot/export_templates',target_is_directory=True)
+(gd/'export_templates').symlink_to(Path(os.environ.get('XDG_DATA_HOME', Path.home()/'.local/share'))/'godot/export_templates',target_is_directory=True)
 def run(command, name, timeout=1800, env=env):
     print(name, flush=True)
     with (QA/name).open('w') as log: subprocess.run(command,cwd=ROOT,env=env,stdout=log,stderr=subprocess.STDOUT,check=True,timeout=timeout)
@@ -44,7 +44,7 @@ run(['godot','--headless','--path','game','--import'],'streaming-import.log')
 # copy taken during them could be torn. The worker then runs the shrink pass on the copy (--no-copy) and the chain.
 android_env=dict(env, XDG_DATA_HOME=tempfile.mkdtemp(prefix=f'srs-{args.build}-android-'))
 (Path(android_env['XDG_DATA_HOME'])/'godot').mkdir()
-(Path(android_env['XDG_DATA_HOME'])/'godot/export_templates').symlink_to(Path.home()/'.local/share/godot/export_templates',target_is_directory=True)
+(Path(android_env['XDG_DATA_HOME'])/'godot/export_templates').symlink_to(Path(os.environ.get('XDG_DATA_HOME', Path.home()/'.local/share'))/'godot/export_templates',target_is_directory=True)
 if STAGE.exists():shutil.rmtree(STAGE)
 subprocess.run(['cp','-a',str(ROOT/'game'),str(STAGE)],check=True)
 raw=OUT/'android/raw.apk';apk=OUT/f'android/swamp_rabbit_surfers-{VERSION}.apk'

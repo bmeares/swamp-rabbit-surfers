@@ -1,12 +1,16 @@
 #!/bin/sh
 # b48 online co-op (docs/CHECKPOINT-b48-online.md): the relay's protocol test, then a host + 2 clients joining by
 # room code through the relay (game/net/net_check.gd --relay=...) plus an "old build" turned away with "Update to
-# play together". Starts its own relay on a free local port unless a URL is given; the public path is
-#   tools/check_online.sh wss://bmeares.com/greenville/relay/
+# play together". Starts its own loopback relay unless a URL is given. To test the public relay:
+#   tools/check_online.sh wss://swamprabbitsurfers.com/relay/
 # --lan instead runs the LAN (ENet) path with the old-build role, which tests the version auth handshake.
 cd "$(dirname "$0")/.." || exit 1
-L=$(mktemp -d /tmp/srs-online.XXXXXX)
 URL="$1"; R=""
+case "$URL" in
+	""|--lan|wss://swamprabbitsurfers.com/relay/|ws://127.0.0.1:*) ;;
+	*) printf '%s\n' 'Use the public game relay or a loopback relay.' >&2; exit 2 ;;
+esac
+L=$(mktemp -d /tmp/srs-online.XXXXXX)
 if [ "$URL" = "--lan" ]; then
 	URL=""; LAN=1
 elif [ -z "$URL" ]; then

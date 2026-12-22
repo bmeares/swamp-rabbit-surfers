@@ -1,7 +1,7 @@
 # Main St cantilever signals (world_builder._main_signal_*) and parked cars (_parked_cars): for every placed assembly the pole stands off the carriageway,
 # the mast-arm tip and the signal head (local +X 5.45 m) are over the carriageway (on_road / _on_street), and the head's
 # face (local -Z) points back along the approach, toward the traffic it serves (the pole is on that traffic's right kerb).
-# Parked cars: ~90% of Main St's stalls filled, no two cars overlap (SAT), none on a travel lane, lot cars off buildings.
+# Parked cars: ~90% of Main St's motor bays filled (two in six are for foot traffic), no two cars overlap (SAT), none on a travel lane, lot cars off buildings.
 # Run: godot --headless --path game -s ../tools/check_main_signals.gd
 extends SceneTree
 
@@ -49,7 +49,10 @@ func _initialize():
 	var ok := n > 0 and tip_on == n and tip_street == n and pole_off == n and facing_ok == n
 	# --- parked cars
 	var ps: Dictionary = w.parked_stats
-	var occ: float = float(ps.get("main_cars", 0)) / maxf(1.0, float(ps.get("main_stalls_legal", 0)))
+	# Each group of six deliberately leaves two adjacent stalls open for people crossing.
+	var legal := int(ps.get("main_stalls_legal", 0))
+	var openings := int(ps.get("main_walkthroughs", 0))
+	var occ: float = float(ps.get("main_cars", 0)) / maxf(1.0, float(legal-openings))
 	var occ_all: float = float(ps.get("main_cars", 0)) / maxf(1.0, float(ps.get("main_stalls", 0)))
 	var cars := []  # [xz, forward, half length scale]
 	var per_kind := {}
@@ -63,10 +66,28 @@ func _initialize():
 	var on_lane := 0
 	var in_bld := 0
 	var grid := {}
+	# The grocery and airport have surveyed lots inside landscaping
+	# reservations. Allow only the marked spaces, never their whole sites.
+	var grocery = preload("res://world/mill_village.gd")
+	var airport = preload("res://world/tower_drive.gd")
+	var bays := {}
+	for row in grocery.PARKING:
+		for i in row[1]:
+			if (int(row[2]) & (1<<i)) == 0:
+				bays[Vector2i((grocery.world(grocery.bay_at(row,i))*100.).round())]=true
+	for side:float in [-1.,1.]:
+		for i in 8:
+			if (i+(1 if side<0 else 0))%4==1: continue
+			var at:Vector2=airport.world(Vector2((8.55+airport.BAY*i)*side,-15.4))
+			bays[Vector2i((at*100.).round())]=true
 	for i in cars.size():
 		grid.get_or_add(Vector2i((cars[i][0] / 8.0).floor()), []).append(i)
 		var q: Vector2 = cars[i][0]
-		if not w._free_spot(q, false):
+		# The district reserves its entire site against tree scatter. It
+		# contains a real surface lot. Keep checking every actual footprint.
+		if bays.has(Vector2i((q*100.).round())):
+			if not w._poly_at(q).is_empty(): in_bld+=1
+		elif not w._free_spot(q, false, w._district_keep):
 			in_bld += 1
 	for i in cars.size():
 		var ci: Vector2i = Vector2i((cars[i][0] / 8.0).floor())
@@ -75,8 +96,8 @@ func _initialize():
 				for j: int in grid.get(ci + Vector2i(dx, dz), []):
 					if j > i and _obb(cars[i], cars[j]):
 						overlaps += 1
-	print("PARKED main stalls=%d (%d off junction mouths) cars=%d (%.0f%% of those, %.0f%% of all) lot cars=%d in %d lots (%d stalls tried); kinds %s; overlapping pairs %d, cars on buildings %d" % [ps.get("main_stalls", 0), ps.get("main_stalls_legal", 0), ps.get("main_cars", 0), occ * 100.0, occ_all * 100.0, ps.get("lot_cars", 0), ps.get("lots", 0), ps.get("lot_stalls", 0), per_kind, overlaps, in_bld])
-	var pok: bool = occ >= 0.88 and occ <= 0.99 and overlaps == 0 and in_bld == 0 and int(ps.get("main_cars", 0)) >= 100
+	print("PARKED main stalls=%d (%d off junction mouths, %d for crossing) cars=%d (%.0f%% of those, %.0f%% of all) lot cars=%d in %d lots (%d stalls tried); kinds %s; overlapping pairs %d, cars on buildings %d" % [ps.get("main_stalls", 0), legal, openings, ps.get("main_cars", 0), occ * 100.0, occ_all * 100.0, ps.get("lot_cars", 0), ps.get("lots", 0), ps.get("lot_stalls", 0), per_kind, overlaps, in_bld])
+	var pok: bool = legal*.28 < openings and openings < legal*.39 and occ >= 0.88 and occ <= 0.99 and overlaps == 0 and in_bld == 0 and int(ps.get("main_cars", 0)) >= 100
 	print("PARKED ", "ok" if pok else "FAIL")
 	ok = ok and pok
 	print("CHECK ", "PASS" if ok else "FAIL")

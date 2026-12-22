@@ -31,8 +31,12 @@ func frames(n: int):
 	for i in n: await physics_frame
 
 func secs(t: float):
-	var end := Time.get_ticks_msec() + int(t * 1000.0)
-	while Time.get_ticks_msec() < end: await process_frame
+	# Dwell awards accumulate _process delta. Wall time can be much
+	# faster or slower during a fixed-rate run and during a city stream.
+	var elapsed:=0.
+	while elapsed<t:
+		await process_frame
+		elapsed+=main.get_process_delta_time()
 
 func _initialize(): call_deferred("run")
 
@@ -45,9 +49,18 @@ func go(at: Vector3, exact := true):
 func space() -> PhysicsDirectSpaceState3D:
 	return p.get_world_3d().direct_space_state
 
+# At the Falls, GodotPhysics produces phantom faces around holes. Mirror
+# the rider's active local collision patch for probes at their actual feet.
+func exclusions(at: Vector3) -> Array[RID]:
+	var rids: Array[RID] = [p.get_rid()]
+	var ground: RID = p._falls_hole_terrain_rid
+	if ground.is_valid() and p.global_position.distance_to(at) < 1.0:
+		rids.append(ground)
+	return rids
+
 func support(at: Vector3) -> Dictionary:
 	var rq := PhysicsRayQueryParameters3D.create(at + Vector3.UP * 2.0, at + Vector3.DOWN * 3.0)
-	rq.exclude = [p.get_rid()]
+	rq.exclude = exclusions(at)
 	return space().intersect_ray(rq)
 
 func blocked(at: Vector3, r := 0.3) -> Array:
@@ -57,7 +70,7 @@ func blocked(at: Vector3, r := 0.3) -> Array:
 	cap.height = 1.6
 	q.shape = cap
 	q.transform = Transform3D(Basis(), at + Vector3.UP * 0.95)
-	q.exclude = [p.get_rid()]
+	q.exclude = exclusions(at)
 	return space().intersect_shape(q, 4).map(func(h): return str(h.collider.name))
 
 func spot_ok(at: Vector3) -> bool:
@@ -153,7 +166,10 @@ func seasons(home: Node):
 		var g: Dictionary = sea.state()
 		check(eid in g.badges, "%s: badge earned (%s)" % [eid, d.badge])
 		check((g.stamps.get(eid, []) as Array).size() >= 1, "%s: stamp %s" % [eid, str(g.stamps.get(eid, []))])
-		check(d.decor_item in home.got, "%s: HOME got %s via call_group" % [eid, d.decor_item])
+		if d.has("decor_item"):
+			check(d.decor_item in home.got and d.decor_item in g.decor, "%s: HOME got %s via call_group" % [eid, d.decor_item])
+		else:
+			check(not d.has("decor_name") and eid in ["saturday_market","christmas_parade"], "%s: stamp and badge only" % eid)
 	# next year: collectibles return (pumpkins respawn, a new stamp), nothing lost
 	var y0: int = sea.state().stamps.pumpkin_season[0]
 	sea.force_date(y0 + 1, 10, 20, 12.0)
@@ -277,8 +293,10 @@ func shortcuts():
 	var only := ""
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--only="): only = a.substr(7)
+	var expected: Array = []
 	for id in sc.order:
 		if only != "" and not id in only.split(","): continue
+		expected.append(id)
 		var d: Dictionary = sc.defs[id]
 		var xs: Array = sc._raw_xz(id)
 		if not sec.look.is_empty(): sec.end_overlook()
@@ -307,17 +325,18 @@ func shortcuts():
 			"dock": await dock_case(id)
 	var disk = JSON.parse_string(FileAccess.get_file_as_string(main.SAVE))
 	var open_disk: Array = disk.get("shortcuts", {}).get("open", []) if disk is Dictionary else []
-	check(open_disk.size() == sc.order.size(), "every shortcut open in the save file (%d / %d)" % [open_disk.size(), sc.order.size()])
+	check(not expected.is_empty() and open_disk.size() == expected.size() and expected.all(func(id): return id in open_disk),
+		"every tested shortcut open in the save file (%d / %d)" % [open_disk.size(), expected.size()])
 	var mk: Array = sc.map_markers().filter(func(m): return str(m.kind).begins_with("shortcut_"))  # map_overlay.gd polls group "shortcuts"
 	check(not sec.map_markers().any(func(m): return str(m.get("kind", "")).begins_with("shortcut_")), "shortcuts not duplicated in secrets.map_markers()")
-	check(mk.size() == sc.order.size() and mk.all(func(m): return m.open), "map markers: %d shortcuts, all shown open" % mk.size())
+	check(mk.size() == sc.order.size() and mk.all(func(m): return m.open == (m.id in expected)), "map markers: %d shortcuts, open state matches save" % mk.size())
 	var cs: Array = sc.collection_sections()
 	check(cs.size() == 1 and cs[0].rows.size() == sc.order.size(), "shortcuts collection section: %s" % (cs[0].title if cs.size() else ""))
 	# reload: the save brings them back open
 	main.save.shortcuts = {}
 	check(sc.open_count() == 0, "a cleared save has none open")
 	main.save.shortcuts = disk.shortcuts
-	check(sc.open_count() == sc.order.size(), "loading the save re-opens all %d" % sc.order.size())
+	check(sc.open_count() == expected.size() and expected.all(func(id): return sc.is_open(id)), "loading the save re-opens all %d tested shortcuts" % expected.size())
 
 func cable_clear(id: String) -> Array:  # colliders the rider's body would pass through along the cable
 	var c: Array = sc.cable(id)
@@ -401,6 +420,7 @@ func rope_case(id: String):
 	await secs(0.8)
 	var sb := support(bot)
 	check(not sb.is_empty() and blocked(bot, 0.25).is_empty(), "%s: room to stand at the bottom (%s, %s)" % [id, str(sb.get("collider", "-")), str(blocked(bot, 0.25))])
+	check(p.is_on_floor() and p.global_position.distance_to(bot)<.65, "%s: stable footing at the rope %s target %s" % [id,p.global_position,bot])
 	check("climb the rope" in sc.prompt, "%s: prompt at the bottom: %s %s" % [id, sc.prompt, why()])
 	var t0 := Time.get_ticks_msec()
 	await press_use()

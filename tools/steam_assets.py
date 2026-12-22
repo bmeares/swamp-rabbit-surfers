@@ -12,7 +12,7 @@ ROOT = Path(__file__).resolve().parents[1]
 ART = {
     name: name for name in ("portrait.png", "wide.png", "hero.png", "logo.png", "icon.png")
 }
-ART_SOURCE = ROOT / "assets-src/steam/ingame"
+ART_SOURCE = ROOT / "assets-src/steam/sunday"
 
 
 def stage(destination: Path) -> Path:

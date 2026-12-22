@@ -318,6 +318,14 @@ func review_cases(game: RefCounted,view: String):
 	var start_s: float=course.start_s+20.0
 	row.s=start_s;row.lat=0.0;row.pending=false;row.credit=0.0;row.finish=-1.0;row.rejects=0
 	var at: Vector3=course.world(start_s,0);row.last=[at.x,at.y,at.z];rider.global_position=at
+	# A second of slow, regular samples must not accrue a full gap allowance.
+	for i in 60:
+		start_s += 4.0/60.0
+		rider.global_position=course.world(start_s,0)
+		game._track(id,rider,1.0/60)
+	check(float(row.credit)<game.speed_bound(start_s)*.2 and not row.pending,"steady paddling carries only jitter allowance",row.credit)
+	row.credit=0.
+	start_s=row.s
 	var cheat_s: float=start_s
 	for i in 180:
 		cheat_s+=20.0/60.0;rider.global_position=course.world(cheat_s,0)

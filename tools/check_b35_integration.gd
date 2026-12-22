@@ -134,18 +134,21 @@ func run():
 	store.category = "Gear"
 	store.index = 0
 	store.refresh()
-	var first: Dictionary = store.items[0] if not store.items.is_empty() else {}
-	check(first.get("kind", "") == "ear" and int(first.price) == 300, "Gear leads with the Swamp Rabbit ear at 300 (%s)" % [first.get("name", "?")])
+	check(not store.items.is_empty() and store.items[0].kind == "legs", "Steve's first pair leads Gear")
+	store.index = store.items.find_custom(func(item): return item.kind == "ear")
+	store.refresh()
+	var ear: Dictionary = store.items[store.index]
+	check(ear.kind == "ear" and int(ear.price) == 300, "First Swamp Rabbit ear costs 300")
 	check(store.detail.text.contains("midair hop") and store.detail.text.contains("15"), "the store states the rule: %s" % store.detail.text.replace("\n", " / "))
 	await shot("03_store_ear")
 	store._primary()
 	await frames(2)
-	check(ears.count() == 1 and int(main.save.bucks) == 1700 and int(store.items[0].price) == 600, "buying in the store goes through rabbit_ears.buy (count %d, bucks %d, next %d)" % [ears.count(), int(main.save.bucks), int(store.items[0].price)])
+	check(ears.count() == 1 and int(main.save.bucks) == 1700 and int(store.items[store.index].price) == 600, "buying in the store goes through rabbit_ears.buy (count %d, bucks %d, next %d)" % [ears.count(), int(main.save.bucks), int(store.items[store.index].price)])
 	store._primary()
 	store._primary()
 	store._primary()
 	await frames(2)
-	check(ears.count() == 3 and int(main.save.bucks) == 200 and store.items[0].sold_out and store.purchase.disabled, "three ears, then sold out (count %d, bucks %d)" % [ears.count(), int(main.save.bucks)])
+	check(ears.count() == 3 and int(main.save.bucks) == 200 and store.items[store.index].sold_out and store.purchase.disabled, "three ears, then sold out (count %d, bucks %d)" % [ears.count(), int(main.save.bucks)])
 	check(ears.next_price() == -1, "the Ear Keeper's Cart shares the same three ears")
 	life.open_collection("Secrets")
 	await frames(3)

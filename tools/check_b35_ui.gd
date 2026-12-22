@@ -3,7 +3,7 @@
 # With a GPU: add `-- --render` for stills in build/b35-ui/ (free roam, mission peek, map card, sprint arc, store).
 # Checks: the mission card has no buttons, peeks on a new mission then fades; the map shows the mission card (title,
 # giver, objective, step) and EXPLORE-style secrets markers / progress; info cards never show in a mission and are
-# dropped (not queued); the stamina arc shows only while sprinting / recovering; "Visit Reedy Rides" opens the store
+# dropped (not queued); the stamina arc shows only while sprinting / recovering; "Reedy Rides · Shop" opens the store
 # where you stand; the HUD's top-left card fades when nothing changes.
 extends SceneTree
 
@@ -140,7 +140,7 @@ func run():
 		check(ov.objective.text != "", "map card objective (%s)" % ov.objective.text.left(60))
 		check(ov.step_l.text.contains("STEP 1 OF"), "map card step (%s)" % ov.step_l.text)
 		check(ov.size == host.map.size and ov.card.size.x >= 280.0 and ov.card.size.x <= 330.0, "overlay fills the map, card is readable width (%s)" % ov.card.size)
-		check(ov._markers.size() == 1 and ov._progress.has("west end"), "secrets markers / progress read from the group")
+		check(ov._markers.filter(func(item):return item.get("kind") == "hint").size() == 1 and ov._markers.has(sec.map_markers()[0]) and ov._progress.get("west end") == [2, 5], "secrets markers / progress read from the group")
 	await shot("06_map_mission_card")
 	if ov:
 		var hood := {}
@@ -155,9 +155,10 @@ func run():
 			await frames(3)
 			check(ov._hover_name == str(hood.item.name), "hovering a neighbourhood name shows its secrets (%s)" % hood.item.name)
 			await shot("06b_map_secrets_hover")
-		ov._point = ov._marker_px(ov._markers[0])
+		var marker: int = ov._markers.find(sec.map_markers()[0])
+		ov._point = ov._marker_px(ov._markers[marker])
 		await frames(3)
-		check(ov._hover_marker == 0, "hovering a hint marker shows its label")
+		check(ov._hover_marker == marker, "hovering a hint marker shows its label")
 		await shot("06c_map_hint_marker")
 	host.map.visible = false
 	await frames(2)
@@ -168,12 +169,12 @@ func run():
 	await frames(3)
 	var btn: Button = null
 	for b in host.menus.pause_ui.find_children("*", "Button", true, false):
-		if b.text == "Visit Reedy Rides": btn = b
-	check(btn != null, "pause has Visit Reedy Rides")
+		if b.text == "Reedy Rides · Shop": btn = b
+	check(btn != null, "pause has Reedy Rides · Shop")
 	if btn: btn.pressed.emit()
 	await settle(0.8)
 	var life = host.lifestyle
-	check(is_instance_valid(life.panel) and life.panel.name == "ReedyRides", "Visit Reedy Rides opens the store")
+	check(is_instance_valid(life.panel) and life.panel.name == "ReedyRides", "Reedy Rides · Shop opens the store")
 	check(p.global_position.distance_to(before) < 1.0, "no teleport (moved %.1f m)" % p.global_position.distance_to(before))
 	await shot("07_store_from_menu")
 	life.close_panel()

@@ -219,7 +219,7 @@ func run():
 	check(f.buy_gift("coffee_beans") and host.save.bucks == b0 - 14 and int(f.bag().coffee_beans) == 1, "buying a gift to go costs bucks and fills the bag")
 	c.open_menu(coffee)
 	await frames(1)
-	var gift_btns: Array = c.menu.get_children().filter(func(n): return n is Button and n.text.begins_with("Gift to go"))
+	var gift_btns: Array = c.menu.rows.filter(func(n): return n.is_visible_in_tree() and n.name.begins_with("Gift_"))
 	check(gift_btns.size() >= 2, "the shop menu lists gifts to go (%d)" % gift_btns.size())
 	c.menu.visible = false
 	check(f.forage_pick("Falls Park on the Reedy", 3, "summer") in ["wildflowers", "pinecone", "river_stone"] and f.forage_pick("Cleveland Park", 1, "winter") in ["pinecone", "river_stone"], "park finds fit the park and season")

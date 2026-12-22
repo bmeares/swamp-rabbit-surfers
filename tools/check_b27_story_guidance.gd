@@ -28,12 +28,17 @@ func run():
 		var node := Node3D.new()
 		node.position = Vector3(content.npcs.size(),0,0)
 		content.npcs[n.id] = node
-	for id in ["q_mike_pizza","q_steve_concert","q_shannon_tour","q_mary_parade","q_tima_daycare"]:  # b35 order
+	var route := ["q_mike_pizza","q_ty_trail_connections","q_steve_concert","q_shannon_tour","q_mary_parade","q_tima_daycare"]
+	check(content.STORY_CHAIN == route + ["q_knox_district"], "all seven chapters in order")
+	for id in route:
 		var q: Dictionary = content.data.quests[id]
 		check(content.mission_text().begins_with(q.title), "next chapter is automatically offered: " + id)
 		check(content.story_marks()[0].label == content.npc(q.giver).name, "next chapter contact gets marker: " + id)
 		check(module._mission_id_for_help() == id, "Help follows next chapter: " + id)
 		host.save.done.append(id)
+		content.REEDY.begin(content,id,q.get("vehicle_reward",""))
+		check(content.mission_text().begins_with("Visit Reedy Rides") and content.active_mission_summary().id=="reedy_rides","shop stop after "+id)
+		content.REEDY.visited(content)
 	var mike: Dictionary = content.data.quests.q_mike_pizza
 	# b33: finished missions end (Bennett: "prevent player from starting it again"); was "Mike remains replayable".
 	check(not content.quest_available(mike) and not content.quest_available(mike,false), "Mike's finished pizza run is not offered again")
@@ -59,10 +64,11 @@ func run():
 	for q in content.data.quests.values():
 		if q.get("story", false) and q.id not in host.save.done: host.save.done.append(q.id)
 	check(module._mission_id_for_help().is_empty() and content.story_marks().is_empty(), "completed story leaves no misleading replay marker")
-	check(content.mission_text().begins_with("Rabbit Bucks gigs"), "completed story points at an optional gig: " + content.mission_text().replace("\n", " / "))
+	# After the finale, gigs surface at their contacts without a persistent objective.
+	check(content.story_complete() and content.gigs_open() and content.mission_text().is_empty(), "optional gigs leave the riding HUD clear")
 	for q in content.data.quests.values():
 		if q.id not in host.save.done: host.save.done.append(q.id)
-	check(content.mission_text().contains("story is complete"), "completed story shows completion message")
+	check(content.story_complete() and content.active_mission_summary().is_empty() and content.mission_text().is_empty(), "no stale objective after all missions")
 	print("B27_GUIDANCE COMPLETE assertions=",assertions," failures=",failures)
 	for node in content.npcs.values(): node.free()
 	for node in [content.talk,content.menu,content.log_panel,content.banner,content.ui]: node.free()

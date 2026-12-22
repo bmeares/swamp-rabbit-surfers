@@ -38,6 +38,14 @@ func _initialize():
 			actual_ids.append(skin.name.trim_prefix("hero_facade_"))
 			if skin.name == "hero_facade_" + hero.id:
 				meshes = skin.find_children("*", "MeshInstance3D", true, false)
+		# Falls Tower replaces its massing outright. It must keep the authored
+		# mesh and its own roof collision, with no duplicate curtain wall.
+		if hero.id == "falls_tower" and skins.is_empty():
+			var massing: Dictionary = world.dt_tiles[key].b[index]
+			var tower := holder.get_child(0) as Node3D
+			if tower and massing.path == hero.model and tower.scene_file_path == hero.model and tower.find_child("falls_tower_collision",true,false):
+				meshes = tower.find_children("*","MeshInstance3D",true,false)
+				actual_ids.append(hero.id)
 		expected_ids.sort()
 		actual_ids.sort()
 		var ok := actual_ids == expected_ids and not meshes.is_empty()
