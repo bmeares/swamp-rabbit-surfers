@@ -1,10 +1,12 @@
 extends VBoxContainer
+const P = preload("res://ui/palette.gd")
+const F = preload("res://ui/ui_fonts.gd")
 # The format selector is a visual choice; the hidden OptionButton remains the
 # canonical value so saved sessions, network setup and accessibility share it.
 const OPTIONS := [
- ["Party Games", "Five events. One Blue and Gold team night.", "soccer", "soccer · foam tag · bounce bump · fort fight · duck derby"],
- ["Greenville Cup", "Three courses. Your favorite wheels.", "greenville_race", "ride · hop · overtake"],
- ["Practice", "Pick an event and find your rhythm", "platform_climb", "one event · instant rematches"]
+ ["Party Games", "Five events in two teams", "soccer", "soccer · foam tag · bounce bump · fort fight · duck derby"],
+ ["Greenville Cup", "Race through three city circuits", "greenville_race", "ride · hop · overtake"],
+ ["Practice", "Play one event at your own pace", "platform_climb", "one event · instant rematches"]
 ]
 var choice: OptionButton
 var cards: Array[Button] = []
@@ -38,7 +40,7 @@ func setup(selector: OptionButton, dp: float):
    var label:=Label.new();label.mouse_filter=Control.MOUSE_FILTER_IGNORE
    label.text=entry[row];label.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
    label.add_theme_font_size_override("font_size",roundi((20 if row==0 else 14)*dp))
-   label.add_theme_color_override("font_color",Color("f7edda") if row==0 else Color("b9c9bd"))
+   label.add_theme_font_override("font",F.heading() if row==0 else F.body())
    copy.add_child(label)
   button.tooltip_text=entry[3]
   button.pressed.connect(func():
@@ -51,11 +53,24 @@ func refresh():
   var selected: bool=choice.selected==index
   cards[index].set_pressed_no_signal(selected)
   var style:=StyleBoxFlat.new()
-  style.bg_color=Color("244c3f") if selected else Color("122a24")
-  style.border_color=Color("ebc883") if selected else Color("426656")
-  style.set_border_width_all(2 if selected else 1);style.set_corner_radius_all(roundi(10*density))
-  cards[index].add_theme_stylebox_override("normal",style)
-  cards[index].add_theme_stylebox_override("pressed",style)
+  style.bg_color=P.HONEY if selected else P.LEATHER
+  style.border_color=P.GOLD if selected else P.EDGE
+  style.set_border_width_all(2 if selected else 1)
+  style.set_corner_radius_all(roundi(14*density))
+  for mode in ["normal","pressed","hover_pressed"]:
+   cards[index].add_theme_stylebox_override(mode,style)
+  var hover:=style.duplicate()
+  hover.bg_color=P.GOLD if selected else P.LEATHER.lightened(.1)
+  cards[index].add_theme_stylebox_override("hover",hover)
+  var outline:=style.duplicate()
+  outline.bg_color=Color.TRANSPARENT
+  outline.border_color=P.PAPER
+  outline.set_border_width_all(3)
+  outline.set_expand_margin_all(2*density)
+  cards[index].add_theme_stylebox_override("focus",outline)
+  var copy:=cards[index].get_child(0).get_node("Copy")
+  copy.get_child(0).add_theme_color_override("font_color",P.INK if selected else P.PAPER)
+  copy.get_child(1).add_theme_color_override("font_color",P.WALNUT if selected else P.OAT)
 
 func fit(compact: bool, wide: bool):
  if compact and wide:

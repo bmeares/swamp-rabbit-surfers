@@ -3,7 +3,7 @@
   "scenes": {
     "opening": {
       "title": "Welcome to Greenville",
-      "backdrop": "res://ui/loading/b40_falls.png",
+      "backdrop": "res://ui/loading/falls_park.png",
       "cards": [
         {
           "kicker": "Greenville, South Carolina",
@@ -698,18 +698,18 @@
         {
           "id": "splash_pad",
           "look": [
-            -1034.4,
-            -768.9,
+            -975.5,
+            -743.9,
             0.8
           ],
           "from": [
-            -1021.0,
-            -781.0,
+            -962.1,
+            -756.0,
             2.4
           ],
           "to": [
-            -1023.0,
-            -779.0,
+            -964.1,
+            -754.0,
             2.2
           ],
           "secs": 8.0,

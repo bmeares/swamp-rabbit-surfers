@@ -7,11 +7,11 @@ const HANDLING=preload("res://party/racing_handling.gd")
 const LABELS:=["Speed","Pickup","Grip"]
 const COLORS:=[Color("f0c978"),Color("82ddc1"),Color("8ccbea")]
 # [profile key, label, colour, value for rides that omit the key]
-const OPTIONAL:=[["air","Air",Color("b59cf0"),1.0],["sprint_capacity","Sprint",Color("79ddc4"),1.0]]
+const OPTIONAL:=[["air","Air",Color("f29162"),1.0],["sprint_capacity","Sprint",Color("aacc79"),1.0]]
 const MAX_OPTIONAL_COMPACT:=2
-const TRACK_COLOR:=Color("29483f")
-const TEXT_COLOR:=Color("e2ede7")
-const HOP_OFF:=Color("3c5653")
+const TRACK_COLOR:=Color("321f16")
+const TEXT_COLOR:=Color("fff1d6")
+const HOP_OFF:=Color("906749")
 const MAX_HOPS:=3
 const FONT_SMALL:=13
 const FONT_LARGE:=15
@@ -50,7 +50,7 @@ func _pitch() -> float:return (14 if compact else 23)*dp
 func set_vehicle(vehicle: String):
  selected=str(RULES.race_profile(vehicle).vehicle)
  var profile: Dictionary=RULES.race_profile(selected)
- custom_minimum_size=Vector2(124*dp,_pitch()*row_count())
+ custom_minimum_size=Vector2((92 if compact else 118)*dp,_pitch()*row_count())
  var hops:=int(profile.get("hops",0))
  tooltip_text="%d mph cruise · %.1f m/s² pickup · %.1f m/s² corner grip · %d air %s" % [roundi(profile.speed*2.23694),profile.accel,HANDLING.grip(profile.turn),hops,"hop" if hops==1 else "hops"]
  queue_redraw()

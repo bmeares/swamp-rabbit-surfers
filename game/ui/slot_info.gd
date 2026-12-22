@@ -41,16 +41,17 @@ static func show_2d(tree: SceneTree, hidden: Array) -> void:
 		if is_instance_valid(l): l.visible = true
 
 # The pause menu calls this after one frame drawn without 2D layers.
-static func capture(main: Node) -> void:
-	if main == null or not main.has_method("me") or main.me() == null: return
+static func capture(main: Node) -> Image:
+	if main == null or not main.has_method("me") or main.me() == null: return null
 	write_meta(main)
-	if not can_capture(main): return
+	if not can_capture(main): return null
 	var tex := main.get_viewport().get_texture()
-	if tex == null: return
+	if tex == null: return null
 	var img := tex.get_image()
-	if img == null or img.is_empty(): return
+	if img == null or img.is_empty(): return null
 	var path := thumb_path(main.SAVE)
 	WorkerThreadPool.add_task(_encode.bind(img, path), false, "slot thumbnail")
+	return img
 
 static func _encode(img: Image, path: String) -> void:
 	var s := img.get_size()

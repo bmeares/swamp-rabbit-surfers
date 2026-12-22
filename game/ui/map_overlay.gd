@@ -6,10 +6,11 @@
 extends Control
 
 const MENUS = preload("res://ui/menus.gd")
-const INK := MENUS.INK
-const TEXT := MENUS.TEXT
-const ACCENT := MENUS.ACCENT
-const GOLD := MENUS.GOLD
+const ART = preload("res://ui/hud_art.gd")
+const INK := ART.PINE
+const TEXT := ART.PAPER
+const ACCENT := ART.HONEY
+const GOLD := ART.HONEY
 
 var map: Control
 var card: PanelContainer
@@ -33,7 +34,7 @@ func _ready():
 	name = "MapOverlay"
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_font = MENUS._face(MENUS.SOURCE_SANS, {"wght": 700}, 1, {"smcp": 1})
+	_font = ART.bold()
 	_build_card()
 	map.visibility_changed.connect(_on_map_visibility)
 	map.view_changed.connect(queue_redraw)
@@ -43,52 +44,57 @@ func _build_card():
 	card = PanelContainer.new()
 	card.name = "MissionCard"
 	card.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var sb := MENUS._box(Color(INK, 0.86), Color(ACCENT, 0.5), 1, 16, 18, 14)
-	sb.shadow_color = Color(0, 0, 0, 0.32)
-	sb.shadow_size = 16
-	sb.shadow_offset = Vector2(0, 4)
-	sb.border_width_left = 4  # a gold spine, like the menus' focus frame
-	card.add_theme_stylebox_override("panel", sb)
+	card.add_theme_stylebox_override("panel", ART.sign(TEXT, 24, 19, 15))
 	var v := VBoxContainer.new()
 	v.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	v.add_theme_constant_override("separation", 4)
 	card.add_child(v)
-	kicker = _label("SmallCaps", 14, ACCENT)
-	v.add_child(kicker)
-	title = _label("Heading", 22, TEXT)
+	var header := HBoxContainer.new()
+	header.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	header.add_theme_constant_override("separation", 8)
+	var stamp := Control.new()
+	stamp.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	stamp.custom_minimum_size = Vector2(22, 22)
+	stamp.draw.connect(func(): ART.flower(stamp, stamp.size * 0.5, 10, GOLD))
+	header.add_child(stamp)
+	kicker = _label("SmallCaps", 15, ART.JADE)
+	kicker.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	header.add_child(kicker)
+	v.add_child(header)
+	title = _label("Heading", 23, ART.INK)
 	v.add_child(title)
-	giver = _label("SmallCaps", 15, Color(TEXT, 0.72))
+	giver = _label("SmallCaps", 15, ART.JADE)
 	v.add_child(giver)
 	var rule := ColorRect.new()
-	rule.color = Color(ACCENT, 0.3)
+	rule.color = Color(ART.JADE, 0.28)
 	rule.custom_minimum_size.y = 1
 	rule.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	v.add_child(rule)
-	objective = _label("", 16, TEXT)
+	objective = _label("", 17, ART.INK)
 	v.add_child(objective)
 	var row := VBoxContainer.new()  # the step line, then its progress bar (a long "Chapter 1 · Step 1 of 2" wraps)
 	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	row.add_theme_constant_override("separation", 5)
-	step_l = _label("SmallCaps", 15, GOLD)
+	step_l = _label("SmallCaps", 15, ART.JADE)
 	row.add_child(step_l)
 	bar = ProgressBar.new()
 	bar.show_percentage = false
+	ART.progress(bar)
 	bar.max_value = 1.0
 	bar.custom_minimum_size = Vector2(60, 7)
 	bar.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	row.add_child(bar)
 	v.add_child(row)
-	bar_l = _label("", 15, Color(TEXT, 0.8))
+	bar_l = _label("", 16, ART.INK)
 	v.add_child(bar_l)
 	card.visible = false
 	add_child(card)
 
 func _label(variation: String, fs: int, col: Color) -> Label:
 	var l := Label.new()
-	if variation != "": l.theme_type_variation = variation
-	l.add_theme_font_size_override("font_size", fs + preload("res://ui/ui_size.gd").boost())
-	l.add_theme_color_override("font_color", col)
+	var font := ART.heading() if variation == "Heading" else ART.bold() if variation == "SmallCaps" else ART.body()
+	ART.type(l, font, fs + preload("res://ui/ui_size.gd").boost(), col)
 	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	return l
@@ -272,17 +278,17 @@ func _marker_px(m) -> Vector2:
 	return map.to_map(xz) if xz.is_finite() else Vector2(-1e6, -1e6)
 
 func _pill(at: Vector2, text: String, col := GOLD):
-	var fs := 13 + preload("res://ui/ui_size.gd").boost()
+	var fs := 15 + preload("res://ui/ui_size.gd").boost()
 	var tw := _font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
 	var r := Rect2(at.x - tw / 2.0 - 10.0, at.y, tw + 20.0, fs + 10.0)
-	var sb := MENUS._box(Color(INK, 0.84), Color(ACCENT, 0.6), 1, 10, 0, 0)
+	var sb := ART.sign(INK, 14, 0, 0)
 	draw_style_box(sb, r)
 	draw_string(_font, Vector2(r.position.x + 10.0, r.position.y + fs + 2.0), text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, col)
 
 func _draw():
 	if map == null or not map.visible: return
 	# hint markers: a small cream disc with a gold "?" (calm; the label only on hover)
-	var fs := 13
+	var fs := 15
 	for i in _markers.size():
 		var at := _marker_px(_markers[i])
 		if not Rect2(Vector2.ZERO, size).grow(20.0).has_point(at): continue
@@ -294,8 +300,8 @@ func _draw():
 			if (hot or style == "home") and lb != "": _pill(at + Vector2(0, 14), lb.to_upper() if style == "home" else lb, GOLD if style == "home" else TEXT)
 			continue
 		draw_circle(at + Vector2(0, 1.5), 9.5, Color(INK, 0.45))
-		draw_circle(at, 9.0, Color(INK, 0.86))
-		draw_arc(at, 8.0, 0, TAU, 24, Color(GOLD, 0.95 if hot else 0.7), 1.4, true)
+		draw_circle(at, 9.0, INK, true, -1, true)
+		if hot: draw_arc(at, 10.0, 0, TAU, 28, GOLD, 2.0, true)
 		var q := "?"
 		var qs := _font.get_string_size(q, HORIZONTAL_ALIGNMENT_LEFT, -1, fs)
 		draw_string(_font, at + Vector2(-qs.x / 2.0, qs.y * 0.32), q, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, GOLD)
@@ -326,7 +332,7 @@ func _draw_extra(at: Vector2, style: String, hot: bool, m: Dictionary = {}):
 		draw_rect(Rect2(at + Vector2(-1.5, 2), Vector2(3, 4.5)), Color(INK, 0.95))
 		return
 	var op: bool = bool(m.get("open", str(m.get("glyph", ">")) != "?"))
-	var teal := Color("62e1ee") if op else Color("8fa9ad")
+	var teal := Color("a5e0bc") if op else Color("a7c5ba")
 	var r := 11.0
 	var dia := PackedVector2Array([at + Vector2(0, -r), at + Vector2(r, 0), at + Vector2(0, r), at + Vector2(-r, 0)])
 	var sh := PackedVector2Array()

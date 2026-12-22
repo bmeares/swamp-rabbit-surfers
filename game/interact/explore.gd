@@ -29,7 +29,8 @@ var landmarks := []           # [name, Vector2]
 var page: Control             # the open pause page (journal / postcards)
 var _pause_seen: Control
 var _journal := {}            # a co-op client's own copy (the host's set_save carries no journal back)
-var toast: VBoxContainer
+const NOTICE = preload("res://ui/ride_notice.gd")
+var toast: NOTICE
 var _toast_tw: Tween
 var _toast_modal_held := false
 
@@ -92,6 +93,9 @@ func _process(_dt):
 		if _toast_tw: _toast_tw.kill();_toast_tw=null
 		_toast_modal_held=false
 		return
+	if bound and is_instance_valid(toast) and toast.visible and _racing():
+		toast.hide()
+		if _toast_tw: _toast_tw.kill(); _toast_tw = null
 	_sync_toast_modal()
 	if not bound:
 		return
@@ -100,7 +104,8 @@ func _process(_dt):
 		_pause_seen = pu
 		if photo.active:
 			photo.exit(true)  # Esc from photo mode: leave it, the pause menu opens over the live view
-		_decorate(pu)
+		# Scrapbook already collects the journal and postcards on the ride card.
+		if not pu.has_node("SafeArea"): _decorate(pu)
 	elif pu == null:
 		_pause_seen = null
 		page = null
@@ -187,44 +192,18 @@ func when() -> Dictionary:
 # --- quiet UI: a journal toast (right side), shared by sightings and photo mode ---------------------------
 
 func _make_toast():
-	toast = VBoxContainer.new()
-	toast.theme = theme
-	toast.anchor_left = 1.0
-	toast.anchor_right = 1.0
-	toast.anchor_top = 0.3
-	toast.offset_left = -420
-	toast.offset_right = -48
-	toast.alignment = BoxContainer.ALIGNMENT_BEGIN
-	toast.add_theme_constant_override("separation", 2)
-	toast.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var k := Label.new()
-	k.name = "Kicker"
-	k.theme_type_variation = "SmallCaps"
-	k.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	toast.add_child(k)
-	var t := Label.new()
-	t.name = "Title"
-	t.theme_type_variation = "Heading"
-	t.add_theme_font_size_override("font_size", 28)
-	t.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	toast.add_child(t)
-	var l := Label.new()
-	l.name = "Line"
-	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	l.add_theme_font_size_override("font_size", 15)
-	l.add_theme_color_override("font_color", Color(MENUS.TEXT, 0.82))
-	toast.add_child(l)
+	toast = NOTICE.new("journal")
+	toast.name = "Sighting"
 	toast.modulate.a = 0.0
 	toast.visible = false
 	ui.add_child(toast)
 
+func _racing() -> bool:
+	return is_instance_valid(main) and is_instance_valid(main.get("park_trial")) and main.park_trial._leg>0
+
 func show_toast(kicker: String, title: String, line := "", secs := 3.2):
-	if _party_playing(): return
-	toast.get_node("Kicker").text = kicker.to_upper()
-	toast.get_node("Title").text = title
-	toast.get_node("Line").text = line
-	toast.get_node("Line").visible = line != ""
+	if _party_playing() or _racing(): return
+	toast.show_text(kicker, title, line)
 	toast.visible = true
 	if _toast_tw: _toast_tw.kill()
 	_toast_tw = create_tween().set_ignore_time_scale(true)
@@ -237,9 +216,9 @@ func show_toast(kicker: String, title: String, line := "", secs := 3.2):
 # Announcements yield to dialogue, maps and other modal screens. Only their
 # presentation waits; seasonal/event progress and the rest of the HUD continue.
 func _sync_toast_modal():
-	if not is_instance_valid(toast): return
+	if not is_instance_valid(toast) or (not toast.visible and not _toast_modal_held): return
 	var controls := get_node_or_null("/root/ControllerUI")
-	var blocked: bool = controls != null and controls.blocks_gameplay()
+	var blocked: bool = (controls != null and controls.blocks_gameplay()) or (sit != null and sit.seated)
 	if blocked:
 		if toast.visible:
 			_toast_modal_held=true
@@ -294,6 +273,18 @@ func _count(k: String) -> String:
 	if k == "Journal":
 		return "%d / %d" % [journal().species.size(), main.wildlife.SPECIES.size() if main.wildlife else 0]
 	return "%d" % journal().postcards.size()
+
+# Wait until the pause layer has actually left the tree. ControllerUI still
+# owns its focus for the rest of the frame in which the button was pressed.
+func camera_from_book(book: Control, selected_frame := ""):
+	if page != book or not is_instance_valid(main) or _party_playing(): return
+	var host := main
+	book.close_book(false)
+	host.menus.close_pause()
+	await get_tree().process_frame
+	if not is_instance_valid(host) or host != main or _party_playing(): return
+	if not photo.enter(selected_frame):
+		host.msg = "Finish this activity to use the camera."
 
 func open_page(k: String) -> Control:
 	var pu: Control = main.menus.pause_ui if main.menus else null

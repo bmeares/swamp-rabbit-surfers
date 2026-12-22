@@ -58,7 +58,9 @@ func handle_input(event: InputEvent) -> bool:
   return true
  if not drafts.has(index):
   if event is InputEventJoypadButton and event.pressed:
-   if not is_host and event.button_index==JOY_BUTTON_START:
+   # A guest only owns their rider. A cursor left over a carousel arrow,
+   # or a layout change while another guest was editing, must not swallow A.
+   if not is_host and event.button_index in [JOY_BUTTON_A,JOY_BUTTON_START]:
     begin_edit(index);return true
    if is_host and event.button_index==JOY_BUTTON_START:
     var start: Button=cards.panel.find_child("StartParty",true,false)
@@ -197,7 +199,7 @@ func refresh_card(index: int):
  var own: Node=cards.party.main.me() if cards.party.main.has_method("me") else null
  var own_id: String=cards.party._id(own) if own else "1"
  var local_human: bool=card.get("type","")=="human" and (str(card.get("id",""))==own_id or str(card.get("id","")).begins_with("local"))
- label.visible=local_human
+ label.visible=local_human and (editing or cards.party.main.coop.host_device()>=0 or str(card.get("id","")).begins_with("local"))
  if editing:
   var field:=posmod(int(fields[index]),field_count())
   var look: Dictionary=card.get("appearance",{})
@@ -219,7 +221,7 @@ func refresh_card(index: int):
   var what:="rider and wheels" if cards.panel.get_meta("racing_format",false) else "your rider"
   label.text=("Y" if host else "A / Y")+" · Customize "+what
   if ready_seats.get(str(card.get("id","")),false):label.text="Y · Change "+what
-  label.add_theme_color_override("font_color",Color("b6cabd"))
+  label.add_theme_color_override("font_color",Color("e9d2ac"))
  if editing and name_carets.has(index):
   var value:=str(card.get("name",""))
   var caret:=clampi(int(name_carets[index]),0,maxi(0,value.length()-1))

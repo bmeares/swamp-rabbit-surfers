@@ -4,9 +4,11 @@
 The City's massing GLBs stay as collision/roof geometry. These original,
 vertex-coloured skins cover their blank walls at the near LOD; no reference
 photograph or external image is packaged. Run from any directory with
-`python3 assets-src/downtown/v3_hero_facades.py`.
+`python3 assets-src/downtown/v3_hero_facades.py`. Add --historic to update
+only the measured Court Square facades (shapely>=2.1, GEOS>=3.10, fontTools).
 """
 
+import argparse
 import json
 import math
 import sys
@@ -31,8 +33,10 @@ FRAME = ROOT / "data/geo/frame.json"
 # together with the City's massing centroid. Keep the visual reference explicit.
 # More heroes join this table only after the same location check.
 HEROES = [
-    ("chamber_commerce", "dt_p0053_m0368", "chamber", "https://npgallery.nps.gov/GetAsset/0c3c9f56-4371-40b5-b0e0-3008382b78c6/", [53.333,-368.193]),
-    ("m_judson", "dt_p0072_m0361", "neoclassical", "https://mjudsonbooks.com/about-us/", [72.385,-361.156]),
+    ("east_court", "dt_p0154_m0374", "mercantile", "refs-downtown/B04, B05, 121–123 S Main (OSM 45207684)", [135.8, -375.1]),
+    ("chamber_commerce", "dt_p0132_m0339", "chamber", "refs-heroes2/chamber_court_square/00, 135 S Main (OSM 45207665)", [132.282,-338.814]),
+    ("courthouse_tower", "dt_p0053_m0368", "neoclassical", "refs-downtown/B03, 130 S Main (OSM 45207632)", [53.333,-368.193]),
+    ("m_judson", "dt_p0072_m0361", "neoclassical", "refs-downtown/B01, B03 and B06, 130 S Main", [72.385,-361.156]),
     ("falls_tower", "dt_p0051_m0087", "curtain", "refs-falls/W05", [52.1, -86.5]),
     ("landmark_building", "dt_p0283_m1028", "marble_fins", "refs-downtown/B09", [286.3, -1030.3]),
     ("westin_poinsett", "dt_p0088_m0416", "hotel", "refs-downtown/B01", [78.4, -393.4]),
@@ -40,18 +44,15 @@ HEROES = [
     ("poinsett_plaza", "dt_p0072_m0447", "plaza_tower", "https://www.brittpeters.com/britt-peters-projects/poinsett-plaza", [71.9, -447.2]),
     ("wells_fargo_center", "dt_p0240_m0501", "wells_grid", "https://frinv.com/investments/wells-fargo-center", [232.883, -504.073]),
     ("wells_fargo_place", "dt_p0214_m0525", "brown_brick", "OSM 43592271, Wells Fargo Place, street courtyard", [232.59, -543.91]),
-    ("city_hall", "dt_p0056_m0320", "brown_brick", "refs-heroes/city_hall", [54.7, -324.2]),
+    ("city_hall", "dt_p0056_m0320", "brown_brick", "refs-heroes2/city_hall/00, OSM 45207651", [54.7, -324.2]),
     ("one_insignia", "dt_p0467_m0934", "glass", "refs-heroes/HEROES.md", [470.9, -931.0]),
 ]
 
 STYLES = {
-    "chamber": ("#704336", "#58717A", "#E8E4D6", 3.3, 3.3),
-    "neoclassical": ("#E6E4DA", "#455259", "#F4F0E5", 4.2, 3.0),
     "glass": ("#4A6573", "#8AAEBA", "#334C5A", 3.8, 2.9),
     "marble_fins": ("#C9C7BB", "#A9C1C9", "#ECE9DB", 3.7, 2.7),
     "curtain": ("#5B7F8C", "#8AAEBA", "#EDEDE8", 3.9, 3.0),  # world/hero_glass.gdshader draws the facade (COLOR.r = section, UV = metres)
     "sandstone": ("#B99F84", "#596E76", "#D9C2A4", 3.9, 3.2),
-    "hotel": ("#713E35", "#4B6772", "#EEE8DC", 3.3, 3.0),
     "wells_grid": ("#DCD7C7", "#314857", "#EEEADB", 4.2, 1.85),
     "plaza_tower": ("#C6C2B3", "#355363", "#E3E0D4", 4.1, 4.5),
     "office": ("#AFA99B", "#566F7A", "#D6CCB8", 3.2, 3.2),
@@ -124,13 +125,6 @@ def build_skin(building, style, footprint=None, height_override=None):
                       point(t1, y1, back), point(t0, y1, back), (0, 1, 0), tint)
         mesh.quad(point(0, 0, 0.05), point(length, 0, 0.05),
                   point(length, height, 0.05), point(0, height, 0.05), normal, color(base))
-        if style == "hotel":
-            # Westin Poinsett's lower two to three storeys are cream stone;
-            # its shaft is dark red-brown brick. The source massing merges it
-            # with Poinsett Plaza, so this face belongs only to the south cut.
-            mesh.quad(point(0, 0, 0.08), point(length, 0, 0.08),
-                      point(length, min(height, 9.0), 0.08),
-                      point(0, min(height, 9.0), 0.08), normal, color(trim))
         # Repeated bays add visible depth and rhythm without texture maps.
         bays = max(1, int(length / bay))
         spacing = length / bays
@@ -145,69 +139,16 @@ def build_skin(building, style, footprint=None, height_override=None):
                 lo, hi = center - width / 2, center + width / 2
                 mesh.quad(point(lo, bottom, 0.12), point(hi, bottom, 0.12),
                           point(hi, top, 0.12), point(lo, top, 0.12), normal, color(glazing))
-                if style in ("hotel", "chamber", "neoclassical"):
-                    # Separate sills, jambs and lintels cast shadows. Dark panes have
-                    # crossed sash bars, rather than a blank coloured rectangle.
-                    relief(lo - .10, hi + .10, bottom - .13, bottom, .27, .08, color(trim))
-                    relief(lo - .10, lo, bottom, top + .10, .21, .08, color(trim))
-                    relief(hi, hi + .10, bottom, top + .10, .21, .08, color(trim))
-                    relief(lo, hi, top, top + .10, .23, .08, color(trim))
-                    relief(center - .025, center + .025, bottom, top, .17, .13, color(trim))
-                    relief(lo, hi, (bottom + top)*.5, (bottom + top)*.5+.04, .17, .13, color(trim))
-            if style in ("hotel", "sandstone", "brown_brick") and floor % 2 == 0:
+            if style in ("sandstone", "brown_brick") and floor % 2 == 0:
                 y = min(height - 0.2, floor * floor_h)
                 relief(0, length, y, y + 0.22, 0.25, 0.06, color(trim))
-        if style in ("marble_fins", "neoclassical"):
+        if style == "marble_fins":
             # The Landmark Building's marble piers read from a block away;
             # draw actual projecting solids rather than a bright line texture.
             for column in range(bays + 1):
                 t = column * spacing
                 relief(max(0.0, t - 0.13), min(length, t + 0.13),
                        0.4, height - 0.3, 0.42, 0.06, color(trim))
-        elif style == "hotel":
-            # Brick fields between independently trimmed windows; the hotel
-            # does not have modern continuous white curtain-wall piers.
-            for t in [0.0,length]:
-                relief(max(0.0,t-.22),min(length,t+.22),9.0,height-.7,.30,.06,color(trim))
-            for y,h,off in [(height-1.0,.25,.40),(height-.75,.35,.65),(height-.40,.30,.78)]:
-                relief(0,length,y,y+h,off,.06,color(trim))
-            for column in range(bays):
-                center=(column+.5)*spacing
-                radius=min(.9,spacing*.29)
-                cy=4.3
-                mesh.quad(point(center-radius,.55,.15),point(center+radius,.55,.15),
-                          point(center+radius,cy,.15),point(center-radius,cy,.15),normal,color(glazing))
-                for side in [-1,1]:
-                    t=center+side*radius
-                    relief(t-.10,t+.10,.45,cy,.34,.06,color(trim))
-                for i in range(12):
-                    a,b=math.pi*i/12,math.pi*(i+1)/12
-                    mesh.quad(point(center+radius*math.cos(a),cy+radius*math.sin(a),.18),
-                              point(center+radius*math.cos(b),cy+radius*math.sin(b),.18),
-                              point(center,cy,.18),point(center,cy,.18),normal,color(glazing))
-                    mesh.quad(point(center+radius*math.cos(a),cy+radius*math.sin(a),.34),
-                              point(center+radius*math.cos(b),cy+radius*math.sin(b),.34),
-                              point(center+(radius+.18)*math.cos(b),cy+(radius+.18)*math.sin(b),.34),
-                              point(center+(radius+.18)*math.cos(a),cy+(radius+.18)*math.sin(a),.34),normal,color(trim))
-        elif style == "chamber":
-            # Court Square's 1925 tower: rusticated lower corners, restrained
-            # shaft, arched attic storey and deep green copper cornice.
-            for y in np.arange(.2, min(height, 7.0), .65):
-                for t0, t1 in ((0, .65), (length-.65, length)):
-                    relief(t0, t1, float(y), float(y)+.40, .32, .06, color(trim))
-            for y in [3.7, 7.2, height-5.0, height-.9]:
-                relief(0, length, y, y+.25, .38, .06, color(trim))
-            for column in range(bays):
-                center = (column+.5)*spacing
-                radius = min(1.05, spacing*.31)
-                cy = height-2.5
-                for i in range(12):
-                    a,b = math.pi*i/12,math.pi*(i+1)/12
-                    mesh.quad(point(center+radius*math.cos(a),cy+radius*math.sin(a),.24),
-                              point(center+radius*math.cos(b),cy+radius*math.sin(b),.24),
-                              point(center+(radius+.15)*math.cos(b),cy+(radius+.15)*math.sin(b),.24),
-                              point(center+(radius+.15)*math.cos(a),cy+(radius+.15)*math.sin(a),.24),normal,color(trim))
-            relief(0,length,height-.4,height+.2,.62,.06,color("#35554C"))
         elif style == "wells_grid":
             # Owner reference: closely spaced tall slot windows in cream piers,
             # and a broad continuous glass spine through the middle bays.
@@ -241,32 +182,6 @@ def build_skin(building, style, footprint=None, height_override=None):
             for floor in range(1, floors):
                 y = floor * floor_h
                 relief(0, length, y, min(y + 0.12, height - 0.4), 0.2, 0.07, color(trim))
-        if style == "neoclassical" and nx > .65 and length > 8:
-            center = length*.5
-            width = min(16.0,length*.78)
-            left,right = center-width*.5,center+width*.5
-            for step in range(9):
-                # Broad real stair treads extending into Court Square.
-                relief(left,right,step*.18,(step+1)*.18,4.4-step*.38,.08,color(trim))
-            for column in range(6):
-                t = left+.8+(width-1.6)*column/5
-                # Faceted round columns with stepped bases and capitals.
-                for face in range(12):
-                    a,b = face*math.tau/12,(face+1)*math.tau/12
-                    r=.37
-                    pa=lambda ang,y:point(t+r*math.cos(ang),y,2.2+r*math.sin(ang))
-                    mesh.quad(pa(a,1.62),pa(b,1.62),pa(b,12.8),pa(a,12.8),
-                              (nx*math.sin(a)+ux*math.cos(a),0,nz*math.sin(a)+uz*math.cos(a)),color(trim))
-                relief(t-.53,t+.53,1.62,1.92,2.8,1.6,color(trim))
-                relief(t-.55,t+.55,12.65,13.0,2.8,1.6,color(trim))
-            for y,thickness,off in [(12.95,.45,2.85),(13.4,.8,2.65),(14.2,.28,3.0)]:
-                relief(left-.4,right+.4,y,y+thickness,off,.06,color(trim))
-            # The courthouse has a FLAT dentilled entablature, not a temple
-            # pediment. The tall rear courtroom tower remains the City massing.
-            for i in range(int(width/.48)):
-                t=left+i*.48
-                relief(t,t+.22,14.25,14.55,3.05,2.7,color(trim))
-            relief(left-.4,right+.4,14.55,15.5,2.8,.06,color(trim))
         # Cornice gives the near silhouette a clean, authored top edge.
         relief(0, length, height - 0.45, height, 0.30, 0.05, color(trim))
     if style == "curtain":
@@ -368,7 +283,10 @@ def osm_footprint(way_id, transform):
                     for point in way["geometry"]]).buffer(0)
 
 
-def main():
+COURT_SQUARE = {"east_court", "westin_poinsett", "m_judson", "chamber_commerce", "main_st_block", "poinsett_plaza", "city_hall", "courthouse_tower"}
+
+
+def main(historic_only=False):
     source = json.loads(CATALOG.read_text())
     by_slug = {b["slug"]: b for b in source["buildings"]}
     frame = json.loads(FRAME.read_text())
@@ -378,6 +296,8 @@ def main():
     OUT.mkdir(parents=True, exist_ok=True)
     entries = []
     for ident, slug, style, reference, anchor in HEROES:
+        if historic_only and ident not in COURT_SQUARE:
+            continue
         b = by_slug[slug]
         distance = math.dist(anchor, [b["position"][0], b["position"][2]])
         footprints = [Polygon(r).buffer(0) for r in b["footprint"] if len(r) >= 4]
@@ -394,42 +314,72 @@ def main():
                 raise ValueError(f"{ident}: OSM/City intersection misses verified anchor")
         # Catalog max-min includes the 3 m underground skirt and tiny rooftop
         # elements. Skin the actual outer roof, retaining source setbacks/core.
-        body_roofs = {"main_st_block":13.0, "westin_poinsett":39.8,
-                      "poinsett_plaza":46.47, "wells_fargo_center":36.14, "chamber_commerce":30.32}
+        body_roofs = {"east_court":12.47,"main_st_block":13.0, "westin_poinsett":45.86,
+                      "poinsett_plaza":44.28, "wells_fargo_center":36.14, "chamber_commerce":40.11,
+                      "city_hall":45.11, "courthouse_tower":30.32}
         height_override = body_roofs.get(ident)
-        mesh, area = build_skin(b, style, skin_footprint, height_override)
+        if ident in COURT_SQUARE:
+            from historic import court_block
+            ring = skin_footprint if skin_footprint is not None else max(footprints, key=lambda p:p.area)
+            parts, area = court_block(Mesh, b, ident, ring)
+        else:
+            mesh, area = build_skin(b, style, skin_footprint, height_override)
+            parts = [mesh.glb_mesh(ident)]
+        count = sum(len(m["idx"])//3 for m in parts)
         path = OUT / f"{ident}.glb"
-        size = glb.write(path, [mesh.glb_mesh(ident)], material_name="v3_hero_original_vertex_colour")
+        tmp = path.with_suffix(".glb.tmp")
+        size = glb.write(tmp, parts, material_name="v3_hero_original_vertex_colour")
+        tmp.replace(path)
         entry = {"id": ident, "massing_slug": slug, "model": "res://assets/v3/heroes/" + path.name,
                  "style": style, "reference": reference, "anchor_xz": anchor,
                  "position": b["position"], "height_m": height_override if height_override is not None else b["height_m"],
                  "area_m2": area, "anchor_in_footprint": True,
                  "anchor_to_centroid_m": round(distance, 2),
-                 "triangles": len(mesh.idx) // 3, "bytes": size}
+                 "triangles": count, "bytes": size}
+        if ident in COURT_SQUARE:
+            entry["court_square"] = True
         if ident in ways:
             entry["osm_way_id"] = ways[ident]
             entry["split_status"] = "OSM building way clipped to City massing; shared way vertices"
         if ident == "westin_poinsett":
             entry["roof_sign_height_m"] = 55.89
-            entry["height_status"] = "City vertices: main roof 39.23–39.80 m, 8 m rooftop tower reaches 55.89 m; facade follows main roof, not the tower maximum"
+            entry["height_status"] = "Measured from City mesh dt_p0088_m0416. Main wing 45.86 m, rear wing 39.83 m, low annex 18.42 m, elevator core 55.89 m."
+        if ident == "east_court":
+            entry["height_status"] = "City roof at the plaza 12.47 m, east return 6.65 m and rear wing 11.1 m."
         if ident == "main_st_block":
             entry["height_status"] = "City GLB source north half is about 13-18 m; skin uses 13 m to match flat low roof"
-        if ident == "chamber_commerce": entry["height_status"] = "Source main roof 30.32 m; small rooftop elements extend to 33.02 m and remain original source geometry"
-        if ident == "poinsett_plaza": entry["height_status"] = "Source outer roof 46.47 m; raised core and tiny rooftop elements retained from original source"
+        if ident == "chamber_commerce":
+            entry["height_status"] = "Former Chamber, now Liberty Building. City roof 40.11 m, top of mechanical equipment 43.05 m."
+        if ident == "courthouse_tower":
+            entry["height_status"] = "West half of 130 S Main. Tower eaves 30.32 m, plant 33.02 m."
+        if ident == "poinsett_plaza": entry["height_status"] = "Source stepped roofs starting at 44.28 m; raised core and tiny rooftop elements retained from original source"
         if ident == "wells_fargo_center":
             entry["roof_sign_height_m"] = 42.41
             entry["height_status"] = "Source outer roof 36.14 m; raised mechanical roof 42.41 m retained from original source"
         entries.append(entry)
-        print(f"{ident}: {slug}, anchor inside footprint ({distance:.1f} m to model centroid), {len(mesh.idx)//3} tris, {size} bytes")
-    if MANIFEST.exists():  # skins authored by their own builders (e.g. assets-src/build_perry_ave_14.py) are kept
-        ours = {e["id"] for e in entries}
-        entries += [e for e in json.loads(MANIFEST.read_text()).get("entries", []) if e.get("builder") and e["id"] not in ours]
-    MANIFEST.write_text(json.dumps({"version": 1, "source": "authored geometry over City downtown massing",
-                                    "entries": entries}, indent=2) + "\n")
+        print(f"{ident}: {slug}, anchor inside footprint ({distance:.1f} m to model centroid), {count} tris, {size} bytes")
+    if MANIFEST.exists():
+        prev = json.loads(MANIFEST.read_text()).get("entries", [])
+        if historic_only:
+            # Keep independently authored models and their manifest order.
+            replacements = {e["id"]:e for e in entries}
+            entries = [replacements.pop(e["id"], e) for e in prev]
+            entries.extend(replacements.values())
+        else:
+            ours = {e["id"] for e in entries}
+            entries.extend(e for e in prev if e.get("builder") and e["id"] not in ours)
+    tmp = MANIFEST.with_suffix(".json.tmp")
+    tmp.write_text(json.dumps({"version": 1, "source": "authored geometry over City downtown massing",
+                               "entries": entries}, indent=2) + "\n")
+    tmp.replace(MANIFEST)
     print("manifest:", MANIFEST)
 
 
 if __name__ == "__main__":
-    main()
-    import subprocess
-    subprocess.check_call([sys.executable, str(Path(__file__).with_name("build_falls_tower.py"))])
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--historic", action="store_true", help="Only build the Court Square group")
+    args = parser.parse_args()
+    main(args.historic)
+    if not args.historic:
+        import subprocess
+        subprocess.check_call([sys.executable, str(Path(__file__).with_name("build_falls_tower.py"))])

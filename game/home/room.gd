@@ -6,6 +6,7 @@ extends Node3D
 # Grid: 0.5 m cells, GX x GZ on the floor; walls 0 back (z = -RD/2, u along +x), 1 left (x = -RW/2, u along +z),
 # 2 right (x = +RW/2, u along +z). The front wall (door, a window) takes no wall decor.
 const KIT = preload("res://home/decor_kit.gd")
+const TRIM = preload("res://home/room_trim.gd")
 const RW := 9.0
 const RD := 7.0
 const RH := 3.0
@@ -60,6 +61,8 @@ var pane_mat := StandardMaterial3D.new()
 var ceiling_light := OmniLight3D.new()
 var fire_light := OmniLight3D.new()
 var fire_glow: MeshInstance3D
+var cutaway := false
+var wall_parts := [[],[],[]]
 var front_dressing: Array = []    # the front wall's trim and door (hidden in the placement overview)
 var decor_root := Node3D.new()
 var _t := 0.0
@@ -192,8 +195,9 @@ func set_time(night: float, hour: float, season: String):
 
 func _process(dt: float):
 	_t += dt
+	if cutaway: _update_cutaway()
 	if lit_fire:
-		fire_light.light_energy = 1.1 + 0.25 * sin(_t * 7.3) + 0.15 * sin(_t * 13.1 + 1.0)
+		fire_light.light_energy = .74 + .092 * sin(_t * 5.3) + .04 * sin(_t * 10.1 + 1.0)
 
 # --- shell --------------------------------------------------------------------------------------------------------
 func _mesh(m: Mesh, mat: Material, xf := Transform3D.IDENTITY, two_sided_shadow := true) -> MeshInstance3D:
@@ -236,8 +240,11 @@ func _wall_xf(w: int) -> Transform3D:
 		_: return Transform3D(Basis(Vector3.UP, PI), Vector3(RW * 0.5, 0, RD * 0.5))
 	return Transform3D.IDENTITY
 
+func _wall_part(w: int, node: Node3D):
+	if w==3: front_dressing.append(node)
+	else: wall_parts[w].append(node)
+
 func _walls():
-	var trim := KIT.new()
 	for w in 4:
 		var length := RW if w in [0, 3] else RD
 		var xf := _wall_xf(w)
@@ -264,7 +271,7 @@ func _walls():
 			var q := QuadMesh.new()
 			q.size = r.size
 			var mi := _mesh(q, wall_mat, xf * Transform3D(Basis(), Vector3(r.position.x + r.size.x * 0.5, r.position.y + r.size.y * 0.5, 0)))
-			if w == 3: front_dressing.append(mi)
+			_wall_part(w,mi)
 		# one solid collider per wall (glass and the shut door included), thick and outside the room
 		var along := xf.basis * Vector3(length + 0.6, 0, 0)
 		_collider(xf * Vector3(length * 0.5, RH * 0.5 + 0.5, -0.2), Vector3(maxf(absf(along.x), 0.4), RH + 1.0, maxf(absf(along.z), 0.4)))
@@ -294,26 +301,26 @@ func _walls():
 			var pm := _mesh(pane, pmat, xf * Transform3D(Basis(), Vector3(o[0], (o[2] + o[3]) * 0.5, -0.08)), false)
 			window_panes.append(pm)
 			pm.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-			if w == 3: front_dressing.append(pm)
+			_wall_part(w,pm)
 			for side in [a, b]: k.box(Vector3(side, (o[2] + o[3]) * 0.5, 0.0), Vector3(0.08, o[3] - o[2] + 0.08, 0.06), Color("f3efe6"))
 			k.box(Vector3(o[0], o[3], 0.0), Vector3(o[1] + 0.16, 0.08, 0.06), Color("f3efe6"))
 			k.box(Vector3(o[0], o[2] - 0.02, 0.04), Vector3(o[1] + 0.24, 0.05, 0.14), Color("f3efe6"))   # sill
 			k.box(Vector3(o[0], (o[2] + o[3]) * 0.5, -0.05), Vector3(0.04, o[3] - o[2], 0.03), Color("f3efe6"))  # muntins
 			k.box(Vector3(o[0], (o[2] + o[3]) * 0.5, -0.05), Vector3(o[1], 0.04, 0.03), Color("f3efe6"))
-			for side in [-1, 1]:  # tied-back curtains
-				k.box(Vector3(o[0] + side * (o[1] * 0.5 + 0.12), (o[2] + o[3]) * 0.5 + 0.1, 0.08), Vector3(0.2, o[3] - o[2] + 0.4, 0.04), Color("e9d9b4"))
-			k.box(Vector3(o[0], o[3] + 0.22, 0.08), Vector3(o[1] + 0.6, 0.025, 0.025), Color("8a6a4a"))
+			TRIM.curtains(k,o[0],o[1],o[2],o[3])
 		k.box(Vector3(length * 0.5, 0.07, 0.012), Vector3(length, 0.14, 0.024), Color("f3efe6"))   # skirting
 		k.box(Vector3(length * 0.5, RH - 0.05, 0.02), Vector3(length, 0.1, 0.04), Color("f3efe6"))  # crown
 		k.box(Vector3(length * 0.5, 0.92, 0.008), Vector3(length, 0.04, 0.016), Color("f3efe6"))   # chair rail
 		var n: Node3D = k.finish()
 		n.transform = xf
 		add_child(n)
-		if w == 3: front_dressing.append(n)
+		_wall_part(w,n)
 		# the cutaway cap along the top of the wall
+		var trim := KIT.new()
 		trim.box(xf * Vector3(length * 0.5, RH + 0.01, -0.08), (xf.basis * Vector3(length + 0.3, 0.02, 0.18)).abs(), Color("4a3426"))
-	var cap: Node3D = trim.finish()
-	add_child(cap)
+		var cap: Node3D = trim.finish()
+		add_child(cap)
+		_wall_part(w,cap)
 
 func _ceiling():
 	var q := PlaneMesh.new()
@@ -335,41 +342,46 @@ func _ceiling():
 func _fixtures():
 	# the fireplace: brick chest, firebox, hearth, a pine mantel (trophies land here first)
 	var k := KIT.new()
-	var brick := Color("9c4e36")
-	k.box(FIRE + Vector3(0.22, 0.62, 0), Vector3(0.44, 1.24, 1.6), brick)
-	for r in 12:
-		k.box(FIRE + Vector3(0.445, 0.06 + r * 0.1, 0), Vector3(0.01, 0.012, 1.6), Color("c9b9a6"))
-	k.box(FIRE + Vector3(0.43, 0.42, 0), Vector3(0.04, 0.62, 0.8), Color("1c1612"))
-	k.box(FIRE + Vector3(0.7, 0.03, 0), Vector3(0.6, 0.06, 1.9), Color("8a8178"))
-	k.box(FIRE + Vector3(0.28, MANTEL_TOP - 0.04, 0), Vector3(0.56, 0.08, 1.9), Color("b98c58"))
-	k.box(FIRE + Vector3(0.3, MANTEL_TOP - 0.13, 0), Vector3(0.5, 0.1, 1.75), Color("a87a4b"))
-	for z in [-0.18, 0.0, 0.18]: k.cyl(FIRE + Vector3(0.3, 0.16, z), 0.05, 0.5, Color("6a4530"), 6, 0, Basis(Vector3.RIGHT, PI * 0.5))
-	k.box(FIRE + Vector3(0.48, 0.38, 0), Vector3(0.02, 0.5, 0.74), Color("2a2a2a"), 3)   # a little screen
-	var fp: Node3D = k.finish()
-	add_child(fp)
 	var g := KIT.new()
-	g.cone(FIRE + Vector3(0.3, 0.2, 0), 0.2, 0.32, Color(1.0, 0.6, 0.25), 6, 1)
-	g.cone(FIRE + Vector3(0.3, 0.2, 0.12), 0.1, 0.22, Color(1.0, 0.8, 0.4), 5, 1)
+	TRIM.hearth(k,g,FIRE,MANTEL_TOP)
+	add_child(k.finish())
 	fire_glow = g.finish().get_child(0)
+	# Lamp shades use a uniform, bright warm emission. Here the individual
+	# flame colors should be visible, from dark amber to a pale gold core.
+	var coals := StandardMaterial3D.new()
+	coals.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	coals.vertex_color_use_as_albedo = true
+	coals.vertex_color_is_srgb = true
+	coals.emission_enabled = true
+	coals.emission_operator = BaseMaterial3D.EMISSION_OP_MULTIPLY
+	coals.emission = Color("ffe2ad")
+	coals.emission_energy_multiplier = .77
+	fire_glow.material_override = coals
+	fire_glow.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	var fg: Node3D = fire_glow.get_parent()
 	add_child(fg)
 	_collider(FIRE + Vector3(0.3, 0.65, 0), Vector3(0.6, 1.3, 1.9))
 	# the Cottage Catalog stand by the door: a slim table, an open catalog, a mail tray and a little sign
 	var c := KIT.new()
-	c.box(CATALOG + Vector3(0, 0.8, 0), Vector3(0.8, 0.04, 0.42), Color("a77a4b"))
-	for sx in [-1, 1]:
-		for sz in [-1, 1]: c.box(CATALOG + Vector3(sx * 0.36, 0.4, sz * 0.17), Vector3(0.04, 0.8, 0.04), Color("8a603a"))
-	c.box(CATALOG + Vector3(-0.08, 0.84, 0.02), Vector3(0.42, 0.03, 0.3), Color("f2ead6"), 0, Basis(Vector3.UP, 0.12))
-	c.box(CATALOG + Vector3(-0.08, 0.856, 0.02), Vector3(0.01, 0.005, 0.3), Color("b8443a"), 0, Basis(Vector3.UP, 0.12))
-	c.box(CATALOG + Vector3(0.26, 0.86, -0.05), Vector3(0.2, 0.08, 0.25), Color("6a4530"))
-	c.label("COTTAGE CATALOG", CATALOG + Vector3(0, 1.32, 0.33), 34, Color("3a2c22"), true, PI)
-	c.box(CATALOG + Vector3(0, 1.32, 0.345), Vector3(0.62, 0.16, 0.02), Color("f2e2b8"))
+	TRIM.writing_desk(c,CATALOG)
 	var cs: Node3D = c.finish()
 	add_child(cs)
 	front_dressing.append(cs)
 	_collider(CATALOG + Vector3(0, 0.42, 0), Vector3(0.8, 0.84, 0.42))
 
+func _update_cutaway():
+	var cam := get_viewport().get_camera_3d()
+	if not cam: return
+	var eye := to_local(cam.global_position)
+	for w in wall_parts.size():
+		var facing := _wall_xf(w).affine_inverse()*eye
+		var show := not cutaway or facing.z>.0
+		if not wall_parts[w].is_empty() and wall_parts[w][0].visible!=show:
+			for segment in wall_parts[w]: segment.visible = show
+
 func show_front(on: bool):
+	cutaway = not on
+	_update_cutaway()
 	for n in front_dressing + ceiling_dressing:
 		if is_instance_valid(n): n.visible = on
 
@@ -478,7 +490,7 @@ func _cosy():
 				var q := QuadMesh.new()
 				q.size = Vector2(cut[0] - x, 0.78)
 				var mi := _mesh(q, wainscot_mat, xf * Transform3D(Basis(), Vector3((x + cut[0]) * 0.5, 0.14 + 0.39, 0.006)))
-				if w == 3: front_dressing.append(mi)
+				_wall_part(w,mi)
 			x = cut[1]
 	var k := KIT.new()
 	# ceiling beams and a plank collar along the ridge line
@@ -499,8 +511,7 @@ func _cosy():
 	d.box(pegs + Vector3(0.0, -0.3, -0.08), Vector3(0.28, 0.36, 0.06), Color("d8c9a4"))          # a canvas tote
 	d.box(pegs + Vector3(0.2, -0.22, -0.09), Vector3(0.05, 0.42, 0.05), Color("b8443a"))         # a scarf
 	var mem := Vector3(BOARD.x, BOARD.y, RD * 0.5 - 0.02)
-	d.box(mem, Vector3(BOARD_SIZE.x + 0.12, BOARD_SIZE.y + 0.12, 0.03), Color("6a4530"))
-	d.box(mem + Vector3(0, 0, -0.018), Vector3(BOARD_SIZE.x, BOARD_SIZE.y, 0.01), Color("c79a62"))
+	TRIM.board(d,mem,BOARD_SIZE)
 	var dn: Node3D = d.finish()
 	add_child(dn)
 	front_dressing.append(dn)
@@ -523,8 +534,9 @@ func set_memories(cards: Array):
 		var col := i % cols
 		var row := i / cols
 		var tilt := (float((i * 37) % 7) - 3.0) * 0.025
-		var at := Vector3(BOARD.x - BOARD_SIZE.x * 0.5 + 0.24 + col * 0.44, BOARD.y + 0.22 - row * 0.42, RD * 0.5 - 0.045)
+		var at := Vector3(BOARD.x - BOARD_SIZE.x * 0.5 + 0.24 + col * 0.44, BOARD.y + 0.22 - row * 0.42, RD * 0.5 - 0.054)
 		var b := Basis(Vector3(0, 0, 1), tilt) * Basis(Vector3.UP, PI)
+		k.box(at+Vector3(-.009,-.018,.009),Vector3(cw+.04,ch+.037,.002),Color("875733"),0,b)
 		k.box(at, Vector3(cw + 0.04, ch + 0.04, 0.006), Color("f6f0e2"), 0, b)
 		k.ball(at + b * Vector3(0, ch * 0.5 - 0.02, 0.0) + Vector3(0, 0, -0.01), 0.018, Color(str(cd.get("color", "c43a2a"))), 0)
 		var m := MeshInstance3D.new()

@@ -6,7 +6,7 @@ signal quality_changed(level: String)
 
 const MENUS = preload("res://ui/menus.gd")
 const TOUCH = preload("res://ui/touch_controls.gd")
-const TITLE_IMAGE = preload("res://ui/loading/unity_reedy_spring.png")
+const TITLE_IMAGE = preload("res://ui/loading/reedy.png")
 var visual = MENUS.new()
 var root: Control
 var settings_open := false

@@ -7,7 +7,9 @@
 # F stands up through content.gd; Esc pauses and P opens photo mode without getting up (the watch ends).
 extends Node
 
-const MENUS = preload("res://ui/menus.gd")
+const Feel = preload("res://player/feel_prefs.gd")
+const Ink = preload("res://ui/palette.gd")
+const PATIO = preload("res://world/coffee_patio.gd")
 const IDLE_S := 3.0
 const RATE := 60.0
 const DUCK_DB := -5.0
@@ -35,24 +37,35 @@ var _was_frozen := false
 var _duck := 0.0
 var _last_real := 0
 var _kind := ""
+var _porch: Node
+var _swings: Node
 
 func _ready():
 	caption = Label.new()
 	caption.name = "SitCaption"
 	caption.theme = ex.theme
-	caption.theme_type_variation = "SmallCaps"
-	caption.add_theme_font_size_override("font_size", 14)
-	caption.add_theme_color_override("font_color", Color(MENUS.TEXT, 0.9))
-	caption.add_theme_constant_override("shadow_outline_size", 6)
-	caption.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	caption.anchor_left = 1.0
-	caption.anchor_right = 1.0
-	caption.anchor_top = 1.0
-	caption.anchor_bottom = 1.0
-	caption.offset_left = -560
-	caption.offset_right = -40
-	caption.offset_top = -58
-	caption.offset_bottom = -34
+	caption.add_theme_font_override("font",preload("res://ui/ui_fonts.gd").bold())
+	caption.add_theme_font_size_override("font_size",17)
+	caption.add_theme_color_override("font_color",Ink.GOLD)
+	var plaque := StyleBoxFlat.new()
+	plaque.bg_color = Color(Ink.WALNUT,.94)
+	plaque.set_corner_radius_all(15)
+	plaque.set_border_width_all(2)
+	plaque.border_color = Ink.EDGE
+	plaque.content_margin_left = 16
+	plaque.content_margin_right = 16
+	plaque.content_margin_top = 7
+	plaque.content_margin_bottom = 7
+	caption.add_theme_stylebox_override("normal",plaque)
+	caption.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	caption.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	caption.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
+	caption.grow_horizontal = Control.GROW_DIRECTION_BEGIN
+	caption.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	caption.offset_left = -28
+	caption.offset_right = -28
+	caption.offset_top = -64
+	caption.offset_bottom = -26
 	caption.modulate.a = 0.0
 	caption.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	ex.ui.add_child(caption)
@@ -83,6 +96,10 @@ func _process(dt):
 		stand_up()
 		return
 	idle += dt
+	if is_instance_valid(_swings):
+		_swings.swing(p,ex.main.content.park_swing,0. if Feel.reduce_motion() else idle)
+	if is_instance_valid(_porch):
+		_porch.rock(p,ex.main.content.porch_rocker,0. if Feel.reduce_motion() else idle)
 	if not watching and idle >= IDLE_S and _kind != "hammock":
 		_watch(true)
 	if watching:
@@ -92,8 +109,14 @@ func _process(dt):
 	var u := _blend * _blend * (3.0 - 2.0 * _blend)
 	var want := _view(p)
 	cam.global_transform = _from.interpolate_with(want, u)
-	var where: String = ex.place_name(p.global_position)
+	var where: String = ex.main.content.seat_name
+	if _kind not in ["bench","porch","swing"] or where in ["","bench"]: where = ex.place_name(p.global_position)
 	caption.text = ("%s at %s, %s" % ["Resting" if _kind == "hammock" else "Sitting", where, ex.clock_text(ex.main.env.hour)]).to_upper()
+	if _kind=="swing": caption.text = where + "  ·  " + ex.clock_text(ex.main.env.hour)
+	if where == "Joel Roberts Poinsett statue": caption.text = "Beside Poinsett  ·  "+ex.clock_text(ex.main.env.hour)
+	if where == PATIO.NAME: caption.text = "Swamp Rabbit Café  ·  "+ex.clock_text(ex.main.env.hour)
+	if where == "Court Square": caption.text = "Court Square  ·  "+ex.clock_text(ex.main.env.hour)
+	if _kind == "porch": caption.text = "On your porch  ·  "+ex.clock_text(ex.main.env.hour)
 	caption.modulate.a = move_toward(caption.modulate.a, 1.0, dt * 1.5)
 
 func _input(e: InputEvent):
@@ -144,12 +167,19 @@ func _sit():
 	_grace = GRACE_S
 	_blend = 0.0
 	_kind = ex.main.content.seat_kind
+	_porch = ex.main.get_node_or_null("Home") if _kind == "porch" else null
+	_swings = ex.main.content._meeting_places.logan if _kind=="swing" else null
 	var from := get_viewport().get_camera_3d()
 	_from = from.global_transform if from else _view(p).translated(Vector3.UP * 2.0)
 	cam = Camera3D.new()
 	cam.name = "SitCam"
 	cam.far = 4000.0
 	cam.fov = FOV
+	if _kind == "bench" and ex.main.content.seat_name == PATIO.NAME:
+		# A long sweep from the trail cuts through the sign and posts.
+		_from = _view(p)
+		cam.fov = 53.
+		if not Feel.reduce_motion(): _from = _from.translated_local(Vector3(.04,.097,.248))
 	ex.main.add_child(cam)
 	cam.global_transform = _from
 	cam.make_current()
@@ -196,12 +226,28 @@ func _run_clock(dt: float):
 # Low and wide over the shoulder: 1 m up, 2.6 m behind, 1.1 m to the side, looking 30 m out and a little up; in a
 # hammock, beside it looking up past the canopy.
 func _view(p: Node3D) -> Transform3D:
+	if is_instance_valid(_swings): return _swings.view(ex.main.content.park_swing)
+	if is_instance_valid(_porch): return _porch.porch_view(ex.main.content.porch_rocker)
 	var fwd := -p.global_basis.z
 	fwd.y = 0.0
 	fwd = fwd.normalized() if fwd.length() > 0.01 else Vector3.FORWARD
 	var side := fwd.cross(Vector3.UP)
 	var at: Vector3 = p.global_position + Vector3.UP * 1.0 - fwd * 2.6 + side * 1.1
 	var look: Vector3 = p.global_position + fwd * 30.0 + Vector3.UP * 4.0
+	if _kind == "bench" and ex.main.content.seat_name in ["ONE City Plaza","Hughes Main Library","Unity Park","The Commons","Ella Mae Logan Park"]:
+		# Stay inside the bay between canopy posts. See both the sitter
+		# and the tabletop while the sun and the street move behind them.
+		at = p.global_position + Vector3.UP*1.552 + fwd*1.972 + side*1.895
+		look = p.global_position + fwd*.485 + Vector3.UP*1.096
+	if _kind == "bench" and ex.main.content.seat_name == PATIO.NAME:
+		return ex.main.content.patio.view(p.global_position)
+	if _kind == "bench" and ex.main.content.seat_name == "Court Square":
+		at = p.global_position + Vector3.UP*1.53 + fwd*1.265 + side*1.61
+		look = p.global_position + fwd*.393 + Vector3.UP*.972
+	if _kind == "bench" and ex.main.content.seat_name == "Joel Roberts Poinsett statue":
+		# Frame both people and the bronze plaque in front of the courthouse.
+		look = p.global_position + side*.468 + Vector3.UP*.898
+		at = look + Vector3.UP*.343 + fwd*2.41 - side*.481
 	if _kind == "hammock":
 		at = p.global_position + Vector3.UP * 0.9 - fwd * 3.0 + side * 0.6
 		look = p.global_position + fwd * 20.0 + Vector3.UP * 9.0

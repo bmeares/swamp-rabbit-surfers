@@ -1,4 +1,5 @@
 extends CanvasLayer
+const ART = preload("res://ui/hud_art.gd")
 # One readable objective, one world beacon and a smooth camera-relative arrow.
 var main: Node
 var card: Label
@@ -28,6 +29,9 @@ var _wp_init := false
 var _arrow_id := 0
 var waypoint: Polygon2D
 var beacon: Node3D
+var parcel: MeshInstance3D
+var beam: MeshInstance3D
+var outing := {}  # session-only guidance for the current Scrapbook activity
 var near_action := "Meet here"
 var own_route := false        # the story draws its own route on the ground (A Greenville Welcome's gold line): no road arrows
 var target := Vector3.INF
@@ -56,20 +60,15 @@ func _ready():
 	# few seconds when a mission starts or its step changes, then fades away; the map always shows the full card.
 	panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	panel.theme = main.MENUS.make_theme()
-	var style: StyleBoxFlat = main.MENUS._box(Color(main.MENUS.INK, 0.74), Color(main.MENUS.ACCENT, 0.45), 1, 14, 18, 10)
-	style.shadow_color = Color(0, 0, 0, 0.28)
-	style.shadow_size = 12
-	style.shadow_offset = Vector2(0, 3)
-	panel.add_theme_stylebox_override("panel", style)
+	panel.add_theme_stylebox_override("panel", ART.sign(ART.PAPER, 22, 18, 11))
 	panel.modulate.a = 0.0
 	add_child(panel)
 	var column := VBoxContainer.new()
 	column.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	column.add_theme_constant_override("separation", 4)
+	column.add_theme_constant_override("separation", 3)
 	panel.add_child(column)
 	heading = Label.new()
-	heading.theme_type_variation = "SmallCaps"
-	heading.add_theme_color_override("font_color", main.MENUS.ACCENT)
+	ART.type(heading, ART.heading(), 22, ART.INK)
 	heading.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	heading.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	column.add_child(heading)
@@ -77,26 +76,43 @@ func _ready():
 	card.name = "CurrentMission"
 	card.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	card.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	card.add_theme_color_override("font_color", main.MENUS.TEXT)
+	ART.type(card, ART.body(), 18, ART.INK)
 	column.add_child(card)
 	navigation = Label.new()
 	navigation.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	navigation.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	navigation.add_theme_color_override("font_color", Color(main.MENUS.TEXT, 0.78))
+	ART.type(navigation, ART.bold(), 16, ART.JADE)
 	column.add_child(navigation)
-	task_progress=ProgressBar.new();task_progress.show_percentage=false;task_progress.custom_minimum_size.y=6;column.add_child(task_progress);task_progress.hide()
-	progress_label=Label.new();progress_label.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART;progress_label.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER;column.add_child(progress_label);progress_label.hide()
+	task_progress = ProgressBar.new()
+	task_progress.show_percentage = false
+	task_progress.custom_minimum_size.y = 7
+	ART.progress(task_progress)
+	column.add_child(task_progress)
+	task_progress.hide()
+	progress_label = Label.new()
+	ART.type(progress_label, ART.body(), 16, ART.INK)
+	progress_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	progress_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	column.add_child(progress_label)
+	progress_label.hide()
 	for c in column.get_children(): c.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	waypoint = Polygon2D.new()
 	waypoint.name = "MissionArrow"
-	waypoint.color = Color("ffe4a6")
+	waypoint.color = ART.HONEY
+	waypoint.antialiased = true
+	var backing := Node2D.new()
+	backing.show_behind_parent = true
+	backing.draw.connect(func():
+		backing.draw_circle(Vector2.ZERO, 19, ART.PAPER, true, -1, true)
+		backing.draw_circle(Vector2.ZERO, 17, ART.PINE, true, -1, true))
+	waypoint.add_child(backing)
 	add_child(waypoint)
 	_build_road_arrows()
 	_build_beacon()
+	_build_objective_line()
 	get_viewport().size_changed.connect(_layout)
 	_layout()
 	preload("res://ui/ui_layout.gd").add(panel, "tc", 2, {"coop": true})  # b39: placed by the overlap arbiter
-	_build_objective_line()
 	# b32: the first-steps walkthrough (and last-used input device) and the Greenville notes ride along.
 	onboarding = preload("res://ui/onboarding.gd").new()
 	onboarding.main = main
@@ -110,16 +126,16 @@ func _build_objective_line():
 	obj_panel.name = "ObjectiveLine"
 	obj_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	obj_panel.theme = main.MENUS.make_theme()
-	var st: StyleBoxFlat = main.MENUS._box(Color(main.MENUS.INK, 0.5), Color(main.MENUS.ACCENT, 0.0), 0, 12, 14, 4)
+	var st := ART.sign(ART.PINE, 22, 18, 8)
+	st.content_margin_left = 44
 	obj_panel.add_theme_stylebox_override("panel", st)
+	obj_panel.draw.connect(func(): ART.flower(obj_panel, Vector2(23, obj_panel.size.y * 0.5), 11, ART.HONEY))
 	obj_line = Label.new()
 	obj_line.name = "Line"
 	obj_line.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	obj_line.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	obj_line.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
-	obj_line.add_theme_color_override("font_color", Color(main.MENUS.TEXT, 0.9))
-	obj_line.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0.55))
-	obj_line.add_theme_constant_override("shadow_offset_y", 1)
+	ART.type(obj_line, ART.body(), 18, ART.PAPER)
 	obj_panel.add_child(obj_line)
 	obj_panel.modulate.a = 0.0
 	obj_panel.visible = false
@@ -148,10 +164,9 @@ func _tick_objective(dt: float, showing: bool):
 	obj_panel.visible = _obj_fade > 0.01
 	if obj_panel.visible:
 		var size := get_viewport().get_visible_rect().size
-		obj_line.add_theme_font_size_override("font_size", int(16 * dp))
-		var fs := int(16 * dp)
+		var fs := obj_line.get_theme_font_size("font_size")
 		var text_w: float = obj_line.get_theme_font("font").get_string_size(obj_line.text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
-		var w := minf(text_w + 32.0, size.x * 0.6)
+		var w := minf(text_w + obj_panel.get_theme_stylebox("panel").get_minimum_size().x + 2.0, size.x * 0.6)
 		obj_panel.size = Vector2(w, 0)
 		obj_panel.reset_size()
 		obj_panel.size.x = w
@@ -168,11 +183,12 @@ func _layout():
 	panel.size.x = width
 	panel.custom_minimum_size.x = width
 	panel.reset_size()
-	heading.add_theme_font_size_override("font_size", int(15 * dp))
+	heading.add_theme_font_size_override("font_size", int(22 * dp))
+	obj_line.add_theme_font_size_override("font_size", int(18 * dp))
 	card.add_theme_font_size_override("font_size", int(18 * dp))
-	navigation.add_theme_font_size_override("font_size", int(15 * dp))
-	progress_label.add_theme_font_size_override("font_size",int(15*dp))
-	waypoint.polygon = PackedVector2Array([Vector2(0,-15),Vector2(11,12),Vector2(0,6),Vector2(-11,12)])
+	navigation.add_theme_font_size_override("font_size", int(16 * dp))
+	progress_label.add_theme_font_size_override("font_size", int(16 * dp))
+	waypoint.polygon = PackedVector2Array([Vector2(0,-13),Vector2(10,9),Vector2(0,5),Vector2(-10,9)])
 	waypoint.scale = Vector2.ONE * dp
 
 func _build_beacon():
@@ -182,9 +198,9 @@ func _build_beacon():
 	var mat := StandardMaterial3D.new()
 	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	mat.albedo_color = Color(1, .77, .3, .28)
+	mat.albedo_color = Color(ART.HONEY, 0.28)
 	mat.cull_mode = BaseMaterial3D.CULL_DISABLED
-	var beam := MeshInstance3D.new()
+	beam = MeshInstance3D.new()
 	var mesh := CylinderMesh.new()
 	mesh.top_radius = .7
 	mesh.bottom_radius = 1.15
@@ -204,11 +220,18 @@ func _build_beacon():
 	ring.mesh = torus
 	ring.position.y = .12
 	var solid: StandardMaterial3D = mat.duplicate()
-	solid.albedo_color = Color("ffcf70")
+	solid.albedo_color = ART.HONEY
 	solid.transparency = BaseMaterial3D.TRANSPARENCY_DISABLED
 	ring.material_override = solid
 	ring.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	beacon.add_child(ring)
+	parcel=MeshInstance3D.new()
+	parcel.name="PorchBag"
+	parcel.mesh=preload("res://world/market/bread_bag.res")
+	parcel.scale=Vector3.ONE*1.76
+	parcel.position.y=.64
+	parcel.visible=false
+	beacon.add_child(parcel)
 	beacon.visible = false
 
 # b33 QA: _process stops when the tree pauses, so the "hide while paused" test below never ran and the guide card stayed
@@ -218,6 +241,33 @@ func _notification(what):
 	if what == NOTIFICATION_PAUSED:
 		for c in [panel, card, obj_panel]:
 			if is_instance_valid(c): c.visible = false
+
+func visiting() -> bool:
+	return main and main.content and (main.get("bakery") or ((main.content.get("visiting") or not outing.is_empty()) and main.free_play()))
+
+func set_outing(stop:Dictionary):
+	visit_changed()
+	outing = stop
+
+# No pin persists in the city or on either map after greeting a neighbor.
+func visit_changed():
+	outing = {}
+	refresh_destination()
+
+# A temporary bread route can be laid over a pinned outing. Finishing or
+# returning the bag restores that outing without changing the player's pin.
+func refresh_destination():
+	timer = 0.0
+	target = Vector3.INF
+	objective_key = ""
+	road.destination = Vector2.INF
+	road.path.clear()
+	arrows.clear()
+	if is_instance_valid(beacon): beacon.visible=false
+	_obj_dist = ""
+	card.text = ""
+	_wp_init = false
+	if is_instance_valid(route_map): route_map.queue_redraw()
 
 func _process(dt):
 	# Labels reflow one layout pass after a resize or objective change.
@@ -237,8 +287,11 @@ func _process(dt):
 	if not beacon.is_inside_tree(): return
 	var story: Node=main.get_node_or_null("StoryCoop")
 	var shared: Dictionary=story.guidance() if story and story.guest() else {}
-	var following_host: bool=not shared.is_empty()
-	var showing: bool = not preload("res://party/input_guard.gd").competition_active(main) and not main.save.get("mission_guidance_hidden",false) and p != null and main.menus.title_ui == null and not get_tree().paused and (following_host or not main.free_play()) and not main.lifestyle.inside and main.lifestyle.concert_return.is_empty() and not ControllerUI.blocks_gameplay() and not (main.world_missions and main.world_missions.arena and main.world_missions.arena.active()) and not (onboarding and onboarding.stage == "welcome")
+	var baking:bool=not not main.get("bakery")
+	var following_host: bool=not baking and not shared.is_empty()
+	var personal: bool = not following_host and visiting()
+	var showing: bool = not preload("res://party/input_guard.gd").competition_active(main) and (personal or not main.save.get("mission_guidance_hidden",false)) and p != null and main.menus.title_ui == null and not get_tree().paused and (following_host or personal or not main.free_play()) and not main.lifestyle.inside and main.lifestyle.concert_return.is_empty() and not ControllerUI.blocks_gameplay() and not (main.world_missions and main.world_missions.arena and main.world_missions.arena.active()) and not (onboarding and onboarding.stage == "welcome")
+	if main.content and main.content.get("seat_kind") not in ["",null]: showing = false
 	_tick_peek(dt, showing)
 	_tick_objective(dt, showing)
 	if is_instance_valid(road_arrows): road_arrows.visible = showing
@@ -257,8 +310,22 @@ func _process(dt):
 		timer = .25
 		var next_summary: String = "Co-op · %s\n%s" % [str(shared.get("title","Shared adventure")),str(shared.get("objective","Follow the host"))] if following_host else main.content.mission_text()
 		var next_key: String = "coop:%s:%d:%s" % [str(shared.get("id","")),int(shared.get("step",-1)),str(shared.get("objective",""))] if following_host else _objective_key(next_summary)
+		if baking:
+			next_summary="Bakery run  ·  %d / 3\n%s"%[main.bakery.stop,main.bakery.street]
+			next_key="bread:%s"%main.bakery.street
+		elif personal and not outing.is_empty():
+			next_summary = outing.title + "\n" + outing.label
+			next_key = "outing:%s:%d" % [outing.id,outing.step]
+		elif personal:
+			var id: String = main.content.visiting
+			next_summary = main.content.NEIGHBORS.STOPS[id].place + "\nVisit " + main.content.npc(id).name
+			next_key = "visit:" + id
 		if next_key!=objective_key:
-			peek()
+			# A companion is already narrating the stop. Keep the small
+			# distance ribbon and leave the large card available on demand.
+			if not baking and personal and (outing.has("trail") or
+					(outing.get("id","")==preload("res://interact/green_pass.gd").ID and outing.step>0)): peek_t = PEEK_S
+			else: peek()
 		objective_key = next_key
 		summary = next_summary
 		var lines := summary.split("\n", true, 1)
@@ -267,10 +334,20 @@ func _process(dt):
 		target = Vector3.INF
 		near_action = "Meet here"
 		own_route = false
-		if following_host:
+		if baking:
+			target=main.target
+			near_action="Leave bread"
+		elif following_host:
 			var point: Array=shared.get("target",[])
 			if point.size()==3: target=Vector3(point[0],point[1],point[2])
 			near_action=str(shared.get("near_action","Help here")) if shared.get("can_help",false) else "Wait for the host"
+		elif personal and not outing.is_empty():
+			target = outing.position
+			near_action = outing.action
+		elif personal:
+			var neighbor = main.content.npcs.get(main.content.visiting)
+			if is_instance_valid(neighbor): target = neighbor.global_position
+			near_action = "Say hello"
 		else:
 			var marks: Array = main.content.story_marks()
 			if not marks.is_empty():
@@ -289,22 +366,37 @@ func _process(dt):
 		navigation.hide()
 		return
 	var at := Vector2(p.global_position.x,p.global_position.z)
-	road.update(at,Vector2(target.x,target.z),dt)
 	var aim := target
+	var following_rider := not baking and personal and outing.has("trail")
+	if following_rider:
+		own_route = true
+		var next: Vector2 = road.follow_trail(at,outing.trail)
+		aim = Vector3(next.x,p.global_position.y,next.y)
+	else:
+		road.update(at,Vector2(target.x,target.z),dt)
 	_tick_arrows(dt, at)
 	var delta: Vector3 = aim - p.global_position
 	var distance := at.distance_to(Vector2(target.x,target.z))
 	beacon.global_position = target
-	beacon.visible = distance > 3.5
-	if distance < 6.0: peek_t = minf(peek_t, PEEK_S * 0.5)  # arriving: the card holds "Meet here" while you are there
+	beacon.visible = (baking or outing.is_empty()) and distance > 3.5
+	parcel.visible=baking
+	beam.visible=not baking or distance>34.
+	if baking:
+		parcel.rotation.y=atan2(-delta.x,-delta.z)
+		parcel.position.y=1.11+.094*sin(main.clock*2.4)
+	if distance < 6.0 and not following_rider: peek_t = minf(peek_t, PEEK_S * 0.5)  # arriving: the card holds "Meet here" while you are there
 	var local: Vector3 = (p.cam.global_basis if p.cam else p.global_basis).inverse() * delta
 	var direction := "Ahead" if absf(local.z) >= absf(local.x) and local.z < 0 else "Turn around" if absf(local.z) >= absf(local.x) else "To your right" if local.x > 0 else "To your left"
-	var map_hint: String = {"touch": "Tap Map", "pad": "LB Map", "kb": "M Map"}[preload("res://ui/input_prompts.gd").device()]
+	const PROMPTS = preload("res://ui/input_prompts.gd")
+	var map_hint: String = "Tap Map" if PROMPTS.device()=="touch" else PROMPTS.key("map") + " Map"
 	if main and main.has_method("map_block_reason") and main.map_block_reason() != "": map_hint = ""  # b36: no map hint while a story beat blocks the map
 	_obj_dist = preload("res://ui/units.gd").distance(road.remaining if road.ready else distance) if distance >= 5 else near_action
-	navigation.text = "%s\n%s%s" % [near_action if distance < 5 else road.instruction if road.ready else direction, preload("res://ui/units.gd").distance(road.remaining if road.ready else distance), (" · " + map_hint) if map_hint != "" else ""]
+	if baking and main.bakery.timed:
+		map_hint="%d s"%maxi(0,ceili(main.target_end-main.clock))
+		_obj_dist+=" · "+map_hint
+	navigation.text = "%s  ·  %s%s" % [near_action if distance < 5 else road.instruction if road.ready else direction, preload("res://ui/units.gd").distance(road.remaining if road.ready else distance), (" · " + map_hint) if map_hint != "" else ""]
 	navigation.show()
-	if distance > 4 and p.cam:
+	if distance > 4 and p.cam and (not following_rider or road.off_route>10.):
 		var size := get_viewport().get_visible_rect().size
 		var ucam: Camera3D = p.cam
 		var off := Vector2.ZERO
@@ -322,13 +414,20 @@ func _process(dt):
 		waypoint.position = wp if not _wp_init else waypoint.position.lerp(wp, k)
 		waypoint.rotation = wr if not _wp_init else lerp_angle(waypoint.rotation, wr, k)
 		_wp_init = true
-		waypoint.visible = true
+		# A sighting or a stamp can briefly occupy the projected point.
+		# Keep tracking it behind the paper. Don't draw over the message.
+		var ix := get_node_or_null("/root/Interact")
+		var toast: Control = ix.explore.toast if ix and ix.explore else null
+		waypoint.visible = not (is_instance_valid(toast) and toast.is_visible_in_tree() and toast.get_global_rect().grow(20. * dp).has_point(waypoint.position))
 
 # b40 UX: J / D-pad up ("quest_log") re-peeks the mission card instead of the legacy quest-log text panel, so "what's
 # next" lives in one place. content.gd calls this first; false (free play, no card) keeps the old log toggle there.
 func on_quest_log() -> bool:
 	var story: Node=main.get_node_or_null("StoryCoop") if main else null
 	if story and story.guest() and story.shared(): peek();return true
+	if visiting():
+		peek()
+		return true
 	if main == null or main.free_play() or main.content == null: return false
 	if main.save.get("mission_guidance_hidden", false):
 		main.save["mission_guidance_hidden"] = false
@@ -354,15 +453,16 @@ func _tick_peek(dt: float, showing: bool):
 
 func _draw_route():
 	var story: Node=main.get_node_or_null("StoryCoop")
-	if (main.free_play() and not (story and story.guest() and story.shared())) or road.path.size()<2: return
+	if (main.free_play() and not visiting() and not (story and story.guest() and story.shared())) or road.path.size()<2: return
 	var pixels := PackedVector2Array()
 	for point in road.path: pixels.append(main.map.to_map(point))
-	route_map.draw_polyline(pixels,Color("123e47"),8,true)
-	route_map.draw_polyline(pixels,Color("62e1ee"),4,true)
+	route_map.draw_polyline(pixels,ART.ROUTE_EDGE,8,true)
+	route_map.draw_polyline(pixels,ART.ROUTE,4,true)
 	for i in range(2,pixels.size()-1,5):
 		var dir := (pixels[i+1]-pixels[i]).normalized()
 		var side := dir.orthogonal()
-		route_map.draw_polyline(PackedVector2Array([pixels[i]-dir*7+side*4,pixels[i],pixels[i]-dir*7-side*4]),Color.WHITE,2,true)
+		route_map.draw_polyline(PackedVector2Array([pixels[i]-dir*7+side*4,pixels[i],pixels[i]-dir*7-side*4]),ART.ROUTE_EDGE,2,true)
+	ART.destination(route_map, pixels[-1], 7)
 
 func _build_road_arrows():
 	road_arrows = MultiMeshInstance3D.new()
@@ -371,6 +471,8 @@ func _build_road_arrows():
 	mesh.size = Vector2(3.2, 3.2)
 	var mat := ShaderMaterial.new()
 	mat.shader = preload("res://ui/guide_arrow.gdshader")
+	mat.set_shader_parameter("color", ART.ROUTE)
+	mat.set_shader_parameter("core", ART.PAPER)
 	mesh.material = mat
 	road_arrows.multimesh = MultiMesh.new()
 	road_arrows.multimesh.transform_format = MultiMesh.TRANSFORM_3D
@@ -426,6 +528,10 @@ func _sidewalk_offset(xz: Vector2, right: Vector2, w: Node) -> float:
 
 func _lane_offset(xz: Vector2, d: Vector2) -> float:
 	var w = main.get_node_or_null("World") if main else null
+	# Painted crossings already run at right angles to the traffic lane.
+	for crossing:Vector2 in preload("res://world/heritage_green.gd").CROSSINGS:
+		if xz.distance_squared_to(crossing)<36. and absf(d.dot(preload("res://world/heritage_green.gd").ACROSS))>.84:
+			return 0.
 	if w == null or not w.has_method("in_carriageway"):
 		return 0.0
 	var right := Vector2(-d.y, d.x)

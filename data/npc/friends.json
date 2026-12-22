@@ -1,5 +1,5 @@
 {
-  "_doc": "b36 SOCIAL: friendship with named residents (game/content/friends.gd). Source of truth; game/data/content/friends.json is a byte-identical copy. Points come from a daily chat, finished gigs and chapters, gifts and photo requests; there is no decay. levels[i].at is the points needed for level i (0..5 hearts). Each level unlocks: 1 a new line, 2 a secret hint (the secrets group's gossip), 3 a keepsake for your home (home group grant_item), 4 an outfit or accessory from the wardrobe store (granted free), 5 a special keepsake and a short personal moment (cutscene). Gift ids are in gifts[]; loves / likes / dislikes match a gift id or one of its tags. Real public figures (Knox White, Shannon Lavrin, Tina Belge, Mary McGowan, Steve Eager, Main St Mike, Cameron Campbell, Shanna Raines) only talk about their public roles and public Greenville places.",
+  "_doc": "b36 SOCIAL: friendship with named residents (game/content/friends.gd). Source of truth; game/data/content/friends.json is a byte-identical copy. Points come from a daily chat, finished gigs and chapters, gifts and photo requests; there is no decay. levels[i].at is the points needed for level i (0..5 hearts). Each level unlocks: 1 a new line, 2 a secret hint (the secrets group's gossip), 3 a keepsake for your home (home group grant_item), 4 an outfit or accessory from the wardrobe store (granted free), 5 a special keepsake and a short personal moment (cutscene). Gift ids are in gifts[]; loves / likes / dislikes match a gift id or one of its tags. Real public figures (Knox White, Shannon Lavrin, Tina Belge, Mary McGowan, Steve Eager, Main St Mike, Cameron Campbell, Shanna Raines, Ty Houck, Calin Owens) only talk about their public roles and public Greenville places.",
   "levels": [
     {"at": 0, "name": "Neighbor"},
     {"at": 20, "name": "Acquaintance"},
@@ -507,6 +507,28 @@
       "outfit": ["hat_straw_market", "back_daypack_bwg"],
       "special": {"name": "Play yard plaque", "desc": "A small wooden plaque: 'Built with friends.'", "kind": "wall", "color": "6aa86a"},
       "moment": ["Come see the play yard with me.", "Listen to them. That's the sound of a neighborhood working.", "Thank you for helping build this."]
+    },
+    "ty_houck": {
+      "loves": ["autumn_leaf", "river_stone"],
+      "likes": ["nature", "picnic"],
+      "dislikes": ["takeout_box"],
+      "love_line": "What a find! The trail rewards you for taking a little time to look around.",
+      "lines": ["If you ride toward Unity Park, listen for the river before you see it.", "The best part of a trail for me is watching two friends come along, talking the whole way.", "You can find a little shade even when the middle of the park is in full sun. Try the bend near the trees.", "A trail map tells you how to get there. I like to ask riders what made them stop along the way.", "I left a little space on this copy of the trail map. Will you mark your favorite bend?"],
+      "keepsake": {"name": "Pocket trail map", "desc": "A little folded greenway map from the board at Unity Park.", "kind": "shelf", "color": "759750"},
+      "outfit": ["outfit_flannel", "basket_wicker"],
+      "special": {"name": "A bend in the Reedy", "desc": "A framed map with a penciled loop beside your favorite stretch of river.", "kind": "wall", "color": "49806a"},
+      "moment": ["Here, take the pencil. Where do you always stop on your ride?", "Right there by the river? Put a little circle around it.", "Someone else might make that their favorite bend, too."]
+    },
+    "calin_owens": {
+      "loves": ["postcard_print", "coffee_beans"],
+      "likes": ["coffee", "art", "picnic"],
+      "dislikes": ["takeout_box"],
+      "love_line": "Just what I needed for a morning at the trail board. Thank you!",
+      "lines": ["At the edge of Unity Park, look for the places where the paths meet the streets.", "When I look at a map, I start with a front door. Where can somebody ride from there?", "Is there somewhere you always ring your bell? I hear a whole chorus near the bridges.", "Coming back from downtown, I like to take a different way home. Even one block can change the ride.", "I can tell you know this town. You point out a good place to stop before you tell me which way to turn."],
+      "keepsake": {"name": "Little enamel bike", "desc": "A blue bicycle like the one on a trail sign.", "kind": "shelf", "color": "4786aa"},
+      "outfit": ["light_trail_beam", "bell_brass"],
+      "special": {"name": "A route home", "desc": "A drawing of a path becoming a street, signed at the trail board.", "kind": "wall", "color": "537a96"},
+      "moment": ["Follow this blue line with me. Here is the trail, and here is the street.", "What should we draw at the end of it?", "A front porch with two bikes leaning against it. I like that."]
     },
     "mary_mcgowan": {
       "loves": ["wildflowers", "coffee_beans"], "likes": ["flowers", "coffee", "nature"], "dislikes": ["takeout_box"],

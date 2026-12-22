@@ -1,13 +1,14 @@
-# Title screen (live world from the Liberty Bridge deck toward the falls, drifting), loading screen
-# (a bundled vignetted still of Greenville, ui/loading/, + a tips.json tip), pause menu (Esc). One warm, restrained theme:
-# Fraunces display serif title, Source Sans 3 buttons and small caps (bundled OFL fonts, ui/fonts/), a left
-# reading scrim, dark translucent panels with a gold focus frame. Works headless (no title camera there).
+# A single trail palette for the title, settings, gear, pause and slot screens.
 extends CanvasLayer
 
-const ACCENT := Color(0.88, 0.68, 0.42)     # warm gold: rules, focus borders, small caps
-const GOLD := Color(1.0, 0.87, 0.64)        # hover / focus text
-const TEXT := Color(0.97, 0.92, 0.83)       # cream
-const INK := Color(0.07, 0.045, 0.03)       # warm near-black brown: scrims, panels, shadows
+const PALETTE = preload("res://ui/palette.gd")
+const ACCENT := PALETTE.HONEY
+const GOLD := PALETTE.GOLD
+const TEXT := PALETTE.PAPER
+const INK := PALETTE.INK
+const PINE := PALETTE.WALNUT
+const JADE := PALETTE.MOSS
+const CORAL := PALETTE.PERSIMMON
 const FRAUNCES := "res://ui/fonts/fraunces/Fraunces.ttf"          # OFL, variable: opsz wght SOFT WONK
 const SOURCE_SANS := "res://ui/fonts/sourcesans3/SourceSans3.ttf"  # OFL, variable: wght
 const TIME_PRESETS := ["Sunrise", "Noon", "Sunset", "Midnight"]
@@ -52,7 +53,7 @@ func vista_pose(frame: Transform3D) -> Transform3D:
 signal pause_opened(column: VBoxContainer)  # explore / photo mode hook the pause column here instead of polling
 var slider: HSlider
 var freeze: CheckButton
-var season_pick: OptionButton
+const SEASON_PICKER = preload("res://ui/season_picker.gd")
 
 func _init():
 	layer = 10
@@ -62,16 +63,7 @@ func _init():
 # headings; Source Sans 3, a humanist sans, for buttons and body. Both are variable fonts: each role is a
 # FontVariation with explicit axes (the files default to Fraunces Black and Source Sans ExtraLight).
 static func _face(path: String, axes: Dictionary, glyph_spacing := 0, features := {}) -> FontVariation:
-	var f := FontVariation.new()
-	f.base_font = load(path)
-	var ts := TextServerManager.get_primary_interface()
-	var tags := {}
-	for k in axes:  # 4.7 wants integer tags here: string keys like "wght" are silently ignored
-		tags[ts.name_to_tag(k)] = axes[k]
-	f.variation_opentype = tags
-	f.spacing_glyph = glyph_spacing
-	f.opentype_features = features
-	return f
+	return UI_FONTS.face(path, axes, glyph_spacing, features)
 
 static func _box(bg: Color, border := Color(0, 0, 0, 0), bw := 0, radius := 4, mx := 18, my := 7) -> StyleBoxFlat:
 	var b := StyleBoxFlat.new()
@@ -91,32 +83,26 @@ static var _desk_switch: Array[Texture2D] = []
 static func make_theme() -> Theme:
 	var th := Theme.new()
 	UI_FONTS.install()
-	var display := _face(FRAUNCES, {"opsz": 144, "wght": 720, "SOFT": 100, "WONK": 1}, -1)  # poster weight, soft wonky display cut
-	var heading := _face(FRAUNCES, {"opsz": 72, "wght": 640, "SOFT": 100, "WONK": 1})
-	var body := _face(SOURCE_SANS, {"wght": 420})
-	var button := _face(SOURCE_SANS, {"wght": 580}, 1)
-	var caps := _face(SOURCE_SANS, {"wght": 640}, 5, {"c2sc": 1})  # true small caps from the capitals
+	var display := UI_FONTS.title()
+	var heading := UI_FONTS.heading()
+	var body := UI_FONTS.body()
+	var button := UI_FONTS.bold()
+	var caps := UI_FONTS.caps()
 	th.default_font = body
 	th.default_font_size = 17
 	var shadow := Color(INK, 0.7)
 	# panels: settings / pause column, popups
-	var panel := _box(Color(INK, 0.84), Color(ACCENT, 0.35), 1, 8, 24, 20)
-	panel.shadow_color = Color(0, 0, 0, 0.35)
-	panel.shadow_size = 18
+	var panel := _box(Color(PINE,.985), PALETTE.EDGE, 1, 24, 24, 20)
+	panel.shadow_color = Color(INK,.3)
+	panel.shadow_offset = Vector2(0,6)
+	panel.shadow_size = 14
 	th.set_stylebox("panel", "PanelContainer", panel)
-	# buttons: translucent dark panel; hover warms the fill; focus is a 1 px gold frame with a 3 px gold
-	# spine on the left (reads from across the room on a controller); pressed a deeper amber.
-	var normal := _box(Color(INK, 0.52))
-	var hover := _box(Color(0.3, 0.2, 0.12, 0.72), Color(ACCENT, 0.3), 1)
-	var pressed := _box(Color(0.46, 0.31, 0.17, 0.88), Color(ACCENT, 0.6), 1)
-	var disabled := _box(Color(INK, 0.3))
-	# b33: 2 px frame, 4 px spine and a faint warm wash so the focused row reads on a 7" Deck at arm's length
-	var focus := _box(Color(ACCENT, 0.12), Color(GOLD, 0.9), 2)
-	focus.border_width_left = 4
-	focus.expand_margin_left = 1
-	focus.expand_margin_right = 1
-	focus.expand_margin_top = 1
-	focus.expand_margin_bottom = 1
+	var normal := _box(PALETTE.LEATHER,PALETTE.EDGE,1,13)
+	var hover := _box(Color("6a4932"),PALETTE.OAT,1,13)
+	var pressed := _box(Color("785034"),ACCENT,1,13)
+	var disabled := _box(PINE,PALETTE.LEATHER,1,13)
+	var focus := _box(Color("ffee9a13"),ACCENT,3,13)
+	focus.set_expand_margin_all(1)
 	for ty in ["Button", "OptionButton", "CheckButton", "CheckBox"]:
 		th.set_stylebox("normal", ty, normal)
 		th.set_stylebox("hover", ty, hover)
@@ -160,11 +146,11 @@ static func make_theme() -> Theme:
 	th.set_color("font_shadow_color", "Label", Color(INK, 0.55))
 	th.set_constant("shadow_offset_x", "Label", 0)
 	th.set_constant("shadow_offset_y", "Label", 1)
-	th.set_constant("shadow_outline_size", "Label", 3)
+	th.set_constant("shadow_outline_size", "Label", 0)
 	th.set_type_variation("TitleLabel", "Label")
 	th.set_font("font", "TitleLabel", display)
 	th.set_font_size("font_size", "TitleLabel", 64)
-	th.set_constant("line_spacing", "TitleLabel", -12)
+	th.set_constant("line_spacing", "TitleLabel", -15)
 	th.set_color("font_shadow_color", "TitleLabel", Color(INK, 0.6))
 	th.set_constant("shadow_offset_y", "TitleLabel", 3)
 	th.set_constant("shadow_outline_size", "TitleLabel", 12)  # a wide, low-alpha shadow: soft halo over bright water
@@ -172,16 +158,17 @@ static func make_theme() -> Theme:
 	th.set_font("font", "Heading", heading)
 	th.set_font_size("font_size", "Heading", 36)
 	th.set_constant("shadow_offset_y", "Heading", 2)
-	th.set_constant("shadow_outline_size", "Heading", 8)
+	th.set_constant("shadow_outline_size", "Heading", 0)
 	th.set_type_variation("SmallCaps", "Label")
 	th.set_font("font", "SmallCaps", caps)
 	th.set_font_size("font_size", "SmallCaps", 15)
 	th.set_color("font_color", "SmallCaps", ACCENT)
 	th.set_type_variation("Tip", "Label")  # loading screen
-	th.set_font_size("font_size", "Tip", 19)
+	th.set_font("font", "Tip", body)
+	th.set_font_size("font_size", "Tip", 20)
 	th.set_constant("line_spacing", "Tip", 4)
-	th.set_constant("shadow_offset_y", "Tip", 2)
-	th.set_constant("shadow_outline_size", "Tip", 6)
+	th.set_color("font_shadow_color","Tip",Color.TRANSPARENT)
+	th.set_constant("shadow_outline_size", "Tip", 0)
 	# text fields (co-op join code, host IP)
 	for st in [["normal", _box(Color(INK, 0.6), Color(ACCENT, 0.25), 1, 6, 14, 8)], ["focus", _box(Color(0, 0, 0, 0), ACCENT, 1, 6, 14, 8)],
 			["read_only", _box(Color(INK, 0.3), Color(0, 0, 0, 0), 0, 6, 14, 8)]]:
@@ -204,7 +191,7 @@ static func make_theme() -> Theme:
 		th.set_stylebox("focus", ty, sfocus)
 	# popups (OptionButton lists)
 	th.set_stylebox("panel", "PopupMenu", _box(Color(INK, 0.95), Color(ACCENT, 0.4), 1, 8, 6, 6))
-	th.set_stylebox("hover", "PopupMenu", _box(Color(0.3, 0.2, 0.12, 0.9), Color(0, 0, 0, 0), 0, 4, 10, 4))
+	th.set_stylebox("hover", "PopupMenu", _box(JADE, Color(0, 0, 0, 0), 0, 4, 10, 4))
 	th.set_font("font", "PopupMenu", body)
 	th.set_font_size("font_size", "PopupMenu", 17)
 	th.set_color("font_color", "PopupMenu", TEXT)
@@ -268,8 +255,11 @@ func _version() -> Label:
 	var ver: String = ProjectSettings.get_setting("application/config/version", "")  # built-in setting: "" when unset, never the fallback
 	var l := _label("Version %s" % (ver if ver else "2"))
 	l.name = "Version"
+	l.add_theme_font_override("font", UI_FONTS.bold())
 	l.add_theme_font_size_override("font_size", 15)
-	l.add_theme_color_override("font_color", Color(TEXT, 0.6))
+	l.add_theme_color_override("font_color", TEXT)
+	l.add_theme_color_override("font_outline_color", Color(INK, .8))
+	l.add_theme_constant_override("outline_size", 4)
 	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT  # a fixed right-aligned strip: sized before the theme applies, a
 	l.anchor_left = 1.0                                    # grown-from-preset label cut the number off
 	l.anchor_right = 1.0
@@ -320,81 +310,138 @@ func show_title():
 	title_ui.theme = make_theme()
 	title_ui.set_anchors_preset(Control.PRESET_FULL_RECT)
 	# Keep the prerender behind the menu throughout world preparation.
-	var background := TextureRect.new()
-	background.name = "TitleBackground"
-	background.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
-	background.texture = load("res://ui/loading/b40_falls.png")
-	background.set_anchors_preset(Control.PRESET_FULL_RECT)
-	background.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	background.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
-	background.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var background := RIDE_PREVIEW.new()
 	title_ui.add_child(background)
-	title_ui.add_child(_scrim())
-	title_ui.add_child(_vignette())
-	# the menu column: stacked display title, small-caps tagline, a fading gold rule, then the six items
+	var shade := _scrim()
+	shade.texture = _gradient(Vector2.RIGHT,[[0.,Color(INK,.82)],[.28,Color(INK,.7)],[.53,Color(INK,.07)],[1.,Color(INK,0.)]])
+	title_ui.add_child(shade)
 	var box := VBoxContainer.new()
 	box.name = "Menu"
-	box.anchor_top = 0.12
-	box.offset_left = 88
-	box.custom_minimum_size.x = 400
-	box.add_theme_constant_override("separation", 8)
-	box.add_child(_label("Swamp Rabbit\nSurfers", "TitleLabel"))
+	box.custom_minimum_size.x = 416
+	var title := _label("Swamp Rabbit\nSurfers", "TitleLabel")
+	title.name = "Wordmark"
+	box.add_child(title)
 	var tag := _label("Greenville, South Carolina")
 	tag.name = "Tagline"
+	tag.add_theme_font_size_override("font_size",15)
 	box.add_child(tag)
+	var caption := _label("", "Label")
+	caption.name = "RideCaption"
+	# Two lines even when the current description is shorter. Moving
+	# focus must never move the buttons under a cursor or a thumb.
+	caption.custom_minimum_size = Vector2(404, 60)
+	caption.add_theme_font_override("font", UI_FONTS.bold())
+	caption.add_theme_font_size_override("font_size", 20)
+	caption.add_theme_color_override("font_color", TEXT)
+	caption.add_theme_constant_override("line_spacing", 1)
+	caption.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	box.add_child(caption)
 	var gap := Control.new()
-	gap.custom_minimum_size.y = 4
+	gap.name = "BreathingRoom"
+	gap.custom_minimum_size.y = 18
 	box.add_child(gap)
-	box.add_child(_rule(280))
-	var gap2 := Control.new()
-	gap2.custom_minimum_size.y = 12
-	box.add_child(gap2)
 	var has_save := FileAccess.file_exists(main.SAVE)
 	var cont := _button("Continue", _continue_game)
 	cont.disabled = not has_save
 	box.add_child(cont)
-	box.add_child(_button("New Game", func(): show_slots(true)))
+	box.add_child(_button("Play", func(): _title_page(true)))
+	var story := _button("Story Mode", func(): show_slots(true,"story"))
+	story.name = "NewGame"
+	box.add_child(story)
+	box.add_child(_button("Free Play", func(): show_slots(true,"free")))
+	box.add_child(_button("Party Mode", func(): main.begin_party()))
+	if not OS.has_feature("mobile") and not OS.has_feature("web"):
+		var sunday := _button("Sunday Rides", _sunday)
+		sunday.name = "Sunday"
+		box.add_child(sunday)
+	var divider := _rule(416)
+	divider.name = "PlayRule"
+	divider.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	box.add_child(divider)
 	box.add_child(_button("Game Slots", func(): show_slots(false)))
-	# b39: no title Wardrobe: each slot keeps its own look (a new game opens the Wardrobe; Pause → Wardrobe changes it)
-	# Settings opens beside the column (its season / quality / six volume rows would push the column off
-	# the bottom of the screen), scrolling if the window is short.
-	var sets := PanelContainer.new()
-	sets.name = "SettingsPanel"
-	sets.visible = false
-	sets.anchor_top = 0.12
-	sets.anchor_bottom = 1.0
-	sets.offset_left = 88 + 400 + 32
-	sets.offset_right = sets.offset_left + 380
-	sets.offset_bottom = -56
-	var sc := ScrollContainer.new()
-	sc.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	sc.follow_focus = true
-	var sv := VBoxContainer.new()
-	sv.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	sv.add_theme_constant_override("separation", 6)
-	sv.add_child(_label("Settings", "Heading"))
-	sv.add_child(_button("Game updates", open_updates))
-	sv.add_child(_settings(false))
-	if TOUCH.wanted(): _touch_sized(sv, 48.0)  # b93: the title's dropdowns were 41 px tall on a phone (pause uses 52 dp)
-	sc.add_child(sv)
-	sets.add_child(sc)
+	var sets := preload("res://ui/ride_settings.gd").new(self,box)
 	# b51 (Bennett: the Deck cut the menu off; the co-op panel was confusing): one "Play with Friends" screen
 	# (Join a friend online / Play on this screen). Inviting friends happens in a loaded game: Pause > Friends.
 	var friends_b := _button("Play with Friends", show_friends)
 	friends_b.name = "Friends"
 	box.add_child(friends_b)
-	box.add_child(_button("Settings", func(): sets.visible = not sets.visible))
+	box.add_child(_button("Back", func(): _title_page(false,"Play")))
+	box.add_child(_button("Settings",sets.show))
 	box.add_child(_button("Quit", func(): main.quit_now() if main.has_method("quit_now") else get_tree().quit()))  # saves, exits at once
+	var glyphs := {"Continue":"play","Play":"bike","NewGame":"journal","FreePlay":"map","PartyMode":"gamepad",
+		"Sunday":"bike","GameSlots":"card","Friends":"postcard","Settings":"gear","Quit":"quit","Back":"back"}
+	for item in box.get_children():
+		if item is Button:
+			var utility := str(item.name) in UTILITIES
+			if RIDE_PREVIEW.PHOTOS.has(str(item.name)):
+				item.focus_entered.connect(_preview_ride.bind(str(item.name)))
+				item.mouse_entered.connect(_hover_ride.bind(item))
+			item.icon = ICONS.texture(glyphs[str(item.name)],21 if utility else 26,Color.WHITE,INK if item.name=="PartyMode" else Color.WHITE)
+			item.add_theme_constant_override("h_separation",18)
+			item.add_theme_font_size_override("font_size",21 if utility else 24)
+			item.custom_minimum_size.y = 56
+			item.add_theme_color_override("icon_normal_color",ACCENT)
+			var inset := 4 if utility else 6
+			var radius := 18 if utility else 22
+			var idle := _box(Color(PINE,.72 if utility else .95),Color(ACCENT,.27 if utility else .52),1,radius,22,inset)
+			idle.shadow_color = Color(INK,.25)
+			idle.shadow_offset = Vector2(0,3)
+			idle.shadow_size = 3
+			item.add_theme_stylebox_override("normal",idle)
+			item.add_theme_stylebox_override("disabled",idle)
+			for state in ["focus","hover","pressed"]:
+				item.add_theme_color_override("icon_"+state+"_color",PINE)
+				item.add_theme_color_override("font_"+state+"_color",PINE)
+				item.add_theme_stylebox_override(state,_box(ACCENT if state!="pressed" else GOLD,TEXT,2,radius,22,inset))
 	title_ui.add_child(box)
 	title_ui.add_child(sets)
 	title_ui.add_child(_version())
 	add_child(title_ui)
 	title_ui.resized.connect(_fit_title)
-	_fit_title()
-	_fit_title.call_deferred()
-	(cont if has_save else box.get_node("NewGame")).grab_focus()
+	_title_page(false,"Continue" if has_save else "Play")
 	refresh_title_vista()
 	if _updater(): _updater().title_ready()
+
+const RIDE_PREVIEW = preload("res://ui/ride_preview.gd")
+const FALLS_ART := RIDE_PREVIEW.FALLS
+const UTILITIES := ["GameSlots", "Friends", "Back"]
+const HOME := ["Continue","Play","Settings","Quit"]
+var choosing_ride := false
+var _falls: Texture2D
+
+func _hover_ride(button: Button):
+	if choosing_ride and button.is_visible_in_tree() and button.get_viewport().gui_get_hovered_control() == button:
+		button.grab_focus()
+
+func _preview_ride(choice: String):
+	if not choosing_ride or not title_ui: return
+	title_ui.get_node("Menu/RideCaption").text = RIDE_PREVIEW.CAPTIONS[choice]
+	title_ui.get_node("TitleBackground").show_photo(choice)
+
+func _title_page(play: bool, focus := ""):
+	title_ui.get_node("SettingsPanel").hide()
+	choosing_ride = play
+	var box := title_ui.get_node("Menu")
+	box.get_node("Wordmark").text = "Choose a ride" if play else "Swamp Rabbit\nSurfers"
+	box.get_node("Tagline").visible = not play
+	box.get_node("RideCaption").visible = play
+	box.get_node("PlayRule").visible = play
+	box.get_node("BreathingRoom").visible = not play
+	if play: _preview_ride(focus if RIDE_PREVIEW.PHOTOS.has(focus) else "NewGame")
+	else: title_ui.get_node("TitleBackground").show_photo("")
+	for b in box.get_children():
+		if b is Button:
+			b.visible = (str(b.name) in HOME) != play and not b.disabled
+			b.custom_minimum_size.y = (42 if str(b.name) in UTILITIES and not TOUCH.wanted() else 54) if play else 59
+	if play: title_ui.set_meta("on_back",_title_page.bind(false,"Play"))
+	elif title_ui.has_meta("on_back"): title_ui.remove_meta("on_back")
+	_fit_title()
+	_fit_title.call_deferred()
+	_focus_title(focus if focus!="" else ("NewGame" if play else "Play"))
+
+func _sunday():
+	if title_ui and not title_ui.has_node("Sunday"):
+		title_ui.add_child(load("res://sunday/screen.gd").new())
 
 func refresh_title_vista():
 	pass  # Stable prerendered title imagery replaces a partially streamed live view.
@@ -408,39 +455,43 @@ func _continue_game():
 # b51: the title column always fits the screen (Deck 1280 x 800 at Large / Larger UI size, phones, short windows):
 # the display title steps down in size and the column moves up before anything would leave the screen. Settings
 # opens beside it at the same height.
-const TITLE_SIZES := [64, 54, 46, 40, 34]
+const TITLE_SIZES := [68, 60, 52, 46, 38, 32]
 func _fit_title():
 	if title_ui == null or not is_instance_valid(title_ui) or not title_ui.is_inside_tree(): return
 	var box: Control = title_ui.get_node_or_null("Menu")
-	var sets: Control = title_ui.get_node_or_null("SettingsPanel")
 	if box == null: return
 	var vis: Vector2 = title_ui.get_viewport().get_visible_rect().size
 	var title: Label = box.get_child(0) as Label
-	var bottom := 52.0   # the version strip
-	var top := 0.0
+	# Other controls resolve minimum sizes on a later layout pass. Measure the
+	# actual rows here, including Continue when a returning rider has a save.
+	var short := vis.y < 700
+	var gap := 6 if short else (9 if choosing_ride else 12)
+	box.add_theme_constant_override("separation",gap)
+	var rows := 0.0
+	for item in box.get_children():
+		if item != title and item.visible:
+			rows += item.get_combined_minimum_size().y + gap
+	var height := rows
+	var inset := 16.0 if short else 28.0
 	for fs in TITLE_SIZES:
-		if title: title.add_theme_font_size_override("font_size", fs)
-		var h: float = box.get_combined_minimum_size().y
-		top = clampf(vis.y * 0.12, 20.0, maxf(20.0, vis.y - bottom - h))
-		if top + h <= vis.y - bottom: break
+		if choosing_ride and fs > 52: continue
+		title.add_theme_font_size_override("font_size", fs)
+		height = rows + title.get_minimum_size().y
+		if height <= vis.y - inset * 2: break
+	var fit := minf(1.0,(vis.y-inset*2)/maxf(height,1.0))
+	var top := (vis.y-height*fit)*.5
 	box.anchor_top = 0.0
 	box.anchor_bottom = 0.0
+	box.scale = Vector2.ONE*maxf(fit,.01)
 	box.offset_top = top
-	box.offset_bottom = top + box.get_combined_minimum_size().y
+	box.offset_bottom = top + height
 	box.offset_left = clampf(vis.x * 0.068, 20.0, 88.0)
-	box.offset_right = box.offset_left + 400.0
-	if sets:
-		var settings_width := maxf(380.0, sets.get_combined_minimum_size().x)
-		sets.anchor_top = 0.0
-		sets.offset_top = top
-		sets.offset_left = minf(box.offset_right + 32.0, maxf(16.0, vis.x - settings_width - 16.0))
-		sets.offset_right = sets.offset_left + settings_width
-		sets.offset_bottom = -maxf(24.0, minf(56.0, vis.y * 0.07))
+	box.offset_right = box.offset_left + 416.0
 
 func _focus_title(button := "NewGame"):
 	if title_ui == null: return
 	var b: Control = title_ui.get_node_or_null("Menu/" + button)
-	if b == null or (b is BaseButton and b.disabled): b = title_ui.get_node_or_null("Menu/NewGame")
+	if b == null or not b.visible or (b is BaseButton and b.disabled): b = title_ui.get_node_or_null("Menu/NewGame" if choosing_ride else "Menu/Play")
 	if b: b.grab_focus.call_deferred()
 
 # --- b51 Play with Friends (title) ---------------------------------------------------------------------------
@@ -655,11 +706,12 @@ func _slot_dialog(title: String, wide := 560.0) -> Array:
 	var shade := Control.new()
 	shade.name = "ModeChoice"
 	shade.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	var veil := ColorRect.new();veil.color=Color(INK,.82);veil.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT);shade.add_child(veil)
+	var veil := ColorRect.new();veil.color=Color(INK,.81);veil.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT);shade.add_child(veil)
 	var center := CenterContainer.new();center.name="Center";center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT);shade.add_child(center)
 	var panel := PanelContainer.new();panel.name="Panel";center.add_child(panel)
 	var dp:float=TOUCH_SCROLL.dp(get_viewport()) if TOUCH.wanted() else 1.0
 	shade.theme=touch_theme(dp)
+	panel.add_theme_stylebox_override("panel",_box(Color(PINE,.98),PALETTE.EDGE,1,int(24*dp),int(24*dp),int(18*dp)))
 	var view:=get_viewport().get_visible_rect().size
 	panel.custom_minimum_size=Vector2(minf(view.x-32*dp,wide*dp),0)  # b39: as tall as its content (the list scrolls past the screen)
 	var column:=VBoxContainer.new();column.name="Column";column.add_theme_constant_override("separation",int(10*dp));panel.add_child(column)
@@ -705,16 +757,20 @@ func _footer(column: VBoxContainer, dp: float, back: Callable, ok_text := "", ok
 func _close_slots(shade:Control, focus := true):
 	shade.name="Closing";shade.hide();shade.queue_free()
 	var cont=title_ui.get_node_or_null("Menu/Continue")
-	if cont:cont.disabled=not FileAccess.file_exists(main.SAVE)
-	if focus:title_ui.get_node("Menu/NewGame").grab_focus()
+	if cont:
+		cont.disabled = not FileAccess.file_exists(main.SAVE)
+		cont.visible = not cont.disabled and not choosing_ride
+		_fit_title.call_deferred()
+	if focus: _focus_title(str(shade.get_meta("return_button","NewGame")))
 
 # b39 (Bennett: screenshots and more info per slot): each row is one big button with the slot's picture (or a drawn
 # dusk placeholder), its mode and difficulty, the current mission and step, the in-game day / season / time and play
 # time, Rabbit Bucks and ears, and when it was last saved. Empty slots start a new game. New Game focuses the first
 # empty slot.
-func show_slots(for_new := false):
+func show_slots(for_new := false, mode := ""):
 	if title_ui == null or title_ui.has_node("ModeChoice"):return
-	var ui:=_slot_dialog("New Game" if for_new else "Game Slots", 820.0);var shade:Control=ui[0];var body:VBoxContainer=ui[1];var dp:float=ui[3]
+	var ui:=_slot_dialog({"free":"Free Play","story":"Story Mode"}.get(mode,"New Game" if for_new else "Game Slots"), 820.0);var shade:Control=ui[0];var body:VBoxContainer=ui[1];var dp:float=ui[3]
+	shade.set_meta("return_button",{"free":"FreePlay","story":"NewGame"}.get(mode,"GameSlots"))
 	var panel_w:float=minf(get_viewport().get_visible_rect().size.x-32*dp,820*dp)
 	var compact:=panel_w<620*dp
 	var first_empty:Control=null
@@ -725,15 +781,21 @@ func show_slots(for_new := false):
 		full.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART;body.add_child(full)
 	for slot in all:
 		var id:int=slot.id;var occupied:bool=slot.exists
+		if mode!="" and not occupied and first_empty: continue
+		if mode!="" and occupied and slot.data.get("free_play",false)!=(mode=="free"): continue
 		var row:=HBoxContainer.new();row.name="Slot%d"%id;row.add_theme_constant_override("separation",int(8*dp));body.add_child(row)
-		var choose:=_slot_button(slot,dp,compact)
+		var choose:=_slot_button(slot,dp,compact,mode)
 		choose.pressed.connect(func():
 			if occupied:main.select_slot(id)
-			else:_close_slots(shade,false);show_mode_choice(id))
+			else:
+				_close_slots(shade,false)
+				if mode=="story": show_difficulty(id,true)
+				elif mode=="free": _new_game_wardrobe(id,"free",0,true)
+				else: show_mode_choice(id))
 		row.add_child(choose)
 		if first==null:first=choose
 		if not occupied and first_empty==null:first_empty=choose
-		if occupied:
+		if occupied and mode=="":
 			var del:=_button("Delete",func():_close_slots(shade,false);_confirm_delete_slot(id,slot.data))
 			del.name="Delete";del.alignment=HORIZONTAL_ALIGNMENT_CENTER
 			del.size_flags_vertical=Control.SIZE_SHRINK_CENTER
@@ -744,15 +806,18 @@ func show_slots(for_new := false):
 	var f:Control=first_empty if for_new and first_empty else first
 	if f:f.grab_focus.call_deferred()
 
-func _slot_button(slot: Dictionary, dp: float, compact: bool) -> Button:
+func _slot_button(slot: Dictionary, dp: float, compact: bool, mode := "") -> Button:
 	var SI = preload("res://ui/slot_info.gd")
 	var b := Button.new()
 	b.name = "Choose"
 	b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	var tw := (128.0 if compact else 176.0) * dp
+	b.add_theme_stylebox_override("normal",_box(PALETTE.LEATHER,PALETTE.EDGE,1,14,0,0))
+	for state in ["hover","focus","pressed"]:
+		b.add_theme_stylebox_override(state,_box(Color("765139"),ACCENT,2,14,0,0))
+	var tw := ((128.0 if compact else 176.0) if slot.exists else 68.0) * dp
 	var th := tw * 9.0 / 16.0
 	var h := maxf(th + 16 * dp, (92.0 if compact else 134.0) * dp)  # five lines of text fit
-	b.custom_minimum_size.y = h
+	b.custom_minimum_size.y = h if slot.exists else ceilf(65*dp)
 	var m := MarginContainer.new()
 	m.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	m.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -777,6 +842,10 @@ func _slot_button(slot: Dictionary, dp: float, compact: bool) -> Button:
 	var path := "user://slot_%d.json" % slot.id
 	var tex: Texture2D = SI.load_thumb(path) if slot.exists else null
 	pic.texture = tex if tex else SI.placeholder()
+	if not slot.exists:
+		frame.add_theme_stylebox_override("panel",_box(INK,Color.TRANSPARENT,0,10,2,2))
+		pic.texture = ICONS.texture(["bike","leaf","map","sun","postcard","journal"][slot.id-1],int(32*dp))
+		pic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	pic.set_meta("placeholder", tex == null)
 	frame.add_child(pic)
 	var v := VBoxContainer.new()
@@ -802,13 +871,13 @@ func _slot_button(slot: Dictionary, dp: float, compact: bool) -> Button:
 		line.call(d.headline.to_upper(), 15, ACCENT, "SmallCaps").name = "Headline"
 		var mi: Label = line.call(d.mission + (("  ·  " + d.step) if d.step != "" else ""), 19, TEXT)
 		mi.name = "Mission"
-		mi.add_theme_font_override("font", _face(SOURCE_SANS, {"wght": 600}))
+		mi.add_theme_font_override("font", UI_FONTS.bold())
 		line.call(d.world, 15, Color(TEXT, 0.78)).name = "World"
 		if not compact: line.call(d.stats, 15, Color(TEXT, 0.78)).name = "Stats"
 		if d.saved != "": line.call(d.saved, 15, Color(TEXT, 0.55)).name = "Saved"
 	else:
 		line.call(("Slot %d" % slot.id).to_upper(), 15, ACCENT, "SmallCaps").name = "Headline"
-		line.call("Empty  ·  start a new game", 19, TEXT).name = "Mission"
+		line.call({"story":"Start a new story","free":"Start a new ride"}.get(mode,"Empty  ·  start a new game"), 19, TEXT).name = "Mission"
 	return b
 
 func _confirm_delete_slot(id:int,data:Dictionary):
@@ -865,7 +934,7 @@ func _choice_button(text: String, blurb: String, dp: float, f: Callable) -> Butt
 	t.name = "Name"
 	t.text = text
 	t.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	t.add_theme_font_override("font", _face(SOURCE_SANS, {"wght": 620}, 1))
+	t.add_theme_font_override("font", UI_FONTS.bold())
 	t.add_theme_font_size_override("font_size", int(22 * dp))
 	v.add_child(t)
 	var d := Label.new()
@@ -897,30 +966,33 @@ static func diff_blurb(l: int) -> String:
 	if d and d.has_method("blurb"): return d.blurb(l)
 	return ""
 
-func show_difficulty(slot_id: int):
+func show_difficulty(slot_id: int, direct := false):
 	if not title_ui or title_ui.has_node("ModeChoice"): return
 	var ui:=_slot_dialog("Choose your pace");var shade:Control=ui[0];var body:VBoxContainer=ui[1];var dp:float=ui[3]
 	shade.name = "ModeChoice"
 	shade.set_meta("difficulty_picker", true)
-	var note:=_label("You can change this any time in Pause → Game.","")
+	var note:=_label("You can change this any time in Settings → World.","")
 	note.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART;note.add_theme_color_override("font_color",Color(TEXT,0.7))
 	var first:Button=null
 	for l in 3:
 		var b:=_choice_button(diff_name(l), diff_blurb(l), dp, func():
 			_close_slots(shade,false)
-			_new_game_wardrobe(slot_id,"story",l))
+			_new_game_wardrobe(slot_id,"story",l,direct))
 		b.name = DIFF_FALLBACK[l]
 		body.add_child(b)
 		if first==null:first=b
 	body.add_child(note)
-	_footer(ui[2],dp,func():_close_slots(shade,false);show_mode_choice(slot_id))
+	_footer(ui[2],dp,func():
+		_close_slots(shade,false)
+		if direct: show_slots(true,"story")
+		else: show_mode_choice(slot_id))
 	ControllerUI.focus_screen(shade)
 	first.grab_focus.call_deferred()
 
 # b39: a new slot opens the Wardrobe (body type and clothes) before the game; Start game creates the slot with that
 # look and difficulty and loads it (the opening scene follows). Back returns to the previous step.
 var new_game := {}   # checks: {slot, mode, difficulty} while the new-game wardrobe is open
-func _new_game_wardrobe(slot_id: int, mode: String, level: int):
+func _new_game_wardrobe(slot_id: int, mode: String, level: int, direct := false):
 	if wardrobe_ui and is_instance_valid(wardrobe_ui): return
 	new_game = {"slot": slot_id, "mode": mode, "difficulty": level}
 	wardrobe_ui = WARDROBE.new(self, get_tree().get_meta("coop_host_look",main.PLAYER.normalize({})), {"new_game": true})
@@ -930,7 +1002,8 @@ func _new_game_wardrobe(slot_id: int, mode: String, level: int):
 		new_game = {}
 		if title_ui:
 			_title_chrome(true)
-			if mode == "story": show_difficulty(slot_id)
+			if mode == "story": show_difficulty(slot_id,direct)
+			elif direct: show_slots(true,"free")
 			else: show_mode_choice(slot_id))
 	add_child(wardrobe_ui)
 
@@ -1019,9 +1092,17 @@ func commit_look(a: Dictionary):
 	if net and net.has_method("send_appearance") and main.me():
 		net.send_appearance(look)
 
+# Tools can still obtain every option in one column. In the game, each
+# control is built directly on its page, independently of its display text.
 func _settings(with_time: bool) -> VBoxContainer:
 	var v := VBoxContainer.new()
-	v.add_theme_constant_override("separation", 6)
+	var all := {}
+	for k in TOUCH_TABS: all[k] = v
+	_populate_settings(all, with_time)
+	return v
+
+func _populate_settings(pages: Dictionary, with_time: bool):
+	var v: VBoxContainer = pages.World
 	if with_time:
 		v.add_child(_label("Time of day"))
 		slider = HSlider.new()
@@ -1047,13 +1128,17 @@ func _settings(with_time: bool) -> VBoxContainer:
 		freeze.button_pressed = main.env.frozen
 		freeze.toggled.connect(func(on): main.env.frozen = on)
 		v.add_child(freeze)
-	v.add_child(_label("Season"))
-	season_pick = OptionButton.new()
-	for s in main.ENV.SEASONS:
-		season_pick.add_item(s.capitalize())
-	season_pick.selected = main.ENV.SEASONS.find(main.env.season if main.env else "fall")
-	season_pick.item_selected.connect(func(i): main.set_season(main.ENV.SEASONS[i]))
-	v.add_child(season_pick)
+	v.add_child(_label("Season for today" if with_time else "Starting season for new Free Play rides"))
+	v.add_child(SEASON_PICKER.new(main,with_time))
+	v = pages.Display
+	v.add_child(_label("Text & menu size"))
+	var ui_size := OptionButton.new()
+	ui_size.name = "UiSize"
+	for k in UISIZE.ORDER:
+		ui_size.add_item(k + ("  · Deck default" if k == "Large" else ""))
+	ui_size.selected = UISIZE.ORDER.find(UISIZE.current())
+	ui_size.item_selected.connect(func(i): UISIZE.choose(get_tree().root, UISIZE.ORDER[i]))
+	v.add_child(ui_size)
 	v.add_child(_label("Quality"))
 	var q := OptionButton.new()
 	for l in main.ENV.LEVELS:
@@ -1061,14 +1146,12 @@ func _settings(with_time: bool) -> VBoxContainer:
 	q.selected = main.ENV.LEVELS.find(main.ENV.load_quality())
 	q.item_selected.connect(func(i): main.ENV.save_quality(main.ENV.LEVELS[i]); if main.env: main.env.apply(main.ENV.LEVELS[i]))
 	v.add_child(q)
-	var quality_note := _label("Saved quality is used on next launch; world detail rebuilds when the game starts.", "Small")
+	var quality_note := _label("Restart the game to load the new level of detail.", "Small")
 	quality_note.name = "QualityRestartNote"
 	quality_note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	v.add_child(quality_note)
-	if OS.has_feature("mobile"):
-		v.add_child(_label("World detail changes take effect next launch.", "Small"))
-	v.add_child(_controller_sensitivity())
-	if TOUCH.wanted(): v.add_child(_touch_sensitivity())
+	pages.Controls.add_child(_controller_sensitivity())
+	if TOUCH.wanted(): pages.Controls.add_child(_touch_sensitivity())
 	var unote: String = main.ENV.ultra_note()  # pack round: Ultra needs 12 GB of RAM (env.gd ULTRA_MIN_GB)
 	if main.ENV.steam_deck() and unote == "":
 		var deck_note := _label("Deck Ultra uses detailed assets, FSR with Auto resolution, sky lighting and shorter shadows.", "")
@@ -1081,7 +1164,6 @@ func _settings(with_time: bool) -> VBoxContainer:
 		ul.modulate.a = 0.75
 		v.add_child(ul)
 	# display: borderless fullscreen (desktop; F11 anywhere) and the frame-rate pill (ui/display_prefs.gd)
-	v.add_child(_label("Display"))
 	v.add_child(_label("Render resolution"))
 	var resolution := OptionButton.new()
 	resolution.name = "RenderResolution"
@@ -1112,15 +1194,6 @@ func _settings(with_time: bool) -> VBoxContainer:
 		if main.env: main.env.set_render_resolution(choice)
 		else: main.ENV.save_render_resolution(choice))
 	v.add_child(resolution)
-	# b33: one size for all text and menus (ui/ui_size.gd). "Large" is the Steam Deck default.
-	v.add_child(_label("Text & menu size"))
-	var ui_size := OptionButton.new()
-	ui_size.name = "UiSize"
-	for k in UISIZE.ORDER:
-		ui_size.add_item(k + ("  · Deck default" if k == "Large" else ""))
-	ui_size.selected = UISIZE.ORDER.find(UISIZE.current())
-	ui_size.item_selected.connect(func(i): UISIZE.choose(get_tree().root, UISIZE.ORDER[i]))
-	v.add_child(ui_size)
 	if DISPLAY.desktop():
 		var fs := CheckButton.new()
 		fs.name = "Fullscreen"
@@ -1130,7 +1203,10 @@ func _settings(with_time: bool) -> VBoxContainer:
 		v.add_child(fs)
 	if DISPLAY.desktop():
 		var monitor := DisplayServer.screen_get_size(DisplayServer.window_get_current_screen())
-		v.add_child(_label("Monitor: %d × %d · %d Hz" % [monitor.x, monitor.y, roundi(DisplayServer.screen_get_refresh_rate())]))
+		var hz := DisplayServer.screen_get_refresh_rate(DisplayServer.window_get_current_screen())
+		var monitor_name := "%d × %d" % [monitor.x,monitor.y]
+		if is_finite(hz) and hz > 0: monitor_name += " · %d Hz" % roundi(hz)
+		v.add_child(_label("Frame limit  ·  " + monitor_name))
 		var limit := OptionButton.new(); limit.name = "FrameLimit"
 		for rate in DISPLAY.FRAME_LIMITS: limit.add_item("%d FPS" % rate)
 		limit.select(DISPLAY.FRAME_LIMITS.find(DISPLAY.frame_limit()))
@@ -1148,6 +1224,8 @@ func _settings(with_time: bool) -> VBoxContainer:
 		DISPLAY.write("show_fps", on)
 		if has_node("DisplayPrefs"): get_node("DisplayPrefs").set_fps(on))
 	v.add_child(fps)
+	v = pages.World
+	v.add_child(_label("Navigation"))
 	for pref in [["minimap", "Minimap", not OS.has_feature("mobile") and not ("--touch" in OS.get_cmdline_user_args())], ["minimap_rotate", "Rotate minimap with player", false]]:
 		var toggle := CheckButton.new()
 		var key: String = pref[0]
@@ -1160,12 +1238,23 @@ func _settings(with_time: bool) -> VBoxContainer:
 		v.add_child(toggle)
 	var coop_cam := CheckButton.new()  # b48 LOCAL CO-OP: one framing camera instead of split screen
 	coop_cam.name = "CoopSharedCamera"
-	coop_cam.text = "Local co-op: shared camera (off: split screen)"
+	coop_cam.text = "Share a camera in local co-op"
 	coop_cam.button_pressed = load("res://coop/coop.gd").shared_pref()
 	coop_cam.toggled.connect(func(on):
 		if main and main.get("coop"): main.coop.set_shared(on)
 		else: load("res://coop/coop.gd").set_shared_pref(on))
 	v.add_child(coop_cam)
+	var updates := _button("Game updates",open_updates)
+	updates.icon = ICONS.texture("updates",21,ACCENT)
+	updates.add_theme_font_size_override("font_size",18)
+	var build_row := HBoxContainer.new()
+	var version := _label("Version " + str(ProjectSettings.get_setting("application/config/version")),"Small")
+	version.name = "InstalledVersion"
+	version.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	version.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	version.add_theme_color_override("font_color",PALETTE.OAT)
+	build_row.add_child(updates)
+	build_row.add_child(version)
 	if with_time:
 		var events := get_node_or_null("/root/Events")
 		if main.free_play() and events and events.has_method("event_options"):
@@ -1192,11 +1281,19 @@ func _settings(with_time: bool) -> VBoxContainer:
 			pick.tooltip_text = "The host chooses the weather." if weather.remote else "Choose weather or follow the calendar."
 			pick.item_selected.connect(func(i): weather.force(null if i == 0 else weather.STATES[i - 1]))
 			v.add_child(pick)
-	_accessibility(v)
+	v.add_child(_rule(250))
+	v.add_child(build_row)
+	_accessibility(pages.Comfort)
+	if pause_ui:
+		var rebind := _button("Rebind keys and buttons", open_rebind)
+		rebind.name = "Rebind"
+		pages.Controls.add_child(rebind)
+		pages.Controls.move_child(rebind,0)
+	v = pages.Sound
 	var audio := get_node_or_null("/root/Audio")
 	if audio:
 		v.add_child(_label("Volume"))
-		var volume_hint := _label("← / → adjust volume · ↑ / ↓ choose a control")
+		var volume_hint := _label("Drag a slider to change the volume." if TOUCH.wanted() else "Left and right change the volume. Up and down select a sound.","Small")
 		volume_hint.name = "VolumeHint"
 		volume_hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		volume_hint.add_theme_font_size_override("font_size", 15)
@@ -1206,17 +1303,14 @@ func _settings(with_time: bool) -> VBoxContainer:
 		for volume in volumes.find_children("*", "Slider", true, false):
 			volume.scrollable = false
 		v.add_child(volumes)
-	return v
 
-# Explicit page metadata keeps these controls in Controls when labels change.
 func _controller_sensitivity() -> VBoxContainer:
 	var feel: Script=load("res://player/feel_prefs.gd")
 	var panel:=VBoxContainer.new()
 	panel.name="ControllerSensitivity"
-	panel.set_meta("settings_group","Controls")
 	panel.add_theme_constant_override("separation",6)
-	panel.add_child(_label("Controller sensitivity","Heading"))
-	var note:=_label("Applies to all local controllers. Changes are saved automatically.","Small")
+	panel.add_child(_label("Controller sensitivity"))
+	var note:=_label("These settings apply to all local controllers.","Small")
 	note.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
 	panel.add_child(note)
 	var separate:=CheckButton.new()
@@ -1226,7 +1320,7 @@ func _controller_sensitivity() -> VBoxContainer:
 	separate.button_pressed=feel.separate_camera()
 	separate.toggled.connect(feel.set_separate_camera)
 	panel.add_child(separate)
-	var camera_note:=_label("On by default: move with the left stick and look with the right stick. Turn off to unite the camera with movement.","Small")
+	var camera_note:=_label("Use the left stick to steer and the right stick to look around. Switch off to turn and look together.","Small")
 	camera_note.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
 	panel.add_child(camera_note)
 	for spec in [
@@ -1251,7 +1345,6 @@ func _controller_sensitivity() -> VBoxContainer:
 
 func _touch_sensitivity() -> VBoxContainer:
 	var panel:=VBoxContainer.new();panel.name="TouchSensitivity"
-	panel.set_meta("settings_group","Controls")
 	panel.add_child(_label("Touch look sensitivity"))
 	var slider:=HSlider.new();slider.name="TouchLookSensitivity"
 	slider.min_value=.25;slider.max_value=2.0;slider.step=.05
@@ -1276,8 +1369,9 @@ func _accessibility(v: VBoxContainer):
 		v.add_child(t)
 	if FEEL:
 		add_toggle.call("FirstPerson", "First-person camera", FEEL.first_person(), func(on): FEEL.set_first_person(on))
-		add_toggle.call("SprintToggle", "Sprint: press to toggle (off: hold)", FEEL.sprint_toggle(), func(on): FEEL.set_sprint_toggle(on))
-		add_toggle.call("ReduceMotion", "Reduce motion (no camera roll, speed lines or FOV kick)", FEEL.reduce_motion(), func(on): FEEL.set_reduce_motion(on))
+		add_toggle.call("TrailSteering", "Follow trail bends in solo Free Play", FEEL.trail_steering(), func(on): FEEL.set_trail_steering(on))
+		add_toggle.call("SprintToggle", "Tap to sprint instead of holding", FEEL.sprint_toggle(), func(on): FEEL.set_sprint_toggle(on))
+		add_toggle.call("ReduceMotion", "Reduce camera motion and speed effects", FEEL.reduce_motion(), func(on): FEEL.set_reduce_motion(on))
 	add_toggle.call("ColorBlind", "Color-blind-safe lane colors", A11Y.colorblind(), func(on): A11Y.set_colorblind(on))
 	v.add_child(_label("Caption size"))
 	var cap := OptionButton.new()
@@ -1286,10 +1380,6 @@ func _accessibility(v: VBoxContainer):
 	cap.selected = A11Y.CAPTION_ORDER.find(A11Y.caption_size())
 	cap.item_selected.connect(func(i): A11Y.set_caption_size(A11Y.CAPTION_ORDER[i]))
 	v.add_child(cap)
-	if pause_ui:
-		var rb := _button("Rebind keys and buttons", open_rebind)
-		rb.name = "Rebind"
-		v.add_child(rb)
 
 func open_rebind() -> Control:
 	var ix := get_node_or_null("/root/Interact")
@@ -1331,18 +1421,19 @@ func open_pause():
 	# stream here leaves an always-running fade over a paused world and menu.
 	if main.content and main.content.get("_mission_resetting") == true: return
 	get_tree().paused = true
+	var view: Image
 	var SI = preload("res://ui/slot_info.gd")
 	if SI.can_capture(main):  # b39: the slot's picture, drawn for one frame without any 2D layer (HUD, cards, prompts)
 		_pausing = true
 		var hidden: Array = SI.hide_2d(get_tree())
 		await RenderingServer.frame_post_draw
-		SI.capture(main)
+		view = SI.capture(main)
 		SI.show_2d(get_tree(), hidden)
 		_pausing = false
 		if not get_tree().paused or pause_ui: return  # resumed / reopened during that frame
 	else:
 		SI.write_meta(main)
-	_open_pause_touch()
+	_open_pause_touch(view)
 
 # An in-tree confirm panel, not a ConfirmationDialog: Godot's embedded dialog windows never see the pad's
 # D-pad or B, so "Save and return" was unreachable on a Steam Deck. ControllerUI treats "Confirm" as a screen.
@@ -1404,11 +1495,9 @@ func confirm(host: Control, title: String, text: String, ok_text: String, cancel
 # Full-screen panel inside the safe area: a fixed header (Resume + tab chips that wrap in portrait) over ONE drag-scrolling
 # page (ui/touch_scroll.gd: inertia, no scrollbar, a drag never presses a button). Every control is >= 48 dp tall and the
 # fonts follow dp, so it reads on a 6 inch phone in portrait and landscape. Settings are split across tabs instead of one
-# long list: Game, World (time, season, weather), Display, Sound, Controls.
-const TOUCH_TABS := ["Game", "World", "Display", "Sound", "Controls"]
-const TAB_ICONS := {"Game": "gamepad", "World": "sun", "Display": "monitor", "Sound": "sound", "Controls": "keyboard"}
-const SETTING_GROUP := {"ACCESSIBILITY": "Controls", "CAPTION SIZE": "Controls", "TIME OF DAY": "World", "SEASON": "World", "EVENTS": "World", "WEATHER": "World", "QUALITY": "Display",
-	"RENDER RESOLUTION": "Display", "DISPLAY": "Display", "PLAY": "Game", "TOUCH LOOK SENSITIVITY": "Controls", "CAMERA SENSITIVITY": "Controls", "VOLUME": "Sound"}
+# long list: Game, World (time, season, weather), Display, Sound, Comfort, Controls.
+const TOUCH_TABS := ["Game", "World", "Display", "Sound", "Comfort", "Controls"]
+const TAB_ICONS := {"Game": "gamepad", "World": "sun", "Display": "monitor", "Sound": "sound", "Comfort": "leaf", "Controls": "gamepad"}
 
 func touch_theme(dp: float) -> Theme:
 	var th := make_theme()
@@ -1517,12 +1606,78 @@ func _touch_sized(n: Node, min_h: float) -> void:
 			c.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		_touch_sized(c, min_h)
 
-func _open_pause_touch() -> void:
+# Paper controls share the warm highlight used on the title.
+func _trail_button(b: Button, dp: float, primary := false):
+	b.add_theme_font_size_override("font_size",roundi(19*dp))
+	for state in ["normal","hover","pressed","focus"]:
+		var is_idle: bool = state == "normal"
+		var color := (ACCENT if primary else TEXT) if is_idle else (GOLD if primary else ACCENT)
+		var style := _box(color,Color("fffce7") if not is_idle else color,2,18,16*dp,7*dp)
+		if state=="focus":
+			style.set_expand_margin_all(2)
+			style.border_color = Color.WHITE
+		b.add_theme_stylebox_override(state,style)
+		b.add_theme_color_override("font_color" if is_idle else "font_"+state+"_color",PINE)
+
+func _pause_landscape(dp: float, competing: bool, view: Image) -> Control:
+	var card := Panel.new()
+	card.name = "Vista"
+	card.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	card.add_theme_stylebox_override("panel",_box(INK,Color.TRANSPARENT,0,18,0,0))
+	card.clip_children = CanvasItem.CLIP_CHILDREN_ONLY
+	var art := TextureRect.new()
+	var overlay := main.get_node_or_null("HUD")
+	var place: String = overlay.place if overlay and overlay.get("place") else "Greenville"
+	# Reuse the frame taken for the slot. The location card follows the
+	# rider through the city without a second viewport draw or disk read.
+	art.name = "LocationPhoto"
+	if view and not view.is_empty():
+		var h := view.get_height()
+		var band := view.get_region(Rect2i(0,h/4,view.get_width(),h/2))
+		art.texture = ImageTexture.create_from_image(band)
+	else:
+		art.texture = _falls if _falls else load(FALLS_ART)
+	art.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	art.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+	art.set_anchors_preset(Control.PRESET_FULL_RECT)
+	card.add_child(art)
+	var wash := TextureRect.new()
+	wash.texture = _gradient(Vector2.RIGHT,[[0.,INK],[.30,Color(INK,.94)],[.76,Color(INK,.04)]])
+	wash.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	wash.set_anchors_preset(Control.PRESET_FULL_RECT)
+	card.add_child(wash)
+	var label := _label("Party Mode" if competing else place,"Heading")
+	label.add_theme_font_size_override("font_size",roundi(33*dp))
+	label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	label.set_meta("nowrap",true)
+	var title := _label("Paused   ·   " + preload("res://ui/hud.gd").clock_text(main.env.hour) if main.env else "Paused")
+	title.add_theme_font_size_override("font_size",roundi(14*dp))
+	var info := VBoxContainer.new()
+	info.name = "Weather"
+	info.add_theme_constant_override("separation",0)
+	info.set_anchors_preset(Control.PRESET_FULL_RECT)
+	info.offset_left = 23*dp
+	info.offset_right = -14*dp
+	info.alignment = BoxContainer.ALIGNMENT_CENTER
+	card.add_child(info)
+	info.add_child(title)
+	info.add_child(label)
+	var layout := func():
+		var size := get_viewport().get_visible_rect().size/dp
+		card.custom_minimum_size.y = (131 if size.y>=647 else 103)*dp
+		art.visible = size.x>=610
+		wash.visible = art.visible
+	layout.call()
+	get_viewport().size_changed.connect(layout)
+	card.tree_exiting.connect(func(): get_viewport().size_changed.disconnect(layout))
+	return card
+
+func _open_pause_touch(view: Image = null) -> void:
 	var competition: Node=main.get_node_or_null("Party")
 	var competing: bool=bool(main.get("party_session")) or (competition!=null and competition.engaged())
 	var vp := get_viewport()
 	var dp: float = TOUCH_SCROLL.dp(vp) if TOUCH.wanted() else 1.0
-	var min_h: float = ceilf(52.0 * dp)  # >= 48 dp
+	var min_h: float = ceilf(54.0 * dp)  # >= 48 dp
 	pause_ui = Control.new()
 	pause_ui.name = "Pause"
 	pause_ui.theme = touch_theme(dp)
@@ -1533,41 +1688,67 @@ func _open_pause_touch() -> void:
 	margin.name = "SafeArea"
 	margin.set_anchors_preset(Control.PRESET_FULL_RECT)
 	var ins: Array = load("res://ui/hud.gd").safe_insets(vp)
-	for k in 4:
-		margin.add_theme_constant_override(["margin_left", "margin_top", "margin_right", "margin_bottom"][k], int(ins[k] + 8.0 * dp))
+	# The ride card makes room for the paused view on the right. Only the
+	# pages with sliders and key bindings need the full settings spread.
+	var mode := {"ride":true}
+	var fit := func():
+		var size := vp.get_visible_rect().size
+		var max_width: float = (796. if mode.ride else 1072.)*dp
+		var max_height: float = (602. if mode.ride and not main.free_play() else 538. if mode.ride else 688.)*dp
+		if mode.ride and competing: max_height = 560.*dp
+		var free := maxf(20.*dp,size.x-max_width)
+		var lead := minf(free*.5,size.x*.061) if mode.ride else free*.5
+		var top := maxf(10.*dp,(size.y-max_height)*.5)
+		var space := [lead,top,free-lead,top]
+		for k in 4:
+			margin.add_theme_constant_override(["margin_left","margin_top","margin_right","margin_bottom"][k],roundi(ins[k]+space[k]))
+	fit.call()
+	vp.size_changed.connect(fit)
+	margin.tree_exiting.connect(func(): vp.size_changed.disconnect(fit))
 	pause_ui.add_child(margin)
 	var panel := PanelContainer.new()
+	var frame := _box(PINE,TEXT,3,30,22*dp,20*dp)
+	frame.shadow_color = Color(INK,.4)
+	frame.shadow_size = 18
+	frame.shadow_offset = Vector2(0,8)
+	panel.add_theme_stylebox_override("panel",frame)
 	margin.add_child(panel)
 	var layout := VBoxContainer.new()
 	layout.add_theme_constant_override("separation", int(8.0 * dp))
 	panel.add_child(layout)
-	var head := GridContainer.new()  # Resume + 5 tabs: 6 across in landscape, a clean 3 x 2 grid in portrait
+	var vista_card := _pause_landscape(dp,competing,view)
+	layout.add_child(vista_card)
+	var head := GridContainer.new()
 	head.name = "Header"
-	head.set_meta("pad_tabs", true)  # LB / RB switch the Game / World / Display / ... tabs on a pad
-	head.columns = 6 if vp.get_visible_rect().size.x > vp.get_visible_rect().size.y else 3
-	var resize_head := func(): head.columns = 6 if vp.get_visible_rect().size.x > vp.get_visible_rect().size.y else 3
+	head.set_meta("pad_tabs", true)
+	var resize_head := func():
+		var room: float = vp.get_visible_rect().size.x/dp
+		head.columns = 2 if mode.ride else (6 if room>=913. else 3 if room>=474. else 2)
+	resize_head.call()
 	vp.size_changed.connect(resize_head)
 	head.tree_exiting.connect(func(): vp.size_changed.disconnect(resize_head))
 	head.add_theme_constant_override("h_separation", int(6.0 * dp))
 	head.add_theme_constant_override("v_separation", int(6.0 * dp))
 	var resume := _button("Resume", close_pause)
 	resume.name = "Resume"
-	resume.alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_trail_button(resume,dp,true)
+	resume.icon = ICONS.texture("play",int(21*dp),PINE)
+	resume.alignment = HORIZONTAL_ALIGNMENT_LEFT
+	resume.add_theme_constant_override("h_separation",int(12*dp))
 	resume.custom_minimum_size = Vector2(0, min_h)
 	resume.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	head.add_child(resume)
+	var settings := Button.new()
+	settings.name = "Settings"
+	settings.text = "Settings"
+	settings.icon = ICONS.texture("gear",int(round(23*dp)),ACCENT,TEXT)
+	settings.add_theme_constant_override("h_separation",roundi(10.*dp))
+	settings.custom_minimum_size = Vector2(0,min_h)
+	settings.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	settings.theme_type_variation = "ChipButton"
+	settings.alignment = HORIZONTAL_ALIGNMENT_LEFT
+	head.add_child(settings)
 	layout.add_child(head)
-	head.child_entered_tree.connect(func(n): if n.name == "ExploreLinks": n.queue_free())  # explore.gd decorates Resume's parent
-	# b93: weather.gd drops its forecast line into the first VBox it finds (this outer column), where it floated between
-	# the tabs and every page; it belongs on the Game page under the "Paused" heading and rule.
-	layout.child_entered_tree.connect(func(n):
-		if n.name == "WeatherLine" and n is Label:
-			(func():
-				var game_page: Node = layout.find_child("GamePage", true, false)
-				if is_instance_valid(n) and game_page and n.get_parent() == layout:
-					n.reparent(game_page, false)
-					game_page.move_child(n, mini(2, game_page.get_child_count() - 1))
-					n.add_theme_color_override("font_color", Color(TEXT, 0.78))).call_deferred())
 	var sc: ScrollContainer = TOUCH_SCROLL.new()
 	sc.follow_focus = true
 	sc.name = "TouchScroll"
@@ -1583,24 +1764,26 @@ func _open_pause_touch() -> void:
 		pv.add_theme_constant_override("separation", int(8.0 * dp))
 		content.add_child(pv)
 		pages[k] = pv
-	# Game page (the column pause_opened hooks: heading at 0, rule at 1 for weather's forecast line)
+	# Keep pause_opened hooks on the gameplay column.
 	var v: VBoxContainer = pages["Game"]
-	v.add_child(_label("Paused", "Heading"))
-	v.add_child(_rule(260))
-	if not competing:
-		var shop_shortcut := _button("Reedy Rides · Shop", open_store)
-		shop_shortcut.name = "ReedyRidesButton"
-		shop_shortcut.custom_minimum_size.y = min_h
-		v.add_child(shop_shortcut)
+	v.name = "GamePage"
+	if not competing and not main.free_play():
 		var mission := _label(main.content.mission_text() if main.content else "Explore Greenville", "")
 		mission.name = "CurrentMission"
 		mission.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		v.add_child(mission)
-	# b37: the Game tab is grouped into labelled sections (Story, Explore, Rides & style, Game), each button with a small
-	# vector icon (ui/icons.gd) and a grid that wraps to the width: 4 columns on a Deck / desktop, 2 on a tablet, 1 on a phone.
+		mission.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		mission.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		var goal := HBoxContainer.new()
+		goal.name = "Goal"
+		goal.add_child(mission)
+		var help := _button("Mission help", func(): close_pause(); main.world_missions.open_help())
+		help.icon = ICONS.texture("mission",int(19*dp),ACCENT,TEXT)
+		help.theme_type_variation = "ChipButton"
+		goal.add_child(help)
+		v.add_child(goal)
+	# One row for each group on a Deck, with wider touch targets on phones.
 	var icon_px := int(round(24.0 * dp))
-	var wdp: float = vp.get_visible_rect().size.x / dp  # width in dp, so a phone in portrait is 1 column however many pixels it has
-	var cols := 4 if wdp >= 1000 else 3 if wdp >= 800 else 2 if wdp >= 500 else 1
+	var grids: Array[GridContainer] = []
 	var section := func(title: String, icon: String) -> GridContainer:
 		var head_row := HBoxContainer.new()
 		head_row.add_theme_constant_override("separation", int(8.0 * dp))
@@ -1611,6 +1794,8 @@ func _open_pause_touch() -> void:
 		var tl := _label(title)
 		tl.add_theme_color_override("font_color", ACCENT)
 		tl.set_meta("nowrap", true)
+		head_row.custom_minimum_size.y = roundi(27*dp)
+		tl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 		head_row.add_child(tl)
 		var line := _rule(2000)
 		line.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -1620,7 +1805,8 @@ func _open_pause_touch() -> void:
 		head_row.name = title.replace(" ", "") + "Section"
 		v.add_child(head_row)
 		var g := GridContainer.new()
-		g.columns = cols
+		grids.append(g)
+		g.columns = 3
 		g.add_theme_constant_override("h_separation", int(10.0 * dp))
 		g.add_theme_constant_override("v_separation", int(6.0 * dp))
 		v.add_child(g)
@@ -1628,7 +1814,8 @@ func _open_pause_touch() -> void:
 		return g
 	var ibutton := func(g: GridContainer, text: String, icon: String, f: Callable, tip := "") -> Button:
 		var b := _button(text, f)
-		b.icon = ICONS.texture(icon, icon_px, ACCENT, TEXT)
+		_trail_button(b,dp)
+		b.icon = ICONS.texture(icon,icon_px,PINE,CORAL)
 		b.expand_icon = false
 		b.add_theme_constant_override("icon_max_width", icon_px)
 		b.add_theme_constant_override("h_separation", int(10.0 * dp))
@@ -1638,25 +1825,31 @@ func _open_pause_touch() -> void:
 		g.add_child(b)
 		return b
 	if not competing:
-		var story: GridContainer = section.call("Story & missions", "mission")
-		ibutton.call(story, "Mission help", "mission", func(): close_pause(); main.world_missions.open_help(), "Current mission · Help")
+		var story: GridContainer = section.call("Explore" if main.free_play() else "Story & exploration", "map")
+		if main.get("bakery"):
+			var stop:Button=ibutton.call(story,"Return bread bag","bag",func():
+				confirm(pause_ui,"End this bakery run?","You keep the Rabbit Bucks from every delivery you’ve made.","Return bag","Keep riding",func():
+					close_pause()
+					main.bakery_run.rpc_id(1,true)))
+			stop.name="ReturnBreadBag"
 		# b40 UX: "Show mission card" left the pause menu: J / D-pad up re-peeks the card in play (mission_guide.on_quest_log)
-		var map_b: Button = ibutton.call(story, "Mission map", "map", func(): close_pause(); main.map.visible = true)
+		var map_b: Button = ibutton.call(story, "Map" if main.free_play() else "Mission map", "map", func(): close_pause(); main.map.visible = true)
 		if main.has_method("map_block_reason") and main.map_block_reason() != "":  # b36: greyed while a story beat blocks the map
 			map_b.disabled = true
 			map_b.tooltip_text = main.map_block_reason()
-		ibutton.call(story, "World Missions", "world", func(): close_pause(); main.world_missions.open_board())
+		ibutton.call(story, "District clubs" if main.free_play() else "World Missions", "world", func(): close_pause(); main.world_missions.open_board())
 		# b40 UX: one Scrapbook (Journal, Postcards, Photo requests, Info cards, Collection) instead of four buttons
-		var explore_g: GridContainer = section.call("Explore & collect", "journal")
+		var explore_g := story
 		var ix := get_node_or_null("/root/Interact")
 		var ex = ix.get("explore") if ix else null
 		if ex is Node and ex.has_method("open_page"):
-			var sb_b: Button = ibutton.call(explore_g, "Scrapbook", "journal", func(): open_scrapbook(), "Journal · Postcards · Photo requests · Info cards · Collection")
+			var sb_b: Button = ibutton.call(explore_g, "Scrapbook", "journal", func(): open_scrapbook(), "Meet neighbors and choose a ride" if main.free_play() else "Journal · Postcards · Photo requests · Info cards · Collection")
 			sb_b.name = "ScrapbookButton"
-			v.child_entered_tree.connect(func(n): if n.name == "ExploreLinks": n.queue_free())
 		else:
 			ibutton.call(explore_g, "Collection", "collection", func(): close_pause(); main.lifestyle.open_collection(), "Gear, perks & keepsakes")
-		var style_g: GridContainer = section.call("Rides, style & actions", "bike")
+		var style_g: GridContainer = section.call("Rides & style", "bike")
+		var shop: Button = ibutton.call(style_g,"Reedy Rides · Shop","bike",open_store)
+		shop.name = "ReedyRidesButton"
 		ibutton.call(style_g, "Wardrobe", "shirt", open_wardrobe)
 		ibutton.call(style_g, "Actions", "actions", func(): close_pause(); main.lifestyle.open_actions())
 	else:
@@ -1664,6 +1857,11 @@ func _open_pause_touch() -> void:
 		var lobby_button: Button=ibutton.call(match_g,"Party lobby","gamepad",func():close_pause();competition.open_menu())
 		lobby_button.name="PartyLobby"
 	var game_g: GridContainer = section.call("Game", "gamepad")
+	var wrap := func():
+		var available: float = (sc.size.x if sc.size.x>0. else vp.get_visible_rect().size.x)/dp
+		for grid in grids:
+			grid.columns = mini(maxi(1,grid.get_child_count()),3 if available>=655. else 2 if available>=444. else 1)
+	sc.resized.connect(wrap)
 	# b51: one Friends page (players on this screen, invite online friends, leave) instead of Add player / Leave co-op
 	var fr_b: Button = ibutton.call(game_g, "Friends", "gamepad", open_friends, "Co-op · Party Mode · Invite friends")
 	fr_b.name = "Friends"
@@ -1690,23 +1888,15 @@ func _open_pause_touch() -> void:
 		close_pause()
 		if main and main.has_method("recover_stuck"):
 			main.recover_stuck())
-	var tools_b: Button = ibutton.call(game_g, "Game tools", "gamepad", func(): main.get_node("GameTools").open())
+	var tools_b: Button = _button("Game tools", func(): main.get_node("GameTools").open())
+	tools_b.icon=ICONS.texture("gamepad",icon_px,ACCENT,TEXT)
 	tools_b.name="GameToolsButton"
-	ibutton.call(game_g, "Game updates", "updates", open_updates)
 	ibutton.call(game_g, "Quit to title", "quit", confirm_title)
-	if not main.free_play(): v.add_child(_difficulty_row(dp, min_h))  # b39: Easy / Medium / Hard, any time
-	# settings, dealt onto the tabs by their section labels
-	var all := _settings(true)
-	var group := "World"
-	for c in all.get_children():
-		if c is Label:
-			group = SETTING_GROUP.get(String(c.text).to_upper(), group)
-		elif c.name == "UltraNote":
-			group = "Display"
-		var destination:=str(c.get_meta("settings_group",group))
-		all.remove_child(c)
-		pages[destination].add_child(c)
-	all.free()
+	if not main.free_play() and not competing:
+		pages["World"].add_child(_difficulty_row(dp, min_h))
+	wrap.call()
+	_populate_settings(pages,true)
+	pages["World"].add_child(tools_b)
 	var ctl := _label(_party_controls_text(competition) if competing else controls_text().replace("     ", "\n"), "")
 	ctl.name = "ControlsText"
 	pages["Controls"].add_child(ctl)
@@ -1714,19 +1904,34 @@ func _open_pause_touch() -> void:
 		if pages[k].get_child_count() == 0:
 			pages[k].add_child(_label("Nothing here yet", ""))
 		_touch_sized(pages[k], min_h)
-	# tab chips
+	# Keep the settings panels out of the ride's focus order. Shoulder
+	# buttons can still open them directly from the ride card.
 	var tabs := {}
-	var show_tab := func(name: String):
+	var show_tab := func(tab: String):
+		mode.ride = tab=="Game"
 		for k in TOUCH_TABS:
-			pages[k].visible = k == name
-			tabs[k].set_pressed_no_signal(k == name)
+			pages[k].visible = k == tab
+			tabs[k].visible = not mode.ride
+			tabs[k].set_pressed_no_signal(k == tab)
+		resume.visible = mode.ride
+		settings.visible = mode.ride
+		vista_card.visible = mode.ride
+		head.set_meta("folded_tabs",mode.ride)
+		resize_head.call()
+		fit.call()
 		sc.scroll_vertical = 0
+		if mode.ride:
+			if pause_ui.has_meta("on_back"): pause_ui.remove_meta("on_back")
+			if settings.is_inside_tree(): settings.grab_focus()
+		else:
+			pause_ui.set_meta("on_back",tabs["Game"].pressed.emit)
+			tabs[tab].grab_focus()
 	var group_btn := ButtonGroup.new()
 	for k in TOUCH_TABS:
 		var t := Button.new()
 		t.name = k + "Tab"
-		t.text = k
-		t.icon = ICONS.texture(TAB_ICONS[k], int(round(20.0 * dp)), ACCENT, TEXT)
+		t.text = "Ride" if k=="Game" else k
+		t.icon = ICONS.texture("arrow_left" if k=="Game" else TAB_ICONS[k], int(round(22.0 * dp)), ACCENT, INK if k=="Controls" else TEXT)
 		t.add_theme_constant_override("h_separation", int(6.0 * dp))
 		t.toggle_mode = true
 		t.button_group = group_btn
@@ -1737,6 +1942,7 @@ func _open_pause_touch() -> void:
 		t.pressed.connect(func(): show_tab.call(k))
 		head.add_child(t)
 		tabs[k] = t
+	settings.pressed.connect(show_tab.bind("World"))
 	show_tab.call("Game")
 	layout.add_child(sc)
 	pause_opened.emit(v)
@@ -1839,20 +2045,16 @@ func open_store():
 
 # --- loading---------------------------------------------------------------------------------------
 
-# A bundled still (ui/loading/, rendered with tools/render_stills.gd) in a warm photo tone and vignette,
-# a dark scrim along the bottom, a one-line "Loading Greenville" with a slow ellipsis, and under it ONE fact
-# (main.loading_tip(), never wrapped: shrunk to fit, or skipped for a shorter one) that cross-fades to the
-# next every FACT_S seconds. No live viewport grab: on first launch the viewport is blank, and from the title
-# it would catch the menu.
+# A single postcard stays resident for the load. No background texture swaps while riding.
 # The world build blocks the main thread (~30 s) with no frames in between, so nothing here may depend on
 # _process or on a CanvasItem redraw: every fact and dot is a Label laid out and drawn before the build, and
 # the animation only changes their modulate (applied straight to the RenderingServer). _loading_tick runs
 # from process_frame and, during the build, from SceneTree.node_added (every node the builder adds), at most
 # 30 times a second, and presents a frame with RenderingServer.force_draw.
-const STILLS := ["b40_falls", "b40_unity", "b40_liberty", "b40_main"]  # b40 HERO: re-rendered from the b40 world (b40_main: POLISH2, Main St at dusk)
 const FACT_S := 5.0      # seconds per fact
-const FADE_S := 0.8      # cross-fade
-const FACT_W := 1100.0   # one line in the 1280 design canvas
+const FADE_S := 0.30     # fade through paper to keep consecutive facts readable
+const SIGN_PAD := 36.0
+const FACT_W := 760.0   # maximum width inside the postcard
 const FACTS := 6
 var _load: Control
 var _load_t0 := 0
@@ -1860,16 +2062,60 @@ var _load_last := 0
 var _facts: Array[Label] = []
 var _dots: Array[Label] = []
 var _fact_i := -1
-var _still_i := -1
-var _still_textures := {}
 var load_draws := 0      # frames presented during the loading screen (checks, render stills)
 var _loop_ms := 0        # the last process frame while the loading screen is up (a live main loop draws itself)
 var _draw_ms := 0        # the last force_draw's cost: the throttle never lets drawing take over the loading
-const BAR_W := 240.0     # loading progress bar, design px
 var _bar: ColorRect
 var load_frac := 0.0     # the bar's value (checks): main's World load_progress, never going back
 var progress_src := Callable()  # when set (main.begin), the bar reads it instead of the world build
 var load_changes := 0    # fact changes shown
+
+static func _loading_fact(text: String) -> Label:
+	var tip := Label.new()
+	tip.theme_type_variation = "Tip"
+	tip.text = text
+	tip.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	tip.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	tip.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	tip.add_theme_color_override("font_color", PINE)
+	tip.modulate.a = 0.
+	return tip
+
+func _layout_loading(screen: Control):
+	var sign: Control = screen.get_node("Sign")
+	var track: Control = sign.get_node("Progress")
+	var percent: Label = sign.get_node("Percent")
+	var inner := clampf(floorf(screen.size.x) - 2. * (SIGN_PAD + 22.), 476., FACT_W)
+	var width := inner + 2. * SIGN_PAD
+	var compact := inner < 585.
+	for child in sign.get_node("Status").get_children():
+		if child is Label: child.add_theme_font_size_override("font_size", 22 if compact else 28)
+	percent.position.x = width - SIGN_PAD - percent.size.x
+	track.size.x = inner
+	_bar.size.x = inner * load_frac
+	var height := 54.
+	for tip in _facts:
+		tip.size.x = inner
+		# Keep a short word from sitting alone on the last line. Godot
+		# measures this with the actual glyphs, language and fallback fonts.
+		var lines := tip.get_line_count()
+		if lines > 1:
+			var narrow := inner * .5
+			var wide := inner
+			for i in 5:
+				var probe := ceilf((narrow + wide) * .5)
+				tip.size.x = probe
+				if tip.get_line_count() > lines: narrow = probe
+				else: wide = probe
+			tip.size.x = wide
+		height = maxf(height, tip.get_minimum_size().y)
+	for tip in _facts:
+		tip.position = Vector2(roundf((width - tip.size.x) * .5), 91.)
+		tip.size.y = height
+	sign.size = Vector2(width, 91. + height + 20.)
+	var fit := minf(1., minf(screen.size.x / (width + 30.), screen.size.y / (sign.size.y + 72.)))
+	sign.scale = Vector2.ONE * fit
+	sign.position = Vector2((screen.size.x - width * fit) * .5, screen.size.y - (sign.size.y + 36.) * fit).round()
 
 func show_loading() -> Control:
 	if not has_node("DisplayPrefs"):
@@ -1878,110 +2124,82 @@ func show_loading() -> Control:
 	c.name = "Loading"
 	c.theme = make_theme()
 	c.set_anchors_preset(Control.PRESET_FULL_RECT)
-	var bg := ColorRect.new()
-	bg.color = Color(0.1, 0.075, 0.06)
-	bg.set_anchors_preset(Control.PRESET_FULL_RECT)
-	c.add_child(bg)
-	var still := "res://ui/loading/b40_unity.png"
-	if ResourceLoader.exists(still):
-		var tr := TextureRect.new()
-		tr.name = "LoadingStill"
-		tr.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
-		tr.texture = load(still)
-		tr.set_anchors_preset(Control.PRESET_FULL_RECT)
-		tr.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-		tr.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
-		c.add_child(tr)
-	var scrim := TextureRect.new()  # bottom 45%: clear -> near-black warm brown
-	scrim.texture = _gradient(Vector2(0, 1), [[0.0, Color(0.05, 0.035, 0.025, 0.0)], [1.0, Color(0.05, 0.035, 0.025, 0.9)]])
-	scrim.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	scrim.stretch_mode = TextureRect.STRETCH_SCALE
-	scrim.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	scrim.set_anchors_preset(Control.PRESET_FULL_RECT)
-	scrim.anchor_top = 0.55
-	c.add_child(scrim)
-	c.add_child(_vignette())
-	# status: small caps + three dots that breathe in turn
+	var art := TextureRect.new()
+	art.name = "LoadingStill"
+	_falls = load(FALLS_ART)
+	art.texture = _falls
+	art.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
+	art.set_anchors_preset(Control.PRESET_FULL_RECT)
+	art.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	art.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+	c.add_child(art)
+	var sign := Panel.new()
+	sign.name = "Sign"
+	sign.size = Vector2(FACT_W + SIGN_PAD * 2., 176)
+	var paper := _box(TEXT,Color("fffce9"),3,30,0,0)
+	paper.shadow_color = Color(INK,.5)
+	paper.shadow_offset = Vector2(0,5)
+	paper.shadow_size = 9
+	sign.add_theme_stylebox_override("panel",paper)
+	c.add_child(sign)
 	var status := HBoxContainer.new()
 	status.name = "Status"
-	status.alignment = BoxContainer.ALIGNMENT_CENTER
-	status.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM)
-	status.offset_left = -300
-	status.offset_right = 300
-	status.offset_top = -150
-	status.offset_bottom = -124
+	status.position = Vector2(35,17)
 	status.add_theme_constant_override("separation", 1)
-	var st := _label("Loading Greenville")
-	st.name = "Text"
-	st.add_theme_font_size_override("font_size", 17)
-	status.add_child(st)
+	sign.add_child(status)
+	var icon := TextureRect.new()
+	icon.texture = ICONS.texture("bike",38,JADE,CORAL)
+	icon.stretch_mode = TextureRect.STRETCH_KEEP_CENTERED
+	icon.custom_minimum_size.x = 50
+	status.add_child(icon)
 	_dots.clear()
-	for i in 3:
-		var d := _label(".")
-		d.add_theme_font_size_override("font_size", 17)
-		d.modulate.a = 0.25
+	for i in 4:
+		var d := Label.new()
+		d.text = "  Loading Greenville" if i==0 else "."
+		d.add_theme_font_override("font", UI_FONTS.heading())
+		d.add_theme_font_size_override("font_size",28)
+		d.add_theme_color_override("font_color",PINE)
+		if i==0: d.name = "Text"
+		else: _dots.append(d)
 		status.add_child(d)
-		_dots.append(d)
-	c.add_child(status)
-	var rule := _rule(180)
-	rule.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM)
-	rule.offset_left = -90
-	rule.offset_right = 90
-	rule.offset_top = -118
-	rule.offset_bottom = -117
-	rule.texture = _gradient(Vector2(1, 0), [[0.0, Color(ACCENT, 0.0)], [0.5, Color(ACCENT, 0.8)], [1.0, Color(ACCENT, 0.0)]])
-	c.add_child(rule)
-	# the real build progress (world_builder.load_progress, 0..1): a thin accent bar over a faint track above the rule
+	var percent := Label.new()
+	percent.name = "Percent"
+	percent.position = Vector2(690,20)
+	percent.size = Vector2(106,34)
+	percent.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	percent.add_theme_font_override("font", UI_FONTS.bold())
+	percent.add_theme_font_size_override("font_size",24)
+	percent.add_theme_color_override("font_color",JADE)
+	sign.add_child(percent)
 	var track := ColorRect.new()
 	track.name = "Progress"
-	track.color = Color(ACCENT, 0.18)
-	track.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	track.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM)
-	track.offset_left = -BAR_W / 2
-	track.offset_right = BAR_W / 2
-	track.offset_top = -123
-	track.offset_bottom = -121
+	track.color = PALETTE.OAT
+	track.position = Vector2(36,72)
+	track.size = Vector2(FACT_W,8)
 	_bar = ColorRect.new()
 	_bar.name = "Fill"
-	_bar.color = Color(ACCENT, 0.9)
-	_bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_bar.size = Vector2(0, 2)
+	_bar.color = JADE
+	_bar.size = Vector2(0,8)
 	track.add_child(_bar)
-	c.add_child(track)
+	sign.add_child(track)
 	load_frac = 0.0
-	# the facts: one line each, stacked in the same place; only their alpha animates
+	# Size the card for its tallest wrapped fact before the first frame. Each
+	# stays in the same rectangle during animation, including after a resize.
 	_facts.clear()
-	var font: Font = c.theme.get_font("font", "Label")
 	var seen := {}
 	for n in 40:
-		if _facts.size() >= FACTS:
-			break
-		var f: String = main.loading_tip().strip_edges().get_slice("\n", 0).strip_edges()  # the first line only: never a fragment
-		if f == "" or seen.has(f):
-			continue
-		seen[f] = true
-		var sz := 19
-		while sz > 14 and font.get_string_size(f, HORIZONTAL_ALIGNMENT_LEFT, -1, sz).x > FACT_W:
-			sz -= 1
-		if font.get_string_size(f, HORIZONTAL_ALIGNMENT_LEFT, -1, sz).x > FACT_W:
-			continue  # too long for one line even at 14 px: pick another
-		var l := Label.new()
-		l.name = "Tip" if _facts.is_empty() else "Fact%d" % _facts.size()
-		l.theme_type_variation = "Tip"
-		l.text = f
-		l.autowrap_mode = TextServer.AUTOWRAP_OFF
-		l.clip_text = false
-		l.add_theme_font_size_override("font_size", sz)
-		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		l.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM)
-		l.offset_left = -FACT_W / 2 - 40
-		l.offset_right = FACT_W / 2 + 40
-		l.offset_top = -108
-		l.offset_bottom = -76
-		l.modulate.a = 0.0
-		c.add_child(l)
-		_facts.append(l)
+		if _facts.size() >= FACTS: break
+		var fact: String = main.loading_tip().strip_edges()
+		if fact.is_empty() or seen.has(fact): continue
+		seen[fact] = true
+		var tip := _loading_fact(fact)
+		tip.name = "Tip" if _facts.is_empty() else "Fact%d" % _facts.size()
+		sign.add_child(tip)
+		_facts.append(tip)
 	add_child(c)
+	var layout := _layout_loading.bind(c)
+	c.resized.connect(layout)
+	layout.call()
 	_load = c
 	add_to_group("loading_tick")
 	_load_t0 = Time.get_ticks_msec()
@@ -2029,17 +2247,16 @@ func _loading_tick(first: bool, force := false):
 		return
 	_load_last = now
 	var t := (now - _load_t0) / 1000.0
-	var status: Label = _load.get_node_or_null("Status/Text")
-	if status and main: status.text = main.loading_stage
+	var status: Label = _load.get_node_or_null("Sign/Status/Text")
+	if status and main: status.text = "  " + main.loading_stage
 	if not _facts.is_empty():
 		var i := int(t / FACT_S) % _facts.size()
 		var u := fmod(t, FACT_S)
 		for k in _facts.size():
 			var a := 0.0
 			if k == i:
-				a = 1.0 if t < FACT_S else clampf(u / FADE_S, 0.0, 1.0)  # the first fact is up from frame one
-			elif k == (i - 1 + _facts.size()) % _facts.size() and t >= FACT_S:
-				a = clampf(1.0 - u / FADE_S, 0.0, 1.0)
+				var fade_in := 1.0 if t < FACT_S else clampf(u / FADE_S, 0.0, 1.0)
+				a = minf(fade_in, clampf((FACT_S - u) / FADE_S, 0.0, 1.0))
 			if _facts[k].modulate.a != a:
 				_facts[k].modulate.a = a
 		if i != _fact_i:
@@ -2054,7 +2271,8 @@ func _loading_tick(first: bool, force := false):
 		# local collision, scenery and graphics preparation.
 		load_frac = maxf(load_frac, 0.7 * float(w.load_progress))
 	if _bar and is_instance_valid(_bar):
-		_bar.size = Vector2(BAR_W * load_frac, 2)
+		_bar.size = Vector2(_bar.get_parent().size.x * load_frac, 8)
+		_load.get_node("Sign/Percent").text = "%d%%" % int(100 * load_frac)
 	for k in _dots.size():  # a slow wave across the three dots
 		_dots[k].modulate.a = 0.25 + 0.75 * clampf(sin(t * 3.2 - k * 0.9) * 0.5 + 0.5, 0.0, 1.0)
 	# present a frame ourselves only in the first 0.5 s (the fullscreen resize clears the back buffer) or while the main
@@ -2067,20 +2285,7 @@ func _loading_tick(first: bool, force := false):
 		_load_last = Time.get_ticks_msec()
 
 func _process(dt):
-	if is_instance_valid(title_ui):
-		var settings_button := title_ui.get_node_or_null("Menu/Settings")
-		if settings_button:
-			settings_button.text = "Settings · Update ready" if _updater() and _updater().ready_to_restart else "Settings · Update available" if _updater() and not _updater().manifest.is_empty() else "Settings"
 	t += dt
-	var still_index := int(t/12.0)%STILLS.size()
-	if still_index != _still_i:
-		_still_i = still_index
-		var path: String = "res://ui/loading/%s.png" % STILLS[still_index]
-		if not _still_textures.has(path): _still_textures[path] = load(path)
-		for ui in [title_ui,_load]:
-			if not is_instance_valid(ui): continue
-			var image: TextureRect = ui.get_node_or_null("TitleBackground") if ui == title_ui else ui.get_node_or_null("LoadingStill")
-			if image: image.texture = _still_textures[path]
 	if title_cam:  # slow drift around the vista pose: +-2.5 deg yaw, a little sway
 		title_cam.global_transform = cam_base.rotated_local(Vector3.UP, sin(t * 0.05) * 0.045).translated_local(Vector3(sin(t * 0.031) * 0.4, sin(t * 0.043) * 0.08, 0))
 	if slider and main.env and not slider.has_focus():

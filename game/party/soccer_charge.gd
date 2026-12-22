@@ -30,7 +30,7 @@ func _draw():
  for entry: Dictionary in entries():
   var rect: Rect2=entry.rect
   draw_rect(rect,Color(.04,.10,.10,.91))
-  draw_string(ThemeDB.fallback_font,rect.position+Vector2(7,15),"P%d · %s"%[entry.number,entry.label],HORIZONTAL_ALIGNMENT_LEFT,rect.size.x-14,12,Color("f6efdc"))
+  draw_string(preload("res://ui/ui_fonts.gd").bold(),rect.position+Vector2(7,15),"P%d · %s"%[entry.number,entry.label],HORIZONTAL_ALIGNMENT_LEFT,rect.size.x-14,12,Color("f6efdc"))
   var start:=rect.position+Vector2(7,24)
   draw_line(start,start+Vector2(rect.size.x-14,0),Color("34584d"),3)
   draw_line(start,start+Vector2((rect.size.x-14)*maxf(.035,float(entry.charge)),0),Color("f1ca76") if entry.charge>=game.SHOT_THRESHOLD else Color("79ddc4"),3)

@@ -1,0 +1,2028 @@
+{
+ "river": [
+  [
+   -184.22,
+   -280.77
+  ],
+  [
+   -184.0,
+   -277.77
+  ],
+  [
+   -184.47,
+   -275.64
+  ],
+  [
+   -183.71,
+   -273.78
+  ],
+  [
+   -182.62,
+   -271.48
+  ],
+  [
+   -180.82,
+   -268.0
+  ],
+  [
+   -179.31,
+   -265.63
+  ],
+  [
+   -179.3,
+   -263.7
+  ],
+  [
+   -179.62,
+   -262.46
+  ],
+  [
+   -180.94,
+   -261.44
+  ],
+  [
+   -182.98,
+   -260.33
+  ],
+  [
+   -184.18,
+   -257.59
+  ],
+  [
+   -184.78,
+   -249.72
+  ],
+  [
+   -183.74,
+   -244.09
+  ],
+  [
+   -183.86,
+   -242.38
+  ],
+  [
+   -181.24,
+   -238.48
+  ],
+  [
+   -180.74,
+   -236.53
+  ],
+  [
+   -178.17,
+   -232.74
+  ],
+  [
+   -176.47,
+   -230.38
+  ],
+  [
+   -176.69,
+   -227.14
+  ],
+  [
+   -175.89,
+   -225.22
+  ],
+  [
+   -173.67,
+   -222.46
+  ],
+  [
+   -172.34,
+   -221.33
+  ],
+  [
+   -172.23,
+   -220.64
+  ],
+  [
+   -173.55,
+   -219.0
+  ],
+  [
+   -173.86,
+   -216.76
+  ],
+  [
+   -174.11,
+   -215.74
+  ],
+  [
+   -175.43,
+   -214.5
+  ],
+  [
+   -176.3,
+   -213.34
+  ],
+  [
+   -177.73,
+   -210.66
+  ],
+  [
+   -179.52,
+   -208.74
+  ],
+  [
+   -181.89,
+   -207.52
+  ],
+  [
+   -183.01,
+   -206.05
+  ],
+  [
+   -183.46,
+   -201.6
+  ],
+  [
+   -184.78,
+   -185.87
+  ],
+  [
+   -185.11,
+   -179.83
+  ],
+  [
+   -185.23,
+   -176.81
+  ],
+  [
+   -183.93,
+   -172.69
+  ],
+  [
+   -183.6,
+   -170.06
+  ],
+  [
+   -184.3,
+   -167.38
+  ],
+  [
+   -183.85,
+   -165.06
+  ],
+  [
+   -183.06,
+   -163.82
+  ],
+  [
+   -181.8,
+   -160.63
+  ],
+  [
+   -176.5,
+   -147.29
+  ],
+  [
+   -172.41,
+   -138.67
+  ],
+  [
+   -170.33,
+   -134.07
+  ],
+  [
+   -169.89,
+   -132.89
+  ],
+  [
+   -169.43,
+   -131.67
+  ],
+  [
+   -167.6,
+   -127.64
+  ],
+  [
+   -167.12,
+   -126.97
+  ],
+  [
+   -162.97,
+   -118.74
+  ],
+  [
+   -160.9,
+   -116.54
+  ],
+  [
+   -157.61,
+   -113.74
+  ],
+  [
+   -155.11,
+   -111.97
+  ],
+  [
+   -143.83,
+   -104.76
+  ],
+  [
+   -140.66,
+   -102.18
+  ],
+  [
+   -135.35,
+   -96.84
+  ],
+  [
+   -128.65,
+   -90.07
+  ],
+  [
+   -123.23,
+   -84.21
+  ],
+  [
+   -117.96,
+   -78.93
+  ],
+  [
+   -117.21,
+   -78.21
+  ],
+  [
+   -100.86,
+   -61.71
+  ],
+  [
+   -98.3,
+   -59.27
+  ],
+  [
+   -92.2,
+   -54.14
+  ],
+  [
+   -85.87,
+   -49.87
+  ],
+  [
+   -81.11,
+   -46.94
+  ],
+  [
+   -71.35,
+   -41.27
+  ],
+  [
+   -68.79,
+   -39.87
+  ],
+  [
+   -68.06,
+   -39.75
+  ],
+  [
+   -66.48,
+   -38.59
+  ],
+  [
+   -59.65,
+   -34.93
+  ],
+  [
+   -58.55,
+   -34.56
+  ],
+  [
+   -55.14,
+   -34.5
+  ],
+  [
+   -53.01,
+   -34.62
+  ],
+  [
+   -50.91,
+   -34.5
+  ],
+  [
+   -39.66,
+   -33.7
+  ],
+  [
+   -38.43,
+   -34.07
+  ],
+  [
+   -36.3,
+   -35.35
+  ],
+  [
+   -32.94,
+   -38.94
+  ],
+  [
+   -30.58,
+   -42.28
+  ],
+  [
+   -29.59,
+   -43.75
+  ],
+  [
+   -28.07,
+   -44.92
+  ],
+  [
+   -26.45,
+   -45.21
+  ],
+  [
+   -25.33,
+   -45.15
+  ],
+  [
+   -24.69,
+   -44.94
+  ],
+  [
+   -24.15,
+   -44.63
+  ],
+  [
+   -21.55,
+   -41.5
+  ],
+  [
+   -19.88,
+   -37.98
+  ],
+  [
+   -18.01,
+   -33.88
+  ],
+  [
+   -15.71,
+   -30.41
+  ],
+  [
+   -12.96,
+   -22.75
+  ],
+  [
+   -10.51,
+   -17.37
+  ],
+  [
+   -7.81,
+   -12.39
+  ],
+  [
+   -4.93,
+   -8.45
+  ],
+  [
+   -0.79,
+   -2.77
+  ],
+  [
+   0.36,
+   -1.19
+  ],
+  [
+   2.1,
+   2.12
+  ],
+  [
+   2.21,
+   3.96
+  ],
+  [
+   1.82,
+   5.07
+  ],
+  [
+   1.5,
+   6.97
+  ],
+  [
+   0.76,
+   8.44
+  ],
+  [
+   0.3,
+   12.05
+  ],
+  [
+   0.21,
+   13.0
+  ],
+  [
+   0.24,
+   13.98
+  ],
+  [
+   0.55,
+   14.42
+  ],
+  [
+   1.17,
+   14.57
+  ],
+  [
+   3.23,
+   14.81
+  ],
+  [
+   4.66,
+   14.87
+  ],
+  [
+   5.52,
+   14.86
+  ],
+  [
+   6.13,
+   14.86
+  ],
+  [
+   7.93,
+   15.05
+  ],
+  [
+   9.85,
+   15.54
+  ],
+  [
+   11.36,
+   16.77
+  ],
+  [
+   12.9,
+   18.23
+  ],
+  [
+   13.27,
+   18.67
+  ],
+  [
+   13.54,
+   19.11
+  ],
+  [
+   14.34,
+   19.95
+  ],
+  [
+   15.88,
+   21.58
+  ],
+  [
+   16.75,
+   22.77
+  ],
+  [
+   16.9,
+   24.14
+  ],
+  [
+   17.51,
+   26.49
+  ],
+  [
+   18.34,
+   28.68
+  ],
+  [
+   18.77,
+   29.64
+  ],
+  [
+   19.42,
+   30.64
+  ],
+  [
+   20.06,
+   31.34
+  ],
+  [
+   20.75,
+   32.0
+  ],
+  [
+   21.59,
+   32.57
+  ],
+  [
+   22.6,
+   32.96
+  ],
+  [
+   24.77,
+   33.52
+  ],
+  [
+   25.36,
+   33.91
+  ],
+  [
+   25.93,
+   34.43
+  ],
+  [
+   26.35,
+   35.22
+  ],
+  [
+   26.66,
+   36.1
+  ],
+  [
+   27.06,
+   37.24
+  ],
+  [
+   27.17,
+   38.7
+  ],
+  [
+   28.5,
+   40.96
+  ],
+  [
+   28.4,
+   42.41
+  ],
+  [
+   27.02,
+   44.22
+  ],
+  [
+   26.5,
+   44.91
+  ],
+  [
+   26.14,
+   45.69
+  ],
+  [
+   26.1,
+   46.39
+  ],
+  [
+   26.32,
+   47.05
+  ],
+  [
+   26.62,
+   47.98
+  ],
+  [
+   26.82,
+   48.39
+  ],
+  [
+   27.12,
+   48.81
+  ],
+  [
+   28.06,
+   49.49
+  ],
+  [
+   29.09,
+   49.98
+  ],
+  [
+   30.31,
+   50.29
+  ],
+  [
+   31.64,
+   50.47
+  ],
+  [
+   34.58,
+   50.56
+  ],
+  [
+   39.15,
+   49.15
+  ],
+  [
+   41.84,
+   47.39
+  ],
+  [
+   44.4,
+   45.92
+  ],
+  [
+   48.81,
+   45.97
+  ],
+  [
+   54.31,
+   47.29
+  ]
+ ],
+ "trail": [
+  [
+   -20.47,
+   -35.57
+  ],
+  [
+   -20.93,
+   -36.41
+  ],
+  [
+   -21.56,
+   -37.15
+  ],
+  [
+   -21.9,
+   -37.49
+  ],
+  [
+   -22.29,
+   -37.79
+  ],
+  [
+   -24.76,
+   -39.35
+  ],
+  [
+   -27.47,
+   -35.52
+  ],
+  [
+   -28.53,
+   -34.64
+  ],
+  [
+   -29.55,
+   -34.04
+  ],
+  [
+   -30.52,
+   -33.67
+  ],
+  [
+   -31.52,
+   -33.44
+  ],
+  [
+   -33.13,
+   -33.2
+  ],
+  [
+   -33.93,
+   -33.03
+  ],
+  [
+   -34.71,
+   -32.79
+  ],
+  [
+   -38.32,
+   -31.48
+  ],
+  [
+   -39.27,
+   -31.17
+  ],
+  [
+   -41.22,
+   -30.68
+  ],
+  [
+   -43.31,
+   -30.29
+  ],
+  [
+   -44.84,
+   -30.11
+  ],
+  [
+   -46.88,
+   -30.11
+  ],
+  [
+   -48.92,
+   -30.29
+  ],
+  [
+   -50.93,
+   -30.63
+  ],
+  [
+   -52.75,
+   -31.09
+  ],
+  [
+   -54.74,
+   -31.69
+  ],
+  [
+   -57.01,
+   -32.53
+  ],
+  [
+   -58.89,
+   -33.33
+  ],
+  [
+   -62.89,
+   -35.22
+  ],
+  [
+   -66.84,
+   -37.27
+  ],
+  [
+   -68.77,
+   -38.34
+  ],
+  [
+   -72.97,
+   -40.87
+  ],
+  [
+   -83.07,
+   -46.92
+  ],
+  [
+   -84.38,
+   -47.5
+  ],
+  [
+   -85.27,
+   -47.64
+  ],
+  [
+   -86.65,
+   -47.78
+  ],
+  [
+   -88.74,
+   -47.83
+  ],
+  [
+   -90.68,
+   -48.01
+  ],
+  [
+   -91.39,
+   -48.13
+  ],
+  [
+   -92.74,
+   -48.47
+  ],
+  [
+   -93.41,
+   -48.7
+  ],
+  [
+   -94.75,
+   -49.24
+  ],
+  [
+   -95.39,
+   -49.55
+  ],
+  [
+   -97.28,
+   -50.73
+  ],
+  [
+   -98.45,
+   -51.65
+  ],
+  [
+   -99.46,
+   -52.61
+  ],
+  [
+   -99.96,
+   -53.18
+  ],
+  [
+   -100.82,
+   -54.31
+  ],
+  [
+   -101.64,
+   -55.59
+  ],
+  [
+   -102.32,
+   -56.87
+  ],
+  [
+   -102.75,
+   -57.96
+  ],
+  [
+   -103.06,
+   -58.95
+  ],
+  [
+   -103.59,
+   -61.41
+  ],
+  [
+   -103.82,
+   -62.15
+  ],
+  [
+   -104.1,
+   -62.87
+  ],
+  [
+   -104.45,
+   -63.57
+  ],
+  [
+   -104.85,
+   -64.24
+  ],
+  [
+   -105.31,
+   -64.86
+  ],
+  [
+   -105.81,
+   -65.45
+  ],
+  [
+   -107.32,
+   -66.87
+  ],
+  [
+   -110.2,
+   -69.63
+  ],
+  [
+   -111.72,
+   -70.87
+  ],
+  [
+   -113.46,
+   -72.04
+  ],
+  [
+   -114.21,
+   -72.62
+  ],
+  [
+   -115.59,
+   -73.89
+  ],
+  [
+   -116.67,
+   -75.11
+  ],
+  [
+   -117.45,
+   -76.27
+  ],
+  [
+   -117.77,
+   -76.88
+  ],
+  [
+   -118.06,
+   -77.28
+  ],
+  [
+   -118.82,
+   -78.14
+  ],
+  [
+   -123.34,
+   -82.48
+  ],
+  [
+   -130.86,
+   -89.91
+  ],
+  [
+   -134.66,
+   -93.94
+  ],
+  [
+   -135.09,
+   -94.4
+  ],
+  [
+   -136.34,
+   -95.72
+  ],
+  [
+   -137.43,
+   -96.86
+  ],
+  [
+   -139.71,
+   -99.43
+  ],
+  [
+   -139.73,
+   -99.69
+  ],
+  [
+   -139.63,
+   -99.92
+  ],
+  [
+   -137.93,
+   -101.4
+  ],
+  [
+   -138.63,
+   -102.08
+  ],
+  [
+   -140.75,
+   -103.62
+  ],
+  [
+   -142.93,
+   -105.28
+  ],
+  [
+   -150.76,
+   -111.18
+  ],
+  [
+   -154.12,
+   -114.01
+  ],
+  [
+   -155.35,
+   -115.18
+  ],
+  [
+   -157.73,
+   -117.49
+  ],
+  [
+   -161.15,
+   -121.46
+  ],
+  [
+   -162.43,
+   -123.23
+  ],
+  [
+   -164.81,
+   -126.75
+  ],
+  [
+   -165.33,
+   -127.65
+  ],
+  [
+   -166.14,
+   -129.07
+  ],
+  [
+   -167.26,
+   -131.27
+  ],
+  [
+   -168.63,
+   -134.19
+  ],
+  [
+   -172.04,
+   -142.35
+  ],
+  [
+   -173.6,
+   -146.37
+  ],
+  [
+   -176.05,
+   -152.23
+  ],
+  [
+   -178.05,
+   -157.33
+  ],
+  [
+   -180.88,
+   -164.74
+  ],
+  [
+   -181.4,
+   -166.51
+  ],
+  [
+   -182.79,
+   -173.91
+  ],
+  [
+   -183.13,
+   -176.79
+  ],
+  [
+   -183.4,
+   -179.74
+  ],
+  [
+   -183.38,
+   -183.11
+  ],
+  [
+   -183.17,
+   -186.72
+  ],
+  [
+   -182.95,
+   -189.47
+  ],
+  [
+   -181.68,
+   -205.39
+  ],
+  [
+   -181.23,
+   -210.93
+  ],
+  [
+   -181.09,
+   -214.88
+  ],
+  [
+   -181.3,
+   -219.3
+  ],
+  [
+   -181.54,
+   -221.55
+  ],
+  [
+   -182.3,
+   -225.32
+  ],
+  [
+   -182.69,
+   -227.1
+  ]
+ ],
+ "people": {
+  "main_st_mike": {
+   "hair": "crop",
+   "face": "beard",
+   "outfit_style": "barista",
+   "outfit_colour": "#B8432F",
+   "skin_colour": "#BC7F55",
+   "hair_colour": "#3F2A1D",
+   "idle": "idle_pizza",
+   "props": [],
+   "name": "Main St Mike"
+  },
+  "steve_eager": {
+   "hair": "mane",
+   "face": "stubble",
+   "outfit_style": "henley",
+   "outfit_colour": "#5578A9",
+   "hair_colour": "#AEA495",
+   "props": [
+    "guitar"
+   ],
+   "idle": "idle_guitar",
+   "skin_colour": "#EDC3A3",
+   "body_scale": [
+    0.97,
+    1.06,
+    0.97
+   ],
+   "name": "Steve Eager"
+  },
+  "shannon_lavrine": {
+   "hair": "wavy",
+   "face": "angular",
+   "outfit_style": "business",
+   "outfit_colour": "#172542",
+   "hair_colour": "#C99861",
+   "props": [],
+   "idle": "idle_tour",
+   "skin_colour": "#F2CDB6",
+   "accent_colour": "#2052EA",
+   "name": "Shannon Lavrin"
+  },
+  "mary_mcgowan": {
+   "hair": "lowbun",
+   "face": "freckles",
+   "outfit_style": "casual",
+   "outfit_colour": "#21775B",
+   "hair_colour": "#804A30",
+   "props": [
+    "bike",
+    "helmet"
+   ],
+   "idle": "idle_bike",
+   "skin_colour": "#F4D5C0",
+   "accent_colour": "#7A8088",
+   "name": "Mary McGowan"
+  },
+  "tima_belge": {
+   "hair": "long",
+   "face": "oval",
+   "outfit_style": "henley",
+   "outfit_colour": "#87214D",
+   "hair_colour": "#462D29",
+   "props": [],
+   "idle": "idle_listen",
+   "skin_colour": "#F3D3BF",
+   "body_type": "slim",
+   "name": "Tina Belge"
+  },
+  "knox_white": {
+   "hair": "swept",
+   "face": "angular",
+   "outfit_style": "blazer",
+   "outfit_colour": "#202943",
+   "accent_colour": "#ACCFE9",
+   "hair_colour": "#A89B89",
+   "props": [],
+   "idle": "idle_wave",
+   "skin_colour": "#EFC4A2",
+   "name": "Knox White"
+  },
+  "shanna_raines": {
+   "hair": "bob",
+   "face": "oval",
+   "outfit_style": "cardigan",
+   "outfit_colour": "#6A4C7E",
+   "hair_colour": "#3B2A20",
+   "props": [
+    "book"
+   ],
+   "idle": "idle_book",
+   "name": "Shanna Raines"
+  },
+  "cameron_campbell": {
+   "hair": "wavy",
+   "face": "round",
+   "outfit_style": "pantsuit",
+   "outfit_colour": "#24C882",
+   "hair_colour": "#462A23",
+   "props": [
+    "clipboard"
+   ],
+   "idle": "idle_clipboard",
+   "skin_colour": "#EEC6A8",
+   "name": "Cameron Campbell"
+  },
+  "ty_houck": {
+   "body_type": "ty_houck",
+   "hair": "curls",
+   "face": "oval",
+   "outfit_style": "casual",
+   "outfit_colour": "#415887",
+   "skin_colour": "#E7B7A0",
+   "hair_colour": "#482E26",
+   "props": [],
+   "idle": "idle_tour",
+   "name": "Ty Houck"
+  },
+  "calin_owens": {
+   "body_type": "calin_owens",
+   "hair": "swept",
+   "face": "angular",
+   "outfit_style": "uniform",
+   "outfit_colour": "#72ACD7",
+   "skin_colour": "#E7BFA6",
+   "hair_colour": "#362421",
+   "props": [],
+   "idle": "idle_listen",
+   "name": "Calin Owens"
+  }
+ },
+ "places": {
+  "mikes_pizza": [
+   13.9,
+   -60.0
+  ],
+  "pizza_5": [
+   -32.1,
+   90.5
+  ],
+  "pizza_9": [
+   -30.3,
+   89.8
+  ],
+  "pizza_4": [
+   -31.7,
+   91.2
+  ],
+  "festival_stage": [
+   -7.48,
+   -17.67
+  ],
+  "tour_falls": [
+   -7.0,
+   10.0
+  ],
+  "tour_bridge": [
+   0.0,
+   9.56
+  ],
+  "tour_main": [
+   13.42,
+   -48.28
+  ],
+  "gw_group_photo": [
+   7.2,
+   -20.94
+  ],
+  "gw_overlook": [
+   -2.31,
+   6.26
+  ],
+  "gw_below_bridge": [
+   -3.8,
+   9.76
+  ],
+  "gw_lawn": [
+   -4.0,
+   4.9
+  ],
+  "daycare_mchan": [
+   69.41,
+   72.96
+  ],
+  "daycare_main": [
+   -10.8,
+   -15.1
+  ],
+  "rtg_play_space": [
+   81.3,
+   -5.8
+  ],
+  "rtg_play_space_wg": [
+   -156.1,
+   -19.2
+  ],
+  "rtg_play_space_mcp": [
+   -0.7,
+   -164.3
+  ],
+  "conference_plan": [
+   11.99,
+   9.5
+  ],
+  "conference_bowater": [
+   8.0,
+   17.8
+  ],
+  "conference_open": [
+   8.0,
+   18.6
+  ],
+  "district_site": [
+   16.63,
+   7.33
+  ],
+  "reedy_rides": [
+   1.5,
+   -65.2
+  ],
+  "world_unity_fielddesk": [
+   -121.62,
+   -80.83
+  ],
+  "world_unity_upstream": [
+   -124.8,
+   -84.3
+  ],
+  "world_unity_westbank": [
+   -117.51,
+   -81.7
+  ],
+  "world_unity_river_view": [
+   -100.39,
+   -66.28
+  ],
+  "world_unity_welcome": [
+   -106.98,
+   -72.15
+  ],
+  "world_unity_play_edge": [
+   -94.52,
+   -73.28
+  ],
+  "world_unity_splash_edge": [
+   -98.12,
+   -72.54
+  ],
+  "world_unity_tower_view": [
+   -114.76,
+   -62.99
+  ],
+  "world_cleveland_desk": [
+   73.7,
+   51.94
+  ],
+  "world_cleveland_meadow": [
+   79.0,
+   50.3
+  ],
+  "world_cleveland_shade": [
+   74.39,
+   42.24
+  ],
+  "world_quarry_view": [
+   71.33,
+   35.27
+  ],
+  "world_cleveland_labels": [
+   64.41,
+   43.51
+  ],
+  "world_furman_desk": [
+   -350.5,
+   -918.7
+  ],
+  "world_furman_listen": [
+   -347.3,
+   -921.0
+  ],
+  "world_furman_tower_view": [
+   -351.23,
+   -916.74
+  ],
+  "world_furman_path_north": [
+   -352.0,
+   -922.0
+  ],
+  "world_furman_path_south": [
+   -347.5,
+   -905.0
+  ],
+  "world_hampton_workshop": [
+   -141.09,
+   -221.61
+  ],
+  "world_hampton_courtyard": [
+   -131.2,
+   -220.8
+  ],
+  "world_hampton_trail": [
+   -142.41,
+   -231.58
+  ],
+  "world_relay_north": [
+   -179.0,
+   -260.0
+  ],
+  "world_relay_bend": [
+   -160.5,
+   -243.0
+  ],
+  "world_cafe_pickup": [
+   -183.83,
+   -270.62
+  ],
+  "world_west_end_workshop": [
+   -7.82,
+   -16.75
+  ],
+  "world_west_end_brick": [
+   -8.3,
+   -14.5
+  ],
+  "world_west_end_windows": [
+   -29.2,
+   12.0
+  ],
+  "world_west_end_view": [
+   -59.74,
+   24.94
+  ],
+  "world_west_end_print_drop": [
+   -59.74,
+   24.94
+  ],
+  "world_cleanville_desk": [
+   -121.0,
+   -81.1
+  ],
+  "world_cleanville_picnic": [
+   -124.8,
+   -84.3
+  ],
+  "world_cleanville_play": [
+   -106.0,
+   -79.1
+  ],
+  "world_cleanville_finish": [
+   -106.98,
+   -72.15
+  ],
+  "world_fluor_coach": [
+   -59.74,
+   24.94
+  ],
+  "world_relay_east_corner": [
+   -97.5,
+   -75.8
+  ],
+  "world_relay_north_return": [
+   -98.3,
+   -70.5
+  ],
+  "world_relay_welcome_approach": [
+   -104.0,
+   -71.6
+  ],
+  "pizza_earle": [
+   26.74,
+   -194.78
+  ],
+  "pizza_overbrook": [
+   35.97,
+   -271.63
+  ],
+  "daycare_west_greenville": [
+   -189.7,
+   -31.1
+  ],
+  "daycare_morrah": [
+   57.3,
+   -135.7
+  ],
+  "srt_falls_trailhead": [
+   -4.0,
+   4.9
+  ],
+  "srt_academy_crossing": [
+   -33.13,
+   -33.2
+  ],
+  "srt_hudson_crossing": [
+   -81.39,
+   -45.91
+  ],
+  "srt_unity_meetup": [
+   -105.39,
+   -70.93
+  ],
+  "cameron_court_square": [
+   11.6,
+   -32.6
+  ],
+  "shanna_library": [
+   -6.4,
+   -124.54
+  ],
+  "springer_east_mouth": [
+   7.08,
+   83.4
+  ],
+  "springer_west_mouth": [
+   1.72,
+   81.3
+  ],
+  "bike_valet": [
+   -4.0,
+   -2.54
+  ],
+  "tina_one_city_plaza": [
+   16.4,
+   -71.6
+  ],
+  "shannon_city_hall": [
+   8.3,
+   -32.6
+  ],
+  "ty_trail_hub": [
+   -122.14,
+   -80.56
+  ],
+  "ty_trail_wayfinding": [
+   -117.51,
+   -81.7
+  ],
+  "calin_trail_hub": [
+   -121.98,
+   -80.35
+  ],
+  "calin_trail_connection": [
+   -114.76,
+   -62.99
+  ],
+  "ride_supply": [
+   -117.51,
+   -81.7
+  ],
+  "ride_meetup": [
+   -105.39,
+   -70.93
+  ],
+  "mayberry_field": [
+   -127.0,
+   -67.0
+  ],
+  "pkl_park": [
+   -127.4,
+   -72.6
+  ],
+  "southernside": [
+   -123.6,
+   -77.8
+  ]
+ },
+ "landmarks": {
+  "liberty_bridge": [
+   0.0,
+   9.56
+  ],
+  "falls_park": [
+   0.0,
+   9.56
+  ],
+  "reedy_river_falls": [
+   2.1,
+   7.56
+  ],
+  "rusty_the_rabbit": [
+   -130.13,
+   -95.52
+  ],
+  "unity_park": [
+   -108.87,
+   -73.61
+  ],
+  "swamp_rabbit_cafe": [
+   -188.63,
+   -269.98
+  ],
+  "main_street": [
+   13.96,
+   -49.48
+  ],
+  "peace_center": [
+   -5.29,
+   -23.02
+  ],
+  "hyatt_regency": [
+   37.05,
+   -86.29
+  ],
+  "max_heller_statue": [
+   29.61,
+   -88.41
+  ],
+  "shoeless_joe_statue": [
+   -27.29,
+   13.34
+  ],
+  "joel_poinsett_statue": [
+   9.402,
+   -35.328
+  ],
+  "charles_townes_statue": [
+   -8.3,
+   1.33
+  ],
+  "sterling_high_statue": [
+   18.83,
+   -59.77
+  ],
+  "fluor_field": [
+   -63.7,
+   34.92
+  ],
+  "sirrine_stadium": [
+   31.67,
+   80.84
+  ],
+  "hughes_main_library": [
+   -8.21,
+   -127.76
+  ],
+  "childrens_museum_upstate": [
+   6.66,
+   -115.53
+  ],
+  "upcountry_history_museum": [
+   -16.43,
+   -129.88
+  ],
+  "greenville_county_museum_of_art": [
+   4.29,
+   -122.09
+  ],
+  "sigal_music_museum": [
+   -14.97,
+   -122.87
+  ],
+  "cultural_corridor": [
+   -6.21,
+   -124.09
+  ],
+  "springer_street_tunnel": [
+   4.31,
+   82.31
+  ],
+  "hampton_station": [
+   -132.18,
+   -228.55
+  ],
+  "judson_mill": [
+   -236.17,
+   106.75
+  ],
+  "poe_mill": [
+   -102.94,
+   -284.33
+  ],
+  "union_bleachery": [
+   -258.35,
+   -456.12
+  ],
+  "brandon_mill": [
+   -276.14,
+   14.23
+  ],
+  "woodside_mill": [
+   -246.58,
+   -81.39
+  ],
+  "monaghan_mill": [
+   -210.26,
+   -235.96
+  ],
+  "dunean_mill": [
+   -196.84,
+   205.49
+  ],
+  "mills_mill": [
+   -87.42,
+   199.59
+  ],
+  "american_spinning_mill": [
+   -91.35,
+   -323.58
+  ],
+  "huguenot_mill": [
+   -11.68,
+   -28.13
+  ],
+  "travelers_rest_main_st": [
+   -383.83,
+   -1356.02
+  ],
+  "trailblazer_park": [
+   -385.74,
+   -1208.47
+  ],
+  "furman_bell_tower": [
+   -354.53,
+   -915.91
+  ],
+  "furman_lake": [
+   -359.83,
+   -914.58
+  ],
+  "paris_mountain_state_park": [
+   294.49,
+   -919.25
+  ],
+  "lanneau_norwood_funderburk_house": [
+   76.66,
+   136.66
+  ],
+  "unity_park_bridge": [
+   -103.39,
+   -64.49
+  ],
+  "unity_park_bridge_west": [
+   -116.26,
+   -78.61
+  ],
+  "unity_park_observation_tower": [
+   -112.98,
+   -60.71
+  ],
+  "roger_c_peace_center": [
+   -120.64,
+   -88.62
+  ],
+  "kgmu_downtown_airport": [
+   466.6,
+   -31.69
+  ],
+  "unity_park_playground": [
+   -93.54,
+   -75.92
+  ],
+  "unity_park_splash_pad": [
+   -97.55,
+   -74.39
+  ],
+  "paris_mountain_fire_tower_ruin": [
+   70.36,
+   -1114.06
+  ],
+  "greenville_zoo_gate": [
+   117.61,
+   -2.06
+  ],
+  "travelers_rest_depot": [
+   -385.74,
+   -1212.47
+  ],
+  "statue_vardry_mcbee": [
+   13.817,
+   -36.598
+  ]
+ },
+ "lore": [
+  {
+   "id": "lore_liberty_bridge",
+   "key": "liberty_bridge",
+   "kind": "landmark",
+   "title": "A Bridge Held From One Side",
+   "one_liner": "The Liberty Bridge opened in 2004.",
+   "detail": "The Liberty Bridge is a curved pedestrian suspension bridge over the Reedy River. It opened in 2004 and is held up by cables on one side only, so the deck seems to float over the falls.",
+   "source_note": "city site",
+   "url": "https://www.rosalespartners.com/liberty-bridge/",
+   "source_title": "Rosales + Partners \u00b7 Liberty Bridge"
+  },
+  {
+   "id": "lore_liberty_length",
+   "key": "liberty_bridge",
+   "kind": "landmark",
+   "title": "355 Feet of Curve",
+   "one_liner": "The bridge is about 355 feet long.",
+   "detail": "The Liberty Bridge runs about 355 feet across the Falls Park gorge. Its deck curves away from the falls, so walkers look back at the cascade from above, and two 90-foot towers lean out over the river.",
+   "source_note": "city site",
+   "url": "https://www.rosalespartners.com/liberty-bridge/",
+   "source_title": "Rosales + Partners \u00b7 Liberty Bridge"
+  },
+  {
+   "id": "lore_camperdown",
+   "key": "falls_park",
+   "kind": "landmark",
+   "title": "The Bridge That Hid the Falls",
+   "one_liner": "A highway bridge once covered the view of the falls.",
+   "detail": "For decades the four-lane Camperdown Bridge crossed right over the Reedy River Falls and blocked the view from downtown. The city removed it in 2002 and built Falls Park and the Liberty Bridge in its place.",
+   "source_note": "city site",
+   "url": "https://www.hmdb.org/m.asp?m=135197",
+   "source_title": "HMdb \u00b7 The Falls Forgotten, 1960\u20132002"
+  },
+  {
+   "id": "lore_camperdown_built",
+   "key": "falls_park",
+   "kind": "landmark",
+   "title": "Camperdown Bridge, 1960",
+   "one_liner": "The Camperdown Bridge was built in 1960.",
+   "detail": "The Camperdown Bridge carried traffic over the falls from 1960. Its removal in 2002 was the turning point that reconnected downtown with its river.",
+   "source_note": "city site",
+   "url": "https://www.hmdb.org/m.asp?m=135197",
+   "source_title": "HMdb \u00b7 The Falls Forgotten, 1960\u20132002"
+  },
+  {
+   "id": "lore_mcbee",
+   "key": "main_street",
+   "kind": "landmark",
+   "title": "Father of Greenville",
+   "one_liner": "Vardry McBee shaped the early village.",
+   "detail": "Vardry McBee bought much of the land that became downtown Greenville in the early 1800s. He donated land for churches and schools and built mills on the Reedy, earning the title father of Greenville.",
+   "source_note": "widely known",
+   "url": "https://www.scencyclopedia.org/sce/entries/mcbee-vardry/",
+   "source_title": "South Carolina Encyclopedia \u00b7 Vardry McBee"
+  },
+  {
+   "id": "lore_reedy_name",
+   "key": "falls_park",
+   "kind": "landmark",
+   "title": "Why Reedy?",
+   "one_liner": "The river is named for river cane.",
+   "detail": "The Reedy River takes its name from the river cane, or reeds, that once grew thickly along its banks.",
+   "source_note": "widely known",
+   "url": "https://www.hmdb.org/m.asp?m=13733",
+   "source_title": "HMdb \u00b7 Reedy River Falls: The Cradle of Greenville"
+  },
+  {
+   "id": "lore_reedy_spill",
+   "key": "unity_park",
+   "kind": "landmark",
+   "title": "The River Came Back",
+   "one_liner": "In 1996 a pipeline spill hit the Reedy.",
+   "detail": "On June 26, 1996, a ruptured Colonial Pipeline line spilled about 960,000 gallons of diesel into the Reedy downstream of the city. It fouled 23 miles of river and killed about 35,000 fish. The river has since recovered.",
+   "source_note": "widely known",
+   "url": "https://www.justice.gov/archive/opa/pr/1999/February/069enr.htm",
+   "source_title": "U.S. Department of Justice \u00b7 Colonial Pipeline plea, 1999"
+  },
+  {
+   "id": "lore_monaghan",
+   "key": "monaghan_mill",
+   "kind": "landmark",
+   "title": "Monaghan Mill",
+   "one_liner": "From looms to apartments.",
+   "detail": "Monaghan Mill opened in 1901, named for the Parker cousins' grandfather's home county in Ireland. It ran for 100 years and reopened in 2006 as loft apartments. Its 1904 YMCA was the first chartered in a southern mill town.",
+   "source_note": "widely known",
+   "url": "https://www.hmdb.org/m.asp?m=198830",
+   "source_title": "HMdb \u00b7 Monaghan Mill"
+  },
+  {
+   "id": "lore_heller",
+   "key": "max_heller_statue",
+   "kind": "landmark",
+   "title": "Max Heller",
+   "one_liner": "A refugee who became mayor and remade Main Street.",
+   "detail": "Max Heller fled Nazi-occupied Austria in 1938 and settled in Greenville. As mayor in the 1970s he narrowed Main Street to two lanes, added trees and wide sidewalks, and started downtown's revival.",
+   "source_note": "plaque",
+   "url": "https://scencyclopedia.org/sce/?p=3256",
+   "source_title": "South Carolina Encyclopedia \u00b7 Max Heller"
+  },
+  {
+   "id": "lore_main_trees",
+   "key": "main_street",
+   "kind": "landmark",
+   "title": "Two Lanes and a Canopy",
+   "one_liner": "Main Street was narrowed in the 1970s.",
+   "detail": "Main Street once carried four lanes of traffic. The 1970s streetscape cut it to two lanes with angled parking, planted trees and widened sidewalks, creating the shaded walking street of today.",
+   "source_note": "city site",
+   "url": "https://www.tclf.org/main-street-greenville",
+   "source_title": "The Cultural Landscape Foundation \u00b7 Main Street, Greenville"
+  },
+  {
+   "id": "lore_mice",
+   "key": "main_street",
+   "kind": "landmark",
+   "title": "Mice on Main",
+   "one_liner": "Nine bronze mice hide along Main Street.",
+   "detail": "Mice on Main is a scavenger hunt of nine small bronze mice tucked along Main Street, inspired by the children's book Goodnight Moon. Families still hunt for all nine.",
+   "source_note": "widely known",
+   "url": "https://www.visitgreenvillesc.com/mice-on-main/",
+   "source_title": "VisitGreenvilleSC \u00b7 Mice on Main"
+  },
+  {
+   "id": "lore_peace_center",
+   "key": "peace_center",
+   "kind": "landmark",
+   "title": "Peace Center",
+   "one_liner": "Opened in 1990 on the Reedy.",
+   "detail": "The Peace Center performing arts complex opened in 1990 on the banks of the Reedy River, bringing touring shows and concerts to downtown.",
+   "source_note": "widely known",
+   "url": "https://www.peacecenter.org/news/detail/25-years-ago-peace-center-helped-revive-downtown",
+   "source_title": "Peace Center \u00b7 25 years ago, the Peace Center helped revive downtown"
+  },
+  {
+   "id": "lore_heritage_green",
+   "key": "cultural_corridor",
+   "kind": "landmark",
+   "title": "Heritage Green",
+   "one_liner": "Library, museums and theater on one campus.",
+   "detail": "Heritage Green gathers the Hughes Main Library, the Greenville County Museum of Art, the Upcountry History Museum, the Children's Museum of the Upstate, the Sigal Music Museum and Greenville Theatre (formerly Greenville Little Theatre) on one walkable cultural campus.",
+   "source_note": "county site",
+   "url": "https://www.greenvillechamber.org/blog/2022/05/03/in-business/in-business-greenville-theatre/",
+   "source_title": "Greenville Chamber \u00b7 In Business: Greenville Theatre"
+  },
+  {
+   "id": "lore_srt_rail",
+   "key": "swamp_rabbit_cafe",
+   "kind": "landmark",
+   "title": "The Swamp Rabbit Line",
+   "one_liner": "The trail follows an old railroad.",
+   "detail": "The trail follows a railroad begun in 1888 as the Carolina, Knoxville and Western and later called the Greenville and Northern. Locals nicknamed its bouncy little trains the Swamp Rabbit, and the trail kept the name.",
+   "source_note": "county site",
+   "url": "https://www.hmdb.org/m.asp?m=29196",
+   "source_title": "HMdb \u00b7 The \u201cSwamp Rabbit\u201d Railroad"
+  },
+  {
+   "id": "lore_cafe",
+   "key": "swamp_rabbit_cafe",
+   "kind": "landmark",
+   "title": "Trailside Grocery",
+   "one_liner": "A cafe built for trail riders.",
+   "detail": "The Swamp Rabbit Cafe and Grocery sits beside the trail, selling coffee, baked goods and produce from Upstate farms to riders and neighbors.",
+   "source_note": "widely known",
+   "url": "https://thesouthernfork.libsyn.com/website/mary-walsh-swamp-rabbit-cafe-grocery-greenville-sc",
+   "source_title": "The Southern Fork \u00b7 Mary Walsh, Swamp Rabbit Cafe & Grocery"
+  },
+  {
+   "id": "lore_unity",
+   "key": "unity_park",
+   "kind": "landmark",
+   "title": "Unity Park",
+   "one_liner": "A long-promised park opened in 2022.",
+   "detail": "Unity Park opened in May 2022 on 60 acres beside the Reedy. It takes in Mayberry Park, built in 1925 for Black children, and the site of Meadowbrook Park, the whites-only ballpark the city built on half of Mayberry's land in 1938.",
+   "source_note": "city site",
+   "url": "https://www.foxcarolina.com/2022/05/19/greenville-community-celebrates-grand-opening-unity-park/",
+   "source_title": "Fox Carolina \u00b7 Unity Park grand opening, May 2022"
+  },
+  {
+   "id": "lore_unity_bridges",
+   "key": "unity_park_bridge",
+   "kind": "landmark",
+   "title": "New Bridges on the Reedy",
+   "one_liner": "Unity Park added bridges across the river.",
+   "detail": "Unity Park added three pedestrian bridges over the Reedy: the 165-foot weathering-steel Auro Bridge in the middle, the 110-foot Spinks Bridge near the west edge and a smaller bridge by Hudson Street. They tie the park's halves and the Swamp Rabbit Trail together.",
+   "source_note": "city site",
+   "url": "https://www.postandcourier.com/greenville/business/2nd-unity-park-bridge-opens-early-linking-greenville-businesses/article_acc4e6aa-336d-11ec-8b88-0f987a7f8d28.html",
+   "source_title": "Post and Courier \u00b7 Second Unity Park bridge opens"
+  },
+  {
+   "id": "lore_falls_cottage",
+   "key": "falls_park",
+   "kind": "landmark",
+   "title": "A Garden Club's Park",
+   "one_liner": "Falls Park began as a garden club's clean-up in 1967.",
+   "detail": "In 1967 the Carolina Foothills Garden Club began reclaiming the neglected land by the falls. Furman gave the first six acres, the club restored Falls Cottage in 1975, and a master plan followed. The $13 million Falls Park opened in September 2004.",
+   "source_note": "plaque",
+   "url": "https://www.hmdb.org/m.asp?m=17380",
+   "source_title": "HMdb \u00b7 Restoration and Development (Falls Park)",
+   "added": "b32"
+  },
+  {
+   "id": "lore_wyche",
+   "key": "falls_park",
+   "kind": "landmark",
+   "title": "Paint Shop to Pavilion",
+   "one_liner": "Duke's Mayonnaise was made beside the falls.",
+   "detail": "The Wyche Pavilion was built in 1904 as the paint shop of the Greenville Coach Factory. From 1925 Eugenia Duke made Duke's Mayonnaise in the building. It is named for Harriet and Tommy Wyche, leaders of the riverfront's restoration.",
+   "source_note": "plaque",
+   "url": "https://www.hmdb.org/m.asp?m=16466",
+   "source_title": "HMdb \u00b7 Wyche Pavilion",
+   "added": "b32"
+  },
+  {
+   "id": "lore_srt_trestle",
+   "key": "liberty_bridge",
+   "kind": "landmark",
+   "title": "The Swamp Rabbit Crossed Here",
+   "one_liner": "The railroad's trestle piers are now part of a dam.",
+   "detail": "For about a hundred years the Swamp Rabbit railroad crossed the Reedy where the Liberty Bridge now stands. The trestle came down in 1990, and its old concrete piers are now part of the dam below.",
+   "source_note": "plaque",
+   "url": "https://www.hmdb.org/m.asp?m=29196",
+   "source_title": "HMdb \u00b7 The \u201cSwamp Rabbit\u201d Railroad",
+   "added": "b32"
+  },
+  {
+   "id": "lore_westin_poinsett",
+   "key": "main_street",
+   "kind": "landmark",
+   "title": "A 1925 Skyscraper",
+   "one_liner": "The Poinsett Hotel rose 12 stories in 1925.",
+   "detail": "The 12-story Poinsett Hotel opened in 1925 to designs by William Lee Stoddart, one of Greenville's first skyscrapers. It joined the National Register in 1982, and after a $20 million restoration reopened as the Westin Poinsett in October 2000.",
+   "source_note": "widely known",
+   "url": "https://www.historichotels.org/us/hotels-resorts/the-westin-poinsett/history",
+   "source_title": "Historic Hotels of America \u00b7 The Westin Poinsett",
+   "added": "b32"
+  },
+  {
+   "id": "lore_meadowbrook",
+   "key": "unity_park",
+   "kind": "landmark",
+   "title": "Meadowbrook",
+   "one_liner": "A whites-only ballpark was built on Mayberry's land.",
+   "detail": "In 1938 the city leased about half of Mayberry Park's land for Meadowbrook Park, a stadium for an all-white minor-league team, and Black fans were barred from its stands. The Black Spinners played there on off nights. The ballpark burned in 1972.",
+   "source_note": "widely known",
+   "url": "https://historynewsnetwork.org/article/170402",
+   "source_title": "History News Network \u00b7 Greenville's Mayberry Park",
+   "added": "b32",
+   "solemn": true
+  },
+  {
+   "id": "lore_holloway",
+   "key": "unity_park",
+   "kind": "landmark",
+   "title": "A Promise Fulfilled",
+   "one_liner": "In 1939 a mail carrier asked for a park.",
+   "detail": "In 1939 Rev. E. B. Holloway, Greenville's first Black mail carrier, petitioned City Council to replace the land taken from Mayberry Park: \u201cGive us a park.\u201d The city agreed but did not build one until Unity Park, whose mural reads \u201cA Promise Fulfilled.\u201d",
+   "source_note": "widely known",
+   "url": "https://rd.com/?p=1855628",
+   "source_title": "Reader's Digest \u00b7 How Unity Park heals a decades-old injustice",
+   "added": "b32",
+   "solemn": true
+  },
+  {
+   "id": "lore_wetland_1933",
+   "key": "unity_park_bridge",
+   "kind": "landmark",
+   "title": "The River's Old Path",
+   "one_liner": "The wetland traces the Reedy's channel before 1933.",
+   "detail": "The restored wetland on Unity Park's northern edge marks the Reedy River's original course before it was diverted in 1933. More than 95 percent of the park lies in the river's 100-year floodplain.",
+   "source_note": "widely known",
+   "url": "https://www.stormwater.com/home/article/55260243/unity-park-project-brings-resilience-flood-control-efforts-to-greenville",
+   "source_title": "Stormwater \u00b7 Unity Park brings flood resilience to Greenville",
+   "added": "b32"
+  },
+  {
+   "id": "lore_srt_corridor",
+   "key": "swamp_rabbit_cafe",
+   "kind": "landmark",
+   "title": "Bought for $1.3 Million",
+   "one_liner": "The county bought the old rail line in 1999.",
+   "detail": "After the last freight trains stopped, Greenville County voted on June 1, 1999, to buy 15 miles of the old Swamp Rabbit corridor for $1.3 million. Upstate Forever helped save it through rail-banking, and the trail opened in 2009.",
+   "source_note": "widely known",
+   "url": "https://www.traillink.com/trail-history/prisma-health-swamp-rabbit-trail",
+   "source_title": "TrailLink \u00b7 Prisma Health Swamp Rabbit Trail history",
+   "added": "b32"
+  }
+ ]
+}

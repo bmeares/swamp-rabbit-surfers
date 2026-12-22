@@ -19,10 +19,10 @@ render_mode cull_disabled;
 global uniform float night;
 #include "res://world/night_windows.gdshaderinc"
 
-uniform vec3 roof_col : source_color = vec3(0.36, 0.35, 0.34);
-uniform vec3 glass_col : source_color = vec3(0.11, 0.14, 0.18);
-uniform vec3 sky_col : source_color = vec3(0.42, 0.52, 0.62);
-uniform vec3 trim_col : source_color = vec3(0.9, 0.87, 0.8);
+uniform vec3 roof_col : source_color = vec3(0.36, 0.34, 0.33);
+uniform vec3 glass_col : source_color = vec3(0.15, 0.21, 0.28);
+uniform vec3 sky_col : source_color = vec3(0.53, 0.63, 0.73);
+uniform vec3 trim_col : source_color = vec3(0.97, 0.886, 0.765);
 uniform float lit_share = 0.6;
 uniform float night_energy = 1.7;
 varying vec3 wpos;
@@ -66,10 +66,17 @@ void fragment() {
 	float chalk = smoothstep(0.78, 0.96, min(base.r, min(base.g, base.b)));
 	base = mix(base, vec3(0.72, 0.66, 0.58), chalk * 0.48);
 	float seed = wall_id.x;
+	// A thin wash over each lot. Warm clay on the low-rise blocks and
+	// pale limestone on towers, preserving the survey colour underneath.
+	float high = smoothstep(11.0, 28.0, span.y - span.x);
+	vec3 clay = mix(vec3(.51,.155,.085), vec3(.82,.39,.19), seed);
+	vec3 stone = mix(vec3(.48,.42,.38), vec3(.80,.66,.48), seed);
+	vec3 pigment = mix(clay, stone, max(high, chalk));
+	base = mix(base, pigment, .32);
 	if (abs(fn.y) > 0.5) {  // roof: tar grey with a faint per-building shift and a lighter parapet line
 		bool low = span.y - span.x < 8.0;
 		float rg = clamp(atlas_detail(low ? 11 : 13, (wpos.xz + vec2(seed * 40.0, seed * 17.0)) / 3.0, grx / 3.0, gry / 3.0), 0.55, 1.5);
-		ALBEDO = roof_col * (0.9 + 0.2 * seed) * mix(1.0, rg, 0.75);
+		ALBEDO = roof_col * (0.9 + 0.2 * seed) * mix(1.0, rg, 0.43);
 		ROUGHNESS = 0.95;
 	} else {
 		float h = wpos.y - span.x;
@@ -122,23 +129,36 @@ void fragment() {
 		float wtile = redish > 0.5 ? 0.9 : (lightw > 0.5 ? 2.4 : 1.1);
 		vec2 wuv = vec2(wall.y + seed * 31.0, h) / wtile;
 		float wamt = redish > 0.5 ? 0.8 : (lightw > 0.5 ? 0.45 : 0.7);
-		float wg = mix(1.0, clamp(atlas_detail(wcell, wuv, gwx / wtile, gwy / wtile), 0.55, 1.6), wamt * (1.0 - far));
-		vec3 wallc = base * wg * mix(1.0, 0.72, plinth);
-		wallc = mix(wallc, mix(base, trim_col, 0.23), storey * 0.65);
-		wallc *= 1.0 - 0.12 * cornice_shadow;
-		wallc = mix(wallc, mix(base, trim_col, 0.55), cap);
-		wallc = mix(wallc, base * 0.55, band);
+		float wg = mix(1.0, clamp(atlas_detail(wcell, wuv, gwx / wtile, gwy / wtile), 0.55, 1.6), wamt * 0.65 * (1.0 - far));
+		// Broad cool reflected colour below the sill, sunlight at the eaves.
+		vec3 wash = mix(vec3(.72,.82,.94),vec3(1.12,1.05,.97),smoothstep(.0,.84,h / max(H, .1)));
+		vec3 wallc = base * wg * wash * mix(1.0, 0.68, plinth);
+		wallc = mix(wallc, mix(base, trim_col, 0.59), storey * 0.78);
+		wallc *= 1.0 - 0.22 * cornice_shadow;
+		wallc = mix(wallc, mix(base, trim_col, 0.78), cap);
+		vec3 enamel = mix(vec3(.031,.069,.071), vec3(.32,.089,.049), step(.63,seed));
+		wallc = mix(wallc, enamel, band);
 		// The pane sheen and the recessed reveal are per-pixel (raw fract): fade them to their average as the
 		// window grid shrinks toward a pixel, so they do not speckle while the camera moves.
-		vec3 glass = mix(glass_col, sky_col, 0.35 * mix(fract(g.y), 0.5, far));  // a sky sheen toward the top of each pane
+		vec2 pane = (fract(g) - vec2(.2,.25)) / vec2(.6,.55);
+		float sheen = smoothstep(.16,.91,pane.y - .23*pane.x);
+		vec3 glass = mix(glass_col, sky_col, mix(.12+.46*sheen, .39, far));
+		// Same mullions as the lit panes. Fade their contrast before they
+		// become subpixel to keep the windows calm in motion.
+		float bars = nw_bars(pane, w / vec2(.6,.55));
+		glass = mix(glass_col * .57, glass, mix(bars,1.0,far));
 		float reveal = ((1.0 - smoothstep(0.27, 0.35, fract(g.x))) * 0.23
 			+ smoothstep(0.68, 0.76, fract(g.y)) * 0.20) * (1.0 - far);
 		glass *= 1.0 - reveal;
+		vec3 shopglass = mix(vec3(.088,.13,.165), vec3(.48,.275,.122), step(.5,seed));
+		float transom = fpulse(h / 3.6, fwidth(h / 3.6), .795, .83);
+		shopglass = mix(shopglass * (.62+.38*smoothstep(1.0,2.75,h)), enamel, transom);
+		glass = mix(glass, shopglass, sg);
 		vec3 c = mix(wallc, trim_col * 0.95, clamp(frame + sill, 0.0, 1.0));
 		c = mix(c, glass, clamp(win + sg, 0.0, 1.0));
 		ALBEDO = c;
 		EMISSION = lights;
-		ROUGHNESS = mix(0.85, 0.3, clamp(win + sg, 0.0, 1.0));
-		SPECULAR = 0.4;
+		ROUGHNESS = mix(0.88, 0.49, clamp(win + sg, 0.0, 1.0));
+		SPECULAR = 0.29;
 	}
 }

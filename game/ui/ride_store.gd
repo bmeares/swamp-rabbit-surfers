@@ -1,4 +1,5 @@
 extends PanelContainer
+const PAPER = preload("res://ui/palette.gd")
 # One live model, a compact category picker and paged products; no long catalogue scroll.
 # b32: Ride kit (bike/skate/scooter add-ons) and worn accessories, permanent upgrades beside the classic
 # perks under Gear, earned-only items shown with what unlocks them, and a Collection shortcut.
@@ -30,13 +31,13 @@ class Tag extends Control:
 		var line := Color("fff0c4")
 		var ink := TAG_INK
 		var icon := "bucks"
-		if kind == "owned": fill = Color("3f7a5a"); line = Color("a8e0b8"); ink = Color("f4ecd6"); icon = "check"
+		if kind == "owned": fill = PAPER.MOSS; line = PAPER.OAT; ink = PAPER.PAPER; icon = "check"
 		elif kind == "locked": fill = Color("4a3d33"); line = Color("c9ab78"); ink = Color("f4e3c2"); icon = "lock"
 		elif not ok: fill = Color("5b3a2b"); line = Color("e08f6f"); ink = Color("ffd9b8")
 		var pts := PackedVector2Array([Vector2(0, h * .5), Vector2(point, 1), Vector2(w - 6 * dp, 1), Vector2(w - 1, 6 * dp), Vector2(w - 1, h - 6 * dp), Vector2(w - 6 * dp, h - 1), Vector2(point, h - 1)])
 		draw_colored_polygon(pts + PackedVector2Array([]), fill)
 		draw_polyline(pts + PackedVector2Array([pts[0]]), line, 2.0 * dp, true)
-		draw_circle(Vector2(point * .95, h * .5), 4.5 * dp, Color("14251f"))
+		draw_circle(Vector2(point * .95, h * .5), 4.5 * dp, PAPER.INK)
 		var isz := int(h * .6)
 		var ix := point + 10 * dp
 		var tex: Texture2D = ICONS.texture("bucks", isz, Color("f6c24f"), Color("fff0c4")) if icon == "bucks" else ICONS.texture(icon, isz, ink, ink)
@@ -62,148 +63,238 @@ var tag: Tag
 var content: VBoxContainer
 var tab_buttons := {}
 var base_yaw := PI
+var _show_feet := false
+var _rest_yaw := 0.
+var _min_aspect := .82
+var _shadow_width := .38
+var _floor_line := .855
 var preview_box: SubViewportContainer
 var lock_overlay: Control
+var cover := PanelContainer.new()
+var tabs := GridContainer.new()
+var holder := Control.new()
+var shelf := preload("res://ui/touch_scroll.gd").new()
+var notes := VBoxContainer.new()
+var pager := Label.new()
+var tray := HBoxContainer.new()
+var bottom := HBoxContainer.new()
+var prev_b: Button
+var next_b: Button
+var studio := Control.new()
+var shadow := Control.new()
+var stage_hint := Label.new()
+var _touch_id := -1
+var _grabbing := false
+var _idle := 5.
+var _lens := 42.
+var _last := ""
+var _category_index := {}
+const ART = preload("res://ui/hud_art.gd")
+
 func _ready():
 	name = "ReedyRides"
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	var dp: float = preload("res://ui/touch_scroll.gd").dp(get_viewport()) if preload("res://ui/touch_controls.gd").wanted() else 1.0
+	add_theme_stylebox_override("panel",StyleBoxEmpty.new())
+	var dp := _dp()
 	theme = life.main.menus.touch_theme(dp)
-	var style := StyleBoxFlat.new()
-	style.bg_color = Color("14251f")
-	style.border_color = Color("e4bc75")
-	style.set_border_width_all(1)
-	style.set_content_margin_all(16 * dp)
-	add_theme_stylebox_override("panel", style)
+	add_child(holder)
+	var room := TextureRect.new()
+	room.name = "FittingRoom"
+	room.texture = preload("res://ui/bike_shop.png")
+	room.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	room.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+	room.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	room.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	holder.add_child(room)
+	_build_preview()
+	holder.add_child(cover)
+	cover.name = "Shop"
 	content = VBoxContainer.new()
-	content.add_theme_constant_override("separation", 10 * dp)
-	add_child(content)
+	cover.add_child(content)
 	var header := HBoxContainer.new()
 	content.add_child(header)
-	# top left: the Rabbit Bucks balance chip (coin + amount), always visible
+	brand = Label.new()
+	brand.text = "Reedy Rides"
+	brand.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	brand.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	ART.type(brand,ART.heading(),31,PAPER.PAPER)
+	header.add_child(brand)
 	var chip := PanelContainer.new()
-	var chip_style := StyleBoxFlat.new()
-	chip_style.bg_color = Color("0d1a15")
-	chip_style.border_color = Color("e4bc75")
-	chip_style.set_border_width_all(1)
-	chip_style.set_corner_radius_all(20)
-	chip_style.content_margin_left = 8
-	chip_style.content_margin_right = 14
-	chip_style.content_margin_top = 4
-	chip_style.content_margin_bottom = 4
-	chip.add_theme_stylebox_override("panel", chip_style)
 	chip.name = "BalanceChip"
+	chip.tooltip_text = "Rabbit Bucks"
+	chip.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	chip.add_theme_stylebox_override("panel",ART.MENUS._box(PAPER.INK,PAPER.EDGE,1,20,12,4))
 	var chip_row := HBoxContainer.new()
-	chip_row.add_theme_constant_override("separation", int(8 * dp))
+	chip_row.add_theme_constant_override("separation",6)
 	chip.add_child(chip_row)
 	var coin := TextureRect.new()
-	coin.texture = ICONS.texture("bucks", int(30 * dp), Color("f6c24f"), Color("fff0c4"))
+	coin.texture = ICONS.texture("bucks",24,PAPER.HONEY,PAPER.GOLD)
 	coin.stretch_mode = TextureRect.STRETCH_KEEP_CENTERED
 	chip_row.add_child(coin)
 	balance = Label.new()
 	balance.name = "Balance"
-	balance.add_theme_font_size_override("font_size", int(22 * dp))
-	balance.add_theme_color_override("font_color", Color("ffe3a0"))
+	ART.type(balance,ART.bold(),20,PAPER.GOLD)
 	chip_row.add_child(balance)
-	chip.tooltip_text = "Rabbit Bucks"
 	header.add_child(chip)
-	var gap := Control.new()
-	gap.custom_minimum_size.x = 16
-	header.add_child(gap)
-	brand = Label.new()
-	brand.text = "Reedy Rides"
-	brand.theme_type_variation = "Heading"
-	brand.add_theme_font_size_override("font_size", int(26 * dp))
-	brand.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	header.add_child(brand)
-	var coll := add_button(header,"Collection",func(): life.open_collection())
-	coll.size_flags_horizontal = Control.SIZE_FILL
-	coll.custom_minimum_size.x = 150
-	var close := add_button(header,"Close",life.close_panel)
-	close.size_flags_horizontal = Control.SIZE_FILL
-	close.custom_minimum_size.x = 150
-	var tabs := HBoxContainer.new()
+	tabs.name = "Departments"
+	tabs.columns = 3
+	tabs.set_meta("pad_tabs",true)
+	tabs.add_theme_constant_override("h_separation",5)
+	tabs.add_theme_constant_override("v_separation",5)
 	content.add_child(tabs)
 	var group := ButtonGroup.new()
 	for key in CATEGORIES + (["Interior Design"] if _home() else []):
-		var t := add_button(tabs,key,func(): category = key; index = 0; refresh())
+		var t := add_button(tabs, "Home" if key == "Interior Design" else key, _open_department.bind(key))
+		t.name = str(key).replace(" ", "")+"Tab"
 		t.toggle_mode = true
 		t.button_group = group
 		t.theme_type_variation = "ChipButton"
 		t.alignment = HORIZONTAL_ALIGNMENT_CENTER
+		t.accessibility_name = key
+		for state in ["pressed","hover_pressed"]:
+			t.add_theme_stylebox_override(state,ART.MENUS._box(PAPER.HONEY,PAPER.GOLD,2,14,5,4))
+			t.add_theme_color_override("font_"+state+"_color",PAPER.INK)
 		tab_buttons[key] = t
-	var travel_tip := Label.new()
-	travel_tip.name = "TravelUpgradeTip"
-	travel_tip.text = "Ears: extra hops. Tails: longer sprints. Legs: faster sprints. Gear applies automatically."
-	travel_tip.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	travel_tip.add_theme_color_override("font_color", Color("ffe3a0"))
-	content.add_child(travel_tip)
-	# b40 MOVE: the preview sits in a box with a padlock overlay for items that aren't unlocked yet (dimmed model)
-	var box := Control.new()
-	box.name = "PreviewBox"
-	box.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	box.custom_minimum_size.y = 120
-	box.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	content.add_child(box)
-	var preview := SubViewportContainer.new()
-	preview.stretch = true
-	preview.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	preview.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	box.add_child(preview)
-	preview_box = preview
+	shelf.name = "Product"
+	shelf.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	shelf.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	shelf.follow_focus = true
+	content.add_child(shelf)
+	notes.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	notes.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	notes.alignment = BoxContainer.ALIGNMENT_CENTER
+	shelf.add_child(notes)
+	ART.type(pager,ART.bold(),15,PAPER.HONEY)
+	pager.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	notes.add_child(pager)
+	title = Label.new()
+	ART.type(title,ART.heading(),27,PAPER.PAPER)
+	title.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	notes.add_child(title)
+	detail = Label.new()
+	ART.type(detail,ART.body(),18,PAPER.PAPER)
+	detail.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	detail.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	notes.add_child(detail)
+	tag = Tag.new()
+	tag.name = "PriceTag"
+	notes.add_child(tag)
+	tray.name = "ItemActions"
+	tray.add_theme_constant_override("separation",6)
+	content.add_child(tray)
+	prev_b = add_button(tray,"",_browse.bind(-1))
+	purchase = add_button(tray,"Buy",_primary)
+	purchase.name = "Purchase"
+	purchase.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	next_b = add_button(tray,"",_browse.bind(1))
+	for arrow in [prev_b,next_b]:
+		arrow.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	bottom.name = "BackAndCollection"
+	content.add_child(bottom)
+	var close := add_button(bottom,"Close",life.close_panel)
+	close.icon = ICONS.texture("back",20,PAPER.HONEY)
+	var coll := add_button(bottom,"Collection",func(): life.open_collection())
+	coll.icon = ICONS.texture("collection",20,PAPER.HONEY)
+	# Free Play already owns every travel upgrade. Open on something the
+	# rider can actually wear. The chapter reward flow always starts on Gear.
+	if life.main.free_play() and category == "Gear": category = "Clothing"
+	layout()
+	refresh()
+	get_viewport().size_changed.connect(layout)
+	(purchase if not purchase.disabled else next_b).grab_focus()
+	ControllerUI.focus_screen(self)
+
+func _build_preview():
+	studio.name = "PreviewBox"
+	studio.mouse_filter = Control.MOUSE_FILTER_STOP
+	studio.mouse_default_cursor_shape = Control.CURSOR_DRAG
+	studio.gui_input.connect(_turn)
+	holder.add_child(studio)
+	shadow.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	shadow.set_anchors_preset(Control.PRESET_FULL_RECT)
+	shadow.draw.connect(_draw_pedestal)
+	shadow.resized.connect(shadow.queue_redraw)
+	studio.add_child(shadow)
+	preview_box = SubViewportContainer.new()
+	preview_box.stretch = true
+	preview_box.set_anchors_preset(Control.PRESET_FULL_RECT)
+	preview_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	studio.add_child(preview_box)
 	lock_overlay = Control.new()
 	lock_overlay.name = "LockOverlay"
-	lock_overlay.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	lock_overlay.set_anchors_preset(Control.PRESET_FULL_RECT)
 	lock_overlay.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	lock_overlay.visible = false
 	lock_overlay.draw.connect(_draw_lock)
-	box.add_child(lock_overlay)
+	studio.add_child(lock_overlay)
 	viewport = SubViewport.new()
 	viewport.own_world_3d = true
-	viewport.render_target_update_mode = SubViewport.UPDATE_ALWAYS
-	preview.add_child(viewport)
+	viewport.transparent_bg = true
+	viewport.msaa_3d = Viewport.MSAA_4X
+	viewport.render_target_update_mode = SubViewport.UPDATE_WHEN_VISIBLE
+	preview_box.add_child(viewport)
 	var env := WorldEnvironment.new()
 	env.environment = Environment.new()
-	env.environment.background_mode = Environment.BG_COLOR
-	env.environment.background_color = Color("203d34")
+	env.environment.background_mode = Environment.BG_CLEAR_COLOR
 	env.environment.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	env.environment.ambient_light_color = Color.WHITE
-	env.environment.ambient_light_energy = .8
+	env.environment.ambient_light_color = Color("ffe9d9")
+	env.environment.ambient_light_energy = .78
 	viewport.add_child(env)
-	var light := DirectionalLight3D.new()
-	light.rotation_degrees = Vector3(-40,-30,0)
-	viewport.add_child(light)
-	var camera := Camera3D.new()
-	preview_camera = camera
-	viewport.add_child(camera)
-	camera.position = Vector3(2.8,2,3.5)
-	camera.look_at(Vector3(0,1,0))
-	camera.fov = 42
-	tag = Tag.new()
-	tag.name = "PriceTag"
-	content.add_child(tag)
-	title = Label.new()
-	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	title.add_theme_font_size_override("font_size",int(22 * dp))
-	content.add_child(title)
-	detail = Label.new()
-	detail.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	detail.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	content.add_child(detail)
-	var controls := HBoxContainer.new()
-	content.add_child(controls)
-	add_button(controls,"‹ Previous",func(): index = wrapi(index-1,0,items.size()); refresh())
-	purchase = add_button(controls,"Buy",_primary)
-	var next_b := add_button(controls,"Next ›",func(): index = wrapi(index+1,0,items.size()); refresh())
+	for angle in [Vector3(-35,118,0),Vector3(-32,-22,0)]:
+		var light := DirectionalLight3D.new()
+		light.rotation_degrees = angle
+		light.light_color = Color("fff0de")
+		light.light_energy = .76 if angle.y>0 else .90
+		viewport.add_child(light)
+	preview_camera = Camera3D.new()
+	viewport.add_child(preview_camera)
+	preview_camera.position = Vector3(2.8,2,3.5)
+	preview_camera.look_at(Vector3(0,1,0))
+	preview_box.resized.connect(_set_lens)
+	stage_hint.text = {"pad":"Right stick to turn","touch":"Drag to turn"}.get(preload("res://ui/input_prompts.gd").device(),"Drag or Q / E to turn")
+	ART.type(stage_hint,ART.bold(),16,PAPER.PAPER)
+	stage_hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	stage_hint.add_theme_stylebox_override("normal",ART.sign(Color(PAPER.INK,.84),16,14,5))
+	holder.add_child(stage_hint)
+
+func _draw_pedestal():
+	var w := minf(shadow.size.x,shadow.size.y)*_shadow_width
+	shadow.draw_set_transform(Vector2(shadow.size.x*.5,shadow.size.y*_floor_line),0.,Vector2(1,.175))
+	for i in 14:
+		shadow.draw_circle(Vector2.ZERO,w*(.62+.032*i),Color(PAPER.INK,.028),true,-1,true)
+	shadow.draw_set_transform(Vector2.ZERO)
+
+func _open_department(key: String):
+	if category == key: return
+	_category_index[category] = index
+	category = key
+	index = int(_category_index.get(key,0))
 	refresh()
-	get_viewport().size_changed.connect(layout)
-	layout()
-	# b93: a pad lands on the item's own action (Buy / Wear, else Next), not the header's Collection link
-	if is_inside_tree(): (purchase if not purchase.disabled else next_b).grab_focus()
-	ControllerUI.focus_screen(self)
+
+func _browse(step: int):
+	if items.is_empty(): return
+	index = wrapi(index+step,0,items.size())
+	refresh()
+
+func _turn(e: InputEvent):
+	if e is InputEventMouseButton and e.button_index == MOUSE_BUTTON_LEFT:
+		_grabbing = e.pressed
+	elif e is InputEventScreenTouch:
+		if e.pressed and _touch_id < 0: _touch_id = e.index
+		elif _touch_id == e.index: _touch_id = -1
+	elif (e is InputEventMouseMotion and _grabbing and _touch_id<0) or (e is InputEventScreenDrag and _touch_id==e.index):
+		turn_preview(e.relative.x * TAU / maxf(1.,studio.size.x))
+
+func turn_preview(angle: float):
+	if not is_instance_valid(model): return
+	_idle = 0.
+	model.rotation.y = wrapf(model.rotation.y+angle,-PI,PI)
+
 func add_button(parent: Node, text: String, action: Callable) -> Button:
 	var b := Button.new()
 	b.text = text
+	b.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 	b.custom_minimum_size.y = 48
 	b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	b.pressed.connect(action)
@@ -228,7 +319,7 @@ func _ear_item() -> Dictionary:
 	var price: int = e.next_price()
 	return {"id": "rabbit_ear", "kind": "ear", "name": "Swamp Rabbit ear", "price": maxi(price, 0), "sold_out": price < 0,
 		"owned_n": int(e.count()) if e.has_method("count") else 0,
-		"description": "Each ear adds one midair hop on foot (press Jump again in the air). The Ear Keeper's three ears, also sold at the cart outside."}
+		"description": "Each ear adds one midair hop on foot. Collect all %d to jump %d times in a row. The cart outside shares these three ears." % [e.TOTAL, e.TOTAL + 1]}
 func _tail_item() -> Dictionary:
 	var t := get_tree().get_first_node_in_group("rabbit_tails") if is_inside_tree() else null
 	if t == null: return {}
@@ -256,7 +347,6 @@ func _refresh_decor(it: Dictionary):
 	var bucks: int = int(life.main.save.get("bucks",0))
 	var n: int = h.owned_n(str(it.id))
 	var lock: String = h.lock_reason()
-	title.text = "%s · %d / %d" % [it.name,index+1,items.size()]
 	_set_tag("locked" if lock != "" else "price", int(it.price), bucks, lock != "", "Locked", n)
 	detail.text = (lock + "\n" if lock != "" else "") + "%s · %s Delivered to your cottage's storage; place it from Decorate at home." % [it.cat, it.description]
 	purchase.text = "Buy for your cottage" if lock == "" else "Locked"
@@ -298,16 +388,56 @@ func _set_tag(state: String, price: int, bucks: int, is_locked: bool, why: Strin
 func _dp() -> float:
 	return preload("res://ui/touch_scroll.gd").dp(get_viewport()) if preload("res://ui/touch_controls.gd").wanted() else 1.0
 func refresh():
+	preview_camera.v_offset = 0.
+	_refresh_item()
+	if items.is_empty(): return
+	var it: Dictionary = items[index]
+	title.text = it.name
+	pager.text = "%s   ·   %d / %d" % [category.to_upper(), index+1, items.size()]
+	if _last != it.id:
+		_last = it.id
+		shelf.scroll_vertical = 0
+		_idle = 4.
+		elapsed = .0
+	_lens = preview_camera.fov
+	_rest_yaw = base_yaw - .45
+	_min_aspect = .82
+	_shadow_width = .34
+	_floor_line = .855
+	_show_feet = false
+	shadow.visible = true
+	# The camera looks across the shop from the right. Turn clothing toward it,
+	# and show a ride from the chain side so you can see the frame and wheels.
+	if it.kind in ["accessory","helmet_colour","outfit","vehicle"]:
+		var riding := category in ["Vehicles","Ride kit"]
+		var long_ride := str(it.get("value","")) in ["trishaw","cargo_bike"]
+		var close_up := _lens < 32.
+		_rest_yaw = base_yaw + (-.46 if riding else .39)
+		_min_aspect = (1.13 if long_ride else .97) if riding else .82
+		_shadow_width = .43 if riding else .235
+		# A trishaw's axle is well ahead of the rider. Leave headroom
+		# below its front wheels as the cart turns toward the camera.
+		if str(it.get("value","")) == "trishaw": _floor_line = .766
+		elif riding: _floor_line = .825
+		_show_feet = not close_up
+		shadow.visible = _show_feet
+		if _show_feet: _lens = 37. if long_ride else 34.
+	shadow.queue_redraw()
+	if model:
+		model.rotation.y = _rest_yaw
+	_set_lens()
+	if purchase.disabled and purchase.has_focus(): next_b.grab_focus.call_deferred()
+
+func _refresh_item():
 	if is_instance_valid(balance): balance.text = str(int(life.main.save.get("bucks", 0)))
 	for k in tab_buttons: tab_buttons[k].set_pressed_no_signal(k == category)
 	items = life.catalog.store.filter(in_category) if category != "Interior Design" else _decor_items()
 	if category == "Gear":
-		var ear := _ear_item()
-		if not ear.is_empty(): items.push_front(ear)
-		var tail := _tail_item()
-		if not tail.is_empty(): items.push_front(tail)
-		var legs := _leg_item()
-		if not legs.is_empty(): items.push_front(legs)
+		var travel: Array = []
+		# Steve sends Story riders here for their first pair of legs.
+		for add_on in [_leg_item(),_tail_item(),_ear_item()]:
+			if not add_on.is_empty(): travel.append(add_on)
+		items = travel + items
 	if items.is_empty(): return
 	index = clampi(index,0,items.size()-1)
 	var it: Dictionary = items[index]
@@ -320,7 +450,6 @@ func refresh():
 	var owned: bool = it.id in life.main.save.get("owned",[])
 	var bucks: int = int(life.main.save.get("bucks",0))
 	var locked: String = life.progression.lock_reason(it)
-	title.text = "%s · %d / %d" % [it.name,index+1,items.size()]
 	if owned: _set_tag("owned", 0, bucks, false, "In your collection")
 	else: _set_tag("locked" if locked != "" else "price", int(it.price), bucks, locked != "", "Earned in play" if it.has("unlock") else "Locked")
 	detail.text = locked if (locked != "" and not owned) else ""
@@ -355,9 +484,9 @@ func _draw_lock():
 	var c := lock_overlay.size * 0.5
 	var r := clampf(minf(lock_overlay.size.x, lock_overlay.size.y) * 0.16, 22.0, 64.0)
 	lock_overlay.draw_circle(c, r * 1.25, Color(0.05, 0.09, 0.07, 0.55))
-	lock_overlay.draw_arc(c + Vector2(0, -r * 0.18), r * 0.42, PI, TAU, 24, Color("e4bc75"), maxf(3.0, r * 0.16), true)
+	lock_overlay.draw_arc(c + Vector2(0, -r * 0.18), r * 0.42, PI, TAU, 24, PAPER.HONEY, maxf(3.0, r * 0.16), true)
 	for x in [-r * 0.42, r * 0.42]:
-		lock_overlay.draw_line(c + Vector2(x, -r * 0.2), c + Vector2(x, r * 0.05), Color("e4bc75"), maxf(3.0, r * 0.16), true)
+		lock_overlay.draw_line(c + Vector2(x, -r * 0.2), c + Vector2(x, r * 0.05), PAPER.HONEY, maxf(3.0, r * 0.16), true)
 	var body := StyleBoxFlat.new()
 	body.bg_color = Color("f4e3c2")
 	body.set_corner_radius_all(int(r * 0.18))
@@ -369,7 +498,6 @@ func _draw_lock():
 	lock_overlay.draw_line(c + Vector2(0, r * 0.36), c + Vector2(0, r * 0.6), Color("4a3d33"), maxf(2.0, r * 0.09), true)
 func _refresh_ear(it: Dictionary):
 	var bucks: int = int(life.main.save.get("bucks",0))
-	title.text = "%s · %d / %d" % [it.name,index+1,items.size()]
 	if it.sold_out: _set_tag("owned", 0, bucks, false, "Cart sold out")
 	else: _set_tag("price", int(it.price), bucks, false, "")
 	detail.text = "%d %s found\n%s" % [it.owned_n, {"tail":"tails", "ear":"ears", "legs":"pairs"}[it.kind], str(it.description)]
@@ -406,20 +534,70 @@ func _frame_model(m: Node3D, eye: Vector3, at: Vector3):
 	preview_camera.position = c + (eye - at).normalized() * dist
 	preview_camera.look_at(c)
 func _process(dt):
+	if not is_instance_valid(model) or not is_visible_in_tree(): return
 	elapsed += dt
-	if is_instance_valid(model): model.rotation.y = base_yaw - .6 + sin(elapsed*.4)*.5
+	var key := float(Input.is_physical_key_pressed(KEY_E))-float(Input.is_physical_key_pressed(KEY_Q))
+	if key: turn_preview(key*dt*3.5)
+	if _grabbing or _touch_id >= 0: return
+	_idle += dt
+	if _idle > 2.4:
+		model.rotation.y = lerp_angle(model.rotation.y, _rest_yaw + sin(elapsed*.64)*.33,1.0-exp(-4.5*dt))
+
+func _set_lens():
+	if not is_instance_valid(preview_camera) or preview_box.size.y < 2.: return
+	var aspect := preview_box.size.aspect()
+	var half_height := tan(deg_to_rad(_lens)*.5)*maxf(1.,_min_aspect/maxf(.1,aspect))
+	preview_camera.fov = clampf(rad_to_deg(2*atan(half_height)),18.,100.)
+	# Match the projected ground plane to the contact shadow, including when
+	# the window changes shape and a wider cargo bike needs extra room.
+	if _show_feet:
+		var foot := preview_camera.transform.affine_inverse() * Vector3.ZERO
+		preview_camera.v_offset = foot.y - (2.*_floor_line-1.)*foot.z*half_height
 
 func layout():
-	var dp: float = preload("res://ui/touch_scroll.gd").dp(get_viewport()) if preload("res://ui/touch_controls.gd").wanted() else 1.0
+	var dp := _dp()
 	theme = life.main.menus.touch_theme(dp)
-	brand.add_theme_font_size_override("font_size",int(24*dp))
-	title.add_theme_font_size_override("font_size",int(21*dp))
-	for button in find_children("*","Button",true,false): button.custom_minimum_size.y = 44*dp
-	# b93: a phone in landscape (~420 design px tall at its touch scale) pushed Previous / Buy / Next off the bottom edge.
-	# Short screens drop the gear tip line and tighten the rows so the item's own actions always stay on screen.
-	var compact: bool = get_viewport().get_visible_rect().size.y / dp < 560.0
-	var tip: Control = content.get_node_or_null("TravelUpgradeTip")
-	if tip: tip.visible = not compact
-	content.add_theme_constant_override("separation", int((5 if compact else 10) * dp))
-	var box: Control = content.get_node_or_null("PreviewBox")
-	if box: box.custom_minimum_size.y = 72 if compact else 120
+	var view := get_viewport().get_visible_rect().size
+	var ins: Array = preload("res://ui/hud.gd").safe_insets(get_viewport())
+	var pad := Vector2(ins[0],ins[1])
+	var span := view-pad-Vector2(ins[2],ins[3])
+	var portrait := span.x < span.y*.95
+	var tight := span.y/dp < 546 or span.x/dp < 828
+	var margin := (9. if tight else 19.)*dp
+	var panel_width := minf(span.x-margin*2, minf(478*dp,maxf(381*dp,span.x*.46))) if not portrait else span.x-margin*2
+	var panel_h := minf(594*dp,span.y-margin*2) if not portrait else minf(476*dp,span.y*.63)
+	var style := PAPER.cover(dp,12 if tight else 20)
+	cover.add_theme_stylebox_override("panel",style)
+	var h := (37 if tight else 46)*dp
+	var compact := tight or portrait
+	brand.add_theme_font_size_override("font_size",roundi((23 if compact else 32)*dp))
+	title.add_theme_font_size_override("font_size",roundi((22 if compact else 27)*dp))
+	detail.add_theme_font_size_override("font_size",roundi((16 if compact else 18)*dp))
+	content.add_theme_constant_override("separation",roundi((5 if compact else 11)*dp))
+	notes.add_theme_constant_override("separation",roundi((4 if compact else 10)*dp))
+	for b in tabs.get_children()+bottom.get_children():
+		b.custom_minimum_size.y = h
+		b.add_theme_font_size_override("font_size",roundi((15 if compact else 17)*dp))
+		for state in ["normal","pressed","focus","hover","hover_pressed"]:
+			var sb: StyleBox = b.get_theme_stylebox(state).duplicate()
+			sb.content_margin_left = 4*dp
+			sb.content_margin_right = 4*dp
+			sb.content_margin_top = 2*dp
+			sb.content_margin_bottom = 2*dp
+			b.add_theme_stylebox_override(state,sb)
+	tabs.columns = 2 if panel_width / dp < 339 else 3
+	preload("res://ui/arrow_button.gd").fit(prev_b,Vector2i.LEFT,"Previous item",dp,tight)
+	preload("res://ui/arrow_button.gd").fit(next_b,Vector2i.RIGHT,"Next item",dp,tight)
+	life.main.menus._trail_button(purchase,dp,true)
+	purchase.custom_minimum_size.y = h
+	purchase.add_theme_font_size_override("font_size",roundi((16. if compact else 20.)*dp))
+	cover.size = Vector2(panel_width,panel_h)
+	cover.position = pad+Vector2(margin,span.y-panel_h-margin if portrait else (span.y-panel_h)*.5)
+	var width := span.x if portrait else maxf(1,span.x-cover.size.x-2*margin)
+	var height := span.y-cover.size.y-2*margin if portrait else span.y
+	studio.size = Vector2(width,height*.91)
+	studio.position = pad+Vector2(0 if portrait else cover.size.x+margin,height*.04)
+	stage_hint.reset_size()
+	stage_hint.visible = height > 420*dp and width > stage_hint.size.x
+	stage_hint.position = studio.position+Vector2((width-stage_hint.size.x)*.5,studio.size.y-stage_hint.size.y)
+	_set_lens()

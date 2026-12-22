@@ -346,7 +346,7 @@ func buy_gift(gid: String) -> bool:
 const FORAGE_MAX := 3
 func _forage():
 	var m := main()
-	if m and (bool(m.get("party_session")) or preload("res://party/input_guard.gd").competition_active(m)): return
+	if m and (bool(m.get("begin_pending")) or bool(m.get("party_session")) or preload("res://party/input_guard.gd").competition_active(m)): return
 	var p: Node3D = m.me() if m else null
 	if p == null or content == null or not content.is_free_exploration(): return
 	var s := st()
@@ -361,7 +361,7 @@ func _forage():
 		f.parks.append(pk.name)
 		var gid := forage_pick(str(pk.get("display", pk.name)), today(), str(m.env.season) if m.get("env") else "fall")
 		add_gift(gid)
-		_toast("Found · " + str(pk.get("display", pk.name)), "%s · a gift for a friend" % gift_name(gid))
+		_toast(str(pk.get("display", pk.name)) + " · Friendship gift", gift_name(gid))
 		content.commit("")
 		return
 

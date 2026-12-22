@@ -36,28 +36,39 @@ static func profiles() -> Dictionary:
 	return _prof
 
 # [foot y, planting scale] of tree i.
-static func planted(wn: Node, i: int) -> Array:
-	if _world != wn.get_instance_id():
-		_world = wn.get_instance_id()
+static func warm(wn: Node) -> void:
+	if wn == null or not ("tree_spots" in wn): return
+	var wid := wn.get_instance_id()
+	if _world != wid:
+		_world = wid
 		_tree.clear()
+		_entry.clear()
 		_indexed = -1
 		_by_xz.clear()
 		_nat_n.clear()
+	var ts_size: int = wn.tree_spots.size()
+	if _indexed == ts_size: return
+	_indexed = ts_size
+	var nat = wn.get("nature")
+	if not (nat is Dictionary): return
+	var prof := profiles()
+	for id in nat:
+		var arr = nat[id]
+		if not (arr is Array): continue
+		var sid := str(id)
+		if sid.begins_with("_") or not prof.has(sid): continue
+		var from: int = _nat_n.get(id, 0)
+		if from > arr.size(): from = 0  # rebuilt smaller: index it again
+		for j in range(from, arr.size()):
+			var xf = arr[j]
+			if xf is Transform3D:
+				_by_xz[Vector2i(roundi(xf.origin.x * 10.0), roundi(xf.origin.z * 10.0))] = [xf.origin.y, xf.basis.get_scale().x]
+		_nat_n[id] = arr.size()
+
+static func planted(wn: Node, i: int) -> Array:
+	if _world == wn.get_instance_id() and _tree.has(i): return _tree[i]
+	warm(wn)
 	if _tree.has(i): return _tree[i]
-	if _indexed != wn.tree_spots.size():  # index the planted transforms added since the last look (b40 DECKCPU: incremental)
-		_indexed = wn.tree_spots.size()
-		var nat = wn.get("nature")
-		if nat is Dictionary:
-			for id in nat:
-				var arr = nat[id]
-				if not (arr is Array) or str(id).begins_with("_") or not profiles().has(str(id)): continue
-				var from: int = _nat_n.get(id, 0)
-				if from > arr.size(): from = 0  # rebuilt smaller: index it again
-				for j in range(from, arr.size()):
-					var xf = arr[j]
-					if xf is Transform3D:
-						_by_xz[Vector2i(roundi(xf.origin.x * 10.0), roundi(xf.origin.z * 10.0))] = [xf.origin.y, xf.basis.get_scale().x]
-				_nat_n[id] = arr.size()
 	var tp: Vector2 = wn.tree_spots[i]
 	var e = _by_xz.get(Vector2i(roundi(tp.x * 10.0), roundi(tp.y * 10.0)))
 	if e == null:  # not in nature (an old build): the planting surface, the largest scale

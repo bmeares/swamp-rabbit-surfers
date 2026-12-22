@@ -169,23 +169,34 @@ func _claim_for(peer: int, id: String, player) -> bool:
 		main.set_save.rpc_id(peer, account, "Hidden rabbit! +200 Rabbit Bucks · %d/%d discovered" % [found.size(), tokens.size()])
 	return true
 
-func nearest_hint(player_at: Vector3) -> String:
-	if PARTY.suspended(life.main): return ""
-	var left := remaining()
-	if left == 0: return "Rabbit radar · all %d treasures discovered!" % tokens.size()
+# The same reading feeds the map pin and the distance text. Never expose
+# treasure positions without the perk, across save slots or in a Party.
+func radar_target(player_at: Vector3) -> Vector2:
+	if PARTY.suspended(life.main) or not "perk_rabbit_radar" in life.main.save.get("owned", []):
+		return Vector2.INF
 	var nearest := Vector2.INF
-	var distance := 150.0
+	var distance_sq := 150. * 150.
 	var found := collected(life.main.save)
+	var here := Vector2(player_at.x,player_at.z)
 	for token in tokens:
 		if token.id in found: continue
 		var at := authored_xz(token)
 		if not at.is_finite(): continue
-		var d := Vector2(at.x - player_at.x, at.y - player_at.z).length()
-		if d < distance: nearest = at; distance = d
-	if not nearest.is_finite(): return "Rabbit radar · %d hidden treasures remain" % left
-	var angle := atan2(nearest.x - player_at.x, player_at.z - nearest.y)
-	var direction: String = ["N", "NE", "E", "SE", "S", "SW", "W", "NW"][posmod(roundi(angle / (PI / 4.0)), 8)]
-	return "Rabbit radar · %s %s · %d remain" % [direction, preload("res://ui/units.gd").distance(distance), left]
+		var d := here.distance_squared_to(at)
+		if d < distance_sq:
+			nearest = at
+			distance_sq = d
+	return nearest
+
+static func radar_label(player_at: Vector3, nearest: Vector2) -> String:
+	if not nearest.is_finite(): return ""
+	var delta := nearest - Vector2(player_at.x,player_at.z)
+	var angle := atan2(delta.x,-delta.y)
+	var bearing: String = ["N","NE","E","SE","S","SW","W","NW"][posmod(roundi(angle / (PI / 4.)), 8)]
+	return "Hidden rabbit  ·  %s %s" % [bearing,preload("res://ui/units.gd").distance(delta.length())]
+
+func nearest_hint(player_at: Vector3) -> String:
+	return radar_label(player_at,radar_target(player_at))
 
 func _make_cache(id: String, at: Vector3):
 	var coin := Node3D.new()

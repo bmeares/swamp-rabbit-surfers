@@ -397,7 +397,7 @@ func _draw_burst():
 # The confirm binding for the device last used: pad A (green), an Enter key cap, or a fingertip.
 func _draw_glyph():
 	var c := glyph.size / 2
-	var font: Font = root.theme.default_font if root and root.theme else ThemeDB.fallback_font
+	var font: Font = root.theme.default_font if root and root.theme else preload("res://ui/ui_fonts.gd").bold()
 	match PROMPTS.device():
 		"touch":
 			glyph.draw_circle(c, 15.0, Color(MENUS.TEXT, 0.95))

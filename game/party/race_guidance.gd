@@ -86,7 +86,7 @@ func _draw():
   var label: String=short_label if shared and party.state.kind=="soccer" else "P%d · %s" % [i+1,short_label]
   if area.size.x<280: label="P%d · %s" % [i+1,short_label]
   if area.size.x<110: label="P%d →" % (i+1)
-  var font:=ThemeDB.fallback_font
+  var font:=preload("res://ui/ui_fonts.gd").bold()
   while label.length()>5 and font.get_string_size(label,HORIZONTAL_ALIGNMENT_LEFT,-1,12).x+16>area.size.x-8:
    label=label.left(label.length()-2)+"…"
   var width:=font.get_string_size(label,HORIZONTAL_ALIGNMENT_LEFT,-1,12).x+16

@@ -1,342 +1,414 @@
-# Journal page (pause menu -> JOURNAL): a panel beside the pause column in the menus' theme (ui/menus.gd make_theme).
-# Title row: "Journal" in Fraunces with the species progress "7 / 11" in gold small caps. Wildlife: a card per species
-# world/wildlife.gd shows (name; when and where it is seen; once seen, its one-line fact and a "first seen at <place>,
-# <date>" stamp; unseen cards keep the fact back). Hidden spots, "found 3 / 8": found ones carry their name, the lore
-# and the frame they unlocked; the rest a gentle hint. Scrolls; Close (or the link again, or Esc) leaves.
 extends PanelContainer
-
+## Field notes in the Scrapbook. The standalone pause panel uses the same
+## entries on one scrolling sheet, without a second set of tabs.
 const MENUS = preload("res://ui/menus.gd")
+const ART = preload("res://ui/hud_art.gd")
+const P = preload("res://ui/palette.gd")
+const PROMPTS = preload("res://ui/input_prompts.gd")
+const TOUCH = preload("res://ui/touch_controls.gd")
+
+var in_book := false
 var ex: Node
 var progress: Label
 var spots_progress: Label
+var _index: VBoxContainer
+var _sheet: VBoxContainer
+var _scroll: ScrollContainer
+var _tabs := {}
+var _pages := {}
+var _current := ""
+var _activities: VBoxContainer
+var _compact := false
 
 func _ready():
-	anchor_right = 1.0
-	anchor_bottom = 1.0
-	offset_left = 72 + 460 + 28
-	offset_right = -56
-	offset_top = 36
-	offset_bottom = -36
-	var j: Dictionary = ex.journal()
-	var wl: Node = ex.main.wildlife
-	var species: Array = wl.SPECIES if wl else []
-	var sc := ScrollContainer.new()
-	sc.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	sc.follow_focus = true
-	var v := VBoxContainer.new()
-	v.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	v.add_theme_constant_override("separation", 10)
-	var title := HBoxContainer.new()
-	title.name = "TitleRow"
-	var h := Label.new()
-	h.text = "Journal"
-	h.theme_type_variation = "Heading"
-	title.add_child(h)
-	var gap := Control.new()
-	gap.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	title.add_child(gap)
-	progress = Label.new()
-	progress.name = "Progress"
-	progress.theme_type_variation = "SmallCaps"
-	progress.add_theme_font_size_override("font_size", 18)
-	progress.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	progress.text = "%d / %d" % [species.filter(func(s): return j.species.has(s.id)).size(), species.size()]
-	title.add_child(progress)
-	var close := Button.new()
-	close.name = "Close"
-	close.text = "Close"
-	close.theme_type_variation = "ChipButton"
-	close.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	close.pressed.connect(func(): ex.open_page(name))
-	title.add_child(close)
-	v.add_child(title)
-	v.add_child(_rule())
-	_missions_section(v)  # b33: the mission log
-	v.add_child(_rule())
-	if _social_sections(v): v.add_child(_rule())  # b36: friends and photo requests
-	v.add_child(_section("Activities", "Choose one adventure. Progress is saved as you explore."))
-	var activities := VBoxContainer.new()
-	activities.name = "Activities"
-	activities.add_theme_constant_override("separation", 8)
-	v.add_child(activities)
-	_refresh_activities(activities)
-	v.add_child(_rule())
-	_lore_section(v)
-	v.add_child(_rule())
-	v.add_child(_section("Wildlife", "Stand near an animal and watch it for a moment: within 26 feet, a second and a half."))
-	var grid := GridContainer.new()
-	grid.name = "Species"
-	# b33 QA: two columns need ~510 design units; at the Deck's Large size the page is ~450 wide and the grid pushed the
-	# whole page off the right edge (a ScrollContainer takes its content's min width). One column when narrow.
-	grid.columns = 2 if get_viewport_rect().size.x - (72 + 460 + 28 + 56) >= 560.0 else 1
-	grid.add_theme_constant_override("h_separation", 10)
-	grid.add_theme_constant_override("v_separation", 10)
-	for s in species:
-		grid.add_child(_species_card(s, j.species.get(s.id, {})))
-	v.add_child(grid)
-	var sp_list: Array = ex.spots.list
-	var found: int = sp_list.filter(func(s): return j.spots.has(s.id)).size()
-	var head := _section("Hidden spots", "Eight quiet places along the trail and in the parks. Each one leaves you a postcard frame.")
-	spots_progress = Label.new()
-	spots_progress.name = "SpotsProgress"
-	spots_progress.theme_type_variation = "SmallCaps"
-	spots_progress.text = "FOUND %d / %d" % [found, sp_list.size()]
-	head.get_child(0).add_child(spots_progress)
-	v.add_child(head)
-	var sl := VBoxContainer.new()
-	sl.name = "Spots"
-	sl.add_theme_constant_override("separation", 10)
-	for s in sp_list:
-		sl.add_child(_spot_card(s, j.spots.get(s.id, {})))
-	v.add_child(sl)
-	sc.add_child(v)
-	add_child(sc)
-	close.grab_focus()
+	_compact = not in_book or get_viewport_rect().size.x < 760
+	var spread := HBoxContainer.new()
+	spread.add_theme_constant_override("separation", 10 if _compact else 18)
+	add_child(spread)
+	if in_book:
+		_index = VBoxContainer.new()
+		_index.name = "Index"
+		_index.add_theme_constant_override("separation", 6)
+		spread.add_child(_index)
+	else:
+		anchor_right = 1.
+		anchor_bottom = 1.
+		offset_left = minf(560., maxf(20., get_viewport_rect().size.x - 506.))
+		offset_right = -36
+		offset_top = 36
+		offset_bottom = -36
+	_scroll = preload("res://ui/touch_scroll.gd").new() if TOUCH.wanted() else ScrollContainer.new()
+	_scroll.name = "Pages"
+	_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	_scroll.follow_focus = true
+	_scroll.size_flags_horizontal = SIZE_EXPAND_FILL
+	spread.add_child(_scroll)
+	_sheet = VBoxContainer.new()
+	_sheet.size_flags_horizontal = SIZE_EXPAND_FILL
+	_sheet.add_theme_constant_override("separation", 18)
+	_scroll.add_child(_sheet)
+	if not in_book:
+		var row := _row(_sheet)
+		_text(row, "Journal", 26, P.PAPER, ART.heading())
+		var close := _button(row, "Close", "Close")
+		close.pressed.connect(func(): ex.open_page(name))
+		close.grab_focus()
+	if not ex.main.free_play() and ex.main.content: _story()
+	_activities = _page("Activities", "Activities", "bike", "Choose an outing. Switch anytime and keep your progress.")
+	_refresh_activities()
+	_nature()
+	_places()
+	_social()
+	_history()
+	if in_book:
+		resized.connect(_fit)
+		_open(_tabs.keys()[0])
+		_fit()
 
-func _refresh_activities(box: VBoxContainer):
-	for child in box.get_children(): child.queue_free()
-	for a in ex.minigames.entries():
-		var card := PanelContainer.new()
-		card.name = a.id
-		card.add_theme_stylebox_override("panel", card_box(a.done or a.selected))
-		var row := HBoxContainer.new()
-		row.add_theme_constant_override("separation", 12)
-		var words := VBoxContainer.new()
-		words.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		var title := Label.new()
-		title.text = a.name
-		title.theme_type_variation = "Heading"
-		title.add_theme_font_size_override("font_size", 19)
-		words.add_child(title)
-		var desc := Label.new()
-		desc.text = a.hint
-		if a.total == 0: desc.text += "\nZoo exhibits are being prepared."
-		elif a.locked and not a.done: desc.text += "\nUnlocks after the story milestone."
-		desc.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		desc.add_theme_font_size_override("font_size", 15)
-		words.add_child(desc)
-		if a.kind == "architecture":
-			var facts: Dictionary = a.get("facts", {})
-			var found: Dictionary = ex.minigames.state().progress.get(a.id, {})
-			for key in found:
-				if facts.has(key):
-					var fact := Label.new()
-					fact.text = facts[key]
-					fact.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-					fact.add_theme_font_size_override("font_size", 15)
-					words.add_child(fact)
-		row.add_child(words)
-		var action := Button.new()
-		action.name = "Select"
-		action.theme_type_variation = "ChipButton"
-		action.text = "DONE" if a.done else ("ACTIVE" if a.selected else ("UNLOCK LATER" if a.locked else "SELECT"))
-		action.disabled = a.done or a.selected or a.locked or a.total == 0
-		action.tooltip_text = "Zoo exhibits are being prepared." if a.total == 0 else ("Finish the story milestone first." if a.locked else "")
-		action.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-		action.pressed.connect(func():
-			ex.minigames.select(a.id)
-			_refresh_activities(box))
-		row.add_child(action)
-		var count := Label.new()
-		count.text = "%d / %d" % [a.found, a.total]
-		count.theme_type_variation = "SmallCaps"
-		count.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-		row.add_child(count)
-		card.add_child(row)
-		box.add_child(card)
+func _fit():
+	if size.x < 1 or not in_book: return
+	var tight := size.y < 330.
+	var tiny := size.x < 624.
+	for key in _tabs:
+		var tab: Button = _tabs[key]
+		tab.text = "" if tiny else tab.get_meta("caption")
+		tab.custom_minimum_size = Vector2(44 if tiny else 152,36 if tight else 46)
+		tab.alignment = HORIZONTAL_ALIGNMENT_CENTER if tiny else HORIZONTAL_ALIGNMENT_LEFT
+	# Keep the active category's name visible when the index is just icons.
+	for key in _pages:
+		_pages[key].get_node("Summary/Caption").visible = tiny
 
-func _rule() -> TextureRect:
-	var r := TextureRect.new()
-	r.texture = MENUS._gradient(Vector2(1, 0), [[0.0, Color(MENUS.ACCENT, 0.85)], [0.6, Color(MENUS.ACCENT, 0.4)], [1.0, Color(MENUS.ACCENT, 0.0)]])
-	r.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	r.stretch_mode = TextureRect.STRETCH_SCALE
-	r.custom_minimum_size = Vector2(320, 1)
-	r.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+func _row(parent: Node, gap := 10) -> HBoxContainer:
+	var r := HBoxContainer.new()
+	r.add_theme_constant_override("separation", gap)
+	parent.add_child(r)
 	return r
 
-func _section(title: String, line: String) -> VBoxContainer:
+func _column(parent: Node, gap := 3) -> VBoxContainer:
 	var v := VBoxContainer.new()
-	v.add_theme_constant_override("separation", 2)
-	var row := HBoxContainer.new()
-	row.add_theme_constant_override("separation", 14)
-	var h := Label.new()
-	h.text = title
-	h.theme_type_variation = "Heading"
-	h.add_theme_font_size_override("font_size", 24)
-	row.add_child(h)
-	v.add_child(row)
-	var l := Label.new()
-	l.text = line
-	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	l.add_theme_font_size_override("font_size", 15)
-	l.add_theme_color_override("font_color", Color(MENUS.TEXT, 0.7))
-	v.add_child(l)
+	v.size_flags_horizontal = SIZE_EXPAND_FILL
+	v.add_theme_constant_override("separation", gap)
+	parent.add_child(v)
 	return v
 
-static func card_box(seen: bool) -> StyleBoxFlat:
-	var b := StyleBoxFlat.new()
-	b.bg_color = Color(0.2, 0.135, 0.085, 0.62) if seen else Color(MENUS.INK, 0.45)
-	b.border_color = Color(MENUS.ACCENT, 0.4 if seen else 0.14)
-	b.set_border_width_all(1)
-	b.set_corner_radius_all(6)
-	b.content_margin_left = 14
-	b.content_margin_right = 14
-	b.content_margin_top = 10
-	b.content_margin_bottom = 12
+func _text(parent: Node, txt: String, px := 16, color := P.LEATHER, font: Font = null, key := "") -> Label:
+	var l := Label.new()
+	if key != "": l.name = key
+	ART.type(l, font if font else ART.body(), px, color)
+	l.text = txt
+	l.size_flags_horizontal = SIZE_EXPAND_FILL
+	l.size_flags_vertical = SIZE_SHRINK_CENTER
+	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	parent.add_child(l)
+	return l
+
+func _button(parent: Node, caption: String, key: String) -> Button:
+	var b := Button.new()
+	b.name = key
+	b.text = caption
+	b.theme_type_variation = "ChipButton"
+	b.add_theme_font_override("font", ART.bold())
+	b.add_theme_font_size_override("font_size", 17)
+	b.custom_minimum_size = Vector2(80,42)
+	b.size_flags_vertical = SIZE_SHRINK_CENTER
+	b.mouse_default_cursor_shape = CURSOR_POINTING_HAND
+	parent.add_child(b)
 	return b
 
-func _species_card(s: Dictionary, seen: Dictionary) -> PanelContainer:
-	var c := PanelContainer.new()
-	c.name = s.id
-	c.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	c.add_theme_stylebox_override("panel", card_box(not seen.is_empty()))
-	var v := VBoxContainer.new()
-	v.add_theme_constant_override("separation", 3)
-	var n := Label.new()
-	n.name = "Name"
-	n.text = s.name
-	n.theme_type_variation = "Heading"
-	n.add_theme_font_size_override("font_size", 20)
-	n.add_theme_constant_override("shadow_outline_size", 0)
-	if seen.is_empty():
-		n.add_theme_color_override("font_color", Color(MENUS.TEXT, 0.55))
-	v.add_child(n)
-	var w := Label.new()
-	w.text = s.seen.to_upper()
-	w.theme_type_variation = "SmallCaps"
-	w.add_theme_font_size_override("font_size", 15)
-	w.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	w.add_theme_color_override("font_color", Color(MENUS.TEXT, 0.62))
-	v.add_child(w)
-	var f := Label.new()
-	f.name = "Fact"
-	f.text = s.fact if seen else "Not seen yet."
-	f.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	f.add_theme_font_size_override("font_size", 15)
-	if seen.is_empty():
-		f.add_theme_color_override("font_color", Color(MENUS.TEXT, 0.45))
-	v.add_child(f)
-	if seen:
-		var st := Label.new()
-		st.name = "Stamp"
-		st.text = ("First seen at %s, %s" % [seen.get("place", "Greenville"), seen.get("short", seen.get("date", ""))]).to_upper()
-		st.theme_type_variation = "SmallCaps"
-		st.add_theme_font_size_override("font_size", 15)
-		st.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		v.add_child(st)
-	c.add_child(v)
-	return c
+func _page(key: String, caption: String, icon: String, intro: String, count := "", counter := "") -> VBoxContainer:
+	var page := _column(_sheet, 9)
+	page.name = key + "Page"
+	var head := _row(page)
+	head.name = "Summary"
+	var title := _text(head, caption, 22, P.PAPER, ART.heading(), "Caption")
+	title.visible = not in_book
+	if count != "":
+		var n := _text(head, count, 16, P.HONEY, ART.bold(), counter)
+		n.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+		n.autowrap_mode = TextServer.AUTOWRAP_OFF
+		n.size_flags_horizontal = SIZE_SHRINK_END
+	var note := _text(page, intro, 16, P.PAPER, ART.body(), "Note")
+	if in_book:
+		page.visible = false
+		_pages[key] = page
+		var tab := _button(_index, caption, key+"Index")
+		tab.set_meta("caption",caption)
+		tab.tooltip_text = caption
+		tab.icon = ART.ICONS.texture(icon,24,P.HONEY,P.WALNUT)
+		tab.toggle_mode = true
+		tab.pressed.connect(_open.bind(key))
+		tab.focus_entered.connect(_open.bind(key))
+		_tabs[key] = tab
+		# Normal book width fits the one-line summary and tally side by side.
+		if not _compact:
+			note.reparent(head)
+			head.move_child(note,1)
+	var entries := _column(page, 9)
+	entries.name = key
+	return entries
 
-func _spot_card(s: Dictionary, found: Dictionary) -> PanelContainer:
-	var c := PanelContainer.new()
-	c.name = s.id
-	c.add_theme_stylebox_override("panel", card_box(not found.is_empty()))
-	var v := VBoxContainer.new()
-	v.add_theme_constant_override("separation", 3)
-	var row := HBoxContainer.new()
-	var n := Label.new()
-	n.name = "Name"
-	n.text = s.name if found else "An undiscovered place"
-	n.theme_type_variation = "Heading"
-	n.add_theme_font_size_override("font_size", 20)
-	n.add_theme_constant_override("shadow_outline_size", 0)
-	n.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	if found.is_empty():
-		n.add_theme_color_override("font_color", Color(MENUS.TEXT, 0.55))
-	row.add_child(n)
-	if found:
-		var sw := ColorRect.new()  # the frame's colours, a small swatch
-		sw.color = Color(s.reward.border)
-		sw.custom_minimum_size = Vector2(22, 22)
-		sw.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-		var inner := ColorRect.new()
-		inner.color = Color(s.reward.rule)
-		inner.position = Vector2(6, 6)
-		inner.size = Vector2(10, 10)
-		sw.add_child(inner)
-		row.add_child(sw)
-	v.add_child(row)
-	var l := Label.new()
-	l.name = "Lore"
-	l.text = s.lore if found else s.hint
-	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	l.add_theme_font_size_override("font_size", 15)
-	if found.is_empty():
-		l.add_theme_color_override("font_color", Color(MENUS.TEXT, 0.55))
-	v.add_child(l)
-	if found:
-		var st := Label.new()
-		st.name = "Stamp"
-		st.text = ("Found %s, %s  ·  %s frame" % [found.get("short", ""), found.get("clock", ""), s.reward.name]).to_upper()
-		st.theme_type_variation = "SmallCaps"
-		st.add_theme_font_size_override("font_size", 15)
-		v.add_child(st)
-	c.add_child(v)
-	return c
+func _open(key: String):
+	for k in _tabs:
+		_tabs[k].set_pressed_no_signal(k == key)
+		_pages[k].visible = k == key
+	if key != _current:
+		_current = key
+		_scroll.scroll_vertical = 0
+		_wire_page()
 
-# b32 Greenville Lore: the true local history picked up on missions (newest first), then the landmark
-# lore cards read so far, each with its source. Unread cards keep their facts back.
-func _lore_section(v: VBoxContainer):
+# The left edge of every list always leads back to the selected category.
+# Focus on the entire card scrolls its clue into view, even without a button.
+func _wire_page():
+	if not in_book: return
+	var tab: Button = _tabs[_current]
+	var prev: Control
+	tab.focus_neighbor_right = NodePath(".")
+	var list: Control = _pages[_current].get_node(_current)
+	if _current == "Species":
+		_wire_species(tab, list.get_child(0))
+		return
+	for card in list.get_children():
+		var targets: Array = card.find_children("*", "Button", true, false).filter(func(b): return not b.disabled)
+		if targets.is_empty():
+			card.focus_mode = FOCUS_ALL
+			targets.append(card)
+		for target in targets:
+			var reveal := _reveal_card.bind(card, target)
+			if not target.focus_entered.is_connected(reveal):
+				target.focus_entered.connect(reveal)
+			target.focus_neighbor_left = target.get_path_to(tab)
+			if not prev:
+				tab.focus_neighbor_right = tab.get_path_to(target)
+			else:
+				target.focus_neighbor_top = target.get_path_to(prev)
+				prev.focus_neighbor_bottom = prev.get_path_to(target)
+			prev = target
+
+# ScrollContainer follows the button, which leaves taller cards' hints,
+# tickets and rewards below the page. Wait for the new text to wrap after
+# pressing Start. For cards taller than the pane, keep following the button.
+func _reveal_card(card: Control, target: Control):
+	await get_tree().process_frame
+	if not is_instance_valid(target) or not target.has_focus(): return
+	if card.size.y <= _scroll.size.y: _scroll.ensure_control_visible(card)
+
+# Read the wildlife guide like the grid on the page. Left returns to
+# the category only from the first column. Down keeps the current column
+# except when only one animal remains in the last row.
+func _wire_species(tab: Button, grid: GridContainer):
+	var count := grid.get_child_count()
+	var cols := grid.columns
+	for i in count:
+		var card := grid.get_child(i) as Control
+		card.focus_mode = FOCUS_ALL
+		if i==0: tab.focus_neighbor_right = tab.get_path_to(card)
+		var col := i % cols
+		var left := tab if col==0 else grid.get_child(i-1)
+		var right := card if col==cols-1 or i+1>=count else grid.get_child(i+1)
+		card.focus_neighbor_left = card.get_path_to(left)
+		card.focus_neighbor_right = card.get_path_to(right)
+		if i>=cols: card.focus_neighbor_top = card.get_path_to(grid.get_child(i-cols))
+		var next := mini(i+cols,count-1) if i-col+cols<count else i
+		card.focus_neighbor_bottom = card.get_path_to(grid.get_child(next))
+
+func _card(parent: Node, key: String, art := "", active := false, icon := "") -> VBoxContainer:
+	var panel := PanelContainer.new()
+	panel.name = key
+	panel.size_flags_horizontal = SIZE_EXPAND_FILL
+	var frame := MENUS._box(P.GOLD if active else P.PAPER, P.HONEY if active else P.OAT, 2, 16, 10 if _compact else 14, 10)
+	panel.add_theme_stylebox_override("panel", frame)
+	panel.focus_entered.connect(func(): frame.border_color = P.PERSIMMON)
+	panel.focus_exited.connect(func(): frame.border_color = P.HONEY if active else P.OAT)
+	parent.add_child(panel)
+	var row := _row(panel, 8 if _compact else 14)
+	row.name = "Row"
+	if art != "" or icon != "":
+		var picture := TextureRect.new()
+		picture.name = "Illustration"
+		picture.mouse_filter = MOUSE_FILTER_IGNORE
+		picture.texture = load(art) if art != "" else ART.ICONS.texture(icon, 38, P.MOSS, P.PAPER)
+		picture.custom_minimum_size = Vector2.ONE * ((62 if _compact else 92) if art != "" else 38)
+		picture.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		picture.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		picture.size_flags_vertical = SIZE_SHRINK_CENTER
+		row.add_child(picture)
+	var words := _column(row)
+	words.name = "Entry"
+	words.size_flags_vertical = SIZE_SHRINK_CENTER
+	return words
+
+func _name(words: Node, title: String):
+	_text(words, title, 19 if _compact else 21, P.INK, ART.heading(), "Name")
+
+func _stamp(words: Node, txt: String):
+	_text(words, txt, 15, P.MOSS, ART.bold(), "Stamp")
+
+func _refresh_activities(focus_id := ""):
+	for item in _activities.get_children():
+		_activities.remove_child(item)
+		item.queue_free()
+	var focus: Button
+	for a in ex.minigames.entries():
+		var words := _card(_activities,a.id,"res://ui/guide/%s.png" % a.kind,a.selected)
+		var line := _row(words)
+		_name(line,a.name)
+		var count := _text(line,"%d / %d" % [a.found,a.total],16,P.MOSS,ART.bold(),"Count")
+		count.autowrap_mode = TextServer.AUTOWRAP_OFF
+		count.size_flags_horizontal = SIZE_SHRINK_END
+		var desc: String = a.hint
+		var route: Dictionary = {}
+		if a.total == 0: desc = "The zoo is getting ready for visitors."
+		elif a.locked and not a.done: desc += " Opens later in the story."
+		elif a.selected and ex.minigames.guide():
+			route = ex.minigames.route_stop(a.id)
+			if route.get("clue","") != "": desc = route.clue
+		_text(words,desc)
+		if a.kind=="campus":
+			var ticket:=preload("res://ui/green_ticket.gd").new()
+			words.add_child(ticket)
+			ticket.show_progress(ex.minigames.state().progress.get(a.id,{}),"",P.GOLD if a.selected else P.PAPER)
+		if a.kind == "architecture":
+			var facts: Dictionary = a.get("facts",{})
+			for key in ex.minigames.state().progress.get(a.id,{}):
+				if facts.has(key): _text(words,facts[key])
+		if a.done and not a.selected: _stamp(words,"Completed")
+		if (not a.done or a.kind=="river_ride") and not a.locked and a.total > 0:
+			if a.selected: _stamp(words, "Next stop  ·  " + route.label if route.get("label","") != "" else "In progress")
+			var actions := _column(words if _compact else words.get_parent(),6)
+			actions.size_flags_horizontal = SIZE_FILL
+			actions.size_flags_vertical = SIZE_SHRINK_CENTER
+			if not route.is_empty():
+				var pin := _button(actions,"Hide route" if ex.minigames.is_guided(a.id) else "Guide me","Guide")
+				pin.pressed.connect(_change.bind(a.id,"guide"))
+			var button := _button(actions, "Stop" if a.selected else "Ride again" if a.done else "Start", "Select")
+			button.pressed.connect(_change.bind(a.id,"stop" if a.selected else "start"))
+			if focus_id == a.id: focus = button
+	if focus_id != "":
+		_wire_page()
+		if focus: focus.grab_focus()
+
+func _change(id: String, action: String):
+	match action:
+		"start": ex.minigames.select(id)
+		"stop": ex.minigames.cancel()
+		"guide": ex.minigames.toggle_pin(id)
+	_refresh_activities(id)
+
+func _nature():
+	var j: Dictionary = ex.journal()
+	var wl: Node = ex.main.wildlife
+	var animals: Array = wl.SPECIES if wl else []
+	var seen: int = animals.filter(func(a): return j.species.has(a.id)).size()
+	var list := _page("Species","Wildlife","leaf","Stay near an animal for a moment to record a sighting.", "%d / %d" % [seen,animals.size()],"Progress")
+	progress = list.get_node("../Summary/Progress")
+	var grid := GridContainer.new()
+	grid.columns = 1 if _compact else 2
+	grid.add_theme_constant_override("h_separation",10)
+	grid.add_theme_constant_override("v_separation",10)
+	list.add_child(grid)
+	for s in animals:
+		var record: Dictionary = j.species.get(s.id,{})
+		var words := _card(grid,s.id,"res://ui/guide/%s.png" % s.id)
+		_name(words,s.name)
+		_text(words,s.seen,15,P.MOSS,ART.bold())
+		_text(words,s.fact if record else "Not seen yet.",16,P.LEATHER,null,"Fact")
+		if record:
+			_stamp(words,"First seen at %s, %s" % [record.get("place","Greenville"),record.get("short",record.get("date",""))])
+
+func _places():
+	var j: Dictionary = ex.journal()
+	var places: Array = ex.spots.list
+	var found: int = places.filter(func(s): return j.spots.has(s.id)).size()
+	var list := _page("Spots","Hidden spots","map","Find the quiet corners that unlock new postcard frames.","Found %d / %d" % [found,places.size()],"SpotsProgress")
+	spots_progress = list.get_node("../Summary/SpotsProgress")
+	for i in places.size():
+		var s: Dictionary = places[i]
+		var record: Dictionary = j.spots.get(s.id,{})
+		var words := _card(list,s.id,"",false,"postcard" if record else "map")
+		var title := _row(words)
+		_name(title,s.name if record else "Clue %02d" % (i+1))
+		_text(words,s.lore if record else s.hint,16,P.LEATHER,null,"Lore")
+		if record:
+			var swatch := Panel.new()
+			swatch.custom_minimum_size = Vector2(40,28)
+			swatch.add_theme_stylebox_override("panel",MENUS._box(Color(s.reward.rule),Color(s.reward.border),5,4,0,0))
+			title.add_child(swatch)
+			_stamp(words,"Found %s, %s  ·  %s frame" % [record.get("short",""),record.get("clock",""),s.reward.name])
+
+func _story():
+	var story := mission_rows(ex.main.content)
+	var done := story.filter(func(r): return r.status == "done").size()
+	var list := _page("Missions","Story","journal","Your rides around Greenville, one chapter at a time.","%d / %d" % [done,story.size()],"MissionsProgress")
+	for r in story:
+		var icon: String = {"locked":"lock","active":"mission","done":"check"}.get(r.status,"bike")
+		var giver: String = ex.main.content.data.quests[r.id].giver
+		var path := "res://sunday/portraits/%s.png" % giver
+		if r.status == "locked" or not ResourceLoader.exists(path): path = ""
+		var words := _card(list,r.id,path,r.status == "active",icon)
+		_name(words,r.title)
+		_text(words,r.detail)
+
+func _social():
+	var content = ex.main.content
+	if content == null or content.get("friends") == null: return
+	var rows: Array = content.friends.journal_rows()
+	var list := _page("Friends","Friends","person","Chat, bring a gift or deliver a photo to grow a friendship.","%d met" % rows.size(),"FriendsProgress")
+	for r in rows:
+		var path := "res://sunday/portraits/%s.png" % r.id
+		var words := _card(list,r.id,path if ResourceLoader.exists(path) else "",false,"person")
+		_name(words,r.name)
+		var row := _row(words)
+		var hearts: Control = preload("res://content/hearts.gd").new(16.0)
+		hearts.size_flags_vertical = SIZE_SHRINK_CENTER
+		hearts.set_value(int(r.level),float(r.frac))
+		row.add_child(hearts)
+		_text(row,r.level_name,16,P.MOSS,ART.bold())
+		if not r.likes.is_empty(): _text(words,"Loves " + ", ".join(PackedStringArray(r.likes)))
+		_text(words,"Next heart  ·  " + str(r.next) if int(r.level)<5 else "Best friends")
+		if r.gifted: _stamp(words,"Gift given today")
+	if rows.is_empty():
+		var words := _card(list,"MeetSomeone","res://ui/guide/coffee.png")
+		_name(words,"Say hello")
+		_text(words,"Walk up to someone with a name above their head. You'll find their favorite things here after you meet.")
+	if in_book: return
+	var pr = content.get("photo_requests")
+	if not pr: return
+	var reqs: Array = pr.journal_rows()
+	var requests := _page("PhotoRequests","Photo requests","postcard","Take a photo and bring it back to your neighbor.","%d / %d" % [pr.state().delivered.size(),pr.by_id.size()],"PhotoProgress")
+	for r in reqs:
+		var words := _card(requests,r.id,"",r.tracked,"postcard")
+		_name(words,r.title)
+		_text(words,"Deliver the photo to %s" % r.npc if r.status == "taken" else "%s  ·  %s" % [r.hint,r.npc])
+		_stamp(words,"+%d Rabbit Bucks" % int(r.bucks) + ("  ·  On your map" if r.tracked else ""))
+	if reqs.is_empty(): _text(requests,"Ask around for a new request.",16,P.PAPER)
+
+func _history():
 	var m: Node = ex.main
 	var lore = get_node_or_null("/root/Events/Lore")
 	var cards: Array = lore.cards if lore else []
 	var read: Array = lore.read_ids() if lore else []
 	var notes: Array = []
-	if m and m.content: notes = m.content.mission_lore_entries(m.save, m.content.data.quests)
-	var head := _section("Greenville Lore", "Real history behind the places you visit. Mission steps add notes here; landmark cards open with %s where a card prompt appears." % preload("res://ui/input_prompts.gd").action("use"))
-	head.name = "GreenvilleLore"
-	var count := Label.new()
-	count.name = "LoreProgress"
-	count.theme_type_variation = "SmallCaps"
-	count.text = "NOTES %d  ·  CARDS %d / %d" % [notes.size(), read.size(), cards.size()]
-	head.get_child(0).add_child(count)
-	v.add_child(head)
-	var box := VBoxContainer.new()
-	box.name = "LoreNotes"
-	box.add_theme_constant_override("separation", 8)
+	if m and m.content: notes = m.content.mission_lore_entries(m.save,m.content.data.quests)
+	var list := _page("LoreNotes","Local history","info","Read landmark cards with %s to save their stories." % PROMPTS.action("use"),"%d notes  ·  %d / %d cards" % [notes.size(),read.size(),cards.size()],"LoreProgress")
 	notes.reverse()
-	for n in notes:
-		box.add_child(_lore_card(n.get("title", ""), n.text, n.get("source", ""), n.get("quest", "")))
+	for i in notes.size():
+		var n: Dictionary = notes[i]
+		var words := _card(list,"Note%d"%i,"",false,"journal")
+		_name(words,n.get("title",""))
+		_text(words,n.text)
+		var q: String = n.get("quest","")
+		_stamp(words,(q + "  ·  " if q != "" else "") + "Source: " + n.get("source",""))
 	for c in cards:
-		if c.id in read: box.add_child(_lore_card(c.title, c.one_liner + " " + c.detail, c.get("source_title", c.source_note), ""))
+		if c.id in read:
+			var words := _card(list,c.id,"",false,"card")
+			_name(words,c.title)
+			_text(words,c.one_liner + " " + c.detail)
+			_stamp(words,"Source: " + c.get("source_title",c.source_note))
 	if notes.is_empty() and read.is_empty():
-		var empty := Label.new()
-		empty.text = "Nothing yet. Finish a mission step or read a landmark card to start your collection."
-		empty.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		empty.add_theme_color_override("font_color", Color(MENUS.TEXT, 0.55))
-		box.add_child(empty)
-	v.add_child(box)
+		var words := _card(list,"StartHere","res://ui/guide/architecture.png")
+		_name(words,"Stories in the stone")
+		_text(words,"Look for a card at a Greenville landmark. Your first discovery will go here.")
 
-func _lore_card(title: String, text: String, source: String, quest: String) -> PanelContainer:
-	var c := PanelContainer.new()
-	c.add_theme_stylebox_override("panel", card_box(true))
-	var col := VBoxContainer.new()
-	col.add_theme_constant_override("separation", 3)
-	var n := Label.new()
-	n.text = title
-	n.theme_type_variation = "Heading"
-	n.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	n.add_theme_font_size_override("font_size", 19)
-	n.add_theme_constant_override("shadow_outline_size", 0)
-	col.add_child(n)
-	var t := Label.new()
-	t.text = text
-	t.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	t.add_theme_font_size_override("font_size", 15)
-	col.add_child(t)
-	var st := Label.new()
-	st.text = (("From " + quest + "  ·  ") if quest != "" else "") + "Source: " + source
-	st.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	st.add_theme_font_size_override("font_size", 15)
-	st.add_theme_color_override("font_color", Color(MENUS.ACCENT, 0.85))
-	col.add_child(st)
-	c.add_child(col)
-	return c
-
-# --- b33 mission log -------------------------------------------------------------------------------------------
-# The main story in order with its state (complete / in progress with the current task / where to start / what to
-# finish first), the World Missions count, and the side missions you have going or can pick up. Finished missions
-# say so; nothing here restarts one.
 static func _mission_row(content, q: Dictionary) -> Dictionary:
 	var s: Dictionary = content.st()
 	var giver: String = content.npc(q.giver).get("name", q.giver)
@@ -381,137 +453,3 @@ static func gig_rows(content) -> Array:
 		r.world = q.get("world_mission", false)
 		rows.append(r)
 	return rows
-
-func _missions_section(v: VBoxContainer):
-	var content = ex.main.get("content") if ex and ex.main else null
-	if content == null or ex.main.free_play():
-		return
-	var story := mission_rows(content)
-	var done := story.filter(func(r): return r.status == "done").size()
-	var head := _section("Missions", "Your story so far. Finished missions stay finished; friends remember what you did together.")
-	var count := Label.new()
-	count.name = "MissionsProgress"
-	count.theme_type_variation = "SmallCaps"
-	count.text = "STORY %d / %d" % [done, story.size()]
-	head.get_child(0).add_child(count)
-	v.add_child(head)
-	var box := VBoxContainer.new()
-	box.name = "Missions"
-	box.add_theme_constant_override("separation", 8)
-	for r in story: box.add_child(_mission_card(r))
-	v.add_child(box)
-
-func _mission_card(r: Dictionary) -> PanelContainer:
-	var card := PanelContainer.new()
-	card.name = r.id
-	card.add_theme_stylebox_override("panel", card_box(r.status in ["done", "active"]))
-	var row := HBoxContainer.new()
-	row.add_theme_constant_override("separation", 12)
-	var mark := Label.new()
-	mark.text = {"done": "✓", "active": "→", "available": "!", "locked": "○"}.get(r.status, "○")
-	mark.add_theme_font_size_override("font_size", 22)
-	mark.add_theme_color_override("font_color", MENUS.GOLD if r.status != "locked" else Color(MENUS.TEXT, 0.4))
-	mark.custom_minimum_size.x = 22
-	row.add_child(mark)
-	var words := VBoxContainer.new()
-	words.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	var title := Label.new()
-	title.text = r.title
-	title.theme_type_variation = "Heading"
-	title.add_theme_font_size_override("font_size", 19)
-	words.add_child(title)
-	var detail := Label.new()
-	detail.text = r.detail
-	detail.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	detail.add_theme_font_size_override("font_size", 15)
-	detail.add_theme_color_override("font_color", Color(MENUS.TEXT, 0.85 if r.status != "locked" else 0.55))
-	words.add_child(detail)
-	row.add_child(words)
-	card.add_child(row)
-	return card
-
-# --- b36 SOCIAL: friends (hearts) and photo requests -------------------------------------------------------------------
-func _social_sections(v: VBoxContainer) -> bool:
-	var content = ex.main.get("content") if ex and ex.main else null
-	if content == null or content.get("friends") == null: return false
-	var pr = content.get("photo_requests")
-	var reqs: Array = pr.journal_rows() if pr else []
-	var phead := _section("Photo requests", "Neighbors would love a photo. Frame it in photo mode, then hand it over in person. No rush, and new asks turn up as you go.")
-	var pc := Label.new()
-	pc.name = "PhotoProgress"
-	pc.theme_type_variation = "SmallCaps"
-	pc.text = "DELIVERED %d / %d" % [pr.state().delivered.size(), pr.by_id.size()] if pr else ""
-	phead.get_child(0).add_child(pc)
-	v.add_child(phead)
-	var pbox := VBoxContainer.new()
-	pbox.name = "PhotoRequests"
-	pbox.add_theme_constant_override("separation", 8)
-	for r in reqs:
-		var detail: String = ("Photo taken · deliver it to %s" % r.npc) if r.status == "taken" else "%s · asked by %s" % [r.hint, r.npc]
-		detail += "  ·  +%d Rabbit Bucks" % int(r.bucks)
-		if r.tracked: detail += "  ·  on your map"
-		pbox.add_child(_mission_card({"id": r.id, "title": r.title, "detail": detail, "status": "active" if r.status == "taken" else "available"}))
-	if reqs.is_empty():
-		var none := Label.new()
-		none.text = "No photo requests right now. Chat with neighbors: someone will ask."
-		none.add_theme_font_size_override("font_size", 15)
-		pbox.add_child(none)
-	v.add_child(pbox)
-	v.add_child(_rule())
-	var f = content.friends
-	var rows: Array = f.journal_rows()
-	var fhead := _section("Friends", "Chat once a day, finish their gigs, bring a gift they'd like, take the photos they ask for. Every heart unlocks something.")
-	var fc := Label.new()
-	fc.name = "FriendsProgress"
-	fc.theme_type_variation = "SmallCaps"
-	fc.text = "%d MET" % rows.size()
-	fhead.get_child(0).add_child(fc)
-	v.add_child(fhead)
-	var fbox := VBoxContainer.new()
-	fbox.name = "Friends"
-	fbox.add_theme_constant_override("separation", 8)
-	for r in rows: fbox.add_child(_friend_card(r))
-	if rows.is_empty():
-		var none := Label.new()
-		none.text = "Say hello to a neighbor: walk up and talk."
-		none.add_theme_font_size_override("font_size", 15)
-		fbox.add_child(none)
-	v.add_child(fbox)
-	return true
-
-func _friend_card(r: Dictionary) -> PanelContainer:
-	var card := PanelContainer.new()
-	card.name = str(r.id)
-	card.add_theme_stylebox_override("panel", card_box(int(r.level) > 0))
-	var words := VBoxContainer.new()
-	words.add_theme_constant_override("separation", 3)
-	var row := HBoxContainer.new()
-	row.add_theme_constant_override("separation", 12)
-	var title := Label.new()
-	title.text = str(r.name)
-	title.theme_type_variation = "Heading"
-	title.add_theme_font_size_override("font_size", 19)
-	row.add_child(title)
-	var hearts: Control = preload("res://content/hearts.gd").new(16.0)
-	hearts.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	hearts.set_value(int(r.level), float(r.frac))
-	row.add_child(hearts)
-	var lvl := Label.new()
-	lvl.text = str(r.level_name).to_upper()
-	lvl.theme_type_variation = "SmallCaps"
-	lvl.add_theme_color_override("font_color", MENUS.GOLD)
-	lvl.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	row.add_child(lvl)
-	words.add_child(row)
-	var detail := Label.new()
-	var bits: Array[String] = []
-	if not r.likes.is_empty(): bits.append("Loves: " + ", ".join(PackedStringArray(r.likes)))
-	bits.append(("Next heart: " + str(r.next)) if int(r.level) < 5 else "Best friends")
-	if r.gifted: bits.append("Gift given today")
-	detail.text = "  ·  ".join(PackedStringArray(bits))
-	detail.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	detail.add_theme_font_size_override("font_size", 15)
-	detail.add_theme_color_override("font_color", Color(MENUS.TEXT, 0.85))
-	words.add_child(detail)
-	card.add_child(words)
-	return card

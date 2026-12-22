@@ -49,11 +49,15 @@ static func model(vehicle: String) -> Node3D:
   var imported:= "bike" if key=="cargo_bike" else key
   var path: String=PLAYER.VEHICLE % imported
   if not ResourceLoader.exists(path):path=PLAYER.VEHICLE_V1 % imported
-  if ResourceLoader.exists(path):result.add_child(load(path).instantiate())
+  if ResourceLoader.exists(path):
+   var frame: Node3D=load(path).instantiate()
+   result.add_child(frame)
+   if key in ["bike","ebike","cargo_bike"] and path.contains("/v2/"):
+    preload("res://player/touring.gd").dress(null,frame,key,{})
   if key in ["longboard","bmx","scooter"]:
    RIDES.build(result,key,Color("47947c") if key=="scooter" else Color("c47d43"))
-  if key=="cargo_bike":
-   # Use the player's own rack geometry without creating a live rider.
+  if key=="cargo_bike" and not result.get_meta("touring",false):
+   # Legacy frames have a separate rack.
    var detail:=PLAYER.new();detail.visual=result;detail.mode=key
    detail._new_vehicle_detail();detail.visual=null;detail.free()
  result.process_mode=Node.PROCESS_MODE_DISABLED

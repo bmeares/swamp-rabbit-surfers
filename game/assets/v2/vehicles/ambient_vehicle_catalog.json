@@ -6,12 +6,12 @@
     {
       "name": "sedan",
       "path": "game/assets/v2/vehicles/sedan.glb",
-      "sha256": "5733a45013bdfed2bd69baae33856511e1f7481a72311af5df03ca08d5041c4a",
-      "triangles": 14000,
+      "sha256": "6b7f0c478d7e21ba44219690e4621196a7c74e893e580deeaae09925700da434",
+      "triangles": 10894,
       "textures": {
         "albedo": {
           "file": "game/assets/v2/vehicles/ambient_vehicle_albedo.png",
-          "sha256": "eabc8c2002ec37d141ccaa4bd18e37e5f85cce00a23ad8ab10e6d21841179703",
+          "sha256": "38a93256e209f3a2ce8146397bac66eed18c2000586fd95118d79f7071412640",
           "size": [
             2048,
             2048
@@ -63,15 +63,55 @@
         "paint_formula": "albedo *= mix(vec3(1), srgb_to_linear(selected)/srgb_to_linear(default), mask.r); mask is linear",
         "paint_mask": "ambient_vehicle_paint_mask.png",
         "paint_variants_srgb": {
-          "slate_blue": [
-            65,
-            96,
-            137
+          "river_blue": [
+            98,
+            148,
+            167
           ],
-          "warm_red": [
-            145,
-            58,
-            43
+          "persimmon": [
+            211,
+            100,
+            70
+          ],
+          "honey": [
+            239,
+            185,
+            86
+          ],
+          "jade": [
+            89,
+            157,
+            143
+          ],
+          "paper": [
+            246,
+            228,
+            194
+          ],
+          "sage": [
+            152,
+            172,
+            118
+          ],
+          "brick": [
+            170,
+            83,
+            82
+          ],
+          "periwinkle": [
+            114,
+            132,
+            163
+          ],
+          "apricot": [
+            230,
+            151,
+            105
+          ],
+          "sea_glass": [
+            185,
+            206,
+            202
           ]
         },
         "rig": "chassis; steer_front_L/R parents wheel_front_L/R; wheel_rear_L/R",
@@ -85,19 +125,19 @@
       },
       "lod1": {
         "asset": "game/assets/v2/vehicles/sedan_lod1.glb",
-        "sha256": "deee6558beee91d97908f60947ab1ed0ed09c94ebd9a9a058c483b4b2d5b8be8",
-        "triangles": 3824
+        "sha256": "f2379209bfb89bdbb14ec90f74cd26fefda2a2578baee6f0ff0cadcaca56633e",
+        "triangles": 3634
       }
     },
     {
       "name": "small_suv",
       "path": "game/assets/v2/vehicles/small_suv.glb",
-      "sha256": "fcdc84e3aeeef9701184e0ab7317d557a61e00d1500a861dc3637e8cbcc30e74",
-      "triangles": 14000,
+      "sha256": "7869629e55369c487acd43b164ccbac955ceae52298dd20b9254baa9d5a851fa",
+      "triangles": 10990,
       "textures": {
         "albedo": {
           "file": "game/assets/v2/vehicles/ambient_vehicle_albedo.png",
-          "sha256": "eabc8c2002ec37d141ccaa4bd18e37e5f85cce00a23ad8ab10e6d21841179703",
+          "sha256": "38a93256e209f3a2ce8146397bac66eed18c2000586fd95118d79f7071412640",
           "size": [
             2048,
             2048
@@ -149,15 +189,55 @@
         "paint_formula": "albedo *= mix(vec3(1), srgb_to_linear(selected)/srgb_to_linear(default), mask.r); mask is linear",
         "paint_mask": "ambient_vehicle_paint_mask.png",
         "paint_variants_srgb": {
-          "slate_blue": [
-            65,
-            96,
-            137
+          "river_blue": [
+            98,
+            148,
+            167
           ],
-          "warm_red": [
-            145,
-            58,
-            43
+          "persimmon": [
+            211,
+            100,
+            70
+          ],
+          "honey": [
+            239,
+            185,
+            86
+          ],
+          "jade": [
+            89,
+            157,
+            143
+          ],
+          "paper": [
+            246,
+            228,
+            194
+          ],
+          "sage": [
+            152,
+            172,
+            118
+          ],
+          "brick": [
+            170,
+            83,
+            82
+          ],
+          "periwinkle": [
+            114,
+            132,
+            163
+          ],
+          "apricot": [
+            230,
+            151,
+            105
+          ],
+          "sea_glass": [
+            185,
+            206,
+            202
           ]
         },
         "rig": "chassis; steer_front_L/R parents wheel_front_L/R; wheel_rear_L/R",
@@ -171,19 +251,19 @@
       },
       "lod1": {
         "asset": "game/assets/v2/vehicles/small_suv_lod1.glb",
-        "sha256": "fdb309285be15cc2348e11db2857e45c1474215c0637f1379fe16083605906b9",
-        "triangles": 3824
+        "sha256": "f51b94e917b0d251f82dbea59bddecd3cf422c14f369bd5eb496d452bb5eef0a",
+        "triangles": 3682
       }
     },
     {
       "name": "pickup",
       "path": "game/assets/v2/vehicles/pickup.glb",
-      "sha256": "fd4a7f9001e53ed962c5beb43ad84514b7d73c586bc82f47b912c0c95dc228a6",
-      "triangles": 14000,
+      "sha256": "571345e85e146be7b99ee357deb1d5954acfcaca939af0f20cad27bf70404918",
+      "triangles": 10450,
       "textures": {
         "albedo": {
           "file": "game/assets/v2/vehicles/ambient_vehicle_albedo.png",
-          "sha256": "eabc8c2002ec37d141ccaa4bd18e37e5f85cce00a23ad8ab10e6d21841179703",
+          "sha256": "38a93256e209f3a2ce8146397bac66eed18c2000586fd95118d79f7071412640",
           "size": [
             2048,
             2048
@@ -235,15 +315,55 @@
         "paint_formula": "albedo *= mix(vec3(1), srgb_to_linear(selected)/srgb_to_linear(default), mask.r); mask is linear",
         "paint_mask": "ambient_vehicle_paint_mask.png",
         "paint_variants_srgb": {
-          "slate_blue": [
-            65,
-            96,
-            137
+          "river_blue": [
+            98,
+            148,
+            167
           ],
-          "warm_red": [
-            145,
-            58,
-            43
+          "persimmon": [
+            211,
+            100,
+            70
+          ],
+          "honey": [
+            239,
+            185,
+            86
+          ],
+          "jade": [
+            89,
+            157,
+            143
+          ],
+          "paper": [
+            246,
+            228,
+            194
+          ],
+          "sage": [
+            152,
+            172,
+            118
+          ],
+          "brick": [
+            170,
+            83,
+            82
+          ],
+          "periwinkle": [
+            114,
+            132,
+            163
+          ],
+          "apricot": [
+            230,
+            151,
+            105
+          ],
+          "sea_glass": [
+            185,
+            206,
+            202
           ]
         },
         "rig": "chassis; steer_front_L/R parents wheel_front_L/R; wheel_rear_L/R",
@@ -257,19 +377,19 @@
       },
       "lod1": {
         "asset": "game/assets/v2/vehicles/pickup_lod1.glb",
-        "sha256": "a09f4b929374d682674750876532f3ad8800b2164c4b8d17c804b7f5a35f5465",
-        "triangles": 3819
+        "sha256": "e811c2b63e6e293c634c57a562be498194da52fe7652bb35a9a251a7e21f8fbb",
+        "triangles": 3524
       }
     },
     {
       "name": "delivery_van",
       "path": "game/assets/v2/vehicles/delivery_van.glb",
-      "sha256": "ee8cb5b7827c17f217006f29762fd727dbf40ca4af1ccb076457ea4898e66eb4",
-      "triangles": 14000,
+      "sha256": "04f3ce106f8f48c25e854be1dec8858267c5e55c7e2fcb3f369e8cabb005fb35",
+      "triangles": 11098,
       "textures": {
         "albedo": {
           "file": "game/assets/v2/vehicles/ambient_vehicle_albedo.png",
-          "sha256": "eabc8c2002ec37d141ccaa4bd18e37e5f85cce00a23ad8ab10e6d21841179703",
+          "sha256": "38a93256e209f3a2ce8146397bac66eed18c2000586fd95118d79f7071412640",
           "size": [
             2048,
             2048
@@ -321,15 +441,55 @@
         "paint_formula": "albedo *= mix(vec3(1), srgb_to_linear(selected)/srgb_to_linear(default), mask.r); mask is linear",
         "paint_mask": "ambient_vehicle_paint_mask.png",
         "paint_variants_srgb": {
-          "slate_blue": [
-            65,
-            96,
-            137
+          "river_blue": [
+            98,
+            148,
+            167
           ],
-          "warm_red": [
-            145,
-            58,
-            43
+          "persimmon": [
+            211,
+            100,
+            70
+          ],
+          "honey": [
+            239,
+            185,
+            86
+          ],
+          "jade": [
+            89,
+            157,
+            143
+          ],
+          "paper": [
+            246,
+            228,
+            194
+          ],
+          "sage": [
+            152,
+            172,
+            118
+          ],
+          "brick": [
+            170,
+            83,
+            82
+          ],
+          "periwinkle": [
+            114,
+            132,
+            163
+          ],
+          "apricot": [
+            230,
+            151,
+            105
+          ],
+          "sea_glass": [
+            185,
+            206,
+            202
           ]
         },
         "rig": "chassis; steer_front_L/R parents wheel_front_L/R; wheel_rear_L/R",
@@ -343,8 +503,8 @@
       },
       "lod1": {
         "asset": "game/assets/v2/vehicles/delivery_van_lod1.glb",
-        "sha256": "45e96357e9ac6333bbe4c1ad80025c9a5ee668cd648d28863305c872c1ed9235",
-        "triangles": 3819
+        "sha256": "ce289ffa639fcc27fd858f7633aac8509f4df1e312ad198e4602553046c0e853",
+        "triangles": 3734
       }
     }
   ]

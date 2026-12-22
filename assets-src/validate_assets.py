@@ -115,7 +115,23 @@ def validate(path):
     storefront_b=name.startswith('storefront_') and doc.get('extras',{}).get('storefront_revision')=='b'
     selectable=doc.get('extras',{}).get('neighborhood_selectable',{})
     hyatt_glass=name in ('hyatt_regency','hyatt_regency_lod1') and doc.get('extras',{}).get('hyatt_revision')=='c'
-    assert len(doc['materials'])==(2 if hyatt_glass else 1+len(selectable) if selectable else 3 if storefront_b or doc.get('extras',{}).get('falls_revision') in ['3','3b'] else 1)
+    if name == 'greenlink_bus' and len(doc['materials']) == 2:
+        # Content applies the night material per mesh. Glass must be a separate
+        # skinned batch or the override will make the whole vehicle translucent.
+        paint, glass = doc['materials']
+        assert paint.get('alphaMode', 'OPAQUE') == 'OPAQUE'
+        assert glass['alphaMode'] == 'BLEND' and glass['doubleSided']
+        assert 0 < glass['pbrMetallicRoughness']['baseColorFactor'][3] < 1
+        assert paint['emissiveTexture'] == glass['emissiveTexture']
+        parts = [n for n in doc['nodes'] if 'mesh' in n]
+        assert len(parts) == 2 and all(n['skin'] == 0 for n in parts)
+        for n in parts:
+            surface, = doc['meshes'][n['mesh']]['primitives']
+            assert surface['material'] == int(n['name'].endswith('_glazing'))
+            assert {'JOINTS_0', 'WEIGHTS_0', 'TANGENT'} <= surface['attributes'].keys()
+        assert {n['name'] for n in parts} == {'greenlink_bus', 'greenlink_bus_glazing'}
+    else:
+        assert len(doc['materials'])==(2 if hyatt_glass else 1+len(selectable) if selectable else 3 if storefront_b or doc.get('extras',{}).get('falls_revision') in ['3','3b'] else 1)
     if hyatt_glass:
         glass=doc['materials'][1];pbr=glass['pbrMetallicRoughness']
         assert glass['alphaMode']=='BLEND' and glass['doubleSided']

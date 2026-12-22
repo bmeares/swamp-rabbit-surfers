@@ -10,8 +10,8 @@ extends Control
 const MENUS = preload("res://ui/menus.gd")
 const PLAYER = preload("res://player/player.gd")
 const GEAR = preload("res://player/gear_visuals.gd")
-const FACE := PI + deg_to_rad(28.0)   # rest pose: a front three-quarter view (the glbs face -Z, the camera sits on +Z)
-const SWAY := deg_to_rad(35.0)        # the turntable rocks +-35 deg around it, so the face and outfit front stay in view
+const FACE := PI + deg_to_rad(9.0)   # rest pose: a front three-quarter view (the glbs face -Z, the camera sits on +Z)
+const SWAY := deg_to_rad(22.0)        # the turntable rocks +-22 deg around it, so the face and outfit front stay in view
 const SWAY_HZ := 0.07
 var _t := 0.0
 
@@ -23,6 +23,14 @@ var look := {}
 var rows := {}                 # key -> {label: Label, value: Label, buttons: Array}
 var preview: SubViewport
 var stage: Node3D
+var studio: Control
+var _spin := 0.
+var _since_turn := 10.
+var _touch_id := -1
+var _dragging := false
+var _zoom: Tween
+var _changing_view := false
+var _still: bool = preload("res://player/feel_prefs.gd").reduce_motion()
 var rider: Node3D
 var _rider_build := ""
 var new_game := false            # b39: opened by New Game (Back / Randomise / Start game; heading "Your rider")
@@ -44,6 +52,7 @@ var dress_up := true
 var tab_buttons: Array[Button]=[]
 var costume_cards := {}
 var costume_grid: GridContainer
+var outfit_cards := {}
 var look_caption: Label
 const DRESS_ROWS := ["costume","head","outfit","trailkit"]
 
@@ -69,16 +78,15 @@ func _ready():
 	theme = menus.touch_theme(dp) if touch and menus and menus.has_method("touch_theme") else MENUS.make_theme()
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_STOP
-	var dim := ColorRect.new()  # over the title vista or the paused game
-	dim.color = Color(MENUS.INK, 0.55)
-	dim.set_anchors_preset(Control.PRESET_FULL_RECT)
-	dim.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	add_child(dim)
+	studio = preload("res://ui/fitting_room.gd").new()
+	studio.name = "BikeShop"
+	add_child(studio)
 	panel = PanelContainer.new()
 	panel.name = "Panel"
 	var dressing_style:=StyleBoxFlat.new()
-	dressing_style.bg_color=Color("112b26"); dressing_style.border_color=Color("5fc9b8")
-	dressing_style.set_border_width_all(1); dressing_style.set_corner_radius_all(18)
+	dressing_style.bg_color=MENUS.PINE; dressing_style.border_color=MENUS.TEXT
+	dressing_style.shadow_color=Color("27170d55"); dressing_style.shadow_size=12; dressing_style.shadow_offset=Vector2(0,6)
+	dressing_style.set_border_width_all(3); dressing_style.set_corner_radius_all(28)
 	dressing_style.content_margin_left=22*dp; dressing_style.content_margin_right=22*dp
 	dressing_style.content_margin_top=18*dp; dressing_style.content_margin_bottom=18*dp
 	panel.add_theme_stylebox_override("panel",dressing_style)
@@ -115,7 +123,9 @@ func _ready():
 	for index in 2:
 		var tab:=Button.new()
 		tab.name="DressUpTab" if index==0 else "FaceHairTab"
-		tab.text="Dress up" if index==0 else "Face & hair"
+		tab.text=("Dress up" if party_mode else "Outfits") if index==0 else "Face & hair"
+		tab.icon = preload("res://ui/icons.gd").texture("shirt" if index==0 else "person",int(22*dp),MENUS.ACCENT)
+		tab.alignment = HORIZONTAL_ALIGNMENT_CENTER
 		tab.add_theme_font_size_override("font_size",roundi(18*dp))
 		tab.toggle_mode=true; tab.button_group=group
 		tab.size_flags_horizontal=Control.SIZE_EXPAND_FILL
@@ -124,23 +134,24 @@ func _ready():
 		tab.pressed.connect(func(): select_tab(index==0))
 		tabs.add_child(tab); tab_buttons.append(tab)
 	body.add_child(tabs)
-	tabs.visible = party_mode
+	tabs.visible = true
 	look_caption=Label.new(); look_caption.name="LookCaption"
-	look_caption.add_theme_color_override("font_color",Color("83d4c1"))
+	look_caption.add_theme_color_override("font_color",Color("ffe1a6"))
 	look_caption.add_theme_font_size_override("font_size",roundi(15*dp))
 	look_caption.text_overrun_behavior=TextServer.OVERRUN_TRIM_ELLIPSIS
 	body.add_child(look_caption)
-	if new_game:
+	look_caption.visible = party_mode
+	if new_game and party_mode:
 		var sub := Label.new()
 		sub.name = "Intro"
-		sub.text = "Pick a costume, mix in a hat, and make it yours." if party_mode else "Choose your look for life in Greenville."
+		sub.text = "Pick a costume, mix in a hat, and make it yours."
 		sub.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		sub.add_theme_font_size_override("font_size",roundi(15*dp))
 		sub.add_theme_color_override("font_color", Color(MENUS.TEXT, 0.78))
 		body.add_child(sub)
 		intro = sub
 	var w := PLAYER.wardrobe()
-	v.add_child(_row_choice("build", "Body type", w.get("builds", []).map(func(b): return [b.id, "Male" if b.id == "male" else "Female"])))
+	v.add_child(_row_choice("build", "Body type", w.get("builds", []).map(func(b): return [b.id, "Masculine" if b.id == "male" else "Feminine"])))
 	v.add_child(_row_swatches("skin_tone", "Skin", w.get("skin_tones", [])))
 	v.add_child(_row_stepper("hair", "Hair", w.get("hair", [])))
 	v.add_child(_row_swatches("hair_colour", "Hair color", w.get("hair_colours", [])))
@@ -148,7 +159,10 @@ func _ready():
 	if party_mode:
 		v.add_child(_row_costumes())
 		v.add_child(_row_stepper("head", "Hat", _options("head")))
-	v.add_child(_row_stepper("outfit", "Outfit", w.get("outfits", [])))
+	if party_mode:
+		v.add_child(_row_stepper("outfit", "Outfit", w.get("outfits", [])))
+	else:
+		v.add_child(_closet(w.outfits))
 	if party_mode: v.add_child(_row_stepper("trailkit", "Trail kit", _options("trailkit")))
 	sc.add_child(v)
 	body.add_child(sc)
@@ -176,7 +190,7 @@ func _ready():
 	select_tab(true)
 	get_viewport().size_changed.connect(_layout)
 	v.minimum_size_changed.connect(_layout.call_deferred)
-	(tab_buttons[0] if party_mode else rows.build.buttons[0]).grab_focus.call_deferred()
+	tab_buttons[0].grab_focus.call_deferred()
 
 # b39: landscape keeps the list on the left and the turntable on the right; portrait (phones) stacks the turntable over
 # the list, both full width.
@@ -192,12 +206,19 @@ func _layout():
 	_laying = true
 	var s := get_viewport().get_visible_rect().size
 	var portrait := s.y > s.x * 1.05
+	for card in outfit_cards.values():
+		card.custom_minimum_size.y = clampf(s.y*.12,52*dp,98*dp)
 	var narrow := s.x < 480.0 * dp
 	footer.add_theme_constant_override("separation", 6 if narrow else 10)
 	for button: Button in footer.get_children():
 		button.add_theme_font_size_override("font_size", int((16 if narrow else 22) * dp))
 		for style_name in ["normal", "hover", "pressed", "disabled", "focus"]:
 			var style := theme.get_stylebox(style_name, "Button").duplicate() as StyleBox
+			if button.name in ["Start","Done"] and style is StyleBoxFlat:
+				style.bg_color = MENUS.ACCENT if style_name == "normal" else MENUS.GOLD
+				style.border_color = MENUS.TEXT
+				for state in ["normal","focus","hover","pressed"]:
+					button.add_theme_color_override("font_color" if state=="normal" else "font_"+state+"_color",MENUS.INK)
 			if narrow:
 				style.content_margin_left = 8 * dp
 				style.content_margin_right = 8 * dp
@@ -208,7 +229,7 @@ func _layout():
 	var fit := Vector2.ZERO
 	var tries: Array = []
 	for md in MODES:
-		if party_mode and dress_up and md[1]>1: continue
+		if dress_up and md[1]>1: continue
 		tries.append([md, 0.36 if md[0] == "roomy" else 0.3])
 	if portrait: tries.append([MODES[1], 0.22])
 	for t in tries:
@@ -244,8 +265,11 @@ func _layout():
 			box.anchor_left = 0.1; box.anchor_right = 0.9; box.anchor_top = 0.0; box.anchor_bottom = _preview_frac
 		else:
 			box.anchor_left = clampf((panel.offset_right + 8.0) / maxf(s.x, 1.0), 0.3, 0.86); box.anchor_right = 0.995
-			box.anchor_top = 0.04; box.anchor_bottom = 0.96
+			box.anchor_top = .04 if dress_up else 0.
+			box.anchor_bottom = .96 if dress_up else 1.
 		for k in ["offset_left", "offset_right", "offset_top", "offset_bottom"]: box.set(k, 0.0)
+		studio.frame(box.get_rect(),not dress_up)
+		_fit_preview_camera.call_deferred()
 	# a grid keeps a width it had in a wider arrangement until its parent sorts again: shrink it to fit now
 	rows_box.size = Vector2(0.0, rows_box.size.y)
 	scroll.queue_sort()
@@ -388,7 +412,7 @@ func _row_swatches(key: String, text: String, opts: Array) -> VBoxContainer:
 	v.add_child(h)
 	return v
 
-# Hair / face / outfit: a stepper ‹ name › (controller friendly: left / right on the arrows).
+# A pair of arrows frames the current choice.
 func _row_stepper(key: String, text: String, _opts: Array) -> VBoxContainer:
 	var v := VBoxContainer.new()
 	v.name = text.replace(" ", "")
@@ -397,16 +421,14 @@ func _row_stepper(key: String, text: String, _opts: Array) -> VBoxContainer:
 	v.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	var h := HBoxContainer.new()
 	h.add_theme_constant_override("separation", 8)
-	for d in [[-1, "‹"], [1, "›"]]:
+	for d: int in [-1, 1]:
 		var b := Button.new()
-		b.name = "Prev" if d[0] < 0 else "Next"
-		b.text = d[1]
-		b.add_theme_font_size_override("font_size",roundi(22*dp))
-		b.custom_minimum_size = Vector2(46, 40) * dp
-		b.alignment = HORIZONTAL_ALIGNMENT_CENTER
-		b.pressed.connect(func(): step(key, d[0]))
+		b.name = "Prev" if d<0 else "Next"
+		var action := ("Previous " if d<0 else "Next ")+text.to_lower()
+		preload("res://ui/arrow_button.gd").fit(b,Vector2i(d,0),action,dp)
+		b.pressed.connect(func(): step(key,d))
 		rows[key].buttons.append(b)
-		if d[0] < 0:
+		if d<0:
 			h.add_child(b)
 			var name_l := Label.new()
 			name_l.name = "Name"
@@ -502,7 +524,7 @@ func pad_input(e: InputEvent) -> bool:
 func _display(key: String) -> String:
 	var w := PLAYER.wardrobe()
 	match key:
-		"build": return "Male" if look.build == "male" else "Female"
+		"build": return "Masculine" if look.build == "male" else "Feminine"
 		"skin_tone": return w.skin_tones[look.skin_tone].display
 		"hair_colour": return w.hair_colours[look.hair_colour].display
 	for e in _options(key):
@@ -523,6 +545,7 @@ func _refresh():
 	if key_note():
 		rows.hair.value.text = "\u00B7  TUCKED UNDER YOUR HAT"
 	var chosen:=GEAR.equipped(look,"costume")
+	for id in outfit_cards: outfit_cards[id].set_pressed_no_signal(id==look.outfit)
 	for id in costume_cards:
 		costume_cards[id].set_pressed_no_signal(id==chosen)
 	if look_caption:
@@ -534,11 +557,34 @@ func key_note() -> bool:
 
 # --- live preview -----------------------------------------------------------------------------------------
 
+# Drag anywhere on the turntable. Left/right on the right stick use the
+# same angular speed on Steam Deck and on an individual guest's controller.
+func turn_preview(angle: float):
+	if not stage or is_zero_approx(angle): return
+	if not _still and _since_turn>2.:
+		_spin = wrapf(stage.rotation.y-FACE,-PI,PI)
+	_spin = wrapf(_spin+angle,-PI,PI)
+	_since_turn = 0.
+	stage.rotation.y = FACE+_spin
+
+func _turn_input(event: InputEvent):
+	if event is InputEventMouseButton and event.button_index==MOUSE_BUTTON_LEFT:
+		_dragging = event.pressed
+	elif event is InputEventScreenTouch:
+		if event.pressed and _touch_id<0: _touch_id = event.index
+		elif event.index==_touch_id: _touch_id = -1
+	elif event is InputEventMouseMotion and _dragging and _touch_id<0:
+		turn_preview(event.relative.x*TAU/maxf(1.,box.size.x))
+	elif event is InputEventScreenDrag and event.index==_touch_id:
+		turn_preview(event.relative.x*TAU/maxf(1.,box.size.x))
+
 func _build_preview():
 	box = SubViewportContainer.new()
 	box.name = "Preview"
 	box.stretch = true
-	box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	box.mouse_filter = Control.MOUSE_FILTER_STOP
+	box.mouse_default_cursor_shape = Control.CURSOR_DRAG
+	box.gui_input.connect(_turn_input)
 	preview = SubViewport.new()
 	preview.own_world_3d = true
 	preview.transparent_bg = true
@@ -554,12 +600,12 @@ func _build_preview():
 	preview.add_child(preview_camera)
 	preview.size_changed.connect(_fit_preview_camera)
 	var sun := DirectionalLight3D.new()
-	sun.light_color = Color(1.0, 0.93, 0.82)
+	sun.light_color = Color("ffebc9")
 	sun.light_energy = 1.6
-	sun.rotation_degrees = Vector3(-38, 32, 0)
+	sun.rotation_degrees = Vector3(-34, 40, 0)
 	preview.add_child(sun)
 	var rim := DirectionalLight3D.new()
-	rim.light_color = Color(0.75, 0.85, 1.0)
+	rim.light_color = Color("ffe1bf")
 	rim.light_energy = 0.7
 	rim.rotation_degrees = Vector3(-20, 200, 0)
 	preview.add_child(rim)
@@ -572,18 +618,7 @@ func _build_preview():
 	env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
 	we.environment = env
 	preview.add_child(we)
-	var disc := MeshInstance3D.new()  # a soft warm pad under the feet
-	var cm := CylinderMesh.new()
-	cm.top_radius = 0.55
-	cm.bottom_radius = 0.55
-	cm.height = 0.02
-	disc.mesh = cm
-	var dm := StandardMaterial3D.new()
-	dm.albedo_color = Color(0.12, 0.08, 0.05)
-	dm.roughness = 1.0
-	disc.material_override = dm
-	disc.position.y = -0.01
-	preview.add_child(disc)
+	studio.pedestal(preview)
 
 func _update_preview():
 	if stage == null:
@@ -616,7 +651,15 @@ func _preview_bounds() -> AABB:
 			has_bounds = true
 	return bounds if has_bounds else AABB(Vector3(-0.65, 0, -0.65), Vector3(1.3, 2.1, 1.3))
 
-func _fit_preview_camera():
+func _frame_selection():
+	if not _changing_view: return
+	_changing_view = false
+	_fit_preview_camera(true)
+
+func _fit_preview_camera(animate := false):
+	# Changing anchors can deliver several size notifications before
+	# containers finish sorting. Keep the outgoing frame until then.
+	if _changing_view: return
 	if preview_camera == null or preview == null or stage == null: return
 	var bounds := _preview_bounds()
 	var center_y := bounds.get_center().y
@@ -628,20 +671,90 @@ func _fit_preview_camera():
 	var aspect := float(preview.size.x) / maxf(1.0, preview.size.y)
 	# Reserve head/foot room for idle motion, hair and the turntable's rotation.
 	var distance := maxf(bounds.size.y * 0.5 / (tangent * 0.84), radius / (tangent * maxf(0.1, aspect) * 0.84)) + radius
-	preview_camera.position = Vector3(0, center_y, maxf(3.0, distance))
-	preview_camera.look_at(Vector3(0, center_y, 0))
+	var to := Vector3(0,center_y,maxf(3.,distance))
+	if not dress_up:
+		# A closer framing on the face, hair and neckline. Reserve room
+		# above tall buns and party hats at the current aspect ratio.
+		var height := maxf(.45,bounds.size.y*.259)
+		var depth := maxf(.36,radius*.76)
+		to.y = bounds.end.y-height*.79
+		to.z = maxf(height/(tangent*.94),depth/(tangent*maxf(.1,aspect)*.76))+depth
+	if animate:
+		if _zoom: _zoom.kill()
+		_zoom = create_tween().set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+		_zoom.tween_property(preview_camera,"position",to,.24)
+	elif not _zoom or not _zoom.is_running():
+		preview_camera.position = to
 
 func _process(dt):
-	if stage:
-		_t += dt
-		stage.rotation.y = FACE + SWAY * sin(TAU * SWAY_HZ * _t)
+	if not stage or not is_visible_in_tree(): return
+	if guest_player<=0:
+		var key := float(Input.is_physical_key_pressed(KEY_E))-float(Input.is_physical_key_pressed(KEY_Q))
+		if key: turn_preview(key*dt*3.5)
+	_t += dt
+	if _dragging or _touch_id>=0: return
+	_since_turn += dt
+	if not _still and _since_turn>2.:
+		var sway := SWAY if dress_up else SWAY*.52
+		var target := FACE + sway * sin(TAU * SWAY_HZ * _t)
+		stage.rotation.y = lerp_angle(stage.rotation.y,target,1.-exp(-4.2*dt))
 
 
 func select_tab(show_dress: bool):
+	var change := dress_up!=show_dress
+	_changing_view = change and stage != null and not _still
 	dress_up=show_dress
 	for index in tab_buttons.size(): tab_buttons[index].set_pressed_no_signal((index==0)==dress_up)
-	for key in rows: rows[key].box.visible=not party_mode or (key in DRESS_ROWS)==dress_up
+	for key in rows: rows[key].box.visible=(key in DRESS_ROWS)==dress_up
 	_layout()
+	if _changing_view: _frame_selection.call_deferred()
+
+func _closet(outfits: Array) -> VBoxContainer:
+	var v := VBoxContainer.new()
+	v.name = "Outfit"
+	v.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	v.add_theme_constant_override("separation",roundi(12*dp))
+	var grid := GridContainer.new()
+	grid.name = "Clothes"
+	grid.columns = 4
+	grid.add_theme_constant_override("h_separation",roundi(9*dp))
+	grid.add_theme_constant_override("v_separation",roundi(9*dp))
+	v.add_child(grid)
+	var caption := Label.new()
+	caption.name = "Name"
+	caption.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	caption.add_theme_font_size_override("font_size",roundi(21*dp))
+	caption.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	v.add_child(caption)
+	rows.outfit = {"box":v, "buttons":[], "value":caption, "name":caption}
+	var group := ButtonGroup.new()
+	for outfit in outfits:
+		var b := Button.new()
+		b.name = outfit.id
+		b.tooltip_text = outfit.display
+		b.accessibility_name = outfit.display
+		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		b.custom_minimum_size = Vector2(48,84)*dp
+		b.icon = preload("res://ui/closet_icons.gd").patch(outfit.id)
+		b.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		b.expand_icon = true
+		b.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+		b.toggle_mode = true
+		b.button_group = group
+		for state in ["normal","pressed","hover","hover_pressed","focus"]:
+			var chosen: bool = state in ["pressed","hover_pressed"]
+			var style := MENUS._box(MENUS.ACCENT if chosen else MENUS.TEXT,Color("fffef0"),2,16,7,7)
+			if state == "focus" or state == "hover":
+				style.bg_color = Color.TRANSPARENT if state=="focus" else MENUS.GOLD
+				style.border_color = MENUS.ACCENT
+				style.set_border_width_all(3)
+				style.set_expand_margin_all(4)
+			b.add_theme_stylebox_override(state,style)
+		b.pressed.connect(func(): set_value("outfit",outfit.id))
+		grid.add_child(b)
+		rows.outfit.buttons.append(b)
+		outfit_cards[outfit.id] = b
+	return v
 
 func _row_costumes() -> VBoxContainer:
 	var row:=VBoxContainer.new(); row.name="CostumeCards"
@@ -668,7 +781,7 @@ func _row_costumes() -> VBoxContainer:
 		var tint:=Color(str(entry.color))
 		for state in ["normal","hover","pressed","hover_pressed","focus"]:
 			var style:=StyleBoxFlat.new()
-			style.bg_color=Color("1d3c35") if state=="normal" else Color("2f5146")
+			style.bg_color=Color("433022") if state=="normal" else Color("674934")
 			style.border_color=tint if state!="focus" else Color("fff3c6")
 			style.set_border_width_all(3 if state in ["pressed","hover_pressed","focus"] else 1)
 			style.set_corner_radius_all(10)

@@ -102,6 +102,7 @@ game/assets/characters/**/*.arrays.bin
 !game/assets/v2/audio/party/ballpark_soda.ogg
 !game/assets/v3/audio/missions/gymnopedie.ogg
 !game/assets/v3/audio/greenville.ogg
+!game/assets/v3/audio/music/pinckney.ogg
 
 # Generated portable scene caches; backed up with release artifacts.
 game/assets/world/static_detail/

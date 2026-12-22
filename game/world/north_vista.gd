@@ -17,24 +17,30 @@ var _ring_active := {}
 var _ring_queue := []
 var _ring_at := Vector2.INF
 var _ring_mesh: Mesh
+var _ring_roof_mesh: BoxMesh
 var _ring_materials := []
 var _ring_roads := {}
 var _road_fade_material: ShaderMaterial
 var _ring_capsule: CapsuleShape3D
+var _init_stage := 0
 
 func _ready():
 	name = "NorthVista"
-	_far_ground()
-	_forest_edges()
-	_canopy()
-	_near_ground_detail()
-	_farms()
 	if "--no-vista-ring" not in OS.get_cmdline_user_args():  # WP1 launch-cost ablation; normal play loads the ring
 		_load_ring()
-	_load_road_fades()
 
 var _ring_decode_task := -1
 var _ring_decode_out := []
+var _near_detail_task := -1
+var _near_detail_out := []
+
+func _exit_tree():
+	if _ring_decode_task >= 0:
+		WorkerThreadPool.wait_for_task_completion(_ring_decode_task)
+		_ring_decode_task = -1
+	if _near_detail_task >= 0:
+		WorkerThreadPool.wait_for_task_completion(_near_detail_task)
+		_near_detail_task = -1
 
 static func _decode_ring(out: Array):
 	var points := {}
@@ -71,6 +77,8 @@ func _load_ring():
 	var quad := QuadMesh.new()
 	quad.custom_aabb = AABB(Vector3(-20, 0, -20), Vector3(40, 40, 40))
 	_ring_mesh = quad
+	_ring_roof_mesh = BoxMesh.new()
+	_ring_roof_mesh.size = Vector3.ONE
 	for species in ["willow_oak_mature", "loblolly_pine_mature"]:
 		var base := IMPOSTOR % species
 		var info: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(base + ".json"))
@@ -117,6 +125,27 @@ func _process(_delta: float):
 	PerfTelemetry.add(&"north_vista", Time.get_ticks_usec() - _pt)
 
 func _process_body(_delta: float):
+	if _init_stage < 6:
+		match _init_stage:
+			0: _forest_edges()
+			1: _far_ground()
+			2: _canopy()
+			3:
+				if OS.has_feature("web"):
+					_near_ground_detail()
+				else:
+					if _near_detail_task < 0:
+						_near_detail_task = WorkerThreadPool.add_task(_build_near_ground_arrays.bind(terrain, _near_detail_out), false, "north_vista near detail")
+						return
+					if not WorkerThreadPool.is_task_completed(_near_detail_task):
+						return
+					WorkerThreadPool.wait_for_task_completion(_near_detail_task)
+					_near_detail_task = -1
+					_finish_near_ground_detail()
+			4: _farms()
+			5: _load_road_fades()
+		_init_stage += 1
+		return
 	if _ring_decode_task >= 0 and WorkerThreadPool.is_task_completed(_ring_decode_task):
 		WorkerThreadPool.wait_for_task_completion(_ring_decode_task)
 		_ring_decode_task = -1
@@ -146,7 +175,7 @@ func _process_body(_delta: float):
 			if center.distance_to(here) > 2250.0:
 				_ring_active[key].queue_free()
 				_ring_active.erase(key)
-	for i in mini(3, _ring_queue.size()):
+	if not _ring_queue.is_empty():
 		_build_ring_sector(_ring_queue.pop_front())
 
 func _build_ring_sector(key: Vector2i):
@@ -162,21 +191,35 @@ func _build_ring_sector(key: Vector2i):
 			continue
 		var mm := MultiMesh.new()
 		mm.transform_format = MultiMesh.TRANSFORM_3D
+		mm.mesh = _ring_roof_mesh if kind == 2 else _ring_mesh
+		var count := points.size()
+		mm.instance_count = count
+		var buf := PackedFloat32Array()
+		buf.resize(count * 12)
 		if kind == 2:
-			var roof := BoxMesh.new()
-			roof.size = Vector3.ONE
-			mm.mesh = roof
+			for i in count:
+				var pt: Vector3 = points[i]
+				var y: float = terrain.height(pt.x, pt.z)
+				var base := i * 12
+				buf[base] = 9.0 + 3.0 * sin(pt.x * 0.07)
+				buf[base + 3] = pt.x
+				buf[base + 5] = pt.y
+				buf[base + 7] = y + pt.y * 0.5
+				buf[base + 10] = 8.0 + 3.0 * sin(pt.z * 0.07)
+				buf[base + 11] = pt.z
 		else:
-			mm.mesh = _ring_mesh
-		mm.instance_count = points.size()
-		for i in points.size():
-			var pt: Vector3 = points[i]
-			var y: float = terrain.height(pt.x, pt.z)
-			if kind == 2:
-				var w := 9.0 + 3.0 * sin(pt.x * 0.07)
-				mm.set_instance_transform(i, Transform3D(Basis().scaled(Vector3(w, pt.y, 8.0 + 3.0 * sin(pt.z * 0.07))), Vector3(pt.x, y + pt.y * 0.5, pt.z)))
-			else:
-				mm.set_instance_transform(i, Transform3D(Basis().scaled(Vector3.ONE * pt.y), Vector3(pt.x, y, pt.z)))
+			for i in count:
+				var pt: Vector3 = points[i]
+				var y: float = terrain.height(pt.x, pt.z)
+				var s := pt.y
+				var base := i * 12
+				buf[base] = s
+				buf[base + 3] = pt.x
+				buf[base + 5] = s
+				buf[base + 7] = y
+				buf[base + 10] = s
+				buf[base + 11] = pt.z
+		mm.buffer = buf
 		var node := MultiMeshInstance3D.new()
 		node.name = "vista_%s_%d_%d" % [["broadleaf", "pine", "roof"][kind], key.x, key.y]
 		node.multimesh = mm
@@ -303,7 +346,8 @@ func _canopy():
 	if raw.size() != 8 + n * 13:
 		push_error("North vista canopy bake length mismatch")
 		return
-	var xf := [[], []]
+	var xf := [PackedFloat32Array(), PackedFloat32Array()]
+	var counts := [0, 0]
 	for i in n:
 		var q := 8 + i * 13
 		var x := raw.decode_float(q)
@@ -315,7 +359,16 @@ func _canopy():
 		var scale := raw.decode_float(q + 8)
 		var species := int(raw[q + 12])
 		var y: float = terrain.height(x, z)
-		xf[species].append(Transform3D(Basis().scaled(Vector3.ONE * scale), Vector3(x, y, z)))
+		var b: PackedFloat32Array = xf[species]
+		var idx: int = b.size()
+		b.resize(idx + 12)
+		b[idx] = scale
+		b[idx + 3] = x
+		b[idx + 5] = scale
+		b[idx + 7] = y
+		b[idx + 10] = scale
+		b[idx + 11] = z
+		counts[species] += 1
 	for species in 2:
 		var id := "willow_oak_mature" if species == 0 else "loblolly_pine_mature"
 		var base := IMPOSTOR % id
@@ -333,9 +386,9 @@ func _canopy():
 		var mm := MultiMesh.new()
 		mm.transform_format = MultiMesh.TRANSFORM_3D
 		mm.mesh = mesh
-		mm.instance_count = xf[species].size()
-		for i in xf[species].size():
-			mm.set_instance_transform(i, xf[species][i])
+		mm.instance_count = counts[species]
+		if counts[species] > 0:
+			mm.buffer = xf[species]
 		var mi := MultiMeshInstance3D.new()
 		mi.name = "nlcd_north_%s" % id
 		mi.multimesh = mm
@@ -404,9 +457,14 @@ func _forest_edges():
 	var pine_shape := CapsuleShape3D.new()
 	pine_shape.radius = 0.8
 	pine_shape.height = 8.0
-	for p in placement:
+	for p in deciduous:
 		var trunk := CollisionShape3D.new()
-		trunk.shape = pine_shape if conifers.has(p) else oak_shape
+		trunk.shape = oak_shape
+		trunk.position = Vector3(p.x, terrain.height(p.x, p.y) + 4.0, p.y)
+		trunks_body.add_child(trunk)
+	for p in conifers:
+		var trunk := CollisionShape3D.new()
+		trunk.shape = pine_shape
 		trunk.position = Vector3(p.x, terrain.height(p.x, p.y) + 4.0, p.y)
 		trunks_body.add_child(trunk)
 	var crown_groups := [[], [], []]
@@ -530,37 +588,81 @@ func _grass():
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(mi)
 
-func _near_ground_detail():
-	# Match Terrain3D's four-metre grid and diagonal exactly: coarser overlay
-	# triangles float over its saddles and leave dark wedges at eye level.
-	var st := SurfaceTool.new()
-	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+static func _build_near_ground_arrays(t: Node3D, out: Array):
 	var nx := 150
 	var nz := 162
-	var step: float = float(terrain.px)
-	var x0: float = floorf((-5500.0 - terrain.origin.x) / step) * step + terrain.origin.x
-	var z0: float = floorf((-15748.0 - terrain.origin.y) / step) * step + terrain.origin.y
+	var step: float = float(t.px)
+	var x0: float = floorf((-5500.0 - t.origin.x) / step) * step + t.origin.x
+	var z0: float = floorf((-15748.0 - t.origin.y) / step) * step + t.origin.y
+	var stride := nx + 1
+	var vcount := stride * (nz + 1)
+	var verts := PackedVector3Array()
+	var uvs := PackedVector2Array()
+	var norms := PackedVector3Array()
+	verts.resize(vcount)
+	uvs.resize(vcount)
+	norms.resize(vcount)
+	var idx := 0
 	for j in nz + 1:
-		for i in nx + 1:
-			var x: float = x0 + i * step
-			var z: float = z0 + j * step
-			st.set_uv(Vector2(x, z) * 0.08)
-			st.add_vertex(Vector3(x, terrain.height(x, z) + 0.025, z))
+		var z := z0 + j * step
+		for i in stride:
+			var x := x0 + i * step
+			verts[idx] = Vector3(x, t.height(x, z) + 0.025, z)
+			uvs[idx] = Vector2(x, z) * 0.08
+			idx += 1
+	var inv_2s := 1.0 / (2.0 * step)
+	for j in nz + 1:
+		var jm := maxi(0, j - 1) * stride
+		var jp := mini(nz, j + 1) * stride
+		var jr := j * stride
+		for i in stride:
+			var im := maxi(0, i - 1)
+			var ip := mini(nx, i + 1)
+			var dx := (verts[jr + ip].y - verts[jr + im].y) * inv_2s
+			var dz := (verts[jp + i].y - verts[jm + i].y) * inv_2s
+			norms[jr + i] = Vector3(-dx, 1.0, -dz).normalized()
+	var indices := PackedInt32Array()
+	indices.resize(nx * nz * 6)
+	var w := 0
 	for j in nz:
+		var row := j * stride
 		for i in nx:
-			var a := j * (nx + 1) + i
-			for v in [a, a + 1, a + nx + 2, a, a + nx + 2, a + nx + 1]:
-				st.add_index(v)
-	st.generate_normals()
+			var a := row + i
+			var b := a + 1
+			var c := a + stride
+			var d := c + 1
+			indices[w] = a; indices[w + 1] = b; indices[w + 2] = d
+			indices[w + 3] = a; indices[w + 4] = d; indices[w + 5] = c
+			w += 6
+	var arrays := []
+	arrays.resize(Mesh.ARRAY_MAX)
+	arrays[Mesh.ARRAY_VERTEX] = verts
+	arrays[Mesh.ARRAY_NORMAL] = norms
+	arrays[Mesh.ARRAY_TEX_UV] = uvs
+	arrays[Mesh.ARRAY_INDEX] = indices
+	out.append(arrays)
+
+func _finish_near_ground_detail():
+	if _near_detail_out.is_empty(): return
+	var mesh := ArrayMesh.new()
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, _near_detail_out[0])
+	_near_detail_out.clear()
 	var mi := MeshInstance3D.new()
 	mi.name = "north_pasture_detail"
-	mi.mesh = st.commit()
+	mi.mesh = mesh
 	var material := _mat(Color("#d8e8cf"))
 	material.albedo_texture = terrain._noise_tex(Color("#7C8A44"), 0.08, 0.92, 0)[0]
 	material.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
 	mi.material_override = material
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(mi)
+
+func _near_ground_detail():
+	# Match Terrain3D's four-metre grid and diagonal exactly: coarser overlay
+	# triangles float over its saddles and leave dark wedges at eye level.
+	_near_detail_out.clear()
+	_build_near_ground_arrays(terrain, _near_detail_out)
+	_finish_near_ground_detail()
 
 func _farms():
 	for farm in [[-5220.0, -15640.0, Color("#a94e3c")], [-4950.0, -15780.0, Color("#ddd2b5")]]:

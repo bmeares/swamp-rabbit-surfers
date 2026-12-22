@@ -155,19 +155,7 @@ static func _marcher(st: SurfaceTool):
 	_cylinder(st, Vector3(0,1.09,-0.43), 0.27, 0.025, Vector3.FORWARD, Color("#EEE6D4"), 12)
 
 static func crowd_mesh() -> ArrayMesh:
-	if meshes.has("festival_crowd"): return meshes.festival_crowd
-	var st := SurfaceTool.new()
-	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	_box(st,Vector3(0,1.08,0),Vector3(0.43,0.78,0.27),Color.WHITE)
-	_round(st,Vector3(0,1.64,0),Vector3(0.29,0.33,0.26),Color("#D8AE88"))
-	for side in [-1.0,1.0]:
-		_box(st,Vector3(side*0.12,0.4,0),Vector3(0.12,0.78,0.16),Color("#3D4650"))
-		_box(st,Vector3(side*0.28,1.08,0),Vector3(0.1,0.7,0.12),Color("#D8AE88"))
-	st.generate_normals()
-	var mesh := st.commit()
-	mesh.surface_set_material(0,_material())
-	meshes.festival_crowd = mesh
-	return mesh
+	return preload("res://events/live/visitor.res")
 
 static func _float(st: SurfaceTool):
 	var berry := Color("#9C3941")

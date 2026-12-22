@@ -16,6 +16,8 @@ func setup(owner_party: Node, density := 1.0):
  invite=Button.new()
  invite.name="InviteOnline"
  invite.text="Invite online friends"
+ invite.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
+ invite.custom_minimum_size.x=216*density
  invite.size_flags_horizontal=Control.SIZE_EXPAND_FILL
  invite.pressed.connect(_invite)
  row.add_child(invite)

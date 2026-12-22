@@ -443,24 +443,26 @@ func sliders() -> VBoxContainer:
 	for k in ["master", "ambience", "sfx", "vehicle", "music", "ui"]:
 		var row := PanelContainer.new()
 		row.name = "VolumeRow_" + k
-		var normal: StyleBoxFlat = menus._box(Color(menus.INK, 0.28), Color(menus.ACCENT, 0.18), 1, 6, 10, 6)
-		var selected: StyleBoxFlat = menus._box(Color(menus.ACCENT, 0.18), Color(menus.GOLD, 0.95), 2, 6, 10, 6)
+		var normal: StyleBoxFlat = menus._box(Color(menus.INK, 0.28), Color(menus.ACCENT, 0.18), 1, 13, 16, 5)
+		var selected: StyleBoxFlat = menus._box(Color(menus.ACCENT, 0.18), Color(menus.GOLD, 0.95), 2, 13, 16, 5)
 		selected.border_width_left = 4
 		row.add_theme_stylebox_override("panel", normal)
-		var content := VBoxContainer.new()
-		content.add_theme_constant_override("separation", 1)
-		var heading := HBoxContainer.new()
+		var content := HBoxContainer.new()
+		content.add_theme_constant_override("separation", 12)
+		content.custom_minimum_size.y = 48
 		var l := Label.new()
 		l.name = "VolumeLabel"
 		l.text = VOL_LABEL[k]
-		l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		l.custom_minimum_size.x = 134
+		l.set_meta("nowrap",true)
+		l.add_theme_font_override("font",preload("res://ui/ui_fonts.gd").bold())
 		var percent := Label.new()
 		percent.name = "Percent"
 		percent.custom_minimum_size.x = 48
 		percent.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 		percent.text = "%d%%" % roundi(vol[k] * 100.0)
-		heading.add_child(l)
-		heading.add_child(percent)
+		percent.set_meta("nowrap",true)
+		percent.add_theme_font_override("font",preload("res://ui/ui_fonts.gd").bold())
 		var s := HSlider.new()
 		s.name = "vol_" + k
 		s.set_meta("volume_bus", k)
@@ -486,8 +488,9 @@ func sliders() -> VBoxContainer:
 			row.set_meta("selected", false)
 			l.remove_theme_color_override("font_color")
 			percent.remove_theme_color_override("font_color"))
-		content.add_child(heading)
+		content.add_child(l)
 		content.add_child(s)
+		content.add_child(percent)
 		row.add_child(content)
 		box.add_child(row)
 	return box
@@ -714,7 +717,7 @@ func _process(dt: float):
 func _menu_audio(m: Node):
 	var menu := get_tree().paused or solo_music
 	if m and m.get("menus"):
-		menu = menu or is_instance_valid(m.menus.title_ui) or is_instance_valid(m.menus.pause_ui)
+		menu = menu or (is_instance_valid(m.menus.title_ui) and not m.menus.title_ui.has_node("Sunday")) or is_instance_valid(m.menus.pause_ui)
 	if menu:
 		var now := Time.get_ticks_msec() / 1000.0
 		var preview: String = VOLS.get(_preview_key, "") if now < _preview_until and not solo_music else ""
@@ -940,7 +943,7 @@ func _points(env, pos: Vector3):  # Water landmark sources, only within earshot
 	var jets: Array = _world.get("jets") if _world.get("jets") is Array else []
 	if jets.size() > 0 and is_instance_valid(jets[0]):
 		var pl := _point(jets[0].get_parent(), "audio_fountain_jets", ["fountain_jets", 0.0, 5.0, 70.0])
-		_gate(pl, pl.global_position.distance_to(pos) < 70.0 and jets.any(func(j): return is_instance_valid(j) and j.emitting), gain("fountain_jets"))
+		_gate(pl, pl.global_position.distance_to(pos) < 70.0 and _world.fountain_running(), gain("fountain_jets"))
 
 func _point(parent: Node, nm: String, spec: Array) -> AudioStreamPlayer3D:
 	var pl: AudioStreamPlayer3D = parent.get_node_or_null(nm)
@@ -977,8 +980,13 @@ func _bells(m: Node, env, pos: Vector3):  # noon peal from the nearest church / 
 		for id in lm:
 			if "church" in id or "bell" in id:
 				at.append(lm[id])
+		var city:=m.get_node_or_null("World")
+		# Actual tower anchors take precedence over legacy footprint centroids.
+		if city and city.get("bells") is Array:
+			at.append_array(city.bells)
 		for q in (m.wj.get("churches", []) if m.get("wj") is Dictionary else []):  # church footprint centroids (tools/osm)
 			var c := Vector2(q[0], q[1])
+			if at.any(func(tower):return Vector2(tower.x,tower.z).distance_squared_to(c)<70.*70.): continue
 			at.append(m.ground(c) + Vector3.UP * 20.0 if m.has_method("ground") else Vector3(c.x, 20.0, c.y))
 		_last.bells = at
 	var near: Array = _last.bells.filter(func(q): return q.distance_to(pos) < 3000.0)

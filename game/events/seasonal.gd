@@ -10,6 +10,8 @@ extends Node3D
 # force_event(id) / force_date(y, m, d, h) do the same from a check.
 # State: save.seasonal {stamps: {eid: [years]}, done: {"eid/aid": true}, found: {"eid/aid": [idx]},
 #   year_found: {"eid/aid@year": [idx]}, nights: {"eid/aid": [days]}, badges: [eid], decor: [item ids], seen: {eid: year}}
+const NOMA = preload("res://events/noma_concert.gd")
+var concert: NOMA
 const DATA := "res://events/seasonal.json"
 const GLINT = preload("res://explore/glint.gd")
 const FP = preload("res://events/festival_props.gd")
@@ -25,7 +27,8 @@ var active: Array = []
 var decor: Dictionary = {}    # eid -> Node3D (its MultiMeshes)
 var picks: Dictionary = {}    # "eid/aid" -> {idx: Node3D}
 var _spots: Dictionary = {}   # "eid/aid" -> Array[Vector3] resolved item positions
-var _nudged: Dictionary = {}  # "eid/aid" -> {idx: true} spots already settled on open ground near the rider
+var _nudged: Dictionary = {}  # "eid/aid" -> {idx: checked distance tier} spots checked with nearby collision loaded
+var _visit_day: Dictionary = {}  # never carry part of a show into the next evening
 var _visit: Dictionary = {}   # "eid/aid" -> seconds accumulated
 var _prop_t: Dictionary = {}  # "eid/aid/propkey" -> seconds
 var _tick := 0.0
@@ -153,7 +156,12 @@ func _process(dt: float):
 
 func _refresh():
 	var now := active_now()
-	if now == active: return
+	if now != active:
+		_change_events(now)
+	if concert and main.me():
+		concert.listen(_in_when(act_def("noma_concerts","catch_shows")),main.me().global_position)
+
+func _change_events(now: Array):
 	for eid in active:
 		if not eid in now: _end(eid)
 	var fresh := now.filter(func(x): return not x in active)
@@ -176,6 +184,10 @@ func _start(eid: String):
 		sec.toast("Seasonal event", defs[eid].name, back + str(defs[eid].blurb), 6.0)
 
 func _end(eid: String):
+	if eid == "noma_concerts" and concert:
+		concert.listen(false, Vector3.ZERO)
+		concert = null
+		_visit.erase("noma_concerts/catch_shows")
 	if is_instance_valid(decor.get(eid)): decor[eid].queue_free()
 	decor.erase(eid)
 	for k in picks.keys():
@@ -225,10 +237,15 @@ func _activities(eid: String, p: Node3D, dt: float, ok: bool):
 						if e: e.show_big(str(a.card[0]), str(a.card[1]))
 					complete(eid, a.id)
 			"nights":
-				if not _in_when(a): continue
+				if not _in_when(a):
+					_visit[k]=0.0
+					continue
 				var at := Vector2(float(a.at[0]), float(a.at[1]))
 				var here := Vector2(p.global_position.x, p.global_position.z)
 				var day: int = ev().now_day()
+				if _visit_day.get(k)!=day:
+					_visit_day[k]=day
+					_visit[k]=0.
 				var nights: Array = state().nights.get(k, [])
 				if day in nights: continue
 				_visit[k] = float(_visit.get(k, 0.0)) + dt if here.distance_to(at) < float(a.radius_m) else 0.0
@@ -240,7 +257,10 @@ func _activities(eid: String, p: Node3D, dt: float, ok: bool):
 					if nights.size() >= need: complete(eid, a.id)
 					else:
 						_commit()
-						if sec: sec.toast(defs[eid].name, "Show %d of %d" % [nights.size(), need], "Come back another evening: the music plays all season.", 4.0)
+						if sec and eid=="noma_concerts" and nights.size()==1:
+							sec.toast("NOMA Square  ·  Show 1 of 3", "Under the Dogwoods", "You got the trio’s record. Play it at home on the record player.", 6.0)
+						elif sec:
+							sec.toast(defs[eid].name, "Show %d of %d" % [nights.size(), need], "Come back another evening for the next show.", 4.0)
 			"visit_props":
 				var e := ev()
 				var seen: Array = state().found.get(k, [])
@@ -474,11 +494,15 @@ func _stream_picks(p: Node3D):
 			var fixed: Dictionary = _nudged.get_or_add(k, {})
 			for i in spots.size():
 				var at: Vector3 = spots[i]
-				if not fixed.has(i) and here.distance_to(Vector2(at.x, at.z)) < NUDGE_R:  # colliders are in: settle it on open ground
-					fixed[i] = true
-					var nq := _nudge(Vector2(at.x, at.z))
-					if nq != Vector2(at.x, at.z):
-						at = main.ground(nq)
+				# The first pass can precede the terrain collider, especially after fast travel.
+				# Confirm once on approach, including a change in elevation at the same XZ.
+				var distance := here.distance_to(Vector2(at.x, at.z))
+				var tier := 2 if distance < 18.0 else (1 if distance < NUDGE_R else 0)
+				if tier > int(fixed.get(i, 0)):
+					fixed[i] = tier
+					var settled: Vector3 = main.ground(_nudge(Vector2(at.x, at.z)))
+					if not settled.is_equal_approx(at):
+						at = settled
 						spots[i] = at
 						if is_instance_valid(cur.get(i)):
 							cur[i].position = at + Vector3.UP * float(a.get("hover_m", 0.0))
@@ -517,6 +541,11 @@ func _puff(n: Node3D):  # a leaf pile squashes and springs back
 # --- decorations -------------------------------------------------------------------------------------------------
 
 func _place_decor(parent: Node3D, eid: String, dd: Dictionary):
+	if dd.look == "noma_bandstand":
+		concert = NOMA.new()
+		parent.add_child(concert)
+		concert.setup(main.get_node("World"))
+		return
 	var xfs := []
 	var e := ev()
 	if dd.has("main_st") and e:
@@ -915,19 +944,8 @@ static func look_mesh(look: String) -> Mesh:
 			FP._box(st, Vector3(0, 0.29, -0.24) * s, Vector3(0.1, 0.04, 0.09) * s, Color("ff8a1e"))
 			for e in [-0.05, 0.05]: FP._box(st, Vector3(e, 0.34, -0.2) * s, Vector3(0.025, 0.03, 0.02) * s, Color("1d1d1d"))
 		"person_0", "person_1", "person_2", "person_3", "person_4", "person_5", "kid_0", "kid_1":
-			var k := int(look.substr(look.length() - 1))
-			var kid := look.begins_with("kid_")
-			var sk: Color = [Color("e2b48f"), Color("c68a62"), Color("8d5a3b"), Color("f0c9a6"), Color("6b4128"), Color("d9a47c")][k % 6]
-			var sh: Color = [Color("c8453a"), Color("2f6fa3"), Color("e0b53c"), Color("4f9a62"), Color("f1ede2"), Color("8a5aa8")][k % 6]
-			var pc: Color = [Color("2c3e5a"), Color("5a4a3a"), Color("3d4650"), Color("7a8794"), Color("2f4f3a"), Color("4a3a55")][(k + 2) % 6]
-			var hair: Color = [Color("2a1d14"), Color("7a4a22"), Color("d8c08a"), Color("1c1c1c"), Color("9a3a22"), Color("5a5a5a")][(k + 1) % 6]
-			var sc2 := 0.62 if kid else 1.0
-			for sd in [-1.0, 1.0]:
-				FP._box(st, Vector3(sd * 0.11, 0.42, 0) * sc2, Vector3(0.16, 0.84, 0.18) * sc2, pc)
-				FP._box(st, Vector3(sd * 0.29, 1.12, 0) * sc2, Vector3(0.1, 0.62, 0.12) * sc2, sh if k % 2 == 0 else sk)
-			FP._box(st, Vector3(0, 1.18, 0) * sc2, Vector3(0.44, 0.7, 0.26) * sc2, sh)
-			FP._round(st, Vector3(0, 1.72, 0) * sc2, Vector3(0.27, 0.3, 0.27) * sc2, sk)
-			FP._round(st, Vector3(0, 1.82, 0.03) * sc2, Vector3(0.29, 0.2, 0.29) * sc2, hair)
+			_meshes[look] = load("res://events/live/%s.res"%look)
+			return _meshes[look]
 		"duck_banner":
 			for x in [-2.4, 2.4]: FP._cylinder(st, Vector3(x, 1.9, 0), 0.07, 3.8, Vector3.UP, Color("3d5a6b"), 6)
 			FP._box(st, Vector3(0, 3.1, 0), Vector3(4.8, 1.2, 0.06), Color("1d4a6b"))
@@ -1116,5 +1134,7 @@ func collection_sections() -> Array:
 		rows.append({"label": e.name, "value": "%s · %s" % [e.when, stamp_txt], "done": e.badge_done})
 		for a in e.activities:
 			rows.append({"label": "   " + a.name, "value": "Done" if a.done else ("%d / %d" % [a.have, a.need] if a.need > 1 else "Not yet"), "done": a.done})
-		rows.append({"label": "   Badge: " + e.badge, "value": ("Earned · " if e.badge_done else "") + "Home decor: " + e.decor_name + (" (yours)" if e.decor_done else ""), "done": e.badge_done})
+		var reward: String = "Badge earned" if e.badge_done else "Join the event"
+		if e.decor_name != "": reward = ("Earned · " if e.badge_done else "") + "Home decor: " + e.decor_name + (" (yours)" if e.decor_done else "")
+		rows.append({"label": "   Badge: " + e.badge, "value": reward, "done": e.badge_done})
 	return [{"title": "Seasonal events  %d / %d badges" % [badges, order.size()], "rows": rows}]

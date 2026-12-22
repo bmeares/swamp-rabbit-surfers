@@ -114,7 +114,6 @@ func screen() -> Node:
 			if n and n.is_visible_in_tree(): return n
 	for n in [m.travel, m.menu]:
 		if n and n.is_visible_in_tree(): return n
-	if m.me() and m.shop and m.shop.is_visible_in_tree(): return m.shop
 	for selector in get_tree().get_nodes_in_group("vehicle_selector"):
 		if selector.is_open and not selector.is_queued_for_deletion(): return selector
 	return null
@@ -315,7 +314,7 @@ func fit(root: Node):
 	if r.position.x < m: shift.x = m - r.position.x
 	if shift != Vector2.ZERO: c.global_position += shift
 
-# Legacy menus that are a bare column of buttons (restaurant menu, fast travel, Bike Taxi, cafe shop) get the
+# Legacy menus that are a bare column of buttons (fast travel, Bike Taxi) get the
 # themed panel drawn behind them, so nothing reads as Godot's grey squares floating over the world.
 func dress(root: Node):
 	if root is CanvasLayer:
@@ -343,6 +342,11 @@ func _scroll_stick(dt: float):
 	if root == null or root.has_method("manages_pad_focus"): return
 	var device: int = root.pad_device if root.is_in_group("coop_wardrobe") else _menu_device
 	var v := Input.get_joy_axis(device, JOY_AXIS_RIGHT_Y) if device >= 0 else 0.0
+	if device>=0 and root.has_method("turn_preview"):
+		var h := Input.get_joy_axis(device, JOY_AXIS_RIGHT_X)
+		if absf(h)>.22 and absf(h)>absf(v):
+			root.turn_preview(signf(h)*(absf(h)-.22)*dt*4.8)
+			return
 	if absf(v) < 0.2: return
 	var sc := scroller(root)
 	if sc == null: return
@@ -369,7 +373,8 @@ func scroller(root: Node) -> ScrollContainer:
 func cycle_tab(root: Node, step: int) -> bool:
 	for row in root.find_children("*", "Container", true, false):
 		if not row.has_meta("pad_tabs") or not row.is_visible_in_tree(): continue
-		var tabs: Array = row.get_children().filter(func(b): return b is BaseButton and b.is_visible_in_tree() and not b.disabled and b.toggle_mode)
+		var folded: bool = row.get_meta("folded_tabs",false)
+		var tabs: Array = row.get_children().filter(func(b): return b is BaseButton and (folded or b.is_visible_in_tree()) and not b.disabled and b.toggle_mode)
 		if tabs.size() < 2: continue
 		var at := 0
 		for i in tabs.size(): if tabs[i].button_pressed: at = i
@@ -413,13 +418,14 @@ func back() -> bool:
 		m.lifestyle.close_panel()
 	elif root is CanvasLayer:
 		get_node("/root/Crowd").pedicab.toggle_phone()
+	elif root.has_method("close_book"): root.close_book()
 	elif m.content and root == m.content.talk: m.content.close_talk()
 	elif m.menus and root == m.menus.pause_ui: m.menus.close_pause()
 	elif m.menus and m.menus.title_ui and m.menus.title_ui.is_ancestor_of(root):
 		if root.name == "ModeChoice": root.queue_free()
 		else: root.hide()
 		var back_to: Control = m.menus.title_ui.get_node_or_null("Menu/Settings") if root.name == "SettingsPanel" else null
-		(back_to if back_to else m.menus.title_ui.get_node("Menu/NewGame")).grab_focus()
+		m.menus._focus_title("Settings" if back_to else str(root.get_meta("return_button","NewGame")))
 	elif m.menus and root == m.menus.title_ui:
 		# Nested title pages already expose a Back button. Never quit on B.
 		var buttons := root.find_children("*", "Button", true, false)
@@ -427,9 +433,6 @@ func back() -> bool:
 			if b.is_visible_in_tree() and String(b.text).begins_with("Back"):
 				b.pressed.emit()
 				break
-	elif root == m.shop:
-		root.set_meta("dismissed", true)
-		root.hide()
 	elif root == m.map or root == m.menu or root == m.travel or (m.content and root in [m.content.menu, m.content.log_panel]): root.hide()
 	else:
 		root.queue_free()

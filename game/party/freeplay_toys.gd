@@ -7,7 +7,7 @@ const TAG=preload("res://party/station_tag.gd")
 const WEAPONS={"foam":{"speed":24.0,"push":8.0,"delay":.5},"paint":{"speed":32.0,"push":10.0,"delay":.75},"pickleball":{"speed":20.0,"push":7.0,"delay":.4}}
 const ITEMS=["bubble","tailwind","spring","confetti"]
 const NAMES={"foam":"Foam blaster","paint":"Paint popper","pickleball":"Pickleball paddle","gift":"Picnic surprises","return":"Return toys","bubble":"Bubble shield","tailwind":"Tailwind","spring":"Spring bounce","confetti":"Confetti burst"}
-const SITES=[Vector2(-946,-449),Vector2(-132,-186),Vector2(13,-99)]
+const SITES=[Vector2(-946,-449),Vector2(-136.8,-185.),Vector2(13,-99)]
 var main: Node
 var inventory: Dictionary={}
 var stations: Array=[]
@@ -67,7 +67,9 @@ func _build():
   var kinds=["foam","paint","pickleball","gift","return"]
   for i in kinds.size():
    var kind: String=kinds[i]
-   var at: Vector3=main.ground(site+Vector2((i-2)*2.8,0),site.y>-200 and site.x<0)
+   # The RiverPlace tables sit on the lawn, parallel to the trail.
+   var step:=Vector2(-.272,-.962) if site==SITES[1] else Vector2.RIGHT
+   var at: Vector3=main.ground(site+step*((i-2)*2.8),site==SITES[1])
    var model: Node3D=TOYS.stand(kind) if WEAPONS.has(kind) else PICKUPS.station(kind)
    scenery.add_child(model); model.position=at
    var tag:=TAG.new(); model.add_child(tag); tag.position=Vector3(0,2.5,0); tag.configure(NAMES[kind])
@@ -124,6 +126,7 @@ func _physics_process(dt):
   if station.kind=="gift":
    for r in local:
     if r.global_position.distance_to(station.at)<4.0 and inventory.get(_id(r),{}).get("item","")!="": verb="Collected · %s to use" % prompts.key("gear"); break
+  station.tag.visible=near
   station.tag.prompt("" if automatic else prompts.key("interact"),verb,near,prompts.pad())
  _hud(local)
 

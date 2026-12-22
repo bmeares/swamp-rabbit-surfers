@@ -1,9 +1,9 @@
 {
   "source_glb": "game/assets/v2/foliage/canopy/southern_magnolia_limbed_medium.glb",
-  "tree_height_m": 11.561329706069987,
+  "tree_height_m": 11.930592479350437,
   "frame_width_m": 10.380814519645407,
   "frame_height_m": 20.761629039290813,
-  "center_height_m": 5.7806648530349936,
+  "center_height_m": 5.965296239675219,
   "atlas_size_px": [
     2048,
     1024
@@ -34,7 +34,7 @@
   "generator": "assets-src/build_tree_canopy.py (b41 limbed-up)",
   "quad_center_local": [
     0,
-    5.7806648530349936,
+    5.965296239675219,
     0
   ]
 }

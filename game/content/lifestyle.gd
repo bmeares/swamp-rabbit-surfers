@@ -198,6 +198,7 @@ func _prepare_entries():
 	entries_ready = true
 	# neighbourhood houses: the door is the kit's entrance marker, on the porch, facing the street
 	var house_doors: Array = []
+	var house_grid := {}
 	var serial := 0
 	for id in w.kits:
 		if not str(id).begins_with("house_"): continue
@@ -209,7 +210,10 @@ func _prepare_entries():
 			var door: Vector3 = xf * Vector3(ent[0], ent[1], ent[2])
 			var f: Vector3 = -xf.basis.z
 			var n := Vector2(f.x, f.z).normalized()
-			house_doors.append([Vector2(door.x, door.z), n, door.y, serial])
+			var rec := [Vector2(door.x, door.z), n, door.y, serial]
+			house_doors.append(rec)
+			var hc := Vector2i(floori(door.x / 16.0), floori(door.z / 16.0))
+			house_grid.get_or_add(hc, []).append(rec)
 			serial += 1
 	var named := {}
 	for v in catalog.homes + catalog.venues:
@@ -220,16 +224,21 @@ func _prepare_entries():
 		if v.has("door"):  # hand-placed in lifestyle.json: [x, z, nx, nz] (landmark halls with no footprint)
 			_index_entry(_door_rec(v, Vector2(v.door[0], v.door[1]), Vector2(v.door[2], v.door[3]).normalized()))
 			continue
-		var hd: Array = []
-		var hbest := 15.0
-		for h in house_doors:
-			if (h[0] as Vector2).distance_to(q) < hbest:
-				hbest = (h[0] as Vector2).distance_to(q)
-				hd = h
-		if v.get("kind", "") == "home" and not hd.is_empty():
-			named[hd[3]] = true
-			_index_entry(_door_rec(v, hd[0], hd[1], hd[2]))
-			continue
+		if v.get("kind", "") == "home":
+			var hd: Array = []
+			var hbest_sq := 225.0  # 15.0 m squared
+			var qcell := Vector2i(floori(q.x / 16.0), floori(q.y / 16.0))
+			for dx in range(-1, 2):
+				for dz in range(-1, 2):
+					for h in house_grid.get(qcell + Vector2i(dx, dz), []):
+						var dsq: float = (h[0] as Vector2).distance_squared_to(q)
+						if dsq < hbest_sq:
+							hbest_sq = dsq
+							hd = h
+			if not hd.is_empty():
+				named[hd[3]] = true
+				_index_entry(_door_rec(v, hd[0], hd[1], hd[2]))
+				continue
 		var sn := _snap_facade(w, q)
 		if not sn.is_empty(): _index_entry(_door_rec(v, sn[0], sn[1]))
 		else:  # a landmark hall with no footprint (Peace Center): its plaza point, the zone opening toward the street
@@ -864,7 +873,7 @@ func scenery_tick():
 	if not main.me() or not main.content or inside: return
 	var completed: Array = main.content.st().get("story_completed", [])
 	# b93: the Alta Vista play yard itself stands in the player's own layout (content/room_to_grow/mission.gd).
-	var projects := [["rtg_play_space", "q_tima_daycare", "PLAY SPACE · Room to Grow"], ["conference_bowater", "q_knox_district", "FALLS PARK CONFERENCE DISTRICT"], ["mikes_pizza", "", "BELLADINA’S PIZZERIA"], ["store", "", "REEDY RIDES"]]
+	var projects := [["rtg_play_space", "q_tima_daycare", "PLAY SPACE · Room to Grow"], ["conference_bowater", "q_knox_district", "FALLS PARK CONFERENCE DISTRICT"], ["store", "", "REEDY RIDES"]]
 	for project in projects:
 		var at: Vector3 = Vector3(store_entry().x, 0, store_entry().z) if project[0] == "store" else main.content.place("story:" + project[0])
 		if project[0] == "store": at = main.ground(Vector2(at.x, at.z))

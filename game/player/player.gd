@@ -67,6 +67,8 @@ var air_hops_max := 0
 var air_hops_used := 0
 # b37 vehicle contact (player/vehicle_contact.gd): standing on a roof, and the calm comic knock-down
 const CONTACT = preload("res://player/vehicle_contact.gd")
+const HOLE_PATCH = preload("res://player/hole_collision_patch.gd")
+const RIDE_CONTACT = preload("res://player/ride_contact.gd")
 signal knocked(side: float)
 var contact = CONTACT.new(self)
 var on_roof := false
@@ -408,6 +410,7 @@ var appearance := {}:  # the wardrobe look (normalize()); replicated ON_CHANGE, 
 			appearance = n
 			if is_node_ready():
 				_build_visual()
+var chute_phase := -1.     # Unity Park only, actual travel and then stand-up progress
 var hold_clip := ""          # activity pose (sit / lie) overriding locomotion; "" = none
 var party_stats := {} # session-only balanced competitive loadout
 var party_locked := false
@@ -447,6 +450,7 @@ var _cam_heading := 0.0
 var _cam_dist := 4.5
 var _cam_arm := 4.5
 var _cam_fresh := true
+var _overpass := preload("res://camera/bridge_clearance.gd").new()
 var _look_idle := 0.0
 var _mouse_look := Vector2.ZERO
 var _passive: Node            # b36 CAMERA: camera/passive_cam.gd, the orbit while parked (bus, seat, actions)
@@ -458,6 +462,7 @@ var rider_anim_lod1: AnimationPlayer
 var rider_skel: Skeleton3D
 var veh_skel: Skeleton3D
 var veh_skel1: Skeleton3D   # Codex vehicle LOD1 (beyond 40 m, remote riders): same bones, own indices (0114)
+var _veh_bones: Array = []
 var _yaw_last := 0.0
 var _bar := 0.0             # handlebar steer angle, rad
 var rider_lod1: Node3D
@@ -511,9 +516,9 @@ func _init():
 	var sync := MultiplayerSynchronizer.new()
 	sync.name = "Sync"
 	var cfg := SceneReplicationConfig.new()
-	for p in [".:position", ".:rotation", ".:mode", ".:speed", ".:throttle", ".:appearance", ".:hold_clip", ".:jet_fire", ".:trick_kind", ".:trick_time", ".:trick_duration", ".:trick_controlled", ".:trick_balance", ".:_dive_t", ".:_dive_floor_time", ".:motion_hint"]:  # the look carries the outfit
+	for p in [".:position", ".:rotation", ".:mode", ".:speed", ".:throttle", ".:appearance", ".:hold_clip", ".:jet_fire", ".:trick_kind", ".:trick_time", ".:trick_duration", ".:trick_controlled", ".:trick_balance", ".:_dive_t", ".:_dive_floor_time", ".:motion_hint", ".:chute_phase"]:  # the look carries the outfit
 		cfg.add_property(p)
-		cfg.property_set_replication_mode(p, SceneReplicationConfig.REPLICATION_MODE_ON_CHANGE if p in [".:mode", ".:outfit", ".:appearance", ".:trick_kind", ".:trick_controlled"] else SceneReplicationConfig.REPLICATION_MODE_ALWAYS)
+		cfg.property_set_replication_mode(p, SceneReplicationConfig.REPLICATION_MODE_ON_CHANGE if p in [".:mode", ".:outfit", ".:appearance", ".:trick_kind", ".:trick_controlled", ".:chute_phase"] else SceneReplicationConfig.REPLICATION_MODE_ALWAYS)
 	sync.replication_config = cfg
 	add_child(sync)
 
@@ -597,6 +602,27 @@ func _ready():
 		selector = load("res://ui/vehicle_selector.gd").new(self)
 		add_child(selector)
 
+# The removable bag rests on the touring rack, separate from the
+# rider's clothes, front basket and permanent inventory.
+var _loaves := 0
+const LOAF_BAGS := [null,preload("res://world/market/bread_last.res"),
+	preload("res://world/market/bread_pair.res"),preload("res://world/market/bread_bag.res")]
+
+func show_bread_bag(loaves:int):
+	_loaves=clampi(loaves,0,3)
+	if not visual or not visual.has_meta("touring"): return
+	var bag:=visual.get_node_or_null("BreadBag") as MeshInstance3D
+	if _loaves==0:
+		if bag: bag.free()
+		return
+	if not bag:
+		bag=MeshInstance3D.new()
+		bag.name="BreadBag"
+		bag.position=Vector3(0.,.807,.691)
+		bag.scale=Vector3.ONE*.752
+		visual.add_child(bag)
+	bag.mesh=LOAF_BAGS[_loaves]
+
 func _build_visual():
 	stop_trick()
 	var physical:=preload("res://party/physical_ragdoll.gd").find_pose(self)
@@ -611,6 +637,7 @@ func _build_visual():
 	rider_skel = null
 	veh_skel = null
 	veh_skel1 = null
+	_veh_bones.clear()
 	_cycle_phase=0.0 if mode=="bmx" else PI/2
 	var rider: Node3D
 	if mode == "plane":  # rider hidden inside the plane until Codex's airplane.glb has a seat
@@ -674,6 +701,8 @@ func _build_visual():
 		var sk := veh.find_children("*", "Skeleton3D", true, false)
 		veh_skel = sk.front() if sk else null
 		visual.add_child(veh)
+		if KIT.on and mode in ["bike", "ebike", "cargo_bike"] and vpath.contains("/v2/"):
+			preload("res://player/touring.gd").dress(rider, veh, mode, appearance)
 		if mode == "skates" and rider_skel and veh_skel and not rider_skel.skeleton_updated.is_connected(_skate_feet):  # connect once when reusing the rider rig
 			rider_skel.skeleton_updated.connect(_skate_feet)
 		var v1: String = VEHICLE % (vehicle_id + "_lod1")
@@ -698,13 +727,40 @@ func _build_visual():
 	if mode in ["bike", "ebike", "cargo_bike", "bmx"]:
 		_build_cycle_lights()
 	GEAR.vehicle(self)
+	if _loaves: show_bread_bag(_loaves)
 	_gear_lamps = visual.find_children("HelmetLamp", "SpotLight3D", true, false)
 	if not _gear_lamps.is_empty(): _update_cycle_lights()
 	preload("res://player/first_person_visual.gd").prepare(self)
 	_keep_local_detail()
+	_cache_vehicle_bones()
 	if not has_node("BodyMotion"):
 		var motion:=preload("res://player/body_motion.gd").new()
 		motion.name="BodyMotion";add_child(motion);motion.setup(self)
+	# The shop builds a mannequin off-tree, then transfers only its visual.
+	# SkeletonModifier3D.get_skeleton() is available on live players.
+	if is_inside_tree() and mode in ["bike","ebike","cargo_bike","trishaw","bmx","scooter"]:
+		var rc:=get_node_or_null("RideContact")
+		if rc==null:
+			rc=RIDE_CONTACT.new();rc.name="RideContact";add_child(rc);rc.setup(self)
+		rc.sync()
+
+func _cache_vehicle_bones():
+	_veh_bones.clear()
+	for vs: Skeleton3D in [veh_skel, veh_skel1]:
+		if vs == null:
+			continue
+		var wheels := []
+		for b in WHEEL_R:
+			var i := vs.find_bone(b)
+			if i >= 0:
+				wheels.append([i, vs.get_bone_rest(i).basis.get_rotation_quaternion(), WHEEL_R[b]])
+		var c := vs.find_bone("crank")
+		var cq := vs.get_bone_rest(c).basis.get_rotation_quaternion() if c >= 0 else Quaternion.IDENTITY
+		var h := vs.find_bone("handlebar")
+		var wf := vs.find_bone("wheel_front")
+		var bar_i := h if (h >= 0 and wf >= 0 and vs.get_bone_parent(wf) == h) else -1
+		var bar_q := vs.get_bone_rest(bar_i).basis.get_rotation_quaternion() if bar_i >= 0 else Quaternion.IDENTITY
+		_veh_bones.append({"skel": vs, "wheels": wheels, "crank_i": c, "crank_q": cq, "bar_i": bar_i, "bar_q": bar_q})
 
 func _keep_local_detail():
 	if not is_inside_tree() or visual==null or get_meta("party_bot",false):return
@@ -728,7 +784,7 @@ func _vehicle_box(size: Vector3, at: Vector3, color: Color):
 	visual.add_child(m)
 
 func _new_vehicle_detail():
-	if mode == "cargo_bike":
+	if mode == "cargo_bike" and not visual.get_meta("touring",false):
 		_vehicle_box(Vector3(.65, .08, .55), Vector3(0, .9, -.75), Color("9b7551"))
 		for x in [-.32, .32]: _vehicle_box(Vector3(.035, .3, .55), Vector3(x, 1.05, -.75), Color("9b7551"))
 		for z in [-1.02, -.48]: _vehicle_box(Vector3(.65, .3, .035), Vector3(0, 1.05, z), Color("9b7551"))
@@ -737,6 +793,7 @@ func _build_cycle_lights():
 	var head := SpotLight3D.new()
 	head.name = "CycleHeadlight"
 	head.position = Vector3(0, .98, -.62) if mode == "bmx" else Vector3(0, 0.9, -0.75)
+	if visual.get_meta("touring",false): head.position.z = -1.132 if mode=="cargo_bike" else -.905
 	head.rotation.x = -0.18
 	head.spot_angle = 30.0
 	head.spot_range = 18.0
@@ -747,6 +804,7 @@ func _build_cycle_lights():
 	var tail := OmniLight3D.new()
 	tail.name = "CycleTaillight"
 	tail.position = Vector3(0, .79, .35) if mode == "bmx" else Vector3(0, 0.72, 0.85)
+	if visual.get_meta("touring",false): tail.position = Vector3(0,.728,.896)
 	tail.omni_range = 3.0
 	tail.light_energy = 0.35
 	tail.light_color = Color("#E93425")
@@ -824,6 +882,8 @@ static func plane_visual() -> Node3D:
 		root.add_child(m)
 	return root
 
+var _trail_steering := preload("res://player/trail_steering.gd").new()
+var river_ride: Node3D  # only while riding with Mary in Free Play
 var parked := false  # hammock, bus, photo mode: no driving, animation keeps running
 var _blocked_move_s := 0.0
 var _hung_s := 0.0  # b47 GEOMETRY: s wedged off the ground (neither falling nor moving)
@@ -870,7 +930,7 @@ func _falls_hole_collision_exception(dt := 0.0) -> void:
 		_clear_hole_collision()
 		return
 	if _hole_patch == null:
-		_hole_patch = load("res://player/hole_collision_patch.gd").new()
+		_hole_patch = HOLE_PATCH.new()
 		add_child(_hole_patch)
 	_hole_patch.watch(_terrain.t3d.data, self)
 	var p := global_position
@@ -1533,6 +1593,17 @@ func _drive(dt):
 		if mode != "walk" and mode != "jetpack" and not party_stats.get("racing",false): # Cup: the kart owns its steer ramp
 			_steer_s = move_toward(_steer_s, steer, STEER_EASE * dt)
 			steer = _steer_s
+	if river_ride and mode in ROLLING.CYCLES:
+		var pace: Vector2 = river_ride.pedal(throttle,steer,dt)
+		throttle = pace.x
+		steer = pace.y
+		_trail_steering.reset()
+	elif free_play and mode in ROLLING.CYCLES and not indoors and party_stats.is_empty() and multiplayer.multiplayer_peer is OfflineMultiplayerPeer:
+		var trail := _trail_steering.pedal(party_main,self,throttle,steer,dt)
+		throttle = trail.x
+		steer = trail.y
+	else:
+		_trail_steering.reset()
 	var race_guided := false
 	if party_stats.get("racing",false):
 		var assist := get_node_or_null("PartyRaceJetpack")
@@ -2095,18 +2166,27 @@ func _follow_cam(dt: float, off := Vector3.ZERO):
 	var want_pivot := global_position + Vector3.UP * (CAM_HIP + CAM_LIFT - _canopy_duck) + hv.limit_length(12.0) * 0.1
 	if mode == "plane":
 		want_pivot = global_position + Vector3.UP * 2.2
+	# Shift slightly to the right of the saddle while the two bikes are
+	# together. Keep the manual orbit, spring arm and accessibility options.
+	var side := 0.
+	if river_ride and not separate and not FEEL.reduce_motion() and mode in ROLLING.CYCLES:
+		side = .185*(1.-smoothstep(.03,.62,absf(cam_yaw)))
+		want_pivot += global_basis.x * (side*2.8) + Vector3.UP*side
 	var k := clampf(dt * lerpf(10.0, 3.0, clampf(_cam_home / 3.0, 0.0, 1.0)), 0.0, 1.0)  # b36: softer pivot just after a hand-over
 	if _cam_fresh:
+		_overpass.reset()
 		cam_pivot = want_pivot
-		_cam_heading = rotation.y + cam_yaw
+		_cam_heading = rotation.y + cam_yaw + side
 		_cam_dist = dist
 		_cam_arm = dist
 		_cam_fresh = false
 	cam_pivot = cam_pivot.lerp(want_pivot, k)
 	var follow := CAM_FOLLOW_WHEELS if CAMTUNE_ON and not mode in ["walk", "jetpack", "plane"] else 6.0  # b40 CAMTUNE: a calmer swing on wheels
-	_cam_heading = lerp_angle(_cam_heading, rotation.y + cam_yaw, clampf(dt * follow, 0.0, 1.0))
+	_cam_heading = lerp_angle(_cam_heading, rotation.y + cam_yaw + side, clampf(dt * follow, 0.0, 1.0))
 	_cam_dist = lerpf(_cam_dist, dist, clampf(dt * 3.0, 0.0, 1.0))
 	var view_pitch := cam_pitch - _canopy_dip_step(cam_pivot, _cam_heading, cam_pitch, dt)
+	if mode!="plane" and not indoors and not party_stats.get("racing",false):
+		view_pitch = _overpass.pitch(_world_node(),cam_pivot,_cam_heading,_cam_dist,view_pitch,dt)
 	var dir := Basis(Vector3.UP, _cam_heading) * Vector3(0.0, sin(view_pitch), cos(view_pitch))
 	# spring arm: one ray pivot -> camera; stop 0.3 m short of what it hits; snap in, ease back out
 	var arm := _cam_dist
@@ -2400,7 +2480,7 @@ func _animate(dt):
 	if mode == "jetpack" and not is_on_floor():
 		clip = "fly"
 	elif hold_clip != "":
-		clip = hold_clip
+		clip = "motion/chute" if hold_clip=="motion/slide" and chute_phase>=0. else hold_clip
 		if rider_anim and clip == "water/swim": rider_anim.speed_scale = 1.3 if sprinting else 1.0
 	elif not animation_grounded and mode == "walk":
 		clip = "jump" if animation_vy > .5 else "motion/fall"
@@ -2432,14 +2512,27 @@ func _animate(dt):
 	if not jump_pose.is_empty(): clip = jump_pose.clip
 	if rider_anim and rider_anim.has_animation(clip) and rider_anim.current_animation != clip and not (clip == "jump" and rider_anim.assigned_animation == "jump"):
 		var gait_phase := preload("res://player/locomotion.gd").transition_phase(rider_anim, clip)
-		rider_anim.play(clip, float(jump_pose.get("blend",0.2)))
+		# The shortest mount is 190 ms. Finish bending the knees before
+		# the rider starts down the bed, even at 30 Hz.
+		var blend:=.10 if clip=="motion/chute" else float(jump_pose.get("blend",0.2))
+		# Hold the clip clock, not the mixer clock. The cross-fade from
+		# walking still needs real time while we scrub the seated pose.
+		var rate := 0. if clip=="motion/chute" else 1.
+		rider_anim.play(clip, blend, rate)
 		preload("res://player/locomotion.gd").restore_phase(rider_anim, clip, gait_phase)
 		var la: AnimationPlayer = rider_anim_lod1
 		if la and la.has_animation(clip):
 			la.get_animation(clip).loop_mode = rider_anim.get_animation(clip).loop_mode
-			la.play(clip, float(jump_pose.get("blend",0.2)))
+			la.play(clip, blend, rate)
 			preload("res://player/locomotion.gd").restore_phase(la, clip, gait_phase)
 	if rider_anim_lod1 and rider_anim: rider_anim_lod1.speed_scale = rider_anim.speed_scale
+	if clip=="motion/chute":
+		for track:AnimationPlayer in [rider_anim,rider_anim_lod1]:
+			if track and track.current_animation==clip:
+				track.speed_scale=1.
+				track.seek(chute_phase*track.current_animation_length,false)
+	elif hold_clip!="motion/slide":
+		chute_phase=-1.
 	_jump_motion.apply(jump_pose, rider_anim, rider_anim_lod1)
 	animate_trick(dt)
 	if veh_skel == null:
@@ -2456,19 +2549,16 @@ func _animate(dt):
 	# from that angle rather than jumping the controls to a new clip's zero.
 	if pedaling:_cycle_phase=fposmod(_cycle_phase+TAU*dt*rider_anim.speed_scale,TAU)
 	var phase:=_cycle_phase
-	for vs: Skeleton3D in [veh_skel, veh_skel1]:  # LOD0 and LOD1 bind their own bone indices
-		if vs == null:
+	for entry in _veh_bones:  # LOD0 and LOD1 bind their own cached bone indices & rests
+		var vs: Skeleton3D = entry.skel
+		if not is_instance_valid(vs):
 			continue
-		for b in WHEEL_R:  # axle is bone-local Y (skeleton X at rest), per Codex
-			var i := vs.find_bone(b)
-			if i >= 0:
-				vs.set_bone_pose_rotation(i, vs.get_bone_rest(i).basis.get_rotation_quaternion() * Quaternion(Vector3.UP, -wheel_angle / WHEEL_R[b]))
-		var c := vs.find_bone("crank")
-		if c >= 0:
-			vs.set_bone_pose_rotation(c, vs.get_bone_rest(c).basis.get_rotation_quaternion() * Quaternion(Vector3.UP, -phase))
-		var h := vs.find_bone("handlebar")
-		if h >= 0 and vs.find_bone("wheel_front") >= 0 and vs.get_bone_parent(vs.find_bone("wheel_front")) == h:
-			vs.set_bone_pose_rotation(h, vs.get_bone_rest(h).basis.get_rotation_quaternion() * Quaternion(Vector3.UP, _bar))
+		for w in entry.wheels:  # axle is bone-local Y (skeleton X at rest), per Codex
+			vs.set_bone_pose_rotation(w[0], w[1] * Quaternion(Vector3.UP, -wheel_angle / w[2]))
+		if entry.crank_i >= 0:
+			vs.set_bone_pose_rotation(entry.crank_i, entry.crank_q * Quaternion(Vector3.UP, -phase))
+		if entry.bar_i >= 0:
+			vs.set_bone_pose_rotation(entry.bar_i, entry.bar_q * Quaternion(Vector3.UP, _bar))
 	if mode == "skates" and rider_skel and not rider_skel.skeleton_updated.is_connected(_skate_feet):
 		_skate_feet()  # boots follow the rider's feet (normally from the rider skeleton's skeleton_updated signal)
 

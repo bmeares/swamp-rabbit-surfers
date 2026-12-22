@@ -373,7 +373,7 @@ def main():
     pg = pg.replace('renderer/rendering_method.mobile="mobile"', 'renderer/rendering_method.mobile="gl_compatibility"')
     pg = re.sub(r'rendering_device/fallback_to_opengl3=true\n', '', pg)
     pg = pg.replace("textures/vram_compression/import_etc2_astc=true", "textures/vram_compression/import_etc2_astc=false")
-    pg = pg.replace('boot_splash/image="res://ui/loading/unity_reedy_spring.png"\n', '')
+    pg = pg.replace('boot_splash/image="res://ui/loading/falls_park.png"\n', '')
     pg = pg.replace("[display]\n", "[display]\n\nwindow/dpi/allow_hidpi=false\n", 1)
     pg = re.sub(r'\[editor_plugins\]\n\nenabled=[^\n]*\n\n', '', pg)  # Terrain3D editor plugin: not in the web tier
     write_new(os.path.join(out, "project.godot"), pg)

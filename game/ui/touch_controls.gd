@@ -484,7 +484,7 @@ static func icon(ci: CanvasItem, kind: String, c: Vector2, s: float, col: Color)
 				body.end, Vector2(body.position.x, body.end.y), body.position]), col, w, true)
 			ci.draw_arc(c + Vector2(0, s * 0.12), s * 0.36, 0, TAU, 20, col, w, true)
 		"trick":
-			var font := ThemeDB.fallback_font
+			var font := preload("res://ui/ui_fonts.gd").bold()
 			ci.draw_string(font, c + Vector2(-s, 4), "Trick", HORIZONTAL_ALIGNMENT_LEFT, -1, int(s * .8), col)
 		"actions":
 			for i in 3: ci.draw_circle(c + Vector2((i - 1) * s * 0.65, 0), s * 0.15, col)

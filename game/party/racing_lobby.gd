@@ -25,15 +25,15 @@ const SPARE_MARGIN:=20.0 # >= 16 px of real headroom under the crew cards, so th
 const MIN_CARD_HEIGHT:=158.0 # crew cards may shrink this far (from lobby_cards.RACING_CARD_HEIGHT) to keep that headroom at 1280x800
 const NARROW_LAYOUT:=740.0 # below this inner width the hero, strip and controls stack
 const OUTLINE_POINTS:=140
-const INK:=Color("132b2c")
-const PAPER:=Color("f6efdc")
-const MINT:=Color("79ddc4")
-const GOLD:=Color("f4ce76")
-const SOFT:=Color("b9c9bd")
-const CARD:=Color("122a24")
-const CARD_ACTIVE:=Color("244c3f")
-const EDGE:=Color("426656")
-const EDGE_ACTIVE:=Color("ebc883")
+const INK:=Color("251811")
+const PAPER:=Color("fff1d6")
+const MINT:=Color("b7d494")
+const GOLD:=Color("f5bf66")
+const SOFT:=Color("e9d2ac")
+const CARD:=Color("39251b")
+const CARD_ACTIVE:=Color("70472d")
+const EDGE:=Color("876442")
+const EDGE_ACTIVE:=Color("ffdf9e")
 static var _outlines: Dictionary={}
 var party: Node
 var panel: Control
@@ -70,12 +70,12 @@ class CourseOutline extends Control:
   var origin:=(size-Vector2.ONE*box)*.5
   var path:=PackedVector2Array()
   for p in shape:path.append(origin+p*box)
-  draw_polyline(path,Color("0c1c18"),7,true)
-  draw_polyline(path,Color("ebc883") if active else Color("cfe0d4"),3,true)
+  draw_polyline(path,Color("251811"),7,true)
+  draw_polyline(path,Color("ffdf9e") if active else Color("f6e5c9"),3,true)
   var start:=path[0];var ahead:=(path[3]-path[0]).normalized()
   var side:=ahead.orthogonal()
-  draw_line(start-side*6,start+side*6,Color("f6efdc"),3,true)
-  draw_colored_polygon(PackedVector2Array([start+ahead*11,start+ahead*4+side*4,start+ahead*4-side*4]),Color("79ddc4"))
+  draw_line(start-side*6,start+side*6,Color("fff1d6"),3,true)
+  draw_colored_polygon(PackedVector2Array([start+ahead*11,start+ahead*4+side*4,start+ahead*4-side*4]),Color("b7d494"))
 
 class PointsTable extends Control:
  var values: Array=[]
@@ -87,9 +87,9 @@ class PointsTable extends Control:
   for i in values.size():
    var x:=i*(width+gap);var height:=maxf(6,(floor_y-20)*float(values[i])/top)
    var bar:=Rect2(Vector2(x,floor_y-height),Vector2(width,height))
-   draw_rect(bar,Color("ebc883") if i==0 else Color("79ddc4",.55+.08*(3-mini(i,3))))
-   draw_string(font,Vector2(x,bar.position.y-4),str(values[i]),HORIZONTAL_ALIGNMENT_CENTER,width,16,Color("f6efdc"))
-   draw_string(font,Vector2(x,size.y-2),["1st","2nd","3rd","4th","5th","6th"][i],HORIZONTAL_ALIGNMENT_CENTER,width,13,Color("b9c9bd"))
+   draw_rect(bar,Color("ffdf9e") if i==0 else Color("b7d494",.55+.08*(3-mini(i,3))))
+   draw_string(font,Vector2(x,bar.position.y-4),str(values[i]),HORIZONTAL_ALIGNMENT_CENTER,width,16,Color("fff1d6"))
+   draw_string(font,Vector2(x,size.y-2),["1st","2nd","3rd","4th","5th","6th"][i],HORIZONTAL_ALIGNMENT_CENTER,width,13,Color("e9d2ac"))
 
 class ReadyPips extends Control:
  var seats: Array=[] # {color, ready, choosing}
@@ -99,12 +99,12 @@ class ReadyPips extends Control:
   var radius:=7.0;var x:=size.x-radius-4
   for i in range(seats.size()-1,-1,-1):
    var seat: Dictionary=seats[i];var at:=Vector2(x,size.y*.5)
-   if seat.ready:draw_circle(at,radius,seat.color)
-   else:draw_arc(at,radius-1,0,TAU,20,seat.color,2,true)
-   if seat.choosing:draw_arc(at,radius+3,-PI*.5,PI*.6,12,Color("f4ce76"),2,true)
+   draw_circle(at,radius,Color("503426"),true,-1,true)
+   if seat.ready:draw_circle(at,radius-2,seat.color,true,-1,true)
+   if seat.choosing:draw_arc(at,radius+3,-PI*.5,PI*.6,12,Color("f5bf66"),2,true)
    x-=radius*2+10
   var width:=font.get_string_size(caption,HORIZONTAL_ALIGNMENT_LEFT,-1,15).x
-  draw_string(font,Vector2(x-width-2,size.y*.5+5),caption,HORIZONTAL_ALIGNMENT_LEFT,-1,15,Color("f6efdc"))
+  draw_string(font,Vector2(x-width-2,size.y*.5+5),caption,HORIZONTAL_ALIGNMENT_LEFT,-1,15,Color("39251b"))
 
 # Circuit outline normalized into a unit square, north up as on the race map.
 static func outline(course: String) -> PackedVector2Array:
@@ -194,9 +194,9 @@ func _course_card(course: String) -> Button:
  copy.size_flags_vertical=Control.SIZE_SHRINK_CENTER;copy.add_theme_constant_override("separation",0);row.add_child(copy)
  copy.add_child(_text("Kicker",13,MINT))
  var heading:=_text("CourseName",17,PAPER);heading.theme_type_variation="Heading";heading.clip_text=true
- heading.text_overrun_behavior=TextServer.OVERRUN_TRIM_ELLIPSIS;heading.text=ROUTES.TITLES[course];copy.add_child(heading)
+ heading.text_overrun_behavior=TextServer.OVERRUN_TRIM_ELLIPSIS;heading.text=ROUTES.TITLES[course].trim_suffix(" Circuit");copy.add_child(heading)
  var facts:=_text("Facts",14,SOFT);facts.clip_text=true;facts.text_overrun_behavior=TextServer.OVERRUN_TRIM_ELLIPSIS;copy.add_child(facts)
- var character:=_text("Character",13,Color("cfe3d8"));character.clip_text=true;character.text_overrun_behavior=TextServer.OVERRUN_TRIM_ELLIPSIS
+ var character:=_text("Character",13,Color("f6e5c9"));character.clip_text=true;character.text_overrun_behavior=TextServer.OVERRUN_TRIM_ELLIPSIS
  character.text=course_line(course);copy.add_child(character)
  button.pressed.connect(func():choose(course))
  course_cards.append(button)
@@ -237,7 +237,7 @@ func refresh(_cup: bool,racing: bool,practice: bool,kind: String):
  if not visible:toolbar.visible=true
  title.text="Practice race" if practice_mode else "Greenville Cup"
  if practice_mode:refs.primary.text="Start practice race"
- blurb.text="One race, no points. Pick a course, choose your wheels and start." if practice_mode else "Three races across town. Every finish scores points, and the best total after the ballpark wins the Cup."
+ blurb.text="One race, no points. Pick a course, choose your wheels and start." if practice_mode else "Earn points in all three races. Most points wins."
  points.get_parent().visible=not practice_mode
  points.get_parent().get_node("PointsCaption").text="Points each race"
  for index in course_cards.size():
@@ -296,14 +296,14 @@ func tick():
   ready+=int(is_ready)
   seats.append({"color":party.COLORS[index],"ready":is_ready,"choosing":cards.seat_controls.drafts.has(index)})
  var open: int=party.MAX_PLAYERS-humans-bots
- var roster: String="%d %s%s racing%s" % [humans,"player" if humans==1 else "players"," and %d CPU%s" % [bots,"" if bots==1 else "s"] if bots>0 else "",(" · Press Start on another controller to join (%d open)" % open) if open>0 else " · All twelve seats filled"]
+ var roster: String="%d %s%s racing%s" % [humans,"player" if humans==1 else "players"," and %d CPU%s" % [bots,"" if bots==1 else "s"] if bots>0 else "",(" · Start to join (%d open)" % open) if open>0 else " · All twelve seats filled"]
  if roster!=who.text:
   # This wrapped line can gain or lose a row: refit the crew cards to the new non-card height.
   who.text=roster
   if _fixed>=0:_apply_rows.call_deferred()
  var caption: String=("%d of %d here ready" if humans>local else "%d of %d ready") % [ready,local] if ready<local else ("Everyone here is ready" if humans>local else "Everyone's ready")
  if caption!=pips.caption or seats!=pips.seats:pips.caption=caption;pips.seats=seats;pips.queue_redraw()
- pips.visible=refs.primary.size.x>=PIPS_MIN_BUTTON*dp
+ pips.visible=refs.primary.size.x>=maxf(PIPS_MIN_BUTTON,420+seats.size()*48)*dp
  refs.primary.tooltip_text=caption
  _refresh_glyphs()
  # Seat buttons that cannot act (full crew, guest view) leave the row.
@@ -362,11 +362,18 @@ func _keycap() -> StyleBoxFlat:
 # Taller screens give the crew, models and circuits the extra room.
 func fit(view: Vector2):
  growth=clampf(view.y/800.0,1.0,MAX_GROWTH)
- var narrow:=(minf(max_width(panel)*dp,view.x-32*dp)-28*dp)/dp<NARROW_LAYOUT
+ var usable:=(minf(max_width(panel)*dp,view.x-32*dp)-28*dp)/dp
+ var narrow:=usable<NARROW_LAYOUT
+ var tight:=view.y/dp<650 and not narrow
+ blurb.visible=not tight
+ glyphs.add_theme_constant_override("h_separation",roundi((7 if tight else 14)*dp))
  hero.vertical=narrow;strip.vertical=narrow;controls_row.vertical=narrow
  for button in course_cards:
   button.custom_minimum_size.y=COURSE_HEIGHT*dp*growth
-  button.get_node("Row/Outline").custom_minimum_size=Vector2(84,76)*dp*growth
+  button.get_node("Row/Outline").custom_minimum_size=Vector2(59 if usable<1050 else 84,72)*dp*growth
+  var course: String=button.get_meta("course")
+  var caption: Label=button.get_node("Row/Copy/Character")
+  caption.text=course_line(course).replace("rooftop runs","roofs") if usable<1050 else course_line(course)
  _fill_height.call_deferred()
 
 func _card_rows() -> int:

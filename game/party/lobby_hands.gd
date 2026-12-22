@@ -73,7 +73,8 @@ func _process(delta: float):
    var axes: Vector2=hand.axes
    if axes.length()>DEADZONE:hand.position+=axes.normalized()*pow(clampf((axes.length()-DEADZONE)/(1.0-DEADZONE),0,1),1.3)*SPEED*minf(delta,.05)
   var bounds:=pointer_bounds().intersection(get_viewport_rect()).grow(-8)
-  hand.position=hand.position.clamp(bounds.position,(bounds.end-Vector2(36,60)).max(bounds.position))
+  # Clamp the fingertip. Reserving the cuff here made footer controls unreachable.
+  hand.position=hand.position.clamp(bounds.position,bounds.end.max(bounds.position))
   hand.hover=target_at(hand.position)
  var scroll: ScrollContainer=scroll_panel()
  if scroll and active:
@@ -198,10 +199,11 @@ func _draw():
   var at: Vector2=hand.position
   var points:=PackedVector2Array([Vector2(0,0),Vector2(5,-3),Vector2(10,0),Vector2(11,16),Vector2(15,12),Vector2(20,13),Vector2(23,21),Vector2(26,18),Vector2(31,20),Vector2(34,29),Vector2(33,43),Vector2(27,50),Vector2(10,50),Vector2(2,41),Vector2(-7,27),Vector2(-6,23),Vector2(-2,22),Vector2(4,29)])
   var scale_factor:=clampf(seats.cards.dp,.7,1.4)
-  for n in points.size():points[n]=at+points[n]*scale_factor
+  var direction:=Vector2(-1 if at.x+36*scale_factor>get_viewport_rect().end.x else 1,-1 if at.y+64*scale_factor>get_viewport_rect().end.y else 1)
+  for n in points.size():points[n]=at+points[n]*scale_factor*direction
   draw_colored_polygon(points,Color("fff8e8"))
   var edge:=points.duplicate();edge.append(points[0]);draw_polyline(edge,Color("152e2a"),2.5,true)
-  var cuff:=Rect2(at+Vector2(8,43)*scale_factor,Vector2(23,18)*scale_factor)
+  var cuff:=Rect2(at+Vector2(8 if direction.x>0 else -31,43 if direction.y>0 else -61)*scale_factor,Vector2(23,18)*scale_factor)
   draw_style_box(cuff_style(color),cuff)
   var label:="P%d" % (index+1) if index>=0 else "Join"
   draw_string(get_theme_default_font(),cuff.position+Vector2(2,13)*scale_factor,label,HORIZONTAL_ALIGNMENT_LEFT,-1,roundi(12*scale_factor),Color("132b2c"))

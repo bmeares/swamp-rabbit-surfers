@@ -3,12 +3,65 @@
   "cache_format": "world2",
   "quality": "Ultra",
   "density": 1.0,
-  "source_version": "2.61.0",
-  "source_cache_key": "bd7943a6210f6c1c8e40b5099836df1d",
-  "source_pack_sha256": "ce2a447d2e2ed6ac55a8933b10b5935185cdac17f77306504c2c17d760164291",
-  "source_snapshot_sha256": "a1a4c2dbc312ada0637153924ae9a724865353a716fb239dc8fb34c943cdfa9c",
-  "source_snapshot_hashes_checked": 71,
+  "source_version": "2.66.0",
+  "source_cache_key": "0361e899496647cf282efb912d71d43d",
+  "source_pack_sha256": "fb74aa070932fcf6f56fc2d8bee2d3d3400230cfee69b9578d4c40a6a9fe1874",
+  "source_snapshot_sha256": "f9d35f3c93b920350bb1ffcbe0e1ea0dc3da24b788c25d795240ead31da0c8ed",
+  "source_snapshot_hashes_checked": 133,
   "source_files": {
+    "res://world/passerelle.gd": "60718426a430c98ee05ad7639befe22e",
+    "res://world/market/passerelle.gdshader": "f075f6dc1aa4ca658569c15e7b1fde3d",
+    "res://world/market/passerelle.res": "ba1ec23b29ebf1d6f2eb243c8e60522d",
+    "res://world/market/passerelle_far.res": "d8126b67e6ed2c388a35a7a79a189eea",
+    "res://world/market/passerelle_solid.res": "ab579ec9fd3304e907b6ca45d5270aa1",
+    "res://world/falls_cottage.gd": "18836ac2677b7a648e3ec7020f35009c",
+    "res://world/market/falls_cottage.gdshader": "3bc96358ac6e39cf8cf4abdbc3776b7d",
+    "res://world/market/falls_cottage.res": "a89b382a6aadc681e022bc502b0fd498",
+    "res://world/market/falls_cottage_far.res": "9780c5f9d7232517c31d896376bd7aae",
+    "res://world/market/falls_cottage_solid.res": "2ca4dbd961560bdfd2ca414886e57843",
+    "res://world/survivors_park.gd": "fa1c37c750a1b0fdcd1f2b8186e30647",
+    "res://world/market/survivors_pavilion.res": "d2c6bfd0e19196728bb6dc9c141d2411",
+    "res://world/market/survivors_pavilion_far.res": "ad6157177b74600b67b67128e6e9ac23",
+    "res://world/market/survivors_park.gdshader": "8a13cc6e27fc038c1696d6ca356f6495",
+    "res://world/quarry_garden.gd": "1a8901960bb1c5ca1343ab5241b3ec60",
+    "res://world/market/quarry_walk.res": "281fb052b4fc118bd877cabaea188a6a",
+    "res://world/market/quarry_stone.res": "6382ea4a03e9c77f66e45b9789a049f6",
+    "res://world/market/quarry_water.res": "59b3da4e5a7175aa9ec6d279dca66fe6",
+    "res://world/market/quarry_borders.res": "ba7dbca84ab980aecfea526b59ece1cf",
+    "res://world/market/quarry_meadow.res": "236824e44cc5a94acab41d05ee629924",
+    "res://world/market/quarry_azaleas.res": "7e2846c3dd9b563dc68cdde9e9c4747d",
+    "res://world/market/quarry_collision.res": "baf274c13f08deac9c95f08d9cb3d7e7",
+    "res://world/market/quarry_leaf.gdshader": "f0a7657556c973edae36a218134c0598",
+    "res://world/market/quarry_water.gdshader": "c8e4e5aa597f55839d924f2d36466cfb",
+    "res://world/market/quarry_stone.gdshader": "2df548a70187a803e6ef203a471b385e",
+    "res://world/huguenot.gd": "1f435d0cc9f7339675697129265d4ff8",
+    "res://world/market/huguenot.res": "54fa2714a7d037ac85ec8d61615596ac",
+    "res://world/market/huguenot_far.res": "2704db86d4a3a97afb3fd190bf193f52",
+    "res://world/market/huguenot_solid.res": "3769aaf5503a59cacd065d8cf6f3e1a9",
+    "res://world/market/huguenot_walk.res": "7610e7b84ee10c06fa8a87c3ddd8cc7e",
+    "res://world/market/huguenot.gdshader": "f3bd38185ca98ea967260d29cfe07352",
+    "res://world/reedy_stage.gd": "dd5bc890c79d1cf5ad0404d0e70f88c3",
+    "res://world/market/reedy_circle.res": "eeff2207ef1db1e833abe88568498dfb",
+    "res://world/market/reedy_circle_collision.res": "5c17bdbdcfbb1642d61b51043e4edebb",
+    "res://world/market/ironwork.gdshader": "5cdcd6a00a372de4d14bf3d16ff489ab",
+    "res://world/heritage_green.gd": "7f8c76d9050df19d858b05e2faf7dccd",
+    "res://world/trail_landings.gd": "f20efaf874352a28c1c85a39430e6fcb",
+    "res://world/market/bike_bay.res": "e40e9c1ad3c96e3a583856efd5445eb2",
+    "res://world/civic_walks.gd": "8ac757958e563ea9b5a7a723c84a4222",
+    "res://data/content/community_sites.json": "a479325540e68a5077ce9de1db53b9df",
+    "res://world/meeting_halls.gd": "cec026e46be0784bb5f87147f406d298",
+    "res://world/tower_drive.gd": "da790569d4e95d584b80ce2abaa88144",
+    "res://world/market/civic_flag.res": "c11c9703859666755c0e8b7aea9aa55c",
+    "res://world/market/civic_beds.res": "8fbff821a8c5a82334a4083c96d25f59",
+    "res://world/market/porch_path.res": "cf0b95d4802c90564bb588e34422214a",
+    "res://world/market/porch_garden.res": "e10d3ff96af3213978712f6ef8813f00",
+    "res://world/mill_village.gd": "bdf91277836697217c603dce06073e80",
+    "res://data/content/mill_village.json": "2866d15d350bd39c15c3c974c9d6bfb2",
+    "res://world/landmark_skirts.gd": "c6b971952563f6db7b56d1476bc3a292",
+    "res://world/logan_park.gd": "26f611e0bb000057ec11b02c6a37ec4f",
+    "res://world/academy_bridge.gd": "1d1a18c0c83db63dcfb6e8141c77da30",
+    "res://world/church_bridge.gd": "bbd143bdb5e4230a9b368f346e2db624",
+    "res://world/welborn.gd": "b79d396905517c09c68c3a621bd2af23",
     "res://world/camperdown_plaza.gd": "27ef46ea1c3c78c7d81155437f621609",
     "res://world/camperdown_pavers.gdshader": "21e43c580d8e7d415e6739e411f79f95",
     "res://world/camperdown_totems.gdshader": "8838fe43ae497a49f75dec50870d6a68",
@@ -18,14 +71,20 @@
     "res://assets/v3/heroes/custom_house.glb": "2c8489949f170595b7837b116cc8cf30",
     "res://assets/v3/heroes/custom_house_wing.glb": "82f151d4269bad64d61381e160ee2d38",
     "res://district/district_site.json": "8bda000038ea4a9a3bcb48e2ca65be71",
-    "res://world/falls_district.gd": "44c700b7149c8302c685f3d763d7c351",
+    "res://world/falls_district.gd": "e19ea7df4a8aa4be6df4298bd0282a7b",
+    "res://world/linky_walks.gd": "3726a642cf1adaa8ea4cc10ec9910dd9",
+    "res://world/market/garden_pavers.gdshader": "d247a4097083cd7b2bbdcb34dcea32fa",
+    "res://world/market/river_lodge.res": "80e0e8207d0bfb07441debe6b709275d",
+    "res://world/market/river_lodge_far.res": "22aca4f830402c941324aa92f7b92be1",
+    "res://world/market/lodge.gdshader": "eccab850194960ad65bd6fc67bb0b2bb",
+    "res://world/market/riverwalk.gdshader": "e874ab4f7595eeb710b8934912f65a68",
     "res://world/raised_roads.gd": "faf2827cab18642aa1ebdd3297d3a1d9",
     "res://data/unity_landscape.json": "4efaf6623fdfafc1fb39b2fad1e7168b",
     "res://data/falls_landscape.json": "d4be787be52b98847d8a6832d430b481",
-    "res://data/falls_district.json": "21308ed06de6824f70c35d0456dc12f6",
+    "res://data/falls_district.json": "2a7c760a9b2553cfd238b3dbdef4cb4b",
     "res://data/world.json": "c3d0fb4da9f659254796a16f9cab2af3",
     "res://data/buildings.bin": "7a2f67f36bb4446f6babd19d91cb0922",
-    "res://data/landmarks.json": "799fbf4e1f225428daa5e2411b651c56",
+    "res://data/landmarks.json": "e8cd1b7f5ab4a198b76cbe6fdf88f81e",
     "res://data/places.json": "fb81fc512f8017be998288bfa0e6d48e",
     "res://data/zoo_boundary.json": "1666d555c36fe9ad503560672594273c",
     "res://data/heightmap_4m.bin": "ec6fa5c6ed290be96a6af90a54bf0f19",
@@ -37,51 +96,107 @@
     "res://data/path_grade.json": "253de59b9cb64d621d0585c93ce14e87",
     "res://data/parking_lots.json": "41d443ff59a9583cf8a44e7e13b5dc1f",
     "res://data/trees_aerial.bin": "cd137d1bd7e7a4dd1a61f91926e3a9b6",
-    "res://assets/v2/landmarks/hampton_station.glb": "26749429ecb6e965aecdaa648a02c820",
-    "res://assets/v2/landmarks/hampton_station_lod1.glb": "a28d616fb301d37b1360ed65e93832f4",
+    "res://assets/v2/landmarks/hampton_station.glb": "140e56e9a004225d92a25173a4c73bd1",
+    "res://assets/v2/landmarks/hampton_station_lod1.glb": "2dfd37a2566a57814bcf33d065bccebf",
     "res://assets/v3/heroes/falls_tower.glb": "02ef3fdfc7f4982e71d202acfe2be18e",
-    "res://assets/v3/heroes/westin_poinsett.glb": "827fc68ecdca4435041326c7d0829786",
-    "res://assets/v3/heroes/chamber_commerce.glb": "f5e7ad2dc6fc9ab5ea03f8d27285c7bd",
-    "res://assets/v3/heroes/m_judson.glb": "ff643d307f5c6bb7580f9fddce0e50e9",
-    "res://assets/v3/heroes/poinsett_plaza.glb": "47133d688023ca833eceebbde67790d1",
+    "res://assets/v3/heroes/westin_poinsett.glb": "209ba68d4733d1b98e7d0e65eb2bb139",
+    "res://assets/v3/heroes/chamber_commerce.glb": "295a12699b27f3460471c80f7f82edc4",
+    "res://assets/v3/heroes/m_judson.glb": "89f610678e54192ca13fb43a82bd259e",
+    "res://assets/v3/heroes/courthouse_tower.glb": "f0346292bb8fe27badcfe4bffc01f6eb",
+    "res://assets/v3/heroes/city_hall.glb": "e48fe9c3659113cf66dd18e395e12ad2",
+    "res://assets/v3/heroes/main_st_block.glb": "585bd428ff51521584bcd0a48aace0f7",
+    "res://world/court_square.gdshader": "a4e5e9e16d709fad6ff6ff87db992c7d",
+    "res://assets/v3/heroes/poinsett_plaza.glb": "4a40669a4dfa012ccf58102d06cc0914",
     "res://assets/v3/heroes/wells_fargo_center.glb": "df35adbe13c0bf6076495888c01f3b8c",
     "res://assets/v3/heroes/wells_fargo_place.glb": "30ce515d0968908ebcb4c76c1413e5db",
-    "res://data/v3_hero_facades.json": "de353f0872af2220635bc08db3811b16",
-    "res://data/prepared_city.json": "ebf717d56a2ac7cb8666cd23191d7948",
+    "res://data/v3_hero_facades.json": "cb7d8c52d9121b7ed8406da909ff7298",
+    "res://data/prepared_city.json": "7c10069fef31f6f3b124723e47cea160",
     "res://world/far_field.gd": "89a3462f0b6c725dc8f8ec031f624b6c",
-    "res://world/hero_massing.gdshader": "070532dabad75ba967f77e1da64b0425",
-    "res://world/hero_masonry.gdshader": "9cf3e353ac0d188ef621a2c36e8bb023",
+    "res://world/hero_massing.gdshader": "8c2abbdef7b8bcd5bf0e3a2130419505",
+    "res://world/hero_masonry.gdshader": "207b4be9628a7a5b8be330d29f252cdf",
     "res://world/downtown_plaza_details.gd": "2a090cf5674435a70da90fde6503bb9f",
-    "res://world/road.gdshader": "5b05d9e4dcef5cb733c2d71e5d5e989b",
-    "res://world/world_builder.gd": "2afacd7cd21af63466f4be2821eb056d",
-    "res://world/terrain.gd": "26f7b7a9f1a048303e1071340550b857",
+    "res://world/road.gdshader": "9819736b500513b23dc77a4bd44b5a98",
+    "res://world/world_builder.gd": "d1f4ce76e752e6f40ab051c4f504e569",
+    "res://world/terrain.gd": "f0b6715535f17ba2563a245041186a58",
     "res://assets/v3/business_signs/business_signs.json": "15846665a52021945763e7ee0af2321b",
     "res://world/paperclip.gd": "ca7c8af4d455280c74795528a172a359",
-    "res://world/static_detail_cache.gd": "9c731c1ac526862707ba9d63e7305f85",
+    "res://world/static_detail_cache.gd": "33bfcc0b1b94c04c49f2f154eb478ce6",
     "res://world/canopy.gd": "e496f8cdc21f233e72016637848a84cb",
     "res://world/canopy.gdshader": "9dff4301073344957f1f503696bb875a",
     "res://world/falls_bank.gdshader": "2bea3b117ec7399d5614bc4b399328ff",
-    "res://world/falls_snow.gdshader": "eea7f949be0b4d5f02670ffcd1c04933",
+    "res://world/falls_snow.gdshader": "4f84e70218b1378b79f24d070e2abbaa",
     "res://world/falls_cascade.gdshader": "ae448c55c0457bd535b2bdaaeda3bd56",
     "res://world/tex_alias.gd": "4a1f0071cfb7210dcf63e9b7e25bbc9f",
     "res://data/terrain_tex.bin": "4de5f62981ab12bf8757ebbabe227534",
     "res://assets/v2/foliage/canopy/shrub_round.glb": "6a351eeb389fc10a7b1e2c9eed4a5abb",
-    "res://assets/v3/falls_core.glb": "3a89935a13d2eff14619fca3ea53d38f",
+    "res://assets/v3/falls_core.glb": "0d94ab1aceef07714924f907d95c7f9f",
     "res://assets/v2/downtown/downtown_catalog.json": "c2877f5dde9c2a138945cb42b267d90c",
     "res://data/railbed.json": "f060f65c882cf6284a9685e8690cf1c9",
     "res://data/landmark_bounds.json": "a206a5e3d37dff978c77543db755184f",
     "res://data/texture_alias.json": "be3bdc4ac68068ea3ba24e633a58b5b9",
-    "res://world/deck_clean.gd": "bbc564aad651d56bd091e8c536ee31f9",
+    "res://world/deck_clean.gd": "ece33908c83a1ca419177487ba96d0a0",
     "res://world/focus.gd": "3fa6b3cc5af68e9c3f8174bc68f295f8",
     "res://world/bridge_timber.gdshader": "5a397ee4e2f56bb8df852035c970dc20",
     "res://world/unity_trail_bridges.gd": "77dbd87bb87d6f0fa679c403f8e3ca8a",
     "res://world/falls_brick.gdshader": "67b560fcf6c31bce2d6fdbe936b86561",
-    "res://world/landmark_skirts.gd": "c6b971952563f6db7b56d1476bc3a292",
     "res://world/landmark_signs.gd": "33bfd72680190759081edd8f2f76adbb",
     "res://world/honor_plaza.gd": "9b9c3a3852fa1f7e3ee44232f8772778",
-    "res://world/unity_destination_layout.gd": "80f8801ed90d75277d864f925aed2b26"
+    "res://world/unity_destination_layout.gd": "cd9907b4a6ce4e3cc1407d352bfb2a1a"
   },
   "tile_signature_files": [
+    "res://world/passerelle.gd",
+    "res://world/market/passerelle.gdshader",
+    "res://world/market/passerelle.res",
+    "res://world/market/passerelle_far.res",
+    "res://world/market/passerelle_solid.res",
+    "res://world/falls_cottage.gd",
+    "res://world/market/falls_cottage.gdshader",
+    "res://world/market/falls_cottage.res",
+    "res://world/market/falls_cottage_far.res",
+    "res://world/market/falls_cottage_solid.res",
+    "res://world/survivors_park.gd",
+    "res://world/market/survivors_pavilion.res",
+    "res://world/market/survivors_pavilion_far.res",
+    "res://world/market/survivors_park.gdshader",
+    "res://world/quarry_garden.gd",
+    "res://world/market/quarry_walk.res",
+    "res://world/market/quarry_stone.res",
+    "res://world/market/quarry_water.res",
+    "res://world/market/quarry_borders.res",
+    "res://world/market/quarry_meadow.res",
+    "res://world/market/quarry_azaleas.res",
+    "res://world/market/quarry_collision.res",
+    "res://world/market/quarry_leaf.gdshader",
+    "res://world/market/quarry_water.gdshader",
+    "res://world/market/quarry_stone.gdshader",
+    "res://world/huguenot.gd",
+    "res://world/market/huguenot.res",
+    "res://world/market/huguenot_far.res",
+    "res://world/market/huguenot_solid.res",
+    "res://world/market/huguenot_walk.res",
+    "res://world/market/huguenot.gdshader",
+    "res://world/reedy_stage.gd",
+    "res://world/market/reedy_circle.res",
+    "res://world/market/reedy_circle_collision.res",
+    "res://world/market/ironwork.gdshader",
+    "res://world/heritage_green.gd",
+    "res://world/trail_landings.gd",
+    "res://world/market/bike_bay.res",
+    "res://world/civic_walks.gd",
+    "res://data/content/community_sites.json",
+    "res://world/meeting_halls.gd",
+    "res://world/tower_drive.gd",
+    "res://world/market/civic_flag.res",
+    "res://world/market/civic_beds.res",
+    "res://world/market/porch_path.res",
+    "res://world/market/porch_garden.res",
+    "res://world/mill_village.gd",
+    "res://data/content/mill_village.json",
+    "res://world/landmark_skirts.gd",
+    "res://world/logan_park.gd",
+    "res://world/academy_bridge.gd",
+    "res://world/church_bridge.gd",
+    "res://world/welborn.gd",
     "res://world/camperdown_plaza.gd",
     "res://world/camperdown_pavers.gdshader",
     "res://world/camperdown_totems.gdshader",
@@ -92,6 +207,12 @@
     "res://assets/v3/heroes/custom_house_wing.glb",
     "res://district/district_site.json",
     "res://world/falls_district.gd",
+    "res://world/linky_walks.gd",
+    "res://world/market/garden_pavers.gdshader",
+    "res://world/market/river_lodge.res",
+    "res://world/market/river_lodge_far.res",
+    "res://world/market/lodge.gdshader",
+    "res://world/market/riverwalk.gdshader",
     "res://world/raised_roads.gd",
     "res://data/unity_landscape.json",
     "res://data/falls_landscape.json",
@@ -116,6 +237,10 @@
     "res://assets/v3/heroes/westin_poinsett.glb",
     "res://assets/v3/heroes/chamber_commerce.glb",
     "res://assets/v3/heroes/m_judson.glb",
+    "res://assets/v3/heroes/courthouse_tower.glb",
+    "res://assets/v3/heroes/city_hall.glb",
+    "res://assets/v3/heroes/main_st_block.glb",
+    "res://world/court_square.gdshader",
     "res://assets/v3/heroes/poinsett_plaza.glb",
     "res://assets/v3/heroes/wells_fargo_center.glb",
     "res://assets/v3/heroes/wells_fargo_place.glb",
@@ -154,15 +279,15 @@
     "res://world/honor_plaza.gd",
     "res://world/unity_destination_layout.gd"
   ],
-  "archive_sha256": "90ce106d589676f9bf316ad3ad553f2b3bf3ab19e5824d180e863894157b8dcc",
+  "archive_sha256": "bd4eb5ec31f7c81b9cdb071127669f05242c858c352004eb6b966c909483081a",
   "entries": {
     "-1_-1.txt": {
       "bytes": 114,
       "sha256": "b2d0ecb0551619d1ff2c3400cab9b0d259df01db6f4444062d8122e3dd2713d7"
     },
     "-1_-1_buildings.arr": {
-      "bytes": 2764,
-      "sha256": "a86568538d3a48b9cf13fbf520a1b3355c7e7f9e923afec45dd66bbb7c1e985f"
+      "bytes": 2044,
+      "sha256": "c4e6df9ce71969c74decdc426177b5f42a9bdce4def2739612d2a974420c0a2b"
     },
     "-1_-1_river.arr": {
       "bytes": 27845,
@@ -173,76 +298,160 @@
       "sha256": "d599df67391a363561291204e7c73d748b52857df5a07e07b3e0a9c3827775cc"
     },
     "-1_-1_shoulder.arr": {
-      "bytes": 18862,
-      "sha256": "300c64d61e27843e7bddf4cbea3bc053bb1cae6532e744ad41c41ad83e8de385"
+      "bytes": 49953,
+      "sha256": "118361d0823b4a9f533f5c7e01d437e9cf00657ffc39c61eee094033b9d80cbe"
     },
     "-1_-1_streets.arr": {
-      "bytes": 1209647,
-      "sha256": "73ac355f7fa201245195da57e6ee6634950a5591430951632aa876880cd9b828"
+      "bytes": 1209610,
+      "sha256": "729044b5513596240eef1738879f940204c93cfa2b9924b7582a50a7af1dc68c"
     },
     "-1_-1_trail.arr": {
-      "bytes": 18553,
-      "sha256": "ce95973988f3d52a867af3b781b4dfd246cb884688dc22b7436db906d752b274"
+      "bytes": 51237,
+      "sha256": "94422495242beb878422aa7120d1137f526ba338b6ba4e92209baabc78cf2b79"
     },
     "-1_-2.txt": {
-      "bytes": 135,
-      "sha256": "949a5f12f210ec60bf2ec723e3319f3a77289b3eac02d1e109736ec626fcad1f"
-    },
-    "-1_-2_buildings.arr": {
-      "bytes": 1032,
-      "sha256": "8bada2fdb853cb52b33fd43ec0d62be53764d28c47fb977e77f8135ba31a2cd3"
+      "bytes": 114,
+      "sha256": "ceadd344750d31405edb636aa9dea47518d2fd516a8a63415f390d4efc414181"
     },
     "-1_-2_river.arr": {
-      "bytes": 32712,
-      "sha256": "11d91ed61b71fa24cab5c66e7f88d26eda4f2f8c64a36a3aea699d6d54c37f22"
+      "bytes": 32553,
+      "sha256": "b45612bb4754eb00d6e01a7a8f5298b9df42c082ed21b4dfdc9abfd899365b42"
     },
     "-1_-2_riverbank.arr": {
-      "bytes": 16245,
-      "sha256": "c2d97812cc122e59f2f69a9b3ddaa85450b60e57482ec385b32ae576a7c9d40a"
+      "bytes": 17115,
+      "sha256": "a7eff426de4ebe9c6e95a5093415bfa5e3f5aa5407e4114b22dc16a0392d534a"
     },
     "-1_-2_shoulder.arr": {
-      "bytes": 28241,
-      "sha256": "f4c35e059575ddf1954bf057ccc08bcf75db112156342ab43ca5ea4cc702423e"
+      "bytes": 37184,
+      "sha256": "17c33590dbce966ea8a60a68d69a0a39ebeb01d2cdd4204c2e9309330a8566ce"
     },
     "-1_-2_streets.arr": {
-      "bytes": 1521666,
-      "sha256": "31b90e25fd203c1cb969de3d10a12ffecdae4355010bd4fcfa9d95e49028d70a"
+      "bytes": 1514859,
+      "sha256": "31883e322b903fd4fcb71a7979c6c752e96c94dadceb802cc6ea3f05420e8d47"
     },
     "-1_-2_trail.arr": {
-      "bytes": 77319,
-      "sha256": "5adb1031852d755770ede6d11c3a1228b4c855a50c7629ef677592481c685c76"
+      "bytes": 96570,
+      "sha256": "b328be55b7ec9e63cce72ef0afa0c46532bd55e6bd135a871425d6ca3f470cdf"
     },
     "-1_-2_trailmark.arr": {
       "bytes": 325,
       "sha256": "381488a57c31a8b5256802135920372d5de881924965b2e6d1b3220bb2e365d5"
     },
+    "-1_-3.txt": {
+      "bytes": 18,
+      "sha256": "65583e2e04ee86cb23133a078e0603e5f1109b0bb7d937cbb3b94ebf33f21e97"
+    },
+    "-1_-3_streets.arr": {
+      "bytes": 1517936,
+      "sha256": "f3a14c434773766f27e522b5c1e291c83a088a860649cd26a3b7e370db58ccd1"
+    },
+    "-1_-4.txt": {
+      "bytes": 39,
+      "sha256": "8f81498e4b2172fb05ad03549df514ed2a8398067369e195aec1a847f6a78cbc"
+    },
+    "-1_-4_buildings.arr": {
+      "bytes": 1309,
+      "sha256": "2682ed6fbdd1e89a75909af36195345218633498577a3f6f4b75af98a16c13ab"
+    },
+    "-1_-4_streets.arr": {
+      "bytes": 1120815,
+      "sha256": "4e8e7c0f6e88fd3fbf8712651765e2c789f5f92648471a926f16c45adb72f49c"
+    },
     "-1_0.txt": {
       "bytes": 114,
-      "sha256": "246b82e109bde45419a65ecde447723c4fff9209c76def6de33362b663e2f5af"
+      "sha256": "e6736d3e7f0748adb1d620553f2724534eca4a2b45f469de2458b7cc4c048344"
     },
     "-1_0_buildings.arr": {
-      "bytes": 2127,
-      "sha256": "e1e9193326b1ef1e14bd9c9c1f43337374a1c69da57fa84c7e729e339ed975ca"
+      "bytes": 1321,
+      "sha256": "b7a77cfcfa47249943dd6a810a8ca30750ecb5c661143405fe229624df97bc05"
     },
     "-1_0_riverbank.arr": {
       "bytes": 575,
       "sha256": "29dd00b81bd1e2ef32469711af06ed1e4f01445286ad36c93b55fb8bc2afa602"
     },
     "-1_0_shoulder.arr": {
-      "bytes": 35866,
-      "sha256": "317a0deee254aa07afcd81c38465d7e55e3de24e6821425714138a08b1b81fe4"
+      "bytes": 48049,
+      "sha256": "9113a03732a6e1af9cc8ca22f8355fe2c291bd4c867b90d26d791f377a39999f"
     },
     "-1_0_streets.arr": {
-      "bytes": 908030,
-      "sha256": "9f9362cc3e2d4e547635215b041c05cc05ebfc3fc381f169cd5dee2a771cee3b"
+      "bytes": 909332,
+      "sha256": "dcc7554ba78cf2c4976ad02f6b7973ff792217174986c1fc82f2f09e71a3df33"
     },
     "-1_0_trail.arr": {
-      "bytes": 33129,
-      "sha256": "50a1bd7d51051fdfeb7bd816542c5bdd47d97f50e8f8b93814f9f07cde7aa788"
+      "bytes": 64485,
+      "sha256": "96ca7af6442f3fd72bb92925d9c93ae50c1a27eb5b2a36a36a906ad9c3ca24ab"
     },
     "-1_0_water.arr": {
       "bytes": 171,
       "sha256": "2e97eab18560060b4668ebd96c627225a753e6a3f3d03ca81060af83cfd13621"
+    },
+    "-1_1.txt": {
+      "bytes": 18,
+      "sha256": "65583e2e04ee86cb23133a078e0603e5f1109b0bb7d937cbb3b94ebf33f21e97"
+    },
+    "-1_1_streets.arr": {
+      "bytes": 1656853,
+      "sha256": "483e82864589816daed418d4c67a87204315377d78a748d063d3f61ddaa3eb3e"
+    },
+    "-2_-1.txt": {
+      "bytes": 39,
+      "sha256": "8f81498e4b2172fb05ad03549df514ed2a8398067369e195aec1a847f6a78cbc"
+    },
+    "-2_-1_buildings.arr": {
+      "bytes": 336,
+      "sha256": "99f8ced1c5b8b988427512942149f78b182852ee379d62f00201c211843f7327"
+    },
+    "-2_-1_streets.arr": {
+      "bytes": 1582736,
+      "sha256": "908e708341b9e1a4d1836104be47e65b24bbc02a62c1815db3011d90c6f10584"
+    },
+    "-2_-2.txt": {
+      "bytes": 114,
+      "sha256": "ceadd344750d31405edb636aa9dea47518d2fd516a8a63415f390d4efc414181"
+    },
+    "-2_-2_river.arr": {
+      "bytes": 30174,
+      "sha256": "1f52563d030a2cd99fd5641558cbb373af616876727978423dc3c50ea0619b36"
+    },
+    "-2_-2_riverbank.arr": {
+      "bytes": 15360,
+      "sha256": "e7574ee9cf7315e165e9bc4fef51bd129fee5b1e395a282a69267f59c9fe8f52"
+    },
+    "-2_-2_shoulder.arr": {
+      "bytes": 40882,
+      "sha256": "7dfe238d228798229de6cfe6c07500e0b7efb950abac4844ebe017dbeeab7aea"
+    },
+    "-2_-2_streets.arr": {
+      "bytes": 597531,
+      "sha256": "d2242140d7a720ae000ab71c2da9a25c01e09f21f5b9ec706e46f5ad5b997ceb"
+    },
+    "-2_-2_trail.arr": {
+      "bytes": 50075,
+      "sha256": "d18835a1a776aebf4c64cbc75b2e584c74e15c10d6b2e0f569adb338c63103be"
+    },
+    "-2_-2_trailmark.arr": {
+      "bytes": 541,
+      "sha256": "b5e77c00c81979d9c82f015fb29b914a3988a4fc015e9b79985315264230909e"
+    },
+    "-2_-3.txt": {
+      "bytes": 18,
+      "sha256": "65583e2e04ee86cb23133a078e0603e5f1109b0bb7d937cbb3b94ebf33f21e97"
+    },
+    "-2_-3_streets.arr": {
+      "bytes": 1172032,
+      "sha256": "587c4d6d14bc9b2f3a4f025e1ecc8daeabf12637c075de2f8a684c26cc3aef72"
+    },
+    "-2_-4.txt": {
+      "bytes": 39,
+      "sha256": "8f81498e4b2172fb05ad03549df514ed2a8398067369e195aec1a847f6a78cbc"
+    },
+    "-2_-4_buildings.arr": {
+      "bytes": 811,
+      "sha256": "f7720ae46a608cf6c7e75f615bc77a2f5d9a1040542a97cb0e90bff6eb66ed1d"
+    },
+    "-2_-4_streets.arr": {
+      "bytes": 1054886,
+      "sha256": "252d3ea5acecda0e30c49a6da2582bf0e772f54c3da6e01f4d5502a9d5a30d2a"
     },
     "-2_1.txt": {
       "bytes": 18,
@@ -257,44 +466,88 @@
       "sha256": "8f81498e4b2172fb05ad03549df514ed2a8398067369e195aec1a847f6a78cbc"
     },
     "-2_2_buildings.arr": {
-      "bytes": 675,
-      "sha256": "d6c83167d734f5229885470384a11866d5d6bef0491ab91e7414dfe003dbd894"
+      "bytes": 554,
+      "sha256": "68a248dfa76cf130c68f0e935d5e92bb0c93007916e8c761b6996c1f211893a2"
     },
     "-2_2_streets.arr": {
       "bytes": 1430582,
       "sha256": "e190bfc0736fe3fefd687d1537dab0b7b9b0efcf56f06b60c1f617fcf45c8a6d"
+    },
+    "-3_-1.txt": {
+      "bytes": 18,
+      "sha256": "65583e2e04ee86cb23133a078e0603e5f1109b0bb7d937cbb3b94ebf33f21e97"
+    },
+    "-3_-1_streets.arr": {
+      "bytes": 944034,
+      "sha256": "8a144a671d7056dc02b8d7fc03428f03175579e15da2e3e884eb64c1b396dced"
+    },
+    "-3_-2.txt": {
+      "bytes": 114,
+      "sha256": "ceadd344750d31405edb636aa9dea47518d2fd516a8a63415f390d4efc414181"
+    },
+    "-3_-2_river.arr": {
+      "bytes": 58912,
+      "sha256": "6bab8dfeaedacaf14b09a4a04008dad69cf0f0c6d3bc5a4bb09b105b31c69303"
+    },
+    "-3_-2_riverbank.arr": {
+      "bytes": 59558,
+      "sha256": "5f672b966a2731e283d2b38403d000683e70c5beb0283415435d3296c26da0ff"
+    },
+    "-3_-2_shoulder.arr": {
+      "bytes": 37774,
+      "sha256": "58fb0fd6bc71c9598bb0a5d1a9f43406bd01ca292a2baaac44df15d24341e27e"
+    },
+    "-3_-2_streets.arr": {
+      "bytes": 363019,
+      "sha256": "e7ba868903c28da86bcd1659d0fc3e017f627c60e8e24cf54a13b8abd2543af3"
+    },
+    "-3_-2_trail.arr": {
+      "bytes": 51439,
+      "sha256": "2a76c1d6179d56c402a902a4e62b6cfcdcbf5cb41e5269c5ca10e4d70414eb68"
+    },
+    "-3_-2_trailmark.arr": {
+      "bytes": 692,
+      "sha256": "e4cd40b506f58dea3e1231c9e40468f5c3391fa9deec89dd6aa5fe2acd3e56d6"
+    },
+    "-3_-3.txt": {
+      "bytes": 18,
+      "sha256": "65583e2e04ee86cb23133a078e0603e5f1109b0bb7d937cbb3b94ebf33f21e97"
+    },
+    "-3_-3_streets.arr": {
+      "bytes": 675114,
+      "sha256": "ed7d38270a9105bf4d20b73ee2e68e8d35fa666763a1e9bc2ede1aeb9a7039ee"
     },
     "-3_0.txt": {
       "bytes": 39,
       "sha256": "8f81498e4b2172fb05ad03549df514ed2a8398067369e195aec1a847f6a78cbc"
     },
     "-3_0_buildings.arr": {
-      "bytes": 2614,
-      "sha256": "238116c9abe07753152b9f0f10e2485b124516bf583aae2008f99fd98d92abd4"
+      "bytes": 1934,
+      "sha256": "0a2f7735b6fe9eebb5fef6ad69aadd82174f5d0e0e4234fb6dc378fcd095caba"
     },
     "-3_0_streets.arr": {
-      "bytes": 1366903,
-      "sha256": "b46d7ac8313fada3d1d81a4bf010811ff9e8d53880196cbadb3a5cd63bcf68ae"
+      "bytes": 1365501,
+      "sha256": "56648061ef7abb8280f8d862357ef7f1f211e54ddd0e58b944e51e9e3534beea"
     },
     "-3_1.txt": {
       "bytes": 39,
       "sha256": "8f81498e4b2172fb05ad03549df514ed2a8398067369e195aec1a847f6a78cbc"
     },
     "-3_1_buildings.arr": {
-      "bytes": 615,
-      "sha256": "c017bcc6e1c008dfefdd94a95cc41acafb4fdf66b439ba6714ea2a229db3d96e"
+      "bytes": 520,
+      "sha256": "51da7d6c61936505a62e8b9a56868fbb8dfbe2568d03fca2c8c1080f2c031fd7"
     },
     "-3_1_streets.arr": {
-      "bytes": 930017,
-      "sha256": "6332155a1b9fa8006f99272e185a268d2d2b814e6740b9f7eba3ce4f74b337b1"
+      "bytes": 929573,
+      "sha256": "34f02086e6977c41879f186c1872e37ce16b31328073cebe7768b1f54a08056a"
     },
     "-3_2.txt": {
       "bytes": 39,
       "sha256": "8f81498e4b2172fb05ad03549df514ed2a8398067369e195aec1a847f6a78cbc"
     },
     "-3_2_buildings.arr": {
-      "bytes": 580,
-      "sha256": "c4762b119fbe64382dacbda38cddcefea4ff2f90fc15f6786f4e50290a31c4dd"
+      "bytes": 477,
+      "sha256": "fa66a877934d60cb04f27a2406322a43f086947634334df0cf31ffbf41ee1239"
     },
     "-3_2_streets.arr": {
       "bytes": 335318,
@@ -305,24 +558,24 @@
       "sha256": "ceadd344750d31405edb636aa9dea47518d2fd516a8a63415f390d4efc414181"
     },
     "-4_-2_river.arr": {
-      "bytes": 5761,
-      "sha256": "2ad987e33ad91380aea7540e60d3787d0a49db3e743ed9d800f142c40c95b6d6"
+      "bytes": 5616,
+      "sha256": "9f5ea010afc706aa4dd2ed7d589ec4ac3cef666780d54d019acfa84bbba8fe42"
     },
     "-4_-2_riverbank.arr": {
-      "bytes": 2420,
-      "sha256": "109980c411b8a7088c1aed0624a572d311270c76b931ebb6f89ab27ee399af7c"
+      "bytes": 4488,
+      "sha256": "48de8706d479016448e6dd5a1dcee254eec77c2e5493e5d1f5d4ce2c664413e2"
     },
     "-4_-2_shoulder.arr": {
-      "bytes": 63114,
-      "sha256": "6f21d8e4abd13f4bec3334e8cb2bbe20ffbe3699cd0add06a9d4350317dad577"
+      "bytes": 117544,
+      "sha256": "7030ad2dcc77fb9999a952c20f7c16e00dce05dd1d1ce1bf186ab8dd80a86727"
     },
     "-4_-2_streets.arr": {
       "bytes": 655177,
       "sha256": "df32b315ec8c2ad8a810767030c68d5d4f2c4aa676afc3fb491802232383863b"
     },
     "-4_-2_trail.arr": {
-      "bytes": 68682,
-      "sha256": "9903b2f1676fac92551898358126c14d24518a99bc5d27cffeb5df3c26c1687d"
+      "bytes": 145552,
+      "sha256": "816f6bddcf05d4b3546771cb5aaa08b4c17bd0fb29cf7d480a98d3df4ea1b67d"
     },
     "-4_-2_trailmark.arr": {
       "bytes": 202,
@@ -333,32 +586,32 @@
       "sha256": "28950abb814d3481be5248536175793f7b5efb6b85436dccac585599bc27febb"
     },
     "-4_-3_river.arr": {
-      "bytes": 24143,
-      "sha256": "09af1d6cc9cbef62619cdc5f859eed71e48fa7c96406f7d6473bec76537b84bc"
+      "bytes": 22205,
+      "sha256": "57f3d14873cf3b1d8b2b57a90f708953ffae47a09d94f27b333e64be3c0e11b3"
     },
     "-4_-3_riverbank.arr": {
-      "bytes": 5842,
-      "sha256": "31a6a3d5f386f08e3af3f82fdaa232b89bb73ba9bea03157d2221cd8acf0b3ea"
+      "bytes": 21532,
+      "sha256": "574e9804f6b473f266c815dd7638da40ac6bd7abe902d97c510c6803af1122a9"
     },
     "-4_-3_shoulder.arr": {
-      "bytes": 29986,
-      "sha256": "4e76742e056ce75c646b59e10155d620d83f9938947f822313d6127199d48ee0"
+      "bytes": 63160,
+      "sha256": "bf1edd2528dbf32c90aba53e5607fb420b2e2696e4141ebcbf9f00c402216e8d"
     },
     "-4_-3_streets.arr": {
-      "bytes": 207016,
-      "sha256": "ff11388b7d60581a00fff6fb9bc882ad05c85d044516a6d3b0d26a1046b5a8ce"
+      "bytes": 211546,
+      "sha256": "65f129de5bdde04431645801226c0fc7d59f936c9bdb22bc5253203291fcf29e"
     },
     "-4_-3_trail.arr": {
-      "bytes": 55105,
-      "sha256": "0fb9c54e721835ce0c9e5b90fb943ba849e4811ae22c01acae93c6104d6741c5"
+      "bytes": 122909,
+      "sha256": "666ebea038909258b622b7a4b50c955c75f299886f888de056385d735ae15fb5"
     },
     "-4_-4.txt": {
       "bytes": 18,
       "sha256": "65583e2e04ee86cb23133a078e0603e5f1109b0bb7d937cbb3b94ebf33f21e97"
     },
     "-4_-4_streets.arr": {
-      "bytes": 351737,
-      "sha256": "b0791a74d014467d5ea10e5d8e4ca65e37c35ea1f87f7fa46a396e44f2951d2c"
+      "bytes": 352463,
+      "sha256": "671946bad78d3d21fe8640b69f11fab4e5bdf0ed66810aa8ce87a29ec9f037a5"
     },
     "-4_0.txt": {
       "bytes": 18,
@@ -373,8 +626,8 @@
       "sha256": "8f81498e4b2172fb05ad03549df514ed2a8398067369e195aec1a847f6a78cbc"
     },
     "-4_1_buildings.arr": {
-      "bytes": 1097,
-      "sha256": "81289bf4f89dadd5ec5c3792b3a0d148570d57cb4b55cd61a4f41c8f89b6107c"
+      "bytes": 908,
+      "sha256": "a29174bcbd17536cb18e257fc097dcf96300ea1d35e1db98e4ed27fe0204e2c8"
     },
     "-4_1_streets.arr": {
       "bytes": 1582768,
@@ -385,8 +638,8 @@
       "sha256": "8f81498e4b2172fb05ad03549df514ed2a8398067369e195aec1a847f6a78cbc"
     },
     "-4_2_buildings.arr": {
-      "bytes": 9767,
-      "sha256": "77b0abf268e8fd9c55c2289a328dbbe793be0e09f43d17f7ab04c9f6d3d25521"
+      "bytes": 7159,
+      "sha256": "6486fd589a4293953e5ff509eba16dcbe317ddc034be4dceab0b050febec4fd6"
     },
     "-4_2_streets.arr": {
       "bytes": 1244373,
@@ -397,40 +650,36 @@
       "sha256": "8f81498e4b2172fb05ad03549df514ed2a8398067369e195aec1a847f6a78cbc"
     },
     "-5_-2_buildings.arr": {
-      "bytes": 1831,
-      "sha256": "dc375d3d11c5b2dae01946a14743c6ef0f2c698a6b59e89c36666a15165b6917"
+      "bytes": 1406,
+      "sha256": "68cfec4471f6b7b0c935da92f77f0883991b713399907b138c937e0ef7108de7"
     },
     "-5_-2_streets.arr": {
       "bytes": 747124,
       "sha256": "615d67e8256c059ddce5f9a6599aa1c017d103bc28c59727d0d6d935a3283834"
     },
     "-5_-3.txt": {
-      "bytes": 135,
-      "sha256": "949a5f12f210ec60bf2ec723e3319f3a77289b3eac02d1e109736ec626fcad1f"
-    },
-    "-5_-3_buildings.arr": {
-      "bytes": 406,
-      "sha256": "e53b22370afaee5259c371760dde2e4018d1c2df720b1bd4e93b17198e33a9ad"
+      "bytes": 114,
+      "sha256": "ceadd344750d31405edb636aa9dea47518d2fd516a8a63415f390d4efc414181"
     },
     "-5_-3_river.arr": {
-      "bytes": 44533,
-      "sha256": "f2a3b10a42c10aee47bab4b59504de493a71ab18021cffad4e174ca37be34414"
+      "bytes": 41133,
+      "sha256": "efe66db9b0f71e8a94f77f182f5960f016baf67e0801b6d5c9e9fe75dcd0e867"
     },
     "-5_-3_riverbank.arr": {
-      "bytes": 13102,
-      "sha256": "b76a74a02d5e0d137b0608ca547810af60faa6ad8963b01f5647c55097092ea9"
+      "bytes": 53039,
+      "sha256": "54a3059a0363269949aac8622707de50e0ca20e679119a0f68d0fed4e802058e"
     },
     "-5_-3_shoulder.arr": {
-      "bytes": 75542,
-      "sha256": "2487fbae66afa1cca222b60ec08127d5d25d46a03cf01f81a173ae4128b264a0"
+      "bytes": 127444,
+      "sha256": "3d51ec794f8d90b1fdb0f690afb9f86ee8e4b9572a9242dcb4457e69cfef9dae"
     },
     "-5_-3_streets.arr": {
       "bytes": 266092,
       "sha256": "1bee40d1fbc0cc22528f68858bdc599d639211e41382ab2765da5f5228ff5643"
     },
     "-5_-3_trail.arr": {
-      "bytes": 121331,
-      "sha256": "e718ce8ffd0867631831925e76b2c59c5fef355e7dfb2bf077f525cd448a3a1c"
+      "bytes": 214603,
+      "sha256": "73bd77b6df270d70581bb0f2a68e782d994c46064cdab866d63523b6a2231d54"
     },
     "-5_-3_trailmark.arr": {
       "bytes": 358,
@@ -441,97 +690,289 @@
       "sha256": "ceadd344750d31405edb636aa9dea47518d2fd516a8a63415f390d4efc414181"
     },
     "-5_-4_river.arr": {
-      "bytes": 23232,
-      "sha256": "3d5f26db67ae8d54fe152e9c3a6a94215da36fc337ee7792029659782d5b2db7"
+      "bytes": 27062,
+      "sha256": "712beaa57c5c828c2c3ed3332d164f5d2984394382de4bb85302dc56e5e1b72c"
     },
     "-5_-4_riverbank.arr": {
-      "bytes": 7060,
-      "sha256": "8ea251ddf1d60c0e1e65f011a006f362f699f388ab30b653db793827b4844cdf"
+      "bytes": 51989,
+      "sha256": "7a5418b962a829bdfb0fb6ea2be69ac56dad88455d32e904655aad4b81f3aabf"
     },
     "-5_-4_shoulder.arr": {
-      "bytes": 38661,
-      "sha256": "caed1e2f62d798b5543766551eadbca255eeb7b76eb597976b12735483953ea4"
+      "bytes": 83703,
+      "sha256": "ab00382cb43ac12a39d1c5f82db8f136b9eed5c1f3a6d6f17c0fb8bafd3af7a1"
     },
     "-5_-4_streets.arr": {
-      "bytes": 391915,
-      "sha256": "3585677a242f766fd3c3abdcfef11c87bfee0a7830ed5dff10b94bf0e7809b47"
+      "bytes": 393333,
+      "sha256": "1c463ee74b0816bd23f61e03dc398b65f74fdaf8234b720359608aa42904de3f"
     },
     "-5_-4_trail.arr": {
-      "bytes": 89306,
-      "sha256": "4cbe54981854f9af031e7dfff709ccd196bccc21cc8c2e84a9f7a468be73b253"
+      "bytes": 185728,
+      "sha256": "74b10e2a543b449c5b08ef893b3f15de6579c543f2823fb9b12ce0118075619f"
     },
     "-5_-4_trailmark.arr": {
       "bytes": 356,
       "sha256": "3eba7bfa201fcf9048387ccd66f21f3181fe51f9e017160791ac09ba5102a573"
+    },
+    "-5_-5.txt": {
+      "bytes": 39,
+      "sha256": "8f81498e4b2172fb05ad03549df514ed2a8398067369e195aec1a847f6a78cbc"
+    },
+    "-5_-5_buildings.arr": {
+      "bytes": 699,
+      "sha256": "aee9c9a9c06cb4d98976688a1607440b78989b09e51e6a0b9fe13e3bec611964"
+    },
+    "-5_-5_streets.arr": {
+      "bytes": 335869,
+      "sha256": "f28274d286f3a9ff31b10e236b0ba8bedde871832315ebcbffd0246b44664a2a"
+    },
+    "-6_-4.txt": {
+      "bytes": 135,
+      "sha256": "949a5f12f210ec60bf2ec723e3319f3a77289b3eac02d1e109736ec626fcad1f"
+    },
+    "-6_-4_buildings.arr": {
+      "bytes": 353,
+      "sha256": "b1a8dc35acfdbba3c8d14f7afc11367c76d32baea1ddfe3bcd1a2d67443592c0"
+    },
+    "-6_-4_river.arr": {
+      "bytes": 18936,
+      "sha256": "cee42f967aa4cc56a9ec61e55ffbb11923b50169fc61d16bc5932c6428be93b9"
+    },
+    "-6_-4_riverbank.arr": {
+      "bytes": 32059,
+      "sha256": "dbf5a6e263d9724f095891834b967eb66ea65519de766b163d30af875fb55fcd"
+    },
+    "-6_-4_shoulder.arr": {
+      "bytes": 96193,
+      "sha256": "2ab496fac40c6e6b65fe62d93b44b3964b2951c7cb171346b3f84268a030145b"
+    },
+    "-6_-4_streets.arr": {
+      "bytes": 350763,
+      "sha256": "e08a22bf6343a4eea7d8d45108301964d102c0cead44ea6f9bd59bcc5688dac9"
+    },
+    "-6_-4_trail.arr": {
+      "bytes": 146232,
+      "sha256": "1d8db68dc24b62bd625ff8527c9c3bf71cc10e2f25899a5eb0b50dfe57305c4d"
+    },
+    "-6_-4_trailmark.arr": {
+      "bytes": 365,
+      "sha256": "1e85691423eddb2f2457d11c20c435086437987e5db15371b4e42aff47284554"
+    },
+    "-6_-5.txt": {
+      "bytes": 135,
+      "sha256": "949a5f12f210ec60bf2ec723e3319f3a77289b3eac02d1e109736ec626fcad1f"
+    },
+    "-6_-5_buildings.arr": {
+      "bytes": 350,
+      "sha256": "0f53c3f17cc7e3b7ab57b4f4935eb40168ba7618fbf6778c950db047a11a0c42"
+    },
+    "-6_-5_river.arr": {
+      "bytes": 47803,
+      "sha256": "c1e407f14f217605a77e76e27f07b6f161894046c64e7c08b4d167996e992399"
+    },
+    "-6_-5_riverbank.arr": {
+      "bytes": 37969,
+      "sha256": "d61e3713693733f316b4337098371bbb3c587a7259b7ef9077422585e34bc9bd"
+    },
+    "-6_-5_shoulder.arr": {
+      "bytes": 45589,
+      "sha256": "1720dd174ddaeccbaed05df6ed1f05b0a7d21d0a122dc0576e33a4e71a99b0bb"
+    },
+    "-6_-5_streets.arr": {
+      "bytes": 380686,
+      "sha256": "2f246f1d5e93e1e3f52b92e17366a325a91c499632c00e27833e1c78816227cb"
+    },
+    "-6_-5_trail.arr": {
+      "bytes": 59922,
+      "sha256": "ee3334ee22e3e7cb64e95e4092812de0bf940c3e3d0291728b8a7627986bb154"
+    },
+    "-6_-5_trailmark.arr": {
+      "bytes": 218,
+      "sha256": "a5a6ce56de4951ee9c906c74b207e93b4dcc8442f50d7c86f6202cecad761d1c"
     },
     "0_-1.txt": {
       "bytes": 60,
       "sha256": "d13f346649739d9723ad913a788de16b9a830f41b44d097cbf8cb95cf3142da6"
     },
     "0_-1_buildings.arr": {
-      "bytes": 1188,
-      "sha256": "d5e3dd71d91a1e2bc726064f6160691d9338f212982844dcd7e4a438e06f9a24"
+      "bytes": 934,
+      "sha256": "5ef280666d961fc379e4ed9b891d21850aef4ec7cc93f53c0b5dd2d4522dde18"
     },
     "0_-1_riverbank.arr": {
       "bytes": 513,
       "sha256": "af67290be056b44e48b1045e72aea577a9da81aa22e6d9445259eb65a2ed31fc"
     },
     "0_-1_streets.arr": {
-      "bytes": 1366596,
-      "sha256": "f2e73c813c1017b01d6526084c9ab7af006850a7c2891d32a95698db90c75d15"
+      "bytes": 1365996,
+      "sha256": "1ac24f18a888453caee102efc7f23df28adf9d94a088a74ed16b89edb1d3b3b8"
     },
     "0_-2.txt": {
       "bytes": 56,
       "sha256": "5e52556fdc914aaff6e1280f3d6441c26434c110b02480817e71371618940dd5"
     },
     "0_-2_buildings.arr": {
-      "bytes": 3451,
-      "sha256": "21e04e25bddfcf9a192e71439cf4356ac8c145732f3808f1489ff4cdd3b436aa"
+      "bytes": 1686,
+      "sha256": "7d3aa25c928e9fb8f622bacbb137897c0d7499a4f432446fe0a01cf273dfeac5"
     },
     "0_-2_streets.arr": {
-      "bytes": 1367607,
-      "sha256": "2c8c4a7f7c402299de74e1637a833f9865d16cd74d7b9864871413383519f2b9"
+      "bytes": 1400544,
+      "sha256": "177d68ea974b92bea7d7f961052596c06893a0a3980bf422c6ea0c7ec8239da9"
     },
     "0_-2_water.arr": {
       "bytes": 414,
       "sha256": "3678a9ea84f748d7171f8fb9dcfc3b9a72bde5581ff64b1f4e5682db74a813cc"
+    },
+    "0_-3.txt": {
+      "bytes": 56,
+      "sha256": "5e52556fdc914aaff6e1280f3d6441c26434c110b02480817e71371618940dd5"
+    },
+    "0_-3_buildings.arr": {
+      "bytes": 461,
+      "sha256": "42acf33b605a7c964d0ed158248f1f73e34870a8233b620b1bcb015f7fd20d5e"
+    },
+    "0_-3_streets.arr": {
+      "bytes": 1240768,
+      "sha256": "dc78c7d019f1a564b99870a2cc3ccf9cfdd993b17cbcc9ecd726aad61698ca0b"
+    },
+    "0_-3_water.arr": {
+      "bytes": 293,
+      "sha256": "58820e4541834e8eee353c5e672532a86cd4d0cec7dd2c3ad26c10fee5bac488"
+    },
+    "0_-4.txt": {
+      "bytes": 18,
+      "sha256": "65583e2e04ee86cb23133a078e0603e5f1109b0bb7d937cbb3b94ebf33f21e97"
+    },
+    "0_-4_streets.arr": {
+      "bytes": 1831611,
+      "sha256": "9b7c2f56eec4464f1003c5f11df64b5c162766d79aba0e89682128e686345a20"
     },
     "0_0.txt": {
       "bytes": 93,
       "sha256": "28950abb814d3481be5248536175793f7b5efb6b85436dccac585599bc27febb"
     },
     "0_0_river.arr": {
-      "bytes": 17278,
-      "sha256": "4e5a531940ffa1f88a4ff267a845e3a8155dbf55f854b107edc91affeccc38bf"
+      "bytes": 16736,
+      "sha256": "a20b0b15e39563a0aff4c2e987b1e2bbff47389dcb4ef73144beff2c0a18e428"
     },
     "0_0_riverbank.arr": {
-      "bytes": 9352,
-      "sha256": "2de12adfcd0dec41095e248bbf12f8b39279055f37504ce7b69edd660b8e536b"
+      "bytes": 9069,
+      "sha256": "0ae17616c7a7ef239c4b1476a80f209f1ef6bfec18e779633c962118f8ed527c"
     },
     "0_0_shoulder.arr": {
-      "bytes": 6903,
-      "sha256": "65c57ce59b919e799f4213fc388082321cc613a89fed520ac990691b2ee2e5ca"
+      "bytes": 21104,
+      "sha256": "cae44847fc78b86b63a5345058e96115fe5f2d4808a6c45741cda6a43c2d6bc2"
     },
     "0_0_streets.arr": {
-      "bytes": 968222,
-      "sha256": "c15013c8bac78f22644906f61a95f6b65a99b9accb21b881b40d2ab757f6b844"
+      "bytes": 977482,
+      "sha256": "0b70786172ae70f786f33b10d35123afee7a5d49c2b5995c16b694b3a97c0917"
     },
     "0_0_trail.arr": {
-      "bytes": 7262,
-      "sha256": "bd4a94f37edbbcd223b9e7e464ab7f6cd5c0fb7409958d0d7463b963008c8a71"
+      "bytes": 21372,
+      "sha256": "756ab49e9af1c9225c096fe93f1dbed48984b0e38d9983caadc5347e4f9898f5"
+    },
+    "0_1.txt": {
+      "bytes": 93,
+      "sha256": "28950abb814d3481be5248536175793f7b5efb6b85436dccac585599bc27febb"
+    },
+    "0_1_river.arr": {
+      "bytes": 10865,
+      "sha256": "f253d17f1bf49191cc9976643dfb0176a2a9420589368ca5b273dae1a7fa04b8"
+    },
+    "0_1_riverbank.arr": {
+      "bytes": 9731,
+      "sha256": "50f983d42b74255c55aa41dc3cb71e0f77a0211dd4ec163c8143ddcac2731310"
+    },
+    "0_1_shoulder.arr": {
+      "bytes": 100364,
+      "sha256": "cb5395c7a1f8bf7d592a3b60c86dca7dbaac92ddb33eee10a42f2214baaa8123"
+    },
+    "0_1_streets.arr": {
+      "bytes": 508747,
+      "sha256": "0d58adc145d50cbb50a34e417758c52693e94288cf635a61095689eddd5e6821"
+    },
+    "0_1_trail.arr": {
+      "bytes": 130341,
+      "sha256": "a2aa6b9336245dc0e1e8ca94391d579f4a70fb14efe37a223e3a5d8d201a67f5"
+    },
+    "1_-1.txt": {
+      "bytes": 18,
+      "sha256": "65583e2e04ee86cb23133a078e0603e5f1109b0bb7d937cbb3b94ebf33f21e97"
+    },
+    "1_-1_streets.arr": {
+      "bytes": 1165296,
+      "sha256": "e676a70b22ac31f01667e19b38c1991585010d7ac634270690d88e1e8d877cf1"
     },
     "1_-2.txt": {
       "bytes": 39,
       "sha256": "8f81498e4b2172fb05ad03549df514ed2a8398067369e195aec1a847f6a78cbc"
     },
     "1_-2_buildings.arr": {
-      "bytes": 766,
-      "sha256": "a24cfa74bc5bb5278fcffad09ebfaf17004f6b3fbddaa5bd2188080cd11e7d02"
+      "bytes": 595,
+      "sha256": "81ebba4863b17b246f47d12488d647e803a92fa278cf66aa105913c526fdae6f"
     },
     "1_-2_streets.arr": {
       "bytes": 1697363,
       "sha256": "3fa17eb50891c29c17ff10caf6f069bbf393204b32e33eee3ff413187808d5ca"
+    },
+    "1_-3.txt": {
+      "bytes": 39,
+      "sha256": "8f81498e4b2172fb05ad03549df514ed2a8398067369e195aec1a847f6a78cbc"
+    },
+    "1_-3_buildings.arr": {
+      "bytes": 4152,
+      "sha256": "42818de8fa6d25a6ae4869d77cc2abf35446567a97dfef20652a26449a213ca0"
+    },
+    "1_-3_streets.arr": {
+      "bytes": 1928142,
+      "sha256": "139b9ec9f981f9c3cb31dc60bbb671bc7d5b6414506f48422bd01354b68575bf"
+    },
+    "1_-4.txt": {
+      "bytes": 39,
+      "sha256": "8f81498e4b2172fb05ad03549df514ed2a8398067369e195aec1a847f6a78cbc"
+    },
+    "1_-4_buildings.arr": {
+      "bytes": 2700,
+      "sha256": "589b4c3db34877ad5c19e41a0e6460b6543dc0d1fbca956df00b393f252f4fd7"
+    },
+    "1_-4_streets.arr": {
+      "bytes": 1180432,
+      "sha256": "dc4222149ab125b7ab5eb1ca580f8f311fc2aa4eba5b15ab706b919d6c08edce"
+    },
+    "1_0.txt": {
+      "bytes": 18,
+      "sha256": "65583e2e04ee86cb23133a078e0603e5f1109b0bb7d937cbb3b94ebf33f21e97"
+    },
+    "1_0_streets.arr": {
+      "bytes": 1530224,
+      "sha256": "f5920c7bc3fd6968922c2f98069ab8888e76787f4f71f5c6ae87d1e516a0dfb4"
+    },
+    "1_1.txt": {
+      "bytes": 114,
+      "sha256": "b2d0ecb0551619d1ff2c3400cab9b0d259df01db6f4444062d8122e3dd2713d7"
+    },
+    "1_1_buildings.arr": {
+      "bytes": 2612,
+      "sha256": "513b070db619b38b104ca74f0fe89a4b2596df946fab1ea8da31ad5a1d79d33e"
+    },
+    "1_1_river.arr": {
+      "bytes": 40678,
+      "sha256": "206cedb2580282f4b39052afbd23fc7c04181812bac26b5d8a1ae8f7963f646a"
+    },
+    "1_1_riverbank.arr": {
+      "bytes": 22021,
+      "sha256": "a318c53f4ee76451d6280b7af3c694cb1160892222fd560f16c7dbd705f83c73"
+    },
+    "1_1_shoulder.arr": {
+      "bytes": 129855,
+      "sha256": "65b03390fc5f507547c12a0c02544e4013a8e84f7b42bfaedd1cc79ee15c0caf"
+    },
+    "1_1_streets.arr": {
+      "bytes": 845031,
+      "sha256": "35c1127096fdb39609e0090cac41bfe000a32f3c08543f793a16369c7439b398"
+    },
+    "1_1_trail.arr": {
+      "bytes": 180384,
+      "sha256": "dd452c77f34da6d6a480389989223958e6dff4acfc12306a29aa9eb33c7a7436"
     }
   },
-  "source_bake_report_sha256": "50fc7579485d94a937571c2ab642990a18926782d1f24779d5aeeae095e5bd5a"
+  "source_bake_report_sha256": "e9f22dd922cea595a12cc441ec36991f2417d7272f852d47f748ed9b2253d6e3"
 }

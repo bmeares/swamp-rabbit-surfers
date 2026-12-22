@@ -1,0 +1,34 @@
+[gd_scene format=3]
+
+[ext_resource type="ArrayMesh" path="res://world/market/poinsett.res" id="1_cast"]
+
+[sub_resource type="BoxShape3D" id="Bench"]
+size = Vector3(2.73, 0.636, 0.81)
+
+[sub_resource type="BoxShape3D" id="Figure"]
+size = Vector3(0.681, 1.42, 0.884)
+
+[sub_resource type="BoxShape3D" id="Cloak"]
+size = Vector3(0.461, 0.327, 0.67)
+
+[node name="Poinsett" type="Node3D"]
+
+[node name="Bronze" type="MeshInstance3D" parent="."]
+mesh = ExtResource("1_cast")
+
+[node name="seat" type="Node3D" parent="."]
+position = Vector3(-0.554, 0.614, -0.014)
+
+[node name="Stone" type="StaticBody3D" parent="."]
+
+[node name="Bench" type="CollisionShape3D" parent="Stone"]
+position = Vector3(0, 0.297, 0.131)
+shape = SubResource("Bench")
+
+[node name="Figure" type="CollisionShape3D" parent="Stone"]
+position = Vector3(0.365, 1.18, -0.084)
+shape = SubResource("Figure")
+
+[node name="Cloak" type="CollisionShape3D" parent="Stone"]
+position = Vector3(0.959, 0.547, -0.104)
+shape = SubResource("Cloak")

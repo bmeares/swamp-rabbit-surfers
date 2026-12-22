@@ -39,6 +39,11 @@ var lights: Array[OmniLight3D] = []
 var _t := 0.0
 var _tick := 0.0
 var _cleared := false
+var _build_stage := 0
+var _build_dc := Vector2.ZERO
+static var _fieldstone_cache: ImageTexture
+var _stone_task := -1
+var _stone_out := []
 
 func _ready() -> void:
 	name = "TdStage"
@@ -48,6 +53,13 @@ func _ready() -> void:
 	var f := FWD.normalized()
 	f3 = Vector3(f.x, 0, f.y)
 	s3 = Vector3(-f.y, 0, f.x)  # across the stage, toward the SSE (the Wyche Pavilion side)
+	if _fieldstone_cache == null and not OS.has_feature("web"):
+		_stone_task = WorkerThreadPool.add_task(_build_fieldstone_image.bind(_stone_out), false, "td_stage fieldstone")
+
+func _exit_tree() -> void:
+	if _stone_task >= 0:
+		WorkerThreadPool.wait_for_task_completion(_stone_task)
+		_stone_task = -1
 
 # ---- public -----------------------------------------------------------------------------------------------------------
 # Steve's mission: no map from accepting it to the finish (Bennett), and never during a story stage.
@@ -84,6 +96,9 @@ func set_show(on: bool) -> void:
 
 func _process(dt: float) -> void:
 	_t += dt
+	if _build_stage > 0 and not built:
+		_build_next_step()
+		return
 	_tick -= dt
 	if _tick > 0.0: return
 	_tick = 0.05 if showing else 0.5
@@ -91,7 +106,9 @@ func _process(dt: float) -> void:
 	var at := Vector3(CENTER.x, 0, CENTER.y)
 	var d := INF if p == null else Vector2(p.global_position.x - at.x, p.global_position.z - at.z).length()
 	if showing: d = 0.0
-	if not built and d < BUILD_M: _ensure_built()
+	if not built and d < BUILD_M:
+		if showing: _ensure_built()
+		else: _build_next_step()
 	if not built: return
 	if not _cleared: _clear_osm_box()
 	visible = d < HIDE_M
@@ -162,20 +179,37 @@ func _membrane(r: float, th: float) -> Vector3:
 	q.y += 0.7 * (1.0 - r * r)  # a gentle crown
 	return q
 
-func _ensure_built() -> void:
+func _build_next_step() -> void:
 	if built: return
-	built = true
-	var dc := _deck_center()
-	var front := _p(dc, DECK_A, DECK_B, 0.0)
-	base_y = _gy(front)
-	deck_y = base_y + DECK_H
-	_make_mats()
-	_build_deck(dc)
-	_build_steps(dc)
-	_build_sign(dc)
-	_build_canopy()
-	_build_rig()
-	_build_lawn(dc)
+	match _build_stage:
+		0:
+			_build_dc = _deck_center()
+			var front := _p(_build_dc, DECK_A, DECK_B, 0.0)
+			base_y = _gy(front)
+			deck_y = base_y + DECK_H
+			_make_mats()
+			_build_stage = 1
+		1:
+			_build_deck(_build_dc)
+			_build_stage = 2
+		2:
+			_build_steps(_build_dc)
+			_build_sign(_build_dc)
+			_build_stage = 3
+		3:
+			_build_canopy()
+			_build_stage = 4
+		4:
+			_build_rig()
+			_build_stage = 5
+		5:
+			_build_lawn(_build_dc)
+			_build_stage = 6
+			built = true
+
+func _ensure_built() -> void:
+	while not built:
+		_build_next_step()
 
 func _make_mats() -> void:
 	var white := StandardMaterial3D.new()
@@ -229,51 +263,104 @@ func _make_mats() -> void:
 	lawn.roughness = 1.0
 	mats.lawn = lawn
 
-# Rough fieldstone (stacked river stone in grey-buff-rust), made once at runtime: a jittered-grid Voronoi of stones
+# Rough fieldstone (stacked river stone in grey-buff-rust), made once on a worker: a jittered-grid Voronoi of stones
 # with dark mortar seams. 128x64, tiles on both axes.
-func _fieldstone_tex() -> ImageTexture:
+static func _build_fieldstone_image(out: Array) -> void:
 	var W := 128
 	var H := 64
 	var gx := 8
 	var gy := 6
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 30821
-	var seeds := []
-	var tints := []
+	var palette := [Color(0.62, 0.6, 0.56), Color(0.55, 0.52, 0.47), Color(0.68, 0.63, 0.55), Color(0.5, 0.48, 0.46), Color(0.63, 0.55, 0.47)]
+	var sx := PackedFloat32Array()
+	var sy := PackedFloat32Array()
+	var tr := PackedFloat32Array()
+	var tg := PackedFloat32Array()
+	var tb := PackedFloat32Array()
+	sx.resize(gx * gy)
+	sy.resize(gx * gy)
+	tr.resize(gx * gy)
+	tg.resize(gx * gy)
+	tb.resize(gx * gy)
 	for j in gy:
 		for i in gx:
-			seeds.append(Vector2((i + rng.randf_range(0.15, 0.85)) * W / gx, (j + rng.randf_range(0.2, 0.8)) * H / gy))
-			var base: Color = [Color(0.62, 0.6, 0.56), Color(0.55, 0.52, 0.47), Color(0.68, 0.63, 0.55), Color(0.5, 0.48, 0.46), Color(0.63, 0.55, 0.47)][rng.randi() % 5]
-			tints.append(base.lightened(rng.randf_range(-0.12, 0.1)))
-	var img := Image.create(W, H, false, Image.FORMAT_RGB8)
+			var idx := j * gx + i
+			sx[idx] = (i + rng.randf_range(0.15, 0.85)) * W / gx
+			sy[idx] = (j + rng.randf_range(0.2, 0.8)) * H / gy
+			var c: Color = palette[rng.randi() % 5].lightened(rng.randf_range(-0.12, 0.1))
+			tr[idx] = c.r
+			tg[idx] = c.g
+			tb[idx] = c.b
+	var bytes := PackedByteArray()
+	bytes.resize(W * H * 3)
+	var off := 0
 	for y in H:
+		var cj := int(y * gy / H)
 		for x in W:
-			var p := Vector2(x, y)
 			var ci := int(x * gx / W)
-			var cj := int(y * gy / H)
-			var d1 := INF
-			var d2 := INF
+			var d1_sq := INF
+			var d2_sq := INF
 			var best := 0
 			for dj in range(-1, 2):
+				var jsum := cj + dj
+				var jj := jsum % gy
+				var wy := 0.0
+				if jsum < 0:
+					jj = jsum + gy
+					wy = -float(H)
+				elif jsum >= gy:
+					wy = float(H)
+				var row := jj * gx
 				for di in range(-1, 2):
-					var ii := posmod(ci + di, gx)
-					var jj := posmod(cj + dj, gy)
-					var sp: Vector2 = seeds[jj * gx + ii] + Vector2(floor(float(ci + di) / gx) * W, floor(float(cj + dj) / gy) * H)
-					var q := Vector2((p.x - sp.x) * 0.8, p.y - sp.y)  # stones a little wider than tall
-					var d := q.length()
-					if d < d1:
-						d2 = d1
-						d1 = d
-						best = jj * gx + ii
-					elif d < d2:
-						d2 = d
-			var edge := d2 - d1
-			var c: Color = tints[best]
-			c = c.darkened(clampf(d1 / 14.0, 0.0, 0.25) + rng.randf() * 0.05)  # rounded faces
-			if edge < 1.6: c = Color(0.27, 0.26, 0.24).lerp(c, edge / 1.6 * 0.4)
-			img.set_pixel(x, y, c)
+					var isum := ci + di
+					var ii := isum % gx
+					var wx := 0.0
+					if isum < 0:
+						ii = isum + gx
+						wx = -float(W)
+					elif isum >= gx:
+						wx = float(W)
+					var idx := row + ii
+					var dx := (float(x) - (sx[idx] + wx)) * 0.8
+					var dy := float(y) - (sy[idx] + wy)
+					var d_sq := dx * dx + dy * dy
+					if d_sq < d1_sq:
+						d2_sq = d1_sq
+						d1_sq = d_sq
+						best = idx
+					elif d_sq < d2_sq:
+						d2_sq = d_sq
+			var d1 := sqrt(d1_sq)
+			var edge := sqrt(d2_sq) - d1
+			var dark := 1.0 - (clampf(d1 / 14.0, 0.0, 0.25) + rng.randf() * 0.05)
+			var r := tr[best] * dark
+			var g := tg[best] * dark
+			var b := tb[best] * dark
+			if edge < 1.6:
+				var t := edge / 1.6 * 0.4
+				r = 0.27 + (r - 0.27) * t
+				g = 0.26 + (g - 0.26) * t
+				b = 0.24 + (b - 0.24) * t
+			bytes[off] = clampi(int(r * 255.0 + 0.5), 0, 255)
+			bytes[off + 1] = clampi(int(g * 255.0 + 0.5), 0, 255)
+			bytes[off + 2] = clampi(int(b * 255.0 + 0.5), 0, 255)
+			off += 3
+	var img := Image.create_from_data(W, H, false, Image.FORMAT_RGB8, bytes)
 	img.generate_mipmaps()
-	return ImageTexture.create_from_image(img)
+	out.append(img)
+
+func _fieldstone_tex() -> ImageTexture:
+	if _fieldstone_cache != null:
+		return _fieldstone_cache
+	if _stone_task >= 0:
+		WorkerThreadPool.wait_for_task_completion(_stone_task)
+		_stone_task = -1
+	if _stone_out.is_empty():
+		_build_fieldstone_image(_stone_out)
+	_fieldstone_cache = ImageTexture.create_from_image(_stone_out[0])
+	_stone_out.clear()
+	return _fieldstone_cache
 
 func _emit(st: SurfaceTool, label: String, mat: Material, collide: bool, shadow := true) -> MeshInstance3D:
 	st.generate_normals()

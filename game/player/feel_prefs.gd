@@ -29,6 +29,12 @@ static func sprint_toggle() -> bool:
 static func set_sprint_toggle(on: bool):
 	_write("sprint_toggle", on)
 
+static func trail_steering() -> bool:
+	return bool(_read().get("trail_steering",true))
+
+static func set_trail_steering(on: bool):
+	_write("trail_steering",on)
+
 static func reduce_motion() -> bool:
 	return bool(_read().get("reduce_motion", false))
 
@@ -55,9 +61,8 @@ static func first_person() -> bool:
 static func set_first_person(on: bool):
 	_write("first_person", on)
 
-# Missing preferences also use independent look when upgrading an existing save.
 static func separate_camera() -> bool:
-	return bool(_read().get("separate_camera", true))
+	return bool(_read().get("separate_camera", false))
 
 static func set_separate_camera(on: bool):
 	_write("separate_camera", on)

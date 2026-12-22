@@ -39,17 +39,31 @@ const BUS_PAUSE = 10.0  # build 3: long enough to walk up to a stopping bus and 
 const BUS_HALF = Vector2(1.3, 6.05)  # footprint half width / half length (greenlink_bus.glb: 2.55 x 12 m, origin in the middle)
 const BUS_BOARD_R = 4.5  # m from the bus's footprint edge: beside it is close enough to board
 const RING_R = 6.0
-const VISITS = {  # landmark id -> [marker empty, bucks, message, repeat message]
-	"childrens_museum_upstate": ["entrance", 25, "Visited the Children's Museum of the Upstate!", "Come back tomorrow for another visit."],
-	"upcountry_history_museum": ["entrance", 25, "Visited the Upcountry History Museum!", "Come back tomorrow for another visit."],
-	"greenville_county_museum_of_art": ["entrance", 25, "Visited the Greenville County Museum of Art!", "Come back tomorrow for another visit."],
-	"sigal_music_museum": ["entrance", 25, "Visited the Sigal Music Museum!", "Come back tomorrow for another visit."],
-	"hughes_main_library": ["book_return", 10, "Returned a library book.", "The book return is full until tomorrow."]}
+const PASS = preload("res://interact/green_pass.gd")
+const VISITS = {  # landmark id -> [bucks, message, repeat message]
+	"greenville_theatre": [15,"Picked up a playbill at Greenville Theatre.","You already picked up today’s playbill."],
+	"childrens_museum_upstate": [25, "Visited the Children's Museum of the Upstate!", "Come back tomorrow for another visit."],
+	"upcountry_history_museum": [25, "Visited the Upcountry History Museum!", "Come back tomorrow for another visit."],
+	"greenville_county_museum_of_art": [25, "Visited the Greenville County Museum of Art!", "Come back tomorrow for another visit."],
+	"sigal_music_museum": [25, "Visited the Sigal Music Museum!", "Come back tomorrow for another visit."],
+	"hughes_main_library": [10, "Returned a library book.", "The book return is full until tomorrow."]}
 const TRUCK_MENU = [
 	[{"item": "Brisket taco", "price": 7, "buff": {"stat": "stamina", "amount": 30, "minutes": 10}}, {"item": "Horchata", "price": 4, "buff": {"stat": "speed", "amount": 4, "minutes": 10}}, {"item": "Elote", "price": 5, "buff": {"stat": "stamina", "amount": 20, "minutes": 10}}],
 	[{"item": "Pimento cheese dog", "price": 6, "buff": {"stat": "stamina", "amount": 25, "minutes": 10}}, {"item": "Lemonade", "price": 3, "buff": {"stat": "speed", "amount": 3, "minutes": 10}}, {"item": "Fries", "price": 4, "buff": {"stat": "stamina", "amount": 15, "minutes": 10}}],
 	[{"item": "Peach ice cream", "price": 5, "buff": {"stat": "speed", "amount": 5, "minutes": 10}}, {"item": "Waffle cone", "price": 6, "buff": {"stat": "stamina", "amount": 20, "minutes": 10}}, {"item": "Milkshake", "price": 6, "buff": {"stat": "stamina", "amount": 25, "minutes": 10}}],
 	[{"item": "Ham crepe", "price": 7, "buff": {"stat": "stamina", "amount": 30, "minutes": 10}}, {"item": "Nutella crepe", "price": 6, "buff": {"stat": "speed", "amount": 4, "minutes": 10}}, {"item": "Iced coffee", "price": 4, "buff": {"stat": "speed", "amount": 5, "minutes": 10}}]]
+# Each stand serves food by the glass or plate. Its packaged specialty
+# is a separate gift in friends.gd. Rows are name, price, stat and amount.
+const MARKET_RECIPES := [
+	[["Peaches",3,"stamina",15], ["Boiled peanuts",4,"stamina",20], ["Sweet tea",2,"speed",3]],
+	[["Honeycomb toast",5,"stamina",25], ["Biscuits with honey",4,"stamina",20], ["Honey lemonade",3,"speed",4]],
+	[["Market salad",5,"stamina",25], ["Fried green tomatoes",4,"stamina",20], ["Mint iced tea",3,"speed",4]],
+	[["Cinnamon roll",4,"stamina",20], ["Trail cookie",3,"speed",4], ["Iced coffee",4,"speed",5]],
+	[["Dill pickle chips",4,"stamina",20], ["Pimento cheese sandwich",6,"stamina",30], ["Pickle spear",2,"speed",3]],
+	[["Hibiscus lemonade",3,"speed",4], ["Lavender shortbread",4,"stamina",20], ["Butter croissant",4,"stamina",20]],
+	[["Cheese board",6,"stamina",30], ["Soft pretzel",4,"stamina",20], ["Iced tea",2,"speed",3]],
+	[["Blackberry toast",4,"stamina",20], ["Strawberry biscuit",5,"stamina",25], ["Berry soda",3,"speed",4]],
+]
 const MARKET_STALLS = ["Blue Ridge Peaches", "Upstate Honey", "Reedy Greens", "Paris Mountain Bakery", "Travelers Rest Pickles", "Mill Village Flowers", "Foothills Cheese", "Swamp Rabbit Jams"]
 var market := {}          # market tent id -> counter xz
 var truck_signs := {}     # food_truck_N -> its menu sign nodes (shown only while the truck is out)
@@ -73,13 +87,32 @@ var main: Node
 var data := {}            # npcs, dialogue, quests (id -> quest), restaurants (id -> r), hammock_spots, tips
 var story_places: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/content/story_places.json"))
 var places := {}
+# Generated on the finished city footprint. The source addresses and bus
+# centerlines stay intact, with interactions moved onto walkable frontage.
+var access := {}
+var _street_labels := Node3D.new()
 var _npc_access := {}      # static focus membership; never run polygon/ground scans each physics tick
 var _quest_access := {}
+var _npc_by_id := {}
+var async_init := false
+var _world_entities_preparing := false
+const MENU_BOARD = preload("res://world/market/menu_board.res")
+const COFFEE_BOARD = preload("res://world/market/coffee_board.res")
+const CYCLE_SIGN = preload("res://world/market/cycle_post.res")
+const SLING_SIGN = preload("res://world/market/sling_post.res")
+const TRANSIT_SIGN = preload("res://world/market/greenlink_stop.res")
+var _breakfast: MeshInstance3D
+var _wander_tick := 0
+var _trucks_key := Vector3i(-1, -1, -1)
+var _last_bus_night := -1.0
 var npcs := {}            # id -> Node3D (spawned for the current hour)
 var ui := CanvasLayer.new()
 var talk := preload("res://ui/conversation.gd").new()
 var talk_npc := ""
-var menu := VBoxContainer.new()   # restaurant menu
+const NEIGHBORS = preload("res://content/neighbor_visits.gd")
+var visiting := ""  # a personal Free Play destination, never a quest or a shared objective
+var menu := preload("res://ui/food_counter.gd").new()
+var _counter_blocks := {}
 var log_panel := Label.new()
 var rings := []           # [Node3D, quest id]
 var last_pos = null
@@ -87,8 +120,19 @@ var buff_until := 0.0
 var rental_until := 0.0
 var rented_bike: Node3D
 var sitting := false
-var seat_kind := ""       # "bench" / "patio" / "hammock" while seated (interact/sit.gd watches from it)
+var porch_rocker := -1
+var park_swing := -1
+var _seat_return_mode := ""
+var _seat_return_pos := Vector3.INF
+var _seat_return_yaw := 0.0
+const PATIO = preload("res://world/coffee_patio.gd")
+var patio: PATIO
+var seat_kind := ""       # "bench" / "swing" / "porch" / "hammock" while seated (interact/sit.gd watches from it)
 var seat_name := ""       # what the rider sits on, for the sit-and-watch caption
+const TERRACE := preload("res://world/court_terrace.gd")
+var _meeting_places: Node3D
+var _seat_count := -1
+var _seat_anchors := -1
 var _seats := []          # world.seats + landmark `seat*` empties, [position, yaw, what]
 var hammock := {}         # {cloth, near} while resting
 var tree_a = null         # first tree picked for a hammock
@@ -116,9 +160,26 @@ func _ready():
 	data.restaurants = _by_id(data.restaurants.restaurants)
 	data.hammock_spots = _by_id(data.hammock_spots.hammock_spots)
 	data.tips = data.tips.tips
+	_npc_by_id = _by_id(data.npcs.npcs)
 	places = JSON.parse_string(FileAccess.get_file_as_string("res://data/places.json"))
+	access = JSON.parse_string(FileAccess.get_file_as_string("res://data/content/street_access.json"))
+	for rid in access.restaurants:
+		places.restaurants[rid] = access.restaurants[rid].slice(0,2)
+	# Use the same point as the docked bikes, even at stations set back
+	# from the mapped center to keep the trail itself open.
+	for i in places.bcycle.size():
+		var dock := main.get_node("World").get_node_or_null("bcycle_%d"%i)
+		if dock: places.bcycle[i].xz = [dock.position.x,dock.position.z]
+	# OSM locates both counters inside the solid City massing. Serve the
+	# same dishes, gifts and quests at the accessible street entrances.
+	for id in TERRACE.COUNTERS:
+		var q: Vector2 = TERRACE.COUNTERS[id][0]
+		places.restaurants[id] = [q.x,q.y]
 	for rid in places.restaurants:  # a restaurant with its own v2 landmark serves at the glb's `counter` empty
-		var ctr: Vector3 = main.anchor(rid, "counter", Vector3.INF)
+		# The café may be streamed out when the session starts. The old
+		# OSM center is on the other side of the building, 25 m away.
+		var fallback: Vector3 = main.lmx[PATIO.ID]*PATIO.WINDOW if rid==PATIO.ID and main.lmx.has(PATIO.ID) else Vector3.INF
+		var ctr: Vector3 = main.anchor(rid, "counter", fallback)
 		if ctr != Vector3.INF:
 			places.restaurants[rid] = [ctr.x, ctr.z]
 	var w: Node3D = main.get_node("World")
@@ -131,14 +192,24 @@ func _ready():
 		var c3: Vector3 = w.anchors.get("market_tent_%d" % i, {}).get("counter", w.market_tents[i].global_position)
 		market[("market_tent_%d" % i)] = [c3.x, c3.z]
 		data.restaurants["market_tent_%d" % i] = {"id": "market_tent_%d" % i, "name": MARKET_STALLS[i % MARKET_STALLS.size()], "cuisine": "Saturday Market",
-			"menu": [{"item": "Peaches", "price": 3, "buff": {"stat": "stamina", "amount": 15, "minutes": 10}}, {"item": "Boiled peanuts", "price": 4, "buff": {"stat": "stamina", "amount": 20, "minutes": 10}}, {"item": "Sweet tea", "price": 2, "buff": {"stat": "speed", "amount": 3, "minutes": 10}}]}
+			"menu": market_menu(i)}
+	if main.lmx.has(PATIO.ID): patio = PATIO.new(main.lmx[PATIO.ID])
+	_index_counters()
 	add_child(ui)
-	for c in [talk, menu]:
-		c.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM)
-		c.position.y -= 220
-		c.custom_minimum_size.x = 560
-		c.visible = false
-		ui.add_child(c)
+	talk.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM)
+	talk.position.y -= 220
+	talk.custom_minimum_size.x = 560
+	talk.hide()
+	ui.add_child(talk)
+	menu.hide()
+	var counter_layer := CanvasLayer.new()
+	counter_layer.layer = 7  # Above the riding HUD, below the map and pause menu.
+	counter_layer.name = "Counters"
+	ui.add_child(counter_layer)
+	counter_layer.add_child(menu)
+	_street_labels.name = "StreetLabels"
+	add_child(_street_labels)
+	menu.visibility_changed.connect(func(): _street_labels.visible = not menu.visible)
 	log_panel.position = Vector2(18, 172)  # the top-left column under ui/hud.gd's card
 	log_panel.theme_type_variation = "HudPill"
 	log_panel.add_theme_font_size_override("font_size", 15)
@@ -179,8 +250,16 @@ func _ready():
 	district_finale = preload("res://district/jobs/finale.gd").new()  # b93: Knox's played finale
 	district_finale.content = self
 	add_child(district_finale)
-	if not main.party_session:
+	if not main.party_session and not async_init:
 		prepare_world_entities()
+
+func _place_stops():
+	var destinations := preload("res://world/unity_destinations.gd").new()
+	destinations.content = self
+	add_child(destinations)
+	_meeting_places = preload("res://world/meeting_places.gd").new()
+	add_child(_meeting_places)
+	_seat_count = -1
 
 # Party keeps the small place/quest data API for shared menus, without creating
 # Story residents, quest markers and buses before a competitive round. A later
@@ -189,13 +268,42 @@ func prepare_world_entities():
 	if _world_entities_ready: return
 	_world_entities_ready = true
 	_slot_hour = int(main.hour)
-	var destinations := preload("res://world/unity_destinations.gd").new()
-	destinations.content = self
-	add_child(destinations)
+	_place_stops()
 	spawn_npcs()
 	_markers()
 	_buses()
 	_sync_stop_quality()
+
+func prepare_world_entities_async():
+	if _world_entities_ready: return
+	if _world_entities_preparing:
+		while _world_entities_preparing and is_inside_tree():
+			await get_tree().process_frame
+		return
+	_world_entities_preparing = true
+	_slot_hour = int(main.hour)
+	_place_stops()
+	await get_tree().process_frame
+	if not is_inside_tree():
+		_world_entities_preparing = false
+		return
+	await _spawn_npcs_async()
+	if not is_inside_tree():
+		_world_entities_preparing = false
+		return
+	_markers()
+	await get_tree().process_frame
+	if not is_inside_tree():
+		_world_entities_preparing = false
+		return
+	await _buses_async()
+	if not is_inside_tree():
+		_world_entities_preparing = false
+		return
+	_stop_quality = ""
+	_sync_stop_quality()
+	_world_entities_ready = true
+	_world_entities_preparing = false
 
 static func _by_id(rows: Array) -> Dictionary:
 	var d := {}
@@ -512,6 +620,19 @@ func _npc_build_step(st: Dictionary, until_us: int, prebuild: bool) -> bool:
 			break
 	return st.i >= rows.size()
 
+func _spawn_npcs_async():
+	_spawn_gen += 1
+	var gen := _spawn_gen
+	var st := _npc_begin()
+	while not _npc_build_step(st, Time.get_ticks_usec() + 8000, true):
+		await get_tree().process_frame
+		if gen != _spawn_gen or not is_inside_tree():
+			for id in st.new: st.new[id].free()
+			for id in st.bodies:
+				for part in st.bodies[id]: part.free()
+			return
+	_npc_swap(st)
+
 func _spawn_spread(gen: int):
 	var st := _npc_begin()
 	while not _npc_build_step(st, Time.get_ticks_usec() + SPAWN_STEP_US, true):
@@ -604,14 +725,22 @@ func _npc_node(n: Dictionary, rng: RandomNumberGenerator, taken: Dictionary):
 		ground = Vector3(spawn_xz.x, terrain_y, spawn_xz.y)
 	# b36: a resident scheduled at a place whose centre is in the river (Rosa at Falls Park stood in the Reedy with the
 	# rider beside her): snap to the World's dry spawn (safe_spawn) before the settle pass, which only looks 12 m out
-	if not n.get("story", false) and not _dry_cell(spawn_xz, ground):
+	if not n.get("story", false) and (_inside_building(spawn_xz) or not _dry_cell(spawn_xz, ground)):
 		var dg := _dry_spot_cached(spawn_xz)
-		if dg.is_finite(): ground = dg
+		if dg.is_finite():
+			ground = dg
+		elif _inside_building(spawn_xz):
+			node.free()
+			return null
 	node.position = ground
 	if n.get("story", false):  # b40 EVENTS: a story place may say which way its giver faces (Mary: toward S Main)
 		var sp_row: Dictionary = story_places.get(str(n.get("home", "")).trim_prefix("story:"), {})
 		var sp_face: Array = sp_row.get("face_xz", [])
-		if sp_face.size() == 2: node.rotation.y = atan2(-(float(sp_face[0]) - node.position.x), -(float(sp_face[1]) - node.position.z))
+		if sp_face.size() == 2:
+			node.rotation.y = atan2(node.position.x-float(sp_face[0]),node.position.z-float(sp_face[1]))
+			# Waving turns the actor as riders pass. Keep their authored stand
+			# for the greeting, so a late turn cannot put us behind the counter.
+			node.set_meta("greeting_axis",-node.basis.z)
 	if n.id == "mary_mcgowan":
 		node.add_child(preload("res://content/mary_bridge_lights.gd").new())
 	node.set_meta("story", n.get("story", false))
@@ -619,10 +748,14 @@ func _npc_node(n: Dictionary, rng: RandomNumberGenerator, taken: Dictionary):
 	node.set_meta("anchor", node.position)
 	node.set_meta("goal", node.position)
 	node.set_meta("sit", not n.get("story", false) and places.restaurants.has(slot(n)))  # at a restaurant: seated on a stool
-	var patio: Vector3 = main.anchor(slot(n), "patio", Vector3.INF)
-	if node.get_meta("sit") and patio != Vector3.INF:  # the Cafe patio: sit around the picnic tables
-		node.position = patio + Vector3(rng.randf_range(-5, 5), 0, rng.randf_range(-3, 3))
-		node.set_meta("anchor", node.position)
+	if node.get_meta("sit") and slot(n) == PATIO.ID and patio:
+		var place_to_sit := patio.seat_guest(taken)
+		if not place_to_sit.is_empty():
+			node.position = place_to_sit[0] + Vector3.DOWN * .58
+			node.rotation.y = place_to_sit[1]
+			node.set_meta("bench", true)
+			node.set_meta("anchor", node.position)
+			node.set_meta("goal", node.position)
 	if not n.get("story", false) and not node.get_meta("sit") and rng.randf() < 0.35:  # some residents take a nearby bench / picnic seat
 		for seat in main.get_node("World").seats:
 			if seat[0].distance_to(node.position) < 12.0 and _inside(xz(seat[0])) and not taken.has(seat[0]):
@@ -637,11 +770,9 @@ func _npc_node(n: Dictionary, rng: RandomNumberGenerator, taken: Dictionary):
 		return null
 	if node.get_meta("sit") and not node.get_meta("bench", false):
 		var stool := MeshInstance3D.new()
-		stool.mesh = CylinderMesh.new()
-		stool.mesh.top_radius = 0.22
-		stool.mesh.bottom_radius = 0.18
-		stool.mesh.height = 0.46
-		stool.position = Vector3(0, 0.23, 0.05)
+		stool.mesh = preload("res://world/market/stool.res")
+		stool.position = Vector3(0,0,.05)
+		stool.visibility_range_end = 48.
 		node.add_child(stool)
 	return node
 
@@ -692,7 +823,11 @@ static func npc_glb(n: Dictionary) -> String:
 			return p
 	return ""
 
-static func npc_body(n: Dictionary) -> Node3D:
+# Short scenes own one actor. Only streaming clients parent a second rig at distance.
+static func single_body(n: Dictionary) -> Node3D:
+	return npc_body(n, false)
+
+static func npc_body(n: Dictionary, paired_lod := true) -> Node3D:
 	var path := npc_glb(n)
 	if KIT.is_kit(path):  # b40 CHAR kit: likeness look, merged parts, personality idle
 		n = KIT.look(n)
@@ -705,7 +840,7 @@ static func npc_body(n: Dictionary) -> Node3D:
 		m.material_override = StandardMaterial3D.new()
 		m.material_override.albedo_color = col
 		return m
-	var lod1 := "" if path.ends_with("_lod1.glb") else path.get_basename() + "_lod1.glb"  # Codex ~8k-tri version, drawn beyond 40 m
+	var lod1 := "" if not paired_lod or path.ends_with("_lod1.glb") else path.get_basename() + "_lod1.glb"  # Codex ~8k-tri version, drawn beyond 40 m
 	if KIT.is_kit(path):
 		var k := KIT.dress(path, n, col, [0.0, 40.0 if lod1 != "" and ResourceLoader.exists(lod1) else 120.0], SKIN, HAIR)
 		if lod1 != "" and ResourceLoader.exists(lod1):
@@ -820,8 +955,11 @@ func greeting(n: Dictionary) -> String:
 	return DIFF.text(main, lines.pick_random()) if lines else "Hi!"
 
 func npc(id: String) -> Dictionary:
-	for n in data.npcs.npcs:
+	if _npc_by_id.has(id):
+		return _npc_by_id[id]
+	for n in data.get("npcs", {}).get("npcs", []):
 		if n.id == id:
+			_npc_by_id[id] = n
 			return n
 	return {}
 
@@ -829,12 +967,32 @@ func npc(id: String) -> Dictionary:
 # wandering (15 m around the anchor), idle for a few seconds at each goal.
 # The drawn surface under a walker / bus, re-sampled once it has moved 0.6 m (world-content round: main.ground reads the
 # ribbon lift and the decks now; per frame for 16 buses and every walking resident it was ~2 ms of the M1's frame).
-func _ground_cached(node: Node3D, at: Vector2, walker := false) -> Vector3:
+func _ground_cached(node: Node3D, at: Vector2, walker := false, route := Vector2.ZERO) -> Vector3:
 	var last: Vector2 = node.get_meta("gxz", Vector2.INF)
 	if last.distance_squared_to(at) > 0.36:
 		node.set_meta("gxz", at)
-		node.set_meta("gy", _walk_y(at).y if walker else main.ground(at).y)
+		node.set_meta("gy", _walk_y(at).y if walker else _bus_road_y(at,route))
 	return Vector3(at.x, float(node.get_meta("gy")), at.y)
+
+# The trail and garden continue under Academy. The two Greenlink routes
+# follow its decks while routes across Church Street pass underneath.
+# A point a bus length along the route must also be on the bridge. Look in
+# both directions to handle the first and last metres of either approach.
+func _bus_road_y(at: Vector2, route: Vector2) -> float:
+	var city := main.get_node_or_null("World") if main else null
+	if city and city.has_method("bridge_road_y") and route.length_squared()>.01:
+		var deck: float = city.bridge_road_y(at)
+		if is_finite(deck):
+			var ahead := route.normalized() * (BUS_HALF.y * 2.)
+			if is_finite(city.bridge_road_y(at+ahead)) or is_finite(city.bridge_road_y(at-ahead)):
+				return deck
+	return main.ground(at).y
+
+# A schedule points at a venue, often the middle of a library or shop.
+# Its roof is solid as well as dry. Use the same footprints as fast travel.
+func _inside_building(at: Vector2) -> bool:
+	var city := main.get_node_or_null("World")
+	return city != null and city.has_method("_poly_at") and not city._poly_at(at).is_empty()
 
 # A resident's footing: main.ground, or a walkable collider above it within 12 m (the Liberty Bridge deck: residents
 # anchored there stood in the falls pool once main.ground followed the falls surface).
@@ -880,7 +1038,7 @@ func _dry_spot(at: Vector2) -> Vector3:
 		var dq: Vector2 = w.safe_spawn(at)
 		if dq.is_finite(): start = dq
 	var g: Vector3 = main.ground(start)
-	if g.is_finite() and _dry(g): return g
+	if g.is_finite() and not _inside_building(start) and _dry(g): return g
 	for r in range(2, 41, 2):
 		for d in 16:
 			var q := start + Vector2.from_angle(d * TAU / 16.0 + r * 0.3) * float(r)
@@ -901,27 +1059,41 @@ func _dry(q: Vector3) -> bool:
 	return wa.depth < 0.2 or q.y > float(wa.surface) + 0.5
 
 func _wander(dt: float):
+	_wander_tick += 1
 	var me_pos: Vector3 = main.me().global_position if main.me() else Vector3.INF
+	var idx := 0
 	for id in npcs:
+		idx += 1
 		var node: Node3D = npcs[id]
+		if node.has_meta("on_river_ride"): continue
 		if main.cutscenes:
 			if main.cutscenes.resident_hidden(id):
 				node.visible = false
 				continue
 			if main.cutscenes.active() and main.cutscenes.actors.get(id) == node: continue
 		if node.get_meta("talking", false):
-			_clip(node, "talk")
+			_clip(node, "sit" if node.get_meta("sit", false) else "talk")
 			continue
 		if node.get_meta("sit", false):
 			_clip(node, "sit")
 			continue
-		if node.position.distance_to(me_pos) < 6.0:
+		var d2 := node.position.distance_squared_to(me_pos)
+		var eff_dt := dt
+		if d2 > 14400.0:  # > 120 m away: stagger to ~5 Hz with preserved movement speed
+			if (_wander_tick + idx) % 12 != 0:
+				continue
+			eff_dt = dt * 12.0
+		elif d2 < 36.0:
 			var to := me_pos - node.position
 			node.rotation.y = atan2(-to.x, -to.z)
 			_clip(node, "wave")
 			if not node.get_meta("greeted", false):
 				node.set_meta("greeted", true)
-				main.msg = "%s: %s" % [npc(id).name, greeting(npc(id))]
+				# Let the wave and the talk prompt be the invitation. The story
+				# greetings can refer to chapters the Free Play rider never did.
+				if not (main.free_play() and NEIGHBORS.STOPS.has(id)):
+					var who := npc(id)
+					main.msg = "%s: %s" % [who.name, greeting(who)]
 			continue
 		node.set_meta("greeted", false)
 		if node.get_meta("story", false):
@@ -929,11 +1101,11 @@ func _wander(dt: float):
 			continue
 		var wait: float = node.get_meta("wait", 0.0)
 		if wait > 0.0:
-			node.set_meta("wait", wait - dt)
+			node.set_meta("wait", wait - eff_dt)
 			_clip(node, "idle")
 			continue
 		var goal: Vector3 = node.get_meta("goal")
-		if xz(node.position).distance_to(xz(goal)) < 0.5:
+		if xz(node.position).distance_squared_to(xz(goal)) < 0.25:
 			if not node.has_meta("anchor_ok"):  # the spawn ran before the colliders were queryable: settle the anchor now
 				node.set_meta("anchor_ok", true)
 				node.set_meta("anchor", _walk_y(xz(node.get_meta("anchor"))))
@@ -941,12 +1113,25 @@ func _wander(dt: float):
 			node.set_meta("wait", randf_range(2.0, 6.0))
 			for k in 4:  # a goal on the anchor's level (on a bridge deck: not over its rail into the water below)
 				var q := _walk_y(xz(a) + Vector2.from_angle(randf() * TAU) * randf() * 15.0)
-				if absf(q.y - a.y) < 1.5 and _dry(q):
+				if q.is_finite() and absf(q.y - a.y) < 1.5 and not _inside_building(xz(q)) and _dry(q):
 					node.set_meta("goal", q)
 					break
 		else:
-			var d: Vector2 = xz(goal - node.position).normalized() * WALK_V.get(npc(id).get("age_band", "adult"), 1.2) * dt
-			node.position = _ground_cached(node, xz(node.position) + d, true)
+			var d: Vector2 = xz(goal - node.position).normalized() * WALK_V.get(npc(id).get("age_band", "adult"), 1.2) * eff_dt
+			# Two valid goals on different sidewalks can still cross a building.
+			# Check the footprint before moving. The height cache can span
+			# 60 cm and would let a walker stop on the far side of a wall.
+			var to := xz(node.position) + d.limit_length(xz(goal-node.position).length())
+			if _inside_building(to):
+				node.set_meta("goal",node.position)
+				continue
+			var next_step := _ground_cached(node,to,true)
+			if not next_step.is_finite() or absf(next_step.y-node.position.y)>1.45:
+				node.set_meta("gxz",xz(node.position))
+				node.set_meta("gy",node.position.y)
+				node.set_meta("goal",node.position)
+				continue
+			node.position = next_step
 			node.rotation.y = atan2(-d.x, -d.y)
 			_clip(node, "walk")
 
@@ -967,7 +1152,7 @@ const CONVERSATION_STAND_M := 2.4
 
 func conversation_spot(n: Node3D, p: Node3D) -> Vector3:
 	var at := n.global_position
-	var front := -n.global_basis.z
+	var front: Vector3 = n.get_meta("greeting_axis",-n.global_basis.z)
 	front.y = 0.0
 	front = front.normalized() if front.length() > 0.01 else Vector3.FORWARD
 	var here := p.global_position - at
@@ -979,7 +1164,9 @@ func conversation_spot(n: Node3D, p: Node3D) -> Vector3:
 		var q := Vector2(spot.x, spot.z)
 		if not main.FOCUS.contains(q) or not world._poly_at(q).is_empty():
 			spot = at + here * CONVERSATION_STAND_M
-	return main.ground(Vector2(spot.x, spot.z))
+	# Mary meets riders on the riverwalk below South Main. Resolve the nearest
+	# walkable surface from the speaker's height, just as we do for the rider.
+	return main.ground(Vector2(spot.x, spot.z), false, true, at.y)
 
 # Moves the rider to the stand, faces them at the speaker and puts them on foot (never a bicycle mid-dialogue).
 # Returns the mode the conversation should restore. A rider who was not actually at the speaker (a scripted call)
@@ -999,7 +1186,8 @@ func stand_for_conversation(id: String) -> String:
 		if p.get("cam") and p.cam:
 			p.cam.global_position += spot - was
 			p._cam_fresh = true
-		p.rotation.y = atan2(n.global_position.x - spot.x, n.global_position.z - spot.z)
+		# Forward is local -Z, just as it is for walking and pedaling.
+		p.rotation.y = atan2(spot.x - n.global_position.x, spot.z - n.global_position.z)
 	p.mode = "walk"
 	p.hold_clip = ""
 	p.ground_for_conversation()
@@ -1053,9 +1241,12 @@ func open_talk(id: String, chat := false):
 	talk.begin(self)
 	npcs[id].set_meta("talking", true)
 	event("talk_to", id)
-	if friends:  # b36: a chat once a game day grows the friendship
+	var save_visit: bool = main.free_play() and NEIGHBORS.stamp(st(), id)
+	if id == visiting: guide_visit("")
+	if friends:  # a chat once a game day grows the friendship
 		friends.last_level_up = {}
-		if friends.on_talk(id): commit("")
+		if friends.on_talk(id): save_visit = true
+	if save_visit: commit("")
 	show_node(data.dialogue[n.dialogue_id].start)
 
 # --- b37: accept / complete without the dialogue tree ------------------------------------------------------------
@@ -1113,6 +1304,61 @@ func _greet(id: String, line: String, buttons: Array):
 	talk.change_shot()
 	talk.get_child(1).grab_focus()
 
+# The Scrapbook and the person you're talking with use the same live target.
+func guide_visit(id: String) -> bool:
+	if not main.free_play() or main.get("party_session") or preload("res://party/input_guard.gd").competition_active(main): return false
+	if id != "":
+		if not NEIGHBORS.STOPS.has(id) or not is_instance_valid(npcs.get(id)): return false
+		if npcs[id].has_meta("on_river_ride"): return false
+	visiting = id
+	if main.lifestyle and main.lifestyle.guide:
+		main.lifestyle.guide.visit_changed()
+	return true
+
+func _visit_button(text: String, action: Callable):
+	var b := Button.new()
+	b.text = text
+	b.pressed.connect(action)
+	talk.add_child(b)
+
+func _river_invitation():
+	if talk_npc!="mary_mcgowan" or not talk.visible: return
+	for child in talk.get_children():
+		talk.remove_child(child)
+		child.queue_free()
+	var line := Label.new()
+	line.text = "It’s just under a mile to The Commons. Hold forward and your bike will follow the trail. You can steer anytime, or stop and I’ll wait."
+	line.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	talk.add_child(line)
+	_visit_button("Let’s ride",_leave_valet.bind(true))
+	_visit_button("I’ll steer myself",_leave_valet.bind(false))
+	_visit_button("Maybe later",show_node.bind(data.dialogue[talk_npc].start))
+	talk.change_shot()
+	talk.get_child(1).grab_focus()
+
+func _leave_valet(follow: bool):
+	close_talk()
+	var tour = get_node("/root/Interact").explore.minigames
+	if not tour.start_ride(follow):
+		tour.ex.show_toast("Along the Reedy","Meet me on the trail","Talk to me at the Bike Valet when you’re ready to ride.")
+
+func _visit_suggestion(id: String):
+	if talk_npc != id or not talk.visible: return
+	for child in talk.get_children():
+		talk.remove_child(child)
+		child.queue_free()
+	var next := NEIGHBORS.next(id)
+	var l := Label.new()
+	l.text = NEIGHBORS.STOPS[id].tip
+	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	talk.add_child(l)
+	if is_instance_valid(npcs.get(next)):
+		_visit_button("Visit " + npc(next).name, func():
+			if guide_visit(next): close_talk())
+	_visit_button("Back", show_node.bind(data.dialogue[npc(id).dialogue_id].start))
+	talk.change_shot()
+	talk.get_child(1).grab_focus()
+
 func show_node(node_id):
 	for c in talk.get_children():  # called from a child button's signal: detach, free later
 		talk.remove_child(c)
@@ -1153,14 +1399,23 @@ func show_node(node_id):
 		var task_id: String = node.task_for
 		if st().quests.has(node.get("task_also", "")): task_id = node.task_also
 		line += "\n\n" + (_after_line(task_id) if quest_completed(task_id) and not st().quests.has(task_id) else preload("res://content/mission_briefing.gd").instruction(main, task_id))
+	# Story briefs and responses remain available. On a casual visit the
+	# greeting should make sense even if the rider has never played a chapter.
+	var visiting_here: bool = node_id == data.dialogue[n.dialogue_id].start and main.free_play() and NEIGHBORS.STOPS.has(talk_npc)
+	if visiting_here: line = NEIGHBORS.STOPS[talk_npc].hello
 	var giver_quests: Array = data.quests.values().filter(func(q): return q.get("giver", "") == talk_npc).map(func(q): return q.id)
 	l.text = DIFF.text(main, "%s: %s" % [n.name, line], giver_quests)  # b39: tiered places and rewards. b36: friendship hearts sit in the conversation header (friends.header)
 	l.autowrap_mode = TextServer.AUTOWRAP_WORD
 	talk.add_child(l)
 	var shown := choices(node)
+	if visiting_here:
+		_visit_button(NEIGHBORS.STOPS[talk_npc].ask, _visit_suggestion.bind(talk_npc))
+		if talk_npc=="mary_mcgowan" and preload("res://interact/river_ride.gd").available(main):
+			_visit_button("Ride to Unity Park", _river_invitation)
 	for c in shown:
+		if visiting_here and c.get("next") == "catchup": continue  # the friendship tier has its own Catch up
 		var b := Button.new()
-		b.text = c.text
+		b.text = "Any work today?" if visiting_here and c.get("next") == "brief" else c.text
 		b.pressed.connect(show_node.bind(c.get("next")))
 		talk.add_child(b)
 	if node_id == data.dialogue[n.dialogue_id].start:  # b36: catch up, gifts and photo requests (after the story choices)
@@ -1171,7 +1426,7 @@ func show_node(node_id):
 			b.pressed.connect(c[1])
 			talk.add_child(b)
 	if friends: friends.header(talk_npc)
-	if shown.is_empty():
+	if talk.get_child_count() == 1:
 		var b := Button.new()
 		b.text = "Bye"
 		b.pressed.connect(close_talk)
@@ -1328,19 +1583,112 @@ func refresh_npc_tags():
 			tag.text = text
 			style_tag(tag, tag.modulate.a)
 
-# The HUD prompt beside a resident (main.gd shows it): talk, and what talking will do for missions.
-func npc_prompt(p: Node3D) -> String:
-	if talk.visible or p == null: return ""
+# Two people can share one trail board. Respect an explicit destination,
+# otherwise choose the nearer speaker. Use the same pick for the hint and action.
+func nearby_speaker(p: Node3D) -> String:
+	var near := ""
+	var distance := TALK_R * TALK_R
 	for id in npcs:
-		if gathering_crew(id): continue
-		if npcs[id].global_position.distance_to(p.global_position) < TALK_R:
-			var n := npc(id)
-			var what := "talk"
-			for q in data.quests.values():
-				if gives(q, id) and quest_available(q): what = ("talk · Rabbit Bucks gig" if is_gig(q) else ("talk · final chapter" if q.id == FINAL_CHAPTER else "talk · new mission"))
-			if what == "talk" and giver_done(id): what = "talk · mission complete"
-			return "F to %s with %s" % [what, n.get("name", id)]
-	return ""
+		var d: float = npcs[id].global_position.distance_squared_to(p.global_position)
+		if d >= TALK_R * TALK_R or gathering_crew(id) or npcs[id].has_meta("on_river_ride"): continue
+		if id == visiting: return id
+		if d < distance:
+			distance = d
+			near = id
+	return near
+
+func _near_plaza_seat(p: Node3D) -> Array:
+	var distance := 1.3*1.3
+	var best: Array = patio.near(p.global_position, distance) if patio else []
+	if not best.is_empty() or not is_instance_valid(_meeting_places): return best
+	# This bench comes from the streamed bronze's own seat marker. Only
+	# inspect the landmark when within reach of the west side of the square.
+	if absf(p.position.x-94.)<2. and absf(p.position.z+353.28)<2.:
+		var world := main.get_node_or_null("World")
+		var id := "joel_poinsett_statue"
+		if world and main.lmx.has(id):
+			var point: Vector3 = world.anchors.get(id,{}).get(&"seat", Vector3.INF)
+			if p.position.distance_squared_to(point)<distance:
+				return [point,main.lmx[id].basis.get_euler().y,_name(id)]
+	for seat in _meeting_places.seats:
+		var d := p.global_position.distance_squared_to(seat[0])
+		if d < distance:
+			distance = d
+			best = seat
+	return best
+
+func _day_pass(stop:String)->String:
+	return "%s:%d" % [stop, main.env.day if main.env else 0]
+
+func _can_stamp(stop:String)->bool:
+	var rides:Dictionary=st().get("minigames",{})
+	return rides.get("selected","")==PASS.ID and not rides.get("completed",{}).has(PASS.ID) and not rides.get("progress",{}).get(PASS.ID,{}).has(stop)
+
+# Once today's activity is done the history prompt can use the same
+# button. Keep the destination available for Cameron's library trip.
+func _green_action(stop:String)->bool:
+	if stop.is_empty(): return false
+	if _day_pass(stop) not in st().flags or _can_stamp(stop): return true
+	for id in st().quests:
+		if not data.quests.has(id): continue
+		var current:=step(id)
+		if current.get("type","")=="go_to" and current.place==stop: return true
+	return false
+
+func _visit_green(stop:String):
+	var save:=st()
+	var key:=_day_pass(stop)
+	var daily:bool=key not in save.flags
+	var ticket:=_can_stamp(stop)
+	if daily:
+		save.flags.append(key)
+		save.bucks+=int(VISITS[stop][0])
+		# A stamp already shows the place, and the purse shows the amount.
+		main.msg="" if ticket else "%s +%d Rabbit Bucks"%[VISITS[stop][1],VISITS[stop][0]]
+	else:
+		main.msg="" if ticket else VISITS[stop][2]
+	# Claim the same-day stamp even if the visitor has already received
+	# today's regular reward. One commit covers both in solo play.
+	var stamped:=false
+	if ticket:
+		var ix:=get_node_or_null("/root/Interact")
+		if ix and ix.get("explore") and ix.explore.get("minigames"):
+			stamped=ix.explore.minigames.note("campus",stop)
+	if daily and (not stamped or not multiplayer.is_server()): commit(main.msg)
+	for qid in save.quests.keys():
+		if not data.quests.has(qid): continue
+		var current=step(qid)
+		if current.get("type","")=="go_to" and current.place==stop: advance(qid)
+
+func npc_prompt(p: Node3D) -> String:
+	if talk.visible or menu.visible or p == null or sitting: return ""
+	if not p.get("parked"):
+		if _chute(p,true)>=0: return "F to climb up and slide"
+		var stop:=PASS.nearest(main,p.global_position)
+		if _green_action(stop):
+			if _can_stamp(stop): return "F to stamp your ticket"
+			return "F to "+str(PASS.STOPS[stop][1]).to_lower()
+		var seat := _near_plaza_seat(p)
+		if not seat.is_empty(): return "F to swing" if seat.size()>3 else "F to sit for a while"
+	var id := nearby_speaker(p)
+	if id == "":
+		if p.get("parked") or (p.get("speed") != null and absf(p.speed) > 3.5): return ""
+		var door := near_restaurant(p.global_position)
+		if door==PATIO.ID and _at_window(p) and not main.free_play():
+			return "F for the café and bike counter"
+		if door!="": return "F to order at %s" % data.restaurants[door].name
+		var station:=near_bcycle(p.global_position)
+		if not station.is_empty():
+			var verb:="return" if main.save.get("bcycle_rented",false) else "rent"
+			return "F to %s an e-bike  ·  %s" % [verb,station]
+		return ""
+	var n := npc(id)
+	var what := "talk"
+	if not main.free_play():
+		for q in data.quests.values():
+			if gives(q, id) and quest_available(q): what = ("talk · Rabbit Bucks gig" if is_gig(q) else ("talk · final chapter" if q.id == FINAL_CHAPTER else "talk · new mission"))
+		if what == "talk" and giver_done(id): what = "talk · mission complete"
+	return "F to %s with %s" % [what, n.get("name", id)]
 
 # --- b33: victory moment ----------------------------------------------------------------------
 var mission_complete: CanvasLayer
@@ -1614,6 +1962,7 @@ func quest_locked_reason(q: Dictionary) -> String:
 	return "Finish " + "; ".join(missing) + " first."
 
 func npc_available(n: Dictionary) -> bool:
+	if NEIGHBORS.STOPS.has(n.id) and main and main.free_play(): return true
 	for q in data.quests.values():
 		if gives(q, n.id) and (st().quests.has(q.id) or quest_completed(q.id)): return true
 	if n.get("requires") and not quest_completed(n.requires): return false
@@ -2252,50 +2601,65 @@ func quest_log() -> String:
 
 # --- restaurants, BCycle, hammock markers ---------------------------------------------------
 
+static func market_menu(index: int) -> Array:
+	var recipes := []
+	for row in MARKET_RECIPES[index % MARKET_RECIPES.size()]:
+		recipes.append({"item":row[0], "price":row[1],
+			"buff":{"stat":row[2], "amount":row[3], "minutes":10}})
+	return recipes
+
 func _markers():
-	# A physical cafe sign in front of the mapped Suite D entrance, with the
-	# existing restaurant menu interaction retained at its surveyed location.
-	var cafe:=Node3D.new();cafe.name="MethodicalCoffee";add_child(cafe)
-	cafe.position=main.ground(Vector2(146.5,-723.0));cafe.rotation.y=1.2
-	var board:=MeshInstance3D.new();board.mesh=BoxMesh.new();board.mesh.size=Vector3(2.6,1.5,.12)
-	var paint:=StandardMaterial3D.new();paint.albedo_color=Color("173a49");board.material_override=paint
-	board.position.y=1.15;cafe.add_child(board)
-	var label:=Label3D.new();label.text="METHODICAL\nCOFFEE";label.font_size=54;label.pixel_size=.009
-	label.position=Vector3(0,1.2,.075);label.outline_size=2;label.modulate=Color("fff4dc");cafe.add_child(label)
-	board.visibility_range_end=100;label.visibility_range_end=65
 	for rid in places.restaurants:
-		var before := get_child_count()
-		_sign(places.restaurants[rid], data.restaurants[rid].name + " · Menu", Color("#C8553D"), 80.0)
-		if rid.begins_with("food_truck_"): truck_signs[rid] = get_children().slice(before)
+		if rid in TERRACE.COUNTERS or rid in [PATIO.ID, "passerelle_bistro"]: continue
+		var place: Dictionary = data.restaurants[rid]
+		var truck: bool = rid.begins_with("food_truck_")
+		var marker: Mesh = COFFEE_BOARD if place.get("cuisine","") in ["coffee","coffee_shop","bakery","tea"] else MENU_BOARD
+		if truck: marker = null
+		var before := _street_labels.get_child_count()
+		var q: Array = places.restaurants[rid]
+		var yaw: float = access.restaurants[rid][2] if rid in access.restaurants else 0.0
+		var model := _sign(q, place.name+" · Menu", marker, 50., yaw)
+		if rid == "methodical_downtown" and model: model.name = "MethodicalCoffee"
+		if truck: truck_signs[rid] = _street_labels.get_children().slice(before)
 	var named := {}
 	for rid in data.restaurants:
 		named[norm(str(data.restaurants[rid].name))] = true
 	for f in places.ambient_food:  # OSM food places not already in restaurants.json (now the same source): no doubles
 		if not named.has(norm(str(f.name))):
-			_sign(f.xz, f.name, Color(0, 0, 0, 0), 40.0)
-	for b in places.bcycle:
-		_sign(b.xz, "BCycle: " + b.name + " · Rent a bike", Color("#2E86C1"), 80.0)
+			_sign(f.xz, f.name, null, 40.0)
+	for i in places.bcycle.size():
+		var q: Array = access.bcycle[i]
+		var dock:=main.get_node_or_null("World/bcycle_%d"%i)
+		if dock:
+			# Bolt the bicycle disk to the end of the rack. The ride HUD
+			# supplies the station name and uses the current controller binding.
+			var post:=MeshInstance3D.new()
+			post.mesh=CYCLE_SIGN
+			post.transform=dock.transform*Transform3D(Basis.IDENTITY,Vector3(2.706,0.,.02))
+			post.visibility_range_end=80.
+			add_child(post)
+		else:
+			_sign(q, places.bcycle[i].name + " · Rent a bike", CYCLE_SIGN, 80.0, q[2])
 	for hid in places.hammock_spots:
-		_sign(places.hammock_spots[hid], data.hammock_spots[hid].name + " · Hammock", Color("#7DAA4D"), 60.0)
+		var q: Array = access.hammocks[hid]
+		_sign(q, data.hammock_spots[hid].name + " · Hammock", SLING_SIGN, 60.0, q[2])
 
-func _sign(q: Array, text: String, c: Color, range_m: float):
-	var at: Vector3 = main.ground(Vector2(q[0], q[1]))
-	if c.a > 0:
-		var m := MeshInstance3D.new()
-		m.mesh = CylinderMesh.new()
-		m.mesh.top_radius = 0.08
-		m.mesh.bottom_radius = 0.08
-		m.mesh.height = 2.2
-		m.position = at + Vector3.UP * 1.1
-		m.material_override = StandardMaterial3D.new()
-		m.material_override.albedo_color = c
-		m.visibility_range_end = range_m
-		add_child(m)
+func _sign(q: Array, text: String, mesh: Mesh, range_m: float, yaw := 0.) -> MeshInstance3D:
+	var at: Vector3 = main.ground(Vector2(q[0],q[1]))
+	var model: MeshInstance3D
+	if mesh:
+		model = MeshInstance3D.new()
+		model.mesh = mesh
+		model.position = at
+		model.rotation.y = yaw
+		model.visibility_range_end = range_m
+		add_child(model)
 	var l := Label3D.new()
 	l.text = text
-	l.position = at + Vector3.UP * 2.6
+	l.position = at + Vector3.UP * (1.9 if mesh in [MENU_BOARD, COFFEE_BOARD] else 2.6)
 	l.billboard = BaseMaterial3D.BILLBOARD_ENABLED
-	add_child(sign_tag(l, minf(range_m, 24.0)))
+	_street_labels.add_child(sign_tag(l, minf(range_m, 17.0)))
+	return model
 
 # b93 (UI review: the Unity Park BCycle plate read as a smear of tiny text in the on-foot view): a place sign's tag is a
 # plate, not a name. A long "Name · what" line at the name size was 3-4 px tall and a metre wide at 12-20 m; the plate
@@ -2412,7 +2776,7 @@ func _fade_tags(dt: float):
 	var at := cam.global_position
 	var fw := -cam.global_transform.basis.z
 	var cs = main.get("cutscenes")
-	var scene_up: bool = cs != null and cs.active()  # b35: name tags stay out of story scenes and the finale
+	var scene_up: bool = sitting or talk.visible or (cs != null and cs.active())  # the conversation already identifies the speaker
 	for l: Label3D in get_tree().get_nodes_in_group(TAG_GROUP):
 		var r: float = l.get_meta("tag_r", 24.0)
 		var to: Vector3 = l.global_position - at
@@ -2433,6 +2797,9 @@ func food_truck_out(i: int) -> bool:
 func _sync_food_trucks():
 	var w: Node = main.get_node_or_null("World")
 	if w == null: return
+	var key := Vector3i(int(main.env.day) if main.env else -1, int(floor(main.hour * 2.0)), w.food_trucks.size())
+	if key == _trucks_key and not _trucks_was.is_empty(): return
+	_trucks_key = key
 	var out := []
 	for i in w.food_trucks.size(): out.append(food_truck_out(i))
 	if out == _trucks_was: return
@@ -2445,48 +2812,98 @@ func _sync_food_trucks():
 		for n in truck_signs.get("food_truck_%d" % i, []):
 			if is_instance_valid(n): n.visible = out[i]
 
-func near_restaurant(pos: Vector3) -> String:
+# The hint and Use both check the same few doors, including mobile vendors.
+# A tent's shorter reach matters when stalls are next to one another.
+func _index_counters():
+	_counter_blocks.clear()
 	for rid in places.restaurants:
-		if rid.begins_with("food_truck_") and not food_truck_out(int(rid.trim_prefix("food_truck_"))): continue
-		if xz(pos).distance_to(Vector2(places.restaurants[rid][0], places.restaurants[rid][1])) < USE_R:
-			return rid
-	if main.get_node("World").market_tents.any(func(t): return t.visible):
-		for rid in market:
-			if xz(pos).distance_to(Vector2(market[rid][0], market[rid][1])) < 3.0:
-				return rid
-	return ""
+		var truck := int(str(rid).trim_prefix("food_truck_")) if str(rid).begins_with("food_truck_") else -1
+		_index_door(rid, places.restaurants[rid], USE_R, truck)
+	for rid in market:
+		_index_door(rid, market[rid], 3.0, -1, true)
+
+func _index_door(rid: String, entry: Array, radius: float, truck: int, stall := false):
+	var q := Vector2(entry[0], entry[1])
+	var min_cell := Vector2i(((q - Vector2.ONE * radius) / 16.).floor())
+	var max_cell := Vector2i(((q + Vector2.ONE * radius) / 16.).floor())
+	var door := {"at": q, "id": rid, "truck": truck, "stall": stall, "reach_sq": radius * radius}
+	for i in range(min_cell.x, max_cell.x + 1):
+		for j in range(min_cell.y, max_cell.y + 1):
+			_counter_blocks.get_or_add(Vector2i(i,j), []).append(door)
+
+func near_restaurant(pos: Vector3) -> String:
+	var at := xz(pos)
+	var cell := Vector2i((at / 16.).floor())
+	if not _counter_blocks.has(cell): return ""
+	var found := ""
+	var best := INF
+	var tents_open = null
+	for door in _counter_blocks[cell]:
+		var d := at.distance_squared_to(door.at)
+		if d >= best or d >= door.reach_sq: continue
+		if door.truck >= 0 and not food_truck_out(door.truck): continue
+		if door.stall:
+			if tents_open == null:
+				var world := main.get_node_or_null("World")
+				tents_open = world and world.market_tents.any(func(t): return t.visible)
+			if not tents_open: continue
+		best = d
+		found = door.id
+	return found
 
 # Saturday Market: Saturdays (game day % 7 == 5) 8:00-12:00
 func market_open() -> bool:  # Events autoload owns the calendar (saturday_market)
 	var ev := get_node_or_null("/root/Events")
 	return ev.is_active("saturday_market") if ev else (main.env != null and main.env.day % 7 == 5 and main.hour >= 8.0 and main.hour < 12.0)
 
+# The café has always sold these four rides. Offer them at the window
+# alongside food and gifts, only within the server's purchase radius.
+const RIDES := {
+	"bike":["City bike","A basket, a bell and a comfortable ride on the trail."],
+	"ebike":["Reedy River e-bike","A little help on the hills."],
+	"skates":["Parade skates","Cruise down Main Street on eight wheels."],
+	"trishaw":["Unity Park trishaw","Bring a passenger along for the ride."],
+}
+
+func _at_window(p: Node3D) -> bool:
+	return p != null and not p.parked and not p.indoors and main._flat(p.global_position, main.counter()) <= main.SHOP_RADIUS
+
+func _ride_stock() -> Array:
+	var results := []
+	var owned: Array = st().get("owned",[])
+	for id: String in RIDES:
+		if id not in owned:
+			results.append({"ride":id,"title":RIDES[id][0],"description":RIDES[id][1],"price":main.PRICES[id],
+				"locked":id == "ebike" and "bike" not in owned})
+	return results
+
+func _buy_ride(id: String) -> bool:
+	if not RIDES.has(id) or not _at_window(main.me()): return false
+	main.buy.rpc_id(1,id)
+	return true
+
 func open_menu(rid: String):
-	for c in menu.get_children():
-		menu.remove_child(c)
-		c.queue_free()
-	var r: Dictionary = data.restaurants[rid]
-	var l := Label.new()
-	l.text = "%s (%s)" % [r.name, r.cuisine]
-	menu.add_child(l)
-	for i in r.menu.size():
-		var it: Dictionary = r.menu[i]
-		var b := Button.new()
-		b.text = "%s  %d bucks  (+%d %s)" % [it.item, it.price, it.buff.amount, it.buff.stat]
-		b.pressed.connect(func(): buy(rid, i); menu.visible = false)
-		menu.add_child(b)
-	for g in (friends.shop_gifts(rid) if friends else []):  # b36: gifts to go, for a friend
-		var gb := Button.new()
-		var have := int(friends.bag().get(g.id, 0))
-		gb.text = "Gift to go: %s  %d bucks%s" % [g.name, int(g.price), ("  (%d in bag)" % have) if have > 0 else ""]
-		gb.pressed.connect(func(): friends.buy_gift(g.id); menu.visible = false)
-		menu.add_child(gb)
-	var x := Button.new()
-	x.text = "Leave"
-	x.pressed.connect(func(): menu.visible = false)
-	menu.add_child(x)
-	menu.visible = true
-	menu.get_child(1).grab_focus()
+	if not data.restaurants.has(rid): return
+	var gifts: Array = friends.shop_gifts(rid) if friends else []
+	var bag: Dictionary = friends.bag() if friends else {}
+	var stock := _ride_stock() if rid == PATIO.ID and _at_window(main.me()) else []
+	var job := {}
+	if rid==PATIO.ID and main.at_bakery(main.me()):
+		var cancel:bool=not main.bakery.is_empty()
+		if cancel or main.bakery_available(multiplayer.get_unique_id()):
+			job={"job":true,"pay":main.DELIVERY_BUCKS,"cancel":cancel,"timed":main.bakery_timed(),
+				"hint":"Keep what you’ve earned." if cancel else
+					"Earn %d Rabbit Bucks per stop."%main.DELIVERY_BUCKS}
+	menu.open(data.restaurants[rid], gifts, bag, int(st().bucks), _order_at.bind(rid), stock, _buy_ride,job,_take_bag)
+
+func _take_bag(cancel:bool) -> bool:
+	if not main.at_bakery(main.me()): return false
+	main.bakery_run.rpc_id(1,cancel)
+	return true
+
+func _order_at(index: int, gift_id: String, rid: String) -> bool:
+	if not gift_id.is_empty(): return friends != null and friends.buy_gift(gift_id)
+	return buy(rid,index)
 
 # stamina: restore amount points (of 100) now + double regen; speed: +amount% top speed; both BUFF_S.
 func buy(rid: String, i: int) -> bool:
@@ -2503,7 +2920,8 @@ func buy(rid: String, i: int) -> bool:
 		p.stamina = minf(1.0, p.stamina + it.buff.amount / 100.0)
 		p.regen_mult = 2.0
 	buff_until = main.clock + BUFF_S
-	commit("%s! %s buff for 3 minutes." % [it.item, it.buff.stat])
+	var perk := "+%d%% top speed" % it.buff.amount if it.buff.stat=="speed" else "Double stamina recovery"
+	commit("%s  ·  %s for 3 minutes" % [it.item, perk])
 	event("eat_at", rid)
 	if main.lifestyle and main.lifestyle.progression: main.lifestyle.progression.on_food(rid, String(it.item))
 	var ix := get_node_or_null("/root/Interact")
@@ -2583,8 +3001,12 @@ func tree_use(p: Node3D) -> bool:
 # carry only a read_point (no bench) in the Codex catalog.
 func seats() -> Array:
 	var wb: Node3D = main.get_node("World")
-	if _seats.size() < wb.seats.size():
+	if _seat_count != wb.seats.size() or _seat_anchors != wb.anchors.size():
+		_seat_anchors = wb.anchors.size()
+		_seat_count = wb.seats.size()
 		_seats.clear()
+		if patio: _seats.append_array(patio.riders)
+		if is_instance_valid(_meeting_places): _seats.append_array(_meeting_places.seats)
 		for seat in wb.seats:
 			_seats.append([seat[0], seat[1], "bench"])
 		for id in wb.anchors:
@@ -2596,12 +3018,33 @@ func seats() -> Array:
 
 # Up from any seat (bench, patio, hammock): interact/sit.gd calls this on any key; F comes here through use().
 func stand_up(p: Node3D):
+	if is_instance_valid(_breakfast): _breakfast.hide()
 	if not hammock.is_empty():
 		get_up(p)
+	if park_swing>=0:
+		if is_instance_valid(_meeting_places):
+			_meeting_places.logan.swing(p,park_swing,0.)
+			_meeting_places.logan.stop()
+		park_swing = -1
+	if porch_rocker>=0:
+		var cottage := main.get_node_or_null("Home")
+		if cottage: cottage.stop_rocking()
+		porch_rocker = -1
+		p.global_basis = Basis(Vector3.UP,p.global_basis.get_euler().y)
 	sitting = false
 	seat_kind = ""
+	seat_name = ""
 	p.parked = false
 	p.hold_clip = ""
+	# Stand back on the sidewalk alongside the chair. A bicycle or a cargo
+	# trailer must not reappear wedged between a tabletop and the seat back.
+	if _seat_return_pos.is_finite() and p.global_position.distance_squared_to(_seat_return_pos)<4.:
+		p.global_position = _seat_return_pos
+		p.rotation.y = _seat_return_yaw
+		if p.mode=="walk" and _seat_return_mode!="": p.mode = _seat_return_mode
+		p.reset_physics_interpolation()
+	_seat_return_mode = ""
+	_seat_return_pos = Vector3.INF
 
 func hang(p: Node3D, a: Vector2, b: Vector2, text: String):
 	# Codex hammock.glb: spans local X, attach_a/b at (-+2, 1.1, 0), origin = lowest cloth point. Root 0.65 m up
@@ -2736,114 +3179,145 @@ func get_up(p: Node3D):
 
 # --- buses ---------------------------------------------------------------------------------
 
+func _bus_bone_cache(skel: Skeleton3D) -> Dictionary:
+	var cache := {"wheels": [], "steer": [], "doors": []}
+	if skel == null: return cache
+	for group in [["wheels", ["wheel_front_L", "wheel_front_R", "wheel_rear_L", "wheel_rear_R"]],
+			["steer", ["steer_front_L", "steer_front_R"]],
+			["doors", ["door_front", "door_rear"]]]:
+		for bone: String in group[1]:
+			var i := skel.find_bone(bone)
+			if i >= 0:
+				cache[group[0]].append([i, skel.get_bone_rest(i).basis.get_rotation_quaternion()])
+	return cache
+
+func _bus_build_route_head(r: Dictionary) -> Dictionary:
+	var pts := PackedVector2Array()
+	pts.resize(r.pts.size())
+	for i in r.pts.size():
+		pts[i] = Vector2(r.pts[i][0], r.pts[i][1])
+	var cum := PackedFloat32Array([0.0])
+	for i in pts.size() - 1:
+		cum.append(cum[i] + pts[i].distance_to(pts[i + 1]))
+	var node := Node3D.new()
+	node.name = "bus_" + r.id
+	var skel: Skeleton3D = null
+	if ResourceLoader.exists(BUS):  # Codex greenlink_bus.glb: wheel_*/steer_front_*/door_* bones
+		var g: Node3D = load(BUS).instantiate()
+		node.add_child(g)
+		var sk := g.find_children("*", "Skeleton3D", true, false)
+		skel = sk.front() if sk else null
+	else:
+		var m := MeshInstance3D.new()  # box bus fallback
+		m.mesh = BoxMesh.new()
+		m.mesh.size = Vector3(2.6, 3.2, 12.0)
+		m.position.y = 1.7
+		m.material_override = StandardMaterial3D.new()
+		m.material_override.albedo_color = Color(r.color)
+		node.add_child(m)
+	add_child(node)
+	var lights := Node3D.new()  # headlights + cabin glow, night only (emissive placeholders until Codex's map)
+	lights.name = "night_lights"
+	lights.visible = false
+	for x in [-0.9, 0.9]:
+		var hl := MeshInstance3D.new()
+		hl.mesh = SphereMesh.new()
+		hl.mesh.radius = 0.14
+		hl.mesh.height = 0.28
+		hl.position = Vector3(x, 0.85, -6.6)
+		hl.material_override = BUS_LAMP
+		lights.add_child(hl)
+	var cabin := MeshInstance3D.new()
+	cabin.mesh = BoxMesh.new()
+	cabin.mesh.size = Vector3(2.3, 0.9, 10.5)
+	cabin.position = Vector3(0, 2.0, -0.4)
+	cabin.material_override = BUS_CABIN
+	lights.add_child(cabin)
+	node.add_child(lights)
+	var em := []  # Codex bus emissive (head/tail lights, destination sign): driven by env.night
+	if skel and TexAlias.exists(BUS.get_basename() + "_emissive.png"):
+		for mi: MeshInstance3D in node.find_children("*", "MeshInstance3D", true, false):
+			var src := mi.get_active_material(0) as BaseMaterial3D
+			if src and mi.get_parent() != lights:
+				var m: BaseMaterial3D = src.duplicate()
+				m.set_meta("base_e", src.emission_energy_multiplier if src.emission_enabled else 2.0)
+				m.emission_enabled = true
+				m.emission_texture = TexAlias.tex(BUS.get_basename() + "_emissive.png")
+				m.emission_energy_multiplier = 0.0
+				mi.material_override = m
+				em.append(m)
+		lights.queue_free()  # no placeholder spheres
+		lights = Node3D.new()
+		node.add_child(lights)
+	return {"node": node, "route": r, "pts": pts, "cum": cum, "s": 0.0, "pause": 0.0, "next": 0, "skel": skel, "bones": _bus_bone_cache(skel), "stop_xz": [], "steer": 0.0, "door_angle": 0.0, "lights": lights, "em": em, "vis_t": 99.0}
+
+func _bus_add_stop(entry: Dictionary, stop_idx: int) -> void:
+	var r: Dictionary = entry.route
+	var pts: PackedVector2Array = entry.pts
+	var cum: PackedFloat32Array = entry.cum
+	var s: Array = r.stops[stop_idx]
+	# A compact, physical transit sign keeps stop information at eye level.
+	# The project's bus livery is documented, but its stop-sign design is not.
+	var stop_at: Array = _pt(pts, cum, s[0])
+	var stop_i := clampi(cum.bsearch(float(s[0])) - 1, 0, pts.size() - 2)
+	var along: Vector2 = (pts[stop_i + 1] - pts[stop_i]).normalized()
+	var side := Vector2(-along.y, along.x)
+	var curb := Vector2(stop_at[0], stop_at[1]) + side * 5.5
+	var key := "%s_%d" % [r.id, stop_idx]
+	var row: Array = access.stops.get(key, [])
+	# Multiple routes serving the same curb use a single plate. Each trip
+	# keeps its own timetable and can be joined at this physical stop.
+	var shared := row.size() == 1
+	if shared: row = access.stops[row[0]]
+	var at := Vector2(row[0],row[1]) if row else curb
+	if at.distance_squared_to(curb) > 64.:
+		entry.get_or_add("terminal_bays",{})[stop_idx] = curb
+	if not shared:
+		_bus_stop_sign(r.id, stop_idx, main.ground(at), -side, row[3] if row else [r.id])
+	entry.stop_xz.append(at)
+
 func _buses():
 	for r in places.routes:
-		var pts := PackedVector2Array(r.pts.map(func(q): return Vector2(q[0], q[1])))
-		var cum := PackedFloat32Array([0.0])
-		for i in pts.size() - 1:
-			cum.append(cum[i] + pts[i].distance_to(pts[i + 1]))
-		var node := Node3D.new()
-		node.name = "bus_" + r.id
-		var skel: Skeleton3D = null
-		if ResourceLoader.exists(BUS):  # Codex greenlink_bus.glb: wheel_*/steer_front_*/door_* bones
-			var g: Node3D = load(BUS).instantiate()
-			node.add_child(g)
-			var sk := g.find_children("*", "Skeleton3D", true, false)
-			skel = sk.front() if sk else null
-		else:
-			var m := MeshInstance3D.new()  # box bus fallback
-			m.mesh = BoxMesh.new()
-			m.mesh.size = Vector3(2.6, 3.2, 12.0)
-			m.position.y = 1.7
-			m.material_override = StandardMaterial3D.new()
-			m.material_override.albedo_color = Color(r.color)
-			node.add_child(m)
-		add_child(node)
-		var stop_xz := []
+		var entry := _bus_build_route_head(r)
 		for stop_idx in r.stops.size():
-			var s: Array = r.stops[stop_idx]
-			# A compact, physical transit sign keeps stop information at eye level.
-			# The project's bus livery is documented, but its stop-sign design is not.
-			var stop_at: Array = _pt(pts, cum, s[0])
-			var stop_i := clampi(cum.bsearch(float(s[0])) - 1, 0, pts.size() - 2)
-			var along: Vector2 = (pts[stop_i + 1] - pts[stop_i]).normalized()
-			var side := Vector2(-along.y, along.x)
-			var curb := Vector2(stop_at[0], stop_at[1]) + side * 5.5
-			_bus_stop_sign(r.id, stop_idx, main.ground(curb), -side)
-			stop_xz.append(curb)
-		var lights := Node3D.new()  # headlights + cabin glow, night only (emissive placeholders until Codex's map)
-		lights.name = "night_lights"
-		lights.visible = false
-		for x in [-0.9, 0.9]:
-			var hl := MeshInstance3D.new()
-			hl.mesh = SphereMesh.new()
-			hl.mesh.radius = 0.14
-			hl.mesh.height = 0.28
-			hl.position = Vector3(x, 0.85, -6.6)
-			hl.material_override = BUS_LAMP
-			lights.add_child(hl)
-		var cabin := MeshInstance3D.new()
-		cabin.mesh = BoxMesh.new()
-		cabin.mesh.size = Vector3(2.3, 0.9, 10.5)
-		cabin.position = Vector3(0, 2.0, -0.4)
-		cabin.material_override = BUS_CABIN
-		lights.add_child(cabin)
-		node.add_child(lights)
-		var em := []  # Codex bus emissive (head/tail lights, destination sign): driven by env.night
-		if skel and TexAlias.exists(BUS.get_basename() + "_emissive.png"):
-			for mi: MeshInstance3D in node.find_children("*", "MeshInstance3D", true, false):
-				var src := mi.get_active_material(0) as BaseMaterial3D
-				if src and mi.get_parent() != lights:
-					var m: BaseMaterial3D = src.duplicate()
-					m.set_meta("base_e", src.emission_energy_multiplier if src.emission_enabled else 2.0)
-					m.emission_enabled = true
-					m.emission_texture = TexAlias.tex(BUS.get_basename() + "_emissive.png")
-					m.emission_energy_multiplier = 0.0
-					mi.material_override = m
-					em.append(m)
-			lights.queue_free()  # no placeholder spheres
-			lights = Node3D.new()
-			node.add_child(lights)
-		buses.append({"node": node, "route": r, "pts": pts, "cum": cum, "s": 0.0, "pause": 0.0, "next": 0, "skel": skel, "stop_xz": stop_xz, "steer": 0.0, "door_angle": 0.0, "lights": lights, "em": em})
+			_bus_add_stop(entry, stop_idx)
+		buses.append(entry)
 
-func _bus_stop_sign(route_id: String, stop_idx: int, at: Vector3, toward_road: Vector2) -> void:
+func _buses_async():
+	var slice_us := Time.get_ticks_usec() + 10000
+	for r in places.routes:
+		if not is_inside_tree(): return
+		var entry := _bus_build_route_head(r)
+		buses.append(entry)
+		for stop_idx in r.stops.size():
+			_bus_add_stop(entry, stop_idx)
+			if Time.get_ticks_usec() >= slice_us:
+				await get_tree().process_frame
+				if not is_inside_tree(): return
+				slice_us = Time.get_ticks_usec() + 10000
+		if Time.get_ticks_usec() >= slice_us:
+			await get_tree().process_frame
+			if not is_inside_tree(): return
+			slice_us = Time.get_ticks_usec() + 10000
+
+func _bus_stop_sign(route_id: String, stop_idx: int, at: Vector3, toward_road: Vector2, routes: Array) -> void:
 	var sign := Node3D.new()
 	sign.name = "BusStop_%s_%d" % [route_id, stop_idx]
 	sign.position = at
 	sign.basis = Basis.looking_at(Vector3(toward_road.x, 0.0, toward_road.y), Vector3.UP)
-	var metal := StandardMaterial3D.new()
-	metal.albedo_color = Color("#61727B")
-	metal.metallic = 0.4
-	metal.roughness = 0.55
 	var pole := MeshInstance3D.new()
-	var tube := CylinderMesh.new()
-	tube.top_radius = 0.035
-	tube.bottom_radius = 0.035
-	tube.height = 1.9
-	pole.mesh = tube
-	pole.position.y = 0.95
-	pole.material_override = metal
+	pole.mesh = TRANSIT_SIGN
 	sign.add_child(pole)
-	var blue := StandardMaterial3D.new()
-	blue.albedo_color = Color("#235477")
-	blue.roughness = 0.8
-	var plate := MeshInstance3D.new()
-	var box := BoxMesh.new()
-	box.size = Vector3(0.45, 0.6, 0.035)
-	plate.mesh = box
-	plate.position.y = 2.2
-	plate.material_override = blue
-	sign.add_child(plate)
-	for face in [-1.0, 1.0]:
+	for face: float in [-1.,1.]:
 		var words := Label3D.new()
-		words.text = "BUS\nSTOP\n%s" % route_id
-		words.font_size = 48
-		words.pixel_size = 0.003
-		words.modulate = Color.WHITE
-		words.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		words.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-		words.position = Vector3(0.0, 2.2, face * 0.024)
-		if face < 0.0: words.rotation.y = PI
+		words.text = "\n".join(routes)
+		words.font = preload("res://ui/ui_fonts.gd").bold()
+		words.font_size = 64
+		words.pixel_size = .00328 / routes.size()
+		words.outline_size = 0
+		words.modulate = Color("135144")
+		words.position = Vector3(0.,2.,face*.045)
+		if face < 0.: words.rotation.y = PI
 		sign.add_child(words)
 	add_child(sign)
 	stop_signs.append(sign)
@@ -2958,12 +3432,19 @@ func _bus_apply_closure(b: Dictionary, distance: float) -> bool:
 
 func _bus_tick(dt: float):
 	_bus_closure_hook()
+	var rider_pos: Vector3 = main.me().global_position if main.me() else Vector3.INF
+	var companion: Node = main.me().get("river_ride") if main.me() else null
+	var lights_on: bool = main.env != null and main.env.night > 0.2
 	for b in buses:
 		var stops: Array = b.route.stops
 		b.node.visible = true
 		var distance: float=BUS_V*dt if b.pause<=0.0 else 0.0
 		if b.next<stops.size() and float(stops[b.next][0])>b.s: distance=minf(distance,float(stops[b.next][0])-b.s)
 		var held := _bus_apply_closure(b,distance)
+		if not held and distance>0. and companion and companion.hold_bus(b.node):
+			# Pause before the crosswalk, with doors shut and the stop
+			# sequence intact. A bus already crossing always clears first.
+			continue
 		if held:
 			pass
 		elif b.pause > 0.0:
@@ -2977,33 +3458,47 @@ func _bus_tick(dt: float):
 			if b.s >= b.cum[-1]:
 				b.s = 0.0
 				b.next = 0
-		b.steer = steer_angle(b)
 		# The single hinged panel has a real front-jamb pivot. Keep its swing
 		# shallow and ease it in/out so it stays visually attached at stops.
 		b.door_angle = move_toward(float(b.door_angle), 0.65 if b.pause > 0.5 else 0.0, dt * 1.8)
+		var far_bus: bool = b != riding and rider_pos.is_finite() and b.node.position.distance_squared_to(rider_pos) > 62500.0
+		if far_bus:
+			var vt: float = float(b.get("vis_t", 0.0)) + dt
+			if vt < 0.2:
+				b.vis_t = vt
+				continue
+			b.vis_t = 0.0
+		else:
+			b.vis_t = 0.0
+		b.steer = steer_angle(b)
 		if b.skel and b.get("near", true):  # wheels / doors only where someone can see them (_anim_cull)
 			_bus_pose(b)
-		b.lights.visible = main.env != null and main.env.night > 0.2
+		if b.lights.visible != lights_on:
+			b.lights.visible = lights_on
 		var q := _pt(b.pts, b.cum, b.s)
 		var ahead := _pt(b.pts, b.cum, minf(b.s + 3.0, b.cum[-1]))
-		var at: Vector3 = _ground_cached(b.node,b.get("closure_xz",Vector2(q[0],q[1])))
-		b.node.position = at
-		if Vector2(ahead[0] - q[0], ahead[1] - q[1]).length() > 0.1:
-			b.node.rotation.y = atan2(-(ahead[0] - q[0]), -(ahead[1] - q[1]))
+		var dx: float = ahead[0] - q[0]
+		var dz: float = ahead[1] - q[1]
+		b.node.position = _ground_cached(b.node,b.get("closure_xz",Vector2(q[0],q[1])),false,Vector2(dx,dz))
+		if dx * dx + dz * dz > 0.01:
+			b.node.rotation.y = atan2(-dx, -dz)
 
 # Wheels spin on local Y by -distance / radius; doors (local Y hinge, + opens outward) open while stopped.
 func _bus_pose(b: Dictionary):
 	var sk: Skeleton3D = b.skel
-	var pose := func(bone: String, axis: Vector3, ang: float):
-		var i := sk.find_bone(bone)
-		if i >= 0:
-			sk.set_bone_pose_rotation(i, sk.get_bone_rest(i).basis.get_rotation_quaternion() * Quaternion(axis, ang))
-	for w in ["wheel_front_L", "wheel_front_R", "wheel_rear_L", "wheel_rear_R"]:
-		pose.call(w, Vector3.UP, -b.s / BUS_WHEEL_R)
-	for st in ["steer_front_L", "steer_front_R"]:
-		pose.call(st, Vector3.UP, b.steer)
-	for d in ["door_front", "door_rear"]:
-		pose.call(d, Vector3.UP, float(b.door_angle))  # closed for the last 0.5 s before departure
+	var bones: Dictionary = b.get("bones", {})
+	if bones.is_empty():
+		bones = _bus_bone_cache(sk)
+		b.bones = bones
+	var q_wheel := Quaternion(Vector3.UP, -b.s / BUS_WHEEL_R)
+	for entry in bones.wheels:
+		sk.set_bone_pose_rotation(entry[0], entry[1] * q_wheel)
+	var q_steer := Quaternion(Vector3.UP, b.steer)
+	for entry in bones.steer:
+		sk.set_bone_pose_rotation(entry[0], entry[1] * q_steer)
+	var q_door := Quaternion(Vector3.UP, float(b.door_angle))  # closed for the last 0.5 s before departure
+	for entry in bones.doors:
+		sk.set_bone_pose_rotation(entry[0], entry[1] * q_door)
 
 # Front-wheel angle from path curvature: heading change over the next 8 m, bicycle model with a 6 m
 # wheelbase, clamped to 35 degrees. Positive = left (local Y).
@@ -3021,6 +3516,7 @@ func bus_at(pos: Vector3):
 	var bd := BUS_BOARD_R
 	for b in buses:
 		if b.pause > 0.0 and b.node.visible:
+			if absf(pos.y-b.node.global_position.y)>2.0: continue
 			var d := bus_dist(b, pos)
 			if d < bd:
 				bd = d
@@ -3046,12 +3542,22 @@ func bus_footprints(at: Vector2, r: float) -> Array:
 # Greenlink stop within `r` m: [bus route dict, stop index, stop xz] or [].
 func stop_near(pos: Vector3, r: float) -> Array:
 	var here := xz(pos)
+	var best := r*r
+	var result := []
 	for b in buses:
 		var sx: Array = b.get("stop_xz", [])
 		for i in sx.size():
-			if sx[i].distance_to(here) < r:
-				return [b, i, sx[i]]
-	return []
+			var d: float = sx[i].distance_squared_to(here)
+			if d < best:
+				best = d
+				result = [b,i,sx[i]]
+		# The transfer center's pole can be several bays from the bus.
+		for i in b.get("terminal_bays", {}):
+			var d: float = b.terminal_bays[i].distance_squared_to(here)
+			if d < best:
+				best = d
+				result = [b,i,sx[i]]
+	return result
 
 # E (interact): beside a stopped bus or at a Greenlink stop, get on; aboard, get off (now at a stop, else at the next one).
 # true = handled. F does the same through use().
@@ -3153,26 +3659,53 @@ func snap() -> String:
 
 # --- playground slides: step onto a slide top marker and ride down to its bottom marker ---------
 
-var sliding := {}  # {from, to, t}
+const Chute = preload("res://interact/playground_slide.gd")
+var sliding := {}
 
+func _chute(p: Node3D, climb: bool) -> int:
+	if p.get("mode") != "walk" or p.get("parked") or not sliding.is_empty(): return -1
+	if not main.lmx.has("unity_park_playground"): return -1
+	var play: Transform3D = main.lmx.unity_park_playground
+	if p.global_position.distance_squared_to(play.origin)>384.: return -1
+	return Chute.at_top(p,main.get_node("World").slides,climb)
+
+const Logan = preload("res://world/logan_park.gd")
 func _slide_tick(p: Node3D, dt: float):
 	if sliding.is_empty():
-		for sl in main.get_node("World").slides:
-			if p.global_position.distance_to(sl[0]) < 1.2 and p.mode == "walk":
-				sliding = {"from": sl[0], "to": sl[1], "t": 0.0}
+		if p.mode=="walk" and not p.parked and p.global_position.distance_squared_to(Logan.BASE)<178.:
+			var top := Logan.frame()*(Logan.TOWER+Logan.slide(0.))
+			var near := p.global_position-top
+			if absf(near.y)<.31 and near.length_squared()<.44:
+				sliding = {"logan":true,"t":0.,"from":p.global_position}
 				p.parked = true
-				p.hold_clip = "sit"
-				p.rotation.y = atan2(-(sl[1].x - sl[0].x), -(sl[1].z - sl[0].z))
-				main.msg = "Wheee!"
+				p.velocity = Vector3.ZERO
+				p.speed = 0.
+				p.chute_phase = -1.
+				p.hold_clip = "motion/slide"
+				p.rotation.y = Logan.YAW
+				return
+		var index := _chute(p,false)
+		if index >= 0:
+			sliding = Chute.start(p,main.get_node("World").slides[index],index)
 		return
-	sliding.t += dt / 1.6  # 1.6 s ride
-	var u := minf(sliding.t, 1.0)
-	p.global_position = sliding.from.lerp(sliding.to, u * u * (3.0 - 2.0 * u)) + Vector3.UP * 0.1
-	if sliding.t >= 1.0:
-		p.global_position = sliding.to + (sliding.to - sliding.from).normalized() * 1.5 * Vector3(1, 0, 1) + Vector3.UP * 0.3
-		p.parked = false
-		p.hold_clip = ""
-		sliding = {}
+	if sliding.has("logan"):
+		# Match the curved bed, then ease onto the mulch with enough
+		# clearance for the rider to turn around and climb the stairs.
+		sliding.t += dt
+		var t := smoothstep(.14,1.59,sliding.t)
+		var at := Logan.TOWER+Logan.slide(t)-Vector3.UP*.545
+		var direction := Logan.slide(t+.002)-Logan.slide(t-.002)
+		p.rotation.y = Logan.YAW+atan2(-direction.x,-direction.z)
+		var landing := smoothstep(1.405,1.795,sliding.t)
+		at += Vector3.FORWARD*.864*landing
+		at.y = lerpf(at.y,.062,landing)
+		p.global_position = sliding.from.lerp(Logan.frame()*at,smoothstep(0.,.212,sliding.t))
+		if landing>=1.:
+			p.parked = false
+			p.hold_clip = ""
+			sliding = {}
+		return
+	if Chute.advance(p,sliding,dt): sliding = {}
 
 # --- per frame -------------------------------------------------------------------------------
 
@@ -3183,6 +3716,7 @@ func use(p: Node3D) -> bool:
 		return true
 	if _photo() and _photo().active:
 		return true  # F does nothing in photo mode
+	if not sliding.is_empty(): return true
 	if riding:
 		if riding.pause > 0.0: alight(p)
 		else:
@@ -3196,34 +3730,46 @@ func use(p: Node3D) -> bool:
 	if sitting:  # get up from a bench / picnic seat
 		stand_up(p)
 		return true
-	for seat in seats():
+	var index := _chute(p,true)
+	if index>=0:
+		sliding=Chute.start(p,wb.slides[index],index)
+		return true
+	var cottage := main.get_node_or_null("Home")
+	var porch: Array = cottage.porch_seat(p) if cottage else []
+	var closest := _near_plaza_seat(p) if porch.is_empty() else porch
+	for seat in ([closest] if not closest.is_empty() else seats()):
 		if seat[0].distance_to(p.global_position) < 1.3:
+			_seat_return_pos = p.global_position
+			_seat_return_yaw = p.rotation.y
+			_seat_return_mode = p.mode
+			if p.mode != "walk": p.mode = "walk"
+			p.speed = 0.
+			p.throttle = 0.
 			sitting = true
-			seat_kind = "bench"
+			porch_rocker = -1 if porch.is_empty() else int(porch[3])
+			park_swing = int(seat[3]) if porch.is_empty() and seat.size()>3 else -1
+			seat_kind = "swing" if park_swing>=0 else ("bench" if porch_rocker<0 else "porch")
 			seat_name = seat[2]
 			p.parked = true
-			p.hold_clip = "sit"
+			p.hold_clip = "motion/swing" if park_swing>=0 else "sit"
 			p.velocity = Vector3.ZERO
 			p.global_position = seat[0] + Vector3.DOWN * 0.58  # rider hip on the seat marker
 			p.rotation.y = seat[1]
-			p.regen_mult = maxf(p.regen_mult, 2.0)
-			main.msg = "Sitting. Stay a while; any key to get up."
+			p.reset_physics_interpolation()
+			if seat_name == PATIO.NAME:
+				if not is_instance_valid(_breakfast):
+					_breakfast = MeshInstance3D.new()
+					_breakfast.mesh = preload("res://world/market/patio_breakfast.res")
+					add_child(_breakfast)
+				_breakfast.global_transform = patio.place_setting(p.global_position)
+				_breakfast.show()
+			p.regen_mult = maxf(p.regen_mult, 3. if seat_name == PATIO.NAME else 2.)
+			main.msg = "Stay a while. Move to stand up."
 			return true
-	for id in VISITS:  # museum visits / library book return: once per game day each
-		var at: Vector3 = main.anchor(id, VISITS[id][0], Vector3.INF)
-		if at != Vector3.INF and p.global_position.distance_to(at) < 3.0:
-			var s := st()
-			var key := "%s:%d" % [id, main.env.day if main.env else 0]
-			if key in s.flags:
-				main.msg = VISITS[id][3]
-			else:
-				s.flags.append(key)
-				s.bucks += int(VISITS[id][1])
-				commit("%s +%d Rabbit Bucks" % [VISITS[id][2], VISITS[id][1]])
-			for qid in st().quests.keys():  # a visit counts for go_to that place
-				if step(qid).type == "go_to" and step(qid).place == id:
-					advance(qid)
-			return true
+	var visit:=PASS.nearest(main,p.global_position)
+	if _green_action(visit):
+		_visit_green(visit)
+		return true
 	for e in main.get_node("World").elevators:  # Honor Tower: "take the elevator" both ways
 		if p.global_position.distance_to(e[1]) < 8.0:
 			p.global_position = e[0] + Vector3(0, 0.5, 4.0)
@@ -3235,22 +3781,9 @@ func use(p: Node3D) -> bool:
 			p.velocity = Vector3.ZERO
 			main.msg = "Honor Tower: 98 ft up over the Reedy. F to ride down."
 			return true
-	for id in npcs:
-		if gathering_crew(id): continue
-		if npcs[id].global_position.distance_to(p.global_position) < TALK_R:
-			open_talk(id)
-			return true
-	var patio: Vector3 = main.anchor("swamp_rabbit_cafe", "patio", Vector3.INF)
-	if patio != Vector3.INF and p.global_position.distance_to(patio) < 2.5 or p.hold_clip == "sit" and not riding:
-		if p.hold_clip == "sit":
-			stand_up(p)
-		else:
-			p.parked = true
-			p.hold_clip = "sit"
-			seat_kind = "patio"
-			seat_name = "patio"
-			p.regen_mult = maxf(p.regen_mult, 3.0)
-			main.msg = "Resting on the Cafe patio. Any key to get up."
+	var speaker := nearby_speaker(p)
+	if speaker != "":
+		open_talk(speaker)
 		return true
 	var rid := near_restaurant(p.global_position)
 	if rid != "":
@@ -3326,9 +3859,12 @@ func _physics_process_body(dt):
 	if open != _market_was:
 		_market_was = open
 		main.get_node("World").set_market(open)
-	for b in buses:
-		for m: BaseMaterial3D in b.get("em", []):
-			m.emission_energy_multiplier = float(m.get_meta("base_e", 1.0)) * (main.env.night if main.env else 0.0)
+	var bus_night: float = main.env.night if main.env else 0.0
+	if absf(bus_night - _last_bus_night) > 0.002:
+		_last_bus_night = bus_night
+		for b in buses:
+			for m: BaseMaterial3D in b.get("em", []):
+				m.emission_energy_multiplier = float(m.get_meta("base_e", 1.0)) * bus_night
 	_quest_tick(p, dt)
 
 var _zone_t := 0.0
@@ -3359,6 +3895,26 @@ static func in_rings(rings: Array, p: Vector2) -> bool:
 			return true
 	return false
 
+static func _in_cached_rings(entry: Dictionary, p: Vector2) -> bool:
+	var cached = entry.get("_packed_rings")
+	if cached == null:
+		cached = []
+		for ring in entry.get("rings", []):
+			if ring.is_empty(): continue
+			var pts := PackedVector2Array()
+			pts.resize(ring.size())
+			var r := Rect2(Vector2(ring[0][0], ring[0][1]), Vector2.ZERO)
+			for i in ring.size():
+				var v := Vector2(ring[i][0], ring[i][1])
+				pts[i] = v
+				r = r.expand(v)
+			cached.append([pts, r])
+		entry["_packed_rings"] = cached
+	for item in cached:
+		if (item[1] as Rect2).has_point(p) and Geometry2D.is_point_in_polygon(p, item[0]):
+			return true
+	return false
+
 func parks_found() -> Array:
 	var f: Array = st().get("found", []).filter(func(x): return x.begins_with("park:"))
 	var pocket: int = places.parks.filter(func(k): return k["class"] == "pocket" and ("park:" + k.name) in f).size()
@@ -3370,14 +3926,14 @@ func zones(p: Node3D, parks_only := false):  # b52 COLLECT: parks_only for a loc
 	var here := xz(p.global_position)
 	for np in places.get("neighborhoods", []):
 		if parks_only: break
-		if not seen_nb.has(np.name) and in_rings(np.rings, here):
+		if not seen_nb.has(np.name) and _in_cached_rings(np, here):
 			seen_nb[np.name] = true
 			var b: Array = data.profiles.get(np.key, {}).get("banner", ["Now entering " + np.name, ""])
 			show_banner(b[0], b[1] if b.size() > 1 else "")
 			break
 	var s := st()
 	for pk in places.get("parks", []):
-		if ("park:" + pk.name) in s.found or not in_rings(pk.rings, here):
+		if ("park:" + pk.name) in s.found or not _in_cached_rings(pk, here):
 			continue
 		s.found.append("park:" + pk.name)
 		var bucks: int = PARK_BUCKS.get(pk["class"], 60)
@@ -3390,11 +3946,14 @@ func zones(p: Node3D, parks_only := false):  # b52 COLLECT: parks_only for a loc
 		else:
 			_fanfare()
 		var total_pocket: int = places.parks.filter(func(k): return k["class"] == "pocket").size()
-		if pf[1] == total_pocket and "achievement:pocket_park_hunter" not in s.flags:
-			s.flags.append("achievement:pocket_park_hunter")
-			commit("Park found: %s +%d Rabbit Bucks. Achievement: Pocket Park Hunter! (%d/%d parks)" % [pk.display, bucks, pf[0], places.parks.size()])
-		else:
-			commit("Park found: %s +%d Rabbit Bucks (%d/%d parks)" % [pk.display, bucks, pf[0], places.parks.size()])
+		var badge: bool = pf[1] == total_pocket and "achievement:pocket_park_hunter" not in s.flags
+		if badge: s.flags.append("achievement:pocket_park_hunter")
+		var display := "Pocket Park Hunter" if badge else str(pk.display)
+		var notice := "%s   ·   +%d Rabbit Bucks" % [display,bucks]
+		var ui := main.get_node_or_null("HUD")
+		if ui and ui.has_method("park_reward"):
+			notice = ui.park_reward(pk.display,places.parks.size(),pf[0],bucks,badge)
+		commit(notice)
 		event("go_to_park", pk.name)
 		if parks_only: preload("res://explore/party_pickup.gd").announce(main, p, pk.display)  # b52 COLLECT
 		break
@@ -3433,10 +3992,13 @@ func _process_body(_dt):
 	_anim_cull(_dt)
 	_fade_tags(_dt)
 	if preload("res://party/input_guard.gd").competition_active(main): return
-	if not ControllerUI.blocks_gameplay() and Input.is_action_just_pressed("interact") and (not main.get("shop") or not main.shop.visible):
+	if not ControllerUI.blocks_gameplay() and Input.is_action_just_pressed("interact"):
 		bus_key(p)  # E: board / get off a Greenlink bus
-	_zone_t -= _dt
-	if _zone_t <= 0.0 and zones_enabled:
+	# Keep park notes and hidden spot rewards on the same side of a travel
+	# transition, even when nearby scenery needs several seconds to load.
+	var traveling: bool = main.get("travel_pending") == true
+	_zone_t = 0.0 if traveling else _zone_t - _dt
+	if _zone_t <= 0.0 and zones_enabled and not traveling:
 		_zone_t = 1.0
 		zones(p)
 		if main.get("coop"):  # b52 COLLECT: local co-op riders find parks for the party too

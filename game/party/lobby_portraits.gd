@@ -39,7 +39,7 @@ func _render(job: Dictionary):
  if not is_inside_tree() or is_queued_for_deletion(): return
  var viewport:=SubViewport.new()
  viewport.name="PortraitRenderer"
- viewport.size=Vector2i(240,330) if job.full else Vector2i(160,180)
+ viewport.size=Vector2i(352,476) if job.full else Vector2i(160,180)
  viewport.own_world_3d=true
  viewport.transparent_bg=true
  viewport.render_target_update_mode=SubViewport.UPDATE_DISABLED
@@ -48,7 +48,7 @@ func _render(job: Dictionary):
  var stage:=Node3D.new()
  stage.rotation.y=PI+deg_to_rad(20)
  viewport.add_child(stage)
- var rider: Node3D=PLAYER.wardrobe_rider(job.look,true)
+ var rider: Node3D=PLAYER.wardrobe_rider(job.look)
  var animation: AnimationPlayer
  if rider:
   stage.add_child(rider)
@@ -56,6 +56,8 @@ func _render(job: Dictionary):
   if not animations.is_empty():
    animation=animations[0]
    if animation.has_animation("idle"): animation.play("idle"); animation.advance(0.0); animation.pause()
+ if job.full:
+  preload("res://ui/fitting_room.gd").pedestal(stage)
  var environment:=WorldEnvironment.new()
  environment.environment=Environment.new()
  environment.environment.background_mode=Environment.BG_COLOR
@@ -88,7 +90,11 @@ func _render(job: Dictionary):
  var frame_height:=maxf(0.95,bounds.size.y*(1.08 if job.full else 0.52))
  var center_y:=bounds.end.y-frame_height*0.45
  var distance:=maxf(1.7,frame_height*0.55/tan(deg_to_rad(camera.fov)*0.5)+bounds.size.z*0.5)
- camera.position=Vector3(0,center_y,distance)
+ if job.full:
+  var span:=clampf(bounds.end.y,1.87,2.39)
+  center_y=span*.46
+  distance=(span+.28)*.55/tan(deg_to_rad(camera.fov)*.5)
+ camera.position=Vector3(0,center_y+(.64 if job.full else 0.),distance)
  camera.look_at(Vector3(0,center_y,0))
  var frames: Array[Texture2D]=[]
  for frame_index in FRAMES:

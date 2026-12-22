@@ -71,15 +71,35 @@ func bind():
 		_thermal_fx.append(fx)
 
 # Highest terrain on a 16 m grid over 2 x 2 km around the real summit (34.9425 N, -82.3585 W, approx).
+# Coarse 64 m pass followed by 16 m refinement around the highest coarse candidates (~13x fewer samples).
 func _summit() -> Vector3:
+	var terrain = ix.world.terrain
+	var coarse_max := -INF
+	var coarse_pts: Array = []
+	for gx in range(-60, 61, 4):
+		for gz in range(-60, 61, 4):
+			var h: float = terrain.height(3895.0 + gx * 16.0, -10731.0 + gz * 16.0)
+			if h > coarse_max - 15.0:
+				if h > coarse_max:
+					coarse_max = h
+				coarse_pts.append([h, gx, gz])
+	coarse_pts.sort_custom(func(a, b): return a[0] > b[0])
 	var best := Vector3(3895, -INF, -10731)
-	for gx in range(-62, 63):
-		for gz in range(-62, 63):
-			var x := 3895.0 + gx * 16.0
-			var z := -10731.0 + gz * 16.0
-			var h: float = ix.world.terrain.height(x, z)
-			if h > best.y:
-				best = Vector3(x, h, z)
+	var checked := {}
+	var limit := mini(6, coarse_pts.size())
+	for ci in limit:
+		var cgx: int = coarse_pts[ci][1]
+		var cgz: int = coarse_pts[ci][2]
+		for gx in range(maxi(-62, cgx - 3), mini(63, cgx + 4)):
+			for gz in range(maxi(-62, cgz - 3), mini(63, cgz + 4)):
+				var key := Vector2i(gx, gz)
+				if checked.has(key): continue
+				checked[key] = true
+				var x := 3895.0 + gx * 16.0
+				var z := -10731.0 + gz * 16.0
+				var h: float = terrain.height(x, z)
+				if h > best.y:
+					best = Vector3(x, h, z)
 	return best
 
 func thermal_hours() -> bool:

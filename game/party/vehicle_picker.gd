@@ -18,11 +18,11 @@ func setup(renderer: Node,dp: float,initial_vehicle: String,callback:=Callable()
  size_flags_horizontal=Control.SIZE_EXPAND_FILL
  add_theme_constant_override("separation",roundi(5*dp))
  var carousel:=HBoxContainer.new();carousel.name="VehicleCarousel";carousel.add_theme_constant_override("separation",roundi(5*dp));add_child(carousel)
- previous=Button.new();previous.name="PreviousVehicle";previous.text="‹";previous.custom_minimum_size=Vector2(44,80)*dp;carousel.add_child(previous)
+ previous=Button.new();previous.name="PreviousVehicle";preload("res://ui/arrow_button.gd").fit(previous,Vector2i.LEFT,"Previous vehicle",dp,true);previous.custom_minimum_size=Vector2(44,80)*dp;carousel.add_child(previous)
  preview=TextureRect.new();preview.name="Preview";preview.custom_minimum_size=Vector2(160,120)*dp
  preview.expand_mode=TextureRect.EXPAND_IGNORE_SIZE;preview.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED
  preview.size_flags_horizontal=Control.SIZE_EXPAND_FILL;preview.mouse_filter=Control.MOUSE_FILTER_IGNORE;carousel.add_child(preview)
- next=Button.new();next.name="NextVehicle";next.text="›";next.custom_minimum_size=Vector2(44,80)*dp;carousel.add_child(next)
+ next=Button.new();next.name="NextVehicle";preload("res://ui/arrow_button.gd").fit(next,Vector2i.RIGHT,"Next vehicle",dp,true);next.custom_minimum_size=Vector2(44,80)*dp;carousel.add_child(next)
  heading=Label.new();heading.name="VehicleName";heading.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER;heading.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART;heading.theme_type_variation="Heading";heading.add_theme_font_size_override("font_size",roundi(22*dp));add_child(heading)
  stats=STATS.new();add_child(stats);stats.setup(initial_vehicle,dp,false)
  detail=Label.new();detail.name="VehiclePerk";detail.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART;detail.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER;detail.add_theme_font_size_override("font_size",roundi(15*dp));detail.add_theme_color_override("font_color",Color("cfe3d8"));add_child(detail)

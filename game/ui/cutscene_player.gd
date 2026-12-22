@@ -1,18 +1,19 @@
-# b34 cutscenes: the presentation half (content/cutscenes.gd sequences the scenes). Animal Crossing / A Short Hike
-# style: letterbox bars, a themed dialogue box (menus.gd colours and fonts) with a name plate, typewriter text and a
-# soft procedural "babble" blip per syllable, a painted backdrop with a slow Ken Burns drift for the beats that play
-# over the loading screen, a letter card, fades, and a hold-to-skip pill (Esc / B / Start held, or press and hold
-# the pill with a mouse or finger). Confirm (A / Enter / Space / F / click / tap) finishes the line or advances.
-# The typewriter and backdrop run on the wall clock, and while the world build blocks the main thread
-# (menus.gd draws the loading screen from SceneTree.node_added) this layer updates from the same hook, so the
-# opening keeps moving during loading.
+## Slides, Cameron's letter, conversations and the closing tour all keep
+## their original input and timings. On a loading frame the city can own the
+## main thread, so the opening writes straight to a RenderingServer canvas.
 extends CanvasLayer
 
 const MENUS = preload("res://ui/menus.gd")
 const PROMPTS = preload("res://ui/input_prompts.gd")
 const CPS := 42.0            # typewriter characters per second
 const SKIP_HOLD_S := 0.9
-const BAR := Color(0.035, 0.024, 0.016, 1.0)
+const P = preload("res://ui/palette.gd")
+const TYPE = preload("res://ui/ui_fonts.gd")
+const ART = preload("res://ui/hud_art.gd")
+const BAR := Color(P.INK, .79)
+var _mail := preload("res://ui/story_mail.gd").new()
+var _wait_paper: Panel
+var _portrait: TextureRect
 
 signal advanced
 signal skipped
@@ -118,7 +119,7 @@ func _ready():
 	card.visible = false
 	letter = PanelContainer.new()
 	letter.name = "Letter"
-	var paper := MENUS._box(Color(0.96, 0.92, 0.82), Color(0.62, 0.45, 0.26), 2, 6, 40, 30)
+	var paper := ART.sign(P.PAPER, 16, 40, 30)
 	paper.shadow_color = Color(0, 0, 0, 0.5)
 	paper.shadow_size = 28
 	paper.shadow_offset = Vector2(0, 8)
@@ -126,7 +127,7 @@ func _ready():
 	letter.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	letter_text = Label.new()
 	letter_text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	letter_text.add_theme_font_override("font", root.theme.get_font("font", "Heading"))
+	letter_text.add_theme_font_override("font", TYPE.body())
 	letter_text.add_theme_font_size_override("font_size", 25)
 	letter_text.add_theme_color_override("font_color", Color(0.2, 0.13, 0.07))
 	letter_text.add_theme_constant_override("line_spacing", 4)
@@ -136,8 +137,8 @@ func _ready():
 	# dialogue box: name plate over its top-left corner
 	box = PanelContainer.new()
 	box.name = "Dialogue"
-	var sb := MENUS._box(Color(MENUS.INK, 0.94), Color(MENUS.ACCENT, 0.8), 2, 22, 34, 24)
-	sb.shadow_color = Color(0, 0, 0, 0.45)
+	var sb := ART.sign(P.PAPER, 30, 34, 27)
+	sb.shadow_color = Color(P.WALNUT, .33)
 	sb.shadow_size = 18
 	sb.shadow_offset = Vector2(0, 4)
 	box.add_theme_stylebox_override("panel", sb)
@@ -145,52 +146,72 @@ func _ready():
 	text_l = Label.new()
 	text_l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	text_l.add_theme_font_size_override("font_size", 25)
-	text_l.add_theme_color_override("font_color", MENUS.TEXT)
+	text_l.add_theme_color_override("font_color", P.INK)
+	text_l.add_theme_font_override("font", TYPE.body())
+	text_l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	text_l.visible_characters_behavior = TextServer.VC_CHARS_AFTER_SHAPING
 	text_l.add_theme_constant_override("line_spacing", 5)
 	text_l.custom_minimum_size.y = 74
 	box.add_child(text_l)
 	box.visible = false
 	root.add_child(box)
-	caret = _label("", 22, MENUS.GOLD)
+	caret = _label("", 20, P.MOSS)
 	caret.text = "▼"
 	caret.visible = false
 	root.add_child(caret)
 	plate = PanelContainer.new()
-	plate.add_theme_stylebox_override("panel", MENUS._box(MENUS.ACCENT, Color(MENUS.GOLD, 0.9), 1, 14, 18, 5))
+	plate.add_theme_stylebox_override("panel", MENUS._box(P.HONEY, P.PAPER, 3, 26, 10, 6))
 	plate.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var speaker := HBoxContainer.new()
+	speaker.add_theme_constant_override("separation", 8)
+	plate.add_child(speaker)
+	_portrait = TextureRect.new()
+	_portrait.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	_portrait.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	_portrait.custom_minimum_size = Vector2(40,40)
+	_portrait.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	speaker.add_child(_portrait)
 	plate_l = Label.new()
-	plate_l.add_theme_font_override("font", root.theme.get_font("font", "Heading"))
+	plate_l.add_theme_font_override("font", TYPE.heading())
 	plate_l.add_theme_font_size_override("font_size", 22)
 	plate_l.add_theme_color_override("font_color", MENUS.INK)
-	plate.add_child(plate_l)
+	speaker.add_child(plate_l)
+	speaker.add_spacer(false).custom_minimum_size.x = 2
 	plate.visible = false
 	root.add_child(plate)
-	# waiting for the world: a line and the load bar in the bottom bar
-	wait_l = _label("SmallCaps", 18, Color(MENUS.TEXT, 0.85))
+	_wait_paper = Panel.new()
+	_wait_paper.visible = false
+	_wait_paper.add_theme_stylebox_override("panel", ART.sign(P.PAPER, 24))
+	root.add_child(_wait_paper)
+	wait_l = _label("", 21, P.INK)
+	wait_l.add_theme_font_override("font", TYPE.bold())
+	wait_l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	wait_l.visible = false
 	root.add_child(wait_l)
 	wait_track = ColorRect.new()
-	wait_track.color = Color(MENUS.ACCENT, 0.2)
+	wait_track.color = P.OAT
 	wait_track.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	wait_track.visible = false
 	root.add_child(wait_track)
 	wait_bar = ColorRect.new()
-	wait_bar.color = Color(MENUS.ACCENT, 0.9)
+	wait_bar.color = P.MOSS
 	wait_bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	wait_track.add_child(wait_bar)
 	# hold to skip
 	skip_pill = PanelContainer.new()
 	skip_pill.name = "Skip"
-	skip_pill.add_theme_stylebox_override("panel", MENUS._box(Color(MENUS.INK, 0.7), Color(MENUS.ACCENT, 0.5), 1, 16, 16, 6))
+	skip_pill.add_theme_stylebox_override("panel", ART.sign(Color(P.WALNUT,.94), 23, 20, 10))
 	skip_pill.mouse_filter = Control.MOUSE_FILTER_STOP
 	skip_pill.gui_input.connect(_skip_gui)
 	skip_fill = ColorRect.new()
-	skip_fill.color = Color(MENUS.ACCENT, 0.45)
+	skip_fill.color = P.HONEY
 	skip_fill.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	root.add_child(skip_fill)
-	skip_l = _label("SmallCaps", 16, Color(MENUS.TEXT, 0.9))
+
+	skip_l = _label("", 18, P.PAPER)
+	skip_l.add_theme_font_override("font", TYPE.bold())
 	skip_pill.add_child(skip_l)
 	root.add_child(skip_pill)
+	root.add_child(skip_fill)
 	fade = ColorRect.new()
 	fade.color = Color(0, 0, 0, 0)
 	fade.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -270,7 +291,7 @@ static func voice_for(speaker: String) -> float:
 func _layout():
 	if root == null: return
 	var vp := get_viewport().get_visible_rect().size
-	var bh := vp.y * 0.11 * letterbox
+	var bh := vp.y * .057 * letterbox * (1. - backdrop.modulate.a if backdrop.visible else 1.)
 	bars[0].position = Vector2.ZERO
 	bars[0].size = Vector2(vp.x, bh)
 	bars[1].position = Vector2(0, vp.y - bh)
@@ -296,9 +317,9 @@ func _layout():
 	box.reset_size()
 	box.position = Vector2((vp.x - w) / 2, vp.y - maxf(bh, 12.0) * 0.45 - box.size.y - 10)
 	plate.reset_size()
-	plate.position = box.position + Vector2(28, -plate.size.y * 0.62)
+	plate.position = box.position + Vector2(21, -plate.size.y + 18.)
 	caret.reset_size()
-	caret.position = box.position + box.size - Vector2(40, 30)
+	caret.position = box.position + box.size - Vector2(42, 34)
 	var cw := minf(clampf(vp.x * 0.74, 560.0, 1040.0), vp.x - 64.0)
 	card_text.custom_minimum_size.x = cw
 	card.size = Vector2(cw, 0)
@@ -310,15 +331,19 @@ func _layout():
 	letter.position = Vector2((vp.x - letter.size.x) / 2, maxf(16.0, vp.y * 0.45 - letter.size.y / 2))
 	letter.pivot_offset = letter.size / 2
 	letter.rotation = deg_to_rad(-1.2)
-	wait_l.reset_size()
-	wait_l.position = Vector2((vp.x - wait_l.size.x) / 2, vp.y - 58)
-	wait_track.position = Vector2(vp.x / 2 - 120, vp.y - 26)
-	wait_track.size = Vector2(240, 2)
+	if wait_l.visible:
+		wait_l.custom_minimum_size.x = minf(550.,vp.x-108.)
+		wait_l.reset_size()
+		wait_l.position = Vector2((vp.x - wait_l.size.x) / 2, vp.y - 86. - wait_l.size.y)
+		wait_track.position = wait_l.position + Vector2(0.,wait_l.size.y+12.)
+		wait_track.size = Vector2(wait_l.size.x, 6)
+		_wait_paper.position = wait_l.position - Vector2(23.,16.)
+		_wait_paper.size = wait_l.size + Vector2(46.,55.)
 	skip_pill.reset_size()
 	skip_pill.position = Vector2(vp.x - skip_pill.size.x - 20, 14)
 
 # --- beats -------------------------------------------------------------------------------------------------------
-# b40 UX: over the painted backdrop (the opening plays while the world build blocks the main thread, so a tween
+# b40 UX: over the Falls Park view (the opening plays while the world build blocks the main thread, so a tween
 # only advances on loading ticks) the bars snap to full height at once instead of creeping in over the first seconds.
 func set_letterbox(on: bool):
 	_letterbox_to = 1.0 if on else 0.0
@@ -364,6 +389,9 @@ func show_card(c: Dictionary):
 func show_line(speaker_name: String, speaker_id: String, text: String, voice := true):
 	clear_text()
 	text_l.text = text
+	var mug := "res://sunday/portraits/"+speaker_id+".png"
+	_portrait.texture = load(mug) if speaker_id.is_valid_identifier() and ResourceLoader.exists(mug) else null
+	_portrait.visible = _portrait.texture != null
 	plate_l.text = speaker_name
 	plate.visible = speaker_name != ""
 	box.visible = true
@@ -398,8 +426,7 @@ func _set_painting(on: bool):
 		RenderingServer.canvas_item_clear(_paint)
 	if _painting: _paint_now()
 
-# The backdrop (Ken Burns as _tick moves the Control), the letterbox, and the card or letter as typed so far, from the
-# Controls' state, laid out as _layout lays out the Controls.
+# The themed note advances even before the city is ready.
 func _paint_now():
 	var ci := _paint
 	RenderingServer.canvas_item_clear(ci)
@@ -412,52 +439,8 @@ func _paint_now():
 		var k := maxf(r.size.x / ts.x, r.size.y / ts.y)  # KEEP_ASPECT_COVERED
 		var src := r.size / k
 		tex.draw_rect_region(ci, r, Rect2((ts - src) / 2.0, src), Color(1, 1, 1, backdrop.modulate.a))
-	var bh := vp.y * 0.11 * letterbox
-	if bh > 0.0:
-		RenderingServer.canvas_item_add_rect(ci, Rect2(0, 0, vp.x, bh), BAR)
-		RenderingServer.canvas_item_add_rect(ci, Rect2(0, vp.y - bh, vp.x, bh), BAR)
-	if card.visible:
-		var cw := minf(clampf(vp.x * 0.74, 560.0, 1040.0), vp.x - 64.0)
-		var kp := _para(card_kicker, cw) if card_kicker.visible else null
-		var tp := _para(card_text, cw)
-		var full := _para(card_text, cw, true)
-		var kh := kp.get_size().y + 14.0 if kp else 0.0
-		var y := vp.y * 0.42 - (kh + full.get_size().y) / 2.0
-		var x := (vp.x - cw) / 2.0
-		if kp: _draw_para(ci, kp, card_kicker, Vector2(x, y))
-		_draw_para(ci, tp, card_text, Vector2(x, y + kh))
-	elif letter.visible:
-		var lw := minf(clampf(vp.x * 0.58, 520.0, 780.0), vp.x - 64.0)
-		var sb: StyleBox = letter.get_theme_stylebox("panel")
-		var mx := sb.get_margin(SIDE_LEFT) + sb.get_margin(SIDE_RIGHT) if sb else 0.0
-		var my := sb.get_margin(SIDE_TOP) + sb.get_margin(SIDE_BOTTOM) if sb else 0.0
-		var full := _para(letter_text, lw - 80.0, true)
-		var size := full.get_size() + Vector2(mx, my)
-		var c := Vector2(vp.x / 2.0, maxf(16.0 + size.y / 2.0, vp.y * 0.45))
-		RenderingServer.canvas_item_add_set_transform(ci, Transform2D(deg_to_rad(-1.2), c))
-		if sb: sb.draw(ci, Rect2(-size / 2.0, size))
-		_draw_para(ci, _para(letter_text, lw - 80.0), letter_text, -size / 2.0 + Vector2(sb.get_margin(SIDE_LEFT), sb.get_margin(SIDE_TOP)) if sb else -size / 2.0)
-		RenderingServer.canvas_item_add_set_transform(ci, Transform2D.IDENTITY)
-
-func _para(l: Label, w: float, full := false) -> TextParagraph:
-	var p := TextParagraph.new()
-	var t := l.text
-	if not full and l.visible_characters >= 0: t = t.substr(0, l.visible_characters)
-	p.add_string(t, l.get_theme_font("font"), l.get_theme_font_size("font_size"))
-	p.width = w
-	p.alignment = l.horizontal_alignment
-	p.break_flags = TextServer.BREAK_MANDATORY | TextServer.BREAK_WORD_BOUND | TextServer.BREAK_ADAPTIVE if l.autowrap_mode != TextServer.AUTOWRAP_OFF else TextServer.BREAK_MANDATORY
-	if "line_spacing" in p: p.line_spacing = l.get_theme_constant("line_spacing")
-	return p
-
-func _draw_para(ci: RID, p: TextParagraph, l: Label, at: Vector2):
-	var sc := l.get_theme_color("font_shadow_color")
-	if sc.a > 0.0:
-		var off := Vector2(l.get_theme_constant("shadow_offset_x"), l.get_theme_constant("shadow_offset_y"))
-		var ol := l.get_theme_constant("shadow_outline_size")
-		if ol > 0: p.draw_outline(ci, at + off, ol, sc)
-		p.draw(ci, at + off, sc)
-	p.draw(ci, at, l.get_theme_color("font_color"))
+	if card.visible or letter.visible:
+		_mail.draw(ci, vp, letter_text if letter.visible else card_text, _cap, letter.visible, card_kicker.text)
 
 func _next_card():
 	_card_i += 1
@@ -482,6 +465,7 @@ func set_dim(alpha: float):
 
 func show_wait(text: String):
 	wait_l.text = text
+	_wait_paper.visible = text != ""
 	wait_l.visible = text != ""
 	wait_track.visible = text != ""
 	_layout()
@@ -508,7 +492,7 @@ func skip_prompt() -> String:
 	match PROMPTS.device():
 		"touch": return "Hold to skip"
 		"pad": return "Hold B to skip"
-	return "Hold Esc to skip"
+	return "Hold %s to skip" % PROMPTS.key("pause")
 
 # --- per frame (and per loading tick while the build blocks the main thread) --------------------------------------
 func loading_tick():
@@ -550,7 +534,7 @@ func _tick(live: bool, dt := 0.0, force := false):
 	caret.visible = box.visible and typed()
 	if caret.visible: caret.modulate.a = 0.55 + 0.45 * sin(now / 180.0)
 	if wait_track.visible and progress_src.is_valid():
-		wait_bar.size = Vector2(240.0 * clampf(float(progress_src.call()), 0.0, 1.0), 2)
+		wait_bar.size = Vector2(wait_track.size.x * clampf(float(progress_src.call()), 0.0, 1.0), 6)
 	skip_l.text = skip_prompt()
 	if live:
 		var held := _skip_touch or Input.is_action_pressed("pause") or Input.is_action_pressed("ui_cancel")
@@ -561,8 +545,8 @@ func _tick(live: bool, dt := 0.0, force := false):
 	_layout()
 	skip_pill.visible = not _skip_done
 	skip_fill.visible = skip_pill.visible and _skip_t > 0.0
-	skip_fill.position = skip_pill.position
-	skip_fill.size = Vector2(skip_pill.size.x * clampf(_skip_t / SKIP_HOLD_S, 0, 1), skip_pill.size.y)
+	skip_fill.position = skip_pill.position + Vector2(16, skip_pill.size.y - 7)
+	skip_fill.size = Vector2((skip_pill.size.x - 32) * clampf(_skip_t / SKIP_HOLD_S, 0, 1), 4)
 	if _painting: _paint_now()
 
 func _skip_gui(e: InputEvent):

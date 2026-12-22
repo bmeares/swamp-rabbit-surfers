@@ -14,6 +14,10 @@ signal eased(to: float)              # the time-scale ease finished (see easing(
 signal postcard_saved(meta: Dictionary)
 
 const MENUS = preload("res://ui/menus.gd")
+const ART = preload("res://ui/hud_art.gd")
+const P = preload("res://ui/palette.gd")
+const PROMPTS = preload("res://ui/input_prompts.gd")
+const GUIDE = preload("res://ui/camera_guide.gd")
 const GRADES := ["Natural", "Warm film", "Dusk", "Mono", "Faded"]  # b40 UX: + Mono and Faded
 const MM_MIN := 12.0 / tan(deg_to_rad(65.0) * 0.5) # Same 65-degree vertical view as gameplay.
 const MM_MAX := 70.0
@@ -63,6 +67,7 @@ var ex: Node
 var hide_player := false
 const PHOTO_ONLY_LAYER := 1 << 19
 var _photo_rider: Node3D
+var _companion: Node3D
 var _photo_layers := {}
 var _session := 0
 var active := false
@@ -97,6 +102,9 @@ var _touches := {}
 var _pinch_distance := 0.0
 var _subject_cache: Array = []
 var _subject_cache_at := -1000
+var _pad_device := -1
+var _saved_fade: Tween
+var _zoom_at_entry := false
 
 func _ready():
 	layer.layer = 50
@@ -145,11 +153,13 @@ func can_enter() -> bool:
 		return false
 	return not (c and (c.talk.visible or c.menu.visible))
 
-func enter() -> bool:
+func enter(selected_frame := "") -> bool:
 	if active or _saving or not can_enter():
 		return false
 	var p: Node3D = ex.rider()
 	active = true
+	# RB opens the view and is also Zoom in. A held entry press must never zoom.
+	_zoom_at_entry = Input.is_action_pressed("photo_zoom_in")
 	_session += 1
 	_subject_cache_at = -1000
 	_photo_rider = p
@@ -175,7 +185,22 @@ func enter() -> bool:
 		pitch = 0.22
 		dist = 6.5
 	focal = clampf(12.0 / tan(deg_to_rad(from.fov if from else 65.0) * 0.5), MM_MIN, max_focal())
-	frame_i = clampi(frame_i, 0, frames().size() - 1)
+	var available := frames()
+	frame_i = clampi(frame_i, 0, available.size() - 1)
+	var fresh: String = ex.spots.take_suggestion(p.global_position)
+	if not fresh.is_empty():
+		for i in available.size():
+			if available[i].id==fresh:
+				frame_i=i
+				break
+	_frame_pair(p)
+	# A deliberate stamp choice takes precedence over a nearby discovery
+	# or Mary's suggestion, without changing how the portrait is composed.
+	if selected_frame != "":
+		for i in available.size():
+			if available[i].id == selected_frame:
+				frame_i = i
+				break
 	_pose(p)
 	cam.make_current()
 	_apply_photo_visibility()
@@ -185,6 +210,8 @@ func enter() -> bool:
 	layer.visible = true
 	card.visible = false
 	chrome.visible = true
+	chrome.get_node("Box/Saved").modulate.a = 0.0
+	if not chrome.has_node("TouchActions"): chrome.get_node("Keys").device = ""
 	_refresh_chrome()
 	_t_usec = Time.get_ticks_usec()
 	_ease(0.0, EASE_IN)
@@ -204,6 +231,7 @@ func exit(instant := false):
 	_drag = false
 	var p: Node3D = _photo_rider if is_instance_valid(_photo_rider) else (ex.rider() if is_instance_valid(ex) and is_instance_valid(ex.main) else null)
 	_photo_rider = null
+	_companion = null
 	if instant:
 		if _tw: _tw.kill()
 		Engine.time_scale = 1.0
@@ -245,6 +273,23 @@ func _hide_layers():
 
 # --- per frame (real time) --------------------------------------------------------------------------
 
+# The bike binds both triggers to movement. While the shutter or dolly
+# modifier is down, read stick Y on its own so the trigger cannot move the lens.
+static func framing_axis(stick_y: float, left_trigger: float, right_trigger: float, bound_axis: float, sprint: bool) -> Vector2:
+	if left_trigger > 0.0 or right_trigger > 0.0:
+		var y := signf(stick_y) * clampf((absf(stick_y) - 0.2) / 0.8, 0.0, 1.0)
+		return Vector2(0, y) if left_trigger > 0.2 else Vector2(y, 0)
+	return Vector2(0, bound_axis) if sprint else Vector2(bound_axis, 0)
+
+func _framing_motion() -> Vector2:
+	var ws := Input.get_axis("move_forward", "move_back")
+	var sprint := Input.is_action_pressed("sprint")
+	if _pad_device < 0:
+		return framing_axis(0, 0, 0, ws, sprint)
+	return framing_axis(Input.get_joy_axis(_pad_device, JOY_AXIS_LEFT_Y),
+		Input.get_joy_axis(_pad_device, JOY_AXIS_TRIGGER_LEFT),
+		Input.get_joy_axis(_pad_device, JOY_AXIS_TRIGGER_RIGHT), ws, sprint)
+
 func _process(_dt):
 	if preload("res://party/input_guard.gd").competition_active(ex.main):
 		if active: exit(true)
@@ -271,12 +316,12 @@ func _process(_dt):
 	if _saving:
 		return
 	yaw -= Input.get_axis("move_left", "move_right") * 1.4 * dt
-	var ws := Input.get_axis("move_forward", "move_back")
-	if Input.is_action_pressed("sprint"):
-		dist = clampf(dist + ws * 4.0 * dt, 3.0, max_distance())
-	else:
-		pitch = clampf(pitch - ws * 0.9 * dt, -0.15, 1.2)
-	adjust_zoom((Input.get_action_strength("photo_zoom_in") - Input.get_action_strength("photo_zoom_out")) * 30.0 * dt)
+	var motion := _framing_motion()
+	dist = clampf(dist + motion.y * 4.0 * dt, 3.0, max_distance())
+	pitch = clampf(pitch - motion.x * 0.9 * dt, -0.15, 1.2)
+	if _zoom_at_entry and not Input.is_action_pressed("photo_zoom_in"): _zoom_at_entry = false
+	var zoom_in := 0.0 if _zoom_at_entry else Input.get_action_strength("photo_zoom_in")
+	adjust_zoom((zoom_in - Input.get_action_strength("photo_zoom_out")) * 30.0 * dt)
 	if Input.is_action_just_pressed("photo_grade"):
 		grade = (grade + 1) % GRADES.size()
 	if Input.is_action_just_pressed("photo_grid"):
@@ -293,6 +338,9 @@ func _process(_dt):
 func _unhandled_input(e: InputEvent):
 	if not active or _saving:
 		return
+	if e is InputEventJoypadButton and e.pressed and e.button_index == JOY_BUTTON_RIGHT_STICK:
+		focal = MM_MIN
+		get_viewport().set_input_as_handled()
 	if e is InputEventJoypadButton and e.pressed and not e.is_echo() and e.button_index == JOY_BUTTON_A:
 		_set_hide_player(not hide_player)
 		get_viewport().set_input_as_handled()
@@ -328,10 +376,12 @@ func _unhandled_input(e: InputEvent):
 
 # Release cleanup runs even when a finger ends over a GUI button.
 func _input(e: InputEvent):
+	if e is InputEventJoypadButton or (e is InputEventJoypadMotion and absf(e.axis_value) > 0.12):
+		_pad_device = e.device
 	if e is InputEventScreenTouch and not e.pressed:
 		_touches.erase(e.index)
 		_reset_pinch()
-	if active and not _saving and e is InputEventKey and e.pressed and not e.echo and e.physical_keycode == KEY_P:
+	if active and not _saving and e is InputEventKey and e.pressed and not e.echo and e.is_action_pressed("photo"):
 		_leave_requested = true
 		get_viewport().set_input_as_handled()
 
@@ -359,7 +409,35 @@ func adjust_zoom(amount: float):
 static func fov_for(mm: float) -> float:  # full-frame 24 mm sensor height
 	return rad_to_deg(2.0 * atan(12.0 / mm))
 
+# A photo at the end of a guided ride starts on the front of the
+# two real bikes. Orbit, focus, hiding the rider and leaving all work
+# exactly as they do in an ordinary photo session.
+func _frame_pair(p: Node3D):
+	_companion = null
+	if not ex.get("minigames"): return
+	var ride: Node = ex.minigames.get("outing")
+	if not is_instance_valid(ride) or not ride.done or ride.closed: return
+	var friend: Node3D = ride.guide
+	var gap := friend.global_position.distance_to(p.global_position)
+	if gap>6.5 or hide_player: return
+	_companion = friend
+	var fwd := -friend.global_basis.z
+	var across := friend.global_position-p.global_position
+	across.y = 0.
+	var facing := Vector3.UP.cross(across).normalized()
+	if facing.dot(fwd)<0.: facing = -facing
+	var eye := fwd.lerp(facing,.56)
+	yaw = atan2(eye.x,eye.z)
+	pitch = .098
+	var viewport := get_viewport().get_visible_rect().size
+	dist = clampf((4.17+maxf(0.,gap-1.5)*.61)*maxf(1.,viewport.y/viewport.x),3.7,max_distance())
+	focal = minf(29.,max_focal())
+	for i in frames().size():
+		if frames()[i].id=="reedy_ride": frame_i = i
+
 func _pivot(p: Node3D) -> Vector3:
+	if is_instance_valid(_companion) and not hide_player:
+		return p.global_position.lerp(_companion.global_position,.5)+Vector3.UP*.89
 	return p.global_position + Vector3.UP * 1.25
 
 func _pose(p: Node3D):
@@ -410,6 +488,9 @@ func save_postcard() -> Dictionary:
 	var meta: Dictionary = ex.when()
 	meta.merge({"place": ex.place_name(p.global_position), "grade": GRADES[grade], "frame": f.id, "frame_name": f.name,
 		"subjects": framed, "photo_target": target.duplicate(true), "camera_position": [cam.global_position.x,cam.global_position.y,cam.global_position.z], "camera_forward": [-cam.global_basis.z.x,-cam.global_basis.z.y,-cam.global_basis.z.z], "focal_mm": int(round(focal)), "x": snappedf(p.global_position.x, 0.1), "z": snappedf(p.global_position.z, 0.1), "file": "", "thumb": ""})
+	if "mary_mcgowan" in framed and is_instance_valid(_companion) and not hide_player:
+		meta.place = "Along the Reedy"
+		meta.ride = "along_the_reedy"
 	if DisplayServer.get_name() != "headless":
 		_compose(meta, f)
 		chrome.visible = false
@@ -460,7 +541,9 @@ func save_postcard() -> Dictionary:
 		var who: Array = met.map(func(id): return pr.npc_name(str(pr.req(id).get("npc", ""))))
 		chrome.get_node("Box/Saved").text = "PHOTO FOR %s  ·  DELIVER IT IN PERSON" % " & ".join(PackedStringArray(who)).to_upper()
 	chrome.get_node("Box/Saved").modulate.a = 1.0
-	create_tween().set_ignore_time_scale(true).tween_property(chrome.get_node("Box/Saved"), "modulate:a", 0.0, 1.2).set_delay(2.0)
+	if _saved_fade and _saved_fade.is_valid(): _saved_fade.kill()
+	_saved_fade = create_tween().set_ignore_time_scale(true)
+	_saved_fade.tween_property(chrome.get_node("Box/Saved"), "modulate:a", 0.0, 0.55).set_delay(2.0)
 	_saving = false
 	return meta
 
@@ -483,82 +566,82 @@ func _make_chrome() -> Control:
 	c.name = "Chrome"
 	c.set_anchors_preset(Control.PRESET_FULL_RECT)
 	c.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var top := TextureRect.new()  # a soft warm scrim behind the top-left block
-	top.texture = MENUS._gradient(Vector2(0, 1), [[0.0, Color(MENUS.INK, 0.55)], [1.0, Color(MENUS.INK, 0.0)]])
-	top.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	top.stretch_mode = TextureRect.STRETCH_SCALE
-	top.anchor_right = 1.0
-	top.offset_bottom = 150
-	top.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	c.add_child(top)
+	var sheet := Panel.new()
+	sheet.name = "Paper"
+	sheet.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	sheet.add_theme_stylebox_override("panel", ART.sign(P.PAPER, 19, 0, 0))
+	c.add_child(sheet)
 	var box := VBoxContainer.new()
 	box.name = "Box"
-	box.position = Vector2(48, 30)
+	box.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	box.add_theme_constant_override("separation", 2)
-	var k := Label.new()
-	k.text = "PHOTO MODE"
-	k.theme_type_variation = "SmallCaps"
-	box.add_child(k)
-	var place := Label.new()
-	place.name = "Place"
-	place.theme_type_variation = "Heading"
-	place.add_theme_font_size_override("font_size", 30)
-	box.add_child(place)
-	var meta := Label.new()
-	meta.name = "Meta"
-	meta.theme_type_variation = "SmallCaps"
-	meta.add_theme_color_override("font_color", Color(MENUS.TEXT, 0.85))
-	box.add_child(meta)
-	var saved_l := Label.new()
-	saved_l.name = "Saved"
-	saved_l.theme_type_variation = "SmallCaps"
-	saved_l.add_theme_color_override("font_color", MENUS.GOLD)
-	saved_l.modulate.a = 0.0
-	box.add_child(saved_l)
-	var objective := Label.new();objective.name="Objective";objective.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART;box.add_child(objective)
+	for spec in [["Place", ART.heading(), 25, P.INK], ["Meta", ART.bold(), 16, P.LEATHER], ["Objective", ART.body(), 16, P.INK], ["Saved", ART.bold(), 17, P.MOSS]]:
+		var l := Label.new()
+		l.name = spec[0]
+		ART.type(l,spec[1],spec[2],spec[3])
+		l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		if l.name == "Saved":
+			l.modulate.a = 0.0
+			l.hide()
+		box.add_child(l)
 	c.add_child(box)
-	var bot := TextureRect.new()
-	bot.texture = MENUS._gradient(Vector2(0, 1), [[0.0, Color(MENUS.INK, 0.0)], [1.0, Color(MENUS.INK, 0.6)]])
-	bot.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	bot.stretch_mode = TextureRect.STRETCH_SCALE
-	bot.anchor_top = 1.0
-	bot.anchor_right = 1.0
-	bot.anchor_bottom = 1.0
-	bot.offset_top = -90
-	bot.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	c.add_child(bot)
-	var keys := Label.new()
-	keys.name = "Keys"
-	keys.theme_type_variation = "SmallCaps"
-	keys.add_theme_font_size_override("font_size", 15)
-	keys.add_theme_color_override("font_color", Color(MENUS.TEXT, 0.78))
-	keys.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	keys.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART  # b33: two lines on a 16:10 Deck instead of running off both edges
-	keys.grow_vertical = Control.GROW_DIRECTION_BEGIN
-	keys.anchor_top = 1.0
-	keys.anchor_right = 1.0
-	keys.anchor_bottom = 1.0
-	keys.offset_left = 24
-	keys.offset_right = -24
-	keys.offset_top = -44
-	keys.offset_bottom = -22
-	c.add_child(keys)
 	var hide := CheckButton.new()
 	hide.name = "HidePlayer"
-	var pad := preload("res://ui/input_prompts.gd").pad()
-	hide.text = "Hide player (A)" if pad else "Hide player (O)" if not OS.has_feature("mobile") else "Hide player"
-	hide.position = Vector2(48, 140)
+	hide.theme_type_variation = "ChipButton"
+	hide.focus_mode = Control.FOCUS_NONE
+	hide.custom_minimum_size = Vector2(148, 42)
+	hide.add_theme_font_size_override("font_size", 16)
 	hide.button_pressed = hide_player
 	hide.toggled.connect(_set_hide_player)
 	c.add_child(hide)
 	var wide := Button.new()
 	wide.name = "WideAngle"
-	wide.text = "Wide angle · Gameplay view"
-	wide.position = Vector2(48, 182)
-	wide.custom_minimum_size = Vector2(200, 44)
+	wide.theme_type_variation = "ChipButton"
+	wide.focus_mode = Control.FOCUS_NONE
+	wide.text = "Wide angle"
+	wide.custom_minimum_size = Vector2(108, 42)
+	wide.add_theme_font_size_override("font_size", 16)
 	wide.pressed.connect(func(): focal = MM_MIN)
 	c.add_child(wide)
-	if OS.has_feature("mobile") or "--touch" in OS.get_cmdline_user_args():
+	if not preload("res://ui/touch_controls.gd").wanted():
+		var guide := GUIDE.new()
+		c.add_child(guide)
+		var buttons := VBoxContainer.new()
+		buttons.name = "Shutter"
+		buttons.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		buttons.add_theme_constant_override("separation", 8)
+		for id in ["Save","Done"]:
+			var b := Button.new()
+			b.name = id
+			b.focus_mode = Control.FOCUS_NONE
+			b.theme_type_variation = "ChipButton"
+			b.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+			b.custom_minimum_size = Vector2(0, 45)
+			b.add_theme_font_size_override("font_size", 17)
+			b.icon = ART.ICONS.texture("postcard" if id == "Save" else "back", 22, P.INK if id == "Save" else P.PAPER)
+			b.add_theme_constant_override("h_separation", 9)
+			if id == "Save":
+				for state in ["normal","hover","pressed"]:
+					b.add_theme_stylebox_override(state,MENUS._box(P.GOLD if state == "normal" else P.HONEY,P.PAPER,2,17,16,7))
+					b.add_theme_color_override("font_"+("" if state == "normal" else state+"_")+"color",P.INK)
+				b.pressed.connect(func(): save_postcard())
+			else:
+				b.size_flags_horizontal = Control.SIZE_SHRINK_END
+				b.pressed.connect(func(): exit())
+			buttons.add_child(b)
+		c.add_child(buttons)
+	else:
+		hide.hide()
+		wide.hide()
+		var keys := Label.new()
+		keys.name = "Keys"
+		keys.text = "Drag to frame    ·    Pinch to zoom"
+		ART.type(keys, ART.bold(), 16, P.PAPER)
+		keys.add_theme_stylebox_override("normal", MENUS._box(Color(P.INK,.92),P.EDGE,0,13,6,5))
+		keys.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
+		keys.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		keys.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		c.add_child(keys)
 		var actions := HBoxContainer.new()
 		actions.name = "TouchActions"
 		actions.anchor_left = 1.0
@@ -572,7 +655,7 @@ func _make_chrome() -> Control:
 		for spec in [["Grade", "FILTER"], ["Hide", "HIDE"], ["ZoomOut", "−"], ["ZoomIn", "+"], ["Save", "SAVE"], ["Leave", "DONE"]]:
 			var button := Button.new()
 			button.name = spec[0]
-			button.text = spec[1]
+			button.text = str(spec[1]).capitalize()
 			button.custom_minimum_size = Vector2(72, 54)
 			button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 			actions.add_child(button)
@@ -587,6 +670,8 @@ func _make_chrome() -> Control:
 		dolly.name = "Dolly"
 		dolly.mouse_filter = Control.MOUSE_FILTER_STOP
 		var label := Label.new();label.name="Distance";label.text="Camera distance"
+		ART.type(label, ART.bold(), 16, P.PAPER)
+		label.add_theme_stylebox_override("normal", MENUS._box(Color(P.INK,.92),P.EDGE,0,13,9,5))
 		dolly.add_child(label)
 		var slider := HSlider.new();slider.name="Slider";slider.min_value=3;slider.max_value=max_distance();slider.step=.1
 		slider.size_flags_horizontal=Control.SIZE_EXPAND_FILL
@@ -600,35 +685,43 @@ func _make_chrome() -> Control:
 
 func _refresh_chrome():
 	var p: Node3D = ex.rider()
-	chrome.get_node("Box/Place").text = ex.place_name(p.global_position) if p else ""
+	var box: VBoxContainer = chrome.get_node("Box")
+	box.get_node("Place").text = ex.place_name(p.global_position) if p else ""
+	box.get_node("Meta").text = "%d mm  ·  %s  ·  %s" % [roundi(focal), GRADES[grade], str(frame().name)]
+	var objective: Label = box.get_node("Objective")
+	var saved: Label = box.get_node("Saved")
+	saved.visible = saved.modulate.a > 0.03
+	objective.text = _photo_objective()
+	objective.visible = not objective.text.is_empty() and not saved.visible
 	if chrome.has_node("Dolly"):
 		var slider: HSlider = chrome.get_node("Dolly/Slider")
 		slider.max_value = max_distance()
 		slider.set_value_no_signal(dist)
 		chrome.get_node("Dolly/Distance").text = "Distance · " + preload("res://ui/units.gd").distance(dist)
-	if chrome.has_node("TouchActions/Hide"): chrome.get_node("TouchActions/Hide").text = "SHOW" if hide_player else "HIDE"
-	chrome.get_node("Box/Meta").text = "%d MM  ·  %s  ·  %s FRAME" % [int(round(focal)), GRADES[grade].to_upper(), str(frame().name).to_upper()]
-	chrome.get_node("Box/Objective").text = _photo_objective()
-	chrome.get_node("Box/Objective").visible = chrome.get_node("Box/Objective").text != ""
-	var hp: Control = chrome.get_node("HidePlayer")  # b36: keep the toggle under a two-line objective
-	var bx: Control = chrome.get_node("Box")
-	if hp.visible: hp.position.y = maxf(140.0, bx.position.y + bx.get_combined_minimum_size().y + 10.0)
-	var wide: Control = chrome.get_node("WideAngle")
-	wide.position = Vector2(hp.position.x, hp.position.y + hp.size.y + 8.0) if hp.visible else Vector2(bx.position.x, bx.position.y + bx.get_combined_minimum_size().y + 10.0)
-	wide.size.x = minf(wide.get_combined_minimum_size().x, get_viewport().get_visible_rect().size.x - wide.position.x - 16.0)
-	var pad := preload("res://ui/input_prompts.gd").pad()
-	var hide_b := chrome.get_node_or_null("HidePlayer") as Button  # b93: follows the device like the key strip (read "(O)" on a pad)
-	if hide_b and not OS.has_feature("mobile"): hide_b.text = "Hide player (A)" if pad else "Hide player (O)"
-	var keys_t: String = ("Drag to frame · Pinch or − / + to zoom · Save a postcard" if OS.has_feature("mobile") or "--touch" in OS.get_cmdline_user_args() else
-		"LEFT STICK ORBIT · TILT     LT + STICK DOLLY     LB/RB ZOOM     D-PAD GRADE · FRAME     Y GRID     RT SAVE     A HIDE PLAYER     B DONE" if pad
-		else "A D ORBIT     W S TILT     SHIFT DOLLY     Z X ZOOM     V GRADE     N FRAME     H GRID     ENTER POSTCARD     P LEAVE")
-	# b33 QA: keep each binding on one line when the strip wraps at 16:10 ("Y" ended one line, "GRID" began the next):
-	# no-break spaces inside a binding, ordinary spaces only between bindings (the 5-space gaps).
-	if "     " in keys_t:
-		var parts := PackedStringArray()
-		for b in keys_t.split("     "): parts.append(b.replace(" ", "\u00a0"))
-		keys_t = "     ".join(parts)
-	chrome.get_node("Keys").text = keys_t
+		chrome.get_node("TouchActions/Hide").text = "Show" if hide_player else "Hide"
+	else:
+		var guide: GUIDE = chrome.get_node("Keys")
+		var mode := PROMPTS.device()
+		if mode != guide.device:
+			guide.rebuild(mode)
+			chrome.get_node("WideAngle").text = "Wide angle   R3" if guide.pad else "Wide angle"
+			chrome.get_node("HidePlayer").text = "Hide rider   %s" % ("A" if guide.pad else "O")
+			chrome.get_node("Shutter/Save").text = "%s   Save postcard" % guide.key("photo_save")
+			chrome.get_node("Shutter/Done").text = "%s   Done" % ("B" if guide.pad else guide.key("photo"))
+			_layout_chrome()
+	_fit_camera_card()
+
+func _fit_camera_card():
+	var box: VBoxContainer = chrome.get_node("Box")
+	var sheet: Panel = chrome.get_node("Paper")
+	var margins := box.position - sheet.position
+	box.size.y = box.get_combined_minimum_size().y
+	sheet.size = box.size + margins * 2.0
+	var hide: CheckButton = chrome.get_node("HidePlayer")
+	if hide.visible:
+		hide.position = sheet.position + Vector2(0, sheet.size.y + 8)
+		var wide: Button = chrome.get_node("WideAngle")
+		wide.position = hide.position + Vector2(hide.size.x + 7, 0)
 
 # --- the postcard: frame border, inner rule, caption strip, postmark ---------------------------------------
 
@@ -702,16 +795,16 @@ func _compose(meta: Dictionary, f: Dictionary):
 	rule.offset_bottom = -bottom - 6
 	var cap: VBoxContainer = card.get_node("Caption")
 	cap.offset_left = side + 10
-	cap.offset_right = sz.x * 0.7
+	cap.offset_right = maxf(cap.offset_left + 1., sz.x-side-29.-bottom*1.79)
 	cap.offset_top = -bottom + bottom * 0.14
 	cap.offset_bottom = -side * 0.5
 	var place: Label = cap.get_node("Place")
 	place.text = meta.place
-	place.add_theme_font_size_override("font_size", int(bottom * 0.4))
+	_size_caption(place, cap.offset_right - cap.offset_left, bottom*.4)
 	place.add_theme_color_override("font_color", ink)
 	var line: Label = cap.get_node("Line")
 	line.text = ("%s  ·  %s  ·  %s" % [meta.date, str(meta.season).capitalize(), meta.clock]).to_upper()
-	line.add_theme_font_size_override("font_size", int(bottom * 0.16))
+	_size_caption(line, cap.offset_right - cap.offset_left, bottom*.16)
 	line.add_theme_color_override("font_color", Color(ink, 0.82))
 	var pm: Postmark = card.get_node("Postmark")
 	var r := bottom * 0.36
@@ -722,7 +815,17 @@ func _compose(meta: Dictionary, f: Dictionary):
 	pm.ink = Color(ink, 0.55)
 	pm.font = ex.theme.get_font("font", "SmallCaps")
 	pm.lines = ["GREENVILLE", str(meta.get("short", "")).to_upper(), "S.C."]
+	pm.frame = f
 	pm.queue_redraw()
+
+func _size_caption(label: Label, width: float, target: float):
+	var font := label.get_theme_font("font")
+	var requested := maxi(1,int(target))
+	var length := font.get_string_size(label.text,HORIZONTAL_ALIGNMENT_LEFT,-1,requested).x
+	var px := clampi(floori(requested*width/maxf(1.,length)),maxi(1,roundi(.63*requested)),requested)
+	label.add_theme_font_size_override("font_size",px)
+	label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	label.clip_text = true
 
 class Thirds extends Control:
 	func _draw():
@@ -743,6 +846,7 @@ class Postmark extends Control:
 	var ink := Color(0.2, 0.15, 0.1, 0.55)
 	var font: Font
 	var lines: Array = []
+	var frame := {}
 	func _draw():
 		var r := size.y * 0.5
 		var c := Vector2(size.x - r, r)
@@ -754,6 +858,10 @@ class Postmark extends Control:
 				var x := c.x - r - 8.0 - (24 - i) * r * 0.1
 				pts.append(Vector2(x, c.y - r * 0.4 + k * r * 0.4 + sin(i * 0.9) * 2.5))
 			draw_polyline(pts, ink, 1.2, true)
+		if frame:
+			var center := c - Vector2(r*2.67,0)
+			draw_circle(center,r*.98,Color(frame.border),true,-1.,true)
+			preload("res://ui/greenville_stamps.gd").imprint(self,center,r,frame)
 		if font == null or lines.is_empty():
 			return
 		var fs := [int(r * 0.26), int(r * 0.22), int(r * 0.22)]
@@ -803,7 +911,9 @@ func _photo_objective() -> String:
 		var distance:float=Vector2(at.x-ex.rider().position.x,at.z-ex.rider().position.z).length()
 		return "Mission photo · "+content._name(step.place)+"\n"+("Ready · "+preload("res://ui/input_prompts.gd").action("photo_save")+" to complete this task" if distance<60 else "Move closer · "+preload("res://ui/units.gd").distance(distance)+" to the photo spot")
 	var pr: Node = _requests()  # b36: a resident's photo request
-	if pr and is_instance_valid(cam): return pr.objective(cam, hide_player)
+	if pr and is_instance_valid(cam):
+		var request: String = pr.objective(cam, hide_player)
+		return request.trim_prefix("Photo request · ")
 	return ""
 
 func _requests() -> Node:
@@ -811,16 +921,28 @@ func _requests() -> Node:
 	return c.get("photo_requests") if c else null
 
 func _layout_chrome():
-	if not chrome or not preload("res://ui/touch_controls.gd").wanted():return
-	var dp:float=preload("res://ui/touch_scroll.gd").dp(get_viewport())
-	var view:=get_viewport().get_visible_rect().size
-	var box:VBoxContainer=chrome.get_node("Box")
-	box.position=Vector2(16,16)*dp;box.size.x=view.x-32*dp;box.custom_minimum_size.x=view.x-32*dp
+	if not chrome: return
+	var view := get_viewport().get_visible_rect().size
+	var box: VBoxContainer = chrome.get_node("Box")
+	var paper: Panel = chrome.get_node("Paper")
+	if not chrome.has_node("TouchActions"):
+		var guide: GUIDE = chrome.get_node("Keys")
+		guide.arrange()
+		var buttons: VBoxContainer = chrome.get_node("Shutter")
+		buttons.reset_size()
+		buttons.position = Vector2(view.x - buttons.size.x - 18.0, 18.0)
+		paper.position = Vector2(18, 18)
+		box.position = paper.position + Vector2(16, 10)
+		box.size.x = clampf(minf(view.x * 0.28, buttons.position.x - 66), 238, 342)
+		_fit_camera_card()
+		return
+	var dp: float = preload("res://ui/touch_scroll.gd").dp(get_viewport())
+	paper.position = Vector2(14, 14) * dp
+	box.position = Vector2(28, 22) * dp
+	box.size.x = minf(view.x - 56.0 * dp, 356.0 * dp)
 	for label in box.get_children():
-		label.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
-		label.add_theme_font_size_override("font_size",int((22 if label.name=="Place" else 14)*dp))
-	box.reset_size()
-	chrome.get_node("HidePlayer").hide()
+		label.add_theme_font_size_override("font_size", int((22 if label.name == "Place" else 15) * dp))
+	_fit_camera_card()
 	var actions:HBoxContainer=chrome.get_node("TouchActions")
 	actions.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE)
 	actions.offset_left=16*dp;actions.offset_right=-16*dp;actions.offset_top=-70*dp;actions.offset_bottom=-16*dp
@@ -844,13 +966,14 @@ func framed_subjects(force := false) -> Array:
 	if not is_instance_valid(cam): return subjects
 	var candidates: Array = []
 	if ex.main.wildlife: candidates.append_array(ex.main.wildlife.sightable())
+	if is_instance_valid(_companion): candidates.append(["mary_mcgowan",_companion])
 	if ex.main.world_missions and ex.main.world_missions.has_method("photo_subjects"):
 		candidates.append_array(ex.main.world_missions.photo_subjects())
 	var rect := get_viewport().get_visible_rect()
 	for candidate in candidates:
 		var node = candidate[1]
 		if not is_instance_valid(node) or not node.is_visible_in_tree(): continue
-		var at: Vector3 = node.global_position + Vector3.UP * .25
+		var at: Vector3 = node.global_position + Vector3.UP * (1.23 if node==_companion else .25)
 		if cam.global_position.distance_to(at) > 30 or cam.is_position_behind(at): continue
 		# Keep a margin around the frame so tiny clipped subjects don't count.
 		if not rect.grow(-minf(rect.size.x,rect.size.y)*.06).has_point(cam.unproject_position(at)): continue

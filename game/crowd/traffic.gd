@@ -19,13 +19,14 @@
 extends Node3D
 
 const GEO = preload("res://crowd/geo.gd")
+const CHURCH = preload("res://world/church_bridge.gd")
 const CATALOG = "res://assets/v2/vehicles/ambient_vehicle_catalog.json"
 const BUDGET := {"High": 110, "Low": 52, "Basic": 16}  # build 3: 2x (downtown and neighbourhood streets)
 const ARTERIALS := ["Augusta Street", "Augusta Road", "Church Street", "Academy Street", "Laurens Road", "Pleasantburg Drive", "Wade Hampton Boulevard", "Poinsett Highway"]
 const ART_PER_KM := 95.0         # build 3 (Bennett: "highways and roads need many more cars"): 3.5x the old 27; arterials + trunk + motorway
 const ART_CAP := {"High": 170, "Low": 72, "Basic": 20}
 const ART_GAP := 18.0            # m of clear lane at an arterial spawn (a moving lane holds a car per ~22 m)
-const FAR_R := 170.0             # m: beyond it a car has no node (instanced box), updates at FAR_HZ
+const FAR_R := 170.0             # m: beyond it a car has no node (instanced model), updates at FAR_HZ
 const FAR_HZ := 10.0
 const MID_R := 60.0              # m: between MID_R and FAR_R a car updates at MID_HZ (its wheels and body are small on screen)
 const MID_HZ := 20.0
@@ -77,7 +78,11 @@ const CAR_CLEARANCE := 0.55
 const V := {"motorway": 22.0, "residential": 11.0, "unclassified": 10.0, "living_street": 5.0, "tertiary": 13.0, "secondary": 13.0, "primary": 13.0, "trunk": 13.0}
 const ROAD_W := {"motorway": 14.0, "trunk": 12.0, "primary": 10.0, "secondary": 9.0, "tertiary": 8.0, "residential": 6.0, "unclassified": 6.0, "living_street": 5.0}  # world_builder.ROAD_W
 const MAIN := ["North Main Street", "South Main Street"]
-const PAINTS := [Color8(65, 96, 137), Color8(145, 58, 43), Color8(190, 196, 202), Color8(38, 40, 44), Color8(232, 232, 226), Color8(74, 92, 70)]
+# River blue, persimmon, honey, jade, paper, sage, brick, periwinkle, apricot and sea glass.
+const PAINTS := [
+	Color("6294a7"), Color("d36446"), Color("efb956"), Color("599d8f"), Color("f6e4c2"),
+	Color("98ac76"), Color("aa5352"), Color("7284a3"), Color("e69769"), Color("b9ceca")
+]
 const SHADER = preload("res://crowd/car_paint.gdshader")
 
 signal honk(car: Dictionary)
@@ -98,6 +103,8 @@ var _frame := 0
 var rng := RandomNumberGenerator.new()
 var main_near := false
 var art_roads := PackedInt32Array()  # indices of the arterial roads
+var _art_grid := {}                  # 256 m cell -> Array of [ri, s0, s1, mid_x, mid_z, seg_len]
+const ART_CELL := 256.0
 var art_m := 0.0                    # arterial length inside the ring at the last census (m)
 var _voices := []                   # [roll, hum] AudioStreamPlayer3D pairs, moved onto the nearest cars
 var _audio_t := 0.0
@@ -126,57 +133,119 @@ static func party_ambient_rate(distance_squared: float, ordinary_rate: float) ->
 static func vkey(p: Vector2) -> Vector2i:
 	return Vector2i(roundi(p.x * 10.0), roundi(p.y * 10.0))
 
-func setup():
-	rng.seed = 7
-	var ms: Vector3 = crowd.main.lm.get("main_street", Vector3.ZERO)
-	for r in crowd.main.wj.roads:
+static func build_road_graph(raw_roads: Array, ms: Vector3, index_fn: Callable) -> Dictionary:
+	var out_roads := []
+	var out_adj := {}
+	var out_inter := {}
+	var out_inter_k := {}
+	var out_art_roads := PackedInt32Array()
+	var out_art_grid := {}
+	var ms2 := Vector2(ms.x, ms.z)
+	for r in raw_roads:
 		if not V.has(r["class"]):
 			continue  # no cars on cycleways or pedestrian streets
 		var l := GEO.line(r.pts)
-		var is_main: bool = r.get("name", "") in MAIN and l.pts[0].distance_to(Vector2(ms.x, ms.z)) < 1500.0  # world_builder is_main
 		var nm: String = r.get("name", "")
-		var art: bool = r["class"] in ["motorway", "trunk"] or (r["class"] in ["primary", "secondary"] and ARTERIALS.any(func(a): return nm.ends_with(a)))
-		roads.append({"line": l, "cls": r["class"], "main": is_main, "art": art, "down": r["class"] != "motorway" and l.pts[l.pts.size() / 2].distance_to(Vector2(ms.x, ms.z)) < DOWNTOWN})
+		var is_main: bool = nm in MAIN and l.pts[0].distance_to(ms2) < 1500.0  # world_builder is_main
+		var art: bool = r["class"] in ["motorway", "trunk"]
+		if not art and r["class"] in ["primary", "secondary"]:
+			for a_name in ARTERIALS:
+				if nm.ends_with(a_name):
+					art = true
+					break
+		out_roads.append({"line": l, "cls": r["class"], "main": is_main, "art": art,
+			"divided": CHURCH.divided(nm,l.pts), "down": r["class"] != "motorway" and l.pts[l.pts.size() / 2].distance_to(ms2) < DOWNTOWN})
+		var ri := out_roads.size() - 1
 		if art:
-			art_roads.append(roads.size() - 1)
-		var ri := roads.size() - 1
+			out_art_roads.append(ri)
+			for i in l.pts.size() - 1:
+				var p0: Vector2 = l.pts[i]
+				var p1: Vector2 = l.pts[i + 1]
+				var mx := (p0.x + p1.x) * 0.5
+				var mz := (p0.y + p1.y) * 0.5
+				var seg_len := p0.distance_to(p1)
+				var cell := Vector2i(floori(mx / ART_CELL), floori(mz / ART_CELL))
+				if not out_art_grid.has(cell): out_art_grid[cell] = []
+				out_art_grid[cell].append([ri, l.cum[i], l.cum[i + 1], mx, mz, seg_len])
 		var deck: bool = str(r.get("bridge", "")) in ["yes", "viaduct", "movable", "covered"]
 		for vi in l.pts.size():
 			if deck and vi > 0 and vi < l.pts.size() - 1: continue  # b38: a bridge deck joins the graph at its two ends only, never mid-deck (the street below shares no node with it)
 			var k := vkey(l.pts[vi])
-			if not adj.has(k): adj[k] = []
-			adj[k].append([ri, vi])
-	for ri in roads.size():
-		var l: Dictionary = roads[ri].line
+			if not out_adj.has(k): out_adj[k] = []
+			out_adj[k].append([ri, vi])
+	for ri in out_roads.size():
+		var l: Dictionary = out_roads[ri].line
 		var out := PackedFloat32Array()
 		var keys := []
 		for vi in l.pts.size():
-			var e: Array = adj.get(vkey(l.pts[vi]), EMPTY)
+			var e: Array = out_adj.get(vkey(l.pts[vi]), EMPTY)
 			var interior: bool = vi > 0 and vi < l.pts.size() - 1
-			if e.size() >= 3 or (e.size() == 2 and (interior or e.any(func(x): return x[1] > 0 and x[1] < roads[x[0]].line.pts.size() - 1))):
+			var is_inter := e.size() >= 3
+			if not is_inter and e.size() == 2:
+				if interior:
+					is_inter = true
+				else:
+					for x in e:
+						if x[1] > 0 and x[1] < out_roads[x[0]].line.pts.size() - 1:
+							is_inter = true
+							break
+			if is_inter:
 				out.append(l.cum[vi])
 				keys.append(vkey(l.pts[vi]))
-		inter[ri] = out
-		inter_k[ri] = keys
-	_cluster()
-	crowd.lines.road = roads.map(func(r): return r.line)
-	crowd.grid.road = crowd._index(crowd.lines.road)
+		out_inter[ri] = out
+		out_inter_k[ri] = keys
+	_cluster_graph(out_roads, out_inter, out_inter_k)
+	var road_lines := []
+	road_lines.resize(out_roads.size())
+	for ri in out_roads.size():
+		road_lines[ri] = out_roads[ri].line
+	var road_grid: Dictionary = index_fn.call(road_lines)
+	var out_models := {}
 	var cat = JSON.parse_string(FileAccess.get_file_as_string(CATALOG)) if FileAccess.file_exists(CATALOG) else {"modules": []}
 	for m in cat.modules:
 		var p: String = "res://" + m.path.trim_prefix("game/")
 		if ResourceLoader.exists(p):
 			var d: Array = m.metadata.get("paint_default_srgb", [190, 196, 202])
-			models[m.name] = [p, "res://" + m.get("lod1", {}).get("asset", "").trim_prefix("game/"), float(m.metadata.get("wheel_radius_m", 0.34)), Color8(d[0], d[1], d[2])]
+			out_models[m.name] = [p, "res://" + m.get("lod1", {}).get("asset", "").trim_prefix("game/"), float(m.metadata.get("wheel_radius_m", 0.34)), Color8(d[0], d[1], d[2])]
+	return {
+		"roads": out_roads, "adj": out_adj, "inter": out_inter, "inter_k": out_inter_k,
+		"art_roads": out_art_roads, "art_grid": out_art_grid,
+		"road_lines": road_lines, "road_grid": road_grid, "models": out_models,
+	}
+
+func _exit_tree():
+	# These cars were taken out of the tree at distance. They belong to
+	# this traffic simulation, never to another save slot.
+	for available: Array in pool.values():
+		for car in available:
+			if is_instance_valid(car): car.free()
+	pool.clear()
+
+func setup(prebuilt: Dictionary = {}):
+	rng.seed = 7
+	var g: Dictionary = prebuilt
+	if g.is_empty():
+		var ms: Vector3 = crowd.main.lm.get("main_street", Vector3.ZERO)
+		g = build_road_graph(crowd.main.wj.roads, ms, crowd._index)
+	roads = g.roads
+	adj = g.adj
+	inter = g.inter
+	inter_k = g.inter_k
+	art_roads = g.art_roads
+	_art_grid = g.art_grid
+	crowd.lines.road = g.road_lines
+	crowd.grid.road = g.road_grid
+	models = g.models
 
 # Junction vertices within CLUSTER_R of each other (transitively) get one reservation key: inter_k holds the cluster's key.
-func _cluster():
+static func _cluster_graph(in_roads: Array, in_inter: Dictionary, in_inter_k: Dictionary):
 	var pts := {}  # vkey -> xz
-	for ri in roads.size():
-		var l: Dictionary = roads[ri].line
-		var ks: Array = inter_k[ri]
+	for ri in in_roads.size():
+		var l: Dictionary = in_roads[ri].line
+		var ks: Array = in_inter_k[ri]
 		for i in ks.size():
 			if not pts.has(ks[i]):
-				pts[ks[i]] = GEO.at(l, inter[ri][i])
+				pts[ks[i]] = GEO.at(l, in_inter[ri][i])
 	var grid := {}
 	for k in pts:
 		var c := Vector2i(floori(pts[k].x / CLUSTER_R), floori(pts[k].y / CLUSTER_R))
@@ -197,12 +266,15 @@ func _cluster():
 						while parent[b] != b: b = parent[b]
 						if a != b:
 							parent[a] = b
-	for ri in inter_k:
-		var ks: Array = inter_k[ri]
+	for ri in in_inter_k:
+		var ks: Array = in_inter_k[ri]
 		for i in ks.size():
 			var a: Vector2i = ks[i]
 			while parent[a] != a: a = parent[a]
 			ks[i] = a
+
+func _cluster():
+	_cluster_graph(roads, inter, inter_k)
 
 # Busy-ness of roads: mornings and evenings, downtown evenings, none 02:00..05:00.
 static func busy(h: float, downtown: bool) -> float:
@@ -308,15 +380,24 @@ func census(fill: bool, pos: Vector2):
 	# the arterials' own cars: their length inside the ring x ART_PER_KM x how busy the hour is
 	art_m = 0.0
 	var art_segs := []  # [road, s0, s1] of the arterial pieces inside the ring
-	for ri in art_roads:
-		var l: Dictionary = roads[ri].line
-		for i in l.pts.size() - 1:
-			var m: Vector2 = (l.pts[i] + l.pts[i + 1]) * 0.5
-			if m.distance_squared_to(pos) < RING * RING:
-				art_m += l.pts[i].distance_to(l.pts[i + 1])
-				art_segs.append([ri, l.cum[i], l.cum[i + 1]])
+	var ring_sq := RING * RING
+	var cx0 := floori((pos.x - RING) / ART_CELL)
+	var cx1 := floori((pos.x + RING) / ART_CELL)
+	var cz0 := floori((pos.y - RING) / ART_CELL)
+	var cz1 := floori((pos.y + RING) / ART_CELL)
+	for cx in range(cx0, cx1 + 1):
+		for cz in range(cz0, cz1 + 1):
+			var bucket: Array = _art_grid.get(Vector2i(cx, cz), EMPTY)
+			for seg in bucket:
+				var dx: float = seg[3] - pos.x
+				var dz: float = seg[4] - pos.y
+				if dx * dx + dz * dz < ring_sq:
+					art_m += float(seg[5])
+					art_segs.append(seg)
 	var want_art := mini(roundi(ART_CAP[crowd.quality] * crowd.MOBILE_SCALE), roundi(art_m / 1000.0 * ART_PER_KM * busy(c.hour, true)))
-	var n_art := cars.filter(func(o): return roads[o.ri].art).size()
+	var n_art := 0
+	for o in cars:
+		if roads[o.ri].art: n_art += 1
 	for car in cars.duplicate():
 		var is_art: bool = roads[car.ri].art
 		var over: bool = (n_art > want_art) if is_art else (cars.size() - n_art > want)
@@ -327,14 +408,14 @@ func census(fill: bool, pos: Vector2):
 	var art_tries := 800 if fill else 30  # spawns keep SPAWN_GAP clear, so more tries fit the same count
 	var art_total := 0.0
 	for e in art_segs:
-		art_total += e[2] - e[1]
+		art_total += float(e[2]) - float(e[1])
 	while n_art < want_art and art_tries > 0 and not art_segs.is_empty():
 		art_tries -= 1
 		var pick := rng.randf() * art_total  # uniform along the arterial length in the ring
 		var e: Array = art_segs[0]
 		for sg in art_segs:
 			e = sg
-			pick -= sg[2] - sg[1]
+			pick -= float(sg[2]) - float(sg[1])
 			if pick <= 0.0:
 				break
 		var ri: int = e[0]
@@ -344,8 +425,18 @@ func census(fill: bool, pos: Vector2):
 		var dd := xz.distance_to(pos)
 		if dd > RING or (not fill and dd < SPAWN_MIN) or _closed(xz) or bad(ri):
 			continue
-		if cars.any(func(o): return o.xz.distance_to(xz) < 10.0) or Array(tcross(ri)).any(func(sx): return absf(sx - s) < 8.0):
-			continue
+		var crowded := false
+		for o in cars:
+			if o.xz.distance_squared_to(xz) < 100.0:
+				crowded = true
+				break
+		if crowded: continue
+		var near_tc := false
+		for sx in tcross(ri):
+			if absf(sx - s) < 8.0:
+				near_tc = true
+				break
+		if near_tc: continue
 		if _spawn(ri, s, xz):
 			n_art += 1
 	var cells: Array = crowd._cells("road", pos, 0.0 if fill else SPAWN_MIN)
@@ -362,8 +453,18 @@ func census(fill: bool, pos: Vector2):
 		var s: float = r.line.cum[e[k + 1]] + rng.randf() * (r.line.cum[e[k + 1] + 1] - r.line.cum[e[k + 1]])
 		var xz := GEO.at(r.line, s)
 		if xz.distance_to(pos) > RING or (not fill and xz.distance_to(pos) < SPAWN_MIN) or _closed(xz): continue
-		if cars.any(func(o): return o.xz.distance_to(xz) < 12.0): continue
-		if Array(tcross(ri)).any(func(sx): return absf(sx - s) < 8.0): continue
+		var crowded := false
+		for o in cars:
+			if o.xz.distance_squared_to(xz) < 144.0:
+				crowded = true
+				break
+		if crowded: continue
+		var near_tc := false
+		for sx in tcross(ri):
+			if absf(sx - s) < 8.0:
+				near_tc = true
+				break
+		if near_tc: continue
 		if r.art:
 			continue  # the arterials have their own budget above
 		_spawn(ri, s, xz)
@@ -372,7 +473,7 @@ func census(fill: bool, pos: Vector2):
 # of every junction box of its road. Returns false (no car made) when it does not fit.
 func _spawn(ri: int, s: float, xz: Vector2) -> bool:
 	var l: Dictionary = roads[ri].line
-	var dir := 1 if rng.randf() < 0.5 else -1
+	var dir := 1 if roads[ri].get("divided",false) or rng.randf() < 0.5 else -1
 	var gap: float = ART_GAP if roads[ri].art else SPAWN_GAP
 	if ((l.len - s) if dir > 0 else s) < gap:
 		stats.spawn_refused += 1
@@ -409,7 +510,7 @@ func _enter(car: Dictionary, ri: int):
 	var r: Dictionary = roads[ri]
 	car.ri = ri
 	car.v0 = rng.randf_range(3.0, 5.0) if r.main else minf(13.0, V[r.cls]) * rng.randf_range(0.85, 1.0)
-	car.lane = 1.8 if r.main else ROAD_W[r.cls] / 4.0
+	car.lane = CHURCH.OUTER_LANE if r.get("divided",false) else (1.8 if r.main else ROAD_W[r.cls] / 4.0)
 	car.target = car.v0
 
 func _drop(car: Dictionary):
@@ -553,6 +654,10 @@ func _rebuild(pos: Vector2):
 	var obs := []  # [xz, is_player, world base height, body height]
 	if not (crowd.get("player") and crowd.player.get("on_roof")):  # a rider on a roof is not in the lane
 		obs.append([pos, true, crowd.player.global_position.y if crowd.player else NAN, 1.8])
+	var ride: Node = crowd.player.get("river_ride") if crowd.get("player") else null
+	if ride:
+		var companion: Vector3 = ride.guide.global_position
+		obs.append([Vector2(companion.x,companion.z),false,companion.y,1.8])
 	if crowd.trolley and crowd.trolley.t.has("xz") and crowd.trolley.t.node.visible: obs.append([crowd.trolley.t.xz, false, crowd.trolley.t.node.global_position.y, 3.0])
 	for cab in crowd.pedicab.cabs:
 		obs.append([cab.xz, false, cab.node.global_position.y if is_instance_valid(cab.get("node")) else NAN, 1.8])
@@ -717,7 +822,7 @@ func _drive(car: Dictionary, dt: float, obs: Array, scan := false):
 			pass  # horn removed (sound round: no traffic noise)
 			honk.emit(car)
 		if _closed(car.xz + f * 10.0):  # closed street ahead: turn back, or hold at its edge
-			if _lane_clear(car.ri * 2 + (0 if dir > 0 else 1), car.s):
+			if not r.get("divided",false) and _lane_clear(car.ri * 2 + (0 if dir > 0 else 1), car.s):
 				car.dir = -dir
 				dir = car.dir
 				sig = car.ri * 2 + (1 if dir > 0 else 0)
@@ -886,13 +991,13 @@ func _drive(car: Dictionary, dt: float, obs: Array, scan := false):
 	car.yaw = GEO.yaw(f2)
 	var dpl: float = car.xz.distance_squared_to(crowd.player_xz())
 	if car.node and dpl > NODE_FREE_R * NODE_FREE_R and not PerfTelemetry.deckcpu_off:
-		_unnode(car)  # b40 DECKCPU: far again: back to the pool, an instanced box (_far_mm) as for any car this far
+		_unnode(car)  # b40 DECKCPU: far again: back to the pool, an instanced model (_far_mm) as for any car this far
 	elif dpl < NODE_R * NODE_R or car.node:
-		_visual(car, dt)
+		_visual(car, ds)
 
 # b40 DECKCPU (Deck Ultra CPU): a car keeps its model node only while it is near; a node used to stay with its car until the
 # car left the 330 m ring, so a ride through town left dozens of full models (two glbs, skeletons) moving at 20 Hz far
-# behind. Beyond NODE_FREE_R (hysteresis over NODE_R) the node goes back to the pool and _far_mm draws the car's box,
+# behind. Beyond NODE_FREE_R (hysteresis over NODE_R) the node goes back to the pool and _far_mm draws the distant model,
 # as it already does for every car spawned out there.
 const NODE_R := 160.0
 const NODE_FREE_R := 200.0
@@ -935,13 +1040,14 @@ func _try_lock(car: Dictionary, jk: Vector2i, group: int, exit_ok: bool, l: Dict
 		return false
 	var h = jl.get(jk)
 	var free: bool = h == null or h.c.is_empty() or (h.g == group and group >= 0)
-	if not free and h != null and _clearing(h, jk):  # the holders are leaving the box before this car could reach it
+	if not free and h != null and _clearing(h, jk):
 		free = true
-		h.g = group
 	var conflict := not free
 	if free and q != null and q.id != car.id and q.g != group and _now - q.t > 1.5 and _now - q.t < 9.0 and by_id.has(q.id):
 		free = false
 	if free:
+		# Transfer ownership only when the waiter actually enters.
+		if h != null: h.g = group
 		_grant(car, jk, group, l, sx)
 		if q != null and q.id == car.id:
 			jq.erase(jk)
@@ -960,9 +1066,11 @@ func _clearing(h: Dictionary, jk: Vector2i) -> bool:
 				rec = x
 		if rec == null:
 			return false
-		# b40 ROBUST: on another road, measured along its centre line (o.xz has the lane offset: a car that had just turned
-		# looked 1.3 m clear, the box was handed on, and it stopped 3.5 m in for a parked car: check_traffic's overlaps)
-		var pastd: float = (o.s - rec.sx) * o.dir if rec.ri == o.ri else GEO.at(roads[o.ri].line, o.s).distance_to(rec.xz)
+		# A turn exposes a new lane and a fresh set of obstacles. A
+		# prediction from the old lane can free the junction while the
+		# turning car brakes for a parked car. Wait until its tail clears.
+		if rec.ri != o.ri: return false
+		var pastd: float = (o.s - rec.sx) * o.dir
 		if pastd < 1.0 or (JOUT - pastd) / maxf(o.v, 0.5) > CLEAR_T:
 			return false
 		if o.get("room", INF) < JOUT - pastd + 1.0:  # b40: it stops before its tail is out of the box
@@ -1034,13 +1142,17 @@ func _purge():
 func _plan(car: Dictionary):
 	var l: Dictionary = roads[car.ri].line
 	var end: Vector2 = l.pts[-1] if car.dir > 0 else l.pts[0]
-	var opts: Array = adj.get(vkey(end), []).filter(func(x): return x[0] != car.ri and not bad(x[0]))
+	var opts: Array = adj.get(vkey(end), []).filter(func(x):
+		if x[0] == car.ri: return false
+		var dest: Dictionary = roads[x[0]]
+		if dest.get("divided",false) and x[1]==dest.line.pts.size()-1: return false
+		return not bad(x[0]))
 	if opts.is_empty() or _closed(end):  # A junction inside a closed street is a dead end.
 		car.nxt = {"ri": -1}  # dead end: U-turn
 		return
 	var o: Array = opts[rng.randi() % opts.size()]
 	var nl: Dictionary = roads[o[0]].line
-	var ndir: int = 1 if o[1] == 0 else (-1 if o[1] == nl.pts.size() - 1 else (1 if rng.randf() < 0.5 else -1))
+	var ndir: int = 1 if o[1] == 0 or roads[o[0]].get("divided",false) else (-1 if o[1] == nl.pts.size() - 1 else (1 if rng.randf() < 0.5 else -1))
 	var t_out: Vector2 = GEO.tangent(l, l.len if car.dir > 0 else 0.0) * car.dir
 	var t_in: Vector2 = GEO.tangent(nl, nl.cum[o[1]]) * ndir
 	car.nxt = {"ri": o[0], "dir": ndir, "s0": nl.cum[o[1]], "slow": t_out.dot(t_in) < 0.8, "straight": t_out.dot(t_in) > 0.94}
@@ -1052,7 +1164,13 @@ func _next_road(car: Dictionary):
 	car.nxt = null
 	if nx.ri < 0:
 		var l: Dictionary = roads[car.ri].line
-		car.dir = -car.dir  # dead end: U-turn
+		# A closure on a divided road has no reverse lane. Let the
+		# normal ambient pool retire this car instead of a wrong-way trip.
+		if roads[car.ri].get("divided",false):
+			car.dead = true
+			_kill.append(car)
+		else:
+			car.dir = -car.dir  # dead end: U-turn
 		car.s = clampf(car.s, 0.0, l.len)
 		return
 	var okey: int = car.ri * 2 + (1 if car.dir > 0 else 0)
@@ -1068,8 +1186,9 @@ func _next_road(car: Dictionary):
 	car.force = false
 	car.stall = 0.0
 
-func _visual(car: Dictionary, dt: float):
-	if car.node == null:
+func _visual(car: Dictionary, distance: float):
+	var placed: bool = car.node == null
+	if placed:
 		if car.model == "": return
 		var arr: Array = pool.get(car.model, [])
 		car.node = arr.pop_back() if not arr.is_empty() else _build(car.model)
@@ -1081,7 +1200,9 @@ func _visual(car: Dictionary, dt: float):
 	# ground re-sampled every metre (perf round), every 3 m past MID_R (b40 DECKCPU: a far car's height error is sub-pixel)
 	n.position = Vector3(car.xz.x, _gy(car, 1.0 if dp < MID_R or PerfTelemetry.deckcpu_off else 3.0), car.xz.y)  # main.ground: the street surface (ribbon lift incl.)
 	n.rotation.y = car.yaw
-	car.wheel += car.v * dt
+	if placed:
+		n.reset_physics_interpolation()  # a pooled car may have last been on another street
+	car.wheel += distance
 	var rad: float = models[car.model][2]
 	if dp > 90.0:
 		return  # wheels: not visible spinning this far
@@ -1183,82 +1304,108 @@ func _audio(dt: float, pos: Vector2):
 func on_main(car: Dictionary) -> bool:
 	return roads[car.ri].main
 
-# --- far LOD (build 3): cars with no node (beyond FAR_R) draw as one MultiMesh of a low-poly box car, refreshed at MM_HZ ---
+# --- far LOD (build 3): cars with no node (beyond FAR_R) draw as one MultiMesh of a low-poly car, refreshed at MM_HZ ---
 var _mms := {}  # kind -> MultiMeshInstance3D
 var _mm_t := 0.0
 var far_drawn := 0  # check_traffic: instances drawn at the last refresh
 
-static func _box(st: SurfaceTool, c: Vector3, sz: Vector3, col: Color):
-	var h := sz * 0.5
-	var v := [Vector3(-h.x,-h.y,-h.z), Vector3(h.x,-h.y,-h.z), Vector3(h.x,h.y,-h.z), Vector3(-h.x,h.y,-h.z),
-		Vector3(-h.x,-h.y,h.z), Vector3(h.x,-h.y,h.z), Vector3(h.x,h.y,h.z), Vector3(-h.x,h.y,h.z)]
-	for f in [[0,3,2,1], [4,5,6,7], [0,4,7,3], [1,2,6,5], [0,1,5,4], [3,7,6,2]]:
-		for i in [f[0], f[1], f[2], f[0], f[2], f[3]]:
-			st.set_color(col)
-			st.add_vertex(c + v[i])
-
-# Low-poly lofted car bodies (sedan / suv / pickup / van), forward = local -Z, ~4.6 m long. One ring per station:
-# [z, belt height, roof height, half width at the sill, half width at the roof, glass to the next station]. The body is
-# white (the paint arrives as the MultiMesh instance colour), glass and wheels are dark so the paint barely tints them.
+# One surface per distant body. Match the cabin, axles and paint across
+# the hand-off from the parked GLB (35/70 m) and pooled traffic (160+ m).
+# Half width/length, belt, roof, glass stations, rolling radius, axles.
 const CAR_KINDS := {
-	"sedan": [[-2.30,0.62,0.62,0.80,0.76,0],[-2.10,0.74,0.74,0.92,0.88,0],[-1.20,0.86,0.86,0.95,0.92,0],[-0.35,0.90,1.42,0.95,0.80,1],
-		[1.00,0.90,1.42,0.95,0.80,1],[1.75,0.88,0.92,0.95,0.90,0],[2.05,0.85,0.85,0.93,0.90,0],[2.30,0.70,0.70,0.85,0.80,0]],
-	"suv": [[-2.25,0.70,0.70,0.85,0.80,0],[-2.05,0.86,0.86,0.95,0.90,0],[-1.00,1.00,1.00,0.95,0.92,0],[-0.30,1.02,1.72,0.95,0.86,1],
-		[1.95,1.02,1.72,0.95,0.86,1],[2.20,0.98,1.02,0.95,0.90,0],[2.30,0.80,0.80,0.90,0.86,0]],
-	"pickup": [[-2.35,0.70,0.70,0.90,0.85,0],[-2.10,0.90,0.90,0.95,0.92,0],[-1.30,0.98,0.98,0.95,0.92,0],[-0.60,1.00,1.66,0.95,0.86,1],
-		[0.20,1.00,1.66,0.95,0.86,1],[0.45,0.98,0.98,0.95,0.92,0],[2.35,0.96,0.96,0.95,0.92,0]],
-	"van": [[-2.30,0.70,0.70,0.90,0.85,0],[-2.10,0.95,0.95,0.95,0.92,0],[-1.50,1.05,1.05,0.95,0.92,0],[-1.05,1.05,1.80,0.95,0.90,1],
-		[-0.85,1.05,2.30,0.95,0.92,0],[2.30,1.05,2.30,0.95,0.92,0]]}
-const CAR_GLASS := Color(0.20, 0.25, 0.31)
+	"sedan": [.91, 2.325, .88, 1.46, -1.28, -.54, .66, 1.49, .32, -1.36, 1.36],
+	"suv": [.93, 2.175, 1.0, 1.72, -1.26, -.65, 1.47, 1.98, .36, -1.25, 1.27],
+	"pickup": [.99, 2.64, 1.13, 1.80, -1.43, -.88, .42, .65, .39, -1.60, 1.56],
+	"van": [.97, 2.5, 1.13, 2.35, -1.86, -1.25, 2.18, 2.35, .36, -1.54, 1.46],
+}
 static var _car_meshes := {}
 
 static func car_mesh(kind: String) -> ArrayMesh:
 	if _car_meshes.has(kind):
 		return _car_meshes[kind]
+	var spec: Array = CAR_KINDS.get(kind, CAR_KINDS.sedan)
+	var w: float = spec[0]
+	var z: float = spec[1]
+	var h: float = spec[2]
+	var roof: float = spec[3]
+	var r: float = spec[8]
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var sts: Array = CAR_KINDS.get(kind, CAR_KINDS.sedan)
-	var ring := func(t: Array) -> Array:  # bottom L, belt L, roof L, roof R, belt R, bottom R
-		return [Vector3(-t[3], 0.28, t[0]), Vector3(-t[3], t[1], t[0]), Vector3(-t[4], t[2], t[0]),
-			Vector3(t[4], t[2], t[0]), Vector3(t[3], t[1], t[0]), Vector3(t[3], 0.28, t[0])]
-	var quad := func(a: Vector3, b: Vector3, c: Vector3, d: Vector3, col: Color):
-		for v in [a, b, c, a, c, d]:
-			st.set_color(col)
+	# RGB is a fixed linear pigment. Alpha selects paint (1) or a lamp (-1).
+	var paint := Color(0,0,0,1)
+	var glass := Color(.107,.214,.265,0)
+	var tire := Color(.042,.035,.035,0)
+	var cream := Color(.95,.81,.56,0)
+	var quad := func(a: Vector3, b: Vector3, c: Vector3, d: Vector3, col: Color, outside: Vector3):
+		var normal := (b-a).cross(c-a).normalized()
+		st.set_uv(Vector2(col.r, col.g))
+		st.set_uv2(Vector2(col.b, col.a))
+		var flip := normal.dot(outside) > 0.0
+		st.set_normal(normal if flip else -normal)
+		for v in ([a,c,b,a,d,c] if flip else [a,b,c,a,c,d]):
 			st.add_vertex(v)
-	for i in sts.size() - 1:
-		var a: Array = ring.call(sts[i])
-		var b: Array = ring.call(sts[i + 1])
-		var gl: bool = sts[i][5] == 1
-		var slope: bool = absf(sts[i][2] - sts[i + 1][2]) > 0.08
-		# segment quads between ring vertex k and k+1: 0 lower left side, 1 upper left, 2 roof, 3 upper right, 4 lower right
-		for k in 5:
-			var col := Color.WHITE
-			if (k == 1 or k == 3) and gl and sts[i][2] - sts[i][1] + sts[i + 1][2] - sts[i + 1][1] > 0.1:
-				col = CAR_GLASS
-			elif k == 2 and slope and (gl or sts[i + 1][5] == 1 or sts[i][5] == 1):
-				col = CAR_GLASS
-			# Godot fronts are clockwise: (a[k], a[k+1], b[k+1], b[k]) seen from outside
-			quad.call(a[k], a[k + 1], b[k + 1], b[k], col)
-	for end in [0, sts.size() - 1]:
-		var r: Array = ring.call(sts[end])
-		var w := Color.WHITE
-		if end == 0:
-			quad.call(r[0], r[5], r[4], r[1], w)
-			quad.call(r[1], r[4], r[3], r[2], w)
-		else:
-			quad.call(r[5], r[0], r[1], r[4], w)
-			quad.call(r[4], r[1], r[2], r[3], w)
-	for x in [-0.88, 0.88]:
-		for z in [-1.45, 1.45]:
-			_box(st, Vector3(x, 0.34, z), Vector3(0.24, 0.68, 0.64), Color(0.03, 0.03, 0.03))
-	st.generate_normals()
-	var m := st.commit()
-	var mat := StandardMaterial3D.new()
-	mat.vertex_color_use_as_albedo = true
-	mat.roughness = 0.75
-	m.surface_set_material(0, mat)
-	_car_meshes[kind] = m
-	return m
+	var ring := func(width: float, y: float, front: float, back: float) -> Array:
+		return [Vector3(-width,y,front), Vector3(width,y,front), Vector3(width,y,back), Vector3(-width,y,back)]
+	var sides := func(lo: Array, hi: Array, col: Color):
+		for i in 4:
+			var j := (i+1)%4
+			quad.call(lo[i],lo[j],hi[j],hi[i],col,[Vector3.FORWARD,Vector3.RIGHT,Vector3.BACK,Vector3.LEFT][i])
+	var base: Array = ring.call(w-.045,.21,-z,z)
+	var shoulder: Array = ring.call(w,h-.1,-z,z)
+	var belt: Array = ring.call(w-.084,h,-z+.11,z-.11)
+	var sill: Array = ring.call(w-.084,h,spec[4],spec[7])
+	var cap: Array = ring.call(w-.17,roof-.088,spec[5],spec[6])
+	var top: Array = ring.call(w-.20,roof,spec[5]+.05,spec[6]-.05)
+	sides.call(base, shoulder, paint)
+	sides.call(shoulder, belt, paint)
+	quad.call(base[0],base[1],base[2],base[3],tire,Vector3.DOWN)
+	quad.call(belt[0],belt[1],sill[1],sill[0],paint,Vector3.UP)
+	quad.call(sill[3],sill[2],belt[2],belt[3],tire if kind=="pickup" else paint,Vector3.UP)
+	sides.call(sill,cap,glass)
+	var roof_color := paint if kind=="sedan" else cream
+	sides.call(cap,top,roof_color)
+	quad.call(top[0],top[1],top[2],top[3],roof_color,Vector3.UP)
+	for s in [-1.0, 1.0]:
+		var side := Vector3(s,0,0)
+		if kind != "pickup":
+			var a: Vector3 = side*(w-.078) + Vector3.UP*h
+			var b: Vector3 = side*(w-.164) + Vector3.UP*(roof-.088)
+			quad.call(a+Vector3.FORWARD*.12,b+Vector3.FORWARD*.12,b,a,paint,side)
+			if kind=="van":
+				quad.call(a,b,b+Vector3.BACK*2.08,a+Vector3.BACK*2.26,cream,side)
+		for end in [-1.0, 1.0]:
+			var normal := Vector3(0,0,end)
+			var lamp := Color(1,.82,.49,-1) if end < 0 else Color(.86,.058,.028,-1)
+			var center := Vector3(s*(w-.32),h-.24,end*(z+.028))
+			var u := Vector3.RIGHT*.15
+			var v := Vector3.UP*.086
+			quad.call(center-u-v,center+u-v,center+u+v,center-u+v,lamp,normal)
+		for axle: float in [spec[9], spec[10]]:
+			var center := Vector3(s*(w+.03),r,axle)
+			var u := Vector3.BACK*r
+			var v := Vector3.UP*r
+			var lower := center-v
+			quad.call(center-u*.52-v,center+u*.52-v,center+u*.52+v,center-u*.52+v,tire,side)
+			for t in [-1.,1.]:
+				var a: Vector3 = lower+u*.52*t
+				var b: Vector3 = center+u*t-v*.24
+				quad.call(a,b,center+u*t+v*.5,center+u*.52*t+v,tire,side)
+				quad.call(a,b,b-side*.21,a-side*.21,tire,Vector3(0,-1,t))
+			center += side*.016
+			u *= .405
+			v *= .405
+			quad.call(center-u-v,center+u-v,center+u+v,center-u+v,cream,side)
+	var front := Vector3(0,h-.26,-z-.025)
+	var span := Vector3.RIGHT*.37
+	var rise := Vector3.UP*.11
+	quad.call(front-span-rise,front+span-rise,front+span+rise,front-span+rise,tire,Vector3.FORWARD)
+	st.index()
+	var mesh := st.commit()
+	var mat := ShaderMaterial.new()
+	mat.shader = preload("res://assets/v2/vehicles/ambient_vehicle_far.gdshader")
+	mesh.surface_set_material(0, mat)
+	_car_meshes[kind] = mesh
+	return mesh
 
 func _gy(car: Dictionary, thresh: float) -> float:  # the road surface under a car, re-sampled once it has moved `thresh` m
 	if car.xz.distance_squared_to(car.get("gxz", Vector2.INF)) > thresh * thresh:
@@ -1266,7 +1413,9 @@ func _gy(car: Dictionary, thresh: float) -> float:  # the road surface under a c
 		var base_y: float = crowd.main.ground(car.xz, false, false).y
 		var world: Node = crowd.main.get_node_or_null("World")
 		var bridge_y: float = world.bridge_road_y(car.xz, false) if world else -INF
-		car.gy = maxf(base_y, bridge_y) + 0.15  # road lift; overpass height is vehicle-only
+		# The road ribbon sits 2.5 cm above grade, with another 1.3 cm on Main.
+		var main_st: bool = car.has("ri") and roads[car.ri].get("main", false)
+		car.gy = maxf(base_y, bridge_y) + (0.038 if main_st else 0.025)
 	return car.gy
 
 const MM_KIND := {"sedan": "sedan", "small_suv": "suv", "pickup": "pickup", "delivery_van": "van"}

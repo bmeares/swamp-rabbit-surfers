@@ -3,10 +3,12 @@ extends RefCounted
 # dashboard, minimap and results board share one visual language:
 # Fraunces numerals for the things you glance at (place, countdown, finish),
 # Source Sans for everything you read. Fonts/styles are created once.
-const INK:=Color("132b2c")
-const INK_SOFT:=Color("1d3b3a")
-const PAPER:=Color("f6efdc")
-const MUTED:=Color("a9c2b7")
+const PALETTE=preload("res://ui/palette.gd")
+const FONTS=preload("res://ui/ui_fonts.gd")
+const INK:=PALETTE.INK
+const INK_SOFT:=PALETTE.WALNUT
+const PAPER:=PALETTE.PAPER
+const MUTED:=PALETTE.OAT
 const MINT:=Color("79ddc4")
 const GOLD:=Color("f4ce76")
 const CORAL:=Color("f2946b")
@@ -16,28 +18,14 @@ const ORDINAL_SUFFIX:=["th","st","nd","rd"]
 const ITEM_COLORS:={"bubble":SKY,"confetti":Color("f29cb3"),"jetpack":GOLD}
 const ITEM_ORDER:=["confetti","bubble","jetpack"] # roulette cycle
 const POWER_COLORS:={"speed":GOLD,"sprint":MINT,"jump":SKY}
-const FRAUNCES:="res://ui/fonts/fraunces/Fraunces.ttf"
-const SOURCE_SANS:="res://ui/fonts/sourcesans3/SourceSans3.ttf"
-static var _fonts: Dictionary={}
 static var _boxes: Dictionary={}
 static var _numbers: Dictionary={}
 
-static func _face(path: String,axes: Dictionary) -> Font:
- if not ResourceLoader.exists(path):return ThemeDB.fallback_font
- var face:=FontVariation.new();face.base_font=load(path)
- var server:=TextServerManager.get_primary_interface();var tags: Dictionary={}
- for key: String in axes:tags[server.name_to_tag(key)]=axes[key]
- face.variation_opentype=tags
- return face
-
-# "display": soft heavy Fraunces; "bold"/"body": Source Sans 3.
 static func font(role: String) -> Font:
- if not _fonts.has(role):
-  match role:
-   "display":_fonts[role]=_face(FRAUNCES,{"wght":800,"opsz":72,"SOFT":100,"WONK":1})
-   "bold":_fonts[role]=_face(SOURCE_SANS,{"wght":750})
-   _:_fonts[role]=_face(SOURCE_SANS,{"wght":560})
- return _fonts[role]
+ match role:
+  "display":return FONTS.heading()
+  "bold":return FONTS.bold()
+  _:return FONTS.body()
 
 static func number(value: int) -> String:
  # Cached decimal strings: the HUD redraws often and must not allocate them.

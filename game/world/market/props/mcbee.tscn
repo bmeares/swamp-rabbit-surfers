@@ -1,0 +1,33 @@
+[gd_scene format=3]
+
+[ext_resource type="ArrayMesh" path="res://world/market/mcbee.res" id="1_cast"]
+
+[sub_resource type="CylinderShape3D" id="Plinth"]
+radius = 1.534
+height = 1.077
+
+[sub_resource type="CylinderShape3D" id="Step"]
+radius = 1.283
+height = 0.222
+
+[sub_resource type="BoxShape3D" id="Figure"]
+size = Vector3(0.87, 1.934, 0.985)
+
+[node name="McBee" type="Node3D"]
+
+[node name="Bronze" type="MeshInstance3D" parent="."]
+mesh = ExtResource("1_cast")
+
+[node name="Stone" type="StaticBody3D" parent="."]
+
+[node name="Plinth" type="CollisionShape3D" parent="Stone"]
+position = Vector3(0, -0.354, 0)
+shape = SubResource("Plinth")
+
+[node name="Step" type="CollisionShape3D" parent="Stone"]
+position = Vector3(0, 0.268, 0)
+shape = SubResource("Step")
+
+[node name="Figure" type="CollisionShape3D" parent="Stone"]
+position = Vector3(0, 1.323, -0.004)
+shape = SubResource("Figure")

@@ -1,11 +1,9 @@
 extends CanvasLayer
 # b32 Greenville notes: when a mission step finishes, one short, sourced piece of real Greenville history
-# appears beside the action for a few seconds and is filed in Pause → Journal → Greenville Lore.
+# appears beside the action for a few seconds and is filed in Scrapbook → Journal → Greenville Lore.
 # Never modal, never in the way: it waits while a conversation, menu, chapter scene or world game runs.
-# b39 polish: the menus palette (warm ink, gold, cream) like every other card, not the old green-black
-const INK := preload("res://ui/menus.gd").INK
-const GOLD := preload("res://ui/menus.gd").ACCENT
-const CREAM := preload("res://ui/menus.gd").TEXT
+const ART = preload("res://ui/hud_art.gd")
+const P = preload("res://ui/palette.gd")
 const SHOW_S := 14.0
 
 var main: Node
@@ -52,11 +50,9 @@ func _ready():
 	column.add_child(title)
 	body = Label.new()
 	body.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	body.add_theme_color_override("font_color", CREAM)
 	column.add_child(body)
 	footer = Label.new()
 	footer.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	footer.add_theme_color_override("font_color", Color(CREAM, 0.62))
 	column.add_child(footer)
 	for l in [kicker, title, body, footer]: l.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	panel.hide()
@@ -101,7 +97,8 @@ func _process(dt):
 		title.text = current.get("title", "")
 		title.visible = title.text != ""
 		body.text = current.text
-		footer.text = "Source: %s  ·  Saved to Pause → Journal" % current.source if str(current.get("source", "")) != "" else "Saved to Pause → Journal"
+		footer.text = "Saved in Scrapbook → Journal"
+		if str(current.get("source", "")) != "": footer.text += "\n" + str(current.source)
 		panel.reset_size()
 		_layout()
 	if blocked:
@@ -118,25 +115,18 @@ func _layout():
 	dp = preload("res://ui/touch_scroll.gd").dp(get_viewport()) if touch else 1.0
 	var size := get_viewport().get_visible_rect().size
 	var width := minf(size.x - 32 * dp, 380 * dp)
-	var style := StyleBoxFlat.new()
-	style.bg_color = Color(INK, 0.88)
-	style.border_color = Color(GOLD, 0.8)
-	style.border_width_left = int(4 * dp)
-	style.set_corner_radius_all(int(10 * dp))
-	style.content_margin_left = 16 * dp
-	style.content_margin_right = 12 * dp
-	style.content_margin_top = 10 * dp
-	style.content_margin_bottom = 12 * dp
-	style.shadow_color = Color(0, 0, 0, 0.3)
-	style.shadow_size = int(14 * dp)
+	var style := ART.sign(P.PAPER, roundi(20 * dp), roundi(15 * dp), roundi(10 * dp))
 	panel.add_theme_stylebox_override("panel", style)
-	title.add_theme_font_size_override("font_size", int(22 * dp))
-	body.add_theme_font_size_override("font_size", int(16 * dp))
-	footer.add_theme_font_size_override("font_size", int(15 * dp))
+	ART.type(kicker, ART.bold(), roundi(14 * dp), P.MOSS)
+	ART.type(title, ART.heading(), roundi(22 * dp), P.INK)
+	ART.type(body, ART.body(), roundi(17 * dp), P.WALNUT)
+	ART.type(footer, ART.bold(), roundi(14 * dp), P.MOSS)
+	close.add_theme_color_override("font_color", P.LEATHER)
+	close.add_theme_font_size_override("font_size", roundi(22 * dp))
 	close.custom_minimum_size = Vector2(36, 28) * dp
 	panel.custom_minimum_size.x = width
 	panel.size.x = width
-	for l in [title, body, footer]: l.custom_minimum_size.x = width - 30 * dp
+	for l in [title, body, footer]: l.custom_minimum_size.x = width - style.get_minimum_size().x
 	panel.reset_size()
 	var portrait := size.y > size.x
 	# Left column under the HUD card: clear of the centred mission card, the minimap and the

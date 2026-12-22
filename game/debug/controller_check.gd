@@ -97,9 +97,11 @@ func run():
 	var saved_position: Vector3 = main.me().global_position
 	main.me().global_position = main.counter()
 	await frames(12)
-	require(main.shop.visible, "shop opens near its counter")
+	require(not main.content.menu.visible and not controller.blocks_gameplay(), "riding past the café keeps control of the bike")
+	await press(JOY_BUTTON_X)
+	require(main.content.menu.visible, "X opens the café counter")
 	await press(JOY_BUTTON_B)
-	require(not main.shop.visible and not controller.blocks_gameplay(), "B dismisses shop until leaving the counter")
+	require(not main.content.menu.visible and not controller.blocks_gameplay(), "B leaves the café counter")
 	main.me().global_position = saved_position
 	await frames()
 	main.lifestyle.show_panel("Controller focus", "Select actions with A, return with B")

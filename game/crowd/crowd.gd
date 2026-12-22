@@ -16,7 +16,10 @@ const ENV = preload("res://world/env.gd")
 const LOD = preload("res://crowd/crowd_lod.gd")
 const LOAD_GATE = preload("res://world/load_gate.gd")
 const TRANSIT_SCRIPTS := ["res://crowd/traffic.gd", "res://crowd/trolley.gd", "res://crowd/pedicab.gd"]
+const TROLLEY_ASSETS := ["res://assets/v2/vehicles/trolley.glb", "res://assets/v2/vehicles/trolley_lod1.glb"]
+const PEDICAB_ASSETS := ["res://assets/v2/vehicles/pedicab.glb"]
 var _transit_preloads: Dictionary = {}
+var _asset_preloads: Dictionary = {}
 
 signal bell(agent: Dictionary)          # an overtaking cyclist rang ("On your left!")
 signal said(text: String, at: Vector3)  # any speech bubble
@@ -136,28 +139,123 @@ func ambient_party_distance_squared(at: Vector2) -> float:
 	if not _party_ambient: return -1.0
 	return at.distance_squared_to(at.clamp(_party_area.position, _party_area.end))
 
+var _load_done := false
+var _boot_stage := 0
+var _boot_task := -1
+var _boot_out := {}
+var _boot_began_us := 0
+var _boot_timing := {}
+var _traffic_prebuilt := {}
+var _prewarm_outfits: Array = []
+var _prewarm_bodies: Array = []
+var _prewarm_jobs: Array = []
+var _prewarm_wd: Dictionary = {}
+var _prewarm_helmets: Array = []
+var _prewarm_templates_done := false
+
 func _ready():
 	name = "Crowd"
 	rng.seed = 20260924
 
-func _main() -> Node:
-	if main and is_instance_valid(main):
-		return main
+func _free_pool():
+	# These nodes are detached between uses, so the SceneTree cannot free them.
+	for available: Array in pool.values():
+		for node in available:
+			if is_instance_valid(node): node.free()
+	pool.clear()
+
+func _exit_tree():
+	_free_pool()
+	if _boot_task >= 0:
+		WorkerThreadPool.wait_for_task_completion(_boot_task)
+		_boot_task = -1
+
+func _find_main() -> Node:
 	var m := get_tree().current_scene
 	if m == null or not m.has_method("me"):
 		m = null
 		for c in get_tree().root.get_children():
 			if c.has_method("me") and "wj" in c:
 				m = c
+				break
 	if m and not m.get("dedicated") and m.get("wj") is Dictionary and not m.wj.is_empty():
-		# The first title frame must not synchronously deserialize all three
-		# transit scripts. Their immutable reads can overlap world preparation.
-		if not _transit_ready(): return null
+		return m
+	return null
+
+func _main() -> Node:
+	if _load_done and is_instance_valid(main):
+		return main
+	if _boot_stage > 0 and not is_instance_valid(main):
+		_reset_boot_state()
+	var m := main if is_instance_valid(main) else _find_main()
+	if m == null:
+		return null
+	# Synchronous callers (tests or post-ensure_ready main.gd) finish any
+	# remaining boot stages immediately without returning a half-built Crowd.
+	if not _transit_ready():
+		for path: String in TRANSIT_SCRIPTS:
+			if not _transit_preloads.has(path):
+				_transit_preloads[path] = load(path)
+	if not is_instance_valid(main):
 		main = m
-		var began := Time.get_ticks_usec()
-		_load()
-		PerfTelemetry.add(&"crowd_setup", Time.get_ticks_usec() - began)
+	while not _load_done:
+		if _boot_stage == 1 and _boot_task >= 0:
+			WorkerThreadPool.wait_for_task_completion(_boot_task)
+			_boot_task = -1
+		# Synchronous stages cannot yield. An asset or script error can
+		# abort a stage before it advances. Never spin forever on that stage.
+		var previous_stage := _boot_stage
+		_step_boot(true)
+		if not _load_done and _boot_stage == previous_stage:
+			push_error("Crowd setup stalled at stage %d" % previous_stage)
+			return null
 	return main
+
+func _reset_boot_state():
+	if _boot_task >= 0:
+		WorkerThreadPool.wait_for_task_completion(_boot_task)
+		_boot_task = -1
+	# Drop every reference to the previous map. Partially prepared services
+	# may have been constructed without being added to the tree yet.
+	clear()
+	_free_pool()
+	for service in [traffic,trolley,pedicab]:
+		if is_instance_valid(service):
+			if service.is_inside_tree(): service.queue_free()
+			else: service.free()
+	traffic = null
+	trolley = null
+	pedicab = null
+	for batch in far.values():
+		if is_instance_valid(batch.mmi): batch.mmi.queue_free()
+	far.clear()
+	cards = null
+	for bubble in bubbles:
+		if is_instance_valid(bubble[0]): bubble[0].queue_free()
+	bubbles.clear()
+	for label in bubble_pool:
+		if is_instance_valid(label): label.queue_free()
+	bubble_pool.clear()
+	player = null
+	_world = null
+	_doors_built = false
+	_doors_t = 0.
+	_census_t = 0.
+	_classify_t = 0.
+	_party_ambient = false
+	_party_area_t = 0.
+	_nodes = 0
+	for spatial in [crossings,furniture_grid,door_grid,_hot_cache,_hood_cache,_spawn_memo,_zones]:
+		spatial.clear()
+	main = null
+	_load_done = false
+	_boot_stage = 0
+	_boot_out.clear()
+	_traffic_prebuilt.clear()
+	_prewarm_outfits.clear()
+	_prewarm_bodies.clear()
+	_prewarm_jobs.clear()
+	_prewarm_templates_done = false
 
 func _transit_ready() -> bool:
 	if OS.has_feature("web") or DisplayServer.get_name() == "headless": return true
@@ -179,106 +277,281 @@ func _transit_ready() -> bool:
 		return false # one script root at once; shader workers keep spare capacity
 	return true
 
+func _assets_ready(paths: Array) -> bool:
+	if OS.has_feature("web") or DisplayServer.get_name() == "headless": return true
+	for path: String in paths:
+		if _asset_preloads.has(path) or not ResourceLoader.exists(path): continue
+		if ResourceLoader.has_cached(path):
+			_asset_preloads[path] = load(path)
+			continue
+		var status := LOAD_GATE.status(path)
+		if status == ResourceLoader.THREAD_LOAD_LOADED:
+			_asset_preloads[path] = LOAD_GATE.fetch(path)
+			continue
+		if status == ResourceLoader.THREAD_LOAD_INVALID_RESOURCE:
+			LOAD_GATE.request(path)
+		elif status == ResourceLoader.THREAD_LOAD_FAILED:
+			_asset_preloads[path] = load(path)
+			continue
+		return false
+	return true
+
 func ensure_ready(host: Node):
-	while is_instance_valid(host) and not host.get("dedicated") and _main() != host:
+	while is_instance_valid(host) and not host.get("dedicated") and not (_load_done and main == host):
+		_step_boot()
+		if _load_done and main == host:
+			break
 		await get_tree().process_frame
 
 # --- data -----------------------------------------------------------------------------------------
 
-func _load():
-	var began := Time.get_ticks_usec()
-	var timing := {}
-	var boot_part_us := began
-	var w: Dictionary = main.wj
-	quality = "Basic" if ENV.load_quality() == "Basic" else "Low" if ENV.load_quality() == "Low" or OS.has_feature("mobile") or RenderingServer.get_current_rendering_method() == "gl_compatibility" else "High"  # as world_builder's density
-	places = JSON.parse_string(FileAccess.get_file_as_string("res://data/places.json"))
-	profiles = JSON.parse_string(FileAccess.get_file_as_string("res://data/content/profiles.json"))
+static func _cell_of(p: Vector2) -> Vector2i:
+	return Vector2i(floori(p.x / CELL), floori(p.y / CELL))
+
+static func _index_lines(ls: Array) -> Dictionary:
+	var g := {}
+	for li in ls.size():
+		var pts: PackedVector2Array = ls[li].pts
+		for vi in pts.size() - 1:
+			var c := _cell_of(pts[vi])
+			if not g.has(c): g[c] = PackedInt32Array()
+			g[c].append(li)
+			g[c].append(vi)
+	return g
+
+static func _worker_build_boot(w: Dictionary, ms: Vector3, traffic_script: Script, res_root: String, out: Dictionary):
+	var t0 := Time.get_ticks_usec()
+	var pl: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/places.json"))
+	var pr: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/content/profiles.json"))
+	var npcs_by_id := {}
 	for n in JSON.parse_string(FileAccess.get_file_as_string("res://data/content/npcs.json")).npcs:
-		npc_by_id[n.id] = n
-	# rides.json: tools/osm copies data/npc/rides.json into game/data/content (CONTENT list); ../data is the dev fallback.
-	for p in ["res://data/content/rides.json", ProjectSettings.globalize_path("res://").path_join("../data/npc/rides.json")]:
+		npcs_by_id[n.id] = n
+	var rd := {}
+	for p in ["res://data/content/rides.json", res_root.path_join("../data/npc/rides.json")]:
 		if FileAccess.file_exists(p):
-			rides = JSON.parse_string(FileAccess.get_file_as_string(p))
+			rd = JSON.parse_string(FileAccess.get_file_as_string(p))
 			break
-	lines.trail = w.trail.map(func(l): return GEO.line(l))  # SRT + city trails as world_builder chains them
-	lines.sidewalk = w.get("sidewalks", []).map(func(l): return GEO.line(l))
-	lines.bike = []
-	for l in places.get("bike_lanes", []):  # tools/osm exports the EXISTING non-sharrow lanes, projected
-		lines.bike.append(GEO.line(l))
-	var bl = JSON.parse_string(FileAccess.get_file_as_string(ProjectSettings.globalize_path("res://").path_join("../data/geo/bike_lanes.geojson"))) \
-		if lines.bike.is_empty() and FileAccess.file_exists(ProjectSettings.globalize_path("res://").path_join("../data/geo/bike_lanes.geojson")) else null
-	if bl is Dictionary:  # older places.json without bike_lanes: read ../data (dev tree only)
+	var ls := {}
+	ls.trail = w.trail.map(func(l): return GEO.line(l))
+	ls.sidewalk = w.get("sidewalks", []).map(func(l): return GEO.line(l))
+	ls.bike = []
+	for l in pl.get("bike_lanes", []):
+		ls.bike.append(GEO.line(l))
+	var bl_path := res_root.path_join("../data/geo/bike_lanes.geojson")
+	var bl = JSON.parse_string(FileAccess.get_file_as_string(bl_path)) if ls.bike.is_empty() and FileAccess.file_exists(bl_path) else null
+	if bl is Dictionary:
 		for f in bl.features:
 			if f.properties.get("status") != "EXISTING" or f.properties.get("bike_type") == "SHARROW":
 				continue
 			var parts: Array = [f.geometry.coordinates] if f.geometry.type == "LineString" else f.geometry.coordinates
 			for part in parts:
-				lines.bike.append(GEO.line(part.map(func(c): return GEO.tm(c[1], c[0]))))
+				ls.bike.append(GEO.line(part.map(func(c): return GEO.tm(c[1], c[0]))))
+	var rg := {}
 	for r in w.roads:
 		if r["class"] == "cycleway":
-			lines.bike.append(GEO.line(r.pts))
+			ls.bike.append(GEO.line(r.pts))
 		if r["class"] in CROSS_CLASSES:
 			for i in r.pts.size() - 1:
 				var a := Vector2(r.pts[i][0], r.pts[i][1])
 				var b := Vector2(r.pts[i + 1][0], r.pts[i + 1][1])
+				var dist := a.distance_to(b)
+				var denom := maxf(dist, 0.01)
 				var seen := {}
-				for k in int(a.distance_to(b) / 32.0) + 2:
-					var c := _cell(a.lerp(b, minf(1.0, k * 32.0 / maxf(a.distance_to(b), 0.01))))
+				for k in int(dist / 32.0) + 2:
+					var c := _cell_of(a.lerp(b, minf(1.0, k * 32.0 / denom)))
 					if not seen.has(c):
 						seen[c] = true
-						if not road_grid.has(c): road_grid[c] = []
-						road_grid[c].append([a, b])
-	timing.data_road_grid_ms = (Time.get_ticks_usec() - boot_part_us) / 1000.0; boot_part_us = Time.get_ticks_usec()
-	for kind in lines:
-		grid[kind] = _index(lines[kind])
-	timing.path_indices_ms = (Time.get_ticks_usec() - boot_part_us) / 1000.0; boot_part_us = Time.get_ticks_usec()
-	# Patio spots [xz, table set?, yaw]: a restaurant's `patio` marker, else the nearest sidewalk within 12 m
-	# with a >= 4 m straight run (table 1.6 m off its centerline, building side); else diners on stools.
-	for rid in places.restaurants:
-		var q: Array = places.restaurants[rid]
-		var patio: Vector3 = main.anchor(rid, "patio", Vector3.INF) if main.has_method("anchor") else Vector3.INF
-		patios.append(_patio(Vector2(q[0], q[1])) if patio == Vector3.INF else [Vector2(patio.x, patio.z), true, 0.0])
-	for f in places.get("ambient_food", []):
-		patios.append(_patio(Vector2(f.xz[0], f.xz[1])))
-	# Far LOD: three MultiMeshes of low-poly people / riders / dogs (crowd_lod.gd), instance colour = shirt or coat,
-	# custom data = (seed, look, stamp, speed) for the shader's walk sway and dead-reckoning.
-	timing.patios_ms = (Time.get_ticks_usec() - boot_part_us) / 1000.0; boot_part_us = Time.get_ticks_usec()
-	var kinds: Dictionary = LOD.kinds()
-	var cap := {"walk": MAX_AGENTS.High * 2 + 16, "bike": MAX_AGENTS.High / 2 + 8, "dog": MAX_AGENTS.High / 2 + 8}
-	for k in kinds:
-		var mm := MultiMesh.new()
-		mm.transform_format = MultiMesh.TRANSFORM_3D
-		mm.use_colors = true
-		mm.use_custom_data = true
-		mm.mesh = kinds[k][0]
-		mm.mesh.surface_set_material(0, kinds[k][1])
-		mm.instance_count = cap[k]
-		mm.visible_instance_count = 0
-		var mmi := MultiMeshInstance3D.new()
-		mmi.multimesh = mm
-		mmi.name = "far_" + k
-		mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		mmi.custom_aabb = AABB(Vector3(-30000, -200, -30000), Vector3(60000, 1000, 60000))  # world-space instances: never frustum-cull the set
-		add_child(mmi)
-		far[k] = {"mmi": mmi, "mm": mm, "mat": kinds[k][1], "free": [], "hi": 0, "cap": cap[k]}
-	cards = far.walk.mmi
-	timing.far_meshes_ms = (Time.get_ticks_usec() - boot_part_us) / 1000.0; boot_part_us = Time.get_ticks_usec()
-	if KIT.on:  # b40 RIDERCACHE: the crowd riders' kit templates + a few merged looks per outfit, under the loading screen
-		var wd: Dictionary = PLAYER.wardrobe()
-		KIT.prewarm_riders(RIDER_OUTFITS.filter(func(o): return o in PLAYER.ids("outfits")), wd, wd.get("helmet_outfits", ["cycling", "skater"]))
-	timing.rider_prewarm_ms = (Time.get_ticks_usec() - boot_part_us) / 1000.0; boot_part_us = Time.get_ticks_usec()
-	traffic = load("res://crowd/traffic.gd").new()
-	trolley = load("res://crowd/trolley.gd").new()
-	pedicab = load("res://crowd/pedicab.gd").new()
-	timing.traffic_scripts_ms = (Time.get_ticks_usec() - boot_part_us) / 1000.0; boot_part_us = Time.get_ticks_usec()
-	for c in [traffic, trolley, pedicab]:
-		c.crowd = self
-		add_child(c)
-		c.setup()
-		timing[c.get_script().resource_path.get_file()] = (Time.get_ticks_usec() - boot_part_us) / 1000.0; boot_part_us = Time.get_ticks_usec()
-	timing.total_ms = (Time.get_ticks_usec() - began) / 1000.0
-	stats.boot_ms = timing
-	print("CROWD_BOOT ", JSON.stringify(timing))
+						if not rg.has(c): rg[c] = []
+						rg[c].append([a, b])
+	var t1 := Time.get_ticks_usec()
+	var gr := {}
+	for kind in ls:
+		gr[kind] = _index_lines(ls[kind])
+	var t2 := Time.get_ticks_usec()
+	var tr: Dictionary = traffic_script.build_road_graph(w.roads, ms, _index_lines)
+	var t3 := Time.get_ticks_usec()
+	out.places = pl
+	out.profiles = pr
+	out.npc_by_id = npcs_by_id
+	out.rides = rd
+	out.lines = ls
+	out.road_grid = rg
+	out.grid = gr
+	out.traffic = tr
+	out.data_road_grid_ms = (t1 - t0) / 1000.0
+	out.path_indices_ms = (t2 - t1) / 1000.0
+	out.traffic_worker_ms = (t3 - t2) / 1000.0
+
+func _step_boot(synchronous := false) -> void:
+	# The autoload outlives Main on a slot change. A freed Node compares
+	# equal to null. Invalidate the completed stage before the fast return.
+	if _boot_stage > 0 and not is_instance_valid(main):
+		_reset_boot_state()
+	if _load_done:
+		return
+	var step_t0 := Time.get_ticks_usec()
+	if _boot_stage == 0:
+		var m := main if is_instance_valid(main) else _find_main()
+		if m == null: return
+		if not synchronous and not _transit_ready(): return
+		main = m
+		_boot_began_us = Time.get_ticks_usec()
+		_boot_timing = {}
+		quality = "Basic" if ENV.load_quality() == "Basic" else "Low" if ENV.load_quality() == "Low" or OS.has_feature("mobile") or RenderingServer.get_current_rendering_method() == "gl_compatibility" else "High"
+		var traffic_script: Script = _transit_preloads.get("res://crowd/traffic.gd", load("res://crowd/traffic.gd"))
+		var ms: Vector3 = main.lm.get("main_street", Vector3.ZERO)
+		var res_root := ProjectSettings.globalize_path("res://")
+		_boot_out = {}
+		if synchronous or OS.has_feature("web"):
+			_worker_build_boot(main.wj, ms, traffic_script, res_root, _boot_out)
+		else:
+			_boot_task = WorkerThreadPool.add_task(_worker_build_boot.bind(main.wj, ms, traffic_script, res_root, _boot_out), false, "crowd boot data")
+		_boot_stage = 1
+		PerfTelemetry.add(&"crowd_setup", Time.get_ticks_usec() - step_t0)
+		return
+	if _boot_stage == 1:
+		if _boot_task >= 0:
+			if not synchronous and not WorkerThreadPool.is_task_completed(_boot_task):
+				return
+			WorkerThreadPool.wait_for_task_completion(_boot_task)
+			_boot_task = -1
+		places = _boot_out.places
+		profiles = _boot_out.profiles
+		npc_by_id = _boot_out.npc_by_id
+		rides = _boot_out.rides
+		lines = _boot_out.lines
+		road_grid = _boot_out.road_grid
+		grid = _boot_out.grid
+		_traffic_prebuilt = _boot_out.traffic
+		_boot_timing.data_road_grid_ms = _boot_out.data_road_grid_ms
+		_boot_timing.path_indices_ms = _boot_out.path_indices_ms
+		_boot_timing.traffic_worker_ms = _boot_out.traffic_worker_ms
+		_boot_out.clear()
+		var p_t0 := Time.get_ticks_usec()
+		patios.clear()
+		for rid in places.restaurants:
+			var q: Array = places.restaurants[rid]
+			var patio: Vector3 = main.anchor(rid, "patio", Vector3.INF) if main.has_method("anchor") else Vector3.INF
+			patios.append(_patio(Vector2(q[0], q[1])) if patio == Vector3.INF else [Vector2(patio.x, patio.z), true, 0.0])
+		for f in places.get("ambient_food", []):
+			patios.append(_patio(Vector2(f.xz[0], f.xz[1])))
+		_boot_timing.patios_ms = (Time.get_ticks_usec() - p_t0) / 1000.0
+		_boot_stage = 2
+		PerfTelemetry.add(&"crowd_setup", Time.get_ticks_usec() - step_t0)
+		return
+	if _boot_stage == 2:
+		var f_t0 := Time.get_ticks_usec()
+		var kinds: Dictionary = LOD.kinds()
+		var cap := {"walk": MAX_AGENTS.High * 2 + 16, "bike": MAX_AGENTS.High / 2 + 8, "dog": MAX_AGENTS.High / 2 + 8}
+		for k in kinds:
+			var mm := MultiMesh.new()
+			mm.transform_format = MultiMesh.TRANSFORM_3D
+			mm.use_colors = true
+			mm.use_custom_data = true
+			mm.mesh = kinds[k][0]
+			mm.mesh.surface_set_material(0, kinds[k][1])
+			mm.instance_count = cap[k]
+			mm.visible_instance_count = 0
+			var mmi := MultiMeshInstance3D.new()
+			mmi.multimesh = mm
+			mmi.name = "far_" + k
+			mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			mmi.custom_aabb = AABB(Vector3(-30000, -200, -30000), Vector3(60000, 1000, 60000))  # world-space instances: never frustum-cull the set
+			add_child(mmi)
+			far[k] = {"mmi": mmi, "mm": mm, "mat": kinds[k][1], "free": [], "hi": 0, "cap": cap[k]}
+		cards = far.walk.mmi
+		_boot_timing.far_meshes_ms = (Time.get_ticks_usec() - f_t0) / 1000.0
+		_boot_timing.rider_prewarm_ms = 0.0
+		_prewarm_outfits.clear()
+		_prewarm_bodies.clear()
+		_prewarm_jobs.clear()
+		_prewarm_templates_done = false
+		if KIT.on:
+			_prewarm_wd = PLAYER.wardrobe()
+			_prewarm_helmets = _prewarm_wd.get("helmet_outfits", ["cycling", "skater"])
+			_prewarm_outfits = RIDER_OUTFITS.filter(func(o): return o in PLAYER.ids("outfits"))
+			_prewarm_bodies = ["male", "female"]
+			for o in _prewarm_outfits:
+				for i in 3:
+					_prewarm_jobs.append([o, hash(o) + i * 7919])
+			_boot_stage = 3
+		else:
+			_boot_stage = 4
+		PerfTelemetry.add(&"crowd_setup", Time.get_ticks_usec() - step_t0)
+		return
+	if _boot_stage == 3:
+		var r_t0 := Time.get_ticks_usec()
+		if synchronous:
+			KIT.prewarm_riders(_prewarm_outfits, _prewarm_wd, _prewarm_helmets)
+			_prewarm_bodies.clear()
+			_prewarm_jobs.clear()
+			_prewarm_outfits.clear()
+			_prewarm_templates_done = true
+			_boot_stage = 4
+		elif not _prewarm_bodies.is_empty():
+			var bt: String = _prewarm_bodies[0]
+			var stock_path := "res://assets/characters/town/rider_wardrobe_%s.res" % bt
+			if not _assets_ready([stock_path]):
+				PerfTelemetry.add(&"crowd_setup", Time.get_ticks_usec() - step_t0)
+				return
+			_prewarm_bodies.pop_front()
+			KIT.prewarm_template(bt)
+			_prewarm_templates_done = _prewarm_bodies.is_empty()
+		elif not _prewarm_jobs.is_empty():
+			while not _prewarm_jobs.is_empty():
+				var job: Array = _prewarm_jobs.pop_front()
+				KIT.prewarm_outfit_look(job[0], job[1], _prewarm_wd, _prewarm_helmets)
+				if Time.get_ticks_usec() - r_t0 >= 4000:
+					break
+		if _prewarm_bodies.is_empty() and _prewarm_jobs.is_empty():
+			_prewarm_outfits.clear()
+			_prewarm_templates_done = true
+			_boot_stage = 4
+		_boot_timing.rider_prewarm_ms = float(_boot_timing.get("rider_prewarm_ms", 0.0)) + (Time.get_ticks_usec() - r_t0) / 1000.0
+		PerfTelemetry.add(&"crowd_setup", Time.get_ticks_usec() - step_t0)
+		return
+	if _boot_stage == 4:
+		var ts_t0 := Time.get_ticks_usec()
+		traffic = _transit_preloads.get("res://crowd/traffic.gd", load("res://crowd/traffic.gd")).new()
+		trolley = _transit_preloads.get("res://crowd/trolley.gd", load("res://crowd/trolley.gd")).new()
+		pedicab = _transit_preloads.get("res://crowd/pedicab.gd", load("res://crowd/pedicab.gd")).new()
+		_boot_timing.traffic_scripts_ms = (Time.get_ticks_usec() - ts_t0) / 1000.0
+		var part_us := Time.get_ticks_usec()
+		traffic.crowd = self
+		add_child(traffic)
+		traffic.setup(_traffic_prebuilt)
+		_traffic_prebuilt = {}
+		_boot_timing["traffic.gd"] = (Time.get_ticks_usec() - part_us) / 1000.0
+		_boot_stage = 5
+		PerfTelemetry.add(&"crowd_setup", Time.get_ticks_usec() - step_t0)
+		return
+	if _boot_stage == 5:
+		if not synchronous and not _assets_ready(TROLLEY_ASSETS):
+			PerfTelemetry.add(&"crowd_setup", Time.get_ticks_usec() - step_t0)
+			return
+		var part_us := Time.get_ticks_usec()
+		trolley.crowd = self
+		add_child(trolley)
+		trolley.setup()
+		_boot_timing["trolley.gd"] = (Time.get_ticks_usec() - part_us) / 1000.0
+		_boot_stage = 6
+		PerfTelemetry.add(&"crowd_setup", Time.get_ticks_usec() - step_t0)
+		return
+	if _boot_stage == 6:
+		if not synchronous and not _assets_ready(PEDICAB_ASSETS):
+			PerfTelemetry.add(&"crowd_setup", Time.get_ticks_usec() - step_t0)
+			return
+		var part_us := Time.get_ticks_usec()
+		pedicab.crowd = self
+		add_child(pedicab)
+		pedicab.setup()
+		_boot_timing["pedicab.gd"] = (Time.get_ticks_usec() - part_us) / 1000.0
+		_boot_timing.total_ms = (Time.get_ticks_usec() - _boot_began_us) / 1000.0
+		stats.boot_ms = _boot_timing
+		print("CROWD_BOOT ", JSON.stringify(_boot_timing))
+		_load_done = true
+		_boot_stage = 7
+		PerfTelemetry.add(&"crowd_setup", Time.get_ticks_usec() - step_t0)
 
 func _patio(r: Vector2) -> Array:
 	var best := [r, false, 0.0]
@@ -509,7 +782,10 @@ func _classify(pos: Vector2):
 				_far_write(a, y)
 
 func _physics_process(dt: float):
-	if not enabled or _main() == null:
+	if not enabled:
+		return
+	if not _load_done or not is_instance_valid(main):
+		_step_boot()
 		return
 	var p: Node3D = main.me()
 	if p != player:
@@ -1335,6 +1611,7 @@ static func _ranges(n: Node, a: float, b: float):
 		m.visibility_range_end = b
 
 const KIT = preload("res://content/char_kit.gd")  # b40 CHAR stylised character kit (behind KIT.on)
+const CYCLIST = preload("res://crowd/cyclist.gd")
 const RIDER_OUTFITS := ["casual", "cycling", "furman", "jogger", "skater"]  # build(): PLAYER.OUTFITS + the jogger/skater types
 func _rider(outfit: String) -> Node3D:  # rider base outfit (+ LOD1), clips looped as player.gd does
 	var root := Node3D.new()
@@ -1455,16 +1732,21 @@ func build(type: String) -> Node3D:
 		if type == "diner":
 			n.set_meta("lift", HIP - hip)
 			n.set_meta("clip", "sit")
-			n.add_child(_box(Vector3(0.36, 0.46, 0.36), Vector3(0, 0.23 - (HIP - hip), 0.05), Color("#5A4632"), true))
+			var stool := MeshInstance3D.new()
+			stool.mesh = preload("res://world/market/stool.res")
+			stool.position = Vector3(0,hip-HIP,.05)
+			n.add_child(stool)
 	else:
 		var outfit: String = "cycling" if type in ["cyclist", "ebike", "trishaw"] and rng.randf() < 0.7 else PLAYER.OUTFITS[rng.randi() % PLAYER.OUTFITS.size()]
 		if type in ["jogger", "skater"] and ResourceLoader.exists(RIDER % type):
 			outfit = type  # Codex rider_jogger / rider_skater outfits
+		if KIT.on and type in ["cyclist","ebike"]: outfit = "cycling"
 		n = _rider(outfit)
 		var mode: String = {"cyclist": "bike", "ebike": "ebike", "skater": "skates", "trishaw": "trishaw"}.get(type, "")
 		for ch in n.get_children():
 			ch.position = PLAYER.MODES.get(mode, PLAYER.MODES.walk).offset
-		if mode == "bike" and ResourceLoader.exists(VEH % "road_bike") and rng.randf() < 0.5:
+		var livery := rng.randi() if mode in ["bike","ebike"] else 0
+		if not KIT.on and mode=="bike" and ResourceLoader.exists(VEH % "road_bike") and livery%2==0:
 			mode = "road_bike"  # same wheel/crank contract, drop bars
 		if mode != "" and ResourceLoader.exists(VEH % mode):
 			var v: Node3D = load(VEH % mode).instantiate()
@@ -1477,12 +1759,13 @@ func build(type: String) -> Node3D:
 					n.add_child(veh)
 				var sk: Skeleton3D = veh.find_children("*", "Skeleton3D", true, false).front() if veh.find_children("*", "Skeleton3D", true, false) else null
 				if sk:
-					var h := sk.find_bone("handlebar")
-					var wf := sk.find_bone("wheel_front")
-					rigs.append([sk, PLAYER.WHEEL_R.keys().filter(func(b): return sk.find_bone(b) >= 0).map(func(b): return [sk.find_bone(b), PLAYER.WHEEL_R[b]]),
-						sk.find_bone("crank"), h if wf >= 0 and sk.get_bone_parent(wf) == h else -1])
+					rigs.append(_vehicle_rig(sk))
 			if not rigs.is_empty():
 				n.set_meta("vrigs", rigs)
+				if KIT.on and type in ["cyclist","ebike"]:
+					var fit := CYCLIST.new()
+					if not fit.fit(n,v,rigs[0][0],type=="ebike",livery): fit.free()
+				if KIT.on and type=="trishaw": _fit_three_wheeler(n,rigs[0][0])
 				if type == "skater": _fit_skater(n, rigs)
 		if type == "trishaw":  # two NPC passengers side by side on the bench, pelvis at the trishaw `seat` height
 			var sits := []
@@ -1546,6 +1829,19 @@ const KIND_ID := {"trail": 1, "sidewalk": 2, "bike": 3}
 # Install on each rider LOD once, when the pooled visual is built. Like the player,
 # the single skate model follows the full-detail rider after its skeleton updates.
 # Keeping the connection on that skeleton also stops updates while the pool is detached.
+static func _vehicle_rig(sk: Skeleton3D) -> Array:
+	var wheels: Array = []
+	for bone in PLAYER.WHEEL_R:
+		var i := sk.find_bone(bone)
+		if i >= 0: wheels.append([i,PLAYER.WHEEL_R[bone]])
+	var h := sk.find_bone("handlebar")
+	var wf := sk.find_bone("wheel_front")
+	return [sk,wheels,sk.find_bone("crank"), h if wf>=0 and sk.get_bone_parent(wf)==h else -1]
+
+static func _fit_three_wheeler(driver: Node3D, rig: Skeleton3D):
+	var fit := CYCLIST.new()
+	if not fit.fit_controls(driver,rig): fit.free()
+
 func _fit_skater(n: Node3D, rigs: Array):
 	var riders := []
 	for ap: AnimationPlayer in n.get_meta("aps", []):
@@ -1578,7 +1874,7 @@ func _pose(a: Dictionary, dt: float, d := 0.0):
 		match a.type:
 			"jogger": clip = "run" if moving else "idle"
 			"skater": clip = "motion/skate" if moving else "motion/skate_stand"
-			"cyclist", "ebike", "trishaw": clip = "idle" if not moving else ("coast" if a.coast else "pedal")
+			"cyclist", "ebike", "trishaw": clip = "coast" if not moving or a.coast else "pedal"
 			_: clip = "walk" if moving else "idle"
 	if a.hold != "": clip = a.hold
 	for ap: AnimationPlayer in n.get_meta("aps"):
@@ -1598,6 +1894,10 @@ func _pose(a: Dictionary, dt: float, d := 0.0):
 		var ap: AnimationPlayer = n.get_meta("aps")[0] if not n.get_meta("aps").is_empty() else null
 		var ph: float = TAU * ap.current_animation_position if ap and ap.current_animation == "pedal" else PI / 2
 		var rigs: Array = n.get_meta("vrigs")
+		if n.has_meta("touring_fit"):
+			var fit: SkeletonModifier3D = n.get_meta("touring_fit")
+			var close := d<CYCLIST.REACH
+			if fit.active!=close: fit.active = close
 		if d > 70.0:
 			rigs = []
 		elif rigs.size() > 1:

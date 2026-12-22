@@ -11,10 +11,10 @@ const DIFFICULTIES := ["easy","normal","hard"]
 const CARD_TAB := 6.0 # player-colour ownership tab on the card's left edge
 const RACING_CARD_HEIGHT := 166.0
 const ROOMY_SCALE := 1.25 # taller cards switch the stat bars to their large size
-const PAPER := Color("f6efdc")
-const INK := Color("132b2c")
-const READY_COLOR := Color("79ddc4")
-const CHOOSING_COLOR := Color("f4ce76")
+const PAPER := Color("fff1d6")
+const INK := Color("251811")
+const READY_COLOR := Color("b7d494")
+const CHOOSING_COLOR := Color("f5bf66")
 const PERK_LINES:=2
 var party: Node
 var panel: Control
@@ -58,6 +58,9 @@ func _init(p: Node, root_panel: Control, body: Control, root_margin: Control, pa
  var heading:=Label.new()
  heading.name="CrewHeading"
  heading.text="Your crew"
+ heading.add_theme_font_override("font",preload("res://ui/ui_fonts.gd").heading())
+ heading.add_theme_color_override("font_color",preload("res://ui/palette.gd").GOLD)
+ heading.add_theme_font_size_override("font_size",roundi(22*dp))
  parent.add_child(heading)
  parent.add_child(toolbar)
  cpu_toggle=Button.new()
@@ -93,7 +96,8 @@ func _init(p: Node, root_panel: Control, body: Control, root_margin: Control, pa
  roster_note=Label.new()
  roster_note.name="RosterSummary"
  roster_note.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
- roster_note.add_theme_font_size_override("font_size",roundi(14*dp))
+ roster_note.add_theme_font_size_override("font_size",roundi(15*dp))
+ roster_note.add_theme_color_override("font_color",preload("res://ui/palette.gd").OAT)
  parent.add_child(roster_note)
  grid=GridContainer.new()
  grid.name="Participants"
@@ -153,9 +157,9 @@ func _build_card(index: int):
  var summary:=VBoxContainer.new();summary.name="Summary";summary.mouse_filter=Control.MOUSE_FILTER_IGNORE
  summary.size_flags_horizontal=Control.SIZE_EXPAND_FILL;summary.size_flags_vertical=Control.SIZE_SHRINK_CENTER
  summary.add_theme_constant_override("separation",roundi(2*dp));content.add_child(summary)
- var title:=_label("Name",18,party.COLORS[index]);title.theme_type_variation="Heading";summary.add_child(title)
+ var title:=_label("Name",18,PAPER);title.theme_type_variation="Heading";summary.add_child(title)
  title.add_theme_constant_override("outline_size",0)
- summary.add_child(_label("Ride",14,Color("dfd2bd")))
+ summary.add_child(_label("Ride",14,Color("e9d2ac")))
  summary.add_child(_build_garage(index))
  var badge:=_label("Badge",13,PAPER);badge.clip_text=false;badge.text_overrun_behavior=TextServer.OVERRUN_NO_TRIMMING;button.add_child(badge)
  badge.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT);badge.grow_horizontal=Control.GROW_DIRECTION_BEGIN
@@ -168,22 +172,29 @@ func _build_garage(index: int) -> Control:
  var column:=VBoxContainer.new();column.name="WheelsColumn";column.size_flags_horizontal=Control.SIZE_EXPAND_FILL
  column.size_flags_stretch_ratio=1.05;column.mouse_filter=Control.MOUSE_FILTER_IGNORE
  column.add_theme_constant_override("separation",0);garage.add_child(column)
- var wheel_row:=HBoxContainer.new();wheel_row.name="WheelsRow";wheel_row.add_theme_constant_override("separation",roundi(2*dp));column.add_child(wheel_row)
+ # The hit targets overlap the empty space around the bicycle. Keeping
+ # them out of an HBox leaves the middle of the card for the actual model.
+ var wheel_row:=Control.new();wheel_row.name="WheelsRow";column.add_child(wheel_row)
+ wheel_row.mouse_filter=Control.MOUSE_FILTER_IGNORE
  for direction in [-1,1]:
   var arrow:=Button.new();arrow.name="PreviousRide" if direction<0 else "NextRide"
-  arrow.text="‹" if direction<0 else "›";arrow.custom_minimum_size=Vector2(30,44)*dp
+  preload("res://ui/arrow_button.gd").fit(arrow,Vector2i(direction,0),"Previous vehicle" if direction<0 else "Next vehicle",dp,true)
   arrow.tooltip_text="Previous vehicle" if direction<0 else "Next vehicle"
   arrow.pressed.connect(func():cycle_ride(index,direction))
+  arrow.add_theme_constant_override("icon_max_width",roundi(17*dp))
+  arrow.icon_alignment=HORIZONTAL_ALIGNMENT_LEFT if direction<0 else HORIZONTAL_ALIGNMENT_RIGHT
   wheel_row.add_child(arrow)
- var wheels:=TextureRect.new();wheels.name="WheelsPreview";wheels.custom_minimum_size=Vector2(0,62)*dp
+  arrow.set_anchors_and_offsets_preset(Control.PRESET_CENTER_LEFT if direction<0 else Control.PRESET_CENTER_RIGHT,Control.PRESET_MODE_MINSIZE)
+ var wheels:=TextureRect.new();wheels.name="WheelsPreview"
  wheels.expand_mode=TextureRect.EXPAND_IGNORE_SIZE;wheels.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED
- wheels.mouse_filter=Control.MOUSE_FILTER_IGNORE;wheels.size_flags_horizontal=Control.SIZE_EXPAND_FILL
- wheel_row.add_child(wheels);wheel_row.move_child(wheels,1)
+ wheels.mouse_filter=Control.MOUSE_FILTER_IGNORE;wheel_row.add_child(wheels);wheel_row.move_child(wheels,0)
+ wheels.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+ wheels.offset_left=17*dp;wheels.offset_right=-17*dp
  var ride_name:=_label("VehicleName",15,PAPER);ride_name.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER;column.add_child(ride_name)
  var stats_column:=VBoxContainer.new();stats_column.name="StatsColumn";stats_column.size_flags_horizontal=Control.SIZE_EXPAND_FILL
  stats_column.mouse_filter=Control.MOUSE_FILTER_IGNORE;stats_column.add_theme_constant_override("separation",roundi(3*dp));garage.add_child(stats_column)
  var bars: Control=load("res://party/vehicle_stats.gd").new();stats_column.add_child(bars);bars.setup("bike",dp,true)
- var perk:=_label("WheelsStats",13,Color("b9d3c6"),true);perk.add_theme_constant_override("line_spacing",roundi(-5*dp));stats_column.add_child(perk)
+ var perk:=_label("WheelsStats",13,Color("e9d2ac"),true);perk.add_theme_constant_override("line_spacing",roundi(-5*dp));stats_column.add_child(perk)
  # Two lines at most so every card keeps its own hint row; the tooltip has the rest.
  perk.max_lines_visible=PERK_LINES
  return garage
@@ -279,7 +290,7 @@ func refresh():
  cpu_toggle.set_pressed_no_signal(cpu_count>0)
  cpu_toggle.text="Remove CPUs" if cpu_count>0 else "Add opponent"
  cpu_toggle.disabled=humans.size()>=SEATS.MAX_PLAYERS or not party._authority()
- roster_note.text="%d player%s · %d CPU%s · Select a rider for %s" % [humans.size(),"" if humans.size()==1 else "s",cpu_count,"" if cpu_count==1 else "s","name, look and wheels" if panel.get_meta("racing_format",false) else "name and costume"]
+ roster_note.text="%d player%s · %d CPU%s · Choose a rider for %s" % [humans.size(),"" if humans.size()==1 else "s",cpu_count,"" if cpu_count==1 else "s","name, look and wheels" if panel.get_meta("racing_format",false) else "name and costume"]
  roster_note.visible=not panel.get_meta("racing_format",false)
  var full:=humans.size()+cpu_count>=SEATS.MAX_PLAYERS
  panel.find_child("AddCPU",true,false).disabled=full or not party._authority()
@@ -323,7 +334,7 @@ func _render_card(index: int):
  summary.get_node("Name").text=("" if name.begins_with("Player ") else "P%d  " % (index+1))+name if kind!="open" else "Open seat"
  var costume: Dictionary=GEAR.item(GEAR.equipped(look,"costume"))
  var ride: Label=summary.get_node("Ride")
- ride.text=_team_name(card)+str(costume.get("name","Casual")) if kind!="open" else "Press Start on a controller to join, or select to add a CPU"
+ ride.text=_team_name(card)+str(costume.get("name","Casual")) if kind!="open" else "Join with Start or add a CPU"
  ride.visible=not racing or kind=="open"
  ride.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART if kind=="open" else TextServer.AUTOWRAP_OFF
  ride.clip_text=kind!="open"
@@ -331,8 +342,8 @@ func _render_card(index: int):
  _render_garage(index,racing and kind!="open")
  var portrait: TextureRect=buttons[index].get_node("Content/Portrait")
  portrait.visible=kind!="open"
- if kind!="open": portraits.request(portrait,look,true)
- portrait.custom_minimum_size=Vector2(56,96 if racing else 112)*dp*_scale()
+ if kind!="open": portraits.request(portrait,look,false)
+ portrait.custom_minimum_size=Vector2(51 if racing else 76,86 if racing else 108)*dp
  _render_badge(index)
  buttons[index].add_theme_stylebox_override("normal",_card_style(index,kind))
  buttons[index].tooltip_text="Choose your name, costume, hat and ride" if kind!="open" else "Open seat · Join with a controller or select to add a CPU"
@@ -356,13 +367,13 @@ func _render_garage(index: int,shown: bool):
  var vehicle:=str(cards[index].get("vehicle","bike"))
  var profile: Dictionary=load("res://party/vehicle_rules.gd").race_profile(vehicle)
  var wheels: TextureRect=garage.get_node("WheelsColumn/WheelsRow/WheelsPreview")
- wheels.custom_minimum_size.y=62*dp*_scale()
+ wheels.get_parent().custom_minimum_size.y=51*dp*_scale()
  vehicle_previews.request(wheels,vehicle)
  var stats: Control=garage.get_node("StatsColumn/VehicleStats");stats.compact=_scale()<ROOMY_SCALE;stats.set_vehicle(vehicle)
  # Compact bars drop the hop pips, so the count moves under the model.
  garage.get_node("WheelsColumn/VehicleName").text=str(profile.name)+("\n"+stats.hop_text(vehicle) if stats.compact else "")
  var perk: Label=garage.get_node("StatsColumn/WheelsStats")
- perk.text=str(profile.perk);perk.add_theme_color_override("font_color",Color("b9d3c6"))
+ perk.text=str(profile.perk);perk.add_theme_color_override("font_color",Color("e9d2ac"))
  perk.tooltip_text=str(profile.perk)+"\n"+load("res://party/vehicle_picker.gd").stat_line(vehicle)
  for arrow in garage.get_node("WheelsColumn/WheelsRow").get_children():
   if arrow is Button:arrow.disabled=buttons[index].disabled
@@ -370,20 +381,20 @@ func _render_garage(index: int,shown: bool):
 func _render_badge(index: int):
  var card: Dictionary=cards[index];var kind:=str(card.get("type","open"))
  if kind=="open":_badge(index,"",PAPER,false);return
- if kind=="bot":_badge(index,"CPU · "+str(card.get("difficulty","normal")).capitalize(),Color("a9bdc3"),false);return
+ if kind=="bot":_badge(index,"CPU · "+str(card.get("difficulty","normal")).capitalize(),Color("e9d2ac"),false);return
  var id:=str(card.get("id",""))
  if is_instance_valid(seat_controls) and seat_controls.drafts.has(index) or _editing==index and is_instance_valid(editor):
   _badge(index,"Choosing…",CHOOSING_COLOR,false)
  elif is_instance_valid(seat_controls) and seat_controls.ready_seats.get(id,false):_badge(index,"Ready",READY_COLOR,true)
- else:_badge(index,device_name(index),Color("b6cabd"),false)
+ else:_badge(index,device_name(index),Color("e9d2ac"),false)
 
 func _card_style(index: int,kind: String) -> StyleBoxFlat:
  var ready: bool=kind=="bot" or kind=="human" and is_instance_valid(seat_controls) and seat_controls.ready_seats.get(str(cards[index].get("id","")),false)
  var key:="%d%s%s" % [index,kind,ready]
  if not _card_styles.has(key):
   var style:=StyleBoxFlat.new()
-  style.bg_color=Color("173c32") if kind=="human" else Color("1f3438") if kind=="bot" else Color("10201b")
-  var tint: Color=party.COLORS[index] if kind!="open" else Color("315044")
+  style.bg_color=Color("603f2d") if kind=="human" else Color("503426") if kind=="bot" else Color("302017")
+  var tint: Color=party.COLORS[index] if kind!="open" else Color("956c4a")
   style.border_color=tint
   style.set_border_width_all(2 if ready and kind=="human" else 1)
   style.border_width_left=roundi(CARD_TAB*dp) if kind!="open" else 1
@@ -424,10 +435,13 @@ func config() -> Array:
 
 func _choice(parent: Control, label_text: String, node_name: String, labels: Array, selected: int) -> OptionButton:
  var row:=VBoxContainer.new()
+ row.size_flags_horizontal=Control.SIZE_EXPAND_FILL
  row.add_theme_constant_override("separation",roundi(2*dp))
  var label:=Label.new()
  label.text=label_text
- label.add_theme_font_size_override("font_size",roundi(15*dp))
+ label.add_theme_font_override("font",preload("res://ui/ui_fonts.gd").bold())
+ label.add_theme_color_override("font_color",preload("res://ui/palette.gd").GOLD)
+ label.add_theme_font_size_override("font_size",roundi(17*dp))
  row.add_child(label)
  var choice:=OptionButton.new()
  choice.name=node_name
@@ -442,6 +456,11 @@ func _choice(parent: Control, label_text: String, node_name: String, labels: Arr
  parent.add_child(row)
  return choice
 
+func _equipped_index(options: Array,look: Dictionary,slot: String) -> int:
+ for i in options.size():
+  if options[i].id==GEAR.equipped(look,slot): return i
+ return 0
+
 func edit(index: int):
  if editor: return
  if seat_controls.pending():return
@@ -454,20 +473,14 @@ func edit(index: int):
  var look:=PLAYER.normalize(card.get("appearance",{}))
  if not look.has("gear"): look.gear={}
  _old_back=panel.get_meta("on_back");panel.set_meta("on_back",close_editor);lobby.hide()
- editor=VBoxContainer.new();editor.name="ParticipantEditor";editor.add_theme_constant_override("separation",roundi(10*dp));margin.add_child(editor)
- var heading:=Label.new();heading.text="Make it yours";heading.add_theme_font_size_override("font_size",roundi(26*dp));editor.add_child(heading)
- var scroll:=ScrollContainer.new();scroll.name="ParticipantScroll";scroll.horizontal_scroll_mode=ScrollContainer.SCROLL_MODE_DISABLED;scroll.follow_focus=true;scroll.size_flags_vertical=Control.SIZE_EXPAND_FILL;editor.add_child(scroll)
- var layout:=BoxContainer.new();layout.name="RiderColumns";layout.size_flags_horizontal=Control.SIZE_EXPAND_FILL;layout.add_theme_constant_override("separation",roundi(24*dp));scroll.add_child(layout)
- var portrait_column:=VBoxContainer.new();portrait_column.name="RiderPortrait";portrait_column.add_theme_constant_override("separation",roundi(8*dp));layout.add_child(portrait_column)
- var portrait_panel:=PanelContainer.new();portrait_panel.size_flags_vertical=Control.SIZE_EXPAND_FILL;portrait_column.add_child(portrait_panel)
- var portrait_style:=StyleBoxFlat.new();portrait_style.bg_color=Color("224b40");portrait_style.border_color=party.COLORS[index];portrait_style.set_border_width_all(1);portrait_style.set_corner_radius_all(roundi(12*dp));portrait_panel.add_theme_stylebox_override("panel",portrait_style)
- var preview:=TextureRect.new();preview.name="PlayerPreview";preview.custom_minimum_size=Vector2(0,340*dp);preview.expand_mode=TextureRect.EXPAND_IGNORE_SIZE;preview.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED;portrait_panel.add_child(preview)
- var preview_name:=Label.new();preview_name.text=PROFILES.clean(card.get("name",""),"Player %d" % (index+1));preview_name.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER;preview_name.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART;preview_name.add_theme_font_size_override("font_size",roundi(22*dp));portrait_column.add_child(preview_name)
- var fields:=VBoxContainer.new();fields.size_flags_horizontal=Control.SIZE_EXPAND_FILL;fields.add_theme_constant_override("separation",roundi(10*dp));layout.add_child(fields)
- var name_label:=Label.new();name_label.text="Player name · A to type on controller";name_label.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART;fields.add_child(name_label)
- var name_input:=LineEdit.new();name_input.name="PlayerName";name_input.placeholder_text="Your name";name_input.max_length=18;name_input.custom_minimum_size.y=46*dp;name_input.text=PROFILES.clean(card.get("name",""),"Player %d" % (index+1) if card.type=="human" else load("res://party/party_bots.gd").NAMES[index]);fields.add_child(name_input)
- name_input.set_meta("controller_keyboard_title","Player name")
- name_input.text_changed.connect(func(value):preview_name.text=PROFILES.clean(value,"Player %d" % (index+1)))
+ var sheet:=preload("res://party/rider_sheet.gd").new()
+ editor=sheet
+ margin.add_child(sheet)
+ var fallback: String="Player %d" % (index+1) if card.type=="human" else load("res://party/party_bots.gd").NAMES[index]
+ sheet.setup(dp,PROFILES.clean(card.get("name",""),fallback),fallback)
+ var preview:=sheet.preview
+ var name_input:=sheet.entry
+ var fields:=sheet.choice_grid
  var costumes: Array=[{"id":"","name":"Casual","outfit":"casual","hat":""}];costumes.append_array(GEAR.PARTY_ITEMS.filter(func(entry): return entry.slot=="costume"))
  var selected:=0
  for i in costumes.size():
@@ -509,9 +522,9 @@ func edit(index: int):
  var ride: Control
  if panel.get_meta("racing_format",false):
   ride=load("res://party/vehicle_picker.gd").new()
-  ride.name="Ride";fields.add_child(ride)
+  ride.name="Ride";sheet.add_ride(ride)
   ride.setup(vehicle_previews,dp,str(card.get("vehicle","bike")))
-  ride.name="Ride";fields.move_child(ride,name_input.get_index()+1) # wheels are the Cup's main choice
+  ride.name="Ride"
  var type: OptionButton
  var difficulty: OptionButton
  if card.type!="human":
@@ -521,7 +534,7 @@ func edit(index: int):
   type.item_selected.connect(func(choice):
    difficulty.disabled=choice==0
    difficulty.get_parent().get_node("DifficultyPicker").refresh())
- var appearance:=Button.new();appearance.name="Wardrobe";appearance.text="More looks · Face, hair and outfits";appearance.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART;appearance.custom_minimum_size.y=46*dp;fields.add_child(appearance)
+ var appearance:=sheet.wardrobe
  appearance.pressed.connect(func():
   if is_instance_valid(wardrobe): return
   wardrobe=load("res://ui/wardrobe.gd").new(party.main.menus,look,{"new_game":true,"party_mode":true});panel.remove_from_group("coop_join_panel");editor.hide()
@@ -533,13 +546,18 @@ func edit(index: int):
   wardrobe.done.connect(func(chosen):
    look.assign(chosen)
    if not look.has("gear"): look.gear={}
+   # The full wardrobe may have changed multiple fields. Refresh label
+   # selections without emitting the outfit/hat pairing callbacks again.
+   for choice in [[costume,_equipped_index(costumes,look,"costume")],[hat,_equipped_index(hats,look,"head")],
+     [body,0 if look.build=="male" else 1],[skin,int(look.skin_tone)],[hair,PLAYER.ids("hair").find(look.hair)],[hair_color,int(look.hair_colour)]]:
+    var selector:OptionButton=choice[0]
+    selector.select(maxi(0,choice[1]))
+    selector.get_parent().get_node(str(selector.name)+"Picker").refresh()
    return_editor.call())
   wardrobe.cancelled.connect(return_editor);party._menu_layer.add_child(wardrobe);wardrobe.add_to_group("coop_join_panel")
   for control in wardrobe.find_children("*","Button",true,false):
    if control.text=="Start game": control.text="Use this look")
- var note:=Label.new();note.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART;note.text="All looks play the same. Names and outfits are remembered for Party Mode.";note.add_theme_font_size_override("font_size",roundi(14*dp));editor.add_child(note)
- var footer:=HBoxContainer.new();editor.add_child(footer)
- var apply:=Button.new();apply.name="ApplyParticipant";apply.text="Ready";apply.custom_minimum_size.y=48*dp;apply.size_flags_horizontal=Control.SIZE_EXPAND_FILL;footer.add_child(apply)
+ var apply:=sheet.apply
  apply.pressed.connect(func():
   var edited: Dictionary=card.duplicate(true)
   if card.type!="human": edited.type="bot" if type.selected==1 else "open";edited.difficulty=DIFFICULTIES[difficulty.selected]
@@ -557,18 +575,12 @@ func edit(index: int):
    if edited.type=="human":seat_controls.ready_seats[str(edited.id)]=true
    refresh()
   close_editor())
- var back:=Button.new();back.text="Back";back.custom_minimum_size.y=48*dp;footer.add_child(back);back.pressed.connect(close_editor)
+ sheet.back.pressed.connect(close_editor)
  fit_editor();party._touch_targets(editor,dp);name_input.grab_focus()
 
 func fit_editor():
- if not is_instance_valid(editor):return
- var columns: BoxContainer=editor.find_child("RiderColumns",true,false)
- if columns==null:return
- columns.vertical=(panel.get_viewport().get_visible_rect().size.x-32*dp)/dp<700
- var portrait: Control=columns.get_node("RiderPortrait")
- portrait.custom_minimum_size.x=0 if columns.vertical else 260*dp
- var preview: TextureRect=portrait.find_child("PlayerPreview",true,false)
- preview.custom_minimum_size.y=(220 if columns.vertical else 340)*dp
+ if is_instance_valid(editor):
+  editor.fit(panel.get_viewport().get_visible_rect().size,panel.size.x)
 
 func close_editor():
  if not editor: return
@@ -576,5 +588,5 @@ func close_editor():
  editor=null
  panel.set_meta("on_back",_old_back)
  lobby.show()
- buttons[clampi(_editing,0,5)].grab_focus()
+ if not buttons.is_empty():buttons[clampi(_editing,0,buttons.size()-1)].grab_focus()
  _editing=-1

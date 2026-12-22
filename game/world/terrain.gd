@@ -29,7 +29,7 @@ const SEASON_MUL = {
 	"spring": [Color(1.02, 1.08, 0.92), Color(1.0, 1.06, 0.9), Color.WHITE, Color(1.0, 1.06, 0.9), Color.WHITE, Color.WHITE],
 	"summer": [Color.WHITE, Color.WHITE, Color.WHITE, Color.WHITE, Color.WHITE, Color.WHITE],
 	"fall": [Color(1.04, 0.97, 0.88), Color(1.25, 0.97, 0.8), Color(1.04, 0.98, 0.94), Color(1.14, 0.98, 0.8), Color.WHITE, Color.WHITE],
-	"winter": [Color(1.32, 1.0, 0.74), Color(1.18, 0.98, 0.9), Color(0.96, 0.95, 0.96), Color(1.25, 1.02, 0.8), Color(0.98, 0.99, 1.02), Color.WHITE],
+	"winter": [Color(1.19, 0.96, 1.31), Color(1.12, 0.93, 1.13), Color(0.96, 0.95, 0.96), Color(1.13, 0.99, 1.22), Color(0.98, 0.99, 1.02), Color.WHITE],
 }
 const SNOW = Color(0.86, 0.88, 0.92)
 static var _tex_cache := {}  # layer index -> [albedo ImageTexture, normal ImageTexture]
@@ -64,7 +64,8 @@ var _far := {}                # Vector2i region -> far-field MeshInstance3D
 var _far_build_q: Array[Vector2i] = []  # unloaded regions that need a far mesh; one mesh is committed per physics frame
 var _far_build_i := 0         # head index avoids Array.pop_front() shifting the pending queue
 var _far_build_pending := {}   # region -> queued (stale queue entries are harmless and skipped)
-var _holes := []              # [Transform3D, Vector2 half]: re-cut when a region streams in
+var _holes := []              # [Transform3D, Vector2 half] for camera and rider collision exclusions
+var _hole_offsets := {}       # Vector2i region -> byte offsets of gorge cells, including unloaded regions
 var _active_regions := {}     # regions added by this streamer; has_regionp may still see removed data
 var _stream_at := Vector2.INF
 var focus0 := Vector2.ZERO    # first streaming point (world_builder sets its stream focus)
@@ -432,7 +433,25 @@ func _init(use_prepared := false):
 	_carve_lakes()
 	_smooth_park42_ridge()
 	_grade_s_main_bridge()
+	_grade_unity_playground()
 	_carve_river_spans()
+
+# The 4 m DEM steps down 1.2 m across the play surface. Continue the
+# adjacent splash plaza level under the turf and feather it into the
+# surrounding grass. The rider, paths, mesh skirts and heightmap agree.
+func _grade_unity_playground():
+	var center := Vector2(-935.4, -759.2)
+	var corner := Vector2i(((center - origin - Vector2.ONE * 41.) / px).floor())
+	var plaza := Vector2i(((Vector2(-975.5, -743.9) - origin) / px).round())
+	var level := img.get_pixelv(plaza).r
+	for j in range(corner.y, corner.y + ceili(82.0 / px) + 1):
+		for i in range(corner.x, corner.x + ceili(82.0 / px) + 1):
+			var p := origin + Vector2(i, j) * px
+			var edge := (p - center).rotated(-deg_to_rad(31.)).abs() - Vector2(18., 14.)
+			var dist := edge.maxf(0.).length()
+			if dist >= 16.: continue
+			var h := lerpf(level, img.get_pixel(i, j).r, smoothstep(5.7, 16., dist))
+			img.set_pixel(i, j, Color(h, 0., 0.))
 
 # b93: no ground above a deck. A deck's ends take their level from one line (a truss: the terrain under its end point
 # + the trail's lift; the Eugenia Duke bridge and the walk up to it: the SRT's ground, ramped), and the raster beside
@@ -1195,6 +1214,20 @@ func _region_maps_take(loc: Vector2i, rs: int) -> Array:
 		var ts := Time.get_ticks_usec()
 		maps = _region_maps(loc, rs)
 		PerfTelemetry.add(&"terrain_prep_sync", Time.get_ticks_usec() - ts)
+	# Terrain3D cannot address a newly added region by world position until
+	# update_maps publishes its lookup table. Restore cut cells in the fresh
+	# image before that one upload, even if a worker prefetched it before hole().
+	if _hole_offsets.has(loc):
+		var start := Time.get_ticks_usec()
+		var control: Image = maps[1]
+		if not control:
+			control = Image.create_empty(rs, rs, false, Image.FORMAT_RF)
+			maps[1] = control
+		var bytes := control.get_data()
+		for offset in _hole_offsets[loc]:
+			bytes[offset] |= 4  # Terrain3D control bit 2, preserve the other 31 bits
+		control.set_data(rs, rs, false, Image.FORMAT_RF, bytes)
+		PerfTelemetry.add(&"terrain_cuts", Time.get_ticks_usec() - start)
 	return maps
 
 func _blit(dst: Image, src: Image, loc: Vector2i):
@@ -1575,32 +1608,14 @@ func stream(p: Vector2):
 		if not added.is_empty() or e[1] > radius + 2.0 * REGION_HYST:
 			_region_drop(e[0], e[1], _far.get(e[0]))
 			changed = true
-	if changed and b39:
+	if changed:
 		var tu := Time.get_ticks_usec()
-		var cut := false
-		for i in _holes.size():  # cut the new regions before the one rebuild (was: rebuild, re-cut every hole, rebuild control)
-			for loc in _hole_locs(i):
-				if added.has(loc):
-					_cut(_holes[i][0], _holes[i][1])
-					cut = true
-					break
-		PerfTelemetry.add(&"terrain_cuts", Time.get_ticks_usec() - tu)
-		tu = Time.get_ticks_usec()
 		t3d.data.update_maps(3, true, false)
 		PerfTelemetry.add(&"terrain_maps", Time.get_ticks_usec() - tu)
-		if cut:
-			_collide_rebuild()
-	elif changed:
-		var tu := Time.get_ticks_usec()
-		t3d.data.update_maps(3, true, false)  # publish newly added region maps first; this rebuilds control maps
-		PerfTelemetry.add(&"terrain_maps", Time.get_ticks_usec() - tu)  # b33: names the Deck's "terrain" hitches
-		tu = Time.get_ticks_usec()
-		for e in _holes:
-			_cut(e[0], e[1])
-		if not _holes.is_empty():
-			t3d.data.update_maps(1, true, false)  # publish the cuts after the region map rebuild
-			_collide_rebuild()
-		PerfTelemetry.add(&"terrain_cuts", Time.get_ticks_usec() - tu)
+		for loc in added:
+			if _hole_offsets.has(loc):
+				_collide_rebuild()
+				break
 	_foundation_stream(p)
 
 func _region_drop(loc: Vector2i, d: float, fm: MeshInstance3D):
@@ -1626,29 +1641,6 @@ func _aerial_ready_map(loc: Vector2i) -> Image:
 	var im: Image = _ax.col.get(loc)
 	_ax.mx.unlock()
 	return im
-
-# b39: the regions hole i's rect touches (the same bounds as _cut), cached (holes are only ever appended).
-var _hole_loc_cache := {}
-func _hole_locs(i: int) -> Array:
-	if _hole_loc_cache.has(i):
-		return _hole_loc_cache[i]
-	var xf: Transform3D = _holes[i][0]
-	var half: Vector2 = _holes[i][1]
-	var lo := Vector2.INF
-	var hi := -Vector2.INF
-	for x in [-half.x, half.x]:
-		for z in [-half.y, half.y]:
-			var q: Vector3 = xf * Vector3(x, 0, z)
-			lo = lo.min(Vector2(q.x, q.z))
-			hi = hi.max(Vector2(q.x, q.z))
-	lo -= Vector2.ONE * px * 2.0
-	hi += Vector2.ONE * px * 2.0
-	var out := []
-	for lx in range(floori(lo.x / _reg_m), floori(hi.x / _reg_m) + 1):
-		for lz in range(floori(lo.y / _reg_m), floori(hi.y / _reg_m) + 1):
-			out.append(Vector2i(lx, lz))
-	_hole_loc_cache[i] = out
-	return out
 
 # Prototype only: call once with at most 128 isolated lots after all their plans
 # are approved. Retain only compact specs for distant regions; synthesize their
@@ -1846,11 +1838,11 @@ func hole(xf: Transform3D, half: Vector2):
 			_web.add_hole(xf, half)
 		return
 	_holes.append([xf, half])
-	_cut(xf, half)
+	var affected := _cut(xf, half)
 	if _slots:  # b40 HITCH2: only the cut regions' control layers (a full rebuild is every slot: ~35 ms on the Deck)
 		if _slot_ready:
 			var regs := []
-			for loc in _hole_locs(_holes.size() - 1):
+			for loc in affected:
 				if _active_regions.has(loc):
 					regs.append(_slot_regs[loc])
 			_slot_publish(regs, 1)
@@ -1864,10 +1856,21 @@ func hole(xf: Transform3D, half: Vector2):
 # camera crossed a shape cell (the title camera never does). Rebuild after every cut.
 func _collide_rebuild():
 	var c = t3d.get_collision() if t3d else null
-	if c and c.is_enabled():
-		c.update(true)
+	if not c or not c.is_enabled():
+		return
+	if _slots:
+		# During long jumps the proxy still points to the old ring until
+		# Terrain3D's next tick. Rebuilding there would turn every blank
+		# (all-hole) slot into a shape with an invalid height range. The
+		# native dynamic collider rebuilds when it snaps to the new ring.
+		var snapped: Vector3 = t3d.get_snapped_position()
+		if Vector2(snapped.x, snapped.z).distance_to(_stream_at) > SLOT_SYNC_M:
+			return
+	c.update(true)
 
-func _cut(xf: Transform3D, half: Vector2):  # in loaded regions only (stream() re-cuts on load)
+func _cut(xf: Transform3D, half: Vector2) -> Array:
+	var touched := {}
+	var size: int = t3d.get_region_size()
 	# Control cells lie on the world grid. Sampling a rotated local grid skipped
 	# cells and left invisible collision islands inside the Falls gorge.
 	var minimum := Vector2.INF
@@ -1884,7 +1887,14 @@ func _cut(xf: Transform3D, half: Vector2):  # in loaded regions only (stream() r
 			var local: Vector3 = inverse*p
 			if absf(local.x)>half.x+px*.25 or absf(local.z)>half.y+px*.25: continue
 			var loc := Vector2i(floori(p.x/_reg_m),floori(p.z/_reg_m))
-			if _active_regions.has(loc) and t3d.data.has_region(loc): t3d.data.set_control_hole(p,true)
+			if not _hole_offsets.has(loc):
+				_hole_offsets[loc] = PackedInt32Array()
+			var cell := Vector2i(ix, iz) - loc * size
+			_hole_offsets[loc].append(4 * (cell.y * size + cell.x))
+			touched[loc] = true
+			if _active_regions.has(loc) and t3d.data.has_region(loc):
+				t3d.data.set_control_hole(p, true)
+	return touched.keys()
 
 # Season tint of layer i (multiplier on its painted texture), with the weather's snow dusting (0..1).
 func tint(i: int, season: String, snow := 0.0) -> Color:
@@ -1895,11 +1905,17 @@ func tint(i: int, season: String, snow := 0.0) -> Color:
 func apply_season(season: String, snow := 0.0):
 	if _web:
 		_web.apply_season(season, snow)
-	if t3d and t3d.assets:
-		for i in mini(MATS.size(), t3d.assets.get_texture_count()):
-			var tc := tint(i, season, snow)
-			var gn := AERIAL_GAIN if _aer_on else 1.0
-			t3d.assets.get_texture(i).albedo_color = Color(tc.r * gn, tc.g * gn, tc.b * gn, tc.a)
+	if t3d and t3d.assets and t3d.material:
+		# Terrain3D 1.0.2 runs _update_texture_arrays and resets the
+		# checkered shader on every per-asset setting_changed signal.
+		# Changing the weather only needs the existing shader's tint array.
+		# Leave the shared texture resources in their authored state.
+		var colors: PackedColorArray = t3d.assets.get_texture_colors()
+		var gain := AERIAL_GAIN if _aer_on else 1.0
+		for i in mini(MATS.size(),colors.size()):
+			var tc := tint(i,season,snow)
+			colors[i] = Color(tc.r*gain,tc.g*gain,tc.b*gain,tc.a)
+		RenderingServer.material_set_param(t3d.material.get_material_rid(),&"_texture_color_array",colors)
 
 # Layer `seed` (a MATS index) of res://data/terrain_tex.bin as [albedo, normal] ImageTextures with the painted mip
 # chains (Terrain3D wants RGBA8 + mipmaps: albedo.rgb + height in alpha, normal.rgb + roughness in alpha). Without the
@@ -2090,12 +2106,10 @@ func _slot_pump(budget_ms: float):
 	if regs.is_empty() and _slot_ready:
 		return
 	var cut := false
-	for h in _holes.size():  # holes of the regions swapped in (their control maps are fresh copies)
-		for loc in _hole_locs(h):
-			if cut_locs.has(loc):
-				_cut(_holes[h][0], _holes[h][1])
-				cut = true
-				break
+	for loc in cut_locs:
+		if _hole_offsets.has(loc):
+			cut = true
+			break
 	var tu := Time.get_ticks_usec()
 	_slot_publish(regs, 3)
 	PerfTelemetry.add(&"terrain_maps", Time.get_ticks_usec() - tu)

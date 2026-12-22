@@ -22,4 +22,11 @@ static func clearings() -> Array:
  for entry in [["pkl_park",Rect2(-11,-38,27,73)],["southernside",Rect2(-13,-13,26,24)],["trail_board",Rect2(-5,-5,10,10)]]:
   var r: Rect2=entry[1]
   rings.append(PackedVector2Array([world_point(entry[0],r.position),world_point(entry[0],Vector2(r.end.x,r.position.y)),world_point(entry[0],r.end),world_point(entry[0],Vector2(r.position.x,r.end.y))]))
+ # Clear the plazas and garden walks too. The GLBs only reserve
+ # the play equipment itself, leaving trees through the approach.
+ for site in [[Vector2(-975.5,-743.9),25.],[Vector2(-986.1,-774.6),11.],[Vector2(-935.4,-759.2),27.]]:
+  var loop:=PackedVector2Array()
+  for i in 32: loop.append(site[0]+Vector2.from_angle(i*TAU/32.)*site[1])
+  rings.append(loop)
+ rings.append(PackedVector2Array([Vector2(-985,-734),Vector2(-948,-766),Vector2(-916,-728),Vector2(-955,-715)]))
  return rings

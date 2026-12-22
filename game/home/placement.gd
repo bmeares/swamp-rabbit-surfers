@@ -16,6 +16,8 @@ extends PanelContainer
 # sit on a plain Control inside it.
 # It is lifestyle.panel while open (a ControllerUI screen) but drives its own pad focus (manages_pad_focus): a drawer row
 # always holds focus, also while the cursor is in the room, and it is restored after every list rebuild.
+const P = preload("res://ui/palette.gd")
+const ART = preload("res://ui/hud_art.gd")
 const PROMPTS = preload("res://ui/input_prompts.gd")
 const MENUS = preload("res://ui/menus.gd")
 enum { BROWSE, ARRANGE, HOLD }
@@ -62,6 +64,12 @@ var _t := 0.0
 var _legend_sig := ""
 var _preview_key := ""
 var preview_controls: RefCounted
+var _preview := {}
+
+func _fit_preview():
+	if preview_controls and is_instance_valid(_preview.get("model")) and _preview.model==model:
+		preview_controls.frame_piece(cam,_preview,preview_box)
+
 var camera_bar: HBoxContainer
 
 func manages_pad_focus() -> bool: return true
@@ -93,27 +101,27 @@ func _ready():
 	var title := Label.new()
 	title.text = "Decorating"
 	title.theme_type_variation = "Heading"
-	title.add_theme_font_size_override("font_size", int(26 * dp))
+	ART.type(title,ART.heading(),roundi(25*dp),P.PAPER)
 	col.add_child(title)
 	rating_l = Label.new()
 	rating_l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	rating_l.add_theme_font_size_override("font_size", int(16 * dp))
+	ART.type(rating_l,ART.bold(),roundi(16*dp),P.HONEY)
 	rating_l.add_theme_color_override("font_color", MENUS.ACCENT)
 	col.add_child(rating_l)
 	var cat_row := HBoxContainer.new()
 	cat_row.name = "Category"
 	cat_row.add_theme_constant_override("separation", 6 * dp)
 	col.add_child(cat_row)
-	cat_prev = _glyph_button("lb", "◀", func(): _press("lb"))
+	cat_prev = _category_arrow(-1)
 	cat_row.add_child(cat_prev)
 	cat_l = Label.new()
 	cat_l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	cat_l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	cat_l.add_theme_font_size_override("font_size", int(19 * dp))
+	ART.type(cat_l,ART.bold(),roundi(18*dp),P.GOLD)
 	cat_l.add_theme_color_override("font_color", MENUS.GOLD)
-	cat_l.clip_text = true
+	cat_l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	cat_row.add_child(cat_l)
-	cat_next = _glyph_button("rb", "▶", func(): _press("rb"))
+	cat_next = _category_arrow(1)
 	cat_row.add_child(cat_next)
 	scroll = preload("res://ui/touch_scroll.gd").new()
 	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
@@ -125,6 +133,7 @@ func _ready():
 	scroll.add_child(list)
 	preview_box = SubViewportContainer.new()
 	preview_box.stretch = true
+	preview_box.resized.connect(_fit_preview)
 	preview_box.mouse_filter = Control.MOUSE_FILTER_STOP
 	preview_box.gui_input.connect(func(event):
 		if preview_controls and preview_controls.input(event, preview_box.size.y): preview_box.accept_event())
@@ -214,7 +223,7 @@ func _ready():
 	_layout.call_deferred()
 
 func _panel_box() -> StyleBoxFlat:
-	var sb: StyleBoxFlat = MENUS._box(Color(MENUS.INK, 0.86), Color(MENUS.ACCENT, 0.45), 1, int(14 * dp), int(16 * dp), int(14 * dp))
+	var sb: StyleBoxFlat = MENUS._box(Color(P.WALNUT,.97),P.OAT,2,roundi(19*dp),roundi(14*dp),roundi(10*dp))
 	sb.shadow_color = Color(0, 0, 0, 0.3)
 	sb.shadow_size = int(14 * dp)
 	return sb
@@ -229,12 +238,13 @@ func _layout():
 	foot.size = Vector2(view.x - 2 * m, 0)
 	foot.size.y = foot.get_combined_minimum_size().y
 	foot.position = Vector2(m, view.y - foot.size.y - m)
-	var sw := clampf(view.x * 0.3, 250.0 * dp, 360.0 * dp)
+	var sw := clampf(view.x * 0.305, minf(286.0 * dp, view.x*.44), 365.0 * dp)
 	side.position = Vector2(m, m)
 	side.size = Vector2(sw, maxf(200.0 * dp, foot.position.y - 2 * m))
 	camera_bar.position = Vector2(view.x - camera_bar.get_combined_minimum_size().x - m, m)
 	camera_bar.size = camera_bar.get_combined_minimum_size()
-	preview_box.visible = side.size.y > 470.0 * dp
+	preview_box.visible = side.size.y > 388.0 * dp
+	preview_box.custom_minimum_size.y = clampf(side.size.y*.268,94.*dp,142.*dp)
 	desc_l.visible = side.size.y > 400.0 * dp
 	# the overview camera: centre the room in the space the drawer and the legend leave
 	var pc: Camera3D = home.place_cam if is_instance_valid(home) else null
@@ -302,7 +312,7 @@ func _rebuild(focus_id := ""):
 		var cd: Dictionary = cards[i]
 		if cd.key == old_key: sel = i
 		list.add_child(_row(i, cd))
-	cat_l.text = cat + ("  ·  %d" % cards.size() if cat not in [EMPTY] else "")
+	cat_l.text = cat
 	_focus_sel()
 	_show_detail()
 
@@ -395,11 +405,9 @@ func _show_detail():
 			var pv: Dictionary = home.preview(str(cd.id))
 			model = pv.model
 			viewport.add_child(model)
-			cam.fov = pv.fov
-			cam.position = pv.camera
-			cam.look_at(pv.target)
 			preview_controls = preload("res://home/inspect_camera.gd").new()
-			preview_controls.setup(cam, pv.target, pv.camera)
+			_preview = pv
+			_fit_preview()
 		"walls", "floors":
 			name_l.text = str(cd.name)
 			desc_l.text = ("Paint the walls this color." if cd.kind == "walls" else "Lay this floor.") + (" It's on now." if int(cd.n) > 0 else "")
@@ -609,6 +617,17 @@ func _build_legend():
 		legend.append([r[0], r[1], b])
 	_layout.call_deferred()
 
+# Binding hints live in the footer. Only the arrow needs horizontal
+# space here, including when the Deck is using the largest UI scale.
+func _category_arrow(direction: int) -> Button:
+	var left := direction<0
+	var b := P.arrow(direction,"Previous category" if left else "Next category",dp)
+	b.focus_mode = Control.FOCUS_NONE
+	var key := "lb" if left else "rb"
+	b.set_meta("glyph",key)
+	b.pressed.connect(func(): _press(key))
+	return b
+
 # A legend chip: a FOCUS_NONE button (tap / click works; it never takes pad focus) with the device's glyph drawn at left.
 func _glyph_button(glyph: String, text: String, f: Callable) -> Button:
 	var b := Button.new()
@@ -715,25 +734,26 @@ func _refresh():
 	if not is_instance_valid(home) or home.placing != self: return
 	side.modulate = Color(1, 1, 1, 1.0 if mode == BROWSE else 0.6)
 	var r: Dictionary = home.rating()
-	var nxt: Dictionary = r.next
-	rating_l.text = "%s · %d cozy points" % [r.tier_name, int(r.score)] + ("  ·  next at %d" % int(nxt.score) if not nxt.is_empty() else "")
+	rating_l.text = "%s  ·  %d cozy points" % [r.tier_name, int(r.score)]
 	var s: Dictionary = home.status()
 	var line := ""
 	match mode:
 		BROWSE:
 			line = "Choose a piece from storage" if not cards.is_empty() and cards[0].kind == "item" else ("Pick a color" if cat in [WALLS, FLOORS] else "Nothing in storage")
 		ARRANGE:
-			line = ("Pointing at: " + str(s.hover)) if s.hover != "" else "Point at a piece to move it"
+			line = str(s.hover) if s.hover != "" else "Point at a piece to move it"
 		HOLD:
 			line = str(s.held) + ("" if s.ok else "  ·  " + str(s.reason))
 	if _flash > 0.0: line = _flash_text
 	status_l.text = line
 	var dev := PROMPTS.device()
-	match mode:
-		BROWSE: hint.text = {"pad": "D-pad up / down browses · D-pad right or Y goes into the room", "touch": "Tap a piece to pick it up, or tap the room to move what's there", "kb": "Arrows browse · Right arrow or Tab goes into the room"}[dev]
-		ARRANGE: hint.text = {"pad": "D-pad or left stick moves the cursor · B goes back to storage", "touch": "Tap a piece, then tap it again to pick it up", "kb": "Arrows or WASD move · the mouse works too"}[dev]
-		HOLD: hint.text = {"pad": "D-pad or left stick moves it · green means it fits", "touch": "Tap a spot, then tap it again to put it down", "kb": "Arrows or WASD move · click to place · green means it fits"}[dev]
-	hint.text += "\n" + {"pad": "R-stick orbit · LT / RT zoom · hold R3 + left stick pan", "touch": "Drag to orbit · pinch to zoom · two fingers to pan", "kb": "Drag to orbit · wheel zoom · middle/Shift-drag pan · Home reset"}[dev]
+	# Movement, turning and cancel already have chips. Keep the camera
+	# hint on one line so the room has space on small screens.
+	hint.text = {
+		"pad":"D-pad to browse  ·  R stick to orbit  ·  LT / RT to zoom" if mode==BROWSE else "D-pad to move  ·  R stick to orbit  ·  Hold R3 and move to pan",
+		"touch":"Drag to orbit  ·  Pinch to zoom  ·  Use two fingers to pan",
+		"kb":"Drag to orbit  ·  Scroll to zoom  ·  Shift-drag to pan"
+	}[dev]
 	_build_legend()
 
 func _process(dt: float):

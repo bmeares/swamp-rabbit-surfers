@@ -369,12 +369,13 @@ func _attach():  # a weather line on the map (M) and the pause screen
 		_labels.append(l)
 	if m.menus and m.menus.pause_ui and not m.menus.pause_ui.has_meta("wx"):
 		m.menus.pause_ui.set_meta("wx", true)
-		var v = m.menus.pause_ui.find_children("*", "VBoxContainer", true, false)
-		if v.size():
+		var location: Node = m.menus.pause_ui.find_child("Weather",true,false)
+		if location:
 			var l := Label.new()
 			l.name = "WeatherLine"
-			v[0].add_child(l)
-			v[0].move_child(l, 1)
+			l.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+			l.add_theme_color_override("font_color",Color(preload("res://ui/palette.gd").PAPER,.8))
+			location.add_child(l)
 			_labels.append(l)
 	var f := forecast()
 	for l in _labels.duplicate():

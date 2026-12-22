@@ -325,15 +325,21 @@ def add_rock(vg, idx, x, y, rx, ry, top, yaw=0.0, region='steel', seed=0, slab=F
                    y+sa*rx*math.cos(k*math.tau/8)+ca*ry*math.sin(k*math.tau/8)) for k in range(8)]
     base=min(foot)-.35
     h=top-base
-    profile=[(0.92,0.0),(1.0,0.30),(0.93,0.62),(0.64,1.0)]
-    if slab:  # flat granite slab: near-vertical edge, broad flat top
-        profile=[(0.95,0.0),(1.0,0.45),(0.97,0.85),(0.88,1.0)]
-    jit=[1+.12*(_rnd(seed*31+k)-.5) for k in range(segs)]
+    # Piedmont granite shears along joints. Give each stone two broad faces,
+    # a bevel, and an offset, polygonal cap. Keep the cap level for hopping.
+    profile=[(.89,0.),(1.,.54),(.93,.84),(.74,1.)]
+    if slab:
+        profile=[(.94,0.),(1.,.59),(.985,.91),(.91,1.)]
+    phase=.44*_rnd(seed*13+84)
+    angles=[k*math.tau/segs+phase+.23*(_rnd(seed*54+k)-.5) for k in range(segs)]
+    dx,dy=(_rnd(seed*13+61)-.5)*.21,(_rnd(seed*63+55)-.5)*.27
     verts=[]
     for rf,hf in profile:
-        for k in range(segs):
-            a=k*math.tau/segs
-            lx=math.cos(a)*rx*rf*jit[k]; ly=math.sin(a)*ry*rf*jit[k]
+        for a in angles:
+            # An obliquely cut ellipse stays convex at every height. The
+            # identical loop goes into the visible ledge and the collision hull.
+            lx=(math.cos(a)*rf+dx*hf+math.sin(a)*.14*rf)*rx
+            ly=(math.sin(a)*rf+dy*hf)*ry
             verts.append((x+ca*lx-sa*ly, y+sa*lx+ca*ly, base+h*hf))
     cap=len(verts); verts.append((x,y,top))
     faces=[]
@@ -378,7 +384,40 @@ def granite():
                            (-7.6,-6.0,1.4,1.2,.8),(7.5,-7.5,1.4,1.3,.7),(8.2,-12.6,1.6,1.4,.75),
                            (14.2,-14.5,1.1,1.0,.55),(14.8,-3.2,1.3,1.1,.6),(-14.2,-1.0,1.6,1.4,.6)]:
         add_rock(vg,idx,pu(u,y),y,rx,ry,water_z(pu(u,y),y)+dz,yaw=idx*.6,seed=idx); idx+=1
-    vg.object('granite_ledges',P.material('falls_park',P.OUT/'landmarks'))
+    # V04 / V09. Broken, broad terraces in the middle of the falls,
+    # narrower seams beside the third chute. Leave the three channels open.
+    for mid, span, ys in [(0, 2.64, [-26.,-23.6,-21.4,-19.2,-16.8,-14.5,-11.9,-9.3,-6.7,-4.3]),
+                           (11.5, 1.07, [-23.9,-20.8,-17.9,-15.,-12.5,-9.8,-7.2,-4.7])]:
+        for n,y in enumerate(ys):
+            halves=[(-.41,.64),(.50,.61)] if span>2. and n%3!=1 else [(0.,1.03)]
+            for off,k in halves:
+                u=mid+span*(off+(_rnd(idx)-.5)*.18)
+                x=pu(u,y)
+                z=ground_z(x,y)+.12+.21*_rnd(81+idx)
+                add_rock(vg,idx,x,y,span*k,1.44+_rnd(12+idx)*.4,z,
+                         yaw=(_rnd(n*11)-.5)*.61,seed=idx,slab=True)
+                idx+=1
+    # Eroded banks. Deliberately vary the density and use the real channel
+    # edge to keep the playable paths and the pool crossing clear.
+    for side in [-1.,1.]:
+        for n in range(17):
+            y=-31.+n*2.19+.51*_rnd(n)
+            if y>1.: continue
+            u=side*(half_width(y)-1.46+.92*_rnd(idx+77))
+            x=pu(u,y)
+            z=max(water_z(x,y)+.24,ground_z(x,y)+.31)+.22*_rnd(idx+1)
+            add_rock(vg,idx,x,y,1.13+_rnd(idx)*1.3,1.05+_rnd(idx+53)*1.7,
+                     z,yaw=(_rnd(idx+8)-.5)*1.36,seed=idx,slab=n%3!=1)
+            idx+=1
+    # Large, tilted-looking blocks at the foot of the right cascade.
+    for u,y,rx,ry,h in [(-10.7,-5.,1.72,1.4,1.23),(-9.55,-3.38,1.23,1.34,1.02),
+                         (-11.91,-2.7,1.47,1.13,.69),(-8.14,-2.22,1.14,1.,.55),
+                         (-10.39,-.96,1.55,.92,.34),(6.,-4.71,1.19,1.19,.61)]:
+        add_rock(vg,idx,pu(u,y),y,rx,ry,water_z(pu(u,y),y)+h,yaw=idx*1.17,seed=idx)
+        idx+=1
+    stone=vg.object('granite_ledges',P.material('falls_park',P.OUT/'landmarks'))
+    stone.data.set_sharp_from_angle(angle=math.radians(22))
+
 
 
 def mists():

@@ -7,7 +7,7 @@ var SAVE := "user://save.json"
 const SLOT_INDEX := "user://slots.json"
 const PRICES = {"bike": 500, "ebike": 2000, "skates": 300, "trishaw": 800}  # ebike needs bike
 const SHOP_RADIUS = 3.0     # around the cafe counter point
-const COUNTER = Vector3(-3.2, 1, -3.6)   # swamp_rabbit_cafe.glb local (Codex manifest)
+const COUNTER = preload("res://world/coffee_patio.gd").WINDOW
 const DOOR = Vector3(1, 0, -2.2)
 const PHOTO_BUCKS = 100
 const PHOTO_RADIUS = 3.0
@@ -18,7 +18,7 @@ const BALL_GAP = 1.5
 const CATCH_BUCKS = 60
 const DELIVERY_BUCKS = 150
 const DELIVERY_TIME = 90.0
-const DELIVERY_RANGE = 600.0
+const BAKERY = preload("res://content/bakery.gd")
 const CP_RADIUS = 8.0
 const RIDE_START = 300     # trishaw ride score, -10 per hard event, floor 50
 const RIDE_PENALTY = 10
@@ -37,6 +37,9 @@ const NEARBY_SCENERY_RADIUS := 160.0
 const STARTUP_GROUND_TIMEOUT_MS := 60000
 const STARTUP_SCENERY_TIMEOUT_MS := 12000
 const COVERED_STREAM_BUDGET_MS := 24.0
+# Swamp Rabbit Trail at Unity Park, looking southeast along world.json trail 10.
+const FREE_START := Vector2(-1117.2,-708.7)
+const FREE_FACING := Vector2(-1102.,-696.3)
 const STORY_START := Vector2(173.0, -552.0)  # South Main sidewalk; opening actors use the same stage
 const LANDING_RADIUS := 24.0
 # b75 (Bennett: "sometimes the player is stuck floating in the air and controls do not work" after fast travel):
@@ -51,6 +54,7 @@ const WARMUP = preload("res://world/pipeline_warmup.gd")
 const HUD = preload("res://ui/hud.gd")    # themed HUD + touch controls (it reads save / msg / hud_prompt)
 const FOCUS = preload("res://world/focus.gd")
 const GROUND_RAY = preload("res://world/ground_ray.gd")
+const TOWER_RAMP = preload("res://world/tower_drive.gd")
 const AIRPORT = preload("res://world/airport.gd")
 const STARTER_BUCKS = 20  # new game: enough for a first coffee
 const PLANE_RADIUS = 8.0  # F within this of a parked plane gets in
@@ -63,6 +67,7 @@ var econ := {}                          # server: peer -> save dict
 var party_session := false             # Standalone Party play never writes a game slot.
 var _party_save_context := {}
 var _party_launch := {}
+var park_trial: Node3D
 var trial := {}                         # server: peer -> {next, t0}
 var lm := {}                            # landmark id -> Vector3 (from landmarks.json x/z)
 var lmx := {}                           # landmark id -> Transform3D (position + heading)
@@ -72,6 +77,7 @@ var dlv := {}                           # server: peer -> delivery state
 var balls := []                         # client: flying ball visuals
 var target = null                       # client: delivery target Vector3 or null
 var target_end := 0.0
+var bakery := {}  # local rider's current porch, displayed by the mission guide
 var arrow: Polygon2D
 var ride := {}                          # server: peer -> trishaw ride state
 var passenger := Vector3.ZERO           # trail point by the Roger C. Peace center
@@ -86,7 +92,6 @@ var checkpoints: Array[Vector3] = []
 var players := Node3D.new()
 var spawner := MultiplayerSpawner.new()
 var hud: Label
-var shop: VBoxContainer
 var menu: Control
 var msg := ""
 var hud_prompt := ""                    # this frame's prompt / status lines for ui/hud.gd (the `hud` Label is data only)
@@ -259,13 +264,34 @@ var _party_cover_preload := false
 var _party_seed_busy := false
 var _party_seed_result: Dictionary = {}
 var _party_seed_runs := 0
+var _construction_cam: Camera3D
+
+func _exit_tree():
+	if _party_ground_preparation != null:
+		_party_ground_preparation.discard()
+		_party_ground_preparation = null
+
+func _enable_construction_view() -> bool:
+	return not dedicated and not party_session and not OS.has_feature("web") and not OS.has_feature("mobile") and DisplayServer.get_name() != "headless"
+
+func _clear_construction_view() -> void:
+	if is_instance_valid(_construction_cam):
+		_construction_cam.queue_free()
+	_construction_cam = null
+
 static func _wardrobe_preload_paths() -> Array:
 	var paths := []
+	if ResourceLoader.exists("res://ui/bike_shop.png"):
+		paths.append("res://ui/bike_shop.png")
 	for build in PLAYER.wardrobe().get("builds", []):
 		var path: String = build.get("glb", "")
+		var town_res := "res://assets/characters/town/rider_wardrobe_%s.res" % str(build.id)
 		var kit_path: String = PLAYER.KIT.RIDER % ("rider_wardrobe_" + str(build.id))
-		if PLAYER.KIT.on and ResourceLoader.exists(kit_path): path = kit_path
+		if PLAYER.KIT.on and ResourceLoader.exists(town_res): path = town_res
+		elif PLAYER.KIT.on and ResourceLoader.exists(kit_path): path = kit_path
 		if path != "" and ResourceLoader.exists(path): paths.append(path)
+	if ResourceLoader.exists("res://assets/v2/vehicles/bike.glb"):
+		paths.append("res://assets/v2/vehicles/bike.glb")
 	return paths
 
 static func _boot_preload():
@@ -301,6 +327,13 @@ func _keep_title_preloads():
 			var resource := LoadGate.fetch(path)
 			if resource not in _boot_refs: _boot_refs.append(resource)
 		elif not ResourceLoader.has_cached(path): complete = false
+	if DisplayServer.get_name() != "headless" and not dedicated and not check and not party_session and not has_node("World"):
+		if ResourceLoader.has_cached(BOOT_SCRIPTS[0]):
+			var q := ENV.load_quality()
+			if _party_seed_applicable(q) and not _party_seed_busy and _party_seed_result.is_empty():
+				_prepare_party_seed(q)
+			if ResourceLoader.has_cached(BOOT_SCRIPTS[1]) and _ground_prep_allowed() and _party_ground_preparation == null:
+				_begin_ground_preparation()
 	if party_session: _party_preloads_complete = complete
 	else: _title_preloads_complete = complete
 
@@ -399,8 +432,19 @@ func _preseed_party_lobby():
 	if party_session and not begin_pending and not has_node("World") and _party_ground_preparation == null:
 		_begin_party_ground_preparation()
 
+func _ground_prep_allowed() -> bool:
+	return not dedicated and not OS.has_feature("web") and not OS.has_feature("mobile")
+
 func _begin_party_ground_preparation():
 	if not party_session or _party_ground_preparation != null or has_node("World") or not _party_seed_applicable(ENV.load_quality()): return
+	var source: Script = load(BOOT_SCRIPTS[0])
+	_party_ground_preparation = source.start_party_ground_preparation(source, load(BOOT_SCRIPTS[1]))
+
+func _begin_ground_preparation():
+	if party_session:
+		_begin_party_ground_preparation()
+		return
+	if _party_ground_preparation != null or has_node("World") or not _ground_prep_allowed(): return
 	var source: Script = load(BOOT_SCRIPTS[0])
 	_party_ground_preparation = source.start_party_ground_preparation(source, load(BOOT_SCRIPTS[1]))
 
@@ -427,12 +471,12 @@ func _prepare_party_cover():
 
 
 func _party_lobby_frame():
-	if _party_ground_preparation != null and (not party_session or world_ready) and _party_ground_preparation.ready():
+	if _party_ground_preparation != null and ((not party_session and not begin_pending) or world_ready) and _party_ground_preparation.ready():
 		_party_ground_preparation.discard()
 		_party_ground_preparation = null
 	if party_session and not world_ready: _keep_title_preloads()
 	_poll_party_lobby_preload()
-	if (not party_session or world_ready) and _party_lobby_preload == null and _party_ground_preparation == null:
+	if ((not party_session and not begin_pending) or world_ready) and _party_lobby_preload == null and _party_ground_preparation == null:
 		if get_tree().process_frame.is_connected(_party_lobby_frame):
 			get_tree().process_frame.disconnect(_party_lobby_frame)
 
@@ -522,9 +566,18 @@ func begin(new_game: bool, joining := false):  # b36 joining: a co-op client (ne
 	if begin_pending: return
 	if not party_session and coop and coop.has_method("discard_suspended_party"): coop.discard_suspended_party()
 	begin_pending = true
+	var events := get_node_or_null("/root/Events")
+	if events and not joining and events.has_method("use_calendar"):
+		events.use_calendar(int(save.get("calendar_month",0)) if not party_session else 0)
 	_loading_started_ms=Time.get_ticks_msec()
 	_loading_stage_started_ms=_loading_started_ms
 	loading_stage="Opening loading screen"
+	if not has_node("World") and not party_session and ResourceLoader.has_cached(BOOT_SCRIPTS[0]):
+		var q := ENV.load_quality()
+		if _party_seed_applicable(q) and not _party_seed_busy and _party_seed_result.is_empty():
+			_prepare_party_seed(q)
+		if ResourceLoader.has_cached(BOOT_SCRIPTS[1]) and _ground_prep_allowed() and _party_ground_preparation == null:
+			_begin_ground_preparation()
 	get_viewport().disable_3d = true
 	var l: Control = menus.show_loading()
 	# b34: a new game opens with the welcome scene (content/cutscenes.gd); its first beats play over the loading screen
@@ -539,14 +592,14 @@ func begin(new_game: bool, joining := false):  # b36 joining: a co-op client (ne
 		_set_loading_stage("Preparing game files")
 		_prepare_party_cover()
 		await _boot_wait()
-		# Direct Quick Party has no lobby idle time. Begin the same ground
-		# worker before environment setup and seed installation, then adopt its
-		# result once in _start just as a prepared lobby does.
-		_begin_party_ground_preparation()
+		# Direct Quick Party and exploration starts have no lobby idle time.
+		# Begin the CPU-only ground worker before environment setup and seed
+		# installation, then adopt its result once in _start just as a lobby does.
+		_begin_ground_preparation()
 		_set_loading_stage("Building Greenville")
 		await _start(true)
 	if not party_session and not _exploration_ready:
-		_set_loading_stage("Preparing Story")
+		_set_loading_stage("Meeting the neighbors" if free_play() else "Preparing Story")
 		await _start_exploration(true)
 	while not world_ready:
 		await get_tree().process_frame
@@ -564,8 +617,11 @@ func begin(new_game: bool, joining := false):  # b36 joining: a co-op client (ne
 		env.load_state(save.get("time", {}))
 	var kept_time: Dictionary = env.state()  # b40 ROBUST: the clock runs under the loading still; put the saved day + hour back below
 	if not party_session and content and content.has_method("prepare_world_entities") and content.get("_world_entities_ready") == false:
-		_set_loading_stage("Preparing Story")
-		content.prepare_world_entities()
+		_set_loading_stage("Meeting the neighbors" if free_play() else "Preparing Story")
+		if content.has_method("prepare_world_entities_async"):
+			await content.prepare_world_entities_async()
+		else:
+			content.prepare_world_entities()
 	menus.hide_title()
 	if me() == null and joining:
 		var tj := 0
@@ -576,15 +632,22 @@ func begin(new_game: bool, joining := false):  # b36 joining: a co-op client (ne
 		_offline()
 	# Wait for the immediate collision area; distant scenery keeps streaming during play.
 	var w: Node3D = get_node("World")
-	w.visible = false  # static loading art covers the scene; reserve rendering time for building
+	var keep_construction := is_instance_valid(_construction_cam) and not fantasy_venue()
+	w.visible = keep_construction  # cull_mask=0 skips 3D draws while allowing incremental surface precompile
+	if keep_construction:
+		_construction_cam.make_current()
 	var at := Vector2(me().global_position.x, me().global_position.z) if me() else Vector2.ZERO
 	w.pump_budget_ms = COVERED_STREAM_BUDGET_MS
 	_set_loading_stage("Preparing the ground")
 	menus.progress_src = func(): return 0.85 if fantasy_venue() else 0.7 + 0.15 * w.ring_progress(at, STARTUP_RADIUS, false)
 	# Keep physics stopped until the nearby collision tiles exist.
 	var rider: Node = me()
-	if rider: rider.set_physics_process(false)
-	await get_tree().create_timer(0.1).timeout  # let newly attached collision reach the physics server
+	if rider:
+		rider.set_physics_process(false)
+	if is_instance_valid(rider) and not party_session and not joining and save.get("new_slot",false) and free_play():
+		rider.select_vehicle("bike")
+	await get_tree().physics_frame
+	await get_tree().physics_frame  # let newly attached collision reach the physics server
 	if not await _wait_startup_ring(w, at, STARTUP_RADIUS, false, STARTUP_GROUND_TIMEOUT_MS):
 		_fail_startup(l, w)
 		return
@@ -612,20 +675,34 @@ func begin(new_game: bool, joining := false):  # b36 joining: a co-op client (ne
 		if not prepared_party.prepare_round(str(_party_launch.kind),str(_party_launch.course),_party_launch.config):
 			_fail_startup(l,w,prepared_party.notice if prepared_party.notice!="" else "Party setup could not finish. Please try again.")
 			return
+	# Hand the real rider camera back before WARMUP copies its projection/cull_mask.
+	if is_instance_valid(rider) and rider.cam:
+		rider.cam.make_current()
+	_clear_construction_view()
 	# The still covers shader warm-up, but the viewport must draw its sample meshes.
 	# Party warmup isolates real geometry before enabling its first 3D frame.
-	if not party_session: get_viewport().disable_3d = false
 	w.visible = not fantasy_venue()
 	_set_loading_stage("Preparing graphics")
-	menus.progress_src = func(): return 0.9
-	await WARMUP.run(get_tree(), self, not party_session)
+	var graphics := [0.0]
+	menus.progress_src = func(): return 0.9 + 0.08 * graphics[0]
+	await WARMUP.run(get_tree(), self, not party_session, func(f): graphics[0] = f)
 	get_viewport().disable_3d = false
+	w.pump_budget_ms = w.STREAM_BUDGET_MS
 	_set_loading_stage("Finishing up")
 	menus.progress_src = func(): return 0.98
+	if w.has_method("trees_near"):
+		# Build the initial tree spatial index and canopy lookup under the loading
+		# cover so the rider camera's first canopy query does not hitch on frame 1.
+		w.trees_near(at, 1.0)
+		preload("res://camera/canopy.gd").warm(w)
+		if is_instance_valid(rider) and not party_session and rider.free_play:
+			rider._trail_steering.bind(w,wj)
+		await get_tree().process_frame
 	if not party_session:
-		if map and map.has_method("warm"): map.warm()  # b39 UI: the map's labels / search index build under the loading still, not on first open
-		if map and not map.visible and map_block_reason() == "": map.visible = true; await get_tree().process_frame; await get_tree().process_frame; map.visible = false  # b40 ROBUST: the first open's layout + draw (~40 ms) under the still (menus layer 10 covers the map's 8)
-	w.pump_budget_ms = w.STREAM_BUDGET_MS
+		if map and map.has_method("warm"):
+			map.warm()  # b39 UI: the map's labels / search index build under the loading still, not on first open
+			await get_tree().process_frame
+		if map and not map.visible and map_block_reason() == "": map.visible = true; await get_tree().process_frame; map.visible = false  # b40 ROBUST: the first open's layout + draw under the still (menus layer 10 covers the map's 8)
 	if is_instance_valid(rider) and not competitive_party().preparing_round(): rider.set_physics_process(true)
 	w.visible = not fantasy_venue()
 	get_viewport().disable_3d = false
@@ -683,6 +760,7 @@ func _wait_startup_ring(world: Node, at: Vector2, radius: float, scenery: bool, 
 	return true
 
 func _fail_startup(loading: Control, world: Node3D, reason := ""):
+	_clear_construction_view()
 	_finish_loading_timing("failed")
 	competitive_party().cancel_prepared_round()
 	# Never uncover missing collision or save a failed spawn over the selected slot.
@@ -783,8 +861,8 @@ func _startup_focus() -> Vector2:
 		var at := Vector3(float(saved_position[0]), float(saved_position[1]), float(saved_position[2]))
 		if at.is_finite() and FOCUS.contains(Vector2(at.x, at.z)):
 			return Vector2(at.x, at.z)
-	elif save.get("new_slot", false) and not free_play():
-		return STORY_START
+	elif save.get("new_slot", false) and not party_session:
+		return FREE_START if free_play() else STORY_START
 	return Vector2(lm.unity_park.x + 8 + (multiplayer.get_unique_id() % 7) * 2, lm.unity_park.z)
 
 func _start(responsive := false):
@@ -801,11 +879,23 @@ func _start(responsive := false):
 		add_child(env)
 		env.load_state(save.get("time", {}))
 		if hour_arg >= 0.0 and not (party_session and _party_launch.has("atmosphere")): env.set_hour(hour_arg)
-	if responsive and _defer_exploration() and not dedicated:
-		var seed_started := Time.get_ticks_msec()
-		var seed: Dictionary = await _prepare_party_seed(str(env.quality))
-		print("PARTY_SEED_HANDOFF wait_ms=", Time.get_ticks_msec() - seed_started, " status=", seed.get("status", ""), " installs=", _party_seed_runs)
-		await _finish_party_cover_preload()
+	if responsive and _enable_construction_view():
+		_clear_construction_view()
+		var focus := _startup_focus()
+		_construction_cam = Camera3D.new()
+		_construction_cam.name = &"ConstructionView"
+		_construction_cam.cull_mask = 0
+		_construction_cam.position = Vector3(focus.x, 6.0, focus.y)
+		add_child(_construction_cam)
+		_construction_cam.make_current()
+		get_viewport().disable_3d = false
+	if responsive and not dedicated:
+		if _party_seed_applicable(str(env.quality)):
+			var seed_started := Time.get_ticks_msec()
+			var seed: Dictionary = await _prepare_party_seed(str(env.quality))
+			print("PARTY_SEED_HANDOFF wait_ms=", Time.get_ticks_msec() - seed_started, " status=", seed.get("status", ""), " installs=", _party_seed_runs)
+		if _defer_exploration():
+			await _finish_party_cover_preload()
 	var world: Node3D = load("res://world/world_builder.gd").new()
 	world.name = "World"
 	# Streets, buildings, terrain, and authored bridge geometry never move.
@@ -814,10 +904,10 @@ func _start(responsive := false):
 		world.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 	world.world_json = wj  # one parse of world.json (the builder only reads it)
 	world.server = dedicated
-	world.party_boot = _defer_exploration()
-	if party_session and _party_ground_preparation != null:
-		# Immediate Play shares an in-flight preparation. Its terrain becomes
-		# this World's sampler; there is no second decode or duplicate raster.
+	world.party_boot = _defer_exploration() or (responsive and _ground_prep_allowed())
+	if world.party_boot and _party_ground_preparation != null:
+		# Immediate Play and exploration share an in-flight preparation. Its terrain
+		# becomes this World's sampler; there is no second decode or duplicate raster.
 		while not _party_ground_preparation.ready(): await get_tree().process_frame
 		world.adopt_party_ground(_party_ground_preparation)
 		_party_ground_preparation.discard()
@@ -826,9 +916,9 @@ func _start(responsive := false):
 	world.async_boot = responsive
 	# Start venue streaming at the covered-loading allowance during the
 	# asynchronous build/setup yields, rather than the later rider-ring wait.
-	if responsive and _defer_exploration(): world.pump_budget_ms=COVERED_STREAM_BUDGET_MS
+	if responsive: world.pump_budget_ms=COVERED_STREAM_BUDGET_MS
 	if responsive: world.stream_focus = _startup_focus()
-	world.visible = not responsive  # the still covers setup; avoid rendering an unfinished city
+	world.visible = not responsive or is_instance_valid(_construction_cam)  # cull_mask=0 avoids draws while allowing incremental surface precompile
 	if world.has_method("set_detail_bubble"):
 		world.set_detail_bubble(world.stream_focus if responsive else Vector2(lm.liberty_bridge.x, lm.liberty_bridge.z), detail_radius_m)
 	add_child(world)
@@ -901,8 +991,12 @@ func _start_exploration(responsive := false):
 	if multiplayer.is_server() or multiplayer.multiplayer_peer is OfflineMultiplayerPeer or begin_pending:  # b36 begin_pending: a title co-op client builds after joining and needs content as before
 		content = CONTENT.new()
 		content.main = self
+		content.async_init = responsive
 		add_child(content)
-		if responsive: await get_tree().process_frame
+		if responsive:
+			await get_tree().process_frame
+			if not party_session and content.has_method("prepare_world_entities_async"):
+				await content.prepare_world_entities_async()
 	world_missions = load("res://content/world_missions.gd").new()
 	world_missions.main = self
 	add_child(world_missions)
@@ -920,18 +1014,9 @@ func _start_exploration(responsive := false):
 	if responsive: await get_tree().process_frame
 	if not dedicated: _add_optional("res://home/home.gd")  # b36 HOME: the cottage to decorate (node "Home", group "home")
 	if responsive: await get_tree().process_frame
-	for p in checkpoints:
-		var ring := MeshInstance3D.new()
-		ring.mesh = CylinderMesh.new()
-		ring.mesh.top_radius = CP_RADIUS
-		ring.mesh.bottom_radius = CP_RADIUS
-		ring.mesh.height = 0.3
-		var m := StandardMaterial3D.new()
-		m.albedo_color = Color(0.9, 0.8, 0.2, 0.5)
-		m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-		ring.material_override = m
-		ring.position = p + Vector3.UP * 0.2
-		add_child(ring)
+	if not dedicated:
+		park_trial = preload("res://interact/unity_trial.gd").new()
+		add_child(park_trial)
 	# A Party-first World already has its HUD. Add exploration place names and
 	# the waiting passenger exactly once when the player starts Story/Free Play.
 	var overlay:=get_node_or_null("HUD")
@@ -956,12 +1041,25 @@ func _add_optional(path: String) -> Node:
 	return n
 
 func _launch_smoke_test():
-	await begin(true)
-	await get_tree().physics_frame
+	# Exercise the selected slot, including its spawn and calendar, without
+	# erasing the save or skipping straight from load to engine shutdown.
+	await begin(not FileAccess.file_exists(SAVE))
+	var tree := get_tree()
+	for i in 60: await tree.physics_frame
 	var world: Node = get_node("World")
 	var okay: bool = world_ready and not begin_pending and me() != null and world.visible and not get_viewport().disable_3d
 	print("NATIVE_LAUNCH_SMOKE ", JSON.stringify({"okay": okay, "msec": Time.get_ticks_msec(), "cache": world.bc_stats, "position": [me().global_position.x, me().global_position.y, me().global_position.z] if me() else []}))
-	get_tree().quit(0 if okay else 1)
+	# Stop producing frames and stream requests before the native renderer
+	# and Terrain3D are torn down. Let the scene drain its outstanding jobs
+	# while the RenderingServer is still running.
+	tree.paused = true
+	tree.root.disable_3d = true
+	for child in tree.root.get_children():
+		child.process_mode = Node.PROCESS_MODE_DISABLED
+	await tree.process_frame
+	var result := 0 if okay else 1
+	tree.create_timer(.35,true).timeout.connect(tree.quit.bind(result))
+	tree.call_deferred("unload_current_scene")
 
 # Everything placed from landmarks.json / world.json x,z gets its y from the terrain.
 func _ground_points(t: Node3D):
@@ -1009,6 +1107,16 @@ func _planes(world: Node3D):
 		pl.transform = world.hangar_parking[0]
 		add_child(pl)
 		planes.append(pl)
+
+	# Keep the two original starts and hangar index stable. A student coming
+	# from Lena's lesson can walk around the terminal to a fourth trainer.
+	if world.kgmu_counts.get("terminal",0)>0:
+		var plane:Node3D=PLAYER.plane_visual()
+		plane.name="plane_tower"
+		plane.transform=Transform3D(Basis(Vector3.UP,TOWER_RAMP.YAW-PI),
+			ground(TOWER_RAMP.world(TOWER_RAMP.STAND)))
+		add_child(plane)
+		planes.append(plane)
 
 # F: into the nearest parked plane, or out of the plane once stopped on the ground.
 func _plane_use(p: Node3D) -> bool:
@@ -1106,6 +1214,10 @@ func _spawn_player(data) -> Node:
 			if at.is_finite() and FOCUS.contains(Vector2(at.x, at.z)):
 				var support: Vector3 = ground(Vector2(at.x, at.z))
 				p.position = at if at.y >= support.y - 0.2 and at.y < support.y + 60 else support + Vector3.UP
+		elif save.get("new_slot", false) and free_play() and not party_session:
+			p.position = ground(FREE_START) + Vector3.UP * .05
+			var direction := FREE_FACING - FREE_START
+			p.rotation.y = atan2(-direction.x,-direction.y)
 		elif save.get("new_slot", false) and not free_play() and content:
 			p.position = ground(STORY_START) + Vector3.UP * .05
 			p.rotation.y = -0.358
@@ -1210,10 +1322,7 @@ func _plane_run_clear(world: Node3D, start: Vector2, direction: Vector2, blockin
 
 func _on_left(id):
 	econ.erase(id)
-	trial.erase(id)
-	ride.erase(id)
-	if multiplayer.is_server():
-		_ride_sync()
+	_cancel_travel_game(id)
 	var p := players.get_node_or_null(str(id))
 	if p:
 		p.queue_free()
@@ -1406,6 +1515,11 @@ func create_slot(id: int, mode: String, difficulty := 0) -> bool:
 	var path := "user://slot_%d.json" % id
 	if FileAccess.file_exists(path): return false
 	var fresh := {"bucks": STARTER_BUCKS, "owned": [], "found": [], "outfit": "casual", "free_play": mode == "free", "schema": 2, "new_slot": true}
+	if mode == "free":
+		var seasons := preload("res://ui/season_picker.gd")
+		var start: String = seasons.starting_season()
+		fresh["calendar_month"] = seasons.MONTH[start]
+		fresh["time"] = {"season":start, "hour":10.25, "day":0, "frozen":false}
 	preload("res://content/free_play_unlocks.gd").grant(fresh)  # a no-op for Story
 	if mode == "story" and difficulty > 0: fresh["difficulty"] = clampi(difficulty, 0, 2)  # b39 content/difficulty.gd; absent = Easy
 	var file := FileAccess.open(path, FileAccess.WRITE)
@@ -1483,7 +1597,7 @@ func use_action():
 	if p == null or not econ.has(id):
 		return
 	var sid := near_statue(p.global_position)
-	if _flat(p.global_position, passenger) < 4.0:
+	if _can_pick_up(p):
 		_ride_start(id, p)
 	elif sid == "":
 		note.rpc_id(id, "Get within 10 ft of a bronze statue to take its photo.")
@@ -1562,27 +1676,62 @@ func ball(from: Vector3, to: Vector3, secs: float):
 	add_child(ring)
 	balls.append({"m": m, "ring": ring, "a": from, "b": to, "t0": _now(), "T": secs})
 
-# --- cafe delivery: 3 in a row, 90 s each ---------------------------------------------
+# --- café bread runs and timed event deliveries ---------------------------------------------
 
-# Storefront modules within 600 m of the cafe door; the cafe is ~2.7 km from Main St, so fall back to
-# a point just outside building footprints within 600 m. ponytail: fixed pool, recomputed per start.
-func _delivery_targets() -> Array:
-	var world := get_node_or_null("World")
-	var out := []
-	if world == null:
-		return out
-	for id in world.kit:
-		for t: Transform3D in world.kit[id]:
-			var front := t * Vector3(0, 0, -5.5)
-			if _flat(front, door()) < DELIVERY_RANGE:
-				out.append(front)
-	if out.size() >= 3:
-		return out
-	for c: Vector2 in world.bld_spots:
-		var v := Vector3(c.x, 0, c.y)
-		if _flat(v, door()) < DELIVERY_RANGE and _flat(v, door()) > 60:
-			out.append(v)
-	return out
+# Taking a bread bag is deliberate. Walking up for coffee, stopping for a
+# photo, and finishing a race at the door must not start a delivery.
+func at_bakery(p:Node3D) -> bool:
+	return p!=null and not p.parked and not p.indoors and (
+		_flat(p.global_position,counter())<=SHOP_RADIUS or _flat(p.global_position,door())<2.5)
+
+func bakery_available(id:int) -> bool:
+	return not party_session and not travel_pending and not busy(id) and not pending_dlv.has(id) and _travel_allowed(id)
+
+func bakery_timed() -> bool:
+	return not multiplayer.multiplayer_peer is OfflineMultiplayerPeer
+
+@rpc("any_peer","call_local","reliable")
+func bakery_run(cancel:bool):
+	if not multiplayer.is_server(): return
+	var id:=multiplayer.get_remote_sender_id()
+	if cancel:
+		if not dlv.get(id,{}).get("bakery",false): return
+		_net("race_left",id,"delivery")
+		dlv.erase(id)
+		deliver_to.rpc_id(id,Vector3.ZERO,-1.)
+		_notify(id,"Bag returned. Thanks for helping out!")
+		return
+	var p:=players.get_node_or_null(str(id))
+	if not econ.has(id) or not at_bakery(p) or not bakery_available(id):
+		if econ.has(id): _notify(id,"Come back to the café window when you're free.")
+		return
+	var timed:=bakery_timed()
+	var number:=int(econ[id].get("bakery_loops",0))
+	var net:=get_node_or_null("/root/Net")
+	if timed: number=int(net.crowd_seed) if net else 0
+	var d:=BAKERY.plan(get_node("World").bakery_stops,number)
+	if d.is_empty():
+		_notify(id,"No loaves waiting just now.")
+		return
+	d.timed=timed
+	d.t0=clock
+	dlv[id]=d
+	_next_porch(id,d)
+	if timed: _net("race_started",id,"delivery")
+
+func _next_porch(id:int,d:Dictionary):
+	receive_bag.rpc_id(id,d.target,d.streets[d.n],d.n+1,d.timed)
+
+func _refresh_bag():
+	if lifestyle and lifestyle.guide: lifestyle.guide.refresh_destination()
+	if me(): me().show_bread_bag(0 if bakery.is_empty() else 4-int(bakery.stop))
+
+@rpc("authority","call_local","reliable")
+func receive_bag(pos:Vector3,street:String,stop:int,timed:bool):
+	bakery={"street":street,"stop":stop,"timed":timed}
+	target=pos
+	target_end=clock+DELIVERY_TIME if timed else 0.
+	_refresh_bag()
 
 # Custom deliveries (events/events_content.json): start at `from`, then visit `to` points in order.
 var pending_dlv := {}  # peer -> {from: Vector3, to: Array[Vector3]}
@@ -1604,38 +1753,40 @@ func _dlv_tick(id: int, p: Node3D, now: float):
 			deliver_to.rpc_id(id, dlv[id].target, DELIVERY_TIME)
 			_notify(id, "Delivery 1/%d: follow the arrow, %d s" % [pd.to.size(), DELIVERY_TIME])
 			_net("race_started", id, "delivery")
-		elif _flat(p.global_position, door()) < 2.5:
-			var pool := _delivery_targets()
-			if pool.size() < 3:
-				return
-			var net := get_node_or_null("/root/Net")
-			var r := RandomNumberGenerator.new()
-			r.seed = int(net.crowd_seed) if net else randi()  # racers share the same targets
-			dlv[id] = {"n": 0, "pool": pool, "t0": now, "target": pool[r.randi() % pool.size()], "rng": r, "total": 3}
-			deliver_to.rpc_id(id, dlv[id].target, DELIVERY_TIME)
-			_notify(id, "Delivery 1/3: follow the arrow, %d s" % DELIVERY_TIME)
-			_net("race_started", id, "delivery")
 		return
-	if _flat(p.global_position, d.target) < 4.0:
-		d.n += 1
-		_award(id, DELIVERY_BUCKS, "Delivered %d/%d! +%d Rabbit Bucks" % [d.n, d.total, DELIVERY_BUCKS])
-		if d.n >= d.total:
-			dlv.erase(id)
-			deliver_to.rpc_id(id, Vector3.ZERO, -1.0)
-			_net("race_finished", id, "delivery")
-			return
-		d.t0 = now
-		d.target = d.pool[d.n] if d.get("seq") else (d.pool[d.rng.randi() % d.pool.size()] if d.has("rng") else d.pool.pick_random())
-		deliver_to.rpc_id(id, d.target, DELIVERY_TIME)
-	elif now - d.t0 > DELIVERY_TIME:
+	if d.get("timed",true) and now - d.t0 > DELIVERY_TIME:
+		_net("race_left",id,"delivery")
 		dlv.erase(id)
-		deliver_to.rpc_id(id, Vector3.ZERO, -1.0)
-		_notify(id, "Delivery failed: out of time.")
+		deliver_to.rpc_id(id, Vector3.ZERO, -1.)
+		_notify(id, "Time's up. You can pick up another bag." if d.get("bakery") else "Delivery time ran out.")
+		return
+	if _flat(p.global_position,d.target)>=4.: return
+	if d.get("bakery") and (absf(p.global_position.y-d.target.y)>3. or p.indoors or p.parked): return
+	d.n+=1
+	var last:bool=d.n>=d.total
+	var words:="Delivered %d of %d!  +%d Rabbit Bucks" % [d.n,d.total,DELIVERY_BUCKS]
+	if d.get("bakery"):
+		if last:
+			econ[id].bakery_loops=int(econ[id].get("bakery_loops",0))+1
+		words=["Still warm!","Just in time for lunch!","All three loaves delivered!"][d.n-1]+"  +%d Rabbit Bucks"%DELIVERY_BUCKS
+	_award(id,DELIVERY_BUCKS,words)
+	if last:
+		dlv.erase(id)
+		deliver_to.rpc_id(id,Vector3.ZERO,-1.)
+		if d.get("timed",true): _net("race_finished",id,"delivery")
+		return
+	d.t0=now
+	d.target=d.pool[d.n]
+	if d.get("bakery"): _next_porch(id,d)
+	else: deliver_to.rpc_id(id,d.target,DELIVERY_TIME)
 
 @rpc("authority", "call_local", "reliable")
 func deliver_to(pos: Vector3, secs: float):
 	target = pos if secs > 0 else null
 	target_end = _now() + secs
+	if not bakery.is_empty():
+		bakery.clear()
+		_refresh_bag()
 
 # --- trishaw ride at Unity Park ----------------------------------------------------------
 
@@ -1669,6 +1820,9 @@ func ride_length() -> float:
 	for i in pts.size() - 1:
 		L += _flat(pts[i], pts[i + 1])
 	return L
+
+func _can_pick_up(p:Node3D)->bool:
+	return ride_host==0 and _flat(p.global_position,passenger)<4.0
 
 func _ride_start(id: int, p: Node3D):
 	if p.mode != "trishaw":
@@ -1794,7 +1948,8 @@ func recover_stuck(rider: Node = null) -> bool:  # b48: a local co-op rider pass
 	var riders: Array[RID] = []  # b48: never onto another rider's head (local co-op riders, online peers)
 	for r in local_riders() + players.get_children():
 		if r is CollisionObject3D: riders.append(r.get_rid())
-	shape_query.exclude = [p.get_rid()]  # ... nor inside one (the capsule test sees them)
+	var self_only: Array[RID] = [p.get_rid()]  # the capsule must still see the other riders
+	var near_hole: Array[RID] = [p.get_rid(),RID()]
 	for radius in range(2, 33, 2):
 		for angle in 16:
 			var q: Vector2 = from + Vector2.from_angle(float(angle) * TAU / 16.0) * float(radius)
@@ -1810,6 +1965,11 @@ func recover_stuck(rider: Node = null) -> bool:  # b48: a local co-op rider pass
 				continue
 			var landing: Vector3 = hit.position + Vector3.UP * 0.16
 			shape_query.transform = Transform3D(Basis(), landing + Vector3.UP * 0.9)
+			# The support ray already skips Terrain3D's NaN heightmap cells
+			# beside the falls. Use that same surface for the clearance test.
+			near_hole[1] = preload("res://camera/passive_cam.gd").hole_terrain_rid(
+				world.terrain, landing, landing + Vector3.UP * capsule.height)
+			shape_query.exclude = near_hole if near_hole[1].is_valid() else self_only
 			if not space.intersect_shape(shape_query, 1).is_empty():
 				continue
 			p.global_position = landing
@@ -1828,13 +1988,16 @@ func _travel_allowed(id: int) -> bool:
 	if is_instance_valid(party) and not party.state.is_empty(): return false
 	var account: Dictionary = econ.get(id, save if id == multiplayer.get_unique_id() else {})
 	var quests: Dictionary = account.get("quests", {})
-	if not quests.is_empty(): return false
+	for quest in quests:
+		if CONTENT.is_chapter(str(quest)): return false
 	# b75: only an active story chapter blocks a trip. The b44 rule is that fast travel is allowed during a mini-game
 	# and cancels its local/server state (_cancel_travel_game). The old busy(id) check here also covered trial, fly-ball,
 	# delivery, trishaw and glide, which contradicted that rule and failed check_b9_travel's mini-game assertions.
 	return true
 
 func _cancel_travel_game(id: int):
+	_net("race_left",id,"delivery")
+	_net("race_left",id,"time trial")
 	trial.erase(id)
 	fly.erase(id)
 	dlv.erase(id)
@@ -1843,7 +2006,12 @@ func _cancel_travel_game(id: int):
 		ride.erase(id)
 		_ride_sync()
 
+# The mill's surveyed center is inside the masonry. Keep that point
+# for discovery and put the travel prompt on the public river walk.
+const MILL_WALK := Vector3(-118.519,0.,-272.614)
+
 func near_travel_point(pos: Vector3) -> bool:
+	if lm.has("huguenot_mill") and _flat(pos,MILL_WALK)<TRAVEL_RADIUS: return true
 	var world := get_node_or_null("World")
 	if world:
 		for t: Transform3D in world.props.get("trail_sign", []):
@@ -1976,9 +2144,12 @@ func teleport(pos: Vector3, exact := false):
 	if ix:
 		if ix.glide.active: ix.glide.land()
 		if ix.get("explore") and ix.explore.get("minigames"):
-			ix.explore.minigames.cancel()
+			ix.explore.minigames.cancel(true)
 	if world_missions and world_missions.arena and world_missions.arena.active(): world_missions.arena.cancel()
 	target = null
+	if not bakery.is_empty():
+		bakery.clear()
+		_refresh_bag()
 	for ball_state in balls:
 		for key in ["m", "ring"]:
 			if is_instance_valid(ball_state[key]): ball_state[key].queue_free()
@@ -2144,6 +2315,25 @@ func _fly_cam(dt: float):
 
 # --- time trial (server authoritative) -----------------------------------------
 
+# A passing rider in solo Free Play can keep riding toward Falls Park.
+# The host-authoritative multiplayer start and story rules stay unchanged.
+func _optional_trial() -> bool:
+	return not party_session and not (coop and coop.active()) and bool(save.get("free_play",false)) and multiplayer.multiplayer_peer is OfflineMultiplayerPeer
+
+func _can_start_trial(rider: Node3D) -> bool:
+	if not _optional_trial() or not rider.mode in PLAYER.ROLLING.CYCLES or absf(rider.speed)>2.8: return false
+	if rider.global_position.distance_squared_to(checkpoints[0])>CP_RADIUS*CP_RADIUS: return false
+	return not busy(multiplayer.get_unique_id()) and content and content.is_free_exploration()
+
+func _can_end_trial(rider: Node3D) -> bool:
+	if trial.is_empty() or not _optional_trial() or absf(rider.speed)>.45: return false
+	return int(trial.get(multiplayer.get_unique_id(),{}).get("next",0))>0
+
+func _trial_start(id: int, now: float):
+	trial[id] = {"next":1,"t0":now}
+	_notify(id, "Follow the gold arrows to The Commons" if _optional_trial() else "Time trial started! Checkpoint 1/3")
+	_net("race_started", id, "time trial")
+
 # Three trail vertices near Unity Park: south-most, middle, north-most within 400 m.
 func _trial_points(w: Dictionary) -> Array[Vector3]:
 	var near := []
@@ -2202,17 +2392,17 @@ func _physics_process_body(dt):
 		if p.global_position.distance_to(checkpoints[t.next]) > CP_RADIUS:
 			continue
 		if t.next == 0:
-			t.t0 = now
-			_notify(id, "Time trial started! Checkpoint 1/3")
-			_net("race_started", id, "time trial")
+			if not _optional_trial(): _trial_start(id,now)
+			continue
 		elif t.next < 2:
-			_notify(id, "Checkpoint %d/3  %.1fs" % [t.next + 1, now - t.t0])
+			_notify(id, "The Commons  ·  %.1f s" % (now-t.t0) if _optional_trial() else "Checkpoint %d/3  %.1fs" % [t.next + 1, now - t.t0])
 		t.next += 1
 		if t.next == 3 and econ.has(id):
 			var secs: float = now - t.t0
 			var award := clampi(int(400 - secs * 2), 50, 400)
 			econ[id].bucks += award
-			set_save.rpc_id(id, econ[id], "Finished in %.1fs: +%d Rabbit Bucks" % [secs, award])
+			var score := preload("res://interact/unity_trial.gd").result(econ[id],secs,award)
+			set_save.rpc_id(id, econ[id], score)
 			_net("race_finished", id, "time trial")
 			t.next = 0
 		trial[id] = t
@@ -2291,16 +2481,6 @@ func _hud():
 	hud.position = Vector2(16, 16)
 	hud.add_theme_font_size_override("font_size", 22)
 	ui.add_child(hud)
-	shop = VBoxContainer.new()
-	shop.visible = false
-	shop.position = Vector2(16, 120)
-	for item in PRICES:
-		var b := Button.new()
-		b.name = item
-		b.text = "%s  %d" % [item, PRICES[item]]
-		b.pressed.connect(func(): buy.rpc_id(1, item))
-		shop.add_child(b)
-	ui.add_child(shop)
 	travel = VBoxContainer.new()
 	travel.position = Vector2(480, 200)
 	travel.visible = false
@@ -2356,9 +2536,9 @@ func _setup_ride_passenger():
 	ride_npc.position = passenger
 	add_child(ride_npc)
 	ride_tag = Label3D.new()
-	ride_tag.text = "Passenger · Trishaw · " + preload("res://ui/input_prompts.gd").action("use")
+	ride_tag.text = "Trishaw ride"
 	ride_tag.billboard = BaseMaterial3D.BILLBOARD_ENABLED
-	ride_tag.position = passenger + Vector3.UP * 2.6
+	ride_tag.position = passenger + Vector3.UP * 2.28
 	CONTENT.style_tag(ride_tag)  # the passenger tag in the theme (content.gd)
 	add_child(ride_tag)
 
@@ -2468,6 +2648,10 @@ func _process_body(_dt: float):
 	if _save_t > 30.0 and p and not begin_pending:
 		_save_t = 0.0
 		save_time()
+	if begin_pending:
+		hud.get_parent().visible = false
+		hud_prompt = ""
+		return
 	if cutscenes and cutscenes.active():  # b34: a scene owns the screen and input (hold Esc / B skips it)
 		hud.get_parent().visible = false
 		hud_prompt = ""
@@ -2478,7 +2662,6 @@ func _process_body(_dt: float):
 		# Match actions belong to the rider's own controller. Do not also open
 		# a shop, map, conversation, or the Actions menu with the same buttons.
 		hud_prompt = ""
-		shop.visible = false
 		arrow.visible = false
 		return
 	var ix := get_node_or_null("/root/Interact")
@@ -2492,12 +2675,17 @@ func _process_body(_dt: float):
 		map.visible = not map.visible
 	if p and not photo and not ControllerUI.blocks_gameplay() and Input.is_action_just_pressed("read_book") and lifestyle:
 		lifestyle.open_actions()
+	var street_crowd:=get_node_or_null("/root/Crowd")
+	var taxi:Node=street_crowd.get("pedicab") if street_crowd else null
+	var taxi_prompt:String=taxi.prompt(p) if p and taxi and not photo else ""
 	if p and photo:
 		pass  # photo mode owns F (and M) while it is up
 	elif p and not ControllerUI.blocks_gameplay() and Input.is_action_just_pressed("hammock") and lifestyle:
 		lifestyle.open_actions()
 	elif p and lifestyle and lifestyle.actions.active != "" and Input.is_action_just_pressed("use"):
 		lifestyle.actions.stop()
+	elif taxi_prompt!="" and not ControllerUI.blocks_gameplay() and Input.is_action_just_pressed("use") and taxi.use(p):
+		taxi_prompt=taxi.prompt(p)
 	elif p and not ControllerUI.blocks_gameplay() and Input.is_action_just_pressed("use") and world_missions and world_missions.arena_use(p):
 		pass  # a build round owns Use: place / pick up (content/mission_arena.gd)
 	elif p and not ControllerUI.blocks_gameplay() and Input.is_action_just_pressed("use") and has_node("Home") and $Home.use(p):
@@ -2517,36 +2705,65 @@ func _process_body(_dt: float):
 	elif p and not ControllerUI.blocks_gameplay() and Input.is_action_just_pressed("use") and content and content.use(p):
 		pass
 	elif p and not ControllerUI.blocks_gameplay() and Input.is_action_just_pressed("use"):
-		if near_statue(p.global_position) != "" or _flat(p.global_position, passenger) < 4.0:
+		if _can_start_trial(p):
+			_trial_start(multiplayer.get_unique_id(),clock)
+		elif _can_end_trial(p):
+			trial.erase(multiplayer.get_unique_id())
+			msg = "Time trial ended"
+		elif near_statue(p.global_position) != "" or _can_pick_up(p):
 			use_action.rpc_id(1)
 		elif _travel_allowed(multiplayer.get_unique_id()) and near_travel_point(p.global_position):
 			_travel_menu()
+		elif has_node("/root/Events/Lore") and get_node("/root/Events/Lore").read_nearby():
+			pass
 		elif p.mode in ["bike", "ebike", "skates", "trishaw"]:  # nothing to use on wheels: gamepad X / F rings the bell
 			ring_bell_action()
 		elif content:
 			content.tree_use(p)
-	if p and near_statue(p.global_position) != "" and "photo:" + near_statue(p.global_position) not in save.get("found", []):
-		extra = "\nPhoto op! Press F / X / Use"
-	elif p and _flat(p.global_position, passenger) < 4.0:
-		extra = "\nPassenger waiting: F to pick up (trishaw only)"
-	elif p and not get_node("World").near_kiosk(p.global_position).is_empty():
-		extra = "\n%s trailhead: F for the trail map" % get_node("World").near_kiosk(p.global_position)[2]
-	elif p and _travel_allowed(multiplayer.get_unique_id()) and near_travel_point(p.global_position):
-		extra = "\nF: fast travel"
-	elif p and p.mode != "plane" and planes.any(func(pl): return pl.visible and _flat(pl.global_position, p.global_position) < PLANE_RADIUS):
-		extra = "\nF: fly the plane"
-	if p and content and not photo and content.npc_prompt(p) != "":  # b33: talk prompt, "· mission complete" once done
-		extra = "\n" + content.npc_prompt(p)
-	if p and community and community.prompt(p) != "" and not photo:
-		extra = "\n" + community.prompt(p)
-	if p and lifestyle and lifestyle.prompt(p) != "" and not photo:
-		extra = "\n" + lifestyle.prompt(p)
-	if p and has_node("Home") and $Home.prompt(p) != "" and not photo:
-		extra = "\n" + $Home.prompt(p)  # b36 HOME (inside the cottage it replaces lifestyle's "room actions" line)
-	if p and has_node("District") and $District.prompt(p) != "" and not photo:
-		extra = "\n" + $District.prompt(p)  # b36 DISTRICT
-	if p and world_missions and world_missions.arena_prompt() != "" and not photo:
-		extra = "\n" + world_missions.arena_prompt()
+	if taxi_prompt!="":
+		extra="\n"+taxi_prompt
+	elif p:
+		var near_st := near_statue(p.global_position)
+		if _can_start_trial(p):
+			extra = "\nF: Start the Unity Park time trial"
+		elif _can_end_trial(p):
+			extra = "\nF: End time trial"
+		elif near_st != "" and "photo:" + near_st not in save.get("found", []):
+			extra = "\nPhoto op! Press F / X / Use"
+		elif _can_pick_up(p):
+			extra = "\nPassenger waiting: F to pick up (trishaw only)"
+		else:
+			var kiosk: Array = world.near_kiosk(p.global_position)
+			if not kiosk.is_empty():
+				extra = "\n%s trailhead: F for the trail map" % kiosk[2]
+			elif _travel_allowed(multiplayer.get_unique_id()) and near_travel_point(p.global_position):
+				extra = "\nF: fast travel"
+			elif p.mode != "plane":
+				for pl in planes:
+					if pl.visible and _flat(pl.global_position, p.global_position) < PLANE_RADIUS:
+						extra = "\nF: fly the plane"
+						break
+		if not photo:
+			if content:
+				var pr: String = content.npc_prompt(p)
+				if pr != "": extra = "\n" + pr
+			if community:
+				var pr: String = community.prompt(p)
+				if pr != "": extra = "\n" + pr
+			if lifestyle:
+				var pr: String = lifestyle.prompt(p)
+				if pr != "": extra = "\n" + pr
+			var home_n := get_node_or_null("Home")
+			if home_n:
+				var pr: String = home_n.prompt(p)
+				if pr != "": extra = "\n" + pr  # b36 HOME (inside the cottage it replaces lifestyle's "room actions" line)
+			var dist_n := get_node_or_null("District")
+			if dist_n:
+				var pr: String = dist_n.prompt(p)
+				if pr != "": extra = "\n" + pr  # b36 DISTRICT
+			if world_missions:
+				var pr: String = world_missions.arena_prompt()
+				if pr != "": extra = "\n" + pr
 	if p and p.mode == "plane":
 		extra += "\nPlane: %d mph  throttle %d%%  alt %s  gear %s" % [p.speed * 2.236936, p.thr * 100, preload("res://ui/units.gd").feet(p.global_position.y - ground(Vector2(p.global_position.x, p.global_position.z)).y), "down" if p.gear_down else "up"]
 	bars.stamina.visible = p != null and p.mode in PLAYER.SPRINT_MODES
@@ -2554,7 +2771,7 @@ func _process_body(_dt: float):
 	if p:
 		bars.stamina.value = p.stamina
 		bars.fuel.value = p.fuel
-	arrow.visible = p != null and target != null
+	arrow.visible = p != null and target != null and bakery.is_empty()
 	if arrow.visible:
 		var local: Vector3 = p.global_transform.basis.inverse() * (target - p.global_position)
 		arrow.rotation = atan2(local.x, -local.z)
@@ -2566,6 +2783,8 @@ func _process_body(_dt: float):
 			bl.m.queue_free()
 			bl.ring.queue_free()
 			balls.erase(bl)
+	if is_instance_valid(park_trial) and not park_trial.line.is_empty() and not photo:
+		extra += "\n" + park_trial.line
 	hud_prompt = extra
 	hud.text = "Rabbit Bucks: %d   Mode: %s\n%s%s" % [save.bucks, p.mode if p else "-", msg, extra]
 	if ride_npc:  # aboard: pelvis on the trishaw `seat` (female sit hip 0.5452 m), else waiting on the trail
@@ -2573,7 +2792,7 @@ func _process_body(_dt: float):
 		var aboard: bool = rp != null and rp.mode == "trishaw" and rp.visual != null
 		ride_npc.global_transform = rp.visual.global_transform * Transform3D(Basis(), PLAYER.trishaw_seat() + Vector3.DOWN * 0.5452) \
 			if aboard else Transform3D(Basis(), passenger)
-		ride_tag.visible = not aboard
+		ride_tag.visible = not aboard and p!=null and _flat(p.global_position,passenger)>4.0
 		for ch in ride_npc.get_children():
 			var ap: AnimationPlayer = ch.get_meta("anim") if ch.has_meta("anim") else null
 			var c := "sit" if aboard else "idle"
@@ -2583,13 +2802,3 @@ func _process_body(_dt: float):
 	if coin:
 		coin.visible = not preload("res://explore/party_pickup.gd").suspended(self) and "springer_tunnel" not in save.get("found", [])
 		coin.rotation.y += _dt * 3
-	var near_shop: bool = p != null and _flat(p.global_position, counter()) < SHOP_RADIUS
-	if not near_shop: shop.set_meta("dismissed", false)
-	shop.visible = near_shop and not shop.get_meta("dismissed", false)
-	if shop.visible and Input.is_action_just_pressed("interact") and not shop.get_viewport().gui_get_focus_owner():
-		for b: Button in shop.get_children():  # E / gamepad A focuses the shop; A (ui_accept) then buys
-			if not b.disabled:
-				b.grab_focus()
-				break
-	for b in shop.get_children():
-		b.disabled = b.name in save.owned or (b.name == "ebike" and "bike" not in save.owned)

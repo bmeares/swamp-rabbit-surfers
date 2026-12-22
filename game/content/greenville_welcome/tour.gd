@@ -397,7 +397,7 @@ func _show_card():
 	var secs := float(gw.get("seconds", 0.0))
 	var rows := [
 		["Tour finished", "%d stops" % (RULES.LAST + 1), true],
-		["Kept the group together", "%d%%" % roundi(avg * 100.0), avg >= RULES.TOGETHER_STAR],
+		["Kept the group together", "%d%%  (goal %d%%)" % [roundi(avg * 100.0), roundi(RULES.together_target(level) * 100.)], avg >= RULES.together_target(level)],
 		["Time", "%s  (par %s)" % [RULES.clock_text(secs), RULES.clock_text(RULES.par_s(level))], secs <= RULES.par_s(level)],
 	]
 	var pay: int = mission.content.quest_reward(RULES.QUEST)
@@ -459,8 +459,10 @@ func marks() -> Array:
 func _build_line():
 	_clear_line()
 	_line_t = LINE_REFRESH_S
+	if leg_pts.is_empty(): return
+	var query := _surface_query()
 	var pts := PackedVector3Array()
-	var y: float = footing(ground(leg_pts[0])).y if leg_pts.size() > 0 else NAN   # the walking surface at the start (the trail, not a deck above it) ...
+	var y: float = footing(ground(leg_pts[0])).y   # the walking surface at the start (the trail, not a deck above it) ...
 	if rider_xz().distance_to(leg_pts[0]) < 12.0: y = rider().global_position.y
 	_line_ok = true
 	var rise := 0.0
@@ -469,7 +471,7 @@ func _build_line():
 		var xz := RULES.point_at(leg_pts, s)
 		var g: Vector3 = mission.content.main.ground(xz, false, true, y)   # ... and on along the nearest surface to the last point
 		if g.is_finite():   # where colliders are loaded (round the rider), the surface you actually walk on (paths sit above the terrain);
-			var top := _surface(xz, g.y)   # beyond them, the last measured rise of the path over the terrain
+			var top := _surface(xz, g.y, query)   # beyond them, the last measured rise of the path over the terrain
 			if is_finite(top): rise = clampf(top - g.y, 0.0, .5); g.y = top
 			else: g.y += rise
 		if not g.is_finite():
@@ -481,13 +483,26 @@ func _build_line():
 	line_node = PROPS.route_line(pts)
 	root.add_child(line_node)
 
-# The top of the collision surface at xz near height y (NAN where no collider is loaded).
-func _surface(xz: Vector2, y: float) -> float:
-	var q := PhysicsRayQueryParameters3D.create(Vector3(xz.x, y + 1.8, xz.y), Vector3(xz.x, y - .5, xz.y))
+# The ground sampler already knows the base elevation. Test just the extra
+# surfaces above it. Terrain3D marks holes with NaN at the falls, where
+# querying the raw height map can produce an invalid triangle normal.
+func _surface_query() -> PhysicsRayQueryParameters3D:
+	var q := PhysicsRayQueryParameters3D.new()
 	var skip: Array[RID] = []
 	for r in mission.content.main.players.get_children():
 		if r is CollisionObject3D: skip.append(r.get_rid())
+	var terrain = mission.content.main.get_node("World").terrain
+	var collision = terrain.t3d.get_collision() if terrain.t3d else null
+	if collision and collision.is_enabled() and collision.get_rid().is_valid():
+		skip.append(collision.get_rid())
 	q.exclude = skip
+	return q
+
+func _surface(xz: Vector2, y: float, q: PhysicsRayQueryParameters3D) -> float:
+	# A railing, vehicle or edge of a staircase can stand well above the
+	# pavement. Do not paint the directions across its top.
+	q.from = Vector3(xz.x, y + .52, xz.y)
+	q.to = Vector3(xz.x, y - .5, xz.y)
 	var hit := mission.get_world_3d().direct_space_state.intersect_ray(q)
 	return hit.position.y if hit and hit.normal.y > .6 else NAN
 

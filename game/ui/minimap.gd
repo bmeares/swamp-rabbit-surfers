@@ -1,17 +1,18 @@
 # Local vector map. Geometry is indexed once; only nearby cells redraw at 10 Hz.
 extends Control
 
-const MENUS = preload("res://ui/menus.gd")
+const ART = preload("res://ui/hud_art.gd")
 const CELL := 256.0
 const RANGE := 220.0
-const RADIUS := 88.0
-const CENTER := Vector2(100, 100)
+const RADIUS := 74.0
+const CENTER := Vector2(86, 86)
 var main: Node
 var rotate_map := false
 var enabled := true
 var grid := {}
 var waters := []
 var landmarks := []
+var treasure := Vector2.INF
 var _at := Vector2.ZERO
 var _yaw := 0.0
 var _tick := 0.0
@@ -21,7 +22,7 @@ func _init(m: Node = null):
 	main = m
 	name = "Minimap"
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
-	custom_minimum_size = Vector2(200, 214)
+	custom_minimum_size = Vector2(172, 168)
 	size = custom_minimum_size
 	for i in 64:
 		_circle.append(CENTER + Vector2.from_angle(TAU * i / 64.0) * RADIUS)
@@ -30,11 +31,11 @@ func _ready():
 	if main == null:
 		return
 	for road in main.wj.get("roads", []):
-		_index(road.pts, Color("#B8A78C"), 1.2)
+		_index(road.pts, Color("c2b58d"), 1.6)
 	for trail in main.wj.get("trail", []):
-		_index(trail, MENUS.GOLD, 2.5)
+		_index(trail, ART.JADE, 3.5)
 	for river in main.wj.get("river", []):
-		_index(river, Color("#79B5C1"), 4.5)
+		_index(river, ART.WATER, 5.5)
 	for poly in main.wj.get("water", []):
 		var points := PackedVector2Array()
 		for q in poly:
@@ -99,15 +100,19 @@ func _line(a: Vector2, b: Vector2, color: Color, width: float):
 		draw_line(a + d * start, a + d * end, color, width, true)
 
 func _draw():
-	draw_circle(CENTER, RADIUS + 6, Color(MENUS.INK, 0.9))
-	draw_circle(CENTER, RADIUS, Color("#424A37"))
+	draw_circle(CENTER + Vector2(0, 4), RADIUS + 7, Color(ART.PINE, 0.24), true, -1, true)
+	draw_circle(CENTER, RADIUS + 6, ART.PAPER, true, -1, true)
+	draw_circle(CENTER, RADIUS, Color("eee7c8"), true, -1, true)
 	var view := Rect2(_at - Vector2.ONE * RANGE, Vector2.ONE * RANGE * 2.0)
 	for water in waters:
 		if not view.intersects(water[1]): continue
 		var pts := PackedVector2Array()
 		for q in water[0]: pts.append(point(q))
 		for clipped in Geometry2D.intersect_polygons(pts, _circle):
-			draw_colored_polygon(clipped, Color("#628E99"))
+			# A water edge tangent to the circular frame sometimes leaves a
+			# zero-area sliver which the canvas cannot triangulate.
+			if clipped.size()>=3 and not Geometry2D.triangulate_polygon(clipped).is_empty():
+				draw_colored_polygon(clipped, ART.WATER)
 	var seen := {}
 	var lo := Vector2i((view.position / CELL).floor())
 	var hi := Vector2i((view.end / CELL).floor())
@@ -122,46 +127,62 @@ func _draw():
 	for q in landmarks:
 		var pos := point(q)
 		if pos.distance_to(CENTER) < RADIUS - 4:
-			draw_circle(pos, 3, MENUS.GOLD)
+			draw_circle(pos, 4, ART.PINE, true, -1, true)
+			draw_circle(pos, 2.5, ART.HONEY, true, -1, true)
+	if treasure.is_finite():
+		# Keep the ear silhouette clear of the rider's arrow at close range.
+		var delta := point(treasure) - CENTER
+		var spot := CENTER + delta.normalized() * clampf(delta.length(),24.,RADIUS-22.)
+		if not delta.is_zero_approx():
+			draw_circle(spot,10.5,ART.PINE,true,-1.,true)
+			draw_circle(spot,9.,ART.HONEY,true,-1.,true)
+			draw_circle(spot+Vector2(0.,2.),4.2,ART.PINE,true,-1.,true)
+			for s in [-1.,1.]:
+				draw_line(spot+Vector2(s*1.1,.8),spot+Vector2(s*2.83,-4.52),ART.PINE,2.6,true)
+				draw_circle(spot+Vector2(s*2.83,-4.52),1.3,ART.PINE,true,-1.,true)
 	if main and main.get("target") is Vector3:
 		var target: Vector3 = main.target
 		var pos := point(Vector2(target.x, target.z))
 		pos = CENTER + (pos - CENTER).limit_length(RADIUS - 8)
-		draw_arc(pos, 5, 0, TAU, 16, Color("#F0AE88"), 2, true)
+		ART.destination(self, pos, 6)
 	for r in get_tree().get_nodes_in_group("coop_riders"):  # b48: local co-op riders (coop/coop.gd), in their colours
 		var rp := point(Vector2(r.global_position.x, r.global_position.z))
 		rp = CENTER + (rp - CENTER).limit_length(RADIUS - 6)
-		draw_circle(rp, 5.5, Color(MENUS.INK, 0.9))
-		draw_circle(rp, 4.0, r.get_meta("coop_color", MENUS.TEXT))
+		draw_circle(rp, 5.5, ART.PINE)
+		draw_circle(rp, 4.0, r.get_meta("coop_color", ART.PAPER))
 	if main and main.get("players"):  # b51: online friends too
 		for r in main.players.get_children():
 			if r == main.me() or not (r is Node3D): continue
 			var op := point(Vector2(r.global_position.x, r.global_position.z))
 			op = CENTER + (op - CENTER).limit_length(RADIUS - 6)
-			draw_circle(op, 5.5, Color(MENUS.INK, 0.9))
+			draw_circle(op, 5.5, ART.PINE)
 			draw_circle(op, 4.0, Color("#5FB3E0"))
-	var arrow := PackedVector2Array()
-	for q in [Vector2(0, -8), Vector2(5, 6), Vector2(0, 3), Vector2(-5, 6)]:
-		arrow.append(CENTER + q.rotated(0.0 if rotate_map else -_yaw))
-	draw_colored_polygon(arrow, MENUS.TEXT)
-	draw_arc(CENTER, RADIUS + 2, 0, TAU, 64, Color(MENUS.ACCENT, 0.8), 1.5, true)
-	var north := Vector2(0, -RADIUS + 12).rotated(_yaw if rotate_map else 0.0)
-	draw_string(get_theme_default_font(), CENTER + north + Vector2(-4, 4), "N", HORIZONTAL_ALIGNMENT_LEFT, -1, 12, MENUS.TEXT)
+	ART.rider(self, CENTER, 0.0 if rotate_map else -_yaw, 0.86)
+	draw_arc(CENTER, RADIUS + 1, 0, TAU, 96, ART.JADE, 2, true)
+	var north := CENTER + Vector2(0, -RADIUS).rotated(_yaw if rotate_map else 0.0)
+	draw_circle(north, 12, ART.PINE, true, -1, true)
+	draw_string(ART.bold(), north + Vector2(-12, 5), "N", HORIZONTAL_ALIGNMENT_CENTER, 24, 15, ART.PAPER)
 
-# b47 (Bennett): the wayfinding route, as on the full map (mission_guide.gd _draw_route): a dark-edged teal line,
-# only while the guide shows one (not in Free Play, not with guidance hidden).
-const ROUTE := Color("62e1ee")
-const ROUTE_EDGE := Color("123e47")
+# The same edged route and destination as the full map.
 func _draw_route():
+	var trial = main.get("park_trial") if main else null
+	if is_instance_valid(trial) and trial.route.size()>1:
+		_draw_path(trial.route,ART.HONEY)
+		return
 	var life = main.get("lifestyle") if main else null
 	var guide = life.get("guide") if life else null
-	if guide == null or not is_instance_valid(guide) or main.free_play() or main.save.get("mission_guidance_hidden", false):
+	if guide == null or not is_instance_valid(guide): return
+	if not guide.visiting() and (main.free_play() or main.save.get("mission_guidance_hidden", false)):
 		return
 	var road = guide.road
 	if not road.ready or road.path.size() < 2:
 		return
+	_draw_path(road.path,ART.ROUTE)
+
+func _draw_path(path, color: Color):
 	var pts := PackedVector2Array()
-	for q in road.path: pts.append(point(q))
+	for q in path: pts.append(point(q))
 	for pass_i in 2:
 		for i in range(1, pts.size()):
-			_line(pts[i - 1], pts[i], ROUTE_EDGE if pass_i == 0 else ROUTE, 5.0 if pass_i == 0 else 2.6)
+			_line(pts[i - 1], pts[i], ART.ROUTE_EDGE if pass_i == 0 else color, 6.0 if pass_i == 0 else 3.0)
+	ART.destination(self, CENTER + (pts[-1] - CENTER).limit_length(RADIUS - 10), 6)

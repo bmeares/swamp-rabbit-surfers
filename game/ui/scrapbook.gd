@@ -1,13 +1,12 @@
-# b40 UX: the Scrapbook (Pause -> Game -> Scrapbook). One page that merges what used to be four pause buttons: the
-# Journal (missions, friends, wildlife, spots, activities), the Postcards album, Photo requests (with "Show on map"),
-# Info cards (read in place) and the Collection. A tab row (LB / RB on a pad, the "pad_tabs" meta; click or tap) over
-# one content area. The Journal and Postcards pages are the existing ui/journal.gd and ui/postcards.gd, hosted inside
-# the area with their own Close hidden. It sits where those pages sat (beside the pause column, full width on narrow
-# screens) and is explore.page while open, so B / Esc closes it like before (ui/controller_ui.gd).
 extends PanelContainer
 
 const MENUS = preload("res://ui/menus.gd")
+const ART = preload("res://ui/hud_art.gd")
+const P = preload("res://ui/palette.gd")
 const TABS := ["Journal", "Postcards", "Photo requests", "Info cards", "Collection"]
+var tabs: Array = TABS.duplicate()
+var pause_area: Control
+var dp := 1.0
 var ex: Node                 # interact/explore.gd
 var main: Node
 var tab := "Journal"
@@ -21,54 +20,75 @@ func _init(explore: Node, start_tab := ""):
 	ex = explore
 	main = explore.main if explore else null
 	name = "Scrapbook"
-	if start_tab in TABS: tab = start_tab
+	if main and main.free_play() and main.content and not main.get("party_session"):
+		tabs.push_front("Neighbors")
+	tab = start_tab if start_tab in tabs else tabs[0]
 
 func _ready():
 	set_anchors_preset(Control.PRESET_FULL_RECT)
-	_place()
-	get_viewport().size_changed.connect(_place)
-	var sb: StyleBoxFlat = MENUS._box(Color(MENUS.INK, 0.97), Color(MENUS.ACCENT, 0.4), 1, 16, 22, 16)
-	add_theme_stylebox_override("panel", sb)
-	mouse_filter = Control.MOUSE_FILTER_STOP
+	# Suppress both pointer and controller focus on the underlying pause page.
+	pause_area = get_parent().get_node_or_null("SafeArea")
+	if pause_area:
+		pause_area.hide()
+		tree_exiting.connect(_return_to_pause)
 	var v := VBoxContainer.new()
-	v.add_theme_constant_override("separation", 8)
+	v.add_theme_constant_override("separation", 10)
 	add_child(v)
 	var title := HBoxContainer.new()
 	title.name = "TitleRow"
+	title.add_theme_constant_override("separation", 10)
+	var emblem := TextureRect.new()
+	emblem.name = "Emblem"
+	emblem.texture = ART.ICONS.texture("journal",36,P.HONEY,P.PAPER)
+	emblem.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	title.add_child(emblem)
 	var h := Label.new()
+	h.name = "Title"
 	h.text = "Scrapbook"
-	h.theme_type_variation = "Heading"
+	ART.type(h,ART.heading(),32,P.PAPER)
+	h.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	title.add_child(h)
 	var gap := Control.new()
 	gap.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	title.add_child(gap)
+	if has_node("/root/Events"):
+		var won := _note(preload("res://ui/map_screen.gd").whats_on_text(get_tree()), 0.9)
+		won.name = "WhatsOn"
+		ART.type(won,ART.bold(),15,P.GOLD)
+		won.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+		won.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		won.autowrap_mode = TextServer.AUTOWRAP_OFF
+		won.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+		won.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		won.size_flags_stretch_ratio = 9
+		won.max_lines_visible = 2
+		title.add_child(won)
 	var close := Button.new()
 	close.name = "Close"
-	close.text = "Close"
+	close.text = "Back"
+	close.icon = ART.ICONS.texture("back",18,P.GOLD)
 	close.theme_type_variation = "ChipButton"
 	close.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	close.pressed.connect(close_book)
 	title.add_child(close)
 	v.add_child(title)
-	if has_node("/root/Events"):  # b40 UX: EVENTS' "On now" / "Next" lines, once on open
-		var won := _note(preload("res://ui/map_screen.gd").whats_on_text(get_tree()), 0.9)
-		won.name = "WhatsOn"
-		won.add_theme_color_override("font_color", Color(0.894, 0.737, 0.459))
-		won.visible = won.text != ""
-		v.add_child(won)
 	tabs_row = HFlowContainer.new()
 	tabs_row.name = "Tabs"
 	tabs_row.set_meta("pad_tabs", true)
 	tabs_row.add_theme_constant_override("h_separation", 6)
 	tabs_row.add_theme_constant_override("v_separation", 6)
 	var group := ButtonGroup.new()
-	for k in TABS:
+	for k in tabs:
 		var b := Button.new()
 		b.name = k.replace(" ", "") + "Tab"
 		b.text = k
 		b.toggle_mode = true
 		b.button_group = group
 		b.theme_type_variation = "ChipButton"
+		b.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+		for key in ["pressed","hover_pressed"]:
+			b.add_theme_stylebox_override(key,MENUS._box(P.HONEY,P.GOLD,2,14,12,6))
+			b.add_theme_color_override("font_"+key+"_color",P.INK)
 		b.pressed.connect(show_tab.bind(k))
 		tabs_row.add_child(b)
 		buttons[k] = b
@@ -78,24 +98,55 @@ func _ready():
 	area.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	area.clip_contents = true
 	v.add_child(area)
+	_place()
+	get_viewport().size_changed.connect(_place)
 	show_tab(tab)
 
-# Beside the pause column on a wide screen (where the Journal page sat), the whole screen on a narrow one.
+func _return_to_pause():
+	if is_instance_valid(pause_area) and not pause_area.is_queued_for_deletion(): pause_area.show()
+
 func _place():
 	var vp := get_viewport().get_visible_rect().size
-	var wide := vp.x >= 1100.0
-	offset_left = (72 + 460 + 28) if wide else 12.0
-	offset_right = -56 if wide else -12.0
-	offset_top = 36 if vp.y >= 600 else 10
-	offset_bottom = -36 if vp.y >= 600 else -10
+	dp = preload("res://ui/touch_scroll.gd").dp(get_viewport()) if preload("res://ui/touch_controls.gd").wanted() else 1.0
+	var inset: Array = load("res://ui/hud.gd").safe_insets(get_viewport())
+	var x := maxf(9*dp, (vp.x - 1020*dp - inset[0] - inset[2]) * .5)
+	var y := maxf(9*dp, (vp.y - 708*dp - inset[1] - inset[3]) * .5)
+	offset_left = x+inset[0]
+	offset_right = -x-inset[2]
+	offset_top = y+inset[1]
+	offset_bottom = -y-inset[3]
+	var narrow := vp.x/dp < 620 or vp.y/dp < 460
+	var sb := MENUS._box(P.WALNUT,P.PAPER,3,24,(10 if narrow else 20)*dp,(9 if narrow else 14)*dp)
+	sb.shadow_color = Color(P.INK, .4)
+	sb.shadow_size = 14
+	sb.shadow_offset = Vector2(0,6)
+	add_theme_stylebox_override("panel",sb)
+	var header := get_child(0).get_node("TitleRow")
+	header.get_node("Emblem").visible = not narrow
+	header.get_node("Title").add_theme_font_size_override("font_size",23 if narrow else 32)
+	var info := header.get_node_or_null("WhatsOn")
+	if info: info.visible = not narrow and vp.x / dp > 850 and info.text != ""
+	for k in buttons:
+		buttons[k].custom_minimum_size.y = (42 if not narrow else 36)*dp
 
-func close_book():
+func close_book(focus_pause := true):
+	if focus_pause and is_instance_valid(current) and current.has_method("close_print") and current.close_print():
+		return
 	if ex and ex.get("page") == self: ex.page = null
 	queue_free()
-	var resume: Control = main.menus.pause_ui.find_child("Resume", true, false) if main and main.menus and main.menus.pause_ui else null
-	if resume: resume.grab_focus.call_deferred()
+	if not focus_pause or not main or not main.menus or not main.menus.pause_ui: return
+	var b: Control = main.menus.pause_ui.find_child("ScrapbookButton",true,false)
+	if pause_area: pause_area.show()
+	if b: b.grab_focus.call_deferred()
+
+# A quick shoulder press can replace the page before its deferred focus runs.
+# Look up the active page again instead of focusing its detached predecessor.
+func _focus_page(page: Control, target: Control):
+	if is_instance_valid(page) and page==current and is_instance_valid(target) and target.is_visible_in_tree():
+		target.grab_focus()
 
 func show_tab(k: String):
+	if not buttons.has(k): return
 	tab = k
 	for t in buttons: buttons[t].set_pressed_no_signal(t == k)
 	if is_instance_valid(current):
@@ -103,6 +154,7 @@ func show_tab(k: String):
 		current.queue_free()
 	current = null
 	match k:
+		"Neighbors": current = preload("res://ui/neighbor_album.gd").new(self)
 		"Journal": current = _host("res://ui/journal.gd", k)
 		"Postcards": current = _host("res://ui/postcards.gd", k)
 		"Photo requests": current = _requests()
@@ -111,13 +163,19 @@ func show_tab(k: String):
 	if current and current.get_parent() == null: area.add_child(current)
 	if current:
 		current.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	buttons[k].grab_focus.call_deferred()
+	if k == "Neighbors":
+		var first: Control = current.grid.get_child(0)
+		if main.content.visiting != "": first = current.grid.get_node(main.content.visiting)
+		_focus_page.call_deferred(current,first)
+	else: _focus_page.call_deferred(current,buttons[k])
 
 # An existing page (journal.gd / postcards.gd) inside the area: no frame of its own, no Close (the Scrapbook has one).
 func _host(path: String, k: String) -> Control:
 	var page: Control = load(path).new()
 	page.name = k
 	page.set("ex", ex)
+	if k == "Journal": page.set("in_book",true)
+	if k == "Postcards": page.set("book", self)
 	area.add_child(page)
 	page.add_theme_stylebox_override("panel", StyleBoxEmpty.new())
 	var c := page.find_child("Close", true, false)
@@ -167,35 +225,58 @@ func _requests() -> Control:
 	var pr = content.get("photo_requests") if content else null
 	var rows: Array = pr.journal_rows() if pr and pr.has_method("journal_rows") else []
 	v.add_child(_head("Photo requests", ("Delivered %d / %d" % [pr.state().delivered.size(), pr.by_id.size()]) if pr else ""))
-	v.add_child(_note("Neighbors would love a photo. Frame it in photo mode, then hand it over in person. No rush, and new asks turn up as you go."))
+	v.add_child(_note("Take a postcard, then bring it to your neighbor. Choose a request to mark it on the map."))
 	for r in rows:
 		var card := PanelContainer.new()
 		card.name = "Request_" + str(r.id)
-		card.add_theme_stylebox_override("panel", MENUS._box(Color(MENUS.INK, 0.6), Color(MENUS.ACCENT, 0.3), 1, 10, 14, 10))
-		var cv := VBoxContainer.new()
-		cv.add_theme_constant_override("separation", 4)
-		var t := Label.new()
-		t.text = str(r.title)
-		t.add_theme_font_size_override("font_size", 19)
-		t.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		cv.add_child(t)
-		var detail: String = ("Photo taken · deliver it to %s" % r.npc) if r.status == "taken" else "%s · asked by %s" % [r.hint, r.npc]
-		detail += "  ·  +%d Rabbit Bucks" % int(r.bucks)
-		cv.add_child(_note(detail))
+		var fill := P.GOLD if r.tracked else P.PAPER
+		card.add_theme_stylebox_override("panel", MENUS._box(fill, P.HONEY if r.tracked else P.OAT, 2, 16, 14, 10))
+		var row := HBoxContainer.new()
+		row.add_theme_constant_override("separation", 14)
+		var face := TextureRect.new()
+		face.name = "Neighbor"
+		var path := "res://sunday/portraits/%s.png" % str(pr.by_id[r.id].npc)
+		face.texture = load(path) if ResourceLoader.exists(path) else ART.ICONS.texture("postcard", 48, P.LEATHER)
+		face.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		face.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		face.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		var width: float = 86.0 if get_viewport().get_visible_rect().size.x / dp > 760 else 60.0
+		face.custom_minimum_size = Vector2.ONE * width
+		row.add_child(face)
+		var stack := VBoxContainer.new()
+		stack.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		stack.add_theme_constant_override("separation", 2)
+		var t := _note(str(r.title))
+		ART.type(t, ART.heading(), 21, P.INK)
+		stack.add_child(t)
+		var who := _note("%s   ·   %d Rabbit Bucks" % [r.npc, int(r.bucks)])
+		ART.type(who, ART.bold(), 16, P.LEATHER)
+		stack.add_child(who)
+		var line := _note("Photo taken! Bring it to %s." % r.npc if r.status == "taken" else str(r.hint))
+		ART.type(line, ART.body(), 17, P.INK)
+		stack.add_child(line)
 		var b := Button.new()
 		b.name = "Track"
-		b.text = "On your map" if r.tracked else "Show on map"
-		b.disabled = bool(r.tracked)
+		b.text = "Clear pin" if r.tracked else "Show on map"
+		b.accessibility_name = "%s, %s, %s" % [b.text, r.title, r.npc]
+		b.icon = ART.ICONS.texture("check" if r.tracked else "map", 20, P.HONEY)
 		b.theme_type_variation = "ChipButton"
+		b.custom_minimum_size = Vector2(150, 44)
+		b.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		b.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 		b.pressed.connect(func():
 			pr.track(str(r.id))
-			show_tab("Photo requests"))
-		cv.add_child(b)
-		card.add_child(cv)
+			var keep := card.name
+			show_tab("Photo requests")
+			var again := current.find_child(keep, true, false)
+			if again: _focus_page.call_deferred(current,again.find_child("Track",true,false)))
+		row.add_child(stack)
+		if get_viewport().get_visible_rect().size.x / dp < 730: stack.add_child(b)
+		else: row.add_child(b)
+		card.add_child(row)
 		v.add_child(card)
 	if rows.is_empty():
-		v.add_child(_note("No photo requests right now. Chat with neighbors: someone will ask."))
+		v.add_child(_note("No requests just now. Ask a neighbor if they’d like a photo."))
 	return sv[0]
 
 # Info cards: the saved place cards and the Greenville notes you have read, newest first. A row opens its text in place.
@@ -203,18 +284,9 @@ func _info_cards() -> Control:
 	var sv := _scroll_list()
 	var v: VBoxContainer = sv[1]
 	var cards: Node = main.get_node_or_null("InfoCards") if main else null
-	var entries: Array = []
-	if cards and cards.has_method("state"):
-		var history: Array = cards.state().get("history", []).duplicate()
-		history.reverse()
-		entries.append_array(history)
-		var lore = get_node_or_null("/root/Events/Lore")
-		if lore:
-			for c in lore.cards:
-				if c.id in lore.read_ids() and not history.any(func(e): return e.id == "lore:" + c.id):
-					entries.append({"id": "lore:" + c.id, "title": c.title, "body": c.one_liner + "\n\n" + c.detail, "source": c.source_note})
+	var entries: Array = cards.library_entries() if cards and cards.has_method("library_entries") else []
 	v.add_child(_head("Info cards", "%d saved" % entries.size()))
-	v.add_child(_note("Place discoveries and Greenville stories you have come across. A card that pops up in town is saved here to read any time."))
+	v.add_child(_note("Open a card to read it again."))
 	if cards and cards.has_method("state"):
 		var auto := CheckButton.new()
 		auto.name = "AutoCards"
@@ -227,7 +299,10 @@ func _info_cards() -> Control:
 	for e in entries:
 		var b := Button.new()
 		b.name = "Card_" + str(e.get("id", "")).replace(":", "_")
-		b.text = ("▾  " if _open_info == str(e.get("id", "")) else "▸  ") + str(e.get("title", ""))
+		b.text = str(e.get("title", ""))
+		b.icon = ART.ICONS.texture("arrow_down" if _open_info == str(e.id) else "arrow_right", 23, P.HONEY)
+		b.custom_minimum_size.y = 48
+		b.add_theme_constant_override("h_separation", 12)
 		b.alignment = HORIZONTAL_ALIGNMENT_LEFT
 		b.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 		b.pressed.connect(func():
@@ -235,33 +310,85 @@ func _info_cards() -> Control:
 			var keep := b.name
 			show_tab("Info cards")
 			var again := current.find_child(keep, true, false) if current else null
-			if again: (again as Control).grab_focus.call_deferred())
+			if again: _focus_page.call_deferred(current,again))
 		v.add_child(b)
 		if _open_info == str(e.get("id", "")):
 			var body := _note(str(e.get("body", "")) + ("\n\nSource: " + str(e.source) if str(e.get("source", "")) != "" else ""), 0.92)
 			body.name = "Body"
-			v.add_child(body)
+			ART.type(body, ART.body(), 18, P.INK)
+			var sheet := PanelContainer.new()
+			sheet.add_theme_stylebox_override("panel", MENUS._box(P.PAPER, P.GOLD, 1, 12, 20, 16))
+			sheet.add_child(body)
+			v.add_child(sheet)
 	if entries.is_empty():
 		v.add_child(_note("No cards yet. Wander a park or pass a landmark and one will turn up."))
 	return sv[0]
 
-# Collection: the counts at a glance and the full screen (gear, ride kit, perks, keepsakes, secrets, friends, homes,
-# seasons, milestones) one press away. It is the in-world collection screen, so the pause menu closes first.
+# Direct entry into the existing inspect / equip screen from each divider.
 func _collection() -> Control:
 	var sv := _scroll_list()
 	var v: VBoxContainer = sv[1]
-	v.add_child(_head("Collection"))
-	v.add_child(_note("Gear, ride kit, perks, keepsakes, secrets, friends and milestones: everything you have found and what the rest needs."))
 	var life = main.get("lifestyle") if main else null
-	if life:
+	if not life:
+		v.add_child(_note("Your collection will appear once you’re in town."))
+		return sv[0]
+	v.add_child(_head("Collection","%d Rabbit Bucks" % int(main.save.get("bucks",0))))
+	var grid := GridContainer.new()
+	grid.name = "Dividers"
+	grid.columns = 3
+	grid.add_theme_constant_override("h_separation",12)
+	grid.add_theme_constant_override("v_separation",10)
+	v.add_child(grid)
+	var labels := {
+		"Gear":"Clothes and accessories", "Ride kit":"Bikes and upgrades",
+		"Perks":"Tools for exploring", "Keepsakes":"Gifts and souvenirs",
+		"Secrets":"Rabbit ears and caches", "Milestones":"Rewards from your rides"
+	}
+	for category in preload("res://ui/trinkets.gd").DIVIDERS:
 		var b := Button.new()
-		b.name = "OpenCollection"
-		b.text = "Open the collection"
-		b.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+		b.name = category.replace(" ","") + "Divider"
+		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		b.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+		b.accessibility_name = category + ". " + labels[category]
+		for state in ["normal","hover","pressed","focus"]:
+			var idle: bool = state == "normal"
+			b.add_theme_stylebox_override(state, MENUS._box(P.PAPER if idle else P.HONEY,P.PAPER,2,18,6,6))
+		var column := VBoxContainer.new()
+		column.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		column.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+		column.offset_top = 7
+		column.offset_bottom = -10
+		column.add_theme_constant_override("separation",0)
+		b.add_child(column)
+		var patch := TextureRect.new()
+		patch.texture = load("res://ui/trinkets/%s.png" % preload("res://ui/trinkets.gd").DIVIDERS[category])
+		patch.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		patch.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		patch.size_flags_vertical = Control.SIZE_EXPAND_FILL
+		patch.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		column.add_child(patch)
+		var title := Label.new()
+		ART.type(title,ART.heading(),21,P.INK)
+		title.text = category
+		title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		column.add_child(title)
+		var tag := Label.new()
+		ART.type(tag,ART.body(),16,P.LEATHER)
+		tag.text = labels[category]
+		tag.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		column.add_child(tag)
 		b.pressed.connect(func():
+			close_book(false)
 			main.menus.close_pause()
-			life.open_collection())
-		v.add_child(b)
+			life.open_collection(category))
+		grid.add_child(b)
+	var fit := func():
+		if not is_instance_valid(grid): return
+		grid.columns = 3 if area.size.x > 616 else (2 if area.size.x > 407 else 1)
+		var h := clampf((area.size.y - 67) * .5,126.,234.) if grid.columns == 3 else 141.
+		for item in grid.get_children(): item.custom_minimum_size.y = h
+	sv[0].resized.connect(fit)
+	fit.call()
 	return sv[0]
 
 func _unhandled_input(e: InputEvent):

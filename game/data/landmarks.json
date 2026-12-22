@@ -59,13 +59,14 @@
  {
   "id": "swamp_rabbit_cafe",
   "name": "Swamp Rabbit Cafe and Grocery",
-  "lat": 34.86973,
-  "lon": -82.4218,
-  "heading_deg": 207.3,
+  "lat": 34.8698195,
+  "lon": -82.4219300,
+  "heading_deg": 82.8,
   "model": "res://assets/v2/landmarks/swamp_rabbit_cafe.glb",
-  "x": -1886.3,
-  "z": -2699.8,
-  "heading_auto": true
+  "x": -1901.8,
+  "z": -2703.7,
+  "heading_auto": false,
+  "heading_note": "County bakery frontage with the service window facing the Swamp Rabbit Trail"
  },
  {
   "id": "main_street",
@@ -130,15 +131,15 @@
  {
   "id": "joel_poinsett_statue",
   "name": "Joel Roberts Poinsett statue",
-  "lat": 34.8474,
-  "lon": -82.40005,
-  "heading_deg": 22.3,
-  "model": "res://assets/v2/props/statue_joel_poinsett.glb",
-  "approx": true,
-  "x": 96.6,
-  "z": -212.3,
+  "lat": 34.84863449,
+  "lon": -82.40010199,
+  "heading_deg": 110.5,
+  "model": "res://world/market/props/poinsett.tscn",
+  "placeholder": false,
+  "x": 94.02,
+  "z": -353.28,
   "heading_auto": false,
-  "note": "2026-09-29: moved off the cycleway onto the sidewalk beside E Broad St (was on the path); faces the street",
+  "note": "Facing Main Street at the foot of the former courthouse steps. Greenville Public Art, Statues. ArcGIS story a7d64b2605374b3c9cb292a5c0a901f0.",
   "statue": true
  },
  {
@@ -183,33 +184,33 @@
   "name": "Sirrine Stadium",
   "lat": 34.83818,
   "lon": -82.39766,
-  "heading_deg": 270.8,
+  "heading_deg": 9.7,
   "model": "res://assets/models/landmarks/sirrine_stadium.glb",
   "x": 316.7,
   "z": 808.4,
-  "heading_auto": true
+  "heading_note": "Greenville County 2025 ortho. Gate north of the field, scoreboard to the south."
  },
  {
   "id": "hughes_main_library",
   "name": "Hughes Main Library",
   "lat": 34.85694,
   "lon": -82.40203,
-  "heading_deg": 290.1,
+  "heading_deg": 129.0,
   "model": "res://assets/models/landmarks/hughes_main_library.glb",
   "x": -82.1,
   "z": -1277.6,
-  "heading_auto": true
+  "heading_auto": false
  },
  {
   "id": "childrens_museum_upstate",
   "name": "Children's Museum of the Upstate",
   "lat": 34.85584,
   "lon": -82.4004,
-  "heading_deg": 16.4,
+  "heading_deg": 203.9,
   "model": "res://assets/models/landmarks/childrens_museum_upstate.glb",
   "x": 66.6,
   "z": -1155.3,
-  "heading_auto": true
+  "heading_auto": false
  },
  {
   "id": "upcountry_history_museum",
@@ -227,11 +228,11 @@
   "name": "Greenville County Museum of Art",
   "lat": 34.85643,
   "lon": -82.40066,
-  "heading_deg": 118.8,
+  "heading_deg": 204.1,
   "model": "res://assets/models/landmarks/greenville_county_museum_of_art.glb",
   "x": 42.9,
   "z": -1220.9,
-  "heading_auto": true
+  "heading_auto": false
  },
  {
   "id": "sigal_music_museum",
@@ -534,28 +535,26 @@
  {
   "id": "unity_park_playground",
   "name": "Unity Park Playground",
-  "lat": 34.852365,
-  "lon": -82.412902,
-  "heading_deg": 71.3,
+  "lat": 34.8522929,
+  "lon": -82.4113579,
+  "heading_deg": 211.0,
   "approx": true,
   "model": "res://assets/v2/landmarks/unity_park_playground.glb",
-  "note": "approx: no OSM leisure=playground in the cache; Unity Park polygon centroid (+40 m east for the splash pad)",
-  "x": -1074.3,
-  "z": -768.9,
-  "heading_auto": true
+  "note": "TD SYNNEX Playground. Center estimated from the SC orthophoto and the 2025 Unity Park site map.",
+  "x": -935.4,
+  "z": -759.2
  },
  {
   "id": "unity_park_splash_pad",
   "name": "Unity Park Splash Pad",
-  "lat": 34.852365,
-  "lon": -82.412465,
-  "heading_deg": 221.1,
+  "lat": 34.8521553,
+  "lon": -82.4117967,
+  "heading_deg": 211.0,
   "approx": true,
   "model": "res://assets/v2/landmarks/unity_park_splash_pad.glb",
-  "note": "approx: no OSM leisure=playground in the cache; Unity Park polygon centroid (+40 m east for the splash pad)",
-  "x": -1034.4,
-  "z": -768.9,
-  "heading_auto": true
+  "note": "Greenville Water Splash Pad. Center estimated from the SC orthophoto and the 2025 Unity Park site map.",
+  "x": -975.5,
+  "z": -743.9
  },
  {
   "id": "paris_mountain_fire_tower_ruin",
@@ -598,14 +597,15 @@
  {
   "id": "statue_vardry_mcbee",
   "name": "Vardry McBee statue",
-  "lat": 34.849783,
-  "lon": -82.399269,
-  "heading_deg": 290.4,
-  "heading_auto": true,
-  "model": "res://assets/v2/props/statue_vardry_mcbee.glb",
+  "lat": 34.84874895,
+  "lon": -82.39961919,
+  "heading_deg": 200.5,
+  "heading_auto": false,
+  "model": "res://world/market/props/mcbee.tscn",
+  "placeholder": false,
   "statue": true,
-  "x": 169.8,
-  "z": -481.8,
-  "note": "Main St sidewalk by the courthouse (asset manifest: ~34.8497 N, -82.3990 W), 13 m east of the S Main centre line (perf/polish round)"
+  "x": 138.17,
+  "z": -365.98,
+  "note": "On the east plaza, seated with the gallery behind him. Greenville Public Art, Statues. ArcGIS story a7d64b2605374b3c9cb292a5c0a901f0."
  }
 ]

@@ -52,6 +52,7 @@ var _dsegs := []               # b39 fixup: the river segments under the no-swim
 var _dseg_grid := {}
 var _lakes := []               # [PackedVector2Array, Rect2, surface]
 var _falls := Transform3D()
+var _falls_inv := Transform3D()
 var _has_falls := false
 var _pool_profile: Array[Vector4] = []  # each water slice: local z, y, left x, right x
 var _pg_terrain := PackedFloat32Array()  # core ground y on its 1 m vertex grid (local frame)
@@ -65,6 +66,7 @@ func bind():
 	_segs.clear(); _seg_grid.clear(); _lakes.clear(); _dsegs.clear(); _dseg_grid.clear()
 	_has_falls = w.falls != null or w.landmarks.has("falls_park")
 	_falls = w.falls if w.falls != null else (w.landmarks.falls_park.transform if w.landmarks.has("falls_park") else Transform3D())
+	_falls_inv = _falls.affine_inverse()
 	_load_pool_profile()
 	for line in ix.main.wj.river:
 		for i in line.size() - 1:
@@ -86,31 +88,36 @@ func bind():
 			for gx in range(floori(r.position.x / GRID), floori(r.end.x / GRID) + 1):
 				for gz in range(floori(r.position.y / GRID), floori(r.end.y / GRID) + 1):
 					_seg_grid.get_or_add(Vector2i(gx, gz), []).append(_segs.size() - 1)
-	var polys: Array = ix.main.wj.water.map(func(p): return PackedVector2Array(p.map(func(q): return Vector2(q[0], q[1]))))
+	var polys := []
+	for p in ix.main.wj.water:
+		var pv := PackedVector2Array()
+		pv.resize(p.size())
+		for i in p.size():
+			pv[i] = Vector2(p[i][0], p[i][1])
+		polys.append(pv)
 	var extra: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://interact/lakes.json"))
 	for l in extra.lakes:  # Furman Lake: not in world.json (OSM); drawn here with the world's water material
-		var pts := PackedVector2Array(l.pts.map(func(q): return Vector2(q[0], q[1])))
+		var pts := PackedVector2Array()
+		pts.resize(l.pts.size())
+		for i in l.pts.size():
+			pts[i] = Vector2(l.pts[i][0], l.pts[i][1])
 		polys.append(pts)
 		_lake_mesh(pts)
 	for pts: PackedVector2Array in polys:
 		if pts.size() < 3 or _in_falls(pts[0]):
 			continue
-		var lo := INF
 		var r := Rect2(pts[0], Vector2.ZERO)
 		for q in pts:
-			lo = minf(lo, w.terrain.height(q.x, q.y))
 			r = r.expand(q)
 		_lakes.append([pts, r, w.terrain.lake_level(pts)])
 
 func _lake_mesh(pts: PackedVector2Array):
-	var lo := INF
-	for q in pts:
-		lo = minf(lo, ix.world.terrain.height(q.x, q.y))
+	var lake_y: float = ix.world.terrain.lake_level(pts)
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	st.set_normal(Vector3.UP)
 	for i in Geometry2D.triangulate_polygon(pts):
-		st.add_vertex(Vector3(pts[i].x, ix.world.terrain.lake_level(pts), pts[i].y))
+		st.add_vertex(Vector3(pts[i].x, lake_y, pts[i].y))
 	var mi := MeshInstance3D.new()
 	mi.mesh = st.commit()
 	mi.material_override = ix.world._water_mat()
@@ -118,7 +125,7 @@ func _lake_mesh(pts: PackedVector2Array):
 	ix.world.add_child(mi)
 
 func _local(at: Vector2) -> Vector3:
-	return _falls.affine_inverse() * Vector3(at.x, _falls.origin.y, at.y)
+	return _falls_inv * Vector3(at.x, _falls.origin.y, at.y)
 
 func _in_falls(at: Vector2) -> bool:
 	var l := _local(at)

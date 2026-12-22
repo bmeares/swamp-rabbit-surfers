@@ -10,7 +10,7 @@ sky_material = SubResource("sky_mat")
 radiance_size = 2
 
 [sub_resource type="Gradient" id="grade"]
-colors = PackedColorArray(0.012, 0.012, 0.022, 1, 1, 0.975, 0.94, 1)
+colors = PackedColorArray(0.019, 0.013, 0.011, 1, 1, 0.977, 0.932, 1)
 
 [sub_resource type="GradientTexture1D" id="grade_tex"]
 gradient = SubResource("grade")

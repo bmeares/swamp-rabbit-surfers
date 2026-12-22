@@ -1,9 +1,9 @@
 extends RefCounted
-# b36 HOME: cheap low-poly procedural decor (docs/CHECKPOINT-b36-home.md). Every catalog id in home/decor.json is drawn
-# here from a few flat-shaded boxes, cylinders, cones and balls merged into ONE vertex-coloured mesh per item (plus a glow
-# surface for lamp shades / bulbs, a glass surface, and a small painted texture quad for prints and posters), so a full
-# room is a few dozen draw calls. Item frame: origin at the footprint centre on the floor (wall items: on the wall
-# surface at the band height), +Z faces into the room, X across the footprint.
+# The cottage and both catalog previews use the same meshes. Upholstered
+# pieces, cabinetry, woven rugs and potted plants are authored in
+# tools/bake_cottage_decor.gd. Small ornaments and glowing lamps are built
+# here as a single vertex-colored mesh with separate surfaces where needed.
+# Origin is the floor at the center of the footprint, +Z toward the room.
 const CELL := 0.5
 const FONT := "res://ui/fonts/fraunces/Fraunces.ttf"
 const SANS := "res://ui/fonts/sourcesans3/SourceSans3.ttf"
@@ -49,6 +49,8 @@ static func materials() -> Array:
 		metal.metallic = 0.55
 		metal.roughness = 0.38
 		_mats = [matte, glow, glass, metal]
+		# The palette here is in the same sRGB space as the rider and town.
+		for m in _mats: m.vertex_color_is_srgb = true
 	return _mats
 
 func _init():
@@ -271,7 +273,42 @@ static func painted(kind: String) -> Texture2D:
 	return t
 
 # --- the catalog --------------------------------------------------------------------------------------------------
+const BUILT := {
+	"armchair":preload("res://home/furniture/armchair.res"),
+	"bed":preload("res://home/furniture/bed.res"),
+	"bookshelf":preload("res://home/furniture/bookshelf.res"),
+	"coffee_table":preload("res://home/furniture/coffee_table.res"),
+	"desk":preload("res://home/furniture/desk.res"),
+	"dining_chair":preload("res://home/furniture/dining_chair.res"),
+	"dining_table":preload("res://home/furniture/dining_table.res"),
+	"dresser":preload("res://home/furniture/dresser.res"),
+	"fern":preload("res://home/furniture/fern.res"),
+	"fiddle_fig":preload("res://home/furniture/fiddle_fig.res"),
+	"hutch":preload("res://home/furniture/hutch.res"),
+	"loveseat":preload("res://home/furniture/loveseat.res"),
+	"monstera":preload("res://home/furniture/monstera.res"),
+	"rag_rug":preload("res://home/furniture/rag_rug.res"),
+	"record_console":preload("res://home/furniture/record_console.res"),
+	"round_rug":preload("res://home/furniture/round_rug.res"),
+	"runner":preload("res://home/furniture/runner.res"),
+	"side_table":preload("res://home/furniture/side_table.res"),
+	"snake_plant":preload("res://home/furniture/snake_plant.res"),
+	"sofa":preload("res://home/furniture/sofa.res"),
+	"wool_rug":preload("res://home/furniture/wool_rug.res"),
+	"porch_rocker":preload("res://home/pinckney_rocker.res"),
+}
+
 static func build(it: Dictionary) -> Node3D:
+	var id := str(it.get("kit",it.id))
+	if BUILT.has(id):
+		var ready := Node3D.new()
+		ready.name = str(it.id)
+		var art := MeshInstance3D.new()
+		art.name = "Mesh"
+		art.mesh = BUILT[id]
+		ready.add_child(art)
+		ready.set_meta("lights",[])
+		return ready
 	var k = load("res://home/decor_kit.gd").new()
 	var W: float = float(it.get("w", 1)) * CELL
 	var D: float = float(it.get("d", 1)) * CELL
@@ -311,109 +348,15 @@ func _cup(c: Vector3, col: Color, s := 3, scale := 1.0):
 
 func _recipe(id: String, W: float, D: float, H: float):
 	match id:
-		"porch_rocker":
-			for sx in [-1, 1]:
-				box(Vector3(sx * 0.32, 0.05, 0), Vector3(0.05, 0.05, 0.9), WOOD, 0, Basis(Vector3.RIGHT, 0.0))
-				box(Vector3(sx * 0.32, 0.25, 0.18), Vector3(0.05, 0.4, 0.05), WOOD)
-				box(Vector3(sx * 0.32, 0.25, -0.2), Vector3(0.05, 0.4, 0.05), WOOD)
-				box(Vector3(sx * 0.32, 0.66, 0.05), Vector3(0.06, 0.05, 0.5), WOOD)
-				box(Vector3(sx * 0.3, 0.78, -0.26), Vector3(0.05, 0.6, 0.05), WOOD, 0, Basis(Vector3.RIGHT, -0.2))
-			box(Vector3(0, 0.46, 0), Vector3(0.62, 0.05, 0.5), PINE)
-			for i in 5: box(Vector3(-0.24 + i * 0.12, 0.8, -0.27), Vector3(0.07, 0.62, 0.025), PINE, 0, Basis(Vector3.RIGHT, -0.2))
-			box(Vector3(0, 0.53, 0.02), Vector3(0.52, 0.08, 0.44), Color("b7524a"))
-		"armchair":
-			var fab := Color("8a9a6c")
-			box(Vector3(0, 0.24, 0.02), Vector3(0.84, 0.28, 0.8), fab)
-			box(Vector3(0, 0.44, 0.08), Vector3(0.6, 0.14, 0.62), fab.lightened(0.1))
-			box(Vector3(0, 0.62, -0.33), Vector3(0.84, 0.66, 0.16), fab.darkened(0.05))
-			for sx in [-1, 1]: box(Vector3(sx * 0.38, 0.5, 0.02), Vector3(0.16, 0.26, 0.78), fab.darkened(0.08))
-			_legs(0.8, 0.76, 0.1, WALNUT, 0.05, 0.05)
-		"loveseat", "sofa":
-			var fab := Color("b36f55") if id == "loveseat" else Color("6f8aa3")
-			box(Vector3(0, 0.25, 0.02), Vector3(W - 0.08, 0.28, D - 0.12), fab)
-			var seats := 2 if id == "loveseat" else 3
-			var sw := (W - 0.42) / seats
-			for i in seats: box(Vector3(-W * 0.5 + 0.21 + sw * (i + 0.5), 0.44, 0.08), Vector3(sw - 0.03, 0.13, D - 0.4), fab.lightened(0.1))
-			box(Vector3(0, 0.62, -D * 0.5 + 0.14), Vector3(W - 0.08, 0.6, 0.18), fab.darkened(0.05))
-			for sx in [-1, 1]: box(Vector3(sx * (W * 0.5 - 0.12), 0.48, 0.02), Vector3(0.18, 0.3, D - 0.12), fab.darkened(0.1))
-			box(Vector3(-W * 0.3, 0.6, -D * 0.5 + 0.3), Vector3(0.36, 0.3, 0.12), Color("e9d9a8"), 0, Basis(Vector3.RIGHT, -0.25))
-			_legs(W - 0.1, D - 0.2, 0.11, WALNUT, 0.05, 0.05)
 		"bean_bag":
 			ball(Vector3(0, 0.28, 0), 0.45, Color("c3863e"), 0, Vector3(1.0, 0.62, 1.0), 8, 4)
 			ball(Vector3(0, 0.42, -0.2), 0.3, Color("c98e45"), 0, Vector3(1.1, 0.7, 0.6))
-		"dining_chair":
-			_legs(0.4, 0.4, 0.45, WOOD, 0.04, 0.03)
-			box(Vector3(0, 0.46, 0), Vector3(0.42, 0.04, 0.42), Color("d6b77a"))
-			for sx in [-1, 1]: box(Vector3(sx * 0.18, 0.75, -0.18), Vector3(0.04, 0.6, 0.04), WOOD)
-			for i in 3: box(Vector3(0, 0.6 + i * 0.13, -0.18), Vector3(0.36, 0.05, 0.025), WOOD)
-		"coffee_table", "side_table", "dining_table", "desk":
-			var col := PINE if id in ["coffee_table", "dining_table"] else (OAK if id == "desk" else Color("8fb5b0"))
-			box(Vector3(0, H - 0.025, 0), Vector3(W - 0.06, 0.05, D - 0.06), col)
-			_legs(W - 0.14, D - 0.14, H - 0.05, col.darkened(0.15), 0.06, 0.03)
-			if id == "desk":
-				box(Vector3(W * 0.25, H - 0.17, 0), Vector3(W * 0.42, 0.18, D - 0.16), col.darkened(0.06))
-				ball(Vector3(W * 0.25, H - 0.17, D * 0.5 - 0.07), 0.02, BRASS, 3)
-				box(Vector3(-W * 0.2, H + 0.02, 0.05), Vector3(0.3, 0.02, 0.22), Color("f3eee4"))
-			if id == "coffee_table": box(Vector3(0, 0.1, 0), Vector3(W - 0.2, 0.03, D - 0.2), col.darkened(0.1))
-		"dresser":
-			var col := Color("8cc0c0")
-			box(Vector3(0, 0.46, 0), Vector3(W - 0.06, 0.82, D - 0.08), col)
-			box(Vector3(0, H - 0.02, 0), Vector3(W - 0.02, 0.04, D - 0.04), col.lightened(0.1))
-			for row in 3:
-				box(Vector3(0, 0.2 + row * 0.25, D * 0.5 - 0.035), Vector3(W - 0.16, 0.2, 0.02), col.lightened(0.06))
-				for sx in [-1, 1]: ball(Vector3(sx * W * 0.22, 0.2 + row * 0.25, D * 0.5 - 0.02), 0.022, BRASS, 3)
-			_legs(W - 0.12, D - 0.12, 0.06, WALNUT, 0.05, 0.03)
-		"bookshelf", "hutch":
-			var col := WALNUT if id == "bookshelf" else Color("e6dcc4")
-			box(Vector3(-W * 0.5 + 0.025, H * 0.5, 0), Vector3(0.05, H, D - 0.04), col)
-			box(Vector3(W * 0.5 - 0.025, H * 0.5, 0), Vector3(0.05, H, D - 0.04), col)
-			box(Vector3(0, H * 0.5, -D * 0.5 + 0.03), Vector3(W, H, 0.02), col.darkened(0.2))
-			box(Vector3(0, H - 0.03, 0), Vector3(W + 0.04, 0.06, D), col)
-			var shelves := 5 if id == "bookshelf" else 4
-			var rng := RandomNumberGenerator.new()
-			rng.seed = hash(id)
-			for s in shelves:
-				var y := 0.05 + s * (H - 0.1) / shelves
-				box(Vector3(0, y, 0), Vector3(W - 0.08, 0.03, D - 0.06), col)
-				if id == "bookshelf" and s < shelves:
-					var x := -W * 0.5 + 0.08
-					while x < W * 0.5 - 0.1:
-						var bw := rng.randf_range(0.03, 0.07)
-						var bh := rng.randf_range(0.18, 0.28)
-						box(Vector3(x + bw * 0.5, y + 0.015 + bh * 0.5, 0.02), Vector3(bw, bh, D - 0.16), Color.from_hsv(rng.randf(), rng.randf_range(0.3, 0.6), rng.randf_range(0.35, 0.7)))
-						x += bw + 0.005
-				elif id == "hutch" and s >= 2:
-					for i in 3: cyl(Vector3(-W * 0.3 + i * W * 0.3, y + 0.14, -D * 0.5 + 0.07), 0.12, 0.012, Color("f5f7fb"), 10, 0, Basis(Vector3.RIGHT, PI * 0.5))
-					for i in 3: cyl(Vector3(-W * 0.3 + i * W * 0.3, y + 0.14, -D * 0.5 + 0.08), 0.07, 0.014, Color("3b5f9c"), 10, 0, Basis(Vector3.RIGHT, PI * 0.5))
-			if id == "hutch":
-				box(Vector3(0, 0.42, 0.02), Vector3(W - 0.06, 0.8, D - 0.06), col.darkened(0.05))
-				for sx in [-1, 1]: box(Vector3(sx * W * 0.24, 0.42, D * 0.5 - 0.005), Vector3(W * 0.44, 0.7, 0.01), col.lightened(0.04))
-				box(Vector3(0, 1.38, D * 0.5 - 0.04), Vector3(W - 0.1, 0.9, 0.01), Color(0.8, 0.9, 0.95, 0.25), 2)
-		"bed":
-			var frame := Color("e9e6df")
-			box(Vector3(0, 0.3, 0.1), Vector3(W - 0.16, 0.22, D - 0.4), Color("f3efe6"))   # mattress
-			box(Vector3(0, 0.43, 0.32), Vector3(W - 0.08, 0.06, D - 0.86), Color("c55b4c"))  # the quilt
-			for i in 4: box(Vector3(-W * 0.36 + i * W * 0.24, 0.465, 0.32), Vector3(W * 0.12, 0.01, D - 0.9), Color("e7c769"))
-			for sx in [-1, 1]: box(Vector3(sx * W * 0.22, 0.47, -D * 0.5 + 0.45), Vector3(W * 0.36, 0.14, 0.38), Color("fbf8f1"))
-			for end in [[-D * 0.5 + 0.05, 1.1], [D * 0.5 - 0.05, 0.75]]:
-				for sx in [-1, 1]: cyl(Vector3(sx * (W * 0.5 - 0.05), end[1] * 0.5, end[0]), 0.03, end[1], frame, 6, 3)
-				box(Vector3(0, end[1] - 0.04, end[0]), Vector3(W - 0.1, 0.035, 0.035), frame, 3)
-				for i in 6: box(Vector3(-W * 0.38 + i * W * 0.152, end[1] * 0.62, end[0]), Vector3(0.02, end[1] * 0.5, 0.02), frame, 3)
-			box(Vector3(0, 0.16, 0.1), Vector3(W - 0.12, 0.08, D - 0.3), frame.darkened(0.3))
 		"egg_chair":
 			box(Vector3(0, 0.03, 0), Vector3(0.7, 0.05, 0.7), IRON, 3)
 			cyl(Vector3(0, 0.9, -0.15), 0.025, 1.8, IRON, 6, 3)
 			box(Vector3(0, 1.8, 0.05), Vector3(0.05, 0.04, 0.45), IRON, 3)
 			ball(Vector3(0, 1.0, 0.15), 0.42, Color("c9a26a"), 0, Vector3(1.0, 1.25, 0.95), 8, 5)
 			ball(Vector3(0, 0.92, 0.3), 0.33, Color("efe6d2"), 0, Vector3(1.0, 1.1, 0.6), 8, 4)
-		"record_console":
-			box(Vector3(0, 0.36, 0), Vector3(W - 0.04, 0.5, D - 0.06), WALNUT)
-			box(Vector3(0, H - 0.03, 0), Vector3(W, 0.05, D - 0.02), WALNUT.lightened(0.1))
-			box(Vector3(-W * 0.25, 0.36, D * 0.5 - 0.025), Vector3(W * 0.42, 0.4, 0.01), Color("c6b48f"))  # speaker cloth
-			_legs(W - 0.14, D - 0.12, 0.12, WALNUT.darkened(0.2), 0.04, 0.04)
-			cyl(Vector3(W * 0.2, H + 0.01, 0), 0.15, 0.015, Color("1d1d1f"), 12)
-			cyl(Vector3(W * 0.2, H + 0.02, 0), 0.05, 0.01, Color("d44a3a"), 8)
-			box(Vector3(W * 0.36, H + 0.03, -0.08), Vector3(0.02, 0.02, 0.16), Color("d0d0d0"), 3)
 		"piano":
 			var col := Color("3a2418")
 			box(Vector3(0, 0.66, -0.2), Vector3(W - 0.04, 1.28, 0.42), col)
@@ -443,22 +386,6 @@ func _recipe(id: String, W: float, D: float, H: float):
 			ball(Vector3(-0.12, 0.22, 0.04), 0.06, Color("e39a4b"))
 			cone(Vector3(-0.14, 0.26, 0.02), 0.025, 0.05, Color("e39a4b"), 4)
 			cone(Vector3(-0.1, 0.26, 0.07), 0.025, 0.05, Color("e39a4b"), 4)
-		"rag_rug":
-			for i in 5:
-				var cols := [Color("b85a48"), Color("e3c27a"), Color("5f86a0"), Color("e9dfca"), Color("7b9a5e")]
-				cyl(Vector3(0, 0.004 + i * 0.002, 0), 1.0, 0.008, cols[i], 14, 0, Basis().scaled(Vector3(W * 0.5 * (1.0 - i * 0.18), 1, D * 0.5 * (1.0 - i * 0.18))))
-		"round_rug":
-			for i in 4: cyl(Vector3(0, 0.004 + i * 0.002, 0), W * 0.5 * (1.0 - i * 0.22), 0.008, [Color("c7ad7a"), Color("b0965f"), Color("cdb788"), Color("a1874f")][i], 14)
-		"runner":
-			box(Vector3(0, 0.006, 0), Vector3(W - 0.04, 0.012, D - 0.04), Color("efe2c8"))
-			for i in 9: box(Vector3(0, 0.013, -D * 0.5 + 0.15 + i * (D - 0.3) / 8.0), Vector3(W - 0.08, 0.004, 0.08), Color("b8443a") if i % 2 == 0 else Color("37587a"))
-		"wool_rug":
-			box(Vector3(0, 0.006, 0), Vector3(W - 0.04, 0.012, D - 0.04), Color("8e3f3a"))
-			box(Vector3(0, 0.009, 0), Vector3(W - 0.3, 0.012, D - 0.3), Color("d9c49a"))
-			box(Vector3(0, 0.012, 0), Vector3(W - 0.5, 0.012, D - 0.5), Color("394d6b"))
-			for sx in [-1, 1]:
-				for sz in [-1, 1]: box(Vector3(sx * W * 0.3, 0.016, sz * D * 0.28), Vector3(0.25, 0.006, 0.25), Color("d9c49a"), 0, Basis(Vector3.UP, PI * 0.25))
-			box(Vector3(0, 0.016, 0), Vector3(0.5, 0.006, 0.5), Color("e9b44c"), 0, Basis(Vector3.UP, PI * 0.25))
 		"floor_lamp":
 			cyl(Vector3(0, 0.02, 0), 0.16, 0.04, BRASS, 10, 3)
 			cyl(Vector3(0, 0.76, 0), 0.015, 1.5, BRASS, 6, 3)
@@ -499,33 +426,6 @@ func _recipe(id: String, W: float, D: float, H: float):
 				var h := 0.1 + 0.035 * (i % 3)
 				box(at + Vector3.UP * h * 0.5, Vector3(0.025, h, 0.025), CREAM)
 				ball(at + Vector3.UP * h, 0.075, Color("b85b3f"), 0, Vector3(1, 0.5, 1))
-		"monstera":
-			_pot(Vector3.ZERO, 0.19, 0.32)
-			for i in 7:
-				var a := i * 2.4
-				var h := 0.45 + 0.065 * i
-				box(Vector3(0, h * 0.5, 0), Vector3(0.016, h, 0.016), LEAF)
-				ball(Vector3(cos(a) * 0.14, h, sin(a) * 0.14), 0.15, LEAF2 if i % 2 else LEAF, 0, Vector3(1, 0.18, 1.5))
-		"fern":
-			_pot(Vector3.ZERO, 0.17, 0.3)
-			for i in 9:
-				var a := TAU * i / 9.0
-				box(Vector3(cos(a) * 0.17, 0.42, sin(a) * 0.17), Vector3(0.09, 0.03, 0.5), LEAF if i % 2 == 0 else LEAF2, 0, Basis(Vector3.UP, -a + PI * 0.5) * Basis(Vector3.RIGHT, 0.75))
-			ball(Vector3(0, 0.46, 0), 0.2, LEAF, 0, Vector3(1.2, 0.8, 1.2))
-		"fiddle_fig":
-			_pot(Vector3.ZERO, 0.24, 0.38, Color("e9e2d5"))
-			cyl(Vector3(0, 0.8, 0), 0.03, 0.9, Color("6e5235"), 5)
-			var rng := RandomNumberGenerator.new()
-			rng.seed = 7
-			for i in 14:
-				var y := 0.85 + i * 0.06
-				var a := i * 2.4
-				box(Vector3(cos(a) * 0.18, y, sin(a) * 0.18), Vector3(0.2, 0.02, 0.28), LEAF.darkened(rng.randf() * 0.2), 0, Basis(Vector3.UP, -a) * Basis(Vector3.RIGHT, 0.5))
-		"snake_plant":
-			_pot(Vector3.ZERO, 0.1, 0.16, Color("f0ece4"))
-			for i in 6:
-				var a := TAU * i / 6.0
-				box(Vector3(cos(a) * 0.04, 0.3, sin(a) * 0.04), Vector3(0.05, 0.3, 0.012), Color("4c7a3f") if i % 2 else Color("8aa65a"), 0, Basis(Vector3.UP, a) * Basis(Vector3.FORWARD, 0.12))
 		"succulents":
 			box(Vector3(0, 0.03, 0), Vector3(0.36, 0.06, 0.2), Color("9aa3a8"), 3)
 			for i in 5: ball(Vector3(-0.14 + i * 0.07, 0.08, 0.02 * (i % 2)), 0.035, [Color("8bb08a"), Color("a6b977"), Color("7d9f9a")][i % 3], 0, Vector3(1, 0.7, 1))

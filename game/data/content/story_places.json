@@ -67,7 +67,7 @@
     ]
   },
   "gw_group_photo": {
-    "name": "Main Street · Joel Poinsett statue lawn",
+    "name": "Main Street · Broad Street lawn",
     "xz": [
       72.0,
       -209.4
@@ -152,6 +152,10 @@
     "xz": [
       119.87,
       94.95
+    ],
+    "face_xz": [
+      125.5,
+      94.26
     ]
   },
   "conference_bowater": {
@@ -227,16 +231,16 @@
   "world_unity_play_edge": {
     "name": "Unity Park · playground path stop",
     "xz": [
-      -1060.0,
-      -791.0
+      -945.2,
+      -732.8
     ],
     "note": "Authored outdoor mission stop on the game's modeled terrain; not a surveyed amenity."
   },
   "world_unity_splash_edge": {
     "name": "Unity Park · splash pad dry path",
     "xz": [
-      -1014.0,
-      -780.0
+      -981.2,
+      -725.4
     ],
     "note": "Authored outdoor mission stop on the game's modeled terrain; not a surveyed amenity."
   },
@@ -273,12 +277,12 @@
     "note": "Authored outdoor mission stop on the game's modeled terrain; not a surveyed amenity."
   },
   "world_quarry_view": {
-    "name": "Rock Quarry Garden · path-side photo stop",
+    "name": "Rock Quarry Garden · waterfall overlook",
     "xz": [
-      713.3,
-      352.7
+      729.2,
+      266.1
     ],
-    "note": "Authored outdoor mission stop on the game's modeled terrain; not a surveyed amenity."
+    "note": "Follow the garden walk up the creek. Look for the stone ledge facing the falls."
   },
   "world_cleveland_labels": {
     "name": "Cleveland Park · seed-label handoff",

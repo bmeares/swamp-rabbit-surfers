@@ -14,7 +14,7 @@ func configure(value: Dictionary,width: float,density: float):
 static func _key(value: Dictionary) -> Array:
  return [value.get("ball_phase",""),value.get("role",""),value.get("mounted",false),snappedf(float(value.get("heat",0)),.04),value.get("overheated",false),value.get("fort_left",0),value.get("rebuilding",false),value.get("near_turret",false),roundi(float(value.get("angle",0))),snappedf(float(value.get("seconds",0)),.1)]
 func _text(label: String,rect: Rect2,color: Color):
- var font:=ThemeDB.fallback_font;var font_size:=maxi(9,roundi(rect.size.y*.55));var extent:=font.get_string_size(label,HORIZONTAL_ALIGNMENT_LEFT,-1,font_size)
+ var font:=preload("res://ui/ui_fonts.gd").bold();var font_size:=maxi(9,roundi(rect.size.y*.55));var extent:=font.get_string_size(label,HORIZONTAL_ALIGNMENT_LEFT,-1,font_size)
  while extent.x>rect.size.x-6 and font_size>8:
   font_size-=1;extent=font.get_string_size(label,HORIZONTAL_ALIGNMENT_LEFT,-1,font_size)
  draw_string(font,Vector2(rect.position.x+(rect.size.x-extent.x)*.5,rect.position.y+rect.size.y*.72),label,HORIZONTAL_ALIGNMENT_LEFT,-1,font_size,color)

@@ -24,14 +24,24 @@ def check(name):
     nodes = {n.get('name'): n for n in doc['nodes']}
     missing = need - set(nodes)
     assert not missing, (name, 'missing nodes', missing)
+    coach = 'stop' not in name and doc['materials'][0]['name'] == 'trolley_coach'
+    if coach:
+        for part in ('door_front', 'trolley_body'):
+            glass = nodes[part + '_glazing']
+            assert doc['nodes'].index(glass) in nodes[part]['children']
+            assert 'translation' not in glass
     tris, pts, per = 0, [], {}
     for n in doc['nodes']:
         if 'mesh' not in n:
             continue
         t = n.get('translation', [0, 0, 0])
+        if coach and n['name'].endswith('_glazing'):
+            t = nodes[n['name'].removesuffix('_glazing')].get('translation', [0, 0, 0])
         assert 'rotation' not in n and 'scale' not in n, (name, n['name'], 'unapplied transform')
         k = 0
         for p in doc['meshes'][n['mesh']]['primitives']:
+            if coach:
+                assert p['material'] == int(n['name'].endswith('_glazing'))
             idx = accessor(doc, buf, p['indices']); pos = accessor(doc, buf, p['attributes']['POSITION'])
             assert 'TEXCOORD_0' in p['attributes'] and 'NORMAL' in p['attributes'] and 'TANGENT' in p['attributes']
             assert all(math.isfinite(x) for v in pos for x in v)
@@ -46,13 +56,20 @@ def check(name):
         assert abs((lo[0] + hi[0]) / 2) < .02 and abs((lo[2] + hi[2]) / 2) < .12, (name, 'footprint not centred', lo, hi)
     fr = nodes['front_reference']['translation'][2]
     assert abs(fr - lo[2]) < 1e-3, (name, '-Z front witness', fr, lo[2])
-    assert len(doc['materials']) == 1 and doc['materials'][0]['emissiveFactor'] == [1, 1, 1]
+    assert len(doc['materials']) == (2 if coach else 1)
+    assert all(m['emissiveFactor'] == [1, 1, 1] for m in doc['materials'])
+    if coach:
+        paint, glass = doc['materials']
+        assert paint.get('alphaMode', 'OPAQUE') == 'OPAQUE'
+        assert glass['alphaMode'] == 'BLEND' and glass['doubleSided']
+        assert 0 < glass['pbrMetallicRoughness']['baseColorFactor'][3] < 1
     tex = []
     for im in doc['images']:
         p = VEH / im['uri']; data = p.read_bytes(); assert data[:8] == b'\x89PNG\r\n\x1a\n' and 'bufferView' not in im
         w, h = struct.unpack('>II', data[16:24]); assert w <= 1024 and h <= 1024, (name, 'texture over 1K', p.name)
         tex.append(p.name)
-    assert tex == ['trolley_albedo.png', 'trolley_normal.png', 'trolley_orm.png', 'trolley_emissive.png'], tex
+    stem = 'trolley_coach' if coach else 'trolley'
+    assert tex == [f'{stem}_{s}.png' for s in ('albedo', 'normal', 'orm', 'emissive')], tex
     if name.startswith('trolley') and 'stop' not in name:
         for w in ('wheel_fl', 'wheel_fr', 'wheel_rl', 'wheel_rr'):
             y = nodes[w]['translation'][1]; assert abs(y - .5) < 1e-4, (name, w, 'hub height')

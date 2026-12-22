@@ -49,7 +49,7 @@ func _flush():
  batches.clear()
 
 func label(site: Node3D, text: String, at: Vector3, pixels:=.012, size:=42, color:="fff5d9") -> Label3D:
- var sign:=Label3D.new();sign.text=text;sign.position=at;sign.pixel_size=pixels;sign.font_size=size
+ var sign:=Label3D.new();sign.font=preload("res://ui/ui_fonts.gd").bold();sign.text=text;sign.position=at;sign.pixel_size=pixels;sign.font_size=size
  sign.modulate=Color(color);sign.outline_size=3;sign.visibility_range_end=110
  site.add_child(sign);return sign
 
@@ -255,9 +255,21 @@ func _garden(site: Node3D):
   for z in [-5,0,5]:box(site,Vector3(x,.3,z),Vector3(1.1,.6,1.1),"8d5f42",true);box(site,Vector3(x,.8,z),Vector3(.9,.5,.9),"62834c")
 
 func _network(site: Node3D):
- box(site,Vector3(0,1.55,0),Vector3(3.5,2.2,.16),"193d35",true)
- for x in [-1.5,1.5]:box(site,Vector3(x,.65,0),Vector3(.12,1.3,.12),"9b7850")
- label(site,"SWAMP RABBIT TRAIL",Vector3(0,2.43,.1),.0035,45)
+ var kiosk:=MeshInstance3D.new()
+ kiosk.name="TimberKiosk"
+ kiosk.mesh=preload("res://world/market/trail_shelter.res")
+ kiosk.visibility_range_end=185
+ site.add_child(kiosk)
+ var body:=StaticBody3D.new()
+ var shape:=CollisionShape3D.new()
+ var solid:=BoxShape3D.new()
+ solid.size=Vector3(3.76,2.85,.23)
+ shape.shape=solid
+ site.add_child(body);body.add_child(shape)
+ shape.position.y=1.425
+ var title:=label(site,"Swamp Rabbit Trail",Vector3(0,2.399,.108),.004,58)
+ title.font=preload("res://ui/ui_fonts.gd").heading()
+ title.outline_size=0
  # b93: the board is the Trail Network scoreboard. Each line starts dark and
  # lights when its Story task is done (content/trail_network_mission.gd).
  for i in 4:
@@ -283,7 +295,7 @@ func _network(site: Node3D):
 
 const NETWORK_LINES: Array[String]=["green","blue","orange","gold"]
 const NETWORK_COLORS:={"green":"66b76b","blue":"62a9de","orange":"e99a49","gold":"e6c65e"}
-const NETWORK_DARK:="34403d"
+const NETWORK_DARK:="788977"
 const WISH_DASHES:=5
 var network:={}
 var network_status: Label3D

@@ -33,6 +33,7 @@ var body: Label
 var glyph: Control
 var skip_b: Button
 var hold_skip := 0.0
+var _view_device := -1
 var dp := 1.0
 var auto_check := true       # checks drive tick() themselves
 var fresh := false           # this session created the slot (main.begin erases "new_slot" once the world is up)
@@ -109,7 +110,7 @@ func _ready():
 func _build_tips():
 	tips = [
 		{"id": "sprint", "title": "Sprint", "glyph": "sprint",
-			"body": func(): return ("Hold %s while you move. It works on your bike too." if PROMPTS.device() != "touch" else "Hold %s while you move. It works on your bike too.") % _name("sprint"),
+			"body": func(): return "Hold %s while you move. It works on your bike too." % _name("sprint"),
 			"done": func(): return _sprint_s >= 0.5},
 		{"id": "jump", "title": "Jump", "glyph": "jump",
 			"body": func(): return "%s to hop over curbs and benches." % PROMPTS.action("jump"),
@@ -124,6 +125,8 @@ func _build_tips():
 
 func _name(id: String) -> String:
 	if id == "sprint" and PROMPTS.device() == "touch": return "the Sprint button"
+	if id == "sprint" and PROMPTS.pad():
+		return preload("res://ui/a11y_prefs.gd").pad_name("sprint").replace(" / ", " or ")
 	return PROMPTS.key(id)  # b40 CAMTUNE: the player's own (rebound) key / button
 
 func _photo_text() -> String:
@@ -179,6 +182,8 @@ func skip():
 
 func _finish(result: String):
 	stage = "done"
+	_view_device = -1
+	hold_skip = 0.0
 	panel.hide()
 	if main:
 		main.save["first_steps"] = result
@@ -306,6 +311,14 @@ func _draw_glyph():
 func _input(e: InputEvent):
 	PROMPTS.note_event(e)
 	if stage != "tips" or _party_mode(): return
+	if e is InputEventJoypadButton and e.button_index == JOY_BUTTON_BACK:
+		if not e.pressed and e.device == _view_device:
+			_view_device = -1
+			hold_skip = 0.0
+		elif e.pressed and panel.visible and lesson.is_empty() and not _blocked() and not ControllerUI.blocks_gameplay():
+			_view_device = e.device
+			get_viewport().set_input_as_handled()
+			return
 	if e.is_action_pressed("jump") and not e.is_echo(): _jumped = _jumped or (_current() == "jump" and _seen())
 	if e is InputEventKey and e.pressed and not e.echo and e.physical_keycode == KEY_BACKSPACE and panel.visible and lesson.is_empty():
 		skip()
@@ -342,7 +355,7 @@ func _seen() -> bool:
 	return _gap <= 0.0 and _shown_t > 0.0
 
 func _party_mode() -> bool:
-	return main != null and (bool(main.get("party_session")) or preload("res://party/input_guard.gd").competition_active(main))
+	return main != null and (main.get("party_session") == true or preload("res://party/input_guard.gd").competition_active(main))
 
 func _blocked() -> bool:
 	if _party_mode(): return true
@@ -389,7 +402,7 @@ func tick(dt: float):
 	if not blocked and not modal:
 		if _current() == "sprint" and Input.is_action_pressed("sprint") and _seen(): _sprint_s += dt
 		if _current() == "map" and map_open and _seen(): _map_seen = true
-	if Input.is_joy_button_pressed(0, JOY_BUTTON_BACK) and panel.visible:
+	if _view_device >= 0 and Input.is_joy_button_pressed(_view_device, JOY_BUTTON_BACK) and panel.visible and not blocked and not modal and not talking and not map_open:
 		hold_skip += dt
 		if hold_skip >= 0.8:
 			hold_skip = 0.0
@@ -397,6 +410,7 @@ func tick(dt: float):
 			return
 	else:
 		hold_skip = 0.0
+		_view_device = -1
 	var show := not blocked and not modal and not talking and not map_open
 	if _gap > 0.0:
 		_gap -= dt

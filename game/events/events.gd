@@ -44,6 +44,7 @@ signal changed(active: Array)       # active event ids moved (crowd, traffic, au
 signal started(id: String)
 signal ended(id: String)
 
+var _default_month := 0
 var epoch := {}                     # {year, month}
 var defs := {}                      # id -> events.json def merged with events_content.json
 var order := []
@@ -124,6 +125,7 @@ func _ready():
 		epoch = {"year": now.year, "month": now.month}
 		var f := FileAccess.open(CAL, FileAccess.WRITE)
 		if f: f.store_string(JSON.stringify(epoch))
+	_default_month = epoch.month
 	var s = JSON.parse_string(FileAccess.get_file_as_string(SHARED)) if FileAccess.file_exists(SHARED) else null
 	shared = s if s is Dictionary else {}
 	var choice = JSON.parse_string(FileAccess.get_file_as_string(OVERRIDE)) if FileAccess.file_exists(OVERRIDE) else null
@@ -162,6 +164,11 @@ func now_day() -> int:
 
 func now_hour() -> float:
 	return env().hour if env() else hour
+
+# A ride may start in its own month. Never rewrite the shared calendar.
+func use_calendar(month: int):
+	epoch.month = month if month >= 1 and month <= 12 else _default_month
+	_season_day = null
 
 func _epoch_unix() -> int:
 	return Time.get_unix_time_from_datetime_dict({"year": epoch.year, "month": epoch.month, "day": 1, "hour": 12, "minute": 0, "second": 0})
@@ -637,7 +644,10 @@ func _prop(kind: String, xf: Transform3D, label: bool, size_override := Vector3.
 			break
 	var spec: Array = PROPS[kind]
 	var size: Vector3 = size_override if size_override != Vector3.ZERO else spec[0]
-	if not authored:
+	# The ballpark has its own banked floodlights. Keep the four pools of
+	# night-game light without putting generic towers through the seating.
+	var field_light := xf_owner=="drive_game_night" and kind=="stadium_lights"
+	if not authored and not field_light:
 		var art: Node3D = FESTIVAL_PROPS.build(kind, size)
 		if art:
 			n.add_child(art)
@@ -1183,7 +1193,7 @@ func _place_festival_crowd(id: String):
 		var seats := MultiMesh.new()
 		seats.transform_format = MultiMesh.TRANSFORM_3D
 		seats.use_colors = true
-		seats.mesh = mm.mesh
+		seats.mesh = preload("res://events/live/crowd_seat.res")
 		seats.instance_count = 576
 		var fans := MultiMeshInstance3D.new()
 		fans.name = "FluorFieldFans"
@@ -1198,23 +1208,31 @@ func _place_festival_crowd(id: String):
 			# r=24..40 m, angles 68..292 degrees, rising 0.62 m per row.
 			var a := deg_to_rad(70.0+float(col)*220.0/71.0)
 			var radius := 25.0+row*1.9
-			var local := Vector3(radius*sin(a),0.95+row*0.62,43.0-radius*cos(a))
-			var seat_xf := Transform3D(bx.basis,bx*local)
+			# Seat pans rise from +.36 to +.40 on a .60 m riser.
+			# Face home plate in stadium space, accounting for its map yaw.
+			var local := Vector3(radius*sin(a),.981+row*.62,43.-radius*cos(a))
+			var face:=Vector3(-sin(a),0.,cos(a))
+			var seat_xf := Transform3D(bx.basis*Basis.looking_at(face),bx*local)
 			seats.set_instance_transform(i,seat_xf)
 			seat_xforms.append(seat_xf)
-			seats.set_instance_color(i,palette[(row+col)%palette.size()])
+			seats.set_instance_color(i,SEATED_PALETTE[_seat_look(i)])
 		festival_seat_xforms[id] = seat_xforms
-		var positions := [Vector3(0,0,24),Vector3(2,0,43),Vector3(-2,0,41),
-			Vector3(18,0,24),Vector3(0,0,5),Vector3(-18,0,24),
-			Vector3(39,0,-22),Vector3(0,0,-53),Vector3(-39,0,-22)]
+		# Dimensions follow the painted 19.4 m diamond. The pitcher's
+		# rubber, infield clay, cut grass and outfield have different tops.
+		var positions := [Vector3(0,.154,23.6),Vector3(0,.006,44.06),Vector3(-10.,.04,7.4),
+			Vector3(17.7,.08,24.03),Vector3(8.9,.04,7.1),Vector3(-17.7,.08,24.03),
+			Vector3(39.,.0,-22.),Vector3(0.,.0,-53.),Vector3(-39.,.0,-22.),Vector3(-.874,0.,43.)]
 		for i in positions.size():
-			var player := Node3D.new()
-			player.name = "DriveFieldPlayer_%02d" % i
+			var player := MeshInstance3D.new()
+			player.name = "DriveFieldPlayer_%02d"%i if i<9 else "VisitingBatter"
+			player.mesh = load("res://events/live/drive_%d.res"%i)
+			var target:=Vector3(0.,0.,43.) if i!=9 else Vector3(.76,0.,42.72)
+			var loc:Vector3=positions[i]
+			var direction:=Vector3(target.x-loc.x,0.,target.z-loc.z).normalized()
+			player.transform = bx*Transform3D(Basis.looking_at(direction),loc)
+			player.visibility_range_end=186.
+			player.visibility_range_end_margin=10.
 			node.add_child(player)
-			player.global_position = bx*positions[i]
-			player.rotation.y = (Vector2(0,43)-Vector2(positions[i].x,positions[i].z)).angle()+PI/2.0
-			var data := {"id":"drive_field_%d" % i,"body_type":"athletic","sex":"male","age_band":"adult","outfit_style":"sports","outfit":"Drive green baseball uniform"}
-			player.add_child(CONTENT.npc_body(data))
 
 # Main St's half width (centre line to kerb) at q from the world's streetscape, else a downtown default.
 func kerb_hw(q: Vector2) -> float:
@@ -1347,6 +1365,16 @@ func _grill_steam(camera: Camera3D):
 			c.emitting = false
 			c.visible = false
 
+const SEATED_PALETTE:=[Color("df5b39"),Color("5086a3"),Color("fdba38"),Color("81a53c"),Color("fff1cf"),Color("9e6697")]
+const SEATED_LOOKS:=[preload("res://events/live/seated_0.res"),preload("res://events/live/seated_1.res"),
+		preload("res://events/live/seated_2.res"),preload("res://events/live/seated_3.res"),
+		preload("res://events/live/seated_4.res"),preload("res://events/live/seated_5.res")]
+
+static func _seat_look(id:int)->int:
+	# Mirror the seating key in company.gdshader, independent of the
+	# wearer's position in the nearby character pool.
+	return (id+id/7+id/72*3)%6
+
 func _near_cast_cap() -> int:
 	return {"Basic":0,"Low":8,"High":24,"Ultra":NEAR_CAST_POOL}.get(ENV.load_quality(),8)
 
@@ -1379,8 +1407,13 @@ func _sync_nearby_cast():
 				n.name = "EventCast_%s_%02d" % [id,slot]
 				var data := {"id":"event_cast_%s_%02d" % [id,slot], "body_type":["average","slim","athletic","sturdy"][slot%4],
 					"sex":"female" if slot%2 == 0 else "male", "age_band":"adult", "outfit_style":"casual", "outfit":"festival_%s_%d" % [id,slot]}
-				var body: Node3D = _light_cast(data)
-				n.add_child(body)
+				if id=="drive_game_night":
+					# Keep the close and instanced poses on the same seat.
+					var seated:=MeshInstance3D.new()
+					seated.mesh=SEATED_LOOKS[0]
+					n.add_child(seated)
+				else:
+					n.add_child(_light_cast(data))
 				n.visible = false
 				root3d.add_child(n)
 				cast.append(n)
@@ -1390,6 +1423,10 @@ func _sync_nearby_cast():
 			var n: Node3D = festival_cast[id][slot]
 			if slot < near.size():
 				var index: int = near[slot][1]
+				if id=="drive_game_night":
+					var seat:MeshInstance3D=n.get_child(0)
+					var look:ArrayMesh=SEATED_LOOKS[_seat_look(index)]
+					if seat.mesh!=look: seat.mesh=look
 				n.global_transform = source[index]
 				n.visible = true
 				# Keep the batched person until a replacement has renderable
@@ -1812,7 +1849,7 @@ func _rider(dt: float):
 			p.allowed.erase("skates")
 			if p.mode == "skates": p.mode = "walk"
 	hud.text = line
-	hud.visible = line != ""
+	hud.visible = line != "" and (not m.content or m.content.get("seat_kind") in ["",null])
 
 func _nearest_prop(id: String, kind: String, pos: Vector3) -> Node3D:
 	for n: Node3D in props.get(id, []):

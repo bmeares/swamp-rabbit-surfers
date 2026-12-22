@@ -4,6 +4,7 @@
 # trimesh collision. The old core mesh/bridge are deliberately not duplicated.
 extends Node3D
 class_name FallsDistrict
+const REEDY_STAGE = preload("res://world/reedy_stage.gd")
 const Canopy = preload("res://world/canopy.gd")  # b40 HERO: the garden beds' shrubs use the canopy twin
 
 const PLAN := "res://data/falls_district.json"
@@ -238,6 +239,13 @@ func _perimeter_point(along_x: bool, sign: float, edge: float, along: float, t: 
 		else:
 			var h1: float = terrain.terrain.height(w1.x,w1.z)
 			p.y = lerpf(he,h1,u*u*(3.0-2.0*u))+.025
+	# The bank skin normally sits 25 mm over the route. At the bistro
+	# that puts both turf and a second collider over the tiled terrace.
+	# Include the neighboring 1 m quads so no edge crosses the slab.
+	const CAFE = preload("res://world/passerelle.gd")
+	var at := Vector2(p.x,p.z)
+	if CAFE.PATIO.grow(1.5).has_point(at) or CAFE.LOOKOUT.grow(1.5).has_point(at):
+		p.y = minf(p.y,CAFE.FLOOR-.045)
 	return p
 
 func _upstream_join_point(t: float, u: float, start_a: Vector2, start_b: Vector2,
@@ -925,17 +933,20 @@ func _feature_point(f: Dictionary) -> Vector2:
 func _build_feature(f: Dictionary) -> void:
 	var p := _feature_point(f)
 	match f.kind:
-		"cottage": _cottage(p)
 		"bridge_arches": _s_main_arch()  # Three masonry arches over the bank trails and river
 		"pavilion": pass  # _build_riverplace(): open Wyche arcade
-		"mill": _mill(p)
+		"mill": preload("res://world/huguenot.gd").install(self)
 		"fountain": pass  # _build_riverplace(): fountain sits on the RiverPlace terrace
 		"steps": pass  # _build_riverplace(): stepped cascade
-		"plaza": if f.id != "riverplace_plaza": _plaza(p, 12.0)
-		"garden": _garden(p, f.id == "west_terrace_garden")
-		"lawn": _lawn(p)
+		"plaza": if f.id=="cancer_survivors_plaza": preload("res://world/survivors_park.gd").install(self)
+		"garden":
+			if f.id=="rock_quarry_garden": preload("res://world/quarry_garden.gd").install(self)
+			else: _garden(p, f.id == "west_terrace_garden")
+		"lawn":
+			if f.id=="great_lawn": REEDY_STAGE.install(self)
+			# TD Stage and the Peace Center already own their river lawn.
 		"overlook": _overlook(p)
-		"boardwalk": _boardwalk(p)
+		"boardwalk": pass  # Part of the adjoining Survivors Park pavilion.
 		"grand_bohemian": _grand_bohemian(p, f.get("footprint_xz", []))
 
 func _disc(name: String, p: Vector2, rx: float, rz: float, material: Material) -> void:
@@ -970,22 +981,6 @@ func _disc(name: String, p: Vector2, rx: float, rz: float, material: Material) -
 	body.add_child(cs)
 	add_child(body)
 	collision_count += 1
-
-func _cottage(p: Vector2) -> void:
-	# Three gables, stone lower level, deep slate roof and narrow tall windows
-	# match the Falls Cottage silhouette seen beside the bridge in V01/V05/V06.
-	var base: float = _height(p)
-	_box("Falls_Cottage_stone",Vector3(p.x,base+2.2,p.y),Vector3(25,4.4,15),mats.stone)
-	_box("Falls_Cottage_clapboard",Vector3(p.x,base+8.0,p.y),Vector3(25,7.2,15),mats.wood)
-	for wing in [-1,0,1]:
-		var x: float = p.x+float(wing)*8.0
-		var roof := _box("cottage_slate_gable",Vector3(x,base+12.4,p.y),Vector3(8.7,1.0,17),mats.roof)
-		roof.rotation.z = .38 if wing != 0 else -.38
-		for front in [-1,1]:
-			for floor_i in [0,1]:
-				_box("cottage_window",Vector3(x,base+5.8+floor_i*3.8,p.y+front*7.57),Vector3(2.2,2.7,.13),mats.glass,false)
-	for xoff in [-9,8]:
-		_box("cottage_chimney",Vector3(p.x+xoff,base+14.9,p.y-3.5),Vector3(1.5,5.6,1.6),mats.stone)
 
 func _grand_bohemian(p: Vector2, footprint: Array) -> void:
 	# The OSM way 41373265 footprint sits above the east bridge landing. Its
@@ -1028,15 +1023,10 @@ func _grand_bohemian(p: Vector2, footprint: Array) -> void:
 			_gable_roof(cx, cz, wing_w + 1.2, depth + 1.2, BOHEMIAN_EAVE, roof_top)
 			_roof_collision("bohemian_roof_collision", Vector3(cx, (BOHEMIAN_EAVE + roof_top) * 0.5, cz),
 				Vector3(wing_w + 1.2, roof_top - BOHEMIAN_EAVE, depth + 1.2))
-	for chimney_x in [78.0, 125.0]:
-		_box("bohemian_stone_chimney", Vector3(chimney_x, 21.0, 122.0), Vector3(2.0, 25.0, 2.0), mats.stone)
-	# Hotel entrance faces the bridge landing. The canopy and pale parapet make
-	# the approach legible from the east arm of Liberty Bridge. b36: on the south wall (z ~101.3 at x 63), not inside it.
-	var south := _poly_z_range(footprint, 60.0, 66.0).x
-	_box("bohemian_entry_canopy", Vector3(63.0, floor_y + 7.4, south - 2.6),
-		Vector3(16.0, 0.55, 5.6), mats.stone, false)
-	_box("bohemian_entry_portal", Vector3(63.0, floor_y + 2.8, south - 0.2),
-		Vector3(7.0, 5.6, 0.3), mats.glass, false)
+	# Copper chimney caps and the stepped river porch are part of the
+	# measured lodge detail mesh. Keep masonry solid up to the flues.
+	for chimney_x in [78.0,125.0]:
+		_box("bohemian_stone_chimney", Vector3(chimney_x,20.39,122.),Vector3(1.84,9.16,1.84),mats.wallstone)
 
 const BOHEMIAN_EAVE := 17.0
 # z extent [min, max] of a footprint polygon over the x range [x0, x1] (the intersection of its scanlines' spans).
@@ -1074,7 +1064,6 @@ func _bohemian_lodge(footprint: Array, floor_y: float, eave: float) -> void:
 	var ccw := area > 0.0
 	var stone := MB.new()
 	var timber := MB.new()
-	var glass := MB.new()
 	var course := floor_y + 3.0
 	var arc := 0.0
 	for i in poly.size():
@@ -1095,16 +1084,6 @@ func _bohemian_lodge(footprint: Array, floor_y: float, eave: float) -> void:
 		stone.quad(_v(a2, course - 0.12), _v(b2, course - 0.12), _v(b2, course + 0.12), _v(a2, course + 0.12), o3)
 		stone.quad(_v(a, course + 0.12), _v(a2, course + 0.12), _v(b2, course + 0.12), _v(b, course + 0.12), Vector3.UP)
 		stone.quad(_v(a, course - 0.12), _v(b, course - 0.12), _v(b2, course - 0.12), _v(a2, course - 0.12), Vector3.DOWN)
-		# windows: three floors, one bay per ~4.5 m of wall, set 6 cm proud of the timber
-		var bays := floori(len / 4.5)
-		for f in 3:
-			var wy := floor_y + 4.8 + float(f) * 3.35
-			if wy + 1.2 > eave - 0.3: continue
-			for k in bays:
-				var mid := a + dirv * (len * (float(k) + 0.5) / float(bays))
-				var p0 := mid - dirv * 0.775 + out * 0.06
-				var p1 := mid + dirv * 0.775 + out * 0.06
-				glass.quad(_v(p0, wy - 1.125), _v(p1, wy - 1.125), _v(p1, wy + 1.125), _v(p0, wy + 1.125), o3)
 		arc += len
 	var cap := MB.new()
 	var idx := Geometry2D.triangulate_polygon(poly)
@@ -1112,7 +1091,19 @@ func _bohemian_lodge(footprint: Array, floor_y: float, eave: float) -> void:
 		cap.tri(_v(poly[idx[t]], eave), _v(poly[idx[t + 1]], eave), _v(poly[idx[t + 2]], eave), Vector3.UP)
 	_emit(stone, "bohemian_stone_course", mats.stone, true, true)
 	_emit(timber, "bohemian_lodge_walls", mats.wood, true, true)
-	_emit(glass, "bohemian_lodge_windows", mats.glass, false)
+	# The two opaque profiles follow this exact footprint, with the same
+	# 4.50 m lobby floor and eave line. One draw per viewing distance.
+	var swap := 118. if quality in ["Basic","Low"] else 208.
+	for distant in [false,true]:
+		var skin := MeshInstance3D.new()
+		skin.name = "bohemian_lodge_far" if distant else "bohemian_lodge_windows"
+		skin.mesh = preload("res://world/market/river_lodge_far.res") if distant else preload("res://world/market/river_lodge.res")
+		skin.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		if distant:
+			skin.visibility_range_begin = swap
+		else:
+			skin.visibility_range_end = swap
+		add_child(skin)
 	_emit(cap, "bohemian_lodge_cap", mats.roof, true, true)
 
 const BOHEMIAN_ROOF_OVERHANG := 0.6
@@ -1329,20 +1320,6 @@ func _bridge_piece(parent: Node3D, label: String, p: Vector3, size: Vector3, mat
 		collision_count += 1
 	parent.add_child(node)
 
-func _mill(p: Vector2) -> void:
-	var y: float = _height(p)
-	_box("Huguenot_Mill_brick",Vector3(p.x,y+5.5,p.y),Vector3(26,11,14),mats.brick)
-	_box("Huguenot_Mill_roof",Vector3(p.x,y+11.4,p.y),Vector3(28,1.1,16),mats.roof)
-	for i in 6:
-		_box("mill_riverside_window",Vector3(p.x-10+i*4,y+6.7,p.y+7.1),Vector3(2.1,3.3,.13),mats.glass,false)
-
-func _plaza(p: Vector2, radius: float) -> void:
-	_disc("riverfront_plaza",p,radius,radius*.72,mats.walk)
-	for i in 12:
-		var angle := TAU*i/12.0
-		var q := p+Vector2(cos(angle)*radius,sin(angle)*radius*.72)
-		_box("plaza_stone_coping",_ground(q,.18),Vector3(1.5,.3,.65),mats.stone)
-
 func _garden(p: Vector2, terrace_rail := false) -> void:
 	_disc("west_stone_garden_terrace" if terrace_rail else "stone_garden_terrace",p,9.0,6.3,mats.stone)
 	for i in 20:
@@ -1358,25 +1335,11 @@ func _garden(p: Vector2, terrace_rail := false) -> void:
 				_box("west_terrace_black_rail",_ground(mid,1.27),Vector3(1.55,.12,.1),mats.rail)
 				_box("west_terrace_black_midrail",_ground(mid,.74),Vector3(1.55,.09,.09),mats.rail)
 
-func _lawn(p: Vector2) -> void:
-	_disc("amphitheatre_lawn",p,24,16,mats.grass)
-	for ring in [13.0,18.0,23.0]:
-		for i in 20:
-			var angle := PI*.15+PI*1.7*i/20.0
-			var q := p+Vector2(cos(angle)*ring,sin(angle)*ring*.67)
-			_box("low_lawn_riser",_ground(q,.08),Vector3(1.5,.16,.35),mats.stone)
-
 func _overlook(p: Vector2) -> void:
 	_disc("falls_overlook",p,5.2,4.0,mats.stone)
 	for i in 10:
 		var q := p+Vector2(-5+i*1.1,3.2)
 		_box("overlook_black_rail",_ground(q,.75),Vector3(.08,1.5,.08),mats.rail,false)
-
-func _boardwalk(p: Vector2) -> void:
-	# A raised but low boardwalk through the Cancer Survivors planting.
-	for i in 20:
-		var q := p+Vector2(i*1.4-14,2.5*sin(i*.17))
-		_box("Cancer_Survivors_boardwalk",_ground(q,.27),Vector3(1.52,.34,3.1),mats.wood)
 
 func _build_planting() -> void:
 	# Low garden beds keep a clear stone centre and place small coloured blooms
@@ -1605,7 +1568,7 @@ func _bench_profile(line: Dictionary) -> Dictionary:
 		var near_core := 0.0
 		if terrain.has_method("falls_y"):
 			var lc: Vector3 = falls.affine_inverse() * Vector3(P[k].x, 0.0, P[k].y)
-			if absf(lc.x) < 76.0 and absf(lc.z) < 54.0:
+			if absf(lc.x) < 76.0 and absf(lc.z) < 54.0 and not REEDY_STAGE.clear(P[k],3.4):
 				near_core = 0.45  # the planted bank annulus round the core sits up to ~0.4 m over the DEM
 		env.append(e + 0.03 + near_core)
 		gd[k * 4] = _height(P[k] - N[k] * (hw + 0.3))
@@ -1726,26 +1689,53 @@ func _bench_sync(profs: Array) -> void:
 		if not changed:
 			break
 
+const LINKY_WALKS = preload("res://world/linky_walks.gd")
 func _build_benches() -> void:
 	var t0 := Time.get_ticks_msec()
 	var profs: Array = []
 	for line in plan.paths:
-		if line.id in ["sidewalk_4090_falls_link", "gis_18_0"] or line.pts.size() < 2:
+		if line.id in REEDY_STAGE.PATHS or line.id in ["sidewalk_4090_falls_link", "gis_18_0"] or line.pts.size() < 2:
 			continue
-		var pf := _bench_profile(_eugenia_tie(line))
+		var approach: Dictionary = REEDY_STAGE.path_line(_eugenia_tie(line))
+		if line.id=="gis_424_0":
+			# The first knot protrudes through trail 47 at the pavilion.
+			approach=line.duplicate()
+			approach.pts=line.pts.slice(1)
+		if line.get("name", "") == LINKY_WALKS.PATH_NAME:
+			# Narrower footpaths leave room between the beds and the arbor.
+			approach = line.duplicate()
+			approach.kind = "garden"
+			approach.width_m = 1.94
+		var pf := _bench_profile(approach)
 		if not pf.is_empty():
 			profs.append(pf)
+	for link in LINKY_WALKS.connections():
+		profs.append(_bench_profile(link))
 	_bench_sync(profs)
 	for pf in profs:  # b37: after the sync (it raises the walks where they overlap others), hold the deck's end level
 		if pf.id in ["gis_272_0", "gis_19_0"]:
 			_eugenia_end_level(pf, pf.id == "gis_272_0")
+		# The garden house sits at the foot of the bank. Leave the first
+		# landing flush with the survey path, then follow the slope in
+		# short stone steps instead of carrying the fill to the front door.
+		if pf.id == "linky_cottage":
+			var end: int = pf.h.size() - 1
+			var low: float = pf.env[end]
+			for i in range(3,end+1):
+				var h := lerpf(float(pf.h[2]),low,float(i-2)/float(end-2))
+				pf.h[i] = maxf(pf.env[i], h)
+	REEDY_STAGE.connect_paths(profs)
 	bench_profiles = profs
-	var walk := {"walk": MB.new(), "stone": MB.new()}
+	var walk := {"walk": MB.new(), "stone": MB.new(), "garden": MB.new()}
+	var garden := ShaderMaterial.new()
+	garden.shader = preload("res://world/market/garden_pavers.gdshader")
+	garden.set_shader_parameter("center", LINKY_WALKS.RING)
+	var finishes := {"walk": mats.walk, "stone": mats.stone, "garden": garden}
 	var walls := MB.new()
 	for pf in profs:
 		_bench_emit(pf, walk[pf.kind], walls)
 	for kind in walk:
-		var mi := _emit(walk[kind], "gis_%s_walks" % kind, mats.stone if kind == "stone" else mats.walk, true, false)
+		var mi := _emit(walk[kind], "gis_%s_walks" % kind, finishes[kind], true, false)
 		if mi != null:
 			walk_meshes[kind] = mi
 	_emit(walls, "gis_bench_retaining_walls", mats.wallstone, true, true)
@@ -1892,6 +1882,9 @@ func _bench_emit(pf: Dictionary, walk: MB, walls: MB) -> void:
 					if Geometry2D.segment_intersects_segment(e0,e1,segment[0],segment[1]) != null or Geometry2D.get_closest_point_to_segment(mid,segment[0],segment[1]).distance_to(mid)<1.0:
 						crosses_trail = true
 						break
+			if mid.distance_squared_to(REEDY_STAGE.CENTER)<135.: continue
+			# A flush timber landing meets the park side of this walk.
+			if pf.id=="gis_414_0" and mid.distance_squared_to(Vector2(319.9623,440.8666))<4.: continue
 			if crosses_trail: continue  # pedestrian joins need openings through retaining walls
 			# b33: GIS walks that pass under S Main St's bridge (gis_20_0 at its east abutment) raised their bank walls
 			# through the deck into the traffic lanes. In a carriageway a wall stays under the street surface.
@@ -2702,6 +2695,7 @@ func _s_main_arch() -> void:
 		dbody.add_child(dcs)
 		add_child(dbody)
 		collision_count += 1
+	_valet_apron()
 	_emit(vault, "S_Main_arch_vault", mats.wallstone, true, true)
 	_emit(faces, "S_Main_arch_spandrels_abutments", mats.wallstone, true, true)
 	_emit(ring, "S_Main_arch_voussoirs", mats.stone, false)
@@ -2730,6 +2724,36 @@ func _s_main_arch() -> void:
 		"min_path_headroom_m": worst, "at": worst_at}
 	print("S_MAIN_ARCH span=", a1 - a0, " width=", 2.0 * W, " min_path_headroom=", snappedf(worst, 0.01), " at=", worst_at)
 
+# D03: the paved shoulder widens around the bike valet. Sample the valley
+# surface below the street at every grid point. Ground collision and ramp
+# grades remain owned by the existing continuous walk underneath.
+func _valet_apron():
+	var along := Vector2(-.70710678,-.70710678)
+	var behind := Vector2(-.70710678,.70710678)
+	var base := Vector2(-40.,-25.4)
+	var pad := MB.new()
+	var last := PackedVector3Array()
+	var old := PackedVector2Array()
+	for i in 37:
+		var points := PackedVector3Array()
+		var coords := PackedVector2Array()
+		var x := (i-18)*.329
+		var end := smoothstep(4.95,5.93,absf(x))
+		for j in 15:
+			var v := j/14.
+			var z := lerpf(-.764,3.969-end*.76,v)
+			var q := base+along*x+behind*z
+			var y: float = terrain.surface_y(q,true)+.057
+			points.append(_v(q,y))
+			coords.append(Vector2(x,z+end*.76*v))
+			if i>0 and j>0:
+				pad.quad(last[j-1],points[j-1],points[j],last[j],Vector3.UP,old[j-1],coords[j-1],coords[j],old[j])
+		last=points
+		old=coords
+	var mat := ShaderMaterial.new()
+	mat.shader = preload("res://world/market/riverwalk.gdshader")
+	_emit(pad,"Riverwalk_brick_inlay",mat,false,false,false)
+
 # ---- Grand Bohemian: solid stone podium instead of stilts ---------------------------------------------------------------
 func _bohemian_podium(footprint: Array, floor_y: float) -> void:
 	if footprint.size() < 3:
@@ -2756,6 +2780,7 @@ func _bohemian_podium(footprint: Array, floor_y: float) -> void:
 		top.tri(_v(a, floor_y), _v(b, floor_y), _v(c, floor_y), Vector3.UP, a / 3.0, b / 3.0, c / 3.0)
 	var walls := MB.new()
 	var glass := MB.new()
+	var joinery := MB.new()
 	var arc := 0.0
 	for i in poly.size():
 		var a := poly[i]
@@ -2799,65 +2824,40 @@ func _bohemian_podium(footprint: Array, floor_y: float) -> void:
 				walls.quad(_v(p0, mid0), _v(p1, mid1), _v(q1, mid1), _v(q0, mid0), Vector3.UP)
 				walls.quad(_v(q0, g0), _v(q1, g1), _v(q1, mid1), _v(q0, mid0), _v(out, 0.0),
 					Vector2(u0 / 1.6, g0 / 1.6), Vector2(u1 / 1.6, g1 / 1.6), Vector2(u1 / 1.6, mid1 / 1.6), Vector2(u0 / 1.6, mid0 / 1.6))
-				if s % 3 == 1:  # small lower-level windows / doors on the lower skin
-					var pm := (q0 + q1) * 0.5
-					var wy := mid0 + (mid0 - g0) * 0.0 - 0.9
-					var half_w := 0.55
-					var wa := pm - dirv * half_w + out * 0.03
-					var wb := pm + dirv * half_w + out * 0.03
-					glass.quad(_v(wa, wy - 0.8), _v(wb, wy - 0.8), _v(wb, wy + 0.8), _v(wa, wy + 0.8), _v(out, 0.0))
+				if s%3==1 and pieces>=3:
+					_podium_window(glass,joinery,dirv,out,(q0+q1)*.5,(mid0+mid1)*.5-.956)
 			else:
 				walls.quad(_v(p0, g0), _v(p1, g1), _v(p1, floor_y), _v(p0, floor_y), _v(out, 0.0),
 					Vector2(u0 / 1.6, g0 / 1.6), Vector2(u1 / 1.6, g1 / 1.6), Vector2(u1 / 1.6, floor_y / 1.6), Vector2(u0 / 1.6, floor_y / 1.6))
-				if wall_h > 2.4 and s % 3 == 1:
-					var pm2 := (p0 + p1) * 0.5
-					var wa2 := pm2 - dirv * 0.55 + out * 0.03
-					var wb2 := pm2 + dirv * 0.55 + out * 0.03
-					var wy2 := floor_y - 1.3
-					glass.quad(_v(wa2, wy2 - 0.7), _v(wb2, wy2 - 0.7), _v(wb2, wy2 + 0.7), _v(wa2, wy2 + 0.7), _v(out, 0.0))
+				if wall_h>2.4 and s%3==1 and pieces>=3:
+					_podium_window(glass,joinery,dirv,out,(p0+p1)*.5,floor_y-1.339)
 		arc += edge_len
 	_emit(top, "Grand_Bohemian_podium_floor", mats.stone, true)
 	_emit(walls, "Grand_Bohemian_podium_walls", mats.wallstone, true, true)
-	_emit(glass, "Grand_Bohemian_podium_windows", mats.glass, false, false, false)
+	var panes := _mat(Color("315055"),.41)
+	panes.emission_enabled = true
+	panes.emission = Color("89462e")
+	panes.emission_energy_multiplier = .205
+	_emit(glass, "Grand_Bohemian_podium_windows", panes, false, false, false)
+	_emit(joinery, "Bohemian_podium_joinery", mats.timber, false, false, false)
+
+func _podium_window(glass: MB, trim: MB, along: Vector2, out: Vector2, at: Vector2, y: float):
+	var p := _v(at+out*.049,y)
+	var u := Vector3.UP
+	var a := _v(along,0.)
+	var f := _v(out,0.)
+	glass.quad(p-.838*a-.748*u,p+.838*a-.748*u,p+.838*a+.748*u,p-.838*a+.748*u,f)
+	for side in [-1.,1.]:
+		trim.box(p+f*.013+a*side*.849,Vector3(.145,1.61,.121),a)
+		trim.box(p+f*.038+u*side*.753,Vector3(1.954,.146,.186),a)
+		trim.box(p+f*.041+a*side*.283,Vector3(.049,1.502,.056),a)
+	trim.box(p+f*.038+u*.335,Vector3(1.66,.067,.071),a)
+
 
 # Café massing, furnished patios and a protected timber bridge share native/web geometry.
-func _cafe_house(label: String, p: Vector2, width: float, depth: float, red: bool):
-	var base := _height(p)
-	var house_height := 4.0 if red else 6.7
-	_box(label+"_clapboard",Vector3(p.x,base+house_height*.5,p.y),Vector3(width,house_height,depth),mats.white)
-	var roof := MB.new()
-	var x0 := p.x-width*.5-.45
-	var x1 := p.x+width*.5+.45
-	var z0 := p.y-depth*.5-.5
-	var z1 := p.y+depth*.5+.5
-	roof.quad(Vector3(x0,base+house_height+.1,z0),Vector3(p.x,base+house_height+2.0,z0),Vector3(p.x,base+house_height+2.0,z1),Vector3(x0,base+house_height+.1,z1),Vector3.UP)
-	roof.quad(Vector3(p.x,base+house_height+2.0,z0),Vector3(x1,base+house_height+.1,z0),Vector3(x1,base+house_height+.1,z1),Vector3(p.x,base+house_height+2.0,z1),Vector3.UP)
-	_emit(roof,label+"_gable_roof",mats.roof,false,true)
-	for dx in [-width*.3,width*.3]:
-		_box(label+"_windows",Vector3(p.x+dx,base+2.0,p.y-depth*.5-.04),Vector3(1.3,1.7,.08),mats.glass,false)
-	_box(label+"_door",Vector3(p.x,base+1.2,p.y-depth*.5-.05),Vector3(1.2,2.4,.1),mats.wood,false)
-	if not red:
-		for dx in [-width*.3,width*.3]:
-			_box(label+"_upper_window",Vector3(p.x+dx,base+5.1,p.y-depth*.5-.04),Vector3(1.2,1.4,.08),mats.glass,false)
-			for side in [-1.0,1.0]: _box(label+"_black_shutters",Vector3(p.x+dx+side*.83,base+5.1,p.y-depth*.5-.10),Vector3(.38,1.4,.1),mats.rail,false)
-		for side in [-1.0,1.0]: _box(label+"_chimney",Vector3(p.x+side*3,base+7.3,p.y+1),Vector3(.65,3,.7),mats.brick,false)
-	var patio_z := p.y-depth*.5-4 if red else p.y+depth*.5+4
-	_box(label+"_patio_floor",Vector3(p.x,base-.1,patio_z),Vector3(width+3,.2,6),mats.walk,true)
-	for dx in [-width*.33,0.0,width*.33]:
-		var at := Vector3(p.x+dx,base,patio_z)
-		_box(label+"_umbrella_pole",at+Vector3(0,1.45,0),Vector3(.06,2.9,.06),mats.rail,false)
-		var canopy := MB.new()
-		for i in 8:
-			var a := TAU*i/8.0
-			var b := TAU*(i+1)/8.0
-			canopy.quad(at+Vector3(0,3.1,0),at+Vector3(cos(a)*1.65,2.65,sin(a)*1.65),at+Vector3(cos(b)*1.65,2.65,sin(b)*1.65),at+Vector3(0,3.1,0),Vector3.UP)
-		_emit(canopy,label+"_patio_umbrella",_mat(Color("b7352b") if red else Color("eee5cc"),.8),false,true)
-		_box(label+"_cafe_table",at+Vector3(0,.72,0),Vector3(1.2,.1,1.0),mats.wood,false)
-		for side in [-1.0,1.0]: _box(label+"_patio_chair",at+Vector3(side*.85,.42,0),Vector3(.5,.12,.5),mats.wood,false)
-
 func _build_b7_landmarks():
-	_cafe_house("Passerelle",Vector2(-46.6,61.5),12,9,true)
-	_cafe_house("Falls_Cottage",Vector2(-113.227,97.538),10,8,false)
+	preload("res://world/passerelle.gd").install(self)
+	preload("res://world/falls_cottage.gd").install(self)
 	_build_eugenia_bridge()
 
 # City GIS 18 is the crossing; GIS 272 is the curved west-bank approach.

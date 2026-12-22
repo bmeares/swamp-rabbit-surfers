@@ -56,3 +56,37 @@ static func covers(f: Font, ch: int) -> bool:
 	for s in f.fallbacks:
 		if covers(s, ch): return true
 	return false
+
+# Keep weights, optical sizes and spacing identical in controls and custom
+# drawing. Reuse the FontVariations so reopening a panel reuses glyphs too.
+static var _faces := {}
+
+static func face(path: String, axes: Dictionary, spacing := 0, features := {}) -> FontVariation:
+	install()
+	var key := [path, axes, spacing, features]
+	if not _faces.has(key):
+		var f := FontVariation.new()
+		f.base_font = load(path)
+		var ts := TextServerManager.get_primary_interface()
+		var tags := {}
+		for k in axes: tags[ts.name_to_tag(k)] = axes[k]
+		f.variation_opentype = tags
+		f.spacing_glyph = spacing
+		f.opentype_features = features
+		_faces[key] = f
+	return _faces[key]
+
+static func heading() -> Font:
+	return face(FRAUNCES, {"opsz": 54, "wght": 730, "SOFT": 95, "WONK": 1})
+
+static func title() -> Font:
+	return face(FRAUNCES, {"opsz": 108, "wght": 730, "SOFT": 95, "WONK": 1}, -1)
+
+static func body() -> Font:
+	return face(SOURCE_SANS, {"wght": 530})
+
+static func bold() -> Font:
+	return face(SOURCE_SANS, {"wght": 670})
+
+static func caps() -> Font:
+	return face(SOURCE_SANS, {"wght": 670}, 2)

@@ -44,6 +44,7 @@ const SPECIES := [
 		"fact": "A fox hears a mouse squeak from across a field and pounces on it through the grass, nose first."},
 ]
 
+const LOAD_GATE = preload("res://world/load_gate.gd")
 const W = "res://assets/v2/wildlife/%s.glb"
 const BIRDS = ["blue_jay", "cardinal", "mockingbird"]
 const BIRD_POOL = 24
@@ -119,15 +120,18 @@ func _ready():
 	# perf round (load time): the animal pools are filled lazily, a few glbs per physics frame
 	# (_fill, from the title's first frames on), not all 64 before the title
 	for i in BIRD_POOL:
-		_todo.append(func(): birds.append(_spawn(BIRDS[i % 3], {"state": "off", "t": 0.0})))
+		var bk: String = BIRDS[i % 3]
+		_queue_spawn(bk, func(): birds.append(_spawn(bk, {"state": "off", "t": 0.0})))
 	for i in DUCK_POOL:
-		_todo.append(func(): ducks.append(_spawn("mallard_hen" if i % 2 else "mallard", {"state": "off"})))  # hens: every other
+		var dk: String = "mallard_hen" if i % 2 else "mallard"
+		_queue_spawn(dk, func(): ducks.append(_spawn(dk, {"state": "off"})))  # hens: every other
 	for i in SQUIRREL_POOL:
-		_todo.append(func(): squirrels.append(_spawn("grey_squirrel", {"state": "off", "t": 0.0})))
+		_queue_spawn("grey_squirrel", func(): squirrels.append(_spawn("grey_squirrel", {"state": "off", "t": 0.0})))
 	for i in BUTTERFLY_POOL:
-		_todo.append(func(): butterflies.append(_spawn("butterfly_monarch" if i % 2 == 0 else "butterfly_swallowtail", {"state": "off", "t": randf() * 10.0})))
+		var bfk: String = "butterfly_monarch" if i % 2 == 0 else "butterfly_swallowtail"
+		_queue_spawn(bfk, func(): butterflies.append(_spawn(bfk, {"state": "off", "t": randf() * 10.0})))
 	for i in RABBIT_POOL:
-		_todo.append(func():
+		_queue_spawn("swamp_rabbit", func():
 			if ResourceLoader.exists(W % "swamp_rabbit"):  # the rigged glb (sit / nibble / hop / run)
 				rabbits.append(_spawn("swamp_rabbit", {"state": "off", "t": 0.0, "hops": 0}))
 				return
@@ -136,24 +140,67 @@ func _ready():
 			add_child(r.node)
 			rabbits.append(r))
 	for i in TURTLE_POOL:
-		_todo.append(func(): turtles.append(_spawn("turtle_on_log", {"state": "off"})))
+		_queue_spawn("turtle_on_log", func(): turtles.append(_spawn("turtle_on_log", {"state": "off"})))
 	for i in DEER_POOL:
-		_todo.append(func(): deer.append(_spawn("white_tailed_deer" if i % 3 else "white_tailed_buck", {"state": "off", "t": 0.0, "pos": Vector2.ZERO})))
+		var drk: String = "white_tailed_deer" if i % 3 else "white_tailed_buck"
+		_queue_spawn(drk, func(): deer.append(_spawn(drk, {"state": "off", "t": 0.0, "pos": Vector2.ZERO})))
 	for i in FOX_POOL:
-		_todo.append(func(): foxes.append(_spawn("red_fox", {"state": "off", "t": 0.0, "pos": Vector2.ZERO, "dir": Vector2.RIGHT})))
+		_queue_spawn("red_fox", func(): foxes.append(_spawn("red_fox", {"state": "off", "t": 0.0, "pos": Vector2.ZERO, "dir": Vector2.RIGHT})))
 
 var _todo: Array[Callable] = []
+var _todo_kinds: Array[String] = []
+var _scenes := {}
+var _leash_mesh: CylinderMesh
+var _leash_mat: StandardMaterial3D
+var _flower_grid := {}   # Vector2i (64 m cell) -> Array[Vector3]
+var _flower_indexed := {} # species id -> indexed count
+
+func _queue_spawn(kind: String, fn: Callable):
+	_todo.append(fn)
+	_todo_kinds.append(kind)
+
+func _async_allowed() -> bool:
+	return not OS.has_feature("web") and DisplayServer.get_name() != "headless"
+
+func _scene_ready(kind: String) -> bool:
+	if _scenes.has(kind):
+		return true
+	var path := W % kind
+	if not ResourceLoader.exists(path):
+		_scenes[kind] = null
+		return true
+	if ResourceLoader.has_cached(path) or not _async_allowed():
+		_scenes[kind] = load(path)
+		return true
+	var status := LOAD_GATE.status(path)
+	if status == ResourceLoader.THREAD_LOAD_LOADED:
+		_scenes[kind] = LOAD_GATE.fetch(path)
+		return true
+	if status == ResourceLoader.THREAD_LOAD_INVALID_RESOURCE:
+		LOAD_GATE.request(path)
+		return false
+	if status == ResourceLoader.THREAD_LOAD_FAILED:
+		_scenes[kind] = load(path)
+		return true
+	return false
+
 # Fill the pools: FILL_PER_FRAME spawns a physics frame; true when all are there (the animals start then).
-const FILL_PER_FRAME := 3
+const FILL_PER_FRAME := 1
 func _fill() -> bool:
-	for i in (1 if OS.has_feature("mobile") else FILL_PER_FRAME):
+	for i in FILL_PER_FRAME:
 		if _todo.is_empty():
 			return true
+		if not _todo_kinds.is_empty():
+			if not _scene_ready(_todo_kinds[0]):
+				return false
+			_todo_kinds.pop_front()
 		_todo.pop_front().call()
 	return _todo.is_empty()
 
 func fill_now():  # checks: every pool at once
 	while not _todo.is_empty():
+		if not _todo_kinds.is_empty():
+			_todo_kinds.pop_front()
 		_todo.pop_front().call()
 
 static func species(id: String) -> Dictionary:
@@ -238,7 +285,15 @@ static func rabbit_visual() -> Node3D:
 	return root
 
 func _spawn(kind: String, e: Dictionary) -> Dictionary:
-	var n: Node3D = load(W % kind).instantiate() if ResourceLoader.exists(W % kind) else Node3D.new()
+	var sc: PackedScene
+	if _scenes.has(kind):
+		sc = _scenes[kind]
+	elif ResourceLoader.exists(W % kind):
+		sc = load(W % kind)
+		_scenes[kind] = sc
+	else:
+		_scenes[kind] = null
+	var n: Node3D = sc.instantiate() if sc != null else Node3D.new()
 	n.visible = false
 	for b in n.find_children("*", "CollisionObject3D", true, false):
 		b.free()  # a hidden spawn waits at the world origin (under the Liberty Bridge): its log's collider stood 4 m over the pool
@@ -349,6 +404,8 @@ func _retarget(here: Vector3):
 	for e in herons:
 		var d: float = e.home.distance_to(h2)
 		if d < 200.0 and e.node == null and e.state != "gone":
+			if not _scene_ready("great_blue_heron"):
+				continue
 			var ne := _spawn("great_blue_heron", {})
 			e.node = ne.node; e.anim = ne.anim; e.state = "stand"
 			e.node.global_position = Vector3(e.home.x, world.terrain.height(e.home.x, e.home.y) + 0.05, e.home.y)
@@ -378,9 +435,30 @@ func _retarget(here: Vector3):
 	var fl := []
 	if main.env and main.env.season in ["spring", "summer"] and main.env.sun_elevation() > 5.0:
 		for id in ["wildflowers_black_eyed_susan", "wildflowers_coneflower"]:
-			for xf: Transform3D in world.nature.get(id, []):
-				if Vector2(xf.origin.x, xf.origin.z).distance_to(h2) < 40.0:
-					fl.append(xf.origin)
+			var arr: Array = world.nature.get(id, [])
+			var done_n: int = int(_flower_indexed.get(id, 0))
+			if done_n > arr.size():
+				_flower_grid.clear()
+				_flower_indexed.clear()
+				done_n = 0
+			for idx in range(done_n, arr.size()):
+				var o: Vector3 = (arr[idx] as Transform3D).origin
+				var cell := Vector2i(floori(o.x / 64.0), floori(o.z / 64.0))
+				if not _flower_grid.has(cell): _flower_grid[cell] = []
+				_flower_grid[cell].append(o)
+			_flower_indexed[id] = arr.size()
+		var cx0 := floori((h2.x - 40.0) / 64.0)
+		var cx1 := floori((h2.x + 40.0) / 64.0)
+		var cz0 := floori((h2.y - 40.0) / 64.0)
+		var cz1 := floori((h2.y + 40.0) / 64.0)
+		for cx in range(cx0, cx1 + 1):
+			for cz in range(cz0, cz1 + 1):
+				var bucket: Array = _flower_grid.get(Vector2i(cx, cz), [])
+				for o: Vector3 in bucket:
+					var dx := o.x - h2.x
+					var dz := o.z - h2.y
+					if dx * dx + dz * dz < 1600.0:
+						fl.append(o)
 	for k in butterflies.size():
 		var e: Dictionary = butterflies[k]
 		e.state = "on" if k < fl.size() else "off"
@@ -795,16 +873,24 @@ func _scan_dogs(observers: Array):
 		if has and not dogs.has(id):
 			if spawned or not _dog_near(npc.global_position, observers, DOG_NEAR_M): continue
 			var kind: String = DOG_KINDS[(absi(hash(id)) / 4) % DOG_KINDS.size()]
-			var e := _spawn(kind if ResourceLoader.exists(W % kind) else "dog", {})
+			var resolved_kind := kind if ResourceLoader.exists(W % kind) else "dog"
+			if not _scene_ready(resolved_kind):
+				spawned = true
+				continue
+			var e := _spawn(resolved_kind, {})
 			e.node.visible = true
 			e.node.global_position = npc.global_position + npc.global_basis * Vector3(0.9, 0, 0.6)
+			if _leash_mesh == null:
+				_leash_mesh = CylinderMesh.new()
+				_leash_mesh.top_radius = 0.008
+				_leash_mesh.bottom_radius = 0.008
+				_leash_mesh.height = 1.0
+			if _leash_mat == null:
+				_leash_mat = StandardMaterial3D.new()
+				_leash_mat.albedo_color = Color("#8A2B1E")
 			var leash := MeshInstance3D.new()
-			leash.mesh = CylinderMesh.new()
-			leash.mesh.top_radius = 0.008
-			leash.mesh.bottom_radius = 0.008
-			leash.mesh.height = 1.0
-			leash.material_override = StandardMaterial3D.new()
-			leash.material_override.albedo_color = Color("#8A2B1E")
+			leash.mesh = _leash_mesh
+			leash.material_override = _leash_mat
 			add_child(leash)
 			e.leash = leash
 			e.npc = npc

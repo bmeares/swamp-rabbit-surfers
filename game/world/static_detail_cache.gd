@@ -4,7 +4,17 @@ extends RefCounted
 const VERSION := 1
 const MANIFEST := "res://data/static_detail_cache.json"
 const DIRECTORY := "res://assets/world/static_detail"
-const INPUTS := ["res://world/static_detail_cache.gd", "res://world/falls_district.gd", "res://world/paperclip.gd",
+const INPUTS := [
+	"res://world/passerelle.gd", "res://world/market/passerelle.gdshader", "res://world/market/passerelle.res", "res://world/market/passerelle_far.res", "res://world/market/passerelle_solid.res", "res://world/falls_cottage.gd", "res://world/market/falls_cottage.gdshader", "res://world/market/falls_cottage.res", "res://world/market/falls_cottage_far.res", "res://world/market/falls_cottage_solid.res",
+	
+	"res://world/survivors_park.gd", "res://world/market/survivors_pavilion.res", "res://world/market/survivors_pavilion_far.res", "res://world/market/survivors_park.gdshader",
+	
+	"res://world/quarry_garden.gd", "res://world/market/quarry_walk.res", "res://world/market/quarry_stone.res", "res://world/market/quarry_water.res", "res://world/market/quarry_borders.res", "res://world/market/quarry_meadow.res", "res://world/market/quarry_azaleas.res", "res://world/market/quarry_collision.res", "res://world/market/quarry_leaf.gdshader", "res://world/market/quarry_water.gdshader", "res://world/market/quarry_stone.gdshader",
+	
+	"res://world/huguenot.gd", "res://world/market/huguenot.res", "res://world/market/huguenot_far.res", "res://world/market/huguenot_solid.res", "res://world/market/huguenot_walk.res", "res://world/market/huguenot.gdshader",
+	
+	"res://world/reedy_stage.gd", "res://world/market/reedy_circle.res", "res://world/market/reedy_circle_collision.res", "res://world/market/ironwork.gdshader",
+	"res://world/static_detail_cache.gd", "res://world/falls_district.gd", "res://world/linky_walks.gd", "res://world/market/garden_pavers.gdshader", "res://world/market/river_lodge.res", "res://world/market/river_lodge_far.res", "res://world/market/lodge.gdshader", "res://world/market/riverwalk.gdshader", "res://world/paperclip.gd",
 	"res://world/downtown_plaza_details.gd", "res://world/west_end.gd", "res://world/camperdown_plaza.gd",
 	"res://world/canopy.gd", "res://world/canopy.gdshader", "res://world/falls_bank.gdshader", "res://world/falls_snow.gdshader",
 	"res://world/falls_cascade.gdshader", "res://world/tex_alias.gd", "res://data/terrain_tex.bin",

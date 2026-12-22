@@ -26,6 +26,7 @@ var explore: Node
 var hud := Label.new()
 var _ui := CanvasLayer.new()
 var _field_dt := 0.0
+var _bind_queue: Array = []
 
 func _ready():
 	if InputMap.has_action("route_toggle"): InputMap.erase_action("route_toggle")
@@ -66,8 +67,15 @@ func _bind() -> bool:
 		return false
 	if w != world:
 		world = w
-		for n in [field, swim, glide, loop, touch]:
-			n.bind()
+		_bind_queue = [field, swim, glide, loop, touch]
+	if not _bind_queue.is_empty():
+		if bool(main.get("begin_pending")):
+			_bind_queue.pop_front().bind()
+			if not _bind_queue.is_empty():
+				return false
+		else:
+			while not _bind_queue.is_empty():
+				_bind_queue.pop_front().bind()
 	p = main.me()
 	return p != null
 

@@ -4,10 +4,24 @@ extends Node
 const DATA := "res://data/content/minigames.json"
 const ZOO := "res://data/content/zoo.json"
 const EVENTS = preload("res://events/events.gd")
-# VisitGreenvilleSC's Mice on Main hunt names the nine and bounds them from
-# Hyatt Regency to Westin Poinsett: https://www.visitgreenvillesc.com/mice-on-main/
-const MOUSE_NAMES := ["Father Marvin", "Mother Maggie", "Marvin Jr.", "Marcley", "Millie", "Mitch", "Melissa", "Aunt Mifflin", "Uncle Miles"]
-const WESTIN_XZ := Vector2(78.4,-393.4)  # Westin Poinsett hero anchor; official hunt ends here.
+const BRONZES = preload("res://world/main_mice.gd")
+const MOUSE_NAMES := BRONZES.MOUSE_NAMES
+const MOUSE_XZ := BRONZES.MOUSE_XZ
+const MOUSE_CLUES := [
+	"A book lies open on the NOMA Square side of Main.",
+	"Across from the Hyatt, check the far curb on the way south.",
+	"Listen for the clink of coffee cups near Coffee Street.",
+	"Look by the tables under the ONE City Plaza lights.",
+	"Head south from the plaza and watch the west sidewalk.",
+	"Cross toward the courtyard at Wells Fargo.",
+	"Keep to the gallery side of the next block.",
+	"Check the corner near Poinsett Plaza.",
+	"Look across from the hotel near the Italian restaurant."
+]
+const PASS = preload("res://interact/green_pass.gd")
+const ROUTE := preload("res://interact/outing_route.gd")
+const RIVER := preload("res://interact/river_ride.gd")
+var outing: Node3D
 var ex: Node
 var activities := []
 var by_id := {}
@@ -20,7 +34,10 @@ var _trolley_aboard := false
 var _festival_time := 0.0
 var _festival_id := ""
 var _mice_root: Node3D
+var _settle_time := 0.0
 var _zoo_dwell := {}
+var _garden_stamps := -1
+var _chime_wait := 0.
 
 func _ready():
 	var data = JSON.parse_string(FileAccess.get_file_as_string(DATA))
@@ -51,16 +68,23 @@ func state() -> Dictionary:
 
 func available(id: String) -> bool:
 	if not by_id.has(id): return false
+	if id==RIVER.ID: return RIVER.available(ex.main)
 	if ex.main and ex.main.free_play(): return true
 	var req = by_id[id].get("requires")
 	return req == null or req == "" or req in ex.st().get("done", [])
 
 func select(id: String) -> bool:
-	if not available(id): return false
+	if not available(id) or (id!=RIVER.ID and state().completed.has(id)): return false
 	if id == "zoo_visit" and by_id[id].targets.is_empty(): _load_zoo()
 	if id == "zoo_visit" and by_id[id].targets.is_empty(): return false
 	var g := state()
+	if g.selected == id:
+		_refresh_pin(id)
+		return true
+	end_ride(false,true)
+	_chime_wait = 0.
 	g.selected = id
+	_refresh_pin(id)
 	_trolley_aboard = false
 	_trolley_distance = 0.0
 	_festival_time = 0.0
@@ -71,6 +95,7 @@ func entries() -> Array:
 	var g := state()
 	var out := []
 	for a in activities:
+		if a.id==RIVER.ID and not available(a.id): continue
 		var entry: Dictionary = a.duplicate(true)
 		entry.locked = not available(a.id)
 		entry.selected = g.selected == a.id
@@ -79,6 +104,58 @@ func entries() -> Array:
 		entry.total = a.targets.size()
 		out.append(entry)
 	return out
+
+func start_ride(follow := true) -> bool:
+	if not ex.bind() or not available(RIVER.ID) or is_instance_valid(outing): return false
+	var guide := RIVER.new()
+	if not guide.prepare(self):
+		guide.free()
+		return false
+	outing = guide
+	guide.follow = follow
+	var g := state()
+	# A rider may repeat the trip. Stamps already earned are never erased.
+	_chime_wait = 0.
+	g.selected = RIVER.ID
+	ex.main.content.visiting = ""
+	ex.main.add_child(guide)
+	guide.depart()
+	_refresh_pin(RIVER.ID)
+	ex.commit()
+	return true
+
+func pass_stop(key: String):
+	var g := state()
+	var seen: Dictionary = g.progress.get(RIVER.ID,{})
+	seen[key] = true
+	g.progress[RIVER.ID] = seen
+	if outing.done:
+		g.completed[RIVER.ID] = true
+		var frames: Array = ex.journal().frames
+		if not ex.spots.RIVER_FRAME.id in frames: frames.append(ex.spots.RIVER_FRAME.id)
+		end_ride(false)
+		return
+	if is_guided(RIVER.ID): _refresh_pin(RIVER.ID)
+	ex.commit()
+
+func end_ride(departed: bool, remove := false):
+	if not is_instance_valid(outing): return
+	var finished: bool = outing.done
+	if finished or departed:
+		if state().selected==RIVER.ID:
+			state().selected = ""
+			if is_guided(RIVER.ID): _clear_pin()
+			ex.commit()
+	if departed and not finished:
+		ex.show_toast("Along the Reedy","Mary headed back","Meet her at the Bike Valet to ride again.")
+	if departed or remove:
+		outing.leave()
+		outing = null
+
+func play_key(index: int):
+	if not ex or not ex.bind() or state().selected != "a_little_music": return
+	var colors: Array = by_id.a_little_music.targets
+	if index >= 0 and index < colors.size(): note("chimes",colors[index])
 
 func note(kind: String, key: String) -> bool:
 	var g := state()
@@ -92,9 +169,25 @@ func note(kind: String, key: String) -> bool:
 	g.progress[id] = found
 	if found.size() >= a.targets.size() and not a.targets.is_empty():
 		g.completed[id] = true
-		ex.show_toast("Activity complete", a.name, "Find another adventure in your journal.")
+		_chime_wait = 0.
+		if kind=="campus": PASS.stamp(self,key,found,true)
+		else: ex.show_toast("Activity complete", a.name, "Find another adventure in your journal.")
+	elif kind=="campus":
+		PASS.stamp(self,key,found,false)
+	elif kind == "chimes":
+		# A single pass can play several notes per frame. Save a partial
+		# phrase once the rider pauses, without eight toasts or reroutes.
+		_chime_wait = .82
+		return true
 	else:
-		ex.show_toast(a.name, "%d / %d" % [found.size(), a.targets.size()], a.hint)
+		if kind == "mouse":
+			var i: int = a.targets.find(key)
+			var next: Array = a.targets.filter(func(t): return not found.has(t))
+			ex.show_toast("Mice on Main   %d / 9" % found.size(),MOUSE_NAMES[i],MOUSE_CLUES[a.targets.find(next[0])],5.)
+		else:
+			ex.show_toast(a.name, "%d / %d" % [found.size(), a.targets.size()], a.hint)
+	if is_guided(id):
+		_refresh_pin(id)
 	ex.commit()
 	if g.completed.has(id):
 		get_tree().call_group("secrets", "activity_complete", id)  # b35: the Mice on Main prize (explore/secrets.gd)
@@ -121,6 +214,7 @@ func notify_purchase(rid: String, item_name: String):
 		if note("food", key):
 			used[rid] = true
 			g.food_businesses = used
+			if is_guided("food_tour"): _refresh_pin("food_tour")
 			ex.commit()
 
 func notify_fly_catch():
@@ -129,9 +223,22 @@ func notify_fly_catch():
 
 func _process(dt: float):
 	if not ex.bind(): return
-	_street_points()  # the public-art mice exist in the world before an activity is selected
+	if not ex.main.get("world_ready"): return
+	_street_points()  # the public art exists before an outing is selected
+	_settle_time -= dt
+	if _settle_time <= 0.:
+		_settle_time = .36
+		_settle_mice(ex.rider())
 	var g := state()
 	var id: String = g.selected
+	if _chime_wait > 0.:
+		_chime_wait -= dt
+		if _chime_wait <= 0. and id == "a_little_music":
+			if is_guided(id): _refresh_pin(id)
+			ex.commit()
+	if id == "community_garden" and _garden_stamps != g.progress.get(id,{}).size():
+		_garden_stamps = g.progress.get(id,{}).size()
+		if is_guided(id): _refresh_pin(id)
 	if id == "" or g.completed.has(id) or not available(id): return
 	var p: Node3D = ex.rider()
 	if p == null: return
@@ -142,80 +249,65 @@ func _process(dt: float):
 	elif id == "trolley_end_to_end": _trolley_tick(dt)
 
 func _street_points():
-	if not mice.is_empty(): return
+	if not mice.is_empty():
+		if is_instance_valid(_mice_root) and _mice_root.get_parent() == ex.main.get_node_or_null("World"): return
+		# Interact survives a return to title. The previous city's statues do not.
+		mice.clear()
+		blocks.clear()
+		_mice_root = null
 	var ev: Node = get_node_or_null("/root/Events")
 	if ev == null: return
 	var path: PackedVector2Array = ev.main_st_path(["hyatt_regency", "peace_center"])
 	if path.size() < 2: return
-	var westin_s := 0.0
-	var best := INF
-	var walked := 0.0
-	for i in range(1,path.size()):
-		var a: Vector2 = path[i-1]
-		var b: Vector2 = path[i]
-		var closest := Geometry2D.get_closest_point_to_segment(WESTIN_XZ,a,b)
-		var d := closest.distance_squared_to(WESTIN_XZ)
-		if d < best:
-			best = d
-			westin_s = walked + a.distance_to(closest)
-		walked += a.distance_to(b)
-	if westin_s < 100.0: return
-	for i in 9:
-		var block: Array = EVENTS.path_at(path, (i + 0.5) * walked / 9.0)
+	var walked: float = EVENTS.path_len(path)
+	for i in MOUSE_XZ.size():
+		var block: Array = EVENTS.path_at(path, (i + 0.5) * walked / MOUSE_XZ.size())
 		blocks.append(block[0])
-		var at: Array = EVENTS.path_at(path, (i + 0.5) * westin_s / 9.0)
-		mice.append(at[0] + Vector2(-at[1].y, at[1].x) * (5.5 if i % 2 == 0 else -5.5))
-	_make_mice()
+		mice.append(MOUSE_XZ[i])
+	_mice_root=ex.main.get_node_or_null("World/MiceOnMain")
 
-func _mouse_part(parent: Node3D, shape: Mesh, at: Vector3, mat: Material):
-	var m := MeshInstance3D.new()
-	m.mesh = shape
-	m.position = at
-	m.material_override = mat
-	parent.add_child(m)
 
-func _make_mice():
-	if _mice_root or not ex.main: return
-	_mice_root = Node3D.new()
-	_mice_root.name = "MiceOnMain"
-	ex.main.add_child(_mice_root)
-	var bronze := StandardMaterial3D.new()
-	bronze.albedo_color = Color("#8B6540")
-	bronze.metallic = 0.72
-	bronze.roughness = 0.34
-	var dark := bronze.duplicate()
-	dark.albedo_color = Color("#4A382B")
-	var body := SphereMesh.new()
-	body.radius = 0.17
-	body.height = 0.23
-	var head := SphereMesh.new()
-	head.radius = 0.1
-	head.height = 0.16
-	var ear := SphereMesh.new()
-	ear.radius = 0.048
-	ear.height = 0.018
-	var tail := CylinderMesh.new()
-	tail.top_radius = 0.009
-	tail.bottom_radius = 0.014
-	tail.height = 0.36
+# Detailed curb surfaces arrive with the streamed block.
+func _settle_mice(p:Node3D):
+	if not p or not is_instance_valid(_mice_root) or (ex.main.lifestyle and ex.main.lifestyle.inside): return
+	var here := Vector2(p.global_position.x,p.global_position.z)
+	if here.x < 35.0 or here.x > 385. or here.y < -926. or here.y > -304.: return
 	for i in mice.size():
-		var q: Vector2 = mice[i]
-		var n := Node3D.new()
-		n.name = "Mouse_%d" % [i+1]
-		n.set_meta("mouse_name", MOUSE_NAMES[i])
-		n.position = ex.main.ground(q) + Vector3.UP * 0.19
-		n.rotation.y = i * 1.18
-		_mice_root.add_child(n)
-		_mouse_part(n, body, Vector3.ZERO, bronze)
-		_mouse_part(n, head, Vector3(0,0.075,-0.12), bronze)
-		for side in [-1.0,1.0]:
-			_mouse_part(n, ear, Vector3(side*0.07,0.17,-0.10), bronze)
-			_mouse_part(n, head, Vector3(side*0.06,0.10,-0.2), dark)
-		var t := Node3D.new()
-		t.position = Vector3(0,-0.01,0.26)
-		t.rotation.x = PI/2.0 + 0.4
-		n.add_child(t)
-		_mouse_part(t, tail, Vector3.ZERO, bronze)
+		if here.distance_squared_to(mice[i]) <= 82.*82.:
+			var n: MeshInstance3D = _mice_root.get_child(i)
+			var y:float = BRONZES.point(_mice_root.get_parent(),mice[i],n).y
+			if not is_equal_approx(n.position.y,y): n.position.y = y
+
+func route_stop(id:String) -> Dictionary:
+	if not ex or not ex.bind() or not ex.main.content: return {}
+	_street_points()
+	return ROUTE.next(self,id)
+
+func guide():
+	if not ex or not ex.main or not ex.main.free_play() or ex.main.get("party_session"): return null
+	var life = ex.main.lifestyle
+	return life.guide if life else null
+
+func is_guided(id:String) -> bool:
+	var g = guide()
+	return g != null and g.outing.get("id","") == id
+
+func _refresh_pin(id:String):
+	var g = guide()
+	if not g: return
+	var stop := route_stop(id)
+	if not stop.is_empty():
+		ex.main.content.visiting = ""
+	g.set_outing(stop)
+
+func toggle_pin(id:String):
+	if id!=state().selected: return
+	if is_guided(id): _clear_pin()
+	else: _refresh_pin(id)
+
+func _clear_pin():
+	var g = guide()
+	if g and not g.outing.is_empty(): g.set_outing({})
 
 func _street_tick(id: String, p: Node3D):
 	_street_points()
@@ -276,7 +368,9 @@ func _trolley_tick(dt: float):
 	if delta < 30.0: _trolley_distance += delta
 	if _trolley_distance >= length * 0.5: note("trolley", "end_to_end")
 
-func cancel():
+func cancel(for_travel := false):
+	end_ride(false,true)
+	_chime_wait = 0.
 	_trolley_aboard = false
 	_trolley_distance = 0.0
 	_festival_time = 0.0
@@ -284,5 +378,13 @@ func cancel():
 	_zoo_dwell.clear()
 	# Travel can begin before Explore's first process frame, or after leaving the world.
 	if ex == null or not ex.bind(): return
-	state().selected = ""
+	# A journal outing is a list of stops. Travelling to a stop in Free
+	# Play should keep the selection, including the choice to hide the pin.
+	# Timed observations and trolley distance always start over on arrival.
+	var g := state()
+	if for_travel and ex.main.free_play() and by_id.has(g.selected):
+		if is_guided(g.selected): _refresh_pin(g.selected)
+	else:
+		g.selected = ""
+		_clear_pin()
 	ex.commit()

@@ -107,7 +107,9 @@ func begin(scene: Dictionary):
 	subtitle.add_theme_color_override("font_color",Color("fffaf0"))
 	column.add_child(subtitle)
 	skip = Button.new()
-	skip.text = "Continue ›"
+	skip.text = "Continue"
+	skip.icon = preload("res://ui/icons.gd").texture("arrow_right",20,Color.WHITE)
+	skip.icon_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	skip.pressed.connect(finish)
 	skip.size_flags_horizontal = Control.SIZE_SHRINK_END
 	column.add_child(skip)

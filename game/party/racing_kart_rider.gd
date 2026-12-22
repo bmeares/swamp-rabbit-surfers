@@ -13,7 +13,8 @@ static func ensure(rider: Node) -> RefCounted:
  return rider.race_kart
 
 static func _game(rider: Node) -> RefCounted:
- var ref: Variant=rider.get_meta("party_race_game",null)
+ if not rider.has_meta("party_race_game"):return null
+ var ref: Variant=rider.get_meta("party_race_game")
  return ref.get_ref() if ref is WeakRef else null
 
 ## Racing riders ignore moving platforms: a rider resting on another rider's

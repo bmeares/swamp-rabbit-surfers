@@ -284,6 +284,12 @@ func story_id() -> String:
 	var t := _top()
 	return "" if t.is_empty() else str(t.id)
 
+# Report the audible song position for the live band. A scene that
+# takes the lead gives the band its free-running rhythm back.
+func song_time(id: String) -> float:
+	if sid[scur]!=id or not sp[scur].playing: return -1.
+	return maxf(0.,sp[scur].get_playback_position()+AudioServer.get_time_since_last_mix()-AudioServer.get_output_latency())
+
 func story_busy() -> bool:  # any story / external music wanted: the score and mission loops stay out of the way
 	return not _stack.is_empty() or _external_active()
 
@@ -444,7 +450,13 @@ func _process_body(dt: float):
 		mood = md
 		key = k
 	if score_on:
-		_score_rest_tick(dt, resting or (env == null and not title))
+		if title:
+			# The quiet breaks are for listening to the city while riding.
+			_score_rest = 0.0
+			_score_pass = 0.0
+			want[cur] = 1.0
+		else:
+			_score_rest_tick(dt, resting or env == null)
 	elif env == null or resting:
 		want = [0.0, 0.0]
 		gap_left = maxf(gap_left, 10.0)
@@ -517,7 +529,9 @@ func _score_tick(m: Node, env, title: bool) -> bool:
 	var menu: bool = menus != null and menus.get("pause_ui") != null and is_instance_valid(menus.pause_ui) and menus.pause_ui.visible
 	var W := get_node_or_null("/root/Weather")
 	var track := score_track(place, env.hour if env else 12.0, str(W.state) if W and env else "", title, menu and not title)
-	if december or fest or _score_stream(track) == null:
+	# Holiday events are registered before a world exists. Their fragment
+	# player needs a live environment, so keep the porch theme on the title.
+	if (december and not title) or fest or _score_stream(track) == null:
 		if score_on:  # hand back to the old sets: fade the score out, the fragment logic picks up
 			score_on = false
 			_score_fade_out()

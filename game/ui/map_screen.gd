@@ -1,6 +1,6 @@
 # M: the map of Greenville, drawn at runtime from world.json and the heightmap in the art direction (a warm
 # paper map: hill-shaded relief with 25 m contours, water in the sky teal, parks soft green, roads thin cream,
-# the Swamp Rabbit Trail as the gold hero line) with labels in Source Sans small caps and a soft dark halo.
+# the Swamp Rabbit Trail in jade) with dark type over a light paper halo.
 #
 # Labels by zoom band (BANDS): wide = neighbourhood names + the six TOP landmarks; mid adds parks and the other
 # landmarks; close adds restaurants, trailhead kiosks and stops (BCycle, Greenlink). Placed greedily by
@@ -23,28 +23,28 @@ signal view_changed
 const MENUS = preload("res://ui/menus.gd")
 const HUD = preload("res://ui/hud.gd")
 const FOCUS = preload("res://world/focus.gd")
-const INK := MENUS.INK
-const TEXT := MENUS.TEXT
-const ACCENT := MENUS.ACCENT
-const GOLD := MENUS.GOLD
-# palette (art direction: Firewatch / Sable / A Short Hike, a painted paper map)
-const PAPER_LO := Color("#EADFC3")
-const PAPER_HI := Color("#D9C49B")
-const PAPER_OUT := Color("#B9A27C")
-const WATER := Color("#86BFC3")
-const WATER_EDGE := Color("#5F9CA4")
-const PARK := Color("#B7CB8E")
-const PARK_EDGE := Color("#93AE6B")
-const ROAD := Color("#FBF5E6")
-const ROAD_CASE := Color("#B79D72")
-const TRAIL := Color("#E0AD6B")
-const TRAIL_CASE := Color("#6B4222")
-const AIR := Color("#CDBB98")
-const KIND_COL := {"top": GOLD, "landmark": TEXT, "park": Color("#A9D08A"), "food": Color("#F0AE88"), "kiosk": ACCENT, "stop": Color("#8CC6DF")}
+const ART = preload("res://ui/hud_art.gd")
+const INK := ART.PINE
+const TEXT := ART.PAPER
+const ACCENT := ART.HONEY
+const GOLD := ART.HONEY
+const PAPER_LO := Color("f4eacb")
+const PAPER_HI := Color("e4d8ac")
+const PAPER_OUT := Color("c9c9a9")
+const WATER := ART.WATER
+const WATER_EDGE := Color("48978e")
+const PARK := ART.PARK
+const PARK_EDGE := Color("88b184")
+const ROAD := Color("fffaf0")
+const ROAD_CASE := Color("b7ad88")
+const TRAIL := ART.JADE
+const TRAIL_CASE := INK
+const AIR := Color("d6cbaa")
+const KIND_COL := {"top": GOLD, "landmark": TEXT, "park": PARK, "food": ART.CORAL, "kiosk": ACCENT, "stop": Color("8cc6df")}
 const TOP := ["falls_park", "unity_park", "fluor_field", "swamp_rabbit_cafe", "furman_bell_tower", "paris_mountain_state_park"]
 const TOP_NAME := {"falls_park": "Falls Park", "furman_bell_tower": "Furman", "paris_mountain_state_park": "Paris Mountain"}
 # Aerial (docs/CHECKPOINT-aerial.md): the graded SC RFA orthoimagery (8 m over the whole map, 2 m over the core; half
-# resolution on the mobile tier) in place of the paper relief; the main roads, the gold trail and the labels stay on
+# resolution on the mobile tier) in place of the paper relief; the main roads, the jade trail and the labels stay on
 # top, park / water / minor-road fills step aside. Saved as "map_aerial" in settings.json; no PNGs -> no toggle.
 const AERIAL = "res://data/aerial_8m"
 const AERIAL_CORE = "res://data/aerial_2m_core"
@@ -90,8 +90,8 @@ var legend := PanelContainer.new()
 var pin_card := PanelContainer.new()
 var pin_label := Label.new()
 var zoom_box := VBoxContainer.new()
-var close_x := Button.new()
-var panel_toggle := Button.new()
+var close_x: Button
+var panel_toggle: Button
 var _drawn_k := 0.0            # px per metre the base was last drawn at
 var _label_center := Vector2.INF
 var _label_scale := 0.0
@@ -157,7 +157,7 @@ func setup(world: Dictionary, rect: Rect2, lms: Dictionary, extra := [], places 
 	var vig := ColorRect.new()  # soft paper vignette
 	vig.set_anchors_preset(Control.PRESET_FULL_RECT)
 	vig.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	vig.material = MENUS._shader("shader_type canvas_item;\nvoid fragment() { vec2 d = (UV - 0.5) * vec2(1.0, 0.8); COLOR = vec4(0.18, 0.11, 0.05, smoothstep(0.3, 0.75, length(d)) * 0.42); }")
+	vig.material = MENUS._shader("shader_type canvas_item;\nvoid fragment() { vec2 d = (UV - 0.5) * vec2(1.0, 0.8); COLOR = vec4(0.08, 0.24, 0.21, smoothstep(0.3, 0.75, length(d)) * 0.22); }")
 	canvas.add_child(vig)
 	for c in [labels, marker]:
 		c.set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -200,21 +200,14 @@ func _own_layer():
 
 # --- side panel, legend, pin card, buttons (all in the menus theme) --------------------------------------
 
-func _caps(t: String, size := 13, col := ACCENT) -> Label:
+func _caption(t: String, px := 15, col := TEXT) -> Label:
 	var l := Label.new()
-	l.theme_type_variation = "SmallCaps"
-	l.text = t.to_upper()
-	l.uppercase = true  # b93: later text updates (parks count) stay in caps like the rest of the side panel
-	l.add_theme_font_size_override("font_size", size)
-	l.add_theme_color_override("font_color", col)
+	l.text = t
+	ART.type(l, ART.body(), px, col)
 	return l
 
-func _card_box(r := 12, a := 0.84) -> StyleBoxFlat:
-	var sb := MENUS._box(Color(INK, a), Color(ACCENT, 0.35), 1, r, 16, 14)
-	sb.shadow_color = Color(0, 0, 0, 0.3)
-	sb.shadow_size = 14
-	sb.shadow_offset = Vector2(0, 3)
-	return sb
+func _card_box(r := 22) -> StyleBoxFlat:
+	return ART.sign(INK, r, 16, 12)
 
 var whats_on: Label
 static func whats_on_text(tree: SceneTree) -> String:
@@ -237,20 +230,20 @@ func _build_panel():
 	panel.add_theme_stylebox_override("panel", _card_box())
 	var v := VBoxContainer.new()
 	v.name = "Side"
-	v.add_theme_constant_override("separation", 8)
+	v.add_theme_constant_override("separation", 6)
 	var title := Label.new()
 	title.theme_type_variation = "Heading"
 	title.text = "Greenville"
-	title.add_theme_font_size_override("font_size", 30)
+	ART.type(title, ART.heading(), 30, TEXT)
+	title.draw.connect(func(): ART.flower(title, Vector2(title.size.x - 16, title.size.y * 0.5), 13, GOLD))
 	v.add_child(title)
-	var sub := _caps("Swamp Rabbit Trail map", 12)
+	var sub := _caption("Swamp Rabbit Trail map", 16, GOLD)
 	sub.name = "Sub"
 	v.add_child(sub)
 	whats_on = Label.new()  # b40 UX: EVENTS' "On now: ..." / "Next: ..." lines, filled on open
 	whats_on.name = "WhatsOn"
 	whats_on.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	whats_on.add_theme_font_size_override("font_size", 14)
-	whats_on.add_theme_color_override("font_color", Color(0.894, 0.737, 0.459))
+	ART.type(whats_on, ART.body(), 15, GOLD)
 	whats_on.visible = false
 	v.add_child(whats_on)
 	var wx := Control.new()  # the weather line (weather.gd) sits here
@@ -271,7 +264,7 @@ func _build_panel():
 	v.add_child(search)
 	list.name = "Results"
 	list.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	list.custom_minimum_size.y = 120
+	list.custom_minimum_size.y = 52
 	list.auto_height = false
 	list.item_activated.connect(func(i): _pick(shown[i][1], shown[i][0]))
 	list.item_clicked.connect(func(i, _p, _b): _pick(shown[i][1], shown[i][0]))
@@ -280,20 +273,20 @@ func _build_panel():
 	rule.color = Color(ACCENT, 0.3)
 	rule.custom_minimum_size.y = 1
 	v.add_child(rule)
-	park_count.theme_type_variation = "SmallCaps"
-	park_count.uppercase = true  # b93: same caps as the side panel's other small-caps lines
-	park_count.add_theme_font_size_override("font_size", 15)
+	ART.type(park_count, ART.bold(), 16, GOLD)
 	v.add_child(park_count)
 	for cl in ["all", "pocket", "neighborhood", "community", "regional"]:
 		park_filter.add_item("Parks: " + cl)
 	park_filter.item_selected.connect(func(_i): refresh_parks())
 	v.add_child(park_filter)
-	park_items.custom_minimum_size.y = 150
+	park_items.custom_minimum_size.y = 52
+	park_items.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	park_items.item_activated.connect(func(i): _pick(_park_shown[i], park_items.get_item_text(i).substr(3)))
 	park_items.item_clicked.connect(func(i, _p, _b): _pick(_park_shown[i], park_items.get_item_text(i).substr(3)))
 	v.add_child(park_items)
 	var phone := Button.new()  # crowd/: call a Bike Taxi
 	phone.text = "Call a Bike Taxi"
+	phone.add_theme_font_size_override("font_size", 18)
 	phone.alignment = HORIZONTAL_ALIGNMENT_CENTER
 	phone.pressed.connect(func():
 		if has_node("/root/Crowd"):
@@ -302,6 +295,7 @@ func _build_panel():
 	v.add_child(phone)
 	var close := Button.new()
 	close.name = "Close"
+	close.add_theme_font_size_override("font_size", 18)
 	close.text = "Close (B)" if not OS.has_feature("mobile") and preload("res://ui/input_prompts.gd").pad() else "Close"
 	close.alignment = HORIZONTAL_ALIGNMENT_CENTER
 	close.pressed.connect(func(): visible = false)
@@ -336,7 +330,7 @@ func _draw_swatch(c: Control, kind: String):
 
 func _build_legend():
 	legend.name = "Legend"
-	legend.add_theme_stylebox_override("panel", _card_box(12, 0.72))
+	legend.add_theme_stylebox_override("panel", _card_box())
 	legend.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var g := GridContainer.new()
 	g.columns = 6 if _mobile else 2
@@ -344,12 +338,12 @@ func _build_legend():
 	g.add_theme_constant_override("v_separation", 3)
 	for e in [["trail", "Swamp Rabbit Trail"], ["road", "Roads"], ["water", "Water"], ["park", "Parks"], ["you", "You are here"], ["cluster", "Places (tap)"]]:
 		g.add_child(_swatch(e[0]))
-		var l := _caps(e[1], 12, Color(TEXT, 0.85))
+		var l := _caption(e[1])
 		g.add_child(l)
 		if _mobile and e[0] in ["road", "park"]:
 			pass
 	if not _mobile:
-		var controls := _caps("Right stick: pan · LB/RB: zoom · A: select · B: close", 12, Color(TEXT, 0.9))
+		var controls := _caption("Right stick: pan · LB/RB: zoom · A: select · B: close", 15)
 		controls.name = "ControllerHelp"
 		g.add_child(Control.new())
 		g.add_child(controls)
@@ -358,13 +352,11 @@ func _build_legend():
 
 func _build_pin():
 	pin_card.name = "PinCard"
-	pin_card.add_theme_stylebox_override("panel", _card_box(14, 0.9))
+	pin_card.add_theme_stylebox_override("panel", _card_box())
 	pin_card.visible = false
 	var h := HBoxContainer.new()
 	h.add_theme_constant_override("separation", 12)
-	pin_label.theme_type_variation = "SmallCaps"
-	pin_label.add_theme_font_size_override("font_size", 16)
-	pin_label.add_theme_color_override("font_color", TEXT)
+	ART.type(pin_label, ART.bold(), 17, TEXT)
 	pin_label.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	h.add_child(pin_label)
 	var go := Button.new()
@@ -391,12 +383,13 @@ func _round_button(t: String, f: Callable, n: String) -> Button:
 		sb.content_margin_top = 0
 		sb.content_margin_bottom = 2
 		if st == "normal":
-			sb.bg_color = Color(INK, 0.78)
+			sb.bg_color = INK
 			sb.border_color = Color(ACCENT, 0.45)
-			sb.set_border_width_all(1)
-			sb.shadow_color = Color(0, 0, 0, 0.3)
+			sb.set_border_width_all(0)
+			sb.shadow_color = Color(INK, 0.2)
 			sb.shadow_size = 8
 		b.add_theme_stylebox_override(st, sb)
+	b.add_theme_color_override("font_color", TEXT)
 	b.add_theme_font_size_override("font_size", 24)
 	b.pressed.connect(f)
 	return b
@@ -439,10 +432,7 @@ func _foreign(n: Node):
 		return
 	if n.name == "WeatherLine" and n is Label:
 		_weather = n
-		n.theme_type_variation = "SmallCaps"
-		n.uppercase = true  # b93: weather.gd writes it in lower case; every other small-caps line here is upper case
-		n.add_theme_font_size_override("font_size", 14)
-		n.add_theme_color_override("font_color", Color(TEXT, 0.78))
+		ART.type(n, ART.body(), 15, TEXT)
 		n.clip_text = true
 		(func(): if is_instance_valid(n): move_child(n, get_child_count() - 1); _relayout()).call_deferred()
 	elif n is CanvasItem:
@@ -536,7 +526,7 @@ func _set_pending(xz: Vector2, name_: String):
 		xz = Vector2.INF
 	pending = xz
 	pending_name = name_
-	pin_label.text = (name_ if name_ != "" else "This spot").to_upper()
+	pin_label.text = name_ if name_ != "" else "This spot"
 	pin_card.visible = xz != Vector2.INF
 	_sync_travel_option()
 	_place_pin()
@@ -605,6 +595,8 @@ func _relayout():
 	canvas.position = Vector2.ZERO
 	canvas.size = size
 	var m := 16.0
+	# Let both scrolling lists share the space left after the event and weather text wraps.
+	panel.get_node("Side").add_theme_constant_override("separation", 4 if size.y < 640 else 6)
 	panel.position = Vector2(size.x - ins[2] - 300 - m, ins[1] + m)
 	panel.size = Vector2(300, size.y - ins[1] - ins[3] - 2 * m)
 	close_x.position = Vector2(size.x - ins[2] - close_x.custom_minimum_size.x - m, ins[1] + m) if not panel.visible or _mobile else Vector2(-100, -100)
@@ -880,16 +872,16 @@ static func _ring_area(ring: Array) -> float:
 func _font(role: String) -> Font:
 	if not _fonts.has(role):
 		match role:
-			"poi": _fonts[role] = MENUS._face(MENUS.SOURCE_SANS, {"wght": 600}, 0, {"smcp": 1})
-			"top": _fonts[role] = MENUS._face(MENUS.SOURCE_SANS, {"wght": 700}, 1, {"smcp": 1})
-			"hood": _fonts[role] = MENUS._face(MENUS.SOURCE_SANS, {"wght": 560}, 3, {"c2sc": 1})
-			"pill": _fonts[role] = MENUS._face(MENUS.SOURCE_SANS, {"wght": 700})
+			"poi": _fonts[role] = ART.body()
+			"top": _fonts[role] = ART.heading()
+			"hood": _fonts[role] = MENUS._face(MENUS.SOURCE_SANS, {"wght": 680}, 1)
+			"pill": _fonts[role] = ART.bold()
 	return _fonts[role]
 
 func _add(text: String, xz: Vector2, kind: String, pri: float, band_: int, min_zoom := 0.0):
 	if not FOCUS.contains(xz): return
 	var role := "top" if kind == "top" else ("hood" if kind == "hood" else "poi")
-	var fs := (15 if kind == "top" else (12 if kind == "hood" else 13)) + preload("res://ui/ui_size.gd").boost()  # b33: +2 at the Deck's Large UI
+	var fs := (17 if kind == "top" else (13 if kind == "hood" else 15)) + preload("res://ui/ui_size.gd").boost()  # b33: +2 at the Deck's Large UI
 	var t := text.to_upper() if kind == "hood" else text
 	var f := _font(role)
 	var sz := f.get_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, -1, fs)
@@ -1313,20 +1305,20 @@ func label_stats() -> Dictionary:
 var _pill_sb: StyleBoxFlat
 func _pill_box() -> StyleBoxFlat:
 	if _pill_sb == null:
-		_pill_sb = MENUS._box(Color(INK, 0.82), Color(ACCENT, 0.85), 1, 10, 0, 0)
+		_pill_sb = ART.sign(INK, 10, 0, 0)
 		_pill_sb.shadow_color = Color(0, 0, 0, 0.25)
 		_pill_sb.shadow_size = 4
 	return _pill_sb
 
 func _draw_labels():
-	var halo := Color(INK, 0.42)
+	var halo := Color(TEXT, 0.96)
 	for e in placed:
 		var it: Dictionary = e.item
 		var at: Vector2 = e.at
 		if e.members.size() > 1:  # cluster pill, inside the lead's label box
 			var n := str(e.members.size())
 			var f := _font("pill")
-			var tw := f.get_string_size(n, HORIZONTAL_ALIGNMENT_LEFT, -1, 12).x
+			var tw := f.get_string_size(n, HORIZONTAL_ALIGNMENT_LEFT, -1, 14).x
 			var pw := maxf(tw + 26.0, 30.0)
 			var r: Rect2 = e.r
 			var pr := Rect2(r.position.x, r.get_center().y - 10.0, pw, 20.0)
@@ -1337,14 +1329,14 @@ func _draw_labels():
 			labels.draw_style_box(_pill_box(), pr)
 			for d in 3:  # a little stack of dots: "several places"
 				labels.draw_circle(pr.position + Vector2(8.0 + d * 1.5, 10.0 - d * 2.2 + 2.0), 2.4, Color(KIND_COL.get(e.members[d % e.members.size()].kind, TEXT), 1.0))
-			labels.draw_string(f, Vector2(pr.position.x + 16.0, pr.position.y + 14.5), n, HORIZONTAL_ALIGNMENT_LEFT, -1, 12, GOLD)
+			labels.draw_string(f, Vector2(pr.position.x + 16.0, pr.position.y + 15.0), n, HORIZONTAL_ALIGNMENT_LEFT, -1, 14, GOLD)
 			continue
 		var f: Font = it.font
 		var fs: int = it.size
 		if it.kind == "hood":
 			var p := Vector2(at.x - it.w / 2.0, at.y + f.get_ascent(fs) * 0.5 - 1.0)
-			labels.draw_string_outline(f, p, it.text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, 5, Color(INK, 0.4))
-			labels.draw_string(f, p, it.text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, Color(TEXT, 0.82))
+			labels.draw_string_outline(f, p, it.text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, 5, halo)
+			labels.draw_string(f, p, it.text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, ART.INK)
 			continue
 		var col: Color = KIND_COL.get(it.kind, TEXT)
 		var dr := 5.0 if it.kind == "top" else 3.6
@@ -1357,17 +1349,12 @@ func _draw_labels():
 			2: p = Vector2(at.x - it.w / 2.0, at.y - dr - 4.0 - f.get_descent(fs))
 			3: p = Vector2(at.x - it.w / 2.0, at.y + dr + 3.0 + f.get_ascent(fs))
 		labels.draw_string_outline(f, p, it.text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, 5, halo)
-		labels.draw_string(f, p, it.text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, GOLD if it.kind == "top" else TEXT)
+		labels.draw_string(f, p, it.text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, ART.INK)
 
 # --- you are here + the pending pin ---------------------------------------------------------------------
 
 func _you(ci: CanvasItem, at: Vector2, yaw: float, k := 1.0, tint := GOLD):
-	var f := Vector2(-sin(yaw), -cos(yaw))  # rider forward (-Z) on the north-up map
-	var r := Vector2(f.y, -f.x)
-	ci.draw_circle(at, 17.0 * k, Color(TEXT, 0.18))
-	ci.draw_arc(at, 17.0 * k, 0, TAU, 40, Color(TEXT, 0.5), 1.2, true)
-	ci.draw_colored_polygon(PackedVector2Array([at + f * 14.0 * k, at - f * 7.0 * k + r * 9.0 * k, at - f * 3.0 * k, at - f * 7.0 * k - r * 9.0 * k]), Color(INK, 0.7))
-	ci.draw_colored_polygon(PackedVector2Array([at + f * 12.0 * k, at - f * 6.0 * k + r * 7.5 * k, at - f * 2.5 * k, at - f * 6.0 * k - r * 7.5 * k]), tint)
+	ART.rider(ci, at, -yaw, k, tint)
 
 # b51 (Bennett: "the map needs all players"): everyone riding with you, besides "You": local co-op players 2-4 in their
 # colors (P2 Guest, P3 Slot 2) and online friends by name, each with its heading. A rider off the visible map gets an
@@ -1417,24 +1404,22 @@ func _draw_party(you_label: bool):
 			marker.draw_circle(e, 13.0, Color(INK, 0.8))
 			marker.draw_colored_polygon(PackedVector2Array([e + dir * 11.0, e - dir * 6.0 + side * 8.0, e - dir * 6.0 - side * 8.0]), tint)
 			at = e
-		var w := f.get_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, -1, 11).x
+		var w := f.get_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, -1, 14).x
 		var ps := at + Vector2(-w / 2, 30)
-		marker.draw_string_outline(f, ps, t, HORIZONTAL_ALIGNMENT_LEFT, -1, 11, 5, Color(INK, 0.7))
-		marker.draw_string(f, ps, t, HORIZONTAL_ALIGNMENT_LEFT, -1, 11, tint)
+		marker.draw_string_outline(f, ps, t, HORIZONTAL_ALIGNMENT_LEFT, -1, 14, 5, INK)
+		marker.draw_string(f, ps, t, HORIZONTAL_ALIGNMENT_LEFT, -1, 14, tint)
 
 func _draw_marker():
 	_player()
 	if _main and _main.content:
 		for mark in _main.content.story_marks():
 			var at := to_map(mark.xz)
-			marker.draw_circle(at, 7, Color(INK, .85))
-			marker.draw_circle(at, 5, GOLD)
+			ART.destination(marker, at, 7)
 	if pending != Vector2.INF:
 		var at := to_map(pending)
 		marker.draw_line(at, at + Vector2(0, -20), Color(INK, 0.8), 2.0, true)
 		marker.draw_circle(at, 3.0, Color(INK, 0.8))
-		marker.draw_circle(at + Vector2(0, -24), 7.0, Color(INK, 0.85))
-		marker.draw_circle(at + Vector2(0, -24), 5.5, Color("#D9694A"))
+		ART.destination(marker, at + Vector2(0, -24), 7)
 	var p := _player()
 	if p:
 		var at := to_map(Vector2(p.global_position.x, p.global_position.z))
@@ -1443,9 +1428,9 @@ func _draw_marker():
 		_you(marker, at, p.rotation.y)
 		var f := _font("pill")
 		var t := "YOU ARE HERE" if friends.is_empty() else ("P1 · YOU" if get_tree().get_nodes_in_group("coop_riders").size() > 0 else "YOU")
-		var ps := at + Vector2(-f.get_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, -1, 11).x / 2, 32)
-		marker.draw_string_outline(f, ps, t, HORIZONTAL_ALIGNMENT_LEFT, -1, 11, 5, Color(INK, 0.6))
-		marker.draw_string(f, ps, t, HORIZONTAL_ALIGNMENT_LEFT, -1, 11, GOLD)
+		var ps := at + Vector2(-f.get_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, -1, 14).x / 2, 32)
+		marker.draw_string_outline(f, ps, t, HORIZONTAL_ALIGNMENT_LEFT, -1, 14, 5, INK)
+		marker.draw_string(f, ps, t, HORIZONTAL_ALIGNMENT_LEFT, -1, 14, GOLD)
 
 var _me_at := Vector2.INF
 var _party_t := 0.0
@@ -1634,27 +1619,29 @@ func _build_pad():
 	reticle.draw.connect(_draw_reticle)
 	pad_ui.add_child(reticle)
 	hint_bar.name = "PadHints"
-	hint_bar.add_theme_stylebox_override("panel", _card_box(18, 0.86))
+	hint_bar.add_theme_stylebox_override("panel", _card_box(26))
 	hint_bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	hint_text.bbcode_enabled = true
 	hint_text.fit_content = true
 	hint_text.autowrap_mode = TextServer.AUTOWRAP_OFF
 	hint_text.scroll_active = false
 	hint_text.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	hint_text.add_theme_font_override("normal_font", ART.body())
+	hint_text.add_theme_font_override("bold_font", ART.bold())
 	hint_text.add_theme_font_size_override("normal_font_size", 17)
 	hint_text.add_theme_font_size_override("bold_font_size", 17)
 	hint_text.add_theme_color_override("default_color", TEXT)
 	hint_bar.add_child(hint_text)
 	pad_ui.add_child(hint_bar)
 	search_pad.name = "PadSearch"
-	search_pad.add_theme_stylebox_override("panel", _card_box(16, 0.94))
+	search_pad.add_theme_stylebox_override("panel", _card_box(26))
 	search_pad.visible = false
 	var v := VBoxContainer.new()
 	v.add_theme_constant_override("separation", 10)
 	var title := Label.new()
 	title.theme_type_variation = "Heading"
 	title.text = "Search Greenville"
-	title.add_theme_font_size_override("font_size", 26)
+	ART.type(title, ART.heading(), 26, TEXT)
 	v.add_child(title)
 	search_query.name = "Query"
 	search_query.add_theme_font_size_override("font_size", 24)
@@ -1685,7 +1672,7 @@ func _build_pad():
 	keys.add_child(row)
 	h.add_child(keys)
 	pad_results.name = "PadResults"
-	pad_results.custom_minimum_size = Vector2(380, 0)
+	pad_results.custom_minimum_size = Vector2(280, 0)
 	pad_results.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	pad_results.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	pad_results.focus_mode = Control.FOCUS_ALL
@@ -1702,6 +1689,7 @@ func _key(t: String, f: Callable) -> Button:
 	b.text = t
 	b.focus_mode = Control.FOCUS_ALL
 	b.custom_minimum_size = Vector2(46, 46)
+	b.theme_type_variation = "ChipButton"
 	b.alignment = HORIZONTAL_ALIGNMENT_CENTER
 	b.add_theme_font_size_override("font_size", 19)
 	b.pressed.connect(f)

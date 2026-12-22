@@ -57,6 +57,10 @@ func _resolve(m: Node):
 		match c.kind:
 			"landmark":
 				if m.lm.has(c.key): q = Vector2(m.lm[c.key].x, m.lm[c.key].z)
+				if c.key=="fluor_field" and m.lmx.has(c.key):
+					var post: Vector2 = preload("res://world/world_builder.gd").FIELD_HISTORY
+					var at: Vector3 = m.lmx[c.key] * Vector3(post.x,0.,post.y)
+					q = Vector2(at.x,at.z)
 			"neighborhood":
 				for np in (m.content.places.get("neighborhoods", []) if m.content else []):
 					if np.key == c.key: q = Vector2(np.entry[0], np.entry[1]) if np.has("entry") else Vector2(np.c[0], np.c[1])
@@ -100,15 +104,27 @@ func _process(_dt):
 		prompt.text = ""
 		card.visible = false
 		return
+	# A ride has one Use prompt. At a window or seat, history remains
+	# available a few paces away, outside the interaction radius.
+	if p.get("parked") or (m.content and (m.content.menu.visible or m.content.talk.visible)) \
+			or preload("res://ui/hud.gd").is_prompt(str(m.get("hud_prompt"))):
+		prompt.text = ""
+		return
 	if explore_busy():  # b35: EXPLORE's overlook / cart / race prompt (or its view pan) owns F here
 		prompt.text = ""
 		return
 	var cs: Array = spots[near][2]
 	var c: Dictionary = cs[_next.get(near, 0) % cs.size()]
 	prompt.text = "F: read about %s%s" % [c.title, "" if c.id in read_ids() or c.get("solemn", false) else "  (+%d)" % BUCKS]
-	if Input.is_action_just_pressed("use"):
-		show_card(c)
-		_next[near] = _next.get(near, 0) + 1
+
+# Called only if the usual location-specific interactions didn't claim Use.
+func read_nearby() -> bool:
+	if near == null or prompt.text.is_empty() or explore_busy(): return false
+	var cs: Array = spots[near][2]
+	var index: int = _next.get(near,0) % cs.size()
+	show_card(cs[index])
+	_next[near] = (index+1) % cs.size()
+	return true
 
 func explore_busy() -> bool:
 	var sec: Node = get_tree().get_first_node_in_group("secrets")

@@ -1,6 +1,8 @@
 extends Node3D
 # Session-only competitive games. The host owns checkpoints, pickups, hits, scores and round clock.
 # Movement remains peer owned like co-op; authoritative effects are applied by the target's owner.
+const SWATCH = preload("res://ui/palette.gd")
+const TYPE = preload("res://ui/ui_fonts.gd")
 const TOUCH_PATH := "res://ui/touch_controls.gd"
 const TOUCH_SCROLL = preload("res://ui/touch_scroll.gd")
 const SESSION_CONFIG = preload("res://party/session_config.gd")
@@ -1293,28 +1295,19 @@ func _party_theme(dp: float) -> Theme:
   result.default_font_size=body_size
   result.set_font_size("font_size","Label",body_size)
   result.set_font_size("font_size","LineEdit",ceili(17*dp))
- result.set_color("font_color","Label",Color("f4ead8"))
- var background:=StyleBoxFlat.new()
- background.bg_color=Color("14241f")
- background.border_color=Color("567d69")
- background.set_border_width_all(1)
- background.set_corner_radius_all(roundi(18*dp))
- result.set_stylebox("panel","PanelContainer",background)
+ result.set_color("font_color","Label",SWATCH.PAPER)
+ # Retain the menu's font weights and states in every scoreboard, dialog
+ # and setup screen. Only the padding changes for local multiplayer.
+ result.set_stylebox("panel","PanelContainer",SWATCH.cover(dp,3.,21))
  for kind in ["Button","OptionButton"]:
-  for state_name in ["normal","hover","pressed","focus"]:
-   var style:=StyleBoxFlat.new()
-   style.bg_color=Color("233b31") if state_name=="normal" else Color("375743")
-   style.border_color=Color("f4ce89") if state_name=="focus" else Color("53775f")
-   style.set_border_width_all(roundi(3*dp) if state_name=="focus" else 1)
-   style.set_corner_radius_all(roundi(10*dp))
-   style.content_margin_left=12*dp
-   style.content_margin_right=12*dp
-   style.content_margin_top=8*dp
-   style.content_margin_bottom=8*dp
-   if state_name=="focus": style.bg_color=Color(0,0,0,0)
+  result.set_font_size("font_size",kind,roundi(19*dp))
+  for state_name in ["normal","hover","pressed","hover_pressed","disabled","focus"]:
+   var style: StyleBox=result.get_stylebox(state_name,kind).duplicate()
+   style.content_margin_left=11*dp
+   style.content_margin_right=11*dp
+   style.content_margin_top=7*dp
+   style.content_margin_bottom=7*dp
    result.set_stylebox(state_name,kind,style)
-  result.set_color("font_color",kind,Color("f4ead8"))
-  result.set_color("font_focus_color",kind,Color("f4ce89"))
  _hud_theme=result;_hud_theme_key=key
  return result
 
@@ -1505,6 +1498,10 @@ func _fit_lobby_panel():
   cards.toolbar.columns=2 if target_width/dp>=740 else 4 if target_width/dp>=640 else 2
  var racing_lobby: Control=panel.find_child("RacingLobby",true,false)
  if racing_lobby: racing_lobby.fit(view)
+ var top: BoxContainer=panel.find_child("PartyHeader",true,false)
+ if top:
+  top.vertical=target_width/dp<620
+  top.visible=not panel.get_meta("racing_format",false)
  var footer: BoxContainer=panel.find_child("Footer",true,false)
  if footer: footer.vertical=target_width/dp<440
  var preview_area: BoxContainer=panel.find_child("GamePreviewArea",true,false)
@@ -1515,7 +1512,12 @@ func _fit_lobby_panel():
   var first: Node=columns.get_node_or_null("PlayerSetup" if columns.vertical and not panel.get_meta("racing_format",false) else "EventSetup")
   if first: columns.move_child(first,0)
  var formats: Control=panel.find_child("FormatCards",true,false)
- if formats:formats.fit(panel.get_meta("racing_format",false),target_width/dp>=640)
+ if formats:
+  var race: bool=panel.get_meta("racing_format",false)
+  var columns_gap:=panel.find_child("LobbyColumns",true,false)
+  if columns_gap: columns_gap.add_theme_constant_override("separation",roundi((6 if race else 20)*dp))
+  var practice: bool=not panel.get_meta("cup_format",false)
+  formats.fit(race or practice,race and target_width/dp>=640)
  _place_lobby_panel()
  _place_lobby_panel.call_deferred()
 
@@ -1537,9 +1539,15 @@ func open_menu(host: Control = null) -> Control:
  layer.process_mode=Node.PROCESS_MODE_ALWAYS
  add_child(layer)
  _menu_layer=layer
+ var park:=TextureRect.new()
+ park.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
+ park.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_COVERED
+ park.texture=load("res://ui/loading/unity_park.png")
+ park.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+ layer.add_child(park)
  var shade:=ColorRect.new()
  shade.name="PartyBackdrop"
- shade.color=Color(0.025,0.055,0.043,0.96)
+ shade.color=Color(SWATCH.INK,.32)
  shade.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
  layer.add_child(shade)
  _menu_was_paused=get_tree().paused
@@ -1571,19 +1579,31 @@ func open_menu(host: Control = null) -> Control:
  lobby.name="Lobby"
  lobby.add_theme_constant_override("separation",roundi(10*dp))
  margin.add_child(lobby)
+ var top := BoxContainer.new()
+ top.name="PartyHeader"
+ top.add_theme_constant_override("separation",roundi(8*dp))
+ lobby.add_child(top)
  var title := Label.new()
- title.text="Greenville with friends"
+ title.text="Party Mode"
+ title.add_theme_font_override("font",TYPE.heading())
+ title.custom_minimum_size.x=215*dp
  title.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
- title.add_theme_font_size_override("font_size",roundi(28*dp))
- lobby.add_child(title)
+ title.add_theme_font_size_override("font_size",roundi(32*dp))
+ top.add_child(title)
  var seats := Label.new()
  seats.name="Players"
+ seats.add_theme_font_size_override("font_size",roundi(16*dp))
+ seats.add_theme_color_override("font_color",SWATCH.OAT)
  seats.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
- lobby.add_child(seats)
+ seats.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+ seats.size_flags_vertical=Control.SIZE_SHRINK_CENTER
+ top.add_child(seats)
  var refresh_seats:=func():
   var count:=maxi(1,_riders().values().filter(func(rider): return not rider.get_meta("party_bot",false)).size())
   if main.me()==null and main.get("coop"): count+=main.coop.members.size()
-  seats.text="%d / %d players · Left stick: hand · A: select · Right stick: scroll · Start: join · Y: wardrobe" % [count,MAX_PLAYERS]
+  var guide := "Join with Start on another controller" if not load(TOUCH_PATH).wanted() else "Tap a rider to change their name or outfit"
+  if not Input.get_connected_joypads().is_empty(): guide="Left stick to point   ·   A to choose   ·   Y to dress up   ·   Start to join"
+  seats.text="%d of %d here  ·  %s" % [count,MAX_PLAYERS,guide]
   var coop: Node = main.get("coop")
   if coop:
    seats.tooltip_text = "P1 · " + (Input.get_joy_name(coop.host_device()) if coop.host_device() >= 0 else "Keyboard / touch")
@@ -1607,7 +1627,7 @@ func open_menu(host: Control = null) -> Control:
  overview.add_theme_constant_override("separation",roundi(6*dp))
  scroll.add_child(overview)
  var online_friends=load("res://party/lobby_online.gd").new()
- overview.add_child(online_friends)
+ top.add_child(online_friends)
  online_friends.setup(self,dp)
  var columns:=BoxContainer.new()
  columns.name="LobbyColumns"
@@ -1625,7 +1645,10 @@ func open_menu(host: Control = null) -> Control:
  columns.add_child(crew_column)
  if columns.vertical: columns.move_child(crew_column,0)
  var game_heading:=Label.new()
- game_heading.text="Choose your competition"
+ game_heading.text="Pick a game"
+ game_heading.add_theme_color_override("font_color",SWATCH.GOLD)
+ game_heading.add_theme_font_override("font",TYPE.heading())
+ game_heading.add_theme_font_size_override("font_size",roundi(22*dp))
  game_heading.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
  game_column.add_child(game_heading)
  var game_area:=BoxContainer.new()
@@ -1633,17 +1656,18 @@ func open_menu(host: Control = null) -> Control:
  game_area.vertical=true
  game_area.add_theme_constant_override("separation",roundi(16*dp))
  game_column.add_child(game_area)
+ var detail:=HBoxContainer.new()
+ detail.add_theme_constant_override("separation",roundi(12*dp))
  var preview:=TextureRect.new()
  preview.name="GameplayPreview"
  preview.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
  preview.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED
- preview.custom_minimum_size=Vector2(0 if game_area.vertical else 260*dp,130*dp)
- preview.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+ preview.custom_minimum_size=Vector2(128,92)*dp
  preview.mouse_filter=Control.MOUSE_FILTER_IGNORE
- game_area.add_child(preview)
+ detail.add_child(preview)
  var choices:=VBoxContainer.new()
  choices.size_flags_horizontal=Control.SIZE_EXPAND_FILL
- choices.add_theme_constant_override("separation",roundi(10*dp))
+ choices.add_theme_constant_override("separation",roundi(8*dp))
  game_area.add_child(choices)
  var format:=OptionButton.new()
  format.name="CircuitFormat"
@@ -1661,23 +1685,45 @@ func open_menu(host: Control = null) -> Control:
  for kind in CIRCUIT: game_picker.add_item(KINDS.title(kind))
  game_picker.selected=maxi(0,CIRCUIT.find(_last_kind))
  choices.add_child(game_picker)
- var goal:=Label.new();goal.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART;choices.add_child(goal)
+ choices.add_child(detail)
+ var goal:=Label.new()
+ goal.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+ goal.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
+ goal.add_theme_font_size_override("font_size",roundi(16*dp))
+ detail.add_child(goal)
  var itinerary:=Label.new();itinerary.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
  itinerary.text="Fixed Blue and Gold teams · Win 3 Cup points, tie 1 · The finale counts x2"
  choices.add_child(itinerary)
- var events:=VBoxContainer.new();events.name="CupEvents";events.add_theme_constant_override("separation",roundi(10*dp));choices.add_child(events)
+ var events:=HBoxContainer.new()
+ events.name="CupEvents"
+ events.add_theme_constant_override("separation",roundi(7*dp))
+ choices.add_child(events)
  var party_lineup: Array=PLAYLIST.party_games(_round/PLAYLIST.MAX_STAGES)
  for index in party_lineup.size():
   var kind: String=party_lineup[index].kind
-  var row:=HBoxContainer.new();row.add_theme_constant_override("separation",roundi(9*dp));events.add_child(row)
-  var picture:=TextureRect.new();picture.custom_minimum_size=Vector2(84,56)*dp;picture.expand_mode=TextureRect.EXPAND_IGNORE_SIZE;picture.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+  var card:=VBoxContainer.new()
+  card.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+  card.add_theme_constant_override("separation",roundi(3*dp))
+  events.add_child(card)
+  var picture:=TextureRect.new()
+  picture.custom_minimum_size.y=51*dp
+  picture.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
+  picture.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_COVERED
   var path: String="res://ui/party_previews/%s.png" % kind
-  picture.texture=load(path) if ResourceLoader.exists(path) else null;row.add_child(picture)
-  var copy:=Label.new();copy.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART;copy.size_flags_horizontal=Control.SIZE_EXPAND_FILL;copy.add_theme_font_size_override("font_size",roundi(15*dp))
-  copy.text="%d · %s\n%s" % [index+1,KINDS.title(kind),str(KINDS.of(kind).stage_goal)];row.add_child(copy)
+  picture.texture=load(path) if ResourceLoader.exists(path) else null
+  picture.tooltip_text="%d · %s\n%s" % [index+1,KINDS.title(kind),str(KINDS.of(kind).stage_goal)]
+  card.add_child(picture)
+  var caption:=Label.new()
+  caption.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+  caption.add_theme_font_size_override("font_size",roundi(14*dp))
+  caption.add_theme_font_override("font",TYPE.bold())
+  caption.text={"soccer":"Soccer","shootout":"Foam Tag","platform_climb":"Bounce","baseball":"Fort Fight","duck_derby":"Ducks"}.get(kind,KINDS.title(kind))
+  caption.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
+  card.add_child(caption)
  var recommendation:=Label.new();recommendation.name="OpponentRecommendation";recommendation.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
- recommendation.text="An extra CPU joins an odd seat so teams start even. Join another controller with Start."
- choices.add_child(recommendation)
+ recommendation.add_theme_color_override("font_color",SWATCH.OAT)
+ recommendation.add_theme_font_size_override("font_size",roundi(15*dp))
+ recommendation.text="We’ll fill the last seat if the teams are uneven."
  var participant_cards=load("res://party/lobby_cards.gd").new(self,panel,lobby,margin,crew_column,dp)
  panel.set_meta("participant_cards",participant_cards)
  participant_cards.grid.columns=2 if not columns.vertical else participant_cards.grid.columns
@@ -1687,7 +1733,11 @@ func open_menu(host: Control = null) -> Control:
  seat_timer.timeout.connect(participant_cards.refresh)
  var settings:=CheckButton.new();settings.size_flags_horizontal=Control.SIZE_SHRINK_CENTER;settings.name="OptionsToggle";settings.text="Match settings";choices.add_child(settings)
  var settings_box:=VBoxContainer.new();settings_box.visible=false;choices.add_child(settings_box)
- settings.toggled.connect(func(on): settings_box.visible=on)
+ settings_box.add_child(recommendation)
+ settings.toggled.connect(func(on):
+  settings_box.visible=on
+  if on: scroll.ensure_control_visible.call_deferred(settings_box)
+ )
  var atmosphere_note:=Label.new();atmosphere_note.text="Seasons and daylight change automatically between matches.";atmosphere_note.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART;settings_box.add_child(atmosphere_note)
  var race_course:=OptionButton.new();race_course.name="RaceCourse"
  for route in ["unity","falls","downtown"]: race_course.add_item(str(preload("res://party/racing_routes.gd").TITLES[route]))
@@ -1703,6 +1753,9 @@ func open_menu(host: Control = null) -> Control:
  var note:=Label.new();note.visible=false;note.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART;choices.add_child(note)
  var footer:=BoxContainer.new();footer.name="Footer";footer.vertical=panel.size.x/dp<440;lobby.add_child(footer)
  var primary:=Button.new();primary.name="StartParty";primary.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART;primary.custom_minimum_size.y=56*dp;primary.size_flags_horizontal=Control.SIZE_EXPAND_FILL;primary.disabled=not _authority();footer.add_child(primary)
+ footer.add_theme_constant_override("separation",roundi(9*dp))
+ settings.add_theme_font_size_override("font_size",roundi(17*dp))
+ SWATCH.primary_button(primary,dp)
  racing_lobby.setup(self,panel,participant_cards,dp,{"title":title,"seats":seats,"itinerary":itinerary,"race_course":race_course,"preview":preview,"goal":goal,"primary":primary,"crew_column":crew_column,"game_picker":game_picker})
  seat_timer.timeout.connect(racing_lobby.tick)
  var refresh_format:=func():
@@ -1716,6 +1769,7 @@ func open_menu(host: Control = null) -> Control:
   panel.set_meta("team_format",cup or (practice and bool(copy.team)))
   game_picker.disabled=not practice
   game_picker.visible=practice
+  detail.visible=practice and copy.course_picker!="race"
   preview.visible=practice
   goal.visible=not cup and not racing
   var racing_lobby_shown: bool=panel.get_meta("racing_format") # Cup or a practice race: racing_lobby.gd owns the header
@@ -1723,19 +1777,20 @@ func open_menu(host: Control = null) -> Control:
   crew_column.get_node("CrewHeading").visible=not racing_lobby_shown
   if racing_lobby_shown:
    if online_friends.get_parent()!=settings_box:online_friends.reparent(settings_box);settings_box.move_child(online_friends,0)
-   if settings.get_parent()!=footer:settings.reparent(footer);footer.move_child(settings,2)
+
   else:
-   if online_friends.get_parent()!=overview:online_friends.reparent(overview);overview.move_child(online_friends,0)
-   if settings.get_parent()!=choices:settings.reparent(choices);choices.move_child(settings,mini(6,choices.get_child_count()-1))
+   if online_friends.get_parent()!=top:online_friends.reparent(top)
+  if settings.get_parent()!=footer:settings.reparent(footer);footer.move_child(settings,mini(2,footer.get_child_count()-1))
   events.visible=cup
   race_course.visible=practice and copy.course_picker=="race"
   bounce_venue.visible=practice and copy.course_picker=="bounce"
   var path: String="res://ui/party_previews/%s.png" % kind
   preview.texture=load(path) if ResourceLoader.exists(path) else null
   preview.tooltip_text=str(copy.title)+" · Greenville"
-  goal.text="Three city circuits · Pick your ride · Hops, boost strips and items · Individual points carry across races" if racing else str(copy.description)
+  goal.text=str(copy.stage_goal)
+  goal.tooltip_text=str(copy.description)
   itinerary.visible=cup or racing
-  itinerary.text="Swamp Rabbit Trail → Main Street → Ballpark · Two laps each" if racing else "Blue and Gold teams · Win 3 points, tie 1"
+  itinerary.text="Swamp Rabbit Trail → Main Street → Ballpark" if racing else "Blue vs. Gold   ·   3 points for a win, 1 for a tie"
   recommendation.visible=cup
   duration.visible=practice and float(copy.clock)<=0 # only kinds without a fixed clock offer a length
   arena_view.visible=true
@@ -1768,6 +1823,7 @@ func open_menu(host: Control = null) -> Control:
  primary.pressed.connect(func():launch_choice.call(false))
  var warmup:=Button.new();warmup.name="WarmUp";warmup.text="Warm up";warmup.custom_minimum_size.x=130*dp
  warmup.disabled=not _authority();footer.add_child(warmup)
+ footer.move_child(warmup,1)
  warmup.pressed.connect(func():launch_choice.call(true))
  if not state.is_empty():
   var restart:=Button.new();restart.text="Restart Party Games" if state.config.get("format","")=="cup" else "Restart Greenville Cup" if state.config.get("format","")=="racing" else "Replay event";restart.disabled=not _authority();overview.add_child(restart)

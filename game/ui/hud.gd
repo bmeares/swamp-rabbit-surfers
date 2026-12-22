@@ -1,10 +1,6 @@
-# The in-game HUD, in the menus.gd theme (Source Sans 3 small caps, cream on warm near-black, gold accent;
-# rounded corners, 1 px warm borders, soft shadows; nothing square and flat):
-#   top left   a card: coin glyph (drawn) + Rabbit Bucks (a "+N" drifts up on a gain), the wheels in small
-#              caps, the place name, and status rows (plane gauges, a delivery's distance / time). b35: it fades
-#              out CARD_HOLD s after its last change (bucks, ride, place, buffs); live status rows keep it up
+# Ride HUD. The place and balance sign fades after CARD_HOLD unless it has live status rows.
 #   top centre the compass strip on touch devices, only while a delivery target exists (b35)
-#              and the place banner: the park / neighbourhood name in small caps, faded in on change
+#              and the place banner: the park / neighbourhood name, faded in on change
 #   centre     stamina / jetpack fuel as a thin gold arc beside the rider, only while it is not full
 #   bottom     the last message as a toast, and the interaction prompt as a rounded pill with the binding's
 #              glyph: a key cap "F" (keyboard), an "X" pad button (gamepad), a fingertip (touch)
@@ -21,10 +17,11 @@ const TOUCH = preload("res://ui/touch_controls.gd")
 const MINIMAP = preload("res://ui/minimap.gd")
 const LAYOUT = preload("res://ui/ui_layout.gd")
 const SLOTS = preload("res://ui/slot_info.gd")
-const INK := MENUS.INK
-const TEXT := MENUS.TEXT
-const ACCENT := MENUS.ACCENT
-const GOLD := MENUS.GOLD
+const ART = preload("res://ui/hud_art.gd")
+const INK := ART.PINE
+const TEXT := ART.PAPER
+const ACCENT := ART.HONEY
+const GOLD := ART.HONEY
 const IDLE_HIDE := 4.0
 const MODE_NAME := {"walk": "On foot", "bike": "Bike", "ebike": "E-bike", "skates": "Skates", "trishaw": "Trishaw", "jetpack": "Jetpack", "plane": "Plane"}
 
@@ -41,6 +38,11 @@ var boundary_card: PanelContainer
 var boundary_detail: Label
 var toast: PanelContainer
 var toast_l: Label
+var _park_label: Label
+var _park_detail: Label
+var _park_line: HBoxContainer
+var _park_key := ""
+var _park_folded := false
 var prompt: PanelContainer
 var prompt_l: Label
 var glyph: Control
@@ -81,6 +83,8 @@ func refresh_preferences():
 		minimap.visible = minimap.enabled
 		minimap.rotate_map = bool(prefs.get("minimap_rotate", false))
 		minimap.queue_redraw()
+		if clock: _sync_clock()
+		if glyph: _update_binding()
 
 static func theme_everything():
 	if _themed:
@@ -104,9 +108,9 @@ static func _extend(th: Theme):
 		th.set_stylebox("grabber_pressed", ty, grab_hi)
 	th.set_stylebox("panel", "ItemList", MENUS._box(Color(INK, 0.5), Color(ACCENT, 0.2), 1, 8, 6, 6))
 	th.set_stylebox("focus", "ItemList", clear)
-	th.set_stylebox("hovered", "ItemList", MENUS._box(Color(0.3, 0.2, 0.12, 0.6), Color(0, 0, 0, 0), 0, 5, 6, 3))
-	th.set_stylebox("selected", "ItemList", MENUS._box(Color(0.46, 0.31, 0.17, 0.8), Color(0, 0, 0, 0), 0, 5, 6, 3))
-	th.set_stylebox("selected_focus", "ItemList", MENUS._box(Color(0.46, 0.31, 0.17, 0.8), Color(ACCENT, 0.6), 1, 5, 6, 3))
+	th.set_stylebox("hovered", "ItemList", MENUS._box(ART.JADE, Color(0, 0, 0, 0), 0, 5, 6, 3))
+	th.set_stylebox("selected", "ItemList", MENUS._box(ART.JADE, Color(0, 0, 0, 0), 0, 5, 6, 3))
+	th.set_stylebox("selected_focus", "ItemList", MENUS._box(ART.JADE, Color(ACCENT, 0.6), 1, 5, 6, 3))
 	th.set_color("font_color", "ItemList", TEXT)
 	th.set_color("font_hovered_color", "ItemList", GOLD)
 	th.set_color("font_selected_color", "ItemList", Color(1, 0.95, 0.86))
@@ -115,20 +119,16 @@ static func _extend(th: Theme):
 	th.set_stylebox("panel", "Panel", MENUS._box(Color(INK, 0.8), Color(ACCENT, 0.3), 1, 10))
 	th.set_stylebox("normal", "RichTextLabel", clear)
 	th.set_color("default_color", "RichTextLabel", TEXT)
-	# HUD text for other systems: `label.theme_type_variation = "HudPill"` (cream Source Sans on the warm brown pill,
-	# 1 px gold border, 14 x 7 px padding) or "HudPillCaps" (the same in gold small caps). Hide the label when its
-	# text is empty: a Label draws its pill regardless.
-	var pill := MENUS._box(Color(INK, 0.72), Color(ACCENT, 0.4), 1, 14, 14, 7)
-	pill.shadow_color = Color(0, 0, 0, 0.26)
-	pill.shadow_size = 8
-	pill.shadow_offset = Vector2(0, 2)
+	# Shared with event, interaction and network status labels.
+	var pill := ART.sign(INK, 20, 15, 7)
 	for v in ["HudPill", "HudPillCaps"]:
 		th.set_type_variation(v, "Label")
 		th.set_stylebox("normal", v, pill)
 		th.set_color("font_color", v, TEXT if v == "HudPill" else ACCENT)
 		th.set_font_size("font_size", v, 17 if v == "HudPill" else 15)
 		th.set_constant("shadow_outline_size", v, 0)
-	th.set_font("font", "HudPillCaps", th.get_font("font", "SmallCaps"))
+	th.set_font("font", "HudPill", ART.body())
+	th.set_font("font", "HudPillCaps", ART.bold())
 
 # Safe-area margins [left, top, right, bottom] in the viewport's (design) units. Phones only: on a desktop
 # the "safe area" is the usable screen minus the dock / taskbar, which has nothing to do with our window.
@@ -165,12 +165,6 @@ func _ready():
 	root.add_child(gauges)
 	minimap = MINIMAP.new(main)
 	root.add_child(minimap)
-	minimap.anchor_left = 1.0
-	minimap.anchor_right = 1.0
-	minimap.offset_left = -220
-	minimap.offset_right = -20
-	minimap.offset_top = 90
-	minimap.offset_bottom = 304
 	refresh_preferences()
 	_build_card()
 	_build_banner()
@@ -202,30 +196,17 @@ func _ready():
 	if main and main.get("content") and main.content:
 		_index_places(main.content.places)
 
-func _pill(r := 18, a := 0.74) -> StyleBoxFlat:
-	var sb := MENUS._box(Color(INK, a), Color(ACCENT, 0.4), 1, r, 16, 7)
-	sb.shadow_color = Color(0, 0, 0, 0.28)
-	sb.shadow_size = 10
-	sb.shadow_offset = Vector2(0, 2)
-	return sb
-
-func _caps(size: int, col: Color) -> Label:
+func _label(font: Font, px: int, col: Color) -> Label:
 	var l := Label.new()
-	l.theme_type_variation = "SmallCaps"
-	l.uppercase = true  # b93: every HUD small-caps line in caps (the clock read "3:00 pm" beside "ON FOOT")
-	l.add_theme_font_size_override("font_size", size)
-	l.add_theme_color_override("font_color", col)
-	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	ART.type(l, font, px, col)
 	return l
+
+var ride_icon: Control
 
 func _build_card():
 	card = PanelContainer.new()
 	card.name = "Card"
-	var sb := _pill(12, 0.62)
-	sb.content_margin_left = 14
-	sb.content_margin_right = 16
-	sb.content_margin_top = 8
-	sb.content_margin_bottom = 9
+	var sb := ART.sign(TEXT, 22, 16, 10)
 	card.add_theme_stylebox_override("panel", sb)
 	card.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var v := VBoxContainer.new()
@@ -236,40 +217,44 @@ func _build_card():
 	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	coin = Control.new()
 	coin.name = "Coin"
-	coin.custom_minimum_size = Vector2(22, 22)
+	coin.custom_minimum_size = Vector2(24, 24)
 	coin.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	coin.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	coin.draw.connect(func(): coin_glyph(coin, coin.size / 2, 10.0, 1.0 + 0.25 * maxf(0.0, 1.0 - _gain_t * 3.0)))
+	coin.draw.connect(func(): coin_glyph(coin, coin.size / 2, 11.0, 1.0 + 0.25 * maxf(0.0, 1.0 - _gain_t * 3.0)))
 	row.add_child(coin)
-	bucks_l = Label.new()
+	bucks_l = _label(ART.bold(), 19, ART.INK)
 	bucks_l.name = "Bucks"
-	bucks_l.add_theme_font_override("font", MENUS._face(MENUS.SOURCE_SANS, {"wght": 640}))
-	bucks_l.add_theme_font_size_override("font_size", 22)
-	bucks_l.add_theme_color_override("font_color", TEXT)
 	row.add_child(bucks_l)
-	mode_l = _caps(15, ACCENT)
+	var divider := ColorRect.new()
+	divider.custom_minimum_size = Vector2(1, 16)
+	divider.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	divider.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	divider.color = Color(ART.JADE, 0.4)
+	row.add_child(divider)
+	ride_icon = Control.new()
+	ride_icon.custom_minimum_size = Vector2(24, 24)
+	ride_icon.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	ride_icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	ride_icon.draw.connect(func():
+		if _mode in ["bike", "ebike", "cargo_bike", "trishaw"]:
+			ART.icon(ride_icon, ride_icon.size / 2, "bike", 26, ART.JADE)
+		else:
+			ART.icon(ride_icon, ride_icon.size / 2, "leaf", 21, ART.JADE))
+	row.add_child(ride_icon)
+	mode_l = _label(ART.bold(), 16, ART.JADE)
 	mode_l.name = "Mode"
 	mode_l.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	var sp := Control.new()
-	sp.custom_minimum_size.x = 4
-	row.add_child(sp)
 	row.add_child(mode_l)
 	v.add_child(row)
-	place_l = _caps(15, Color(TEXT, 0.82))
+	place_l = _label(ART.heading(), 22, ART.INK)
 	place_l.name = "Place"
 	v.add_child(place_l)
-	info_l = Label.new()
+	info_l = _label(ART.body(), 16, ART.INK)
 	info_l.name = "Info"
-	info_l.add_theme_font_size_override("font_size", 15)
-	info_l.add_theme_color_override("font_color", Color(TEXT, 0.9))
 	info_l.visible = false
 	v.add_child(info_l)
-	# b32 timed buffs (snack vendors, restaurants): one small-caps row each, effect and time left
-	buffs_l = Label.new()
+	buffs_l = _label(ART.body(), 16, ART.JADE)
 	buffs_l.name = "Buffs"
-	buffs_l.add_theme_font_size_override("font_size", 15)
-	buffs_l.add_theme_color_override("font_color", Color("ffd99a"))
-	buffs_l.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	buffs_l.visible = false
 	v.add_child(buffs_l)
 	card.add_child(v)
@@ -280,7 +265,7 @@ func _build_banner():
 	banner.name = "Banner"
 	banner.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	banner.modulate.a = 0.0
-	banner_l = _caps(22, TEXT)
+	banner_l = _label(ART.heading(), 24, TEXT)
 	banner_l.name = "Text"
 	banner_l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	banner_l.add_theme_constant_override("shadow_outline_size", 8)
@@ -300,16 +285,15 @@ func _build_boundary():
 	boundary_card = PanelContainer.new()
 	boundary_card.name = "GreenvilleBoundary"
 	boundary_card.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var sb := _pill(14, 0.86)
-	sb.border_color = Color("#D5A85F")
+	var sb := ART.sign(INK)
 	boundary_card.add_theme_stylebox_override("panel", sb)
 	var column := VBoxContainer.new()
 	column.add_theme_constant_override("separation", 2)
-	var title := _caps(22, TEXT)
-	title.text = "GREENVILLE ENDS HERE"
+	var title := _label(ART.heading(), 22, TEXT)
+	title.text = "Greenville ends here"
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	column.add_child(title)
-	boundary_detail = _caps(15, Color("#E6C788"))
+	boundary_detail = _label(ART.body(), 17, GOLD)
 	boundary_detail.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	column.add_child(boundary_detail)
 	boundary_card.add_child(column)
@@ -317,22 +301,55 @@ func _build_boundary():
 	boundary_card.visible = false
 	root.add_child(boundary_card)
 
+# Preserve a plain-text fallback for the old HUD and co-op clients.
+# The main HUD uses a compact two-line stamp in the existing toast slot.
+func park_reward(title: String, total: int, count: int, bucks: int, achievement := false) -> String:
+	var detail := "%d of %d parks   ·   +%d Rabbit Bucks" % [count,total,bucks]
+	var caption := "Pocket Park Hunter" if achievement else title
+	_park_key = caption + "   ·   " + detail
+	var notes:Node=main.get_node_or_null("InfoCards") if main else null
+	_park_folded = not achievement and notes!=null and notes.has_method("merge_park") and notes.merge_park(title,detail)
+	_park_label.text = caption
+	_park_detail.text = detail
+	return _park_key
+
 func _build_bottom():
 	toast = PanelContainer.new()
 	toast.name = "Toast"
-	toast.add_theme_stylebox_override("panel", _pill(16, 0.66))
+	toast.add_theme_stylebox_override("panel", ART.sign(INK, 23, 20, 9))
 	toast.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	toast.modulate.a = 0.0
-	toast_l = Label.new()
-	toast_l.add_theme_font_size_override("font_size", 17)
+	toast_l = _label(ART.body(), 18, TEXT)
 	toast_l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	toast_l.autowrap_mode = TextServer.AUTOWRAP_OFF
 	toast.add_child(toast_l)
+	_park_line = HBoxContainer.new()
+	_park_line.name = "ParkReward"
+	_park_line.add_theme_constant_override("separation",12)
+	_park_line.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var icon := Control.new()
+	icon.custom_minimum_size = Vector2(42,42)
+	icon.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	icon.draw.connect(func():
+		icon.draw_circle(Vector2(21,21),20.,ART.JADE,true,-1.,true)
+		icon.draw_arc(Vector2(21,21),17.2,0.,TAU,40,ART.HONEY,1.3,true)
+		ART.icon(icon,Vector2(21,21),"leaf",28.,ART.PAPER))
+	_park_line.add_child(icon)
+	var copy := VBoxContainer.new()
+	copy.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	copy.add_theme_constant_override("separation",0)
+	_park_label = _label(ART.heading(),22,ART.PAPER)
+	_park_detail = _label(ART.bold(),16,ART.HONEY)
+	copy.add_child(_park_label)
+	copy.add_child(_park_detail)
+	_park_line.add_child(copy)
+	toast.add_child(_park_line)
+	_park_line.hide()
 	root.add_child(toast)
 	prompt = PanelContainer.new()
 	prompt.name = "Prompt"
-	var ps := _pill(20, 0.8)
-	ps.border_color = Color(ACCENT, 0.75)
+	var ps := ART.sign(TEXT, 26, 18, 8)
 	ps.content_margin_left = 8
 	ps.content_margin_right = 18
 	prompt.add_theme_stylebox_override("panel", ps)
@@ -346,12 +363,10 @@ func _build_bottom():
 	glyph.custom_minimum_size = Vector2(30, 30)
 	glyph.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	glyph.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	glyph.draw.connect(func(): key_glyph(glyph, glyph.size / 2, device))
+	glyph.draw.connect(func(): key_glyph(glyph, glyph.size / 2, device, _binding))
 	h.add_child(glyph)
-	prompt_l = Label.new()
+	prompt_l = _label(ART.body(), 19, ART.INK)
 	prompt_l.name = "Text"
-	prompt_l.add_theme_font_override("font", MENUS._face(MENUS.SOURCE_SANS, {"wght": 580}, 1))
-	prompt_l.add_theme_font_size_override("font_size", 18)
 	prompt_l.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	h.add_child(prompt_l)
 	prompt.add_child(h)
@@ -361,19 +376,30 @@ func _build_bottom():
 func _build_clock():
 	clock = PanelContainer.new()
 	clock.name = "Clock"
-	var sb := _pill(10, 0.42)
-	sb.content_margin_left = 10
-	sb.content_margin_right = 10
-	sb.content_margin_top = 3
-	sb.content_margin_bottom = 4
-	sb.shadow_size = 4
-	clock.add_theme_stylebox_override("panel", sb)
+	# Keep the time centred on the map even as the hour gains or loses a digit.
+	clock.add_theme_stylebox_override("panel", StyleBoxEmpty.new())
 	clock.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	clock.modulate.a = 0.85
-	clock_l = _caps(16, Color(TEXT, 0.92))  # b93: 14 px small caps read ~10 px on a phone / Deck
+	var face := PanelContainer.new()
+	face.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	face.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	var sb := ART.sign(INK, 20, 15, 5)
+	sb.content_margin_left = 42
+	face.add_theme_stylebox_override("panel", sb)
+	face.draw.connect(func():
+		var at := Vector2(22, face.size.y * 0.5)
+		if _night:
+			face.draw_circle(at, 9, TEXT, true, -1, true)
+			face.draw_circle(at + Vector2(4, -3), 8, INK, true, -1, true)
+			face.draw_circle(at + Vector2(6, -6), 2, GOLD, true, -1, true)
+		else:
+			ART.icon(face, at, "sun", 24, GOLD))
+	clock_l = _label(ART.bold(), 18, TEXT)
 	clock_l.name = "Time"
-	clock.add_child(clock_l)
+	face.add_child(clock_l)
+	clock.add_child(face)
 	root.add_child(clock)
+
+var _night := false
 
 # "6:40 pm", in 10-minute steps so the label does not tick every frame.
 static func clock_text(h: float) -> String:
@@ -386,7 +412,15 @@ func _tick_clock():
 	clock.visible = t != ""
 	if clock_l.text != t:
 		clock_l.text = t
-		clock.reset_size()
+		_night = float(main.hour) < 6.0 or float(main.hour) >= 19.0
+		clock_l.get_parent().queue_redraw()
+		_sync_clock()
+
+func _sync_clock():
+	clock.custom_minimum_size.x = minimap.size.x * minimap.scale.x if minimap.visible else 0.0
+	clock.reset_size()
+	if area.has_area():
+		clock.position = view_size() * 0.5 + Vector2(-clock.size.x * 0.5, (minimap.size.y - MINIMAP.CENTER.y) * minimap.scale.y + 6.0)
 
 # b48 LOCAL CO-OP: in split screen the HUD lives in player 1's view (coop/coop.gd sets the rect; empty: the whole screen).
 # ui/ui_layout.gd places the transient panels inside it too.
@@ -420,11 +454,11 @@ func _layout():
 	var split := area.has_area()
 	if minimap:
 		minimap.scale = Vector2.ONE * (0.8 if split else 1.0)
-		minimap.position = (s * 0.5 - Vector2(100, 100) * 0.8) if split else Vector2(s.x - ins[2] - 218, ins[1] + (86.0 if touch else 24.0))
+		minimap.position = (s * 0.5 - MINIMAP.CENTER * minimap.scale) if split else Vector2(s.x - ins[2] - minimap.size.x - 18, ins[1] + (86.0 if touch else 16.0))
 		LAYOUT.set_region(minimap, "free" if split else "tr")
 	if clock:
 		LAYOUT.set_region(clock, "free" if split else "tr")
-		if split: clock.position = Vector2(s.x * 0.5 - clock.get_combined_minimum_size().x * 0.5, s.y * 0.5 + 100.0 * 0.8 + 4.0)
+		_sync_clock()
 	card.position = Vector2(ins[0] + 18, ins[1] + 16)
 	var top: float = ins[1] + (58.0 if touch else 22.0)
 	banner.position = Vector2(0, top)
@@ -434,6 +468,7 @@ func _layout():
 	boundary_card.position = Vector2(maxf(ins[0] + 18.0, (s.x - 380.0) * 0.5), ins[1] + (178.0 if touch else 142.0))
 	boundary_card.size = Vector2(minf(380.0, s.x - ins[0] - ins[2] - 36.0), 0.0)
 	_bottom_y = s.y - ins[3] - (34.0 if touch else 30.0)
+	_place_bottom()
 	gauges.queue_redraw()
 
 var _bottom_y := 690.0
@@ -607,7 +642,8 @@ func _process_body(dt: float):
 		gauges.queue_redraw()
 	if p.mode != _mode:
 		_mode = p.mode
-		mode_l.text = MODE_NAME.get(p.mode, p.mode.capitalize()).to_upper()
+		mode_l.text = MODE_NAME.get(p.mode, p.mode.capitalize())
+		ride_icon.queue_redraw()
 		_resize_card()
 		_card_wake = 0.0
 	# place: checked twice a second; the banner fades in on a change
@@ -621,13 +657,14 @@ func _process_body(dt: float):
 			var cur = life.get("current")
 			np = str(cur.get("name", "Indoors")) if cur is Dictionary else "Indoors"
 			if np == "Your cottage": np += " · " + preload("res://home/home.gd").HOOD  # b40 HOME: cottage on Pinckney St
-		if minimap: minimap.visible = minimap.enabled and not indoors
+		if minimap and minimap.visible != (minimap.enabled and not indoors):
+			minimap.visible = minimap.enabled and not indoors
+			_sync_clock()
 		if np != place or place_l.text == "":
-			if np != "" and np != place and _card_t > CARD_S + 1.0 and not indoors:
-				main.get_node("InfoCards").remember("area:"+np,np,"Explore the neighborhood and meet its people.")
-				_banner_t = 99.0
+			# content.zones supplies the actual neighborhood story. The place
+			# label alone covers boundaries without a new story to share.
 			place = np
-			place_l.text = place.to_upper() if place else "GREENVILLE"
+			place_l.text = place if place else "Greenville"
 			_resize_card()
 			_card_wake = 0.0
 	if _banner_t < 6.0:
@@ -645,12 +682,22 @@ func _process_body(dt: float):
 		tcard.modulate.a = 0
 		banner.modulate.a = 0
 		_yield_column(1.0)
+	# Don't label the same place twice while its discovery ticket is up.
+	var notes := main.get_node_or_null("InfoCards")
+	var show_place: bool = not (notes and notes.has_method("featured") and notes.featured(place_l.text))
+	if place_l.visible != show_place:
+		place_l.visible = show_place
+		_resize_card()
 	# message toast
 	var m: String = preload("res://ui/input_prompts.gd").adapt(main.msg)
+	if _park_folded and m == _park_key: m = ""
 	if preload("res://ui/input_prompts.gd").pad(): m = m.replace("F to", "X to").replace("F for", "X for").replace("F:", "X:").replace("(J", "(D-pad up").replace("(P)", "(RB)")
 	if m != _msg:
 		_msg = m
 		_msg_t = 0.0 if m != "" else 99.0
+		var park := m != "" and m == _park_key
+		_park_line.visible = park
+		toast_l.visible = not park
 		toast_l.text = m.replace("\n", "   ")
 		if m == "":
 			toast.visible = false
@@ -670,7 +717,15 @@ func _process_body(dt: float):
 	_radar_timer -= dt
 	if _radar_timer <= 0:
 		_radar_timer = 0.5
-		_radar_text = main.lifestyle.rabbit_tokens.nearest_hint(p.global_position) if "perk_rabbit_radar" in main.save.get("owned", []) and main.lifestyle and main.lifestyle.rabbit_tokens else ""
+		var radar = main.lifestyle.rabbit_tokens if main.lifestyle else null
+		var at: Vector2 = radar.radar_target(p.global_position) if radar else Vector2.INF
+		if minimap.treasure != at:
+			minimap.treasure = at
+			minimap.queue_redraw()
+		# With the map enabled, print distance only on the final approach.
+		_radar_text = ""
+		if at.is_finite() and (not minimap.enabled or Vector2(p.global_position.x,p.global_position.z).distance_squared_to(at)<24.*24.):
+			_radar_text = radar.radar_label(p.global_position,at)
 	var main_raw := _extra()
 	if _radar_text != "": main_raw += "\n" + _radar_text
 	var lp := _lore_prompt()
@@ -697,8 +752,7 @@ func _process_body(dt: float):
 			glyph.queue_redraw()
 			_place_bottom()
 	if device != _glyph_dev:
-		_glyph_dev = device
-		glyph.queue_redraw()
+		_update_binding()
 	var guide_visible: bool = main.lifestyle != null and main.lifestyle.guide != null and main.lifestyle.guide.panel.visible
 	if guide_visible != _guide_was_visible:
 		_guide_was_visible = guide_visible
@@ -760,9 +814,7 @@ func show_card(title: String, line := ""):
 func _build_card_title():
 	tcard = PanelContainer.new()
 	tcard.name = "TitleCard"
-	var sb := MENUS._box(Color(INK, 0.5), Color(ACCENT, 0.22), 1, 18, 30, 12)
-	sb.shadow_color = Color(INK, 0.35)
-	sb.shadow_size = 26
+	var sb := ART.sign(TEXT, 22, 26, 12)
 	tcard.add_theme_stylebox_override("panel", sb)
 	tcard.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	tcard.modulate.a = 0.0
@@ -770,13 +822,10 @@ func _build_card_title():
 	var v := VBoxContainer.new()
 	v.add_theme_constant_override("separation", 2)
 	v.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	tcard_title = Label.new()
-	tcard_title.theme_type_variation = "Heading"
-	tcard_title.add_theme_font_size_override("font_size", 32)
+	tcard_title = _label(ART.heading(), 30, ART.INK)
 	tcard_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	v.add_child(tcard_title)
-	tcard_line = _caps(15, ACCENT)
-	tcard_line.add_theme_font_override("font", MENUS._face(MENUS.SOURCE_SANS, {"wght": 640}, 2, {"c2sc": 1}))
+	tcard_line = _label(ART.bold(), 16, ART.JADE)
 	tcard_line.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	tcard_line.autowrap_mode = TextServer.AUTOWRAP_OFF
 	v.add_child(tcard_line)
@@ -812,12 +861,36 @@ func _explore():
 	var ex = _ix.get("explore") if _ix else null
 	return ex if ex is Node else null
 var _glyph_dev := ""
+var _binding := ""
+
+func _update_binding():
+	_glyph_dev = device
+	_binding = "" if device == "touch" else MENUS.A11Y.rebound_label("use", device == "pad")
+	if _binding == "" or _binding == "—": _binding = "X" if device == "pad" else "F"
+	var width := ART.bold().get_string_size(_binding, HORIZONTAL_ALIGNMENT_LEFT, -1, 19).x
+	glyph.custom_minimum_size.x = maxf(30.0, width + 16.0)
+	glyph.queue_redraw()
+	_place_bottom()
 
 func _resize_card():
 	card.reset_size()
 
+func _fit_message(label: Label, width: float):
+	var font := label.get_theme_font("font")
+	var text_width := font.get_string_size(label.text, HORIZONTAL_ALIGNMENT_LEFT, -1, label.get_theme_font_size("font_size")).x
+	label.custom_minimum_size.x = width if text_width > width else 0.0
+	label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART if text_width > width else TextServer.AUTOWRAP_OFF
+
 func _place_bottom():
 	var y := _bottom_y
+	var width := (area.size.x / _area_k if area.has_area() else view_size().x) - 80.0
+	if prompt.visible: _fit_message(prompt_l, maxf(100, width - glyph.custom_minimum_size.x))
+	if toast.visible:
+		if _park_line.visible:
+			_fit_message(_park_label,maxf(104.,width-54.))
+			_fit_message(_park_detail,maxf(104.,width-54.))
+		else:
+			_fit_message(toast_l, maxf(100, width))
 	if prompt.visible:
 		_center_bottom(prompt, y)
 		y -= prompt.get_combined_minimum_size().y + 10
@@ -899,7 +972,7 @@ func _draw_hops():
 		ribbon.append(Vector2(x, 6.0 + HOP_ARC * k * k + HOP_H * 0.5 + 3.0 + radius))
 	var first := ribbon[0] + Vector2(0, radius)
 	for j in 13: ribbon.append(first + Vector2.from_angle(PI / 2 + PI * j / 12.0) * radius)
-	hops.draw_colored_polygon(ribbon, Color(INK, 0.32))
+	hops.draw_colored_polygon(ribbon, Color(INK, 0.94))
 	for i in n:
 		var x := x0 + i * (HOP_W + HOP_GAP)
 		var k := (x - (x0 + half)) / half if n > 1 else 0.0          # -1 .. 1 along the row
@@ -920,12 +993,12 @@ static func ear_icon(ci: CanvasItem, c: Vector2, s := 1.0, on := true, tilt := 0
 		var base := c + Vector2(side * 2.4 * s, 11.0 * s).rotated(tilt)
 		var merged := Geometry2D.merge_polygons(silhouette, _leaf(base, 3.1 * s, 19.0 * s, tilt + side * 0.2))
 		if not merged.is_empty(): silhouette = merged[0]
-	ci.draw_colored_polygon(silhouette, Color(0.98, 0.9, 0.72) if on else Color(TEXT, 0.22))
+	ci.draw_colored_polygon(silhouette, TEXT if on else Color(TEXT, 0.32))
 	if on:
 		ci.draw_polyline(silhouette + PackedVector2Array([silhouette[0]]), GOLD, 1.0, true)
 		for side: float in [-1.0, 1.0]:
 			var base := c + Vector2(side * 2.4 * s, 8.5 * s).rotated(tilt)
-			ci.draw_colored_polygon(_leaf(base, 1.5 * s, 13.0 * s, tilt + side * 0.2), Color("f29e94"))
+			ci.draw_colored_polygon(_leaf(base, 1.5 * s, 13.0 * s, tilt + side * 0.2), ART.CORAL)
 
 static func _leaf(base: Vector2, hw: float, h: float, a: float) -> PackedVector2Array:
 	var pts := PackedVector2Array()
@@ -940,43 +1013,31 @@ static func _leaf(base: Vector2, hw: float, h: float, a: float) -> PackedVector2
 static func coin_glyph(ci: CanvasItem, c: Vector2, r: float, k := 1.0):
 	r *= k
 	ci.draw_circle(c + Vector2(0, 1.2), r + 1.0, Color(INK, 0.5))
-	ci.draw_circle(c, r, Color(0.71, 0.5, 0.25))
-	ci.draw_circle(c, r * 0.86, Color(0.93, 0.72, 0.4))
+	ci.draw_circle(c, r, Color("d58a35"))
+	ci.draw_circle(c, r * 0.86, GOLD)
 	ci.draw_arc(c, r * 0.66, 0, TAU, 28, Color(0.71, 0.5, 0.25, 0.9), maxf(1.0, r * 0.1), true)
 	ci.draw_arc(c, r * 0.86, PI * 1.1, PI * 1.6, 12, Color(1, 0.95, 0.8, 0.8), maxf(1.0, r * 0.12), true)
-	var e := Color(0.45, 0.29, 0.13)
+	var e := INK
 	ci.draw_line(c + Vector2(-r * 0.18, r * 0.36), c + Vector2(-r * 0.18, -r * 0.1), e, maxf(1.2, r * 0.16), true)
 	ci.draw_circle(c + Vector2(r * 0.05, r * 0.02), r * 0.24, e)
 	ci.draw_line(c + Vector2(-r * 0.1, -r * 0.14), c + Vector2(-r * 0.26, -r * 0.5), e, maxf(1.0, r * 0.13), true)
 	ci.draw_line(c + Vector2(r * 0.08, -r * 0.16), c + Vector2(r * 0.14, -r * 0.52), e, maxf(1.0, r * 0.13), true)
 
-static var _key_font: Font
 static var _key_box: StyleBoxFlat
-# The binding of `use`: a cream key cap "F", a round pad button "X", or a fingertip for touch.
-static func key_glyph(ci: CanvasItem, c: Vector2, dev: String):
-	if _key_font == null:
-		_key_font = MENUS._face(MENUS.SOURCE_SANS, {"wght": 720})
-		_key_box = StyleBoxFlat.new()
-		_key_box.bg_color = Color(TEXT, 0.96)
-		_key_box.set_corner_radius_all(6)
-		_key_box.border_width_bottom = 3
-		_key_box.border_color = Color(0.72, 0.62, 0.48)
-		_key_box.anti_aliasing = true
-	var font: Font = _key_font
-	match dev:
-		"touch":
-			ci.draw_circle(c, 14.0, Color(TEXT, 0.95))
-			TOUCH.icon(ci, "tap", c + Vector2(0, -1), 7.5, Color(INK, 0.95))
-		"pad":
-			ci.draw_circle(c + Vector2(0, 1.5), 14.0, Color(INK, 0.6))
-			ci.draw_circle(c, 14.0, Color(0.36, 0.55, 0.78))
-			ci.draw_arc(c, 13.2, 0, TAU, 32, Color(1, 1, 1, 0.35), 1.2, true)
-			var sz := font.get_string_size("X", HORIZONTAL_ALIGNMENT_LEFT, -1, 17)
-			ci.draw_string(font, c + Vector2(-sz.x / 2, sz.y * 0.34), "X", HORIZONTAL_ALIGNMENT_LEFT, -1, 17, Color(1, 1, 1))
-		_:
-			ci.draw_style_box(_key_box, Rect2(c - Vector2(14, 14), Vector2(28, 28)))
-			var sz := font.get_string_size("F", HORIZONTAL_ALIGNMENT_LEFT, -1, 17)
-			ci.draw_string(font, c + Vector2(-sz.x / 2, sz.y * 0.3), "F", HORIZONTAL_ALIGNMENT_LEFT, -1, 17, INK)
+static var _pad_box: StyleBoxFlat
+# The button shape and the label both follow the input device.
+static func key_glyph(ci: CanvasItem, c: Vector2, dev: String, binding := ""):
+	if dev == "touch":
+		ci.draw_circle(c, 15, ART.JADE, true, -1, true)
+		TOUCH.icon(ci, "tap", c + Vector2(0, -1), 7.5, TEXT)
+		return
+	if binding.is_empty(): binding = "X" if dev == "pad" else "F"
+	if _key_box == null:
+		_key_box = MENUS._box(ART.JADE, Color.TRANSPARENT, 0, 9, 0, 0)
+		_pad_box = MENUS._box(ART.JADE, Color.TRANSPARENT, 0, 15, 0, 0)
+	var width := maxf(30.0, c.x * 2.0)
+	ci.draw_style_box(_pad_box if dev == "pad" else _key_box, Rect2(0, c.y - 15, width, 30))
+	ci.draw_string(ART.bold(), Vector2(0, c.y + 6), binding, HORIZONTAL_ALIGNMENT_CENTER, width, 19, TEXT)
 
 var _caps_font: Font
 const RING_R0 := 11.0    # b47: smaller sprint rings (were 17 / 6 / 4)
@@ -990,7 +1051,7 @@ func _draw_gauges():
 		return
 	var s := gauges.size
 	if _caps_font == null:
-		_caps_font = MENUS._face(MENUS.SOURCE_SANS, {"wght": 640}, 3, {"c2sc": 1})
+		_caps_font = ART.bold()
 	# "+N" drifting up from the bucks
 	if _gain_t < 1.6:
 		var a := clampf(1.6 - _gain_t, 0.0, 1.0)
@@ -1007,16 +1068,16 @@ func _draw_gauges():
 	if v >= 0.0 and ga > 0.0:
 		var c := Vector2(s.x / 2 + 96, s.y / 2 + 36)
 		if p.mode == "jetpack":
-			gauges.draw_circle(c, 22, Color(INK, 0.28 * ga))
+			gauges.draw_circle(c, 22, Color(INK, 0.92 * ga))
 			gauges.draw_arc(c, 17, 0, TAU, 48, Color(TEXT, 0.18 * ga), 4.0, true)
 			if v > 0:
 				gauges.draw_arc(c, 17, -PI / 2, -PI / 2 + TAU * v, maxi(4, int(48 * v)), Color(ACCENT, ga), 4.0, true)
 			gauges.draw_colored_polygon(PackedVector2Array([c + Vector2(0, -7), c + Vector2(4.5, 1), c + Vector2(2.5, 6), c + Vector2(-2.5, 6), c + Vector2(-4.5, 1)]), Color(TEXT, 0.85 * ga))
 		else:
 			var rings: int = maxi(1, int(p.get("stamina_rings")))
-			var palette := [Color("efd07a"), Color("81d8b0"), Color("7cbde9"), Color("c69ce9")]
+			var palette := [GOLD, Color("81d8b0"), Color("7cbde9"), Color("c69ce9")]
 			var radius := RING_R0 + RING_STEP * (mini(rings, 3) - 1)
-			gauges.draw_circle(c, radius + 4, Color(INK, 0.34 * ga))
+			gauges.draw_circle(c, radius + 4, Color(INK, 0.92 * ga))
 			# Three radii; additional rings overlay these tracks in distinct colors.
 			# A spent overlay exposes the previous layer underneath, one ring at a time.
 			for slot in mini(rings, 3):
@@ -1025,13 +1086,13 @@ func _draw_gauges():
 				var fill := preload("res://explore/rabbit_tails.gd").ring_fill(v, rings, index)
 				if fill <= 0: continue
 				var col: Color = palette[mini(index / 3, palette.size() - 1)]
-				if index == 0 and v * rings < 0.25: col = Color("ee734d")
+				if index == 0 and v * rings < 0.25: col = ART.CORAL
 				col.a = ga
 				gauges.draw_arc(c, RING_R0 + (index % 3) * RING_STEP, -PI / 2, -PI / 2 + TAU * fill, maxi(4, int(40 * fill)), col, RING_W, true)
 			tail_icon(gauges, c, ga, 0.72)
 
 	# b35: the touch compass only while it has something to point at (a delivery target), like the rest of the HUD
-	if touch and main.get("target") != null and not (main.lifestyle and main.lifestyle.guide and main.lifestyle.guide.panel.visible):
+	if touch and main.get("target") != null and not main.get("bakery") and not (main.lifestyle and main.lifestyle.guide and main.lifestyle.guide.panel.visible):
 		_draw_compass(Vector2(s.x / 2, safe_insets(get_viewport())[1] + 24.0))
 
 var _compass_box: StyleBoxFlat
@@ -1046,7 +1107,7 @@ func _draw_compass(c: Vector2):
 	var w := 360.0
 	var span := 150.0  # degrees across the strip
 	if _compass_box == null:
-		_compass_box = MENUS._box(Color(INK, 0.5), Color(ACCENT, 0.3), 1, 14)
+		_compass_box = ART.sign(INK, 14)
 		_compass_box.shadow_color = Color(0, 0, 0, 0.2)
 		_compass_box.shadow_size = 8
 	gauges.draw_style_box(_compass_box, Rect2(c - Vector2(w / 2, 14), Vector2(w, 28)))
@@ -1073,7 +1134,7 @@ func _draw_compass(c: Vector2):
 
 # Side-profile rabbit body and its cotton tail, readable inside the sprint rings.
 static func tail_icon(ci: CanvasItem, at: Vector2, alpha := 1.0, k := 1.0):
-	var fur := Color("f2e8d2", alpha)
+	var fur := Color(TEXT, alpha)
 	var c := Vector2.ZERO  # drawn about the origin, placed at `at` and scaled by k
 	ci.draw_set_transform(at, 0, Vector2(k, 0.72 * k))
 	ci.draw_circle(Vector2(-1, 1), 5.4, fur)
@@ -1081,6 +1142,6 @@ static func tail_icon(ci: CanvasItem, at: Vector2, alpha := 1.0, k := 1.0):
 	ci.draw_circle(c + Vector2(4, -2), 2.8, fur)
 	ci.draw_line(c + Vector2(3, -4), c + Vector2(3, -8), fur, 2.1, true)
 	ci.draw_line(c + Vector2(5, -4), c + Vector2(6, -7), fur, 1.8, true)
-	ci.draw_circle(c + Vector2(-7, 0), 2.6, Color("efd07a", alpha))
+	ci.draw_circle(c + Vector2(-7, 0), 2.6, Color(GOLD, alpha))
 	ci.draw_line(c + Vector2(-3, 5), c + Vector2(5, 5), fur, 1.8, true)
 	ci.draw_set_transform(Vector2.ZERO)

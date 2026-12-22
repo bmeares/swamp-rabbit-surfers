@@ -28,6 +28,8 @@ uniform float tint_mix = 0.0;
 uniform float desat = 0.0;
 uniform float thin = 0.0;
 uniform float flatten = 0.0;
+uniform bool meadow = false;
+uniform bool dormant = false;
 uniform float bend_m = 0.6;           // tree/bush tip displacement at a full-strength push
 global uniform sampler2D interact_disturb;       // RG = push XZ (-1..1), 64 x 64 over 48 m
 global uniform vec2 interact_disturb_origin;     // world XZ of texel (0, 0)
@@ -38,7 +40,15 @@ varying float leaf;
 varying float stem_weight;
 
 void vertex() {
-	float w = COLOR.r;
+	float w = meadow ? UV.x : COLOR.r;
+	if (meadow) {
+		// Use the same variation for every vertex of a plant.
+		float tone = fract(dot(MODEL_MATRIX[3].xz, vec2(0.1382, 0.3227)));
+		COLOR.rgb *= mix(vec3(0.84, 0.94, 0.92), vec3(1.14, 1.06, 0.94), tone);
+		if (dormant) {
+			VERTEX.y *= mix(0.48, 0.68, tone);
+		}
+	}
 	leaf = smoothstep(0.25, 0.45, w);
 	stem_weight = w;
 	vec3 base = MODEL_MATRIX[3].xyz;
@@ -64,27 +74,40 @@ void vertex() {
 
 void fragment() {
 	vec2 botanical_uv = UV;
-	if (leaf_tiles > 1.0 && leaf > 0.5) {
-		vec2 cell = floor(UV * 4.0);
-		vec2 spray = fract(fract(UV * 4.0) * leaf_tiles);
-		botanical_uv = (cell + mix(vec2(0.012), vec2(0.988), spray)) / 4.0;
+	if (meadow) {
+		if (dormant && UV.y > 0.5) { discard; }
+		float lum = dot(COLOR.rgb, vec3(0.30, 0.59, 0.11));
+		vec3 blades = mix(COLOR.rgb, season_tint * lum * 2.2, tint_mix);
+		ALBEDO = mix(mix(blades, vec3(lum), desat), COLOR.rgb, UV.y);
+		ALBEDO *= mix(0.78, 1.03, smoothstep(0.0, 0.5, stem_weight));
+	} else {
+		if (leaf_tiles > 1.0 && leaf > 0.5) {
+			vec2 cell = floor(UV * 4.0);
+			vec2 spray = fract(fract(UV * 4.0) * leaf_tiles);
+			botanical_uv = (cell + mix(vec2(0.012), vec2(0.988), spray)) / 4.0;
+		}
+		vec4 a = texture(albedo_tex, botanical_uv);
+		if (a.a * (1.0 + _mip_level(UV * (leaf > 0.5 ? leaf_tiles : 1.0), vec2(textureSize(albedo_tex, 0))) * mip_scale) < alpha_cut) { discard; }
+		if (thin > 0.0 && leaf > 0.5 && fract(sin(dot(floor(UV * 256.0), vec2(12.9898, 78.233))) * 43758.5453) < thin) { discard; }
+		float lum = dot(a.rgb, vec3(0.3, 0.59, 0.11));
+		vec3 c = mix(a.rgb, season_tint * lum * 2.2, tint_mix * leaf);
+		ALBEDO = mix(c, vec3(lum), desat * leaf);
+		ALBEDO *= mix(1.0, mix(0.74, 1.04, smoothstep(0.0, 0.75, stem_weight)), flatten);
 	}
-	vec4 a = texture(albedo_tex, botanical_uv);
-	if (a.a * (1.0 + _mip_level(UV * (leaf > 0.5 ? leaf_tiles : 1.0), vec2(textureSize(albedo_tex, 0))) * mip_scale) < alpha_cut) { discard; }
-	if (thin > 0.0 && leaf > 0.5 && fract(sin(dot(floor(UV * 256.0), vec2(12.9898, 78.233))) * 43758.5453) < thin) { discard; }
-	float lum = dot(a.rgb, vec3(0.3, 0.59, 0.11));
-	vec3 c = mix(a.rgb, season_tint * lum * 2.2, tint_mix * leaf);
-	ALBEDO = mix(c, vec3(lum), desat * leaf);
-	// Groundcover roots sit in shade; tips catch the light. Existing grass atlas,
-	// wind weights and disturbance remain the source, with no extra alpha layers.
-	ALBEDO *= mix(1.0, mix(0.74, 1.04, smoothstep(0.0, 0.75, stem_weight)), flatten);
 	BACKLIGHT = ALBEDO * 0.12 * flatten;
 	SPECULAR = mix(0.5, 0.2, flatten);
 	float up = (INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).y;
 	ALBEDO = mix(ALBEDO, vec3(0.9, 0.92, 0.96), weather_snow * smoothstep(0.2, 0.7, up) * 0.75);
-	vec3 orm = texture(orm_tex, botanical_uv).rgb;
-	AO = orm.r;
-	ROUGHNESS = orm.g;
-	METALLIC = orm.b;
-	NORMAL_MAP = texture(normal_tex, botanical_uv).rgb;
+	if (meadow) {
+		AO = mix(0.78, 1.0, smoothstep(0.0, 0.4, stem_weight));
+		ROUGHNESS = 0.9;
+		METALLIC = 0.0;
+		NORMAL_MAP = vec3(0.5, 0.5, 1.0);
+	} else {
+		vec3 orm = texture(orm_tex, botanical_uv).rgb;
+		AO = orm.r;
+		ROUGHNESS = orm.g;
+		METALLIC = orm.b;
+		NORMAL_MAP = texture(normal_tex, botanical_uv).rgb;
+	}
 }

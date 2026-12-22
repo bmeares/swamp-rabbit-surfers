@@ -21,7 +21,7 @@ const RACE_WINDOW := 15.0   # s: two riders starting the same activity this clos
 const CAFE_RACE_R := 80.0   # riders this close to the caller join the race to the Cafe
 const EVENTS := preload("res://events/events.gd")
 const RELAY := preload("res://net/relay_peer.gd")
-const RELAY_URL := "wss://swamprabbitsurfers.com/relay/"  # override: --relay=ws://... or SRS_RELAY_URL
+const RELAY_URL := "wss://swamprabbitsurfers.com/relay/"
 const ROOM_LEN := 5
 const PLAYER := preload("res://player/player.gd")
 
@@ -99,9 +99,20 @@ static func game_version() -> String:
 	return str(ProjectSettings.get_setting("application/config/version", "0"))
 
 static func relay_url() -> String:
+	# Allow the editor to use a loopback relay for integration tests.
+	if not OS.has_feature("editor"):
+		return RELAY_URL
+	var override := OS.get_environment("SRS_RELAY_URL")
 	for a in OS.get_cmdline_user_args():
-		if a.begins_with("--relay="): return a.trim_prefix("--relay=")
-	return OS.get_environment("SRS_RELAY_URL") if OS.get_environment("SRS_RELAY_URL") != "" else RELAY_URL
+		if a.begins_with("--relay="):
+			override = a.trim_prefix("--relay=")
+			break
+	const LOOPBACK := "ws://127.0.0.1:"
+	if override.begins_with(LOOPBACK):
+		var port := override.trim_prefix(LOOPBACK).trim_suffix("/")
+		if port.is_valid_int() and int(port) > 0 and int(port) <= 65535:
+			return override
+	return RELAY_URL
 
 static func room_code(c: String) -> String:  # "abc-de" -> "ABCDE"; "" when it isn't a room code (LAN code / IP)
 	c = c.strip_edges().to_upper().replace("-", "").replace(" ", "")
@@ -192,7 +203,7 @@ func host_online() -> Error:
 	_busy = true
 	notice = ""
 	status = "Opening an online room..."
-	var peer: RELAY = RELAY.new(relay_url(), game_version())
+	var peer := _make_relay()
 	if peer.start_host() == OK:
 		while peer.state == MultiplayerPeer.CONNECTION_CONNECTING:
 			peer.poll()
@@ -207,7 +218,7 @@ func host_online() -> Error:
 	peer.failed.connect(_on_room_lost, CONNECT_DEFERRED)  # not from inside SceneMultiplayer.poll()
 	status = "Room %s is open" % room
 	await _become_host(peer)
-	print("NET host room=%s relay=%s" % [room, relay_url()])
+	print("NET host room=%s relay=%s" % [room, peer.url])
 	return OK
 
 func _become_host(peer: MultiplayerPeer):
@@ -378,7 +389,7 @@ func _connect(ip: String, generation := -1) -> Error:
 
 func _connect_room(r: String, generation := -1) -> Error:
 	if generation >= 0 and not _join_current(generation): return ERR_SKIP
-	var peer: RELAY = RELAY.new(relay_url(), game_version())
+	var peer := _make_relay()
 	var err := peer.start_join(r)
 	if err != OK:
 		status = explain("unreachable")
@@ -685,9 +696,18 @@ func race_started(id: int, kind: String):
 		for p in r.starts:
 			main()._notify(p, "Race on! First to finish the %s gets +%d." % [kind, RACE_BONUS])
 
+func race_left(id:int,kind:String):
+	var race:Dictionary=races.get(kind,{})
+	if not race.has("starts"): return
+	race.starts.erase(id)
+	if race.starts.is_empty():
+		races.erase(kind)
+
 func race_finished(id: int, kind: String):
 	var r: Dictionary = races.get(kind, {})
-	if r.is_empty() or r.won or not r.starts.has(id) or r.starts.size() < 2:
+	if r.is_empty() or r.won or not r.starts.has(id): return
+	if r.starts.size()<2:
+		race_left(id,kind)
 		return
 	r.won = true
 	main()._award(id, RACE_BONUS, "First to finish the %s! +%d Rabbit Bucks" % [kind, RACE_BONUS])

@@ -14,14 +14,15 @@ global uniform float night;
 varying vec3 paint;
 
 void vertex() {
-	paint = COLOR.rgb;
+	// MultiMesh colours are raw sRGB. Match the source_color uniforms in
+	// both renderers and do the conversion only once per vertex.
+	vec3 c = COLOR.rgb;
+	paint = OUTPUT_IS_SRGB ? c : c * (c * (c * 0.305306 + 0.682171) + 0.012523);
 }
 
 void fragment() {
 	float m = texture(paint_mask, UV).r;
-	// instance colours arrive as raw (sRGB-encoded) Color values; paint_default (source_color) is linear
-	vec3 pl = mix(paint / 12.92, pow((paint + 0.055) / 1.055, vec3(2.4)), step(vec3(0.04045), paint));
-	ALBEDO = texture(albedo_tex, UV).rgb * mix(vec3(1.0), pl / max(paint_default, vec3(0.001)), m);
+	ALBEDO = texture(albedo_tex, UV).rgb * mix(vec3(1.0), paint / max(paint_default, vec3(0.001)), m);
 	vec3 orm = texture(orm_tex, UV).rgb;
 	AO = orm.r;
 	ROUGHNESS = orm.g;

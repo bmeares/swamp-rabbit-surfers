@@ -10,13 +10,13 @@ shader_type spatial;
 render_mode cull_disabled;
 
 global uniform float night;
-uniform vec3 glass_col : source_color = vec3(0.09, 0.27, 0.36);
-uniform vec3 glass_upper : source_color = vec3(0.17, 0.42, 0.52);
-uniform vec3 spandrel_col : source_color = vec3(0.10, 0.17, 0.20);
-uniform vec3 precast_col : source_color = vec3(0.80, 0.80, 0.77);
-uniform vec3 brick_col : source_color = vec3(0.42, 0.17, 0.12);
-uniform vec3 sky_horizon : source_color = vec3(0.72, 0.84, 0.93);
-uniform vec3 sky_zenith : source_color = vec3(0.24, 0.45, 0.80);
+uniform vec3 glass_col : source_color = vec3(0.14, 0.37, 0.41);
+uniform vec3 glass_upper : source_color = vec3(0.23, 0.51, 0.56);
+uniform vec3 spandrel_col : source_color = vec3(0.12, 0.26, 0.31);
+uniform vec3 precast_col : source_color = vec3(0.96, 0.88, 0.72);
+uniform vec3 brick_col : source_color = vec3(0.69, 0.31, 0.18);
+uniform vec3 sky_horizon : source_color = vec3(0.96, 0.87, 0.72);
+uniform vec3 sky_zenith : source_color = vec3(0.34, 0.65, 0.76);
 uniform float lit_share = 0.55;
 #include "res://world/night_windows.gdshaderinc"
 
@@ -109,7 +109,7 @@ void fragment() {
 		pane = mix(pane, 0.9 * (0.95 - lo), far);
 		zone = mix(zone, 1.0 - lo, far);
 		vec3 spandrel = (upper && mod(fl, 2.0) < 0.5) ? precast_col * 0.95 : spandrel_col * 1.3;
-		vec3 frame = vec3(0.86, 0.88, 0.88);
+		vec3 frame = precast_col;
 		float pv = hash(vec2(floor(gu) + seed * 41.0, fl));
 		vec3 gcol = (upper ? glass_upper : glass_col) * mix(0.85 + 0.35 * pv, 1.02, far);
 		albedo = mix(mix(spandrel, frame, zone), gcol, pane);
@@ -125,7 +125,7 @@ void fragment() {
 	albedo = mix(albedo, sky, glass_amt * (0.22 + 0.55 * fres));
 	ALBEDO = albedo;
 	EMISSION = emit;
-	ROUGHNESS = mix(0.85, 0.12, glass_amt);
-	SPECULAR = mix(0.4, 0.9, glass_amt);
+	ROUGHNESS = mix(0.85, 0.38, glass_amt);
+	SPECULAR = mix(0.31, 0.5, glass_amt);
 	METALLIC = 0.0;
 }

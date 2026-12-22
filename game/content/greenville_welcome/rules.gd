@@ -61,13 +61,14 @@ const ROUTES := {
 		Vector2(-7.0, 39.6), Vector2(-10.7, 46.9), Vector2(-13.2, 50.3), Vector2(-20.9, 58.4), Vector2(-23.1, 62.6)],
 	2: [Vector2(-23.1, 62.6), Vector2(-25.1, 66.9), Vector2(-27.7, 76.1), Vector2(-31.2, 84.1), Vector2(-38.0, 97.6)],
 	3: [Vector2(-38.0, 97.6), Vector2(-31.2, 84.1), Vector2(-27.7, 76.1), Vector2(-25.1, 66.9), Vector2(-23.1, 62.6), Vector2(-20.9, 58.4), Vector2(-13.2, 50.3),
-		Vector2(-18.0, 50.0), Vector2(-27.0, 50.0), Vector2(-28.0, 49.0), Vector2(-40.0, 49.0)],
+		# Round the end of the garden retaining wall before climbing to the lawn.
+		Vector2(-11.9, 47.7), Vector2(-13.5, 45.8), Vector2(-17.5, 46.0), Vector2(-22.8, 48.4), Vector2(-27.0, 50.0), Vector2(-28.0, 49.0), Vector2(-40.0, 49.0)],
 	4: [Vector2(-40.0, 49.0), Vector2(-52.0, 49.0), Vector2(-54.0, 47.0), Vector2(-57.0, 47.0), Vector2(-60.0, 50.0), Vector2(-61.0, 50.0), Vector2(-64.0, 49.5),
 		Vector2(-69.0, 47.0), Vector2(-69.0, 39.5), Vector2(-70.0, 37.0), Vector2(-72.7, 35.3), Vector2(-66.0, 27.0), Vector2(-62.1, 21.7),
 		Vector2(-58.4, 17.0), Vector2(-56.0, 13.9), Vector2(-52.3, 9.2), Vector2(-48.6, 4.4), Vector2(-45.8, 0.9), Vector2(-42.4, -4.0), Vector2(-40.2, -7.0),
 		Vector2(-36.8, -11.9), Vector2(-33.3, -16.8), Vector2(-29.9, -21.8), Vector2(-22.9, -31.6),
 		Vector2(-15.8, -41.7), Vector2(-9.7, -50.4), Vector2(-2.5, -60.0), Vector2(4.7, -69.6), Vector2(9.8, -76.5), Vector2(12.5, -79.1), Vector2(14.9, -83.2), Vector2(15.9, -86.8),
-		Vector2(21.3, -96.2), Vector2(26.4, -99.6), Vector2(29.0, -111.0), Vector2(31.0, -117.1), Vector2(36.0, -123.5), Vector2(35.2, -128.3), Vector2(39.4, -139.6), Vector2(43.6, -150.8),
+		Vector2(21.3, -96.2), Vector2(26.4, -99.6), Vector2(29.0, -111.0), Vector2(31.0, -117.1), Vector2(31.55, -121.45), Vector2(32.14, -124.25), Vector2(33.72, -128.45), Vector2(39.4, -139.6), Vector2(43.6, -150.8),
 		Vector2(47.8, -162.1), Vector2(52.0, -173.3), Vector2(56.2, -184.5), Vector2(60.4, -195.8), Vector2(62.0, -201.0), Vector2(71.0, -203.0), Vector2(79.0, -206.8)],
 }
 # Main Street's centre line from the Falls Park end to past the trolley stop (data/world.json roads, in order):
@@ -100,7 +101,7 @@ const BAG_M := 7.0                  # riding this close to City Hall's bags pick
 const TROLLEY_M := 10.0             # stopping this close to the trolley arrives (slower than ARRIVE_V)
 const ARRIVE_V := 7.0
 const BIKE_SIDE_M := 2.4            # Shannon's e-bike waits this far beside you after the photo
-const TOGETHER_STAR := 0.7          # average together for the second star (generous: a brisk walker passes)
+const TOGETHER_BY_LEVEL := [.7, .75, .8]  # Easy keeps the original brisk walking allowance.
 const PAR_S_BY_LEVEL := [360.0, 330.0, 300.0]   # tour seconds for the third star (Easy, Medium, Hard; b95: the faster group)
 
 # --- the photo stop (the line of delegates on the lawn beside Main Street, facing the photographer) --
@@ -250,9 +251,12 @@ static func together_avg(state: Dictionary) -> float:
 static func par_s(level: int) -> float:
 	return PAR_S_BY_LEVEL[clampi(level, 0, PAR_S_BY_LEVEL.size() - 1)]
 
+static func together_target(level: int) -> float:
+	return TOGETHER_BY_LEVEL[clampi(level, 0, TOGETHER_BY_LEVEL.size() - 1)]
+
 # The star card: one for finishing, one for keeping the group together, one for the time.
 static func stars(state: Dictionary, level: int) -> int:
-	return 1 + int(together_avg(state) >= TOGETHER_STAR) + int(float(state.get("seconds", 0.0)) <= par_s(level))
+	return 1 + int(together_avg(state) >= together_target(level)) + int(float(state.get("seconds", 0.0)) <= par_s(level))
 
 static func star_text(n: int) -> String:
 	return "%d star%s" % [clampi(n, 0, 3), "" if clampi(n, 0, 3) == 1 else "s"]

@@ -56,6 +56,7 @@ static func clean(w: Dictionary) -> Dictionary:
 	var stats := {"roads_cut": 0, "walks_cut": 0, "segments": 0}
 	var T := _terrain()
 	if T == null or w.is_empty(): return stats
+	preload("res://world/trail_landings.gd").align(w)
 	var roads: Array = w.get("roads", [])
 	for i in roads.size():  # (appends below only add after the original range)
 		var r: Dictionary = roads[i]

@@ -31,7 +31,7 @@ void vertex() {
 	else if (reg < 3.5) c = HAIR[hi];
 	else if (reg < 4.5) c = vec3(0.13, 0.11, 0.10);
 	else if (reg < 5.5) c = vec3(0.08, 0.08, 0.09);
-	else c = vec3(0.30, 0.34, 0.38);
+	else c = vec3(0.06, 0.37, 0.31);
 	// cheap baked AO: darker toward the ground
 	col = c * (0.72 + 0.28 * clamp(VERTEX.y / 1.4, 0.0, 1.0));
 	float spd = INSTANCE_CUSTOM.w;

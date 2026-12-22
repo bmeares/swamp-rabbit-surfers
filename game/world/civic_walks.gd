@@ -1,0 +1,82 @@
+extends RefCounted
+## The Hyatt's main terrace is part of its landmark. The apron on the
+## Main Street side holds Downtown Alive and Main Street Fridays.
+const NOMA := Vector2(370.5,-862.9)
+const NOMA_YAW := -244.8*PI/180.
+const NOMA_COURT := [Vector2(-21,-30.39),Vector2(-21,-43),Vector2(-9,-55.6),
+	Vector2(-6,-71.6),Vector2(.4,-79.4),Vector2(35.2,-43.9),Vector2(35.2,-30.39)]
+const STAGE_PAD := Rect2(4.,-36.2,16.,7.2)
+const STAGE := Vector2(12.,-36.)
+const AUDIENCE := Vector2(11.,-48.8)
+const BASE := "res://world/market/"
+const STOPS := {"lanneau":"lanneau_norwood_funderburk_house","sirrine":"sirrine_stadium","noma":"hyatt_regency"}
+const SIRRINE := Vector2(316.7,808.4)
+const LANNEAU := Vector2(766.6,1366.6)
+
+static func noma_point(q:Vector2)->Vector2:
+	return NOMA + q.rotated(-NOMA_YAW)
+
+static func lift(at:Vector2)->float:
+	if preload("res://world/heritage_green.gd").BOUNDS.has_point(at):
+		return preload("res://world/heritage_green.gd").lift(at)
+	if at.distance_squared_to(NOMA)<6700.:
+		var p:=(at-NOMA).rotated(NOMA_YAW)
+		if p.y< -30.39 and Geometry2D.is_point_in_polygon(p,PackedVector2Array(NOMA_COURT)):
+			return .122
+	elif at.distance_squared_to(SIRRINE)<15500.:
+		var p:=(at-SIRRINE).rotated(deg_to_rad(-9.7))
+		if p.y< -87.99 and p.y> -121.39:
+			var x:=absf(p.x)
+			if p.y> -97. and x<minf(20.26,15.14+(p.y+97.)*1.164): return .084
+			if p.y> -105.81 and x>6.2 and x<15.14+(p.y+97.)*1.014 and x>10.36+(p.y+97.)*1.026: return .089
+			if x<6.2 or (x<22. and p.y< -118.91): return .123 if p.distance_squared_to(Vector2(0,-109))>18.75 else .178
+	elif at.distance_squared_to(LANNEAU)<1040.:
+		var p:=(at-LANNEAU).rotated(deg_to_rad(-273.1))
+		if p.y< -9.79 and p.y> -31.22 and absf(p.x)<1.523+maxf(.0,13.11+p.y)*.376: return .096
+	return 0.
+
+static func build(places):
+	var city:Node=places.city
+	for key in STOPS:
+		if not city.lmx.has(STOPS[key]): continue
+		var frame:Transform3D=city.lmx[STOPS[key]]
+		for suffix in ["_walk","_beds"]:
+			var item:=MeshInstance3D.new()
+			item.name=key+suffix
+			item.mesh=load(BASE+str(item.name)+".res")
+			item.transform=frame
+			item.visibility_range_end=225. if suffix=="_walk" else 112.
+			item.visibility_range_end_margin=8.
+			if suffix=="_walk": item.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			places.add_child(item)
+		if key=="noma":
+			_noma(places)
+		elif key=="sirrine":
+			_sirrine(places,frame)
+
+static func _noma(places):
+	# All-season seating on the edges, leaving the middle for the crowd.
+	for p in [Vector2(-14.,-37.82),Vector2(-14.,-42.),Vector2(-9.4,-39.71),Vector2(-10.2,-46.47),
+			Vector2(28.42,-40.86),Vector2(24.2,-44.46),Vector2(23.46,-35.68)]:
+		var at:=noma_point(p)
+		var table:MeshInstance3D=places._at("SquareTable",places.BISTRO,at,NOMA_YAW+sin(p.x+p.y)*.41,false,68.)
+		places._solid(table,Vector3(0,.342,0),Vector3(.47,.734,.47))
+		places._seat(table,Vector3(0,.513,.837),0.,"NOMA Square")
+		places._seat(table,Vector3(0,.513,-.837),PI,"NOMA Square")
+	for p in [Vector2(-16.93,-33.84),Vector2(-4.36,-64.52),Vector2(25.41,-38.64)]:
+		places._grove(noma_point(p),places.MYRTLE,p.y,7.7)
+	for p in [Vector2(-5.97,-56.4),Vector2(22.11,-49.3),Vector2(-7.93,-34.8),Vector2(28.6,-36.7)]:
+		var pos:Vector3=places.city.ground(noma_point(p))
+		places._solid(places,pos+Vector3.UP*1.71,Vector3(.378,3.42,.378))
+	places._bench("NOMA Square",noma_point(Vector2(-5.56,-45.17)),NOMA_YAW+PI/2.)
+	places._bench("NOMA Square",noma_point(Vector2(29.84,-33.743)),NOMA_YAW+PI)
+	places._bench("NOMA Square",noma_point(Vector2(-3.86,-59.793)),NOMA_YAW+PI/2.)
+
+static func _sirrine(places,frame:Transform3D):
+	for side:float in [-1.,1.]:
+		for pt in [Vector3(15.2*side,0.,-108.1),Vector3(21.34*side,0.,-100.26),
+				Vector3(28.81*side,0.,-91.65),Vector3(34.34*side,0.,-112.71)]:
+			var pos:Vector3=frame*pt
+			places._grove(Vector2(pos.x,pos.z),places.MAPLE,pos.z,11.76+sin(pos.x))
+		var at:Vector3=frame*Vector3(8.73*side,0.,-109.56)
+		places._bench("Sirrine Stadium",Vector2(at.x,at.z),frame.basis.get_euler().y-side*PI/2.)

@@ -4,33 +4,34 @@
   "entries": [
     {
       "id": "chamber_commerce",
-      "massing_slug": "dt_p0053_m0368",
+      "massing_slug": "dt_p0132_m0339",
       "model": "res://assets/v3/heroes/chamber_commerce.glb",
       "style": "chamber",
-      "reference": "https://npgallery.nps.gov/GetAsset/0c3c9f56-4371-40b5-b0e0-3008382b78c6/",
+      "reference": "refs-heroes2/chamber_court_square/00, 135 S Main (OSM 45207665)",
       "anchor_xz": [
-        53.333,
-        -368.193
+        132.282,
+        -338.814
       ],
       "position": [
-        53.333,
-        15.486,
-        -368.193
+        132.282,
+        15.748,
+        -338.814
       ],
-      "height_m": 30.32,
-      "area_m2": 275.2,
+      "height_m": 40.11,
+      "area_m2": 435.19,
       "anchor_in_footprint": true,
       "anchor_to_centroid_m": 0.0,
-      "triangles": 8536,
-      "bytes": 1059992,
-      "height_status": "Source main roof 30.32 m; small rooftop elements extend to 33.02 m and remain original source geometry"
+      "triangles": 8613,
+      "bytes": 1118220,
+      "court_square": true,
+      "height_status": "Former Chamber, now Liberty Building. City roof 40.11 m, top of mechanical equipment 43.05 m."
     },
     {
       "id": "m_judson",
       "massing_slug": "dt_p0072_m0361",
       "model": "res://assets/v3/heroes/m_judson.glb",
       "style": "neoclassical",
-      "reference": "https://mjudsonbooks.com/about-us/",
+      "reference": "refs-downtown/B01, B03 and B06, 130 S Main",
       "anchor_xz": [
         72.385,
         -361.156
@@ -41,11 +42,12 @@
         -361.156
       ],
       "height_m": 17.94,
-      "area_m2": 476.0,
+      "area_m2": 476.03,
       "anchor_in_footprint": true,
       "anchor_to_centroid_m": 0.0,
-      "triangles": 5048,
-      "bytes": 627456
+      "triangles": 12213,
+      "bytes": 1640132,
+      "court_square": true
     },
     {
       "id": "falls_tower",
@@ -106,16 +108,17 @@
         14.795,
         -416.13
       ],
-      "height_m": 39.8,
-      "area_m2": 1516.3,
+      "height_m": 45.86,
+      "area_m2": 1516.31,
       "anchor_in_footprint": true,
       "anchor_to_centroid_m": 24.82,
-      "triangles": 47304,
-      "bytes": 5867224,
+      "triangles": 22240,
+      "bytes": 2814944,
+      "court_square": true,
       "osm_way_id": 45207679,
       "split_status": "OSM building way clipped to City massing; shared way vertices",
       "roof_sign_height_m": 55.89,
-      "height_status": "City vertices: main roof 39.23\u201339.80 m, 8 m rooftop tower reaches 55.89 m; facade follows main roof, not the tower maximum"
+      "height_status": "Measured from City mesh dt_p0088_m0416. Main wing 45.86 m, rear wing 39.83 m, low annex 18.42 m, elevator core 55.89 m."
     },
     {
       "id": "main_st_block",
@@ -133,11 +136,12 @@
         -416.13
       ],
       "height_m": 13.0,
-      "area_m2": 1834.6,
+      "area_m2": 1834.62,
       "anchor_in_footprint": true,
       "anchor_to_centroid_m": 10.1,
-      "triangles": 550,
-      "bytes": 69684,
+      "triangles": 10279,
+      "bytes": 1363100,
+      "court_square": true,
       "osm_way_id": 45091922,
       "split_status": "OSM building way clipped to City massing; shared way vertices",
       "height_status": "City GLB source north half is about 13-18 m; skin uses 13 m to match flat low roof"
@@ -157,15 +161,16 @@
         14.5,
         -447.163
       ],
-      "height_m": 46.47,
+      "height_m": 44.28,
       "area_m2": 1743.0,
       "anchor_in_footprint": true,
       "anchor_to_centroid_m": 0.18,
-      "triangles": 1520,
-      "bytes": 189984,
+      "triangles": 5614,
+      "bytes": 710532,
+      "court_square": true,
       "osm_way_id": 45091921,
       "split_status": "OSM building way clipped to City massing; shared way vertices",
-      "height_status": "Source outer roof 46.47 m; raised core and tiny rooftop elements retained from original source"
+      "height_status": "Source stepped roofs starting at 44.28 m; raised core and tiny rooftop elements retained from original source"
     },
     {
       "id": "wells_fargo_center",
@@ -220,7 +225,7 @@
       "massing_slug": "dt_p0056_m0320",
       "model": "res://assets/v3/heroes/city_hall.glb",
       "style": "brown_brick",
-      "reference": "refs-heroes/city_hall",
+      "reference": "refs-heroes2/city_hall/00, OSM 45207651",
       "anchor_xz": [
         54.7,
         -324.2
@@ -230,12 +235,13 @@
         14.786,
         -320.056
       ],
-      "height_m": 47.43,
-      "area_m2": 769.9,
+      "height_m": 45.11,
+      "area_m2": 769.88,
       "anchor_in_footprint": true,
       "anchor_to_centroid_m": 4.31,
-      "triangles": 1120,
-      "bytes": 140376
+      "triangles": 5111,
+      "bytes": 643852,
+      "court_square": true
     },
     {
       "id": "one_insignia",
@@ -376,6 +382,54 @@
       "anchor_to_centroid_m": 0.49,
       "triangles": 4468,
       "bytes": 555568
+    },
+    {
+      "id": "courthouse_tower",
+      "massing_slug": "dt_p0053_m0368",
+      "model": "res://assets/v3/heroes/courthouse_tower.glb",
+      "style": "neoclassical",
+      "reference": "refs-downtown/B03, 130 S Main (OSM 45207632)",
+      "anchor_xz": [
+        53.333,
+        -368.193
+      ],
+      "position": [
+        53.333,
+        15.486,
+        -368.193
+      ],
+      "height_m": 30.32,
+      "area_m2": 275.16,
+      "anchor_in_footprint": true,
+      "anchor_to_centroid_m": 0.0,
+      "triangles": 3116,
+      "bytes": 389256,
+      "court_square": true,
+      "height_status": "West half of 130 S Main. Tower eaves 30.32 m, plant 33.02 m."
+    },
+    {
+      "id": "east_court",
+      "massing_slug": "dt_p0154_m0374",
+      "model": "res://assets/v3/heroes/east_court.glb",
+      "style": "mercantile",
+      "reference": "refs-downtown/B04, B05, 121\u2013123 S Main (OSM 45207684)",
+      "anchor_xz": [
+        135.8,
+        -375.1
+      ],
+      "position": [
+        153.752,
+        15.442,
+        -374.434
+      ],
+      "height_m": 12.47,
+      "area_m2": 664.81,
+      "anchor_in_footprint": true,
+      "anchor_to_centroid_m": 17.96,
+      "triangles": 7572,
+      "bytes": 1019528,
+      "court_square": true,
+      "height_status": "City roof at the plaza 12.47 m, east return 6.65 m and rear wing 11.1 m."
     }
   ]
 }

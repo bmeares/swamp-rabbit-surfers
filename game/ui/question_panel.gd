@@ -1,4 +1,5 @@
 extends PanelContainer
+const PAPER = preload("res://ui/palette.gd")
 # Shared civic/shop questions: viewport-bounded, wrapped and finger-scrollable.
 var life: Node
 var column: VBoxContainer
@@ -20,7 +21,7 @@ func _ready():
 	heading.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	outer.add_child(heading)
 	rule = ColorRect.new()  # the menus' thin gold rule under the heading
-	rule.color = Color(0.88, 0.68, 0.42, 0.45)
+	rule.color = Color(PAPER.HONEY,0.55)
 	rule.custom_minimum_size = Vector2(220, 1)
 	rule.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 	rule.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -41,6 +42,7 @@ func _ready():
 		column.add_child(label)
 	close = Button.new()
 	close.text = "Close"
+	close.icon = preload("res://ui/icons.gd").texture("back", 20, PAPER.HONEY)
 	close.pressed.connect(life.close_panel)
 	outer.add_child(close)
 	# b93: a caller that adds its own "Close" row (Actions, vendors) no longer gets two Close buttons
@@ -54,12 +56,7 @@ func layout():
 	var touch: bool = preload("res://ui/touch_controls.gd").wanted()
 	var dp: float = preload("res://ui/touch_scroll.gd").dp(get_viewport()) if touch else 1.0
 	theme = life.main.menus.touch_theme(dp)
-	var style := StyleBoxFlat.new()
-	style.bg_color = Color("10251efa")
-	style.border_color = Color("e4bc75")
-	style.set_border_width_all(1)
-	style.set_corner_radius_all(12)
-	style.set_content_margin_all(16*dp)
+	var style := PAPER.cover(dp, 16)
 	add_theme_stylebox_override("panel",style)
 	var bounds := _bounds(view, touch, dp)
 	set_anchors_preset(Control.PRESET_TOP_LEFT)

@@ -3,10 +3,11 @@ extends Node
 # an installer when changing it, autoloads, engine, permissions or native libraries.
 # ABI 3 (b40): per-ABI channel file, signed launch banner, kept (not deleted) packs after a failed launch,
 # user://updates3/, Windows reads the channel for messages. See docs/CHECKPOINT-b40-abi3.md.
-const ABI := 6
+# ABI 7 ships the 4.8 stable engine. Keep slot data in the same user directory.
+const ABI := 7
 const BASE := "https://swamprabbitsurfers.com/update/"
-const DIR := "user://updates6/"
-const LEGACY_DIRS := ["user://updates2/", "user://updates3/", "user://updates4/", "user://updates5/"]
+const DIR := "user://updates7/"
+const LEGACY_DIRS := ["user://updates2/", "user://updates3/", "user://updates4/", "user://updates5/", "user://updates6/"]
 const ACTIVE := DIR + "active.json"
 const TRIAL := DIR + "starting"
 const FAILED := DIR + "failed.json"        # a selection that did not reach the title; its pack is kept
@@ -39,6 +40,7 @@ var checking := false
 var ready_to_restart := false
 var worker: Thread
 var focus_return: Control
+var _arrival: Script
 var auto_checked := false
 var repair_requested := false  # the banner's Repair: the content patcher focuses its Repair button
 var banner: Control
@@ -447,8 +449,11 @@ func open_menu(theme: Theme, dp := 1.0):
 	close.custom_minimum_size.y = 48 * dp
 	close.pressed.connect(func(): get_tree().quit() if running == "0.0.0" else close_menu())
 	column.add_child(close)
+	if running=="0.0.0" and ResourceLoader.exists("res://launcher/first_ride.gd"):
+		_arrival=load("res://launcher/first_ride.gd")
+		_arrival.setup(self,shade,card,heading,close)
 	refresh()
-	primary.grab_focus()
+	if primary.visible and not primary.disabled: primary.grab_focus()
 	_place_banner()
 	var cui := get_node_or_null("/root/ControllerUI")
 	if cui and cui.has_method("focus_screen"): cui.focus_screen(panel)
@@ -466,6 +471,7 @@ func refresh():
 	primary.disabled = checking or ready_to_restart
 	cancel_button.visible = checking and phase != "verify"
 	progress.visible = checking
+	if _arrival: _arrival.refresh(self)
 	var cui := get_node_or_null("/root/ControllerUI")
 	if cui and cui.has_method("focus_screen"): cui.focus_screen(panel)
 
@@ -476,6 +482,9 @@ func _process(_dt):
 	if worker != null and not worker.is_alive(): finish_download()
 	if is_instance_valid(panel) and phase == "download":
 		progress.value = 100.0 * request.get_downloaded_bytes() / maxf(1.0, float(artifact.bytes))
+		if _arrival:
+			var mark := "Downloading Greenville · %d%%" % floori(progress.value)
+			if status_label.text != mark: status_label.text = mark
 	_banner_t -= _dt
 	if _banner_t <= 0.0:
 		_banner_t = 0.25
@@ -600,13 +609,13 @@ func _place_banner():
 	if is_instance_valid(panel) and cui and cui.has_method("focus_screen"): cui.focus_screen(panel)
 
 func _build_banner(spec: Dictionary, in_column: bool) -> Control:
-	var accent: Color = {"info": Color(0.56, 0.78, 0.66), "warning": Color(0.96, 0.76, 0.38), "critical": Color(0.94, 0.5, 0.36)}.get(spec.severity, Color(0.56, 0.78, 0.66))
+	var accent: Color = {"info": Color("ffdf9e"), "warning": Color(0.96, 0.76, 0.38), "critical": Color(0.94, 0.5, 0.36)}.get(spec.severity, Color(0.56, 0.78, 0.66))
 	var box := PanelContainer.new()
 	box.name = "LaunchBanner"
 	box.set_meta("banner_id", spec.id)
 	box.mouse_filter = Control.MOUSE_FILTER_STOP
 	var sb := StyleBoxFlat.new()
-	sb.bg_color = Color(0.06, 0.09, 0.075, 0.94)
+	sb.bg_color = Color("3b281ef9")
 	sb.border_color = accent
 	sb.border_width_left = 5
 	sb.set_corner_radius_all(10)

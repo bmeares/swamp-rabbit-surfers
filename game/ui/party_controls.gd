@@ -15,7 +15,7 @@ func configure(next: Array, width: float, density: float):
  dp=density
  size.x=width
  _rows.clear()
- var font:=ThemeDB.fallback_font
+ var font:=preload("res://ui/ui_fonts.gd").bold()
  var x:=0.0
  var y:=0.0
  for entry in entries:
@@ -30,7 +30,7 @@ func configure(next: Array, width: float, density: float):
  queue_redraw()
 func _draw():
  var prompts=load("res://ui/input_prompts.gd")
- var font:=ThemeDB.fallback_font
+ var font:=preload("res://ui/ui_fonts.gd").bold()
  for row in _rows:
   var at: Vector2=row.at
   var key: String=row.key

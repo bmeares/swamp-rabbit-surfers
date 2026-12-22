@@ -52,8 +52,15 @@ void fragment() {
 	vec2 cell = floor(g);
 	float hsh = h21(cell + floor(TIME * 1.5 + h21(cell) * 3.0));
 	float glint = step(0.994, hsh) * (1.0 - smoothstep(0.12, 0.22, length(fract(g) - 0.5)));  // sparse: a few, not a starfield
+	// The gentler reach through Unity Park is shaded by willow and
+	// winterberry. Keep the moving glints narrow on the small screen.
+	float park = 1.0 - smoothstep(250.0,325.0,distance(w.xz,vec2(-992.,-633.)));
+	float shade = smoothstep(.2,.465,abs(UV.y-.5));
+	col = mix(col, col*vec3(1.14,.92,.74) + vec3(.021,.008,.002), park*.81);
+	col *= 1. - (shade*.22 + .05*n)*park;
+	foam *= 1. - park*.81;
 	ALBEDO = mix(col, foam_col, foam);
-	EMISSION = vec3(1.0, 0.97, 0.9) * glint * sparkle * (1.0 - night) * (1.0 - foam);
+	EMISSION = vec3(1.0, 0.97, 0.9) * glint * sparkle * (1.0 - park*.42) * (1.0 - night) * (1.0 - foam);
 	ROUGHNESS = mix(0.22, 0.6, foam);
 	SPECULAR = 0.4;
 	if (use_foam && floor(UV.x * 4.0) == 0.0 && floor(UV.y * 4.0) == 3.0) {

@@ -16,12 +16,16 @@ uniform int mode = 0;
 uniform vec2 falls_park_ring[128];
 uniform int falls_park_count = 0;
 uniform int falls_park_split = 0;  // b47: > 0: a second ring (RiverPlace) starts at this index
-uniform vec3 asphalt : source_color = vec3(0.3, 0.31, 0.325);
-uniform vec3 worn : source_color = vec3(0.39, 0.395, 0.4);
-uniform vec3 edge_dark : source_color = vec3(0.22, 0.225, 0.235);
-uniform vec3 yellow : source_color = vec3(0.93, 0.72, 0.16);
-uniform vec3 white : source_color = vec3(0.9, 0.9, 0.86);
-uniform vec3 shoulder : source_color = vec3(0.56, 0.5, 0.42);
+uniform vec3 asphalt : source_color = vec3(0.35, 0.39, 0.39);
+uniform vec3 worn : source_color = vec3(0.49, 0.49, 0.45);
+uniform vec3 edge_dark : source_color = vec3(0.21, 0.28, 0.30);
+uniform vec3 yellow : source_color = vec3(1.0, 0.81, 0.29);
+uniform vec3 white : source_color = vec3(1.0, 0.95, 0.84);
+uniform sampler2D lawn_tex : source_color, filter_linear_mipmap, repeat_enable;
+uniform float lawn_uv = 0.08;
+uniform vec3 lawn_tint = vec3(1.0);
+uniform bool use_lawn = false;
+uniform vec3 shoulder : source_color = vec3(0.69, 0.60, 0.47);
 uniform vec3 tint : source_color = vec3(1.0);   // world_builder.apply_season: fall leaf colour on the shoulder
 uniform float dash_m = 3.048;                  // 10 ft
 uniform float period_m = 12.192;               // 10 ft dash + 30 ft gap
@@ -95,6 +99,8 @@ void fragment() {
 	vec2 wdx = dFdx(world.xz);  // gradients for the photo grain, taken outside every branch
 	vec2 wdy = dFdy(world.xz);
 	float wet = clamp(weather_wetness, 0.0, 1.0);
+	// Unity Park is mostly unstriped asphalt, with softer gravel margins.
+	float unity = 1.0 - smoothstep(258., 306., distance(world.xz,vec2(-992.,-633.)));
 	float snow = clamp(weather_snow, 0.0, 1.0);
 	float w = max(UV2.y, 0.5);
 	float across = (UV.y - 0.5) * w;
@@ -124,8 +130,17 @@ void fragment() {
 		ALPHA = a;
 		ALPHA_SCISSOR_THRESHOLD = 0.5;
 	} else if (mode == 2) {  // shoulder
-		c = shoulder * (0.9 + 0.2 * patches);
+		// Fine crushed granite mottles between the wheel path and the verge.
+		float grit = vnoise(world.xz * 13.5);
+		float near_grit = 1.0 - smoothstep(0.22, 0.92, length(fwidth(world.xz)) * 13.5);
+		c = shoulder * (0.86 + 0.28 * patches + 0.27 * (grit - 0.5) * near_grit);
 		c *= mix(vec3(1.0), tint, 0.55 * smoothstep(0.35, 0.75, vnoise(world.xz * 0.8)));
+		// UV2.x selects the outer edge of this shoulder, left or right.
+		float bank = UV2.x < 0.0 ? 1.0 - UV.y : UV.y;
+		float break_up = (patches - 0.5)*0.41 + (grit - 0.5)*0.34;
+		float verge = smoothstep(0.23-unity*0.16, 0.97-unity*0.37, bank + break_up);
+		vec3 turf = use_lawn ? texture(lawn_tex, world.xz*lawn_uv).rgb*lawn_tint : vec3(.20,.28,.07);
+		c = mix(c * mix(1.0, 0.69, unity), turf, verge);
 		c = mix(c, c * 0.6, wet);
 		c = mix(c, vec3(0.9, 0.92, 0.95), snow * 0.85);
 		rough = mix(0.95, 0.4, wet);
@@ -135,8 +150,9 @@ void fragment() {
 		c = mix(edge_dark, asphalt, edge);
 		c = mix(c, worn, 0.55 * (1.0 - smoothstep(0.15, hw * 0.7, abs(ax - hw * 0.45))) * edge);
 		c *= 0.95 + 0.1 * patches;  // broad soft resurfacing patches, no grain
-		c *= mix(1.0, clamp(atlas_detail(CELL_TRAIL_ASPHALT, world.xz / 3.4, wdx / 3.4, wdy / 3.4), 0.55, 1.6), 0.8);
-		float marks = step(0.5, UV2.x);
+		c *= mix(1.0, clamp(atlas_detail(CELL_TRAIL_ASPHALT, world.xz / 3.4, wdx / 3.4, wdy / 3.4), 0.66, 1.4), mix(0.54, 0.32, unity));
+		c = mix(c,vec3(.208,.193,.174) * (0.95 + 0.10*patches),unity*.45);
+		float marks = step(0.5, UV2.x) * (1.0-unity);
 		float dash = band(mod(UV.x, period_m), 0.0, dash_m);
 		float centre = band(across, -line_w * 0.5, line_w * 0.5) * dash * marks;
 		float edges = band(ax, hw - 0.22, hw - 0.12) * marks;
@@ -169,6 +185,26 @@ void fragment() {
 		float joint=1.0-smoothstep(0.012,0.045,min(mod(UV.x,4.0),4.0-mod(UV.x,4.0)));
 		c=mix(vec3(0.66,0.68,0.67)*(0.97+0.06*patches),vec3(0.43),joint*.3);
 		c=mix(c,c*.72,wet); rough=mix(.96,.55,wet);
+	}
+	// Warm saw-cut panels at Spinks and Auro. Use the bridge axes for
+	// spacing across corners and junction patches, where trail UVs restart.
+	if (mode == 0 && unity > .0) {
+		bool west = world.z < -725.;
+		vec2 axis = west ? vec2(.64812, -.76154) : vec2(.87631,-.48175);
+		vec2 delta = world.xz - (west ? vec2(-1162.6,-786.1) : vec2(-1033.9,-644.9));
+		float end = abs(dot(delta,axis)) - (west ? 17. : 25.5);
+		float lateral = abs(dot(delta,vec2(-axis.y,axis.x)));
+		if (end >= -.85 && end < 8. && lateral < 4.) {
+			float grout = abs(fract((end + 1.)*.5) - .5)*2.;
+			float dist = min(grout, abs(lateral - 1.93));
+			float pixel = max(.008, length(wdx) + length(wdy));
+			float join = (1. - smoothstep(.004,.014+pixel*.45,dist)) * (1.-smoothstep(.04,.24,pixel));
+			vec3 concrete = vec3(.59,.453,.315) * (.951+.093*patches);
+			concrete *= mix(1.,clamp(atlas_detail(CELL_TRAIL_ASPHALT,world.xz/3.,wdx/3.,wdy/3.),.65,1.45),.129);
+			concrete *= (1.-wet*.32) * (1.-join*.36);
+			c = mix(concrete,vec3(.88,.9,.94),snow*.81);
+			rough = mix(.93,.47,wet);
+		}
 	}
 	if (mode == 0 && world.x > -30.0 && world.x < 2.0 && world.z > -13.0 && world.z < 70.0 && srt_brick_d(world.xz) < SRT_BRICK_HW) {  // b47: the brick SRT past Larkin's (SRT_BRICK)
 		vec2 hq = vec2(UV.x + across, UV.x - across) * 0.7071 / 0.11;  // 45-degree herringbone, 11 cm bricks

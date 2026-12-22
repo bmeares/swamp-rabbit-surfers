@@ -376,6 +376,8 @@ func _build_card():
 	card_button = Button.new(); card_button.focus_mode = Control.FOCUS_NONE
 	card_button.add_theme_font_size_override("font_size", 20)
 	card_button.pressed.connect(_continue)
+	# The hidden card owns its button even when the player skips this chapter.
+	card_rows.add_child(card_button)
 
 # rows: [[label, stars]], overall stars.
 func show_card(rows: Array, total: int, note: String):

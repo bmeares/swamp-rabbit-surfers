@@ -28,11 +28,11 @@ const STARS = "res://assets/v2/sky/stars.png"  # Codex 4K equirect panorama (sRG
 const MOON = "res://assets/v2/sky/moon.glb"     # Codex moon disk; the procedural sky moon is off when present
 const MOON_DIST = 3000.0
 const MOON_RADIUS = 36.0  # ~1.4 deg at 3 km, readable on screen like the procedural disk
-const SUN_WARM = Color(1.0, 0.79, 0.6)    # ~4000 K near the horizon
-const SUN_HIGH = Color(1.0, 0.97, 0.92)
+const SUN_WARM = Color("ffc488")    # ~4000 K near the horizon
+const SUN_HIGH = Color("ffecd1")
 const MOON_COLOR = Color(0.62, 0.72, 1.0)
 const NO_GI_FILL := 1.55  # ambient boost without SDFGI (every tier since b95): stands in for the bounce light
-const SHADOW_OPACITY := 0.62  # sun cast shadow: < 1 fills it toward the sky/ambient (a softer, brighter shadow). 1.0 is ink-black
+const SHADOW_OPACITY := 0.65  # sun cast shadow: < 1 fills it toward the sky/ambient (a softer, brighter shadow). 1.0 is ink-black
 # The look, by sun elevation (deg), interpolated between rows: a painted palette per hour (DESIGN.md "Art
 # direction": Firewatch / Sable / A Short Hike), graded for mood, not measured. Colours sRGB.
 #  zenith, band, horizon: the sky's three stops (the fog takes the horizon: distance melts into the sky);
@@ -55,11 +55,11 @@ const LOOK := [
 	{"e": 4.0, "zenith": Color(0.22, 0.34, 0.62), "band": Color(0.62, 0.58, 0.7), "horizon": Color(1.0, 0.76, 0.52), "glow": Color(1.0, 0.64, 0.35), "glow_e": 0.7, "sky_e": 1.0,
 		"exp": 1.15, "amb": Color(0.78, 0.64, 0.54), "amb_e": 0.48, "c_lit": Color(1.0, 0.8, 0.6), "c_dark": Color(0.56, 0.48, 0.56)},
 	{"e": 10.0, "zenith": Color(0.22, 0.39, 0.7), "band": Color(0.54, 0.62, 0.8), "horizon": Color(0.96, 0.84, 0.7), "glow": Color(1.0, 0.76, 0.48), "glow_e": 0.5, "sky_e": 1.0,
-		"exp": 1.05, "amb": Color(0.74, 0.7, 0.66), "amb_e": 0.5, "c_lit": Color(1.0, 0.92, 0.8), "c_dark": Color(0.6, 0.6, 0.68)},
-	{"e": 20.0, "zenith": Color(0.2, 0.41, 0.78), "band": Color(0.46, 0.63, 0.88), "horizon": Color(0.8, 0.87, 0.93), "glow": Color(1.0, 0.92, 0.78), "glow_e": 0.3, "sky_e": 1.0,
-		"exp": 1.0, "amb": Color(0.7, 0.73, 0.8), "amb_e": 0.5, "c_lit": Color(1.0, 0.99, 0.96), "c_dark": Color(0.64, 0.7, 0.8)},
-	{"e": 45.0, "zenith": Color(0.18, 0.4, 0.8), "band": Color(0.42, 0.62, 0.9), "horizon": Color(0.76, 0.86, 0.95), "glow": Color(1.0, 0.96, 0.88), "glow_e": 0.25, "sky_e": 1.0,
-		"exp": 1.0, "amb": Color(0.7, 0.74, 0.81), "amb_e": 0.5, "c_lit": Color(1.0, 1.0, 1.0), "c_dark": Color(0.66, 0.72, 0.82)},
+		"exp": 1.05, "amb": Color("c8c2cc"), "amb_e": 0.5, "c_lit": Color(1.0, 0.92, 0.8), "c_dark": Color(0.6, 0.6, 0.68)},
+	{"e": 20.0, "zenith": Color("467cae"), "band": Color("9cb5d3"), "horizon": Color("ffe6c6"), "glow": Color(1.0, 0.92, 0.78), "glow_e": 0.3, "sky_e": 1.0,
+		"exp": 1.0, "amb": Color("bac5d4"), "amb_e": 0.5, "c_lit": Color(1.0, 0.99, 0.96), "c_dark": Color(0.64, 0.7, 0.8)},
+	{"e": 45.0, "zenith": Color("477ab3"), "band": Color("96b9d9"), "horizon": Color("ffefd5"), "glow": Color(1.0, 0.96, 0.88), "glow_e": 0.25, "sky_e": 1.0,
+		"exp": 1.0, "amb": Color("b5c0d0"), "amb_e": 0.5, "c_lit": Color(1.0, 1.0, 1.0), "c_dark": Color(0.66, 0.72, 0.82)},
 ]
 # per season, multiplied into the sky stops: summer hazier and paler, fall crisp and deep, winter pale and cool
 const SEASON_SKY := {"spring": [Color(1.0, 1.0, 1.0), Color(1.0, 1.0, 0.98)], "summer": [Color(1.04, 1.02, 0.94), Color(1.02, 1.0, 0.94)],
@@ -103,7 +103,11 @@ func _init():
 	add_child(world_env)
 	sun.light_temperature = 4200.0  # used only with physical light units
 	sun.shadow_enabled = true
-	sun.light_angular_distance = 0.6
+	# A broad sun disk softened the thin branches out of the street shadow.
+	# Keep the penumbra short and attach the feet to the ground.
+	sun.light_angular_distance = 0.105
+	sun.shadow_bias = .076
+	sun.shadow_normal_bias = 1.26
 	add_child(sun)
 	moon.light_color = MOON_COLOR
 	moon.shadow_enabled = true
@@ -130,6 +134,7 @@ func _init():
 	var party_render := preload("res://world/party_render_policy.gd").new()
 	party_render.name = "PartyRenderPolicy"
 	add_child(party_render)
+	add_child(preload("res://world/city_paint.gd").new())
 
 # Tiling FBM for the cloud deck: 512 px seamless simplex, generated once (NoiseTexture2D bakes on a thread).
 static func cloud_texture() -> Texture2D:
@@ -385,7 +390,7 @@ func _update():
 	var to_sun := dir(e, sp.y)
 	sun.basis = Basis.looking_at(-to_sun, Vector3.UP)  # light shines along its -Z
 	var up := clampf((e + 1.0) / 7.0, 0.0, 1.0)       # 0 at -1 deg .. 1 at 6 deg: golden hour keeps its sun
-	sun.light_energy = 1.55 * up
+	sun.light_energy = lerpf(1.55, 2.12, smoothstep(4.0, 25.0, e)) * up
 	sun.shadow_opacity = SHADOW_OPACITY
 	sun.visible = e > -1.0
 	sun.light_color = SUN_WARM.lerp(SUN_HIGH, clampf((e - 8.0) / 25.0, 0.0, 1.0))
@@ -403,6 +408,7 @@ func _update():
 	moon.visible = e < -2.0
 	moon.light_energy = (0.16 + 0.16 * illum) * clampf((-2.0 - e) / 6.0, 0.0, 1.0)
 	RenderingServer.global_shader_parameter_set("night", night)
+	RenderingServer.global_shader_parameter_set("greenville_hour", hour)
 	var L := look_at_elevation(e)
 	var wx := get_node_or_null("/root/Weather") if is_inside_tree() else null  # weather/: fog, overcast, snow
 	var oc := float(wx.overcast) if wx else 0.0
@@ -442,15 +448,18 @@ func _update():
 	var env := world_env.environment
 	# depth fog on every renderer: distance melts into the horizon colour (a little of the sky behind it, aerial
 	# perspective), strong enough that far ridges stack in paler bands (Godot height fog is distance-independent: unused)
+	# Daylight lifts successive street blocks into the warm horizon. Keep the long
+	# view across the mountains and the original night and weather visibility.
+	var street_haze := up * (1.0 - north_vista) * (1.0 - oc)
 	env.fog_light_color = hor.lerp(bnd, 0.15) * FOG_TINT[season]
 	env.fog_light_energy = 1.0
-	env.fog_density = HAZE[season] * fogm * lerpf(1.0, 1.6, oc) * (MOBILE_FOG_MUL if OS.has_feature("mobile") else 1.0)
+	env.fog_density = (HAZE[season] + 0.00038 * street_haze) * fogm * lerpf(1.0, 1.6, oc) * (MOBILE_FOG_MUL if OS.has_feature("mobile") else 1.0)
 	env.fog_sun_scatter = 0.12 * (1.0 - oc)
 	env.volumetric_fog_density = 0.0009 * fogm
 	env.volumetric_fog_albedo = Color(0.85, 0.88, 0.92).lerp(Color(1.0, 0.86, 0.72), clampf(1.0 - absf(e - 4.0) / 10.0, 0.0, 1.0))
 	env.volumetric_fog_emission = L.amb * 0.02 * L.amb_e
-	env.ambient_light_color = L.amb.lerp(Color("ede6d8"),0.16*up).lerp(grey, oc * 0.5)
-	env.ambient_light_energy = L.amb_e * lerpf(1.0,1.25,up) * lerpf(1.0, 1.15, oc) * (1.0 if env.sdfgi_enabled else NO_GI_FILL)
+	env.ambient_light_color = L.amb.lerp(Color("ede6d8"), .16 * up).lerp(grey, oc * 0.5)
+	env.ambient_light_energy = L.amb_e * lerpf(1.0, 1.25, up) * lerpf(1.0, 1.15, oc) * (1.0 if env.sdfgi_enabled else NO_GI_FILL)
 	world_env.camera_attributes.exposure_multiplier = L.exp * lerpf(1.0, 1.12, oc)
 	if wx:
 		for k in ["weather_wetness", "weather_fog", "weather_overcast", "weather_snow"]:
@@ -530,8 +539,9 @@ func apply(q: String, renderer := RenderingServer.get_current_rendering_method()
 		env.sdfgi_min_cell_size = 1.0 if deck_ultra else 0.8
 		env.sdfgi_energy = 0.9
 		env.ssr_max_steps = 24 if deck_ultra else 48
-		env.ssao_radius = 0.9
-		env.ssao_intensity = 0.7
+		env.ssao_radius = 1.52
+		env.ssao_intensity = 2.1
+		env.ssao_light_affect = .36
 		env.volumetric_fog_anisotropy = 0.7
 		env.volumetric_fog_length = fx.vol_len
 		env.volumetric_fog_sky_affect = 0.0
@@ -564,7 +574,7 @@ func apply(q: String, renderer := RenderingServer.get_current_rendering_method()
 		# override covered 140 m despite the 80 m tier budget, reducing sharpness
 		# and drawing distant trees into the shadow pass.
 		l.directional_shadow_max_distance = fx.shadow_m if heavy or quality in ["Basic", "High"] else [50.0, 140.0, 250.0][i]
-		l.directional_shadow_split_1 = 0.25 if fx.cascades == 2 else 0.1
+		l.directional_shadow_split_1 = (0.23 if deck_ultra else 0.15) if fx.cascades == 2 else 0.1
 		l.directional_shadow_blend_splits = fx.cascades > 1
 		l.directional_shadow_fade_start = 0.8
 	moon.shadow_enabled = i >= 1

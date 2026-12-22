@@ -3,6 +3,7 @@
 //   UV2.x = marking code: 0 plain (junction patches, join fans, curb extensions), 1 the class markings,
 //   2 downtown (class markings, at least a double yellow centre on two-way streets, a curb band),
 //   3 / 4 sidewalk with its curb side at V = 0 / V = 1 (Main St: brick tree band along the curb);
+//   5 one-way carriageway, -3 on the matching bridge. -2 is the undivided viaduct.
 //   UV2.y = ribbon width in m. Polygons (junction patches, curb extensions) carry world xz in UV and code 0.
 // mode 0 road (centre: 0 none, 1 dashed yellow, 2 double yellow; lanes per direction 1 / 2; edge: white edge lines),
 // mode 1 continental crosswalk (bars along the traffic, spaced along the walk), mode 2 brick crosswalk with white borders,
@@ -114,9 +115,11 @@ void fragment() {
 	float snow = clamp(weather_snow, 0.0, 1.0);
 	// -2 is Church Street's profiled four-lane viaduct. Negative codes
 	// still select the CPU deck profile; paint remains visible on its top.
+	bool divided = mode == 0 && (UV2.x < -2.5 || UV2.x > 4.5);
 	bool viaduct = mode == 0 && UV2.x < -1.5;
 	float code = viaduct ? 2.0 : floor(UV2.x + 0.5);
-	if (viaduct) lanes = 2;
+	if (divided) lanes = 1;
+	else if (viaduct) lanes = 2;
 	float w = max(UV2.y, 0.5);
 	float across = (UV.y - 0.5) * w;
 	float across_aa = max(abs(ux.y) + abs(uy.y), 1e-4);
@@ -156,10 +159,31 @@ void fragment() {
 		c = mix(c, vec3(0.62, 0.6, 0.56), band(abs(csq_s), 27.6, 28.1));  // concrete header where the asphalt resumes
 		rough = 0.8;
 	} else if (mode == 2 || mode == 6) {  // brick crosswalk: U along the walk, V across it
-		vec2 buv = mode == 6 ? world.xz : vec2(UV.x, across);
+		// Court's walks change bond at the square, following the coursing of
+		// the limestone borders around the clock, both basins and the bronzes.
+		bool square = mode == 6 && abs(csq_t)<46. && abs(csq_s)<49.;
+		vec2 flags = vec2(csq_t,csq_s);
+		vec2 buv = square ? flags : mode == 6 ? world.xz : vec2(UV.x, across);
+		if (square && csq_t>10.) buv = vec2(flags.x+flags.y,flags.x-flags.y)*.707107;
 		vec2 bq = vec2(buv.x / 0.4 + floor(buv.y / 0.2) * 0.5, buv.y / 0.2);
 		c = mix(brick, brick_alt, hash(floor(bq))) * (0.92 + 0.1 * patches);
-		c = mix(c, vec3(0.42, 0.36, 0.32), max(grid(bq.x, 1.0, 0.1), grid(bq.y, 1.0, 0.12)));
+		float grout = max(grid(bq.x, 1.0, .097), grid(bq.y, 1.0, .108));
+		if (square) {
+			// Hairline mortar stays quiet at a low viewing angle.
+			c = mix(c, vec3(.174,.107,.075),grout*.76);
+			vec2 court = flags - (csq_t>0. ? vec2(23.20,-25.52) : vec2(-13.70,1.84));
+			float trim = band(abs(court.y),3.42,3.596);
+			float paving = band(abs(court.y),3.64,4.03);
+			float pad = max(max(abs(court.x),abs(court.y)),dot(abs(court),vec2(.707107)));
+			trim = max(trim, band(pad,1.985,2.117));
+			paving = max(paving,band(pad,2.14,2.46));
+			trim = max(trim,max(band(length(world.xz-vec2(96.,-370.67)),3.68,3.86),
+								 band(length(world.xz-vec2(82.34,-333.99)),3.68,3.86)));
+			c = mix(c,c*vec3(.62,.54,.51),paving);
+			c = mix(c,vec3(.535,.433,.322),trim);
+		} else {
+			c = mix(c,vec3(.42,.36,.32),grout);
+		}
 		c *= grain(CELL_BRICK, buv / 0.9, (mode == 6 ? wdx : ux) / 0.9, (mode == 6 ? wdy : uy) / 0.9, 0.5);
 		if (mode == 2) c = mix(c, white, band(ax, hw - 0.3, hw - 0.08));
 		rough = 0.8;
@@ -196,7 +220,10 @@ void fragment() {
 				cl = 2.0;
 			}
 			float yl = 0.0;
-			if (cl > 1.5) {
+			if (divided) {
+				// UV.y = 1 faces the median. The two lanes travel together.
+				yl = band_aa(across, hw - 0.47, hw - 0.33, across_aa);
+			} else if (cl > 1.5) {
 				// Add each stripe's pixel coverage: max loses half the paint
 				// when both yellow lines fall inside the same distant pixel.
 				yl = clamp(band_aa(across, 0.08, 0.2, across_aa) + band_aa(across, -0.2, -0.08, across_aa), 0.0, 1.0);
@@ -206,7 +233,10 @@ void fragment() {
 			paint = yl;
 			pc = yellow;
 			float wl = 0.0;
-			if (mode == 4) {
+			if (divided) {
+				wl = max(band_aa(across, -hw + 0.33, -hw + 0.47, across_aa),
+					band_aa(across, -0.075, 0.075, across_aa) * dashes(UV.x, 3.048, 12.192));
+			} else if (mode == 4) {
 				wl = band(ax, 3.45, 3.57);  // travel lane / parking band
 				float band_w = hw - 0.35 - 3.57;
 				float inpark = band(ax, 3.57, hw - 0.35);

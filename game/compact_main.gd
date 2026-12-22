@@ -35,7 +35,6 @@ const COMPACT_MENU = preload("res://ui/compact_menu.gd")
 const RIDER_ASSET = preload("res://assets/v2/rider/rider_casual.glb")
 const BIKE_ASSET = preload("res://assets/v2/vehicles/bike.glb")
 const JETPACK_ASSET = preload("res://assets/v2/vehicles/jetpack.glb")
-const TITLE_IMAGE = preload("res://ui/loading/unity_reedy_spring.png")
 
 const TRIAL_POINTS := [Vector3(-52, 1.0, -32), Vector3(0, 1.0, 48), Vector3(55, 1.0, -28), Vector3(-34, 1.0, -65)]
 const SAVE_PATH := "user://compact_save.json"

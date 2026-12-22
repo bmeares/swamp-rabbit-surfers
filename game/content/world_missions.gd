@@ -280,9 +280,7 @@ func open_board():
 	_cancel_session()
 	var life = main.lifestyle
 	if main.free_play():
-		life.show_panel("World Missions", "These character stories use a Story save. Return to the title screen and choose a Story slot to meet Greenville's neighbors and open their projects.")
-		_button("Visit district workshops · Free Play", _show_districts)
-		_focus()
+		_show_districts()
 		return
 	var finished := 0
 	for q in missions():
@@ -343,7 +341,7 @@ func _show_keepsakes():
 func _show_districts():
 	_cancel_session()
 	_repair_keepsakes()
-	main.lifestyle.show_panel("District clubs", "Projects open new workshop challenges around Greenville. The streets stay open; these passes invite you into the neighbors' activities. Practice is free and does not repeat story rewards.")
+	main.lifestyle.show_panel("District clubs", "Pick an activity to visit its workshop. Come back as often as you like." if main.free_play() else "Each finished project opens a workshop. Practice is free and you can return whenever you like.")
 	for q in main.content.data.quests.values():
 		if not q.has("district_practice"): continue
 		var district: Dictionary = q.district_practice
@@ -353,7 +351,7 @@ func _show_districts():
 		if earned:
 			_label("Location: " + main.content._name(district.place))
 			for i in district.activities.size(): _button("Visit · " + district.activities[i].label, func(): main.visit_world_activity.rpc_id(1, q.id, i))
-	_button("Back to World Missions", open_board)
+	if not main.free_play(): _button("Back to World Missions", open_board)
 	_focus()
 
 func district_allowed(id: String, save: Dictionary = {}) -> bool:

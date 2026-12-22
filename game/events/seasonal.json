@@ -138,8 +138,8 @@
               -488.0
             ],
             [
-              -58.0,
-              110.0
+              -54.55,
+              110.39
             ]
           ],
           "text": "Found all ten hidden pumpkins",
@@ -823,229 +823,11 @@
       ],
       "dates_text": "Thursdays (Downtown Alive, March to August) and Fridays (Main Street Fridays, March to September)",
       "sample_hour": 18.5,
-      "blurb": "Free evening concerts at NOMA Square on North Main.",
+      "blurb": "Spend an evening at NOMA Square. Take the band’s record home after your first show.",
       "fact": "Downtown Alive plays NOMA Square on Thursday evenings and Main Street Fridays on Friday evenings, spring through summer: free live music on North Main.",
       "decor": [
         {
-          "look": "stage",
-          "at": [
-            [
-              344.0,
-              -866.0
-            ]
-          ],
-          "face": [
-            -1.0,
-            0.0
-          ]
-        },
-        {
-          "look": "string_lights_ring",
-          "at": [
-            [
-              332.0,
-              -866.0
-            ]
-          ],
-          "radius_m": 9,
-          "count": 8
-        },
-        {
-          "look": "cafe_table",
-          "around": [
-            331.0,
-            -866.0
-          ],
-          "radius_m": 6,
-          "count": 8
-        },
-        {
-          "look": "lawn_chair",
-          "around": [
-            328.0,
-            -866.0
-          ],
-          "radius_m": 11.5,
-          "count": 16
-        },
-        {
-          "look": "person_0",
-          "scatter": [
-            326.0,
-            -866.0
-          ],
-          "half": [
-            12.0,
-            14.0
-          ],
-          "count": 16,
-          "seed": 300,
-          "face_to": [
-            344.0,
-            -866.0
-          ]
-        },
-        {
-          "look": "person_1",
-          "scatter": [
-            326.0,
-            -866.0
-          ],
-          "half": [
-            12.0,
-            14.0
-          ],
-          "count": 16,
-          "seed": 301,
-          "face_to": [
-            344.0,
-            -866.0
-          ]
-        },
-        {
-          "look": "person_2",
-          "scatter": [
-            326.0,
-            -866.0
-          ],
-          "half": [
-            12.0,
-            14.0
-          ],
-          "count": 14,
-          "seed": 302,
-          "face_to": [
-            344.0,
-            -866.0
-          ]
-        },
-        {
-          "look": "person_3",
-          "scatter": [
-            326.0,
-            -866.0
-          ],
-          "half": [
-            12.0,
-            14.0
-          ],
-          "count": 14,
-          "seed": 303,
-          "face_to": [
-            344.0,
-            -866.0
-          ]
-        },
-        {
-          "look": "person_4",
-          "scatter": [
-            326.0,
-            -866.0
-          ],
-          "half": [
-            12.0,
-            14.0
-          ],
-          "count": 12,
-          "seed": 304,
-          "face_to": [
-            344.0,
-            -866.0
-          ]
-        },
-        {
-          "look": "person_5",
-          "scatter": [
-            326.0,
-            -866.0
-          ],
-          "half": [
-            12.0,
-            14.0
-          ],
-          "count": 12,
-          "seed": 305,
-          "face_to": [
-            344.0,
-            -866.0
-          ]
-        },
-        {
-          "look": "kid_0",
-          "scatter": [
-            326.0,
-            -866.0
-          ],
-          "half": [
-            12.0,
-            14.0
-          ],
-          "count": 8,
-          "seed": 320,
-          "face_to": [
-            344.0,
-            -866.0
-          ]
-        },
-        {
-          "look": "kid_1",
-          "scatter": [
-            326.0,
-            -866.0
-          ],
-          "half": [
-            12.0,
-            14.0
-          ],
-          "count": 8,
-          "seed": 321,
-          "face_to": [
-            344.0,
-            -866.0
-          ]
-        },
-        {
-          "look": "lawn_chair",
-          "scatter": [
-            326.0,
-            -866.0
-          ],
-          "half": [
-            12.0,
-            14.0
-          ],
-          "count": 44,
-          "seed": 330,
-          "face_to": [
-            344.0,
-            -866.0
-          ]
-        },
-        {
-          "look": "picnic_blanket",
-          "scatter": [
-            322.0,
-            -866.0
-          ],
-          "half": [
-            9.0,
-            14.0
-          ],
-          "count": 10,
-          "seed": 340,
-          "face_to": [
-            344.0,
-            -866.0
-          ]
-        },
-        {
-          "look": "bunting",
-          "around": [
-            332.0,
-            -866.0
-          ],
-          "radius_m": 16,
-          "count": 12
+          "look": "noma_bandstand"
         }
       ],
       "activities": [
@@ -1054,10 +836,10 @@
           "name": "Catch three evening shows",
           "type": "nights",
           "at": [
-            332.0,
-            -866.0
+            321.66,
+            -852.075
           ],
-          "radius_m": 26,
+          "radius_m": 24,
           "secs": 20,
           "count": 3,
           "when": [

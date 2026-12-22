@@ -319,7 +319,7 @@ func _cast(lines: Array, extra: Array, quest_id: String):
 func _stand_in(id: String) -> Node3D:
 	var a := Node3D.new()
 	a.name = "cutscene_" + id
-	var body: Node3D = preload("res://content/content.gd").npc_body(npc_rows[id])
+	var body: Node3D = preload("res://content/content.gd").single_body(npc_rows[id])
 	a.add_child(body)
 	main.add_child(a)
 	_temp.append(a)
@@ -509,9 +509,11 @@ func _world_lines(sc: Dictionary, quest_id: String, opening := false):
 		var fr: Dictionary = FRAMING.check(p.get_world_3d().direct_space_state, pose, cam.fov, get_viewport().get_visible_rect().size.aspect(), fhead, [p.get_rid()], FRAMING.covered(p.get_world_3d().direct_space_state, fhead - Vector3.UP * 1.3, [p.get_rid()]))
 		framing_log.append({"scene": playing, "line": i, "speaker": who, "ok": fr.ok, "why": fr.why, "cam": pose.origin, "head": fhead})
 		line_i = i
-		if tw: tw.kill()
-		tw = create_tween()
+		if tw:
+			tw.kill()
+			tw = null
 		if l.get("shot", "") == "crane":
+			tw = create_tween()
 			tw.tween_property(cam, "global_transform", pose, 2.4).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
 		else:
 			cam.global_transform = pose
@@ -683,7 +685,10 @@ func tour_pose(shot: Dictionary, t: float) -> Transform3D:
 	var u := smoothstep(0.0, 1.0, clampf(t, 0.0, 1.0))
 	var x := lerpf(float(a[0]), float(b[0]), u)
 	var z := lerpf(float(a[1]), float(b[1]), u)
-	var base := maxf(_gy(x, z), target.y - float(look[2]))
+	# Level tracking shots use one vertical datum for the whole move. Sampling
+	# ground every frame would lift the camera onto a deck as it passes below.
+	var base := target.y - float(look[2])
+	if not shot.get("level", false): base = maxf(_gy(x, z), base)
 	var at := Vector3(x, base + lerpf(float(a[2]), float(b[2]), u), z)
 	return Transform3D(Basis(), at).looking_at(target, Vector3.UP)
 
@@ -745,6 +750,7 @@ func _play_tour(id: String):
 		var entry := {"id": str(shot.get("id", "")), "wait_ms": 0, "hold_ms": 0, "shown": false}
 		tour_log.append(entry)
 		tour_shot = str(shot.get("id", ""))
+		cam.fov = float(shot.get("fov", 55.0))
 		cam.global_transform = tour_pose(shot, 0.0)
 		_tour_kids(shot)
 		_pre_stream([shot])  # keep this shot's own area streaming (the camera now sits here)
@@ -960,7 +966,7 @@ func _tour_kids(shot: Dictionary):
 			"outfit_style": "casual", "outfit_colour": KID_COLOURS[i % KID_COLOURS.size()]}
 		var a := Node3D.new()
 		a.name = "finale_kid_%d" % i
-		var body: Node3D = preload("res://content/content.gd").npc_body(row)
+		var body: Node3D = preload("res://content/content.gd").single_body(row)
 		a.add_child(body)
 		main.add_child(a)
 		var r := 1.4 + 0.7 * float(i)  # b35 integration: every kid on its own ring (0.7 m apart), so no two ever run through each other

@@ -44,10 +44,19 @@ var items := {}
 var lot_xf := Transform3D.IDENTITY
 var exterior: Node3D
 var porch_light: OmniLight3D
-var ext_glass: StandardMaterial3D
+var ext_glass: ShaderMaterial
+var _rockers: Array[Node3D] = []
+var _rocking := -1
+const ROCKERS := [
+	Transform3D(Basis(Vector3.UP,.251), Vector3(-2.267,FL+.006,3.468)),
+	Transform3D(Basis(Vector3.UP,-.185), Vector3(-.624,FL+.006,3.468)),
+]
 var _season_node: Node3D
 var _season := ""
 var room: Node3D
+const RECORD_PLAYER = preload("res://home/records.gd")
+var record_index := -1
+var _consoles: Array[Node3D] = []
 var inside := false
 var _layer := CanvasLayer.new()
 var _fade := ColorRect.new()
@@ -179,9 +188,7 @@ func grant_key(from := "mike"):
 	_starter_layout(h)
 	for t in h.trophies: _auto_place(str(t))
 	commit("")
-	if from == "free_play":
-		_toasts.append(["Your cottage", "A little cottage on %s" % STREET_SHORT, "Decorate it any way you like. Look for ⌂ on the map."])
-	else:
+	if from != "free_play":
 		_toasts.append(["A gift from Main St Mike", "Keys to a little cottage", "On %s in %s. Find ⌂ on the map." % [STREET_SHORT, HOOD]])
 
 func _key_due() -> bool:
@@ -333,6 +340,28 @@ func _base_y() -> float:
 			hi = maxf(hi, float(main.ground(Vector2(q.x, q.z), false, false).y))
 	return hi if is_finite(hi) else 0.0
 
+const PINCKNEY := {
+	"House":preload("res://home/pinckney_house.res"),
+	"DistantHouse":preload("res://home/pinckney_distance.res"),
+	"Rocker":preload("res://home/pinckney_rocker.res"),
+	"FlowerBeds":preload("res://home/pinckney_garden.res"),
+	"Mailbox":preload("res://home/pinckney_mailbox.res"),
+	"MailFlag":preload("res://home/pinckney_flag.res"),
+	"spring":preload("res://home/pinckney_spring.res"),
+	"summer":preload("res://home/pinckney_summer.res"),
+	"fall":preload("res://home/pinckney_fall.res"),
+	"winter":preload("res://home/pinckney_winter.res"),
+}
+
+func _detail_mesh(part: String, reach: float, offset := Vector3.ZERO) -> MeshInstance3D:
+	var piece := MeshInstance3D.new()
+	piece.name = part
+	piece.mesh = PINCKNEY[part]
+	piece.visibility_range_end = reach
+	piece.position = offset
+	exterior.add_child(piece)
+	return piece
+
 func _build_exterior():
 	if main.get("lifestyle") and main.lifestyle.inside: return  # main.ground answers ROOM_Y in there; built on the way out
 	if is_instance_valid(exterior): exterior.queue_free()
@@ -343,168 +372,67 @@ func _build_exterior():
 	add_child(exterior)
 	var beacon := Label3D.new()
 	beacon.name = "CottageBeacon"
-	beacon.text = "⌂\nYour cottage"
-	beacon.position = Vector3(0, 9.0, 0)
+	beacon.text = "Your cottage"
+	beacon.position = Vector3(0,7.23,0)
 	beacon.billboard = BaseMaterial3D.BILLBOARD_ENABLED
-	beacon.font_size = 64
-	beacon.pixel_size = 0.025
-	beacon.modulate = Color("8de5cf")
-	beacon.outline_size = 12
-	beacon.no_depth_test = false
-	beacon.visibility_range_end = 650.0
+	beacon.font = preload("res://ui/ui_fonts.gd").heading()
+	beacon.font_size = 58
+	beacon.pixel_size = .022
+	beacon.modulate = Color("ffedbe")
+	beacon.outline_modulate = Color("462917")
+	beacon.outline_size = 13
+	beacon.visibility_range_begin = 32.
+	beacon.visibility_range_end = 145.
 	exterior.add_child(beacon)
-	preload("res://explore/glint.gd").beam(exterior, Vector3(0, 5.4, -1.0), Color("8de5cf"), 18.0, 650.0)
-	var k := KIT.new()
-	var siding := Color("efdc9c")      # butter-yellow lap siding
-	var trim := Color("f4f1e8")
-	var brick := Color("94503a")
-	var roof := Color("6d777c")        # a standing-seam metal roof, as many mill houses wear
-	var body_top := FL + 2.9
-	# brick piers and dark lattice skirting
-	for x in [-3.9, -1.3, 1.3, 3.9]:
-		for z in [-4.4, -1.0, 2.4]: k.box(Vector3(x, FL * 0.5, z), Vector3(0.36, FL, 0.36), brick)
-	for side in [[Vector3(0, FL * 0.5, 2.42), Vector3(7.8, FL - 0.06, 0.03)], [Vector3(0, FL * 0.5, -4.42), Vector3(7.8, FL - 0.06, 0.03)], [Vector3(3.92, FL * 0.5, -1.0), Vector3(0.03, FL - 0.06, 6.8)], [Vector3(-3.92, FL * 0.5, -1.0), Vector3(0.03, FL - 0.06, 6.8)]]:
-		k.box(side[0], side[1], Color("2f4a3a"))
-	# the house body with lap siding lines
-	k.box(Vector3(0, FL + 1.45, -1.0), Vector3(8.0, 2.9, 7.0), siding)
-	for i in 14:
-		var y := FL + 0.12 + i * 0.205
-		k.box(Vector3(0, y, 2.505), Vector3(8.0, 0.025, 0.012), siding.darkened(0.12))
-		k.box(Vector3(0, y, -4.505), Vector3(8.0, 0.025, 0.012), siding.darkened(0.12))
-		k.box(Vector3(4.005, y, -1.0), Vector3(0.012, 0.025, 7.0), siding.darkened(0.12))
-		k.box(Vector3(-4.005, y, -1.0), Vector3(0.012, 0.025, 7.0), siding.darkened(0.12))
-	for c in [Vector3(4.0, 0, 2.5), Vector3(-4.0, 0, 2.5), Vector3(4.0, 0, -4.5), Vector3(-4.0, 0, -4.5)]:
-		k.box(c + Vector3(0, FL + 1.45, 0), Vector3(0.14, 2.9, 0.14), trim)  # corner boards
-	k.box(Vector3(0, FL + 0.04, -1.0), Vector3(8.1, 0.08, 7.1), trim)
-	k.box(Vector3(0, body_top - 0.08, -1.0), Vector3(8.12, 0.16, 7.12), trim)
-	# a side-gable roof: two pitched planes, gable ends, a ridge cap and seams
-	var pitch := atan2(1.5, 3.5)
-	var run := 4.25
-	for s in [-1, 1]:
-		var b := Basis(Vector3.RIGHT, s * pitch)
-		var c := Vector3(0, body_top + 0.665, -1.0 + s * 1.95)
-		k.box(c + Vector3(0, 0.06, 0), Vector3(8.9, 0.1, run), roof, 3, b)
-		for i in 18: k.box(c + b * Vector3(-4.3 + i * 0.5, 0.13, 0), Vector3(0.035, 0.04, run), roof.lightened(0.12), 3, b)
-	k.box(Vector3(0, body_top + 1.55, -1.0), Vector3(8.95, 0.12, 0.3), roof.darkened(0.15), 3)
-	for sx in [-1, 1]:
-		var x: float = sx * 4.0
-		if sx > 0: k._tri(0, Vector3(x + 0.01, body_top, 2.5), Vector3(x + 0.01, body_top, -4.5), Vector3(x + 0.01, body_top + 1.5, -1.0), siding)
-		else: k._tri(0, Vector3(x - 0.01, body_top, -4.5), Vector3(x - 0.01, body_top, 2.5), Vector3(x - 0.01, body_top + 1.5, -1.0), siding)
-		k.box(Vector3(x + sx * 0.03, body_top + 0.85, -1.0), Vector3(0.05, 0.42, 0.36), Color("3a4f42"))  # a gable vent
-	# the chimney (left side), the front windows with shutters, the door
-	k.box(Vector3(-3.4, body_top + 0.6, -1.6), Vector3(0.7, 3.6, 0.7), brick)
-	k.box(Vector3(-3.4, body_top + 2.45, -1.6), Vector3(0.82, 0.12, 0.82), brick.darkened(0.2))
-	var glass := []
-	for wx in [-2.0, 0.3]:
-		k.box(Vector3(wx, FL + 1.5, 2.52), Vector3(1.0, 1.5, 0.05), trim)
-		glass.append([Vector3(wx, FL + 1.5, 2.55), Vector2(0.84, 1.34)])
-		k.box(Vector3(wx, FL + 1.5, 2.57), Vector3(0.04, 1.34, 0.02), trim)
-		k.box(Vector3(wx, FL + 1.5, 2.57), Vector3(0.84, 0.04, 0.02), trim)
-		for sx in [-1, 1]: k.box(Vector3(wx + sx * 0.66, FL + 1.5, 2.55), Vector3(0.32, 1.5, 0.04), Color("2f5a46"))
-		k.box(Vector3(wx, FL + 0.72, 2.6), Vector3(1.1, 0.06, 0.16), trim)
-	for wz in [-3.0, 0.4]:
-		for sx in [-1, 1]:
-			k.box(Vector3(sx * 4.02, FL + 1.5, wz), Vector3(0.05, 1.5, 1.0), trim)
-			glass.append([Vector3(sx * 4.05, FL + 1.5, wz), Vector2(0.84, 1.34), sx])
-	k.box(Vector3(DOOR_LOCAL.x, FL + 1.08, 2.52), Vector3(1.1, 2.2, 0.06), trim)
-	k.box(Vector3(DOOR_LOCAL.x, FL + 1.04, 2.56), Vector3(0.92, 2.08, 0.05), Color("5d7f6a"))  # a green door
-	for py in [0.55, 1.5]:
-		for px in [-0.22, 0.22]: k.box(Vector3(DOOR_LOCAL.x + px, FL + py, 2.59), Vector3(0.3, 0.62, 0.02), Color("6c8f79"))
-	k.ball(Vector3(DOOR_LOCAL.x - 0.34, FL + 1.0, 2.6), 0.035, Color("c9a14a"), 3)
-	# the front porch: deck, steps, posts, rails, a shed roof with a haint-blue ceiling, a porch light
-	k.box(Vector3(0, FL - 0.06, 3.55), Vector3(6.4, 0.12, 2.1), Color("8f9590"))
-	for i in 12: k.box(Vector3(-3.2 + i * 0.55 + 0.27, FL + 0.001, 3.55), Vector3(0.01, 0.002, 2.1), Color("7e847f"))
-	k.box(Vector3(0, FL * 0.5 - 0.06, 3.55), Vector3(6.3, FL - 0.12, 2.0), Color("3c4a40"))
-	for st_i in 2:
-		var top := FL - 0.2 * (st_i + 1)
-		k.box(Vector3(STEP_X, top - 0.1, 4.78 + st_i * 0.34), Vector3(1.7, 0.2, 0.34 + 0.02), Color("8f9590").darkened(0.05 * st_i))
-	for px in [-3.05, -1.0, 1.0, 3.05]:
-		k.box(Vector3(px, FL + 1.25, 4.5), Vector3(0.16, 2.5, 0.16), trim)
-	for seg in [[-2.03, 1.9], [2.03, 1.9]]:
-		if absf(seg[0] - STEP_X) < 1.0: continue
-		k.box(Vector3(seg[0], FL + 0.85, 4.5), Vector3(seg[1], 0.07, 0.07), trim)
-		k.box(Vector3(seg[0], FL + 0.1, 4.5), Vector3(seg[1], 0.05, 0.05), trim)
-		for i in 12: k.box(Vector3(seg[0] - seg[1] * 0.5 + 0.08 + i * (seg[1] - 0.16) / 11.0, FL + 0.47, 4.5), Vector3(0.04, 0.72, 0.04), trim)
-	for sz in [-1, 1]:
-		k.box(Vector3(sz * 3.05, FL + 0.85, 3.5), Vector3(0.07, 0.07, 1.9), trim)
-		for i in 10: k.box(Vector3(sz * 3.05, FL + 0.47, 2.7 + i * 0.18), Vector3(0.04, 0.72, 0.04), trim)
-	var pr := Basis(Vector3.RIGHT, 0.17)
-	k.box(Vector3(0, FL + 2.62, 3.6), Vector3(6.8, 0.08, 2.4), roof, 3, pr)
-	k.box(Vector3(0, FL + 2.54, 3.6), Vector3(6.6, 0.02, 2.3), Color("a9d3d6"), 0, pr)      # haint blue
-	k.box(Vector3(0, FL + 2.42, 4.55), Vector3(6.5, 0.18, 0.1), trim)
-	k.box(Vector3(DOOR_LOCAL.x + 0.75, FL + 1.85, 2.56), Vector3(0.14, 0.24, 0.1), Color("2a2a2a"), 3)
-	k.box(Vector3(DOOR_LOCAL.x + 0.75, FL + 1.83, 2.62), Vector3(0.1, 0.16, 0.04), Color(1.0, 0.85, 0.55), 1)
-	# the yard: a walk to the street, a mailbox, boxwoods and an azalea bed, a clothesline post out back
-	var walk := Color("c9c3b6")
-	# b40: a straight walk from the steps to the sidewalk, each slab on its own ground height (the lot sits at its high point)
-	var z0 := 5.1
-	while z0 < WALK_END - 0.05:
-		var z1 := minf(z0 + 0.6, WALK_END)
-		var gy := _local_ground(STEP_X, (z0 + z1) * 0.5)
-		k.box(Vector3(STEP_X, gy + 0.02, (z0 + z1) * 0.5), Vector3(1.1, 0.08, z1 - z0 - 0.02), walk)
-		z0 = z1
-	var my := _local_ground(MAILBOX.x, MAILBOX.z)
-	k.box(Vector3(MAILBOX.x, my + 0.55, MAILBOX.z), Vector3(0.09, 1.1, 0.09), Color("6a4a30"))
-	k.box(Vector3(MAILBOX.x, my + 1.15, MAILBOX.z), Vector3(0.22, 0.22, 0.46), Color("2f4a5a"), 3)
-	for bx in [-3.4, -2.4, -1.4, -0.4, 3.45]:
-		if absf(bx - STEP_X) < 1.0: continue
-		k.ball(Vector3(bx, 0.32, 4.95), 0.42, Color("3f6b39"), 0, Vector3(1.1, 0.8, 0.9))
-	for sx in [-1, 1]:
-		k.box(Vector3(sx * 2.2, 1.0, -5.8), Vector3(0.08, 2.0, 0.08), Color("8a8a8a"), 3)
-		k.box(Vector3(sx * 2.2, 1.95, -5.8), Vector3(0.7, 0.05, 0.05), Color("8a8a8a"), 3)
-	for i in 3: k.box(Vector3(-0.8 + i * 0.8, 1.6, -5.8), Vector3(0.5, 0.6, 0.01), [Color("f2efe6"), Color("c75b4a"), Color("6f9fb8")][i])
-	var house: Node3D = k.finish()
-	house.name = "House"
-	var fk := KIT.new()   # b40: the mailbox flag, up while a letter waits
-	fk.box(Vector3(0, 0.07, 0), Vector3(0.02, 0.14, 0.05), Color("c43a2a"))
-	_mail_flag = fk.finish()
-	_mail_flag.name = "MailFlag"
-	_mail_flag.position = Vector3(MAILBOX.x + 0.13, my + 1.18, MAILBOX.z - 0.08)
-	exterior.add_child(_mail_flag)
+	var glint := preload("res://explore/glint.gd").beam(exterior, Vector3(0,5.4,-1.), Color("ffd28a"),18.,650.)
+	glint.visibility_range_begin = 105.
+
+	# Geometry is baked at authoring time. Both distances share this home's
+	# lamp state. Mail and flower colors can change independently of the shell.
+	var house := _detail_mesh("House",90.)
+	var distant := _detail_mesh("DistantHouse",420.)
+	distant.visibility_range_begin = 90.
+	ext_glass = house.mesh.surface_get_material(0).duplicate()
+	house.material_override = ext_glass
+	distant.material_override = ext_glass
+	_detail_mesh("FlowerBeds",75.)
+	_rockers.clear()
+	for pose in ROCKERS:
+		var chair := _detail_mesh("Rocker",48.)
+		chair.transform = pose
+		_rockers.append(chair)
+	var mail_offset := Vector3(MAILBOX.x,_local_ground(MAILBOX.x,MAILBOX.z),MAILBOX.z)
+	_detail_mesh("Mailbox",97.,mail_offset)
+	_mail_flag = _detail_mesh("MailFlag",92.,mail_offset+Vector3(.213,1.147,0))
 	_update_flag()
-	exterior.add_child(house)
-	for c in house.find_children("*", "GeometryInstance3D", true, false):
-		c.visibility_range_end = 420.0
-	# window glass: its own material, warm at night
-	ext_glass = StandardMaterial3D.new()
-	ext_glass.albedo_color = Color("3d5260")
-	ext_glass.roughness = 0.12
-	ext_glass.metallic_specular = 0.8
-	ext_glass.emission_enabled = true
-	ext_glass.emission = Color("ffcf8a")
-	ext_glass.emission_energy_multiplier = 0.0
-	for g in glass:
-		var q := QuadMesh.new()
-		q.size = g[1]
-		var m := MeshInstance3D.new()
-		m.mesh = q
-		m.material_override = ext_glass
-		m.position = g[0]
-		if g.size() > 2: m.rotation.y = PI * 0.5 * float(g[2])
-		m.visibility_range_end = 420.0
-		exterior.add_child(m)
-	# porch furniture from the catalog's own kit: two rockers and a hanging fern
-	for rx in [-2.3, -0.9]:
-		var r: Node3D = KIT.build(items.porch_rocker)
-		r.position = Vector3(rx, FL, 3.7)
-		r.rotation.y = 0.15 * rx
-		exterior.add_child(r)
-	var fern: Node3D = KIT.build(items.fern)
-	fern.position = Vector3(-3.0, FL + 1.55, 4.3)
-	fern.scale = Vector3.ONE * 0.8
-	exterior.add_child(fern)
+
+	# Set the walk on its actual grade. The last cap meets the lower step
+	# above the sloping verge, the far end stops at the public sidewalk.
+	var walk := KIT.new()
+	var z := 5.283
+	var height := _local_ground(STEP_X,WALK_END)
+	var midpoint := (WALK_END+z)*.5
+	var fall := .05-height
+	var tilt := Basis(Vector3.RIGHT,atan2(fall,WALK_END-z))
+	var length := Vector2(WALK_END-z,fall).length()
+	walk.box(Vector3(STEP_X,(height+.05)*.5,midpoint),Vector3(1.29,.102,length),Color("b9926d"),0,tilt)
+	for side in [-1.,1.]:
+		walk.box(Vector3(STEP_X+side*.67,(height+.05)*.5,midpoint),Vector3(.105,.108,length),Color("975042"),0,tilt)
+	var path := walk.finish()
+	path.name = "GardenWalk"
+	exterior.add_child(path)
 	porch_light = OmniLight3D.new()
-	porch_light.position = Vector3(DOOR_LOCAL.x + 0.75, FL + 1.75, 2.9)
+	porch_light.position = Vector3(DOOR_LOCAL.x - .84, FL + 1.75, 3.07)
 	porch_light.omni_range = 6.0
 	porch_light.light_color = Color("ffd59a")
 	porch_light.light_energy = 0.0
 	porch_light.visible = false
 	exterior.add_child(porch_light)
-	_colliders()
+	_colliders(tilt,midpoint,length,height)
 	_season = ""
 	_exterior_tick()
 
-func _colliders():
+func _colliders(tilt: Basis, midpoint: float, length: float, height: float):
 	var body := StaticBody3D.new()
 	body.name = "CottageCollision"
 	exterior.add_child(body)
@@ -515,6 +443,15 @@ func _colliders():
 		c.shape = s
 		c.position = center
 		body.add_child(c)
+	# The cast shadows, shoe contact and collision ramp share the walk's slope.
+	var ramp := CollisionShape3D.new()
+	var ramp_shape := BoxShape3D.new()
+	ramp_shape.size = Vector3(1.44,.102,length)
+	ramp.shape = ramp_shape
+	ramp.transform = Transform3D(tilt, Vector3(STEP_X,(height+.05)*.5,midpoint))
+	body.add_child(ramp)
+	for pose in ROCKERS:
+		add.call(pose*Vector3(0,.41,-.095),Vector3(.53,.755,.475))
 	add.call(Vector3(0, (FL + 2.9) * 0.5, -1.0), Vector3(8.0, FL + 2.9, 7.0))
 	add.call(Vector3(0, FL * 0.5, 3.55), Vector3(6.4, FL, 2.1))
 	for st_i in 2:
@@ -539,33 +476,55 @@ func _exterior_tick():
 	var night := float(main.env.night)
 	porch_light.visible = night > 0.15
 	porch_light.light_energy = 1.3 * night
-	ext_glass.emission_energy_multiplier = 1.4 * night if has_key() else 0.0
-	ext_glass.albedo_color = Color("3d5260").lerp(Color("6a5638"), night if has_key() else 0.0)
+	ext_glass.set_shader_parameter("occupied",has_key())
 	var s := str(main.env.season)
 	if s != _season:
 		_season = s
 		if is_instance_valid(_season_node): _season_node.queue_free()
-		var k := KIT.new()
-		match s:
-			"fall":
-				for p in [Vector3(STEP_X - 1.0, 0.14, 4.9), Vector3(STEP_X + 1.0, 0.14, 4.95), Vector3(STEP_X + 0.55, FL + 0.14, 4.3)]:
-					k.ball(p, 0.16, Color("dc7a2a"), 0, Vector3(1.2, 0.85, 1.2), 8, 4)
-					k.box(p + Vector3(0, 0.14, 0), Vector3(0.03, 0.08, 0.03), Color("5a4a2a"))
-				k.ball(Vector3(-2.6, FL + 0.12, 4.2), 0.2, Color("c9a03a"), 0, Vector3(1.0, 0.8, 1.0))
-			"winter":
-				for i in 10:
-					var a := TAU * i / 10.0
-					k.ball(Vector3(DOOR_LOCAL.x + cos(a) * 0.24, FL + 1.5 + sin(a) * 0.24, 2.62), 0.08, Color("2f5a33"))
-				k.ball(Vector3(DOOR_LOCAL.x, FL + 1.27, 2.66), 0.05, Color("c43a2a"))
-			_:
-				for i in 9:
-					var x := -3.6 + i * 0.33
-					k.ball(Vector3(x, 0.55, 4.85 + 0.12 * (i % 2)), 0.08, [Color("e47aa8"), Color("f2f0f0"), Color("e05a7a")][i % 3])
-		_season_node = k.finish()
+		_season_node = _detail_mesh(s if s in ["spring","summer","fall","winter"] else "spring",61.)
 		_season_node.name = "Seasonal"
-		exterior.add_child(_season_node)
 
 # --- prompts and Use (main.gd calls these; see the main.gd hooks in the checkpoint) ------------------------------------
+func porch_seat(p: Node3D) -> Array:
+	if inside or _busy or _rockers.is_empty() or p.get("parked") or p.get("mode")!="walk": return []
+	if p.global_position.distance_squared_to(lot_xf.origin)>32.: return []
+	var here := lot_xf.affine_inverse()*p.global_position
+	if here.z < 2.5 or here.z > 4.42 or here.x < -2.97 or absf(here.y-FL)>.29 or not has_key(): return []
+	var closest := -1
+	var reach := 1.24*1.24
+	for i in ROCKERS.size():
+		var d := here.distance_squared_to(ROCKERS[i].origin+Vector3.UP*.535)
+		if d < reach:
+			closest = i
+			reach = d
+	if closest==-1: return []
+	var pose: Transform3D = lot_xf*ROCKERS[closest]
+	return [pose*Vector3(0,.535,.025),pose.basis.get_euler().y+PI,"Your porch",closest]
+
+func rock(p: Node3D, index: int, time: float):
+	if index<0 or index>=_rockers.size(): return
+	_rocking = index
+	var angle := .075*sin(time*2.34)*smoothstep(0.,1.35,time)
+	# Runner y = .344*z² near the ground. Roll about its center of
+	# curvature with the same rigid transform for the chair and its rider.
+	var radius := 1./(.344*2.)
+	var center := Vector3.UP*radius
+	var pitch := Basis(Vector3.RIGHT,angle)
+	var shift := center-pitch*center+Vector3.BACK*(angle*radius)
+	var pose: Transform3D = ROCKERS[index]*Transform3D(pitch,shift)
+	_rockers[index].transform = pose
+	p.global_transform = lot_xf*pose*Transform3D(Basis(Vector3.UP,PI),Vector3(0,-.045,.025))
+
+func stop_rocking():
+	if _rocking>=0 and _rocking<_rockers.size():
+		_rockers[_rocking].transform = ROCKERS[_rocking]
+	_rocking = -1
+
+func porch_view(index: int) -> Transform3D:
+	var chair: Vector3 = ROCKERS[clampi(index,0,1)].origin
+	var from := Vector3(-1.695 if index==0 else .291,2.216,5.856)
+	return lot_xf*Transform3D(Basis.looking_at(chair+Vector3(.126,1.009,.076)-from,Vector3.UP),from)
+
 # b40: the same door zone as every other enterable building (content/lifestyle.gd DOOR_DEPTH / DOOR_HALF): on the porch,
 # up to 1.5 m out from the door and 1.3 m either side of it.
 func near_door(p: Node3D) -> bool:
@@ -585,16 +544,57 @@ func near_catalog(p: Node3D) -> bool:
 	var l := _local(p)
 	return l.is_finite() and Vector2(l.x - ROOM.CATALOG.x, l.z - ROOM.CATALOG.z).length() < 1.3
 
+func near_console(p: Node3D) -> bool:
+	if not inside or not is_instance_valid(room): return false
+	for console in _consoles:
+		if not is_instance_valid(console): continue
+		var relative := console.to_local(p.global_position)
+		if absf(relative.x)<.93 and relative.z>.18 and relative.z<1.36: return true
+	return false
+
+func open_records():
+	var life = main.lifestyle
+	life.close_panel()
+	var panel := RECORD_PLAYER.new()
+	panel.home = self
+	life.panel = panel
+	life.layer.add_child(panel)
+	if main.me(): main.me().parked = true
+
+func record_count() -> int:
+	# Use the existing concert log. Riders with an older save who already
+	# caught a Thursday or Friday show get the sleeve on their next visit.
+	var logbook: Dictionary = st().get("seasonal",{})
+	var visits: Array = logbook.get("nights",{}).get("noma_concerts/catch_shows",[])
+	return RECORD_PLAYER.RECORDS.size() - (1 if visits.is_empty() else 0)
+
+func change_record(index: int):
+	var service := get_node_or_null("/root/Audio/Music")
+	var records: Array = RECORD_PLAYER.RECORDS
+	if service and record_index>=0: service.stop(records[record_index].path,1.15)
+	record_index = -1
+	if not service or not inside or index<0 or index>=record_count() or _consoles.is_empty(): return
+	var song: Dictionary = records[index]
+	# Use the game's music stack so story scenes retain priority, the
+	# listener's volume applies and the ambient score yields to the record.
+	if service.play(song.path,{"priority":15,"fade":1.15,"db":song.db,"loop":true}):
+		record_index = index
+
+func _exit_tree():
+	if record_index>=0: change_record(-1)
+
 func prompt(p: Node3D) -> String:
 	if p == null or _busy or placing: return ""
 	if inside and _life_inside_mine():
 		if near_exit(p): return "F: Step out onto the porch"
 		if near_catalog(p): return "F: Browse the Cottage Catalog"
+		if near_console(p): return "F: Choose a record"
 		return "F: Decorate your cottage"
 	if p.get("mode") == "walk" and near_mailbox(p):
 		var n := unread_n()
 		if n > 0: return "F: Check the mailbox · %d new letter%s" % [n, "" if n == 1 else "s"]
 		if not delivered().is_empty(): return "F: Read your letters"
+	if not porch_seat(p).is_empty(): return "F: Rest on the porch"
 	if p.get("mode") != "walk" or not near_door(p): return ""
 	return "F: Go inside your cottage" if has_key() else "A little cottage · locked"
 
@@ -603,6 +603,7 @@ func use(p: Node3D) -> bool:
 	if inside and _life_inside_mine():
 		if near_exit(p): leave_home()
 		elif near_catalog(p): open_catalog()
+		elif near_console(p): open_records()
 		else: begin_placement()
 		return true
 	if p.get("mode") == "walk" and near_mailbox(p):
@@ -646,10 +647,10 @@ func enter_home(instant := false):
 	rebuild_decor()
 	if main.env: room.set_time(float(main.env.night), float(main.env.hour), str(main.env.season))
 	p.global_position = room.to_global(ROOM.SPAWN)
-	p.global_basis = Basis.looking_at(Vector3(0, 0, -1), Vector3.UP)
+	p.global_basis = Basis.looking_at(ROOM.FIRE-ROOM.SPAWN+Vector3.UP*ROOM.SPAWN.y,Vector3.UP)
 	p.velocity = Vector3.ZERO
 	if p.get("cam"):
-		p.cam.global_position = p.global_position + Vector3(0, 2.0, 2.4)
+		p.cam.global_position = p.global_position+p.global_basis*Vector3(0,2.0,2.4)
 		p.cam.look_at(p.global_position + Vector3.UP * 1.0)
 	if "_cam_fresh" in p: p._cam_fresh = true
 	outside_view = preload("res://home/outside_view.gd").new()
@@ -677,6 +678,8 @@ func leave_home(instant := false):
 	_busy = false
 
 func _on_left():
+	if record_index>=0: change_record(-1)
+	_consoles.clear()
 	_close_outside_view()
 	if placing: end_placement()
 	inside = false
@@ -834,6 +837,7 @@ func rebuild_decor():
 	if not is_instance_valid(room): return
 	for c in room.decor_root.get_children(): c.free()
 	nodes.clear()
+	_consoles.clear()
 	var lights := []
 	for r in state().placed:
 		var it: Dictionary = items.get(str(r.id), {})
@@ -842,6 +846,7 @@ func rebuild_decor():
 		n.transform = rec_xf(r)
 		room.decor_root.add_child(n)
 		nodes[int(r.uid)] = n
+		if str(r.id)=="record_console": _consoles.append(n)
 		for l in n.get_meta("lights", []): lights.append(n.transform * l)
 		var place := str(it.place)
 		if place == "floor" or (place == "small" and int(r.get("on", -1)) == -1 and float(it.h) > 0.3):
@@ -867,6 +872,8 @@ func rebuild_decor():
 		room.decor_root.add_child(l)
 		_lamps.append(l)
 	_lamp_tune()
+	if record_index>=0 and _consoles.is_empty() and held.get("id")!="record_console":
+		change_record(-1)
 	_refresh_memories()
 
 # --- b40 HOME: mail from the cast ---------------------------------------------------------------------------------------
@@ -932,37 +939,80 @@ func read_letter(id: String):
 		_update_flag()
 
 func _update_flag():
-	if is_instance_valid(_mail_flag): _mail_flag.rotation.z = 0.0 if unread_n() > 0 else -PI * 0.5
+	if is_instance_valid(_mail_flag): _mail_flag.rotation.x = 0.0 if unread_n() > 0 else -PI * 0.5
 
 func near_mailbox(p: Node3D) -> bool:
 	if p == null or not is_instance_valid(exterior) or not has_key(): return false
 	var l := lot_xf.affine_inverse() * p.global_position
 	return Vector2(l.x - MAILBOX.x, l.z - MAILBOX.z).length() < 1.6 and absf(l.y) < 2.5 + FL
 
-# The memory board's cards: letters' postcards (newest first), then your own newest postcards from photo mode.
+const BOARD_SLOTS := 8
+# The child’s drawing in Tina’s letter belongs alongside the photographs.
+const LETTER_PRINTS := {
+	"mail_cameron_welcome": preload("res://home/prints/court.webp"),
+	"mail_steve_concert": preload("res://home/prints/stage.webp"),
+	"mail_shannon_tour": preload("res://home/prints/falls.webp"),
+	"mail_mary_parade": preload("res://home/prints/unity.webp"),
+	"mail_knox_district": preload("res://home/prints/rooftop.webp"),
+	"mail_shanna_library": preload("res://home/prints/garden.webp"),
+}
+
+func _postcards() -> Array:
+	var album := get_node_or_null("/root/Interact")
+	var ex = album.get("explore") if album else null
+	return ex.journal().postcards if ex and ex.has_method("journal") else []
+
+func pin_count() -> int:
+	var n := 0
+	for photo in _postcards():
+		if photo is Dictionary and photo.get("pinned",false): n += 1
+	return n
+
+# A pin belongs to the photograph in this save slot. The image stays local.
+# Removing it leaves the print in the album and out of the automatic rotation.
+func pin_postcard(photo: Dictionary, value: bool) -> bool:
+	if not has_key() or main.get("party_session")==true: return false
+	if value and pin_count() >= BOARD_SLOTS: return false
+	for entry in _postcards():
+		if is_same(entry,photo):
+			entry.pinned = value
+			commit()
+			_refresh_memories()
+			return true
+	return false
+
+# First the rider's choices, then letters and finally recent snapshots. Never
+# substitute an unrelated picture for a missing photo on a second device.
 func memory_cards() -> Array:
 	var out: Array = []
-	for l in delivered():
-		var cd: Dictionary = l.get("card", {})
-		out.append({"kind": str(cd.get("kind", "falls")), "color": str(cd.get("color", "c43a2a")), "id": str(l.id)})
-	var ix := get_node_or_null("/root/Interact")
-	var ex = ix.get("explore") if ix else null
-	if ex and ex.has_method("journal"):
-		var pc: Array = ex.journal().get("postcards", [])
-		for i in range(pc.size() - 1, -1, -1):
-			if out.size() >= 8: break
-			var m = pc[i]
-			if not m is Dictionary: continue
-			var path := str(m.get("thumb", m.get("file", "")))
-			if not _thumbs.has(path):
-				_thumbs[path] = preload("res://ui/postcards.gd")._texture(m)
-			out.append({"texture": _thumbs[path], "color": "f2b830", "id": path})
-	return out.slice(0, 8)
+	var cards := _postcards()
+	var used := {}
+	for pinned in [true,false]:
+		if not pinned:
+			for letter_data in delivered():
+				if out.size() >= BOARD_SLOTS: break
+				var cd: Dictionary = letter_data.get("card", {})
+				out.append({"texture":LETTER_PRINTS.get(str(letter_data.id)), "kind": str(cd.get("kind", "falls")), "color": str(cd.get("color", "c43a2a")), "id": str(letter_data.id)})
+		for i in range(cards.size()-1,-1,-1):
+			if out.size() >= BOARD_SLOTS: break
+			var m = cards[i]
+			if not m is Dictionary or (not pinned and m.has("pinned")) or bool(m.get("pinned",false))!=pinned: continue
+			var path := str(m.get("thumb",""))
+			if path.is_empty(): path = str(m.get("file",""))
+			if path.is_empty() or used.has(path): continue
+			var texture = _thumbs.get(path)
+			if texture == null:
+				texture = preload("res://ui/postcards.gd")._texture(m)
+			if texture == null: continue
+			used[path] = texture
+			out.append({"texture":texture,"color":"cd4b36" if pinned else "f2b830","id":path,"pinned":pinned})
+	_thumbs = used # retain only the pictures on the wall
+	return out
 
 func _refresh_memories():
 	if not (inside and is_instance_valid(room)) or not room.has_method("set_memories"): return
 	var cards := memory_cards()
-	var sig := ",".join(cards.map(func(c): return str(c.id)))
+	var sig := ",".join(cards.map(func(c): return str(c.id) + str(c.color)))
 	if sig == _mem_sig and room.memory_root and room.memory_root.get_child_count() > 0: return
 	_mem_sig = sig
 	room.set_memories(cards)
@@ -973,7 +1023,7 @@ func _lamp_tune():
 	var nk: float = room.night_k if ROOM.LOOK_B40 else 0.0
 	for l in _lamps:
 		if not is_instance_valid(l): continue
-		l.light_energy = lerpf(0.75, 1.35, nk)
+		l.light_energy = lerpf(0.57, 0.92, nk)
 		l.omni_range = lerpf(3.4, 4.6, nk)
 		l.light_color = Color("ffcf8f").lerp(Color("ffb468"), nk * 0.6)
 
@@ -989,10 +1039,11 @@ func begin_placement(item_id := ""):
 	place_cam.fov = 48.0
 	var env := Environment.new()
 	env.background_mode = Environment.BG_COLOR
-	env.background_color = Color("1c2622")
+	env.background_color = Color("313927")
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
 	env.ambient_light_color = Color("fff3e0")
-	env.ambient_light_energy = 0.55
+	env.ambient_light_energy = 0.38
+	env.tonemap_exposure = .78
 	env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
 	place_cam.environment = env
 	room.add_child(place_cam)
@@ -1611,7 +1662,9 @@ func _grant_trophy(id: String):
 	var where := "in your cottage storage"
 	if has_key() and _auto_place(id): where = "on show in your cottage"
 	commit("")
-	_toasts.append(["New trophy", str(items[id].name), "%s · %s" % [str(items[id].desc), where[0].to_upper() + where.substr(1) + "."]])
+	# Free Play grants every ear before the first ride. Keep the decorations quietly.
+	if not (main.free_play() and str(items[id].trophy.kind) == "ears"):
+		_toasts.append(["New trophy", str(items[id].name), "%s · %s" % [str(items[id].desc), where[0].to_upper() + where.substr(1) + "."]])
 	if inside and is_instance_valid(room): rebuild_decor()
 
 # Trophies appear by themselves: the mantel first, then any free table top, then a free wall or floor spot.

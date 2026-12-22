@@ -2,6 +2,11 @@
 # built by world_builder; this node adds aircraft and their schedule without owning the map.
 extends Node3D
 
+const TOWER = preload("res://world/tower_drive.gd")
+const Canopy = preload("res://world/canopy.gd")
+const MAPLE = preload("res://assets/v2/foliage/canopy/red_maple_limbed_medium_lod1.glb")
+const FORECOURT = preload("res://world/market/tower_ground.res")
+const BORDERS = preload("res://world/market/tower_border.res")
 const PLANE := preload("res://assets/v2/vehicles/airplane.glb")
 const CONTENT := preload("res://content/content.gd")
 const STATE_TIMES := {"parked": 28.0, "taxi_out": 24.0, "line_up": 8.0,
@@ -66,7 +71,7 @@ func setup(main_node: Node3D, world_node: Node3D, world_data: Dictionary, apron_
 	_mark_fbo(world_data)
 	_dress_fbo_and_hangars()
 	_make_ground_service()
-	_make_perimeter()
+	_make_perimeter(world_data)
 	_place_moving(_at_ground(_taxi_start) + Vector3.UP * 0.4, taxi_route[1] - taxi_route[0])
 
 func _taxi_path(lines: Array, from: Vector2) -> PackedVector2Array:
@@ -160,7 +165,7 @@ func _mark_fbo(world_data: Dictionary):
 	# her station. Avoid billboard text floating above the apron.
 	var fbo_sign := Node3D.new()
 	fbo_sign.name = "FBOFlightLessons"
-	fbo_sign.position = fbo - (terminal.global_basis.z * -6.0 if terminal else Vector3.ZERO)
+	fbo_sign.position = fbo + (terminal.global_basis * Vector3(5.6,0.,6.) if terminal else Vector3.ZERO)
 	fbo_sign.position.y = _ground(Vector2(fbo_sign.position.x,fbo_sign.position.z))
 	if terminal: fbo_sign.rotation.y = terminal.global_rotation.y
 	add_child(fbo_sign)
@@ -181,6 +186,7 @@ func _mark_fbo(world_data: Dictionary):
 		fbo_sign.add_child(post)
 	var marker := Label3D.new()
 	marker.text = "KGMU  ·  FLIGHT LESSONS"
+	marker.font = preload("res://ui/ui_fonts.gd").bold()
 	marker.font_size = 46
 	marker.pixel_size = 0.004
 	marker.modulate = Color("#F5EAD2")
@@ -189,24 +195,25 @@ func _mark_fbo(world_data: Dictionary):
 	marker.rotation.y = PI  # the terminal walk approaches the sign from local -Z
 	marker.visibility_range_end = 160.0
 	fbo_sign.add_child(marker)
+	var sign_focus:=TOWER.world(Vector2(-30.8,-22.1)) if terminal else Vector2(fbo.x,fbo.z)
 	var best := INF
 	var nearest := Vector2.ZERO
 	var tangent := Vector2.RIGHT
 	for road in world_data.get("roads", []):
-		if not String(road.get("name", "")).begins_with("Airport Road"):
+		if not String(road.get("name", "")).begins_with("Tower Drive" if terminal else "Airport Road"):
 			continue
 		for i in range(1, road.pts.size()):
 			var a := Vector2(road.pts[i-1][0], road.pts[i-1][1])
 			var b := Vector2(road.pts[i][0], road.pts[i][1])
-			var q := Geometry2D.get_closest_point_to_segment(Vector2(fbo.x,fbo.z), a, b)
-			if q.distance_squared_to(Vector2(fbo.x,fbo.z)) < best:
-				best = q.distance_squared_to(Vector2(fbo.x,fbo.z))
+			var q := Geometry2D.get_closest_point_to_segment(sign_focus, a, b)
+			if q.distance_squared_to(sign_focus) < best:
+				best = q.distance_squared_to(sign_focus)
 				nearest = q
 				tangent = (b-a).normalized()
 	if best == INF:
 		return
 	var toward := (Vector2(fbo.x,fbo.z)-nearest).normalized()
-	var sign_at := nearest + toward * 7.0
+	var sign_at := TOWER.world(Vector2(-31.65,-14.71)) if terminal else nearest + toward * 7.0
 	var sign := Node3D.new()
 	sign.name = "AirportRoadFlightLessonsSign"
 	sign.position = _at_ground(sign_at)
@@ -231,8 +238,9 @@ func _mark_fbo(world_data: Dictionary):
 	sign.add_child(board)
 	var heading := Label3D.new()
 	heading.text = "DOWNTOWN AIRPORT\nFLIGHT LESSONS"
+	heading.font=preload("res://ui/ui_fonts.gd").bold()
 	heading.font_size = 53
-	heading.pixel_size = 0.004
+	heading.pixel_size = 0.0063
 	heading.modulate = Color("#F7E7C4")
 	heading.position = Vector3(0,2.58,-0.09)
 	heading.rotation.y = PI  # Label3D faces +Z; the Airport Road approach sees -Z.
@@ -255,14 +263,23 @@ func _dress_fbo_and_hangars():
 	if world == null: return
 	var terminal: Node3D = world.find_child("kgmu_terminal_*",true,false)
 	if terminal:
+		for item in [[FORECOURT,"TowerRamp",490.],[BORDERS,"TowerBorders",130.]]:
+			var part:=MeshInstance3D.new()
+			part.name=item[1]
+			part.mesh=item[0]
+			part.transform=terminal.global_transform
+			part.visibility_range_end=item[2]
+			if item[0]==FORECOURT: part.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			add_child(part)
 		var board := BoxMesh.new()
 		board.size = Vector3(9.8,0.9,0.12)
 		_airliner_part(terminal,board,Vector3(0,4.35,-9.12),Color("#284E5B"))
 		var title := Label3D.new()
 		title.name = "KGMU_FBO_Name"
 		title.text = "GREENVILLE DOWNTOWN AIRPORT"
+		title.font = preload("res://ui/ui_fonts.gd").bold()
 		title.font_size = 57
-		title.pixel_size = 0.006
+		title.pixel_size = 0.008
 		title.modulate = Color("#FFF1D3")
 		title.position = Vector3(0,4.36,-9.20)
 		title.rotation.y = PI
@@ -270,6 +287,7 @@ func _dress_fbo_and_hangars():
 		var lower := Label3D.new()
 		lower.name = "KGMU_FBO_Lessons"
 		lower.text = "FBO  ·  FLIGHT LESSONS"
+		lower.font = preload("res://ui/ui_fonts.gd").bold()
 		lower.font_size = 48
 		lower.pixel_size = 0.0055
 		lower.modulate = Color("#245566")
@@ -284,14 +302,16 @@ func _dress_fbo_and_hangars():
 		var height := 8.17 if large else 6.29
 		var panel := BoxMesh.new()
 		panel.size = Vector3(9.2,0.86,0.11)
-		_airliner_part(h,panel,Vector3(0,height,front),Color("#426470"))
+		_airliner_part(h,panel,Vector3(0,height,front),Color("#10223b"))
 		var number := Label3D.new()
 		number.name = "KGMU_HangarNumber_%02d" % (i+1)
 		number.text = "HANGAR  %02d" % (i+1)
+		number.font = preload("res://ui/ui_fonts.gd").bold()
 		number.font_size = 56
-		number.pixel_size = 0.004
+		number.pixel_size = 0.0085
 		number.modulate = Color("#FFF4DC")
 		number.position = Vector3(0,height,front-0.075)
+		number.rotation.y = PI
 		h.add_child(number)
 
 func _ground(p: Vector2) -> float:
@@ -480,7 +500,26 @@ func _make_ground_service():
 				rail.material_override = fence_mat
 				add_child(rail)
 
-func _make_perimeter():
+# Leave the runway crossings, ramp and every taxiway clear on both
+# sides. The traffic spline alone only covers the active takeoff route.
+func _airside_clear(p:Vector2, taxiways:Array, clearance:float) -> bool:
+	for line:PackedVector2Array in taxiways:
+		for j in range(1,line.size()):
+			var closest:=Geometry2D.get_closest_point_to_segment(p,line[j-1],line[j])
+			if closest.distance_squared_to(p)<clearance*clearance: return false
+	return true
+
+func _make_perimeter(world_data:Dictionary):
+	var paths:=[]
+	for taxi in world_data.get("taxiways",[])+TOWER.links():
+		var path:=PackedVector2Array()
+		for raw in taxi: path.append(Vector2(raw[0],raw[1]))
+		paths.append(path)
+	for entry in world_data.get("runways",[]):
+		if entry.get("ref","")=="01/19": continue
+		var path:=PackedVector2Array()
+		for raw in entry.pts: path.append(Vector2(raw[0],raw[1]))
+		paths.append(path)
 	# An airport perimeter and tree line give the 01/19 approaches a real edge.
 	# MultiMeshes keep these long runs to four draw calls rather than hundreds.
 	var posts := MultiMesh.new()
@@ -495,32 +534,21 @@ func _make_perimeter():
 	rail_mesh.size = Vector3(0.08,0.08,24.0)
 	rail_mesh.material = _paint(Color("#9BA8A9"))
 	rails.mesh = rail_mesh
-	var trunk := MultiMesh.new()
-	trunk.transform_format = MultiMesh.TRANSFORM_3D
-	var trunk_mesh := CylinderMesh.new()
-	trunk_mesh.top_radius = 0.16
-	trunk_mesh.bottom_radius = 0.23
-	trunk_mesh.height = 3.8
-	trunk_mesh.radial_segments = 6
-	trunk_mesh.material = _paint(Color("#6A5A4A"))
-	trunk.mesh = trunk_mesh
-	var crowns := MultiMesh.new()
-	crowns.transform_format = MultiMesh.TRANSFORM_3D
-	crowns.use_colors = true
-	var crown_mesh := SphereMesh.new()
-	crown_mesh.radius = 3.4
-	crown_mesh.height = 6.4
-	crown_mesh.radial_segments = 8
-	crown_mesh.rings = 5
-	var foliage := _paint(Color.WHITE)
-	foliage.vertex_color_use_as_albedo = true
-	crown_mesh.material = foliage
-	crowns.mesh = crown_mesh
+	# Use the same seasonal maples as the neighborhoods, including their
+	# branching trunks. The second distance model fits this entire tree line
+	# in a single instanced draw.
+	var crowns:=MultiMesh.new()
+	crowns.transform_format=MultiMesh.TRANSFORM_3D
+	var canopy:=MAPLE.instantiate()
+	var pieces:=canopy.find_children("*","MeshInstance3D",true,false)
+	if canopy is MeshInstance3D: pieces.push_front(canopy)
+	crowns.mesh=pieces[0].mesh
+	var natural_height:=maxf(crowns.mesh.get_aabb().size.y,1.)
+	canopy.free()
 	var fence_count := int(_runway_m/24.0)*2
 	posts.instance_count = fence_count
 	rails.instance_count = fence_count*2
 	var tree_count: int = maxi(0,int((_runway_m-350.0)/38.0))*2
-	trunk.instance_count = tree_count
 	crowns.instance_count = tree_count
 	var post_i := 0
 	var rail_i := 0
@@ -531,6 +559,7 @@ func _make_perimeter():
 		var rot := Basis(Vector3.UP,atan2(-tangent.x,-tangent.y))
 		for side in [-1.0,1.0]:
 			var q: Vector2 = _runway_at(m)+lateral*side*85.0
+			if TOWER.reserved(q) or not _airside_clear(q,paths,25.): continue
 			var at := _at_ground(q)
 			posts.set_instance_transform(post_i,Transform3D(rot,at+Vector3.UP*1.05))
 			post_i += 1
@@ -544,16 +573,22 @@ func _make_perimeter():
 		var lateral := tangent.orthogonal()
 		for side in [-1.0,1.0]:
 			var q: Vector2 = _runway_at(m+float((j*17)%13)-6.0)+lateral*side*(153.0+float((j*7)%5)*5.0)
+			if TOWER.reserved(q) or q.distance_squared_to(Vector2(apron.origin.x,apron.origin.z))<48.*48.: continue
+			if not _airside_clear(q,paths,18.): continue
 			var at := _at_ground(q)
-			trunk.set_instance_transform(tree_i,Transform3D(Basis.IDENTITY,at+Vector3.UP*1.9))
-			var size := 0.83+float((j*11)%7)*0.065
-			crowns.set_instance_transform(tree_i,Transform3D(Basis.IDENTITY.scaled(Vector3(size,0.8+size*0.2,size)),at+Vector3.UP*(5.2+size*0.3)))
-			crowns.set_instance_color(tree_i,[Color("#526F4D"),Color("#60794F"),Color("#6D8558")][j%3])
-			tree_i += 1
-	for item in [["KGMU_PerimeterPosts",posts],["KGMU_PerimeterRails",rails],["KGMU_TreeTrunks",trunk],["KGMU_TreeCrowns",crowns]]:
+			var span:=(6.3+float((j*11)%7)*.57)/natural_height
+			var branch:=Basis(Vector3.UP,2.39*j+side).scaled(Vector3.ONE*span)
+			crowns.set_instance_transform(tree_i,Transform3D(branch,at))
+			tree_i+=1
+	crowns.visible_instance_count=tree_i
+	posts.visible_instance_count=post_i
+	rails.visible_instance_count=rail_i
+	for item in [["KGMU_PerimeterPosts",posts],["KGMU_PerimeterRails",rails],["KGMU_TreeCrowns",crowns]]:
 		var n := MultiMeshInstance3D.new()
 		n.name = item[0]
 		n.multimesh = item[1]
+		if item[1]==crowns:
+			n.material_override=Canopy.material(MAPLE.resource_path,Canopy.season)
 		add_child(n)
 
 func _airliner_part(parent: Node3D, mesh: Mesh, at: Vector3, paint: Color, tilt := 0.0):
@@ -701,13 +736,16 @@ func _make_surface_markings():
 	_runway_ribbon("RunwayAsphaltSurface",0.0,30.0,runway_paint,0.19)
 	_runway_ribbon("RunwayEdgeLeftSurface",-14.2,0.25,white,0.25)
 	_runway_ribbon("RunwayEdgeRightSurface",14.2,0.25,white,0.25)
-	for i in range(1,taxi_route.size()):
-		var a: Vector2 = taxi_route[i-1]
-		var b: Vector2 = taxi_route[i]
-		if a.distance_to(b) < 0.3: continue
-		var angle := atan2(-(b-a).x,-(b-a).y)
-		_strip("TaxiwayA",(a+b)*0.5,a.distance_to(b)+0.3,12.0,angle,taxi_paint,0.20)
-		_strip("TaxiwayACentre",(a+b)*0.5,a.distance_to(b)+0.2,0.18,angle,yellow,0.24)
+	# Standalone airport scenes have no terrain tile pass. The full map
+	# draws graded taxiways once for all traffic, including the active lane.
+	if not world or not world.has_method("_ribbons"):
+		for i in range(1,taxi_route.size()):
+			var a: Vector2 = taxi_route[i-1]
+			var b: Vector2 = taxi_route[i]
+			if a.distance_to(b) < 0.3: continue
+			var angle := atan2(-(b-a).x,-(b-a).y)
+			_strip("TaxiwayA",(a+b)*0.5,a.distance_to(b)+0.3,12.0,angle,taxi_paint,0.20)
+			_strip("TaxiwayACentre",(a+b)*0.5,a.distance_to(b)+0.2,0.18,angle,yellow,0.24)
 	for i in int(_runway_m / 45.0):
 		var m := 48.0 + i * 45.0
 		if m > _runway_m-55.0: break

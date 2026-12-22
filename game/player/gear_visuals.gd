@@ -1,5 +1,5 @@
 extends RefCounted
-# b32 wearable and ride-kit accessories: cheap primitive meshes (PS1/PS2 style), attached to the rider's
+# Wearable and ride-kit accessories attach to the rider's
 # skeleton with BoneAttachment3D or to the vehicle. The equipped ids live in appearance.gear {slot: id}
 # (player.gd normalize keeps them, so co-op peers see the same kit through the replicated look).
 # Positions are authored in the rider's rest space (rider faces -Z, head bone at y 1.55) and converted to
@@ -149,6 +149,12 @@ static func _mount(sk: Skeleton3D, bone: String, slot: String, id: String) -> No
 	holder.transform = sk.get_bone_global_rest(b).affine_inverse()
 	if bone == "head" and sk.has_meta("kit_head_fit"):  # b40 CHAR kit: the bigger stylised head
 		holder.transform = holder.transform * (sk.get_meta("kit_head_fit") as Transform3D)
+	# Allow neckwear and bag straps to sit on the fuller sewn coat.
+	if sk.get_meta("touring_fit",false):
+		if slot=="neck" or id=="trailkit_sunset_scarf":
+			holder.transform *= Transform3D(Basis.from_scale(Vector3(1.19,1.,1.18)),Vector3(0,.015,-.024))
+		elif slot=="back":
+			holder.transform *= Transform3D(Basis.from_scale(Vector3(1.,1.,1.22)),Vector3.ZERO)
 	ba.add_child(holder)
 	return holder
 
@@ -232,106 +238,24 @@ static func hair_under(r: Node3D, a: Dictionary, covered: bool):
 		if n.begins_with("hair_under_"): mi.visible = covered and n == under
 		elif covered: mi.visible = n == "hair_tucked"
 
+# A costume or hat is a single draw with the same shader as the rider. Keep
+# a shared resource per style for the full and distant rider and lobby photos.
+static var _festival_meshes := {}
+static func _festival(sk: Skeleton3D, id: String, slot: String, bone: String):
+	var key: String = item(id).get("base_hat",id)
+	if key.is_empty() or not items().has(key): return
+	if not _festival_meshes.has(key):
+		_festival_meshes[key] = load("res://player/art/festival/%s.res" % key)
+	var holder := _mount(sk,bone,slot,id)
+	if not holder: return
+	var piece := MeshInstance3D.new()
+	piece.name = key
+	piece.mesh = _festival_meshes[key]
+	piece.material_override = load("res://content/char_kit.gd").material()
+	holder.add_child(piece)
+
 static func _hat(sk: Skeleton3D, id: String):
-	var h := _mount(sk, "head", "head", id)
-	if h == null: return
-	var c := Color(str(item(id).get("color", "777777")))
-	var dark := c.darkened(0.35)
-	id=str(item(id).get("base_hat",id))
-	match id:
-		"party_hat_frog":
-			ball(h,.16,Vector3(0,1.735,0),c,Vector3(1,.75,1))
-			for side in [-1,1]:
-				ball(h,.067,Vector3(side*.095,1.84,-.075),c)
-				ball(h,.043,Vector3(side*.095,1.85,-.125),Color("f5eacb"),Vector3(1,1,.45))
-				ball(h,.021,Vector3(side*.095,1.85,-.15),Color("25394b"),Vector3(1,1,.4))
-			box(h,Vector3(.20,.025,.13),Vector3(0,1.70,-.15),c.lightened(.1))
-		"party_hat_ballpark":
-			ball(h,.15,Vector3(0,1.735,0),c,Vector3(1,.72,1))
-			ball(h,.14,Vector3(0,1.69,-.15),c,Vector3(1,.1,1.3))
-			ball(h,.032,Vector3(0,1.76,-.145),Color("f5eacb"),Vector3(1,1,.2))
-		"party_hat_ranger":
-			cyl(h,.11,.14,.15,Vector3(0,1.76,0),c)
-			cyl(h,.25,.25,.025,Vector3(0,1.69,0),c)
-			cyl(h,.141,.141,.035,Vector3(0,1.72,0),Color("617b4a"))
-			ball(h,.025,Vector3(0,1.76,-.142),Color("e8c547"),Vector3(1,1,.2))
-		"party_hat_chef":
-			cyl(h,.13,.14,.17,Vector3(0,1.77,0),c)
-			for at in [Vector3(-.09,1.91,0),Vector3(.09,1.91,0),Vector3(0,1.95,-.035)]: ball(h,.105,at,c)
-		"party_hat_hardhat":
-			ball(h,.17,Vector3(0,1.75,0),c,Vector3(1,.68,1))
-			cyl(h,.19,.19,.025,Vector3(0,1.69,0),c)
-			box(h,Vector3(.025,.10,.28),Vector3(0,1.78,0),c.lightened(.15))
-		"party_hat_firefly":
-			ball(h,.15,Vector3(0,1.73,0),c,Vector3(1,.6,1))
-			for side in [-1,1]:
-				cyl(h,.012,.012,.20,Vector3(side*.095,1.88,0),Color("25394b"),Vector3(0,0,side*-20))
-				ball(h,.035,Vector3(side*.13,1.98,0),Color("edd274"),Vector3.ONE,.2)
-		"party_hat_rabbit":
-			cyl(h,.14,.14,.035,Vector3(0,1.70,0),c)
-			for side in [-1,1]:
-				ball(h,.075,Vector3(side*.075,1.88,0),Color("f5eacb"),Vector3(.6,2.3,.5))
-				ball(h,.048,Vector3(side*.075,1.89,-.028),Color("ef96bf"),Vector3(.5,2.2,.3))
-		"party_hat_duck":
-			ball(h,.155,Vector3(0,1.74,-.01),c,Vector3(1,.84,1))
-			box(h,Vector3(.23,.04,.18),Vector3(0,1.69,-.19),Color("f39439"))
-			for side in [-1,1]:
-				ball(h,.032,Vector3(side*.075,1.79,-.13),Color("f9f5dd"))
-				ball(h,.014,Vector3(side*.075,1.79,-.155),Color("25394b"))
-		"party_hat_wizard":
-			cyl(h,0,.18,.47,Vector3(0,1.94,0),c,Vector3(0,0,-12))
-			cyl(h,.235,.235,.025,Vector3(0,1.70,0),c)
-			for at in [Vector3(-.06,1.84,-.13),Vector3(.02,2.00,-.08),Vector3(.06,1.76,-.16)]:
-				box(h,Vector3(.045,.045,.01),at,Color("ffe194"),Vector3(0,0,45))
-		"party_hat_propeller":
-			ball(h,.15,Vector3(0,1.735,0),c,Vector3(1,.7,1))
-			box(h,Vector3(.22,.02,.12),Vector3(0,1.69,-.16),Color("f08a6c"))
-			cyl(h,.018,.018,.12,Vector3(0,1.9,0),Color("e8c547"))
-			box(h,Vector3(.44,.018,.06),Vector3(0,1.96,0),Color("f08a6c"),Vector3(0,25,0))
-			box(h,Vector3(.06,.018,.44),Vector3(0,1.96,0),Color("70baf0"),Vector3(0,25,0))
-		"party_hat_pirate":
-			cyl(h,.12,.14,.16,Vector3(0,1.78,0),c)
-			cyl(h,.29,.29,.035,Vector3(0,1.70,0),c,Vector3.ZERO,0,3)
-			box(h,Vector3(.10,.075,.015),Vector3(0,1.79,-.145),Color("f5eacb"))
-		"party_hat_antenna":
-			cyl(h,.14,.15,.07,Vector3(0,1.71,0),c)
-			cyl(h,.018,.018,.22,Vector3(0,1.84,0),c)
-			ball(h,.045,Vector3(0,1.98,0),Color("ef96bf"),Vector3.ONE,.35)
-		"party_hat_topper":
-			cyl(h,.135,.135,.30,Vector3(0,1.84,0),c)
-			cyl(h,.24,.24,.025,Vector3(0,1.69,0),c)
-			cyl(h,.138,.138,.055,Vector3(0,1.745,0),Color("e8c547"))
-		# b36: the brimmed hats and the visor sit down on the head (brim just above the brow, like the riding helmet's
-		# front lip at 1.656 m) instead of perching on the crown with a gap under the brim
-		"hat_bucket_reedy":
-			cyl(h, 0.118, 0.135, 0.11, Vector3(0, 1.73, -0.01), c)
-			cyl(h, 0.19, 0.2, 0.014, Vector3(0, 1.675, -0.01), c.darkened(0.08))
-			cyl(h, 0.136, 0.136, 0.02, Vector3(0, 1.69, -0.01), dark)
-		"hat_straw_market":
-			cyl(h, 0.11, 0.125, 0.095, Vector3(0, 1.735, -0.01), c)
-			cyl(h, 0.26, 0.26, 0.01, Vector3(0, 1.687, -0.01), c.lightened(0.05))
-			cyl(h, 0.127, 0.127, 0.026, Vector3(0, 1.703, -0.01), Color("6b3a2a"))
-		"hat_beanie_paris":
-			# b36: pulled down to the brow (the riding helmet's front lip height) so the cuff closes over the hair
-			# under it (hair_tucked + hair_under_<style>) instead of perching on the crown
-			ball(h, 0.14, Vector3(0, 1.72, -0.005), c, Vector3(1.0, 0.82, 1.0))
-			cyl(h, 0.144, 0.144, 0.05, Vector3(0, 1.665, -0.005), dark)
-			ball(h, 0.035, Vector3(0, 1.845, -0.005), c.lightened(0.25))
-		"hat_visor_ballpark":
-			var band := cyl(h, 0.137, 0.137, 0.035, Vector3(0, 1.69, -0.005), c)
-			(band.mesh as CylinderMesh).cap_top = false  # an open visor band: no lid for the crown to poke through
-			(band.mesh as CylinderMesh).cap_bottom = false
-			var bm := (band.material_override as BaseMaterial3D).duplicate() as BaseMaterial3D  # mat() is shared
-			bm.cull_mode = BaseMaterial3D.CULL_DISABLED
-			band.material_override = bm
-			box(h, Vector3(0.21, 0.012, 0.13), Vector3(0, 1.68, -0.192), c, Vector3(-8, 0, 0))  # starts at the band, not inside the brow
-		"hat_ranger":
-			cyl(h, 0.105, 0.122, 0.12, Vector3(0, 1.74, -0.01), c)
-			cyl(h, 0.235, 0.235, 0.012, Vector3(0, 1.682, -0.01), c.darkened(0.1))
-			cyl(h, 0.124, 0.124, 0.024, Vector3(0, 1.698, -0.01), Color("3d2a1c"))
-			box(h, Vector3(0.03, 0.03, 0.006), Vector3(0, 1.71, -0.125), Color("e3bb63"))
-		_:
-			cyl(h, 0.12, 0.13, 0.1, Vector3(0, 1.8, -0.01), c)
+	_festival(sk,id,"head","head")
 
 static func _helmet_addon(sk: Skeleton3D, id: String):
 	var h := _mount(sk, "head", "helmet", id)
@@ -446,22 +370,25 @@ static func vehicle(p: Node):
 	frame.name = "Gear_frame"
 	frame.set_meta("srs_gear", "frame")
 	visual.add_child(frame)
+	var touring: bool = visual.get_meta("touring",false)
+	var controls := Vector3(0,.136,-.073) if touring else Vector3.ZERO
 	var id: String = fits.call("bell")
 	if id != "" and bars:
 		var c := Color(str(item(id).color))
-		cyl(bars, 0.032, 0.036, 0.03, Vector3(-0.17, 1.005, -0.42), c, Vector3.ZERO, 0.2)
-		box(bars, Vector3(0.02, 0.03, 0.02), Vector3(-0.17, 0.98, -0.42), Color("3a3a3a"))
+		cyl(bars, 0.032, 0.036, 0.03, Vector3(-0.17, 1.005, -0.42)+controls, c, Vector3.ZERO, 0.2)
+		box(bars, Vector3(0.02, 0.03, 0.02), Vector3(-0.17, 0.98, -0.42)+controls, Color("3a3a3a"))
 	id = fits.call("light")
 	if id != "" and bars:
-		box(bars, Vector3(0.08, 0.065, 0.1), Vector3(0, 0.93, -0.5), Color("2b2b2b"))
-		ball(bars, 0.032, Vector3(0, 0.93, -0.555), Color(str(item(id).color)), Vector3(1, 1, 0.5), 3.0)
+		var mount := Vector3(0,1.113,-.492) if touring else Vector3(0,.93,-.5)
+		box(bars, Vector3(0.08, 0.065, 0.1), mount, Color("2b2b2b"))
+		ball(bars, 0.032, mount + Vector3.FORWARD*.055, Color(str(item(id).color)), Vector3(1, 1, 0.5), 3.0)
 		var head := visual.get_node_or_null("CycleHeadlight")
 		if head:
 			head.spot_range = 31.0
 			head.light_energy = 2.4
 			head.spot_angle = 34.0
 	id = fits.call("basket")
-	if id != "" and bars:
+	if id != "" and bars and not touring:
 		var c := Color(str(item(id).color))
 		box(bars, Vector3(0.38, 0.22, 0.28), Vector3(0, 0.82, -0.64), c)
 		box(bars, Vector3(0.4, 0.03, 0.3), Vector3(0, 0.935, -0.64), c.darkened(0.25))
@@ -472,7 +399,7 @@ static func vehicle(p: Node):
 		var cols := [Color("e14b4b"), Color("f2c14e"), Color("5aa469")]
 		for side in [-1.0, 1.0]:
 			for i in 3:
-				box(bars, Vector3(0.012, 0.2, 0.004), Vector3(side * (0.29 + i * 0.012), 0.88, -0.42 + (i - 1) * 0.012), cols[i], Vector3(10 * (i - 1), 0, side * 8))
+				box(bars, Vector3(0.012, 0.2, 0.004), Vector3(side * (0.29 + i * 0.012), 0.88, -0.42 + (i - 1) * 0.012)+controls, cols[i], Vector3(10 * (i - 1), 0, side * 8))
 	id = fits.call("flag")
 	if id != "":
 		var c := Color(str(item(id).color))
@@ -517,88 +444,5 @@ static func tint_vehicle(visual: Node3D, tint: Color, p: Node):
 			mi.material_override = m
 
 
-# Foam costume pieces follow the torso and wrists, with no collision/gameplay modifiers.
 static func _costume(sk: Skeleton3D,id: String):
-	var h:=_mount(sk,"spine","costume",id)
-	if h==null: return
-	var color:=Color(str(item(id).get("color","ffffff")))
-	match id:
-		"party_costume_frog":
-			ball(h,.31,Vector3(0,1.12,0),color,Vector3(1,1.14,.8))
-			ball(h,.23,Vector3(0,1.12,-.20),Color("d8df97"),Vector3(1,1.1,.16))
-			for at in [Vector3(-.17,1.29,.18),Vector3(.16,1.17,.23),Vector3(-.08,.94,.20)]: ball(h,.055,at,color.darkened(.25),Vector3(1,1,.2))
-		"party_costume_ranger":
-			for side in [-1,1]:
-				box(h,Vector3(.19,.38,.05),Vector3(side*.14,1.19,-.16),color)
-				box(h,Vector3(.11,.10,.035),Vector3(side*.14,1.08,-.21),color.darkened(.12))
-			box(h,Vector3(.30,.35,.14),Vector3(0,1.17,.24),Color("617b4a"))
-			cyl(h,.065,.065,.34,Vector3(0,1.38,.28),color,Vector3(0,0,90))
-			ball(h,.038,Vector3(-.14,1.28,-.20),Color("e8c547"),Vector3(1,1,.2))
-		"party_costume_slugger":
-			box(h,Vector3(.39,.39,.035),Vector3(0,1.17,-.165),Color("ede9dc"))
-			for i in 3: ball(h,.012,Vector3(0,1.30-i*.10,-.19),color)
-			for side in [-1,1]: box(h,Vector3(.025,.39,.015),Vector3(side*.17,1.17,-.19),color)
-			box(h,Vector3(.10,.025,.015),Vector3(.10,1.28,-.20),color)
-			box(h,Vector3(.025,.12,.015),Vector3(.13,1.23,-.20),color,Vector3(0,0,-15))
-		"party_costume_mechanic":
-			for side in [-1,1]:
-				box(h,Vector3(.20,.38,.05),Vector3(side*.14,1.19,-.17),color)
-				box(h,Vector3(.025,.32,.02),Vector3(side*.14,1.20,-.205),Color("f3eee0"))
-			box(h,Vector3(.47,.07,.08),Vector3(0,.96,-.12),Color("76523c"))
-			box(h,Vector3(.05,.22,.035),Vector3(.18,.95,-.19),Color("a8bec9"))
-			for side in [-1,1]: box(h,Vector3(.035,.07,.035),Vector3(.18+side*.035,1.07,-.19),Color("a8bec9"))
-		"party_costume_chef":
-			box(h,Vector3(.40,.48,.025),Vector3(0,1.05,-.18),color)
-			box(h,Vector3(.16,.14,.025),Vector3(0,1.32,-.17),color)
-			box(h,Vector3(.15,.10,.015),Vector3(0,1.09,-.20),Color("d3d1c4"))
-			for side in [-1,1]: box(h,Vector3(.025,.26,.02),Vector3(side*.16,1.29,-.14),color)
-		"party_costume_lifeguard":
-			for side in [-1,1]: box(h,Vector3(.19,.38,.08),Vector3(side*.14,1.20,-.17),color)
-			var ring:=TorusMesh.new();ring.inner_radius=.16;ring.outer_radius=.26;ring.rings=16;ring.ring_segments=8
-			_mesh(h,ring,Vector3(0,1.17,.26),Color("f3c75d"),Vector3(90,0,0))
-			box(h,Vector3(.17,.045,.025),Vector3(0,1.21,-.23),Color("f5eacb"))
-			box(h,Vector3(.045,.17,.025),Vector3(0,1.21,-.23),Color("f5eacb"))
-		"party_costume_busker":
-			box(h,Vector3(.11,.34,.035),Vector3(-.10,1.25,-.17),color,Vector3(0,0,-12))
-			ball(h,.18,Vector3(.03,1.08,.27),Color("b17c4c"),Vector3(.9,1.18,.35))
-			ball(h,.13,Vector3(.03,1.28,.27),Color("b17c4c"),Vector3(1,1,.35))
-			box(h,Vector3(.065,.39,.05),Vector3(.03,1.51,.27),Color("76523c"))
-			for x in [-.015,0,.015]: box(h,Vector3(.004,.55,.006),Vector3(.03+x,1.30,.33),Color("e5d9bc"))
-		"party_costume_firefly":
-			ball(h,.22,Vector3(0,1.02,.27),color,Vector3(.9,1.35,.65),.12)
-			for side in [-1,1]:
-				ball(h,.20,Vector3(side*.23,1.25,.26),Color("c4d5bb"),Vector3(1.1,.65,.14))
-				ball(h,.16,Vector3(side*.20,1.06,.28),Color("b0c7a4"),Vector3(1,.65,.14))
-		"party_costume_duck":
-			ball(h,.32,Vector3(0,1.12,-.025),color,Vector3(1,1.16,.85))
-			ball(h,.19,Vector3(0,1.09,-.25),Color("fff2ae"),Vector3(1,1.2,.2))
-			for side in [-1,1]: ball(h,.20,Vector3(side*.30,1.13,.01),color,Vector3(.4,1,.8))
-			ball(h,.11,Vector3(0,1.0,.28),color,Vector3(1,.8,1.5))
-		"party_costume_robot":
-			box(h,Vector3(.57,.52,.37),Vector3(0,1.17,0),color)
-			box(h,Vector3(.34,.20,.025),Vector3(0,1.21,-.20),Color("25394b"))
-			for i in 3: ball(h,.027,Vector3(-.09+i*.09,1.21,-.225),[Color("5fc9b8"),Color("e8c547"),Color("f08a6c")][i],Vector3.ONE,.2)
-			for side in [-1,1]: cyl(h,.075,.075,.12,Vector3(side*.35,1.34,0),Color("e8c547"),Vector3(0,0,90))
-		"party_costume_wizard", "party_costume_hero", "party_costume_pirate":
-			var cape_color:=color if id!="party_costume_pirate" else Color("a63d40")
-			var arrays:=[]; arrays.resize(Mesh.ARRAY_MAX)
-			arrays[Mesh.ARRAY_VERTEX]=PackedVector3Array([Vector3(-.22,1.43,.18),Vector3(.22,1.43,.18),Vector3(.42,.62,.34),Vector3(-.42,.62,.34)])
-			arrays[Mesh.ARRAY_NORMAL]=PackedVector3Array([Vector3.BACK,Vector3.BACK,Vector3.BACK,Vector3.BACK])
-			arrays[Mesh.ARRAY_INDEX]=PackedInt32Array([0,1,2,0,2,3])
-			var mesh:=ArrayMesh.new(); mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES,arrays)
-			var cape:=_mesh(h,mesh,Vector3.ZERO,cape_color)
-			cape.name="PartyCape"; var material:=mat(cape_color).duplicate() as StandardMaterial3D; material.cull_mode=BaseMaterial3D.CULL_DISABLED; cape.material_override=material
-			if id=="party_costume_hero":
-				ball(h,.115,Vector3(0,1.22,-.17),Color("e8c547"),Vector3(1,1,.15))
-				for side in [-1,1]: ball(h,.035,Vector3(side*.04,1.28,-.194),Color("f5eacb"),Vector3(.5,1.7,.3))
-			elif id=="party_costume_wizard":
-				cyl(h,.24,.35,.48,Vector3(0,.80,0),color)
-			else:
-				for side in [-1,1]: box(h,Vector3(.16,.08,.30),Vector3(side*.27,1.41,0),Color("e8c547"))
-		"party_costume_space":
-			box(h,Vector3(.36,.40,.18),Vector3(0,1.18,.25),color)
-			for side in [-1,1]:
-				cyl(h,.09,.09,.38,Vector3(side*.14,1.17,.32),Color("a8bec9"))
-				cyl(h,.11,.11,.035,Vector3(side*.14,.98,.32),Color("f08a6c"))
-			box(h,Vector3(.24,.19,.06),Vector3(0,1.25,-.17),color)
-			for i in 3: box(h,Vector3(.035,.035,.015),Vector3(-.06+i*.06,1.25,-.21),[Color("5fc9b8"),Color("f08a6c"),Color("70baf0")][i])
+	_festival(sk,id,"costume","spine")

@@ -1,12 +1,8 @@
-# Hidden spots (res://data/content/spots.json, validated by tools/check_content.py): eight real, quiet places along
-# the trail and in the parks. Standing inside one (radius_m around x/z, the rider's height over the terrain inside
-# above_ground_m: the tower top needs the deck, the tunnel needs its floor, the lawn is under the bridge deck) finds it
-# once per save: journal.spots[id] = {date, season, hour, clock, day}, its postcard frame joins journal.frames, and a
-# title card fades in for 2 s: small caps "HIDDEN SPOT · 3 OF 8", the name in Fraunces, a gold rule, the two lines
-# of lore, and the frame it unlocked. No Rabbit Bucks, no HUD line: a reward for looking, not a chore.
 extends Node
-
-const MENUS = preload("res://ui/menus.gd")
+## Discover a real place on foot or by bike. The height window keeps a rider
+## crossing the street above from finding the garden or tunnel below.
+const ART = preload("res://ui/hud_art.gd")
+const P = preload("res://ui/palette.gd")
 const DATA = "res://data/content/spots.json"
 const HOLD_S := 2.0
 const FADE_IN := 0.6
@@ -18,6 +14,7 @@ var default_frame := {}
 var card: Control
 var shown := 0                # title cards shown this session
 var last_found := ""
+var suggested_frame := ""
 var _queue := []              # found while photo mode hides the UI: shown after
 var _t := 0.0
 var _tw: Tween
@@ -29,7 +26,13 @@ func _ready():
 	card = _make_card()
 	ex.ui.add_child(card)
 
+const PASS = preload("res://interact/green_pass.gd")
+const RIVER_FRAME := {"kind":"frame","id":"reedy_ride","name":"Along the Reedy",
+	"border":"#194B43","rule":"#F4BC69","ink":"#FFF1CE"}
+
 func frame(id: String) -> Dictionary:
+	if id==RIVER_FRAME.id: return RIVER_FRAME
+	if id==PASS.FRAME.id: return PASS.FRAME
 	if id == default_frame.id:
 		return default_frame
 	for s in list:
@@ -55,6 +58,11 @@ func found_count() -> int:
 func _process(dt):
 	if not ex.bind():
 		return
+	# Fast travel moves the bike while loading still covers the city. Start
+	# the discovery clock only once the rider gets the view back.
+	if ex.main.get("travel_pending"):
+		_t = 0.
+		return
 	var p: Node3D = ex.rider()
 	if p == null:
 		return
@@ -77,6 +85,7 @@ func find(s: Dictionary):
 	j.spots[s.id] = ex.when()
 	if s.reward.kind == "frame" and s.reward.id not in j.frames:
 		j.frames.append(s.reward.id)
+		suggested_frame = s.reward.id
 	ex.commit()
 	last_found = s.id
 	var audio := get_node_or_null("/root/Audio")
@@ -89,81 +98,70 @@ func find(s: Dictionary):
 
 # --- the title card ------------------------------------------------------------------------------
 
+# A single paper ticket leaves the road, the clock and the minimap visible.
+# Content height follows the wrapped text at every viewport scale.
 func _make_card() -> Control:
-	var c := Control.new()
+	var c := PanelContainer.new()
 	c.name = "SpotCard"
 	c.theme = ex.theme
-	c.set_anchors_preset(Control.PRESET_FULL_RECT)
 	c.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	c.visible = false
-	var glow := TextureRect.new()  # a soft warm pool of shade behind the text, so it reads over sky and snow
-	var g := GradientTexture2D.new()
-	g.gradient = Gradient.new()
-	g.gradient.set_color(0, Color(MENUS.INK, 0.62))
-	g.gradient.set_color(1, Color(MENUS.INK, 0.0))
-	g.fill = GradientTexture2D.FILL_RADIAL
-	g.fill_from = Vector2(0.5, 0.5)
-	g.fill_to = Vector2(1.0, 0.5)
-	glow.texture = g
-	glow.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	glow.stretch_mode = TextureRect.STRETCH_SCALE
-	glow.anchor_left = 0.5
-	glow.anchor_right = 0.5
-	glow.anchor_top = 0.3
-	glow.anchor_bottom = 0.3
-	glow.offset_left = -520
-	glow.offset_right = 520
-	glow.offset_top = -170
-	glow.offset_bottom = 170
-	glow.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	c.add_child(glow)
+	c.set_anchors_preset(Control.PRESET_CENTER_TOP)
+	c.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	var paper := ART.sign(P.PAPER, 19, 22, 14)
+	paper.border_color = P.OAT
+	paper.set_border_width_all(2)
+	c.add_theme_stylebox_override("panel", paper)
 	var v := VBoxContainer.new()
 	v.name = "Box"
-	v.anchor_left = 0.5
-	v.anchor_right = 0.5
-	v.anchor_top = 0.3
-	v.anchor_bottom = 0.3
-	v.offset_left = -330
-	v.offset_right = 330
-	v.offset_top = -110
-	v.grow_vertical = Control.GROW_DIRECTION_BOTH
-	v.alignment = BoxContainer.ALIGNMENT_CENTER
-	v.add_theme_constant_override("separation", 6)
-	var k := Label.new()
-	k.name = "Kicker"
-	k.theme_type_variation = "SmallCaps"
-	k.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	v.add_child(k)
-	var t := Label.new()
-	t.name = "Title"
-	t.theme_type_variation = "Heading"
-	t.add_theme_font_size_override("font_size", 44)
-	t.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	t.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	v.add_child(t)
-	var rule := TextureRect.new()  # a gold rule fading out both ways
-	rule.texture = MENUS._gradient(Vector2(1, 0), [[0.0, Color(MENUS.ACCENT, 0.0)], [0.5, Color(MENUS.ACCENT, 0.85)], [1.0, Color(MENUS.ACCENT, 0.0)]])
-	rule.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	rule.stretch_mode = TextureRect.STRETCH_SCALE
-	rule.custom_minimum_size = Vector2(240, 1)
-	rule.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-	v.add_child(rule)
+	v.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	v.add_theme_constant_override("separation", 4)
+	c.add_child(v)
+	_line(v,"Kicker",ART.bold(),13,P.EDGE)
+	_line(v,"Title",ART.heading(),28,P.WALNUT)
+	_line(v,"Lore",ART.body(),16,P.LEATHER)
+	var line := ColorRect.new()
+	line.custom_minimum_size = Vector2(142,1)
+	line.color = P.OAT
+	line.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	line.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	v.add_child(line)
+	_line(v,"Reward",ART.bold(),13,P.MOSS)
+	_line(v,"Park",ART.bold(),14,P.LEATHER)
+	v.get_node("Park").hide()
+	get_viewport().size_changed.connect(_fit)
+	return c
+
+func _line(v: VBoxContainer, title: String, font: Font, px: int, tint: Color):
 	var l := Label.new()
-	l.name = "Lore"
+	l.name = title
 	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	l.add_theme_font_size_override("font_size", 18)
-	l.add_theme_constant_override("line_spacing", 3)
+	ART.type(l,font,px,tint)
 	v.add_child(l)
-	var r := Label.new()
-	r.name = "Reward"
-	r.theme_type_variation = "SmallCaps"
-	r.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	r.add_theme_font_size_override("font_size", 13)
-	r.add_theme_color_override("font_color", Color(MENUS.TEXT, 0.72))
-	v.add_child(r)
-	c.add_child(v)
-	return c
+
+func _fit():
+	if not is_instance_valid(card) or not card.is_inside_tree(): return
+	var available := card.get_parent_area_size()
+	var w := minf(538., maxf(264.,available.x - (346. if available.x >= 730. else 36.)))
+	card.anchor_left = .5
+	card.anchor_right = .5
+	card.offset_left = -w*.5
+	card.offset_right = w*.5
+	card.offset_top = 63. if available.y>476. else 14.
+	card.offset_bottom = card.offset_top
+
+func frame_count() -> int:
+	return 3 + list.size() # Postcard Cream, two outing rewards and the hidden spots
+
+func take_suggestion(pos: Vector3) -> String:
+	# Offer the new frame the first time the camera opens at the discovery.
+	# Moving on or choosing another frame is respected on subsequent visits.
+	var id := suggested_frame
+	suggested_frame = ""
+	if id==PASS.FRAME.id and PASS.SITE.BOUNDS.has_point(Vector2(pos.x,pos.z)):return id
+	if not id.is_empty() and at(pos).get("reward",{}).get("id","")==id: return id
+	return ""
 
 func _show(s: Dictionary):
 	var i := found_count()
@@ -171,7 +169,11 @@ func _show(s: Dictionary):
 	card.get_node("Box/Title").text = s.name
 	card.get_node("Box/Lore").text = s.lore
 	card.get_node("Box/Reward").text = ("POSTCARD FRAME UNLOCKED  ·  %s" % str(s.reward.name).to_upper()) if s.reward.kind == "frame" else ""
+	card.get_node("Box/Park").hide()
 	card.visible = true
+	var notes: Node = ex.main.get_node_or_null("InfoCards") if ex.main else null
+	if notes and notes.has_method("feature"): notes.feature(card,s.name)
+	_fit()
 	card.modulate.a = 0.0
 	shown += 1
 	if _tw: _tw.kill()

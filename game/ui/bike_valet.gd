@@ -141,13 +141,15 @@ func build_ui():
 	leave_button = control_button(controls, "B  Leave", cancel)
 	# Touch movement is available without taking space from the board on desktop.
 	if preload("res://ui/touch_controls.gd").wanted():
-		for entry in [["←", Vector2i.LEFT], ["↑", Vector2i.UP], ["↓", Vector2i.DOWN], ["→", Vector2i.RIGHT]]:
-			var button := Button.new(); button.text = entry[0]; button.custom_minimum_size = Vector2(48, 48); button.focus_mode = Control.FOCUS_NONE
+		for entry in [["Left", Vector2i.LEFT], ["Up", Vector2i.UP], ["Down", Vector2i.DOWN], ["Right", Vector2i.RIGHT]]:
+			var button := Button.new()
+			preload("res://ui/arrow_button.gd").fit(button,entry[1],entry[0],1.,true)
+			button.focus_mode = Control.FOCUS_NONE
 			button.button_down.connect(func(): route.clear(); touch_direction = entry[1]; move_wait = 0.0)
 			button.button_up.connect(func(): touch_direction = Vector2i.ZERO)
 			controls.add_child(button)
 	for control in controls.get_children():
-		if not control is Button: continue
+		if not control is Button or control.icon: continue
 		control.add_theme_font_size_override("font_size", 16)
 		control.add_theme_color_override("font_color", INK)
 		for state in ["normal", "hover", "pressed"]:

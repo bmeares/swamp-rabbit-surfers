@@ -50,10 +50,17 @@ func _init():
 	thread.start(_build)
 func _build():
 	var data: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/story_routes.json"))
-	names = data.names
-	graph.reserve_space(data.points.size())
+	graph.reserve_space(data.points.size()+96)
 	for i in data.points.size():
 		var p := Vector2(data.points[i][0],data.points[i][1])
+		points.append(p)
+		graph.add_point(i,p)
+	var count:=points.size()
+	preload("res://content/bakery.gd").walks(data,graph)
+	preload("res://content/green_walks.gd").walks(data,graph)
+	names=data.names
+	for i in range(count,data.points.size()):
+		var p:=Vector2(data.points[i][0],data.points[i][1])
 		points.append(p)
 		graph.add_point(i,p)
 	var trail_ids := {}
@@ -85,11 +92,7 @@ func _solve(at: Vector2, goal: Vector2):
 	if a>=0 and b>=0 and at.distance_to(points[a])<180 and goal.distance_to(points[b])<400:
 		path_ids = (trail_graph if on_trail else graph).get_id_path(a,b)
 		for id in path_ids: path.append(points[id])
-	var s := 0.0
-	for i in path.size():
-		if i > 0: s += path[i-1].distance_to(path[i])
-		cum.append(s)
-	version += 1
+	_measure()
 	reroutes += 1
 	progress = 0.0
 	_project(at, true)
@@ -122,13 +125,44 @@ func _project(at: Vector2, full := false) -> Vector2:
 	progress = cum[index] + path[index].distance_to(projected)
 	return projected
 
+func _measure():
+	var s := 0.0
+	for i in path.size():
+		if i > 0: s += path[i-1].distance_to(path[i])
+		cum.append(s)
+	version += 1
+
+# The line a riding companion actually follows may go underneath the
+# nearest road. Use its geometry for both map scales and the distance.
+func follow_trail(at: Vector2, route: PackedVector2Array) -> Vector2:
+	if route.size()<2: return at
+	if not ready:
+		if thread.is_alive(): return route[-1]
+		thread.wait_to_finish()
+		ready = true
+	if path.is_empty() or not path_ids.is_empty() or destination!=route[-1]:
+		destination = route[-1]
+		origin = route[0]
+		path = route.duplicate()
+		path_ids.clear()
+		cum.clear()
+		current_index = 0
+		on_trail = true
+		_final = false
+		next_turn_m = INF
+		_measure()
+	var closest := _project(at)
+	remaining = off_route + cum[-1] - progress
+	instruction = "Back to the trail" if off_route>10. else "Ride with Mary"
+	return closest if off_route>10. else _at(progress+10.)
+
 func update(at: Vector2, goal: Vector2, dt: float) -> Vector2:
 	if not ready:
 		if thread.is_alive(): return goal
 		thread.wait_to_finish()
 		ready = true
 	elapsed -= dt
-	if destination.distance_to(goal)>3:
+	if destination.distance_to(goal)>3 or (path.size()>=2 and path_ids.is_empty()):
 		_solve(at, goal)
 	elif path.size() < 2:
 		if elapsed<=0 and origin.distance_to(at)>8: _solve(at, goal)  # no route yet: retry as the player moves

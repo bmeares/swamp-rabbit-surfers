@@ -1,4 +1,5 @@
 extends PanelContainer
+const PAPER = preload("res://ui/palette.gd")
 # b32 Greenville Collection: owned and locked gear, ride kit, perks, keepsakes and milestones, with what each
 # locked item needs. Lives as lifestyle.panel, so ui/controller_ui.gd gives it D-pad focus (one linear chain:
 # Close, tabs, the list, the action button), A presses, and B / Esc closes it. Mouse and touch work the same:
@@ -155,7 +156,6 @@ func _ready():
 	d_text = Label.new()
 	d_text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	d_text.add_theme_constant_override("line_spacing", 4)
-	dv.add_child(d_text)
 	# a small live model of the selected item (same mannequin / prop as the Reedy Rides store)
 	d_view = SubViewportContainer.new()
 	d_view.name = "Preview"
@@ -163,6 +163,7 @@ func _ready():
 	d_view.custom_minimum_size.y = 210
 	d_view.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	dv.add_child(d_view)
+	dv.add_child(d_text)
 	d_port = SubViewport.new()
 	d_port.own_world_3d = true
 	d_port.transparent_bg = true
@@ -193,12 +194,7 @@ func layout():
 	var touch: bool = preload("res://ui/touch_controls.gd").wanted()
 	dp = preload("res://ui/touch_scroll.gd").dp(get_viewport()) if touch else 1.0
 	theme = life.main.menus.touch_theme(dp)
-	var style := StyleBoxFlat.new()
-	style.bg_color = Color("10251efa")
-	style.border_color = Color("e4bc75")
-	style.set_border_width_all(1)
-	style.set_corner_radius_all(14)
-	style.set_content_margin_all(18 * dp)
+	var style := PAPER.cover(dp, 18)
 	add_theme_stylebox_override("panel", style)
 	var view := get_viewport().get_visible_rect().size
 	var m := 24.0 * dp if view.x > 700 else 8.0
@@ -209,7 +205,7 @@ func layout():
 	for b in list.get_children(): b.custom_minimum_size.y = 62 * dp
 	close.custom_minimum_size.x = 120 * dp
 	# the live model gets at most ~a third of the screen height (a short Deck / phone landscape view keeps its text)
-	d_view.custom_minimum_size.y = clampf(view.y * 0.3, 110.0 * dp, 260.0 * dp)
+	d_view.custom_minimum_size.y = clampf(view.y * 0.215, 98.0 * dp, 212.0 * dp)
 	scroll.size_flags_stretch_ratio = 1.3
 	var detail: Control = body.get_node("Detail")
 	detail.size_flags_vertical = Control.SIZE_EXPAND_FILL
@@ -614,7 +610,7 @@ func show_detail():
 	var e: Dictionary = entries.get(selected, {})
 	d_name.text = e.get("name", "Nothing here yet")
 	d_status.text = str(e.get("status", "")).to_upper()
-	d_status.add_theme_color_override("font_color", Color("e4bc75") if e.get("owned", false) else Color(MENUS.TEXT, 0.85))
+	d_status.add_theme_color_override("font_color", PAPER.HONEY if e.get("owned", false) else Color(MENUS.TEXT, 0.85))
 	var t := str(e.get("text", ""))
 	if e.has("item") and e.item.get("modes", []) and e.kind == "accessory":
 		t += "\nWorks with: " + ", ".join(e.item.modes.map(func(m): return str(m).replace("_", " ")))
@@ -638,8 +634,19 @@ func _show_model(e: Dictionary):
 	if is_instance_valid(d_model): d_model.free()
 	d_model = null
 	var it: Dictionary = e.get("item", e.get("preview", {}))
-	d_view.visible = not it.is_empty() and not body.vertical  # portrait phones keep the list roomy: text detail only
+	var charm: String = preload("res://ui/trinkets.gd").DIVIDERS.get(tab,"") if it.is_empty() else ""
+	d_view.visible = (not it.is_empty() or charm != "") and not body.vertical
 	if not d_view.visible: return
+	if charm != "":
+		var pin := preload("res://ui/trinkets.gd").new()
+		pin.assemble(charm)
+		d_model = pin
+		d_port.add_child(pin)
+		d_cam.position = Vector3(.32,.54,3.1)
+		d_cam.look_at(Vector3.ZERO)
+		d_cam.fov = 39.
+		d_yaw = .60
+		return
 	var view: Dictionary = preload("res://ui/gear_preview.gd").build(life, it)
 	d_model = view.model
 	d_port.add_child(d_model)
@@ -666,44 +673,14 @@ func _process(dt):
 	if size.x > view.x + 1.0 or size.y > view.y + 1.0: layout()
 
 # --- the unlock toast (progression.gd queues these) ----------------------------------------------------
-static func make_toast(life: Node, head: String, line: String) -> PanelContainer:
+static func make_toast(_life: Node, head: String, line: String) -> PanelContainer:
 	var p := PanelContainer.new()
 	p.set_script(preload("res://ui/toast_guard.gd"))  # b36: hidden while the pause menu / map / a panel is open
 	p.name = "UnlockToast"
 	p.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var sb := StyleBoxFlat.new()
-	sb.bg_color = Color(MENUS.INK, 0.88)
-	sb.border_color = MENUS.ACCENT
-	sb.set_border_width_all(1)
-	sb.border_width_left = 4
-	sb.set_corner_radius_all(12)
-	sb.content_margin_left = 20; sb.content_margin_right = 22; sb.content_margin_top = 10; sb.content_margin_bottom = 12
-	sb.shadow_color = Color(0, 0, 0, 0.35)
-	sb.shadow_size = 14
-	p.add_theme_stylebox_override("panel", sb)
-	p.theme = MENUS.make_theme()
-	var v := VBoxContainer.new()
-	v.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	v.add_theme_constant_override("separation", 2)
-	p.add_child(v)
-	var a := Label.new()
-	a.theme_type_variation = "SmallCaps"
-	a.text = head.to_upper()
-	a.add_theme_font_size_override("font_size", 16)
-	v.add_child(a)
-	var b := Label.new()
-	b.theme_type_variation = "Heading"
-	b.text = line
-	b.add_theme_font_size_override("font_size", 26)
-	b.add_theme_color_override("font_color", MENUS.GOLD)
-	v.add_child(b)
-	var c := Label.new()
-	c.text = "See it in Pause → Collection, or Actions → Collection"
-	c.add_theme_font_size_override("font_size", 15)
-	c.add_theme_color_override("font_color", Color(MENUS.TEXT, 0.8))
-	v.add_child(c)
+	p.add_theme_stylebox_override("panel", StyleBoxEmpty.new())
+	var sign := preload("res://ui/ride_notice.gd").new("collection")
+	sign.show_text(head, line)
+	p.add_child(sign)
 	p.modulate.a = 0.0
-	p.set_anchors_preset(Control.PRESET_CENTER_TOP)
-	p.grow_horizontal = Control.GROW_DIRECTION_BOTH
-	p.position.y = 232  # below the mission guide card (top centre, ~215 px tall)
 	return p

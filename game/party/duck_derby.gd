@@ -21,7 +21,8 @@ const AUTO_POWER:=.42            # a duck still in hand at the horn is lobbed in
 const VICTORY_SECONDS:=5.5
 const GRACE:=18.0                # after the first duck finishes, the rest have this long
 const ROUND_SECONDS:=preload("res://party/kinds/duck_derby.gd").CLOCK # hard cap: toss + race + victory (one number, owned by the descriptor)
-const CREDIT_WINDOW:=.8           # seconds of motion the host banks (covers ~0.6 s packet gaps)
+const CREDIT_WINDOW:=.8           # maximum silence to cover when samples stall
+const MOVING_WINDOW:=.135         # timing jitter between fresh position samples
 const BOUND_MARGIN:=2.0           # m/s over the honest maximum (bump impulses, waves)
 const OVERSHOOT_LIMIT:=3          # overshoots within OVERSHOOT_FORGET before a duck is sent back
 const OVERSHOOT_FORGET:=2.0
@@ -280,6 +281,10 @@ func _track(id: String,rider: Node3D,dt: float):
 		budget=credit
 	elif now-float(row.get("overshoot_at",-99.0))>OVERSHOOT_FORGET:row.overshoots=0
 	row.credit=maxf(0,credit-budget)
+	# Fresh motion ends the packet gap. Only carry a little timing slack
+	# into the next sample, so a slow stretch cannot fund a later sprint.
+	if moved > .001:
+		row.credit=minf(row.credit,bound*MOVING_WINDOW)
 	var p:=course.project(Vector2(at.x,at.z),float(row.s),PROJECT_WINDOW)
 	var old:=float(row.s)
 	# Arc length may outrun the metres travelled on the inside of a bend, never by much.

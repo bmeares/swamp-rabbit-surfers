@@ -13,6 +13,10 @@ const INK := Color(0.07, 0.045, 0.03)
 static var _cache := {}
 
 const SHAPES := {
+	"bag": [["l",.39,.54,.23,.19,.157,1],["l",.55,.5,.66,.14,.152,1],
+		["b",.126,.39,.748,.535,.087,0],["l",.121,.405,.877,.405,.086],
+		["c",.5,.718,.092,0,1],["l",.468,.68,.427,.562,.056,1],["l",.532,.68,.573,.562,.056,1]],
+	"back": [["p", [.5,.17,.17,.5,.5,.83],.09],["l",.19,.5,.88,.5,.09]],
 	# Rabbit Bucks: a gold coin with a rabbit's two ears raised from its rim
 	"bucks": [["b", .27, .02, .15, .42, .07, 0], ["b", .58, .02, .15, .42, .07, 0], ["c", .5, .62, .36, 0], ["c", .5, .62, .25, .06, 2], ["c", .5, .62, .07, 0, 2]],
 	"lock": [["b", .22, .45, .56, .42, .08, 0], ["p", [.33, .45, .33, .32, .4, .2, .5, .16, .6, .2, .67, .32, .67, .45], .09], ["c", .5, .63, .06, 0, 2]],
@@ -31,6 +35,14 @@ const SHAPES := {
 	"updates": [["l", .5, .1, .5, .56, .1], ["p", [.3, .4, .5, .62, .7, .4], .1], ["p", [.16, .62, .16, .86, .84, .86, .84, .62], .08]],
 	"quit": [["p", [.4, .14, .18, .14, .18, .86, .4, .86], .08], ["l", .4, .5, .86, .5, .08], ["p", [.68, .32, .88, .5, .68, .68], .08]],
 	"gamepad": [["b", .08, .3, .84, .44, .2, 0], ["l", .26, .42, .26, .62, .06, 3], ["l", .16, .52, .36, .52, .06, 3], ["c", .66, .46, .05, 0, 3], ["c", .76, .56, .05, 0, 3]],
+	"pushpin": [["l",.48,.51,.14,.90,.085],["f",[.25,.27,.49,.22,.61,.10,.90,.39,.77,.52,.71,.76]],["l",.22,.26,.73,.77,.09],["l",.56,.08,.92,.44,.1],["l",.41,.33,.57,.28,.055,1]],
+	"cottage": [["p",[.07,.47,.50,.10,.93,.47],.097],["b",.19,.43,.62,.47,.05,.08],["b",.40,.61,.20,.31,.03,0,1],["l",.74,.14,.74,.31,.09]],
+	"gear": [["gear"]],
+	"arrow_left": [["arrow", -1., 0.]],
+	"arrow_right": [["arrow", 1., 0.]],
+	"arrow_up": [["arrow", 0., -1.]],
+	"arrow_down": [["arrow", 0., 1.]],
+	"person": [["c",.5,.31,.19,.075], ["p",[.15,.86,.2,.71,.35,.6,.5,.57,.65,.6,.8,.71,.85,.86],.08]],
 	"sun": [["c", .5, .5, .2, 0], ["l", .5, .06, .5, .2, .07], ["l", .5, .8, .5, .94, .07], ["l", .06, .5, .2, .5, .07], ["l", .8, .5, .94, .5, .07], ["l", .19, .19, .29, .29, .07], ["l", .71, .71, .81, .81, .07], ["l", .81, .19, .71, .29, .07], ["l", .29, .71, .19, .81, .07]],
 	"monitor": [["b", .08, .16, .84, .52, .07, .08], ["l", .5, .68, .5, .84, .08], ["l", .3, .86, .7, .86, .08]],
 	"sound": [["f", [.12, .38, .3, .38, .5, .2, .5, .8, .3, .62, .12, .62]], ["p", [.62, .38, .7, .5, .62, .62], .07], ["p", [.72, .26, .86, .5, .72, .74], .07]],
@@ -68,7 +80,7 @@ static func texture(shape_name: String, px: int, tint := GOLD, accent := CREAM) 
 
 # The optional colour slot is the trailing int when it follows the op's fixed arguments.
 static func _color_slot(op: Array) -> int:
-	var fixed := {"c": 5, "l": 6, "b": 7, "p": 3, "f": 2}[op[0]] as int
+	var fixed := {"arrow": 3, "gear": 1, "c": 5, "l": 6, "b": 7, "p": 3, "f": 2}[op[0]] as int
 	return int(op[fixed]) if op.size() > fixed else 0
 
 static func _seg(p: Vector2, a: Vector2, b: Vector2) -> float:
@@ -83,6 +95,23 @@ static func _pts(flat: Array) -> PackedVector2Array:
 
 static func _dist(op: Array, p: Vector2) -> float:
 	match op[0]:
+		"arrow":
+			# A broad shaft with rounded tail and a two-stroke arrowhead.
+			var axis := Vector2(op[1],op[2])
+			var local := p-Vector2(.5,.5)
+			var q := Vector2(local.dot(axis),absf(local.dot(axis.orthogonal())))
+			var shaft := _seg(q,Vector2(-.34,0),Vector2(.318,0))-.103
+			var head := _seg(q,Vector2(.056,.274),Vector2(.346,0))-.101
+			return minf(shaft,head)
+		"gear":
+			# Fold the point into an eighth of the cog. A rounded square
+			# tooth joins a solid annulus with a transparent spindle.
+			var v := p - Vector2(.5,.5)
+			var radius := v.length()
+			var angle := fposmod(v.angle() + PI/8., PI/4.) - PI/8.
+			var q := (Vector2.from_angle(angle) * radius - Vector2(.36,0.)).abs() - Vector2(.063,.044)
+			var tooth := q.maxf(0.).length() + minf(maxf(q.x,q.y),0.) - .026
+			return maxf(.145 - radius, minf(radius - .34, tooth))
 		"c":
 			var d := p.distance_to(Vector2(op[1], op[2])) - float(op[3])
 			return d if float(op[4]) <= 0.0 else absf(d + float(op[4]) * 0.5) - float(op[4]) * 0.5

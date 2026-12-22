@@ -1,4 +1,4 @@
-# Far crowd LOD meshes (PS2-style, ~150-300 tris each), built once at load: a walking person, a rider on a bicycle and a
+# Far crowd LOD meshes (instanced beyond the character pool), built once at load: a walking person, a rider on a bicycle and a
 # dog. Regions, limb pivots and the sway are described in crowd_lod.gdshader. Models face -Z, feet at y = 0.
 extends RefCounted
 
@@ -56,71 +56,101 @@ static func box(st: SurfaceTool, c: Vector3, s: Vector3, region: float, limb := 
 		_tri(st, p[f[0]], p[f[2]], p[f[3]], region, limb, pv, c)
 
 static func _finish(st: SurfaceTool) -> ArrayMesh:
+	st.index()
 	return st.commit()
 
-# ~190 tris. Left/right leg swing opposite, arms opposite their leg.
+# Smooth closed rings with a separate dye per band. A change in silhouette
+# is much more noticeable at 64 m than surface detail.
+static func puff(st: SurfaceTool, at: Vector3, radius: Vector3, region: float, sides: int,
+		limb := 0., pivot := Vector2.ZERO, cap := -1., lean := 0.):
+	var steps := 5 if cap>=0. else 3
+	for j in steps:
+		var a := PI*(float(j)/steps-.5)
+		var b := PI*(float(j+1)/steps-.5)
+		var dye := cap if cap>=0. and j>=3 else region
+		for i in sides:
+			var x := TAU*i/sides
+			var y := TAU*(i+1)/sides
+			var ns := [Vector3(sin(x)*cos(a),sin(a),cos(x)*cos(a)),
+				Vector3(sin(x)*cos(b),sin(b),cos(x)*cos(b)),
+				Vector3(sin(y)*cos(a),sin(a),cos(y)*cos(a)),
+				Vector3(sin(y)*cos(b),sin(b),cos(y)*cos(b))]
+			var corners := [2,1,3] if j==0 else ([0,1,2] if j==steps-1 else [0,1,2,2,1,3])
+			for k in corners:
+				var d: Vector3 = ns[k]
+				var pos := at + radius*d
+				pos.z += d.y*lean
+				if cap>=0. and j>=3:
+					pos.x *= 1.065
+					pos.z += d.z*.016
+				_v(st,pos,(d/radius).normalized(),dye,limb,pivot)
+
 static func person() -> ArrayMesh:
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	for sgn in [1.0, -1.0]:
-		var x: float = 0.09 * sgn
-		var lp := Vector2(0.92, 0.0)
-		seg(st, Vector3(x, 0.94, 0), Vector3(x, 0.09, 0), 0.085, 0.055, 5, 1.0, sgn, lp)
-		box(st, Vector3(x, 0.045, -0.05), Vector3(0.10, 0.09, 0.27), 4.0, sgn, lp)
-		var ap := Vector2(1.40, 0.0)
-		var ax: float = 0.235 * sgn
-		seg(st, Vector3(ax, 1.42, 0), Vector3(ax * 1.05, 1.12, 0), 0.055, 0.045, 5, 0.0, -2.0 * sgn, ap)
-		seg(st, Vector3(ax * 1.05, 1.12, 0), Vector3(ax * 1.08, 0.80, -0.02), 0.042, 0.034, 5, 2.0, -2.0 * sgn, ap)
-	box(st, Vector3(0, 0.93, 0), Vector3(0.34, 0.20, 0.21), 1.0)                # hips
-	box(st, Vector3(0, 1.20, 0), Vector3(0.38, 0.40, 0.21), 0.0, 0.0, Vector2.ZERO, 1.12)  # chest, wider at the shoulders
-	box(st, Vector3(0, 1.47, 0), Vector3(0.08, 0.07, 0.08), 2.0)                # neck
-	box(st, Vector3(0, 1.62, 0), Vector3(0.17, 0.21, 0.20), 2.0)                # head
-	box(st, Vector3(0, 1.72, 0.005), Vector3(0.19, 0.09, 0.22), 3.0)            # hair cap
-	box(st, Vector3(0, 1.62, 0.09), Vector3(0.18, 0.20, 0.05), 3.0)             # hair back
+	for s: float in [1.,-1.]:
+		var leg := Vector2(.925,0.)
+		var arm := Vector2(1.373,0.)
+		seg(st,Vector3(.112*s,.991,0),Vector3(.137*s,.092,0),.119,.082,5,1.,s,leg)
+		puff(st,Vector3(.137*s,.081,-.057),Vector3(.122,.081,.205),4.,5,s,leg)
+		seg(st,Vector3(.204*s,1.422,0),Vector3(.284*s,1.137,0),.101,.083,5,0.,-2.*s,arm)
+		seg(st,Vector3(.284*s,1.153,0),Vector3(.314*s,.812,-.033),.073,.062,4,2.,-2.*s,arm)
+	puff(st,Vector3(0,1.21,0),Vector3(.295,.327,.221),0.,7,0.,Vector2.ZERO,0.)
+	puff(st,Vector3(0,1.653,-.008),Vector3(.28,.302,.274),2.,8,0.,Vector2.ZERO,3.)
+	puff(st,Vector3(0,1.665,.141),Vector3(.29,.208,.152),3.,6)
 	return _finish(st)
 
-# ~300 tris: seated rider (hips at z 0) on a bicycle; pedalling legs, still arms.
+static func tire(st: SurfaceTool, center: Vector3):
+	# A hollow rim. The previous solid wheel hid the frame and path.
+	for i in 10:
+		var a := TAU*i/10.
+		var b := TAU*(i+1)/10.
+		for side: float in [-1.,1.]:
+			var x := Vector3.RIGHT*.021*side
+			var u := Vector3(0,sin(a),cos(a))
+			var v := Vector3(0,sin(b),cos(b))
+			var outer := [center+x+u*.35,center+x+v*.35]
+			var inner := [center+x+u*.274,center+x+v*.274]
+			_tri(st,inner[0],outer[0],outer[1],5.,0.,Vector2.ZERO,center)
+			_tri(st,inner[0],outer[1],inner[1],5.,0.,Vector2.ZERO,center)
+
 static func rider() -> ArrayMesh:
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var hp := Vector2(1.0, 0.0)
-	for sgn in [1.0, -1.0]:
-		var x: float = 0.10 * sgn
-		seg(st, Vector3(x, 1.0, 0.0), Vector3(x, 0.74, -0.30), 0.085, 0.06, 5, 1.0, sgn, hp)
-		seg(st, Vector3(x, 0.74, -0.30), Vector3(x, 0.38, -0.16), 0.06, 0.045, 5, 1.0, sgn, hp)
-		box(st, Vector3(x, 0.34, -0.20), Vector3(0.10, 0.07, 0.26), 4.0, sgn, hp)
-		seg(st, Vector3(0.22 * sgn, 1.40, -0.26), Vector3(0.22 * sgn, 1.05, -0.60), 0.05, 0.04, 5, 0.0)
-	seg(st, Vector3(0, 1.0, 0.02), Vector3(0, 1.40, -0.26), 0.12, 0.15, 6, 0.0, 0.0, Vector2.ZERO, 1.3)
-	box(st, Vector3(0, 1.50, -0.30), Vector3(0.08, 0.07, 0.08), 2.0)
-	box(st, Vector3(0, 1.64, -0.36), Vector3(0.17, 0.21, 0.20), 2.0)
-	box(st, Vector3(0, 1.74, -0.35), Vector3(0.19, 0.10, 0.22), 5.0)            # helmet
-	# bicycle: two dark discs (8-gon prisms), frame tubes, bars
-	for zc in [-0.80, 0.62]:
-		seg(st, Vector3(-0.025, 0.34, zc), Vector3(0.025, 0.34, zc), 0.34, 0.34, 8, 5.0)
-	var f := 6.0
-	seg(st, Vector3(0, 0.34, 0.62), Vector3(0, 0.32, -0.10), 0.022, 0.026, 4, f)
-	seg(st, Vector3(0, 0.32, -0.10), Vector3(0, 0.90, -0.62), 0.022, 0.026, 4, f)
-	seg(st, Vector3(0, 0.32, -0.10), Vector3(0, 0.98, 0.0), 0.02, 0.02, 4, f)
-	seg(st, Vector3(0, 0.96, 0.02), Vector3(0, 0.90, -0.62), 0.02, 0.02, 4, f)
-	seg(st, Vector3(0, 0.90, -0.62), Vector3(0, 0.34, -0.80), 0.02, 0.02, 4, f)
-	box(st, Vector3(0, 0.99, 0.02), Vector3(0.12, 0.05, 0.24), 5.0)
-	box(st, Vector3(0, 1.06, -0.62), Vector3(0.50, 0.03, 0.03), 5.0)
+	var hips := Vector2(1.,.0)
+	for s: float in [1.,-1.]:
+		var x := .112*s
+		seg(st,Vector3(x,1.,0),Vector3(x,.71,-.309),.104,.076,4,1.,s,hips)
+		seg(st,Vector3(x,.71,-.309),Vector3(x,.352,-.144),.078,.06,4,2.,s,hips)
+		puff(st,Vector3(x,.335,-.186),Vector3(.109,.081,.177),4.,4,s,hips)
+		seg(st,Vector3(.197*s,1.378,-.249),Vector3(.22*s,1.038,-.572),.079,.051,4,0.)
+	puff(st,Vector3(0,1.184,-.124),Vector3(.274,.336,.217),0.,6,0.,Vector2.ZERO,0.,-.157)
+	puff(st,Vector3(0,1.614,-.324),Vector3(.257,.289,.266),2.,7,0.,Vector2.ZERO,5.,-.049)
+	var back := Vector3(0,.351,.452)
+	var front := Vector3(0,.351,-.692)
+	var stem := Vector3(0,.921,-.563)
+	var seat := Vector3(0,.918,.01)
+	var crank := Vector3(0,.319,-.105)
+	tire(st,back)
+	tire(st,front)
+	for tube in [[back,crank],[back,seat],[crank,seat],[crank,stem],[seat,stem],[stem,front]]:
+		seg(st,tube[0],tube[1],.032,.026,3,6.)
+	box(st,Vector3(0,1.024,-.572),Vector3(.496,.036,.05),5.)
 	return _finish(st)
 
-# ~130 tris.
 static func dog() -> ArrayMesh:
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	for sx in [1.0, -1.0]:
-		for zz in [-0.20, 0.22]:
-			var swing: float = sx * (1.0 if zz < 0 else -1.0)  # diagonal pairs
-			seg(st, Vector3(0.075 * sx, 0.34, zz), Vector3(0.075 * sx, 0.02, zz), 0.035, 0.025, 4, 0.0, swing, Vector2(0.34, zz))
-	box(st, Vector3(0, 0.43, 0.0), Vector3(0.22, 0.24, 0.62), 0.0)
-	box(st, Vector3(0, 0.56, -0.34), Vector3(0.15, 0.17, 0.18), 0.0)
-	box(st, Vector3(0, 0.53, -0.47), Vector3(0.09, 0.08, 0.10), 5.0)
-	box(st, Vector3(0.06, 0.68, -0.32), Vector3(0.04, 0.09, 0.05), 5.0)
-	box(st, Vector3(-0.06, 0.68, -0.32), Vector3(0.04, 0.09, 0.05), 5.0)
-	seg(st, Vector3(0, 0.50, 0.30), Vector3(0, 0.66, 0.44), 0.025, 0.015, 4, 0.0)
+	for s: float in [1.,-1.]:
+		for z: float in [-.2,.219]:
+			var swing := s * (1. if z<0. else -1.)
+			seg(st, Vector3(.078*s,.39,z),Vector3(.081*s,.015,z),.062,.042,3,0.,swing,Vector2(.34,z))
+		puff(st,Vector3(.135*s,.583,-.31),Vector3(.065,.137,.063),4.,4)
+	puff(st,Vector3(0,.389,.013),Vector3(.159,.188,.413),0.,6)
+	puff(st,Vector3(0,.563,-.312),Vector3(.176,.168,.187),0.,6)
+	puff(st,Vector3(0,.529,-.45),Vector3(.116,.084,.114),2.,4)
+	puff(st,Vector3(0,.551,-.54),Vector3(.049,.044,.052),5.,4)
+	seg(st,Vector3(0,.42,.262),Vector3(0,.663,.461),.063,.023,4,0.)
 	return _finish(st)
 
 static func material(leg: float, arm: float, rate: float, fixed_rate := 0.0) -> ShaderMaterial:

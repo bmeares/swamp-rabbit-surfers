@@ -1,9 +1,9 @@
 {
   "source_glb": "game/assets/v2/foliage/canopy/willow_oak_limbed_young.glb",
-  "tree_height_m": 10.479073277380735,
-  "frame_width_m": 6.025467134493922,
-  "frame_height_m": 12.050934268987843,
-  "center_height_m": 5.2395366386903675,
+  "tree_height_m": 10.865565759604934,
+  "frame_width_m": 6.247700311772836,
+  "frame_height_m": 12.495400623545672,
+  "center_height_m": 5.432782879802467,
   "atlas_size_px": [
     2048,
     1024
@@ -34,7 +34,7 @@
   "generator": "assets-src/build_tree_canopy.py (b41 limbed-up)",
   "quad_center_local": [
     0,
-    5.2395366386903675,
+    5.432782879802467,
     0
   ]
 }

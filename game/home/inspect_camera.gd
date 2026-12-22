@@ -21,6 +21,31 @@ var _multi := false
 var tapped := false
 var tap_button := 0
 
+# Fit a model in a resizable catalog preview. A floor rug and a tall shelf
+# need different angles. Include depth when projecting the box corners.
+func frame_piece(cam: Camera3D, pv: Dictionary, window: Control):
+	cam.fov = float(pv.fov)
+	cam.near = .022
+	var visual := (pv.model as Node).get_node_or_null("Mesh") as MeshInstance3D
+	if not visual or not visual.mesh or window.size.x<2 or window.size.y<2:
+		setup(cam,pv.target,pv.camera)
+		return
+	var box := visual.get_aabb()
+	var focus := box.get_center()
+	var flat: bool = box.size.y<box.size.z*.18 and not pv.get("wall",false)
+	var dir := Vector3(.32,.104,.98) if pv.get("wall",false) else Vector3(.321,.43,1.)
+	if flat: dir = Vector3(.208,1.645,.94)
+	dir = dir.normalized()
+	var orientation := Basis.looking_at(-dir).inverse()
+	var tangent := tan(deg_to_rad(cam.fov)*.5)
+	var aspect := window.size.aspect()
+	var away := .21
+	for corner in 8:
+		var v := orientation*(box.get_endpoint(corner)-focus)
+		var edge := maxf(absf(v.x)/aspect,absf(v.y))
+		away = maxf(away, v.z+1.093*edge/tangent)
+	setup(cam,focus,focus+dir*away)
+
 func setup(cam: Camera3D, look: Vector3, from: Vector3, floor_only := false):
 	camera = cam
 	center = look

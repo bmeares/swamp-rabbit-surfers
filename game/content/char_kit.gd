@@ -25,6 +25,8 @@ const CLOTHES := ["#C8553D", "#E9A23B", "#4F7F4A", "#3E6E8E", "#7A5C99", "#D97D8
 static var _mat: ShaderMaterial
 static var _cache := {}
 static var _like := {}
+static var _neighbors := {}
+static var _wardrobes := {}
 static var _side := {}
 
 static var _scenes := {}
@@ -48,7 +50,14 @@ static func likeness() -> Dictionary:
 
 # The row with the person's kit look merged over it (only while the kit is on).
 static func look(n: Dictionary) -> Dictionary:
-	var l: Dictionary = likeness().get(str(n.get("id", "")), {})
+	var id := str(n.get("id", ""))
+	var l: Dictionary = likeness().get(id, {})
+	if l.is_empty():
+		if _neighbors.is_empty():
+			var path := "res://assets/characters/residents.json"
+			if FileAccess.file_exists(path):
+				_neighbors = JSON.parse_string(FileAccess.get_file_as_string(path))
+		l = _neighbors.get(id, {})
 	if l.is_empty():
 		return n
 	var out := n.duplicate()
@@ -58,7 +67,8 @@ static func look(n: Dictionary) -> Dictionary:
 	return out
 
 static func npc_path(name: String) -> String:
-	var p := NPC % name
+	# Sturdy residents use the adult rig with a wider body.
+	var p := NPC % name.replace("sturdy_", "average_")
 	return p if ResourceLoader.exists(p) else ""
 
 static func is_kit(path: String) -> bool:
@@ -147,12 +157,29 @@ static func _arrays_of(t: Dictionary, nm: String) -> Array:
 		t.arr[nm] = part_arrays(t.mi[nm].mesh)
 	return t.arr[nm]
 
+static func neighbor_template(path: String, far: bool) -> Dictionary:
+	var family := path.get_file().get_basename().trim_suffix("_lod1")
+	if not family.begins_with("rider_"):
+		if family.ends_with("_female"): family = "average_female"
+		elif family.ends_with("_male"): family = "average_male"
+	if not _wardrobes.has(family):
+		var res := "res://assets/characters/town/%s.res" % family
+		if not ResourceLoader.exists(res): return template(path)
+		var stock: Resource = load(res)
+		_wardrobes[family] = [stock.template(false), stock.template(true)]
+	return _wardrobes[family][int(far)]
+
 # One kit glb dressed for row n: pick parts (same seed -> same choices for LOD0 and LOD1), merge, tint, idle.
 static func dress(path: String, n: Dictionary, col: Color, vis: Array, skins_fallback: Array, hairs_fallback: Array) -> Node3D:
-	var t := template(path)
+	var t := neighbor_template(path, vis[0] > 0.0)
 	var g: Node3D = t.bare.instantiate()
 	var shape: Array = n.get("body_scale", [1.0, 1.0, 1.0])
 	g.scale = Vector3(shape[0], shape[1], shape[2])
+	if not n.has("body_scale") and n.get("age_band") != "child":
+		match n.get("body_type"):
+			"sturdy": g.scale *= Vector3(1.13, 1.0, 1.11)
+			"slim": g.scale *= Vector3(.95, 1.0, .95)
+			"athletic": g.scale *= Vector3(1.025, 1.025, 1.0)
 	var rng := RandomNumberGenerator.new()
 	rng.seed = hash(n.id)
 	var keep := {"body": true}
@@ -167,7 +194,13 @@ static func dress(path: String, n: Dictionary, col: Color, vis: Array, skins_fal
 		if names.is_empty():
 			continue
 		var want: String = part + "_" + str(n.get("outfit_style" if part == "outfit" else part, ""))
+		if part == "outfit" and want not in names and t.mi.has("outfit_casual"):
+			# The apron, staff uniform and trolley cap belong to their jobs.
+			names = names.filter(func(key): return key in ["outfit_casual","outfit_runner",
+				"outfit_cardigan","outfit_hoodie","outfit_henley","outfit_cycling","outfit_vest_top"])
 		keep[want if want in names else names[rng.randi() % names.size()]] = true
+	for pr in n.get("trimmings", []):
+		keep["trim_" + str(pr)] = true
 	for pr in n.get("props", []):
 		keep["prop_" + str(pr)] = true
 	var side := sidecar(path)
@@ -180,7 +213,9 @@ static func dress(path: String, n: Dictionary, col: Color, vis: Array, skins_fal
 	skin = Color(n.skin_colour) if n.has("skin_colour") else skin
 	hair = Color(n.hair_colour) if n.has("hair_colour") else hair
 	var style := str(n.get("outfit_style", ""))
-	if not n.has("outfit_colour"):  # the old hue-from-hash gave whole crowds the same lime: a curated clothing palette
+	if not n.has("outfit_colour") and style in ROLE:
+		col = Color.WHITE  # retain authored uniforms
+	elif not n.has("outfit_colour"):
 		col = Color(CLOTHES[absi(hash(str(n.id) + "|kit")) % CLOTHES.size()])
 	var tint := {
 		"outfit_tint": col,
@@ -191,7 +226,17 @@ static func dress(path: String, n: Dictionary, col: Color, vis: Array, skins_fal
 		"accent_tint": Color(n.accent_colour) if n.has("accent_colour") else Color.WHITE,
 		"accent_replace": 1.0 if n.has("accent_colour") else 0.0,
 	}
-	build(g, t, keep, path, tint, vis, vis[0] > 0.0)
+	# Close-range named residents share their portrait sculpt with Sunday Rides.
+	# The far mesh is cut from the same sculpt. Alternate outfits use the interchangeable kit.
+	var ready = null
+	if likeness().has(n.id):
+		var sculpt := "res://sunday/cast/%s%s.res" % [n.id, "_far" if vis[0] > 0 else ""]
+		if ResourceLoader.exists(sculpt):
+			var mesh := load(sculpt) as ArrayMesh
+			if mesh and mesh.get_meta("rig","") == path and mesh.get_meta("outfit","") == style:
+				keep.erase("prop_helmet")
+				ready = {_skinned(t,keep,path)[1]: mesh}
+	build(g, t, keep, path, tint, vis, vis[0] > 0.0, ready)
 	var ap: AnimationPlayer = g.find_children("*", "AnimationPlayer", true, false).front() if g.find_children("*", "AnimationPlayer", true, false) else null
 	if ap:
 		preload("res://content/social_animation.gd").fix_wave(ap)
@@ -378,6 +423,9 @@ static func _clipboard_gesture(gesture: Animation, carrying: Animation) -> Anima
 const GEAR = preload("res://player/gear_visuals.gd")
 const CODEX_HEAD := Vector3(0, 1.642, -0.015)  # the Codex rider head centre / half width the gear hats were authored on
 const CODEX_HEAD_R := 0.114
+# Shared by the offline wardrobe sculpt and the live hat / helmet mounts.
+const RIDER_HEAD_SCALE := 1.63
+const RIDER_HEAD_OFFSET := Vector3(0,.042,0)
 
 static var _head_meshes := {}
 static func preserve_head_detail(mi: MeshInstance3D):
@@ -405,11 +453,25 @@ static func apply_rider_look(r: Node3D, a: Dictionary, riding_helmet: bool, helm
 	var skin := Color(w.skin_tones[a.skin_tone].srgb) if w.get("skin_tones", []).size() > a.skin_tone else Color.WHITE
 	var hair := Color(w.hair_colours[a.hair_colour].srgb) if w.get("hair_colours", []).size() > a.hair_colour else Color.WHITE
 	var far := String(r.name).ends_with("_lod1")
+	var rig := str(r.get_meta("kit"))
+	var build_name := rig.get_file().get_basename().trim_suffix("_lod1").trim_prefix("rider_wardrobe_")
+	var distant := neighbor_template(rig,true) if far else {}
 	var tint := {"outfit_tint": GEAR.jersey_tint(a), "outfit_replace": 0.0, "skin_tint": skin, "hair_tint": hair,
 		"hair_lift": clampf((hair.get_luminance() - 0.55) / 0.35, 0.0, 0.7), "accent_tint": Color.WHITE, "accent_replace": 0.0}
 	for mi: MeshInstance3D in r.find_children("*", "MeshInstance3D", true, false):
 		var n := String(mi.name)
-		if n.begins_with("face_") or n.begins_with("hair_"): preserve_head_detail(mi)
+		if want.has(n) or n == "hair_under_" + str(a.hair):
+			if far and distant.arr.has(n):
+				var key := rig+"|"+n
+				if not _head_meshes.has(key):
+					var part := mesh_of(merge_arrays([distant.arr[n]]))
+					part.set_meta("preserved_head_detail",true)
+					_head_meshes[key] = part
+				mi.mesh = _head_meshes[key]
+			elif not far:
+				var sculpt := "res://sunday/cast/%s_%s.res" % [build_name,n]
+				if ResourceLoader.exists(sculpt): mi.mesh = load(sculpt)
+		if (want.has(n) and (n.begins_with("face_") or n.begins_with("hair_"))) or n == "hair_under_" + str(a.hair): preserve_head_detail(mi)
 		if n.begins_with("outfit_") or n.begins_with("hair_") or n.begins_with("face_") or n.begins_with("prop_") or n == "body" or n == "helmet_riding":
 			mi.visible = want.has(n)
 		mi.material_override = material()
@@ -426,7 +488,12 @@ static func apply_rider_look(r: Node3D, a: Dictionary, riding_helmet: bool, helm
 	if not sks.is_empty() and side.has("head_centre_godot"):
 		var c: Array = side.head_centre_godot
 		var k: float = float(side.head_radius) * 0.93 / CODEX_HEAD_R
-		var fit := Transform3D(Basis.from_scale(Vector3.ONE * k), Vector3(c[0], c[1], c[2])) * Transform3D(Basis.IDENTITY, -CODEX_HEAD)
+		var center := Vector3(c[0], c[1], c[2])
+		if ResourceLoader.exists("res://sunday/cast/%s_body.res" % a.build):
+			sks[0].set_meta("touring_fit",true)
+			k *= RIDER_HEAD_SCALE
+			center += RIDER_HEAD_OFFSET
+		var fit := Transform3D(Basis.from_scale(Vector3.ONE * k), center) * Transform3D(Basis.IDENTITY, -CODEX_HEAD)
 		sks[0].set_meta("kit_head_fit", fit)
 
 # A crowd rider (crowd.gd _rider) on the kit: a seeded look in the given wardrobe outfit, parts merged like a resident.
@@ -478,7 +545,7 @@ static func poll_riders():
 
 static func _rider_merge_now(lk: String, outfit: String, look: Array) -> bool:
 	for path in _rider_paths(look[0]):
-		var t := template(path)
+		var t := neighbor_template(path,path.ends_with("_lod1.glb"))
 		var sk := _skinned(t, look[1], path)
 		if sk[0].is_empty() or _rmesh.has(sk[1]):
 			continue
@@ -494,7 +561,7 @@ static func _rider_merge_async(lk: String, outfit: String, look: Array):
 	var inputs := []
 	var keys := []
 	for path in _rider_paths(look[0]):
-		var t := template(path)
+		var t := neighbor_template(path,path.ends_with("_lod1.glb"))
 		var sk := _skinned(t, look[1], path)
 		keys.append(sk[1])
 		inputs.append([] if _rmesh.has(sk[1]) else sk[0].map(func(nm): return _arrays_of(t, nm)))  # arrays gathered here
@@ -509,7 +576,7 @@ static func _rider_merge_async(lk: String, outfit: String, look: Array):
 		tree.root.tree_exiting.connect(finish)
 	_rpending[lk] = [id, holder, keys, outfit, look]
 
-static func crowd_rider(outfit: String, seed: int, w: Dictionary, helmet_outfits: Array, wait := false) -> Array:
+static func _rider_spec(outfit: String, seed: int, w: Dictionary, helmet_outfits: Array) -> Dictionary:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = seed
 	var bt := "male" if rng.randf() < 0.5 else "female"
@@ -524,13 +591,20 @@ static func crowd_rider(outfit: String, seed: int, w: Dictionary, helmet_outfits
 	var keep := {"body": true, "outfit_" + outfit: true, "face_" + face: true, ("hair_tucked" if helmet else "hair_" + hair): true}
 	if helmet:
 		keep["helmet_riding"] = true
-	var tint := {"outfit_tint": Color.from_hsv(rng.randf(), 0.5, 0.95) if outfit in ["casual", "hoodie", "jogger"] else Color.WHITE,
+	var tint := {"outfit_tint": Color(CLOTHES[rng.randi()%CLOTHES.size()]).lightened(.28) if outfit in ["casual", "hoodie", "jogger"] else Color.WHITE,
 		"outfit_replace": 0.0, "skin_tint": skin, "hair_tint": hc, "hair_lift": clampf((hc.get_luminance() - 0.55) / 0.35, 0.0, 0.7),
 		"accent_tint": Color(HELMET_COLS[rng.randi() % HELMET_COLS.size()]) if helmet else Color.WHITE, "accent_replace": 1.0 if helmet else 0.0}
 	var ks := keep.keys()
 	ks.sort()
 	var lk := bt + "|" + ",".join(ks)
-	var look := [bt, keep]
+	return {"rng": rng, "lk": lk, "look": [bt, keep], "tint": tint}
+
+static func crowd_rider(outfit: String, seed: int, w: Dictionary, helmet_outfits: Array, wait := false) -> Array:
+	var spec := _rider_spec(outfit, seed, w, helmet_outfits)
+	var rng: RandomNumberGenerator = spec.rng
+	var lk: String = spec.lk
+	var look: Array = spec.look
+	var tint: Dictionary = spec.tint
 	poll_riders()
 	if not _rready.has(lk):
 		var have: Array = _routfit.get(outfit, [])
@@ -544,24 +618,31 @@ static func crowd_rider(outfit: String, seed: int, w: Dictionary, helmet_outfits
 			_stats.subs += 1
 	var out := []
 	for path in _rider_paths(look[0]):
-		var t := template(path)
+		var t := neighbor_template(path,path.ends_with("_lod1.glb"))
 		var g: Node3D = t.bare.instantiate()
 		var lod1: bool = path.ends_with("_lod1.glb")
 		build(g, t, look[1], path, tint, [40.0, 0.0] if lod1 else [0.0, 40.0], lod1, _rmesh)
 		out.append(g)
 	return out
 
+static func prewarm_template(bt: String) -> void:
+	for path in _rider_paths(bt):
+		neighbor_template(path, path.ends_with("_lod1.glb"))
+
+static func prewarm_outfit_look(outfit: String, seed: int, w: Dictionary, helmet_outfits: Array) -> void:
+	var spec := _rider_spec(outfit, seed, w, helmet_outfits)
+	if not _rready.has(spec.lk):
+		_rider_merge_now(spec.lk, outfit, spec.look)
+
 # Under the loading screen (crowd.gd _load): templates + sidecar arrays of the rider glbs, and `per` looks of each crowd
 # outfit merged, so no crowd rider ever merges on the main thread in play.
 static func prewarm_riders(outfits: Array, w: Dictionary, helmet_outfits: Array, per := 3):
 	var t0 := Time.get_ticks_usec()
 	for bt in ["male", "female"]:
-		for path in _rider_paths(bt):
-			template(path)
+		prewarm_template(bt)
 	for o in outfits:
 		for i in per:
-			for g: Node in crowd_rider(o, hash(o) + i * 7919, w, helmet_outfits, true):
-				g.free()
+			prewarm_outfit_look(o, hash(o) + i * 7919, w, helmet_outfits)
 	_stats.prewarm_ms = (Time.get_ticks_usec() - t0) / 1000.0
 
 # Wait for merges still in flight: a task left un-waited at exit crashes

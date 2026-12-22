@@ -200,6 +200,30 @@
     "rule": "#8A5A3B",
     "ink": "#3B2717"
    }
+  },
+  {
+   "id": "linky_stone",
+   "name": "Linky Stone Park",
+   "place": "Children’s Garden",
+   "lat": 34.8490953,
+   "lon": -82.403734,
+   "x": -238.15,
+   "z": -404.41,
+   "radius_m": 6.72,
+   "above_ground_m": [
+    -1.2,
+    2.9
+   ],
+   "hint": "Follow the white picket fence beneath South Academy Street.",
+   "lore": "The Children’s Garden sits beneath the Academy Street bridge. Look for the gingerbread house just past the painted fence.",
+   "reward": {
+    "kind": "frame",
+    "id": "gingersnap",
+    "name": "Gingersnap",
+    "border": "#88432B",
+    "rule": "#F4BA6B",
+    "ink": "#FFF0CA"
+   }
   }
  ]
 }

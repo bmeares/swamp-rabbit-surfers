@@ -19,6 +19,52 @@
       ]
     },
     {
+      "id": "a_little_music",
+      "name": "A Little Music",
+      "hint": "Play all eight colors at Unity Park. Ride or walk across the keys in any order.",
+      "kind": "chimes",
+      "requires": null,
+      "targets": [
+        "red",
+        "orange",
+        "gold",
+        "lime",
+        "green",
+        "teal",
+        "blue",
+        "violet"
+      ]
+    },
+    {
+      "id": "along_the_reedy",
+      "name": "Along the Reedy",
+      "hint": "Take a leisurely ride with Mary from the Bike Valet to Unity Park.",
+      "kind": "river_ride",
+      "requires": null,
+      "targets": [
+        "wyche",
+        "river_street",
+        "meadow",
+        "unity",
+        "commons"
+      ]
+    },
+    {
+      "id": "a_day_on_the_green",
+      "name": "A Day on the Green",
+      "hint": "Stamp a ticket at six doors on Heritage Green. Visit in any order to earn a postcard frame.",
+      "kind": "campus",
+      "requires": null,
+      "targets": [
+        "hughes_main_library",
+        "upcountry_history_museum",
+        "sigal_music_museum",
+        "greenville_theatre",
+        "greenville_county_museum_of_art",
+        "childrens_museum_upstate"
+      ]
+    },
+    {
       "id": "zoo_visit",
       "name": "A Day at the Zoo",
       "hint": "Watch each animal at Greenville Zoo. The checklist follows the zoo exhibits.",

@@ -3,7 +3,7 @@
   "scenes": {
     "opening": {
       "title": "Welcome to Greenville",
-      "backdrop": "res://ui/loading/b40_falls.png",
+      "backdrop": "res://ui/loading/falls_park.png",
       "cards": [
         {
           "kicker": "Greenville, South Carolina",
@@ -570,62 +570,68 @@
         {
           "id": "falls",
           "look": [
-            8.0,
+            12.0,
             70.0,
-            0.0
+            0.83
           ],
           "from": [
-            30.0,
-            98.0,
-            2.0
+            -5.0,
+            116.0,
+            2.75
           ],
           "to": [
-            27.0,
-            93.5,
-            1.8
+            -2.8,
+            112.0,
+            2.1
           ],
           "secs": 9.0,
-          "text": "For more than forty years, a four-lane highway bridge ran right over these falls. Most people driving across never knew they were here."
+          "text": "For more than forty years, a four-lane highway bridge ran right over these falls. Most people driving across never knew they were here.",
+          "fov": 42,
+          "level": true
         },
         {
           "id": "liberty_bridge",
           "look": [
             0.0,
             95.0,
-            5.0
+            10.1
           ],
           "from": [
-            -9.0,
-            123.0,
-            2.0
+            9.0,
+            141.0,
+            6.7
           ],
           "to": [
-            -15.0,
-            115.0,
-            2.0
+            13.0,
+            135.0,
+            7.45
           ],
           "secs": 9.0,
-          "text": "In 2002 Greenville took the Camperdown Bridge down and built Falls Park and the Liberty Bridge instead: a bridge just for people."
+          "text": "In 2002 Greenville took the Camperdown Bridge down and built Falls Park and the Liberty Bridge instead: a bridge just for people.",
+          "fov": 51,
+          "level": true
         },
         {
           "id": "main_street",
           "look": [
-            59.8,
-            -222.6,
-            5.0
+            121.0,
+            -378.0,
+            3.5
           ],
           "from": [
-            19.5,
-            -115.0,
-            5.0
+            105.0,
+            -341.0,
+            2.7
           ],
           "to": [
-            24.8,
-            -129.1,
-            4.5
+            107.0,
+            -346.0,
+            2.25
           ],
           "secs": 9.0,
-          "text": "Main Street used to carry four lanes of traffic. In the 1970s the city cut it to two, planted trees and widened the sidewalks, so people could stay awhile."
+          "text": "Main Street used to carry four lanes of traffic. In the 1970s the city cut it to two, planted trees and widened the sidewalks, so people could stay awhile.",
+          "fov": 57,
+          "level": true
         },
         {
           "id": "peace_center",
@@ -670,38 +676,40 @@
         {
           "id": "unity_park",
           "look": [
-            -1080.0,
-            -720.0,
-            0.0
+            -1133.8,
+            -607.0,
+            10.6
           ],
           "from": [
-            -1180.0,
-            -830.0,
-            25.0
+            -989.0,
+            -674.0,
+            29.0
           ],
           "to": [
-            -1170.0,
-            -820.0,
-            22.0
+            -1003.0,
+            -665.0,
+            22.5
           ],
           "secs": 9.0,
-          "text": "Unity Park opened in 2022. It took in Mayberry Park, built in 1925 for Black children, and made a long-promised park whole, for everyone."
+          "text": "Unity Park opened in 2022. It took in Mayberry Park, built in 1925 for Black children, and made a long-promised park whole, for everyone.",
+          "fov": 47,
+          "level": true
         },
         {
           "id": "splash_pad",
           "look": [
-            -1034.4,
-            -768.9,
+            -975.5,
+            -743.9,
             0.8
           ],
           "from": [
-            -1021.0,
-            -781.0,
+            -962.1,
+            -756.0,
             2.4
           ],
           "to": [
-            -1023.0,
-            -779.0,
+            -964.1,
+            -754.0,
             2.2
           ],
           "secs": 8.0,
@@ -736,17 +744,19 @@
             6.0
           ],
           "from": [
-            194.2,
-            123.6,
-            14.0
+            214.0,
+            118.0,
+            26.0
           ],
           "to": [
-            189.2,
-            108.8,
-            10.0
+            211.0,
+            108.0,
+            23.0
           ],
           "secs": 10.0,
-          "text": "This redevelopment will emphasize thoughtful design that complements downtown's beloved riverfront environment, enhancing the pedestrian experience along the Reedy River and integrating seamlessly into the surrounding conference district."
+          "text": "This redevelopment will emphasize thoughtful design that complements downtown's beloved riverfront environment, enhancing the pedestrian experience along the Reedy River and integrating seamlessly into the surrounding conference district.",
+          "fov": 49,
+          "level": true
         },
         {
           "id": "library",
@@ -773,40 +783,44 @@
           "look": [
             5.0,
             80.0,
-            2.0
+            4.0
           ],
           "from": [
-            27.0,
-            113.0,
-            10.0
+            6.0,
+            126.0,
+            20.0
           ],
           "to": [
-            22.0,
-            108.0,
-            8.0
+            11.0,
+            123.0,
+            18.0
           ],
           "secs": 10.0,
-          "text": "Greenville is special because it builds for people: places to walk, to ride, to play and to sit by the river."
+          "text": "Greenville is special because it builds for people: places to walk, to ride, to play and to sit by the river.",
+          "fov": 49,
+          "level": true
         },
         {
           "id": "falls_close",
           "look": [
             12.0,
             70.0,
-            0.0
+            0.58
           ],
           "from": [
-            -6.0,
-            100.0,
-            2.0
+            13.0,
+            127.0,
+            1.34
           ],
           "to": [
-            -2.0,
-            96.0,
-            2.0
+            16.0,
+            122.0,
+            0.69
           ],
           "secs": 8.0,
-          "text": "Thank you for helping build it, neighbor. Now go enjoy it."
+          "text": "Thank you for helping build it, neighbor. Now go enjoy it.",
+          "fov": 43,
+          "level": true
         }
       ],
       "credits": [

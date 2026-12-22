@@ -41,7 +41,7 @@ static func install(animator: AnimationPlayer, skeleton: Skeleton3D):
 	for i in skeleton.get_bone_count(): signature += str(skeleton.get_bone_global_rest(i))
 	if not libraries.has(signature):
 		var library := AnimationLibrary.new()
-		for clip in ["walk", "run", "sprint", "fall", "land"]:
+		for clip in ["walk", "run", "sprint", "fall", "land", "slide", "chute", "swing"]:
 			library.add_animation(clip, bake(skeleton, path, clip))
 		for clip in ["jump_rise", "jump_fall", "jump_land", "jump_land_soft"]:
 			library.add_animation(clip, bake_air(skeleton, path, clip))
@@ -53,8 +53,8 @@ static func install(animator: AnimationPlayer, skeleton: Skeleton3D):
 
 static func bake(skeleton: Skeleton3D, path: String, clip: String) -> Animation:
 	var animation := Animation.new()
-	animation.length = {"walk":1.0,"run":.72,"sprint":.62,"fall":.6,"land":.22}[clip]
-	animation.loop_mode = Animation.LOOP_NONE if clip == "land" else Animation.LOOP_LINEAR
+	animation.length = {"walk":1.0,"run":.72,"sprint":.62,"fall":.6,"land":.22,"slide":1.8,"chute":2.2,"swing":3.121}[clip]
+	animation.loop_mode = Animation.LOOP_NONE if clip in ["land","slide","chute"] else Animation.LOOP_LINEAR
 	var rest := {}
 	var tracks := {}
 	for i in skeleton.get_bone_count():
@@ -89,6 +89,9 @@ static func bake(skeleton: Skeleton3D, path: String, clip: String) -> Animation:
 				var flight := clampf((fposmod(cycle, .5) - stance) / (.5 - stance), 0.0, 1.0)
 				hips.y += (.055 if clip == "run" else .075) * scale * sin(flight * PI)
 		if clip == "land": hips.y = rest.hips.origin.y - .14 * scale * sin(cycle * PI)
+		if clip in ["swing","slide","chute"]:
+			hips.y = .58
+			lean = -.047*sin(phase) if clip=="swing" else -.127*sin(phase*.5)
 		var spine: Vector3 = hips + (rest.spine.origin-rest.hips.origin)
 		var torso := Basis(Vector3.RIGHT, -lean)
 		var neck: Vector3 = spine + torso * (rest.neck.origin-rest.spine.origin)
@@ -116,9 +119,28 @@ static func bake(skeleton: Skeleton3D, path: String, clip: String) -> Animation:
 			elif clip == "fall": ankle += Vector3(0,.08,.08)*scale
 			var l1: float = rest["thigh."+side].origin.distance_to(rest["shin."+side].origin)
 			var l2: float = rest["shin."+side].origin.distance_to(rest["foot."+side].origin)
+			var knee_pole := Vector3.FORWARD
+			if clip in ["slide","chute"]:
+				# Logan has a short timed run. Unity's clip is sampled by the
+				# rider's distance on the bed. Aim the shins along the gradient
+				# one half leg ahead and lift the heels on the level runout.
+				var landing := smoothstep(.86,1.,cycle)
+				var reach := (l1+l2)*.971
+				var descent := .475*pow(maxf(0.,sin(cycle*PI)),2.5)
+				if clip=="chute":
+					var along := minf(cycle / .875,1.)
+					descent = atan(.76*maxf(.951-along,0.))-.163
+					landing = clampf((cycle-.875)*8.,0.,1.)
+				ankle = hip+Vector3(0.,-sin(descent),-cos(descent))*reach
+				ankle = ankle.lerp(hip+Vector3(0.,-.431,-.426)*scale,landing)
+				knee_pole = Vector3(0.,.9,-.7)
+				toe_pitch = (1.127-descent)*(1.-landing)
+			elif clip=="swing":
+				ankle = hip + Vector3(0.,-.339+.056*sin(phase),-.557-.097*sin(phase))*scale
+				toe_pitch = .305+.105*sin(phase)
 			if hip.distance_to(ankle) > l1+l2-.001: ankle = hip + (ankle-hip).normalized()*(l1+l2-.001)
 			positions["thigh."+side] = hip
-			positions["shin."+side] = joint(hip,ankle,l1,l2,Vector3.FORWARD)
+			positions["shin."+side] = joint(hip,ankle,l1,l2,knee_pole)
 			positions["foot."+side] = ankle
 			positions["toe."+side] = ankle + Basis(Vector3.RIGHT, toe_pitch) * (rest["toe."+side].origin-rest["foot."+side].origin)
 			ends["toe."+side] = positions["toe."+side] + Vector3(0,-.01,-.09)*scale
@@ -128,6 +150,11 @@ static func bake(skeleton: Skeleton3D, path: String, clip: String) -> Animation:
 			if clip in ["run", "sprint"]:
 				wrist = shoulder + Vector3(sign * .09, -.19, -.10 + (.28 if clip == "run" else .34) * swing) * scale
 			if clip == "fall": wrist = shoulder + Vector3(sign*.18,-.26,-.12)*scale
+			if clip=="swing":
+				wrist = Vector3(sign*.421,1.019,-.037)
+			elif clip in ["slide","chute"]:
+				var joy := sin(PI*cycle)
+				wrist = shoulder+Vector3(sign*(.184+.074*joy),-.268+.506*joy,-.151)*scale
 			var upper: float = rest["upper_arm."+side].origin.distance_to(rest["forearm."+side].origin)
 			var lower: float = rest["forearm."+side].origin.distance_to(rest["hand."+side].origin)
 			if shoulder.distance_to(wrist) > upper+lower-.001: wrist=shoulder+(wrist-shoulder).normalized()*(upper+lower-.001)
