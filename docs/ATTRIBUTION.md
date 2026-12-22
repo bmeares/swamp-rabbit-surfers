@@ -63,8 +63,12 @@ docs/CHECKPOINT-aerial.md.
 
 Converted to our contract by `tools/external/convert.py` into `game/assets/v2/external/<category>/` (catalogs:
 `external_catalog.json`). Downloads are local only (`assets-src/external/`, gitignored); per-file sha256 of every source
-file used, the licence evidence file and its sha256 are in `assets-src/external/SOURCES.json` (tracked). Only the rows
-that the checkpoint recommends ("replace" / "mix") would ship; the rest are evaluation copies.
+file used, the licence evidence file and its sha256 are in `assets-src/external/SOURCES.json` (tracked). They are
+evaluation copies: every export preset leaves out `res://assets/v2/external/`, so none of them is in a download.
+
+The animals in the game are our own models: dogs, birds, deer, fox and the zoo's animals, with the riders' helmets, packs
+and baskets, are built by the Blender scripts in `assets-src/wildlife/` (`dogs.py`, `birds.py`, `forest.py`, `zoo.py`,
+`gear.py`; since 2.67.0).
 
 | Pack | Author | Source | License (evidence) | Converted |
 |---|---|---|---|---|

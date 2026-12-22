@@ -29,6 +29,10 @@ func off(p: Node3D):
 	_stand.add_child(_spares[_ride].visual)
 	_stand.reset_physics_interpolation()
 
+# Where her wheels stand; null: she came on foot.
+func wheels():
+	return _stand.global_position if is_instance_valid(_stand) else null
+
 func on():
 	if is_instance_valid(_stand):
 		if is_instance_valid(_who) and _who.global_position.distance_to(_stand.global_position) < BESIDE:      # she steps over to her wheels, not they to her

@@ -6,8 +6,17 @@ const HANDS = preload("res://content/handwork/body.gd")
 const FX = preload("res://content/handwork/fx.gd")
 const JOY = preload("res://crowd/dog_joy.gd")
 const STEP_OFF = preload("res://content/step_off.gd")
+const LOCO = preload("res://player/locomotion.gd")
 const PROMPT := "F to pet %s"
 const REACH := 2.0           # m from her to the dog
+const REACH_AHEAD := 3.1     # m, one on a leash in front of her: she has stopped beside its person, and it stands a little ahead of them
+const AHEAD := .25           # cosine: about 75 degrees to either side
+const PACE := 2.3            # m/s: the last steps up to it, and back to her wheels
+const WAY_S := 1.6           # s for either way at the most
+const ROOM := .8             # m from the middle of its person: she walks round them, not through
+const STICK := .35           # she would rather ride on: no steps back
+const WAIT_MS := 8000        # she stands there and might: so long the two of them stay
+const FORGET_MS := 5000      # and again when she comes back after this time
 const AWAY := 6.0            # m: player 1 has gone on a trip and taken her along
 const REACH_LIST := 3.2      # m, from the list of things to do
 const NEARER := 1.5          # m, with somebody there she could talk to: only if the dog is the nearer of the two
@@ -22,6 +31,7 @@ var crowd: Node3D
 var _pets := {}              # rider -> {dog, a, body, off, away: from it to her, t, y, stroked}
 var _rest := {}              # rider -> s until she may pet again
 var _tell := {}              # rider -> [the dog she has just let go of, s left]
+var _waits := {}             # a dog's instance id -> [since when it has been waiting for her, when it last did] (ms)
 
 func _ready():
 	name = "Dogs"
@@ -67,13 +77,28 @@ func _physics_process(dt: float):
 # {dog, a: its agent, {} for a neighbor's}; {} = none for her now.
 func _find(r: Node3D) -> Dictionary:
 	if _rest.has(r) or Vector2(r.velocity.x, r.velocity.z).length() > (2.5 if r.mode == "walk" else 1.0) or not crowd.hello._free(r): return {}
-	var best := _nearest(r, REACH)
+	var best := _nearest(r, REACH_AHEAD)
 	if best.is_empty(): return best
+	var to: Vector3 = best.dog.global_position - r.global_position
+	var ahead: bool = best.a.get("type", "") == "dog" and Vector2(to.x, to.z).normalized().dot(Vector2(-r.global_basis.z.x, -r.global_basis.z.z)) > AHEAD
+	if to.length() > REACH and not ahead: return {}
 	var content = crowd.main.get("content")
 	var who: String = content.nearby_speaker(r) if is_instance_valid(content) else ""
-	var least: float = best.dog.global_position.distance_to(r.global_position)
+	var least := to.length()
 	if who != "" and (least > NEARER or least > content.npcs[who].global_position.distance_to(r.global_position)): return {}      # people first
+	if ahead: _wait(best)
 	return best
+
+# They walk on a moment after she has stopped; with the hint in front of her they stay a little longer.
+func _wait(found: Dictionary):
+	var now := Time.get_ticks_msec()
+	var id: int = found.dog.get_instance_id()
+	var w: Array = _waits.get(id, [now, now])
+	if now - w[1] > FORGET_MS: w[0] = now
+	w[1] = now
+	if _waits.size() > 60: _waits.clear()
+	_waits[id] = w
+	if now - w[0] < WAIT_MS: _stay({"a": found.a, "person": _person(found.dog, found.a)}, .5)
 
 func _nearest(r: Node3D, least: float) -> Dictionary:
 	if _pets.has(r) or r.parked or r.get("afloat") or r.mode in ["plane", "jetpack"]: return {}
@@ -111,7 +136,9 @@ func _begin(r: Node3D, dog: Node3D, a: Dictionary):
 		owner_at.y = 0.0
 		var between := owner_at.normalized().signed_angle_to(away, Vector3.UP)
 		if absf(between) < .9: away = owner_at.normalized().rotated(Vector3.UP, .9 * (1.0 if between >= 0.0 else -1.0))
-	_pets[r] = {"dog": dog, "a": a, "person": person, "body": HANDS.new(), "off": off, "away": away, "t": 0.0, "stroked": false, "said": person == null or not a.is_empty(), "how": stoop(dog)}
+	_pets[r] = {"dog": dog, "a": a, "person": person, "body": HANDS.new(), "off": off, "away": away, "t": 0.0, "stroked": false, "said": person == null or not a.is_empty(), "how": stoop(dog),
+		"up": 0.0, "there": false, "round": null, "back": 0.0}
+	_pets[r].round = _round(person, r.global_position, dog.global_position + away * _pets[r].how[0])
 	dog.set_meta("petted", true)
 	r.parked = true
 	r.set_meta("brief", true)       # one picture for two riders is not divided for this (coop/shared_view.gd)
@@ -120,13 +147,21 @@ func _begin(r: Node3D, dog: Node3D, a: Dictionary):
 
 func _step(r, dt: float):
 	var w: Dictionary = _pets[r]
-	if not is_instance_valid(r) or not is_instance_valid(w.dog) or not w.dog.is_inside_tree() or w.dog.global_position.distance_to(r.global_position) > AWAY or w.t > .2 and not crowd.hello._free(r):
+	if not is_instance_valid(r) or not is_instance_valid(w.dog) or not w.dog.is_inside_tree() or w.dog.global_position.distance_to(r.global_position) > AWAY or w.t + w.up > .2 and not crowd.hello._free(r):
 		_end(r)
 		return
-	w.t += dt
 	_stay(w, .5)
 	r.velocity = Vector3.ZERO
 	r.speed = 0.0
+	if w.t >= PET_S and (w.body.idle() or w.t > PET_S + .6):
+		if _walks_back(r, w, dt): _end(r)
+		return
+	if not w.there:
+		w.there = _walks_up(r, w, dt)
+		if not w.there: return
+		var joy := JOY.of(w.dog)
+		if joy: joy.please(PET_S + 1.5)
+	w.t += dt
 	var ease_ := 1.0 - exp(-10.0 * dt)
 	var to_her := atan2(-w.away.x, -w.away.z)       # it turns to her
 	if w.a.is_empty() or w.a.node != w.dog: w.dog.global_rotation.y = lerp_angle(w.dog.global_rotation.y, to_her, ease_ * .7)
@@ -151,7 +186,52 @@ func _step(r, dt: float):
 		w.stroked = true
 		_stroke(r, w)
 	if w.stroked and not w.said: w.said = _neighbor_says(r, w)
-	if w.t >= PET_S and (body.idle() or w.t > PET_S + .6): _end(r)
+
+# --- the few steps there and back -----------------------------------------------------------------------------------------------
+func _walks_up(r: Node3D, w: Dictionary, dt: float) -> bool:
+	w.up += dt
+	if w.round != null:
+		if _walk(r, w.round, dt): w.round = null
+	elif _walk(r, w.dog.global_position + w.away * w.how[0], dt): return true
+	if w.up < WAY_S: return false
+	r.hold_clip = ""
+	return true
+
+func _walks_back(r: Node3D, w: Dictionary, dt: float) -> bool:
+	var to = w.off.wheels()
+	if to == null: return true
+	if w.back == 0.0: w.round = _round(w.person, r.global_position, to)
+	w.back += dt
+	if w.back > WAY_S or r._walk_stick().length() > STICK: return true
+	if w.round == null: return _walk(r, to, dt)
+	if _walk(r, w.round, dt): w.round = null
+	return false
+
+# One step of it; true when she is there.
+func _walk(r: Node3D, to: Vector3, dt: float) -> bool:
+	var here := Vector2(r.global_position.x, r.global_position.z)
+	var way := Vector2(to.x, to.z) - here
+	var last := way.length() <= PACE * dt
+	here = here + (way if last else way.normalized() * PACE * dt)
+	var floor_: Vector3 = crowd.main.ground(here, false, true, r.global_position.y)
+	r.global_position = Vector3(here.x, floor_.y if floor_.is_finite() else r.global_position.y, here.y)
+	r.hold_clip = "" if last else "motion/walk"
+	if last: return true
+	r._face(lerp_angle(r.rotation.y, atan2(-way.x, -way.y), 1.0 - exp(-12.0 * dt)))
+	if r.rider_anim and is_instance_valid(r.rider_skel): r.rider_anim.speed_scale = LOCO.cadence(r.rider_skel, "walk", PACE)
+	return false
+
+# The corner of her way when somebody stands in it; null: it is free.
+static func _round(person: Node3D, from: Vector3, to: Vector3):
+	if not is_instance_valid(person): return null
+	var p := Vector2(person.global_position.x, person.global_position.z)
+	var a := Vector2(from.x, from.z)
+	var b := Vector2(to.x, to.z)
+	var side := Geometry2D.get_closest_point_to_segment(p, a, b) - p
+	if side.length() > ROOM * .7 or a.distance_to(p) < .3 or a.distance_to(b) < .4: return null
+	if side.length() < .05: side = (b - a).orthogonal()
+	var at := p + side.normalized() * ROOM
+	return Vector3(at.x, from.y, at.y)
 
 func _stroke(r: Node3D, w: Dictionary):
 	var at: Vector3 = w.dog.global_position + Vector3.UP * .78
@@ -191,6 +271,7 @@ func _settle(dog):
 func _end(r):
 	var w: Dictionary = _pets[r]
 	_pets.erase(r)
+	if is_instance_valid(r) and r.hold_clip == "motion/walk": r.hold_clip = ""
 	w.body.release()
 	w.off.on()
 	_stay(w, GLAD_S)
