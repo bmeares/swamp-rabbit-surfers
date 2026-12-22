@@ -1,5 +1,8 @@
 # Checkpoint: external CC0 assets (trees, wildlife, cars, street props), 2026-09-26
 
+**Since 2.67.0 (December 2026)** the dogs, deer and fox described here are our own models, and no file from these packs is in
+a download. See [CHECKPOINT-b107-release.md](CHECKPOINT-b107-release.md).
+
 Bennett: "this may require you to use external assets for the player, NPCs, trees/animals/nature, etc." and "no jankiness".
 This round brought in CC0 packs for **trees, wildlife, cars and street props** (not the rider / NPC cast: that keeps
 its rig contract, docs/CHECKPOINT-npc.md), converted them to our contract, and rendered them next to ours in-engine.

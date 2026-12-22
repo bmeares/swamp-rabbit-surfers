@@ -344,12 +344,13 @@ func day_match(w: Dictionary, d: int) -> bool:  # the date rules only (no hours)
 	return match_when(wd, d, 12.0)
 
 # --- what's on (b40: map / journal lines; UX places them) -------------------------------------------------------------
-# whats_on_line(): "On now: Fall for Greenville, Main St (until 22:00)" or "Today: Saturday Market on Main, 08:00-12:00",
+# whats_on_line(): "On now: Fall for Greenville, Main St (until 10 pm)" or "Today: Saturday Market on Main, 8 am to noon",
 # "" when nothing runs today. next_line(): "Next: Artisphere, Fri May 8" (the next event day after today), "" if none.
 # upcoming(n): [{id, name, day, date_text, hours: [a, b], where, in_days}] sorted by day, today's included.
-static func _hhmm(h: float) -> String:
-	h = fposmod(h, 24.0)
-	return "%02d:%02d" % [int(h), int(round((h - floor(h)) * 60.0)) % 60]
+static func _oclock(h: float) -> String:
+	var minutes := roundi(fposmod(h, 24.0) * 60.0) % 1440
+	if minutes % 720 == 0: return "noon" if minutes else "midnight"
+	return "%d%s %s" % [(minutes / 60 + 11) % 12 + 1, ":%02d" % (minutes % 60) if minutes % 60 else "", "am" if minutes < 720 else "pm"]
 
 func display_name(id: String) -> String:
 	return defs.get(id, {}).get("content", {}).get("display_name", id.replace("_", " ").capitalize())
@@ -376,9 +377,9 @@ func whats_on_line() -> String:
 		if not day_match(w, today) or _excepted(id, today): continue
 		var hs: Array = w.get("hours", [0, 24])
 		if id in active or match_when(w, today, h):
-			return "On now: %s, %s (until %s)" % [display_name(id), _where(id), _hhmm(float(hs[1]))]
+			return "On now: %s, %s (until %s)" % [display_name(id), _where(id), _oclock(float(hs[1]))]
 		if later == "" and h < float(hs[0]):
-			later = "Today: %s, %s-%s" % [display_name(id), _hhmm(float(hs[0])), _hhmm(float(hs[1]))]
+			later = "Today: %s, %s to %s" % [display_name(id), _oclock(float(hs[0])), _oclock(float(hs[1]))]
 	return later
 
 const NEXT_SKIP := ["drive_game_night"]  # near-daily all summer: listed under "On now" / "Today", never as "Next"

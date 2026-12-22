@@ -1,5 +1,8 @@
 # Checkpoint: stylised wildlife (2026-09-26)
 
+**Since 2.67.0 (December 2026)** dogs, birds and forest animals come from `assets-src/wildlife/{dogs,birds,forest}.py`, with new
+skeletons and clips. This page is the record of the round before. See [CHECKPOINT-b107-release.md](CHECKPOINT-b107-release.md).
+
 Our wildlife looked poor next to the CC0 deer and fox (docs/CHECKPOINT-external.md lineups), and no animated CC0
 alternatives exist. So every one of our wildlife models was rebuilt in the art-direction style (Firewatch / Sable /
 A Short Hike), on Codex's existing rigs and clips, using the same method as the NPC rebuild
