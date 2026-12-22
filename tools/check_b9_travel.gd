@@ -22,7 +22,7 @@ func run():
  main.save.quests.clear()
  main.set_free_play(true)
  check(main._travel_allowed(id),"Free play must allow mini-game travel")
- main.fly[id]={"done":false};main.dlv[id]={};main.ride[id]={}
+ main.fly[id]={"done":true,"flying":false,"n":0,"caught":0,"at":INF};main.dlv[id]={}
  main._cancel_travel_game(id)
  check(not main.busy(id),"Travel must cancel server mini-game state")
  var p:Node3D=main.me();var origin:=p.global_position

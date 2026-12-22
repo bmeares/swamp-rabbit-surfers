@@ -29,7 +29,7 @@ const SAMPLE := .1
 const CHECKPOINT_M := 90.0      # a reload resumes the ride at the last of these
 const REMARK_COOLDOWN := 6.0
 const REMARKS := {"jolt": "Oof! Gently on the brakes, dear.", "swerve": "Steady! Slow down for the corners.", "hop": "My hat! No curb hops, please.",
-	"slow": "Easy over this bit, please.", "rude": "Ring before we pass, love."}
+	"slow": "Easy over this part, please.", "rude": "Ring before we pass, dear."}
 const CHATS := [[.1, "The trail is the county's. This path to it is the city's. I need both to get home."],
 	[.33, "My doctor says get outside every day. Riding along counts as fresh air, doesn't it?"],
 	[.58, "A ramp here, a wide path there: that's the difference between staying home and going out."],
@@ -234,7 +234,7 @@ func _lift(p: Node3D, s: float):
 		p.velocity = Vector3.ZERO; p.speed = 0.0
 		p.reset_physics_interpolation()
 		mission.hush()
-		_speak("Well, my feet needed a wash. Back on the path we go, dear.", 5.0))
+		_speak("Well, my feet needed washing anyway. Back on the path we go, dear.", 5.0))
 
 func _dismount(line: String):
 	saved.aboard = false

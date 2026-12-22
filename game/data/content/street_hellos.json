@@ -1,21 +1,21 @@
 {
- "about": "What people without a name say to her (crowd/hello.gd). hello: answers to her bell and in passing. beside: she has stopped next to them. petted: she is stroking their dog. The others by who they are. A line is a text or {t, when, if} in the language of content/small_talk.gd. Nobody repeats a line in one session.",
+ "about": "What people without a name say to her (crowd/hello.gd). hello: answers to her bell and in passing. beside: she has stopped next to them. petted: she is stroking their dog; petted:ID is what a neighbor with a name says then (crowd/dogs.gd). The others by who they are. A line is a text or {t, when, if} in the language of content/small_talk.gd. With bell: true only as an answer to her bell. Nobody repeats a line in one session.",
  "hello": [
   "Hi there!",
-  "Hey, nice bell.",
   "Well, hello.",
-  "I heard you. Hello!",
-  "Right back at you.",
-  "Ding ding to you, too.",
   "Good to see you out.",
   "Howdy.",
-  "Hello, bell.",
-  "I want one of those.",
-  "That sound never gets old.",
   "Hey, neighbor.",
   "Oh, hi!",
   "After you.",
-  "Loud and clear.",
+  {"t": "Hey, nice bell.", "bell": true},
+  {"t": "I heard you. Hello!", "bell": true},
+  {"t": "Right back at you.", "bell": true},
+  {"t": "Ding ding to you, too.", "bell": true},
+  {"t": "Hello, bell.", "bell": true},
+  {"t": "I want one of those.", "bell": true},
+  {"t": "That sound never gets old.", "bell": true},
+  {"t": "Loud and clear.", "bell": true},
   {"t": "Morning!", "when": "morning"},
   {"t": "Good morning to you.", "when": "morning"},
   {"t": "Up early, too?", "when": "morning"},
@@ -37,8 +37,8 @@
   {"t": "Good crunchy leaves today.", "if": ["season:fall", "!weather:rain", "!weather:thunderstorm"]},
   {"t": "Merry Christmas!", "if": "date:12-18..12-26"},
   {"t": "Happy holidays!", "if": "date:12-01..12-31"},
-  {"t": "Jingle bells. I get it.", "if": "date:12-01..12-26"},
-  {"t": "Close enough to a sleigh.", "if": ["date:12-01..12-26", "on:wheels"]},
+  {"t": "Jingle bells. I get it.", "bell": true, "if": "date:12-01..12-26"},
+  {"t": "Close enough to a sleigh.", "bell": true, "if": ["date:12-01..12-26", "on:wheels"]},
   {"t": "Happy New Year!", "if": "date:12-31..12-31"},
   {"t": "Happy New Year!", "if": "date:01-01..01-05"},
   {"t": "Happy Valentine's!", "if": "date:02-14..02-14"},
@@ -54,17 +54,17 @@
   "My phone is at home. It's wonderful.",
   "This is my thinking spot.",
   "I keep saying I'll get a bike.",
-  "Forty steps so far. It's a start.",
+  "Thirty-one steps so far. It's a start.",
   "Take your time. I am.",
   "I only turn left. It works out.",
   "I had a plan when I left the house.",
   {"t": "Is that seat comfortable? It looks comfortable.", "if": "on:bike"},
   {"t": "You ride everywhere, don't you?", "if": "on:wheels"},
   {"t": "Nice wheels.", "if": "on:wheels"},
-  {"t": "First coffee. Give me a minute.", "when": "morning"},
+  {"t": "I'm not awake yet. I'm just outside.", "when": "morning"},
   {"t": "I was just thinking about lunch.", "when": "midday"},
-  {"t": "The light is good right now. Look at that.", "when": "evening", "if": ["!weather:rain", "!weather:storm", "!weather:thunderstorm"]},
-  {"t": "One loop before bed. Doctor's idea.", "when": "night"},
+  {"t": "The light is good right now. Look at that.", "when": "evening", "if": ["weather:clear", "!dark"]},
+  {"t": "One loop before bed. My watch insists.", "when": "night"},
   {"t": "I like the smell of it. My shoes disagree.", "if": "weather:rain"},
   {"t": "Two sweaters. No regrets.", "if": "season:winter"},
   {"t": "If you see one blue glove, it's mine.", "if": "season:winter"},
@@ -84,35 +84,83 @@
  ],
  "table": [
   "You should sit. The chairs are good.",
-  "We ordered too much. No regrets.",
+  "We ordered too much. It's going well.",
   "I'm not sharing. But hello.",
-  "Best seat in town. Don't tell.",
+  "Best seat in town. We checked.",
   {"t": "Breakfast counts as exercise if you walk here.", "when": "morning"},
   {"t": "Dessert first tonight. We're adults.", "when": "evening"}
  ],
  "dog": [
   "He says hi. Loudly.",
-  "She heard you first.",
-  "He thinks you rang for him.",
-  "She likes bells. Squirrels, less.",
+  {"t": "She heard you first.", "bell": true},
+  {"t": "He thinks you rang for him.", "bell": true},
+  {"t": "She likes bells. Squirrels, less.", "bell": true},
   "That's dog for hello.",
   "He's all talk.",
   "Say hello, honey. Not that loud."
  ],
  "petted": [
   "This is {dog}. You've made a friend for life.",
-  "Meet {dog}. Best thing I ever took home.",
+  "Meet {dog}. Best thing I ever brought home.",
   "{dog}! Manners. Well, good enough.",
   "{dog} doesn't do that for everybody. Just most people.",
   "You found the good spot. {dog} will remember you.",
   "That's {dog}. The tail has a mind of its own.",
   "{dog} would go home with you. I'd miss the snoring.",
-  "Now {dog} will look for you every day."
+  "Now {dog} will expect this from everybody."
+ ],
+ "petted:nan_whitaker": [
+  "Biscuit, say thank you. He means to, dear. He's just busy.",
+  "That's the spot, dear. Now he'll tell all the others."
+ ],
+ "petted:walt_pruitt": [
+  "Sawdust gives that an A. He's a tough grader.",
+  "Measure twice, pet once. No, go on. Pet him twice."
+ ],
+ "petted:june_okafor": [
+  "Crumb will have another one of those. Extra long.",
+  "He'll tell you nobody's petted him all day. I was there. It isn't true."
+ ],
+ "petted:kim_yarbrough": [
+  "Good hold. Crimp says you can stay on that one.",
+  "Watch the tail. What there is of it."
+ ],
+ "petted:hollis_kemp": [
+  "Thicket only holds still for two things. Herons, and that.",
+  "Quiet hands. She likes that. So do the birds."
+ ],
+ "petted:otis_greer": [
+  "Scholar would like that entered in the record.",
+  "He's studied this for years. He says you're doing it right."
+ ],
+ "petted:louise_farr": [
+  "Look at that tail. Maestro's conducting.",
+  "He'd like an encore, please. From the top of the head."
+ ],
+ "petted:sam_hartsell": [
+  "Just one more, he says. Chapter always says just one more.",
+  "Don't stop there. Chapter can't stand a cliffhanger."
+ ],
+ "petted:odessa_pike": [
+  "Turnip, you big baby. Don't let the chickens see this.",
+  "He'll follow you home now. I'd check your basket."
+ ],
+ "petted:ana_beltran": [
+  "Nap doesn't get up for much. He got up for you.",
+  "Slower. Slower. There. Now you're both doing it."
+ ],
+ "petted:cab_hannah": [
+  "This is Encore. Stop, and you'll see why.",
+  "Lovely line through the back. Yours, too."
+ ],
+ "petted:cab_pete": [
+  "That's Parcel. Somebody left him on my step. No return address.",
+  "Easy with him. This side up. He'll show you which side."
  ],
  "kid": [
-  "Cool bell!",
-  "Do it again!",
-  "Can I ring it?",
+  {"t": "Cool bell!", "bell": true},
+  {"t": "Do it again!", "bell": true},
+  {"t": "Can I ring it?", "bell": true},
   "My bike has stickers!",
   "Are you famous?"
  ],
@@ -121,6 +169,6 @@
   "One more mile. I think.",
   "Don't race me.",
   {"t": "Morning! Too early!", "when": "morning"},
-  "Nice bell!"
+  {"t": "Nice bell!", "bell": true}
  ]
 }

@@ -130,8 +130,8 @@ func call_out(rider: Node3D, id: String) -> bool:
 	return false
 
 # Somebody without a name (crowd/hello.gd) says something to this rider: the same card, when nobody else has it and she sees who
-# it is. tall: how high above the node their head is.
-func stranger(rider: Node3D, node: Node3D, words: String, tall := 2.0) -> bool:
+# it is. tall: how high above the node their head is. who: the name, when it is a neighbor after all (crowd/dogs.gd).
+func stranger(rider: Node3D, node: Node3D, words: String, tall := 2.0, who := "") -> bool:
 	for v in _views:
 		if v.rider != rider: continue
 		var view := _view(rider)
@@ -139,7 +139,7 @@ func stranger(rider: Node3D, node: Node3D, words: String, tall := 2.0) -> bool:
 		_end(v)
 		v.id = ""
 		v.merge({"node": node, "tall": tall, "left": _reading(words)}, true)
-		v.card.put("", words)
+		v.card.put(who, words)
 		return true
 	return false
 

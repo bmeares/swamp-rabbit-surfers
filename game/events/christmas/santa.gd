@@ -411,7 +411,7 @@ func _listen():
 			if trick != "": _delight("trick", "Do that where the reindeer cannot see it. They get ideas.")
 		elif trick == "" and r.velocity.y > 2.4 and _tricks.get("hop %d" % r.get_instance_id(), 0.0) < _t:
 			_tricks["hop %d" % r.get_instance_id()] = _t + 1.2
-			_delight("hop", "Lovely. I gave that up when they built chimneys.")
+			_delight("hop", "Lovely. In my line of work it's mostly down.")
 		if r._ijp("bell") and r.mode != "walk" and not ControllerUI.blocks_gameplay() and _bell < _t:
 			_bell = _t + 1.1
 			get_tree().create_timer(.42).timeout.connect(func():

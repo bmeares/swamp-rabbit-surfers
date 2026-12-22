@@ -9,15 +9,14 @@ const LISTS := ["hint", "first", "again", "holiday", "thanks", "did", "wear", "r
 	"about", "day", "gift", "gift_any", "love", "pass", "bye", "pickup", "passing", "dropoff", "curb", "line_tags"]
 const KEYED := ["gift", "love", "about", "ride", "passing"]
 const KINDS := ["on", "dog", "raced", "race", "species", "park", "photo", "snap", "owns", "knows", "near", "asked", "gifts", "flag", "done",
-	"season", "weather", "event", "month", "weekday", "date", "free"]
+	"season", "weather", "dark", "event", "month", "weekday", "date", "free"]
 const TIMES := ["morning", "midday", "afternoon", "evening", "night"]
 const WORDS := {"again": 20, "pass": 9, "bye": 12, "hint": 14}   # at most; 30 for everything else
 const ANSWER := 34
 const BUTTON := 44           # letters
 # A sentence with one of these names is only true in some places, or true anywhere: it has to say which ("at").
 const NAMES := "Unity Park|Falls Park|\\bfalls\\b|Main Street|\\bMain\\b|Liberty Bridge|Honor Tower|Swamp Rabbit Cafe|\\bcafe\\b|Travelers Rest|Furman|Paris Mountain|Reedy|Cleveland Park|Hampton Station|ballpark|Fluor Field|Green Monster|Judson|Brandon|Poe Mill|Bleachery|Sirrine|\\blibrary\\b|Peace Center|Conestee|West End|\\btunnel\\b|\\bPaperclip\\b|splash pad|\\bthis (?:park|bridge|bench|lake)\\b|memorial\\b"
-# One word of theirs was untrue at any other hour.
-const CORRECTED := {"day": "afternoon"}
+const RELEASE := "46be4d1"   # 2.66.1: what the ten said there is all they will ever say
 var fails := 0
 var npcs := {}
 var friends := {}
@@ -149,19 +148,17 @@ func _questions(places: Dictionary):
 				for w in c.get("when", []): if w not in TIMES: bad("%s: no time '%s'" % [where, w])
 				for q in c.get("cond", []): _condition(where, str(q))
 
-# The ten real people: their pages may lose a sentence, they never get one (compared with the last commit).
+# The ten real people: their pages may lose a sentence, they never get one. (What she answers them is not theirs.)
 func _the_ten():
 	var out: Array = []
-	if OS.execute("git", ["-C", ProjectSettings.globalize_path("res://"), "show", "HEAD:game/data/content/dialogue.json"], out) != 0: return
+	if OS.execute("git", ["-C", ProjectSettings.globalize_path("res://"), "show", RELEASE + ":game/data/content/dialogue.json"], out) != 0: return
 	var before = JSON.parse_string(out[0])
 	if not before is Dictionary: return
 	for id in npcs:
 		if not npcs[id].get("story", false): continue
 		var known := _texts(before.get(npcs[id].dialogue_id, {}))
 		for t: String in _texts(trees[npcs[id].dialogue_id]):
-			var was := t
-			for right in CORRECTED: was = was.replace(right, CORRECTED[right])
-			if was in known: continue
+			if t in known: continue
 			for part in t.replace("! ", "!|").replace("? ", "?|").replace(". ", ".|").split("|"):
 				if not known.any(func(k): return _plain(part) in _plain(k)): bad("a new sentence for a real person, %s: %s" % [id, part])
 
@@ -175,6 +172,6 @@ func _texts(from) -> Array:
 	if from is Dictionary:
 		for k in from:
 			if k == "text": out.append(str(from[k]))
-			else: out += _texts(from[k])
+			elif k != "choices": out += _texts(from[k])
 	elif from is Array: for v in from: out += _texts(v)
 	return out

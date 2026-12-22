@@ -9,10 +9,10 @@ const FRAME := {"kind":"frame","id":"heritage_green","name":"Garden Ticket",
 	"border":"#733C31","rule":"#F3C467","ink":"#FFF3D8"}
 const STOPS := {
 	"hughes_main_library":["Hughes Main Library","Return a book","Slip a book into the return beside the round library entrance.", "A bookmark falls out. Someone sketched a tiny rabbit in the margin."],
-	"upcountry_history_museum":["Upcountry History Museum","Visit the history museum","Find the red brick clock tower across the lawn.","An old street map shows a railway where you rode this morning."],
+	"upcountry_history_museum":["Upcountry History Museum","Visit the history museum","Find the red brick clock tower across the lawn.","An old street map shows a railroad where you ride now."],
 	"sigal_music_museum":["Sigal Music Museum","Visit the music museum","Look for the red sign on the Buncombe Street side.","One bright harpsichord note follows you back outside."],
 	"greenville_theatre":["Greenville Theatre","Pick up a playbill","Walk between the white columns to the green ticket doors.","A folded playbill, still warm from the printer."],
-	"greenville_county_museum_of_art":["County Museum of Art","Visit the art museum","Go up the steps beside the three tall paintings.","A watercolor of the river catches the afternoon light."],
+	"greenville_county_museum_of_art":["County Museum of Art","Visit the art museum","Go up the steps beside the three tall paintings.","A watercolor of the river catches the light."],
 	"childrens_museum_upstate":["Children’s Museum","Visit the children’s museum","Follow the checkered wall to the steps on the College Street side.","A paper pinwheel turns in the breeze as you open the door."],
 }
 

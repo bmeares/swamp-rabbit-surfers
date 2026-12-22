@@ -118,7 +118,7 @@ func _process(dt):
 	if _kind=="swing": caption.text = where + "  ·  " + ex.clock_text(ex.main.env.hour)
 	if seat == "Joel Roberts Poinsett statue": caption.text = "Beside Poinsett  ·  "+ex.clock_text(ex.main.env.hour)
 	if seat == "Charles Townes statue": caption.text = "Beside Charles Townes  ·  "+ex.clock_text(ex.main.env.hour)
-	if where == PATIO.NAME: caption.text = "Swamp Rabbit Café  ·  "+ex.clock_text(ex.main.env.hour)
+	if where == PATIO.NAME: caption.text = "Swamp Rabbit Cafe  ·  "+ex.clock_text(ex.main.env.hour)
 	if where == "Court Square": caption.text = "Court Square  ·  "+ex.clock_text(ex.main.env.hour)
 	if _kind == "porch": caption.text = "On your porch  ·  "+ex.clock_text(ex.main.env.hour)
 	caption.modulate.a = move_toward(caption.modulate.a, 1.0, dt * 1.5)

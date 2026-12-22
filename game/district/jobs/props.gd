@@ -20,7 +20,7 @@ static var _material: StandardMaterial3D
 
 static func _vertex_material() -> StandardMaterial3D:
 	if _material == null:
-		_material = StandardMaterial3D.new(); _material.vertex_color_use_as_albedo = true; _material.roughness = .85
+		_material = StandardMaterial3D.new(); _material.vertex_color_use_as_albedo = true; _material.vertex_color_is_srgb = true; _material.roughness = .85
 	return _material
 
 static func _instance(key: String, build: Callable, range_end := 260.0) -> MeshInstance3D:

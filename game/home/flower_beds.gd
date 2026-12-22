@@ -221,7 +221,7 @@ func _change():
 			home.main.msg = "%s, all tucked in. They would love some water." % FLOWERS.word(_job.id)
 		"water":
 			b.stage = "wet"
-			home.main.msg = "Good. Tomorrow morning they bloom."
+			home.main.msg = "Good. They'll be in bloom by morning."
 		"cut":
 			b.stage = "cut"
 			home.state().bunch = b.kind

@@ -109,7 +109,7 @@ func _init(owner_book: Control, fishing_: Node):
 	_build_page()
 	var all: int = data.species.size() + data.great.size()
 	var met: int = fishing.kinds()
-	info.text = "Nobody yet. Stand still at any river or pond and cast a line." if met == 0 else "Everybody went home again afterwards." if met < all else "You know the whole river now. The river knows you."
+	info.text = "Nobody yet. Stand still by any river or pond and cast a line." if met == 0 else "Everybody went home again afterward." if met < all else "You know the whole river now. The river knows you."
 	count.text = "%d / %d met" % [met, all]
 	resized.connect(_fit)
 	_fit()

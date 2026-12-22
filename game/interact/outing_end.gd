@@ -136,7 +136,7 @@ func _next():
 	_who.visible = _words.visible
 	var gift: Dictionary = now.get("gift", {})
 	_home.text = "FOR YOUR SHELF AT HOME" if not gift.is_empty() else "STAMPED AGAIN" if count > 1 else "STAMPED"
-	_gift.text = str(gift.get("name", "")) if not gift.is_empty() else SECOND[count] if count < SECOND.size() else "Number %d. We have stopped counting. Almost." % count
+	_gift.text = str(gift.get("name", "")) if not gift.is_empty() else SECOND[count] if count < SECOND.size() else "Number %d. We've stopped counting. Almost." % count
 	_gift.visible = _gift.text != ""
 	_more.text = str(now.get("extra", ""))
 	_more.visible = _more.text != ""

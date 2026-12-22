@@ -7,7 +7,7 @@ const VISITOR = preload("res://content/handwork/visitor.gd")
 const FEEL = preload("res://player/feel_prefs.gd")
 const FEEDER := Vector3(-1.55, 1.99, 4.44)
 const STAR := Vector3(2.03, 2.56, 4.80)     # over the steps
-const TRAY := Vector3(.10, .035, .115)       # where a bird sits, on the feeder
+const RIDGE := Vector3(0, .285, 0)           # where a bird sits: on the feeder's roof, between the strings
 const BELLS := Vector3(3.02, 2.12, 2.56)     # on the wall beside the door
 const SHY := 2.6                             # m: closer than this, on the move, and he is off
 var home: Node
@@ -74,11 +74,9 @@ func look(night: float, riders: Array):
 	if _away > 0.0 or close or not near or night > .3: return
 	var bird := VISITOR.new()
 	add_child(bird)
-	var seat := _feeder.global_transform * TRAY
+	var seat := _feeder.global_transform * RIDGE
 	bird.come("cardinal", seat, seat + home.lot_xf.basis * Vector3(.5, 0, 1), home.lot_xf.basis * Vector3(-.8, 0, .7))
 	_bird = bird
-	var audio := get_node_or_null("/root/Audio")
-	if audio: audio.play_event("bird_cardinal", seat, -4.0)
 
 func _off(startled: bool):
 	var bird := _bird

@@ -205,7 +205,7 @@
     "note": "Authored outdoor mission stop on the game's modeled terrain; not a surveyed amenity."
   },
   "world_unity_westbank": {
-    "name": "Unity Park · Spinks Bridge land approach",
+    "name": "Unity Park · by the Spinks Bridge",
     "xz": [
       -1175.1,
       -817.0
@@ -213,7 +213,7 @@
     "note": "Authored outdoor mission stop on the game's modeled terrain; not a surveyed amenity."
   },
   "world_unity_river_view": {
-    "name": "Unity Park · Auro Bridge land approach",
+    "name": "Unity Park · by the Auro Bridge",
     "xz": [
       -1003.9,
       -662.8
@@ -309,7 +309,7 @@
     "note": "Authored outdoor mission stop on the game's modeled terrain; not a surveyed amenity."
   },
   "world_furman_tower_view": {
-    "name": "Furman · Bell Tower land approach",
+    "name": "Furman · by the Bell Tower",
     "xz": [
       -3533.0,
       -9169.0

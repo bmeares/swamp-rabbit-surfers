@@ -68,7 +68,7 @@
         "kicker": "All the way to Unity Park",
         "who": "Hollis Kemp, who watches the birds",
         "says": "I saw you two ride by. So did the heron. He only stares at people he likes.",
-        "again": "Again? The river does not mind. I asked the heron.",
+        "again": "Again? The river doesn't mind. I asked the heron.",
         "gift": "A wooden heron",
         "about": "Whittled from river driftwood. Every bit as patient as the real one."
       }
@@ -90,8 +90,8 @@
       "end": {
         "kicker": "Six doors, six stamps",
         "who": "Otis Greer, museum guide",
-        "says": "Six doors in one day. Most folks need a school bus for that.",
-        "again": "Back for all six? I am going to get you a name tag.",
+        "says": "All six doors. Most folks need a school bus for that.",
+        "again": "Back for all six? I'm getting you a name tag.",
         "gift": "A paper pinwheel",
         "about": "From the children's museum. It turns a little whenever you come home."
       }
@@ -99,7 +99,7 @@
     {
       "id": "zoo_visit",
       "name": "A Day at the Zoo",
-      "hint": "Watch each animal at Greenville Zoo. The checklist follows the zoo exhibits.",
+      "hint": "Stop and watch each animal at the Greenville Zoo.",
       "kind": "zoo",
       "requires": null,
       "targets": [],
@@ -132,8 +132,8 @@
       "end": {
         "kicker": "Every block, on foot",
         "who": "Benji Tran, bike courier",
-        "says": "You walked all of Main Street? On purpose? What is it like at three miles an hour?",
-        "again": "Walking it again. You are a mystery to me.",
+        "says": "You walked all of Main Street? On purpose? What's it like at three miles an hour?",
+        "again": "Walking it again. You're a mystery to me.",
         "gift": "Tiny green sneakers",
         "about": "On a brass hook, laces and all. They have seen every block."
       }
@@ -151,7 +151,7 @@
         "kicker": "End to end",
         "who": "Ray Littlejohn, trolley driver",
         "says": "End of the line. You rode the whole way and never once asked if we were there yet.",
-        "again": "Same seat? I kept it warm. Well, the sun did.",
+        "again": "Same seat? I think it's yours by now.",
         "gift": "A tin trolley",
         "about": "Red and blue, with a bell on top that almost works."
       }
@@ -181,7 +181,7 @@
     {
       "id": "food_tour",
       "name": "Taste Greenville",
-      "hint": "Buy a meal at three different real Greenville businesses.",
+      "hint": "Buy a meal at three different places around Greenville.",
       "kind": "food",
       "requires": "q_first_wheels",
       "targets": [
@@ -192,8 +192,8 @@
       "end": {
         "kicker": "Three good tables",
         "who": "Tomas Ruiz, food truck cook",
-        "says": "Three kitchens in one go. You and I would get along. What did you have? No, start at the beginning.",
-        "again": "Still hungry? That is the spirit.",
+        "says": "Three kitchens! You and I would get along. What did you have? No, start at the beginning.",
+        "again": "Still hungry? That's the spirit.",
         "gift": "A recipe tin",
         "about": "Three cards in it so far. One is from Tomas. Nobody can read it."
       }
@@ -213,7 +213,7 @@
         "kicker": "Three cups",
         "who": "June Okafor, barista at the Cafe",
         "says": "Three coffees? I can hear your spokes humming from here.",
-        "again": "Round two. Please drink some water, too.",
+        "again": "Another round? Please drink some water, too.",
         "gift": "A daisy cup",
         "about": "Too pretty to drink from. June says to drink from it anyway."
       }
@@ -240,10 +240,10 @@
         "peace_center": "https://www.peacecenter.org/news/detail/35-years-of-peace-and-counting"
       },
       "end": {
-        "kicker": "Three old beauties",
+        "kicker": "Three worth a look",
         "who": "Sofia Marsh, who sketches downtown",
         "says": "You stopped and looked up. Hardly anybody looks up. I drew you looking up.",
-        "again": "Look at the windows this time. Everybody forgets the windows.",
+        "again": "Did you see the windows this time? Everybody forgets the windows.",
         "gift": "A paper house",
         "about": "Cut, folded and glued by Sofia. The tower took her all evening."
       }
@@ -251,7 +251,7 @@
     {
       "id": "festival_passport",
       "name": "Festival Passport",
-      "hint": "Attend every Greenville calendar event in person. Free play can host one at any time.",
+      "hint": "Go to every festival on the Greenville calendar. In Free Play you can pick one in the settings.",
       "kind": "festival",
       "requires": "q_first_wheels",
       "targets": [
@@ -268,8 +268,8 @@
       "end": {
         "kicker": "Every festival of the year",
         "who": "Odessa Pike, from the Saturday Market",
-        "says": "If there is a tent up, there you are. We should give you your own chair.",
-        "again": "A whole year, all over again? I will save you some tomatoes.",
+        "says": "If there's a tent up, there you are. We should give you your own chair.",
+        "again": "A whole year, all over again? I'll save you some tomatoes.",
         "gift": "A Main Street snow globe",
         "about": "It snows more in there in a minute than it does outside all winter."
       }
@@ -292,9 +292,9 @@
         "kicker": "Six beds, all picked",
         "who": "Hattie Sims, gardener in Poe Mill",
         "says": "Six beds, and not one thing died. Do you know how rare that is?",
-        "again": "Same beds, new dirt under your nails. That is how it is done.",
+        "again": "Same beds, new dirt under your nails. That's how it's done.",
         "gift": "A green watering can",
-        "about": "A small one, for a window sill. It has already met a tomato."
+        "about": "A small one, for a windowsill. It has already met a tomato."
       }
     }
   ],
@@ -305,9 +305,9 @@
       "kind": "race",
       "picture": "swamp_rabbit",
       "end": {
-        "kicker": "First at the ring",
-        "who": "Rosa Alvarado, runs the trail at dawn",
-        "says": "You outran the rabbit? It has been beating me for two years.",
+        "kicker": "First to the ring",
+        "who": "Rosa Alvarado, who runs at dawn",
+        "says": "You outran the rabbit? It's been beating me for six years.",
         "again": "Leave it a little pride. It has a family.",
         "gift": "A gold carrot",
         "about": "First prize. The rabbit would like it back."
@@ -319,7 +319,7 @@
       "kind": "trishaw",
       "picture": "trishaw",
       "end": {
-        "kicker": "Miss Lottie is home",
+        "kicker": "Safe and sound",
         "who": "Miss Lottie, front seat",
         "says": "And this is for you. It was on my first bicycle.",
         "again": "Same time tomorrow?",

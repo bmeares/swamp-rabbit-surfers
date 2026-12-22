@@ -163,7 +163,7 @@ LORE = {
  "q_world_unity_wetlands": {
   0: note("unity_open", "A promise of 60 acres", "Unity Park opened on May 19, 2022: 60 acres beside the Reedy in Southernside and West Greenville, taking in historic Mayberry Park.", "lore_unity"),
   1: note("wetland", "The old river channel", "The restored wetland on Unity Park's north edge marks the Reedy River's original path, before the river was diverted in 1933.", "lore_wetland_1933"),
-  2: note("spinks", "A 165-foot crossing", "The Auro Bridge, a 165-foot span of weathering steel, is the main of Unity Park's three footbridges across the Reedy.", "lore_unity_bridges"),
+  2: note("spinks", "A 165-foot crossing", "The Auro Bridge, a 165-foot span of weathering steel, is the largest of Unity Park's three footbridges across the Reedy.", "lore_unity_bridges"),
   3: note("wetland", "Room for floods", "More than 95 percent of Unity Park lies in the Reedy's 100-year floodplain. The banks were benched and terraced so the river can spread out safely."),
   4: note("spinners", "Mayberry Park, 1925", "In 1924 the city paid $15,000 for 15 acres of meadow in Southernside for a park for Black children, who were barred from the segregated parks. Mayberry Park opened in 1925.", "lore_mayberry"),
   5: note("spill", "A river that recovered", "On June 26, 1996, a Colonial Pipeline rupture spilled about 960,000 gallons of diesel into the Reedy downstream of the city, killing about 35,000 fish. The river has since come back.", "lore_reedy_spill"),
@@ -227,7 +227,7 @@ LORE = {
  },
  "q_world_fluor_batting": {
   0: note("fluor", "The Greenville Monster", "Fluor Field copies Fenway Park's dimensions, with a 30-foot “Green Monster” wall holding a hand-operated scoreboard and a Pesky's Pole in right field.", "lore_fluor"),
-  1: note("joe_sabr", ".356", "Joe Jackson's .356 lifetime batting average is the third-highest in major-league history. He started mill work as a child and joined the Brandon Mill team at 13.", "lore_shoeless"),
+  1: note("joe_sabr", ".356", "Joe Jackson's .356 lifetime batting average is still one of the highest in major-league history. He started mill work as a child and joined the Brandon Mill team at 13.", "lore_shoeless"),
  },
  # Side quests (fictional neighbors)
  "q_first_wheels": {

@@ -253,7 +253,7 @@ func _print(w: float,h: float):
 		_key(w*.5-96,h-36,"B" if pad else "Esc","Back to my ride book",true)
 		return
 	_panel(w*.5-397,h-62,794,48,PAPER,24)
-	_text(w*.5-370,h-31,"It is in your ride book now, and a print goes to your cottage.",20,INK)
+	_text(w*.5-370,h-31,"It's in your ride book. A print is on its way to your cottage.",20,INK)
 	_key(w*.5+264,h-38,"A" if pad else "Space","Ride on")
 
 func _book(x: float,y: float):
@@ -318,8 +318,8 @@ func _book(x: float,y: float):
 	draw_dashed_line(Vector2(sx,y+419),Vector2(sx+476,y+419),Color("decda8"),1.5,6)
 	_text(sx,y+459,"Flowers for friends",26,INK,true)
 	_text(sx+341,y+457,"%d / 10 gifts" % trip.gifts.size(),20,JADE)
-	var tip := "Ring your bell near daisies, hop for high ones. Three flowers after a chat unlock a paint color and save you a seat at the café."
-	if trip.gifts.size()==10: tip = "Every color is yours, and all ten are waiting at the café. Tea is on."
+	var tip := "Ring your bell near daisies and hop for the high ones. Give a friend three flowers, and you get a new paint color and a seat at the café."
+	if trip.gifts.size()==10: tip = "Every color is yours, and your ten friends are at the café. Tea is on."
 	if trip.picture: tip = "Every color is yours. The photo is from the long table at the café."
 	draw_multiline_string(body,Vector2(sx,y+493),tip,HORIZONTAL_ALIGNMENT_LEFT,300 if trip.picture else 476,20,-1,INK)
 	if trip.picture:
@@ -332,7 +332,8 @@ func _book(x: float,y: float):
 	_key(x+108,y+660,"D-pad" if pad else "Up / down","Choose",true)
 	_key(x+305,y+660,"A" if pad else "Enter","Travel",true)
 	var can_read: bool = trip.selected<10 and trip.valley.stops[trip.selected].id in trip.friends
-	if trip.selected<10: _key(x+467,y+660,"X" if pad else "F","Read story" if can_read else "Meet to unlock story",true)
+	if can_read: _key(x+467,y+660,"X" if pad else "F","Read story",true)
+	elif trip.selected<10: _text(x+467,y+667,"Say hello first",20,PAPER)      # no key: it would do nothing
 	elif trip.selected==10 and trip.picture: _key(x+467,y+660,"X" if pad else "F","See the photo",true)
 	_key(x+765,y+660,"B" if pad else "Esc","Resume",true)
 	_key(x+961,y+660,"View" if pad else "Q","Save & exit",true)

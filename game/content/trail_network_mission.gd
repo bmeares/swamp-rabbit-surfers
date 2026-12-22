@@ -47,8 +47,8 @@ static func loans_trishaw(save: Dictionary) -> bool:
 # Help (pause → mission help) for each task: what to do, how it is judged, what is forgiven.
 static func help(task_id: String) -> String:
 	match task_id:
-		"listen": return "Ride the Swamp Rabbit Trail north-west from the board, along the green dashes. Five neighbors stand beside it at their own gates: ride (or walk) up to each one and they tell you where they wish the trail reached. No buttons, any order, any speed."
-		"trishaw": return "Stop beside the trishaw at the board, on foot or on any ride, and the grandmother comes aboard; it is a loan for this ride. Start and stop gently (release to coast instead of braking hard), slow down for corners, keep under about 7 mph in the SLOW zones at the bridge and the trailhead, ring before passing, and never hop curbs. Comfort sets one to three stars; every finished ride completes the task. When you get off, she waits where you stopped until you switch back to the trishaw; after a reload she waits at the last checkpoint along the way."
+		"listen": return "Ride the Swamp Rabbit Trail northwest from the board, along the green dashes. Five neighbors stand beside it at their own gates: ride (or walk) up to each one and they tell you where they wish the trail reached. No buttons, any order, any speed."
+		"trishaw": return "Stop beside the trishaw at the board, on foot or on any ride, and the grandmother gets in. The trishaw is on loan for this ride. Start and stop gently (release to coast instead of braking hard), slow down for corners, keep under about 7 mph in the SLOW zones at the bridge and the trailhead, ring before passing, and never hop curbs. Comfort sets one to three stars; every finished ride completes the task. If you get off, she waits right there until you switch back to the trishaw. If you quit and come back later, she waits a little way back along the path."
 		"link": return "From the South Hudson Street trailhead, ride the gold-dashed city link back to the board. Each pair of lamps switches on as you pass. There is no clock and no one to beat: Ty and Calin wait where the link meets the county's trail."
 	return ""
 

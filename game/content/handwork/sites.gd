@@ -26,7 +26,7 @@ const SITES := {
 		},
 		"sign": ["stake_sign", Vector3(1.55, 0, 1.28), -.35, [["Pocket habitat", Vector3(0, .69, .060), .080], ["planted by hand", Vector3(0, .585, .060), .062]]],
 		"line": "F to plant it here", "over": "to the garden bed", "how": "plant",
-		"far": "Plant a pocket habitat in Cleveland Park", "begin": "Plant the four pots in the garden bed", "carry": "Plant it wherever you like", "title": "The garden is planted", "done": "It has its first guests, and it will be fuller next time you come by."},
+		"far": "Plant a pocket habitat in Cleveland Park", "begin": "Plant the garden bed", "carry": "Plant it wherever you like", "title": "The garden is planted", "done": "It has its first guests, and it will be fuller next time you come by."},
 	"river": {
 		"quest": "q_world_unity_wetlands", "step": 3, "place": "story:world_unity_fielddesk", "at": Vector2(-6.6, -.4), "turn": 135.0, "stays": true,
 		"stage": {"bed": ["river_bed", Vector3.ZERO, 0.0], "cart": ["handcart", Vector3(-4.4, 0, 1.0), .4]}, "early": ["cart"],
@@ -40,13 +40,14 @@ const SITES := {
 				"words": [["Please stay on the path", Vector3(0, .975, .082), .072], ["The river likes a little room", Vector3(0, .865, .082), .055]]},
 		},
 		"line": "F to plant it here", "over": "to the bed", "how": "plant",
-		"far": "Plant the riverside bed in Unity Park", "begin": "Plant the riverside bed", "carry": "Plant it wherever you like", "title": "The river bed is planted", "done": "The river has its room back, and somebody is already reading the sign."},
+		"far": "Plant the riverside bed in Unity Park", "begin": "Plant the riverside bed", "carry": "Plant it wherever you like", "title": "The riverside bed is planted", "done": "The river has its room back, and somebody is already reading the sign."},
 	"cart": {
 		"quest": "q_world_unity_welcome", "step": 0, "place": "story:world_unity_welcome", "at": Vector2(3.4, -3.4), "turn": -45.0, "stays": true,
 		"stage": {"cart": ["welcome_cart", Vector3.ZERO, 0.0]},
 		"things": {
 			"map": {"name": "the park map", "piece": "map_stand", "from": ["ground", Vector3(-3.4, 0, 1.3), .4], "to": ["cart", Vector3(-.55, .80, .05)], "half": .26, "grip": .16},
-			"water": {"name": "the water", "piece": "water_jug", "from": ["ground", Vector3(-4.1, 0, .5), .5], "to": ["cart", Vector3(.15, .80, .12)], "half": .16, "grip": .2},
+			"water": {"name": "the water", "piece": "water_jug", "from": ["ground", Vector3(-4.1, 0, .5), .5], "to": ["cart", Vector3(.15, .80, .12)], "half": .16, "grip": .2,
+				"guest": ["dog_corgi", Vector3(-1.05, -.80, 1.05), Vector3(.6, 0, 6)]},
 			"games": {"name": "the games", "piece": "game_box", "from": ["ground", Vector3(-4.3, 0, 1.7), .2], "to": ["cart", Vector3(.62, .80, .02)], "half": .24, "grip": .10,
 				"guest": ["grey_squirrel", Vector3(.7, -.80, 1.25), Vector3(0, 0, 0)]},
 			"shade": {"name": "the sunshade", "piece": "sunshade", "from": ["ground", Vector3(3.3, 0, .9)], "to": ["cart", Vector3(-.02, .85, -.26)], "becomes": "sunshade_open", "hold": .30, "half": .07, "grip": .85,
@@ -76,13 +77,13 @@ const SITES := {
 			"flowers": {"name": "the flowers", "piece": "flower_jar", "from": ["cart", Vector3(.44, .43, -.16)], "to": ["table", Vector3(.14, .62, -.10)], "half": .10, "grip": .10},
 		},
 		"line": "F to set it on the table", "over": "to the display", "how": "set",
-		"far": "Set up your print at the exchange in the West End", "begin": "Set up the small display", "carry": "Put it where people can see it", "title": "Your print is on show", "done": "It already has a visitor."},
+		"far": "Set up your print at the exchange in the West End", "begin": "Set up the small display", "carry": "Put it where people can see it", "title": "Your print is on display", "done": "It already has a visitor."},
 	"west_end": {"print": "west_end", "quest": "q_world_west_end_print", "step": 2, "place": "story:world_west_end_workshop", "at": Vector2.ZERO, "turn": 60.0, "stays": true,
-		"far": "Pull a print at the table on the Riverwalk", "begin": "Pull a print at the table", "title": "Your West End print", "done": "The ink is dry enough to take it along."},
+		"far": "Pull a print at the table on the Riverwalk", "begin": "Pull a print at the table", "title": "Your West End print", "done": "The ink is dry. You can take it with you."},
 	"bell_tower": {"print": "bell_tower", "quest": "q_world_furman_echoes", "step": 4, "place": "story:world_furman_desk", "at": Vector2(0, -1.6), "turn": 121.0, "stays": true,
 		"far": "Print the postcard sleeve at Furman Lake", "begin": "Print the sleeve for the postcard", "title": "Your Bell Tower print", "done": "Now the postcard looks the way it sounds."},
 	"relay": {"print": "relay", "quest": "q_world_hampton_relay", "step": 4, "place": "story:world_hampton_workshop", "at": Vector2(-1.1, 3.5), "turn": 40.0, "stays": true,
-		"far": "Print the relay emblem at Hampton Station", "begin": "Print the relay emblem", "title": "Your relay print", "done": "One emblem for every spoke. The crew will like it."},
+		"far": "Print the relay emblem at Hampton Station", "begin": "Print the relay emblem", "title": "Your relay print", "done": "One for every wheel. The crew will like it."},
 }
 
 static func at_step(quest: String, step: int) -> String:

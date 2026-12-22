@@ -26,8 +26,8 @@ void vertex() {
 	vec3 flat_dir = normalize(vec3(cam.x, 0.0, cam.z) + vec3(1e-4, 0.0, 0.0));
 	vec3 right = vec3(-flat_dir.z, 0.0, flat_dir.x);
 	vec3 o = MODEL_MATRIX[3].xyz;
-	float h1 = fract(sin(dot(o.xz, vec2(12.9898, 78.233))) * 43758.5453);
-	float h2 = fract(sin(dot(o.xz, vec2(39.3468, 11.135))) * 24634.6345);
+	float h1 = fract(52.9829189 * fract(dot(o.xz, vec2(0.06711056, 0.00583715))));  // = canopy.gdshader
+	float h2 = fract(52.9829189 * fract(dot(o.xz, vec2(0.00583715, 0.06711056)) + 0.37));
 	tone = 1.0 + (h2 - 0.5) * variety * 1.4;
 	float sw = 1.0 + (h1 - 0.5) * variety * 2.0;                // wider / narrower crown
 	float sh = 1.0 + (h2 - 0.5) * variety;                      // taller / shorter (grows from the base)

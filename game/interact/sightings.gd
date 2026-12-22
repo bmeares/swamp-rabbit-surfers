@@ -2,9 +2,12 @@
 # is within 8 m of the rider and inside a 25 degree cone of the view (the current camera; headless, the rider's
 # facing from head height) builds up looking time; 1.5 s of it stamps the species once per save:
 # journal.species[id] = {place, date, short, season, hour, clock, day}, and a quiet toast on the right names it.
+# Deer and foxes let nobody come that near, herons and turtles are out on the river: they count from farther away, if
+# nothing stands in between.
 extends Node
 
 const RANGE := 8.0
+const FAR := {"white_tailed_deer": 36.0, "red_fox": 26.0, "great_blue_heron": 32.0, "turtle": 16.0}  # species -> metres
 const LOOK_S := 1.5
 const CONE := 0.906           # cos 25 deg
 const STEP := 0.1
@@ -35,10 +38,13 @@ func _process(dt):
 		var n: Node3D = e[1]
 		if j.species.has(sp) or now.has(sp) or not is_instance_valid(n) or not n.is_visible_in_tree():
 			continue
-		if n.global_position.distance_to(p.global_position) > RANGE:
+		var away := n.global_position.distance_to(p.global_position)
+		if away > FAR.get(sp, RANGE):
 			continue
 		var to: Vector3 = n.global_position + Vector3.UP * 0.15 - eye
 		if to.length() < 0.05 or fwd.dot(to.normalized()) < CONE:
+			continue
+		if away > RANGE and not _in_sight(p, eye, n.global_position + Vector3.UP * 0.7):
 			continue
 		now[sp] = n
 	for sp in looking.keys():
@@ -49,6 +55,10 @@ func _process(dt):
 		if looking[sp] >= LOOK_S - 0.001:
 			stamp(sp, now[sp].global_position)
 			looking.erase(sp)
+
+func _in_sight(p: Node3D, eye: Vector3, at: Vector3) -> bool:
+	var ray := PhysicsRayQueryParameters3D.create(eye, at, 1, [p.get_rid()] if p is CollisionObject3D else [])
+	return p.get_world_3d().direct_space_state.intersect_ray(ray).is_empty()
 
 func stamp(sp: String, at: Vector3):
 	var j: Dictionary = ex.journal()

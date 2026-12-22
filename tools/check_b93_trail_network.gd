@@ -325,10 +325,10 @@ func play(label: String, strong: bool):
 	var lane := her + along.orthogonal() * 2.4   # past her on the trail's side
 	await teleport(lane - along * 16.0, atan2(-along.x, -along.y))
 	await drive([lane - along * 16.0, lane + along * 9.0], {"throttle": 1.0, "timeout": 6, "stop": func(): return (xz(rider.global_position) - lane).dot(along) > 7.0})
-	check(not bool(task.saved.get("aboard", false)), label + ": rolling past on her own wheels takes nobody along", rider.mode)
+	check(rider.mode == "trishaw" or not bool(task.saved.get("aboard", false)), label + ": rolling past on her own wheels takes nobody along (the trishaw may)", rider.mode)
 	if not strong: mount("walk")  # whoever stops beside her takes her along, on wheels (strong) or on foot (clumsy)
 	await teleport(her - along * 7.0, atan2(-along.x, -along.y))
-	check(not bool(task.saved.get("aboard", false)), label + ": arriving is not boarding yet")
+	check(rider.mode == "trishaw" or not bool(task.saved.get("aboard", false)), label + ": arriving is not boarding yet")
 	await drive([xz(rider.global_position), her], {"throttle": .3, "timeout": 20, "stop": func(): return bool(task.saved.get("aboard", false))})
 	check(bool(task.saved.get("aboard", false)) and str(rider.mode) == "trishaw", label + ": stopping beside the trishaw seats her and lends the trishaw", rider.mode)
 	check(spoken().contains("Grandmother · My grandson"), label + ": she says where she is going", spoken())

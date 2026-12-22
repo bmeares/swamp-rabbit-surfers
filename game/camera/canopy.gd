@@ -16,8 +16,8 @@ const NEAR_R := 12.5        # the widest crown (red maple mature, 10 m of rings)
 const PROFILES := "res://camera/crown_profiles.json"
 static var _prof := {}      # id -> {lo: [], hi: []}
 static var _ring := 0.5
-static var _tree := {}      # tree index -> [foot y, scale]
-static var _by_xz := {}     # Vector2i(x*10, z*10) -> [foot y, scale] from world.nature
+static var _tree := {}      # tree index -> [foot y, scale, turn]
+static var _by_xz := {}     # Vector2i(x*10, z*10) -> [foot y, scale, turn] from world.nature
 static var _world := 0
 static var _indexed := -1   # tree_spots.size() when _by_xz was built
 static var _nat_n := {}     # nature id -> transforms already in _by_xz (b40 DECKCPU)
@@ -35,7 +35,7 @@ static func profiles() -> Dictionary:
 			_ring = float(d.get("ring_m", 0.5))
 	return _prof
 
-# [foot y, planting scale] of tree i.
+# [foot y, planting scale, turn] of tree i; without the turn when the world did not write the tree down.
 static func warm(wn: Node) -> void:
 	if wn == null or not ("tree_spots" in wn): return
 	var wid := wn.get_instance_id()
@@ -62,7 +62,7 @@ static func warm(wn: Node) -> void:
 		for j in range(from, arr.size()):
 			var xf = arr[j]
 			if xf is Transform3D:
-				_by_xz[Vector2i(roundi(xf.origin.x * 10.0), roundi(xf.origin.z * 10.0))] = [xf.origin.y, xf.basis.get_scale().x]
+				_by_xz[Vector2i(roundi(xf.origin.x * 10.0), roundi(xf.origin.z * 10.0))] = [xf.origin.y, xf.basis.get_scale().x, xf.basis.get_euler().y]
 		_nat_n[id] = arr.size()
 
 static func planted(wn: Node, i: int) -> Array:

@@ -1957,7 +1957,7 @@ func _grant_trophy(id: String):
 	h.trophies.append(id)
 	h.owned[id] = maxi(1, int(h.owned.get(id, 0)))
 	var where := "in your cottage storage"
-	if has_key() and _auto_place(id): where = "on show in your cottage"
+	if has_key() and _auto_place(id): where = "on display in your cottage"
 	commit("")
 	# Free Play grants every ear before the first ride. Keep the decorations quietly. The race and the mice end with a card of their own.
 	if not (main.free_play() and str(items[id].trophy.kind) == "ears") and str(items[id].trophy.kind) not in ["race", "mice"]:
@@ -2017,8 +2017,8 @@ func collection_sections() -> Array:
 	for it in data.items:
 		if not it.has("trophy"): continue
 		var got: bool = str(it.id) in h.trophies
-		trophies.rows.append({"label": str(it.name) if got else "???", "value": "On show" if placed_n(str(it.id)) > 0 else ("In storage" if got else ""), "done": got, "hint": str(it.desc)})
-	var gifts := {"title": "Keepsakes", "text": "Gifts from Greenville friends, on show by themselves.", "rows": []}
+		trophies.rows.append({"label": str(it.name) if got else "???", "value": "On display" if placed_n(str(it.id)) > 0 else ("In storage" if got else ""), "done": got, "hint": str(it.desc)})
+	var gifts := {"title": "Keepsakes", "text": "Gifts from Greenville friends. They find their own spot.", "rows": []}
 	for it in data.items:
-		if it.has("gift"): gifts.rows.append({"label": str(it.name), "value": "On show" if placed_n(str(it.id)) > 0 else "In storage", "done": true, "hint": str(it.desc)})
+		if it.has("gift"): gifts.rows.append({"label": str(it.name), "value": "On display" if placed_n(str(it.id)) > 0 else "In storage", "done": true, "hint": str(it.desc)})
 	return [cottage, decor, trophies, gifts] if not gifts.rows.is_empty() else [cottage, decor, trophies]

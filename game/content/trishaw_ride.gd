@@ -23,15 +23,15 @@ const WAY: PackedVector2Array = [Vector2(-1222, -860), Vector2(-1210.8, -848.3),
 	Vector2(-1222, -860)]
 const SAYS := [[48.0, "You may ring the bell, you know. It is my favorite part."],
 	[175.0, "My whole family fits on this lawn. We have tried."],
-	[316.0, "My husband proposed on a bridge. Not this one. I check them all, just in case."],
+	[316.0, "My husband proposed on a bridge. Not this one. He was so nervous we crossed it twice."],
 	[362.0, "The view from up there is very fine. I prefer the one from this seat."],
 	[448.0, "When I was nine I rode to the river before breakfast. My mother never said a word."],
 	[546.0, "Slow over the bridge, please. I like to say hello to the river."]]
 const RINGS := "There it is. Now it is a proper ride."
 const RABBIT := "There is that rabbit. I told them it was real."
-const HELLO := ["Oh, good. I brought peppermints.", "You again. I hoped so."]
+const HELLO := ["Oh, good. I brought peppermints.", "I hoped it would be you."]
 const ASTRAY := "I have never been this way. Go on."
-const NEARLY := "That is me, over there. You can let it roll."
+const NEARLY := "That is my spot, over there. You can let it roll."
 const SMOOTH := "Smooth as butter."
 const BOUNCY := "A bit bouncy. Just how I like it."
 const BYE := "A little rest, then. I am in no hurry."
@@ -257,7 +257,7 @@ func _thanks():
 	_rest = 4.0
 	brings.rpc_id(1, true)
 	var ex: Node = get_node("/root/Interact").get("explore")
-	if ex and ex.minigames: ex.minigames.adventure("trishaw_ride", "+%d Rabbit Bucks" % PAY, ask_again, "F to take her round again", words)
+	if ex and ex.minigames: ex.minigames.adventure("trishaw_ride", "+%d Rabbit Bucks" % PAY, ask_again, "F to take her around again", words)
 
 func ask_again():
 	if host == 0: ask.rpc_id(1)

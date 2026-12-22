@@ -1140,7 +1140,7 @@
           "place": "paperclip_top",
           "lore": {
             "title": "A monadnock",
-            "text": "The switchbacks climb Paris Mountain, a monadnock: a lone mountain rising from otherwise flat land.",
+            "text": "Paris Mountain, a few miles north of here, is a monadnock: a lone mountain rising from otherwise flat land.",
             "source": "South Carolina State Parks · Paris Mountain",
             "url": "https://southcarolinaparks.com/paris-mountain",
             "cards": [
@@ -1575,7 +1575,7 @@
           "task": "listen",
           "place": "story:ty_trail_hub",
           "label": "County · Listen along the trail",
-          "brief": "Ride the county's Swamp Rabbit Trail north-west from the board. Ride up to each neighbor standing beside it and hear where they wish the trail reached.",
+          "brief": "Ride the county's Swamp Rabbit Trail northwest from the board. Ride up to each neighbor standing beside it and hear where they wish the trail reached.",
           "lore": {
             "title": "Rails to trail",
             "text": "The railroad was begun in 1888 as the Carolina, Knoxville and Western. After the last freight operator shut down, Greenville County bought 15 miles of corridor in 1999 for $1.3 million.",
@@ -2118,8 +2118,8 @@
       "region": "Unity Park",
       "duration": "10–15 min",
       "reward_bucks": 450,
-      "description": "Make a three-stop river survey along the Reedy's restored banks at Unity Park, take a bank-side photo, plant the riverside bed, carry the field notes to the welcome cart, and bring the notebook back to Knox.",
-      "intro": "Knox spreads out a map of Unity Park. “This park was built so the river would have room as much as people do. The wetlands along the north side are doing that work now. Walk them with a clipboard, put together a care plan, and show me what you notice.”",
+      "description": "Do a three-stop river survey along the Reedy's restored banks at Unity Park, take a bank-side photo, plant the riverside bed, carry the field notes to the welcome cart, and bring the notebook back to Knox.",
+      "intro": "Knox spreads out a map of Unity Park. “This park was built so the river would have room as much as people do. The wetlands along the north side are doing that work now. Walk them with a clipboard and show me what you notice.”",
       "outro": "Knox turns the pages of your pocket notebook. “You noticed the quiet work this place does. That's the best way to see a park.” The welcome cart now tells the river's story to visitors.",
       "souvenir": {
         "id": "souvenir_river_notebook",
@@ -2137,7 +2137,7 @@
         {
           "type": "go_to",
           "place": "story:world_unity_upstream",
-          "hint": "Meet the first survey marker on the upstream park path. Stay on the land approach.",
+          "hint": "The first survey marker is on the upstream park path.",
           "lore": {
             "title": "A promise of 60 acres",
             "text": "Unity Park opened on May 19, 2022: 60 acres beside the Reedy in Southernside and West Greenville, taking in historic Mayberry Park.",
@@ -2182,7 +2182,7 @@
             },
             {
               "place": "story:world_unity_river_view",
-              "label": "Observe from the Auro land approach",
+              "label": "Observe from the foot of the Auro Bridge",
               "note": "Field note 3: keep the view open. The Auro Bridge ahead spans 165 feet of river.",
               "radius": 8.0,
               "hold_seconds": 1.5
@@ -2201,10 +2201,10 @@
         {
           "type": "photo",
           "place": "story:world_unity_river_view",
-          "hint": "Open Photo Mode at the Auro Bridge land approach and take one photograph.",
+          "hint": "Stand by the Auro Bridge and take one photo.",
           "lore": {
             "title": "A 165-foot crossing",
-            "text": "The Auro Bridge, a 165-foot span of weathering steel, is the main of Unity Park's three footbridges across the Reedy.",
+            "text": "The Auro Bridge, a 165-foot span of weathering steel, is the largest of Unity Park's three footbridges across the Reedy.",
             "source": "Post and Courier · Second Unity Park bridge opens",
             "url": "https://www.postandcourier.com/greenville/business/2nd-unity-park-bridge-opens-early-linking-greenville-businesses/article_acc4e6aa-336d-11ec-8b88-0f987a7f8d28.html",
             "cards": [
@@ -2217,7 +2217,7 @@
           "place": "story:world_unity_fielddesk",
           "label": "Plant the riverside bed",
           "activity": "plan",
-          "brief": "Tall grass and irises for the wet edge of the park, and a sign so that people stay on the path. Everything stands ready on the cart beside the bed. Carry it over one at a time and plant it where you like.",
+          "brief": "Tall grass and irises for the wet edge of the park, and a sign so that people stay on the path. It's all at the cart beside the bed. Carry things over one at a time and plant them where you like.",
           "mode": "walk",
           "lore": {
             "title": "Room for floods",
@@ -2297,7 +2297,7 @@
           "place": "story:world_unity_welcome",
           "label": "Load the welcome cart",
           "activity": "plan",
-          "brief": "A map for finding the way, water and shade for a rest, and a box of games. Everything stands ready on the grass. Carry it to the cart, in any order.",
+          "brief": "A map for finding the way, water and shade for a rest, and a box of games. It's all laid out on the grass. Carry it to the cart, in any order.",
           "mode": "walk",
           "lore": {
             "title": "Half a park taken",
@@ -2314,7 +2314,7 @@
           "from": "story:world_unity_welcome",
           "to": "story:world_unity_westbank",
           "item": "welcome_kit",
-          "hint": "Bring the packed welcome kit to the Spinks Bridge land approach (the 110-foot bridge, opened in 2021).",
+          "hint": "Bring the packed welcome kit to the Spinks Bridge, the 110-foot one that opened in 2021.",
           "lore": {
             "title": "Three bridges",
             "text": "Unity Park's three footbridges are the 165-foot Auro Bridge, the 110-foot Spinks Bridge (opened October 2021, funded by the Spinks family) and a small crossing by Hudson Street.",
@@ -2357,7 +2357,7 @@
             },
             {
               "place": "story:world_unity_river_view",
-              "label": "Regroup at the Auro approach",
+              "label": "Regroup by the Auro Bridge",
               "note": "Route note: let the group gather on land before crossing a busy bridge.",
               "radius": 8.0,
               "hold_seconds": 1.5
@@ -2520,7 +2520,7 @@
       "reward_bucks": 550,
       "description": "Help Shannon build a garden guide for Cleveland Park's visitors. Follow an observation circuit, plant a pocket habitat, and deliver plant labels after a Rock Quarry Garden photo stop.",
       "intro": "Shannon is preparing a garden stop for Fall for Greenville visitors, with room to pause and notice the small neighbors. “A good garden guide should help you look up from the guide. Shall we test that theory?”",
-      "outro": "Shannon tucks a monarch-shaped bookmark into your notebook. “You gave the little things enough room in the plan.” Your route becomes the visitors' garden walk.",
+      "outro": "Shannon tucks a monarch-shaped bookmark into your notebook. “You gave the little things enough room.” Your route becomes the visitors' garden walk.",
       "souvenir": {
         "id": "souvenir_monarch_bookmark",
         "name": "Monarch Bookmark",
@@ -2589,7 +2589,7 @@
           "place": "story:world_cleveland_desk",
           "label": "Plant a pocket habitat",
           "activity": "plan",
-          "brief": "Milkweed, coneflowers, a little shrub and a bowl of water: something to eat, a place to hide and something to drink. Carry the pots from the cart to the bed and plant them where you like. The garden stays, and fills out over the next days.",
+          "brief": "Milkweed, coneflowers, a little shrub and a bowl of water: something to eat, a place to hide and something to drink. Carry the pots from the cart to the bed and plant them where you like. The garden stays, and it fills out over the next few days.",
           "mode": "walk",
           "lore": {
             "title": "A Monarch Waystation",
@@ -2667,7 +2667,7 @@
       "region": "Furman Lake",
       "duration": "10–15 min on campus",
       "reward_bucks": 750,
-      "description": "Help Steve make an audio postcard about the Furman Bell Tower. Echo three short chime phrases, follow a lakeside circuit, and connect a new photograph to the tower's two-campus history.",
+      "description": "Help Steve make an audio postcard about the Furman Bell Tower. Echo three short chime phrases, photograph the Bell Tower, follow a lakeside circuit, and print a sleeve for the postcard.",
       "intro": "Steve hums three notes. “I want a little audio postcard from Furman for Fall for Greenville: a tune, the lake, and the story of the Bell Tower. Help me give it a beginning, middle and end?”",
       "outro": "Steve plays the finished postcard: a short tune, the lakeside walk, and the story of two campuses. “Now it sounds like being somewhere with a friend.” You keep a little three-note chime card.",
       "souvenir": {
@@ -2747,7 +2747,7 @@
         {
           "type": "photo",
           "place": "story:world_furman_tower_view",
-          "hint": "Take a Bell Tower photo from the dry land approach; the tower itself is not a required climb.",
+          "hint": "Take a photo of the Bell Tower from the marker. No climbing needed.",
           "lore": {
             "title": "A copy of Old Main",
             "text": "The original tower, built in 1854, crowned the Richard Furman classroom building, Old Main, on the downtown campus. This replica was dedicated in 1965, paid for by the Alester G. Furman family.",
@@ -2761,7 +2761,7 @@
           "place": "story:world_furman_tower_view",
           "label": "Follow the audio postcard route",
           "activity": "route",
-          "brief": "Visit each land-side marker and pause to let the recorder settle. The little tune is an original game composition; the tower provides its setting.",
+          "brief": "Visit each marker by the lake and pause to let the recorder settle.",
           "mode": "walk",
           "allowed_modes": [
             "walk",
@@ -3210,6 +3210,7 @@
           "place": "story:world_cleveland_meadow",
           "species_any": [
             "cardinal",
+            "carolina_wren",
             "blue_jay",
             "mockingbird"
           ],
@@ -3776,7 +3777,7 @@
       "region": "Unity Park",
       "duration": "8–15 min",
       "reward_bucks": 500,
-      "description": "Carry the Fall for Greenville invitations around six readable trail stops. Finish the learnable circuit within four minutes; optional medals celebrate improvement.",
+      "description": "Carry the Fall for Greenville invitations around six stops on the trail. There are medals for quick rides.",
       "intro": "Mary taps six dots on a map. “The invitation crew needs a route everybody can learn. Try it steadily first. Fast comes later, if you want it.”",
       "outro": "The invitations are ready and Mary writes your best time on the crew map. Your BWG Smooth-Roll Bearings reduce wheel sprint drain by 20%. Everybody knows where to find the festival.",
       "souvenir": {
@@ -3807,7 +3808,7 @@
           "time_limit": 240.0,
           "gold_seconds": 60.0,
           "silver_seconds": 95.0,
-          "brief": "Begin at the welcome cart. Follow the six east-bank checkpoints: playground path, dry splash-pad path, east corner, north return, welcome approach and back to the cart. Follow the road arrows around buildings; stay on the paths. Bronze allows four minutes, including time to learn the turns. Silver (95 s) and Gold (60 s) are optional. Menus pause the clock and retries are free.",
+          "brief": "Start at the welcome cart and make six stops. The last one is the cart again. Stay on the paths and follow the arrows around the buildings. Take it slow the first time. Silver is 95 seconds and Gold is 60, if you ever feel like it.",
           "checkpoints": [
             {
               "place": "story:world_unity_play_edge",
@@ -3992,7 +3993,7 @@
       "region": "West End & Reedy Riverwalk",
       "duration": "8–15 min",
       "reward_bucks": 500,
-      "description": "Help welcome first-time players to a Fall for Greenville weekend beginner batting clinic: practice ten pitches on the modeled Fluor Field diamond and make enough contacts to pass, then tell Mike.",
+      "description": "Help welcome first-time players to a Fall for Greenville weekend beginner batting clinic: take ten pitches at Fluor Field, hit enough of them to pass, then tell Mike.",
       "intro": "Mike tosses a baseball from hand to hand. “Fall for Greenville weekend brings lots of first-timers downtown, so there's a beginner batting clinic at Fluor Field, and I'm bringing the pizza. Show the first-timers it's fun? A first swing is a brave thing.”",
       "outro": "Mike laughs and writes your name on the clinic board. “Good contacts, and plenty of room to improve. Save a place for somebody taking their very first swing.”",
       "souvenir": {
@@ -4030,7 +4031,7 @@
           "npc": "main_st_mike",
           "lore": {
             "title": ".356",
-            "text": "Joe Jackson's .356 lifetime batting average is the third-highest in major-league history. He started mill work as a child and joined the Brandon Mill team at 13.",
+            "text": "Joe Jackson's .356 lifetime batting average is still one of the highest in major-league history. He started mill work as a child and joined the Brandon Mill team at 13.",
             "source": "SABR Biography Project · Shoeless Joe Jackson",
             "url": "https://sabr.org/bioproj/person/shoeless-joe-jackson/",
             "cards": [

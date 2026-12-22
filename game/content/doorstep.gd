@@ -320,7 +320,7 @@ func put_in_bag(gift: Dictionary):
 	var friends: Node = life.main.content.friends
 	friends.add_gift(gift.id)
 	if gift.id == "yard_flowers" and life.main.has_node("Home"): life.main.get_node("Home").state().bunch = gift.thing      # for the vase on her table
-	friends._toast("From a front door · Friendship gift", friends.gift_name(gift.id))
+	friends._toast("At the door · Friendship gift", friends.gift_name(gift.id))
 	life.main.content.commit("")
 
 func sound(which: String, at: Vector3, db := 0.0, pitch := 1.0):

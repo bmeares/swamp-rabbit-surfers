@@ -4,7 +4,7 @@ extends RefCounted
 # boxes with the facade shader (district_facade.gdshader: window grid + night windows) plus vertex-coloured details and
 # glow parts (district_glow.gdshader: lit by the global `night`). Props: the lot (asphalt, stalls, light poles, pay
 # kiosks, the "Future home" sign), construction (cranes, an excavator, hoarding, the "Lot closed" sign, dust), and the park
-# (draped lawns and paths, low-poly trees with seasonal leaves, benches, park lamps, the Reedy overlook).
+# (draped lawns and paths, benches, park lamps, the Reedy overlook; its trees are the city's: district_view.gd city_tree).
 # All functions are static; `gy` is a Callable(Vector2 world xz) -> float ground height.
 const FACADE := preload("res://district/district_facade.gdshader")
 const GLOW := preload("res://district/district_glow.gdshader")
@@ -12,14 +12,14 @@ const GLOW := preload("res://district/district_glow.gdshader")
 static var _mats := {}
 
 # --- materials -------------------------------------------------------------------------------------------------------
-# srgb: the colours are authored in sRGB (the park ground: lawns, stripes, shrubs). Without it Godot reads vertex colours
-# as linear and they come out washed out (the b36 lawns read as pale mint mats next to the terrain grass).
-static func vc_mat(rough := 0.8, srgb := false) -> StandardMaterial3D:
-	var k := "vc_%.2f_%s" % [rough, srgb]
+# The colours of this file and the view are written as they should look (sRGB). Godot takes vertex colours for linear ones
+# unless told, and then they come out washed out: pale mint lawns, a white plaza, cedar soffits the colour of paper.
+static func vc_mat(rough := 0.8) -> StandardMaterial3D:
+	var k := "vc_%.2f" % rough
 	if _mats.has(k): return _mats[k]
 	var m := StandardMaterial3D.new()
 	m.vertex_color_use_as_albedo = true
-	m.vertex_color_is_srgb = srgb
+	m.vertex_color_is_srgb = true
 	m.roughness = rough
 	m.cull_mode = BaseMaterial3D.CULL_DISABLED
 	_mats[k] = m
@@ -717,33 +717,6 @@ static func sign_board(lines: Array, w := 5.6) -> Node3D:
 	back.rotation.y = PI
 	root.add_child(back)
 	return root
-
-# A low-poly broadleaf street tree (willow-oak-ish), leaves on their own child "leaves" so seasons can tint them.
-static func tree(h := 7.5, seed := 0.0, leaf_mat: Material = null) -> Node3D:
-	var root := Node3D.new()
-	root.name = "tree"
-	var st := begin()
-	prism(st, Vector3.ZERO, 0.22, h * 0.45, Color("5a4535"), 5, 0.16)
-	root.add_child(mesh_node(st, vc_mat(), "trunk"))
-	var lv := begin()
-	var g := Color("5f8f45").lerp(Color("7aa04d"), fposmod(seed * 3.7, 1.0))
-	blob(lv, Vector3(0, h * 0.62, 0), Vector3(h * 0.33, h * 0.27, h * 0.33), g)
-	blob(lv, Vector3(h * 0.12, h * 0.8, -h * 0.06), Vector3(h * 0.22, h * 0.2, h * 0.22), g.lightened(0.08))
-	blob(lv, Vector3(-h * 0.14, h * 0.74, h * 0.08), Vector3(h * 0.2, h * 0.18, h * 0.2), g.darkened(0.06))
-	if leaf_mat == null:
-		var m := StandardMaterial3D.new()
-		m.vertex_color_use_as_albedo = true
-		m.roughness = 0.9
-		leaf_mat = m
-	root.add_child(mesh_node(lv, leaf_mat, "leaves"))
-	return root
-
-static func season_tint(season: String) -> Color:
-	match season:
-		"fall", "autumn": return Color(1.25, 0.75, 0.35)
-		"winter": return Color(0.75, 0.68, 0.6)
-		"spring": return Color(1.05, 1.12, 0.9)
-	return Color.WHITE
 
 static func bench() -> MeshInstance3D:
 	var st := begin()

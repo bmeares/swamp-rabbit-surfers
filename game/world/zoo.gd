@@ -7,12 +7,15 @@ const CONTENT = preload("res://content/content.gd")
 const DATA_PATH := "res://data/content/zoo.json"
 const PATHS_PATH := "res://data/zoo_paths.json"
 const RESIDENTS := "res://assets/v3/zoo/%s.glb"
-# These six skins face -Z. A three-quarter view lets the visitor see both
+# The skins face -Z. A three-quarter view lets the visitor see both
 # the face and the profile, particularly the two long tails and S-neck.
 const PORTRAIT_YAW := {
 	"giant_anteater": -0.98, "american_alligator": -1.31, "aldabra_tortoise": 1.27,
-	"chilean_flamingo": -0.95, "lion": -0.32, "gibbon": 0.0
+	"chilean_flamingo": -0.95, "lion": -0.32, "gibbon": 0.0,
+	"amur_leopard": PI*0.5, "masai_giraffe": -1.34, "orangutan": -0.2, "red_panda": 0.75
 }
+# Lying, sitting or chewing at the deck: these move in their clip only and stay where they were put.
+const AT_REST := ["amur_leopard","masai_giraffe","orangutan","red_panda","lion"]
 const GATE := Vector2(1176.1, -20.6)  # b40 ROBUST: = landmarks.json greenville_zoo_gate (the gate model; was 1.3 m east)
 const BUILD_RADIUS := 480.0
 const UNLOAD_RADIUS := 620.0
@@ -24,13 +27,17 @@ const HABITATS := {
 	"asia": {"name":"ASIA", "at":Vector2(1367,-245), "size":Vector2(28,24)},
 	"lagoon": {"name":"LAGOON", "at":Vector2(1190,-210), "size":Vector2(20,12)}
 }
+# The three Asian yards climb a slope: their residents rest close behind the glass at its foot. The giraffe
+# stands at the east rail of the feeding deck, in profile for everybody down on the path.
 const ANIMAL_PLACES := {
-	"masai_giraffe":Vector2(1311,-198), "lion":Vector2(1320,-213),
-	"amur_leopard":Vector2(1360,-243), "orangutan":Vector2(1379,-249),
-	"red_panda":Vector2(1369,-243), "giant_anteater":Vector2(1105,-110),
+	"masai_giraffe":Vector2(1314.75,-192.6), "lion":Vector2(1320,-213),
+	"amur_leopard":Vector2(1359.6,-234.7), "orangutan":Vector2(1377.4,-235.4),
+	"red_panda":Vector2(1369.4,-234.6), "giant_anteater":Vector2(1105,-110),
 	"american_alligator":Vector2(1148,-177), "aldabra_tortoise":Vector2(1153,-180),
 	"chilean_flamingo":Vector2(1190,-210), "gibbon":Vector2(1105,-140)
 }
+# The posts of the viewing front along z = -233. None stands before an animal.
+const ASIA_POSTS := [1355.5,1357.3,1362.2,1365.0,1367.1,1372.0,1374.0,1375.1,1379.6]
 
 var main: Node
 var _built := false
@@ -38,6 +45,7 @@ var _check_t := 0.0
 var _phase := 0.0
 var _sandbar_y: float
 var _ektopia_bed: float
+var _perch_y := {} # species_id -> top of the rock the animal rests on
 var _beam: Vector3
 var animals: Dictionary = {} # species_id -> Node3D; WP13 uses zoo_animal metadata
 var _mats: Dictionary = {}
@@ -66,18 +74,18 @@ func _process_body(dt: float):
 	if not _built: return
 	_phase += dt
 	for id in animals:
+		if id in AT_REST: continue
 		var a: Node3D = animals[id]
 		var t: float = _phase + float(a.get_meta("phase"))
 		var base: Vector3 = a.get_meta("home")
-		# Every resident idles and takes a short, contained walk. A distinct
-		# signature beat runs once per cycle without leaving its habitat.
-		var stride := 1.5 if id == "amur_leopard" else (0.3 if id in ["american_alligator","aldabra_tortoise","lion"] else 0.9)
+		# The others take a short, contained walk without leaving their habitat.
+		var stride := 0.3 if id in ["american_alligator","aldabra_tortoise"] else 0.9
 		a.position.x = base.x + sin(t*0.32)*stride
 		a.position.z = base.z + cos(t*0.32)*stride*0.65
 		# The habitats slope toward Cleveland Park. Resample beneath each
 		# short walk so paws and hooves keep their ground contact.
 		var underfoot: Vector3 = main.ground(Vector2(a.position.x,a.position.z),false,false)
-		a.position.y = underfoot.y + (maxf(0.0,sin(t*0.5))*0.35 if id == "red_panda" else 0.0)
+		a.position.y = underfoot.y
 		# Keep faces toward the public path on each exhibit's south edge.
 		a.rotation.y = PI + sin(t*0.21)*0.45
 		_pose_exhibit(id,a)
@@ -90,6 +98,8 @@ func _pose_exhibit(id: String, a: Node3D):
 			a.get_node("AnimalMesh").position.y = _sandbar_y - a.position.y
 		"aldabra_tortoise":
 			a.get_node("AnimalMesh").position.y = _ektopia_bed - a.position.y
+		"amur_leopard", "orangutan":
+			a.get_node("AnimalMesh").position.y = _perch_y[id] - a.position.y
 		"gibbon":
 			_suspend_bar(a)
 		"giant_anteater", "lion":
@@ -235,19 +245,136 @@ func _fence_piece(parts: Array, at: Vector3, size: Vector3, yaw := 0.0):
 	# swung long perimeter rails across the raised giraffe viewing deck.
 	parts.append(Transform3D(Basis(Vector3.UP,yaw) * Basis.from_scale(size),at))
 
-func _finish_fence(parent: Node3D, id: String, parts: Array):
-	if parts.is_empty(): return
+# A rail or a wire from one post to the next, up or down the slope.
+func _fence_rail(parts: Array, a: Vector3, b: Vector3, wide := 0.11, high := 0.12):
+	var along := b-a
+	parts.append(Transform3D(Basis.looking_at(along) * Basis.from_scale(Vector3(wide,high,along.length())),(a+b)*0.5))
+
+func _box_field(parent: Node3D, label: String, parts: Array, material: Material) -> MultiMeshInstance3D:
 	var mm := MultiMesh.new()
 	mm.transform_format = MultiMesh.TRANSFORM_3D
 	mm.mesh = BoxMesh.new()
 	mm.instance_count = parts.size()
 	for i in parts.size(): mm.set_instance_transform(i,parts[i])
 	var instance := MultiMeshInstance3D.new()
-	instance.name = "HabitatFence_%s" % id
+	instance.name = label
 	instance.multimesh = mm
-	instance.material_override = _mat("habitat_fence",Color("#42554A"))
-	if id == "lagoon": instance.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	instance.material_override = material
 	parent.add_child(instance)
+	return instance
+
+func _finish_fence(parent: Node3D, id: String, parts: Array):
+	if parts.is_empty(): return
+	var fence := _box_field(parent,"HabitatFence_%s" % id,parts,_mat("habitat_fence",Color("#42554A")))
+	if id == "lagoon": fence.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+
+# Clear panes run down the slope between slim posts, so that no rail and no floating edge crosses an
+# animal. The two dividers behind them follow the same ground.
+func _asia_front(parent: Node3D, parts: Array):
+	var body := StaticBody3D.new()
+	body.name = "AsiaViewingGlass"
+	parent.add_child(body)
+	var panes := []
+	var west := Vector3.ZERO
+	for i in ASIA_POSTS.size():
+		var foot := _point(Vector2(ASIA_POSTS[i],-233))
+		_fence_piece(parts,foot+Vector3.UP*1.15,Vector3(0.09,2.5,0.09))
+		if i: # the pane between this post and the one west of it
+			var along := foot-west
+			var middle := (foot+west)*0.5+Vector3.UP*1.05
+			panes.append(Transform3D(Basis(along,Vector3.UP*2.6,Vector3.BACK*0.04),middle))
+			var shape := BoxShape3D.new()
+			shape.size = Vector3(along.length(),2.6,0.1)
+			var collider := CollisionShape3D.new()
+			collider.shape = shape
+			collider.transform = Transform3D(Basis(Vector3.BACK,atan2(along.y,along.x)),middle)
+			body.add_child(collider)
+		west = foot
+	var glass := StandardMaterial3D.new()
+	glass.albedo_color = Color(0.74,0.9,0.86,0.055)
+	glass.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	glass.roughness = 0.08
+	var clear := _box_field(body,"Panes",panes,glass)
+	clear.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	for divider_x in [1365.0,1374.0]:
+		var divider := _solid_box(parent,"AsiaHabitatDivider_%d" % int(divider_x),
+			_point(Vector2(divider_x,-245.0),1.55),Vector3(0.16,3.1,23.4),_mat("rail",Color("#5B6655")))
+		divider.get_node("Visible").visible = false
+		var last := Vector3.ZERO
+		for i in 9:
+			var site := _point(Vector2(divider_x,-257.0+3.0*i))
+			_fence_piece(parts,site+Vector3.UP*1.3,Vector3(0.12,2.8,0.12))
+			if i:
+				for height in [0.5,1.1,1.75,2.45]:
+					_fence_rail(parts,last+Vector3.UP*height,site+Vector3.UP*height,0.045,0.045)
+			last = site
+
+# A natural rock shelf grown out of the slope: level on top for a resting animal, its layered sides down
+# to the ground. `lip` is the middle of the top's south edge.
+func _rock_shelf(parent: Node3D, label: String, lip: Vector3, width: float, depth: float):
+	var grain := FastNoiseLite.new()
+	grain.seed = 411
+	grain.frequency = 0.62
+	var middle := lip-Vector3(0,0,depth*0.5)
+	var sides := 40 if width > 2.0 else 22
+	var rings := []
+	# How far from the middle, how far down, how light: a worn edge, two seams between the layers, a wider foot.
+	for row in [[0.0,0.0,1.0],[0.55,0.0,1.0],[0.93,0.0,1.0],[0.99,0.04,0.95],[1.0,0.12,0.7],[0.99,0.3,0.45],
+		[0.95,0.34,0.05],[0.955,0.39,0.1],[1.0,0.43,0.7],[0.985,0.62,0.45],[0.945,0.66,0.05],[0.955,0.71,0.1],
+		[1.0,0.75,0.6],[1.02,0.9,0.35],[1.09,1.0,0.2]]:
+		var down: float = row[1]
+		var ring := []
+		for i in sides:
+			var turn := TAU*i/sides
+			var out := Vector2(cos(turn),sin(turn))
+			var reach: float = row[0]/pow(pow(absf(out.x),3.4)+pow(absf(out.y),3.4),1.0/3.4)
+			var p := middle+Vector3(out.x*width,0,out.y*depth)*0.5*reach
+			var bump := grain.get_noise_3d(p.x*1.6,p.z*1.6,snappedf(down,0.36)*9.0)
+			p += Vector3(out.x,0,out.y)*bump*0.12*float(row[0])
+			var foot := minf(_point(Vector2(p.x,p.z)).y,lip.y-0.12)
+			var tilt := grain.get_noise_2d(p.x*0.8+9.0,p.z*0.8)*0.5*down*(1.0-down)
+			p.y = lerpf(lip.y,foot,clampf(down+tilt,0.0,1.0))
+			var ink := Color("#5E5448").lerp(Color("#B9AB90"),clampf(float(row[2])+bump*0.5,0.0,1.0))
+			var moss := clampf(grain.get_noise_2d(p.x*1.9+40.0,p.z*1.9)*2.8-0.3,0.0,0.75)*(1.0-down)*float(row[2])
+			ring.append([p,ink.lerp(Color("#7F8C4C"),moss)])
+		rings.append(ring)
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for r in rings.size()-1:
+		for i in sides:
+			var j := (i+1)%sides
+			var corners := [rings[r][i],rings[r+1][i],rings[r+1][j]]
+			if r: corners += [rings[r][i],rings[r+1][j],rings[r][j]]
+			for corner in corners:
+				st.set_color(corner[1])
+				st.add_vertex(corner[0])
+	st.generate_normals()
+	var rock := MeshInstance3D.new()
+	rock.name = label
+	rock.mesh = st.commit()
+	var stone := _mat("shelf_stone",Color.WHITE)
+	stone.vertex_color_use_as_albedo = true
+	stone.vertex_color_is_srgb = true
+	rock.material_override = stone
+	parent.add_child(rock)
+
+# A low slanted board in front of a viewing place: it is read from the path and hides no animal.
+func _lectern(parent: Node3D, words: String, foot: Vector3):
+	var post := _box(parent,"LecternPost",foot+Vector3.UP*0.36,Vector3(0.14,0.76,0.14),_mat("wood",Color("#71543C")))
+	var board := _box(parent,"LecternBoard",foot+Vector3.UP*0.78,
+		Vector3(words.length()*0.13+0.4,0.42,0.06),_mat("sign",Color("#213E39")))
+	board.rotation.x = -0.9
+	for part in [post,board]: part.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var text := Label3D.new()
+	text.name = "ZooSign"
+	text.text = words
+	text.font_size = 52
+	text.pixel_size = 0.0045
+	text.modulate = Color("#F7E9C4")
+	text.outline_modulate = Color("#172927")
+	text.outline_size = 8
+	text.transform = Transform3D(board.basis,board.position+board.basis*Vector3(0,0,0.045))
+	parent.add_child(text)
 
 func _lagoon_surface(parent: Node3D, center: Vector2, size: Vector2):
 	# Two terrain-following rings make a planted shore and a clear water edge.
@@ -436,8 +563,8 @@ func _path(points: Array, width: float, label: String, edge := false):
 	n.material_override = _mat("path_edge",Color("#766A54")) if edge else _mat("path",Color("#C6AD83"))
 	add_child(n)
 
-# Folded blades in two rings, with taller new growth at the centre.
-func _plant(parent: Node3D, at: Vector3, height: float):
+# Folded blades in two rings, with taller new growth at the centre. In the open yards they are deep green.
+func _plant(parent: Node3D, at: Vector3, height: float, deep := false):
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	for i in 13:
@@ -460,8 +587,9 @@ func _plant(parent: Node3D, at: Vector3, height: float):
 	leaves.position = at
 	leaves.scale = Vector3.ONE*height
 	leaves.mesh = st.commit()
-	var leaf := _mat("leaf",Color.WHITE)
+	var leaf := _mat("leaf_deep" if deep else "leaf",Color.WHITE)
 	leaf.vertex_color_use_as_albedo = true
+	leaf.vertex_color_is_srgb = deep
 	leaf.cull_mode = BaseMaterial3D.CULL_DISABLED
 	leaves.material_override = leaf
 	parent.add_child(leaves)
@@ -491,8 +619,8 @@ func _habitat(id: String, info: Dictionary):
 		elif id == "asia" and i == 2:
 			# Clear viewing glass keeps the enclosure closed while the red panda,
 			# leopard and orangutan remain visible from the public path.
-			spans = [[a,_point(Vector2(1378,-233))],
-				[_point(Vector2(1362,-233)),b]]
+			spans = [[a,_point(Vector2(ASIA_POSTS[-1],-233))],
+				[_point(Vector2(ASIA_POSTS[0],-233)),b]]
 		for span in spans:
 			var start: Vector3 = span[0]
 			var end: Vector3 = span[1]
@@ -501,13 +629,17 @@ func _habitat(id: String, info: Dictionary):
 			if span_length < 0.5: continue
 			var yaw := atan2(d.x,d.z)
 			if id != "lagoon":
-				for rail_height in ([0.45,1.3,2.1] if id in ["africa","asia","primates"] else [0.55,1.35]):
-					_fence_piece(fence_parts,(start+end)*0.5+Vector3.UP*rail_height,
-						Vector3(0.11,0.12,span_length),yaw)
+				# The posts stand on the ground and the rails follow them over the slope.
 				var sections := maxi(1,int(ceil(span_length/3.2)))
+				var last := Vector3.ZERO
 				for j in sections+1:
-					var site := start.lerp(end,float(j)/sections)
-					_fence_piece(fence_parts,site+Vector3.UP*1.08,Vector3(0.17,2.16,0.17))
+					var along := start.lerp(end,float(j)/sections)
+					var site := _point(Vector2(along.x,along.z))
+					_fence_piece(fence_parts,site+Vector3.UP*1.08,Vector3(0.17,2.16,0.17),yaw)
+					if j:
+						for rail_height in ([0.45,1.3,2.1] if id in ["africa","asia","primates"] else [0.55,1.35]):
+							_fence_rail(fence_parts,last+Vector3.UP*rail_height,site+Vector3.UP*rail_height)
+					last = site
 			# Perimeter collision keeps the player on the visitor side of each yard.
 			var wall := _solid_box(pad,"HabitatBarrier_%d" % barrier_index,(start+end)*0.5+Vector3.UP*1.05,
 				Vector3(0.2,2.1,span_length),rail)
@@ -521,6 +653,7 @@ func _habitat(id: String, info: Dictionary):
 			var angle := TAU*float(j)/28.0
 			var post_q := q+Vector2(cos(angle)*size.x*0.46,sin(angle)*size.y*0.46)
 			_fence_piece(fence_parts,_point(post_q)+Vector3.UP*0.52,Vector3(0.18,1.04,0.18))
+	if id == "asia": _asia_front(pad,fence_parts)
 	_finish_fence(pad,id,fence_parts)
 	if id not in ["lagoon","ektopia"]:
 		for offset in [Vector2(-0.28,-0.25),Vector2(0.27,0.22),Vector2(-0.22,0.24)]:
@@ -542,20 +675,8 @@ func _habitat(id: String, info: Dictionary):
 	if id == "africa":
 		for x in [1297.0,1313.0]:
 			_box(pad,"DeckGatePost",_point(Vector2(x,-181))+Vector3.UP*0.7,Vector3(0.18,1.4,0.18),rail)
-	elif id == "asia":
-		for x in [1362.0,1378.0]:
-			_box(pad,"ViewingPost",_point(Vector2(x,-233))+Vector3.UP*0.75,Vector3(0.2,1.5,0.2),rail)
-		var glass := StandardMaterial3D.new()
-		glass.albedo_color = Color(0.72,0.89,0.85,0.14)
-		glass.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-		glass.roughness = 0.08
-		_solid_box(pad,"AsiaViewingGlass",_point(Vector2(1370,-233))+Vector3.UP*0.7,
-			Vector3(16.0,1.4,0.08),glass)
-	var sign_at: Vector2 = q+Vector2(0,size.y*0.5+2.0)
-	if id == "africa": sign_at.x += 18.0
-	if id == "asia": sign_at.x -= 10.0
-	if id not in ["africa","ektopia"]:
-		_sign(pad,info.name,_point(sign_at),minf(7.0,info.name.length()*0.46+2.0))
+	if id not in ["africa","ektopia","asia"]: # these three have their name on the path or the building
+		_sign(pad,info.name,_point(q+Vector2(0,size.y*0.5+2.0)),minf(7.0,info.name.length()*0.46+2.0))
 	if id == "lagoon":
 		_lagoon_surface(pad,q,size)
 		for i in 24:
@@ -615,11 +736,13 @@ func _habitat(id: String, info: Dictionary):
 			_box(pad,"FeederEndRail",feeder+Vector3(0,4.55,z),Vector3(2.1,0.18,0.16),basket_wood)
 		for x in [-0.6,-0.3,0.0,0.3,0.6]:
 			_box(pad,"FeederHay",feeder+Vector3(x,4.53,0),Vector3(0.12,0.12,0.85),hay)
-		_sign(pad,"MASAI GIRAFFE",_point(Vector2(1307,-195)),4.0)
-		_sign(pad,"AFRICAN LION",_point(Vector2(1325,-180)),5.0)
+		_lectern(pad,"MASAI GIRAFFE",_point(Vector2(1316.5,-179.7)))
+		_lectern(pad,"AFRICAN LION",_point(Vector2(1325,-179.7)))
 	elif id == "asia":
-		# The cats, red panda and ape each occupy a separate closed yard. Two
-		# mesh dividers are visible from the south path and collide with riders.
+		# The cats, red panda and ape each occupy a separate closed yard behind the
+		# viewing glass, with a walk along it.
+		_path([Vector2(1376.7,-231.0),Vector2(1355.4,-231.0)],3.6,"AsiaViewingWalkEdge",true) # open where the path arrives
+		_path([Vector2(1380.4,-231.0),Vector2(1355.4,-231.0)],3.1,"AsiaViewingWalk")
 		for exhibit in [
 			["leopard",Vector2(1359.0,-245.0),Vector2(11.8,23.5)],
 			["panda",Vector2(1369.5,-245.0),Vector2(8.8,23.5)],
@@ -628,17 +751,6 @@ func _habitat(id: String, info: Dictionary):
 			section.name = "Asia_%s_Habitat" % exhibit[0]
 			pad.add_child(section)
 			_habitat_floor(section,"asia_%s" % exhibit[0],exhibit[1],exhibit[2],0.205)
-		for divider_x in [1365.0,1374.0]:
-			var divider := _solid_box(pad,"AsiaHabitatDivider_%d" % int(divider_x),
-				_point(Vector2(divider_x,-245.0))+Vector3.UP*1.55,
-				Vector3(0.16,3.1,23.4),rail)
-			divider.get_node("Visible").visible = false
-			for z in [-256.0,-252.0,-248.0,-244.0,-240.0,-236.0,-233.5]:
-				_box(pad,"AsiaDividerPost",_point(Vector2(divider_x,z))+Vector3.UP*1.7,
-					Vector3(0.17,3.4,0.17),rail)
-			for height in [0.55,1.35,2.25,3.05]:
-				_box(pad,"AsiaDividerWire",_point(Vector2(divider_x,-245.0))+Vector3.UP*height,
-					Vector3(0.09,0.08,23.4),_mat("asia_mesh",Color("#607568")))
 		for row in [
 			[Vector2(1342,-258),12.5,8.0], [Vector2(1351,-253),11.5,9.0],
 			[Vector2(1354,-262),11.5,9.0], [Vector2(1363,-262),12.0,10.0],
@@ -650,28 +762,23 @@ func _habitat(id: String, info: Dictionary):
 		for rock_at in [Vector2(1356,-253),Vector2(1379,-255),Vector2(1384,-249)]:
 			_orb(pad,"AsiaRock",_point(rock_at)+Vector3.UP*0.8,
 				Vector3(3.6,1.6,2.5),_mat("asia_rock",Color("#77847A")))
-		for x in [1358.0,1376.0]:
-			var perch := _point(Vector2(x,-248))
-			_box(pad,"ClimbingPost",perch+Vector3.UP*2.0,Vector3(0.28,4.0,0.28),rail)
-		_box(pad,"ClimbingBeam",_point(Vector2(1367,-248))+Vector3.UP*3.8,Vector3(18.0,0.22,0.22),rail)
 		for shrub_at in [Vector2(1353,-249),Vector2(1384,-246),Vector2(1382,-255)]:
 			_orb(pad,"AsiaUnderstory",_point(shrub_at)+Vector3.UP*0.85,
 				Vector3(3.0,1.7,2.6),_mat("asia_shrub",Color("#416B4B")))
-		var leopard_rock := _point(Vector2(1359,-246))
-		_solid_box(pad,"LeopardRockPlatform",leopard_rock+Vector3.UP*1.3,
-			Vector3(5.5,0.5,3.5),_mat("leopard_rock",Color("#77736A")))
-		for x in [1356.0,1363.0]:
-			_box(pad,"LeopardMeshPost",_point(Vector2(x,-239))+Vector3.UP*1.7,
-				Vector3(0.17,3.4,0.17),rail)
-		var cat_glass := StandardMaterial3D.new()
-		cat_glass.albedo_color = Color(0.72,0.88,0.82,0.18)
-		cat_glass.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-		cat_glass.roughness = 0.13
-		_solid_box(pad,"LeopardViewingGlass",_point(Vector2(1359.5,-233))+Vector3.UP*1.25,
-			Vector3(8.0,2.5,0.11),cat_glass)
-		var panda_log := _point(Vector2(1369,-246))
-		_solid_box(pad,"PandaClimbingLog",panda_log+Vector3.UP*0.7,
-			Vector3(6.0,0.45,0.55),_mat("climbing_log",Color("#765C43")))
+		# The leopard lies along the lip of its rock: tail and one paw hang down 0.81 m over the edge.
+		var cat: Vector2 = ANIMAL_PLACES.amur_leopard
+		_perch_y.amur_leopard = _point(cat+Vector2(-0.9,0.45)).y+0.205+0.9
+		_rock_shelf(pad,"LeopardRock",Vector3(cat.x+0.1,_perch_y.amur_leopard,cat.y+0.31),4.0,2.7)
+		var ape: Vector2 = ANIMAL_PLACES.orangutan
+		_perch_y.orangutan = _point(ape).y+0.205+0.42
+		_rock_shelf(pad,"OrangutanRock",Vector3(ape.x,_perch_y.orangutan,ape.y+0.95),2.5,2.0)
+		# Smaller stones (x, z, width, depth, height) and new growth (x, z, size) at the foot of the rocks
+		# and of the red panda's tree, which is part of its model.
+		for s in [[1362.0,-234.1,1.0,0.8,0.55],[1375.6,-234.6,0.9,0.7,0.5],[1367.9,-235.6,1.2,0.9,0.5]]:
+			_rock_shelf(pad,"YardStone",_point(Vector2(s[0],s[1]),s[4]),s[2],s[3])
+		for g in [[1357.4,-234.2,0.75],[1362.9,-235.2,0.9],[1371.2,-235.3,0.8],[1367.2,-234.9,0.65],
+			[1375.0,-235.4,0.85],[1379.0,-235.2,0.7]]:
+			_plant(pad,_point(Vector2(g[0],g[1]),0.2),g[2],true)
 		for x in [1377.0,1383.0]:
 			_box(pad,"OrangutanTower",_point(Vector2(x,-251))+Vector3.UP*3.8,
 				Vector3(0.4,7.6,0.4),rail)
@@ -686,9 +793,9 @@ func _habitat(id: String, info: Dictionary):
 			Vector3(5.8,0.36,4.0),_mat("roof",Color("#6C5445")))
 		_box(pad,"OrangutanNightHouseDoor",night_house+Vector3(0,1.3,1.8),
 			Vector3(1.6,2.6,0.14),_mat("night_door",Color("#364D43")))
-		_sign(pad,"RED PANDA",_point(Vector2(1378,-231)),4.5)
-		_sign(pad,"AMUR LEOPARD",_point(Vector2(1356,-229)),5.0)
-		_sign(pad,"ORANGUTAN",_point(Vector2(1382,-229)),4.5)
+		_lectern(pad,"AMUR LEOPARD",_point(Vector2(cat.x-1.3,-232.2)))
+		_lectern(pad,"RED PANDA",_point(Vector2(ANIMAL_PLACES.red_panda.x-1.3,-232.2)))
+		_lectern(pad,"ORANGUTAN",_point(Vector2(ape.x-1.3,-232.2)))
 
 func _buildings():
 	var wood := _mat("wood",Color("#71543C"))
@@ -788,10 +895,10 @@ func _buildings():
 	var classroom := _point(Vector2(1135,-60))
 	_box(self,"ClassroomC",classroom+Vector3(0,1.5,0),Vector3(9,3,7),wall)
 	_box(self,"ClassroomRoof",classroom+Vector3(0,3.2,0),Vector3(11,0.35,9),roof)
-	# Bring the feeding rail alongside the giraffe's regular walk, so a visitor
-	# can meet its head at platform height without the animal leaving its yard.
+	# Bring the feeding rail alongside the giraffe, so a visitor can meet its
+	# head at platform height without the animal leaving its yard.
 	var deck := _point(Vector2(1305,-192))
-	var deck_level := deck.y+4.25
+	var deck_level := deck.y+4.03
 	_solid_box(self,"GiraffeFeedingDeck",Vector3(deck.x,deck_level-0.18,deck.z),Vector3(16,0.36,9),wood)
 	for i in 15:
 		_box(self,"GiraffeDeckPlank",Vector3(deck.x-7.35+i*1.05,deck_level+0.045,deck.z),
@@ -812,13 +919,18 @@ func _buildings():
 				Vector3(0.38,deck_level-deck.y,0.38),wood)
 			_solid_box(self,"DeckRailPost",Vector3(deck.x+x,deck_level+0.58,deck.z+z),
 				Vector3(0.2,1.16,0.2),wood)
-	for x in [-7.5,7.5]:
-		_box(self,"DeckHandrail",Vector3(deck.x+x,deck_level+1.12,deck.z),Vector3(0.18,0.18,8.4),wood)
-	# Leave a feeding window at the giraffe's head. A lower guard continues
-	# across it, while the full-height rail and end post protect the rest.
-	_box(self,"DeckFrontHandrail",Vector3(deck.x-1.65,deck_level+1.12,deck.z-4),Vector3(11.9,0.18,0.18),wood)
-	_solid_box(self,"DeckFeedingPost",Vector3(deck.x+4.3,deck_level+0.58,deck.z-4),Vector3(0.2,1.16,0.2),wood)
+	_box(self,"DeckHandrail",Vector3(deck.x-7.5,deck_level+1.12,deck.z),Vector3(0.18,0.18,8.4),wood)
+	_box(self,"DeckFrontHandrail",Vector3(deck.x,deck_level+1.12,deck.z-4),Vector3(15.2,0.18,0.18),wood)
 	_box(self,"DeckFrontMidrail",Vector3(deck.x,deck_level+0.58,deck.z-4),Vector3(15.2,0.12,0.12),wood)
+	# Leave a feeding window in the east rail at the giraffe's head. A low sill
+	# continues across it, while the full-height rail and its posts protect the rest.
+	for rail_z in [[-4.0,-2.2],[1.6,4.0]]:
+		_box(self,"DeckHandrail",Vector3(deck.x+7.5,deck_level+1.12,deck.z+(rail_z[0]+rail_z[1])*0.5),
+			Vector3(0.18,0.18,rail_z[1]-rail_z[0]+0.2),wood)
+	for z in [-2.2,1.6]:
+		_solid_box(self,"DeckFeedingPost",Vector3(deck.x+7.5,deck_level+0.58,deck.z+z),Vector3(0.2,1.16,0.2),wood)
+	_solid_box(self,"DeckFeedingSill",Vector3(deck.x+7.5,deck_level+0.2,deck.z-0.3),Vector3(0.16,0.24,3.8),wood)
+	_lectern(self,"MASAI GIRAFFE",Vector3(deck.x+5.6,deck_level+0.09,deck.z-3.5))
 	_sign(self,"GIRAFFE ENCOUNTERS",_point(Vector2(1294,-178)),9.0)
 	var barn := _point(Vector2(1325,-209))
 	# The west bay shelters the lion. Keep the roof, footprint and barn origin
@@ -875,7 +987,7 @@ func _buildings():
 		_box(self,"ZooBench",at,Vector3(2.8,0.22,0.7),wood)
 		_box(self,"BenchBack",at+Vector3(0,0.55,0.28),Vector3(2.8,0.95,0.16),wood)
 	for q in [Vector2(1180,-65),Vector2(1210,-115),Vector2(1270,-165),
-		Vector2(1320,-175),Vector2(1350,-225),Vector2(1150,-170),
+		Vector2(1324,-163),Vector2(1350,-225),Vector2(1150,-170),
 		Vector2(1240,-130),Vector2(1200,-195),Vector2(1180,-210),
 		Vector2(1160,-90)]:
 		_habitat_tree(self,q,10.0,5.0)
@@ -898,10 +1010,6 @@ func _animal_visual(id: String, phase_offset := 0.0) -> Node3D:
 	var model: Node3D = load(RESIDENTS % id).instantiate()
 	model.name = "AnimalMesh"
 	root.add_child(model)
-	if not PORTRAIT_YAW.has(id):
-		# The original four featured animals were exported facing +Z.
-		model.rotation.y = PI
-		return root
 	model.rotation.y = PORTRAIT_YAW[id]
 	model.position.y = 0.18 # habitat substrate above terrain, or wading depth
 	var motion: AnimationPlayer = model.get_node("AnimationPlayer")
@@ -924,7 +1032,7 @@ func _people():
 		Vector2(1235,-137),Vector2(1167,-165),Vector2(1190,-170),
 		Vector2(1250,-185),Vector2(1285,-170),Vector2(1300,-171),
 		Vector2(1327,-181),Vector2(1335,-185),Vector2(1352,-225),
-		Vector2(1365,-226),Vector2(1375,-227)]
+		Vector2(1364.3,-231.8),Vector2(1373.3,-231.8)]
 	for i in spots.size():
 		var who := CONTENT.single_body(preload("res://crowd/crowd.gd").pick_look({"id":"zoo_visitor_%d"%i,"body_type":"average", "sex":"female" if i%2 else "male",
 			"age_band":"adult","outfit_style":"casual","outfit":"zoo_visitor_%d"%i}))  # b35: no beards on women
@@ -976,6 +1084,8 @@ func build(sync := true):
 		if gate and row.name == "ZooPath_822064590" and points.size() >= 3:
 			points.resize(points.size()-2)  # the final two knots lie on the plaza
 			_entrance_ramp(gate,points.back())
+		if row.name == "ZooAsiaSpur":
+			points[-1] = Vector2(1378.5,-230.3) # it ends on the walk along the glass
 		var path_width := 3.8 if row.name == "ZooVisitorLoop" else 3.0
 		_path(points,path_width+0.5,row.name+"Edge",true)
 		_path(points,path_width,row.name)

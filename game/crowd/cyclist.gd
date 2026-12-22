@@ -40,9 +40,12 @@ func fit(rider: Node3D, bike: Node3D, rig: Skeleton3D, ebike: bool, style: int) 
 	if style%3!=0:
 		TOUR.attach(frame,PRODUCE if style%3==1 else FLOWERS,"Shopping")
 		var basket := frame.get_parent().get_node("Shopping") as MeshInstance3D
-		basket.visibility_range_end = 28.
 		basket.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	return true
+
+# From 40 m on the _lod1 bike wears the same enamel, with a basket where fit() hangs one.
+static func distant(bike: Node3D, style: int):
+	TOUR.distant(bike,Color(CLUB[style%CLUB.size()][1]),style%3!=0)
 
 # Trishaws and taxis share the same crank and grip geometry. Keep their
 # own frame and colors, with the same reach correction on the near LOD.

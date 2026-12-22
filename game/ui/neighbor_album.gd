@@ -147,7 +147,7 @@ func _init(owner_book: Control):
 		var b := _portrait(id,cells.find(id))
 		if b.met: total += 1
 		grid.add_child(b)
-	count.text = "Everyone met!" if total == people.size() else "%d / %d met" % [total, people.size()]
+	count.text = "You've met everybody!" if total == people.size() else "%d / %d met" % [total, people.size()]
 	if going() != "" and _met(going()): info.text = "Choose %s again to stop directions." % content.npc(going()).name
 	elif going() != "": info.text = "Choose the marked card again to stop directions."
 	resized.connect(_fit)

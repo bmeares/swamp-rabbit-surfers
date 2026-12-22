@@ -63,7 +63,7 @@ static func _down(main: Node, id: int, p: Node3D, f: Dictionary, now: float) -> 
 	var got: bool = Vector2(p.global_position.x - f.land.x, p.global_position.z - f.land.z).length() <= REACH
 	if got: f.caught += 1
 	var left: int = BALLS - f.n
-	var words: String = closing(f.caught) if f.done else ("Got it! " if got else "That one got away. ") + ("One more ball to come." if left == 1 else "%d balls to come." % left)
+	var words: String = closing(f.caught) if f.done else ("Got it! " if got else "That one got away. ") + ("One more to come." if left == 1 else "%d more to come." % left)
 	if not got:
 		main._notify(id, words)
 		return
@@ -72,7 +72,7 @@ static func _down(main: Node, id: int, p: Node3D, f: Dictionary, now: float) -> 
 	else: main.minigame_fly_catch.rpc_id(id)
 
 static func closing(caught: int) -> String:
-	var how: String = ["The grass caught all five this time.", "One out of five, and it was a pretty one.", "Two out of five. The bullpen tips its caps.",
+	var how: String = ["The grass caught all five this time.", "One out of five, and it was a pretty one.", "Two out of five. The bullpen tips its cap.",
 		"Three out of five! The crowd is on its feet.", "Four out of five! The crowd is on its feet.", "Five out of five! The crowd is on its feet."][clampi(caught, 0, 5)]
 	return how + " Step off the outfield and back on for five more."
 

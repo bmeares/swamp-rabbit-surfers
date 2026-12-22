@@ -811,7 +811,7 @@
         "slot": "head",
         "value": "hat_bucket_reedy",
         "color": "6f7a45",
-        "description": "A soft olive bucket hat for slow afternoons by the river. Worn on foot."
+        "description": "A soft olive bucket hat for slow afternoons by the river. On wheels, your helmet goes on instead."
       },
       {
         "id": "hat_straw_market",
@@ -837,7 +837,7 @@
         "slot": "head",
         "value": "hat_beanie_paris",
         "color": "b0532e",
-        "description": "A rust knit beanie for cool mornings on the mountain roads. Worn on foot."
+        "description": "A rust knit beanie for cool mornings on the mountain roads. On wheels, your helmet goes on instead."
       },
       {
         "id": "hat_visor_ballpark",

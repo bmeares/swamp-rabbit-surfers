@@ -11,6 +11,7 @@ var failures:=0
 var evidence: Array=[]
 var metrics: Dictionary={}
 class FixtureMain extends Node:
+ var coop
  var menus: Node
  var map: Control
  var lifestyle: Node

@@ -2,13 +2,14 @@ extends Node3D
 # b52 JETFX: flames out of the jetpack's two nozzles. Built by gear_visuals.gd under the worn `jetpack` node, so it
 # follows the back bone, pitches with the rider and goes away with a mode change. Reads player.jet_fire (synced, so
 # online peers and co-op riders 2-4 burn too): 1 full thrust, ~0.4 level flight, ~0.2 descent, ~0.1 pilot, 0 landed /
-# parked / cutscene. One shared ArrayMesh (2 nozzles x outer flame + white core, 128 tris) and one shared shader
+# parked / cutscene. One shared ArrayMesh (2 nozzles x outer flame + white core, 728 tris) and one shared shader
 # material = one draw call per rider; the node's Y/X scale ratio carries the throttle into the shader. Plus 12
 # CPU embers while thrusting, and the b40 hop puff on ignition. No per-frame allocation.
 const NOZZLES := [Vector3(-0.19, 0.01, 0.09), Vector3(0.19, 0.01, 0.09)]  # jetpack.glb nozzle centres (bottom, y ~0)
-const SIDES := 8
-const OUTER := [[0.0, 0.074], [0.2, 0.1], [1.0, 0.0]]  # [t along the flame, radius]; length 0.8 m at full thrust
-const CORE := [[0.0, 0.05], [0.18, 0.055], [1.0, 0.0]]
+const SIDES := 14
+# [t along the flame, radius]: round like a candle's. Length 0.8 m at full thrust.
+const OUTER := [[0.0, 0.074], [0.1, 0.094], [0.22, 0.1], [0.4, 0.09], [0.6, 0.066], [0.8, 0.035], [0.93, 0.013], [1.0, 0.0]]
+const CORE := [[0.0, 0.05], [0.12, 0.056], [0.3, 0.053], [0.5, 0.042], [0.7, 0.026], [0.88, 0.01], [1.0, 0.0]]
 const OUTER_LEN := 0.8
 const CORE_LEN := 0.4
 const PUFF = preload("res://player/hop_puff.gd")
@@ -48,7 +49,7 @@ static func _shared():
 	_ember_ramp.set_color(0, Color(1.0, 0.8, 0.3, 1.0))
 	_ember_ramp.set_color(1, Color(0.95, 0.25, 0.05, 0.0))
 
-# a low-poly cone hanging down (-Y) from the nozzle; UV.y = t, COLOR.r = core flag (see the shader)
+# a flame hanging down (-Y) from the nozzle; UV.y = t, COLOR.r = core flag, NORMAL = outward (see the shader)
 static func _cone(st: SurfaceTool, at: Vector3, rings: Array, length: float, core: float):
 	for r in rings.size() - 1:
 		var a0: Array = rings[r]
@@ -62,6 +63,7 @@ static func _cone(st: SurfaceTool, at: Vector3, rings: Array, length: float, cor
 			var p11 := at + Vector3(cos(u1 * TAU) * a1[1], -a1[0] * length, sin(u1 * TAU) * a1[1])
 			for v in [[p00, u0, a0[0]], [p10, u0, a1[0]], [p01, u1, a0[0]], [p01, u1, a0[0]], [p10, u0, a1[0]], [p11, u1, a1[0]]]:
 				st.set_color(Color(core, 0, 0))
+				st.set_normal(Vector3(cos(v[1] * TAU), 0, sin(v[1] * TAU)))
 				st.set_uv(Vector2(v[1], v[2]))
 				st.add_vertex(v[0])
 

@@ -17,12 +17,18 @@ const PAVING := Color("b9876d")  # warm brick pavers (FPCC concept drawings)
 const LAWN := Color("5b8a3a")  # b36 resume: deeper, to sit with the terrain grass (the pale lawns read as flat mats)
 const PATH := Color("d3c4a6")
 const DECK := Color("9d9a94")
+# December round: the city's own trees and shrubs (world/canopy.gd), as in Falls Park next door, instead of the kit's
+# faceted ones. main.world's apply_season repaints them with every other tree.
+const Canopy = preload("res://world/canopy.gd")
+const PARK_TREES := ["willow_oak_young", "red_maple_medium", "willow_oak_young", "dogwood_mature", "red_maple_medium"]
+const LAWN_TREES := ["red_maple_young", "willow_oak_young", "willow_oak_young", "dogwood_mature"]
+const TREE_END := 700.0    # the far tree's last metre
+const SHRUB_NEAR := 70.0   # the full shrub to here, its light twin beyond
 
 var district: Node
 var items := {}
 var pres := ""
 var in_mode := false
-var leaf_mat: StandardMaterial3D
 var body: StaticBody3D
 var _ground_lift := 0.07
 # b95 (Bennett: "turf for Knox White mission clips through ground"): while the site is torn-up dirt (a drape over the
@@ -38,12 +44,6 @@ var _site_tris := {}                   # Vector2i(4 m cell) -> [[a, b, c], ...] 
 
 func _ready():
 	name = "DistrictView"
-	leaf_mat = StandardMaterial3D.new()
-	leaf_mat.vertex_color_use_as_albedo = true
-	leaf_mat.roughness = 0.9
-
-func set_season(season: String):
-	leaf_mat.albedo_color = KIT.season_tint(season)
 
 func gy(xz: Vector2) -> float:
 	return district.gy(xz)
@@ -221,6 +221,7 @@ func _islands():
 	var w: Node = district.host()
 	var cars: Array = w.district_cars_in(district.ring) if w and w.has_method("district_cars_in") else []
 	var st := KIT.begin()
+	var bushes := []
 	var n := 0
 	for r: PackedVector2Array in district.lots:
 		var c := Vector2.ZERO
@@ -238,12 +239,15 @@ func _islands():
 			KIT.prism(st, Vector3(at.x, y, at.y), 2.0, 0.22, Color("a8a49c"), 8)  # the kerb
 			KIT.prism(st, Vector3(at.x, y + 0.2, at.y), 1.8, 0.05, Color("6b5a44"), 8)  # mulch
 			if n % 2 == 0:
-				KIT.prism(st, Vector3(at.x, y + 0.2, at.y), 0.12, 2.2, Color("5a4535"), 5)
-				KIT.blob(st, Vector3(at.x, y + 3.0, at.y), Vector3(1.5, 1.3, 1.5), Color("5f8f45"))
+				var tree := city_tree("willow_oak_young", 4.6 + float(n % 3) * 0.35)
+				tree.position = Vector3(at.x, y + 0.2, at.y)
+				tree.rotation.y = n * 1.3
+				_add(tree)
 			else:
-				KIT.blob(st, Vector3(at.x, y + 0.7, at.y), Vector3(1.2, 0.6, 1.2), Color("6e9a4c"))
+				bushes.append(Transform3D(Basis(Vector3.UP, n * 1.3).scaled(Vector3.ONE * 1.15), Vector3(at.x, y + 0.2, at.y)))
 			n += 1
 	if n > 0: _add(KIT.mesh_node(st, KIT.vc_mat(), "lot_islands", false), "islands", 500.0)
+	_shrubs("shrub_round", bushes, "lot_shrubs")
 
 func _lot_remains(d: Dictionary):
 	var stage_i: int = district.STAGES.find(str(d.stage))
@@ -444,14 +448,17 @@ func dig_node(g: Dictionary, f: float) -> Node3D:
 	n.name = str(g.id)
 	var r: Array = g.rect
 	var st := KIT.begin()
-	var xf: Transform3D = district.frame
 	if f >= 1.0:
-		KIT.drape_rect(st, xf, r, Callable(self, "gy"), _ground_lift + 0.01, DECK, 6.0)
 		var s2 := KIT.begin()
-		var u: float = r[0] + 4.0
-		while u < r[2] - 2.0:  # the deck's expansion joints
-			KIT.ribbon(s2, [district.to_world_uv(Vector2(u, r[1] + 0.5)), district.to_world_uv(Vector2(u, r[3] - 0.5))], 0.15, Callable(self, "gy"), _ground_lift + 0.03, DECK.darkened(0.25), 6.0)
-			u += 8.0
+		for part in _bay_parts(r):
+			var w := PackedVector2Array()
+			for q in part: w.append(district.to_world_uv(q))
+			KIT.drape_poly(st, w, Callable(self, "gy"), _ground_lift + 0.01, DECK, 3.0)
+			var u: float = r[0] + 4.0
+			while u < r[2] - 2.0:  # the deck's expansion joints
+				for line in Geometry2D.intersect_polyline_with_polygon(PackedVector2Array([Vector2(u, r[1] + 0.5), Vector2(u, r[3] - 0.5)]), part):
+					if line.size() > 1: KIT.ribbon(s2, [district.to_world_uv(line[0]), district.to_world_uv(line[-1])], 0.15, Callable(self, "gy"), _ground_lift + 0.03, DECK.darkened(0.25), 6.0)
+				u += 8.0
 		n.add_child(KIT.mesh_node(s2, KIT.vc_mat(), "joints", false))
 	else:
 		var rings := 1 + int(f * 4.0)
@@ -459,7 +466,10 @@ func dig_node(g: Dictionary, f: float) -> Node3D:
 			var ins: float = 2.0 + k * 3.5
 			var rr := [r[0] + ins, r[1] + ins, r[2] - ins, r[3] - ins]
 			if rr[2] - rr[0] < 3.0 or rr[3] - rr[1] < 3.0: break
-			KIT.drape_rect(st, xf, rr if k > 0 else r, Callable(self, "gy"), _ground_lift + 0.01 * k, DIRT.darkened(0.12 + 0.12 * k), 6.0)
+			for part in _inside_fence(rr if k > 0 else r):  # over the site's dirt (_lot_remains), or nobody sees the digging
+				var w := PackedVector2Array()
+				for q in part: w.append(district.to_world_uv(q))
+				KIT.drape_poly(st, w, Callable(self, "gy"), _ground_lift + 0.14 + 0.02 * k, DIRT.darkened(0.12 + 0.12 * k), 3.0)
 		# the spoil heap beside the bay grows as it is dug
 		if f > 0.0:
 			var c: Vector2 = district.to_world_uv(Vector2(r[2] - 4.0, r[1] + 3.0))
@@ -467,6 +477,33 @@ func dig_node(g: Dictionary, f: float) -> Node3D:
 	n.add_child(KIT.mesh_node(st, KIT.vc_mat(0.95), "bay", false))
 	n.set_meta("f", f)
 	return n
+
+# The part of a bay's deck that is laid: all of it, but under the park only what the plaza and the lawns will cover. (The
+# park bay's rectangle reaches over East Camperdown Way: its pale deck used to lie across the open street.)
+func _bay_parts(r: Array) -> Array:
+	var whole := PackedVector2Array([Vector2(r[0], r[1]), Vector2(r[2], r[1]), Vector2(r[2], r[3]), Vector2(r[0], r[3])])
+	var parts := []
+	var beds := [district.data.park.plaza]
+	for l in district.data.park.lawns: beds.append(l.pts)
+	for bed in beds:
+		var ring := PackedVector2Array()
+		for q in bed: ring.append(KIT_v2(q))
+		for part in Geometry2D.intersect_polygons(whole, ring):
+			if part.size() > 2 and absf(_ring_area(part)) > 4.0: parts.append(part)
+	return parts if not parts.is_empty() else [whole]
+
+# The part of a bay that lies inside the hoarding: the park bay's rectangle reaches over East Camperdown Way, and while it
+# was being dug the cars there drove on soil.
+func _inside_fence(r: Array) -> Array:
+	var whole := PackedVector2Array([Vector2(r[0], r[1]), Vector2(r[2], r[1]), Vector2(r[2], r[3]), Vector2(r[0], r[3])])
+	var parts := []
+	for yard in Geometry2D.offset_polygon(district.ring_local, -1.2): parts.append_array(Geometry2D.intersect_polygons(whole, yard))
+	return parts
+
+static func _ring_area(ring: PackedVector2Array) -> float:
+	var a := 0.0
+	for i in ring.size(): a += ring[i].cross(ring[(i + 1) % ring.size()])
+	return a * 0.5
 
 func _ramp():
 	var rp: Dictionary = district.data.garage.ramp
@@ -553,12 +590,9 @@ func _park(d: Dictionary, finished: bool):
 			_add(lawn_node(l), str(l.id), 1500.0)
 	if any_lawn or finished:
 		_plaza()
-	if finished and not in_mode:
-		_merged_trees(d)  # the finished park: every tree in two meshes (trunks, leaves), not two per tree
-	else:
-		for i in data.park.trees.size():
-			var id := "tree_%d" % i
-			if d.done.has(id): _add(tree_node(i), id, 900.0)
+	for i in data.park.trees.size():
+		var id := "tree_%d" % i
+		if d.done.has(id): _add(tree_node(i), id)
 	for p in data.park.paths:
 		var drawn = d.get("drawn", {}).get(p.id) if d.get("drawn") is Dictionary else null
 		if drawn is Array and drawn.size() >= 2:  # b93: the path the player rode (district/jobs/paths_job.gd)
@@ -632,7 +666,7 @@ func lawn_node(l: Dictionary) -> Node3D:
 	KIT.ribbon(s2, loop, 0.6, park_drape(_ground_lift + 0.06), 0.0, PAVING.darkened(0.08), LAWN_SEG)
 	var n := Node3D.new()
 	n.name = str(l.id)
-	n.add_child(KIT.mesh_node(st, KIT.vc_mat(0.95, true), "grass", false))
+	n.add_child(KIT.mesh_node(st, KIT.vc_mat(0.95), "grass", false))
 	n.add_child(KIT.mesh_node(s2, KIT.vc_mat(0.9), "border", false))
 	var cc := Vector2.ZERO
 	for q in w: cc += q
@@ -652,38 +686,79 @@ static func KIT_v2(a) -> Vector2:
 
 func tree_node(i: int) -> Node3D:
 	var q: Vector2 = district.to_world_uv(KIT_v2(district.data.park.trees[i]))
-	var n := KIT.tree(7.0 + fposmod(i * 0.37, 1.0) * 2.5, i * 0.61, leaf_mat)
+	var n := city_tree(PARK_TREES[i % PARK_TREES.size()], 7.0 + fposmod(i * 0.37, 1.0) * 2.5)
 	n.position = Vector3(q.x, gy(q), q.y)
 	n.rotation.y = i * 1.3
 	n.name = "tree_%d" % i
 	return n
 
-func _merged_trees(d: Dictionary):
-	var trunks := SurfaceTool.new()
-	var leaves := SurfaceTool.new()
-	trunks.begin(Mesh.PRIMITIVE_TRIANGLES)
-	leaves.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var n := 0
-	for i in district.data.park.trees.size():
-		if not d.done.has("tree_%d" % i): continue
-		var t := tree_node(i)
-		for c in t.get_children():
-			var mi := c as MeshInstance3D
-			if mi == null or mi.mesh == null: continue
-			(leaves if mi.name == "leaves" else trunks).append_from(mi.mesh, 0, t.transform * mi.transform)
-		t.free()
-		n += 1
-	if n == 0: return
-	var tm := MeshInstance3D.new()
-	tm.name = "park_trunks"
-	tm.mesh = trunks.commit()
-	tm.material_override = KIT.vc_mat()
-	var lm := MeshInstance3D.new()
-	lm.name = "park_leaves"
-	lm.mesh = leaves.commit()
-	lm.material_override = leaf_mat
-	_add(tm, "", 900.0)
-	_add(lm, "", 900.0)
+# --- the city's trees and shrubs ----------------------------------------------------------------------------------------
+static var _green := {}  # foliage file -> [mesh, its place in the file, material]
+static func _leafy(id: String) -> Array:
+	var path := Canopy.src("res://assets/v2/foliage/%s%s.glb" % ["" if id.begins_with("shrub") else "ps2/", id])
+	if not _green.has(path) and ResourceLoader.exists(path):
+		var src: Node = load(path).instantiate()
+		for m: MeshInstance3D in src.find_children("*", "MeshInstance3D", true, false):
+			if m.mesh == null: continue
+			var xf := m.transform
+			var up := m.get_parent()
+			while up is Node3D and up != src:
+				xf = (up as Node3D).transform * xf
+				up = up.get_parent()
+			_green[path] = [m.mesh, xf, Canopy.material(path, Canopy.season) if path.begins_with(Canopy.DIR) else null]
+			break
+		src.free()
+	return _green.get(path, [])
+
+# One city tree, `height` metres tall: the full tree to the distance the city's own change at, then the light one, which
+# also casts the full one's shadow.
+func city_tree(id: String, height: float) -> Node3D:
+	var root := Node3D.new()
+	root.name = "tree"
+	var world: Node = district.host()
+	var near := float(world.tier.full) if world and world.get("tier") is Dictionary and world.tier.has("full") else 60.0
+	var k := height / maxf(1.0, Canopy.limbed_height(id))
+	for part in [[id, 0.0, near, GeometryInstance3D.SHADOW_CASTING_SETTING_OFF],
+			[id + "_lod1", 0.0, near, GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY],
+			[id + "_lod1", near, TREE_END, GeometryInstance3D.SHADOW_CASTING_SETTING_ON]]:
+		var leafy := _leafy(part[0])
+		if leafy.is_empty(): continue
+		var m := MeshInstance3D.new()
+		m.mesh = leafy[0]
+		m.transform = Transform3D(Basis.from_scale(Vector3.ONE * k), Vector3.ZERO) * leafy[1]
+		if leafy[2]: m.material_override = leafy[2]
+		m.visibility_range_begin = part[1]
+		m.visibility_range_end = part[2]
+		m.cast_shadow = part[3]
+		if world and world.has_method("_tree_layers"): m.layers = world._tree_layers("nature_district")
+		root.add_child(m)
+	return root
+
+# Shrubs of one kind at `spots` (Transform3D, on the ground), in two meshes: near and far.
+func _shrubs(id: String, spots: Array, label: String):
+	if spots.is_empty(): return
+	var mid := Vector3.ZERO
+	for xf in spots: mid += xf.origin
+	mid /= spots.size()
+	var reach := 0.0
+	for xf in spots: reach = maxf(reach, mid.distance_to(xf.origin))
+	var twin := not _leafy(id + "_lod1").is_empty()  # the hedge has none: it stays to 200 m
+	for part in [[id, 0.0, SHRUB_NEAR + reach if twin else 200.0], [id + "_lod1", SHRUB_NEAR + reach, 350.0]]:
+		var leafy := _leafy(part[0])
+		if leafy.is_empty(): continue
+		var mm := MultiMesh.new()
+		mm.transform_format = MultiMesh.TRANSFORM_3D
+		mm.mesh = leafy[0]
+		mm.instance_count = spots.size()
+		for i in spots.size(): mm.set_instance_transform(i, spots[i] * leafy[1])
+		var n := MultiMeshInstance3D.new()
+		n.name = label if part[1] == 0.0 else label + "_far"
+		n.multimesh = mm
+		if leafy[2]: n.material_override = leafy[2]
+		n.visibility_range_begin = part[1]
+		n.visibility_range_end = part[2]
+		n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if part[1] == 0.0 else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		_add(n)
 
 func path_node(p: Dictionary, k: int) -> Node3D:
 	var a: Vector2 = district.to_world_uv(KIT_v2(p.nodes[k - 1]))
@@ -808,25 +883,23 @@ func _finished_extras(d: Dictionary):
 	_add(n, "plaque", 300.0)
 	# planters along Webster St between the blocks
 	var pl := KIT.begin()
+	var hedge := []
 	for u in [24.0, 64.0, 104.0, 128.0]:
 		for v in [-10.0, 10.0]:
 			var c: Vector2 = district.to_world_uv(Vector2(u, v))
 			KIT.box(pl, Vector3(c.x, gy(c) + 0.35, c.y), Vector3(2.4, 0.7, 1.2), Color("9a8d7a"), district.frame.basis)
-			KIT.blob(pl, Vector3(c.x, gy(c) + 0.95, c.y), Vector3(1.1, 0.6, 0.5), Color("5c8a42"))
+			hedge.append(Transform3D(district.frame.basis.scaled_local(Vector3(0.86, 0.62, 0.95)), Vector3(c.x, gy(c) + 0.66, c.y)))
 	_add(KIT.mesh_node(pl, KIT.vc_mat(), "planters", false), "", 350.0)
+	_shrubs("shrub_hedge", hedge, "planter_shrubs")
 	_lawn_planting(d)
 
 # b36 resume (Bennett: never sparse): the finished Open Park gets the planting of the FPCC drawings: shade trees through
 # the lawns (on a jittered 11 m grid, clear of the paths, the planned trees and the lawn edges), shrub borders and
-# flower beds along each lawn's edge, and mowing stripes. All merged into a few meshes; leaves take the season tint.
+# flower beds along each lawn's edge, and mowing stripes.
 var lawn_trees := 0  # shade trees planted through the lawns (checks read it)
 func _lawn_planting(d: Dictionary):
 	var data: Dictionary = district.data
-	var trunks := SurfaceTool.new()
-	trunks.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var leaves := SurfaceTool.new()
-	leaves.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var shrubs := KIT.begin()
+	var beds := KIT.begin()
 	var stripes := KIT.begin()
 	var avoid := PackedVector2Array()
 	for t in data.park.trees: avoid.append(KIT_v2(t))
@@ -858,15 +931,14 @@ func _lawn_planting(d: Dictionary):
 				if not ok: continue
 				avoid.append(q)
 				var w: Vector2 = district.to_world_uv(q)
-				var t := KIT.tree(6.0 + float(h % 5) * 0.6, float(h % 97) * 0.13, leaf_mat)
-				var xf := Transform3D(Basis(Vector3.UP, float(h % 628) * 0.01), Vector3(w.x, gy(w), w.y))
-				for c in t.get_children():
-					var mi := c as MeshInstance3D
-					if mi and mi.mesh: (leaves if mi.name == "leaves" else trunks).append_from(mi.mesh, 0, xf * mi.transform)
-				t.free()
+				var t := city_tree(LAWN_TREES[(h / 49) % LAWN_TREES.size()], 6.0 + float(h % 5) * 0.6)
+				t.transform = Transform3D(Basis(Vector3.UP, float(h % 628) * 0.01), Vector3(w.x, gy(w), w.y))
+				_add(t)
 				n_tree += 1
 			u += 11.0
 		# shrub borders and flower beds just inside the paver edge
+		var green := []
+		var flowering := []
 		for i in poly.size():
 			var a: Vector2 = poly[i]
 			var b: Vector2 = poly[(i + 1) % poly.size()]
@@ -884,14 +956,12 @@ func _lawn_planting(d: Dictionary):
 				var w: Vector2 = district.to_world_uv(q)
 				var y := gy(w) + _ground_lift
 				var hh := absi(hash(Vector2i(roundi(q.x * 3.0), roundi(q.y * 3.0))))
-				if hh % 3 == 0:  # a flower bed: mulch and blooms (FPCD drawings' planted edges)
-					KIT.prism(shrubs, Vector3(w.x, y, w.y), 1.3, 0.08, Color("5a4434"), 8)
-					var bloom: Color = [Color("e3b23c"), Color("d9654b"), Color("efe6d2"), Color("b37ad1")][hh % 4]
-					for f in 5:
-						var o := Vector2.from_angle(f * 1.26 + hh * 0.01) * 0.75
-						KIT.blob(shrubs, Vector3(w.x + o.x, y + 0.25, w.y + o.y), Vector3(0.32, 0.22, 0.32), bloom)
-				else:
-					KIT.blob(shrubs, Vector3(w.x, y + 0.45, w.y), Vector3(1.0, 0.6, 1.0), Color("4d7a37").lerp(Color("6a9447"), float(hh % 5) / 5.0))
+				var bush := Transform3D(Basis(Vector3.UP, float(hh % 628) * 0.01).scaled(Vector3.ONE * (0.95 + float(hh % 7) * 0.06)), Vector3(w.x, y - _ground_lift, w.y))
+				KIT.prism(beds, Vector3(w.x, y, w.y), 1.3, 0.08, Color("5a4434"), 10)  # mulch
+				if hh % 3 == 0: flowering.append(bush)
+				else: green.append(bush)
+		_shrubs("shrub_round", green, "%s_shrubs" % l.id)
+		_shrubs("shrub_flowering", flowering, "%s_flowers" % l.id)
 		# mowing stripes: wide alternate bands a shade lighter, across the lawn along u
 		var su := lb.position.x
 		var band := 0
@@ -905,19 +975,8 @@ func _lawn_planting(d: Dictionary):
 			su += 4.0
 			band += 1
 	lawn_trees = n_tree
-	if n_tree > 0:
-		var tm := MeshInstance3D.new()
-		tm.name = "lawn_trunks"
-		tm.mesh = trunks.commit()
-		tm.material_override = KIT.vc_mat()
-		_add(tm, "", 900.0)
-		var lm := MeshInstance3D.new()
-		lm.name = "lawn_leaves"
-		lm.mesh = leaves.commit()
-		lm.material_override = leaf_mat
-		_add(lm, "", 900.0)
-	_add(KIT.mesh_node(shrubs, KIT.vc_mat(0.9, true), "lawn_shrubs", false), "", 450.0)
-	_add(KIT.mesh_node(stripes, KIT.vc_mat(0.95, true), "lawn_stripes", false), "", 700.0)
+	_add(KIT.mesh_node(beds, KIT.vc_mat(0.9), "lawn_beds", false), "", 450.0)
+	_add(KIT.mesh_node(stripes, KIT.vc_mat(0.95), "lawn_stripes", false), "", 700.0)
 
 static func _edge_dist(q: Vector2, poly: PackedVector2Array) -> float:
 	var best := INF

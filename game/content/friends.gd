@@ -29,6 +29,7 @@ var gifts: Dictionary = {}       # gift id -> row
 var levels: Array = []
 var points: Dictionary = {}
 var _moment := ""                # npc whose max-level moment plays when the conversation closes
+var _talked := ""                # who she is talking with: a moment that had to wait is told at the end of such a talk
 var _key_save = null             # the save the HOME key was last granted for
 var _flush_t := 0.0
 var _forage_t := 0.0
@@ -94,6 +95,10 @@ func has_met(id: String) -> bool:
 	var all = st().get("friends", {})
 	return all is Dictionary and all.get(id) is Dictionary and all[id].has("talk_day")
 
+# The very first talk with somebody, for as long as it lasts.
+func just_met(id: String) -> bool:
+	return small_talk._talk.get("id", "") == id and small_talk._talk.get("kind", "") == "first"
+
 static func level_for(levels_: Array, p: int) -> int:
 	var l := 0
 	for i in levels_.size():
@@ -141,6 +146,7 @@ func reward_text(l: int) -> String:
 func on_talk(id: String) -> bool:
 	_bye_from = ""
 	if not has_friend(id): return false
+	_talked = id
 	whereabouts.met(id)
 	var r := rec(id)
 	var first := not r.has("talk_day")
@@ -152,6 +158,7 @@ func on_talk(id: String) -> bool:
 	_bye_from = id
 	r.talk_day = today()
 	add(id, int(points.get("first" if first else "talk_daily", 8)), "talk")
+	if _owes_moment(id): r.moment_wait = int(r.get("moment_wait", 0)) + 1
 	return true
 
 # A finished gig / chapter / World Mission (content.advance, first completion).
@@ -619,17 +626,26 @@ func _give_pressed(id: String, gid: String):
 func after_talk():
 	small_talk.end()
 	var left := _bye_from
+	var id := _moment if _moment != "" else _talked
 	_bye_from = ""
+	_moment = ""
+	_talked = ""
 	_now = {}
 	_before = {}
 	guest = null
-	if is_driver(_moment): _moment = ""   # theirs comes with the next ride (ride_moment())
-	if _moment == "":
-		if left != "" and hellos and has_friend(left): hellos.call_after(left, small_talk.bye(left))
-		return
-	var id := _moment
-	_moment = ""
-	play_moment(id)
+	if _owes_moment(id) and _moment_fits(id):
+		play_moment(id)
+	elif left != "" and hellos and has_friend(left): hellos.call_after(left, small_talk.bye(left))
+
+# Best friends whose moment has not been yet. (A driver's comes with the next ride: ride_moment().)
+func _owes_moment(id: String) -> bool:
+	return id != "" and not is_driver(id) and level(id) >= MAX and not rec(id).get("moment_played", false)
+
+# It waits until they stand where they tell it ("moment_if" in friends.json: Priya by the lake, Rosa in the morning at
+# Falls Park), but not longer than three more days of talking: then it is told where they are.
+const MOMENT_WAITS := 3
+func _moment_fits(id: String) -> bool:
+	return small_talk.fits(id, npc_row(id).get("moment_if", {})) or int(rec(id).get("moment_wait", 0)) > MOMENT_WAITS
 
 func best_friends(id: String):   # the card after the moment
 	var row := npc_row(id)

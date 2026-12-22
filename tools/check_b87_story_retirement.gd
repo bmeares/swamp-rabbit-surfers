@@ -1,6 +1,7 @@
 extends SceneTree
 
 class JournalHost extends Node:
+	var ui := CanvasLayer.new()
 	var save := {"minigames": {"selected": "mchan_cleanup", "completed": {"community_garden": true}}}
 	func st(): return save
 
@@ -37,6 +38,7 @@ func run():
 	assert(not journal.by_id.has("mchan_cleanup"))
 	checks += 2
 	journal.free()
+	ex.ui.free()
 	ex.free()
 	for node in [content.talk, content.menu, content.log_panel, content.banner, content.ui]: node.free()
 	content.free()

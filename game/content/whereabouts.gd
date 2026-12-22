@@ -98,7 +98,7 @@ func _process(dt: float):
 	if there == "" or not is_instance_valid(who):
 		var name_: String = friends.npc_name(id).get_slice(" ", 0) if friends.has_met(id) else "Whoever it was"
 		ride_to("")
-		friends.main().msg = name_ + " has gone home for today."
+		friends.main().msg = name_ + " has gone home for the day."
 		return
 	stop.position = who.global_position
 	if stop.title != there:   # the hour has turned, they have moved on: say so

@@ -1,7 +1,7 @@
 extends Node3D
 # McHan Street's community garden: six raised beds, and a table by the street where the neighbors leave what they have picked.
-# At a bed X does whatever comes next, by hand: she sows, she waters, and after a little ride she picks a basketful. In winter
-# other things grow than in summer. The rules, the pay and the save are the server's (content/community_rules.gd).
+# At a bed X does whatever comes next, by hand: she sows, she waters, and after a little ride she picks a basketful. In fall
+# and winter other things grow than in summer. The rules, the pay and the save are the server's (content/community_rules.gd).
 const RULES = preload("res://content/community_rules.gd")
 const POSES = preload("res://home/poses.gd")
 const SOUNDS = preload("res://home/sounds.gd")
@@ -13,7 +13,7 @@ const FONTS = preload("res://ui/ui_fonts.gd")
 const DATA = "res://data/community.json"
 const SAYS := {"plant": "F to plant %s", "water": "F to water the %s", "grow": "The %s are coming up. Take a little ride.", "harvest": "F to pick the %s"}
 const DID := {"water": "%s are in the ground. They look thirsty.", "grow": "Good. The sun does the rest.", "plant": "%s for the whole street."}
-const WINTER := {"Tomatoes": "Collards", "Beans": "Turnips", "Sunflowers": "Pansies"}      # who has the bed while it is cold
+const WINTER := {"Tomatoes": "Collards", "Beans": "Turnips", "Sunflowers": "Pansies"}      # who has the bed in fall and winter
 const FLOWERS := {"Sunflowers": "sunflower", "Pansies": "pansy"}                            # these are bunches in the basket
 # What she does: the pose, how long it takes, and when the bed changes.
 const WORK := {
@@ -57,7 +57,7 @@ func _crop(p: Dictionary, s: Dictionary) -> String:
 
 func _season(crop: String) -> String:
 	var sky: Node = main.get("env")
-	return WINTER.get(crop, crop) if sky and sky.season == "winter" else crop
+	return WINTER.get(crop, crop) if sky and sky.season in ["fall", "winter"] else crop
 
 # --- the place -------------------------------------------------------------------------------------------------------------
 func _build():

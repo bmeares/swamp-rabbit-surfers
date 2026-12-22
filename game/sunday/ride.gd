@@ -358,9 +358,9 @@ func _raise_cup():
 
 func table_words() -> String:
 	if page=="cheese": return "Say cheese!" if moment<1.1 else FRIENDS.CHEESE
-	if speaker!="": return FRIENDS.TABLE[speaker][posmod(said,2) if not terrace.feast else 0]
+	if speaker!="": return FRIENDS.TABLE[speaker][posmod(said,2)-2 if not terrace.feast else 0]
 	if terrace.feast: return "Ten bouquets, ten friends and one long table. They saved you the seat in the middle."
-	if said==0: return "A warm cup, a quiet table and a pretty road home."
+	if said==0: return "The tea is hot. The road home can wait."
 	return "The other cup is for a friend. Whoever gets a bouquet from you saves you a seat here."
 
 func _at_the_table(dt: float):

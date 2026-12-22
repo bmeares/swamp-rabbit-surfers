@@ -5,13 +5,13 @@ extends RefCounted
 #   back   when they return for it                 thanks when it is the right one
 const LINES := {
 	"june_okafor": {
-		"come": "First afternoon off in two weeks. I'm going to go look at a waterfall.",
+		"come": "First day off in two weeks. I'm going to go look at a waterfall.",
 		"known": "Oh good, it's you. Now I won't worry about the coffee.",
 		"back": "I sat by the falls and did nothing. I was very good at it.",
 		"thanks": "That's the one. Come by for a biscuit sometime."},
 	"grace_holloway": {
-		"come": "A sprinkler got my saddle. The books are fine. I checked those first.",
-		"known": "Oh, lovely, it's you. A sprinkler got my saddle, I'm afraid.",
+		"come": "The falls got my saddle wet. The books are fine. I checked those first.",
+		"known": "Oh, lovely, it's you. The falls got my saddle wet, I'm afraid.",
 		"back": "I went out for some air and came back with three more books.",
 		"thanks": "That's mine. You have a librarian's eye."},
 	"elena_rivera": {
@@ -40,7 +40,7 @@ const LINES := {
 		"come": "No rush with this one. It's never been in a rush in its life.",
 		"known": "There's my friend. Put it wherever the light is good.",
 		"back": "I walked out on the bridge and just stood there. Recommended.",
-		"thanks": "That's the one. You'd have done well in my shop class."},
+		"thanks": "There we go. You'd have done well in my shop class."},
 	"hollis_kemp": {
 		"come": "Could you roll it quietly? There's a heron down there.",
 		"known": "Oh, it's you. You know how to be quiet. Good.",
@@ -53,14 +53,14 @@ const LINES := {
 		"thanks": "That's it. I should draw that one next."},
 	"odessa_pike": {
 		"come": "There's mud on it, sugar. That's honest mud.",
-		"known": "Well, hey, sugar. You I'd trust with my bike and my tomatoes.",
+		"known": "Well, hey, sugar. You, I'd trust with my bike and my tomatoes.",
 		"back": "I came to look at water and ended up talking about dirt.",
-		"thanks": "That's the one. Still muddy. Good."},
+		"thanks": "Still muddy. Good. I'd know that mud anywhere."},
 	"ray_mabry": {
 		"come": "It's my rest day. I'm told I have to sit down.",
 		"known": "Hey, it's my rest day! Don't tell the mountain.",
 		"back": "I sat for an hour. Hardest thing I've done all week.",
-		"thanks": "That's the one. My legs say thank you."},
+		"thanks": "There's my ride. My legs say thank you."},
 	"mira_castellanos": {
 		"come": "It's heavy, it's electric, and it's never once been late.",
 		"known": "Oh good, you're here. This one likes you.",

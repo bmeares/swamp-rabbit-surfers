@@ -34,7 +34,7 @@ float band(float x, float w, float a, float b) {   // anti-aliased box pulse on 
 }
 
 void fragment() {
-	vec3 base = COLOR.rgb;
+	vec3 base = pow(COLOR.rgb, vec3(2.2));  // the walls' colours are written as they should look (sRGB)
 	float seed = meta.x;
 	vec3 c;
 	vec3 lights = vec3(0.0);

@@ -1463,6 +1463,7 @@ func show_node(node_id):
 			_visit_button("Ride to Unity Park", _river_invitation)
 	for c in shown:
 		if visiting_here and c.get("next") == "catchup": continue  # the friendship tier has its own Catch up
+		if friends and friends.just_met(talk_npc) and c.get("next") == "catchup": continue  # nobody catches up with a stranger
 		var b := Button.new()
 		b.text = "Any work today?" if visiting_here and c.get("next") == "brief" else c.text
 		b.pressed.connect(show_node.bind(c.get("next")))
@@ -1822,7 +1823,10 @@ func dialogue_condition(condition: String) -> bool:
 		"active": return st().quests.has(value)
 		"available": return quest_available(data.quests.get(value, {}))
 		"flag": return value in st().get("flags", [])
-		"memory": return st().get("dialogue_memory", {}).get(value.get_slice("=", 0), "") == value.get_slice("=", 1)
+		"memory":  # "I remember ...": what she told them on an earlier day, not a minute ago
+			var who := value.get_slice("=", 0)
+			if friends and int(st().get("dialogue_day", {}).get(who, -1)) == friends.today(): return false
+			return st().get("dialogue_memory", {}).get(who, "") == value.get_slice("=", 1)
 	return false
 
 func choose(i: int):  # checks and keyboard: pick the i-th visible choice
@@ -1851,8 +1855,11 @@ func effect(e: String):
 			var key := v.get_slice("=", 0)
 			var value := v.get_slice("=", 1)
 			var memory: Dictionary = s.get_or_add("dialogue_memory", {})
-			if memory.get(key, "") != value:
+			var days: Dictionary = s.get_or_add("dialogue_day", {})   # when she said so (missing in older saves: long ago)
+			var now: int = friends.today() if friends else 0
+			if memory.get(key, "") != value or int(days.get(key, -1)) != now:
 				memory[key] = value
+				days[key] = now
 				commit("")
 		"unlock": unlock(v)
 		"teach":
@@ -2385,12 +2392,12 @@ func describe(sp: Dictionary) -> String:
 		"room_to_grow": return room_to_grow.instruction() if is_instance_valid(room_to_grow) and room_to_grow.active() else str(sp.get("label", "Room to Grow"))
 		"greenville_welcome": return greenville_welcome.instruction() if is_instance_valid(greenville_welcome) and greenville_welcome.active() else str(sp.get("label", "A Greenville Welcome"))
 		"district_finale": return district_finale.instruction() if is_instance_valid(district_finale) and district_finale.instruction() != "" else str(sp.get("label", "The Conference District"))  # b93
-		"service", "concert", "valet": return sp.label + " at " + _name(sp.place)
+		"service", "concert", "valet": return sp.label
 		"go_to": return "go to " + _name(sp.place)
 		"talk_to": return "talk to " + npc(sp.npc).get("name", sp.npc)
 		"photo": return "photograph " + _name(sp.place) + {"touch": " · Camera button", "pad": " (RB)", "kb": " (P)"}[preload("res://ui/input_prompts.gd").device()]
 		"ride_mode_distance": return "%s %s" % [sp.mode if sp.mode != "bus" else "ride the bus", preload("res://ui/units.gd").distance(sp.meters)]
-		"deliver": return "take the %s from %s to %s" % [sp.item.replace("_", " "), _name(sp.from), _name(sp.to)]
+		"deliver": return "deliver the %s" % sp.item.replace("_", " ")
 		"eat_at": return "eat at " + _name(sp.business)
 		"hang_hammock": return "hang a hammock near " + _name(sp.near)
 		"fly_through": return "fly through %d rings near %s" % [sp.rings, _name(sp.near)]

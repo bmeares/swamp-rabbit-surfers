@@ -720,6 +720,9 @@ func _build_visual():
 			visual.add_child(veh1)
 			var sk1 := veh1.find_children("*", "Skeleton3D", true, false)
 			veh_skel1 = sk1.front() if sk1 else null
+			if KIT.on and mode in ["bike", "ebike", "cargo_bike"]:
+				var enamel: String = GEAR.equipped(appearance, "paint")
+				preload("res://player/touring.gd").distant(veh1, Color(str(GEAR.item(enamel).color)) if enamel != "" else Color.TRANSPARENT)
 			for m: MeshInstance3D in veh.find_children("*", "MeshInstance3D", true, false):
 				m.visibility_range_end = 40.0
 			for m: MeshInstance3D in veh1.find_children("*", "MeshInstance3D", true, false):
@@ -2988,17 +2991,20 @@ func _skate_feet():
 	if mode != "skates" or veh_skel == null or rider_skel == null or not is_instance_valid(veh_skel) or not is_instance_valid(rider_skel): return
 	sync_skate_feet(rider_skel, veh_skel)
 
+# The skates' own bones and hers. The boots have a soft ankle: their cuffs lean with her shins.
+const SKATE_BONES := {"foot.L": "foot.L", "foot.R": "foot.R", "cuff.L": "shin.L", "cuff.R": "shin.R"}
+
 static func sync_skate_feet(rider_skel: Skeleton3D, veh_skel: Skeleton3D):
 	var kit := SKATE_FIT_ON and rider_skel.has_meta("kit_head_fit")
 	var to_veh := veh_skel.global_transform.affine_inverse() * rider_skel.global_transform
-	for f in ["foot.L", "foot.R"]:
+	for f: String in SKATE_BONES:
 		var vi := veh_skel.find_bone(f)
-		var ri := rider_skel.find_bone(f)
+		var ri := rider_skel.find_bone(SKATE_BONES[f])
 		if vi < 0 or ri < 0: continue
 		var pose := rider_skel.get_bone_global_pose(ri)
-		if kit:
-			var rest := rider_skel.get_bone_global_rest(ri)
-			pose = pose * rest.affine_inverse() * skate_fit(1.0 if f == "foot.L" else -1.0) * veh_skel.get_bone_global_rest(vi)
+		var fit := skate_fit(1.0 if f.ends_with("L") else -1.0) if kit else Transform3D.IDENTITY
+		if kit or f.begins_with("cuff"):
+			pose = pose * rider_skel.get_bone_global_rest(ri).affine_inverse() * fit * veh_skel.get_bone_global_rest(vi)
 		veh_skel.set_bone_global_pose(vi, to_veh * pose)
 
 # airplane.glb bones (ASSET_SPEC.md): prop spins with throttle, control surfaces follow the stick,

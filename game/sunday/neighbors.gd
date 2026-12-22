@@ -63,9 +63,9 @@ const AGAIN := {
 		"You notice things and you write them down. That makes you a good researcher."],
 	"tima_belge":["I'm glad you came back.",
 		"The best part of community work is seeing families meet each other."],
-	"main_st_mike":["Everybody's a regular if they come back twice. You've come back a lot.",
+	"main_st_mike":["Everybody's a regular if they come back twice.",
 		"Main Street's the heart of the city, friend. Trees, patios, people. Best block in the South."],
-	"cameron_campbell":["How's the day treating you? Busy one downtown.",
+	"cameron_campbell":["How's the day treating you?",
 		"Every tree, bench and crosswalk out here was somebody's project once."],
 	"shannon_lavrine":["Good to see you again.",
 		"Good cities are built one block at a time, by many hands."],
@@ -73,7 +73,7 @@ const AGAIN := {
 		"People said we couldn't give the river back to the city. Look at it now."],
 	"mary_mcgowan":["You ride like a true advocate. Courteous, careful and happy.",
 		"I want a kid to be able to bike from any neighborhood to the Swamp Rabbit Trail safely."],
-	"steve_eager":["Hey, come up here. Stand where the band stands.",
+	"steve_eager":["You've got rhythm, friend. Next time, you're on stage with me.",
 		"I want every corner of Greenville in a song someday."],
 	"calin_owens":["Is there somewhere you always ring your bell? I hear a whole chorus near the bridges.",
 		"Coming back from downtown, I like to take a different way home. Even one block can change the ride."],
@@ -81,12 +81,13 @@ const AGAIN := {
 		"A trail map tells you how to get there. I like to ask riders what made them stop along the way."]
 }
 
-# At the café table: one before the cup, one after it.
+# At the café table: one before the cup, one after it. At the long table only the first is said; of three, the first is for it alone.
 const TABLE := {
 	"shanna_raines":["A library is a place where anyone can sit down and find out more.",
 		"People come in with one old photograph and leave with a whole story."],
 	"tima_belge":["Listen to them. That's the sound of a neighborhood working.",
-		"I notice the small things: where a tired parent can sit, where a child can see a familiar face."],
+		"I notice the small things: where a tired parent can sit, where a child can see a familiar face.",
+		"Quiet corners count."],
 	"main_st_mike":["A good shift leaves time to notice who's waiting at the door.",
 		"Pizza's always on me."],
 	"cameron_campbell":["You show up, you help, and nobody has to ask twice. Thank you.",
@@ -99,10 +100,10 @@ const TABLE := {
 		"Thank you for riding with us."],
 	"steve_eager":["Honey! For the voice. You know your musicians.",
 		"Playing for a home crowd is the best feeling there is."],
-	"calin_owens":["A front porch with two bikes leaning against it. I like that.",
-		"I can tell you know this town. You point out a good place to stop before you tell me which way to turn."],
+	"calin_owens":["I can tell you know this town. You point out a good place to stop before you tell me which way to turn.",
+		"When I look at a map, I start with a front door. Where can somebody ride from there?"],
 	"ty_houck":["The best part of a trail for me is watching two friends come along, talking the whole way.",
-		"What a find! The trail rewards you for taking a little time to look around."]
+		"The trail rewards you for taking a little time to look around."]
 }
 const CHEESE := "Cheese! You know what this is? This is the start of a pizza."     # Mike, and nobody else
 

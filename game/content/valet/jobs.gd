@@ -167,7 +167,7 @@ func pet(p: Node3D, guest: RefCounted):
 	var dog: Node3D = guest.dog
 	var from: Vector3 = p.global_position - dog.global_position
 	from.y = 0.0
-	_begin(p, "pet", guest, dog.global_position + from.normalized() * .78, dog.global_position)
+	_begin(p, "pet", guest, dog.global_position + from.normalized() * dog.stoop()[0], dog.global_position)
 	dog.pet()
 	dog.face(p.global_position)
 	FX.hearts(desk, dog.global_position + Vector3.UP * .78, 6)
@@ -177,8 +177,8 @@ func _pet_tick(p: Node3D, w: Dictionary):
 	var dog: Node3D = w.guest.dog
 	var head: Vector3 = dog.head()
 	var body = _hands(p, p.rider_skel)
-	body.drop = .42
-	body.lean = .46
+	body.drop = dog.stoop()[1]
+	body.lean = dog.stoop()[2]
 	var stroke := sin(w.t * 22.0)
 	body.reach("L", head + p.global_basis.x * .05 * stroke + Vector3.UP * .03, (Vector3.DOWN * .8 - p.global_basis.z).normalized())
 	if w.t >= 1.0: _done(p)

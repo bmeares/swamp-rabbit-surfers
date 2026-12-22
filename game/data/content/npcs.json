@@ -662,7 +662,7 @@
       ],
       "personality": "Commutes Travelers Rest to downtown by e-bike, rain or shine.",
       "greetings": [
-        "Twenty-five minutes door to desk.",
+        "Thirty-five minutes door to desk.",
         "Battery's at eighty. Plenty.",
         "Car? What car?"
       ],
@@ -1772,7 +1772,7 @@
       "greetings": [
         "Glad you are out on the trail. Where are you heading?",
         "A good connection ought to take you somewhere useful.",
-        "Slow down a minute—there is a whole network to notice."
+        "Slow down a minute. There is a whole network to notice."
       ],
       "dialogue_id": "ty_houck"
     },

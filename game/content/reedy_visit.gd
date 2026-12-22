@@ -48,7 +48,7 @@ static func text(content) -> String:
 
 # content.active_mission_summary (the map card, slot summary, co-op snapshot): the same keys as a mission's summary.
 static func summary(content) -> Dictionary:
-	return {"id": ID, "title": TITLE, "giver": "", "objective": objective(content), "step_text": "After the chapter", "progress": -1.0,
+	return {"id": ID, "title": TITLE, "giver": "", "objective": objective(content), "step_text": "Between chapters", "progress": -1.0,
 		"progress_label": "", "state": "next", "chapter": 0, "final": false, "gig": false}
 
 # content.victory_entry: the card's "Next" line.

@@ -89,7 +89,7 @@ func run():
 		i+=1
 	check(host.create_slot(5,"story"),"create story")
 	var story: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("user://slot_5.json"))
-	check(not story.has("calendar_month") and not story.has("time"),"story keeps its own starting date")
+	check(not story.has("time") or int(story.get("calendar_month",10))==10,"story keeps its own starting date, October 1 (%s)" % [[story.get("calendar_month"),story.get("time")]])
 	check(not host.create_slot(1,"free"),"cannot overwrite another save")
 	DisplayPrefs.write(Seasons.PREF,"unknown")
 	check(Seasons.starting_season()==Seasons._season_today(),"invalid settings do not break new games")

@@ -1086,7 +1086,7 @@ func _birds(m: Node, env, pos: Vector3, going := Vector3.ZERO):  # single calls 
 			if b.get("state") == "perch" and b.get("node") is Node3D and is_instance_valid(b.node):
 				var d: float = b.node.global_position.distance_to(pos)
 				if d < BIRD_R:
-					spots.append([b.node.get_instance_id(), b.node.global_position, str(b.get("kind", "")), d])
+					spots.append([b.node.get_instance_id(), b.node.global_position, str(b.get("kind", "")).trim_prefix("carolina_"), d])  # bird_wren is a Carolina wren
 		spots.sort_custom(func(a, b): return a[3] < b[3])
 	elif place.downtown_m > 0.0:  # no wildlife system: a couple of unseen birds in the trees nearby
 		for i in 3:
@@ -1098,7 +1098,8 @@ func _birds(m: Node, env, pos: Vector3, going := Vector3.ZERO):  # single calls 
 			spots.append(["u%d" % i, pos + Vector3(cos(a) * (14.0 + 7.0 * i), 6.0, sin(a) * (14.0 + 7.0 * i)), ""])
 	if place.downtown_m <= 0.0:
 		spots = spots.slice(0, 1)  # Main St: the odd bird, not a chorus
-	bird_tick(_now, env.hour, env.season, spots, false, riding)
+	for call: Array in bird_tick(_now, env.hour, env.season, spots, false, riding):
+		if call[2] is int and wl.has_method("sing"): wl.sing(call[2], call[0])  # (no name: nobody to be seen) it opens its bill
 
 # Ambient human crowd beds are disabled; nearby dogs keep their occasional barks.
 func _people(m: Node, env, pos: Vector3):

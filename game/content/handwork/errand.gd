@@ -225,8 +225,8 @@ func _welcome(key: String, spot: int, wait: float):
 	var where := pose(spot).origin
 	var turned := global_basis
 	var at: Vector3 = where + turned * (g[1] as Vector3)
-	if g[0] in ["swamp_rabbit", "grey_squirrel"] or g[1].y < .2 and g[0] == "mockingbird": at.y = shop.height(Vector2(at.x, at.z))
-	var side := turned * Vector3(1.0 if _guests.size() % 2 == 0 else -1.0, 0, .5 if g[0] == "swamp_rabbit" else -.8)
+	if g[0] in ["swamp_rabbit", "grey_squirrel", "dog_corgi"] or g[1].y < .2 and g[0] == "mockingbird": at.y = shop.height(Vector2(at.x, at.z))
+	var side := turned * Vector3(1.0 if _guests.size() % 2 == 0 else -1.0, 0, .5 if g[0] in ["swamp_rabbit", "dog_corgi"] else -.8)
 	v.come(g[0], at, where + turned * (g[2] as Vector3) if g[2].is_finite() else Vector3.INF, side, wait)
 	_guests.append(v)
 

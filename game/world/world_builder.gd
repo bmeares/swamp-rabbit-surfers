@@ -381,6 +381,7 @@ var tree_spots := PackedVector2Array()  # every scattered tree trunk (hammock)
 var _tree_grid := {}    # Vector2i (64 m) -> Array of tree_spots indices (trees_near), indexed lazily as trees are added
 var _tree_indexed := 0
 var tree_species := PackedStringArray() # parallel: <species>_<age>
+var forest_stands := {} # tree_spots index of a streamed tree -> Vector3(foot, size, turn), for the birds in it (wildlife.gd); the city's trees: camera/canopy.gd planted()
 var terrain: Node3D  # world/terrain.gd; height() is the ground everything below sits on
 const Y = {"sidewalk": 0.16, "shoulder": 0.12, "main_walk": 0.17, "riverbank": 0.11, "roads": 0.025, "runway": 0.18, "trail": 0.2, "river": 0.1, "parks": 0.08, "water": 0.12, "aprons": 0.14}
 const RIVER_ROCK := "res://assets/v2/roads/river_rock_albedo.png"
@@ -437,6 +438,7 @@ func build():
 	_static_detail.begin(q,density,party_boot and not server,detail_cook_dir,{"tier":tier.duplicate(true),"canopy":Canopy.on()})
 	tree_spots.clear()
 	tree_species.clear()
+	forest_stands.clear()
 	_tree_grid.clear()
 	_tree_indexed = 0
 	stats.ms = {"_t": Time.get_ticks_msec()}  # stage timings for check_world
@@ -6157,13 +6159,20 @@ func _story_clear_index():
 				var v := Vector2(float(q[0]), float(q[1]))
 				_story_clear_grid.get_or_add(Vector2i((v / 16.0).floor()), PackedVector2Array()).append(v)
 
-# The zoo's viewing lawns stay open too: a trunk there stood between the visitors and the animals (world/zoo.gd).
-const ZOO_VIEWS: Array[Rect2] = [Rect2(1355, -244, 26, 21), Rect2(1297, -197, 28, 27)]
+# The zoo (world/zoo.gd) keeps its viewing lawns open too: a trunk there stood between the visitors and the animals,
+# and others grew through the roofs.
+const ZOO_GROUNDS := Rect2(1117, -244, 269, 190)
+const ZOO_CLEAR: Array[Rect2] = [
+	Rect2(1355, -244, 31, 21), Rect2(1297, -197, 40, 16), Rect2(1297, -181, 28, 11),  # Asian yards, giraffe's yard, its lawn
+	Rect2(1137, -186.5, 22, 18.5), Rect2(1141, -169, 14, 11), Rect2(1317, -215, 16, 12),  # Ektopia, its steps, the barn
+	Rect2(1162.5, -191, 15, 12), Rect2(1221, -111.5, 18, 13), Rect2(1129.5, -64.5, 11, 9),  # gifts, education, classroom
+	Rect2(1118, -181.5, 14, 11), Rect2(1189.5, -197.5, 21, 15.5)]  # farmyard barn, aviary
 
 func _story_clear(p: Vector2) -> bool:
-	for view in ZOO_VIEWS:
-		if view.has_point(p):
-			return true
+	if ZOO_GROUNDS.has_point(p):
+		for spot in ZOO_CLEAR:
+			if spot.has_point(p):
+				return true
 	if _story_clear_grid.is_empty():
 		return false
 	var c := Vector2i((p / 16.0).floor())
@@ -7401,15 +7410,23 @@ func _forest_job(k: Vector2i, out: Array):
 	var species: PackedStringArray = g[2]
 	var ks := PackedVector2Array()
 	var kp := PackedStringArray()
-	for i in range(0, spots.size(), 4):
+	var stands := PackedVector3Array()
+	var nth := {}
+	for i in spots.size():
+		var n: int = nth.get(species[i], 0)  # spots, species and the transforms of each id are in the same order
+		nth[species[i]] = n + 1
+		if i % 4: continue
+		var x: Transform3D = g[0][species[i]][n]
 		ks.append(spots[i])
 		kp.append(species[i])
+		stands.append(Vector3(x.origin.y, x.basis.get_scale().x, x.basis.get_euler().y))
 	var batches := _forest_batches(g[0])
 	out.append(batches)
 	out.append(ks)
 	out.append(kp)
 	out.append(g[3])
 	out.append(spots.size())
+	out.append(stands)
 
 func _forest_emit(k: Vector2i) -> Array:
 	if _ta_ready:
@@ -7448,6 +7465,7 @@ func _forest_finish(k: Vector2i, f: Array) -> Array:
 		return out
 	if not _forest_seen.has(k):
 		_forest_seen[k] = true
+		for i in f[5].size(): forest_stands[tree_spots.size() + i] = f[5][i]
 		tree_spots.append_array(f[1])
 		tree_species.append_array(f[2])
 		_forest_n += int(f[4])
@@ -11419,7 +11437,9 @@ const OSM_REMOVED := [
 	Vector2(-1899.7, -2706.5),  # Café warehouse, the imported shell bisected the patio
 ]
 const HOME_LOT_R := 14.0  # m: the cottage's yard kept clear of trees / props (HOME, b36)
-const DISTRICT_PARTS := ["cars", "lamps", "buildings", "roads"]
+const DISTRICT_PARTS := ["cars", "lamps", "buildings", "roads", "lots"]
+# "lots": the parking asphalt itself, once park and plaza lie on that ground. It is a little lower than they are, but
+# divided into other triangles, so where the ground slopes its dark corners came up through grass and paving.
 # "roads" (the official site plan absorbs Webster St between Falls St and Calvin St, and Calvin St south of Webster to
 # ~(268, 40)): ribbons, walks + kerbs and their colliders, crosswalk paint, street-parking bays, lamps and traffic lanes of
 # those stretches. Its polygons are 9 m buffers of the two streets' centre lines (world.json), trimmed DISTRICT_JUNCTION_M
@@ -11617,7 +11637,7 @@ const DISTRICT_ARRAYS := &"district_arrays"
 func _district_wants(kind_sub: String, k: Vector2i) -> bool:
 	if _district_box.is_empty(): return false
 	if kind_sub.begins_with("buildings"): return _district_touches("buildings", k)
-	return kind_sub.begins_with("streets") and _district_touches("roads", k)
+	return kind_sub.begins_with("streets") and (_district_touches("roads", k) or _district_touches("lots", k))
 
 # One built tile: building meshes filtered by triangle, lamp / module MultiMesh instances collapsed, colliders disabled.
 func _district_apply_tile(k: Vector2i) -> void:
@@ -11626,7 +11646,8 @@ func _district_apply_tile(k: Vector2i) -> void:
 	var touch_b := _district_touches("buildings", k)
 	var touch_l := _district_touches("lamps", k) or _district_touches("roads", k)
 	var touch_r := _district_touches("roads", k)
-	if not (touch_b or touch_l) and not t.has_meta(&"district_on"): return  # ("roads" is in touch_l)
+	var touch_p := _district_touches("lots", k)
+	if not (touch_b or touch_l or touch_p) and not t.has_meta(&"district_on"): return  # ("roads" is in touch_l)
 	t.set_meta(&"district_on", true)
 	var body: StaticBody3D = tile_bodies.get(k)
 	for c in t.get_children():
@@ -11651,10 +11672,10 @@ func _district_apply_tile(k: Vector2i) -> void:
 				if cs.shape != null: cs.shape = _solid_of(shown)
 			c.set_meta("district_shown", shown)
 		elif c is MeshInstance3D and (kind_of(str(c.name)) == "streets" or str(c.name) == "kerb_faces"):
-			if not touch_r and not c.has_meta("district_orig"): continue
+			if not (touch_r or touch_p) and not c.has_meta("district_orig"): continue
 			if c.mesh == null: continue
 			var orig_r: Mesh = c.get_meta("district_orig") if c.has_meta("district_orig") else c.mesh
-			var shown_r: Mesh = _district_filter_mesh(orig_r, (t.transform * c.transform), "roads") if touch_r else orig_r
+			var shown_r: Mesh = _district_filter_mesh(orig_r, (t.transform * c.transform), "roads", touch_p) if touch_r or touch_p else orig_r
 			if shown_r != orig_r: c.set_meta("district_orig", orig_r)
 			c.mesh = shown_r
 		elif c is StaticBody3D and str(c.name) == "walkable_sidewalk":
@@ -11729,8 +11750,9 @@ static func _district_without(list, gone: PackedInt32Array):  # list (three entr
 	return out
 
 # mesh without its triangles on the cleared ground (mesh itself when it has none there). Its arrays (DISTRICT_ARRAYS) and
-# its collider's faces (SOLID_FACES) are used when they came with it; the new mesh then has its faces too.
-func _district_filter_mesh(mesh: Mesh, xf: Transform3D, part := "buildings") -> Mesh:
+# its collider's faces (SOLID_FACES) are used when they came with it; the new mesh then has its faces too. lots: a street
+# mesh also loses its parking asphalt on the ground cleared of "lots" (the vertex colour tells the kind, _street_col).
+func _district_filter_mesh(mesh: Mesh, xf: Transform3D, part := "buildings", lots := false) -> Mesh:
 	var known = mesh.get_meta(DISTRICT_ARRAYS) if mesh.has_meta(DISTRICT_ARRAYS) else null
 	var one := mesh.get_surface_count() == 1
 	var parts := []
@@ -11739,6 +11761,18 @@ func _district_filter_mesh(mesh: Mesh, xf: Transform3D, part := "buildings") -> 
 		var a: Array = (known as Array).duplicate() if one and known is Array else mesh.surface_get_arrays(si)
 		var corners: PackedVector3Array = mesh.get_meta(SOLID_FACES) if one and mesh.has_meta(SOLID_FACES) else faces_of(a)
 		var gone := _district_gone(xf * corners, part)
+		if lots and a[Mesh.ARRAY_COLOR] is PackedColorArray:
+			var kinds: PackedColorArray = a[Mesh.ARRAY_COLOR]
+			var order_of = a[Mesh.ARRAY_INDEX]
+			var straight: bool = not order_of is PackedInt32Array or order_of.is_empty()
+			var asphalt := PackedInt32Array()
+			for t in _district_gone(xf * corners, "lots"):
+				var there := gone.bsearch(t)
+				if there < gone.size() and gone[there] == t: continue
+				if roundi(kinds[t if straight else order_of[t]].a * 255.0) == STREET_KINDS.find("parking"): asphalt.append(t)
+			if not asphalt.is_empty():
+				gone.append_array(asphalt)
+				gone.sort()
 		dropped += gone.size()
 		parts.append([a, corners, gone])
 	if dropped == 0: return mesh

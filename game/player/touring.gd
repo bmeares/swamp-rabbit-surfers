@@ -34,6 +34,19 @@ static func parked(mode := "bike", paint := Color.TRANSPARENT, basket := true, l
 		if flowers: flowers.free()
 	return stand
 
+# The same bike from 40 m on (bike_lod1.glb, ebike_lod1.glb): the kit's one material, so its frame takes the near one's paint.
+# `basket` false folds the basket and its lamp away on their own bone.
+static func distant(bike: Node3D, paint := Color.TRANSPARENT, basket := true):
+	if not basket:
+		for bones: Skeleton3D in bike.find_children("*","Skeleton3D",true,false):
+			var hook := bones.find_bone("basket")
+			if hook >= 0: bones.set_bone_pose_scale(hook,Vector3.ONE*.001)
+	for part: MeshInstance3D in bike.find_children("*","MeshInstance3D",true,false):
+		part.material_override = Kit.material()
+		if paint.a > 0.:
+			part.set_instance_shader_parameter("accent_tint",paint)
+			part.set_instance_shader_parameter("accent_replace",1.)
+
 static func dress(rider: Node3D, bike: Node3D, mode: String, look: Dictionary):
 	var frame := bike.find_child("ebike" if mode=="ebike" else "bike",true,false) as MeshInstance3D
 	if not frame or not frame.skin: return

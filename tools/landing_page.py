@@ -210,11 +210,14 @@ def picture(name,alt,sizes,width,height,small,eager=False):
     return (f'<img src="{big}"'+(f' srcset="{srcset}" sizes="{sizes}"' if srcset else '')+
             f' width="{width}" height="{height}" alt="{e(alt)}" {load}>')
 
+# The Mac launchers of these versions embed a Tahoe-only terrain library. Their portable
+# app carries the identical game pack with a broader native deployment target.
+MAC_EDITIONS={'2.66.1':'2.66.1-mac1','2.67.0':'2.67.0-mac1'}
+
 def mac_download(version,launcher):
-    # The 2.66.1 launcher embeds a Tahoe-only terrain library. The portable app
-    # carries the identical game pack with a broader native deployment target.
-    if version=='2.66.1' and launcher==SITE_URL+'update/releases/2.66.1/swamp_rabbit_surfers-2.66.1-macos.zip':
-        return SITE_URL+'update/installers/2.66.1-mac1/swamp_rabbit_surfers-2.66.1-macos-universal.zip'
+    edition=MAC_EDITIONS.get(version)
+    if edition and launcher==SITE_URL+f'update/releases/{version}/swamp_rabbit_surfers-{version}-macos.zip':
+        return SITE_URL+f'update/installers/{edition}/swamp_rabbit_surfers-{version}-macos-universal.zip'
     return launcher
 
 

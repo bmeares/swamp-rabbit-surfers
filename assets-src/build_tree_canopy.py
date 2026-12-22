@@ -9,7 +9,8 @@ all: world/canopy.gdshader colours them from per-species / per-season uniforms (
 Output (game/assets/v2/foliage/canopy/), same ids and envelopes (height, crown radius) as the ps2 set, so world_builder's
 scatter, scales and tiers are untouched:
   <species>_<age>.glb        near tier: clusters of subdivided blobs (a main puff + smaller satellite puffs) on a trunk / limbs
-  <species>_<age>_lod1.glb   one low blob per cluster
+  <species>_<age>_lod1.glb   middle distance: the near tree's outline (each large puff, the one at the branch's end, two at
+                             the edge, in the same places) in puffs of 36 and 16 faces
   <species>_<age>_impostor.png / _normal.png / .json
                              8 azimuths x 2 elevations of 256 x 512 (the ps2 / v2 layout and the ps2 frame sizes exactly, so
                              the card scaling already baked into launch caches still fits), rendered here by a small numpy
@@ -97,6 +98,7 @@ def puff_rings(steps, levels):
 
 
 INNER_LOBE = puff_rings(7,3)
+MID_LOBE = puff_rings(6,3)
 FAR_LOBE = puff_rings(4,2)
 INNER_CORE = puff_rings(4,1)
 
@@ -140,17 +142,21 @@ def prism(m, a, b, ra, rb, sides, w0=0.0, w1=0.0, var=0.5):
         m.tri(rb_[k], rb_[(k + 1) % sides], cc)
 
 
-def blob(m, rng, c, rx, rz, crown, var, lod_hi, yaw=0.0, jitter=0.05, local=0.2, shape=None):
+def blob(m, rng, c, rx, rz, crown, var, lod_hi, yaw=0.0, jitter=0.05, local=0.2, shape=None, like=None):
     """One closed puff: an icosphere or ring mesh squashed to rx / rz. Normals blend the
-    crown's ellipsoid normal (the whole crown shades as one soft volume) with the puff's own (each puff still reads)."""
+    crown's ellipsoid normal (the whole crown shades as one soft volume) with the puff's own (each puff still reads).
+    like: the near tree's puff that this coarser one stands for. It draws as many random numbers, so that every puff
+    after it sits where the near tree has it."""
     v, f = shape or (ICO1 if lod_hi else ICO0)
+    if like:
+        rng = iter(rng.uniform(-jitter, jitter, len(like[0])))
     c = np.asarray(c, float)
     cc, crx, crz = crown
     cy, sy = math.cos(yaw), math.sin(yaw)
     R = np.array([[cy, -sy, 0], [sy, cy, 0], [0, 0, 1]])
     ids = []
     for d in v:
-        dd = d * (1.0 + rng.uniform(-jitter, jitter))
+        dd = d * (1.0 + (next(rng) if like else rng.uniform(-jitter, jitter)))
         p = c + R @ (dd * np.array([rx, rx, rz]))
         q = (p - cc) / np.array([crx * crx, crx * crx, crz * crz])  # ellipsoid gradient
         q /= (np.linalg.norm(q) + 1e-9)
@@ -164,13 +170,15 @@ def blob(m, rng, c, rx, rz, crown, var, lod_hi, yaw=0.0, jitter=0.05, local=0.2,
 
 
 def cluster(m, rng, q, r, crown, lod, sats=3, flat=1.0, sat_k=0.64):
-    """A puff cluster: a main puff and `sats` smaller ones on its outward side (LOD1: the main puff only, a bit bigger)."""
+    """A puff cluster: a main puff and `sats` smaller ones on its outward side (LOD1: the same in few faces; without `sats`
+    the main puff only, a bit bigger)."""
     var = rng.uniform(0, 1)
     q = np.asarray(q, float)
-    if lod:
-        blob(m, rng, q, r * 1.14, r * 1.0 * flat, crown, var, False, yaw=rng.uniform(0, 6.28))
+    if lod and not sats:
+        blob(m, rng, q, r * 1.14, r * 1.0 * flat, crown, var, False, yaw=rng.uniform(0, 6.28), shape=MID_LOBE)
         return
-    blob(m, rng, q, r * 1.04, r * 0.9 * flat, crown, var, True, yaw=rng.uniform(0, 6.28))
+    few = {'shape': MID_LOBE, 'like': ICO1} if lod else {}
+    blob(m, rng, q, r * 1.04, r * 0.9 * flat, crown, var, True, yaw=rng.uniform(0, 6.28), **few)
     out = q - crown[0]
     out[2] *= 0.6
     out = out / (np.linalg.norm(out) + 1e-9)
@@ -179,7 +187,8 @@ def cluster(m, rng, q, r, crown, lod, sats=3, flat=1.0, sat_k=0.64):
         d[2] = abs(d[2]) * 0.8 + 0.15
         d /= np.linalg.norm(d)
         rr = r * sat_k * rng.uniform(0.8, 1.1)
-        blob(m, rng, q + d * r * 0.72, rr, rr * 0.88 * flat, crown, (var + rng.uniform(-0.18, 0.18)) % 1.0, True)
+        few = {'shape': FAR_LOBE, 'like': ICO1} if lod else {}
+        blob(m, rng, q + d * r * 0.72, rr, rr * 0.88 * flat, crown, (var + rng.uniform(-0.18, 0.18)) % 1.0, True, **few)
 
 
 def fib(n, z_lo=-1.0, z_hi=1.0):
@@ -395,8 +404,15 @@ def forked_tree(species, age_i, lod, H, R, trunk_r):
         tinge = branch.uniform(.08,.87)
         high = min(width*(.697 if oak else .56 if dogwood else .925 if magnolia else .832),H*.192)
         if lod:
-            blob(m,leaf,target,width*1.35,high*1.30,crown,tinge,False,phi,.061,.36,FAR_LOBE)
-            m.sprays.update((i,k+1) for i in range(first,len(m.p)))
+            blob(m,leaf,target,width*1.08,high*1.05,crown,tinge,False,phi,.061,.42,MID_LOBE)
+            blob(m,leaf,end,width*.80,high*.78,crown,tinge+.12,False,phi,.061,.44,FAR_LOBE)
+            for j in (0,1):
+                q = target + ((.814 if j==1 else .553)*direction+.61*lateral*(j-1))*width
+                q[2] += (-.399 if j else .268)*high
+                blob(m,leaf,q,width*.60,high*.53,crown,tinge+.09*(1-j),False,phi,.061,.46,FAR_LOBE)
+            for i in range(first,len(m.p)):
+                m.sprays[i] = k+1
+                m.bc[i] = target
             continue
         blob(m,leaf,target,width,high,crown,tinge,True,phi,.133,.48)
         blob(m,leaf,end,width*.749,high*.728,crown,tinge+.12,True,phi,.129,.48,INNER_LOBE)
@@ -458,7 +474,8 @@ def build_tree(species, age_i, lod, trunk_k=1.0):
         pts.append(np.array([0, 0, H * 0.88]))
         if not lod:
             limbs(lo + H * 0.05, pts[:-1], 0.45)
-        blob(m, rng, np.array([0, 0, zc]), R * 0.45, H * 0.1, crown, rng.uniform(0, 1), not lod)
+        blob(m, rng, np.array([0, 0, zc]), R * 0.45, H * 0.1, crown, rng.uniform(0, 1), True,
+             **({'shape': MID_LOBE, 'like': ICO1} if lod else {}))
         for p in pts:
             r = R * 0.42 * rng.uniform(0.85, 1.1)
             cluster(m, rng, p, r, crown, lod, sats=3, flat=0.55, sat_k=0.6)
@@ -467,7 +484,7 @@ def build_tree(species, age_i, lod, trunk_k=1.0):
         stems = 3 if lod else (3 if age_i == 0 else (4 if age_i == 1 else 5))
         zc = H * 0.74
         crown = (np.array([0, 0, zc]), R * 0.9, H * 0.28)
-        blob(m, rng, np.array([0, 0, zc]), R * 0.55, H * 0.2, crown, rng.uniform(0, 1), not lod)
+        blob(m, rng, np.array([0, 0, zc]), R * 0.55, H * 0.2, crown, rng.uniform(0, 1), not lod, shape=MID_LOBE if lod else None)
         for s in range(stems):
             a = s * math.tau / stems + rng.uniform(-0.25, 0.25)
             d = np.array([math.cos(a), math.sin(a), 0.0])
@@ -475,8 +492,8 @@ def build_tree(species, age_i, lod, trunk_k=1.0):
             mid = d * R * 0.12 + np.array([0, 0, H * 0.32])
             prism(m, (0, 0, 0), tuple(mid), trunk_r * 1.2, trunk_r * 0.95, sides, 0.0, 0.05)
             prism(m, tuple(mid), tuple(top), trunk_r * 0.95, trunk_r * 0.5, sides, 0.05, 0.2)
-            cluster(m, rng, top, R * 0.46 * rng.uniform(0.9, 1.1), crown, lod, sats=3)
-        cluster(m, rng, np.array([0, 0, H * 0.86]), R * 0.4, crown, lod, sats=2)
+            cluster(m, rng, top, R * 0.46 * rng.uniform(0.9, 1.1), crown, lod, sats=0 if lod else 3)
+        cluster(m, rng, np.array([0, 0, H * 0.86]), R * 0.4, crown, lod, sats=0 if lod else 2)
         return m, crown
     raise ValueError(species)
 

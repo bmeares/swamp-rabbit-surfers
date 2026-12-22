@@ -1,9 +1,10 @@
 extends SkeletonModifier3D
 # A pleased dog, on top of its clip: the tail goes and the head comes up. For every dog model in the game: the bones are found
-# by name, and which way the model faces is read from its rest pose.
+# by name, and which way the model faces is read from its rest pose. Not on top of its own dance ("happy"), which has all that.
 const WAG := 0.42            # rad
 var _tails: Array[int] = []
 var _head := -1
+var _clips: AnimationPlayer
 var _faces := -1.0           # -1: the model looks down its own -Z
 var _joy := 0.0              # s left
 var _weight := 0.0
@@ -30,6 +31,11 @@ func _learn(rig: Skeleton3D):
 		elif bone == "head": _head = i
 	if _head >= 0 and not _tails.is_empty():
 		_faces = signf(rig.get_bone_global_rest(_head).origin.z - rig.get_bone_global_rest(_tails[0]).origin.z)
+	var above := rig.get_parent()
+	for up in 3:
+		if above == null or _clips: break
+		for n in above.get_children(): if n is AnimationPlayer: _clips = n
+		above = above.get_parent()
 
 func please(secs: float):
 	_joy = maxf(_joy, secs)
@@ -43,8 +49,9 @@ func _process_modification_with_delta(dt: float):
 	_t += dt
 	_joy -= dt
 	_toss = maxf(0.0, _toss - dt)
-	_weight = move_toward(_weight, 1.0 if _joy > 0.0 else 0.0, dt * 3.5)
-	if _weight <= 0.0:
+	var dances: bool = is_instance_valid(_clips) and _clips.current_animation == "happy"
+	_weight = move_toward(_weight, 1.0 if _joy > 0.0 and not dances else 0.0, dt * 3.5)
+	if _weight <= 0.0 and _joy <= 0.0:
 		active = false
 		return
 	var rig := get_skeleton()

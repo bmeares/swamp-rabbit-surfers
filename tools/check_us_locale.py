@@ -4,7 +4,8 @@
 Fails (exit 1) on British spellings and metric display units in:
   * string literals in game/**/*.gd (not addons, tests, debug; comment lines and log/stats lines are skipped),
   * string values (not keys, not id/look/source fields) of the content JSON (game/data/content, game/data/lifestyle.json,
-    game/data/community.json, data/activities, data/npc, data/events),
+    game/data/community.json, data/activities, data/npc, data/events, and the files of game/home, explore, events, interact
+    and district),
   * string literals in tools/landing_page.py.
 Real proper names keep their own spelling (ALLOW). World/physics stay in meters: convert at display with game/ui/units.gd.
 Runs in about a second:  python3 tools/check_us_locale.py  [-v]
@@ -39,11 +40,13 @@ JSON_SKIP_KEYS = {"url", "id", "source", "source_url", "source_title", "npc", "g
 	"activity", "requires", "requires_all", "unlock", "reward_unlocks", "species_any", "observation_species", "item", "mode",
 	"allowed_modes", "landmark", "home", "dialogue_id", "speaker", "actors", "_doc", "pronouns", "sex",
 	"hair", "face", "outfit_style", "body_type", "age_band", "skin_colour", "hair_colour", "outfit_colour", "badge", "if", "next",
-	"effects", "condition", "task_for", "task_also", "access", "style", "backdrop", "anim", "shot", "give_quest", "color",
+	"effects", "condition", "task_for", "task_also", "access", "style", "backdrop", "anim", "shot", "give_quest", "color", "about", "_note",
+	"massing_note", "what",
 	"color_a", "color_b", "kind", "slot", "metric", "unit"}
 # story_places.json "note" fields are placement notes for developers (quest "note" fields are player field notes).
 DEV_NOTE_FILES = {"story_places.json"}
-JSON_FILES_DIRS = ["game/data/content", "data/activities", "data/npc", "data/events"]
+JSON_FILES_DIRS = ["game/data/content", "data/activities", "data/npc", "data/events", "game/home", "game/explore", "game/events",
+	"game/events/christmas", "game/interact", "game/district"]
 JSON_FILES = ["game/data/lifestyle.json", "game/data/community.json"]
 GD_SKIP_DIRS = ("addons", ".godot", "tests", "debug", "android")
 # Developer-only text (automated check reasons, the net test peer), never shown to players.

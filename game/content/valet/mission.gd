@@ -677,7 +677,7 @@ func _let_doubles_go():
 func instruction() -> String:
 	if act == "gold": return "The rack is full"
 	if act == "come":
-		if int(day.own) < 0: return "Roll your own bike to a wheel stand"
+		if int(day.own) < 0: return "Roll your own bike into the rack"
 		for g in guests.values(): if g.at in [At.ASKING, At.CUTTING]: return "Cut a ribbon for %s" % g.first_name()
 		for g in guests.values():
 			if g.bike_waits() or hands.values().any(func(h): return h.bike == g.bike and g.row.at == "away"): return "Park %s's bike where you like" % g.first_name()

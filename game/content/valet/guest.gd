@@ -262,9 +262,15 @@ func _look_at_her():
 # Biscuit waits at the counter while Nan is out, and again until Nan has her bike. Other dogs stay with their people.
 func _dog_tick(dt: float):
 	var away: bool = at in [At.WAVING, At.LEAVING, At.OUT, At.COMING, At.WAITING] and cast().has("dog")
+	dog.toward = Vector3.INF if at in [At.RIDING, At.HOME] else desk.nearest_rider(dog.global_position).global_position
 	if away:
 		dog.goal = site.at(DOG_SPOT)
 		dog.tied = site.point(site.at(DOG_POST)) + Vector3.UP * .80
+		dog.toward = dog.global_position + Vector3(SITE.STAND.TOWARD.x, 0, SITE.STAND.TOWARD.y)
+	elif at in [At.GETTING_OFF, At.ASKING, At.CUTTING]:      # out of the way of her feet, and not through the wheel
+		var beside: Vector3 = bike.global_transform * Vector3(-.86, 0, -.78)
+		dog.goal = Vector2(beside.x, beside.z)
+		dog.tied = who.global_transform * Vector3(-.24, .84 * who.k, -.12)
 	elif at in [At.RIDING, At.HOME]:
 		var beside: Vector3 = bike.global_transform * Vector3(-.85, 0, .55)
 		dog.goal = Vector2(beside.x, beside.z)
@@ -275,11 +281,10 @@ func _dog_tick(dt: float):
 		dog.tied = who.global_transform * Vector3(-.24, .84 * who.k, -.12)
 	dog.tick(dt)
 
-# Drawn frames: the cards follow their heads, the tail wags on top of the clip.
+# Drawn frames: the cards follow their heads.
 func late():
 	if card and card.here: card.at = who.get_global_transform_interpolated().origin + Vector3.UP * who.sign_y
 	if tag: tag.at = bike.get_global_transform_interpolated() * Vector3(0, 1.24 * bike.size, .30)
-	if dog: dog.wag()
 
 # Its bike stands on the trail and may be rolled away.
 func bike_waits() -> bool:

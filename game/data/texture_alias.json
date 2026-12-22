@@ -419,13 +419,10 @@
 "res://assets/v2/vehicles/trolley_coach_orm.png": "res://assets/v2/vehicles/greenlink_bus_orm.png",
 "res://assets/v2/vehicles/vehicle_atlas_normal.png": "res://assets/v2/landmarks/trail_atlas_normal.png",
 "res://assets/v2/vehicles/vehicle_atlas_orm.png": "res://assets/v2/landmarks/trail_atlas_orm.png",
-"res://assets/v2/wildlife/butterfly_swallowtail_orm.png": "res://assets/v2/wildlife/butterfly_monarch_orm.png",
+"res://assets/v2/wildlife/cardinal_orm.png": "res://assets/v2/wildlife/blue_jay_orm.png",
+"res://assets/v2/wildlife/carolina_wren_orm.png": "res://assets/v2/wildlife/blue_jay_orm.png",
 "res://assets/v2/wildlife/dog_husky_normal.png": "res://assets/v2/props/dumpster_normal.png",
 "res://assets/v2/wildlife/dog_shiba_normal.png": "res://assets/v2/props/dumpster_normal.png",
 "res://assets/v2/wildlife/grey_squirrel_orm.png": "res://assets/v2/wildlife/swamp_rabbit_orm.png",
-"res://assets/v2/wildlife/mockingbird_orm.png": "res://assets/v2/wildlife/cardinal_orm.png",
-"res://assets/v2/wildlife/red_fox_normal.png": "res://assets/v2/props/dumpster_normal.png",
-"res://assets/v2/wildlife/white_tailed_buck_normal.png": "res://assets/v2/props/dumpster_normal.png",
-"res://assets/v2/wildlife/white_tailed_buck_orm.png": "res://assets/v2/wildlife/dog_husky_orm.png",
-"res://assets/v2/wildlife/white_tailed_deer_normal.png": "res://assets/v2/props/dumpster_normal.png"
+"res://assets/v2/wildlife/mockingbird_orm.png": "res://assets/v2/wildlife/blue_jay_orm.png"
 }

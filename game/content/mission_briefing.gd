@@ -92,7 +92,7 @@ static func _instruction(main: Node, id: String) -> String:
 			return "%s at %s. %s at the marker to begin." % [sp.label, content._name(sp.place), action("use")]
 		"concert":
 			var DIFF = load("res://content/difficulty.gd")  # b39: the live tier's note goal
-			return "%s near Steve%s to perform. Play through the song and reach the note goal shown on the track (%d%% of the cues on %s)." % [action("use"), " at the TD Stage" if id != "q_steve_concert" else " by the TD Stage", roundi(DIFF.concert_pass_ratio(main) * 100.0), DIFF.name(DIFF.level(main))]
+			return "%s near Steve%s to perform. Play through the song and reach the note goal shown on the track (%d%% of the notes on %s)." % [action("use"), " at the TD Stage" if id != "q_steve_concert" else " by the TD Stage", roundi(DIFF.concert_pass_ratio(main) * 100.0), DIFF.name(DIFF.level(main))]
 		"valet": return main.lifestyle.valet.instruction()  # content/valet/mission.gd
 		"ride_mode_distance":
 			var remaining := maxf(0.0, float(sp.meters) - float(qs.n))
@@ -164,7 +164,7 @@ static func _help(main: Node, id: String) -> String:
 			if sp.get("activity", "") in ["echo", "layout"]: text += "\n\nYour work is kept when you close the activity. Experimenting and retries have no cost."
 			if sp.get("activity", "") in ["hop", "tricks"]: text += "\n\n" + arena_controls(sp) + "\n\nA round lasts only while you play. Leaving the area ends it, and retries are free."
 		"concert": text += "\n\nPlay one note at a time as it reaches its matching ring. Each lane has its own color and shape. Keep holding long notes through their tails. Keys: D F J on Easy, D F J K on Medium and Hard (arrow keys work too). Gamepad: X A B on Easy, X A B Y on Medium and Hard (the D-pad works too). Start leaves the concert. Finish the song before the result is counted. You can retry as often as you like; the next step appears after you pass."
-		"valet": text += "\n\nCut a ribbon with everybody who rides in. Half of it stays on the saddle, the other half goes along with them. Roll the bike to any wheel stand you like. When they come back, the ribbon in their hand tells you which bike is theirs.\n\nThere is no clock, and a wrong bike simply goes back to its stand. If you ride away, the bikes wait for you."
+		"valet": text += "\n\nCut a ribbon with everybody who rides in. Half of it stays on the saddle, the other half goes along with them. Park the bike anywhere in the rack. When they come back, the ribbon in their hand tells you which bike is theirs.\n\nThere is no clock, and a wrong bike simply goes back to its spot. If you ride away, the bikes will wait for you."
 	if sp.has("hint") and not str(sp.hint).is_empty(): text += "\n\nLocal direction: " + load("res://ui/input_prompts.gd").adapt(sp.hint)
 	text += about(sp)
 	return text

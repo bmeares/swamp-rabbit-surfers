@@ -30,26 +30,31 @@ KEY = Path.home()/'.config/swamp-rabbit-surfers/update-signing.pem'
 
 class DesktopLinks(unittest.TestCase):
     def test_mac_full_download_is_scoped_to_its_release(self):
-        small = rh.ORIGIN + 'releases/2.66.1/swamp_rabbit_surfers-2.66.1-macos.zip'
-        full = rh.ORIGIN + 'installers/2.66.1-mac1/swamp_rabbit_surfers-2.66.1-macos-universal.zip'
-        page = landing_page.render('2.66.1', '', {'macos': small})
+        for version, edition in landing_page.MAC_EDITIONS.items():
+            with self.subTest(version=version):
+                self.mac_links(version, edition)
+
+    def mac_links(self, version, edition):
+        small = rh.ORIGIN + f'releases/{version}/swamp_rabbit_surfers-{version}-macos.zip'
+        full = rh.ORIGIN + f'installers/{edition}/swamp_rabbit_surfers-{version}-macos-universal.zip'
+        page = landing_page.render(version, '', {'macos': small})
         self.assertIn(f'href="{full}" aria-label="Download for macOS"', page)
         self.assertIn(f'href="{small}"', page)
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
-            landing_page.write(root, root/'site', '2.66.1', '', {'macos': small})
+            landing_page.write(root, root/'site', version, '', {'macos': small})
             for alias in ['mac', 'mac15']:
                 shortcut = (root/'site'/alias/'index.html').read_text()
                 self.assertIn(f'content="0;url={full}"', shortcut)
                 self.assertIn(f'href="{full}" download', shortcut)
                 self.assertNotIn('Extract All', shortcut)
-            new = small.replace('2.66.1', '2.66.2')
-            landing_page.write(root, root/'site', '2.66.2', '', {'macos': new})
+            new = small.replace(version, '9.9.9')
+            landing_page.write(root, root/'site', '9.9.9', '', {'macos': new})
             for alias in ['mac', 'mac15']:
                 shortcut = (root/'site'/alias/'index.html').read_text()
                 self.assertIn(f'content="0;url={new}"', shortcut)
-                self.assertNotIn('2.66.1', shortcut)
-            landing_page.write(root, root/'site', '2.66.2', '', {})
+                self.assertNotIn(version, shortcut)
+            landing_page.write(root, root/'site', '9.9.9', '', {})
             self.assertIn('content="0;url=/"', (root/'site/mac/index.html').read_text())
 
     def test_shortcuts_reject_other_origins(self):
@@ -268,8 +273,10 @@ class RealArchive(unittest.TestCase):
             manifest = rh.verify_envelope(self.latest_abi7().read_text())
             live.update(url.removeprefix(rh.ORIGIN) for url, _, _ in rh.referenced_urls(manifest))
             self.assertEqual(len(live), 124 + sum(len(p.get('patches', [])) for p in manifest['platforms'].values()))
-            if manifest['version'] == '2.66.1':
-                extra = 'installers/2.66.1-mac1/swamp_rabbit_surfers-2.66.1-macos-universal.zip'
+            version = manifest['version']
+            edition = landing_page.MAC_EDITIONS.get(version)
+            if edition:
+                extra = f'installers/{edition}/swamp_rabbit_surfers-{version}-macos-universal.zip'
                 live.add(extra)
                 self.assertFalse(self.inv.artifacts[extra].declared)
                 self.assertNotIn(extra, rh.local_files(self.inv))

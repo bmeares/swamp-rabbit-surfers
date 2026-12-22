@@ -100,6 +100,31 @@ static func person() -> ArrayMesh:
 	puff(st,Vector3(0,1.665,.141),Vector3(.29,.208,.152),3.,6)
 	return _finish(st)
 
+# A tube without its ends, which nobody sees from 64 m.
+static func pipe(st: SurfaceTool, a: Vector3, b: Vector3, ra: float, rb: float, sides: int, region: float,
+		limb := 0.0, pv := Vector2.ZERO):
+	var ax := (b - a).normalized()
+	var u := ax.cross(Vector3.RIGHT if absf(ax.x) < 0.9 else Vector3.UP).normalized()
+	var w := ax.cross(u)
+	var mid := (a + b) * 0.5
+	for k in sides:
+		var d := u * cos(TAU * (k + 0.5) / sides) + w * sin(TAU * (k + 0.5) / sides)
+		var e := u * cos(TAU * (k + 1.5) / sides) + w * sin(TAU * (k + 1.5) / sides)
+		_tri(st, a + d * ra, b + d * rb, b + e * rb, region, limb, pv, mid)
+		_tri(st, a + d * ra, b + e * rb, a + e * ra, region, limb, pv, mid)
+
+# A mudguard in the frame's enamel, a small roof over the wheel. `middle`: how far its middle leans back (+) or forward.
+static func fender(st: SurfaceTool, hub: Vector3, middle: float):
+	for i in 4:
+		var a := middle + (i / 4. - .5) * 2.1
+		var b := middle + ((i + 1) / 4. - .5) * 2.1
+		var u := Vector3(0, cos(a), sin(a))
+		var v := Vector3(0, cos(b), sin(b))
+		for side: float in [-.052, .052]:
+			var x := Vector3.RIGHT * side
+			_tri(st, hub + u*.412, hub + v*.412, hub + x + v*.352, 6., 0., Vector2.ZERO, hub)
+			_tri(st, hub + u*.412, hub + x + v*.352, hub + x + u*.352, 6., 0., Vector2.ZERO, hub)
+
 static func tire(st: SurfaceTool, center: Vector3):
 	# A hollow rim. The previous solid wheel hid the frame and path.
 	for i in 10:
@@ -110,48 +135,93 @@ static func tire(st: SurfaceTool, center: Vector3):
 			var u := Vector3(0,sin(a),cos(a))
 			var v := Vector3(0,sin(b),cos(b))
 			var outer := [center+x+u*.35,center+x+v*.35]
-			var inner := [center+x+u*.274,center+x+v*.274]
+			var inner := [center+x+u*.298,center+x+v*.298]
 			_tri(st,inner[0],outer[0],outer[1],5.,0.,Vector2.ZERO,center)
 			_tri(st,inner[0],outer[1],inner[1],5.,0.,Vector2.ZERO,center)
 
+# The touring bike of tools/sunday_rider.gd in its few lines: mudguards, a sprung saddle, the basket with its flowers.
+# Hubs, saddle, bars and the rider's seat stand where they stand up close, so nothing jumps at the change.
 static func rider() -> ArrayMesh:
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var hips := Vector2(1.,.0)
+	var hips := Vector2(1.,.16)
 	for s: float in [1.,-1.]:
-		var x := .112*s
-		seg(st,Vector3(x,1.,0),Vector3(x,.71,-.309),.104,.076,4,1.,s,hips)
-		seg(st,Vector3(x,.71,-.309),Vector3(x,.352,-.144),.078,.06,4,2.,s,hips)
-		puff(st,Vector3(x,.335,-.186),Vector3(.109,.081,.177),4.,4,s,hips)
-		seg(st,Vector3(.197*s,1.378,-.249),Vector3(.22*s,1.038,-.572),.079,.051,4,0.)
-	puff(st,Vector3(0,1.184,-.124),Vector3(.274,.336,.217),0.,6,0.,Vector2.ZERO,0.,-.157)
-	puff(st,Vector3(0,1.614,-.324),Vector3(.257,.289,.266),2.,7,0.,Vector2.ZERO,5.,-.049)
-	var back := Vector3(0,.351,.452)
-	var front := Vector3(0,.351,-.692)
-	var stem := Vector3(0,.921,-.563)
-	var seat := Vector3(0,.918,.01)
-	var crank := Vector3(0,.319,-.105)
+		var x := .125*s
+		pipe(st,Vector3(x,1.01,.15),Vector3(x,.79,-.2),.112,.084,4,1.,s,hips)
+		pipe(st,Vector3(x,.82,-.2),Vector3(x,.33,-.03),.084,.06,4,2.,s,hips)
+		puff(st,Vector3(x,.3,-.08),Vector3(.1,.078,.17),4.,4,s,hips)
+		pipe(st,Vector3(.215*s,1.39,-.04),Vector3(.262*s,1.13,-.43),.082,.054,4,0.)
+	puff(st,Vector3(0,1.2,.06),Vector3(.275,.34,.215),0.,6,0.,Vector2.ZERO,0.,-.15)
+	puff(st,Vector3(0,1.69,-.13),Vector3(.27,.3,.275),2.,7,0.,Vector2.ZERO,7.,-.03)
+	var back := Vector3(0,.35,.68)
+	var front := Vector3(0,.35,-.67)
+	var stem := Vector3(0,.858,-.44)
+	var seat := Vector3(0,.854,.16)
+	var crank := Vector3(0,.36,-.02)
 	tire(st,back)
 	tire(st,front)
-	for tube in [[back,crank],[back,seat],[crank,seat],[crank,stem],[seat,stem],[stem,front]]:
-		seg(st,tube[0],tube[1],.032,.026,3,6.)
-	box(st,Vector3(0,1.024,-.572),Vector3(.496,.036,.05),5.)
+	fender(st,back,.36)
+	fender(st,front,-.38)
+	for tube in [[back,crank],[back,seat],[crank,seat],[crank,stem-Vector3(0,.1,0)],[seat-Vector3(0,.12,0),stem],[stem+Vector3(0,.09,0),front]]:
+		pipe(st,tube[0],tube[1],.036,.032,3,6.)
+	pipe(st,Vector3(-.27,1.12,-.46),Vector3(.27,1.12,-.46),.03,.03,3,9.)
+	seg(st,Vector3(0,.915,.33),Vector3(0,.915,-.01),.13,.05,3,9.)
+	var basket := Vector3(0,.9,-.68)
+	for i in 6:
+		var a := Vector3(sin(TAU*i/6.),0,cos(TAU*i/6.)*.74)
+		var b := Vector3(sin(TAU*(i+1)/6.),0,cos(TAU*(i+1)/6.)*.74)
+		var low := Vector3(0,.79,-.68)
+		var rim := Vector3(0,1.02,-.68)
+		_tri(st,low+a*.19,rim+a*.24,rim+b*.24,8.,0.,Vector2.ZERO,basket)
+		_tri(st,low+a*.19,rim+b*.24,low+b*.19,8.,0.,Vector2.ZERO,basket)
+		_tri(st,rim+a*.22,rim+b*.22,rim+Vector3(0,.13,0),10.+i%3,0.,Vector2.ZERO,basket)
 	return _finish(st)
 
+# The hound of assets-src/wildlife/dogs.py in its few lines, for all six breeds (breeds.gd): the shader gives each one its colors,
+# takes away the pair of ears it does not have, and shortens the corgi. Regions 13 back, 14 sides, 15 belly, 16 face, 17 ears,
+# 18 legs. UV.y of what is not a leg: 1 hanging ear, 2 upright ear, 3 tail.
 static func dog() -> ArrayMesh:
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	for s: float in [1.,-1.]:
-		for z: float in [-.2,.219]:
-			var swing := s * (1. if z<0. else -1.)
-			seg(st, Vector3(.078*s,.39,z),Vector3(.081*s,.015,z),.062,.042,3,0.,swing,Vector2(.34,z))
-		puff(st,Vector3(.135*s,.583,-.31),Vector3(.065,.137,.063),4.,4)
-	puff(st,Vector3(0,.389,.013),Vector3(.159,.188,.413),0.,6)
-	puff(st,Vector3(0,.563,-.312),Vector3(.176,.168,.187),0.,6)
-	puff(st,Vector3(0,.529,-.45),Vector3(.116,.084,.114),2.,4)
-	puff(st,Vector3(0,.551,-.54),Vector3(.049,.044,.052),5.,4)
-	seg(st,Vector3(0,.42,.262),Vector3(0,.663,.461),.063,.023,4,0.)
+		for leg: Array in [[.292,-.108,-.105,s],[.286,.12,.14,-s]]:
+			pipe(st,Vector3(.056*s,leg[0],leg[1]),Vector3(.06*s,0,leg[2]),.05,.031,3,18.,leg[3],Vector2(leg[0],leg[1]))
+		_leaf(st,Vector3(.062*s,.52,-.196),Vector3(.112*s,.345,-.222),Vector3(0,0,.044),Vector3(.016*s,.004,0),17.,1.)
+		_leaf(st,Vector3(.066*s,.51,-.19),Vector3(.09*s,.655,-.186),Vector3(.036,0,0),Vector3(0,0,.014),17.,2.)
+	_hull(st,[[.262,-.212,.03,.045],[.285,-.17,.07,.088],[.262,-.02,.088,.094],[.272,.12,.077,.08],[.285,.205,.03,.04]],6)
+	_hull(st,[[.35,-.10,.06,.06],[.45,-.125,.088,.086],[.468,-.21,.104,.094],[.455,-.272,.08,.074],[.436,-.292,.047,.038],[.436,-.36,.03,.024]],6,true)
+	pipe(st,Vector3(0,.3,.178),Vector3(0,.5,.262),.026,.014,3,13.,0.,Vector2(0,3.))
 	return _finish(st)
+
+# Rings along Z: [height, z, half width, half height] each, closed at both ends. The color goes by where a corner looks: back,
+# side or belly; a head has its face in front of the eyes, and a dark nose.
+static func _hull(st: SurfaceTool, rings: Array, sides: int, head := false):
+	var last := rings.size()-1
+	for i in sides:
+		for j in last: _quad(st,_on(rings,j,i,sides,head),_on(rings,j+1,i,sides,head),_on(rings,j,i+1,sides,head),_on(rings,j+1,i+1,sides,head),head)
+		if i>=sides-2: continue
+		for j: int in [0,last]:
+			var ends := [_on(rings,j,0,sides,head),_on(rings,j,i+1,sides,head),_on(rings,j,i+2,sides,head)]
+			if (j==0)==head: ends.reverse()
+			for c: Array in ends: _v(st,c[0],Vector3(0,0,-1. if (j==0)!=head else 1.),5. if head and j==last else c[2],0.,Vector2.ZERO)
+
+static func _quad(st: SurfaceTool, a: Array, b: Array, c: Array, d: Array, turned: bool):
+	for k: Array in ([a,c,b,b,c,d] if turned else [a,b,c,c,b,d]): _v(st,k[0],k[1],k[2],0.,Vector2.ZERO)
+
+static func _on(rings: Array, j: int, i: int, sides: int, head: bool) -> Array:
+	var a := TAU*(i+.5)/sides
+	var r: Array = rings[j]
+	var n := Vector3(cos(a)/r[2],sin(a)/r[3],0.).normalized()
+	var dye := 16. if head and (j>=4 or j==3 and n.y<.3) else 13. if n.y>.8 else 15. if n.y<-.3 and not head else 14.
+	return [Vector3(cos(a)*r[2],r[0]+sin(a)*r[3],r[1]),n,dye]
+
+# A flat ear with an edge: root, tip, half its width, half its thickness.
+static func _leaf(st: SurfaceTool, root: Vector3, tip: Vector3, wide: Vector3, thick: Vector3, region: float, part: float):
+	var mid := root.lerp(tip,.45)
+	for side: float in [1.,-1.]:
+		for edge: float in [1.,-1.]:
+			_tri(st,root,mid+wide*edge,mid+thick*side,region,0.,Vector2(0,part),mid)
+			_tri(st,tip,mid+wide*edge,mid+thick*side,region,0.,Vector2(0,part),mid)
 
 static func material(leg: float, arm: float, rate: float, fixed_rate := 0.0) -> ShaderMaterial:
 	var m := ShaderMaterial.new()
@@ -164,4 +234,4 @@ static func material(leg: float, arm: float, rate: float, fixed_rate := 0.0) -> 
 
 # {mesh, material} per far kind
 static func kinds() -> Dictionary:
-	return {"walk": [person(), material(0.65, 0.55, 4.6)], "bike": [rider(), material(0.5, 0.0, 1.0, 9.0)], "dog": [dog(), material(0.6, 0.0, 6.0)]}
+	return {"walk": [person(), material(0.65, 0.55, 4.6)], "bike": [rider(), material(0.5, 0.0, 1.0, 9.0)], "dog": [dog(), material(0.5, 0.0, 12.0)]}

@@ -152,7 +152,7 @@ func _part_of_day(part: String) -> bool:
 
 # usual=tea · on:bike / wheels / foot · dog · raced · race (Mateo could run now) · species:cardinal · park:Unity Park · photo · snap · owns:skates ·
 # knows:june_okafor(:3) · near:june_okafor · asked:history · gifts:3 · flag:x · done:q_x · free · season:winter · month:12 ·
-# date:12-24..12-26 · weekday:6 · event:x · weather:fog
+# date:12-24..12-26 (12-20..01-06 runs over New Year) · weekday:6 · event:x · weather:fog · dark (the sun is down)
 func holds(id: String, condition: String) -> bool:
 	if condition.begins_with("!"): return not holds(id, condition.substr(1))
 	var s: Dictionary = friends.st()
@@ -180,6 +180,7 @@ func holds(id: String, condition: String) -> bool:
 		"free": return friends.main().free_play()
 		"season": return str(friends.main().env.season) == v
 		"weather": return weather() == v
+		"dark": return friends.main().env.sun_elevation() < -2.0   # what env.gd band() calls night
 	var tree: SceneTree = friends.get_tree() if friends.is_inside_tree() else null
 	var ev: Node = tree.root.get_node_or_null("Events") if tree else null
 	if ev == null: return false
@@ -190,7 +191,9 @@ func holds(id: String, condition: String) -> bool:
 		"date":
 			var d: Dictionary = ev.date()
 			var today := "%02d-%02d" % [int(d.month), int(d.day)]
-			return today >= v.get_slice("..", 0) and today <= v.get_slice("..", 1)
+			var from := v.get_slice("..", 0)
+			var to := v.get_slice("..", 1)
+			return (today >= from and today <= to) if from <= to else (today >= from or today <= to)
 	return false
 
 static func _journal(s: Dictionary) -> Dictionary:

@@ -57,9 +57,10 @@ void vertex() {
 	varv = fract(COLOR.a + ih * 0.618);
 	float bh = fract(COLOR.a * 7.31 + ih * 3.7);
 	bloomv = bloom > 0.0 && bh < bloom ? leafv : 0.0;  // zero bloom never flowers, including hash == 0
-	// per-tree width / height spread, identical to world/impostor.gdshader's `variety` (the tiers hand over without a jump)
-	float h1 = fract(sin(dot(base.xz, vec2(12.9898, 78.233))) * 43758.5453);
-	float h2 = fract(sin(dot(base.xz, vec2(39.3468, 11.135))) * 24634.6345);
+	// per-tree width / height spread, identical to world/impostor.gdshader's `variety` (the tiers hand over without a jump) and to
+	// world/wildlife.gd _grown(): birds sit on the limbs, so the processor and every graphics card must come to the same numbers
+	float h1 = fract(52.9829189 * fract(dot(base.xz, vec2(0.06711056, 0.00583715))));
+	float h2 = fract(52.9829189 * fract(dot(base.xz, vec2(0.00583715, 0.06711056)) + 0.37));
 	vec3 vs = vec3(1.0 + (h1 - 0.5) * variety * 2.0, 1.0 + (h2 - 0.5) * variety, 1.0 + (h1 - 0.5) * variety * 2.0);
 	if (leafv > 0.5) {
 		vec3 bc = vec3(UV.x, UV.y, UV2.x);

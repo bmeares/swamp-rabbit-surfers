@@ -8,12 +8,16 @@ const FLOWERS = preload("res://home/flowers.gd")
 const FIRST := "morning_hattie_beds"
 # Where the golden rabbit of the day hides, in the words of a neighbor (explore/secrets.json, daily).
 const WHERE := {"falls_lawn": "in Falls Park", "unity_meadow": "in Unity Park", "cleveland": "in Cleveland Park", "hampton": "at Hampton Station",
-	"heritage_green": "at Heritage Green", "trailblazer": "in Trailblazer Park, up in Travelers Rest", "furman": "by Furman Lake",
-	"rusty": "right by Rusty the Rabbit", "ballpark": "by Fluor Field", "main_st": "on Main Street"}
+	"heritage_green": "at Heritage Green", "trailblazer": "up at Trailblazer Park in Travelers Rest", "furman": "out at Furman Lake",
+	"rusty": "right next to Rusty the Rabbit", "ballpark": "outside Fluor Field", "main_st": "on Main Street"}
 const POSTSCRIPTS := ["P.S. The golden rabbit was seen %s this morning. I marked it on your map. You did not hear it from me.",
 	"P.S. If you are out today: golden rabbit, %s. It is on your map now. Go quietly.",
 	"P.S. My mail carrier saw the golden rabbit %s this morning, and she never exaggerates. I put a mark on your map.",
 	"P.S. Somebody saw the golden rabbit %s today. Your map knows where."]
+# Never under these: Dale's comes together with Hattie's, Mateo asks how one finds it, Gus writes no capitals, Nan's is for the cat,
+# and Frank's two about the big fish fill the page.
+const NO_POSTSCRIPT := ["morning_dale_bed", "morning_mateo_how", "morning_gus_beanbag", "morning_nan_cat", "morning_frank_bartholomew",
+	"morning_frank_forty_years"]
 const SPECIAL := {"weather": 5, "month": 4, "did": 4, "season": 1}
 
 var home: Node
@@ -89,6 +93,7 @@ func _may_come(l: Dictionary) -> bool:
 		if weather == null or str(weather.state) not in l.weather: return false
 	var gift := str(l.get("gift", ""))
 	if gift.begins_with("seeds:") and gift.trim_prefix("seeds:") in home.garden.packets(): return false
+	if str(l.id) == "morning_frank_professor" and _did("met_professor"): return false   # Frank has heard; he writes "Forty years"
 	return not l.has("did") or _did(str(l.did))
 
 static func _whole(numbers: Array) -> Array:
@@ -120,7 +125,7 @@ func _put(l: Dictionary):
 	for note in home.mail().values(): last = maxi(last, int(note.get("n", 0)))
 	var note := {"read": false, "n": last + 1, "knew": _met(l)}
 	var secrets := get_tree().get_first_node_in_group("secrets")
-	if secrets and not secrets.daily_found() and (id == FIRST or hash(id + secrets.daily_key()) % 5 < 3):
+	if secrets and not secrets.daily_found() and id not in NO_POSTSCRIPT and (id == FIRST or hash(id + secrets.daily_key()) % 5 < 3):
 		note.rabbit = secrets.daily_key()
 		note.spot = str(secrets.daily_spot().get("id", ""))
 	home.mail()[id] = note
@@ -146,7 +151,7 @@ func open(id: String):
 		if friends: friends.add_gift(gift.trim_prefix("bag:"))
 	elif home.items.has(gift):
 		h.owned[gift] = int(h.owned.get(gift, 0)) + 1
-		if gift == "bed": home.make_room("bed")   # his grandson carried it in
+		if gift == "bed": home.make_room("bed")   # his daughter carried it in
 	var secrets := get_tree().get_first_node_in_group("secrets")
 	if secrets and note.has("rabbit") and str(note.rabbit) == secrets.daily_key() and not secrets.daily_found():
 		secrets.reveal("daily:" + str(note.rabbit))

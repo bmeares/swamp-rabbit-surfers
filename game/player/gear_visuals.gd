@@ -421,9 +421,9 @@ static func vehicle(p: Node):
 		for foot in ["foot.L", "foot.R"]:
 			var fm := _mount(p.veh_skel, foot, "wheels", id)
 			if fm == null: continue
-			var x := 0.14 if foot == "foot.L" else -0.14
-			for k in 4:
-				cyl(fm, 0.032, 0.032, 0.026, Vector3(x, 0.033, -0.105 + k * 0.07), Color(str(item(id).color)), Vector3(0, 0, 90), glow)
+			var x := 0.1605 if foot == "foot.L" else -0.1605
+			for k in 4:  # a sleeve on each of the four wheels, so the painted hub still shows
+				cyl(fm, 0.0385, 0.0385, 0.03, Vector3(x + (0.066 if k % 2 else -0.066), 0.037, 0.066 if k < 2 else -0.142), Color(str(item(id).color)), Vector3(0, 0, 90), glow, 24)
 
 static func _ride_mount(p: Node, bone: String, slot: String) -> Node3D:
 	var sk: Skeleton3D = p.get("veh_skel")

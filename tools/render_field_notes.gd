@@ -47,13 +47,13 @@ func render():
 	for record in load("res://world/wildlife.gd").SPECIES:
 		var key:String = record.id
 		var kind:String = {"turtle":"turtle_on_log"}.get(key,key)
-		var animal:Node3D = load("res://assets/v2/wildlife/%s.glb"%kind).instantiate()
+		var animal:Node3D = load("res://assets/v2/wildlife/%s.glb"%kind).instantiate() if key!="dog" else two_dogs()
 		root.add_child(animal)
 		var clip := animal.find_children("*","AnimationPlayer",true,false)
 		if clip:
 			var player:AnimationPlayer=clip[0]
 			print("ANIMAL ",key," ",player.get_animation_list())
-			for pose in ["sit","idle","perch","stand","swim","flutter","fly","nibble"]:
+			for pose in ["sit","alert","idle","perch","stand","swim","flutter","fly","nibble"]:
 				if player.has_animation(pose):
 					player.play(pose)
 					player.seek(.18,true)
@@ -68,11 +68,26 @@ func render():
 		var focus:=box.get_center()
 		var radius:=maxf(box.size.length(),.13)
 		camera.size = radius*1.17
-		camera.position = focus + Vector3(.85,1.2 if key.begins_with("butterfly") else .32,-.71).normalized() * maxf(.6,radius*2.)
+		var from := Vector3(-.5,.2,-1.) if key=="dog" else Vector3(.85,1.2 if key.begins_with("butterfly") else .32,-.71)
+		camera.position = focus + from.normalized() * maxf(.6,radius*2.)
 		camera.look_at(focus)
 		await photograph(camera,out,key)
 		animal.free()
 	quit()
+
+# The hound, and next to it the state dog that its page tells about.
+func two_dogs() -> Node3D:
+	var both := Node3D.new()
+	for row in [["dog",Vector3(-.14,0,-.02),.02],["dog_boykin",Vector3(.17,0,.05),.30]]:
+		var dog:Node3D = load("res://assets/v2/wildlife/%s.glb"%row[0]).instantiate()
+		both.add_child(dog)
+		dog.position = row[1]
+		dog.rotation.y = row[2]
+		var player:AnimationPlayer = dog.find_children("*","AnimationPlayer",true,false)[0]
+		player.play("sit")
+		player.seek(.3,true)
+		player.pause()
+	return both
 
 func photograph(camera:Camera3D,out:String,key:String):
 	for tries in 6:

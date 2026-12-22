@@ -18,7 +18,7 @@
    "hello": "",
    "did": "no_bed",
    "gift": "bed",
-   "text": "Morning,\n\nMy daughter says nobody should sleep in an armchair, and I hear your house has no bed. I had one in the back room. It is iron, so it will outlive us both. The quilt is my sister's second best. She kept the best one and told me to say so.\n\nMy grandson carried it in. I told him how to lift, so we did it together.\n\nSleep well.\n\nDale Whitlock, Judson Mill"
+   "text": "Morning,\n\nMy daughter says nobody should sleep in an armchair, and I hear your house has no bed. I had one in the back room. It is iron, so it will outlive us both. The quilt is my sister's second best. She kept the best one and told me to say so.\n\nMy daughter carried it in. I told her how to lift, so we did it together.\n\nSleep well.\n\nDale Whitlock, Judson Mill"
   },
   {
    "id": "morning_dale_chair",
@@ -81,7 +81,7 @@
    "title": "Lost and found",
    "hello": "You don't know me yet. I drive the bus.",
    "gift": "snake_plant",
-   "text": "Hey hon,\n\n{hello}This plant rode my bus to the end of the line and back yesterday. Twice, all by itself. Nobody came for it. It never once pulled the cord.\n\nI can't keep it, it blocks the mirror. I have been calling it Gerald, but you can change that.\n\nTasha"
+   "text": "Hey hon,\n\n{hello}This plant rode my bus to the end of the line and back yesterday. Twice, all by itself. Nobody came for it. It never once pulled the cord.\n\nI can't keep it, it blocks the mirror. I have been calling it Vernon, but you can change that.\n\nTasha"
   },
   {
    "id": "morning_tasha_december",
@@ -92,7 +92,7 @@
     12
    ],
    "gift": "bag:pastry_box",
-   "text": "Hey hon,\n\nI see a lot of porches from the driver's seat. Yours made my list this year. It's a short list, and I don't usually tell people they're on it, but it's December and I'm in a good mood.\n\nThe cookies are from the whole bus. Even the 5:15, and that is a tired bus.\n\nTasha"
+   "text": "Hey hon,\n\nI see a lot of porches from the driver's seat. Yours made my list this year. It's a short list, and I don't usually tell people they're on it, but it's December and I'm in a good mood.\n\nThe pastries are from the whole bus. Even the 5:15, and that is a tired bus.\n\nTasha"
   },
   {
    "id": "morning_hollis_heron",
@@ -116,16 +116,16 @@
    "from_name": "Bev Tolliver",
    "title": "Your chain",
    "gift": "bag:jam",
-   "text": "I could hear your chain from inside the shop. I'm not saying it is loud. I'm saying I was in the back, with the radio on.\n\nOne drop of oil per link, then wipe it off. And don't tell June I wrote. She'll say I'm getting soft.\n\nThe jam is from next door. I'm no good with cards.\n\nBev"
+   "text": "I could hear your chain from inside the shop. I'm not saying it's loud. I'm saying I was in the back, with the radio on.\n\nOne drop of oil per link, then wipe it off. And don't tell June I wrote. She'll say I'm getting soft.\n\nThe jam is from next door. I'm no good with cards.\n\nBev"
   },
   {
    "id": "morning_sam_bookmark",
    "from": "sam_hartsell",
    "from_name": "Sam Hartsell",
    "title": "Page thirty",
-   "hello": "We have not met. I have the bookshop in Travelers Rest.",
+   "hello": "We have not met. I run the bookshop in Travelers Rest.",
    "gift": "seeds:daffodil",
-   "text": "Dear reader,\n\n{hello}A book came home to the shop yesterday with a seed packet in it, as a bookmark. Page thirty, a poem about daffodils. So it was at least the right page.\n\nI kept the book. The packet should go to somebody with a flower bed.\n\nCome in when it rains. The chairs are good and nobody will ask you to buy anything. I may look up once, but that is all.\n\nSam Hartsell"
+   "text": "Dear reader,\n\n{hello}A book came home to the shop yesterday with a flower packet in it, as a bookmark. Page thirty, a poem about daffodils. So it was at least the right page.\n\nI kept the book. The packet should go to somebody with a flower bed.\n\nCome in when it rains. The chairs are good and nobody will ask you to buy anything. I may look up once, but that is all.\n\nSam Hartsell"
   },
   {
    "id": "morning_carla_report",
@@ -145,7 +145,7 @@
    "from_name": "Mateo Rivera",
    "title": "RACE",
    "gift": "bag:wrapped_gift",
-   "text": "Hi,\n\nI am faster now. I practiced on Saturday AND Sunday. You can have a head start, because your legs are long but old.\n\nMom says that is not nice. I said it is true. She said it can be both.\n\nShe wrapped something for you. I don't know what it is. I shook it.\n\nMateo (9)"
+   "text": "Hi,\n\nI am faster now. I practiced on Saturday AND Sunday. You can have a head start, because you are not nine anymore.\n\nMom says that is not nice. I said it is true. She said it can be both.\n\nShe wrapped something for you. I don't know what it is. I shook it.\n\nMateo (9)"
   },
   {
    "id": "morning_mateo_how",
@@ -265,13 +265,13 @@
    "id": "morning_mira_squirrel",
    "from": "mira_castellanos",
    "from_name": "Mira Castellanos",
-   "title": "6:52 in the morning",
+   "title": "7:52 in the morning",
    "season": [
     "fall",
     "winter"
    ],
    "gift": "lantern",
-   "text": "Quick one before work.\n\nA squirrel ran onto the trail this morning, stopped in the middle, looked at me and went back. The same one as yesterday. I think we are carpooling.\n\nIt gets dark early now. The lantern is for wherever you need it most.\n\nMira"
+   "text": "Quick one before work.\n\nA squirrel ran onto the trail this morning, stopped in the middle, looked at me and went back. The same one as yesterday. I think we are carpooling.\n\nIt gets dark early now. The lantern is my spare. I have a spare for the spare.\n\nMira"
   },
   {
    "id": "morning_ted_number",
@@ -304,7 +304,7 @@
    "from": "benji_tran",
    "from_name": "Benji Tran",
    "title": "From me, by me",
-   "hello": "We have not met. I am Benji, and I ride packages around downtown.",
+   "hello": "I'm Benji. I ride packages around downtown, so you've probably seen me leave.",
    "gift": "bag:bubble_tea",
    "text": "Hey,\n\n{hello}This is the first letter I ever delivered that I also wrote. It felt strange. I almost asked myself to sign for it.\n\nEleven minutes from my kitchen to your mailbox, and I stopped for tea. The second one is yours. Drink it before the ice gives up.\n\nBenji"
   },
@@ -314,7 +314,7 @@
    "from_name": "Grace Holloway",
    "title": "The blue book",
    "gift": "table_lamp",
-   "text": "Good morning,\n\nYesterday somebody asked me for the blue book, the one about the man. I found it in four minutes. My last blue book took nine. I do not want to brag, so I am only telling you and two other people.\n\nBring me a question some time. The harder, the better.\n\nThe lamp is from my own desk. I have moved on to a brighter one.\n\nGrace Holloway, Hughes Main Library"
+   "text": "Good morning,\n\nYesterday somebody asked me for the blue book, the one about the man. I found it in four minutes. My last blue book took nine. I do not want to brag, so I am only telling you and two other people.\n\nBring me a question sometime. The harder, the better.\n\nThe lamp is from my own desk. I have moved on to a brighter one.\n\nGrace Holloway, Hughes Main Library"
   },
   {
    "id": "morning_grace_folder",
@@ -365,7 +365,7 @@
    "title": "There is color",
    "did": "bloom",
    "gift": "seeds:coneflower",
-   "text": "Neighbor,\n\nMy grandson rode by and said there is color at your place. That boy notices nothing, so it must be a great deal of color.\n\nNow cut them. People are shy about cutting. But a bunch on the table is what they are for, and somebody on your street could use one too.\n\nHere is another packet. Don't thank me, thank last summer.\n\nHattie"
+   "text": "Neighbor,\n\nMy grandson rode by and said there is color at your place. That boy notices nothing, so it must be a great deal of color.\n\nCut those flowers whenever you like. People are shy about cutting. But a bunch on the table is what they are for, and somebody on your street could use one too.\n\nHere is another packet. Don't thank me, thank last summer.\n\nHattie"
   },
   {
    "id": "morning_nan_biscuit",
@@ -399,7 +399,7 @@
    "from_name": "Tomas Ruiz",
    "title": "Research",
    "gift": "bag:takeout_box",
-   "text": "Friend,\n\nI have invented something. I will not say what is in it, because the last time I did, three people sat down.\n\nEat it and tell me one word. Not \"good\". I can't cook with \"good\".\n\nTomas"
+   "text": "Friend,\n\nI have invented something. I will not say what is in it, because the last time I did, three people sat down.\n\nEat it and tell me one word. Not \"good.\" I can't cook with \"good.\"\n\nTomas"
   },
   {
    "id": "morning_abby_winter",
@@ -416,14 +416,14 @@
    "id": "morning_quinn_laps",
    "from": "quinn_delgado",
    "from_name": "Quinn Delgado",
-   "title": "Twelve laps",
+   "title": "Nine laps",
    "season": [
     "spring",
     "summer",
     "fall"
    ],
    "gift": "bag:wildflowers",
-   "text": "Twelve laps before breakfast. The bell tower rang on lap seven, and I decided it was for me.\n\nCoach says to write down three things I'm grateful for. Shoes. Geese that move over. You, because you always wave.\n\nI picked these on the cool-down.\n\nQuinn"
+   "text": "Nine laps before breakfast. The bell tower rang on lap seven, and I decided it was for me.\n\nCoach says to write down three things I'm grateful for. Shoes. Geese that move over. You, because you always wave.\n\nI picked these on the cool-down.\n\nQuinn"
   },
   {
    "id": "morning_earl_glasses",
@@ -446,9 +446,9 @@
    "from": "pearl_oakes",
    "from_name": "Pearl Oakes",
    "title": "It leaned a little",
-   "hello": "We have not met. I make pots in an old mill by the trail.",
+   "hello": "I make pots in an old mill by the trail.",
    "gift": "magnolia_vase",
-   "text": "Hello,\n\n{hello}This one leaned a little in the kiln. I was going to call it a second. Then I put a branch in it, and now it looks as if it meant to.\n\nThat works for people, too.\n\nPearl Oakes"
+   "text": "Hello,\n\n{hello}This one leaned a little in the kiln. I was going to sell it as a second. Then I put a branch in it, and now it looks as if it meant to.\n\nPearl Oakes"
   },
   {
    "id": "morning_wes_inspection",
@@ -464,7 +464,7 @@
    "from_name": "Coach Carlos Mendez",
    "title": "Team talk",
    "gift": "bag:pastry_box",
-   "text": "Listen up.\n\nIt's early. Nobody feels ready. You know who else doesn't feel ready? Everybody. So put your shoes on, go to the end of the street, and come back.\n\nThat's a win. We count every win.\n\nBreakfast is in the bag. That is an order.\n\nCoach Mendez"
+   "text": "Listen up.\n\nIt's early. Nobody feels ready. You know who else doesn't feel ready? Everybody. So put your shoes on, go to the end of the street, and come back.\n\nThat's a win. We count every win.\n\nBreakfast is in the bag. That's an order.\n\nCoach Mendez"
   },
   {
    "id": "morning_priya_rain",
@@ -484,9 +484,9 @@
    "from": "rosa_alvarado",
    "from_name": "Rosa Alvarado",
    "title": "5:40",
-   "hello": "We have not met. I am Rosa, and I run past your house most mornings.",
+   "hello": "I'm Rosa. If you hear sneakers before sunrise, that's me.",
    "gift": "wall_clock",
-   "text": "Good morning!\n\n{hello}I ran past your porch at 5:40 and you were asleep, so here is the report. Two birds, one cat, and the sky was pink for about four minutes. I took it personally.\n\nSet an alarm one day and see for yourself.\n\nThe clock runs five minutes fast. So do I.\n\nRosa"
+   "text": "Good morning!\n\n{hello}I ran past your porch at 5:40 and you were asleep, so here is the report. Two birds, one cat, and on my way home the whole sky turned pink. I took it personally.\n\nSet an alarm one day and see for yourself.\n\nThe clock runs five minutes fast. So do I.\n\nRosa"
   },
   {
    "id": "morning_ray_seat",

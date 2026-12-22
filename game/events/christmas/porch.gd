@@ -346,7 +346,7 @@ func _folded():
 			away.tween_callback(func(): GIFTS.wear_hat(home))
 		else: away.tween_property(gift, "scale", Vector3.ONE * .01, .28).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_IN)
 		away.tween_callback(gift.queue_free)
-	_job.after = str(_job.letter.get("after", ["Good to the last crumb.", "Gone. The letter stays.", "Crumbs are part of it.", "You could have shared. You did not."][int(_job.day) % 4]))
+	_job.after = str(_job.letter.get("after", ["Good to the last crumb.", "Gone. The letter stays.", "Crumbs are part of it.", "You could have shared. Nobody saw a thing."][int(_job.day) % 4]))
 
 func _end(broken := false):
 	var p = _job.p

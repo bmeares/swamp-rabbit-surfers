@@ -5,12 +5,12 @@
 # checkpoints pay only in order; a tree shake drops a nut once per game day. Then explore (docs/CHECKPOINT-explore.md):
 # photo mode eases time to 0 and saves a postcard's metadata (headless: no capture), sitting on a bench runs the day
 # at 60x after 3 s idle and a key hands it back, 1.5 s looking at a mallard within 8 m stamps "first seen" (a squirrel
-# behind and a slider 12 m out do not), the Honor Tower top spot is found once from the deck (not the base) with its
+# behind and a slider 18 m out do not), the Honor Tower top spot is found once from the deck (not the base) with its
 # title card and frame, the Springer tunnel spot from the floor (not the road above), and the pause pages show it all.
 # Backs up user://save.json.
 # Run: godot --headless --path game -s ../tools/check_interact.gd
 extends SceneTree
-const NSPECIES = 13  # the wildlife journal (wildlife.gd SPECIES: 11 + white-tailed deer, red fox)
+const NSPECIES = 14  # the wildlife journal (wildlife.gd SPECIES)
 
 var main: Node
 var p: CharacterBody3D
@@ -422,7 +422,7 @@ func _explore(w: Node3D):
 		"bench at %s (%d seats incl. %d landmark seat empties): seated=%s, no rush for 3 s=%s; watching: clock x%.1f (sit.rate %.0f), music %+.1f dB, \"%s\"; key -> up=%s, clock x%.2f; hammock \"%s\" ok=%s" % [
 		Vector2(seat[0].x, seat[0].z).round(), c.seats().size(), c.seats().filter(func(x): return x[2] != "bench").size(), sat, early, rate, sit.rate if sit.watching else 60.0,
 		ducked, cap, up, rate1, hcap, hammock_ok])
-	# 9. wildlife journal: a mallard 6 m ahead on the Reedy for 1.6 s is stamped; a squirrel 7.5 m behind and a slider 12 m ahead are not
+	# 9. wildlife journal: a mallard 6 m ahead on the Reedy for 1.6 s is stamped; a squirrel 7.5 m behind and a slider 18 m ahead are not
 	var wl: Node = main.wildlife
 	var rp: Array = []
 	for q in wl.river_pts:
@@ -444,7 +444,7 @@ func _explore(w: Node3D):
 	sq.node.visible = true
 	var tu: Dictionary = wl.turtles[0]
 	tu.state = "on"
-	tu.node.global_position = Vector3(here.x + fw.x * 12.0, w.terrain.height(rp[0].x, rp[0].y) + 0.1, here.y + fw.y * 12.0)
+	tu.node.global_position = Vector3(here.x + fw.x * 18.0, w.terrain.height(rp[0].x, rp[0].y) + 0.1, here.y + fw.y * 18.0)
 	tu.node.visible = true
 	var cam := Camera3D.new()  # the player's view from the rider's eyes, on the duck
 	main.add_child(cam)
@@ -462,7 +462,7 @@ func _explore(w: Node3D):
 		and not j.species.has("turtle") and dj.get("species", {}).has("mallard") and ex.toast.visible and ex.toast.get_node("Title").text == "Mallard" \
 		and wl.SPECIES.size() == NSPECIES and wl.sightable().any(func(e): return e[0] == "mallard") and wl.rabbits.size() == wl.RABBIT_POOL \
 		and (wl.rabbits[0].anim != null or wl.rabbits[0].node.get_child(0).get_child_count() >= 9)  # the rigged glb, or the primitive one
-	ok("journal", jr_ok, "mallard 6 m ahead: not yet at 1.0 s=%s, stamped by 1.9 s: %s; squirrel behind %s, slider 12 m %s; species %d -> %d of %d; toast \"%s\"; %d swamp rabbits (%d parts, -1 = the rigged glb)" % [
+	ok("journal", jr_ok, "mallard 6 m ahead: not yet at 1.0 s=%s, stamped by 1.9 s: %s; squirrel behind %s, slider 18 m %s; species %d -> %d of %d; toast \"%s\"; %d swamp rabbits (%d parts, -1 = the rigged glb)" % [
 		early_j, m, j.species.has("grey_squirrel"), j.species.has("turtle"), s0, j.species.size(), wl.SPECIES.size(), ex.toast.get_node("Title").text,
 		wl.rabbits.size(), -1 if wl.rabbits[0].anim != null else wl.rabbits[0].node.get_child(0).get_child_count()])
 	# 10. hidden spots: Honor Tower top from the deck (not at its base), the Springer tunnel from its floor (not the road)

@@ -505,9 +505,10 @@ def check_github_public(inv, tag, net=None, full=False, repo=REPO, workers=4):
 
 def release_notes(tag, files):
     directory = directory_for(tag)
-    if tag == 'installers-2.66.1-mac1':
-        return ('Swamp Rabbit Surfers 2.66.1 for Intel and Apple silicon. This full download '
-                'includes the same game data as the 2.66.1 release, plus a Terrain3D library '
+    mac = re.fullmatch(r'installers-(\d+\.\d+\.\d+)-mac\d+', tag)
+    if mac:
+        return (f'Swamp Rabbit Surfers {mac[1]} for Intel and Apple silicon. This full download '
+                f'includes the same game data as the {mac[1]} release, plus a Terrain3D library '
                 'built for macOS 11 on Intel and macOS 13 on Apple silicon. These are the '
                 'binary deployment targets. Hardware testing is still in progress.\n\n'
                 'Unzip the app and move it to Applications. The app is ad hoc signed '

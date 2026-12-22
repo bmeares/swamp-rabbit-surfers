@@ -5,6 +5,7 @@ extends RefCounted
 const RULES = preload("res://content/trail_network/rules.gd")
 const ROUTES = preload("res://content/trail_network/routes.gd")
 const PROPS = preload("res://content/trail_network/props.gd")
+const LEASH = preload("res://crowd/leash.gd")
 const LANE := 1.25          # m right of the route, as crowd trail walkers keep right
 const TRACK_AHEAD := 28.0   # m: start following someone this far ahead
 const CROWD_R := 32.0
@@ -37,12 +38,15 @@ func _build(entry: Dictionary):
 	node.add_child(body)
 	var lod: Node3D = body.get_meta("lod1") if body.has_meta("lod1") else null
 	if is_instance_valid(lod): node.add_child(lod); body.remove_meta("lod1")
+	var walked := {}
 	if row.kind == "stroller":
 		var buggy: Node3D = PROPS.stroller(); node.add_child(buggy); buggy.position = Vector3(0, 0, -.75)
 	elif row.kind == "dog walker":
-		var pup: Node3D = PROPS.dog(); node.add_child(pup); pup.position = Vector3(.55, 0, -.9)
+		walked = {"pup": PROPS.dog(float(row.speed)), "leash": LEASH.new(PROPS.BREEDS.DYE.dog_boykin)}
+		node.add_child(walked.pup); walked.pup.position = Vector3(.72, 0, -.30); node.add_child(walked.leash)
 	task.root.add_child(node)
 	var user := {"id": "staged:" + row.id, "node": node, "s": float(entry.s), "dir": int(entry.dir), "speed": float(row.speed), "kind": str(row.kind), "thanks": 0.0}
+	user.merge(walked)
 	users.append(user)
 	_place(user)
 	task.mission.content._clip(node, "walk")
@@ -66,6 +70,7 @@ func step(dt: float):
 		if user.s > length - 3.0 or user.s < 3.0:
 			user.dir = -int(user.dir); user.s = clampf(float(user.s), 3.0, length - 3.0)
 		_place(user)
+		if user.has("leash"): user.leash.hold(user.node, user.pup)
 		if float(user.thanks) > 0.0:
 			user.thanks = float(user.thanks) - dt
 			if float(user.thanks) <= 0.0: task.mission.content._clip(user.node, "walk")

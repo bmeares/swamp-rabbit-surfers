@@ -2526,7 +2526,7 @@
         "task_for": "q_mike_pizza"
       },
       "after": {
-        "text": "That's the job done — one hot pizza, one happy doorstep, and the bike is yours. The best part is all the people who get to enjoy this street now.",
+        "text": "That's the job done: one hot pizza, one happy doorstep, and the bike is yours. The best part is all the people who get to enjoy this street now.",
         "choices": [
           {
             "text": "I'm glad we made it together.",
@@ -3147,7 +3147,7 @@
         "effects": []
       },
       "brief": {
-        "text": "Will you help run the bike valet? We are beside the trail under the S Main Street bridge in Falls Park. Festival goers leave their bikes with us for Fall for Greenville and Artisphere. Tag them, rack them, then return the right bike to each owner.",
+        "text": "Will you help run the bike valet? We are beside the trail under the S Main Street bridge in Falls Park. Festival goers leave their bikes with us for Fall for Greenville and Artisphere. Rack them, then return the right bike to each owner.",
         "choices": [
           {
             "text": "Let's do it.",

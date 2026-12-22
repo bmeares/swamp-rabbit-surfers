@@ -57,6 +57,7 @@ Run the deep checks for the area you changed:
 | rhythm (concert) | check_b39_rhythm, check_b36_stage, check_b38_finale_timing |
 | UI | check_touch_tutorial, check_clipboard_pose, check_b40_tutorial (`-- --touch` exercises the real Android Jump button), check_b39_ui, check_b35_ui, check_b33_deck_ui, check_b36_collection_fit, check_b36_map_close, check_b31_map_pad |
 | saves | check_b39_save (multi-process: share `SRS_DATA_HOME`), check_b16_slot_reload |
+| starting the game | check_draw_thread (when a Steam Deck restarts once and when the drawing thread is switched off), check_b84_terrain_startup, check_startup_loading, check_pipeline_seed |
 | world, geometry | audit_geometry.gd (b47: ranked overlaps / skins / ground z-fights / colliders with coordinates; `cd game && godot --headless --path . -s res://../tools/audit_geometry.gd -- [--city] [--build-cache]`, ~3 min, report in build/b47/geometry/audit.json), check_b39_world, check_b38_bridges, check_b36_crossings, check_b36_landmark_gaps, check_world (slow: `--timeout=900`), check_spawn_dry (`--timeout=900`, ~460 s), game/district/tests/check_npc_dry.gd (`--timeout=300`), check_terrain |
 | district | game/district/tests/check_b36_district.gd (`--timeout=300`), check_b36_district_api (`--timeout=300 --fps`) |
 | perf | check_nearby_scenery (tile canopy order and two-sided gateway), check_startup_loading, check_perf.sh, check_low_cadence, check_foliage_low, check_tree_popin (timings belong on the Mac; see docs/CHECKPOINT-b39-perf.md) |

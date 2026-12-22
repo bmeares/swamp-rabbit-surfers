@@ -4,6 +4,7 @@ extends RefCounted
 # ground lines and a few existing models. No collision: nothing here can catch
 # a rider or change the cached city.
 const RP = preload("res://content/ride_props.gd")
+const BREEDS = preload("res://crowd/breeds.gd")
 const COLORS := {"green": Color("66b76b"), "blue": Color("62a9de"), "orange": Color("e99a49"), "gold": Color("e6c65e")}
 const WOOD := Color("8a6440")
 const CREAM := Color("f4e6bd")
@@ -119,12 +120,11 @@ static func stroller() -> Node3D:
 			for z in [-.22, .24]: RP._tube(st, .1, .04, Vector3(x, .12, z), DARK, Vector3(0, 0, PI / 2))
 		RP._box(st, Vector3(.04, .5, .04), Vector3(0, .8, .38), DARK, Vector3(.4, 0, 0)))
 
-static func dog() -> Node3D:
-	return _instance("dog", func(st: SurfaceTool):
-		RP._box(st, Vector3(.22, .22, .55), Vector3(0, .36, 0), Color("8a5a3a"))
-		RP._box(st, Vector3(.18, .2, .22), Vector3(0, .5, -.34), Color("8a5a3a"))
-		for x in [-.08, .08]:
-			for z in [-.2, .2]: RP._box(st, Vector3(.06, .26, .06), Vector3(x, .13, z), Color("6b4429")))
+# A Boykin spaniel, out with somebody at this pace (m/s).
+static func dog(pace: float) -> Node3D:
+	var pup := BREEDS.visual("dog_boykin", 120.0)
+	for player: AnimationPlayer in pup.get_meta("players"): BREEDS.play(player, pace, "sit")
+	return pup
 
 # Dashes along a route from s0 to s1, draped on the ground through `ground`
 # (xz -> Vector3). Unshaded so the route reads at dusk and on low quality.

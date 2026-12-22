@@ -212,7 +212,7 @@ func turn_page() -> bool:
 
 func _good_morning() -> String:
 	turn_page()
-	if not _my_clock(): return "That was a good nap. The clock stays with your host."
+	if not _my_clock(): return "That was a good nap. Only your host can make it morning."
 	return "Good morning. The flag is up on your mailbox." if home.unread_n() > 0 else "Good morning."
 
 func _in_bed() -> Array:

@@ -30,17 +30,17 @@ requests have their own rate limit. Use explicit offsets for routine checks.
 
 ## Sunday Rides desktop downloads
 
-The 2.66.1 inventory has six signed channels and 128 download paths. Of these,
-127 come from the channels. The extra path serves the full Mac app on the
-website. Run `python3 tools/deploy_hsna.py plan` for the current set.
+Besides the signed channels' files the inventory holds one extra path: the full
+Mac app on the website (`MAC_EDITIONS` in `tools/landing_page.py` names the
+versions that have one). Run `python3 tools/deploy_hsna.py plan` for the current set.
 
 - `/win` follows the current Windows ZIP.
-- `/mac` and `/mac15` both use the full app for 2.66.1. The landing page also
+- `/mac` and `/mac15` both use the full app for 2.66.1 and 2.67.0. The landing page also
   offers the smaller Tahoe launcher. The full app's deployment targets are
   macOS 11 for Intel and macOS 13 for Apple silicon. It is ad hoc signed
   and lacks Apple notarization. See [the native build notes](../tools/native/README.md).
-- The full app lives in `installers/2.66.1-mac1/` under the GitHub tag
-  `installers-2.66.1-mac1`. Include that tag in upload and verification for
+- The full app lives in `installers/<version>-mac1/` under the GitHub tag
+  `installers-<version>-mac1`. Include that tag in upload and verification for
   this release. Its `SHA256SUMS` and `revision.json` accompany the ZIP. The
   installer has its own checksums. The signed launcher and update packs
   retain their original bytes.

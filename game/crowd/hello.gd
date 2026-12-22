@@ -149,11 +149,11 @@ func _answer(rider: Node3D, next: Dictionary):
 	match _kind(a):
 		"dog":
 			_bark(a)
-			if a.type == "dog": _greet(a, rider, "wave" if crowd.rng.randf() < .5 else "nod", _words(a, "dog") if next.words and crowd.rng.randf() < .5 else "")
+			if a.type == "dog": _greet(a, rider, "wave" if crowd.rng.randf() < .5 else "nod", _words(a, "dog", false, rider.get("mode") != "walk") if next.words and crowd.rng.randf() < .5 else "")
 		"wheels":
 			_audio("bell_back", [a.node.global_position + Vector3.UP])
 			_greet(a, rider, "wave" if crowd.rng.randf() < .4 else "nod")
-		_: _greet(a, rider, "wave", _words(a, _place_of(a)) if next.words else "")
+		_: _greet(a, rider, "wave", _words(a, _place_of(a), false, rider.get("mode") != "walk") if next.words else "")
 
 func _neighbor_answers(rider: Node3D, id: String):
 	var h := _hellos()
@@ -221,7 +221,10 @@ func _call_out(rider: Node3D):
 static func _place_of(a: Dictionary) -> String:
 	return {"browser": "window", "table": "table", "diner": "table", "dog": "dog", "kid": "kid", "jogger": "jogger", "skater": "jogger"}.get(a.type, "hello")
 
-func _words(a: Dictionary, list: String, longer := false) -> String:
+# rang: this answers her bell (a wave on foot is no bell). Lines with "bell" are for that, and a dog's owner speaks for the dog
+# only after it has barked.
+func _words(a: Dictionary, list: String, longer := false, rang := false) -> String:
+	if longer and list == "dog": list = "hello"
 	if longer and list in ["hello", "table", "window"]:
 		if crowd.rng.randf() < .5:
 			var own := _street_line(a)
@@ -230,7 +233,7 @@ func _words(a: Dictionary, list: String, longer := false) -> String:
 	var open: Array[String] = []
 	for l in _lines.get(list, []):
 		var words: String = l if l is String else l.t
-		if words not in _said and (l is String or _fits(l)): open.append(words)
+		if words not in _said and (l is String or (rang or not l.has("bell")) and _fits(l)): open.append(words)
 	return open[crowd.rng.randi() % open.size()] if not open.is_empty() else ""
 
 func _fits(l: Dictionary) -> bool:

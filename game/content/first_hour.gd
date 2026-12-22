@@ -119,7 +119,7 @@ func _tomato_on_the_rack():
 	_crate.add_child(ripe)
 	p.visual.add_child(_crate)
 
-# And then a pizza is named for her.
+# And then there is a new pizza on his board.
 func _board_at_mikes():
 	var far: float = content.xz(content.main.me().global_position).distance_squared_to(BOARD.AT)
 	if is_instance_valid(_board):

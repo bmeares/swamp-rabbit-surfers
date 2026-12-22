@@ -44,6 +44,7 @@ func _leaves(mat: ShaderMaterial):
 	if species=="southern_magnolia" and _season in ["spring","summer"]:
 		mat.set_shader_parameter("bloom_color",Color("fff2c4"))
 		mat.set_shader_parameter("bloom",.18)
+		mat.set_shader_parameter("bloom_far",.065)  # single large flowers in dark leaves: the share the print has close by, or whole clumps look bleached
 	if species=="red_maple" and _season=="spring":
 		mat.set_shader_parameter("bloom_color",Color("eea075"))
 		mat.set_shader_parameter("bloom",.12)

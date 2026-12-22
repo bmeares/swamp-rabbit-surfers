@@ -50,7 +50,6 @@ var view: Node3D
 var _ready_world := false
 var _tick := 0.0
 var _host_parts := {}                 # part -> bool (what we asked World to hide)
-var _season := ""
 var _toasted := false
 
 func _ready():
@@ -448,9 +447,6 @@ func _process(dt: float):
 	# empty when the groundbreaking starts, fenced, with its "Lot closed for construction" sign)
 	if view and not active() and presentation() != view.pres:
 		refresh_world()
-	if main.env and str(main.env.season) != _season:
-		_season = str(main.env.season)
-		if view: view.set_season(_season)
 
 func host() -> Node:
 	return main.get_node_or_null("World") if main else null
@@ -458,7 +454,7 @@ func host() -> Node:
 func _host_set(parts: Dictionary):
 	var w := host()
 	if w == null or not w.has_method("set_district_cleared"): return
-	for part in ["cars", "lamps", "buildings", "roads"]:
+	for part in ["cars", "lamps", "buildings", "roads", "lots"]:
 		var want: bool = bool(parts.get(part, false))
 		if bool(_host_parts.get(part, false)) == want and _host_parts.has(part): continue
 		_host_parts[part] = want
@@ -488,13 +484,13 @@ func refresh_world(s := {}):
 	else:
 		# Webster St (inside the block) and Calvin St's stub south of it close once the conference center goes up
 		var roads := pres == "built" or STAGES.find(str(d.stage)) >= STAGES.find("conference")
-		_host_set({"cars": true, "lamps": true, "buildings": true, "roads": roads})
+		# the parking asphalt goes when the whole site turns to dirt (view._lot_remains)
+		_host_set({"cars": true, "lamps": true, "buildings": true, "roads": roads, "lots": pres == "built" or STAGES.find(str(d.stage)) >= 1})
 	if view == null:
 		view = VIEW.new()
 		view.district = self
 		add_child(view)
 	view.build(pres, d, active())
-	if _season != "": view.set_season(_season)
 
 # --- building (b93: the finale's jobs, district/jobs/) ------------------------------------------------------------------
 func can_start() -> String:

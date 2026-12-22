@@ -63,7 +63,7 @@ func text() -> String:
 	return TITLE + "\n" + objective()
 
 func summary() -> Dictionary:
-	return {"id": KEY, "title": TITLE, "giver": "", "objective": objective(), "step_text": "After the chapter", "progress": -1.0,
+	return {"id": KEY, "title": TITLE, "giver": "", "objective": objective(), "step_text": "Between chapters", "progress": -1.0,
 		"progress_label": "", "state": "next", "chapter": 0, "final": false, "gig": false}
 
 # Shown before Mike hands her the key, so it keeps the secret.

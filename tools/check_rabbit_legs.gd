@@ -97,7 +97,8 @@ func run():
 		var sprint_legs: float = await measure(p, mode, true, 1.5, false)
 		var party: float = await measure(p, mode, true, 1.0, true)
 		var party_legs: float = await measure(p, mode, true, 1.5, true)
-		check(is_equal_approx(cruise, cruise_legs) and sprint_legs > sprint * 1.45, "%s: real movement gains sprint speed while cruise stays unchanged (%s)" % [mode, [cruise, cruise_legs, sprint, sprint_legs]])
+		check(is_equal_approx(cruise, cruise_legs) and sprint_legs > sprint * (1.45 if mode == "walk" else 1.2),  # a bike rolls against the air since 2.67
+			 "%s: real movement gains sprint speed while cruise stays unchanged (%s)" % [mode, [cruise, cruise_legs, sprint, sprint_legs]])
 		check(is_equal_approx(party, party_legs), "%s: equipment speed stays outside balanced Party matches" % mode)
 	p.party_stats = {}
 	legs.main = main

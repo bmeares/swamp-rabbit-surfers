@@ -205,7 +205,7 @@ func open_help(id := ""):
 		_focus()
 		return
 	var detail := BRIEFING.help(main, id)
-	if step_running(id): detail = route_status(id).instruction + "\n\n" + BRIEFING.activity_goal(tiered(_route_spec(id))) + "\n\nFollow each stop in order. Releasing movement lets the hold bar fill; it resets if you leave the marker or move too quickly. " + ("A ride change or fast travel sends you back to the previous stop." if _route_spec(id).activity == "timed_route" else "Fast travel sends you back to the previous stop.")
+	if step_running(id): detail = route_status(id).instruction + "\n\n" + BRIEFING.activity_goal(tiered(_route_spec(id))) + "\n\nFollow each stop in order. Stop inside the marker and the bar fills. It starts over if you leave or move too fast. " + ("A ride change or fast travel sends you back to the previous stop." if _route_spec(id).activity == "timed_route" else "Fast travel sends you back to the previous stop.")
 	main.lifestyle.show_panel("Help · " + q.title, detail)
 	if step_running(id):
 		var sp: Dictionary = _route_spec(id)
@@ -922,10 +922,10 @@ func route_status(id: String) -> Dictionary:
 		if player.mode not in sp.allowed_modes:
 			phase = "mode"
 			instruction = "Stop %d/%d · %s" % [index + 1, sp.checkpoints.size(), BRIEFING.change_hint(sp.allowed_modes)]
-			progress = "The route waits for you"
+			progress = "The route will wait for you"
 		elif r.get("recovering", false):
 			phase = "recovery"
-			instruction = "Return to %s to go on from there." % main.content._name(_route_origin(sp, r))
+			instruction = "Go back to %s. The route picks up there." % main.content._name(_route_origin(sp, r))
 			progress = "Previous stops kept · Resume at the marker"
 		elif distance < float(stop.radius) and absf(here.y - dest.y) < 4.0:
 			var needed := maxf(4.0, Vector2(origin.x - dest.x, origin.z - dest.z).length() * 0.45)
@@ -936,7 +936,7 @@ func route_status(id: String) -> Dictionary:
 			elif float(r.get("speed", 0.0)) >= 2.0:
 				phase = "slow"
 				instruction = "Stop %d/%d · %s. Come to a stop." % [index + 1, sp.checkpoints.size(), stop.label]
-				progress = "Slow down · The hold starts below walking pace"
+				progress = "Slow down · Slower than a walk"
 			else:
 				phase = "hold"
 				fraction = clampf(float(r.dwell) / hold, 0.0, 1.0)

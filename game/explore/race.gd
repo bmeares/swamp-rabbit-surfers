@@ -201,7 +201,7 @@ func _process(dt: float):
 			elif s >= length_m: _finish(false, p)
 			elif p.global_position.distance_to(rabbit.global_position) > 80.0:
 				_over(false)
-				main.msg = "The rabbit goes back and waits for you."
+				main.msg = "The rabbit hopped back to wait for you."
 		"done":
 			if s > .5 and s < length_m:       # it is no spoilsport and comes in after her
 				_pace = maxf(_pace, 9.0)
@@ -278,7 +278,7 @@ func _finish(won: bool, p: Node3D):
 	var time := t
 	_over(true)
 	if not won:
-		main.msg = "The rabbit was first. It looks rather pleased."
+		main.msg = "The rabbit got there first. It looks pleased with itself."
 		return
 	var g: Dictionary = sec.state().race
 	var first := int(g.get("wins", 0)) == 0

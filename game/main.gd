@@ -2669,6 +2669,7 @@ func _process_body(_dt: float):
 			if street_crowd:
 				var pr: String = street_crowd.dogs.prompt(p)
 				if pr != "": extra = "\n" + pr
+				elif street_crowd.dogs.busy(p): extra = ""  # nothing else to press while she strokes one
 			if community:
 				var pr: String = community.prompt(p)
 				if pr != "": extra = "\n" + pr

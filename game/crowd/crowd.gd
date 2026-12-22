@@ -53,7 +53,9 @@ const NPC_TYPES := ["walker", "ped", "dog", "stroller", "diner", "parent", "kid"
 const BODIES := ["slim", "average", "athletic", "sturdy"]
 const RIDER := "res://assets/v2/rider/rider_%s.glb"
 const VEH := "res://assets/v2/vehicles/%s.glb"
-const DOG := "res://assets/v2/wildlife/dog%s.glb"
+const BREEDS = preload("res://crowd/breeds.gd")   # the dogs
+const LEASH = preload("res://crowd/leash.gd")
+const HEEL := Vector3(0.55, 0, -0.9)              # where a walked dog goes: ahead on the right
 const PROP := "res://assets/v2/props/%s.glb"
 const HANDS := Vector3(0, 1.0, -0.42)   # walker's hands, rider/NPC rest space (ponytail: eyeballed)
 const CROSS_CLASSES := ["primary", "secondary", "tertiary", "residential", "unclassified", "living_street", "trunk"]
@@ -472,6 +474,7 @@ func _step_boot(synchronous := false) -> void:
 			add_child(mmi)
 			far[k] = {"mmi": mmi, "mm": mm, "mat": kinds[k][1], "free": [], "hi": 0, "cap": cap[k]}
 		cards = far.walk.mmi
+		BREEDS.ask()
 		_boot_timing.far_meshes_ms = (Time.get_ticks_usec() - f_t0) / 1000.0
 		_boot_timing.rider_prewarm_ms = 0.0
 		_prewarm_outfits.clear()
@@ -716,8 +719,8 @@ func _far_spec(a: Dictionary) -> Array:
 	match a.type:
 		"table": return [["walk", Vector3(-0.6, 0, 0), 0.82], ["walk", Vector3(0.6, 0, 0), 0.82]]
 		"diner": return [["walk", Vector3.ZERO, 0.82]]
-		"dog": return [["walk", Vector3.ZERO, hs], ["dog", Vector3(0.55, 0, -0.9), 1.0]]
-		"yarddog": return [["dog", Vector3.ZERO, 1.05 * hs]]
+		"dog": return [["walk", Vector3.ZERO, hs], ["dog", HEEL, BREEDS.SIZE[a.breed]]]
+		"yarddog": return [["dog", Vector3.ZERO, BREEDS.SIZE[a.breed]]]
 		"kid": return [["walk", Vector3.ZERO, 0.62]]
 		"trishaw": return [["bike", Vector3.ZERO, 1.1]]
 		"cyclist", "ebike": return [["bike", Vector3.ZERO, hs]]
@@ -737,8 +740,8 @@ func _far_put(a: Dictionary):
 			f.mm.visible_instance_count = f.hi
 		if slot < 0:
 			continue
-		f.mm.set_instance_color(slot, a.dcol if e[0] == "dog" else a.col)
-		a.slots.append([e[0], slot, e[1], e[2]])
+		f.mm.set_instance_color(slot, a.col)
+		a.slots.append([e[0], slot, e[1], e[2], float(BREEDS.KINDS.find(a.breed)) if e[0] == "dog" else a.look])
 
 func _far_drop(a: Dictionary):
 	for s in a.slots:
@@ -754,7 +757,7 @@ func _far_write(a: Dictionary, y: float):
 	var spd: float = a.v if not a.hidden else 0.0
 	for s in a.slots:
 		var sc: float = s[3]
-		f_write(far[s[0]].mm, s[1], Transform3D(b.scaled(Vector3(sc, sc, sc)), Vector3(a.xz.x, y, a.xz.y) + b * s[2]), Color(a.seed, a.look, _lod_now, spd))
+		f_write(far[s[0]].mm, s[1], Transform3D(b.scaled(Vector3(sc, sc, sc)), Vector3(a.xz.x, y, a.xz.y) + b * s[2]), Color(a.seed, s[4], _lod_now, spd))
 
 static func f_write(m: MultiMesh, i: int, xf: Transform3D, custom: Color):
 	m.set_instance_transform(i, xf)
@@ -915,8 +918,8 @@ func _step(a: Dictionary, sdt: float, dt: float, ctx: Array, far_a: bool):
 	var party_radius := 42.0 if a.node != null else 32.0
 	if ambient_party_distance_squared(a.xz) > party_radius * party_radius:
 		fine_radius = 0.0 # reuse the existing animated crowd cards outside the contest bubble
-	if d < fine_radius and a.node == null and (ctx[1] > 0 or not pool.get(a.type, []).is_empty()) and (_nodes < roundi(NODE_CAP[quality] * MOBILE_SCALE) or d < 18.0):
-		if pool.get(a.type, []).is_empty():
+	if d < fine_radius and a.node == null and (ctx[1] > 0 or not pool.get(_shelf(a), []).is_empty()) and (_nodes < roundi(NODE_CAP[quality] * MOBILE_SCALE) or d < 18.0):
+		if pool.get(_shelf(a), []).is_empty():
 			ctx[1] -= 1
 		_take(a)
 	elif (fine_radius < 1.0 or d >= fine_radius + 10.0) and a.node != null:
@@ -1166,12 +1169,23 @@ func _agent(type: String, cat: String, xz: Vector2) -> Dictionary:
 		"turn_left": 0.0, "turn_from": 0.0, "corner_left": 0.0,
 		"corner_from": xz, "furniture_off": 0.0,
 		"hs": rng.randf_range(0.94, 1.06), "seed": rng.randf() * TAU, "look": float(rng.randi() % 6 + 6 * (rng.randi() % 5) + 30 * (rng.randi() % 5)),
-		"dcol": [Color("#C9A26B"), Color("#3A2E28"), Color("#E8E2D4"), Color("#8A5A3A"), Color("#6B6B70"), Color("#D8B45A")][rng.randi() % 6],
+		"breed": _breed(type, rng.randi()),
 		"slots": [], "dead": false, "hidden": false, "inside": 0.0, "shop": null, "shop_t": rng.randf_range(4.0, 25.0), "dp": 0.0, "who": 0}
 	a.v = a.v0
 	a.prof = hood(xz)
 	agents.append(a)
 	return a
+
+# The breed there are fewest of just now, so that all six are about; the dog keeps it for good, near and far.
+func _breed(type: String, start: int) -> String:
+	if type not in ["dog", "yarddog"]: return ""
+	var count := {}
+	for a in agents: count[a.breed] = count.get(a.breed, 0) + 1
+	var best := ""
+	for i in BREEDS.KINDS.size():
+		var kind: String = BREEDS.KINDS[(start + i) % BREEDS.KINDS.size()]
+		if best == "" or count.get(kind, 0) < count.get(best, 0): best = kind
+	return best
 
 func spawn(cat: String, pos: Vector2, rmin: float, rmax := RING):
 	if cat in ["trail", "sidewalk", "bike"]:
@@ -1371,6 +1385,12 @@ func prepare():
 			add_child(n)  # (its first time in the scene costs as much as making it)
 			remove_child(n)
 			kept.append(n)
+	for breed: String in BREEDS.KINDS:
+		var kept: Array = pool.get_or_add(_kennel(breed), [])
+		if kept.is_empty():
+			kept.append(build("yarddog", breed))
+			add_child(kept[0])
+			remove_child(kept[0])
 
 # The first people of a ride, made while the loading picture is up. Each one made on the way costs a picture: 10 to 15 ms
 # on a Steam Deck, some fifteen times in the first minute downtown.
@@ -1553,7 +1573,7 @@ func _move_free(a: Dictionary, dt: float):
 		return
 	var to: Vector2 = a.goal - a.xz
 	if to.length() < 0.4:
-		a.pause = rng.randf_range(1.0, 3.0) if a.parent else rng.randf_range(3.0, 8.0)
+		a.pause = rng.randf_range(1.0, 3.0) if a.parent else rng.randf_range(3.0, 8.0) * (2.0 if a.type == "yarddog" else 1.0)
 		return
 	a.v = a.v0
 	a.xz += to.normalized() * minf(to.length(), a.v * dt)
@@ -1705,8 +1725,9 @@ func _audio(ev: String, at: Vector3, pitch := 1.0):
 
 func _take(a: Dictionary):
 	var t0 := Time.get_ticks_usec()
-	var arr: Array = pool.get(a.type, [])
-	var n: Node3D = arr.pop_back() if not arr.is_empty() else build(a.type)
+	var arr: Array = pool.get(_shelf(a), [])
+	var n: Node3D = arr.pop_back() if not arr.is_empty() else build(a.type, a.breed)
+	if a.type == "dog": _lead(n, a.breed)
 	if not n.is_inside_tree(): add_child(n)
 	a.node = n
 	_nodes += 1
@@ -1719,8 +1740,25 @@ func _give(a: Dictionary):
 	a.node = null
 	_nodes -= 1
 	remove_child(n)
-	if not pool.has(a.type): pool[a.type] = []
-	pool[a.type].append(n)
+	if a.type == "dog":
+		var dog: Node3D = n.get_meta("dog")
+		n.remove_child(dog)
+		pool.get_or_add(_kennel(a.breed), []).append(dog)
+	if not pool.has(_shelf(a)): pool[_shelf(a)] = []
+	pool[_shelf(a)].append(n)
+
+# Where a body waits until somebody needs it. Dogs wait by themselves, each breed in its own place: whoever walks one gets the
+# same breed back.
+static func _kennel(breed: String) -> String: return "kennel of " + breed
+static func _shelf(a: Dictionary) -> String: return _kennel(a.breed) if a.type == "yarddog" else a.type
+
+func _lead(n: Node3D, breed: String):
+	var there: Array = pool.get(_kennel(breed), [])
+	var dog: Node3D = there.pop_back() if not there.is_empty() else build("yarddog", breed)
+	dog.transform = Transform3D(Basis(), HEEL)
+	n.add_child(dog)
+	n.set_meta("dog", dog)
+	n.get_meta("leash").dye(BREEDS.DYE[breed])
 
 func _npc(n: Dictionary) -> Node3D:  # NPC library body + LOD1, one node; meta aps
 	var root := Node3D.new()
@@ -1812,17 +1850,7 @@ static func pick_look(n: Dictionary) -> Dictionary:
 		n.face = "oval"
 	return n
 
-func _dog_node() -> Node3D:  # dog glb LOD0 (< 40 m) + LOD1 (to NEAR + 10 m)
-	var dg := Node3D.new()
-	dg.name = "Dog"
-	for suf in ["", "_lod1"]:
-		if ResourceLoader.exists(DOG % suf):
-			var g: Node3D = load(DOG % suf).instantiate()
-			_ranges(g, 0.0 if suf == "" else 40.0, 40.0 if suf == "" else NEAR + 10.0)
-			dg.add_child(g)
-	return dg
-
-func build(type: String) -> Node3D:
+func build(type: String, breed := "dog") -> Node3D:
 	stats.built += 1
 	var n: Node3D
 	var styles := {"walker": ["casual", "hoodie", "sundress"], "ped": ["casual", "business", "sundress", "hoodie"], "dog": ["casual", "hoodie"],
@@ -1849,8 +1877,8 @@ func build(type: String) -> Node3D:
 		n.set_meta("clip", "sit")
 		return n
 	if type == "yarddog":  # a dog on its own in a yard
-		n = _dog_node()
-		n.set_meta("dog", n.find_children("*", "AnimationPlayer", true, false))
+		n = BREEDS.visual(breed, NEAR + 10.0)
+		n.set_meta("dog", n)
 		n.set_meta("aps", [])
 		return n
 	if type in NPC_TYPES:
@@ -1886,6 +1914,7 @@ func build(type: String) -> Node3D:
 				if veh != v:  # Codex LOD1 (0114): its own Skeleton3D, bone indices rebound below
 					_ranges(veh, 40.0, NEAR + 10.0)
 					n.add_child(veh)
+					if KIT.on and type in ["cyclist","ebike"]: CYCLIST.distant(veh,livery)
 				var sk: Skeleton3D = veh.find_children("*", "Skeleton3D", true, false).front() if veh.find_children("*", "Skeleton3D", true, false) else null
 				if sk:
 					rigs.append(_vehicle_rig(sk))
@@ -1907,22 +1936,10 @@ func build(type: String) -> Node3D:
 				sits.append_array(pn.get_meta("aps"))
 			for ap in sits:
 				ap.play("sit")
-	if type == "dog" and ResourceLoader.exists(DOG % ""):  # walked dog, ahead on the right, with a leash to the walker's hand
-		var dg := _dog_node()
-		dg.position = Vector3(0.55, 0, -0.9)
-		n.add_child(dg)
-		n.set_meta("dog", dg.find_children("*", "AnimationPlayer", true, false))
-		var hand := Vector3(0.25, 0.95, -0.25)
-		var collar := dg.position + Vector3(0, 0.5, 0.05)
-		var leash := MeshInstance3D.new()
-		leash.mesh = BoxMesh.new()
-		leash.mesh.size = Vector3(0.012, 0.012, hand.distance_to(collar))
-		leash.material_override = StandardMaterial3D.new()
-		leash.material_override.albedo_color = Color("#8A2B1E")
-		leash.position = (hand + collar) / 2.0
-		leash.basis = Basis.looking_at(collar - hand, Vector3.UP)
-		leash.visibility_range_end = 45.0
+	if type == "dog":  # the dog itself comes with whoever gets this body (_lead)
+		var leash := LEASH.new()
 		n.add_child(leash)
+		n.set_meta("leash", leash)
 	if type == "stroller" and ResourceLoader.exists(PROP % "stroller"):  # pushed: push_handle at the walker's hands
 		for suf in ["", "_lod1"]:
 			if not ResourceLoader.exists(PROP % ("stroller" + suf)): continue
@@ -1953,6 +1970,7 @@ static func _box(size: Vector3, at: Vector3, c: Color, cyl := false) -> MeshInst
 	m.visibility_range_end = NEAR + 10.0
 	return m
 
+const LEASH_NEAR := 30.0     # m: from here on nobody sees the leash move
 const KIND_ID := {"trail": 1, "sidewalk": 2, "bike": 3}
 
 # Install on each rider LOD once, when the pooled visual is built. Like the player,
@@ -2012,9 +2030,12 @@ func _pose(a: Dictionary, dt: float, d := 0.0):
 			ap.speed_scale = clampf(a.v / (PLAYER.SKATE_SPRINT_REF if clip == "motion/skate_sprint" else PLAYER.SKATE_REF), 0.55, 1.35) if clip in ["motion/skate", "motion/skate_sprint"] else 1.0
 		if ap.has_animation(clip) and ap.current_animation != clip:
 			ap.play(clip, 0.3)
-	for ap: AnimationPlayer in n.get_meta("dog", []):
-		var dc := "walk" if moving else "sit"
-		if ap.current_animation != dc: ap.play(dc, 0.3)
+	if n.has_meta("dog"):
+		var dog: Node3D = n.get_meta("dog")
+		a.still = 0.0 if moving else a.get("still", 0.0) + dt
+		if dog != n and not dog.has_meta("petted"): dog.rotation.y = rotate_toward(dog.rotation.y, 0.0, dt * 4.0)
+		BREEDS.act(dog, a.v if moving else 0.0, BREEDS.waits(a.still) if dog != n else BREEDS.YARD[absi(hash(a.goal)) % BREEDS.YARD.size()], d)
+		if dog != n and d < LEASH_NEAR: n.get_meta("leash").hold(n, dog)
 	if n.has_meta("vrigs"):  # wheels spin on bone-local Y, crank follows the 1 s pedal clip, handlebar steers (player.gd)
 		a.wheel += a.v * dt
 		var yr: float = wrapf(a.yaw - a.get("yaw_last", a.yaw), -PI, PI) / maxf(dt, 1e-4)

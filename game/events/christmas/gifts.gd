@@ -4,8 +4,8 @@ extends RefCounted
 const ART := "res://events/christmas/art/"
 const GEAR = preload("res://player/gear_visuals.gd")
 const KIT = preload("res://home/decor_kit.gd")
-const HAT := {"id": "hat_bobble", "name": "Red Bobble Hat", "price": 0, "kind": "accessory", "slot": "head", "value": "hat_bobble", "color": "b5262f",
-	"description": "Knitted by Hattie Sims. The bobble does nothing, it is there for morale. Worn on foot."}
+const HAT := {"id": "hat_bobble", "name": "Red Pom-Pom Hat", "price": 0, "kind": "accessory", "slot": "head", "value": "hat_bobble", "color": "b5262f",
+	"description": "Knitted by Hattie Sims. The pom-pom does nothing. It is there for morale. On wheels, your helmet goes on instead."}
 
 const GARLAND := {"id": "garland_santa", "name": "Bicycle Garland", "price": 0, "kind": "accessory", "slot": "streamers", "value": "garland_santa", "color": "2f5f3a",
 	"modes": ["bike", "ebike", "cargo_bike", "trishaw"],

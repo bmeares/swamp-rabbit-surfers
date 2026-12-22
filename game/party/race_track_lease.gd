@@ -457,7 +457,7 @@ func consider(node: Node):
 		var original: MultiMesh=prior.get("original",node.multimesh) if prior.get("kind","")=="mm" else node.multimesh
 		var stride:=12+(4 if original.use_colors else 0)+(4 if original.use_custom_data else 0)
 		var cards:=card_frames(node,original);var tree:=is_tree_batch(node,cards)
-		var result:=filtered_buffer(preload("res://world/world_builder.gd").instances_of(node,original),original.instance_count,stride,original.mesh.get_aabb(),node.global_transform,cards,12+(4 if original.use_colors else 0) if original.use_custom_data else -1,tree)
+		var result:=filtered_buffer(load("res://world/world_builder.gd").instances_of(node,original),original.instance_count,stride,original.mesh.get_aabb(),node.global_transform,cards,12+(4 if original.use_colors else 0) if original.use_custom_data else -1,tree)
 		if result.hidden>0:
 			# Not duplicate(): that copies the buffer too, by way of the graphics card.
 			var leased:=MultiMesh.new();leased.transform_format=original.transform_format;leased.use_colors=original.use_colors;leased.use_custom_data=original.use_custom_data

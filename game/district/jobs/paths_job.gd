@@ -100,7 +100,7 @@ func tick(dt: float):
 		_clear_red()
 	if d > RULES.NODE_MAX and not _hinted:
 		_hinted = true
-		say("", "Ride back to the end of the green path, then a gentler line.", 4.2)
+		say("", "Ride back to the end of the green path, then try a gentler line.", 4.2)
 
 # Rise over run of a leg, the steeper of its two halves (so a dip in the middle still counts).
 func _leg(a: Vector2, b: Vector2) -> float:

@@ -89,9 +89,18 @@ func run():
 		"keeper=%s visitors=%d strollers=%d" % [zoo.get_node_or_null("ZooKeeper") != null, visitor_count, stroller_count])
 	var giraffe: Node3D = zoo.animals.masai_giraffe
 	var home: Vector3 = giraffe.get_meta("home")
-	for i in 90: await process_frame
-	check("animal motion",giraffe.position.distance_to(home) > 0.02 and giraffe.position.distance_to(home) < 1.2,
-		"giraffe moved %.2fm" % giraffe.position.distance_to(home))
+	# The giraffe chews at the feeding deck and stays there; the flamingo in the lagoon walks.
+	var skeleton: Skeleton3D = giraffe.find_children("*","Skeleton3D",true,false)[0]
+	var jaw := skeleton.find_bone("jaw")
+	var first := skeleton.get_bone_pose_rotation(jaw)
+	var wader: Node3D = zoo.animals.chilean_flamingo
+	var shore := wader.position
+	var chewed := 0.0
+	for i in 90:
+		await process_frame
+		chewed = maxf(chewed,first.angle_to(skeleton.get_bone_pose_rotation(jaw)))
+	check("animal motion",chewed > 0.01 and giraffe.position.distance_to(home) < 0.001 and wader.position.distance_to(shore) > 0.02,
+		"giraffe chewed %.3f rad on the spot, flamingo walked %.2fm" % [chewed,wader.position.distance_to(shore)])
 	p.global_position = main.ground(Vector2.ZERO) + Vector3.UP
 	for i in 100: await process_frame
 	check("far unload",not zoo._built and zoo.animals.is_empty(),"built=%s residents=%d" % [zoo._built,zoo.animals.size()])

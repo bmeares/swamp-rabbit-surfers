@@ -60,7 +60,7 @@
       "top_name": "the old fire tower footings on Paris Mountain",
       "bottom_name": "the foot of Paris Mountain's south slope",
       "hint": "Climb to the old fire tower footings on Paris Mountain once.",
-      "line": "Nearly a kilometre and a half off the summit, over the treetops, down the south face toward town.",
+      "line": "Nearly a mile off the summit, over the treetops, down the south face toward town.",
       "top_post_m": 26.0
     },
     {
@@ -120,7 +120,7 @@
       ],
       "a_name": "Cleveland Park Drive",
       "b_name": "the Swamp Rabbit Trail",
-      "hint": "Closed for repairs. A Cleveland Park neighbour who is handy with tools might fix it for a friend.",
+      "hint": "A Cleveland Park neighbor who's handy with tools might fix it for a friend.",
       "line": "A footbridge from Cleveland Park Drive straight to the trail."
     },
     {
@@ -133,7 +133,7 @@
         "City Hall"
       ],
       "hint": "Check in at both BCycle stations and the express ride between them opens.",
-      "line": "Pedal the Swamp Rabbit Trail between the Cafe and downtown in one go."
+      "line": "Pedal the Swamp Rabbit Trail between the Cafe and downtown, nonstop."
     },
     {
       "id": "bcycle_zoo_fluor",

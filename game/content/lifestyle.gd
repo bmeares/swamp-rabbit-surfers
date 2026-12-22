@@ -945,7 +945,7 @@ func finish_story_concert():
 		close_panel()
 		if main.content.st().quests.has(quest) and main.content.step(quest).type == "concert": main.content.advance(quest)
 		return
-	show_panel("Let’s rehearse again", "%d / %d cues. Hit %d%% of notes to finish the mission." % [score.hit, score.of, roundi(score.goal * 100.0)])
+	show_panel("Let’s rehearse again", "You hit %d of %d notes. It takes %d%% to finish the mission." % [score.hit, score.of, roundi(score.goal * 100.0)])
 	button("Try again", func(): close_panel(); start_story_concert(quest))
 	button("Back outside", close_panel)
 

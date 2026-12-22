@@ -25,6 +25,7 @@ const RIDGE_V := 2.5
 const RIDGE_ABS := 330.0    # absolute elevation (m) where Paris Mountain slopes start
 const WINGS := ["res://assets/v2/vehicles/paraglider_swamp_rabbit.glb", "res://assets/v2/vehicles/paraglider.glb"]
 const SEAT_UP := 0.12       # Codex: rider root at `seat` + 0.12 m, playing `glide`
+const LEAN := 0.38          # radians into a full turn, her and the wing alike
 const WING_LOD := 60.0      # LOD0 to 60 m, the _lod1 glb beyond
 const ORANGE := Color("#C07A45")
 const GREEN := Color("#4E7A3A")
@@ -173,7 +174,10 @@ func tick(dt: float):
 	p.move_and_slide()
 	p.hold_clip = ix.clip("glide", "fly")
 	if wing:
-		wing.rotation.z = -_bank * 0.35
+		# She sits in the wing's own swing, so both lean into the turn together. player.gd eases her upright a little on
+		# every step; the wing takes the lean she really has.
+		wing.rotation.z = p.visual.rotation.z
+		p.visual.rotation.z = _bank * LEAN
 		_brakes(steer, pitch)
 	p._follow_cam(dt, Vector3(0, 6.0, 14.0))
 	if t_air > 0.8 and (p.is_on_floor() or agl < 0.05 or (p.is_on_wall() and p.get_real_velocity().length() < 2.0)):
@@ -189,7 +193,7 @@ func start():
 	p.velocity = Vector3.ZERO
 	wing = _wing()
 	p.add_child(wing)
-	ix.main.msg = "Gliding! A/D bank, W speed up, S brake. Land anywhere."
+	ix.main.msg = "Gliding! Steer with %s, forward for speed. Land anywhere." % preload("res://ui/input_prompts.gd").key("move")
 
 func land():
 	var p: CharacterBody3D = ix.p
@@ -217,7 +221,8 @@ func _brakes(steer: float, pitch: float):
 func _wing() -> Node3D:
 	var root := Node3D.new()
 	root.name = "interact_glider"
-	for path: String in WINGS:  # Codex wing (wing_root / brake_L / brake_R bones, `seat` empty) + its LOD1
+	for k in WINGS.size():  # The rabbit first, the daisies next time: wing_root, brake_L and brake_R bones, `seat`, and a _lod1
+		var path: String = WINGS[(launches + 1 + k) % WINGS.size()]
 		if not ResourceLoader.exists(path):
 			continue
 		var g: Node3D = load(path).instantiate()

@@ -154,6 +154,10 @@ func run():
 	check(f.level(id) == 4 and host.save.owned.size() == owned0 + 1 and host.save.owned[-1] == "neck_bandana_peach", "level 4 gives Rosa's bandana from the wardrobe store: %s" % [host.save.owned.slice(owned0)])
 	f.add(id, 100)  # 306: level 5
 	check(f.level(id) == 5 and f.special_id(id) in home.items and f._moment == id, "level 5: special keepsake to home, a moment queued")
+	# it waits for the place it speaks of, without getting lost
+	f.npc_row(id).moment_if = {"at": "nowhere"}
+	f.after_talk()
+	check(not f.rec(id).get("moment_played", false) and not host.cutscenes.played.has("friend:" + id), "the moment waits for the right place")
 	check(f.progress(id) == 0.0 and f.level_name(id) == "Best friend", "max level: Best friend, the meter stops")
 	# what they say: ten days, ten first sentences, all different, and everything the hearts opened gets told
 	var lines: Array = []
@@ -402,6 +406,29 @@ func run():
 	if vc.active(): vc.dismiss()
 	c.close_talk()
 	await frames(25)
+
+	# ------------------------------------------------------------------ what she told a host: remembered on another day, not a minute later
+	var asks := func() -> Array: return c.talk.get_children().filter(func(b): return b is Button).map(func(b): return b.text)
+	c.open_talk("steve_eager", true)
+	check(c.talk.visible and "Let's catch up." not in asks.call(), "nobody catches up with a stranger: %s" % [asks.call()])
+	c.show_node("quiet")
+	c.choose(0)
+	check(not c.talk.visible, "her answer ends the talk")
+	await frames(3)
+	c.open_talk("steve_eager", true)
+	check("Let's catch up." in asks.call(), "the second talk may catch up")
+	c.show_node("catchup")
+	check(not c.talk.get_child(0).text.contains("I remember"), "he does not remember what she said a minute ago")
+	c.close_talk()
+	await frames(3)
+	host.env.day += 1
+	c.open_talk("steve_eager", true)
+	c.show_node("catchup")
+	check(c.talk.get_child(0).text.contains("I remember you like to take things slowly."), "the next day he does")
+	c.close_talk()
+	host.save.erase("dialogue_day")
+	check(c.dialogue_condition("memory:steve_eager=quiet"), "an older save has no day for it: long ago")
+	await frames(3)
 
 	# ------------------------------------------------------------------ story_state, map, collection
 	host.lifestyle.director.queue.clear()  # Mike's post scene waits in the (paused) director: not part of this check
