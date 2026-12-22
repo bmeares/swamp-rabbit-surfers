@@ -9,7 +9,7 @@ const FAR := 38.0        # m ahead where the next ones come up
 const APART := 13.0      # m between two
 const EDGE := 3.05       # m from the middle of the trail, on the grass right behind its shoulder (_free_spot keeps 3 m clear)
 const REACH := 3.7       # m from the seat
-const SOON := 8.0        # m ahead: the button is offered
+const SOON := 8.0        # m ahead: the button is offered, as long as they roll
 const PASSED := 9.0
 const MOST := 6
 var spots: Array = []    # {node, kind, at, cut}
@@ -136,8 +136,9 @@ func _ahead(world: Node, here: Vector2, front: Vector2, far: float) -> Array:
 		joint = next
 	return []
 
-# The next flowers for a hand at `seat`: {} or the spot, with "near" for those that can be reached now.
-func nearest(seat: Vector3, front: Vector3) -> Dictionary:
+# The next flowers for a hand at `seat`: {} or the spot, with "near" for those that can be reached now. Only those that come
+# within reach on this course: the button promises nothing that stands on the far side of the path.
+func nearest(seat: Vector3, front: Vector3, rolling: bool) -> Dictionary:
 	var best := {}
 	var least := INF
 	for s: Dictionary in spots:
@@ -145,7 +146,7 @@ func nearest(seat: Vector3, front: Vector3) -> Dictionary:
 		var way: Vector3 = s.at - seat
 		var ahead := way.dot(front)
 		var d := Vector2(way.x, way.z).length()
-		if ahead < -REACH or ahead > SOON or d >= least: continue
+		if ahead < -REACH or ahead > (SOON if rolling else REACH) or absf(way.cross(front).y) > REACH - .15 or d >= least: continue
 		least = d
 		best = s
 		s.near = d <= REACH

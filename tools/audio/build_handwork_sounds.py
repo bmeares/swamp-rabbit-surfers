@@ -98,12 +98,12 @@ def wipe():
 
 
 def ready():
-    t = t_of(1.0)
+    t = t_of(1.6)
     return bar(t, .0, A5, .7, .75) + bar(t, .10, D6, .95, .9)
 
 
 def match():
-    t = t_of(2.0)
+    t = t_of(2.6)
     y = sum(bar(t, at, f, ring, lv) for at, f, ring, lv in [(.0, D5, .8, .7), (.09, FS5, .8, .7), (.18, A5, .9, .8), (.30, D6, 1.6, 1.0), (.30, FS6, 1.4, .32)])
     u = np.clip(t / .3, 0, 1) * np.clip((2.0 - t) / 1.4, 0, 1)
     return y + .10 * u * sum(np.sin(2 * np.pi * f * t) for f in (D4, FS4, A4))

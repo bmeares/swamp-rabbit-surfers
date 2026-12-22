@@ -99,7 +99,8 @@ static func _paper() -> Node3D:
 static func sign_of(what: String) -> Node3D:
 	var n := Node3D.new()
 	var it := thing(what)
-	it.scale = Vector3.ONE * (3.0 if what == "letter" else 2.0)
+	if what == "letter": GEAR.box(it, Vector3(.29, .006, .21), Vector3(0, -.004, 0), Color("a8452f"))      # a rim, for white gables behind it
+	it.scale = Vector3.ONE * (4.0 if what == "letter" else 2.0)
 	it.rotation = Vector3(deg_to_rad(68), 0, 0) if what == "letter" else Vector3(0, 0, deg_to_rad(28))
 	n.add_child(it)
 	for part: MeshInstance3D in it.find_children("*", "MeshInstance3D", true, false): part.material_override = GEAR.mat(part.material_override.albedo_color, .55)

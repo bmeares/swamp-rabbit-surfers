@@ -31,7 +31,7 @@ func _spawn_at_slots(_player: Node3D):
 		row.outfit_style = "runner"; row.outfit_colour = ["#277f7b", "#e8b855", "#c66c4b"][i]
 		var node := Node3D.new(); node.name = row.id
 		var body: Node3D = content.npc_body(row); node.add_child(body)
-		var lod: Node3D = body.get_meta("lod1", null)
+		var lod: Node3D = body.get_meta("lod1") if body.has_meta("lod1") else null
 		if is_instance_valid(lod): node.add_child(lod); body.remove_meta("lod1")
 		content.add_child(node); people.append(node)
 		node.global_position = _slot(i); node.set_meta("placed", true)

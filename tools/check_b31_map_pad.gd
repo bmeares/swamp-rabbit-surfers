@@ -64,7 +64,7 @@ func run():
 	check(map.hint_text.text.contains("Search addresses") and map.hint_text.text.contains("Find me"), "hint bar names A / Y / X / B")
 	await shot("map-browse")
 
-	# Pan with the left stick (move actions) and zoom with RB / LB.
+	# Pan with the left stick (move actions), zoom in with RB. LB is the map button: since b36 it closes the map again.
 	var c0: Vector2 = map.center()
 	Input.action_press("move_right")
 	for i in 20: await process_frame
@@ -75,8 +75,9 @@ func run():
 	await pad(JOY_BUTTON_RIGHT_SHOULDER)
 	check(map.zoom > z0, "RB zooms in")
 	await pad(JOY_BUTTON_LEFT_SHOULDER)
-	check(absf(map.zoom - z0) < 0.01, "LB zooms back out")
-	check(map.visible, "LB (also the map button) zooms instead of closing the map")
+	check(not map.visible, "LB, the map button, closes the map again")
+	map.visible = true
+	for i in 6: await process_frame
 
 	# Y: built-in keyboard search.
 	await pad(JOY_BUTTON_Y)
@@ -108,10 +109,15 @@ func run():
 	await pad(JOY_BUTTON_B)
 	check(map.visible and not map._pad_search, "B leaves search back to the map")
 
-	# A selects under the reticle, A again travels.
+	# Right after opening nothing is named yet: the first A shows what the next one picks. Then A selects, A again travels.
 	var travelled := []
 	map.travel.connect(func(xz): travelled.append(xz))
 	await pad(JOY_BUTTON_A)
+	check(map.pending == Vector2.INF and not map._first_look, "the first A after opening only names what is under the reticle")
+	for i in 3:   # a label for several places zooms in first
+		await pad(JOY_BUTTON_A)
+		if map.pending != Vector2.INF: break
+		for j in 40: await process_frame
 	check(map.pending != Vector2.INF, "A drops a pin under the reticle")
 	for i in 30: await process_frame
 	await pad(JOY_BUTTON_A)

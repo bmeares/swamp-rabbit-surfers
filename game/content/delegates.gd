@@ -282,7 +282,7 @@ func direct(by: Object, at: Vector3, face: Vector3) -> Array:
 			a.name = row.id
 			var body: Node3D = preload("res://content/content.gd").npc_body(row)
 			a.add_child(body)
-			var lod = body.get_meta("lod1", null)
+			var lod = body.get_meta("lod1") if body.has_meta("lod1") else null
 			if lod is Node3D: a.add_child(lod); body.remove_meta("lod1")
 			content.add_child(a)
 			people.append(a)

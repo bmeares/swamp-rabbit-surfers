@@ -2733,7 +2733,7 @@
         "choices": [
           {
             "text": "That sounds like my kind of day.",
-            "next": "catchup"
+            "next": null
           },
           {
             "text": "Tell me about the project.",
@@ -2749,7 +2749,7 @@
         "choices": [
           {
             "text": "I'll try putting my own spin on it.",
-            "next": "catchup"
+            "next": null
           },
           {
             "text": "Tell me about the project.",
@@ -2794,7 +2794,7 @@
         ]
       },
       "catchup": {
-        "text": "How has the day been treating you?",
+        "text": "Found a good place to pause since we last talked?",
         "choices": [
           {
             "text": "What should I do next?",
@@ -2818,7 +2818,7 @@
           },
           {
             "condition": "memory:main_st_mike=bold",
-            "text": "I remember you like to experiment. I hope the day has given you something interesting to try."
+            "text": "I remember you like to experiment."
           }
         ]
       },
@@ -2842,7 +2842,7 @@
         "choices": [
           {
             "text": "I'm glad we made it together.",
-            "next": "catchup"
+            "next": null
           },
           {
             "text": "See you around the neighborhood.",
@@ -2894,7 +2894,7 @@
         "choices": [
           {
             "text": "That sounds like my kind of day.",
-            "next": "catchup"
+            "next": null
           },
           {
             "text": "Tell me about the project.",
@@ -2910,7 +2910,7 @@
         "choices": [
           {
             "text": "I'll try putting my own spin on it.",
-            "next": "catchup"
+            "next": null
           },
           {
             "text": "Tell me about the project.",
@@ -2949,7 +2949,7 @@
         ]
       },
       "catchup": {
-        "text": "How has the day been treating you?",
+        "text": "Found a good place to pause since we last talked?",
         "choices": [
           {
             "text": "What should I do next?",
@@ -2973,7 +2973,7 @@
           },
           {
             "condition": "memory:steve_eager=bold",
-            "text": "I remember you like to experiment. I hope the day has given you something interesting to try."
+            "text": "I remember you like to experiment."
           }
         ]
       },
@@ -2997,7 +2997,7 @@
         "choices": [
           {
             "text": "I'm glad we made it together.",
-            "next": "catchup"
+            "next": null
           },
           {
             "text": "See you around the neighborhood.",
@@ -3049,7 +3049,7 @@
         "choices": [
           {
             "text": "That sounds like my kind of day.",
-            "next": "catchup"
+            "next": null
           },
           {
             "text": "Tell me about the project.",
@@ -3065,7 +3065,7 @@
         "choices": [
           {
             "text": "I'll try putting my own spin on it.",
-            "next": "catchup"
+            "next": null
           },
           {
             "text": "Tell me about the project.",
@@ -3104,7 +3104,7 @@
         ]
       },
       "catchup": {
-        "text": "How has the day been treating you?",
+        "text": "Found a good place to pause since we last talked?",
         "choices": [
           {
             "text": "What should I do next?",
@@ -3128,7 +3128,7 @@
           },
           {
             "condition": "memory:shannon_lavrine=bold",
-            "text": "I remember you like to experiment. I hope the day has given you something interesting to try."
+            "text": "I remember you like to experiment."
           }
         ]
       },
@@ -3152,7 +3152,7 @@
         "choices": [
           {
             "text": "I'm glad we made it together.",
-            "next": "catchup"
+            "next": null
           },
           {
             "text": "See you around the neighborhood.",
@@ -3204,7 +3204,7 @@
         "choices": [
           {
             "text": "That sounds like my kind of day.",
-            "next": "catchup"
+            "next": null
           },
           {
             "text": "Tell me about the project.",
@@ -3220,7 +3220,7 @@
         "choices": [
           {
             "text": "I'll try putting my own spin on it.",
-            "next": "catchup"
+            "next": null
           },
           {
             "text": "Tell me about the project.",
@@ -3259,7 +3259,7 @@
         ]
       },
       "catchup": {
-        "text": "How has the day been treating you?",
+        "text": "Found a good place to pause since we last talked?",
         "choices": [
           {
             "text": "What should I do next?",
@@ -3283,7 +3283,7 @@
           },
           {
             "condition": "memory:tima_belge=bold",
-            "text": "I remember you like to experiment. I hope the day has given you something interesting to try."
+            "text": "I remember you like to experiment."
           }
         ]
       },
@@ -3307,7 +3307,7 @@
         "choices": [
           {
             "text": "I'm glad we made it together.",
-            "next": "catchup"
+            "next": null
           },
           {
             "text": "See you around the neighborhood.",
@@ -3359,7 +3359,7 @@
         "choices": [
           {
             "text": "That sounds like my kind of day.",
-            "next": "catchup"
+            "next": null
           },
           {
             "text": "Tell me about the project.",
@@ -3375,7 +3375,7 @@
         "choices": [
           {
             "text": "I'll try putting my own spin on it.",
-            "next": "catchup"
+            "next": null
           },
           {
             "text": "Tell me about the project.",
@@ -3414,7 +3414,7 @@
         ]
       },
       "catchup": {
-        "text": "How has the day been treating you?",
+        "text": "Found a good place to pause since we last talked?",
         "choices": [
           {
             "text": "What should I do next?",
@@ -3438,7 +3438,7 @@
           },
           {
             "condition": "memory:mary_mcgowan=bold",
-            "text": "I remember you like to experiment. I hope the day has given you something interesting to try."
+            "text": "I remember you like to experiment."
           }
         ]
       },
@@ -3462,7 +3462,7 @@
         "choices": [
           {
             "text": "I'm glad we made it together.",
-            "next": "catchup"
+            "next": null
           },
           {
             "text": "See you around the neighborhood.",
@@ -3514,7 +3514,7 @@
         "choices": [
           {
             "text": "That sounds like my kind of day.",
-            "next": "catchup"
+            "next": null
           },
           {
             "text": "Tell me about the project.",
@@ -3530,7 +3530,7 @@
         "choices": [
           {
             "text": "I'll try putting my own spin on it.",
-            "next": "catchup"
+            "next": null
           },
           {
             "text": "Tell me about the project.",
@@ -3569,7 +3569,7 @@
         ]
       },
       "catchup": {
-        "text": "How has the day been treating you?",
+        "text": "Found a good place to pause since we last talked?",
         "choices": [
           {
             "text": "What should I do next?",
@@ -3593,7 +3593,7 @@
           },
           {
             "condition": "memory:knox_white=bold",
-            "text": "I remember you like to experiment. I hope the day has given you something interesting to try."
+            "text": "I remember you like to experiment."
           }
         ]
       },
@@ -3617,7 +3617,7 @@
         "choices": [
           {
             "text": "I'm glad we made it together.",
-            "next": "catchup"
+            "next": null
           },
           {
             "text": "See you around the neighborhood.",
@@ -3831,7 +3831,7 @@
         "choices": [
           {
             "text": "That sounds like my kind of day.",
-            "next": "catchup"
+            "next": null
           },
           {
             "text": "Tell me about the project.",
@@ -3847,7 +3847,7 @@
         "choices": [
           {
             "text": "I'll try putting my own spin on it.",
-            "next": "catchup"
+            "next": null
           },
           {
             "text": "Tell me about the project.",
@@ -3900,7 +3900,7 @@
         ]
       },
       "catchup": {
-        "text": "How has the day been treating you?",
+        "text": "Found a good place to pause since we last talked?",
         "choices": [
           {
             "text": "What should I do next?",
@@ -3924,7 +3924,7 @@
           },
           {
             "condition": "memory:ty_houck=bold",
-            "text": "I remember you like to experiment. I hope the day has given you something interesting to try."
+            "text": "I remember you like to experiment."
           }
         ]
       },
@@ -3948,7 +3948,7 @@
         "choices": [
           {
             "text": "I'm glad we made it together.",
-            "next": "catchup"
+            "next": null
           },
           {
             "text": "See you around the neighborhood.",
@@ -4012,7 +4012,7 @@
         "choices": [
           {
             "text": "That sounds like my kind of day.",
-            "next": "catchup"
+            "next": null
           },
           {
             "text": "Tell me about the project.",
@@ -4028,7 +4028,7 @@
         "choices": [
           {
             "text": "I'll try putting my own spin on it.",
-            "next": "catchup"
+            "next": null
           },
           {
             "text": "Tell me about the project.",
@@ -4081,7 +4081,7 @@
         ]
       },
       "catchup": {
-        "text": "How has the day been treating you?",
+        "text": "Found a good place to pause since we last talked?",
         "choices": [
           {
             "text": "What should I do next?",
@@ -4105,7 +4105,7 @@
           },
           {
             "condition": "memory:calin_owens=bold",
-            "text": "I remember you like to experiment. I hope the day has given you something interesting to try."
+            "text": "I remember you like to experiment."
           }
         ]
       },
@@ -4129,7 +4129,7 @@
         "choices": [
           {
             "text": "I'm glad we made it together.",
-            "next": "catchup"
+            "next": null
           },
           {
             "text": "See you around the neighborhood.",

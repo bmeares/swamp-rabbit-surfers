@@ -324,9 +324,9 @@ func _book(x: float,y: float):
 	draw_multiline_string(body,Vector2(sx,y+493),tip,HORIZONTAL_ALIGNMENT_LEFT,300 if trip.picture else 476,20,-1,INK)
 	if trip.picture:
 		var k := minf(size.x/1280.,size.y/720.)
-		draw_set_transform(Vector2(sx+398,y+517)*k,.045,Vector2.ONE*k)
-		_panel(-74,-50,148,104,Color("fffaf0"),4)
-		draw_texture_rect(trip.picture,Rect2(-69,-45,138,92),false)
+		draw_set_transform(Vector2(sx+402,y+513)*k,.045,Vector2.ONE*k)
+		_panel(-67,-45,134,94,Color("fffaf0"),4)
+		draw_texture_rect(trip.picture,Rect2(-62,-40,124,83),false)
 		draw_set_transform(Vector2.ZERO,0,Vector2.ONE*k)
 	_text(sx,y+583,"© OpenStreetMap contributors   ·   Fictional conversations",16,JADE)
 	_key(x+108,y+660,"D-pad" if pad else "Up / down","Choose",true)

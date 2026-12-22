@@ -68,6 +68,7 @@ func _row(node: Node3D) -> Dictionary:
 
 func _process(dt: float):
 	if not held and not _lines.is_empty(): _next()
+	if not held and (not _talk.is_empty() or (calls and calls.caption.visible)): main.content.notes_wait()   # a note in the corner would lie over their words
 	if _talk.is_empty(): return
 	visible = not held
 	if held: return

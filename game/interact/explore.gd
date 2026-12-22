@@ -138,7 +138,7 @@ func commit():
 	else:
 		main.save.journal = journal()
 		if not bool(main.get("party_session")):
-			FileAccess.open(main.SAVE, FileAccess.WRITE).store_string(JSON.stringify(main.save))
+			preload("res://save_file.gd").write(main.SAVE, main.save)
 
 # --- place and time words --------------------------------------------------------------------------
 

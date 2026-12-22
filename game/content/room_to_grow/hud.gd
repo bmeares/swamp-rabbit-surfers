@@ -97,7 +97,7 @@ func _build_banner():
 	line = _label(col, 22, TEXT)
 	chips = HBoxContainer.new(); chips.alignment = BoxContainer.ALIGNMENT_CENTER; chips.add_theme_constant_override("separation", 8)
 	chips.mouse_filter = Control.MOUSE_FILTER_IGNORE; col.add_child(chips)
-	meter = Control.new(); meter.custom_minimum_size = Vector2(380, 30); meter.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	meter = Control.new(); meter.custom_minimum_size = Vector2(380, 42); meter.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	meter.draw.connect(_draw_meter); col.add_child(meter)
 
 # A row of drawn stars (the UI font has no star glyph): `filled` of three, `size` px each.

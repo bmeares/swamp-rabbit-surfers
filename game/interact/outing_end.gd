@@ -123,6 +123,7 @@ func _cheer():
 func _next():
 	if waiting.is_empty(): return
 	now = waiting.pop_front()
+	ex.main.msg = ""      # the card says it all, and in large letters it needs the room of that line
 	t = 0.0
 	_stamped = false
 	var count := int(now.get("count", 1))
@@ -157,6 +158,10 @@ func _process(dt: float):
 		visible = false       # the card waits for the map, a talk or the camera
 		return
 	visible = true
+	# With two views side by side the map lies at the right edge of the first one: there the card is smaller, on the left.
+	var two: bool = ex.main.coop != null and ex.main.coop.split_active()
+	LAYOUT.set_region(self, "tl" if two else "tr")
+	scale = Vector2.ONE * (.8 if two else 1.0)
 	if size.y > get_combined_minimum_size().y + 1.0: reset_size()   # the lines know how high they are once they have their width
 	if LAYOUT.held(self): return
 	t += dt
@@ -180,8 +185,11 @@ func _process(dt: float):
 		_next()
 
 # Once more, for as long as the card is up and she has stopped (explore/secrets.gd puts it on the prompt line, after everything else).
+# Not while something else is said down there: button, message and card together have no room in large letters.
 func offer(sec: Node, p: Node3D):
-	if now.is_empty() or t < LANDS or not visible or Vector2(p.velocity.x, p.velocity.z).length_squared() > 2.25: return
+	if now.is_empty() or t < LANDS or t >= _hold - LEAVES or not visible or Vector2(p.velocity.x, p.velocity.z).length_squared() > 2.25: return
+	var hud: Node = ex.main.get_node_or_null("HUD")
+	if hud and hud.toast.visible: return
 	var again: Callable = now.get("again", Callable())
 	if again.is_valid(): sec.offer(str(now.get("offer", "F to go again")), _again.bind(again))
 

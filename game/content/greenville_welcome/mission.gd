@@ -78,7 +78,7 @@ func _physics_process(dt: float):
 	var now_blocked := blocked()
 	if now_blocked != _was_blocked: tour.on_blocked(now_blocked)
 	_was_blocked = now_blocked
-	voices.held = now_blocked
+	voices.held = now_blocked or content.main.get("travel_pending") == true   # nobody speaks behind the picture of a journey
 	if not now_blocked: tour.tick(dt)
 
 func _end():

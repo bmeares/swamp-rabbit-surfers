@@ -20,7 +20,7 @@ func render_portrait(job: Dictionary):
  viewport.render_target_update_mode=SubViewport.UPDATE_ONCE; add_child(viewport)
  var stage:=Node3D.new(); stage.rotation.y=PI+.2; viewport.add_child(stage)
  var person: Node3D=PEOPLE.npc_body(job.person)
- var distant=person.get_meta("lod1",null)
+ var distant=person.get_meta("lod1") if person.has_meta("lod1") else null
  if is_instance_valid(distant): distant.free()
  person.remove_meta("lod1"); stage.add_child(person)
  var world:=WorldEnvironment.new(); world.environment=Environment.new()

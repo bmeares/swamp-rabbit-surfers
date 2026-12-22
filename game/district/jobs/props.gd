@@ -53,7 +53,7 @@ static func rider(body: Node3D, name: String) -> Node3D:
 	if ResourceLoader.exists(BIKE):
 		var bike: Node3D = preload("res://player/touring.gd").parked("bike", Color(FRAMES[absi(name.hash()) % FRAMES.size()])); bike.name = "bike"; rig.add_child(bike)
 	rig.add_child(body); body.position = Vector3(0, SIT_LIFT, SIT_BACK)
-	var lod = body.get_meta("lod1", null)
+	var lod = body.get_meta("lod1") if body.has_meta("lod1") else null
 	if lod is Node3D:
 		rig.add_child(lod); lod.position = body.position; body.remove_meta("lod1")
 	var label := tag(rig, name, 2.55)

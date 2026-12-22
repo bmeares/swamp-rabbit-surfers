@@ -17,7 +17,9 @@ const WARM_S := 900.0         # s: nobody carries it about for longer
 const HINT_S := 5.0
 const SIZE := 1.35
 const ON_FOOT := ["walk", "skates", "longboard"]
-const WITH_THE := ["Center", "Museum", "Library", "Pad", "Theatre", "Art", "Upstate", "House", "Tunnel", "Cottage", "Complex"]
+const WITH_THE := [" Center", " Museum", " Library", " Pad", " Children's Theatre", " Art", " Upstate", " House", " Tunnel", " Cottage", " Complex",
+	" Bridge", " Cafe", " Café", " Grocery", " Patio", " Zoo", "West End", "Village of West Greenville"]
+const STREETS := [" Road", " Avenue", " Street", "North Main"]
 # Where the picture is taken from (to her side, up, in front of her), the first one with nothing in between.
 const EYES := [Vector3(1.15, 1.30, 2.15), Vector3(-1.15, 1.30, 2.15), Vector3(1.95, 1.35, 1.35), Vector3(-1.95, 1.35, 1.35), Vector3(1.5, 1.6, -2.3), Vector3(-1.5, 1.6, -2.3)]
 
@@ -199,9 +201,19 @@ func _words(where: String) -> String:
 	if seat == "Charles Townes statue": return "A coffee with Charles Townes"
 	if seat == "Joel Roberts Poinsett statue": return "A coffee with Mr. Poinsett"
 	if seat not in ["", "bench"]: where = seat      # a plaza knows its name better than the nearest landmark
-	if where.ends_with(" statue"): return "A coffee downtown"
-	where = where.get_slice(" @", 0).get_slice(" (", 0)
-	return "A coffee at %s%s" % ["the " if where.get_slice(" ", where.get_slice_count(" ") - 1) in WITH_THE else "", where]
+	if where.ends_with(" statue") or where == "Downtown": return "A coffee downtown"
+	if where.contains("Main Street"): return "A coffee on Main Street"
+	if where == "Café on the trail": return "A coffee on the trail"
+	where = where.get_slice(" @", 0).trim_prefix("Chico Bolin Athletic Complex at ")
+	if where.contains(" ("): where = where.get_slice(" (", 0) + where.get_slice(")", 1)
+	return "A coffee %s %s%s" % [_in_at_on(where), "the " if WITH_THE.any(func(end): return where.ends_with(end)) else "", where]
+
+# In Monaghan, on Augusta Road, at Falls Park.
+func _in_at_on(where: String) -> String:
+	if STREETS.any(func(end): return where.ends_with(end)): return "on"
+	var ex: Node = sec.explore()
+	var hoods: Array = ex.places.get("neighborhoods", [])
+	return "in" if where == "Greenville" or hoods.any(func(n): return ex.profiles.get(n.key, {}).get("display_name", "") == where) else "at"
 
 func _view_of(p: Node3D) -> Transform3D:
 	var fwd := -p.global_basis.z

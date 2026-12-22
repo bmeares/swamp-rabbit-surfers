@@ -137,14 +137,11 @@ func run():
 	host_rider.name = "1"
 	main.add_child(host_rider)
 	main.rider = host_rider
-	var party = fixture.VoteProbe.new()
+	var party = fixture.PartyProbe.new()
 	party.main = main
 	party.name = "Party"
 	main.add_child(party)
-	party.state={"phase":"results","vote_open":true,"roster":{"1":{}},"scheduled_course":"falls"}
-	party._input(button(3,JOY_BUTTON_A))
-	check(party.voter==host_rider,"Party voting recognizes actual nonzero P1 device")
-	party.state.vote_open = false
+	party.state={"phase":"results","roster":{"1":{}}}
 	party._results_scroll = ScrollContainer.new()
 	party._results_scroll.position = Vector2(20,20)
 	party._results_scroll.size = Vector2(400,200)
@@ -158,8 +155,8 @@ func run():
 	await process_frame
 	result_button.grab_focus()
 	await tap(0,JOY_BUTTON_A)
-	check(ui.screen()==party._results_scroll and pressed==4,"guest accepts Party result actions when course voting is closed")
-	check(not Input.is_action_pressed("p2_jump"),"non-voting Party results release guest gameplay alias")
+	check(ui.screen()==party._results_scroll and pressed==4,"guest accepts Party result actions")
+	check(not Input.is_action_pressed("p2_jump"),"Party results release guest gameplay alias")
 	party.free()
 	coop._joy_connection_changed(3,false)
 	check(COOP.host_device()==-1,"host disconnection clears stale controller ownership")

@@ -15,12 +15,13 @@ const READS := Vector3(-.60, 0, 1.02)     # beside the doormat
 # The picture: from, to, degrees. Between the porch columns, so that door, hand and she herself are in it.
 const AT_DOOR := [Vector3(-.12, 1.74, 3.05), Vector3(.12, 1.20, .20), 46.0]
 const AT_HER := [Vector3(.34, 1.60, 3.10), Vector3(-.34, 1.24, .66), 43.0]
-const AT_MAT := [Vector3(.72, 2.05, 3.15), Vector3(-.16, .74, .62), 50.0]
+const AT_MAT := [Vector3(.72, 2.12, 3.35), Vector3(-.17, .88, .62), 53.0]
 const FOOT := 3.3                         # m before the door the steps have ended
 const DECK := 2.05                        # and here they begin
 const PACE := 2.1                         # m/s
 const RAPS := [.50, .66, .82]             # s after she has reached the door
 const STICK := .35
+const MOVED := 3.0                        # m in one step: player 1 has gone on a trip and taken her along
 enum {WALK, KNOCK, WAIT, DOOR, SHOW, STAY, BACK, READ}
 var host: Node
 var r: Node3D
@@ -32,6 +33,7 @@ var sill: Transform3D
 var _town := false
 var _way: Array[Vector2] = []
 var _start: Vector3
+var _here: Vector3           # where she was a step ago
 var _off: RefCounted
 var _rode := false
 var _hands: RefCounted
@@ -51,6 +53,7 @@ func _init(of: Node, rider: Node3D, v: Dictionary, what: Dictionary):
 	_town = not v.has("y")
 	sill = host.sill_of(v)
 	_start = r.global_position
+	_here = _start
 	_rode = r.mode != "walk"
 	_off = STEP_OFF.new()
 	_off.off(r)
@@ -84,7 +87,7 @@ func tick(dt: float) -> bool:
 	if not is_instance_valid(r) or not _gone and not r.is_inside_tree():
 		_let_go()
 		return false
-	if not _gone and t > .1 and step != WALK and not host.get_node("/root/Crowd").hello._free(r) or r.mode != "walk" and not _gone:
+	if not _gone and (r.mode != "walk" or r.global_position.distance_to(_here) > MOVED or t > .1 and step != WALK and not host.get_node("/root/Crowd").hello._free(r)):
 		_leave()
 	t += dt
 	if not _gone and _wants_out(): _leave()
@@ -100,6 +103,7 @@ func tick(dt: float) -> bool:
 	if not _gone:
 		r.velocity = Vector3.ZERO
 		r.speed = 0.0
+		_here = r.global_position
 	return not (_gone and step in [STAY, BACK, WALK, KNOCK, READ]) or end()
 
 func frame(dt: float):
@@ -311,6 +315,7 @@ func _show():
 	if _once("look", .05): _look(AT_HER)
 	if _once("mine", .45):
 		FX.hearts(host, r.global_position + Vector3.UP * 1.75, 4)
+		host.hush(r)
 		_bag()
 	if t < 1.7: return
 	_pocket()

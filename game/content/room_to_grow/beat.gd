@@ -75,7 +75,7 @@ func pump_people():
 	var node := Node3D.new(); node.name = str(entry.row.id)
 	var body: Node3D = mission.content.npc_body(entry.row)
 	node.add_child(body)
-	var lod = body.get_meta("lod1", null)
+	var lod = body.get_meta("lod1") if body.has_meta("lod1") else null
 	if lod is Node3D: node.add_child(lod); body.remove_meta("lod1")
 	root.add_child(node)
 	folk.append(node)

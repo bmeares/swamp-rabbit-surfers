@@ -94,12 +94,14 @@ func run():
 	check(batting.phase == "intro" and host.env.frozen and player.visible and not player.is_physics_processing(), "teaching intro parks player and freezes clock")
 	check(player.global_position.distance_to(batting.to_global(batting.BOX)) < .01 and is_instance_valid(batting.coach), "she stands in the batter's box herself, and the coach on the mound")
 	check(batting.camera.current, "stadium camera takes control")
-	for size in [Vector2i(720,1280),Vector2i(1280,720)]:
+	for size in [Vector2i(720,1280),Vector2i(1280,720),Vector2i(1280,800)]:
 		root.size = size
 		await process_frame
 		await process_frame
 		for button in [batting.start_button, batting.close_button]:
 			check(root.get_visible_rect().encloses(button.get_global_rect()), "activity button fits " + str(size))
+		for panel in [batting.top_panel, batting.bottom_panel]:
+			check(root.get_visible_rect().encloses(panel.get_global_rect()), "activity panel fits " + str(size))
 	if "--render" in OS.get_cmdline_user_args():
 		for shape in [Vector2i(1280,720),Vector2i(720,1280)]:
 			DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_WINDOWED)
@@ -129,6 +131,10 @@ func run():
 	await deliver_pitch(true)
 	for i in 6: await deliver_pitch(false)
 	check(batting.phase == "results" and batting.contacts == 4 and batting.complete_button.visible, "four contacts in ten pitches passes generous goal")
+	await process_frame
+	await process_frame
+	for shown in [batting.top_panel, batting.bottom_panel, batting.start_button, batting.complete_button, batting.close_button]:
+		check(root.get_visible_rect().encloses(shown.get_global_rect()), "the result and its three buttons stay on the screen")
 	check(host.save.quests.q_shannon_tour.step == 0, "results await explicit acceptance")
 	var old_round = batting
 	batting.complete()

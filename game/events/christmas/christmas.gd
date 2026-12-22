@@ -154,6 +154,7 @@ func _offer_winter(today: Dictionary, main: Node):
 	var winter := CALENDAR.winter(today)
 	if _fresh < 6.0 or main.env.season == "winter" or book().get("asked", "") == winter or not _roams(main): return
 	if today.day < 20 if today.month == 12 else today.month != 1 or today.day > 1: return
+	if CALENDAR.pretend == "" and get_tree().get_script(): return      # a test plays the game: nobody is there to answer
 	if home.inside or main.lifestyle.inside or not home._quiet() or home._notice_up() or not main.multiplayer.multiplayer_peer is OfflineMultiplayerPeer: return
 	if is_instance_valid(main.lifestyle.panel) or main.world_missions.tracked_id() != "" or main.busy(main.multiplayer.get_unique_id()): return
 	book().asked = winter
@@ -163,7 +164,7 @@ func _offer_winter(today: Dictionary, main: Node):
 	life.button("Yes, let it be winter", func():
 		life.close_panel()
 		if not VEIL.over(life.layer, bring_winter.bind(today)): bring_winter(today))
-	life.button("Not now", life.close_panel)
+	life.panel.close.text = "Not now"
 
 # Today's date, late in the afternoon, when the lights come on. The days of her game are counted on as before: only the date
 # of the first of them moves.

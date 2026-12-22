@@ -1086,7 +1086,7 @@ func commit_look(a: Dictionary):
 		main.econ[uid].appearance = look
 		main.econ[uid].outfit = look.outfit
 	if not bool(main.get("party_session")) and (main.me() or FileAccess.file_exists(main.SAVE)):  # never creates a slot file from the title screen
-		FileAccess.open(main.SAVE, FileAccess.WRITE).store_string(JSON.stringify(main.save))
+		preload("res://save_file.gd").write(main.SAVE, main.save)
 	if main.me():
 		main.me().appearance = look
 	var net := get_node_or_null("/root/Net")

@@ -17,13 +17,13 @@ func of_her(p: Node3D, from: Transform3D, words: String, canvas: CanvasLayer):
 		_light.light_energy = 1.3 * night
 		_light.visible = night > .1
 		await get_tree().process_frame
-		var passing := _passing(from.origin, p.global_position)
-		for who: Node3D in passing: who.hide()
+		var passing := _passing(from.origin, p.global_position + Vector3.UP)
+		for mesh: GeometryInstance3D in passing: mesh.layers = UNSEEN
 		_view.render_target_update_mode = SubViewport.UPDATE_ONCE
 		await _handed_over()
 		_light.visible = false
-		for who: Node3D in passing:
-			if is_instance_valid(who): who.show()
+		for mesh in passing:
+			if is_instance_valid(mesh): mesh.layers = passing[mesh]
 	get_node("/root/Main").content.photos += 1      # the shutter (audio/audio.gd), and whoever counts pictures
 	if _view:
 		_flash(canvas, canvas.get_viewport().get_visible_rect())
@@ -37,13 +37,3 @@ func of_her(p: Node3D, from: Transform3D, words: String, canvas: CanvasLayer):
 	_image = null
 	_small = null
 	busy = false
-
-# Whoever walks through the picture right now is out of it for the one frame it takes. The flash hides that.
-func _passing(eye: Vector3, her: Vector3) -> Array[Node3D]:
-	var out: Array[Node3D] = []
-	var street := get_node_or_null("/root/Crowd")
-	if street == null: return out
-	for who: Dictionary in street.near_list:
-		var body: Node3D = who.node
-		if body and body.visible and body.global_position.distance_to(Geometry3D.get_closest_point_to_segment(body.global_position, Vector3(eye.x, her.y, eye.z), her)) < 1.3: out.append(body)
-	return out

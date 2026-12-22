@@ -19,7 +19,7 @@ var _show := FIRST_S
 var _still := 0.0
 var _clip := ""
 var _busy := 0.0
-var _want := 0.0         # s: the button came a little early
+var _want := 0.0         # s: he has asked for a flower, a little early or as soon as he saw it coming
 var _roadside: Node3D
 var _bunch := Node3D.new()
 var _coming := {}        # the flower on its way into the hand: {node, from, t, wait, kind}
@@ -58,9 +58,9 @@ func tick(dt: float, free: bool):
 	elif rider._ijp("cycle_mode"): wave()
 	elif rider._ijp("photo"): picture()
 	elif rider._ijp("jump"): _want = 1.4
-	_want = maxf(0.0, _want - dt)
 	var seat: Vector3 = rider.global_position
-	var spot: Dictionary = _roadside.nearest(seat, -host.global_basis.z) if _coming.is_empty() and _tied <= 0.0 else {}
+	var spot: Dictionary = _roadside.nearest(seat, -host.global_basis.z, _still <= 0.0) if _coming.is_empty() and _tied <= 0.0 else {}
+	if spot.is_empty(): _want = maxf(0.0, _want - dt)      # while one is coming he keeps his hand out for it
 	if _want > 0.0 and spot.get("near", false): _take(spot)
 	words = PICK if not spot.is_empty() else ALL if _show > 0.0 or _still > STILL_S else []
 

@@ -74,23 +74,23 @@ def splash():
 
 
 def catch():
-    t = t_of(1.25)
+    t = t_of(1.7)
     return pluck(t, 0, A4, .26, .8) + pluck(t, .115, D5, .28, .85) + pluck(t, .23, FS5, .42, 1.0) + pluck(t, .23, A4, .40, .35)
 
 
 def new():
-    t = t_of(1.9)
+    t = t_of(2.6)
     y = pluck(t, 0, D5, .24, .75) + pluck(t, .105, FS5, .24, .8) + pluck(t, .21, A5, .28, .85) + pluck(t, .36, D6, .60, 1.0)
     return y + pluck(t, .36, FS5, .60, .4) + pluck(t, .36, D5, .70, .35) + pluck(t, .53, B5, .35, .30) + pluck(t, .62, D6, .55, .28)
 
 
 def great():
-    t = t_of(3.6)
+    t = t_of(4.8)
     y = np.zeros_like(t)
     for k, f in enumerate([D4, A4, D5, FS5, A5, D6]): y += pluck(t, .085 * k, f, 1.15, .75)
     for k, f in enumerate([B4, D5, FS5, B5]): y += pluck(t, 1.02 + .085 * k, f, .95, .62)
     for k, f in enumerate([D4, A4, D5, FS5, A5, D6]): y += pluck(t, 1.95 + .07 * k, f, 1.3, .8)
-    return y
+    return y * np.clip((4.8 - t) / 1.8, 0, 1) ** 1.5  # the last chord is let go slowly
 
 
 if __name__ == '__main__':

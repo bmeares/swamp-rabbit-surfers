@@ -36,6 +36,7 @@ var job_task := ""
 var free_run := {}             # the plaque's rebuild or a free-play build: {replay, tasks, state}
 var _was_blocked := false
 var _scene := ""               # a crew scene this node started and is waiting on
+var _boarded := Vector2.INF    # where she was as the job began: in a machine she stays there, unless a journey takes her away
 var _crew: Dictionary = {}     # id -> Node3D (friends watching the work)
 var _crew_pending: Array = []
 var _crew_spot := Vector2.INF
@@ -113,6 +114,8 @@ func _available() -> bool:
 
 func blocked() -> bool:
 	if get_tree().paused: return true
+	# On a journey she is held until the place is there. A scene or a machine that began now would keep her held for good.
+	if content.main.get("travel_pending") == true or content.main.get("begin_pending") == true: return true
 	var ui := get_node_or_null("/root/ControllerUI")
 	if ui and ui.blocks_gameplay(): return true
 	var cuts: Node = content.main.get("cutscenes")
@@ -155,6 +158,9 @@ func _physics_process(dt: float):
 			_task_finished(cur)
 			return
 		if _ready_for(want, cur): _begin_job(want, str(next[1]))
+	if job and job.machine and not blocked() and rider_xz().distance_to(_boarded) > 40.0:
+		_end_job()   # she opened the map and left: the machine waits at the site with the work done so far, and she has her own view again
+		if free_active(): _end_free()   # a rebuild for fun is simply over; the sign at the site starts the next one
 	if job == null or not job.machine:
 		if not _held_notes.is_empty() and not blocked(): release_notes()
 	if job == null:
@@ -212,6 +218,7 @@ func _play_scene(scene: String, sp: Dictionary):
 
 func _begin_job(want: String, task: String):
 	job_id = want; job_task = task
+	_boarded = rider_xz()
 	job = JOB_SCRIPTS[want].new()
 	job.setup(self, want, job_task, progress_state(want), state())
 	var title: String = TITLES.get(want, want.to_upper())
@@ -466,7 +473,7 @@ func _pump_crew(dt: float):
 	var node := Node3D.new(); node.name = "crew_" + id
 	var body: Node3D = content.npc_body(npc_row(id))
 	node.add_child(body)
-	var lod = body.get_meta("lod1", null)
+	var lod = body.get_meta("lod1") if body.has_meta("lod1") else null
 	if lod is Node3D: node.add_child(lod); body.remove_meta("lod1")
 	PROPS.tag(node, npc_name(id), 2.3)
 	add_child(node)

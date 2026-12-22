@@ -176,6 +176,7 @@ func run(s):
 	DIFF.set_level(main, 0)
 	var spec := {"activity": "timed_route", "time_limit": 1.0, "checkpoints": []}
 	s.check(is_inf(main.world_missions.tiered(spec).time_limit), "Easy timed routes have no deadline")
+	main.cutscenes.mark("meet:q_mike_pizza")   # Mike has said hello at his oven: a restart beside him would play that scene first (content/first_ride.gd)
 	c.start_quest("q_mike_pizza")
 	s.clear_ui()
 	p.mode = "bike"

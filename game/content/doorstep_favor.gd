@@ -7,7 +7,7 @@ const NEAR := 1.5            # m: she takes the paper along, on foot or riding b
 const FAR := 170.0           # m: she has forgotten about it
 const LETTER := Vector2(16.0, 70.0)    # m to the other door
 const OVER := Vector3(0, 3.3, 3.3)         # over the steps of a porch: under its roof nobody would see it
-const BIGGER_M := 11.0       # from here on it grows with the distance
+const BIGGER_M := 9.5        # from here on it grows with the distance
 const TOLD := {"paper": "The paper is somewhere in the grass out front.", "letter": "The letter goes to the door with the envelope over it."}
 var host: Node
 var kind := ""               # "paper", "letter", "" for none
@@ -136,6 +136,7 @@ func _physics_process(dt: float):
 func _float(to: Vector3):
 	var sign_: Node3D = _signs[kind]
 	var at := _sign_at()
-	sign_.scale = Vector3.ONE * clampf(at.distance_to(to) / BIGGER_M, 1.0, 4.0)
+	var big := clampf(at.distance_to(to) / BIGGER_M, 1.0, 4.0)
+	sign_.scale = Vector3.ONE * big
 	sign_.rotation.y = atan2(to.x - at.x, to.z - at.z) + .40 * sin(_t * 1.7)
-	sign_.global_position = at + Vector3.UP * .10 * sin(_t * 2.6)
+	sign_.global_position = at + Vector3.UP * (.35 * (big - 1.0) + .10 * sin(_t * 2.6))

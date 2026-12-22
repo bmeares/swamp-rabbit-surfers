@@ -398,7 +398,7 @@ func _gathering(people := true):
 			_world.add_child(resident); resident.position = _floor(lawn_at(-1.6 + i * 1.6, 7.9))
 			resident.rotation.y = SITE_YAW + PI + (i - 1) * .25
 			resident.set_meta("community_display", "neighbor")
-			var lod: Node3D = resident.get_meta("lod1", null)
+			var lod: Node3D = resident.get_meta("lod1") if resident.has_meta("lod1") else null
 			if is_instance_valid(lod):
 				_world.add_child(lod); lod.transform = resident.transform; resident.remove_meta("lod1")
 		if ResourceLoader.exists("res://assets/v2/vehicles/bike.glb"):

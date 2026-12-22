@@ -134,8 +134,17 @@ func offers(p: Node3D) -> bool:
 	if host != 0 or _rest > 0.0 or not is_instance_valid(lady) or p.parked or p.mode in ["plane", "car", "jetpack"] or p.speed > 6.0: return false
 	if minf(p.global_position.distance_to(lady.global_position), p.global_position.distance_to(cart.global_position)) > REACH: return false
 	var content: Node = main.content
-	if content == null or not content.is_free_exploration() or main.busy(multiplayer.get_unique_id()): return false
+	if content == null or not content.is_free_exploration() or _engaged(multiplayer.get_unique_id()): return false
 	return main.free_play() or (content.quest_completed("q_mike_pizza") and not content.first_hour.visit.due())
+
+# In the middle of something else? A time trial that has begun by itself (interact/unity_trial.gd) is no reason to say no.
+func _engaged(id: int) -> bool:
+	if main._optional_trial() or not main.trial.has(id): return main.busy(id)
+	var run: Dictionary = main.trial[id]
+	main.trial.erase(id)
+	var other: bool = main.busy(id)
+	main.trial[id] = run
+	return other
 
 func use(p: Node3D) -> bool:
 	if not offers(p): return false
@@ -151,7 +160,9 @@ func ask():
 	var id := multiplayer.get_remote_sender_id()
 	var p: Node3D = main.players.get_node_or_null(str(id))
 	var her := _flat(lady.global_position) if is_instance_valid(lady) else WAY[0]
-	if host == 0 and p and main.econ.has(id) and _flat(p.global_position).distance_to(her) < 40.0: takes.rpc(id)
+	if host != 0 or p == null or not main.econ.has(id) or _flat(p.global_position).distance_to(her) >= 40.0: return
+	main.trial.erase(id)
+	takes.rpc(id)
 
 @rpc("any_peer", "call_local", "reliable")
 func brings(home: bool):
@@ -227,8 +238,8 @@ func _ride(p: Node3D, dt: float):
 		_show_arrows()
 		return
 	if next > 1 and here.distance_to(WAY[0]) < 26.0:
-		_once(NEARLY)
-		if here.distance_to(WAY[0]) < 7.0 and absf(p.speed) < 3.2: _thanks()
+		_once(NEARLY, true)      # now, whatever else she wanted to say
+		if here.distance_to(WAY[0]) < 12.0 and absf(p.speed) < 3.2: _thanks()
 	elif here.distance_to(_course.get_closest_point(here)) > OFF_WAY: _once(ASTRAY)
 	elif next > 0 and _voice.quiet() and _rabbit_runs(): _once(RABBIT)
 
@@ -236,10 +247,10 @@ func _rabbit_runs() -> bool:
 	var sec := main.get_node_or_null("ExploreSecrets")
 	return sec != null and sec.first.phase in ["lead", "sit"]
 
-func _once(words: String):
+func _once(words: String, at_once := false):
 	if _told.has(words): return
 	_told[words] = true
-	_voice.say(words)
+	_voice.say(words, at_once)
 
 func _thanks():
 	var words := SMOOTH if _jolts < ROUGH else BOUNCY

@@ -193,7 +193,9 @@ func after_move(dt: float):
 		if pos.y >= roof - 0.1 and absf(l.x) <= half.x + r and absf(l.y) <= half.y + r:
 			over_top = true  # hopping over it: no side push
 			continue
-		if _prev_y < roof - 0.1 and overlaps_height(pos.y,v.base,v.top):
+		# Only a step long enough to jump through a car is stopped dead. Everything else is left to Crowd.push_out: with her pace
+		# taken away at every touch she could neither steer nor slide along the car, and stood there until she thought of backing up.
+		if (here.distance_squared_to(_prev_xz) > r * r or p.party_stats.get("racing",false)) and _prev_y < roof - 0.1 and overlaps_height(pos.y,v.base,v.top):
 			var fraction := sweep_fraction(to_local(_prev_xz,v.xz,v.yaw),l,half+Vector2.ONE*r)
 			if fraction < 1.0:
 				here = _prev_xz.lerp(here,maxf(0.0,fraction-.001))

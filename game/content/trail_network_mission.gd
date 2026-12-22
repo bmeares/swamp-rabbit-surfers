@@ -98,7 +98,7 @@ func _physics_process(dt: float):
 		if not cur.is_empty() and TASKS.has(cur.task): _begin_task(cur)
 	if task == null and _leaving.is_empty() and not voices.talking(): return
 	var now_blocked := blocked()
-	voices.held = now_blocked
+	voices.held = now_blocked or content.main.get("travel_pending") == true   # nobody speaks behind the picture of a journey
 	if not now_blocked:
 		for done in _leaving.duplicate():
 			if done.afterglow(dt): continue

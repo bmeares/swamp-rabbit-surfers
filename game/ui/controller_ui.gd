@@ -102,8 +102,6 @@ func screen() -> Node:
 		if confirm and not confirm.is_queued_for_deletion(): return confirm
 		var friends: Node = m.menus.pause_ui.get_node_or_null("FriendsPage")  # b51 Pause > Friends (B: meta on_back)
 		if friends and not friends.is_queued_for_deletion(): return friends
-		for dialog in m.menus.pause_ui.find_children("*", "ConfirmationDialog", true, false):
-			if dialog.visible: return dialog
 		var ix := get_node_or_null("/root/Interact")
 		if ix and ix.explore and is_instance_valid(ix.explore.page) and not ix.explore.page.is_queued_for_deletion(): return ix.explore.page
 		return m.menus.pause_ui
@@ -127,12 +125,37 @@ func screen() -> Node:
 func blocks_gameplay() -> bool:
 	return screen() != null
 
-# A stick or the mouse sends hundreds of movements each second while she rides. They share one answer for each picture.
+# A stick or the mouse sends hundreds of movements each second. They share one answer for each picture. (Asked anew for every
+# one of them, a long page like the journal stuttered for seconds: the longer a picture took, the more movements waited for the next.)
 var _free_frame := -1
 func no_menu() -> bool:
 	var frame := Engine.get_process_frames()
-	if _free_frame != frame and screen() == null: _free_frame = frame
+	if _free_frame != frame and _screen_for_move() == null: _free_frame = frame
 	return _free_frame == frame
+
+var _move_frame := -1
+var _move_free := false
+var _move_screen: Node
+func _screen_for_move() -> Node:
+	var frame := Engine.get_process_frames()
+	if _move_frame != frame or not _move_free and (not is_instance_valid(_move_screen) or _move_screen.is_queued_for_deletion()):
+		_move_frame = frame
+		_move_screen = screen()
+		_move_free = _move_screen == null
+	return null if _move_free else _move_screen
+
+# A button or a key may have changed what is open: it asks for itself, and so does the next movement.
+func screen_for(e: InputEvent) -> Node:
+	if e is InputEventJoypadMotion or e is InputEventMouseMotion: return _screen_for_move()
+	_move_frame = -1
+	return screen()
+
+var _focus_frame := -1
+func _focus_for(e: InputEvent, root: Node):
+	var frame := Engine.get_process_frames()
+	if (e is InputEventJoypadMotion or e is InputEventMouseMotion) and _focus_frame == frame: return
+	_focus_frame = frame
+	focus_screen(root)
 
 func _focusables(n: Node, out: Array[Control]):
 	if n.is_queued_for_deletion(): return
@@ -420,9 +443,6 @@ func back() -> bool:
 		root.queue_free()
 		var resume: Control = m.menus.pause_ui.find_child("Resume", true, false) if m.menus.pause_ui else null
 		if resume: resume.grab_focus()
-	elif root is ConfirmationDialog:
-		root.hide()
-		root.canceled.emit()
 	elif root.name == "Wardrobe": root.back() if root.has_method("back") else root.finish()
 	elif root.has_meta("on_back"): root.get_meta("on_back").call()  # b39 title sub-screens: one step back
 	elif m.lifestyle and root == m.lifestyle.panel:
@@ -509,7 +529,7 @@ func _input(e: InputEvent):
 			pad_active = true
 			_menu_device = e.device
 		return
-	var owned_screen := screen()
+	var owned_screen := screen_for(e)
 	if coop and coop.has_method("handle_join_input") and coop.handle_join_input(e):
 		get_viewport().set_input_as_handled()
 		return
@@ -521,7 +541,7 @@ func _input(e: InputEvent):
 			get_viewport().set_input_as_handled()
 			return
 	if owned_screen and owned_screen.name == "PartyGames":
-		var crew = owned_screen.get_meta("participant_cards", null)
+		var crew = owned_screen.get_meta("participant_cards") if owned_screen.has_meta("participant_cards") else null
 		if crew and is_instance_valid(crew.seat_controls) and crew.seat_controls.handle_input(e):
 			get_viewport().set_input_as_handled()
 			return
@@ -534,15 +554,15 @@ func _input(e: InputEvent):
 	if owned_screen and owned_screen.is_in_group("coop_wardrobe") and owned_screen.pad_input(e):
 		get_viewport().set_input_as_handled()
 		return
-	if screen() == null and (e is InputEventJoypadButton or e is InputEventJoypadMotion) and Engine.has_meta("coop_pads") and e.device in Engine.get_meta("coop_pads"):
+	if screen_for(e) == null and (e is InputEventJoypadButton or e is InputEventJoypadMotion) and Engine.has_meta("coop_pads") and e.device in Engine.get_meta("coop_pads"):
 		return  # During gameplay, guests keep their own actions and Party ballots.
 	if e is InputEventJoypadButton or (e is InputEventJoypadMotion and absf(e.axis_value) > 0.35) or (e is InputEventKey and e.pressed and e.keycode in [KEY_UP, KEY_DOWN, KEY_LEFT, KEY_RIGHT, KEY_TAB]):
 		pad_active = true
 		if e is InputEventJoypadButton or e is InputEventJoypadMotion: _menu_device = e.device
-		var root := screen()
-		if root: focus_screen(root)
+		var root := screen_for(e)
+		if root: _focus_for(e, root)
 	elif e is InputEventMouseButton or e is InputEventScreenTouch: pad_active = false
-	var root := screen()
+	var root := screen_for(e)
 	if root == null: return
 	var keyboard_owned := root.is_in_group("controller_keyboard")
 	if root.has_method("pad_input") and root.pad_input(e):  # the map's reticle / keyboard
@@ -551,7 +571,7 @@ func _input(e: InputEvent):
 				if e.is_action(action): Input.action_release(action)
 		get_viewport().set_input_as_handled()
 		return
-	focus_screen(root)
+	_focus_for(e, root)
 	var field := get_viewport().gui_get_focus_owner() as LineEdit
 	if e is InputEventJoypadButton and e.is_action_pressed("ui_accept") and field and field.editable and not field.get_parent() is SpinBox and not root.is_in_group("controller_keyboard"):
 		load("res://ui/controller_keyboard.gd").open(field, str(field.get_meta("controller_keyboard_title", field.placeholder_text)))

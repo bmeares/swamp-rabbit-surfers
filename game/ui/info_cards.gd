@@ -102,7 +102,7 @@ func state()->Dictionary:
 	return main.save.get_or_add("info_cards",{"history":[],"hidden":false})
 func persist():
 	if main.econ.has(1):main.econ[1].info_cards=state()
-	main.lifestyle.save()
+	if main.lifestyle: main.lifestyle.save()      # a guest in a network game has none
 
 func _split_screen() -> bool:
 	var coop: Node = main.get("coop")

@@ -3238,7 +3238,7 @@ const CACHE_DATA := [
 	"res://world/reedy_stage.gd", "res://world/market/reedy_circle.res", "res://world/market/reedy_circle_collision.res", "res://world/market/ironwork.gdshader",
 	"res://world/heritage_green.gd","res://world/trail_landings.gd","res://world/market/bike_bay.res","res://world/civic_walks.gd","res://data/content/community_sites.json","res://world/meeting_halls.gd","res://world/tower_drive.gd","res://world/market/civic_flag.res","res://world/market/civic_beds.res","res://world/market/porch_path.res","res://world/market/porch_garden.res","res://world/mill_village.gd", "res://data/content/mill_village.json", "res://world/landmark_skirts.gd", "res://world/logan_park.gd", "res://world/academy_bridge.gd", "res://world/church_bridge.gd", "res://world/welborn.gd", "res://world/camperdown_plaza.gd", "res://world/camperdown_pavers.gdshader", "res://world/camperdown_totems.gdshader", "res://world/west_end.gd", "res://world/west_end_pavers.gdshader", "res://district/district_site.json", "res://world/falls_district.gd", "res://world/linky_walks.gd", "res://world/market/garden_pavers.gdshader", "res://world/market/river_lodge.res", "res://world/market/river_lodge_far.res", "res://world/market/lodge.gdshader", "res://world/market/riverwalk.gdshader","res://world/raised_roads.gd","res://data/unity_landscape.json","res://data/falls_landscape.json","res://data/falls_district.json", "res://data/world.json", "res://data/buildings.bin", "res://data/landmarks.json", "res://data/places.json", "res://data/zoo_boundary.json",
 	"res://data/heightmap_4m.bin", "res://data/heightmap_4m.rgba.bin", "res://data/control_4m_regions.webp.bin", "res://data/trees_inventory.bin", "res://data/content/profiles.json", "res://data/content/nb_footprints.json",
-	"res://data/path_grade.json", "res://data/parking_lots.json", "res://data/trees_aerial.bin",
+	"res://data/path_grade.json", "res://data/walk_twins.json", "res://data/parking_lots.json", "res://data/trees_aerial.bin",
 	"res://assets/v2/landmarks/hampton_station.glb", "res://assets/v2/landmarks/hampton_station_lod1.glb", "res://assets/v3/heroes/westin_poinsett.glb", "res://assets/v3/heroes/chamber_commerce.glb", "res://assets/v3/heroes/m_judson.glb",
 	"res://assets/v3/heroes/courthouse_tower.glb", "res://assets/v3/heroes/city_hall.glb", "res://assets/v3/heroes/main_st_block.glb", "res://world/court_square.gdshader", "res://assets/v3/heroes/poinsett_plaza.glb", "res://data/v3_hero_facades.json", "res://data/december_buildings.json", "res://data/downtown_far.json", "res://data/prepared_city.json", "res://world/far_field.gd", "res://world/hero_massing.gdshader", "res://world/hero_masonry.gdshader", "res://world/downtown_plaza_details.gd", "res://world/road.gdshader", "res://world/world_builder.gd", "res://world/terrain.gd", "res://assets/v3/business_signs/business_signs.json", "res://world/paperclip.gd", "res://world/static_detail_cache.gd", "res://world/canopy.gd", "res://world/canopy.gdshader", "res://world/reedy_field.gd", "res://data/falls_field.bin", "res://world/liberty.gd", "res://world/falls_cascade.gdshader", "res://world/tex_alias.gd", "res://data/terrain_tex.bin", "res://assets/v2/foliage/canopy/shrub_round.glb", "res://assets/v3/falls_core.glb", "res://assets/v2/downtown/downtown_catalog.json", "res://data/railbed.json", "res://data/landmark_bounds.json", "res://data/texture_alias.json", "res://world/deck_clean.gd", "res://world/focus.gd", "res://world/bridge_timber.gdshader", "res://world/unity_trail_bridges.gd", "res://world/falls_brick.gdshader", "res://world/landmark_skirts.gd", "res://world/landmark_signs.gd", "res://world/honor_plaza.gd", "res://world/unity_destination_layout.gd"]
 const TIER_FILE := "tier.cfg"  # b40 HITCH2: the set's quality tier (sets of other tiers are kept)
@@ -6157,7 +6157,13 @@ func _story_clear_index():
 				var v := Vector2(float(q[0]), float(q[1]))
 				_story_clear_grid.get_or_add(Vector2i((v / 16.0).floor()), PackedVector2Array()).append(v)
 
+# The zoo's viewing lawns stay open too: a trunk there stood between the visitors and the animals (world/zoo.gd).
+const ZOO_VIEWS: Array[Rect2] = [Rect2(1355, -244, 26, 21), Rect2(1297, -197, 28, 27)]
+
 func _story_clear(p: Vector2) -> bool:
+	for view in ZOO_VIEWS:
+		if view.has_point(p):
+			return true
 	if _story_clear_grid.is_empty():
 		return false
 	var c := Vector2i((p / 16.0).floor())
@@ -11036,28 +11042,19 @@ func _road_net(w: Dictionary):
 		for i in e[0].size() - 1:
 			_cw_add(e[0][i], e[0][i + 1], e[1] + sw + 0.3, "zone")
 	_ribbons("main_walk", mw[0], mw[1], Y.main_walk, COL.road, true, mw[2], mw[3])
-	# Sidewalk widths: the BWG city layer's WIDTH (ft) where it has one (path_grade.json "sidewalks", by index into world.json's
-	# list, checked against its length and ends), 1.5 m elsewhere; the county / city duplicates of one walk are drawn once.
-	var sw_all: Array = w.get("sidewalks", [])
-	var sw_pg: Dictionary = _pg.get("sidewalks", {})
-	var sw_ok := not sw_pg.is_empty() and not sw_all.is_empty() and int(sw_pg.get("n", -1)) == sw_all.size() \
-		and str(sw_pg.get("sig", "")) == _pg_key(sw_all[0][0], sw_all[sw_all.size() - 1][sw_all[sw_all.size() - 1].size() - 1])
+	# Every walk is 1.5 m wide. Where the county's and the city's copy of one lie closer than that, they make one broad band;
+	# where they lie farther apart, deck_clean.gd has taken one of them out (data/walk_twins.json).
 	var sw_lines := []
-	var sw_w := []
-	for si in sw_all.size():
-		var sl: Array = sw_all[si]
-		var sww: int = int(sw_pg.w[si]) if sw_ok else 0
-		if sww < 0:
-			road_stats.sidewalk_duplicates = int(road_stats.get("sidewalk_duplicates", 0)) + 1
-			continue
+	for sl: Array in w.get("sidewalks", []):
 		if nb_profile(_nb_at(_v2(sl[0]))).get("sidewalks", "one") == "none":
 			continue
 		if _s_main_arch_crossing_walk(sl):
 			road_stats.arch_walks_dropped = int(road_stats.get("arch_walks_dropped", 0)) + 1
 			continue  # b36: a park walk mapped through S Main's old fill: under the arch the Falls Park paths are the walks
 		sw_lines.append(sl)
-		sw_w.append(float(sww) * 0.01 if sww > 0 else 1.5)
-	road_stats.sidewalk_widths_known = sw_w.filter(func(x): return x != 1.5).size()
+	var sw_w := []
+	sw_w.resize(sw_lines.size())
+	sw_w.fill(1.5)
 	var sw_runs := _off_trail(sw_lines, w.trail, 3.4, sw_w)
 	_ribbons("sidewalk", sw_runs, _off_trail_w, Y.sidewalk, COL.road, true)
 	_junctions(ways)
@@ -15103,7 +15100,8 @@ func _dt_add(k: Vector2i, n: Node3D, bi: int):
 			# Fine meshes are instantiated separately only inside the visual bubble.
 			for m: MeshInstance3D in i0.find_children("*", "MeshInstance3D", true, false):
 				m.free()
-			_dt_meshes(i1, b.slug + "_lod1", DT_NEAR if dt_detail_shown.has(k) else 0.0, _dt_far_range())
+			# while the fine meshes are still being made (_dt_detail) the plain ones show from right here: no gap after a jump
+			_dt_meshes(i1, b.slug + "_lod1", DT_NEAR if dt_detail_shown.has(k) and dt_detail_shown[k].visible else 0.0, _dt_far_range())
 		else:
 			_dt_meshes(i0, b.slug, 0.0, DT_NEAR)
 			_dt_meshes(i1, b.slug + "_lod1", DT_NEAR, _dt_far_range())

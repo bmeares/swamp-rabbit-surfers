@@ -17,9 +17,10 @@ static func install() -> String:
 	if str(book.get("engine", "")) != engine(): return "made for another engine"
 	var device := RenderingServer.get_rendering_device()
 	if device == null: return "no graphics device"
+	var driver := device.get_device_pipeline_cache_uuid()      # "c59f…881e-driver-109056099": the cache's id and the driver's version
 	for entry: Dictionary in book.get("entries", []):
 		if str(entry.get("renderer", "")) != RenderingServer.get_current_rendering_method(): continue
-		if str(entry.get("uuid", "")) != device.get_device_pipeline_cache_uuid(): continue
+		if "%s-driver-%d" % [entry.get("uuid", ""), int(entry.get("driver", 0))] != driver: continue
 		var target := PIPELINES + str(entry.target).get_file()
 		var fresh := _shaders(book.get("shaders", {}))
 		if fresh < 0: return "shaders damaged"
@@ -33,7 +34,7 @@ static func install() -> String:
 		# On its way out the engine writes what it has learned in this short start over the file. Not this time.
 		FileAccess.set_unix_permissions(target, READ_ONLY)
 		return "installed %d shaders and %.1f MB of pipelines" % [fresh, data.size() / 1048576.0]
-	return "made for another driver"
+	return "made for another driver than " + driver
 
 # From the start after that one the engine may add to its cache again.
 static func unlock():

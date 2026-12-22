@@ -84,7 +84,7 @@ func heard(rider: Node3D):
 	if v.rest > 0.0: return
 	var near := _near(rider)
 	var known := _neighbor(rider)
-	var guest: bool = int(rider.get("coop_index")) > 0       # a neighbor's answer to them is hands.gd's
+	var guest: bool = "coop_index" in rider and rider.coop_index > 0       # a neighbor's answer to them is hands.gd's
 	if not known.is_empty() and not guest: near.append(known)
 	if near.is_empty(): return
 	near.sort_custom(func(a, b): return a[0] < b[0])

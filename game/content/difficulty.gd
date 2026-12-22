@@ -43,8 +43,7 @@ static func set_level(main, l: int) -> void:
 	s["difficulty"] = l
 	main.save["difficulty"] = l
 	if not bool(main.get("party_session")) and "SAVE" in main and main.SAVE != "" and FileAccess.file_exists(main.SAVE):
-		var f := FileAccess.open(main.SAVE, FileAccess.WRITE)
-		if f: f.store_string(JSON.stringify(s))
+		preload("res://save_file.gd").write(main.SAVE, s)
 
 # --- the knobs -------------------------------------------------------------------------------------------------------
 # Rhythm lanes for Steve's concert (ui/concert_track.gd reads this).

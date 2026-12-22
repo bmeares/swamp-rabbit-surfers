@@ -370,9 +370,10 @@ func _process(_dt):
 		if clock()>=float(held[slot].end):release_lane(slot)
 	var new_phrase := int(clock()/16.0)
 	if new_phrase>phrase:
-		feedback="Phrase complete · %d notes!" % phrase_hits
+		if phrase_hits>0:   # an empty one needs no comment
+			feedback="Phrase complete · %d %s!" % [phrase_hits,"note" if phrase_hits==1 else "notes"];feedback_until=clock()+2
 		if phrase_hits>=8:energy=mini(100,energy+15);points+=500
-		phrase_hits=0;phrase=new_phrase;feedback_until=clock()+2
+		phrase_hits=0;phrase=new_phrase
 	encore.disabled=energy<100
 	encore.text=("Encore charging %d%%" % energy) if energy<100 else "Encore ready!"+( "" if preload("res://ui/touch_controls.gd").wanted() else " · "+shoulder_label() if preload("res://ui/input_prompts.gd").pad() else " · Space")
 	while next_miss < notes.size() and float(notes[next_miss].t) < clock()-HIT_WINDOW:

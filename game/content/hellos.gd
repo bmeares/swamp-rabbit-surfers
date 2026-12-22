@@ -178,13 +178,19 @@ func _follow(v: Dictionary, dt: float):
 	var cam: Camera3D = view.cam
 	var rect: Rect2 = view.rect
 	var head: Vector3 = n.global_position + Vector3.UP * (v.tall if v.id == "" else 1.45 if n.get_meta("sit", false) else 2.0)
-	var room := rect.grow_individual(-18, -86, -18, -150)
+	# in half a picture a card is as wide as the line of news (ui/hud.gd) and goes below it
+	var room := rect.grow_individual(-18, -86 if rect.size.x > get_viewport().get_visible_rect().size.x * .8 else -140, -18, -150)
 	if cam.is_position_behind(head):       # she has passed: the words wait at the edge until they have been read
 		card.place(Vector2(room.position.x if card.position.x + card.size.x * 0.5 < rect.get_center().x else room.end.x, card.position.y + card.size.y), room, true)
 		return
 	var seen: Vector2 = cam.get_viewport().get_visible_rect().size
 	var tip := rect.position + cam.unproject_position(head) * rect.size / seen
 	card.place(tip, room, not rect.has_point(tip))
+
+# Enough said: something else wants to be read in the same place.
+func hush(rider: Node3D):
+	for v in _views:
+		if v.rider == rider and v.left > 0.0: _end(v)
 
 # {cam, rect}: the camera and the part of the screen that belong to this rider.
 func _view(rider: Node3D) -> Dictionary:

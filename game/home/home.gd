@@ -35,7 +35,7 @@ const HOME_ID := "b36_home"
 # Hampton-Pinckney historic district, ~0.7 km from N Main St and ~1.3 km from Falls Park (tools/probe_b40_home_lot.gd
 # probed it clear of roads, footprints, house kits, props, lamps and trees, with houses either side).
 const SITE := Vector2(-293.66, -1188.22) # the lot centre: 2 m back and 1 m right of the first probe so the porch clears the
-# sidewalk and the back-left neighbour's footprint (Pinckney St's sidewalk runs 5.85..7.6 m out along FACE, the street
+# sidewalk and the back-left neighbour's footprint (Pinckney St's sidewalk runs 6.9..8.3 m out along FACE, the street
 # centre 12.5 m: world.json)
 const FACE := Vector2(-0.630, 0.776)     # the porch faces Pinckney Street
 const PLACE_NAME := "Your cottage"
@@ -47,8 +47,8 @@ const FL := 0.6                          # porch / floor height over the lot
 const DOOR_LOCAL := Vector3(2.3, FL, 2.5)
 const STEP_X := 2.03                     # the porch steps, between the two right-hand posts
 const MAX_LIGHTS := 6
-const WALK_END := 5.85                    # b40: the front walk ends at the sidewalk's inner edge (lot local z)
-const MAILBOX := Vector3(STEP_X + 1.2, 0.0, 8.1)   # b40: the mailbox on the verge past the sidewalk (lot local)
+const WALK_END := 6.88                    # the front walk ends at the sidewalk's inner edge (lot local z)
+const MAILBOX := Vector3(STEP_X + 1.2, 0.0, 8.85)  # on the strip of grass between the sidewalk and the street
 const MANTEL := -2
 
 var main: Node
@@ -178,7 +178,7 @@ func commit(text := ""):
 		main.save = s
 		if text != "": main.msg = text
 		if not bool(main.get("party_session")):
-			FileAccess.open(main.SAVE, FileAccess.WRITE).store_string(JSON.stringify(main.save))
+			preload("res://save_file.gd").write(main.SAVE, main.save)
 
 func has_key() -> bool:
 	return bool(state().get("key", false))

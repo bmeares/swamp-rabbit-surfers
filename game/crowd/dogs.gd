@@ -8,6 +8,7 @@ const JOY = preload("res://crowd/dog_joy.gd")
 const STEP_OFF = preload("res://content/step_off.gd")
 const PROMPT := "F to pet the dog"
 const REACH := 2.0           # m from her to the dog
+const AWAY := 6.0            # m: player 1 has gone on a trip and taken her along
 const REACH_LIST := 3.2      # m, from the list of things to do
 const NEARER := 1.5          # m, with somebody there she could talk to: only if the dog is the nearer of the two
 const ARM := 0.78            # m she stands away from it
@@ -104,7 +105,7 @@ func _begin(r: Node3D, dog: Node3D, a: Dictionary):
 
 func _step(r, dt: float):
 	var w: Dictionary = _pets[r]
-	if not is_instance_valid(r) or not is_instance_valid(w.dog) or not w.dog.is_inside_tree() or w.t > .2 and not crowd.hello._free(r):
+	if not is_instance_valid(r) or not is_instance_valid(w.dog) or not w.dog.is_inside_tree() or w.dog.global_position.distance_to(r.global_position) > AWAY or w.t > .2 and not crowd.hello._free(r):
 		_end(r)
 		return
 	w.t += dt

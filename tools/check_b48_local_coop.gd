@@ -1,8 +1,9 @@
 # b48 LOCAL CO-OP (coop/coop.gd): a second pad (device 1) joins from Pause > Add player, both riders move from their own
-# devices only, split views with distinct cameras, the shared camera toggle (and its calm hop back), fast travel brings
-# everyone, leaving restores the single view, and single-player input is unchanged.
-# Run: XDG_DATA_HOME=$(mktemp -d /tmp/srs-data.XXXXXX) godot --headless --path game -s ../tools/check_b48_local_coop.gd -- --cam
-# b51: 3 and 4 players (drop-in: an extra pad's A during play shows a toast picker), Pause > Friends (its real
+# devices only, split views with distinct cameras, one picture for both that divides when they are far apart and comes
+# together again (coop/shared_view.gd), fast travel brings everyone, leaving restores the single view, and single-player
+# input is unchanged. A pad joins with Start, takes the first choice with A and keeps its look with B (2.62.2).
+# Run: tools/run_check.sh --timeout=300 check_b48_local_coop -- --cam   (without --cam player 1 has no camera in a text run)
+# b51: 3 and 4 players (drop-in: an extra pad's Start during play shows a toast picker), Pause > Friends (its real
 # pressed signals: Add player, Remove, Invite online friends, Stop inviting against a local relay), and no
 # "freed while a signal is being emitted" error anywhere (the 2.24.0 Deck crash on Remove).
 extends SceneTree
@@ -44,6 +45,20 @@ func tap(device: int, button: int):
 
 func frames(n: int):
 	for i in n: await physics_frame
+
+func seconds(s: float):
+	await frames(int(s * Engine.physics_ticks_per_second))
+
+# Whoever has joined sees the wardrobe first; B leaves it as it is.
+func dressed(device: int, coop: Node):
+	await create_timer(.4).timeout
+	ok(is_instance_valid(coop.guest_wardrobe), "pad %d: the wardrobe opens for the new rider" % device)
+	await tap(device, JOY_BUTTON_B)
+	await create_timer(.4).timeout
+	ok(not is_instance_valid(coop.guest_wardrobe), "pad %d: B keeps the look and closes it" % device)
+
+func pictures(coop: Node) -> Array:
+	return coop._views.get_children().filter(func(c): return str(c.name).begins_with("View") and c.visible)
 
 func flat(a: Vector3, b: Vector3) -> float:
 	return Vector2(a.x - b.x, a.z - b.z).length()
@@ -95,12 +110,13 @@ func run():
 	var coop: Node = main.coop
 	ok(coop != null and is_instance_valid(coop.join_panel), "Add player opens the join panel")
 	ok(root.get_node("ControllerUI").screen() == coop.join_panel, "the join panel is the controller screen (B closes it)")
-	ok(coop.join_panel.find_child("Open4", true, false) != null, "the join panel shows four player spots")
-	await tap(1, JOY_BUTTON_A)
-	ok(coop._choosers.has(1), "pad 1 pressing A starts choosing (guest / slot)")
+	ok(coop.join_panel.find_child("Seat%d" % coop.max_players(), true, false) != null, "the join panel shows a seat for each of %d players" % coop.max_players())
+	await tap(1, JOY_BUTTON_START)
+	ok(coop._choosers.has(1), "pad 1 pressing Start starts choosing (guest / slot), host is pad %d" % coop.host_device())
 	ok(not Input.is_action_pressed("jump"), "pad 1's A is not player 1's jump")
 	await tap(1, JOY_BUTTON_A)  # first choice: Guest
 	ok(coop.members.size() == 1 and coop.members[0].device == 1 and coop.members[0].slot == 0, "pad 1 joined as a guest")
+	await dressed(1, coop)
 	var p2: Node3D = coop.members[0].rider if coop.members.size() > 0 else null
 	ok(p2 != null and p2.is_inside_tree() and p2.is_multiplayer_authority(), "player 2's rider spawned on this instance")
 	ok(main.me() == p1 and main.players.get_child_count() == 1, "online roster untouched: Players holds one rider, me() is player 1")
@@ -165,8 +181,13 @@ func run():
 	ok(p1.cam != null and p1.cam.global_position.distance_to(mid) < 40.0 and p1.cam.global_position.distance_to(p1.cam_xf.origin) > 0.05, "shared camera frames the group (not player 1's follow pose)")
 	var away := p1.global_position + Vector3(0, 0, 70)
 	p2.global_position = main.ground(Vector2(away.x, away.z)) + Vector3.UP * 0.1
-	await frames(int(2.0 * Engine.physics_ticks_per_second))
-	ok(flat(p2.global_position, p1.global_position) < 8.0, "a rider who drifts too far hops back beside player 1")
+	await seconds(4.0)
+	await process_frame
+	ok(coop.split_active() and flat(p2.global_position, p1.global_position) > 40.0, "far apart each of them has a picture, and nobody is called back (%.0f m)" % flat(p2.global_position, p1.global_position))
+	coop.place_beside(p2)
+	await seconds(4.0)
+	await process_frame
+	ok(not coop.split_active() and not main.get_viewport().disable_3d, "together again: one picture")
 	coop.set_shared(false)
 	await frames(5)
 	await process_frame
@@ -174,13 +195,14 @@ func run():
 	# --- players 3 and 4 drop in during play (b51) ----------------------------------------------------------------
 	ok(main.create_slot(3, "story"), "slot 3 created")
 	var before := int(JSON.parse_string(FileAccess.get_file_as_string("user://slot_3.json")).bucks)
-	await tap(2, JOY_BUTTON_A)
+	await tap(2, JOY_BUTTON_START)
 	await process_frame
-	ok(coop.toast_text().contains("Controller 3: press A to join as Player 3"), "pad 2's A during play: toast '%s'" % coop.toast_text().get_slice("\n", 0))
+	ok(coop.toast_text().contains("Controller 3: press A to join as Player 3"), "pad 2's Start during play: toast '%s'" % coop.toast_text().get_slice("\n", 0))
 	var choices: Array = coop._choosers[2].choices if coop._choosers.has(2) else []
 	var want := choices.map(func(c): return int(c.slot)).find(3)
 	for k in want: await tap(2, JOY_BUTTON_DPAD_DOWN)
 	await tap(2, JOY_BUTTON_A)
+	await dressed(2, coop)
 	await frames(5)
 	await process_frame
 	var m3: Dictionary = coop.members.filter(func(m): return m.device == 2).front() if coop.members.any(func(m): return m.device == 2) else {}
@@ -188,13 +210,14 @@ func run():
 	ok(coop.toast_text() == "", "the toast closes once player 3 is in")
 	await tap(3, JOY_BUTTON_START)
 	await tap(3, JOY_BUTTON_A)
+	await dressed(3, coop)
 	await frames(5)
 	await process_frame
 	var m4: Dictionary = coop.members.filter(func(m): return m.device == 3).front() if coop.members.any(func(m): return m.device == 3) else {}
 	ok(not m4.is_empty() and m4.index == 4 and m4.slot == 0 and is_instance_valid(m4.rider), "pad 3 joined as player 4 (guest)")
 	await frames(3)
 	await process_frame
-	var boxes: Array = coop._views.get_children().filter(func(c): return c is SubViewportContainer and c.visible)
+	var boxes := pictures(coop)
 	ok(coop.split_active() and boxes.size() == 4, "four views (%d)" % boxes.size())
 	var vs: Vector2 = main.get_viewport().get_visible_rect().size
 	ok(boxes.all(func(b): return b.size.x < vs.x * 0.55 and b.size.y < vs.y * 0.55), "quadrants")
@@ -202,9 +225,9 @@ func run():
 	for m in coop.members: if m.get("cam"): cams[m.cam] = m.cam.get_viewport()
 	ok(cams.size() == 3 and cams.keys().all(func(c): return c.get_viewport().get_camera_3d() == c), "players 2-4 each have their own camera")
 	var pill: Label = m4.view.box.get_node_or_null("Pill/Text") if not m4.is_empty() else null
-	ok(pill != null and pill.text.begins_with("P4 · Guest"), "player 4's pill is the short quarter-view form (%s)" % (pill.text if pill else ""))
+	ok(pill != null and pill.text.begins_with("P4 · 0 Bucks"), "player 4's line: who, what they have, the task (%s)" % (pill.text.replace("\n", " / ") if pill else ""))
 	ok(pill != null and pill.get_parent().get_rect().end.x < m4.view.box.size.x, "the pill fits its view")
-	ok(m4.view.vp.scaling_3d_scale <= 0.7 * main.get_viewport().scaling_3d_scale + 0.01, "four views render at the cheaper split scale")
+	ok(absf(m4.view.vp.scaling_3d_scale - main.get_viewport().scaling_3d_scale) < .01, "each of the four views is as sharp as the one picture (2.62.3)")
 	# b51: one compact co-op HUD (small, minimap at the centre), every rider on the map, the seats row
 	var hud4: Node = main.get_node_or_null("HUD")
 	ok(hud4 != null and hud4.root.scale.x < 0.7, "split: the co-op HUD is small (%.2f)" % (hud4.root.scale.x if hud4 else 0.0))
@@ -213,7 +236,7 @@ func run():
 	var party: Array = main.map.party().map(func(q): return q.label)
 	ok(party.size() == 3 and "P2 Guest" in party and "P3 Slot 3" in party and "P4 Guest" in party, "the map lists every rider %s" % [party])
 	var seats: Control = coop.pad_row()
-	ok(seats.get_child_count() == coop.max_players() and seats.get_children().filter(func(g): return g.joined).size() == 4, "seats: four controllers taken and two open")
+	ok(seats.get_child_count() == coop.max_players() and seats.get_children().filter(func(g): return g.joined).size() == 4, "seats: four taken, the others open")
 	seats.free()
 	var q3: Vector3 = m3.rider.global_position
 	var q4: Vector3 = m4.rider.global_position
@@ -251,18 +274,18 @@ func run():
 	await tap(1, JOY_BUTTON_BACK)  # View on a joined pad leaves (from the join panel)
 	await frames(3)
 	ok(coop.members.is_empty(), "View on player 2's pad in the join panel leaves")
+	await tap(1, JOY_BUTTON_START)
 	await tap(1, JOY_BUTTON_A)
-	await tap(1, JOY_BUTTON_A)
-	await frames(3)
+	await dressed(1, coop)
 	ok(coop.members.size() == 1 and coop.members[0].device == 1, "player 2 joins again")
 	p2 = coop.members[0].rider if coop.members.size() > 0 else null
 	coop.close_join()
 	main.menus.close_pause()
 	await frames(5)
 	await process_frame
-	ok(coop.split_active() and coop._views.get_children().filter(func(c): return c is SubViewportContainer and c.visible).size() == 2, "back to two views")
+	ok(coop.split_active() and pictures(coop).size() == 2, "back to two views")
 	var seats2: Control = coop.pad_row()
-	ok(seats2.get_children().filter(func(g): return g.joined).size() == 2 and seats2.get_child(3).label == "Press A", "seats: two taken, the rest say Press A")
+	ok(seats2.get_children().filter(func(g): return g.joined).size() == 2 and seats2.get_child(3).label == "Press Start", "seats: two taken, the rest say Press Start")
 	seats2.free()
 	coop.set_stacked_pref(true)
 	await frames(3)
@@ -308,9 +331,9 @@ func run():
 	main.menus.close_pause()
 	await frames(4)
 	ok(net.info.visible and net.info.text.begins_with("Room %s · 1 rider" % net.room), "the room pill: '%s'" % net.info.text.get_slice("\n", 0))
-	await tap(1, JOY_BUTTON_A)
+	await tap(1, JOY_BUTTON_START)
 	await frames(2)
-	ok(coop._choosers.is_empty() and coop.members.is_empty(), "online: an extra pad's A does not join")
+	ok(coop._choosers.is_empty() and coop.members.is_empty(), "online: an extra pad's Start does not join")
 	main.menus.open_pause()
 	await frames(3)
 	main.menus.open_friends()

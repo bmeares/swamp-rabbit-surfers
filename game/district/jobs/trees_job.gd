@@ -31,7 +31,7 @@ func _spawn_kid(i: int):
 	var node := Node3D.new(); node.name = row.id
 	var body: Node3D = finale.content.npc_body(row)
 	node.add_child(body)
-	var lod = body.get_meta("lod1", null)
+	var lod = body.get_meta("lod1") if body.has_meta("lod1") else null
 	if lod is Node3D: node.add_child(lod); body.remove_meta("lod1")
 	root.add_child(node)
 	node.global_position = ground(uv(Vector2(86 + i * 2.0, 102)))

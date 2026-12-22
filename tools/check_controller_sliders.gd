@@ -48,6 +48,7 @@ func run():
 	root.add_child(layer)
 	var panel: Control=audio.sliders()
 	panel.position=Vector2(20,20)
+	panel.custom_minimum_size.x=520.0 # as wide as its place in the menus; alone, each slider shrinks to its grabber
 	panel.add_to_group("coop_join_panel")
 	layer.add_child(panel)
 	for slider in panel.find_children("*","HSlider",true,false): slider.scrollable=false
@@ -150,6 +151,8 @@ func run():
 	await process_frame
 	master=panel.find_child("vol_master",true,false)
 	check(is_equal_approx(master.value,retained),"reopened audio controls retain the chosen volume")
+	var until:=Time.get_ticks_msec()+60000 # the title loads scripts on a worker; ending in the middle of it prints errors
+	while not main._title_preloads_complete and Time.get_ticks_msec()<until: await process_frame
 	main.free()
 	panel.free()
 	layer.free()

@@ -123,7 +123,7 @@ func _serve(r: Node3D, dt: float, look: bool, open: bool):
 func _offer(r: Node3D, h: Dictionary) -> Array:
 	if offers_seat(r): return OFFER_SEAT
 	if not _line(r).is_empty(): return _line(r)
-	var door: Array = coop.main.lifestyle.doorstep.friend_offer(r)
+	var door: Array = _doors().friend_offer(r) if _doors() else []
 	if not door.is_empty(): return door
 	if get_node("/root/Crowd").dogs.prompt(r) != "": return OFFER_PET
 	if r.mode == "walk": return OFFER_WAVE if h.waves < WAVES_TOLD and h.wave <= 0.0 and _whom(r, HAIL * .7) != "" else []
@@ -133,6 +133,10 @@ func _offer(r: Node3D, h: Dictionary) -> Array:
 func _line(r: Node3D) -> Array:
 	var fishing: Node = coop.main.get_node_or_null("Fishing")
 	return fishing.friend_offer(r) if fishing else []
+
+# The front doors of the town, if there are any (content/doorstep.gd).
+func _doors() -> Node:
+	return coop.main.lifestyle.doorstep if coop.main.lifestyle else null
 
 # True beside a free trishaw of somebody else on this screen, on foot.
 func offers_seat(r: Node3D) -> bool:
@@ -154,7 +158,7 @@ func _use(r: Node3D, h: Dictionary):
 	if offers_seat(r) or not _line(r).is_empty() or get_node("/root/Events").christmas.prompt(r) != "": return    # the seat; a line in the water; a present on the porch
 	h.first = 0.0
 	var street := get_node("/root/Crowd")
-	if coop.main.lifestyle.doorstep.use(r) or street.dogs.use(r): return
+	if (_doors() and _doors().use(r)) or street.dogs.use(r): return
 	if r.mode != "walk":
 		var audio := get_node_or_null("/root/Audio")
 		if audio and audio.ring_bell(r):

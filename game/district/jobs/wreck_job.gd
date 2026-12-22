@@ -208,7 +208,7 @@ func _squash(node: Node3D, at: Vector3):
 	heap.scale = Vector3.ONE * .1
 	heap.create_tween().tween_property(heap, "scale", Vector3.ONE, .6).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 	if node == null: return
-	var cs = node.get_meta("collider", null)
+	var cs = node.get_meta("collider") if node.has_meta("collider") else null
 	if cs is CollisionShape3D and is_instance_valid(cs): cs.disabled = true
 	var tw := node.create_tween()
 	tw.tween_property(node, "scale:y", 0.02, .7).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)

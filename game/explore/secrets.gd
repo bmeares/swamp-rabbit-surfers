@@ -116,7 +116,7 @@ func commit(s: Dictionary, text := ""):
 		main.save = s
 		if text != "": main.msg = text
 		if not bool(main.get("party_session")):
-			FileAccess.open(main.SAVE, FileAccess.WRITE).store_string(JSON.stringify(main.save))
+			preload("res://save_file.gd").write(main.SAVE, main.save)
 
 func pay(bucks: int, text: String):
 	if PARTY.suspended(main): return

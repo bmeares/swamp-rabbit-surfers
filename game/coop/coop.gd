@@ -900,7 +900,7 @@ func _input(e: InputEvent):
 		if e is InputEventJoypadButton and e.pressed and e.button_index == JOY_BUTTON_START:
 			get_viewport().set_input_as_handled()
 		return  # the first controller belongs to P1, including a touchscreen-started game
-	var screen: Node = get_node("/root/ControllerUI").screen()
+	var screen: Node = get_node("/root/ControllerUI").screen_for(e)
 	var menu_open := screen != null
 	var party_join_allowed := _party_join() and (not menu_open or screen.name == "PartyGames" or is_instance_valid(join_panel))
 	var setup_join_allowed := _setup_join_allowed(screen)
@@ -1851,7 +1851,7 @@ func _save_member(m: Dictionary):
 	if m.slot <= 0 or m.save.is_empty() or not m.dirty: return
 	var path := "user://slot_%d.json" % m.slot
 	if path == main.SAVE: return
-	if main.SAVE_FILE.write(path, m.save): m.dirty = false
+	if preload("res://save_file.gd").write(path, m.save): m.dirty = false
 
 func save_profiles():
 	if _party_suspended or (main and bool(main.get("party_session"))): return

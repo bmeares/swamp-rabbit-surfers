@@ -9,6 +9,8 @@ const FROM := Vector3(1.70, 1.90, -2.50)
 const TO := Vector3(0.0, 1.27, -.45)
 const FOV := 44.0
 const STAY := 3.4
+const UNSEEN := 1 << 19      # this lens does not draw it, like the one of ui/photo_mode.gd
+const IN_THE_WAY := .9       # m
 var busy := false
 var _view: SubViewport
 var _lens: Camera3D
@@ -30,9 +32,13 @@ func take(host: Node3D, canvas: CanvasLayer, room: Callable):
 		var night: float = get_node("/root/Main").env.night
 		_light.light_energy = 1.3 * night
 		_light.visible = night > .1
+		var passing := _passing(from, host.to_global(TO))
+		for mesh: GeometryInstance3D in passing: mesh.layers = UNSEEN
 		_view.render_target_update_mode = SubViewport.UPDATE_ONCE
 		await _handed_over()
 		_light.visible = false
+		for mesh in passing:
+			if is_instance_valid(mesh): mesh.layers = passing[mesh]
 	var audio := get_node_or_null("/root/Audio")
 	if audio: audio.play_event("photo_shutter")
 	if _view:
@@ -53,6 +59,16 @@ func take(host: Node3D, canvas: CanvasLayer, room: Callable):
 func _handed_over():
 	var drawn := Engine.get_frames_drawn()
 	while Engine.get_frames_drawn() == drawn: await get_tree().process_frame
+
+# Whoever happens to walk by between the lens and the two: in this one picture they are left out.
+func _passing(from: Vector3, to: Vector3) -> Dictionary:
+	var found := {}
+	for a: Dictionary in get_node("/root/Crowd").near_list:
+		if a.node == null: continue
+		var on := Geometry2D.get_closest_point_to_segment(a.xz, Vector2(from.x, from.z), Vector2(to.x, to.z))
+		if on.distance_to(a.xz) > IN_THE_WAY or absf(a.node.global_position.y - to.y) > 3.0: continue
+		for mesh: GeometryInstance3D in a.node.find_children("*", "GeometryInstance3D", true, false): found[mesh] = mesh.layers
+	return found
 
 func _explore() -> Node:
 	var interact := get_node_or_null("/root/Interact")
@@ -80,6 +96,7 @@ func _set_up(host: Node3D):
 	_lens = Camera3D.new()
 	_lens.fov = FOV
 	_lens.far = 900.0
+	_lens.cull_mask &= ~UNSEEN
 	_light = OmniLight3D.new()
 	_light.omni_range = 9.0
 	_light.omni_attenuation = .8

@@ -179,6 +179,7 @@ func _button(parent: Node, value: String, callback: Callable) -> Button:
 	var button := Button.new()
 	button.text = value
 	button.custom_minimum_size.y = 52
+	button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	button.pressed.connect(callback)
 	parent.add_child(button)
 	return button
@@ -208,7 +209,8 @@ func _build_ui():
 	bottom.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE)
 	bottom.offset_left = 12
 	bottom.offset_right = -12
-	bottom.offset_top = -228
+	bottom.grow_vertical = Control.GROW_DIRECTION_BEGIN   # it takes the height it needs, upward from the edge
+	bottom.offset_top = -12
 	bottom.offset_bottom = -12
 	ui.add_child(bottom)
 	var actions := VBoxContainer.new()
@@ -224,12 +226,15 @@ func _build_ui():
 	timing_window.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	timing_window.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	timing.add_child(timing_window)
-	controls_label = _label(actions, "", 17)
-	swing_button = _button(actions, "Swing", swing)
-	start_button = _button(actions, "Begin practice", begin)
-	complete_button = _button(actions, "Continue mission", complete)
+	controls_label = _label(actions, "", 19)
+	var row := HBoxContainer.new()   # side by side: a second row of buttons would cover the plate and her feet
+	row.add_theme_constant_override("separation", 10)
+	actions.add_child(row)
+	swing_button = _button(row, "Swing", swing)
+	start_button = _button(row, "Begin practice", begin)
+	complete_button = _button(row, "Continue mission", complete)
 	complete_button.visible = false
-	close_button = _button(actions, "Save & close" if not activity.session.practice else "Close practice", _close)
+	close_button = _button(row, "Save & close" if not activity.session.practice else "Close practice", _close)
 	get_viewport().size_changed.connect(_layout_ui)
 	_layout_ui()
 	start_button.grab_focus()
@@ -387,7 +392,7 @@ func _layout_ui():
 		panel.offset_left = 12 * unit
 		panel.offset_right = -12 * unit
 	top_panel.offset_top = 12 * unit
-	bottom_panel.offset_top = -(248 if phase == "results" else 190) * unit
+	bottom_panel.offset_top = -12 * unit
 	bottom_panel.offset_bottom = -12 * unit
 	timing.custom_minimum_size.y = 16 * unit
 

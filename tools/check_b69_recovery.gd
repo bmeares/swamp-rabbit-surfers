@@ -54,7 +54,7 @@ func run():
  root.add_child(host)
  current_scene=host
  # b93: Shannon's chapter became untimed (content/greenville_welcome/), so the timed Hard retry is exercised on Mike's first shift.
- host.save={"owned":[],"free_play":false,"difficulty":2,"position":[-76.0,1.93,-93.0],"done":[],"cutscenes_seen":["opening","pre:q_mike_pizza"],"quests":{"q_mike_pizza":{"step":0,"n":0.0,"tier":2,"v":66,"elapsed":5.0}}}
+ host.save={"owned":[],"free_play":false,"difficulty":2,"position":[-76.0,1.93,-93.0],"done":[],"cutscenes_seen":["opening","pre:q_mike_pizza","meet:q_mike_pizza"],"quests":{"q_mike_pizza":{"step":0,"n":0.0,"tier":2,"v":66,"elapsed":5.0}}}
  await host.begin(false)
  var p:Node3D=host.me()
  if p.cam==null:

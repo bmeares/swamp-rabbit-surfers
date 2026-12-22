@@ -17,10 +17,11 @@ const SAMPLE := .1
 const DECK := Vector3(0, .98, -.75)     # the cargo box on the rider's bike (player.gd _new_vehicle_detail)
 const GAZE = preload("res://content/gaze.gd")
 const FAMILY_SIDE := [5.0, -5.0, 7.0, -7.0, 9.0, -9.0]
-# The view while she rides with the kits: from the street side of her, or her back would hide them. At a walk about 45
-# degrees, at full speed less, so that the way ahead stays in the picture (the ride's own recentring takes a third back).
-const VIEW_SLOW := 1.25
-const VIEW_FAST := .75
+# The view while she rides with the kits: from the street side of her, or her back would hide them, and never so far that the
+# way ahead leaves the picture. While she rolls the ride's own recentring takes a third back; standing, it takes nothing.
+const VIEW_STANDING := .6
+const VIEW_SLOW := .9
+const VIEW_FAST := .68
 const VIEW_DOWN := .52
 const REMARK_COOLDOWN := 5.0
 var bike: Node3D
@@ -125,7 +126,8 @@ func tick(dt: float):
 	_scoop()
 	_families(dt)
 	_lean(dt)
-	GAZE.toward(p, p.rotation.y - lerpf(VIEW_SLOW, VIEW_FAST, smoothstep(3.0, 9.0, flat_speed())), VIEW_DOWN, dt, 2.5)
+	var side := lerpf(VIEW_STANDING, VIEW_SLOW, smoothstep(.3, 2.5, flat_speed()))
+	GAZE.toward(p, p.rotation.y - lerpf(side, VIEW_FAST, smoothstep(3.0, 9.0, flat_speed())), VIEW_DOWN, dt, 2.5)
 	_update_hud()
 	var drop := _drop()
 	if drop.is_finite() and rider_xz().distance_to(drop) < RULES.ARRIVE_M and flat_speed() < 3.5: _arrive()

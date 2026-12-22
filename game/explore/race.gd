@@ -151,7 +151,7 @@ func welcome(other: Node3D):
 
 func prompt_for(p: Node3D):
 	if phase == "idle" and _built and rabbit.visible and p.global_position.distance_to(rabbit.global_position) < 12.0:
-		sec.offer("F to race the Swamp Rabbit", start_race)
+		sec.offer("F to race it back" if _turned else "F to race the Swamp Rabbit", start_race)
 
 func start_race():
 	if GUARD.competition_active(main): return
@@ -292,7 +292,9 @@ func _finish(won: bool, p: Node3D):
 	if ex and ex.minigames: ex.minigames.adventure("rabbit_race", "+%d Rabbit Bucks" % prize, _once_more, "F to race it back")
 
 func _once_more():
-	if phase == "done": _rest()
+	if phase == "done":
+		s = length_m      # perhaps it was still on its last few meters
+		_rest()
 	start_race()
 
 func _over(there: bool):

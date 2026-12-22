@@ -6,6 +6,7 @@ class Rider extends CharacterBody3D:
 	var outfit := "casual"
 	var appearance := {}
 	var _cam_fresh := false
+	var _last_ride := "bike"      # main.gd save_time keeps it
 
 class Crew extends "res://coop/coop.gd":
 	var connected := [4, 7, 9]

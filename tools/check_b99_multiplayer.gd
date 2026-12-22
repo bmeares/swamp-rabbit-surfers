@@ -32,7 +32,8 @@ func geometry():
  coop.free()
 func camera():
  var feel: Script=load("res://player/feel_prefs.gd")
- check(feel.separate_camera(),"independent camera is the default for new and existing preferences")
+ check(not feel.separate_camera(),"the camera comes round behind her by default")      # since 2.66.1
+ feel.set_separate_camera(true);feel.reload()
  var rider: Node=load("res://../tools/party_bots_fixture.gd").Human.new();root.add_child(rider)
  for mode in ["walk","bike","skates","jetpack"]:
   rider.mode=mode;rider.rotation.y=0;rider._cam_fresh=true;rider.cam_yaw=0;rider._cam_home=0
@@ -95,9 +96,8 @@ func run():
  check(hands.hands[device1].position.x>old1.x and hands.hands[device2].position==old2,"moving one controller hand leaves every other hand independent")
  controls.handle_input(axis(device1,JOY_AXIS_LEFT_X,0))
  hands.point_to(device2,cards.buttons[0]);controls.handle_input(button(device2,JOY_BUTTON_A))
- check(not controls.drafts.has(0) and not controls.drafts.has(1),"a guest hand cannot activate the host's rider")
- hands.point_to(device2,cards.buttons[1]);controls.handle_input(button(device2,JOY_BUTTON_A))
- check(controls.drafts.has(1) and not controls.drafts.has(0),"guest A on their own rider opens only their private editor")
+ check(not controls.drafts.has(0),"a guest hand cannot activate the host's rider")
+ check(controls.drafts.has(1),"guest A opens only their private editor, wherever their hand is")      # party/lobby_seats.gd handle_input
  controls.handle_input(button(device2,JOY_BUTTON_A))
  check(controls.ready_seats.get("local2",false) and not controls.pending(),"guest confirms their own look without launching or changing anyone else")
  var add: Button=party.panel.find_child("AddCPU",true,false)

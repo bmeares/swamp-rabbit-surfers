@@ -1527,7 +1527,8 @@ func create_slot(id: int, mode: String, difficulty := 0) -> bool:
 	if id < 1 or id > 6 or mode not in ["story", "free"]: return false
 	var path := "user://slot_%d.json" % id
 	if FileAccess.file_exists(path): return false
-	var fresh := {"bucks": STARTER_BUCKS, "owned": [], "found": [], "outfit": "casual", "free_play": mode == "free", "schema": 2, "new_slot": true}
+	var fresh := {"bucks": STARTER_BUCKS, "owned": [], "found": [], "outfit": "casual", "free_play": mode == "free", "schema": 2, "new_slot": true,
+		"began": int(Time.get_unix_time_from_system())}      # the photo from the café is older or younger than that (sunday/keepsake.gd)
 	if mode == "free":
 		var seasons := preload("res://ui/season_picker.gd")
 		var start: String = seasons.starting_season()
@@ -1570,7 +1571,7 @@ func _apply_play(p: Node):
 	if not fp and preload("res://content/trail_network_mission.gd").loans_trishaw(save) and "trishaw" not in p.allowed: p.allowed.append("trishaw")  # b93: Calin's Blue Line ride
 	if not fp and preload("res://content/room_to_grow/rules.gd").loans_cargo_bike(save) and "cargo_bike" not in p.allowed: p.allowed.append("cargo_bike")  # b93: Tina's kit run
 	if not fp and preload("res://content/greenville_welcome/rules.gd").loans_ebike(save) and "ebike" not in p.allowed: p.allowed.append("ebike")  # b93: Shannon's e-bike for the trolley dash
-	if trishaw.lends(p) and "trishaw" not in p.allowed: p.allowed.append("trishaw")
+	if trishaw and trishaw.lends(p) and "trishaw" not in p.allowed: p.allowed.append("trishaw")
 	if fp and int(p.get("coop_index")) > 0: preload("res://content/free_play_unlocks.gd").apply_rider(self, p)  # local co-op guests
 
 # Cafe points: the v2 glb's `counter` / `entrance` empties when placed, else v1's local offsets.
@@ -1872,7 +1873,7 @@ func recover_stuck(rider: Node = null) -> bool:  # b48: a local co-op rider pass
 	return false
 
 func busy(id: int) -> bool:
-	return trial.get(id, {"next": 0}).next > 0 or (fly.has(id) and not fly[id].get("done")) or dlv.has(id) or trishaw.host == id \
+	return trial.get(id, {"next": 0}).next > 0 or (fly.has(id) and not fly[id].get("done")) or dlv.has(id) or (trishaw and trishaw.host == id) \
 		or (has_node("/root/Interact") and get_node("/root/Interact").glide.active)  # shared activity-busy state (travel has its own story-only rule)
 
 func _travel_allowed(id: int) -> bool:
@@ -1893,7 +1894,7 @@ func _cancel_travel_game(id: int):
 	fly.erase(id)
 	dlv.erase(id)
 	pending_dlv.erase(id)
-	if trishaw.host == id: trishaw.takes.rpc(0)
+	if trishaw and trishaw.host == id: trishaw.takes.rpc(0)
 
 # The mill's surveyed center is inside the masonry. Keep that point
 # for discovery and put the travel prompt on the public river walk.
@@ -2003,7 +2004,7 @@ func _release_travel_activities(p: Node3D):
 	if lifestyle:
 		if not lifestyle.concert_return.is_empty() or lifestyle.concert_time >= 0: lifestyle.end_story_concert()
 		lifestyle.actions.stop()
-		lifestyle.doorstep.let_go(p)
+		if lifestyle.doorstep: lifestyle.doorstep.let_go(p)
 		if lifestyle.reading: lifestyle.close_book()
 		if is_instance_valid(lifestyle.panel): lifestyle.close_panel()
 	if content:
@@ -2102,7 +2103,7 @@ func teleport(pos: Vector3, exact := false):
 	if not _travel_current(ticket, p, w):
 		_cancel_travel_transition(ticket, p, was_parked)
 		return
-	p.parked = was_parked
+	p.parked = was_parked or (cutscenes != null and cutscenes.active())      # a scene that began on the way keeps her
 	_restore_travel_budget()
 	travel_pending = false
 
@@ -2276,6 +2277,9 @@ func _physics_process_body(dt):
 			if stash_by != p: preload("res://explore/party_pickup.gd").announce(self, stash_by, "the Springer St tunnel stash")  # b52 COLLECT
 		var t: Dictionary = trial.get(id, {"next": 0, "t0": 0.0})
 		if p.global_position.distance_to(checkpoints[t.next]) > CP_RADIUS:
+			if t.next > 0 and not _optional_trial() and preload("res://interact/unity_trial.gd").left_behind(self, t.next, p.global_position):
+				_net("race_left", id, "time trial")
+				trial.erase(id)
 			continue
 		if t.next == 0:
 			if not _optional_trial(): _trial_start(id,now)

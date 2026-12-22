@@ -35,7 +35,7 @@ func _build(entry: Dictionary):
 	var node := Node3D.new(); node.name = row.id
 	var body: Node3D = task.mission.content.npc_body(row)
 	node.add_child(body)
-	var lod: Node3D = body.get_meta("lod1", null)
+	var lod: Node3D = body.get_meta("lod1") if body.has_meta("lod1") else null
 	if is_instance_valid(lod): node.add_child(lod); body.remove_meta("lod1")
 	if row.kind == "stroller":
 		var buggy: Node3D = PROPS.stroller(); node.add_child(buggy); buggy.position = Vector3(0, 0, -.75)

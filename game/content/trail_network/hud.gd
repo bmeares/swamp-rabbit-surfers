@@ -25,7 +25,7 @@ func _ready():
 	caption.add_theme_font_size_override("font_size", 19); caption.visible = false; caption.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	root.add_child(caption); LAYOUT.add(caption, "bc", 3)
 	meter = Label.new(); meter.theme_type_variation = "HudPillCaps"; meter.visible = false; meter.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	meter.add_theme_font_size_override("font_size", 20)
+	meter.add_theme_font_size_override("font_size", 20); meter.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	root.add_child(meter); LAYOUT.add(meter, "tc", 5)
 
 func _exit_tree():

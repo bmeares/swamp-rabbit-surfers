@@ -310,8 +310,8 @@ func _river_st() -> void:
 
 func _sidewalks() -> void:
 	var s: Dictionary = world.road_stats
-	report["sidewalks"] = {"duplicates_dropped": s.get("sidewalk_duplicates", 0), "widths_known": s.get("sidewalk_widths_known", 0)}
-	print("PATH_GRADE sidewalks: duplicates dropped %s, ribbons with a BWG width %s" % [s.get("sidewalk_duplicates", 0), s.get("sidewalk_widths_known", 0)])
+	report["sidewalks"] = {"walks_chained": s.get("walks_chained", 0)}
+	print("PATH_GRADE sidewalks: chained %s" % s.get("walks_chained", 0))
 
 func _initialize() -> void:
 	world = load("res://world/world_builder.gd").new()

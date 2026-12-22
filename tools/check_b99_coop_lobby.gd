@@ -6,6 +6,9 @@ class SaveStub extends Node3D:
  var panel: Control
  var concert_return: Dictionary={}
  func save():pass
+class RiderStub extends Node3D:      # ui/info_cards.gd asks how fast she rides
+ var mode:="walk"
+ var speed:=0.
 func _initialize():call_deferred("run")
 func check(ok: bool,label: String):
  checks+=1;failures+=int(not ok);print("COOP99 ","PASS " if ok else "FAIL ",label)
@@ -68,7 +71,7 @@ func run():
  controls.free()
  paused=false
  menus.pause_ui=null;pause.free()
- var rider:=Node3D.new();rider.name="1";main.players.add_child(rider)
+ var rider:=RiderStub.new();rider.name="1";main.players.add_child(rider)
  main.lifestyle=SaveStub.new();main.add_child(main.lifestyle)
  var hud: Node=load("res://ui/hud.gd").new(main);main.add_child(hud);hud.set_process(false)
  var cards: Node=load("res://ui/info_cards.gd").new();cards.main=main;main.add_child(cards);cards.set_process(false)

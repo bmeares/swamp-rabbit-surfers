@@ -15,8 +15,8 @@ Bennett 2026-10-10: several controllers on one device. Split screen by default, 
 - **Limits:** 2 players on the Steam Deck and phones, 4 on desktop (`coop.gd max_players`).
 - **Views:** split screen by default (2: side by side; 3: player 1 left, 2 and 3 stacked right; 4: quadrants).
   Settings → Display → **Local co-op: shared camera** (also in the join panel) uses one view that frames everyone
-  instead. With the shared camera, a rider more than 30 m from player 1 gets a "Head back to the group" note, and past
-  46 m for 1.2 s calmly hops back beside player 1. No penalty.
+  instead. With the shared camera, riders more than 17 m from player 1, on another level or behind a house each get a
+  view of their own until they are within 10 m again. Nobody is called back or moved (since 2.67).
 - **Calm rule:** player 1 talks to people, starts missions and uses the menus and map. While a conversation, cutscene,
   menu, the map, photo mode or the cottage interior is up, the screen is player 1's full view and every rider waits
   (the co-op views show "Player 1 has the floor. Back in a moment.").
@@ -85,7 +85,7 @@ Local co-op, Display setting), `game/ui/controller_ui.gd` (join panel screen, co
 `XDG_DATA_HOME=$(mktemp -d /tmp/srs-data.XXXXXX) godot --headless --path game -s ../tools/check_b48_local_coop.gd -- --cam`
 → `LOCAL_COOP PASS`. It covers the Pause join via simulated device-1 presses, guest, independent movement per device,
 two SubViewports with their own current cameras on one World3D, side-by-side halves, the HUD in player 1's half,
-the map going full screen, travel bringing riders along, the shared camera and its hop back, three views plus slot
+the map going full screen, travel bringing riders along, the shared camera, dividing and meeting again, three views plus slot
 rewards, leaving, released actions and pads, and single-player pad 0 before and after.
 
 Mac stills and fps: `tools/render_b48_coop.gd` (results below).

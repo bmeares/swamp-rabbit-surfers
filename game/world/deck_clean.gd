@@ -52,10 +52,24 @@ static func _pieces(T: GDScript, pts: Array) -> Array:
 	if cur.size() >= 2: out.append(cur)
 	return [out, cut]
 
+# The county's and the city's survey both hold most sidewalks. Where the two copies of one lie so far apart that grass shows
+# between them, one goes (tools/osm/walk_twins.py wrote the list, by index into world.json as it stands on the disk).
+static func _drop_twins(w: Dictionary) -> int:
+	const LIST := "res://data/walk_twins.json"
+	var walks: Array = w.get("sidewalks", [])
+	var twins = JSON.parse_string(FileAccess.get_file_as_string(LIST)) if FileAccess.file_exists(LIST) else null
+	if not twins is Dictionary or int(twins.n) != walks.size(): return 0
+	var a: Array = walks[0][0]
+	var b: Array = walks[-1][-1]
+	if str(twins.sig) != "%d,%d|%d,%d" % [roundi(a[0] * 10.0), roundi(a[1] * 10.0), roundi(b[0] * 10.0), roundi(b[1] * 10.0)]: return 0
+	for i in range(twins.drop.size() - 1, -1, -1): walks.remove_at(int(twins.drop[i]))
+	return twins.drop.size()
+
 static func clean(w: Dictionary) -> Dictionary:
 	var stats := {"roads_cut": 0, "walks_cut": 0, "segments": 0}
 	var T := _terrain()
 	if T == null or w.is_empty(): return stats
+	stats.twins = _drop_twins(w)
 	preload("res://world/trail_landings.gd").align(w)
 	var roads: Array = w.get("roads", [])
 	for i in roads.size():  # (appends below only add after the original range)

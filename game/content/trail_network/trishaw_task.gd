@@ -129,6 +129,7 @@ func tick(dt: float):
 		_dismount("Hop back on the trishaw when you're ready. I'll wait.")
 		return
 	clock(dt)
+	mission.content.notes_wait()   # she drives, and her passenger has the word
 	passenger.global_transform = p.global_transform * Transform3D(Basis(), PLAYER.trishaw_seat() + Vector3.DOWN * .5452)  # as player/carry.gd seats a rider
 	p.set_meta("seat_taken", Engine.get_physics_frames())  # no friend on this screen hops in as well (player/carry.gd)
 	_remark_t -= dt

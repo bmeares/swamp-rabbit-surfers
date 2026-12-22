@@ -19,7 +19,7 @@ const INPUTS := [
 	"res://world/canopy.gd", "res://world/canopy.gdshader", "res://world/reedy_field.gd", "res://data/falls_field.bin", "res://world/liberty.gd",
 	"res://world/falls_cascade.gdshader", "res://world/tex_alias.gd", "res://data/terrain_tex.bin",
 	"res://assets/v2/foliage/canopy/shrub_round.glb", "res://assets/v3/falls_core.glb", "res://assets/v2/downtown/downtown_catalog.json",
-	"res://data/railbed.json", "res://data/landmark_bounds.json", "res://data/texture_alias.json", "res://world/deck_clean.gd",
+	"res://data/railbed.json", "res://data/landmark_bounds.json", "res://data/texture_alias.json", "res://world/deck_clean.gd", "res://data/walk_twins.json",
 	"res://world/focus.gd", "res://world/bridge_timber.gdshader", "res://world/falls_brick.gdshader",
 	"res://world/landmark_skirts.gd", "res://world/landmark_signs.gd", "res://world/honor_plaza.gd"]
 const REQUIRED := ["res://world/world_builder.gd", "res://world/terrain.gd", "res://data/world.json", "res://data/landmarks.json",

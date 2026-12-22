@@ -52,7 +52,7 @@ func _build(i: int):
 	var node := Node3D.new(); node.name = "Neighbor%d" % i
 	var body: Node3D = mission.content.npc_body(row)
 	node.add_child(body)
-	var lod: Node3D = body.get_meta("lod1", null)
+	var lod: Node3D = body.get_meta("lod1") if body.has_meta("lod1") else null
 	if is_instance_valid(lod): node.add_child(lod); body.remove_meta("lod1")
 	var person: Dictionary = people[i]
 	add(node, person.at, atan2(-(person.face as Vector2).x, -(person.face as Vector2).y))

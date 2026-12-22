@@ -1,5 +1,5 @@
 # Display preferences (user://settings.json, next to env.gd's quality and Audio's volumes): "fullscreen"
-# (borderless, desktop only; F11 toggles it anywhere) and "show_fps" (a small frame-rate pill, top right:
+# (borderless, desktop only; F11 toggles it anywhere) and "show_fps" (a small frame-rate pill, bottom right:
 # fps and ms per frame, refreshed twice a second). menus.gd adds one of these under itself at the first
 # loading screen, and its Settings panel has the two toggles.
 # Desktop gameplay hides the pointer; first person captures it for continuous
@@ -233,5 +233,7 @@ func _process(dt: float):
 		pill.reset_size()
 		var s := get_viewport().get_visible_rect().size
 		var ins: Array = load("res://ui/hud.gd").safe_insets(get_viewport())
-		# phones: below the Map / Photo / Pause chips; desktop: the top-right corner
-		pill.position = Vector2(s.x - ins[2] - pill.size.x - 18, ins[1] + (74.0 if OS.has_feature("mobile") or DisplayServer.is_touchscreen_available() else 14.0))
+		# Flush in the bottom right corner: with large text the mission card, the small map and every menu's way out share the top.
+		# On phones the action buttons are down there, so it stays below the Map / Photo / Pause chips.
+		pill.position = Vector2(s.x - ins[2] - pill.size.x - 4, s.y - ins[3] - pill.size.y - 3)
+		if OS.has_feature("mobile") or (OS.has_feature("web") and DisplayServer.is_touchscreen_available()): pill.position = Vector2(s.x - ins[2] - pill.size.x - 18, ins[1] + 74.0)

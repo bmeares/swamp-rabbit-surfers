@@ -61,7 +61,7 @@ static func meets(content, id: String, oven: Vector3) -> bool:
 	var p: Node3D = content.main.me()
 	var mike = content.npcs.get("main_st_mike")
 	var at: Vector3 = mike.global_position if is_instance_valid(mike) and mike.global_position.distance_to(oven) < 12.0 else oven
-	if not scenes.active() and p.mode not in ["plane", "jetpack"] and p.global_position.distance_to(at) < HELLO_M: scenes.play(HELLO)
+	if not scenes.active() and content.main.get("travel_pending") != true and p.mode not in ["plane", "jetpack"] and p.global_position.distance_to(at) < HELLO_M: scenes.play(HELLO)
 	return true
 
 # content._quest_tick, right after the pickup: Mike lends the bike and the pizza is taken on foot.

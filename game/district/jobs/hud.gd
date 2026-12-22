@@ -50,7 +50,7 @@ func _ready():
 	crew = Control.new(); crew.custom_minimum_size = Vector2(360, 40); crew.visible = false; crew.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	crew.draw.connect(_draw_crew); block.add_child(crew)
 	card = Label.new(); card.visible = false; card.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; card.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	card.set_anchors_preset(Control.PRESET_CENTER); card.size = Vector2(760, 150); card.position = Vector2(-380, -190)
+	card.set_anchors_preset(Control.PRESET_CENTER); card.size = Vector2(760, 150); card.position = Vector2(-380, -174)   # clear of the readout above it at text size Large
 	card.pivot_offset = card.size * .5; card.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	card.add_theme_font_size_override("font_size", 50); card.add_theme_color_override("font_color", PROPS.CREAM)
 	card.add_theme_color_override("font_outline_color", PROPS.DARK); card.add_theme_constant_override("outline_size", 16)

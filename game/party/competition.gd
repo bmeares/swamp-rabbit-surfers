@@ -1491,7 +1491,7 @@ func _fit_lobby_panel():
  var view:=get_viewport().get_visible_rect().size
  var physical_scale:=maxf(0.01,get_viewport().get_final_transform().y.length())
  var dp:=minf(_party_dp(),1.25/physical_scale)
- var cards=panel.get_meta("participant_cards",null)
+ var cards=panel.get_meta("participant_cards") if panel.has_meta("participant_cards") else null
  # Keep original density within an open menu; the content scrolls as the viewport changes.
  if cards: dp=cards.dp
  var target_width:=minf(load("res://party/racing_lobby.gd").max_width(panel)*dp,maxf(100,view.x-32*dp))
@@ -1527,7 +1527,7 @@ func _place_lobby_panel():
  if not is_instance_valid(panel) or panel.is_queued_for_deletion(): return
  var view:=get_viewport().get_visible_rect().size
  var physical_scale:=maxf(0.01,get_viewport().get_final_transform().y.length())
- var cards=panel.get_meta("participant_cards",null)
+ var cards=panel.get_meta("participant_cards") if panel.has_meta("participant_cards") else null
  var dp: float=cards.dp if cards else minf(_party_dp(),1.25/physical_scale)
  panel.size=Vector2(minf(load("res://party/racing_lobby.gd").max_width(panel)*dp,maxf(100,view.x-32*dp)),maxf(100,view.y-32*dp))
  panel.position=Vector2((view.x-panel.size.x)*0.5,16*dp)

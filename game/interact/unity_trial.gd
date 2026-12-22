@@ -159,6 +159,12 @@ func _process(dt: float):
 	var delta := flat(_main.me().global_position).distance_to(flat(_main.checkpoints[_leg]))
 	line = "%d:%02d  ·  %s  ·  %s" % [seconds/60,seconds%60,BOARDS[_leg],UNITS.distance(delta)]
 
+# In a Story, and for two players, the clock starts by itself as somebody rides past the first board. Whoever is only on the
+# way downtown has left the course a little further on, and nothing holds them any longer (main.busy).
+static func left_behind(main: Node, leg: int, where: Vector3) -> bool:
+	var goal: Vector3 = main.checkpoints[leg]
+	return leg > 0 and where.distance_to(goal) > main.checkpoints[leg - 1].distance_to(goal) + 90.0
+
 # The clock stops: the ending of all outings has the time and the pay on its card. false: there is no card to be had.
 func finish(score: String) -> bool:
 	var ex: Node = get_node("/root/Interact").get("explore")

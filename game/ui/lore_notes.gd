@@ -77,7 +77,7 @@ func wait(seconds := .3):
 
 func _blocked() -> bool:
 	if main == null or main.get("menus") == null or main.me() == null: return true
-	if Time.get_ticks_msec() < _wait_until: return true
+	if Time.get_ticks_msec() < _wait_until or main.get("travel_pending") == true: return true   # nor under the picture of a journey
 	if main.menus.title_ui != null or main.menus.pause_ui != null or get_tree().paused: return true
 	if ControllerUI.blocks_gameplay(): return true
 	if main.get("map") != null and main.map.visible: return true

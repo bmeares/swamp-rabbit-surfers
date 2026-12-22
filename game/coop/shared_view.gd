@@ -120,10 +120,10 @@ func _room_behind(p1: Node3D, members: Array, terrain, from: Vector3, way: Vecto
 	return maxf(SHORT, free)
 
 # The lens is never in the wood. If a trunk stays in front of it, it comes round to this side, as player 1's own picture does
-# (player/player.gd _trunk_arm).
-func _before_trunks(from: Vector3, way: Vector3, length: float, dt: float) -> float:
+# (player/player.gd _trunk_arm). Not when that brings it nearer than least: somebody would fall out of the picture.
+func _before_trunks(from: Vector3, way: Vector3, length: float, least: float, dt: float) -> float:
 	var clear := CANOPY.trunk_arm(from, way, length)
-	if clear > length - .05 or clear < SHORT * .7:
+	if clear > length - .05 or clear < least:
 		_bark = 0.0
 		return length
 	_bark += dt
@@ -180,9 +180,13 @@ func pose(world: Node, p1: Node3D, members: Array, dt: float) -> Transform3D:
 	var pitch := _overpass.pitch(world, target, heading, length, asin(clampf(arm.y / length, -1.0, 1.0)), dt)
 	var terrain = world.get("terrain") if world else null
 	var out := back * cos(pitch) + Vector3.UP * sin(pitch)
-	var free := minf(_room_behind(p1, members, terrain, target, out, right, length), _before_trunks(target, out, length, dt))
-	_free = free if fresh else move_toward(minf(_free, length), free, dt * (26.0 if free < _free else 5.0))
-	length = minf(length, _free)
+	var wall := _room_behind(p1, members, terrain, target, out, right, length)
+	var least := maxf(SHORT * .7, (right_x - left_x) * .5 / wide + (last - first) * .5)
+	var free := minf(wall, _before_trunks(target, out, length, least, dt))
+	_free = minf(_free, length)
+	var pull := 26.0 if wall < _free or CANOPY.lens_in_bark else 6.0      # at once before a wall, gently round a trunk
+	_free = free if fresh else move_toward(_free, free, dt * (pull if free < _free else 5.0))
+	length = _free
 	eye = target + out * length
 	if terrain and terrain.has_method("height"):
 		var floor_y: float = terrain.height(eye.x, eye.z) + .6

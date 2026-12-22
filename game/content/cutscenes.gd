@@ -138,7 +138,7 @@ func stage(id: String, act: Callable, done: Callable):
 	phase = "world"
 	view.set_letterbox(true)
 	p.ground_for_conversation()
-	_was_parked = p.parked
+	_was_parked = p.parked and main.get("travel_pending") != true
 	p.parked = true
 	p.velocity = Vector3.ZERO
 	_lend_panel()
@@ -570,7 +570,7 @@ func _world_lines(sc: Dictionary, quest_id: String, opening := false):
 	if p == null: return
 	p.ground_for_conversation()
 	if not opening:
-		_was_parked = p.parked
+		_was_parked = p.parked and main.get("travel_pending") != true   # a journey holds her only until she has arrived
 		p.parked = true
 		p.velocity = Vector3.ZERO
 		_lend_panel()

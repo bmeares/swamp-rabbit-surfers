@@ -8,8 +8,11 @@ const WORDS := "The long table at the café, on a Sunday."
 static var _print: Texture2D
 static var _taken := 0
 
+# Sunday Rides belongs to nobody's saved game, so there is one photo for all of them. A game that began after it was taken does not
+# open with it: there it hangs once she has sat at the long table again.
 static func hang(home: Node):
 	if home.owned_n(ID)>0 or not FileAccess.file_exists(PRINT): return
+	if FileAccess.get_modified_time(PRINT)<int(home.st().get("began",0)): return
 	home.grant_item(ID,{"id":ID,"name":"Tea under the sails","desc":WORDS,"kind":"wall","color":"c8a060","souvenir":true})
 	home._toasts.append(["Your cottage","A photo for your wall",WORDS])
 

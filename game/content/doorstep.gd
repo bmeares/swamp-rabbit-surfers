@@ -1,8 +1,8 @@
 extends Node
 # Doors that answer. Almost seven thousand front doors used to lead into one and the same empty room. Now she knocks: steps, and
 # mostly a voice through the door. Now and then it opens a hand's breadth, warm light falls on the porch and somebody hands her a
-# cookie, flowers or a tomato, or asks a tiny favor (doorstep_favor.gd). Downtown there is an intercom. After ten in the evening
-# she leaves people in peace and reads the doormat.
+# cookie, flowers or a tomato, or asks a tiny favor (doorstep_favor.gd). Downtown there is a brass plate with bells beside a street
+# door that is no shop (street_doors.json). After ten in the evening she leaves people in peace and reads the doormat.
 # How one visit goes: doorstep_visit.gd. What there is to see: doorstep_things.gd. The words: data/content/doorsteps.json.
 # The line at the bottom is there on foot, or when she has stopped right before the door on her wheels, never while she rides by.
 # Every door answers once a real day, and nobody says what she has heard today already.
@@ -12,6 +12,7 @@ const FAVOR = preload("res://content/doorstep_favor.gd")
 const THINGS = preload("res://content/doorstep_things.gd")
 const FINDS = preload("res://explore/trail_finds.gd")
 const DATA := "res://data/content/doorsteps.json"
+const STREET_DOORS := "res://data/content/street_doors.json"      # made by tools/doorstep_town.py
 const LATE := 22.0
 const EARLY := 7.0
 const REACH := Vector2(5.0, 1.8)       # m before a house and to each side: near enough on wheels, at the foot of the steps
@@ -28,6 +29,7 @@ const KNOCK := {"house": "F to knock", "town": "F to ring", "mat": "F to read th
 	"give": "F to hand over the paper", "drop": "F to drop off the letter"}
 var life: Node               # content/lifestyle.gd
 var words := {}
+var street_doors := {}       # downtown block -> [x, z, nx, nz] of its brass plate
 var favor: Node
 var visits: Array = []       # at most one for every rider
 var kits: Array = []         # two sets of door, lamp, arm and things
@@ -35,7 +37,7 @@ var _still := {}             # rider -> s she has been standing
 var _read := {}              # doormats and signs she has read
 var _voices := {}            # rider -> where at the door their card hangs
 var _players: Array = []
-var _marks: Array = []       # [node, door id or "", "house" / "town"]
+var _marks: Array = []       # [node, its door or {}, "house" / "town"]
 var _t := 0.0
 var _rng := RandomNumberGenerator.new()
 
@@ -43,6 +45,8 @@ func _ready():
 	name = "Doorstep"
 	var file = JSON.parse_string(FileAccess.get_file_as_string(DATA))
 	if file is Dictionary: words = file
+	file = JSON.parse_string(FileAccess.get_file_as_string(STREET_DOORS))
+	if file is Dictionary: street_doors = file.doors
 	_rng.randomize()
 	favor = FAVOR.new()
 	favor.host = self
@@ -61,7 +65,7 @@ func _ready():
 		THINGS.seen_until(mark, MARKS_M + 2.0)
 		mark.visible = false
 		add_child(mark)
-		_marks.append([mark, "", "house" if i < 3 else "town"])
+		_marks.append([mark, {}, "house" if i < 3 else "town"])
 
 # --- the day ---------------------------------------------------------------------------------------------------------------------
 func today() -> Dictionary:
@@ -113,7 +117,7 @@ func door_of(r: Node3D) -> Dictionary:
 		if d < least:
 			least = d
 			best = v
-	return best if best.get("kind", "") == "visit" else {}
+	return best if best.get("kind", "") == "visit" and _stands(best) else {}
 
 func _around(q: Vector2) -> Array:
 	var cell := Vector2i(floori(q.x / 16.0), floori(q.y / 16.0))
@@ -124,9 +128,9 @@ func _around(q: Vector2) -> Array:
 
 # What she can do there: a key of KNOCK, "" for nothing.
 func offer(r: Node3D) -> String:
-	if not _may(r): return ""
-	var v := door_of(r)
-	if v.is_empty(): return ""
+	if r == null: return ""
+	var v := door_of(r)          # mostly there is none, and then nothing else has to be asked
+	if v.is_empty() or not _may(r): return ""
 	var kind := "house" if v.has("y") else "town"
 	var wants: String = favor.at_door(v)
 	if wants != "" or favor.asked_at(v): return wants
@@ -134,7 +138,7 @@ func offer(r: Node3D) -> String:
 	return "" if v.id in today().doors else kind
 
 func _may(r: Node3D) -> bool:
-	if r == null or r.parked or r.indoors or r.afloat or r.house_view or r.knock_t > 0.0 or r.party_locked or r.hold_clip != "" or r.mode in ["plane", "jetpack", "trishaw"]: return false
+	if r.parked or r.indoors or r.afloat or r.house_view or r.knock_t > 0.0 or r.party_locked or r.hold_clip != "" or r.mode in ["plane", "jetpack", "trishaw"]: return false
 	var main: Node = life.main
 	if main.party_session or main.content == null or main.target != null or not main.bakery.is_empty() or main.busy(multiplayer.get_unique_id()): return false
 	if main.content.free_roam_block() not in ["", "chapter running"]: return false
@@ -215,34 +219,37 @@ func _physics_process(dt: float):
 	_t -= dt
 	if _t > 0.0 or not life.entries_ready or life.inside: return
 	_t = .25
-	var riders: Array = [life.main.me()] + (life.main.coop.riders() if life.main.coop else [])
+	var riders := _riders()
 	for r in _still.keys():
 		if not is_instance_valid(r) or r not in riders: _still.erase(r)
 	for r in riders:
-		if r == null: continue
 		_still[r] = _still.get(r, 0.0) + .25 if Vector2(r.velocity.x, r.velocity.z).length() < .4 else 0.0
 	_put_out(riders)
+
+func _riders() -> Array:
+	return ([life.main.me()] + (life.main.coop.riders() if life.main.coop else [])).filter(func(r): return r != null)
 
 # Doormats before the houses around her, an intercom on the walls downtown.
 func _put_out(riders: Array):
 	var near := []
 	for r in riders:
-		if r == null or r.mode == "plane" or absf(r.speed) > 9.0: continue
+		if r.mode == "plane" or absf(r.speed) > 9.0: continue
 		var q := Vector2(r.global_position.x, r.global_position.z)
 		for v: Dictionary in _around(q):
 			var d := q.distance_to(Vector2(v.x, v.z))
-			if v.kind == "visit" and d < MARKS_M: near.append([d, v])
+			if v.kind == "visit" and d < MARKS_M and _stands(v): near.append([d, v])
 	near.sort_custom(func(a, b): return a[0] < b[0])
 	for m in _marks:
-		if m[1] != "" and not near.any(func(n): return n[1].id == m[1]):
-			m[1] = ""
+		if not m[1].is_empty() and not near.any(func(n): return n[1].id == m[1].id):
+			m[1].erase("wall")
+			m[1] = {}
 			m[0].visible = false
 	for n in near:
 		var v: Dictionary = n[1]
-		if _marks.any(func(m): return m[1] == v.id): continue
+		if _marks.any(func(m): return m[1].get("id", "") == v.id): continue
 		for m in _marks:
-			if m[1] != "" or m[2] != ("house" if v.has("y") else "town"): continue
-			m[1] = v.id
+			if not m[1].is_empty() or m[2] != ("house" if v.has("y") else "town"): continue
+			m[1] = v
 			m[0].global_transform = _mark_at(v)
 			m[0].reset_physics_interpolation()
 			m[0].visible = true
@@ -258,13 +265,29 @@ func sill_of(v: Dictionary) -> Transform3D:
 	var out := Vector3(v.nx, 0, v.nz)
 	var basis := Basis(Vector3.UP.cross(out), Vector3.UP, out)
 	if v.has("y"): return Transform3D(basis, Vector3(v.x, v.y, v.z) - out * leaf_of(v)[0])
-	if not v.has("wall"):         # the wall she can touch, wherever the drawn front really is
-		var foot: Vector3 = life.main.ground(Vector2(v.x, v.z) + Vector2(v.nx, v.nz) * .9)
-		var at := Vector3(v.x, foot.y if foot.is_finite() else 0.0, v.z)
-		var ray := PhysicsRayQueryParameters3D.create(at + out * 1.6 + Vector3.UP * 1.3, at - out * 1.2 + Vector3.UP * 1.3, 1)
-		var hit: Dictionary = life.main.get_world_3d().direct_space_state.intersect_ray(ray)
-		v.wall = at if hit.is_empty() else Vector3(hit.position.x, at.y, hit.position.z)
 	return Transform3D(basis, v.wall)
+
+# Downtown is built up around her as she goes: a street door is there once the wall it is painted on can be touched and seen, and
+# v.wall is where. A house (it has a y) always stands.
+func _stands(v: Dictionary) -> bool:
+	if v.has("y") or v.has("wall"): return true
+	var out := Vector3(v.nx, 0, v.nz)
+	var foot: Vector3 = life.main.ground(Vector2(v.x, v.z) + Vector2(v.nx, v.nz) * .9)
+	if not foot.is_finite(): return false
+	var at := Vector3(v.x, foot.y, v.z)
+	var ray := PhysicsRayQueryParameters3D.create(at + out * 1.6 + Vector3.UP * 1.3, at - out * 1.2 + Vector3.UP * 1.3, 1)
+	for r in _riders(): ray.exclude += [r.get_rid()]
+	var hit: Dictionary = life.main.get_world_3d().direct_space_state.intersect_ray(ray)
+	if hit.is_empty() or not _drawn(hit.collider, str(v.id).trim_prefix("visit_")): return false
+	v.wall = Vector3(hit.position.x, at.y, hit.position.z)
+	return true
+
+# world_builder.gd puts up the hulls of a tile first and shows its fine meshes when the last one is there. Until then the plain
+# mesh of a block stands in for it, but not always up close.
+func _drawn(hull: Node, block: String) -> bool:
+	var tile: Node = hull.get_parent().get_parent()
+	if not tile.get_children().any(func(n): return str(n.name).begins_with("detail_") and not n.visible): return true
+	return tile.find_children("*%s_lod1*" % block, "MeshInstance3D", true, false).any(func(m): return m.visibility_range_begin <= 0.0)
 
 func leaf_of(v: Dictionary) -> Array:
 	return words.get("leaf", {}).get(str(v.get("kit", "")), [.28, "7a2d1c"])
@@ -283,6 +306,10 @@ func say(r: Node3D, at: Vector3, line: String, tall := 1.95):
 	_voices[r].global_position = at
 	if get_node("/root/Crowd").hello.say_over(r, _voices[r], line, tall): return
 	tell(r, line)      # a post in the way, or somebody else is talking
+
+# In half a picture the card of the gift needs the place of the words.
+func hush(r: Node3D):
+	if life.main.coop and life.main.coop.split_active(): life.main.content.friends.hellos.hush(r)
 
 # The line at the bottom of the picture of whoever it is for.
 func tell(r: Node3D, line: String):
