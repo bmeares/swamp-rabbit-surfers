@@ -3,7 +3,8 @@
 
 A WebSocket relay that forwards opaque Godot multiplayer packets between one host and up to 7 guests per room.
 The game wraps it in a MultiplayerPeerExtension (game/net/relay_peer.gd), so RPCs, the spawner and sync run
-unchanged; the host stays authoritative. nginx terminates TLS at wss://bmeares.com/greenville/relay/ and proxies here.
+unchanged; the host stays authoritative. NGINX on hsna terminates TLS at
+wss://swamprabbitsurfers.com/relay/ and proxies to this loopback service.
 
 Protocol (PROTO 1). Text frames are JSON control messages, binary frames are game packets.
   client -> relay, first frame:  {"op": "host"|"join"|"check", "proto": 1, "game": "2.23.2", "code": "ABCDE" (join/check)}
@@ -14,7 +15,7 @@ Protocol (PROTO 1). Text frames are JSON control messages, binary frames are gam
   host -> relay:   {"op": "kick", "id": n}
   binary: int32 LE peer + payload. Host sends peer = target (0 all guests, -n all but n, n one guest); the guest
   receives peer = 1. A guest sends any peer (ignored); the host receives peer = the guest's id.
-Plain HTTP GET /health (or /greenville/relay/health through nginx) returns a one-line status for monitoring.
+GET /health (publicly /relay/health) returns a one-line status for monitoring.
 """
 import argparse
 import asyncio

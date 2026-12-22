@@ -7,35 +7,42 @@ SSH: `ssh bmeares@hsna` over Tailscale. NGINX configurations are in
 `/etc/nginx/sites-available/swamprabbitsurfers-{http,https}.conf`, with symlinks in sites-enabled.
 The checked-in files beside this document are their sources. Other virtual hosts are independent.
 
-The site, active update artifacts, original signed compatibility channels and relay live beneath
-`/srv/swamp-rabbit-surfers/` on hsna. Only artifacts referenced by stable*.json are copied;
-the 125 GB historical release archive remains at `/mnt/data_pool/greenville/update` on the build host.
-Do not delete that archive as part of deployment. macOS/Linux identical content packs are hard-linked remotely.
-The private update signing key stays on the build host, outside the web root.
+The site, signed channels, release manifests, small patches and relay live beneath
+`/srv/swamp-rabbit-surfers/` on hsna. Large release files are assets of the public GitHub releases
+`update-<version>` (and `installers-<revision>`) of bmeares/swamp-rabbit-surfers. nginx serves a local
+file first and otherwise fetches the GitHub asset server side, so signed `/update/` URLs never redirect.
+The 125 GB historical release archive remains at `/mnt/data_pool/greenville/update` on the build host.
+Do not delete that archive as part of deployment. The private update signing key stays on the build host,
+outside the web root. Runbook, gates and rollback: [RELEASES.md](RELEASES.md).
 
 ## Publishing
 
-After building and running `tools/publish_updates.py`, run:
+Tell Bennett before anything is published. After `tools/publish_updates.py` (local only):
 
 ```bash
-python3 tools/deploy_hsna.py
+python3 tools/deploy_hsna.py github --tag update-<version>        # dry run; then --execute --notified-bennett "..."
+python3 tools/deploy_hsna.py verify --tag update-<version> --full
+python3 tools/deploy_hsna.py promote                               # dry run; then --execute --notified-bennett "..."
+python3 tools/deploy_hsna.py check-live
 ```
 
-To include a fresh browser build from current game source:
+A fresh browser build from current game source:
 
 ```bash
 bash game/web/export_web.sh
-python3 tools/deploy_hsna.py --web-build build/current-web-godot
+bash tools/deploy_godot_web.sh                                     # dry run; then --execute --notified-bennett "..."
 ```
 
 The web staging default preserves the full world, current gameplay and music, with WebGL texture
 caps and the heightmap terrain fallback. The old inner-city crop is only used when build_stage.py
-runs without --full-content. Native Vulkan effects and direct ENet/UDP are browser limitations;
-online rooms use the same secure WebSocket relay as downloads.
+runs without --full-content. Native Vulkan effects and direct ENet/UDP are browser limitations.
+Native and browser online rooms use `wss://swamprabbitsurfers.com/relay/` on hsna.
 
-Deployment copies artifacts before replacing channels and page files. Browser releases go in
-`play-releases/<UTC timestamp>` and switch using the `play` symlink. Keep the previous release for rollback.
-Never rsync the full update archive to this Linode: it does not fit. No full repository or signing key is needed there.
+Promotion verifies GitHub, adds small files, proves every channel URL publicly, saves the live channels
+in `release-meta/channels-<UTC>/`, and only then replaces channels and page files. Nothing is deleted.
+Browser releases go in `play-releases/<UTC timestamp>` and switch using the `play` symlink. Keep the previous
+release for rollback. Never rsync the full update archive to this Linode: it does not fit. No full repository
+or signing key is needed there. Tests: `deploy/tests/test_release_hosting.py`, `deploy/tests/test_release_proxy.py`.
 
 ## Existing installed clients
 
@@ -44,26 +51,25 @@ updates, browser play and online rooms. ABI 5 and earlier launchers pin their or
 and reject redirects. Players on those builds install the current version from the download page.
 Save slots and settings keep their existing paths.
 
-The legacy proxy can serve older launchers and their signed compatibility channels when the old
-host is available. Legacy channels point to the canonical site for the one-time reinstall. ABI 6
-and later channels are signed for the canonical `/update/` location. The old relay service can stay
-disabled.
+Old page bookmarks redirect to the canonical site. The old relay path returns HTTP 410.
+All published channels use the canonical `/update/` location.
 
 ## HTTPS and service maintenance
 
-Let's Encrypt certificate: `/etc/letsencrypt/live/swamprabbitsurfers.com/` (apex and www).
-The existing `snap.certbot.renew.timer` renews it using HTTP challenges at `/var/www/letsencrypt`.
-`/etc/letsencrypt/renewal-hooks/deploy/srs-nginx-reload` tests and reloads NGINX after renewal.
-Check: `sudo certbot renew --cert-name swamprabbitsurfers.com --dry-run`.
+Let's Encrypt certificate (apex and www) issued by acme.sh, whose config home is `/etc/letsencrypt`:
+nginx reads `/etc/letsencrypt/swamprabbitsurfers.com/fullchain.cer` and `swamprabbitsurfers.com.key`.
+Renewal uses HTTP challenges at `/var/www/letsencrypt` (see swamprabbitsurfers-http.conf). certbot and snapd
+are removed. Check expiry: `echo | openssl s_client -connect swamprabbitsurfers.com:443 -servername
+swamprabbitsurfers.com 2>/dev/null | openssl x509 -noout -enddate`; as root, confirm the domain's
+`Le_ReloadCmd` reloads nginx.
+The release proxy resolves github.com through systemd-resolved at 127.0.0.53 and trusts
+`/etc/ssl/certs/ca-certificates.crt`.
 
 Relay: system unit `/etc/systemd/system/srs-relay.service`, listening only on 127.0.0.1:8770.
 Its isolated Python environment has websockets 15.0.1. Source: `server/relay/relay.py`.
 Check: `sudo systemctl status srs-relay` and `curl -f https://swamprabbitsurfers.com/relay/health`.
 NGINX logs: `/var/log/nginx/swamprabbitsurfers.{access,error}.log`.
 NGINX original backup on hsna: `/root/srs-migration-backup/nginx-before`.
-
-Rollback the old host's routing by restoring `/etc/nginx/greenville.locations.conf.before-hsna`,
-then test and reload NGINX and re-enable its user srs-relay service.
 
 ## Migration validation (2026-10-26)
 
@@ -72,7 +78,7 @@ then test and reload NGINX and re-enable its user srs-relay service.
 - New and old-domain update URLs serve files and byte ranges without redirecting installed clients.
 - An old-domain WebSocket host and new-domain guest joined the same hsna room and exchanged a binary packet.
 - Both services are enabled at boot; certificate renewal dry-run passed for apex and www.
-- Current Godot 4.8 beta 1 / game 2.45.2 web export preserves full focus/world/landmark catalogs.
+- The Godot 4.8 beta 1 / game 2.45.2 web export preserved full focus/world/landmark catalogs.
   Required-asset and dependency checks passed (4,571 generated files; 4,076 scene roots).
 - Chromium software rendering reached Story gameplay with cross-origin isolation, threads, and running
   48 kHz audio/worklets with nonzero output. Evidence: `build/hsna-web-final-qa/`.
@@ -80,5 +86,4 @@ then test and reload NGINX and re-enable its user srs-relay service.
   performance are not established. The engine emitted font/WebGL warnings; no JavaScript/GDScript errors
   or missing-resource failures remained in the passing run. WebGL terrain and effects differ from native Vulkan.
 
-The old host's user relay is disabled. Compatibility update/relay proxy routes remain active there.
 The historical archive and prior local Godot/Three.js exports were retained for rollback.
