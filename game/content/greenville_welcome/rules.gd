@@ -55,8 +55,8 @@ const PHOTO := 4
 # actual world (check_b93_greenville_welcome; the paths are data/story_routes.json's walking network): the
 # Swamp Rabbit Trail along the river from the Main Street bridge to the brick overlook at the falls, under the
 # Liberty Bridge and on to where the lawn meets it without a wall, up the lawn, past the round stage and the
-# Passerelle to Main Street, then Main Street's east sidewalk (10 m off the centre line, clear of the
-# carriageway) to the photographer's spot.
+# Passerelle to Main Street, then Main Street's east sidewalk to the photographer's spot: down its middle, with room
+# either side for the two who walk beside you between the parked cars and the trees, lamps and benches.
 const ROUTES := {
 	1: [Vector2(-18.7, -7.4), Vector2(-16.0, -3.8), Vector2(-12.6, 5.5), Vector2(-7.8, 12.1), Vector2(-4.3, 19.4), Vector2(-4.1, 27.6), Vector2(-4.7, 31.7),
 		Vector2(-7.0, 39.6), Vector2(-10.7, 46.9), Vector2(-13.2, 50.3), Vector2(-20.9, 58.4), Vector2(-21.5, 59.8)],
@@ -67,17 +67,25 @@ const ROUTES := {
 		Vector2(-58.4, 17.0), Vector2(-56.0, 13.9), Vector2(-52.3, 9.2), Vector2(-48.6, 4.4), Vector2(-45.8, 0.9), Vector2(-42.4, -4.0), Vector2(-40.2, -7.0),
 		Vector2(-36.8, -11.9), Vector2(-33.3, -16.8), Vector2(-29.9, -21.8), Vector2(-22.9, -31.6),
 		Vector2(-15.8, -41.7), Vector2(-9.7, -50.4), Vector2(-2.5, -60.0), Vector2(4.7, -69.6), Vector2(9.8, -76.5), Vector2(12.5, -79.1), Vector2(14.9, -83.2), Vector2(15.9, -86.8),
-		Vector2(21.3, -96.2), Vector2(26.4, -99.6), Vector2(29.0, -111.0), Vector2(31.0, -117.1), Vector2(31.55, -121.45), Vector2(32.14, -124.25), Vector2(33.72, -128.45), Vector2(39.4, -139.6), Vector2(43.6, -150.8),
-		Vector2(47.8, -162.1), Vector2(52.0, -173.3), Vector2(56.2, -184.5), Vector2(60.4, -195.8), Vector2(62.0, -201.0), Vector2(71.0, -203.0), Vector2(79.0, -206.8)],
+		Vector2(19.6, -89.6), Vector2(22.3, -92.8), Vector2(23.8, -96.2), Vector2(26.2, -100.6), Vector2(28.2, -103.6), Vector2(29.1, -106.0), Vector2(29.5, -111.0), Vector2(31.0, -115.0), Vector2(32.6, -119.0), Vector2(32.4, -123.0),
+		Vector2(33.0, -126.6), Vector2(34.6, -129.8), Vector2(35.8, -131.4), Vector2(38.2, -133.6), Vector2(40.6, -139.6), Vector2(42.6, -142.6), Vector2(44.2, -150.0), Vector2(45.6, -154.6), Vector2(47.4, -159.4),
+		Vector2(51.5, -167.6), Vector2(52.7, -172.8), Vector2(55.5, -177.2), Vector2(57.9, -185.4), Vector2(59.6, -189.0), Vector2(60.5, -193.5), Vector2(60.9, -197.0), Vector2(61.4, -199.7),
+		Vector2(62.6, -201.4), Vector2(66.0, -201.8), Vector2(79.0, -206.8)],
 }
+# From the photographer's spot to the street: south of the cars parked along the curb.
+const PAST_THE_CARS := [Vector2(76.5, -213.0), Vector2(68.5, -215.0), Vector2(60.2, -216.0)]
 # Main Street's centre line from the Falls Park end to past the trolley stop (data/world.json roads, in order):
-# the e-bike legs follow it.
+# the e-bike legs keep to its right-hand lane.
+const LANE_M := 1.7
+const MERGE_M := 8.0                # they turn into the street and out of it at a slant, the way a bicycle does
 const MAIN_STREET := [Vector2(1.2, -81.5), Vector2(12.6, -101.1), Vector2(14.5, -104.5), Vector2(19.5, -115.0), Vector2(59.8, -222.6),
 	Vector2(62.9, -231.1), Vector2(64.9, -236.3), Vector2(66.9, -241.8), Vector2(70.1, -250.2), Vector2(80.2, -277.2), Vector2(96.3, -320.3),
 	Vector2(103.2, -338.6), Vector2(106.9, -348.5), Vector2(110.0, -356.8), Vector2(111.5, -360.8), Vector2(116.2, -373.4), Vector2(135.9, -426.2),
 	Vector2(145.5, -451.6), Vector2(149.2, -461.6), Vector2(153.9, -474.1), Vector2(192.0, -575.9), Vector2(193.2, -579.0), Vector2(196.1, -587.0),
 	Vector2(201.6, -600.8), Vector2(227.0, -665.4), Vector2(231.3, -676.3), Vector2(235.5, -687.9)]
 const CURB_M := 6.0                 # the trolley parks this far from Main Street's centre line
+const NOSE_M := 5.9                 # from its middle to the first of the six, who wait before its nose (it is 9 m long)
+const TROLLEY_STOP := Vector2(9.5, 1.4)   # the line ends beside them: so far before its middle, so far out from the curb
 
 # --- tuning ---------------------------------------------------------------------------------------
 # b95 (owner: "make the delegates walk faster"; was 3.6 m/s, together 14 m, apart 42 m, par 7:00/6:30/6:00): the
@@ -170,23 +178,24 @@ static func project(pts: Array, p: Vector2) -> float:
 		acc += a.distance_to(b)
 	return best_s
 
-# The leg on wheels along Main Street: from `from` onto the street, along it, and off to `to`.
-static func road_leg(road: Array, from: Vector2, to: Vector2) -> Array:
-	var s0 := project(road, from)
-	var s1 := project(road, to)
-	var out: Array = [from]
-	out.append(point_at(road, s0))
+# The leg on wheels up Main Street: from `from` (by way of `via`) into the right-hand lane, along it, and off to `to`.
+static func road_leg(road: Array, from: Vector2, to: Vector2, via := []) -> Array:
+	var out: Array = [from] + via
+	var s0 := project(road, out[-1]) + MERGE_M
+	var s1 := project(road, to) - MERGE_M
+	var at: Array = [s0]
 	var acc := 0.0
-	for i in road.size():
-		if i > 0: acc += (road[i] as Vector2).distance_to(road[i - 1])
-		if acc > minf(s0, s1) + 1.0 and acc < maxf(s0, s1) - 1.0: out.append(road[i])
-	if s1 < s0:
-		var mid := out.slice(2); mid.reverse(); out = out.slice(0, 2) + mid
-	out.append(point_at(road, s1))
+	for i in range(1, road.size()):
+		acc += (road[i] as Vector2).distance_to(road[i - 1])
+		if acc > s0 + 1.0 and acc < s1 - 1.0: at.append(acc)
+	at.append(s1)
+	for s: float in at:
+		var way := dir_at(road, s)
+		out.append(point_at(road, s) + Vector2(-way.y, way.x) * LANE_M)
 	out.append(to)
 	return out
 
-# The trolley parks at the Main Street curb nearest `target`, facing up the street: {xz, yaw, sidewalk}.
+# The trolley parks at the Main Street curb nearest `target`, its door to the sidewalk: {xz, yaw, sidewalk, stop}.
 static func trolley_spot(target := Vector2(226.0, -682.0)) -> Dictionary:
 	var best := target
 	var best_d := INF
@@ -198,14 +207,15 @@ static func trolley_spot(target := Vector2(226.0, -682.0)) -> Dictionary:
 	if dir.y > 0.0: dir = -dir
 	var across := Vector2(-dir.y, dir.x)
 	var curb := best + across * CURB_M
-	if (best - across * CURB_M).distance_to(target) < curb.distance_to(target): curb = best - across * CURB_M
-	return {"xz": curb, "yaw": atan2(-dir.x, -dir.y), "sidewalk": (curb - best).normalized()}
+	if (best - across * CURB_M).distance_to(target) < curb.distance_to(target): curb = best - across * CURB_M; dir = -dir
+	var side := (curb - best).normalized()
+	return {"xz": curb, "yaw": atan2(-dir.x, -dir.y), "sidewalk": side, "stop": curb + dir * TROLLEY_STOP.x - side * TROLLEY_STOP.y}
 
 # The line of leg k (to stop k). Legs on foot are authored; the two on wheels follow Main Street.
 static func leg(k: int) -> Array:
 	if ROUTES.has(k): return ROUTES[k]
-	if k == 5: return road_leg(MAIN_STREET, STOPS[PHOTO].xz, STOPS[5].xz)
-	if k == 6: return road_leg(MAIN_STREET, STOPS[5].xz, trolley_spot().xz)
+	if k == 5: return road_leg(MAIN_STREET, STOPS[PHOTO].xz, STOPS[5].xz, PAST_THE_CARS)
+	if k == 6: return road_leg(MAIN_STREET, STOPS[5].xz, trolley_spot().stop)
 	return []
 
 # --- the group ------------------------------------------------------------------------------------

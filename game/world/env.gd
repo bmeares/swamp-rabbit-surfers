@@ -77,7 +77,8 @@ var night_sky: ShaderMaterial    # the same material (older name; check_env read
 var look := {}                   # the LOOK row for the current sun elevation (check_env, checkpoint table)
 var hour := 18.5
 var season := "fall"
-var frozen := false
+var frozen := false       # held for a while: a scene, a seat, the camera, the title, a party
+var stopped := false      # by the player in the pause menu, until they let it run again
 var day := 0
 var night := 0.0          # 0 day .. 1 full night (lamps, windows); global shader uniform `night`
 var lod_px := 4.0
@@ -296,12 +297,16 @@ func moon_phase() -> float:  # 0 new .. 0.5 full; one cycle per 29.5 game days, 
 # --- state --------------------------------------------------------------------------------------
 
 func state() -> Dictionary:
-	return {"hour": snappedf(hour, 0.001), "season": season, "frozen": frozen, "day": day}
+	return {"hour": snappedf(hour, 0.001), "season": season, "frozen": frozen or stopped, "stopped": stopped, "day": day}
+
+# The clock stands, for whatever reason.
+func still() -> bool: return frozen or stopped
 
 func load_state(s):
 	if s is Dictionary:
 		day = int(s.get("day", 0))
-		frozen = bool(s.get("frozen", false))
+		stopped = bool(s.get("stopped", false))
+		frozen = bool(s.get("frozen", false)) and not stopped
 		set_season(s.get("season", "fall") if s.get("season") in SEASONS else "fall")
 		set_hour(float(s.get("hour", 18.5)))
 
@@ -353,7 +358,7 @@ func _process_body(dt):
 		world_env.environment.glow_enabled = true
 	if moon_disk.mesh and moon_disk.visible and is_inside_tree():
 		_place_moon()
-	if frozen or get_tree().paused:
+	if frozen or stopped or get_tree().paused:
 		if _sky_refresh >= .25:
 			_sky_refresh = 0.0
 			_update()  # Weather continues while the clock is frozen.

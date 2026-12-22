@@ -245,7 +245,7 @@ func _wheels_back():
 	if saved_mode == "": return
 	var body: Node3D = _spares[saved_mode].visual if _spares.has(saved_mode) else null
 	if is_instance_valid(body) and body.get_parent(): body.get_parent().remove_child(body)
-	SPARE.change(p, saved_mode, _spares)  # ponytail: wheels come back wherever you climb out
+	SPARE.change(p, saved_mode, _spares)  # wherever she climbs out
 	saved_mode = ""
 
 func _park(mode: String, at: Vector3):

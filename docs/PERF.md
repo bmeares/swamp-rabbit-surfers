@@ -164,6 +164,60 @@ To find them all, add one such call per frame to `main.gd` `_process` in a test 
 `--render-thread separate` in the editor build of the engine. After some frames it prints
 `Call to X causing RenderingServer synchronizations on every frame` with the script lines for every other place too.
 
+## Quiet pictures: spreading the work evenly
+
+The world moves 30 times a second, the Deck draws 60 to 90 pictures. So every second picture or so also carries a step of
+the world (traffic, crowd, physics) and takes 6 to 9 ms longer. Average numbers hide that; the eye does not.
+`game/world/quiet.gd` tells which pictures carry no step, and work that can wait goes there:
+
+- `QUIET.share()`: how much of its usual time background work may take in this picture. The tile builder uses it: more
+  in quiet pictures, less in busy ones, the same in total.
+- `QUIET.due(seconds_left)`: true in the first quiet picture after a timer ran out, at the latest 80 ms late. For
+  work that comes every few tenths of a second (name labels, festival walkers, the streaming plan).
+- `--quiet-off` switches it off for a comparison. Checks that measure a budget set `QUIET.off = true`.
+
+What happens rarely but all at once is spread the same way: finding a park (card, chime, saving, reward) runs as four
+small pieces through `_soon` in `content.gd`, going into the river takes three steps (`interact/swim.gd`).
+
+Things far away do not need every step. Now: planes beyond 3 km ten times a second, buses beyond 250 m five times, bike
+taxis beyond 150 m every fourth step with one longer step, weather twelve times, what the Use button would do ten times
+(and at once after a press, a vehicle change or a jump). Near her everything runs as before.
+
+**How to judge it.** `BENCH done` counts script time of the picture before together with the step of this one, so an even
+ride looks worse there than it is. `BENCH paced {..}` measures from one finished picture to the next: `p50`, `p90`, `p95`,
+`p99` in ms, `over_16_7` in percent (pictures too late for a steady 60), `low_1pct` in pictures per second.
+
+Steam Deck, Ultra, 1280x800, 45 s through downtown at 24 m/s on a winter day (three times her usual pace):
+
+| Version | Average | 1 % low | Pictures over 33 / 50 ms | Longest | Too late for 60 |
+| --- | --- | --- | --- | --- | --- |
+| 2.66.1 | 33 | 13 | many | 222 to 259 ms | nearly all |
+| with the drawing thread, before this pass | 74 | 34 | 3 / 2 | 54 ms | about 32 % |
+| after it, winter day | 90 | 41 | 0 / 0 | 31 ms | 11 % |
+| after it, winter night | 79 | 34 | 4 / 2 | 72 ms (shaders seen for the first time) | 13 % |
+| after it, northern trail | 86 | 38 | 2 / 0 | 35 ms | 14 % |
+
+Two riders on one Deck along Main Street, split picture or shared picture, reach the 60 pictures per second of its screen (59.9 and 59.8,
+one rider alone 60.0; no picture over 50 ms).
+
+## What the Deck spends on drawing
+
+At Ultra the Deck draws without reflections on wet ground (SSR) and without contact shadows (SSAO): `DECK_FX` in
+`game/world/env.gd`. Together they cost 3.5 ms a picture and changed very little on its small screen. What is left costs
+about 12 ms on Main Street and 14 ms at the falls with the graphics chip at full speed. Processor and graphics chip share
+15 W: every millisecond of script saved also makes the drawing faster.
+
+Two small habits that add up when something is asked thirty times a second: write names as `&"group"` and paths as
+`^"/root/Name"` (a plain string is turned into one on every call), and keep the answer of `main.me()` or
+`get_first_node_in_group()` for the picture instead of asking again.
+
+## Script profile
+
+`tools/script_profile.gd` listens to the engine's own profiler during a benchmark ride and writes how long every script
+function takes, `tools/script_profile_top.py FOLDER [self|total] [N] [filter]` lists them. The head of the first file shows
+the two commands. Only the editor build of the engine can do it, and it slows the game by about a third: use it to find
+out what costs time, not how much.
+
 ## Per-second lines
 
 Off by default. Turn them on with any of:

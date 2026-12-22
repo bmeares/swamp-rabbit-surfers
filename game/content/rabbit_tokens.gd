@@ -231,3 +231,4 @@ func _make_coin(id: String, at: Vector3):
 			mark.material_override = relief
 			mark.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			coin.add_child(mark)
+	GLINT.star(coin, Vector3.UP * .50, Color(1.0, 0.84, 0.42), DRAW_DISTANCE + 10.0, .45)      # seen from the saddle

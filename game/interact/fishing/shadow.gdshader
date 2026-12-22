@@ -23,7 +23,7 @@ void fragment() {
 	hair += smoothstep(.009, .003, abs(abs(y) - .100 - x * .42)) * step(x, .16) * step(.02, x);
 	a = max(a, hair * whiskers);
 	// round it the water is a little lighter, the way it is over a shallow place: a dark fish shows in a dark river too
-	float r = length(vec2((x - .42) * 1.75, y * 2.9));
+	float r = length(vec2((x - .44) * (x < .44 ? 2.35 : 1.80), y * 3.1));
 	float pale = smoothstep(1., .25, r) * (1. - a);
 	vec3 water = mix(vec3(.30, .47, .47), vec3(.20, .32, .36), night);
 	vec3 back = mix(vec3(.006, .022, .026), vec3(.010, .020, .034), night);

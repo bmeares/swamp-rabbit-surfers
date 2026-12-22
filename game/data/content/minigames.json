@@ -297,5 +297,49 @@
         "about": "A small one, for a window sill. It has already met a tomato."
       }
     }
+  ],
+  "others": [
+    {
+      "id": "rabbit_race",
+      "name": "Race the Swamp Rabbit",
+      "kind": "race",
+      "picture": "swamp_rabbit",
+      "end": {
+        "kicker": "First at the ring",
+        "who": "Rosa Alvarado, runs the trail at dawn",
+        "says": "You outran the rabbit? It has been beating me for two years.",
+        "again": "Leave it a little pride. It has a family.",
+        "gift": "A gold carrot",
+        "about": "First prize. The rabbit would like it back."
+      }
+    },
+    {
+      "id": "trishaw_ride",
+      "name": "Once around the park",
+      "kind": "trishaw",
+      "picture": "trishaw",
+      "end": {
+        "kicker": "Miss Lottie is home",
+        "who": "Miss Lottie, front seat",
+        "says": "And this is for you. It was on my first bicycle.",
+        "again": "Same time tomorrow?",
+        "gift": "Miss Lottie's bicycle bell",
+        "about": "It was on her first bicycle, and it still rings."
+      }
+    },
+    {
+      "id": "unity_trial",
+      "name": "Unity Park time trial",
+      "kind": "trial",
+      "picture": "trial",
+      "end": {
+        "kicker": "Across the line",
+        "who": "Jo Pemberton, adaptive sports coach",
+        "says": "Clean line through the last turn. I was watching.",
+        "again": "There you are again. I kept the clock warm.",
+        "gift": "A blue rosette",
+        "about": "For a clean line at Unity Park. It does not say how fast."
+      }
+    }
   ]
 }

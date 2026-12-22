@@ -22,6 +22,9 @@ func _init():
 	add_child(_turn)
 	LAYOUT.add(_turn, "free", -9, {"group": "notice"})
 
+func _notification(what: int):
+	if what == NOTIFICATION_PAUSED: visible = false      # behind the pause menu nothing else stands (fishing.gd shows it again)
+
 static func key(guest: bool) -> String:
 	if guest: return "A"
 	return PROMPTS.key("jump" if PROMPTS.device() == "pad" else "use")
@@ -198,12 +201,13 @@ func _put_card(r: Dictionary, s: RefCounted, rect: Rect2, dt: float):
 	if not r.card.visible: return
 	var size: Vector2 = r.card.get_combined_minimum_size()
 	r.card.size = size
-	var small := minf(1.0, (rect.size.x * .46) / size.x) if rect.size.x < 900.0 else 1.0
-	r.card.scale = Vector2.ONE * small
-	var left: bool = s.guest and views_shared
-	var x := rect.position.x + 46.0 if left else rect.end.x - 46.0 - size.x * small
 	var u := smoothstep(0.0, 1.0, r.up)
-	r.card.position = Vector2(x + (1.0 - u) * (-60.0 if left else 60.0), rect.get_center().y - size.y * small * .5 - rect.size.y * .02).round()
 	r.card.modulate.a = u
-
-var views_shared := false    # two people in one picture: the second one's card stands on the left
+	if s.narrow:             # under her
+		var small := minf(1.0, minf((rect.size.x - 24.0) / size.x, rect.size.y * .5 / size.y))
+		r.card.scale = Vector2.ONE * small
+		r.card.position = Vector2(rect.get_center().x - size.x * small * .5, rect.end.y - size.y * small - 30.0 - HUD.safe_insets(get_viewport())[3] + (1.0 - u) * 60.0).round()
+		return
+	var small := minf(1.0, minf(rect.size.x * .46 / size.x, (rect.size.y - 24.0) / size.y))
+	r.card.scale = Vector2.ONE * small
+	r.card.position = Vector2(rect.end.x - 46.0 - size.x * small + (1.0 - u) * 60.0, rect.get_center().y - size.y * small * .5 - rect.size.y * .02).round()

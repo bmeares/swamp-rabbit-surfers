@@ -76,7 +76,7 @@ try:
     # windows entry and changing it would move the update ABI boundary. It cannot be run on this box.
     pe=subprocess.run(['file','-b',str(OUT/'windows/swamp_rabbit_surfers.exe')],capture_output=True,text=True,check=True).stdout
     assert 'PE32+' in pe and 'x86-64' in pe, pe
-    run(['python3','tools/check_pack_required.py','game',str(OUT/'windows/swamp_rabbit_surfers.pck')],'windows-required.log')
+    run(['python3','tools/check_pack_required.py','game',str(OUT/'windows/swamp_rabbit_surfers.pck'),'Windows'],'windows-required.log')
     run(['python3','tools/check_pack_load.py',str(OUT/'windows/swamp_rabbit_surfers.pck')],'windows-pack-load.log')
     (OUT/'windows/README.txt').write_text(f'Swamp Rabbit Surfers {VERSION} for Windows (64-bit)\r\nExtract the whole folder, then run swamp_rabbit_surfers.exe. Keep the .pck and .dll files next to the .exe.\r\nSix independent Story / Free Play slots. Saves live in %APPDATA%\\Godot\\app_userdata\\Swamp Rabbit Surfers.\r\nThis edition does not update itself: download new versions from https://swamprabbitsurfers.com/update/\r\nThe build is unsigned, so Windows SmartScreen may ask you to confirm (More info, Run anyway).\r\nWindows hardware validation is pending.\r\n')
     stage_steam(OUT/'windows')

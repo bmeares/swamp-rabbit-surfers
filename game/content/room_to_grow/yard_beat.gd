@@ -5,6 +5,8 @@ extends "res://content/room_to_grow/beat.gd"
 # with a few words; the children and their caregiver cheer, point or shuffle as it changes.
 # Any finished yard opens at the gate bell; three greens open it by themselves.
 const PROMPTS = preload("res://ui/input_prompts.gd")
+const HANDS = preload("res://content/handwork/body.gd")
+const CANOPY = preload("res://camera/canopy.gd")
 const PILE := {"play": Vector2(-5.2, -5.7), "seat": Vector2(-2.9, -5.7), "pickup": Vector2(-.6, -5.7), "garden": Vector2(1.7, -5.7)}   # yard-local, a row north of the fence
 const KID_SPOTS := [Vector2(5.7, -2.6), Vector2(5.8, .9), Vector2(3.0, 5.8)]
 const CARER_SPOT := Vector2(.4, 5.9)
@@ -12,15 +14,22 @@ const TINA_SPOT := Vector2(-6.3, 3.6)
 const AREA_M := 15.0          # Use belongs to the yard this close to its centre
 const REACH_M := 2.3          # pick up a piece this close in front of you
 const BELL_M := 2.6           # the gate bell
-const FINISH_DELAY := 1.8     # seconds of celebration before the chapter moves on
+const FINISH_DELAY := 3.4     # seconds of celebration before the chapter moves on
 const PATH_DOT_S := .09       # the walking path draws one footstep at a time
 const BORED_EVERY := 4.5
 const HINT_Y := 2.6           # m: a red hint's height over its piece
 const CAM_BACK := 5.2         # the yard view: this far behind the rider ...
 const CAM_UP := 6.6           # ... this high ...
 const CAM_EASE := 4.0         # ... easing in at this rate
+const CAM_FOV := 62.0
+const CAM_GLIDE_S := 1.1      # from her own view and back to it
+const LEAF_FREE_M := 8.0      # so wide the leaves between this view and the yard give way (big trees stand around it)
+const HOLD_UP := 1.98         # m: she carries a piece over her head, both hands on it
+const HOLD_WIDE := .40
 var cam: Camera3D
-var _cam_aim := Vector3.INF
+var _share := 0.0             # of the yard view in the picture
+var _cam_at := Vector3.ZERO
+var _cam_aim := Vector3.ZERO
 var _hints: Array = []
 const BUILD_M := 220.0        # the yard is staged when the rider comes this close
 const BANNER_M := 45.0        # the yard's banner and signals show this close
@@ -42,7 +51,7 @@ var _dot_t := 0.0
 var _bored_t := 0.0
 var _idle_t := 0.0
 var _tip := {}
-var _carry_spin := 0.0
+var _hands: RefCounted
 
 func begin():
 	if not saved.get("layout") is Dictionary: saved.layout = {}
@@ -73,9 +82,13 @@ func _build():
 		say("Here's the yard! Carry each piece in from the pile.", 4.0)
 		say("Watch the kids: they'll show you what's working.", 3.5)
 
-func _got_kid(n: Node3D): kids.append(n)
+func _got_kid(n: Node3D):
+	kids.append(n)
+	playful.append(n)
 func _got_carer(n: Node3D): carer = n
-func _got_tina(n: Node3D): tina = n
+func _got_tina(n: Node3D):
+	tina = n
+	mission.tina = n
 
 # --- per frame -------------------------------------------------------------------------------
 func tick(dt: float):
@@ -85,21 +98,26 @@ func tick(dt: float):
 		if dist < BUILD_M: _build()
 		return
 	mission.hud.show_banner(dist < BANNER_M)
-	if dist > BANNER_M and _finish_t < 0.0: return
+	if dist > BANNER_M and _finish_t < 0.0:
+		if _share > 0.0:   # the map carried her off out of the middle of the yard: her own view again
+			_share = 0.0
+			_update_camera(p, 0.0, false)
+		return
 	saved.seconds = float(saved.seconds) + dt
 	var near := dist < AREA_M
 	if near and str(p.mode) != "walk":
 		p.mode = "walk"
 		mission.content.main.msg = "On foot for the yard: you carry the pieces."
 	target = _target_cell(p) if near else -1
-	_update_camera(p, dt, near)
+	_update_camera(p, dt, near and (_finish_t < 0.0 or _finish_t > CAM_GLIDE_S))
 	_show_nearest_hint(p)
 	_update_cursor()
-	_update_carry(p, dt)
+	_update_carry(p)
 	_animate(dt)
 	_nudge(dt)
 	if _finish_t >= 0.0:
 		_finish_t -= dt
+		if _finish_t < FINISH_DELAY - 1.8: romp(dt)
 		if _finish_t < 0.0: _finish()
 
 func _local(at: Vector3) -> Vector2:
@@ -116,27 +134,29 @@ func _target_cell(p: Node3D) -> int:
 
 func _update_cursor():
 	var carrying := str(saved.carry) != ""
-	cursor.visible = target >= 0 and (carrying or RULES.occupant(saved.layout, target) != "")
+	cursor.visible = target >= 0 and _finish_t < 0.0 and (carrying or RULES.occupant(saved.layout, target) != "")
 	if not cursor.visible: return
 	cursor.global_position = mission.yard_ground(RULES.cell_local(target)) + Vector3.UP * .02
 	var plate: MeshInstance3D = cursor.get_child(0)
 	(plate.material_override as StandardMaterial3D).albedo_color = Color(PROPS.GOLD, .5)
 
-var _carry_node: Node3D
-func _update_carry(p: Node3D, dt: float):
+# Held overhead, facing where she faces: the way it will face when she sets it down.
+func _update_carry(p: Node3D):
 	var id := str(saved.carry)
-	if id == "":
-		_carry_node = null   # the piece itself was set down (_refresh placed it)
+	if id == "":      # the piece itself was set down (_refresh placed it)
+		if _hands: _hands.rest()
 		return
 	var node: Node3D = pieces[id]
-	_carry_spin += dt
-	# Held overhead, facing where you face: the way it will face when you set it down.
-	node.global_position = p.global_position + Vector3.UP * (2.15 + sin(_carry_spin * 4.0) * .05)
+	node.global_position = p.global_position + Vector3.UP * HOLD_UP
 	var f := _forward_local(p)
 	var d: Vector2i = RULES.DIRS[RULES.facing(f)]
 	node.rotation.y = atan2(-float(d.x), -float(d.y))
 	node.scale = Vector3.ONE * .55
-	_carry_node = node
+	if _hands == null:
+		_hands = HANDS.new()
+		_hands.attach(p.rider_skel)
+	for side in ["L", "R"]:
+		_hands.reach(side, node.global_position + p.global_basis.x.normalized() * (HOLD_WIDE if side == "L" else -HOLD_WIDE), Vector3.UP)
 
 func _animate(dt: float):
 	if is_instance_valid(ripple):
@@ -327,25 +347,32 @@ func _show_nearest_hint(p: Node3D):
 		_hints[i].words.visible = i == best
 		_hints[i].bang.visible = i != best
 
-# A higher, closer chase view while building so the 4x4 yard fills the frame (controls stay rider-relative).
+# A higher, closer view while she builds, so that the yard fills the picture (controls stay rider-relative). It glides out
+# of her own view and back into it.
 func _update_camera(p: Node3D, dt: float, near: bool):
-	var want: bool = near and not mission.blocked()
-	if not want:
-		if is_instance_valid(cam) and cam.current:
-			if p.get("cam") is Camera3D: p.cam.current = true
+	var own = p.get("cam")
+	if not own is Camera3D: return
+	_share = move_toward(_share, 1.0 if near else 0.0, dt / CAM_GLIDE_S)
+	if _share <= 0.0:
+		if is_instance_valid(cam) and cam.current: own.current = true
+		CANOPY.stage = Vector2.ZERO
 		return
 	var fwd := Vector3(-p.global_basis.z.x, 0, -p.global_basis.z.z).normalized()
 	var c: Vector3 = mission.yard_center()
 	var pos: Vector3 = p.global_position - fwd * CAM_BACK + Vector3.UP * CAM_UP
 	var aim: Vector3 = p.global_position.lerp(c, .35) + fwd * 1.5 + Vector3.UP * .4
 	if not is_instance_valid(cam):
-		cam = Camera3D.new(); cam.name = "YardCam"; cam.fov = 62.0; root.add_child(cam)
-		cam.global_position = pos
+		cam = Camera3D.new(); cam.name = "YardCam"; root.add_child(cam)
+	if not cam.current:
+		_cam_at = pos; _cam_aim = aim
 	var k := 1.0 - exp(-CAM_EASE * dt)
-	cam.global_position = cam.global_position.lerp(pos, k)
-	_cam_aim = aim if _cam_aim == Vector3.INF else _cam_aim.lerp(aim, k)
-	cam.look_at(_cam_aim, Vector3.UP)
+	_cam_at = _cam_at.lerp(pos, k)
+	_cam_aim = _cam_aim.lerp(aim, k)
+	var share := smoothstep(0.0, 1.0, _share)
+	cam.global_transform = own.global_transform.interpolate_with(Transform3D(Basis.IDENTITY, _cam_at).looking_at(_cam_aim, Vector3.UP), share)
+	cam.fov = lerpf(own.fov, CAM_FOV, share)
 	cam.current = true
+	CANOPY.stage = Vector2(cam.global_position.distance_to(c), LEAF_FREE_M * share)
 
 func _update_hud():
 	var stars := RULES.yard_stars(saved.layout) if RULES.greens(saved.layout) > 0 else 0
@@ -372,7 +399,7 @@ func _react(before: Dictionary):
 
 func _celebrate():
 	_finish_t = FINISH_DELAY
-	mission.hud.popup("Perfect yard! 3 stars")
+	mission.hud.popup("Perfect yard! 3 stars", PROPS.GOLD, FINISH_DELAY - 1.0)
 	mission.sound("party_cup")
 	PROPS.confetti(root, mission.yard_ground(Vector2.ZERO) + Vector3.UP * 2.0, 70)
 	for kid in kids: _run_to_play(kid)
@@ -381,7 +408,7 @@ func _celebrate():
 func _open_yard():
 	var stars := RULES.yard_stars(saved.layout)
 	_finish_t = FINISH_DELAY
-	mission.hud.popup("Yard open! " + RULES.star_text(stars))
+	mission.hud.popup("Yard open! " + RULES.star_text(stars), PROPS.GOLD, FINISH_DELAY - 1.0)
 	mission.sound("bicycle_bell"); mission.sound("party_cup", null, -4.0)
 	for kid in kids: _run_to_play(kid)
 	say(["It works. Families will make it their own.", "That's a good yard. The kids think so too.", "Grown-ups can see play, pickup is quick and the garden stays calm."][stars - 1], 4.5)
@@ -405,6 +432,7 @@ func instruction() -> String:   # one line for the whole beat: the prompt line s
 	return "Raise the play yard"
 
 func marks() -> Array:
+	if _finish_t >= 0.0: return []
 	var p := rider()
 	if built and p and _local(p.global_position).length() < AREA_M and not RULES.complete(saved.layout): return []   # in the yard: no card-holding marker
 	if RULES.complete(saved.layout) and str(saved.carry) == "": return [mark(mission.yard_xz(RULES.gate_local()), "Gate bell", "Ring the bell to open")]
@@ -429,7 +457,10 @@ func progress() -> Dictionary:
 
 func end():
 	var p := rider()
+	if _hands: _hands.release()
+	_hands = null
 	if is_instance_valid(cam) and cam.current and is_instance_valid(p) and p.get("cam") is Camera3D: p.cam.current = true
+	CANOPY.stage = Vector2.ZERO
 	for id in pieces:
 		if is_instance_valid(pieces[id]): pieces[id].scale = Vector3.ONE
 	saved.carry = ""

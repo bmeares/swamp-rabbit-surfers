@@ -17,6 +17,39 @@ func chart_217(source: Array) -> Array:
 		chart[i]["hold"] = minf(1.0,float(chart[i+1].t)-float(chart[i].t)-.4)
 	return chart
 
+func _until(done: Callable, seconds: float):
+	var end := Time.get_ticks_msec() + int(seconds * 1000.0)
+	while not done.call() and Time.get_ticks_msec() < end: await process_frame
+
+# Before the song and after it: every button once, "1, 2, 3, 4", the short version on Easy, the applause, and only then home.
+func _show(host, life):
+	host.save.quests = {"q_steve_concert": {"step": 0, "n": 0}}
+	life.start_story_concert("q_steve_concert")
+	life.set_process(true)
+	var ui = life.panel
+	var pre = ui.prelude
+	check(life.concert_phase == "ready" and not life.backing.playing and pre.phase == "try", "the song waits until she has tried the buttons")
+	check(ui.song.ends_with("greenville_short.ogg") and life.concert_duration < 112.0 and float(ui.notes.back().t) < life.concert_duration, "Easy plays the short version with its own notes (%d)" % ui.notes.size())
+	for slot in ui.lanes:
+		await _until(func(): return pre.lane == slot, 4.0)
+		var e := InputEventJoypadButton.new(); e.button_index = ui.LANE_SETS[ui.lanes].buttons[slot]; e.pressed = true
+		root.push_input(e, true); await process_frame
+		var up = e.duplicate(); up.pressed = false; root.push_input(up, true)
+	check(pre.lane == ui.lanes and life.hits.is_empty(), "each lane answers to its own button, and none of it counts as a note")
+	await _until(func(): return pre.phase == "count", 4.0)
+	check(ui.clock() < -1.5, "the first notes are on their way while Steve counts (%.2f s)" % ui.clock())
+	await _until(func(): return life.concert_phase == "song", 6.0)
+	check(pre.number == 4 and life.backing.playing and ui.next_miss == 0, "Steve counts to four, then the song begins")
+	life.hits = range(ui.notes.size())
+	life.backing.stop()
+	life.concert_time = life.concert_duration
+	await _until(func(): return life.concert_phase == "applause", 2.0)
+	check(life.concert_phase == "applause" and int(host.save.quests.q_steve_concert.step) == 0 and is_instance_valid(life.outdoor_stage), "the lawn claps before anybody goes home")
+	await _until(func(): return life.concert_phase == "", 9.0)
+	check(int(host.save.quests.q_steve_concert.step) == 1 and life.panel == null and life.concert_return.is_empty() and not host.me().parked, "then she stands beside Steve, free to talk to him")
+	life.start_story_concert("q_steve_concert"); await process_frame
+	check(life.concert_phase == "", "the song is not played twice")
+
 func run():
 	var track = load("res://ui/concert_track.gd")
 	var source: Array = JSON.parse_string(FileAccess.get_file_as_string("res://data/concert_chart.json")).notes
@@ -120,6 +153,7 @@ func run():
 			check((int(host.save.quests.q_steve_concert.step) == 1) == pass_test, "tier %d: concert threshold boundary %s (goal %d)" % [level, str(pass_test), goal])
 			life.close_panel(); await process_frame
 	host.save["difficulty"] = 0
+	await _show(host, life)
 	print("B39R COMPLETE failures=", failures, " notes=", sizes)
 	host.queue_free(); await process_frame
 	quit(1 if failures else 0)

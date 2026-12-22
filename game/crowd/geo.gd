@@ -38,6 +38,25 @@ static func line(pts) -> Dictionary:
 		cum.append(cum[i] + p[i].distance_to(p[i + 1]))
 	return {"pts": p, "cum": cum, "len": cum[-1]}
 
+# The way pts, led round something that stands in the middle of it: spot is [middle, the way it faces, radius], and nobody goes behind it.
+static func around(pts: Array, spot: Array) -> Array:
+	var middle: Vector2 = spot[0]
+	if middle.distance_to(Vector2(pts[0][0], pts[0][1])) > 400.0: return pts
+	var bent := []
+	for i in pts.size():
+		var q := Vector2(pts[i][0], pts[i][1])
+		if i > 0:
+			var from := Vector2(pts[i - 1][0], pts[i - 1][1])
+			var by := Geometry2D.get_closest_point_to_segment(middle, from, q)
+			if by.distance_to(middle) < spot[2] and by.distance_to(from) > .3 and by.distance_to(q) > .3: bent.append(_aside(by, spot))
+		bent.append(q if q.distance_to(middle) >= spot[2] else _aside(q, spot))
+	return bent
+
+static func _aside(q: Vector2, spot: Array) -> Vector2:
+	var out: Vector2 = (q - spot[0]).normalized()
+	if out.dot(spot[1]) < 0.0: out = out.bounce(spot[1].normalized())
+	return spot[0] + out * spot[2]
+
 static func seg(l: Dictionary, s: float) -> int:
 	return clampi(l.cum.bsearch(s) - 1, 0, l.pts.size() - 2)
 

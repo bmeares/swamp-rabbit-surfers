@@ -1,5 +1,5 @@
 {
- "_doc": "Fishing (game/interact/fishing/). Real animals of the Reedy and of ponds in the South Carolina Upstate, a few things people have lost, and two old gentlemen. where: river (the Reedy), falls (the pool under Reedy Falls), lake, pond. when: dawn 5 to 9, day, dusk 17 to 20:30, night. where, when, season and rain are weights, 1 if not named; a place that is not named has none of them. show: how long it is in her hands (m), larger than life for the small ones. inches: what the card says. lines: the first one belongs to the first catch. Texts: American English, dry, no invented facts.",
+ "_doc": "Fishing (game/interact/fishing/). Real animals of the Reedy and of ponds in the South Carolina Upstate, a few things people have lost, and two old gentlemen. where: river (the Reedy), falls (the pool under Reedy Falls), lake, pond. when: dawn 5 to 9, day, dusk 17 to 20:30, night. where, when, season and rain are weights, 1 if not named; a place that is not named has none of them. show: how long it is in her hands (m), larger than life for the small ones. inches: what the card says. lines: the first one belongs to the first catch. neighbors: when is wait or catch (never for a lost thing); of: only while she holds one of these, or any fish at all (\"fish\"). Texts: American English, dry, no invented facts.",
  "species": [
   {"id": "redbreast_sunfish", "name": "Redbreast sunfish", "show": 0.41, "inches": [5, 9], "where": {"river": 6, "falls": 4, "pond": 1}, "when": {"night": 0.1, "day": 1.3}, "season": {"winter": 0.6}, "hint": "Sunny hours, in the Reedy.",
    "lines": ["Dressed for dinner, every day of the week.", "That vest again. It still works."]},
@@ -85,19 +85,19 @@
   {"id": "hollis_kemp", "when": "wait", "line": "The heron was here first. He says you may stay."},
   {"id": "walt_pruitt", "when": "wait", "line": "Don't hurry on my account. I pilot a trishaw."},
   {"id": "mateo_rivera", "when": "wait", "line": "Is it a shark? Tell me if it's a shark."},
-  {"id": "ivy_rivera", "when": "catch", "line": "Do you know who guards the eggs? The dad does. I do know that."},
+  {"id": "ivy_rivera", "when": "catch", "of": ["redbreast_sunfish", "bluegill", "redear_sunfish", "warmouth", "largemouth_bass", "black_crappie", "channel_catfish"], "line": "Do you know who guards the eggs? The dad does. I do know that."},
   {"id": "elena_rivera", "when": "wait", "line": "You found a way to stand still. Please teach my children."},
   {"id": "gus_petrakis", "when": "wait", "line": "Do a trick. No, wait, that counts. Standing counts."},
   {"id": "louise_farr", "when": "catch", "line": "Bravo, darling. And now let the star go home."},
   {"id": "ana_beltran", "when": "wait", "line": "So it's a hammock for people who stand."},
-  {"id": "dev_kapoor", "when": "catch", "line": "Hold it just like that. You too. The fish knows what it's doing."},
+  {"id": "dev_kapoor", "when": "catch", "of": "fish", "line": "Hold it just like that. You too. The fish knows what it's doing."},
   {"id": "wes_lindqvist", "when": "wait", "line": "If you pull up one of my bikes, I'd like it back."},
   {"id": "rosa_alvarado", "when": "wait", "line": "I run past here every day. You're the first one standing still."},
   {"id": "jo_pemberton", "when": "catch", "line": "All arms. I approve."},
   {"id": "priya_natarajan", "when": "catch", "line": "Count them for me, would you? I need a bigger sample."},
   {"id": "quinn_delgado", "when": "wait", "line": "Lap eleven. You haven't moved. I respect that."},
   {"id": "june_okafor", "when": "catch", "line": "Catch of the day. Don't worry, buddy, we only do biscuits."},
-  {"id": "nan_whitaker", "when": "wait", "line": "The dogs would like a word with that fish."},
+  {"id": "nan_whitaker", "when": "catch", "of": "fish", "line": "The dogs would like a word with that fish."},
   {"id": "grace_holloway", "when": "wait", "line": "If you find a library book down there, we have questions."},
   {"id": "benji_tran", "when": "catch", "line": "Is it fast? Is it faster than me? Don't tell me."}
  ]

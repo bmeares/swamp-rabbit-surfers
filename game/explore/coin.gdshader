@@ -10,7 +10,7 @@ void vertex() {
 }
 
 void fragment() {
-	vec3 gold = pow(COLOR.rgb, vec3(2.2));
+	vec3 gold = pow(max(COLOR.rgb, vec3(0.0)), vec3(2.2));
 	float rim = pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 2.0);
 	ALBEDO = gold;
 	METALLIC = 0.3;

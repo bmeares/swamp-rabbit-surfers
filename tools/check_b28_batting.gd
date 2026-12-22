@@ -91,8 +91,8 @@ func run():
 	old_frozen = host.env.frozen
 	root.disable_3d = false
 	open_batting()
-	check(batting.phase == "intro" and host.env.frozen and not player.visible, "teaching intro parks player and freezes clock")
-	check(player.global_position == gate, "field activity preserves accessible entrance position")
+	check(batting.phase == "intro" and host.env.frozen and player.visible and not player.is_physics_processing(), "teaching intro parks player and freezes clock")
+	check(player.global_position.distance_to(batting.to_global(batting.BOX)) < .01 and is_instance_valid(batting.coach), "she stands in the batter's box herself, and the coach on the mound")
 	check(batting.camera.current, "stadium camera takes control")
 	for size in [Vector2i(720,1280),Vector2i(1280,720)]:
 		root.size = size

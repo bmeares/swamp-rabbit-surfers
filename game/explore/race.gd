@@ -1,12 +1,21 @@
 extends Node3D
-# b35 Race the Swamp Rabbit: a quick brown rabbit sits on the Swamp Rabbit Trail between Hampton Station and the
-# Swamp Rabbit Cafe. F starts a race to a gold ring 420 m up the trail; it hops along at a steady pace (beatable on
-# foot with a good sprint, easy on wheels, so it is a good reason to pick the bike). First win pays a prize, later
-# wins a small tip and a best time. Leaving the trail (80 m from the rabbit) calls it off. State: save.secrets.race.
+# Race the Swamp Rabbit. It sits beside the middle of the Swamp Rabbit Trail between Unity Park and downtown and looks up when
+# she comes. Three thumps of a hind foot, and both are off to a gold ring 420 m on; whoever rolls up gets a flying start. It
+# stays close to her: first a little in front, toward the end a little behind, and never slower than a good sprint on foot.
+# Whoever is there first, it sits down at the ring, and the way back is the next race. The first win has an ending of its own
+# (interact/outing_end.gd). Leaving the trail calls it off. State: save.secrets.race {wins, best}.
 const GLINT = preload("res://explore/glint.gd")
 const DIFF = preload("res://content/difficulty.gd")  # b39: a quicker rabbit and a bigger prize on Medium / Hard
-const FUR := Color("7b6248")
-const BELLY := Color("cbb69a")
+const ACTOR = preload("res://explore/rabbit_actor.gd")
+const PARTY = preload("res://explore/party_pickup.gd")
+const GUARD = preload("res://party/input_guard.gd")
+const FX = preload("res://content/handwork/fx.gd")
+const HAND := 1.0              # it keeps to the right,
+const BESIDE := 1.45           # this far from the middle
+const THUMPS := [.45, 1.15, 1.85]
+const OFF := 2.35              # s after the start: they run
+const RING := 6.0              # m
+const ROLLING := 4.0           # m/s: whoever comes along that fast does not stop for the start
 
 var sec: Node
 var main: Node
@@ -15,19 +24,28 @@ var path := PackedVector3Array()
 var cum := PackedFloat32Array()
 var start := Vector3.INF
 var length_m := 0.0
-var phase := "idle"   # idle | count | run | done
+var phase := "idle"            # idle | count | run | done
 var t := 0.0
-var s := 0.0          # the rabbit's distance along the path
+var s := 0.0                   # the rabbit's distance along the path
+var out := false               # it is somewhere along the trail with her (explore/first_rabbit.gd)
 var rabbit: Node3D
 var ring: Node3D
-var _count_shown := -1
+var _pace := 0.0
+var _thumps := 0
+var _turned := false           # the next race goes back the other way
 var _built := false
+var _look := 0.0
 
 func _ready():
 	name = "SwampRabbitRace"
+	physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 	cfg = sec.data.race
-	var a: Array = cfg.start
-	start = Vector3(float(a[0]), 0.0, float(a[1]))
+	start = Vector3(float(cfg.start[0]), 0.0, float(cfg.start[1]))
+	rabbit = ACTOR.new()
+	rabbit.main = main
+	rabbit.visible = false
+	add_child(rabbit)
+	_make_ring()
 
 # The SRT polyline nearest the start (world.json trail lines listed in "srt"), from there along the longer way.
 func build_path() -> bool:
@@ -117,146 +135,150 @@ func at(d: float) -> Array:  # [position, heading Vector3]
 func end_pos() -> Vector3:
 	return path[path.size() - 1] if _built else Vector3.INF
 
+# Where the rabbit waits: the middle of the trail beside it, and which way the race goes.
+func seat() -> Array:
+	var a := at(0.0)
+	return [Vector2(a[0].x, a[0].z), Vector2(a[1].x, a[1].z)]
+
+func ready_for_company() -> bool: return _built and phase == "idle" and not _turned
+
+# The one that has come along with her sits down here and stays (explore/first_rabbit.gd).
+func welcome(other: Node3D):
+	out = false
+	rabbit.visible = true
+	rabbit.global_transform = other.global_transform
+	_sit(0.0, 10.0)
+
 func prompt_for(p: Node3D):
-	if not _built or phase != "idle" or rabbit == null: return
-	if p.global_position.distance_to(rabbit.global_position) < 4.0:
-		sec.offer("F: race the Swamp Rabbit", start_race)
+	if phase == "idle" and _built and rabbit.visible and p.global_position.distance_to(rabbit.global_position) < 12.0:
+		sec.offer("F to race the Swamp Rabbit", start_race)
 
 func start_race():
-	if preload("res://party/input_guard.gd").competition_active(main): return
+	if GUARD.competition_active(main): return
 	if not _built or phase != "idle": return
-	phase = "count"
 	t = 0.0
 	s = 0.0
-	_count_shown = -1
-	sec.toast(cfg.name, "To the gold ring", "%s up the trail. %s" % [preload("res://ui/units.gd").distance(length_m), cfg.line], 3.0)
-	_make_ring()
+	_pace = 0.0
+	_thumps = 0
+	out = false
+	rabbit.visible = true
+	ring.visible = true
+	ring.global_position = end_pos()
+	var rolling: bool = _first_of_them()[1] > ROLLING
+	phase = "run" if rolling else "count"
+	if rolling:                        # a flying start: it jumps up and is off beside her
+		_pace = 6.0
+		_thump()
+	main.msg = "Off to the gold ring!" if rolling else "Three thumps, and off to the gold ring."
 
 func _process(dt: float):
-	if preload("res://party/input_guard.gd").competition_active(main): return
+	if GUARD.competition_active(main): return
 	var p: Node3D = main.me()
-	if p == null or main.get_node_or_null("World") == null: return
-	var near := Vector2(p.global_position.x - start.x, p.global_position.z - start.z).length() < 500.0
-	if not _built:
-		if near: build_path()
+	if p == null or main.get_node_or_null("World") == null or not main.world_ready: return
+	if not _built and not build_path(): return
+	_look -= dt
+	if phase == "idle":
+		if _look <= 0.0:
+			_look = .25
+			_settle(PARTY.nearest_xz(main, Vector2(start.x, start.z)))
+		if rabbit.visible: _sit(0.0, dt)
 		return
-	if phase == "idle" and not near:
-		if rabbit: rabbit.queue_free()
-		rabbit = null
-		if _shadow: _shadow.queue_free()
-		_shadow = null
-		return
-	if rabbit == null:
-		rabbit = Node3D.new()
-		rabbit.name = "SwampRabbit"
-		add_child(rabbit)
-		var b := Node3D.new()
-		b.name = "Body"
-		rabbit.add_child(b)
-		rabbit_parts(b, GLINT.flat_mat(FUR), GLINT.flat_mat(Color("f2ece0")), 1.3)
-		for m: MeshInstance3D in b.find_children("*", "MeshInstance3D", true, false): m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
-		_shadow = blob_shadow(self)
-		GLINT.star(rabbit, Vector3.UP * 1.1, Color(0.95, 0.9, 0.7), 120.0, 0.35)
 	t += dt
 	match phase:
-		"idle":
-			var a := at(0.0)
-			_place(a[0], a[1], fmod(t, 2.4) < 0.35, fmod(t, 2.4) / 0.35)
 		"count":
-			var n := 3 - int(t)
-			if n != _count_shown and n > 0:
-				_count_shown = n
-				main.msg = "Race the Swamp Rabbit · %d" % n
-			var a := at(0.0)
-			_place(a[0], a[1], false, 0.0)
-			if t >= 3.0:
+			_sit(0.0, dt)
+			if _thumps < THUMPS.size() and t >= THUMPS[_thumps]: _thump()
+			if t >= OFF:
 				phase = "run"
 				t = 0.0
 				main.msg = "Go!"
 		"run":
-			s += DIFF.race_speed(main, float(cfg.speed)) * dt
-			var a := at(s)
-			_place(a[0], a[1], true, fmod(t * 2.6, 1.0))
-			if p.global_position.distance_to(end_pos()) < 6.0:
-				_finish(true, p)
-			elif s >= length_m:
-				_finish(false, p)
+			var her := _first_of_them()
+			_pace = move_toward(_pace, _wanted(her[0], her[1]), dt * 26.0)
+			s = minf(s + _pace * dt, length_m)
+			_run(dt)
+			if her[2] != null and her[2].global_position.distance_to(end_pos()) < RING: _finish(true, her[2])
+			elif s >= length_m: _finish(false, p)
 			elif p.global_position.distance_to(rabbit.global_position) > 80.0:
-				phase = "done"
-				t = 0.0
-				main.msg = "The swamp rabbit lost you. It hops back to the start."
+				_over(false)
+				main.msg = "The rabbit goes back and waits for you."
 		"done":
-			if t > 3.0:
-				phase = "idle"
-				t = 0.0
-				if ring: ring.queue_free()
-				ring = null
-	if ring:
-		ring.rotation.y += dt * 0.6
+			if s > .5 and s < length_m:       # it is no spoilsport and comes in after her
+				_pace = maxf(_pace, 9.0)
+				s = minf(s + _pace * dt, length_m)
+				_run(dt)
+			elif s >= length_m: _sit(length_m, dt)
+			if t > 3.0 and (s <= .5 or s >= length_m): _rest()
+	ring.rotation.y += dt * .6
 
-# b35 integration: the rabbit sits on the real surface (one ray down onto the trail deck / ground, not the path's
-# baked terrain height), with a soft blob shadow that shrinks as it rises, and a proper hop: crouch, stretch and pitch
-# nose-up on take-off, nose-down coming in, a squash on landing.
-var _shadow: MeshInstance3D
-func _place(pos: Vector3, dir: Vector3, hopping: bool, u: float):
-	var ground := pos
-	var space := rabbit.get_world_3d().direct_space_state if rabbit.is_inside_tree() else null
-	if space:
-		var rq := PhysicsRayQueryParameters3D.create(pos + Vector3.UP * 1.5, pos + Vector3.DOWN * 1.5)
-		var me: Node3D = main.me()
-		if me is CollisionObject3D: rq.exclude = [(me as CollisionObject3D).get_rid()]
-		var hit := space.intersect_ray(rq)
-		if not hit.is_empty(): ground = hit.position
-	var lift := 0.45 * sin(u * PI) if hopping else 0.0
-	rabbit.global_position = ground + Vector3.UP * lift
-	if dir.length() > 0.1:
-		rabbit.rotation.y = atan2(-dir.x, -dir.z)
-	var body: Node3D = rabbit.get_node_or_null("Body")
-	if body:
-		var squash := 0.0
-		if hopping and (u < 0.12 or u > 0.9): squash = 1.0 - absf(u - (0.0 if u < 0.5 else 1.0)) / 0.12
-		var stretch := sin(u * PI) if hopping else 0.0
-		body.scale = Vector3(1.0 + 0.12 * squash - 0.05 * stretch, 1.0 - 0.18 * squash + 0.12 * stretch, 1.0 + 0.1 * stretch)
-		body.rotation.x = (0.32 * cos(u * PI)) if hopping else 0.0  # +X pitch lifts the nose (-Z) on the way up
-	if _shadow:
-		_shadow.global_position = ground + Vector3.UP * 0.03
-		var k := 1.0 - 0.45 * clampf(lift / 0.45, 0.0, 1.0)
-		_shadow.scale = Vector3(k, 1.0, k)
-		_shadow.rotation.y = rabbit.rotation.y
-		(_shadow.material_override as StandardMaterial3D).albedo_color.a = 0.42 * k
+# --- the rabbit ---------------------------------------------------------------------------------------------------------------
+func _seat_at(d: float) -> Array:
+	var a := at(d)
+	return [Vector2(a[0].x - a[1].z * HAND * BESIDE, a[0].z + a[1].x * HAND * BESIDE), Vector2(a[1].x, a[1].z)]
 
-static func blob_shadow(parent: Node) -> MeshInstance3D:
-	var m := MeshInstance3D.new()
-	var quad := PlaneMesh.new()  # flat on the ground, a soft radial falloff (works without real shadows: mobile / web)
-	quad.size = Vector2(0.95, 1.15)
-	m.mesh = quad
-	var g := Gradient.new()
-	g.set_color(0, Color(1, 1, 1, 1))
-	g.set_color(1, Color(1, 1, 1, 0))
-	var tex := GradientTexture2D.new()
-	tex.gradient = g
-	tex.fill = GradientTexture2D.FILL_RADIAL
-	tex.fill_from = Vector2(0.5, 0.5)
-	tex.fill_to = Vector2(0.5, 0.0)
-	tex.width = 64
-	tex.height = 64
-	var mat := StandardMaterial3D.new()
-	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	mat.albedo_color = Color(0.05, 0.04, 0.03, 0.42)
-	mat.albedo_texture = tex
-	m.material_override = mat
-	m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	m.name = "BlobShadow"
-	parent.add_child(m)
-	return m
+# Half turned to the trail, looking at whoever comes.
+func _sit(d: float, dt: float):
+	var a := _seat_at(d)
+	var near: Node3D = null
+	for r in PARTY.riders(main):
+		if near == null or r.global_position.distance_squared_to(rabbit.global_position) < near.global_position.distance_squared_to(rabbit.global_position): near = r
+	var far := near.global_position.distance_to(rabbit.global_position) if near else INF
+	rabbit.curious = near.global_position + Vector3.UP * 1.3 if far < 32.0 else Vector3.INF
+	rabbit.hungry = far > 14.0 and phase == "idle"
+	rabbit.step(a[0], a[1].rotated(-.6 * HAND), 0.0, dt)
 
+func _run(dt: float):
+	var a := _seat_at(s)
+	rabbit.curious = main.me().global_position + Vector3.UP * 1.3 if fmod(t, 5.0) > 4.1 else Vector3.INF
+	rabbit.step(a[0], a[1], _pace, dt)
+
+# It is only drawn while somebody can see it, and takes its place again when nobody does.
+func _settle(far: float):
+	if out and far > 70.0 and sec.first.phase == "": out = false
+	if _turned and far > 500.0: _turn()
+	var there := not out and far < 160.0
+	if there and not rabbit.visible:
+		var a := _seat_at(0.0)
+		rabbit.put(a[0], a[1])
+	rabbit.visible = there
+
+# A hind foot on the ground, the way they do it.
+func _thump():
+	_thumps += 1
+	FX.dust(self, rabbit.global_position)
+	var audio := get_node_or_null("/root/Audio")
+	if audio: audio.play_event("step_grass_%d" % _thumps, rabbit.global_position, 5.0, .62)
+	for r in PARTY.riders(main):
+		if r.get("rumble") and r.global_position.distance_to(rabbit.global_position) < 40.0: r.rumble.give("bump", .4)
+
+# How far along the way the foremost of them is, and how fast: [m, m/s, rider].
+func _first_of_them() -> Array:
+	var best := [0.0, 0.0, null]
+	for r in PARTY.riders(main):
+		var q := Vector2(r.global_position.x, r.global_position.z)
+		var gap := INF
+		var on := 0.0
+		for i in range(1, path.size()):
+			var a := Vector2(path[i - 1].x, path[i - 1].z)
+			var c := Geometry2D.get_closest_point_to_segment(q, a, Vector2(path[i].x, path[i].z))
+			if c.distance_squared_to(q) >= gap: continue
+			gap = c.distance_squared_to(q)
+			on = cum[i - 1] + a.distance_to(c)
+		if best[2] == null or on > best[0]: best = [on, Vector2(r.velocity.x, r.velocity.z).length(), r]
+	return best
+
+# A little in front of her at first, then beside her, and behind her at the ring.
+func _wanted(hers: float, v: float) -> float:
+	var slowest: float = DIFF.race_speed(main, float(cfg.speed))
+	var ahead := lerpf(7.0, -4.5 / pow(slowest / float(cfg.speed), 6.0), smoothstep(.12, .90, hers / maxf(length_m, 1.0)))
+	return clampf(v + (hers + ahead - s) * .9, slowest, 24.0)
+
+# --- how it ends ----------------------------------------------------------------------------------------------------------------
 func _finish(won: bool, p: Node3D):
-	phase = "done"
 	var time := t
-	t = 0.0
+	_over(true)
 	if not won:
-		main.msg = "The swamp rabbit wins! Try a bike, or a better sprint."
+		main.msg = "The rabbit was first. It looks rather pleased."
 		return
 	var g: Dictionary = sec.state().race
 	var first := int(g.get("wins", 0)) == 0
@@ -264,17 +286,45 @@ func _finish(won: bool, p: Node3D):
 	var best := float(g.get("best", 0.0))
 	g.best = time if best <= 0.0 else minf(best, time)
 	var prize := DIFF.bucks(main, int(cfg.prize_first) if first else int(cfg.prize_again))
-	sec.pay(prize, "You beat the Swamp Rabbit in %.1f s! +%d Rabbit Bucks" % [time, prize])
-	sec.toast(cfg.name, "You win!", "%.1f s · best %.1f s" % [time, float(g.best)], 4.0)
-	var au := get_node_or_null("/root/Audio")
-	if au and au.has_method("play_event"): au.play_event("quest_complete", null, -4.0)
+	sec.pay(prize, "You beat the Swamp Rabbit!")
+	PARTY.announce(main, p, "the gold ring first")
+	var ex: Node = sec.explore()
+	if ex and ex.minigames: ex.minigames.adventure("rabbit_race", "+%d Rabbit Bucks" % prize, _once_more, "F to race it back")
+
+func _once_more():
+	if phase == "done": _rest()
+	start_race()
+
+func _over(there: bool):
+	phase = "done"
+	t = 0.0
+	if not there:
+		s = 0.0
+		rabbit.rustle()
+		rabbit.visible = false
+		out = true
+	FX.stars(self, ring.global_position + Vector3.UP * 2.2)
+	ring.visible = false
+
+# Ready for the next one: from the ring back to where this one began.
+func _rest():
+	phase = "idle"
+	t = 0.0
+	if s >= length_m: _turn()
+	s = 0.0
+
+func _turn():
+	_turned = not _turned
+	path.reverse()
+	cum[0] = 0.0
+	for i in range(1, path.size()): cum[i] = cum[i - 1] + Vector2(path[i].x - path[i - 1].x, path[i].z - path[i - 1].z).length()
+	length_m = cum[cum.size() - 1]
+	start = path[0]
 
 func _make_ring():
-	if ring: ring.queue_free()
 	ring = Node3D.new()
 	ring.name = "FinishRing"
 	add_child(ring)
-	ring.global_position = end_pos()
 	var tor := TorusMesh.new()
 	tor.inner_radius = 1.9
 	tor.outer_radius = 2.15
@@ -283,8 +333,9 @@ func _make_ring():
 	GLINT._part(ring, tor, Vector3.UP * 2.2, GLINT.gold_mat(1.4), Vector3(90, 0, 0))
 	GLINT.beam(ring, Vector3.ZERO, Color(1.0, 0.8, 0.35), 18.0, 500.0)
 	GLINT.star(ring, Vector3.UP * 4.6, Color(1.0, 0.85, 0.45), 600.0, 0.8)
+	ring.visible = false
 
-# A seated cottontail of primitive spheres, ~0.5 m long at scale 1 (rider faces -Z).
+# The golden rabbit of the day (explore/secrets.gd): a seated cottontail of primitive spheres, ~0.5 m long at scale 1 (faces -Z).
 static func rabbit_parts(parent: Node3D, fur: Material, tail: Material, scale := 1.0):
 	var sp := SphereMesh.new()
 	sp.radius = 0.5

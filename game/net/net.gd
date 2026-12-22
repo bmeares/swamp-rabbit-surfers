@@ -563,7 +563,7 @@ func _on_gone(id: int):
 func _state() -> Dictionary:
 	var e: Node = main().env
 	var v := ev()
-	return {"party_session":bool(main().get("party_session")),"hour": e.hour if e else 12.0, "day": e.day if e else 0, "season": e.season if e else "fall", "frozen": e.frozen if e else true,
+	return {"party_session":bool(main().get("party_session")),"hour": e.hour if e else 12.0, "day": e.day if e else 0, "season": e.season if e else "fall", "frozen": e.still() if e else true,
 		"epoch": v.epoch if v else {}, "active": v.active if v else [], "banner": v.banner if v else "", "weather": v.weather if v else "clear",
 		"seed": crowd_seed, "names": names, "shared": v.shared if v else {},
 		"wx": get_node("/root/Weather").snapshot() if has_node("/root/Weather") else {}}

@@ -128,20 +128,20 @@ func _client():
 		ok("phrase_sent", true, net.PHRASES[0])
 		p.mode = "trishaw"
 		for i in 30:  # stand at the waiting passenger (server checks the synced position), then F
-			p.position = main.passenger + Vector3.UP * 0.3
+			p.position = main.trishaw.lady.global_position + Vector3(1.0, 0.3, 0.0)
 			p.velocity = Vector3.ZERO
 			await process_frame
 		for k in 5:  # F; again if the host hasn't seen the trishaw yet (mode syncs on its own channel), like a player would
-			main.use_action.rpc_id(1)
-			if await until(func(): return main.ride_host == main.multiplayer.get_unique_id(), 4):
+			main.trishaw.ask.rpc_id(1)
+			if await until(func(): return main.trishaw.host == main.multiplayer.get_unique_id(), 4):
 				break
-		ok("ride_started", main.ride_host == main.multiplayer.get_unique_id(), "ride_host=%d, host says \"%s\"; %.1f m from the passenger, trial checkpoint 0 %.1f m" % [
-			main.ride_host, main.msg, main._flat(p.global_position, main.passenger), main._flat(p.global_position, main.checkpoints[0])])
-		for i in 60:
-			p.position = main.passenger + Vector3(12.0, 0.3, 0.0)  # pedal away: the passenger rides along
+		ok("ride_started", main.trishaw.host == main.multiplayer.get_unique_id(), "host=%d, %.1f m from Miss Lottie, trial checkpoint 0 %.1f m" % [
+			main.trishaw.host, main._flat(p.global_position, main.trishaw.lady.global_position), main._flat(p.global_position, main.checkpoints[0])])
+		for i in 90:
+			p.position = main.trishaw._place.origin + Vector3(12.0, 0.3, 0.0)  # pedal away: she rides along
 			await process_frame
-		ok("passenger_seated_c1", main.ride_npc.global_position.distance_to(p.global_position) < 2.5 and not main.ride_tag.visible,
-			"npc %.2f m from my trishaw" % main.ride_npc.global_position.distance_to(p.global_position))
+		ok("passenger_seated_c1", main.trishaw.lady.global_position.distance_to(p.global_position) < 2.5,
+			"%.2f m from my trishaw" % main.trishaw.lady.global_position.distance_to(p.global_position))
 	else:
 		ok("phrase_heard", await until(func(): return net.chat.any(func(c): return c[2] == net.PHRASES[0] and c[1] == "Rider_c1"), 60), str(net.chat))
 		await _passenger_seen()
@@ -172,6 +172,6 @@ func _passenger_seen():
 		return null
 	var seated := func() -> bool:
 		var q: Node3D = c1.call()
-		return q != null and main.ride_host == q.name.to_int() and main.ride_npc.global_position.distance_to(q.global_position) < 2.5 \
-			and main.ride_npc.global_position.distance_to(main.passenger) > 6.0 and not main.ride_tag.visible
-	ok("passenger_seen", await until(seated, 90), "ride_host=%d npc=%s passenger=%s" % [main.ride_host, main.ride_npc.global_position.snappedf(0.1), main.passenger.snappedf(0.1)])
+		return q != null and main.trishaw.host == q.name.to_int() and main.trishaw.lady.global_position.distance_to(q.global_position) < 2.5 \
+			and main.trishaw.lady.global_position.distance_to(main.trishaw._place.origin) > 6.0
+	ok("passenger_seen", await until(seated, 90), "host=%d her=%s place=%s" % [main.trishaw.host, main.trishaw.lady.global_position.snappedf(0.1), main.trishaw._place.origin.snappedf(0.1)])

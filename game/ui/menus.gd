@@ -1126,8 +1126,8 @@ func _populate_settings(pages: Dictionary, with_time: bool):
 		v.add_child(row)
 		freeze = CheckButton.new()
 		freeze.text = "Freeze the clock"
-		freeze.button_pressed = main.env.frozen
-		freeze.toggled.connect(func(on): main.env.frozen = on)
+		freeze.button_pressed = main.env.stopped
+		freeze.toggled.connect(func(on): main.env.stopped = on)
 		v.add_child(freeze)
 	v.add_child(_label("Season for today" if with_time else "Starting season for new Free Play rides"))
 	v.add_child(SEASON_PICKER.new(main,with_time))
@@ -1557,12 +1557,16 @@ func touch_theme(dp: float) -> Theme:
 	return th
 
 # Procedural icons for the phone theme (design-px sized; anti-aliased by distance to the shape edge).
-static func _icon_image(w: int, h: int, f: Callable) -> ImageTexture:
+# Each is drawn once: pixel by pixel in script they cost a whole picture, and every menu and every talk asks for the theme.
+static var _drawn := {}
+static func _icon_image(w: int, h: int, f: Callable, key: Array) -> ImageTexture:
+	if _drawn.has(key): return _drawn[key]
 	var img := Image.create(w, h, false, Image.FORMAT_RGBA8)
 	for y in h:
 		for x in w:
 			img.set_pixel(x, y, f.call(Vector2(x + 0.5, y + 0.5)))
-	return ImageTexture.create_from_image(img)
+	_drawn[key] = ImageTexture.create_from_image(img)
+	return _drawn[key]
 
 static func _cov(d: float) -> float:  # signed distance (px, negative inside) -> coverage
 	return clampf(0.5 - d, 0.0, 1.0)
@@ -1578,7 +1582,8 @@ static func _switch_icon(sz: Vector2i, on: bool, fade := 1.0) -> ImageTexture:
 		var c := Color(track_col, track_col.a * _cov(td))
 		var kd := p.distance_to(knob_c) - (r - 3.0)
 		var k := _cov(kd)
-		return Color(c.r * (1.0 - k) + knob_col.r * k, c.g * (1.0 - k) + knob_col.g * k, c.b * (1.0 - k) + knob_col.b * k, maxf(c.a, k * knob_col.a)))
+		return Color(c.r * (1.0 - k) + knob_col.r * k, c.g * (1.0 - k) + knob_col.g * k, c.b * (1.0 - k) + knob_col.b * k, maxf(c.a, k * knob_col.a)),
+		["switch", sz, on, fade])
 
 static func _chevron_icon(sz: int) -> ImageTexture:
 	var c := Vector2(sz * 0.5, sz * 0.42)
@@ -1589,7 +1594,7 @@ static func _chevron_icon(sz: int) -> ImageTexture:
 		var m := Vector2(c.x, c.y + half * 0.5)
 		var b := Vector2(c.x + half, c.y - half * 0.5)
 		var d := minf(_seg(p, a, m), _seg(p, m, b)) - wd * 0.5
-		return Color(TEXT, 0.9 * _cov(d)))
+		return Color(TEXT, 0.9 * _cov(d)), ["chevron", sz])
 
 static func _seg(p: Vector2, a: Vector2, b: Vector2) -> float:
 	var ab := b - a
@@ -1605,7 +1610,7 @@ static func _knob_icon(sz: int, col: Color) -> ImageTexture:
 		var inner := _cov(d + 3.0)
 		var base := Color(INK, 0.9)
 		var rim := ring - inner
-		return Color(col.r * inner + base.r * rim, col.g * inner + base.g * rim, col.b * inner + base.b * rim, ring))
+		return Color(col.r * inner + base.r * rim, col.g * inner + base.g * rim, col.b * inner + base.b * rim, ring), ["knob", sz, col])
 
 func _touch_sized(n: Node, min_h: float) -> void:
 	for c in n.get_children():
@@ -1924,19 +1929,26 @@ func _open_pause_touch(view: Image = null) -> void:
 	if not main.free_play() and not competing:
 		pages["World"].add_child(_difficulty_row(dp, min_h))
 	wrap.call()
-	_populate_settings(pages,true)
-	pages["World"].add_child(tools_b)
-	var ctl := _label(_party_controls_text(competition) if competing else controls_text().replace("     ", "\n"), "")
-	ctl.name = "ControlsText"
-	pages["Controls"].add_child(ctl)
-	for k in TOUCH_TABS:
-		if pages[k].get_child_count() == 0:
-			pages[k].add_child(_label("Nothing here yet", ""))
-		_touch_sized(pages[k], min_h)
+	_touch_sized(v, min_h)
+	# The five settings pages take longer to build than the ride card. The card shows first, they follow one picture later.
+	var settings_built := {"yes": false}
+	var build_settings := func():
+		if settings_built.yes: return
+		settings_built.yes = true
+		_populate_settings(pages,true)
+		pages["World"].add_child(tools_b)
+		var ctl := _label(_party_controls_text(competition) if competing else controls_text().replace("     ", "\n"), "")
+		ctl.name = "ControlsText"
+		pages["Controls"].add_child(ctl)
+		for k in TOUCH_TABS:
+			if pages[k].get_child_count() == 0:
+				pages[k].add_child(_label("Nothing here yet", ""))
+			_touch_sized(pages[k], min_h)
 	# Keep the settings panels out of the ride's focus order. Shoulder
 	# buttons can still open them directly from the ride card.
 	var tabs := {}
 	var show_tab := func(tab: String):
+		if tab != "Game": build_settings.call()
 		mode.ride = tab=="Game"
 		for k in TOUCH_TABS:
 			pages[k].visible = k == tab
@@ -1979,6 +1991,13 @@ func _open_pause_touch(view: Image = null) -> void:
 	add_child(pause_ui)
 	resume.grab_focus()
 	main.save_time()
+	if view == null: build_settings.call()  # without a picture (a check, a cutscene behind it) at once
+	else: _settings_next_picture(pause_ui, tools_b, build_settings)
+
+func _settings_next_picture(card: Control, tools_b: Button, build: Callable):
+	for i in 2: await get_tree().process_frame
+	if is_instance_valid(card) and card == pause_ui: build.call()
+	elif is_instance_valid(tools_b) and tools_b.get_parent() == null: tools_b.queue_free()
 
 func _party_controls_text(competition: Node) -> String:
 	var prompts=preload("res://ui/input_prompts.gd")

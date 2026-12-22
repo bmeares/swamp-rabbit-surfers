@@ -334,6 +334,7 @@ static func build(it: Dictionary) -> Node3D:
 	k.tint = Color(str(it.get("color", "c8a060")))
 	k.title = str(it.get("name", ""))
 	if id == "souvenir": load("res://home/souvenirs.gd").draw(k, str(it.id))
+	elif id == "fish": load("res://interact/fishing/wall_art.gd").draw(k, str(it.id), W, H)
 	else: k._recipe(id, W, D, H)
 	var n: Node3D = k.finish()
 	n.name = str(it.id)

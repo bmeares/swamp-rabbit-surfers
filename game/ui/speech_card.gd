@@ -22,7 +22,7 @@ func put(who: String, words: String):
 	_px = roundi(20.0 * preload("res://ui/a11y_prefs.gd").caption_scale())
 	_body = ART.body().get_multiline_string_size(words, HORIZONTAL_ALIGNMENT_CENTER, WIDE, _px)
 	_body.x = maxf(_body.x, ART.bold().get_string_size(who, HORIZONTAL_ALIGNMENT_LEFT, -1, _px - 5).x)
-	size = _body + PAD * 2.0 + Vector2(0, _px)
+	size = _body + PAD * 2.0 + Vector2(0, _px if who != "" else 0)      # somebody she does not know has no name on it
 	queue_redraw()
 
 # tip: where the tail points (over the head); room: the part of the screen this card may use. at_edge: they are out of view.
@@ -42,5 +42,5 @@ func _draw():
 	if _tail_x > 0.0:
 		draw_colored_polygon(PackedVector2Array([Vector2(_tail_x - TAIL.x, size.y - 1), Vector2(_tail_x + TAIL.x, size.y - 1), Vector2(_tail_x, size.y + TAIL.y)]), P.PAPER)
 	var y := PAD.y + ART.bold().get_ascent(_px - 5)
-	draw_string(ART.bold(), Vector2(PAD.x, y), _who, HORIZONTAL_ALIGNMENT_CENTER, _body.x, _px - 5, P.MOSS)
-	draw_multiline_string(ART.body(), Vector2(PAD.x, PAD.y + _px - 2 + ART.body().get_ascent(_px)), _words, HORIZONTAL_ALIGNMENT_CENTER, _body.x, _px, -1, P.INK)
+	if _who != "": draw_string(ART.bold(), Vector2(PAD.x, y), _who, HORIZONTAL_ALIGNMENT_CENTER, _body.x, _px - 5, P.MOSS)
+	draw_multiline_string(ART.body(), Vector2(PAD.x, PAD.y + (_px - 2 if _who != "" else 0) + ART.body().get_ascent(_px)), _words, HORIZONTAL_ALIGNMENT_CENTER, _body.x, _px, -1, P.INK)

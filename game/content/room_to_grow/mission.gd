@@ -7,16 +7,21 @@ extends Node3D
 const RULES = preload("res://content/room_to_grow/rules.gd")
 const PROPS = preload("res://content/room_to_grow/props.gd")
 const HUD = preload("res://content/room_to_grow/hud.gd")
+const VOICES = preload("res://content/voices.gd")
 const BEATS := {
 	"yard": preload("res://content/room_to_grow/yard_beat.gd"),
 	"kit_run": preload("res://content/room_to_grow/kit_run_beat.gd"),
 	"opening": preload("res://content/room_to_grow/opening_beat.gd"),
 }
 const YARD_SHOW_M := 170.0
+const SPEAK_M := 30.0   # Tina's words stand over her head this near; from farther off they come as a caption
 var content: Node
 var hud: CanvasLayer
+var voices: CanvasLayer
+var tina: Node3D        # wherever she stands in this chapter just now
 var beat: RefCounted
 var beat_name := ""
+var _leaving: Array = []   # beats that are over; their people stay until she has ridden on
 var _was_blocked := false
 var _yard: Node3D       # the finished yard at the house (any beat after the first, and forever after)
 var _yard_key := ""
@@ -26,6 +31,9 @@ func _ready():
 	process_physics_priority = 110
 	hud = HUD.new(content.main if content else null)
 	add_child(hud)
+	voices = VOICES.new(content.main if content else null)
+	voices.calls = hud
+	add_child(voices)
 
 func current() -> Dictionary:
 	if content == null or content.main == null or not content.data.has("quests") or not content.data.quests.has(RULES.QUEST): return {}
@@ -48,7 +56,7 @@ func _available() -> bool:
 	return not (coop and coop.guest())
 
 func blocked() -> bool:
-	if get_tree().paused: return true
+	if get_tree().paused or content.main.travel_pending: return true   # nobody speaks behind the picture of a journey
 	var ui := get_node_or_null("/root/ControllerUI")
 	if ui and ui.blocks_gameplay(): return true
 	var cuts: Node = content.main.get("cutscenes")
@@ -67,32 +75,57 @@ func blocked() -> bool:
 func _physics_process(dt: float):
 	if not _available():
 		_end_beat()
-		hud.hide_all()
+		if _leaving.is_empty(): return
+		for done in _leaving: done.teardown()
+		_leaving.clear()
+		voices.hush()
 		return
 	var cur := current()
 	if str(cur.get("task", "")) != beat_name:
 		_end_beat()
 		if not cur.is_empty() and BEATS.has(cur.task): _begin_beat(cur)
 	_sync_yard()
-	if beat == null: return
+	if beat == null and _leaving.is_empty() and not voices.talking(): return
 	var now_blocked := blocked()
+	voices.held = now_blocked
+	if not now_blocked:
+		for i in range(_leaving.size() - 1, -1, -1):
+			if _leaving[i].afterglow(dt): continue
+			_leaving[i].teardown()
+			_leaving.remove_at(i)
+	if beat == null: return
 	if now_blocked != _was_blocked: beat.on_blocked(now_blocked)
 	_was_blocked = now_blocked
 	beat.pump_people()
 	if not now_blocked: beat.tick(dt)
 
 func _begin_beat(cur: Dictionary):
+	for done in _leaving.duplicate():   # the same part again (another save, a second run): its old people go first
+		if str(done.step.get("task", "")) != str(cur.task): continue
+		done.teardown()
+		_leaving.erase(done)
 	_match_tiers()
 	beat_name = cur.task
 	beat = BEATS[beat_name].new()
 	beat.setup(self, cur.step)
 
-func _end_beat():
-	var had := beat != null
-	if beat: beat.teardown()
-	if had: _refresh_loans()
+# `well`: she has done it. Then nobody vanishes before her eyes, and Tina may finish her sentence.
+func _end_beat(well := false):
+	if beat == null: return
+	if well:
+		beat.bow_out()
+		_leaving.append(beat)
+	else:
+		beat.teardown()
+		voices.hush()
+	_refresh_loans()
 	beat = null; beat_name = ""; _was_blocked = false
-	if is_instance_valid(hud): hud.hide_all()
+	hud.hide_all()
+
+# Lines wait for each other.
+func say(speaker: String, text: String, seconds := HUD.CAPTION_SECONDS):
+	var here: bool = speaker == "Tina" and is_instance_valid(tina) and tina.global_position.distance_to(rider().global_position) < SPEAK_M
+	voices.turn(speaker, text, seconds, tina if here else null)
 
 # The play space follows the yard's tier (both are latched story places): a difficulty change between beats
 # never sends the kits from Alta Vista to Thompson Gardner Park.
@@ -144,7 +177,8 @@ func complete(result: Dictionary):
 	if finished == "yard": rec.layout = result.get("layout", RULES.GOOD_LAYOUT).duplicate(true)
 	var qs: Dictionary = content.st().quests[RULES.QUEST]
 	var index := int(qs.step)
-	_end_beat()
+	_end_beat(true)
+	if finished == "opening": voices.hush()   # the big card speaks for her now
 	if content.st().quests.has(RULES.QUEST) and int(content.st().quests[RULES.QUEST].step) == index:
 		content.advance(RULES.QUEST)
 	_yard_key = ""
@@ -171,24 +205,6 @@ func owns_dpad() -> bool:
 
 func prompt() -> String:
 	return beat.prompt() if beat and not blocked() else ""
-
-# Greenville Notes wait while the player balances the kits (ui/lore_notes.gd queue); they show at the next stop.
-var _held_notes: Array = []
-func hold_notes():
-	var guide = content.main.lifestyle.guide if content.main.get("lifestyle") else null
-	var notes = guide.get("lore_notes") if guide else null
-	if notes == null: return
-	if not notes.current.is_empty():
-		_held_notes.append(notes.current); notes.current = {}; notes.panel.hide()
-	for entry in notes.queue: _held_notes.append(entry)
-	notes.queue.clear()
-
-func release_notes():
-	var guide = content.main.lifestyle.guide if content.main.get("lifestyle") else null
-	var notes = guide.get("lore_notes") if guide else null
-	if notes == null: return
-	for entry in _held_notes: notes.show_note(entry, str(entry.get("heading", "GREENVILLE NOTE")))
-	_held_notes.clear()
 
 # --- shared helpers -----------------------------------------------------------------------
 func rider() -> Node3D:

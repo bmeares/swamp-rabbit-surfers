@@ -15,7 +15,11 @@
 # game scripts only need the hook lines in README "Audio". Streams: tools/audio/synth.py, import_field.py.
 extends Node
 
+signal bell_rung(rider: Node)      # for whoever is waiting to hear it (content/trishaw_ride.gd)
 const DIR := "res://assets/v2/audio/%s.ogg"
+const QUIET = preload("res://world/quiet.gd")
+const BED_EVERY := 0.06  # the sound beds fade over seconds: about fifteen steps a second are plenty
+var _bed_t := 0.0
 const LoadGate = preload("res://world/load_gate.gd")  # b33: threaded loads share one capped gate
 const MANIFEST := "res://assets/v2/audio/manifest.json"
 const SETTINGS := "user://settings.json"
@@ -92,6 +96,8 @@ var target := {}           # bed -> target linear gain (updated at 4 Hz)
 var loops := {}            # rider loop -> AudioStreamPlayer
 var loop_db := {}          # rider loop -> level (dB) while on
 var loop_w := {}           # rider loop -> crossfade weight 0..1
+var _loop_level := {}      # rider loop -> its last level (dB) while on: what it fades out from
+var _bed_mix := {}         # the beds that play now or fade in, chosen from `target`
 var people_log: Array[float] = []  # times of the recent people one-shots (PEOPLE_CAP per 10 s)
 var _people_next := {}     # "laugh" / "chatter" / "dog_bark" -> earliest next time
 var murmur_w := 0.0        # murmur target weight (0..1, by group size)
@@ -117,9 +123,10 @@ var _pool2d: Array[AudioStreamPlayer] = []
 var _pool3d: Array[AudioStreamPlayer3D] = []
 var _pts: Array[AudioStreamPlayer3D] = []  # point sources parented to world nodes
 var _recent := {}          # event -> time last started (COOLDOWN)
-var _rivers := []          # PackedVector2Array per wj.river line
+var _rivers := []          # [PackedVector2Array, the box round it] per wj.river line
 var _stops := []           # trolley stop kerb points (Vector2)
 var _t := 0.0
+var _ears_turn := false
 var _step_t := 0.0
 var _last := {}
 var _interior_muted := false
@@ -415,7 +422,13 @@ func ring_bell(p: Node = null) -> bool:
 		return false
 	var street := get_node_or_null("/root/Crowd")
 	if street and street.has_method("bell_heard"): street.bell_heard(p)
+	bell_rung.emit(p)
 	return true
+
+# A cyclist rings back (crowd/hello.gd): she hears it even if another bell rang on the trail a moment ago.
+func bell_back(at: Vector3) -> Node:
+	_recent.erase("bicycle_bell@")
+	return play_event("bicycle_bell", at, 4.0, 1.14)
 
 # Every playing player Audio owns, by kind (beds, loops, points, events) and in total.
 func voices() -> Dictionary:
@@ -805,21 +818,29 @@ func _process_body(dt: float):
 	if inside != _interior_muted:
 		_interior_muted = inside
 		_t = 1.0 # refresh ambience immediately when the rider returns outdoors
+		_ears_turn = false
 	if _interior_muted:
 		_mute_outdoors()
 	_t += dt
-	if _t >= 0.25 and not _interior_muted:
+	if not _interior_muted and QUIET.due(0.125 - _t):  # each half of the listening four times a second, in the pictures with room for it
 		_t = 0.0
-		_update_place(m, pos)
-		target = mix(env.hour, env.season, place, rain)
-		season = env.season
-		_points(env, pos)
-		_bells(m, env, pos)
-		_buses(m, pos)
-		_birds(m, env, pos, p.velocity if p is CharacterBody3D else Vector3.ZERO)
-		_people(m, env, pos)
-		set_reverb(in_reverb(pos))
-	_fade_beds(dt)
+		_ears_turn = not _ears_turn
+		if _ears_turn:
+			_update_place(m, pos)
+			target = mix(env.hour, env.season, place, rain)
+			season = env.season
+			_points(env, pos)
+			_bells(m, env, pos)
+			_choose_beds()
+		else:
+			_buses(m, pos)
+			_birds(m, env, pos, p.velocity if p is CharacterBody3D else Vector3.ZERO)
+			_people(m, env, pos)
+			set_reverb(in_reverb(pos))
+	_bed_t += dt
+	if QUIET.due(BED_EVERY - _bed_t):
+		_fade_beds(_bed_t, false)
+		_bed_t = 0.0
 	_poll_events(m, p)
 	# parked (cutscenes, conversations, seats, photo mode): a cutscene keeps the rider's speed, so the chain or freehub
 	# loop kept playing under it
@@ -832,6 +853,7 @@ func _process_body(dt: float):
 func _mute_outdoors():
 	# Ambient beds, birds, crowds and landmark sources belong to the outdoor world.
 	# Stop them at entry so no water or animal sound leaks into a house.
+	_bed_mix.clear()
 	for k in beds:
 		target[k] = 0.0
 		gains[k] = 0.0
@@ -853,9 +875,11 @@ func _loops(dt: float):  # equal-length XFADE crossfades in gain: a surface chan
 		var pl: AudioStreamPlayer = loops[n]
 		var on: bool = loop_db[n] > -79.0
 		if on:
-			_last["lvl_" + n] = loop_db[n]
+			_loop_level[n] = loop_db[n]
+		elif loop_w[n] <= 0.0 and not pl.playing:
+			continue
 		loop_w[n] = move_toward(loop_w[n], 1.0 if on else 0.0, dt / XFADE)
-		pl.volume_db = float(_last.get("lvl_" + n, -80.0)) + linear_to_db(maxf(sin(loop_w[n] * PI / 2.0), 0.0001))
+		pl.volume_db = float(_loop_level.get(n, -80.0)) + linear_to_db(maxf(sin(loop_w[n] * PI / 2.0), 0.0001))
 		if loop_w[n] > 0.0 and not pl.playing and pl.stream:
 			var offset: float = randf() * pl.stream.get_length()
 			if n.begins_with("tire_"):
@@ -892,25 +916,12 @@ func _stop_crowd_ambience():
 			if pl.playing: pl.stop()
 			if pl.volume_db != -80.0: pl.volume_db = -80.0
 
-func _fade_beds(dt: float):
-	_stop_crowd_ambience()
-	var want := {}
-	var order := target.keys().filter(func(k): return target[k] > 0.01 and stream(k) != null)
-	order.sort_custom(func(a, b): return target[a] + gain(a) / 100.0 > target[b] + gain(b) / 100.0)
-	for k in order.slice(0, MAX_BEDS):
-		want[k] = target[k]
-	for k in want:
-		if not beds.has(k):
-			var pl := AudioStreamPlayer.new()
-			pl.stream = stream(k)
-			pl.bus = "Rain" if k == "rain_light" else "Water" if k in WATER and AudioServer.get_bus_index("Water") >= 0 else "Ambience"
-			pl.volume_db = -80.0
-			add_child(pl)
-			beds[k] = pl
-			gains[k] = 0.0
+# The choice changes with `target`, four times a second; the fading goes on every frame.
+func _fade_beds(dt: float, choose := true):
+	if choose: _choose_beds()
 	var wmax := 0.0
 	for k in beds:
-		gains[k] = move_toward(gains[k], want.get(k, 0.0), dt * 0.25)
+		gains[k] = move_toward(gains[k], _bed_mix.get(k, 0.0), dt * 0.25)
 		if k in WATER:
 			wmax = maxf(wmax, gains[k])
 	water_db = linear_to_db(wmax) if wmax > 0.001 else -80.0
@@ -923,6 +934,7 @@ func _fade_beds(dt: float):
 			lp.cutoff_hz = lerpf(lp.cutoff_hz, water_hz, clampf(dt * 2.0, 0.0, 1.0))
 	for k in beds:
 		var pl: AudioStreamPlayer = beds[k]
+		if gains[k] <= 0.003 and not pl.playing: continue
 		var g: float = gains[k] / wmax if k in WATER and wi >= 0 and wmax > 0.001 else gains[k]
 		pl.volume_db = gain(k) + linear_to_db(maxf(g, 0.0001))
 		if gains[k] > 0.003 and not pl.playing:
@@ -930,15 +942,38 @@ func _fade_beds(dt: float):
 		elif gains[k] <= 0.003 and pl.playing:
 			pl.stop()
 
+func _choose_beds():
+	_stop_crowd_ambience()
+	_bed_mix.clear()
+	var order := target.keys().filter(func(k): return target[k] > 0.01 and stream(k) != null)
+	order.sort_custom(func(a, b): return target[a] + gain(a) / 100.0 > target[b] + gain(b) / 100.0)
+	for k in order.slice(0, MAX_BEDS):
+		_bed_mix[k] = target[k]
+	for k in _bed_mix:
+		if not beds.has(k):
+			var pl := AudioStreamPlayer.new()
+			pl.stream = stream(k)
+			pl.bus = "Rain" if k == "rain_light" else "Water" if k in WATER and AudioServer.get_bus_index("Water") >= 0 else "Ambience"
+			pl.volume_db = -80.0
+			add_child(pl)
+			beds[k] = pl
+			gains[k] = 0.0
+
 func _update_place(m: Node, pos: Vector3):
 	var xz := Vector2(pos.x, pos.z)
 	var lm: Dictionary = m.get("lm") if m.get("lm") is Dictionary else {}
 	place.falls_m = pos.distance_to(lm.reedy_river_falls) if lm.has("reedy_river_falls") else 1e9
 	if _rivers.is_empty() and m.get("wj") is Dictionary:
 		for line in m.wj.get("river", []):
-			_rivers.append(PackedVector2Array(line.map(func(q): return Vector2(q[0], q[1]))))
+			var pts := PackedVector2Array(line.map(func(q): return Vector2(q[0], q[1])))
+			var box := Rect2(pts[0], Vector2.ZERO)
+			for q in pts: box = box.expand(q)
+			_rivers.append([pts, box])
 	var best := 1e9
-	for line in _rivers:
+	for river in _rivers:
+		var box: Rect2 = river[1]
+		if xz.distance_to(xz.clamp(box.position, box.end)) >= best: continue
+		var line: PackedVector2Array = river[0]
 		for i in line.size() - 1:
 			best = minf(best, xz.distance_to(Geometry2D.get_closest_point_to_segment(xz, line[i], line[i + 1])))
 	place.river_m = best
@@ -1225,7 +1260,7 @@ func _stop_ground_rider_loops():
 	for name in GROUND_RIDER_LOOPS:
 		loop_db[name] = -80.0
 		loop_w[name] = 0.0
-		_last["lvl_" + name] = -80.0
+		_loop_level[name] = -80.0
 		var player: AudioStreamPlayer = loops.get(name)
 		if player:
 			if player.volume_db != -80.0: player.volume_db = -80.0

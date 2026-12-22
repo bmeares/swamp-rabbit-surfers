@@ -76,7 +76,9 @@ static func _instruction(main: Node, id: String) -> String:
 		"photo":
 			if sp.has("species_any"): return "%s. %s, frame the animal, then save when the camera confirms the subject." % [sp.label, action("photo")]
 			return "At %s, %s to open the camera, then save one postcard." % [content._name(sp.place), action("photo")]
-		"talk_to": return "Meet %s. %s nearby to talk.%s" % [content.npc(sp.npc).get("name", sp.npc), action("use"), npc_whereabouts(content, sp.npc)]
+		"talk_to":
+			var words := "Talk to %s. %s nearby.%s" if sp.npc == q.giver else "Meet %s. %s nearby to talk.%s"   # whoever sent you is no stranger
+			return words % [content.npc(sp.npc).get("name", sp.npc), action("use"), npc_whereabouts(content, sp.npc)]
 		"eat_at": return "Eat at %s. Walk up to the counter, %s for the menu and buy anything." % [content._name(sp.business), action("use")]
 		"hang_hammock": return "Rest in a hammock near %s. Stand on foot between two trees about 10 to 20 ft apart and %s." % [content._name(sp.near), action("hammock")]
 		"fly_through": return "Fly through the gold rings near %s: %d of %d so far." % [content._name(sp.near), int(qs.n), int(sp.rings)]

@@ -233,6 +233,10 @@ func heard() -> Array:
 func caption() -> String:
 	return str(mission.hud.caption.text) if mission.hud.caption.visible else ""
 
+# What stands over people's heads right now (content/voices.gd): "who · words".
+func spoken() -> String:
+	return " / ".join(mission.voices._talk.map(func(row): return "%s · %s" % [row.who, row.words]))
+
 func play(label: String, strong: bool):
 	fresh_save(label)
 	var bucks0 := int(host.save.bucks)
@@ -278,8 +282,8 @@ func play(label: String, strong: bool):
 		await teleport(ROUTES.GREEN[0] + Vector2(1.5, 1.5), atan2(-(ROUTES.GREEN[1] - ROUTES.GREEN[0]).x, -(ROUTES.GREEN[1] - ROUTES.GREEN[0]).y))
 		await drive(ROUTES.GREEN, {"throttle": .55, "polite": true, "stop": func(): return heard().size() >= 1, "timeout": 60})
 		await physics(10)
-		first_line = mission.hud.caption.text
-		check(heard() == [0] and first_line.begins_with("Neighbor · I wish the trail reached") and task.root.find_child("WishLink0", true, false) != null and task.root.find_child("WishSign0", true, false) != null,
+		first_line = spoken()
+		check(heard() == [0] and first_line.contains(str(task.NEIGHBORS[0].name) + " · I wish the trail reached") and task.root.find_child("WishLink0", true, false) != null and task.root.find_child("WishSign0", true, false) != null,
 			label + ": riding up to the first neighbor is enough: one wish, one dotted link and its sign", [heard(), first_line])
 		check(board_wishes()[0] == 1 and board_status().ends_with("WISHES 1 / 5") and task.progress().label == "Wishes heard 1 / 5", label + ": the board shows the first wish as a lit dash", [board_wishes(), board_status()])
 		await drive(ROUTES.GREEN, {"throttle": .55, "polite": true, "stop": func(): return mission.task_name != "listen", "timeout": 120})
@@ -316,15 +320,20 @@ func play(label: String, strong: bool):
 	var glb: String = content.npc_glb(look)
 	check(task.NAME == "Grandmother" and look.sex == "female" and look.age_band == "senior" and look.face == "glasses" and look.hair == "bun" and look.outfit_style == "cardigan" and glb.ends_with("elder.glb"),
 		label + ": the passenger is a grandmother: the elder body, silver bun, glasses, cardigan and skirt", [look, glb])
-	await teleport(xz(task.passenger.global_position) + Vector2(-1, 1), rider.rotation.y)
-	await physics(20)
-	check(not bool(task.saved.get("aboard", false)), label + ": passing by on another ride does not board her", rider.mode)
-	mount("walk")  # she boards from the trishaw or from someone on foot beside it
-	await teleport(xz(task.passenger.global_position) + Vector2(-3, 2), rider.rotation.y)
+	var her := xz(task.passenger.global_position)
+	var along: Vector2 = ROUTES.tangent(ROUTES.BLUE, 4.0)
+	var lane := her + along.orthogonal() * 2.4   # past her on the trail's side
+	await teleport(lane - along * 16.0, atan2(-along.x, -along.y))
+	await drive([lane - along * 16.0, lane + along * 9.0], {"throttle": 1.0, "timeout": 6, "stop": func(): return (xz(rider.global_position) - lane).dot(along) > 7.0})
+	check(not bool(task.saved.get("aboard", false)), label + ": rolling past on her own wheels takes nobody along", rider.mode)
+	if not strong: mount("walk")  # whoever stops beside her takes her along, on wheels (strong) or on foot (clumsy)
+	await teleport(her - along * 7.0, atan2(-along.x, -along.y))
 	check(not bool(task.saved.get("aboard", false)), label + ": arriving is not boarding yet")
-	await drive([xz(rider.global_position), xz(task.passenger.global_position)], {"throttle": .3, "timeout": 20, "stop": func(): return bool(task.saved.get("aboard", false))})
-	check(bool(task.saved.get("aboard", false)) and str(rider.mode) == "trishaw", label + ": riding up to the trishaw seats her and lends the trishaw", rider.mode)
-	check(str(task._bubble.text).contains("grandson") and caption().begins_with("Calin ·"), label + ": she says where she is going; Calin gives the one tip", [task._bubble.text, caption()])
+	await drive([xz(rider.global_position), her], {"throttle": .3, "timeout": 20, "stop": func(): return bool(task.saved.get("aboard", false))})
+	check(bool(task.saved.get("aboard", false)) and str(rider.mode) == "trishaw", label + ": stopping beside the trishaw seats her and lends the trishaw", rider.mode)
+	check(spoken().contains("Grandmother · My grandson"), label + ": she says where she is going", spoken())
+	await until(func(): return caption().begins_with("Calin ·"), 12)
+	check(caption().begins_with("Calin ·"), label + ": then Calin gives the one tip", caption())
 	if strong: await drive(ROUTES.BLUE, {"throttle": .72, "polite": true, "pass_throttle": .5, "corner_slow": true, "zone_slow": true, "coast_end": true, "stop": func(): return mission.task_name != "trishaw", "timeout": 300})
 	else: await drive(ROUTES.BLUE, {"throttle": 1.0, "sprint": true, "brake_at": [60.0, 200.0, 380.0], "hop_at": [120.0, 300.0], "coast_end": true, "stop": func(): return mission.task_name != "trishaw", "timeout": 300})
 	if mission.task_name == "trishaw":   # arrived but still rolling: a gentle stop finishes it
@@ -349,6 +358,7 @@ func play(label: String, strong: bool):
 	else:
 		await drive(ROUTES.GOLD, {"throttle": 1.0, "sprint": true, "offset": 4.0, "stop": func(): return mission.task_name != "link" or task._lit >= 5, "timeout": 200})
 		release()
+		await until(func(): return absf(rider.speed) < .2, 15)   # rolled out
 		var lit_then: int = task._lit
 		await physics(360)   # a long stop halfway: no clock runs out, nothing resets
 		check(mission.task_name == "link" and task._lit == lit_then and not rider.parked, label + ": stopping halfway changes nothing (no opponent, no clock)", [task._lit, lit_then])

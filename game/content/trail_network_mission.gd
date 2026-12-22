@@ -27,7 +27,6 @@ var _board_key := ""
 var _celebrated := ""
 var _was_blocked := false
 var voices: CanvasLayer          # words over the heads of whoever is there to be seen
-var _lines: Array = []           # [who, text, seconds, over whose head (null: by walkie-talkie), up]: nobody talks over anybody
 var _leaving: Array = []         # tasks that are done; their people and lamps stay until she has ridden on
 
 func _ready():
@@ -36,6 +35,7 @@ func _ready():
 	hud = HUD.new(content.main if content else null)
 	add_child(hud)
 	voices = VOICES.new(content.main if content else null)
+	voices.calls = hud
 	add_child(voices)
 
 # Whether a rider may play a loaned trishaw (main.gd _apply_play): only while
@@ -96,7 +96,7 @@ func _physics_process(dt: float):
 	if str(cur.get("task", "")) != task_name or str(cur.get("quest", "")) != task_quest:
 		_end_task()
 		if not cur.is_empty() and TASKS.has(cur.task): _begin_task(cur)
-	if task == null and _leaving.is_empty() and _lines.is_empty() and voices.quiet(): return
+	if task == null and _leaving.is_empty() and not voices.talking(): return
 	var now_blocked := blocked()
 	voices.held = now_blocked
 	if not now_blocked:
@@ -104,7 +104,6 @@ func _physics_process(dt: float):
 			if done.afterglow(dt): continue
 			done.teardown()
 			_leaving.erase(done)
-		_talk_on()
 	if task == null: return
 	if now_blocked != _was_blocked and task.has_method("on_blocked"): task.on_blocked(now_blocked)
 	_was_blocked = now_blocked
@@ -181,23 +180,13 @@ func ground(xz: Vector2) -> Vector3:
 
 # Lines wait for each other. With `by` they stand over that head; without, somebody calls by walkie-talkie (a caption).
 func say(speaker: String, text: String, seconds := HUD.CAPTION_SECONDS, by: Node3D = null, up := 2.0):
-	_lines.append([speaker, text, seconds, by, up])
-	_talk_on()
+	voices.turn(speaker, text, seconds, by, up)
 
-func _talk_on():
-	if _lines.is_empty() or hud.caption.visible or not voices.quiet(): return
-	var line: Array = _lines.pop_front()
-	if line[3] == null: hud.say(line[0], line[1], line[2])
-	elif is_instance_valid(line[3]): voices.say(line[3], line[0], line[1], line[2], line[4])
-
-# Whether somebody is speaking or about to.
 func talking() -> bool:
-	return not _lines.is_empty() or hud.caption.visible or not voices.quiet()
+	return voices.talking()
 
 # A new part begins: older lines give way.
 func hush():
-	_lines.clear()
-	hud.clear_captions()
 	voices.hush()
 
 func sound(event: String, at = null, db := 0.0, pitch := 1.0):

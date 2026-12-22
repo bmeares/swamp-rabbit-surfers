@@ -14,8 +14,12 @@ const DEEP := 1.25       # m away from it
 const WILD := {
 	"daffodil": [30, .36, 1], "tulip": [28, .38, 1], "pansy": [20, .17, 2],
 	"susan": [17, .48, 3], "coneflower": [13, .54, 3], "zinnia": [17, .44, 3], "cosmos": [18, .60, 3], "sunflower": [16, .95, 1]}
-const CAMELLIA := ["df5f86", "f4e4e2", "c42f45", "ee9ab2"]
+const CAMELLIA := ["df5f86", "e2d3cc", "c42f45", "ee9ab2"]
 const BERRY := Color("c8242c")
+# The community garden on McHan Street (content/community.gd): what stands in its beds from spring to fall, and in winter.
+const CROPS := ["tomatoes", "carrots", "beans", "sunflowers", "collards", "turnips", "pansies"]
+const TOP := .30         # m: the earth in a garden bed over the ground
+const WOOD := Color("b58b5a")
 
 var valid := true
 var write := false
@@ -31,6 +35,14 @@ func _initialize():
 	for kind: String in FLOWERS.KINDS + ["camellia", "holly"]: _save("bunch_" + kind, _bunch(kind), 1500)
 	_save("basket", _basket(), 3300)
 	_save("coin", _coin(), 1300)
+	_save("coffee", _coffee(), 700)
+	_save("garden_bed", _garden_bed(), 1200)
+	_save("garden_stand", _stand(), 1800)
+	for kind: String in CROPS:
+		_save("crop_" + kind, _crop(kind), 7000)
+		if kind not in ["sunflowers", "pansies"]: _save("pick_" + kind, _pick(kind), 2200)
+	_save("crop_sprouts", _sprouts(), 700)
+	_save("crop_sown", _sown(), 2400)
 	quit(0 if valid else 1)
 
 # A kit whose first surface also remembers the middle of the blossom a corner belongs to, and when it is picked.
@@ -277,4 +289,198 @@ func _coin() -> RefCounted:
 		k.orb(Vector3(0, -.075, s * .026), .100, light, Vector3(1.0, .86, .18), 0, Basis(), 12, 6)
 		k.orb(Vector3(0, .040, s * .028), .064, light, Vector3(1.0, .95, .24), 0, Basis(), 11, 6)
 		for x: float in [-1.0, 1.0]: k.orb(Vector3(x * .034, .135, s * .026), .060, light, Vector3(.36, 1.12, .20), 0, Basis(Vector3.BACK, -x * .20), 9, 6)
+	return k
+
+# --- a coffee to go ---------------------------------------------------------------------------------------------------------------
+# A paper cup with a green sleeve and a daisy on it. Origin: the middle of its foot; the opening in the lid is on her side (+z).
+func _coffee() -> RefCounted:
+	var k := KIT.new()
+	k.cyl(Vector3(0, .052, 0), .0300, .104, Color("fbf4e6"), 20, 0, Basis(), .0400)
+	k.cyl(Vector3(0, .050, 0), .0350, .050, Color("3f7d5c"), 20, 0, Basis(), .0398)
+	for i in 7:
+		var a := TAU * i / 7.0
+		k.orb(Vector3(cos(a) * .0088, .051 + sin(a) * .0088, -.0378), .0058, Color("fffaf0"), Vector3(1.25, .8, .4), 0, Basis(Vector3.BACK, a), 7, 4)
+	k.orb(Vector3(0, .051, -.0388), .0050, Color("eeb53c"), Vector3(1, 1, .6), 0, Basis(), 8, 4)
+	k.cyl(Vector3(0, .1075, 0), .0428, .009, Color("6b452d"), 20)
+	k.cyl(Vector3(0, .1165, 0), .0385, .011, Color("7a5236"), 20, 0, Basis(), .0345)
+	k.box(Vector3(0, .1222, .0215), Vector3(.0130, .0020, .0052), Color("2c1b12"))
+	return k
+
+# --- the community garden -------------------------------------------------------------------------------------------------------
+# A raised bed of old planks, 2.8 by 1.8 m, deep enough to stand on a slope. Origin: its middle, on the ground.
+func _garden_bed() -> RefCounted:
+	var k := KIT.new()
+	rng.seed = 31
+	for z: float in [-.93, .93]:
+		for row in 3: k.box(Vector3(rng.randf_range(-.015, .015), .27 - row * .205, z), Vector3(2.92, .195, .06), WOOD.lightened(rng.randf_range(-.05, .12)), 0, Basis(Vector3.BACK, rng.randf_range(-.004, .004)))
+	for x: float in [-1.43, 1.43]:
+		for row in 3: k.box(Vector3(x, .27 - row * .205, 0), Vector3(.06, .195, 1.80), WOOD.lightened(rng.randf_range(-.05, .12)))
+		for z: float in [-.86, .86]: k.box(Vector3(x * .955, .10, z), Vector3(.10, .62, .10), WOOD.darkened(.22))
+	k.box(Vector3(0, .13, 0), Vector3(2.80, .28, 1.80), FLOWERS.SOIL.darkened(.10))
+	for z: float in [-.52, 0.0, .52]: k.orb(Vector3(0, TOP - .055, z), .5, FLOWERS.SOIL, Vector3(2.66, .16, .44), 0, Basis(), 18, 8)
+	return k
+
+# Where plant i of a bed stands: in rows, as somebody with a string and two sticks would do it.
+func _row(i: int, rows: int, per: int) -> Vector3:
+	var z := (float(i / per) / maxf(1.0, rows - 1) - .5) * 1.04 if rows > 1 else 0.0
+	return Vector3(((i % per + .5) / per - .5) * 2.48 + rng.randf_range(-.03, .03), TOP + .015, z + rng.randf_range(-.025, .025))
+
+func _sown() -> RefCounted:
+	var k := KIT.new()
+	rng.seed = 5
+	for i in 24: k.orb(_row(i, 3, 8), .052, FLOWERS.SOIL.lightened(.07), Vector3(1.2, .5, 1.0), 0, Basis(), 8, 5)
+	return k
+
+func _sprouts() -> RefCounted:
+	var k := KIT.new()
+	rng.seed = 5
+	for i in 24:
+		var at := _row(i, 3, 8)
+		var turn := rng.randf() * PI
+		for l in 4: FLOWERS._leaf(k, at, Vector3(cos(turn + l * 1.57), .75 + .5 * (l % 2), sin(turn + l * 1.57)).normalized(), .17 - .04 * (l % 2), .085, FLOWERS.GREEN.lightened(rng.randf_range(.06, .24)))
+	return k
+
+func _crop(kind: String) -> RefCounted:
+	var k := KIT.new()
+	rng.seed = hash("crop " + kind)
+	match kind:
+		"tomatoes":
+			for i in 6:
+				var at := _row(i, 2, 3)
+				k.cyl(at + Vector3(0, .56, 0), .015, 1.20, Color("c9a773"), 5, 0, Basis(Vector3.BACK, rng.randf_range(-.03, .03)))
+				for j in 7:
+					var turn := j * 2.4 + i
+					k.orb(at + Vector3(cos(turn) * .065, .17 + j * .125, sin(turn) * .065), .150 - j * .011, FLOWERS.GREEN.lerp(FLOWERS.DEEP, rng.randf()), Vector3(1.05, .92, 1.0), 0, Basis(Vector3.UP, turn), 8, 5)
+				for j in 26:
+					var turn := j * 2.4
+					var u := j / 26.0
+					FLOWERS._leaf(k, at + Vector3(cos(turn), 0, sin(turn)) * lerpf(.13, .05, u) + Vector3.UP * (.12 + .98 * u), Vector3(cos(turn), rng.randf_range(-.55, .10), sin(turn)).normalized(), lerpf(.20, .13, u), .125, FLOWERS.GREEN.lightened(rng.randf_range(-.06, .16)))
+				for j in 7:
+					var turn := j * 2.1 + i
+					var ripe := rng.randf()
+					_fruit(k, at + Vector3(cos(turn), 0, sin(turn)) * (.215 - .014 * j) + Vector3.UP * (.18 + .105 * j), rng.randf_range(.046, .058), Color("d8382a") if ripe > .30 else Color("ee8a35") if ripe > .12 else Color("a5b84c"))
+		"carrots":
+			for i in 24:
+				var at := _row(i, 3, 8)
+				k.orb(at + Vector3.UP * .006, .034, Color("ee7f2d"), Vector3(1, .8, 1), 0, Basis(), 8, 4)
+				_feather(k, at + Vector3.UP * .02, .30)
+		"beans":
+			for x: float in [-.72, .72]:
+				var tip := Vector3(x, TOP + 1.42, 0)
+				for j in 5:
+					var a := TAU * j / 5.0 + .3
+					var foot := Vector3(x + cos(a) * .50, TOP - .02, sin(a) * .58)
+					var way := (tip - foot).normalized()
+					var end := tip + way * .16
+					k.cyl((foot + end) * .5, .013, foot.distance_to(end), Color("d2b27d"), 5, 0, Basis(Quaternion(Vector3.UP, way)))
+					for l in 13:
+						var turn := l * 2.2 + j
+						var on := foot.lerp(tip, .06 + .072 * l)
+						for m in 2: FLOWERS._leaf(k, on, Vector3(cos(turn + m * 2.6), rng.randf_range(-.95, -.25), sin(turn + m * 2.6)).normalized(), .185, .155, FLOWERS.GREEN.lerp(FLOWERS.DEEP, rng.randf()).lightened(rng.randf_range(0, .12)))
+						if l % 3 == 1: _bean(k, on + Vector3(cos(turn), 0, sin(turn)) * .05, Vector3(cos(turn) * .16, -1, sin(turn) * .16).normalized())
+				k.cyl(tip, .026, .05, Color("a58452"), 7)
+		"sunflowers":
+			for i in 8:
+				var at := _row(i, 2, 4)
+				var h := rng.randf_range(1.12, 1.42)
+				var top := at + Vector3(rng.randf_range(-.05, .05), h, rng.randf_range(-.03, .05))
+				k.cyl(at.lerp(top, .5), .018, at.distance_to(top), FLOWERS.DEEP.lightened(.06), 5, 0, Basis(Quaternion(Vector3.UP, (top - at).normalized())))
+				for l in 8: FLOWERS._leaf(k, at.lerp(top, .10 + .098 * l), Vector3(cos(l * 2.5 + i), rng.randf_range(-.35, .15), sin(l * 2.5 + i)).normalized(), .34 - .020 * l, .25 - .015 * l, FLOWERS.GREEN.lightened(rng.randf_range(-.04, .14)))
+				# They all look the same way, as sunflowers do: to the southeast, over the shoulder of whoever comes up the garden.
+				FLOWERS.blossom(k, "sunflower", top, Vector3(.35 + rng.randf_range(-.2, .2), .55, .75 + rng.randf_range(-.15, .15)).normalized(), i, rng.randf() * TAU, 1.42)
+		"collards":
+			for i in 8:
+				_collard(k, _row(i, 2, 4), .37, 13)
+		"turnips":
+			for i in 18:
+				var at := _row(i, 3, 6)
+				_turnip(k, at + Vector3.UP * .018, .062)
+				for l in 7: FLOWERS._leaf(k, at + Vector3.UP * .06, Vector3(cos(l * .9 + i) * .55, 1, sin(l * .9 + i) * .55).normalized(), rng.randf_range(.22, .30), .092, FLOWERS.GREEN.lightened(rng.randf_range(.0, .16)))
+		"pansies":
+			for i in 21:
+				var at := _row(i, 3, 7)
+				_plant(k, "pansy", at, .20, 2, i)
+				for l in 7: FLOWERS._leaf(k, at + Vector3.UP * .03, Vector3(cos(l * .9 + i), .32, sin(l * .9 + i)).normalized(), .15, .075, FLOWERS.GREEN.lightened(rng.randf_range(.0, .18)))
+	return k
+
+func _fruit(k, at: Vector3, r: float, col: Color):
+	k.orb(at, r, col, Vector3(1.04, .88, 1.04), 0, Basis(Vector3.RIGHT, PI * .5), 9, 6)
+	for j in 4: FLOWERS._leaf(k, at + Vector3.UP * r * .80, Vector3(cos(j * 1.57), .15, sin(j * 1.57)).normalized(), r * .75, r * .32, FLOWERS.DEEP)
+
+# The green of a carrot.
+func _feather(k, at: Vector3, high: float, over := Vector3.UP):
+	for j in 7:
+		var turn := j * .9 + rng.randf()
+		var way := (over + Vector3(cos(turn), 0, sin(turn)) * .38).normalized()
+		var long := high * rng.randf_range(.75, 1.1)
+		var green := Color("6fa544").lightened(rng.randf_range(-.06, .14))
+		FLOWERS._leaf(k, at, way, long, .022, green)
+		for l in 3: FLOWERS._leaf(k, at + way * long * (.42 + .18 * l), (way + Vector3(cos(turn + 1.6 + l * 3.0), .1, sin(turn + 1.6 + l * 3.0)) * .9).normalized(), long * .30, .030, green.lightened(.04))
+
+func _bean(k, at: Vector3, way: Vector3):
+	k.cyl(at + way * .075, .0095, .15, Color("7db14a"), 5, 0, Basis(Quaternion(Vector3.UP, -way)), .0065)
+
+func _collard(k, at: Vector3, long: float, leaves: int):
+	for l in leaves:
+		var turn := l * 2.4
+		var u := float(l) / leaves                      # the outer leaves first, the young ones upright in the middle
+		var way := Vector3(cos(turn) * lerpf(.95, .28, u), lerpf(.42, 1.0, u), sin(turn) * lerpf(.95, .28, u)).normalized()
+		var col := Color("4d7d5c").lerp(Color("78a45f"), u).lightened(rng.randf_range(-.03, .06))
+		var size := long * lerpf(1.0, .72, u)
+		FLOWERS._leaf(k, at, way, size, size * .60, col)
+		k.cyl(at + way * size * .27, .0085, size * .54, Color("cfe0b0"), 4, 0, Basis(Quaternion(Vector3.UP, way)), .004)
+
+func _turnip(k, at: Vector3, r: float):
+	k.orb(at, r, Color("f4ecdf"), Vector3(1.05, .92, 1.05), 0, Basis(), 9, 6)
+	k.orb(at + Vector3.UP * r * .16, r * 1.01, Color("a5568f"), Vector3(1.05, .84, 1.05), 0, Basis(), 9, 6)
+
+# What lies in the wicker basket after she has picked a bed. Origin: the bottom of the basket.
+func _pick(kind: String) -> RefCounted:
+	var k := KIT.new()
+	rng.seed = hash("pick " + kind)
+	match kind:
+		"tomatoes":
+			for i in 11:
+				var ring := 0 if i > 7 else 1
+				var a := i * TAU / (8.0 if ring else 3.0)
+				_fruit(k, Vector3(cos(a) * (.098 if ring else .042), .142 if ring else .196, sin(a) * (.098 if ring else .042)), .044, Color("d8382a").lightened(rng.randf_range(-.02, .08)))
+		"carrots":
+			for i in 9:
+				var at := Vector3(-.095 + .048 * (i % 5) + (.022 if i > 4 else 0.0), .140 if i < 5 else .176, rng.randf_range(-.015, .015))
+				k.cyl(at + Vector3(0, 0, .035), .021, .17, Color("ee7f2d").lightened(rng.randf_range(-.04, .08)), 8, 0, Basis(Vector3.RIGHT, PI * .5 - .12), .007)
+				_feather(k, at + Vector3(0, .012, -.045), .17, Vector3(0, .8, -1).normalized())
+		"beans":
+			for i in 26:
+				var a := rng.randf_range(-.5, .5)
+				k.cyl(Vector3(rng.randf_range(-.085, .085), .135 + .0024 * i, rng.randf_range(-.03, .03)), .0092, .19, Color("7db14a").lightened(rng.randf_range(-.06, .14)), 5, 0, Basis(Vector3.UP, a) * Basis(Vector3.RIGHT, PI * .5 + rng.randf_range(-.10, .10)), .006)
+		"turnips":
+			for i in 7:
+				var at := Vector3(cos(i * TAU / 6.0) * .088, .148, sin(i * TAU / 6.0) * .088) if i < 6 else Vector3(0, .188, 0)
+				_turnip(k, at, .048)
+				for l in 3: FLOWERS._leaf(k, at + Vector3.UP * .038, Vector3(cos(l * 2.1 + i), .9, sin(l * 2.1 + i)).normalized(), .13, .055, FLOWERS.GREEN.lightened(rng.randf_range(0, .14)))
+		"collards":
+			for i in 3: _collard(k, Vector3(cos(i * 2.1) * .055, .115, sin(i * 2.1) * .055), .24, 9)
+	return k
+
+# The table by the street where the neighbors leave what they have picked: planks on trestles, two posts, a board with the
+# garden's name and a small striped roof. Origin: its middle on the ground, the street is on its -Z side.
+func _stand() -> RefCounted:
+	var k := KIT.new()
+	rng.seed = 12
+	for i in 4: k.box(Vector3(0, .78, -.27 + i * .18), Vector3(1.86, .045, .168), WOOD.lightened(rng.randf_range(.02, .16)))
+	for x: float in [-.80, .80]:
+		for z: float in [-.26, .26]: k.box(Vector3(x, .28, z), Vector3(.07, 1.00, .07), WOOD.darkened(.16))
+		k.box(Vector3(x, .34, 0), Vector3(.05, .07, .50), WOOD.darkened(.10))
+		k.box(Vector3(x * 1.13, .88, 0), Vector3(.085, 2.36, .085), WOOD.darkened(.08))
+	k.box(Vector3(0, .69, -.345), Vector3(1.80, .11, .035), WOOD.darkened(.05))
+	k.box(Vector3(0, 1.63, 0), Vector3(1.90, .40, .05), Color("3d6b4f"))
+	for y: float in [1.435, 1.825]: k.box(Vector3(0, y, 0), Vector3(1.94, .035, .075), Color("e9d9b4"))
+	for x: float in [-.955, .955]: k.box(Vector3(x, 1.63, 0), Vector3(.035, .42, .075), Color("e9d9b4"))
+	for side: float in [-1.0, 1.0]:
+		for i in 11:
+			var col := Color("fbf1da") if i % 2 else Color("cf5a45")
+			var lean := Basis(Vector3.RIGHT, side * .50)
+			k.box(Vector3(-1.05 + .21 * i, 2.075, side * .235), Vector3(.21, .028, .54), col, 0, lean)
+			k.orb(Vector3(-1.05 + .21 * i, 1.948, side * .468), .105, col, Vector3(1, .62, .16), 0, Basis(), 9, 4)      # the scallops of its edge
+	k.cyl(Vector3(0, 2.205, 0), .030, 2.34, Color("e9d9b4"), 8, 0, Basis(Vector3.BACK, PI * .5))
 	return k

@@ -57,7 +57,9 @@ func run(s) -> void:
 	var p: Node3D = host.me()
 	var ordinary := maxf(3.0 if Engine.max_fps <= 60 else 2.0, 4.0 if w._hurry_left > 0 else 0.0)
 	if w.pump_budget_ms > w.STREAM_BUDGET_MS * 2.0: ordinary = w.pump_budget_ms
+	w.QUIET.off = true  # the plain allowance, not the share of this one picture
 	s.check(is_equal_approx(w._stream_frame_budget(0),ordinary) and not w._party_stream_ready,"Story keeps its full streaming allowance after Party policy checks")
+	w.QUIET.off = false
 	var street_layer = w.main_st_layer
 	s.check(street_layer != null and not street_layer._segs.is_empty(), "Main St has persistent surface coverage while detailed tiles load")
 	w.slow_steps.clear()
@@ -98,7 +100,8 @@ func run(s) -> void:
 	w.stream_plan_metrics.work.clear()
 	var t1 := Time.get_ticks_msec()
 	s.note("stopping stream: pending=%d urgent=%d current=%s active_workers=%d orphan_jobs=%d" % [w.stream_pending(),w._hurry_left,w._cur.get("k",Vector2i.ZERO),w._cm_inflight(),w._cm_orphans.size()])
-	var loaded: bool = await s.until(func(): return w.ring_progress(at, 100.0, false) >= 1.0, 20.0)
+	# 19 s on an otherwise idle server; several parts of the release check run side by side there
+	var loaded: bool = await s.until(func(): return w.ring_progress(at, 100.0, false) >= 1.0, 32.0)
 	s.note("settling work [total_ms,kind,calls,max_ms]: "+work_summary(w))
 	if not loaded:
 		var current: Dictionary = w.get("_cur")

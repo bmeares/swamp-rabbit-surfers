@@ -38,7 +38,7 @@ SITES = {
     "west_end_print_drop": site("West End · neighborhood print exchange", -597.3726, 249.3726),
     "furman_desk": site("Ellis's listening notebook · Furman Lake", -3505.0, -9187.0),
     "furman_listen": site("Furman · lakeside listening stop", -3473.0, -9210.0),
-    "furman_tower_view": site("Furman · Bell Tower land approach", -3512.323, -9167.375),
+    "furman_tower_view": site("Furman · Bell Tower land approach", -3533.0, -9169.0),
     "furman_path_north": site("Furman · north lakeside path stop", -3520.0, -9220.0),
     "furman_path_south": site("Furman · south lakeside path stop", -3475.0, -9050.0),
     "hampton_workshop": site("Ravi's repair stand · Hampton Station", -1410.941, -2216.059),

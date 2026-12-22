@@ -20,7 +20,7 @@ var granted := []
 
 class HomeStub extends Node:
 	var got := []
-	func grant_item(id: String): got.append(id)
+	func grant_item(id: String, _info := {}): got.append(id)
 
 func check(ok: bool, label: String):
 	print("B36 ", "PASS " if ok else "FAIL ", label)

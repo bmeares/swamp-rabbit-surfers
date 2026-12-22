@@ -55,7 +55,9 @@ func _build():
 	var tina_at := site - side * 2.6 + play_dir * 1.6
 	person(mission.tina_row(), ground(tina_at), facing_yaw(tina_at, site + play_dir * 3.0), _got_tina, "wave")
 
-func _got_tina(n: Node3D): tina = n
+func _got_tina(n: Node3D):
+	tina = n
+	mission.tina = n
 
 # Over the rider's shoulder, the queue in frame: of a ring of candidate views, the one whose line of sight keeps
 # farthest from every trunk (park trees have no colliders) and that nothing solid blocks.
@@ -174,7 +176,7 @@ func _start():
 	mission.hud.show_chooser(true, "Give each child the kit they show you")
 	_update_hud()
 	if is_instance_valid(tina): mission.clip(tina, "talk")
-	say("Here they come! Give each child the kit they ask for.", 4.0)
+	say("Here they come! Give each child the kit they ask for.", 4.4)
 	var audio := mission.get_node_or_null("/root/Audio")
 	if audio and audio.has_method("sfx_loop"):
 		# The bed sits under the effects: its mean level is -23 dB (ffmpeg volumedetect), so -2 dB puts it near the
@@ -211,6 +213,7 @@ func _free_kid() -> Dictionary:
 	return {}
 
 func _kid_built(node: Node3D, entry: Dictionary):
+	playful.append(node)
 	entry.node = node
 	entry.state = "idle"
 
@@ -375,6 +378,12 @@ func marks() -> Array:
 
 func progress() -> Dictionary:
 	return {"visible": false}   # the banner counts the children
+
+# The play space stays as it is, with the children in it, until she has gone.
+func bow_out():
+	end()
+	_over = true
+	_pending.clear()
 
 func end():
 	_unpark()

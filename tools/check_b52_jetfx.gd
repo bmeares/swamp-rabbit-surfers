@@ -90,7 +90,7 @@ func _initialize():
 	await frames(20)
 	ok(not burning(r), "remote rider out when jet_fire 0")
 	# b52 CARRY (player/carry.gd): rider 2 holds on to rider 1's jetpack, flies along, lets go; then rides in the trishaw
-	for a2 in ["use", "jump"]:
+	for a2 in ["use", "jump", "dive"]:
 		if not InputMap.has_action("p2_" + a2): InputMap.add_action("p2_" + a2)
 	if not InputMap.has_action("use"): InputMap.add_action("use")
 	p.add_to_group("coop_riders")
@@ -128,9 +128,9 @@ func _initialize():
 	await frames(90)
 	Input.action_release("move_forward")
 	ok(p.global_position.distance_to(s0) > 2.0 and p2.global_position.distance_to(p.global_position) < 2.0, "P2 rides along (%.1f m)" % p.global_position.distance_to(s0))
-	Input.action_press("p2_use")
+	Input.action_press("p2_dive")  # in the seat X, Y and A are for ringing, waving and picking (coop/seat.gd)
 	await frames(2)
-	Input.action_release("p2_use")
+	Input.action_release("p2_dive")
 	await frames(5)
 	ok(p2.carried_by == null and not p2.parked, "P2 hops out")
 	print("JETFX %s" % ("PASS" if fails == 0 else "FAIL %d" % fails))

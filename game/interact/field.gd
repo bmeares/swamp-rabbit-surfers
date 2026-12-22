@@ -30,7 +30,10 @@ var t := 0.0
 var rustles := 0                 # rustle events emitted (check)
 var rustle_missing := false      # Audio had no "rustle" stream
 var _rustle_t := 0.0
-var _prev := {}                  # instance id -> last position (velocity for NPCs / buses)
+var _near := []                  # [node, radius, last position] of everything close enough to matter soon
+var _near_t := 0.0
+const NEAR_EVERY := 0.4
+const NEAR_MARGIN := 10.0
 var _ground := {}                # Vector2i (4 m) -> PackedVector2Array groundcover positions
 var _swapped := 0
 var _swap_t := 0.0
@@ -105,6 +108,10 @@ func tick(dt: float):
 	_wind()
 	_recenter(ix.p.global_position)
 	_decay(dt)
+	_near_t -= dt
+	if _near_t <= 0.0:
+		_near_t = NEAR_EVERY
+		_look_round()
 	for mv in _movers():
 		_stamp(mv[0], mv[1], mv[2])
 	for pl in _pulses.duplicate():
@@ -155,9 +162,9 @@ func _decay(dt: float):
 		kept += 1
 	_active.resize(kept)
 
-# [position, velocity, radius] of everything that should push foliage around the rider.
-func _movers() -> Array:
-	var out := []
+# Who is near enough to push foliage around the rider? Asked a few times a second: a hundred people and cars are in the
+# group, a handful of them near.
+func _look_round() -> void:
 	var here: Vector3 = ix.p.global_position
 	var nodes := []
 	for r in ix.main.players.get_children():
@@ -170,19 +177,29 @@ func _movers() -> Array:
 			nodes.append([b.node, 2.6])
 	for n in get_tree().get_nodes_in_group("disturbers"):  # hook for crowds / ambient cars: add_to_group("disturbers")
 		nodes.append([n, n.get_meta("disturb_r", 1.0)])
-	var live := {}
+	var was := {}
+	for e in _near:
+		if is_instance_valid(e[0]): was[e[0].get_instance_id()] = e[2]
+	_near.clear()
+	var reach := SIZE * 0.6 + NEAR_MARGIN
 	for e in nodes:
-		var n: Node3D = e[0]
-		if not is_instance_valid(n) or not n.is_inside_tree():
-			continue
-		var pos := n.global_position
-		if absf(pos.x - here.x) > SIZE * 0.6 or absf(pos.z - here.z) > SIZE * 0.6:
-			continue
-		var id := n.get_instance_id()
-		live[id] = pos
-		var v: Vector3 = n.velocity if n is CharacterBody3D else (pos - _prev.get(id, pos)) * Engine.physics_ticks_per_second
-		out.append([pos, v, e[1]])
-	_prev = live
+		if not is_instance_valid(e[0]) or not e[0].is_inside_tree(): continue
+		var pos: Vector3 = e[0].global_position
+		if absf(pos.x - here.x) < reach and absf(pos.z - here.z) < reach:
+			_near.append([e[0], e[1], was.get(e[0].get_instance_id(), pos)])
+
+# [position, velocity, radius] of everything that pushes foliage around the rider in this step.
+func _movers() -> Array:
+	var out := []
+	var here: Vector3 = ix.p.global_position
+	for e in _near:
+		var n = e[0]
+		if not is_instance_valid(n) or not n.is_inside_tree(): continue
+		var pos: Vector3 = n.global_position
+		var from: Vector3 = e[2]
+		e[2] = pos
+		if absf(pos.x - here.x) > SIZE * 0.6 or absf(pos.z - here.z) > SIZE * 0.6: continue
+		out.append([pos, n.velocity if n is CharacterBody3D else (pos - from) * Engine.physics_ticks_per_second, e[1]])
 	return out
 
 func _stamp(pos: Vector3, vel: Vector3, r: float):

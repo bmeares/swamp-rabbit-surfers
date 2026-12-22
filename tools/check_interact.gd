@@ -146,16 +146,17 @@ func _initialize():
 	p.mode = "bike"
 	await put(main.ground(reach - bank * 0.5) + Vector3.UP * 0.15)
 	var in_swim: bool = s.swimming
-	var parked_ok: bool = is_instance_valid(s.marker) and p.mode == "walk"
+	await frames(3)   # her swimming body and her wheels at the bank come in the steps after going in
+	var parked_ok: bool = is_instance_valid(s.mine.marker) and p.mode == "walk"
 	face(bank)
 	Input.action_press("move_forward")
 	var n := 0
-	while (s.swimming or s._clip_t > 0.0) and n < 60 * 25:
+	while (s.swimming or s.mine.clip_t > 0.0) and n < 60 * 25:
 		await physics_frame
 		n += 1
 	Input.action_release("move_forward")
 	await frames(5)
-	ok("swim", in_swim and parked_ok and not s.swimming and s.exits >= 1 and p.mode == "bike" and s.water_at(ix.xz(p.global_position)).depth < 1.2,
+	ok("swim", in_swim and parked_ok and not s.swimming and s.mine.exits >= 1 and p.mode == "bike" and s.water_at(ix.xz(p.global_position)).depth < 1.2,
 		"reach at %s: swim=%s bike parked=%s clip=%s; climbed out after %.1f s at %s, mode %s, drips %s%s" % [reach.round(), in_swim, parked_ok, ix.clip("swim", "walk"), n / 60.0,
 		ix.xz(p.global_position).round(), p.mode, p.has_node("interact_drip"), " (Audio has no \"splash\" stream)" if s.splash_missing else ""])
 	# world-content round (Bennett: "leave the water quickly and easily"): swimming 4 m from the channel's edge, Jump climbs
@@ -167,7 +168,7 @@ func _initialize():
 	await frames(2)
 	Input.action_release("jump")
 	var nj := 0
-	while (s.swimming or s._clip_t > 0.0) and nj < 60 * 4:
+	while (s.swimming or s.mine.clip_t > 0.0) and nj < 60 * 4:
 		await physics_frame
 		nj += 1
 	ok("swim_jump", jin and not s.swimming and s.water_at(ix.xz(p.global_position)).depth < 1.2, "swimming at %s: Jump -> out in %.2f s at %s (water depth there %.2f)" % [

@@ -154,8 +154,8 @@ func invite(her_look: Dictionary, guests: Array, people: Dictionary, bike_paint:
 	parked.rotation = Vector3(0,1.36 if feast else -1.48,.06)
 	parked.visible = false
 	if not is_instance_valid(rabbit): _swamp_rabbit()
-	rabbit.position = Vector3(-1.05,0,-1.05) if feast else Vector3(3.02,0,-3.42)
-	rabbit.rotation.y = -2.75 if feast else -2.1
+	rabbit.position = Vector3(-1.05,0,-1.05) if feast else Vector3(3.49,SEAT,-3.62)     # on the bench beside her
+	rabbit.rotation.y = -2.75 if feast else -2.2
 
 ## One figure per call: it takes about as long as a picture on the screen, so it is asked for while nothing moves.
 func seat_next() -> bool:
@@ -305,7 +305,7 @@ func tick(dt: float, lens: bool):
 	if is_instance_valid(rabbit):
 		_clock += dt
 		_hop = maxf(0.,_hop-dt*2.4)
-		rabbit.position.y = .17*sin(_hop*PI)
+		rabbit.position.y = (0. if feast else SEAT)+.17*sin(_hop*PI)
 		rabbit_head.rotation = Vector3(.07*sin(_clock*1.7),.5*sin(_clock*.61)*absf(sin(_clock*.23)),.05*sin(_clock*.9))
 
 func cheers():

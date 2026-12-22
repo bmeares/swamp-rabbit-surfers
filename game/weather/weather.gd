@@ -7,6 +7,7 @@
 # (Net sends snapshot() in world_state; clients apply_remote()). Works without Main (tools/check_weather.gd).
 extends Node
 
+const QUIET := preload("res://world/quiet.gd")
 const STATES := ["clear", "hazy", "fog", "overcast", "rain", "storm", "thunderstorm", "snow"]
 const LABEL := {"clear": "Clear", "hazy": "Hazy afternoon", "fog": "Morning river fog", "overcast": "Overcast", "rain": "Light rain",
 	"storm": "Distant thunderstorm", "thunderstorm": "Overhead thunderstorm", "snow": "Light snow"}
@@ -183,6 +184,7 @@ func force(s, instant := true) -> bool:  # a state name, or null to go back to t
 	if remote or not multiplayer.is_server() or (s != null and s not in STATES):
 		return false
 	forced = s
+	_at_once = true
 	if s != null:
 		_retarget(s)
 		if instant:
@@ -253,7 +255,19 @@ func _final_daylight():
 		forced = _final_weather.forced
 		_final_weather.clear()
 
+const STEP := 0.08  # rain, fog and wetness change over seconds: about twelve steps a second; only a flash of lightning needs every picture
+var _step_dt := 0.0
+var _at_once := false  # somebody just chose the weather: the next picture shows it
 func _process_body(dt: float):
+	_step_dt += dt
+	if _flash_left <= 0.0 and not _at_once and not QUIET.due(STEP - _step_dt):
+		if (rain_fx.emitting or snow_fx.emitting) and rig.visible:
+			var eye := get_viewport().get_camera_3d() if is_inside_tree() else null
+			if eye: rig.global_position = eye.global_position
+		return
+	dt = _step_dt
+	_step_dt = 0.0
+	_at_once = false
 	if not remote: _final_daylight()
 	var h := now_hour()
 	if not remote:

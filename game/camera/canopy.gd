@@ -183,10 +183,11 @@ const WORLD_CANOPY = preload("res://world/canopy.gd")
 const CLEAR_ON := true      # flip to false for the b40 look (no clearance; player.gd CAMTUNE_CANOPY also brings the dip back)
 static var _clear := [-1.0, -1.0, 0, 0.0]
 static var wide := Vector2.ZERO   # while everybody shares one picture (coop/shared_view.gd): how far away its lens is, and half of how far apart they are
+static var stage := Vector2.ZERO  # a place with a lens of its own (Tina's yard): how far off its middle is, and how wide a view of it the leaves leave free
 static func set_clearance(on: bool, arm: float) -> void:
-	var c := 1.0 if on and CLEAR_ON else 0.0
-	var l := snappedf(wide.x if wide.x > 0.0 else arm, 0.25)
-	var r := snappedf(1.7 + wide.y, 0.5) if wide.x > 0.0 else 1.7
+	var c := 1.0 if (on or stage.x > 0.0) and CLEAR_ON else 0.0
+	var l := snappedf(stage.x if stage.x > 0.0 else (wide.x if wide.x > 0.0 else arm), 0.25)
+	var r := snappedf(stage.y, 0.5) if stage.x > 0.0 else (snappedf(1.7 + wide.y, 0.5) if wide.x > 0.0 else 1.7)
 	var n: int = WORLD_CANOPY.mats.size()
 	if c == _clear[0] and absf(l - _clear[1]) < 0.2 and n == _clear[2] and r == _clear[3]: return
 	_clear = [c, l, n, r]

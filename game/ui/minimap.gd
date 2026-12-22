@@ -2,6 +2,7 @@
 extends Control
 
 const ART = preload("res://ui/hud_art.gd")
+const QUIET = preload("res://world/quiet.gd")
 const CELL := 256.0
 const RANGE := 220.0
 const RADIUS := 74.0
@@ -74,7 +75,7 @@ func _process_body(dt: float):
 	if not enabled or not is_visible_in_tree() or main == null:
 		return
 	_tick += dt
-	if _tick < 0.1:
+	if not QUIET.due(0.1 - _tick):  # drawn anew ten times a second, in a picture that has time for it
 		return
 	_tick = 0.0
 	var player: Node3D = main.me()

@@ -29,6 +29,7 @@ var chime: AudioStreamPlayer
 var _tones: Dictionary = {}
 var _last_route := ""
 var _last_position := Vector3.INF
+const TRAVEL_JUMP_M := 40.0  # farther than this in one frame was fast travel; main.recover_stuck lifts her off a wall by up to 32 m
 var layout_game: RefCounted
 var trial_practice: Dictionary = {}
 var arena  # content/mission_arena.gd: in-world hop / tricks / build rounds
@@ -204,7 +205,7 @@ func open_help(id := ""):
 		_focus()
 		return
 	var detail := BRIEFING.help(main, id)
-	if step_running(id): detail = route_status(id).instruction + "\n\n" + BRIEFING.activity_goal(tiered(_route_spec(id))) + "\n\nFollow each stop in order. Releasing movement lets the hold bar fill; it resets if you leave the marker or move too quickly. A ride change or fast travel may send you back to the previous stop."
+	if step_running(id): detail = route_status(id).instruction + "\n\n" + BRIEFING.activity_goal(tiered(_route_spec(id))) + "\n\nFollow each stop in order. Releasing movement lets the hold bar fill; it resets if you leave the marker or move too quickly. " + ("A ride change or fast travel sends you back to the previous stop." if _route_spec(id).activity == "timed_route" else "Fast travel sends you back to the previous stop.")
 	main.lifestyle.show_panel("Help · " + q.title, detail)
 	if step_running(id):
 		var sp: Dictionary = _route_spec(id)
@@ -980,7 +981,7 @@ func _tick_route(id: String, dt: float):
 	r.last_position = [here.x, here.y, here.z]
 	r.speed = moved / dt
 	if dt > 0.5: return # Do not turn an application stall into route time or travel.
-	if moved > maxf(20.0, dt * 55.0):
+	if moved > maxf(TRAVEL_JUMP_M, dt * 55.0):
 		r.recovering = true
 		r.distance = 0.0
 		r.dwell = 0.0

@@ -258,11 +258,7 @@
         {
           "speaker": "mary_mcgowan",
           "anim": "wave",
-          "text": "Every bike is back with its owner. Thank you for keeping the festival rolling!"
-        },
-        {
-          "speaker": "mary_mcgowan",
-          "text": "The volunteers saved this Swamp Rabbit ear for you. You've earned it!",
+          "text": "The volunteers saved this Swamp Rabbit ear for you.",
           "prop": "ear"
         },
         {

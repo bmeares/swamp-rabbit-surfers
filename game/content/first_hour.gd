@@ -92,7 +92,7 @@ func _hold_the_sun(passed: float):
 	var env: Node3D = content.main.env
 	if env.day != 0 or env.season != "fall" or env.hour > GOLDEN + 0.02 or env.hour < HOUR - 1.0 or float(save[KEY]) > PATIENCE:
 		save.erase(KEY)    # it has set, or she has turned the clock herself
-	elif env.hour > GOLDEN and not env.frozen and not get_tree().paused:
+	elif env.hour > GOLDEN and not env.still() and not get_tree().paused:
 		save[KEY] = float(save[KEY]) + passed
 		env.hour = GOLDEN
 

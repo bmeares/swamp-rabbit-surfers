@@ -392,8 +392,8 @@ func prompt(p:Node3D)->String:
 		return "F: Board for "+job.dest_name
 	return ""
 
-func tick(dt: float, ppos: Vector2):
-	_look -= dt
+func tick(step_dt: float, ppos: Vector2):
+	_look -= step_dt
 	if _look <= 0.0:
 		_look = 0.25
 		_near = _beside(crowd.player, ppos)
@@ -401,6 +401,13 @@ func tick(dt: float, ppos: Vector2):
 	for cab in cabs:
 		var l: Dictionary = cab.line
 		if l.is_empty(): continue
+		# A cab on its rounds more than 150 m away takes one longer step in four; its footing is asked for less often.
+		var dt := step_dt
+		if cab.state == "roam" and cab.xz.distance_squared_to(ppos) > 22500.0:
+			cab.owed = float(cab.get("owed", 0.0)) + step_dt
+			if cab.owed < step_dt * 3.5: continue
+			dt = cab.owed
+		cab.owed = 0.0
 		var moving := true
 		if cab.state == "roam":
 			if is_same(cab, _near) and cab.patience > 0.0:   # "Need a ride?"
@@ -422,7 +429,13 @@ func tick(dt: float, ppos: Vector2):
 		var f := GEO.tangent(cab.line, cab.s)
 		cab.xz = GEO.at(cab.line, cab.s) + GEO.right(f) * cab.lane
 		var n: Node3D = cab.node
-		n.position = Vector3(cab.xz.x, crowd.main.ground(cab.xz).y, cab.xz.y)
+		var foot_at: Vector2 = cab.get("foot", Vector2.INF)
+		if cab.xz != foot_at:
+			var away: float = cab.xz.distance_squared_to(ppos)
+			if away < 3600.0 or cab.xz.distance_squared_to(foot_at) > (0.25 if away < 22500.0 else 6.25):
+				cab.foot = cab.xz
+				cab.foot_y = crowd.main.ground(cab.xz).y
+		n.position = Vector3(cab.xz.x, cab.foot_y, cab.xz.y)
 		n.rotation.y = GEO.yaw(f)
 		# Use the clip's actual pedal phase and turn the fork with the cab.
 		var distance: float=cab.xz.distance_to(ppos)
@@ -432,7 +445,7 @@ func tick(dt: float, ppos: Vector2):
 			crowd._pose(cab.pose,dt,distance)
 	if preload("res://party/input_guard.gd").competition_active(crowd.main): return
 	if job.is_empty(): return
-	job.t += dt
+	job.t += step_dt
 	var p: Node3D = crowd.player
 	if job.state == "ride" and p:
 		# The back cushion compresses 2 cm below the seated pelvis.
@@ -440,7 +453,7 @@ func tick(dt: float, ppos: Vector2):
 		foot.y = maxf(0.,foot.y)
 		p.global_transform = job.cab.node.global_transform * Transform3D(Basis(), foot)
 		if p.get("cam"):
-			p.cam.global_position = p.cam.global_position.lerp(job.cab.node.global_transform * Vector3(0, 4, 8), clampf(dt * 3, 0, 1))
+			p.cam.global_position = p.cam.global_position.lerp(job.cab.node.global_transform * Vector3(0, 4, 8), clampf(step_dt * 3, 0, 1))
 			p.cam.look_at(job.cab.node.global_position + Vector3.UP * 1.5)
 	elif job.state == "wait" and job.t > 90.0:  # no-show: back to roaming
 		crowd.main.msg = "The Bike Taxi couldn't wait any longer."

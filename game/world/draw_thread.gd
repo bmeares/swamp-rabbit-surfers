@@ -9,10 +9,12 @@ extends Node
 ##  * A note in user:// says what the game is doing. Riding or pressing buttons right before the end means a crash or a
 ##    freeze: then the mode stays off until the next version. So does a second end in the middle of loading. Steam's
 ##    "Exit game" ends the game just as abruptly, but by then the last button is seconds old.
-##  * The first start of a new version restarts once, at once, so the first ride is already the fast one.
+##  * The first start of a new version restarts once, at once, so the first ride is already the fast one. The version's
+##    prepared graphics (deck_graphics.gd) go in place right before that.
 ## Two of the engine's own lists are shared between the threads without a lock: the smoothing of instanced figures and of
 ## 2D items. Both stay empty when nothing asks for that smoothing (_calm).
 const ENV := "res://world/env.gd"  # loaded when needed: main.gd preloads both
+const GRAPHICS = preload("res://world/deck_graphics.gd")
 const NOTE := "user://draw_thread.json"
 const QUIET := 2.0          # s without a button or a held stick: the end of the program is no longer blamed on the mode
 const STEADY := 20.0        # s of play after which a start counts as good
@@ -20,7 +22,7 @@ const TITLE_FRAMES := 30    # frames of the title before the next start may use 
 const LAUNCHER_ARGS := ["--perf", "--steam-deck", "--deck", "--deck-default-ultra"]  # tools/steamdeck/launch.sh: a person started the game
 
 static var on := false      # this start draws on its own thread
-static var note := {}       # {"version", "state": "title" | "loading" | "quiet" | "busy" | "", "fails", "off", "tried"}
+static var note := {}       # {"version", "state": "title" | "loading" | "quiet" | "busy" | "", "fails", "off", "tried", "graphics"}
 
 var main: Node
 var _touched := 0           # ms: the last button, key or click
@@ -33,7 +35,13 @@ static func start(host: Node) -> bool:
 	on = not RenderingServer.is_on_render_thread()
 	if not host.get_tree().node_added.is_connected(_calm): host.get_tree().node_added.connect(_calm)
 	if not fits(): return false
-	var again := judge(_read(), str(ProjectSettings.get_setting("application/config/version", "0.0.0")), on, plain_start())
+	var by_hand := plain_start()
+	var again := judge(_read(), str(ProjectSettings.get_setting("application/config/version", "0.0.0")), on, by_hand)
+	if by_hand and not note.has("graphics") and not note.get("off", false):  # once for every version
+		note.graphics = GRAPHICS.install()
+		print("DECK_GRAPHICS ", note.graphics)
+		again = again or str(note.graphics).begins_with("installed")
+	else: GRAPHICS.unlock()
 	_next_start(again)
 	if not _write(): return false  # nothing can be remembered: never restart
 	if again: return true

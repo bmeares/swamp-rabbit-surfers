@@ -10,6 +10,7 @@ var main: Node
 var queue: Array = []
 var current: Dictionary = {}
 var shown_for := 0.0
+var _wait_until := 0          # ms
 var panel: PanelContainer
 var kicker: Label
 var title: Label
@@ -70,8 +71,13 @@ func show_note(note: Dictionary, heading := "GREENVILLE NOTE"):
 		if q.get("text", "") == entry.text: return
 	queue.append(entry)
 
+# Somebody speaks or holds something up: whoever runs that scene asks again every frame, and the note comes after it.
+func wait(seconds := .3):
+	_wait_until = Time.get_ticks_msec() + int(seconds * 1000.0)
+
 func _blocked() -> bool:
 	if main == null or main.get("menus") == null or main.me() == null: return true
+	if Time.get_ticks_msec() < _wait_until: return true
 	if main.menus.title_ui != null or main.menus.pause_ui != null or get_tree().paused: return true
 	if ControllerUI.blocks_gameplay(): return true
 	if main.get("map") != null and main.map.visible: return true

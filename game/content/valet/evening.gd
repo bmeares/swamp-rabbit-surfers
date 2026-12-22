@@ -56,7 +56,7 @@ func golden_hour(env: Node) -> float:
 func hour_after(env: Node) -> float:
 	var h: float = env.hour
 	var gold := golden_hour(env)
-	if env.frozen or h >= gold or h < 5.0: return h
+	if env.still() or h >= gold or h < 5.0: return h
 	return gold if h >= 11.5 else minf(h + 2.0, gold)
 
 # --- the glide ---------------------------------------------------------------------------------------------------

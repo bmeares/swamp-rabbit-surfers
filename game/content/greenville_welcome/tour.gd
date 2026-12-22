@@ -28,8 +28,10 @@ const REAR_M := 4.0                  # the others come behind the lens (4.5 m be
 const SLOT_GAP := 1.6                # m between the rows of the walking group
 const SLOT_SIDE := .85               # m either side of the line
 const LINE_S := 5.5                  # s a spoken line stays
+const QUIET := ["stop", "press", "admire", "mount"]   # a guest speaks, the photo, the e-bike beside you: no note over them
 const HEAD_UP := 2.0
 const STANDING := .4                 # m/s
+const ROLLING := 4.0                 # at the trolley the view turns to them while the e-bike still rolls out
 const POSE_LEAN := .30               # rad: the six stand beside your head in the picture, not behind it
 const POSE_PITCH := .10
 const POSE_DIST := 3.4
@@ -39,6 +41,8 @@ const SLOT_V := RULES.CATCH_V * 1.15 # a delegate closing on their place in the 
 const LOST_M := 14.0                 # a delegate this far from their place (held up by the ground) steps back into it
 const LEVEL_M := 4.0                 # farther above or below than this is another level: the Main Street bridge runs 8 m over the trail
 const RACK := Vector3(0, 1.0, .78)   # the bags ride on the e-bike's rear rack
+const WAVE_M := 28.0                 # so near they see you coming
+const CARD_TURN := .30               # rad: beside the star card the six stand in the free half of the picture
 const BIKE_USE_M := 3.0
 var mission: Node3D
 var root: Node3D
@@ -96,13 +100,14 @@ func teardown():
 
 func _stop(k: int) -> Dictionary:
 	var s: Dictionary = RULES.STOPS[clampi(k, 0, RULES.LAST)]
-	if k == RULES.LAST: s = s.duplicate(); s.xz = _trolley.get("xz", s.xz)
+	if k == RULES.LAST: s = s.duplicate(); s.xz = _trolley.get("stop", s.xz)
 	return s
 
 # --- per frame -------------------------------------------------------------------------------
 func tick(dt: float):
 	if root == null: return
 	if is_instance_valid(line_node): line_node.tick(dt, rider_xz())
+	if phase in QUIET: mission.content.notes_wait()
 	match phase:
 		"wait": _wait(dt)
 		"lead": _lead(dt)
@@ -118,6 +123,7 @@ func tick(dt: float):
 			if _hold <= 0.0: _start_mount()
 		"mount": _mount_tick(dt)
 		"ride": _ride(dt)
+		"card": if flat_speed() < STANDING: _look_there(dt, CARD_TURN if mission.hud.card_aside else 0.0)
 	if phase in ["mount", "ride", "card"] or (phase == "stop" and int(gw.at) > RULES.PHOTO): _queue_at_trolley(dt)
 	if is_instance_valid(spot_ring): spot_ring.rotation.y += dt * .6
 
@@ -244,15 +250,16 @@ func _stop_moment(dt: float):
 	_count(dt)
 	if int(gw.at) < RULES.PHOTO: _gathered(dt)
 	_show_group(int(gw.at) < RULES.PHOTO)
-	if flat_speed() < STANDING: _look_there(dt)
+	if flat_speed() < (ROLLING if int(gw.at) >= RULES.LAST else STANDING): _look_there(dt)
 	_hold -= dt
 	if _hold > 0.0: return
 	_put_phone_away()
 	if int(gw.at) >= RULES.LAST: _show_card()
 	else: _start_lead()
 
-# What the stop is about comes into the picture: the landmark, or the six of them at their trolley.
-func _look_there(dt: float):
+# What the stop is about comes into the picture: the landmark, or the six of them at their trolley. `left`: the view
+# turns this much farther, so that it stands right of the middle.
+func _look_there(dt: float, left := 0.0):
 	var p := rider()
 	var there: Vector3 = ground(_stop(int(gw.at)).look)
 	if int(gw.at) >= RULES.LAST:
@@ -260,7 +267,7 @@ func _look_there(dt: float):
 		there = Vector3(c.x, p.global_position.y, c.y)
 	var far := Vector2(there.x - p.global_position.x, there.z - p.global_position.z).length()
 	if far < 1.5: return
-	GAZE.toward(p, GAZE.yaw_to(p.global_position, there), clampf(atan2(p.global_position.y + 1.2 - there.y, far), .10, .36), dt, 1.6)
+	GAZE.toward(p, GAZE.yaw_to(p.global_position, there) + left, clampf(atan2(p.global_position.y + 1.2 - there.y, far), .10, .36), dt, 1.6)
 
 # One delegate photographs the landmark while another speaks (talk), the rest stand and look.
 func _photograph_landmark(k: int):
@@ -401,7 +408,8 @@ func _bike_xz() -> Vector2:
 func _lesson():
 	var how := "tap the Wheels button" if PROMPTS.device() == "touch" else "press " + PROMPTS.key("cycle_mode")
 	if ResourceLoader.exists(FIRST_RIDE_PATH): how = str(load(FIRST_RIDE_PATH).how())
-	var body := "%s to switch to the e-bike, or %s beside it." % [how.left(1).to_upper() + how.substr(1), PROMPTS.action("use").to_lower()]
+	var use := PROMPTS.action("use")
+	var body := "%s to switch to the e-bike, or %s beside it." % [how.left(1).to_upper() + how.substr(1), use.left(1).to_lower() + use.substr(1)]
 	mission.hud.show_lesson(true, "SWITCH WHEELS", "Hop on Shannon's e-bike", body)
 
 func _lend(p: Node3D):
@@ -427,7 +435,7 @@ func _start_ride(k: int):
 	leg_len = RULES.length(leg_pts)
 	_build_line()
 	if k == RULES.LAST and not is_instance_valid(bags_rack):
-		bags_rack = PROPS.bags(6); bags_rack.scale = Vector3.ONE * .55
+		bags_rack = PROPS.bags(6, true); bags_rack.scale = Vector3.ONE * .55
 		rider().add_child(bags_rack); bags_rack.position = RACK
 
 func _ride(dt: float):
@@ -447,16 +455,19 @@ func _ride(dt: float):
 		mission.sound("trolley_bell", ground(_stop(k).xz))
 		_arrive(RULES.LAST)
 
-# The delegation waits at the trolley's door (they rode it while you fetched the bags).
+# The delegation waits on the sidewalk before the trolley's nose, by its front door (they rode it while you fetched the
+# bags): from the street they are beside it, not behind it. They see you coming and wave, one after the other.
 func _queue_at_trolley(dt: float):
 	if _trolley.is_empty(): return
 	var along := Vector2(-sin(float(_trolley.yaw)), -cos(float(_trolley.yaw)))
-	var door: Vector2 = _trolley.xz
+	var middle: Vector2 = _trolley.xz
 	for i in group.size():
-		var xz: Vector2 = door + _trolley.sidewalk * (2.6 + (i % 2) * .9) + along * (2.5 - float(i / 2) * 1.3)
+		var xz: Vector2 = middle + _trolley.sidewalk * (2.1 + (i % 2) * 1.0) + along * (RULES.NOSE_M + float(i / 2) * 1.2 + (i % 2) * .4)
 		if place(group[i], footing(ground(xz)), RULES.GROUP_V, dt):
-			face(group[i], rider().global_position if rider().global_position.distance_to(group[i].global_position) < 30.0 else ground(door), dt)
-			clip(group[i], "talk" if i == _speaker_i and mission.voices.speaking(group[i]) else "idle")
+			var far := rider().global_position.distance_to(group[i].global_position)
+			face(group[i], rider().global_position if far < WAVE_M + 2.0 else ground(middle), dt)
+			var speaks: bool = i == _speaker_i and mission.voices.speaking(group[i])
+			clip(group[i], "talk" if speaks else ("wave" if far < WAVE_M - i * 1.5 else "idle"))
 
 # --- the star card and the end of the chapter -----------------------------------------------------
 func _show_card():

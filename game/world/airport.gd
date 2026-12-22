@@ -3,6 +3,7 @@
 extends Node3D
 
 const TOWER = preload("res://world/tower_drive.gd")
+const QUIET = preload("res://world/quiet.gd")
 const Canopy = preload("res://world/canopy.gd")
 const MAPLE = preload("res://assets/v2/foliage/canopy/red_maple_limbed_medium_lod1.glb")
 const FORECOURT = preload("res://world/market/tower_ground.res")
@@ -901,6 +902,9 @@ func _process(dt: float):
 	_process_body(dt)
 	PerfTelemetry.add(&"airport", Time.get_ticks_usec() - _pt)
 
+const FAR := 3000.0      # from here on, and for a plane on the ground from GROUND_FAR on, ten steps a second look the same
+const GROUND_FAR := 1200.0
+var _place_t := 0.0
 func _process_body(dt: float):
 	if moving == null:
 		return
@@ -910,10 +914,18 @@ func _process_body(dt: float):
 	if state_clock >= duration:
 		state_clock -= duration
 		state = CYCLE[(CYCLE.find(state) + 1) % CYCLE.size()]
+	_place_t -= dt
+	var again := QUIET.due(_place_t)
+	var cam := get_viewport().get_camera_3d() if is_inside_tree() else null
+	if not again:
+		if state in ["away", "parked"]: return
+		if cam and moving.position.distance_to(cam.global_position) > (GROUND_FAR if state in ["taxi_out", "line_up", "taxi_in"] else FAR): return
 	var t := clampf(state_clock / float(STATE_TIMES[state]), 0.0, 1.0)
 	var pose := _trajectory(state, t)
 	_place_moving(pose.position, pose.heading, pose.bank)
 	moving.visible = state != "away"
+	if not again: return
+	_place_t = 0.1
 	for i in airliners.size():
 		var a := airliners[i]
 		var q := fposmod(_clock * (0.0035 + i * 0.0008) + float(i) * 0.52, 1.0)

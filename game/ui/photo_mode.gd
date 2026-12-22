@@ -89,6 +89,7 @@ var card: Control
 var chrome: Control
 var flash: ColorRect
 var _hidden: Array[CanvasLayer] = []
+var _layers: Array = []          # every CanvasLayer of the game while the view is open
 var _tw: Tween
 var _was_frozen := false
 var _was_parked := false
@@ -148,6 +149,8 @@ func can_enter() -> bool:
 		return false
 	if m.map and m.map.visible:
 		return false
+	if is_instance_valid(ex.rider().carried_by) and ex.rider().carried_by.mode == "trishaw": return false   # the passenger's own picture (coop/seat.gd)
+	if get_tree().get_nodes_in_group("coffee").any(func(cup): return cup.wants_camera()): return false      # a postcard from the bench (explore/coffee_break.gd)
 	var c: Node = m.content
 	var welcome = c.get("greenville_welcome") if c else null  # b93: the group photo owns the camera while it is taken
 	if welcome != null and is_instance_valid(welcome) and welcome.owns_camera():
@@ -208,6 +211,7 @@ func enter(selected_frame := "") -> bool:
 	_apply_photo_visibility()
 	if ex.main.content:
 		ex.main.content.photo_cam = cam  # events / lore / net hide their UI while this is set
+	_find_layers()
 	_hide_layers()
 	layer.visible = true
 	card.visible = false
@@ -239,6 +243,8 @@ func exit(instant := false):
 		Engine.time_scale = 1.0
 	else:
 		_ease(1.0, EASE_OUT)
+	if get_tree() and get_tree().node_added.is_connected(_layer_added): get_tree().node_added.disconnect(_layer_added)
+	_layers.clear()
 	for l in _hidden:
 		if is_instance_valid(l):
 			l.visible = true
@@ -266,9 +272,17 @@ func _ease(to: float, secs: float):
 func easing() -> bool:
 	return _tw != null and _tw.is_valid() and _tw.is_running()
 
+# The game holds tens of thousands of nodes, so the layers are looked up once when the view opens and the tree tells of new ones.
+func _find_layers():
+	_layers = get_tree().root.find_children("*", "CanvasLayer", true, false)
+	if not get_tree().node_added.is_connected(_layer_added): get_tree().node_added.connect(_layer_added)
+
+func _layer_added(node: Node):
+	if node is CanvasLayer: _layers.append(node)
+
 func _hide_layers():
-	for l: CanvasLayer in get_tree().root.find_children("*", "CanvasLayer", true, false):
-		if l != layer and l.visible:
+	for l in _layers:
+		if is_instance_valid(l) and l != layer and l.visible:
 			l.visible = false
 			if l not in _hidden:
 				_hidden.append(l)
@@ -316,6 +330,7 @@ func _process(_dt):
 		exit()
 		return
 	if _saving:
+		if Input.is_action_just_pressed("ui_cancel"): _leave_requested = true  # as soon as the card is written
 		return
 	var turn := Input.get_axis("move_left", "move_right")
 	var motion := _framing_motion()
@@ -450,8 +465,8 @@ func _pivot(p: Node3D) -> Vector3:
 func _pose(p: Node3D):
 	var piv := _pivot(p)
 	var at := piv + Vector3(sin(yaw) * cos(pitch), sin(pitch), cos(yaw) * cos(pitch)) * dist
-	var floor_y: float = maxf(ex.world.terrain.height(at.x, at.z), ex.main.ground(Vector2(at.x, at.z)).y) + 0.35
-	at.y = maxf(at.y, floor_y)
+	for floor_y: float in [ex.world.terrain.height(at.x, at.z), ex.main.ground(Vector2(at.x, at.z)).y]:
+		if is_finite(floor_y): at.y = maxf(at.y, floor_y + 0.35)  # the terrain has no height where it is cut open (Falls Park)
 	# An extended orbit must stop at a facade instead of putting the camera
 	# inside a building. Exclude the photographed player from this sweep.
 	var ray := PhysicsRayQueryParameters3D.create(piv, at, 1, [p.get_rid()])
@@ -513,21 +528,27 @@ func save_postcard() -> Dictionary:
 		chrome.visible = true
 		grid_ctl.visible = grid
 		if img and not img.is_empty():
+			# Flash and shutter answer the button; writing the picture takes a third of a second on a handheld and goes on beside it.
+			_flash()
+			if ex.main.content: ex.main.content.photos += 1  # Audio's shutter, Events' photo activities
 			DirAccess.make_dir_recursive_absolute(DIR)
 			var stamp: String = Time.get_datetime_string_from_system().replace(":", "").replace("-", "") + "_%03d" % (Time.get_ticks_msec() % 1000)
 			var path := DIR + "/postcard_%s.png" % stamp
-			if img.save_png(path) == OK:
-				meta.file = path
-				var th: Image = img.duplicate()
-				th.resize(384, maxi(1, int(384.0 * img.get_height() / img.get_width())), Image.INTERPOLATE_LANCZOS)
-				if th.save_png(path.get_basename() + "_thumb.png") == OK:
-					meta.thumb = path.get_basename() + "_thumb.png"
+			var written: Array = []
+			var task := WorkerThreadPool.add_task(_write_card.bind(img, path, written), true, "postcard")
+			while not WorkerThreadPool.is_task_completed(task): await get_tree().process_frame
+			WorkerThreadPool.wait_for_task_completion(task)
+			if written.size() > 0: meta.file = written[0]
+			if written.size() > 1: meta.thumb = written[1]
+			if not is_instance_valid(ex.main):
+				_saving = false
+				return {}
 		if str(meta.file).is_empty():
 			_saving = false
 			chrome.get_node("Box/Saved").text = "Could not save photo · Check available storage and try again"
 			chrome.get_node("Box/Saved").modulate.a = 1.0
 			return {}
-		_flash()
+	elif ex.main.content: ex.main.content.photos += 1
 	if pr and not met.is_empty():
 		meta.photo_requests = met.duplicate()
 		pr.record(met, meta)
@@ -538,7 +559,6 @@ func save_postcard() -> Dictionary:
 	postcard_saved.emit(meta)
 	var c: Node = ex.main.content
 	if c:
-		c.photos += 1  # Audio's shutter, Events' photo activities
 		c.event("photo", "")  # ordinary quest photo steps
 		if c.has_method("photo_captured"): c.photo_captured(meta)
 	elif get_node_or_null("/root/Audio"):
@@ -553,6 +573,14 @@ func save_postcard() -> Dictionary:
 	_saved_fade.tween_property(chrome.get_node("Box/Saved"), "modulate:a", 0.0, 0.55).set_delay(2.0)
 	_saving = false
 	return meta
+
+# On a worker thread.
+static func _write_card(img: Image, path: String, written: Array):
+	if img.save_png(path) != OK: return
+	written.append(path)
+	var small: Image = img.duplicate()
+	small.resize(384, maxi(1, int(384.0 * img.get_height() / img.get_width())), Image.INTERPOLATE_LANCZOS)
+	if small.save_png(path.get_basename() + "_thumb.png") == OK: written.append(path.get_basename() + "_thumb.png")
 
 func _flash():
 	flash.color.a = 0.55

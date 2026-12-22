@@ -439,7 +439,6 @@ var jet_fire := 0.0          # b52 JETFX: synced flame size for player/jet_flame
 var _jet_push := 0.0
 var _mode_hold := 0.0
 var _mode_armed := false
-var _mode_step := MODE_HOLD   # a guest's held button: when the next ride comes by
 var _last_ride := "bike"      # what a tap of the ride button gets her back onto
 var _taps := 0                # taps in quick succession
 var _tap_t := 0.0
@@ -1484,20 +1483,6 @@ func _tapped_ride() -> String:
 		return _last_ride if _last_ride in rides else rides[0]
 	return (["walk"] + rides)[(rides.find(mode) + 2) % (rides.size() + 1)]
 
-# A guest has no list on the shared screen: held down, the rides come by one after the other, with their name.
-func _guest_next_ride():
-	_tap_t = TAP_AGAIN
-	_taps = 2
-	var id := _tapped_ride()
-	if not select_vehicle(id): return
-	var main := get_node_or_null("/root/Main")
-	var coop: Node = main.get("coop") if main else null
-	if coop == null: return
-	for member: Dictionary in coop.members:
-		if member.rider == self:
-			member.note = preload("res://ui/vehicle_selector.gd").NAMES.get(id, id)
-			member.note_t = 1.6
-
 func _mode_input(dt: float):
 	var party_main := get_node_or_null("/root/Main")
 	var party := party_main.get_node_or_null("Party") if party_main else null
@@ -1518,19 +1503,13 @@ func _mode_input(dt: float):
 	if _ijp("cycle_mode"):
 		_mode_armed = true
 		_mode_hold = 0.0
-		_mode_step = MODE_HOLD
 	if _mode_armed and _ip("cycle_mode"):
 		_mode_hold += dt
-		if _mode_hold >= _mode_step:
-			if selector:
-				if not selector.is_open: selector.open_selector(vehicle_choices())  # it chooses by itself when the button is let go
-			elif coop_index > 0:
-				_mode_step += 0.8
-				_guest_next_ride()
+		if _mode_hold >= MODE_HOLD and selector and not selector.is_open:
+			selector.open_selector(vehicle_choices())  # it chooses by itself when the button is let go
 	if _mode_armed and _ijr("cycle_mode"):
-		if _mode_step == MODE_HOLD:
-			var id := _tapped_ride()
-			if id != mode: select_vehicle(id)
+		var id := _tapped_ride()
+		if id != mode: select_vehicle(id)
 		_mode_armed = false
 
 const ROLLING = preload("res://player/rolling.gd")

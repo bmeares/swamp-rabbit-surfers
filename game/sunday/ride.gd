@@ -306,7 +306,7 @@ func travel(where: float):
 
 ## Tea at the end of the road ------------------------------------------------------------------------------------------
 func at_cafe() -> bool:
-	return d>=valley.length
+	return d>=valley.length-.5      # a touch of the stick does not take the seat away
 
 ## Who will be at the café when she gets there: settled at the start, after a bouquet, after tea and in the ride book.
 func _host():

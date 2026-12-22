@@ -186,9 +186,6 @@ func _next_caption():
 func clear_captions():
 	_queue.clear(); caption.visible = false
 
-func captions_busy() -> bool:
-	return caption.visible or not _queue.is_empty()
-
 func popup(text: String, color := PROPS.GOLD, seconds := POP_SECONDS):
 	pop.text = text; pop.add_theme_color_override("font_color", color)
 	_pop_t = seconds; pop.modulate.a = 1.0
@@ -408,4 +405,4 @@ func _continue():
 	continued.emit()
 
 func hide_all():
-	clear_captions(); show_banner(false); show_lesson(false); show_chooser(false); card.visible = false
+	show_banner(false); show_lesson(false); show_chooser(false); card.visible = false

@@ -35,7 +35,8 @@ func reason(item: Array) -> String:
 		if context in ["twirl","backwards"] and p.mode != "skates": return "Put on skates"
 	var ix = get_node_or_null("/root/Interact")
 	if ix and ix.swim and ix.swim.swimming: return "Find dry ground first"
-	if context in ["dog", "baby"] and nearby_companion(context).is_empty(): return "Approach a dog walker" if context == "dog" else "Approach a family with a stroller"
+	if context == "dog": return "" if get_node("/root/Crowd").dogs.near(p) else "Stop beside a dog"
+	if context == "baby" and nearby_companion().is_empty(): return "Approach a family with a stroller"
 	if context == "cat" and str(life.current.get("kind", "")) == "b36_home" and life.inside:   # the cottage has a real cat, asleep on its bed
 		return "" if life.main.get_node("Home").has_cat() else "A cat would like a cat bed first"
 	if context == "cat" and not (life.inside and life.current.get("kind") == "home" and life.current.id in life.state().owned): return "Visit your cat at home"
@@ -98,6 +99,9 @@ func start(item: Array):
 	if item[3] == "fish":
 		get_tree().call_group("fishing", "start", p)
 		return
+	if item[3] == "dog":   # a real one (crowd/dogs.gd)
+		get_node("/root/Crowd").dogs.start(p)
+		return
 	if item[3] == "ice":
 		if "skates" not in p.allowed: p.allowed.append("skates")
 		p.mode = "skates"
@@ -118,8 +122,8 @@ func start(item: Array):
 	prop = Node3D.new()
 	p.add_child(prop)
 	var kind: String = item[3]
-	if kind in ["dog", "baby"]:
-		companion = nearby_companion(kind)
+	if kind == "baby":
+		companion = nearby_companion()
 		if not companion.is_empty():
 			companion.activity_held = true
 			var at: Vector3 = Vector3(companion.xz.x, p.position.y, companion.xz.y)
@@ -229,8 +233,8 @@ static func _activity_wrist(kind: String, side: String, phase: float, scale: flo
 	var sign := 1.0 if side == "L" else -1.0
 	var target := Vector3(sign * .16, .85, -.32)
 	if kind == "laptop": target = Vector3(sign * .14, .76 + sin(phase * 2) * .015, -.35)
-	elif kind in ["knit", "cook", "garden", "dog", "cat", "baby"]:
-		target = Vector3(sign * .16, (.58 if kind in ["garden", "dog", "cat"] else .88) + sin(phase * 2) * .035, -.38)
+	elif kind in ["knit", "cook", "garden", "cat", "baby"]:
+		target = Vector3(sign * .16, (.58 if kind in ["garden", "cat"] else .88) + sin(phase * 2) * .035, -.38)
 	elif kind == "cup":
 		if side == "L": return shoulder + Vector3(.06, -.48, -.05) * scale
 		target = Vector3(.24, 1.18 + sin(phase) * .1, -.22)
@@ -263,12 +267,12 @@ func _process(dt):
 	if p.visual and active in ["Dance", "Jump rope", "Ice skate"]:
 		p.visual.position.y = base_visual_y + absf(sin(elapsed * (8 if active == "Jump rope" else 3))) * 0.12
 
-func nearby_companion(kind: String) -> Dictionary:
+func nearby_companion() -> Dictionary:
 	var crowd = get_node_or_null("/root/Crowd")
 	if not crowd: return {}
 	var p = life.main.me()
 	for agent in crowd.agents:
-		if agent.type in (["dog", "yarddog"] if kind == "dog" else ["stroller"]) and not agent.hidden and agent.xz.distance_to(Vector2(p.position.x, p.position.z)) < 3.0:
+		if agent.type == "stroller" and not agent.hidden and agent.xz.distance_to(Vector2(p.position.x, p.position.z)) < 3.0:
 			return agent
 	return {}
 

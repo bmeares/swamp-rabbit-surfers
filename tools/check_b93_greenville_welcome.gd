@@ -27,7 +27,7 @@ const DIFF = preload("res://content/difficulty.gd")
 const LOCO = preload("res://player/locomotion.gd")
 const Q := "q_shannon_tour"
 const BEFORE := ["q_mike_pizza", "q_ty_trail_connections", "q_steve_concert"]
-const PHASES := ["wait", "lead", "stop", "press", "mount", "ride", "card"]
+const PHASES := ["wait", "lead", "stop", "press", "admire", "mount", "ride", "card"]
 # Lines and rules the rebuild removed (owner: "acting like children"; "too many rules"): none may come back.
 const GONE_LINES := ["Whoosh! The wind took our tour pennants!", "Our pennants! You're a natural guide.", "Lead on! We'll try to keep up.",
 	"Wait for their eyes!", "Catch the pennants", "Say Greenville!", "Selfie!", "Ice cream!", "Ducks! Look at the ducks!", "Wait for me!",
@@ -139,12 +139,14 @@ func _monitor():
 	var key := "%s:%d" % [ph, int(t.gw.at)]
 	if ph in ["lead", "ride"]:
 		if watch.leg_key == key and watch.leg_obj != obj: watch.bad.append("objective changed mid-leg %s: '%s' -> '%s'" % [key, watch.leg_obj, obj])
+		if watch.leg_key != key: watch.leg_from = Engine.get_physics_frames()
 		watch.leg_key = key; watch.leg_obj = obj
-		if not is_instance_valid(t.line_node) or t.line_points() < 6: watch.bad.append("no gold line on " + key)
+		# laid a few metres a frame (gold_line.gd): there from the first moment, on under her feet at once
+		if not is_instance_valid(t.line_node) or (t.line_points() < 6 and Engine.get_physics_frames() - watch.leg_from > 6): watch.bad.append("no gold line on " + key)
 		if mission.marks().size() != 1: watch.bad.append("beacons %d on %s" % [mission.marks().size(), key])
-		if Engine.get_physics_frames() % 30 == 0 and is_instance_valid(t.line_node) and t.line_node.mesh:   # the line lies on the surface you walk, not on a deck above
+		if Engine.get_physics_frames() % 30 == 0 and is_instance_valid(t.line_node):   # the line lies on the surface you walk, not on a deck above
 			var best := INF; var dy := 0.0
-			for v in t.line_node.mesh.get_faces():
+			for v in t.line_node.laid:
 				var d := Vector2(v.x - rider.global_position.x, v.z - rider.global_position.z).length()
 				if d < best: best = d; dy = v.y - rider.global_position.y
 			if best < .8 and rider.is_on_floor() and (dy < -.35 or dy > .6):   # a kerb or step under the rider: counted, judged as a share below
@@ -202,7 +204,7 @@ func _gait_sample(t):
 		if gait == "run": watch.gait_jog += 1
 
 func new_watch():
-	watch = {"phases": {}, "bad": [], "objectives": {}, "leg_key": "", "leg_obj": "", "legs": {}, "wander": 0, "line_seen": 0, "line_off": 0, "min_close": 1.0, "cards": 0, "card_was": false,
+	watch = {"phases": {}, "bad": [], "objectives": {}, "leg_key": "", "leg_from": 0, "leg_obj": "", "legs": {}, "wander": 0, "line_seen": 0, "line_off": 0, "min_close": 1.0, "cards": 0, "card_was": false,
 		"gait_n": 0, "gait_v": 0.0, "gait_other": 0, "gait_slide": 0.0, "gait_slid": 0, "gait_steps": 0.0, "gait_steps_max": 0.0, "gait_jog": 0}
 
 # --- movement bots (real movement actions; tank steering like the Story rider) -------------------------
@@ -428,10 +430,12 @@ func play(label: String, strong: bool, level: int):
 			await walk_to(s.xz, RULES.PHOTO_SPOT_M - .8, "spot")
 			check(mission.prompt().contains("photo"), label + ": the prompt offers the photo on the spot", mission.prompt())
 			await tap("use")
-			await until(func(): return t.phase != "press", 6)
+			await until(func(): return t.phase not in ["press", "admire"], 12)   # she holds the print up for a moment first
 			check(int(t.uses.get(RULES.PHOTO, 0)) == 1 and t.phase == "mount", label + ": one Use takes the photo", t.uses)
-			var cards: Array = root.get_node("/root/Interact").explore.journal().postcards
-			check(not cards.is_empty() and str(cards[-1].get("place", "")) == RULES.CAPTION and cards[-1].get("group_photo", "") == Q, label + ": the group photo joins the postcards with its caption", cards[-1].get("place", "") if not cards.is_empty() else "")
+			check(int(mission.record().get("photo", {}).get("of", 0)) == RULES.GROUP, label + ": the group photo with all six is kept", mission.record())
+			if DisplayServer.get_name() != "headless":
+				var cards: Array = root.get_node("/root/Interact").explore.journal().postcards
+				check(not cards.is_empty() and str(cards[-1].get("place", "")) == RULES.CAPTION and cards[-1].get("group_photo", "") == Q, label + ": the group photo joins the postcards with its caption", cards[-1].get("place", "") if not cards.is_empty() else "")
 			check("q_shannon_tour:3" in host.save.get("mission_lore", []), label + ": the Main Street lore card is filed at the photo")
 		if int(s.get("step", -1)) >= 0 and k != RULES.LAST:
 			check(int(content.st().quests[Q].step) == int(s.step) + 1 and ("q_shannon_tour:%d" % int(s.step)) in host.save.get("mission_lore", []), label + ": %s ends step %d and files its lore card" % [s.id, int(s.step)], content.st().quests[Q].step)
@@ -575,7 +579,7 @@ func rules():
 	for k in range(1, RULES.LAST + 1):
 		var pts: Array = RULES.leg(k)
 		var from: Vector2 = RULES.STOPS[k - 1].xz
-		var to: Vector2 = RULES.STOPS[k].xz if k != RULES.LAST else RULES.trolley_spot().xz
+		var to: Vector2 = RULES.STOPS[k].xz if k != RULES.LAST else RULES.trolley_spot().stop
 		check(pts.size() >= 2 and (pts[0] as Vector2).distance_to(from) < 1.0 and (pts[-1] as Vector2).distance_to(to) < 1.0, "rules: leg %d runs from %s to %s" % [k, RULES.STOPS[k - 1].id, RULES.STOPS[k].id], [pts[0], pts[-1]])
 		print("B93_GW LEG ", RULES.STOPS[k].id, " ", snappedf(RULES.length(pts), 1.0), " m")
 	var line := [Vector2.ZERO, Vector2(0, -10), Vector2(10, -10)]

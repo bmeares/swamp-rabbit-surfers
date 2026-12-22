@@ -29,6 +29,17 @@ static func _thing(id: String, paint: Material, seen := 60.0) -> MeshInstance3D:
 
 static func bunch(kind: String) -> MeshInstance3D: return _thing("bunch_" + kind, soft())
 
+# As she gives it away, or in the vase on her table (home/flowers.gd): five bunches out of one hand or one neck, at that height.
+static func bouquet(vessel: Node3D, stems: PackedStringArray, height: float) -> Node3D:
+	for i in stems.size():
+		var b := bunch(stems[i])
+		var turn := i * TAU / maxi(1, stems.size() - 1)
+		var out := Vector3(cos(turn), 0, sin(turn))
+		b.position = Vector3(0, height, 0)
+		if i: b.transform = Transform3D(Basis(Vector3.UP.cross(out), .46) * Basis(Vector3.UP, turn), b.position + out * .022 + Vector3.DOWN * .02)
+		vessel.add_child(b)
+	return vessel
+
 static func build(stems: Array) -> Node3D:
 	var basket := _thing("basket", KIT.materials()[0])
 	basket.name = "FlowerBasket"

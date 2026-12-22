@@ -5,7 +5,6 @@ extends RefCounted
 const ANGLER = preload("res://interact/fishing/angler.gd")
 const TACKLE = preload("res://interact/fishing/tackle.gd")
 const SOUND = preload("res://interact/fishing/sounds.gd")
-const BOOK = preload("res://interact/fishing/book.gd")
 const SHOT = preload("res://interact/fishing/shot.gd")
 const FACE = preload("res://home/face.gd")
 const FX = preload("res://content/handwork/fx.gd")
@@ -37,7 +36,8 @@ var held := false
 var card := {}
 
 var _mode := "walk"            # what she got off
-var _marker: Node3D
+var _marker: Node3D            # her ride, beside her
+var _marker_in := 0            # frames until it stands there: getting off is enough work for one frame
 var _yaw := 0.0                # where she turns to
 var _stood := Vector3.ZERO
 var _float := Vector3.ZERO     # where the float really is
@@ -67,10 +67,11 @@ var _seat := {}                # where the camera sits while she waits
 var _leave := 0.0              # s of a swimming shadow after she let it go
 var _gone := 0.0               # m, how long that shadow is
 var lens: Camera3D             # who looks at it (fishing.gd)
+var narrow := false            # their picture is higher than wide: a divided screen, a phone on end
 var _n := 0
 
 # note: she has just taken the rod off Frank's fence; {name, letter, go, rod: where it leaned}
-func start(host_: Node, p_: CharacterBody3D, spot_: Dictionary, tackle_: Node3D, alone: bool, note := {}):
+func start(host_: Node, p_: CharacterBody3D, spot_: Dictionary, tackle_: Node3D, note := {}):
 	host = host_
 	p = p_
 	spot = spot_
@@ -78,19 +79,17 @@ func start(host_: Node, p_: CharacterBody3D, spot_: Dictionary, tackle_: Node3D,
 	guest = p.coop_index > 0
 	_mode = p.mode
 	_stood = p.global_position
-	if alone: _seat = _find_seat()
+	_seat = _find_seat()
 	if _mode != "walk":
 		p.mode = "walk"
-		_marker = host.leave_ride(_mode, p, spot.dir, _seat.get("side", 1.0))
+		_marker_in = 3
 	p.parked = true
 	p.hold_clip = "idle"
 	p.velocity = Vector3.ZERO
 	p.speed = 0.0
 	_yaw = _yaw_of(spot.dir)
-	if alone:
-		shot = SHOT.new()
-		shot.begin(p, host.main)
-		_look_over_shoulder(54.0)
+	p.set_meta("own_view", true)
+	_open_view()
 	if note.is_empty():
 		_cast()
 		return
@@ -104,9 +103,25 @@ func start(host_: Node, p_: CharacterBody3D, spot_: Dictionary, tackle_: Node3D,
 
 static func _yaw_of(dir: Vector3) -> float: return atan2(-dir.x, -dir.z)
 
+# Somebody has come to fish beside her: her bike rolls out of their picture.
+func make_room():
+	if not is_instance_valid(_marker) or not host.in_picture(_marker.global_position): return
+	var side: Vector3 = (spot.dir as Vector3).cross(Vector3.UP).normalized() * -float(_seat.side)
+	_marker.create_tween().tween_property(_marker, "global_position", host.room_for_ride(p, side, spot.dir), .7).set_trans(Tween.TRANS_SINE)
+
+# Player 1 looks at once. A friend does as soon as they have a picture of their own: one for everybody is divided first.
+func _open_view():
+	var own: Dictionary = host.own_picture(p)
+	if own.is_empty(): return
+	shot = SHOT.new()
+	shot.begin(p, own.where, own.now)
+	if step in [LAND, SHOW]: _look_at_her()
+	else: _look_over_shoulder(54.0)
+
 func _go(what: int):
 	step = what
 	t = 0.0
+	held = false
 
 func say(line: String, secs := 0.0, key := false):
 	words = line
@@ -133,18 +148,22 @@ func _wants_out() -> bool:
 	return (p._walk_stick().length() > STICK or p._ijp("gear") or p._ijp("cycle_mode")) and not (step == CAST and t < .3)
 
 # --- every drawn frame ------------------------------------------------------------------------------------------------------------
-func tick(dt: float):
+func tick(dt: float, deaf := false):
 	t += dt
 	_tap = maxf(0.0, _tap - dt)
+	if _marker_in > 0 and step != OUT:
+		_marker_in -= 1
+		if _marker_in == 0: _marker = host.leave_ride(_mode, p, spot.dir, _seat.side)
 	if _told > 0.0:
 		_told -= dt
 		if _told <= 0.0 and step in [WAIT, BITE]: say("")
 	if hands.rig() != p.rider_skel: hands.attach(p.rider_skel)
-	if _wants_out() and step != OUT:
+	if not deaf and _wants_out() and step != OUT:
 		if step == SHOW and t > .8: _let_go(true)
 		elif step not in [SHOW, LAND, BACK]: _leave_now()
 		elif step == BACK: _look = true
-	if t > .12 and _pressed(): press()
+	if not deaf and _pressed() and (t > .12 or step == BITE): press()
+	if shot == null and step != OUT: _open_view()
 	if absf(wrapf(_yaw - p.rotation.y, -PI, PI)) > .002: p._face(lerp_angle(p.rotation.y, _yaw, 1.0 - exp(-9.0 * dt)))
 	match step:
 		NOTE: _ready_again()
@@ -377,6 +396,9 @@ func _biting(dt: float):
 	_nose = -.15
 	_draw_shadow(long_of(_next), 1.0)
 	bubble = spot.at
+	if t > .3 and _held():      # the button was down already
+		_strike()
+		return
 	_splash_in -= dt
 	if _splash_in < 0.0:
 		_splash_in = .55
@@ -459,7 +481,7 @@ func _pull_out():
 	_yaw = _yaw_to_lens()
 	if shot: _look_at_her()
 
-# She holds it up to whoever is looking: away from the water when she is alone, to the camera when two people share it.
+# She holds it up to whoever is looking, with the water behind her.
 func _yaw_to_lens() -> float:
 	if shot: return _yaw_of(-(spot.dir as Vector3)) + .10
 	if not is_instance_valid(lens): return p.rotation.y
@@ -646,7 +668,10 @@ func _look_at_her():
 	var dir: Vector3 = spot.dir
 	var side := dir.cross(Vector3.UP).normalized()
 	var big := maxf(0.0, _show_size() - .4)
-	var from := p.global_position - dir * (2.35 + big * 1.3) + side * .28 + Vector3.UP * 1.46
+	if narrow:          # she stands in the middle and the card under her
+		shot.aim(p.global_position - dir * (3.1 + big * 1.7) + side * .28 + Vector3.UP * 1.46, p.global_position + Vector3.UP * (1.04 - big * .14), 40.0)
+		return
+	var from := p.global_position - dir * (2.6 + big * 1.2) + side * .28 + Vector3.UP * 1.46
 	shot.aim(from, p.global_position + Vector3.UP * (1.20 - big * .12) + side * (.46 + big * .24), 40.0)
 
 # --- away with it -------------------------------------------------------------------------------------------------------------------------------
@@ -676,6 +701,7 @@ func _putting_away():
 func end_view():
 	if shot: shot.end()
 	shot = null
+	if is_instance_valid(p): p.remove_meta("own_view")
 
 func free_her():
 	if not is_instance_valid(p): return
@@ -693,14 +719,14 @@ func drop():
 	card = {}
 	bubble = Vector3.INF
 	words = ""
-	if is_instance_valid(shot.cam if shot else null): end_view()
-	shot = null
+	end_view()
 	var still_mine: bool = is_instance_valid(p) and p.parked and p.hold_clip == "idle" and p.global_position.distance_to(_stood) < 1.0
 	if still_mine: free_her()
 	elif is_instance_valid(p):
 		FACE.wear(p, "")
 		if p.hold_clip == "idle": p.hold_clip = ""
 		if is_instance_valid(_marker): _marker.queue_free()
+		if p.mode == "walk" and not p.party_locked and not p.indoors: p.mode = _mode
 	hands.release()
 	tackle.away()
 	over = true

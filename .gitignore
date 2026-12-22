@@ -35,6 +35,7 @@ game/addons/terrain_3d/**/*.framework/
 game/addons/terrain_3d/**/*.wasm
 game/data/*.bin
 game/data/performance/*.bin
+game/data/deck_graphics/*.bin
 game/data/vista_ring.vrg
 data/elevation/*.png
 data/geo/buildings.geojson

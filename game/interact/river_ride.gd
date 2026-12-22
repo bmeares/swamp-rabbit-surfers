@@ -74,13 +74,13 @@ func depart():
 	_her.guide = guide
 	_her.rider = p
 	group = [_her]
-	_call_friends(CALL)
 	_swap(main.content.npcs[WHO])
 	var tangent := course.forward(0.)
 	p.rotation.y = atan2(-tangent.x,-tangent.y)
 	p.velocity = Vector3.ZERO
 	p._cam_fresh = true
 	p.reset_physics_interpolation()
+	_call_friends(CALL)   # now that she has turned: they stand beside her and look the same way
 	s = 4.7
 	_place(0.,0.,p)
 	guide.reset_physics_interpolation()

@@ -42,10 +42,11 @@ func run():
  var swim=load("res://../tools/fixtures/b77_swim.gd").new(); swim.ix=ix; world.add_child(swim)
  var bank:=StaticBody3D.new(); var col:=CollisionShape3D.new(); col.shape=BoxShape3D.new(); col.shape.size=Vector3(4,2,8); bank.position=Vector3(4,0,0); bank.add_child(col); world.add_child(bank)
  await physics_frame; await physics_frame
- var exit: Vector3=swim.exit_spot(Vector2.ZERO,0,Vector2.RIGHT)
+ var swimmer=load("res://interact/swimmer.gd").new(swim,rider)
+ var exit: Vector3=swimmer.exit_spot(Vector2.ZERO,0,Vector2.RIGHT)
  ok(exit.is_finite() and exit.x>=2 and exit.x<=3.2 and exit.y>1,"swimmer reaches a dry bank beyond the old 1.6-meter range")
  bank.position.y=4
  await physics_frame; await physics_frame
- ok(swim.exit_spot(Vector2.ZERO,0,Vector2.RIGHT)==Vector3.INF,"climb assistance rejects a wall above reach")
+ ok(swimmer.exit_spot(Vector2.ZERO,0,Vector2.RIGHT)==Vector3.INF,"climb assistance rejects a wall above reach")
  world.free()
  quit(1 if fails else 0)

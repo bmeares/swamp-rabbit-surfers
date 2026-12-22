@@ -11,6 +11,7 @@ const PROPS = preload("res://content/greenville_welcome/props.gd")
 const CAPTION_SECONDS := 4.0
 const POP_SECONDS := 1.6
 const NEAR_SECONDS := 5.0    # with everybody around you the banner goes: you see them yourself
+const CARD_EDGE := 16.0      # px free on both sides of the star card
 const INK := Color("1f2a2b")
 const TEXT := Color("f4e6bd")
 const NEAR := Color("5fc46a")
@@ -31,6 +32,7 @@ var card: CenterContainer
 var card_panel: PanelContainer
 var card_rows: VBoxContainer
 var card_button: Button
+var card_aside := false     # the star card stands in the left half, the friends it is about beside it
 var meter_value := 1.0
 var _queue: Array = []
 var _caption_t := 0.0
@@ -204,11 +206,19 @@ func show_card(rows: Array, total: int, note: String, photo: Texture2D = null):
 	foot.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; foot.custom_minimum_size = Vector2(400, 0)
 	card_button.text = "Continue" + ("" if PROMPTS.device() == "touch" else "  ·  " + ("A" if PROMPTS.device() == "pad" else "Enter"))
 	card_rows.add_child(card_button)
+	_place_card()
 	card.visible = true
 	clear_captions()
 	banner.visible = false; lesson.visible = false
 	card_panel.modulate.a = 0.0
 	card_panel.create_tween().tween_property(card_panel, "modulate:a", 1.0, .25)
+
+# Beside the picture where half the screen has room for the card; in the middle with large text and with two views.
+func _place_card():
+	var coop: Node = main.get("coop") if main else null
+	var two_views: bool = is_instance_valid(coop) and coop.has_method("split_active") and coop.split_active()
+	card_aside = not two_views and card_panel.get_combined_minimum_size().x + 2.0 * CARD_EDGE <= root.size.x * .5
+	card.anchor_right = .5 if card_aside else 1.0
 
 func card_showing() -> bool:
 	return card.visible

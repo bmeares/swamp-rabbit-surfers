@@ -1,7 +1,7 @@
 extends RefCounted
-# The view of somebody who fishes alone: over her shoulder down to the float, and in front of her when she holds something
-# up. It glides from one to the other; with reduced motion it is simply there. On a shared or divided screen everybody keeps
-# the camera they have.
+# The view of somebody who fishes: over her shoulder down to the float, and in front of her when she holds something up. It
+# glides from one to the other; with reduced motion it is simply there. Everybody at the water has one of these, in their own
+# part of the picture; "own_view" on the rider tells the co-op code about it (coop/coop.gd, coop/shared_view.gd).
 const FEEL = preload("res://player/feel_prefs.gd")
 const BODY = preload("res://player/first_person_visual.gd")
 const SOFT := 3.1              # 1/s
@@ -15,16 +15,18 @@ var _want_to := Vector3.ZERO
 var _want_fov := 50.0
 var _t := 0.0
 
-func begin(p: Node3D, main: Node):
+# where: the node this camera belongs to, the game itself or a friend's part of the picture; now: the camera they had there.
+func begin(p: Node3D, where: Node, now: Camera3D):
 	_p = p
-	var now := p.get_viewport().get_camera_3d()
 	cam = Camera3D.new()
 	cam.name = "FishingCam"
 	cam.far = now.far if now else 4000.0
 	cam.near = now.near if now else .05
 	cam.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
-	main.add_child(cam)
+	where.add_child(cam)
+	p.set_meta("own_view", cam)
 	if now:
+		cam.cull_mask = now.cull_mask
 		_from = now.global_position
 		_to = _from - now.global_basis.z * 5.0
 		_fov = now.fov
@@ -50,6 +52,7 @@ func aim(from: Vector3, to: Vector3, fov: float):
 
 func tick(dt: float):
 	if not is_instance_valid(cam): return
+	if not cam.current and is_instance_valid(_p.cam) and _p.cam.current: cam.make_current()      # back from photo mode
 	_t += dt
 	var u := 1.0 if FEEL.reduce_motion() else 1.0 - exp(-SOFT * minf(1.0, .25 + _t * 1.6) * dt)
 	_from = _from.lerp(_want_from, u)
@@ -62,6 +65,7 @@ func _place():
 	if _from.distance_to(_to) > .05: cam.look_at_from_position(_from, _to)
 
 func end():
+	if is_instance_valid(_p): _p.remove_meta("own_view")
 	if is_instance_valid(cam):
 		if is_instance_valid(_p) and is_instance_valid(_p.cam) and cam.current:
 			_p.cam.global_transform = cam.global_transform

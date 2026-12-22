@@ -4,7 +4,8 @@ extends Node
 # on her porch (keepsakes.gd). On December evenings Santa's float waits at Court Square (santa.gd).
 # Child of the Events autoload; main.gd asks it for the line with the key and tells it of the key.
 # In the save: "christmas" {opened: {"2026": ["12-24", ...]}, given: [gifts], letters: [read ones, the oldest first],
-# santa: she has his garland and his bells, santa_told: the winter in which the game has mentioned him}.
+# santa: she has his garland and his bells, santa_told: the winter in which the game has mentioned him,
+# asked: the winter in which it has asked whether winter should come to her town, too}.
 const CALENDAR = preload("res://events/christmas/calendar.gd")
 const PORCH = preload("res://events/christmas/porch.gd")
 const KEEPSAKES = preload("res://events/christmas/keepsakes.gd")
@@ -14,6 +15,7 @@ const LETTERS := "res://events/christmas/presents.json"
 const BELLS := "res://assets/audio/parade/parade_sting_bells.ogg"
 const EVENING := [16.0, 22.5]     # the hours in which Santa's float is out
 const FROM := 330.0               # m: closer than this to Court Square, it stands there
+const VEIL = preload("res://content/veil.gd")
 const P = preload("res://ui/palette.gd")
 
 var ev: Node
@@ -85,6 +87,7 @@ func look():
 	if "bobble_hat" in book().given: GIFTS.shelve_hat(main.lifestyle)
 	if book().get("santa", false): GIFTS.shelve_garland(main.lifestyle)
 	_keep_santa(today, main)
+	_offer_winter(today, main)
 	if home.inside or not is_instance_valid(home.exterior) or not home.exterior.visible:
 		_tell(today)
 		return
@@ -141,11 +144,46 @@ func _snow(today: Dictionary):
 		if part.size() > 2: return
 	w._plan = [[0.0, "clear"], [14.0, "overcast"], [16.6, "snow", "christmas"]] if eve else [[0.0, "snow", "christmas"], [8.5, "overcast"], [11.5, "clear"]]
 
+# --- winter for a town that is still in another season ----------------------------------------------------------------------------
+# The story keeps its own calendar. When its last chapter is done, and in Free Play, the real one may come in.
+func _roams(main: Node) -> bool:
+	return main.free_play() or (main.content != null and main.content.story_complete())
+
+# Asked once a winter, in a quiet moment between December 20 and New Year's Day.
+func _offer_winter(today: Dictionary, main: Node):
+	var winter := CALENDAR.winter(today)
+	if _fresh < 6.0 or main.env.season == "winter" or book().get("asked", "") == winter or not _roams(main): return
+	if today.day < 20 if today.month == 12 else today.month != 1 or today.day > 1: return
+	if home.inside or main.lifestyle.inside or not home._quiet() or home._notice_up() or not main.multiplayer.multiplayer_peer is OfflineMultiplayerPeer: return
+	if is_instance_valid(main.lifestyle.panel) or main.world_missions.tracked_id() != "" or main.busy(main.multiplayer.get_unique_id()): return
+	book().asked = winter
+	var life: Node = main.lifestyle
+	life.show_panel("It's Christmas" if today.month == 12 and today.day in [24, 25, 26] else "The year is almost over",
+		"In your town it is still %s. Should winter come here, too? The lights will be up on Main Street, and in the evening Santa waits at Court Square.\n\nYou can pick another season any time in the pause menu." % main.env.season)
+	life.button("Yes, let it be winter", func():
+		life.close_panel()
+		if not VEIL.over(life.layer, bring_winter.bind(today)): bring_winter(today))
+	life.button("Not now", life.close_panel)
+
+# Today's date, late in the afternoon, when the lights come on. The days of her game are counted on as before: only the date
+# of the first of them moves.
+func bring_winter(today: Dictionary):
+	var main: Node = ev.main()
+	var e: Node = main.env
+	if e.hour > EVENING[1]: e.day += 1
+	if e.hour < EVENING[0] or e.hour > EVENING[1]: e.set_hour(EVENING[0])
+	var noon := Time.get_unix_time_from_datetime_dict({"year": today.year, "month": today.month, "day": today.day, "hour": 12, "minute": 0, "second": 0})
+	var first := Time.get_datetime_dict_from_unix_time(noon - e.day * 86400)
+	for part in ["year", "month", "day"]: main.save["calendar_" + part] = int(first[part])
+	ev.release_story_festival()          # the one Knox opened belongs to the fall
+	ev.use_calendar(first.month, first.year, first.day)
+	main.set_season("winter")
+
 # --- Santa's float ---------------------------------------------------------------------------------------------------------------
 # It is built while she is still far away, and gone when she is far away again. Whoever is there already sees him arrive.
 func _keep_santa(today: Dictionary, main: Node):
 	var hour := float(main.env.hour)
-	var out: bool = hour >= EVENING[0] and hour < EVENING[1] and CALENDAR.december(today, ev.date(), main.free_play()) \
+	var out: bool = hour >= EVENING[0] and hour < EVENING[1] and CALENDAR.december(today, ev.date(), _roams(main)) \
 		and not _festival_on_main() and main.multiplayer.multiplayer_peer is OfflineMultiplayerPeer
 	if not out and not is_instance_valid(santa):
 		_open_street()
@@ -355,7 +393,7 @@ func santa_out() -> bool:
 	if is_instance_valid(santa): return true
 	var main: Node = ev.main()
 	return _square != Vector3.INF and float(main.env.hour) >= EVENING[0] and float(main.env.hour) < EVENING[1] \
-		and CALENDAR.december(CALENDAR.today(), ev.date(), main.free_play()) and not _festival_on_main()
+		and CALENDAR.december(CALENDAR.today(), ev.date(), _roams(main)) and not _festival_on_main()
 
 func _paint_hat(o: Control, at: Vector2):
 	o.draw_circle(at, 17.0, P.PAPER, true, -1, true)

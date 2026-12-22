@@ -130,6 +130,7 @@ func tick(dt: float):
 		return
 	clock(dt)
 	passenger.global_transform = p.global_transform * Transform3D(Basis(), PLAYER.trishaw_seat() + Vector3.DOWN * .5452)  # as player/carry.gd seats a rider
+	p.set_meta("seat_taken", Engine.get_physics_frames())  # no friend on this screen hops in as well (player/carry.gd)
 	_remark_t -= dt
 	_frame_passenger(p, dt)
 	_air = _air + dt if not p.grounded() else 0.0
@@ -206,6 +207,7 @@ func _board(p: Node3D):
 	p.global_position = at + Vector3.UP * .05
 	p.rotation.y = yaw
 	p.velocity = Vector3.ZERO; p.speed = 0.0
+	p.reset_physics_interpolation()
 	p.mode = "trishaw"
 	if is_instance_valid(cart): cart.visible = false
 	saved.aboard = true

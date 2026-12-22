@@ -442,7 +442,7 @@ func start_round(kind: String, course := "falls", config := {}, continuing := fa
   notice = ""
   if main.get("cutscenes") and main.cutscenes.active(): notice="Finish the scene before starting a party game."
   if main.get("world_missions") and not main.world_missions.session.is_empty(): notice="Finish or leave the current activity before starting a party game."
-  if (main.get("trial") is Dictionary and not main.trial.is_empty()) or (main.get("ride") is Dictionary and not main.ride.is_empty()): notice="Finish the current ride or time trial before starting a party game."
+  if (main.get("trial") is Dictionary and not main.trial.is_empty()) or (main.get("trishaw") and main.trishaw.host != 0): notice="Finish the current ride or time trial before starting a party game."
   for rider in riders.values():
    if rider.get("parked") or rider.get("indoors") or rider.get("carried_by") or rider.get("carrying"):
     notice="Everyone needs to be outside, standing or riding, before a party game."

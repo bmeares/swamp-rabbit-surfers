@@ -17,7 +17,6 @@ var line := thread_mesh()
 var bob := MeshInstance3D.new()
 var shade := MeshInstance3D.new()
 var fish := MeshInstance3D.new()
-var reel_turn := 0.0
 var _rings: Array[MeshInstance3D] = []
 var _ages := PackedFloat32Array()
 var _secs := PackedFloat32Array()

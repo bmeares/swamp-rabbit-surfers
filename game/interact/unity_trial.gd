@@ -159,6 +159,13 @@ func _process(dt: float):
 	var delta := flat(_main.me().global_position).distance_to(flat(_main.checkpoints[_leg]))
 	line = "%d:%02d  ·  %s  ·  %s" % [seconds/60,seconds%60,BOARDS[_leg],UNITS.distance(delta)]
 
+# The clock stops: the ending of all outings has the time and the pay on its card. false: there is no card to be had.
+func finish(score: String) -> bool:
+	var ex: Node = get_node("/root/Interact").get("explore")
+	if ex == null or ex.minigames == null: return false
+	ex.minigames.adventure("unity_trial", score.trim_prefix("Time trial  ·  "))
+	return true
+
 static func result(account: Dictionary, seconds: float, bucks: int) -> String:
 	var previous := float(account.get(BEST,INF))
 	var prefix := "Time trial"

@@ -1185,6 +1185,7 @@ func letter_gift(l: Dictionary) -> Dictionary:
 		var friends := get_tree().get_first_node_in_group("friends")
 		var words: String = friends.gift_name(gift.trim_prefix("bag:")) if friends else "A small present"
 		return {"name": words, "where": "In your bag, until you give it to somebody", "id": "", "preview": _small_preview(SOUVENIRS.parcel(), Vector3(0, .07, 0), .62)}
+	if gift == "rod": return {"name": "A fishing rod", "where": "Yours to borrow. Stand still by any water", "id": "", "preview": preload("res://interact/fishing/lender.gd").in_the_mail()}
 	if not items.has(gift): return {}
 	return {"name": str(items[gift].name), "where": "In storage" if stored_n(gift) > 0 else "On display", "id": gift, "preview": preview(gift)}
 
@@ -1918,6 +1919,9 @@ func _trophy_met(t: Dictionary) -> bool:
 	match str(t.kind):
 		"quest": return c != null and c.quest_completed(str(t.id))
 		"story": return c != null and c.has_method("story_complete") and c.story_complete()
+		"fish":
+			var fishing := get_tree().get_first_node_in_group("fishing")
+			return fishing != null and fishing.earned(t)
 		"ears":
 			if ears == null or not ears.has_method("count"): return false
 			var total := 14
@@ -1955,8 +1959,8 @@ func _grant_trophy(id: String):
 	var where := "in your cottage storage"
 	if has_key() and _auto_place(id): where = "on show in your cottage"
 	commit("")
-	# Free Play grants every ear before the first ride. Keep the decorations quietly.
-	if not (main.free_play() and str(items[id].trophy.kind) == "ears"):
+	# Free Play grants every ear before the first ride. Keep the decorations quietly. The race and the mice end with a card of their own.
+	if not (main.free_play() and str(items[id].trophy.kind) == "ears") and str(items[id].trophy.kind) not in ["race", "mice"]:
 		_toasts.append(["New trophy", str(items[id].name), "%s · %s" % [str(items[id].desc), where[0].to_upper() + where.substr(1) + "."]])
 	if inside and is_instance_valid(room): rebuild_decor()
 

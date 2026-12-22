@@ -99,20 +99,41 @@ static func ebike() -> Node3D:
 	node.add_child(preload("res://player/touring.gd").parked("ebike"))
 	return node
 
-# The welcome bags: six plain tote bags (a pile on the City Hall steps, or a stack on the rack).
-static func bags(count: int) -> Node3D:
+# The welcome bags: paper bags with tissue on top and the rabbit on both sides, in two rows of three. They stand on
+# the pavement at City Hall, and in a crate on the e-bike's rack.
+static func bags(count: int, crate := false) -> Node3D:
 	var node := Node3D.new(); node.name = "WelcomeBags"
 	for i in count:
-		var bag := _instance("bag_%d" % (i % 3), func(st: SurfaceTool):
-			var c: Color = [Color("2f4a5e"), Color("7a6a55"), Color("5d6f6a")][i % 3]
-			RP._box(st, Vector3(.34, .38, .14), Vector3(0, .19, 0), c)
-			RP._box(st, Vector3(.24, .04, .02), Vector3(0, .43, .05), DARK)
-			RP._box(st, Vector3(.24, .04, .02), Vector3(0, .43, -.05), DARK)
-			RP._box(st, Vector3(.2, .12, .005), Vector3(0, .22, .072), CREAM))
+		var c := (i + i / 3) % 3
+		var bag := _instance("bag_%d" % c, _bag.bind([CORAL, GOLD, RP.TEAL][c]))
 		node.add_child(bag)
-		bag.position = Vector3((i % 3 - 1) * .36, (i / 3) * .4, 0)
-		bag.rotation.y = .15 * float(i % 3 - 1)
+		bag.position = Vector3((i % 3 - 1) * .37, (.12 if i < 3 else .03) if crate else 0.0, (i / 3 - .5) * .24)   # the front row looks over the rear one
+		bag.rotation.y = [.12, -.08, -.15, -.1, .14, .05][i % 6]
+	if crate: node.add_child(_instance("bag_crate", _crate))
 	return node
+
+static func _bag(st: SurfaceTool, paper: Color):
+	var c := paper.srgb_to_linear()
+	var cream := CREAM.srgb_to_linear()
+	RP._box(st, Vector3(.32, .36, .17), Vector3(0, .18, 0), c)
+	RP._box(st, Vector3(.33, .035, .18), Vector3(0, .345, 0), c.lightened(.25))
+	for i in 5:
+		var x := -.12 + i * .06
+		var z := .035 if i % 2 == 0 else -.035
+		RP._pennant(st, Vector3(x - .05, .35, z), Vector3(x + .05, .35, z), Vector3(x + (i - 2) * .015, .47 - (i % 2) * .03, z * 1.6), cream)
+	for z in [-.075, .075]:
+		for x in [-.063, .063]: RP._tube(st, .008, .12, Vector3(x, .42, z), cream, Vector3(0, 0, x * 2.0))
+		RP._tube(st, .008, .12, Vector3(0, .478, z), cream, Vector3(0, 0, PI * .5))
+		var face: float = z * 1.17
+		RP._tube(st, .062, .006, Vector3(0, .14, face), cream, Vector3(PI * .5, 0, 0))
+		for x in [-.03, .03]: RP._box(st, Vector3(.03, .1, .006), Vector3(x, .23, face), cream, Vector3(0, 0, -x * 5.0))
+
+static func _crate(st: SurfaceTool):
+	var wood: Color = RP.WOOD.srgb_to_linear()
+	RP._box(st, Vector3(1.16, .03, .5), Vector3(0, .015, 0), wood.darkened(.3))
+	for y in [.05, .13]:
+		for z in [-.25, .25]: RP._box(st, Vector3(1.18, .06, .025), Vector3(0, y, z), wood)
+		for x in [-.58, .58]: RP._box(st, Vector3(.025, .06, .5), Vector3(x, y, 0), wood)
 
 # The delegation's trolley: the game's Greenlink heritage trolley model, parked (no collision).
 static func trolley() -> Node3D:

@@ -484,12 +484,12 @@ func walks():
 			await physics_frame
 			swim.tick(1.0 / 60.0)
 			swam = swam or swim.swimming
-			if swam and not swim.swimming and swim._clip_t <= 0.0: break
+			if swam and not swim.swimming and swim.mine.clip_t <= 0.0: break
 			head_for(e[1])
 		let_go()
 		var dry_at := here()
 		var home: bool = swam and not swim.swimming and await go(Vector2(-63.7, 126.0), 2.0)
 		out.append("%s: %s" % [e[0], ("out at %s%s" % [pt(dry_at), " and back on the trail" if home else ", no way up from there, stuck at %s height %.2f" % [pt(here()), foot.call()]]) if swam and not swim.swimming else "still in the water at %s" % pt(here())])
-		if swim.swimming: swim._exit(p.global_position, false)
+		if swim.swimming: swim.release(p)
 		if home: out[-1] += " +"
 	check(out.any(func(s): return s.ends_with("+")), "out of the pool again: " + "; ".join(out))

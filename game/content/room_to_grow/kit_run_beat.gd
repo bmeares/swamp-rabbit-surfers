@@ -9,12 +9,19 @@ const FIRST_RIDE_PATH := "res://content/first_ride.gd"   # Mike's switch-wheels 
 const STACK_KINDS := ["ball", "blocks", "paint", "books", "ball", "blocks"]
 const BIKE_SPOT := Vector2(-2.0, 5.8)   # yard-local fallback: beside the fence, by the lawn
 const STREET_MAX_M := 80.0              # the street out front, at most this far from the yard
+const ALONG_STREET := [0.0, 5.0, -5.0, 10.0, -10.0, 16.0, -16.0]
 const BUILD_M := 220.0
 const BOARD_M := 12.0                   # switching to the cargo bike this close loads the kits
 const USE_M := 3.0                      # Use beside the parked bike also gets you on
 const SAMPLE := .1
 const DECK := Vector3(0, .98, -.75)     # the cargo box on the rider's bike (player.gd _new_vehicle_detail)
+const GAZE = preload("res://content/gaze.gd")
 const FAMILY_SIDE := [5.0, -5.0, 7.0, -7.0, 9.0, -9.0]
+# The view while she rides with the kits: from the street side of her, or her back would hide them. At a walk about 45
+# degrees, at full speed less, so that the way ahead stays in the picture (the ride's own recentring takes a third back).
+const VIEW_SLOW := 1.25
+const VIEW_FAST := .75
+const VIEW_DOWN := .52
 const REMARK_COOLDOWN := 5.0
 var bike: Node3D
 var stack: Node3D
@@ -46,22 +53,34 @@ func begin():
 		if not at.is_finite(): at = mission.yard_xz(BIKE_SPOT)
 		saved.bike = [at.x, at.y]
 
-# Tina's bike waits out front, on dry pavement beside the street the guide's route starts from
-# (the house can stand between the yard and the street). INF when no clear spot is found.
+# Tina's bike waits out front, on dry pavement beside the street the guide's route starts from, where she sees it from the
+# yard and can walk straight to it (a house can stand between). INF when no clear spot is found.
 func _street_spot() -> Vector2:
 	var guide = mission.content.main.lifestyle.guide if mission.content.main.get("lifestyle") else null
 	var road = guide.road if guide and guide.get("road") else null
 	var w: Node = mission.content.main.get_node_or_null("World")
 	if road == null or not road.ready or w == null: return Vector2.INF
 	var yard: Vector2 = mission.yard_xz(Vector2.ZERO)
-	var node: Vector2 = road.points[road.graph.get_closest_point(yard)]
-	if node.distance_to(yard) > STREET_MAX_M: return Vector2.INF
-	var toward: Vector2 = (yard - node).normalized()
-	for off in [4.0, 5.5, 3.0, 7.0]:
-		for side in [toward, toward.orthogonal(), -toward.orthogonal()]:
-			var q: Vector2 = node + side * float(off)
-			if w._poly_at(q).is_empty() and not w._wet_at(q) and not w.in_carriageway(q, .3): return q
-	return Vector2.INF
+	var near: Vector2 = road.graph.get_closest_position_in_segment(yard)
+	if near.distance_to(yard) > STREET_MAX_M: return Vector2.INF
+	var toward: Vector2 = (yard - near).normalized()
+	var behind := Vector2.INF
+	for along in ALONG_STREET:
+		for off in [4.0, 5.5, 3.0, 7.0]:
+			var q: Vector2 = near + toward * float(off) + toward.orthogonal() * float(along)
+			if not w._poly_at(q).is_empty() or w._wet_at(q) or w.in_carriageway(q, .3): continue
+			if _in_sight(yard, q): return q
+			if not behind.is_finite(): behind = q
+	return behind
+
+# As wide as she is: past a house corner a thin line of sight is not yet a way.
+func _in_sight(from: Vector2, to: Vector2) -> bool:
+	var way := PhysicsShapeQueryParameters3D.new()
+	var body := SphereShape3D.new(); body.radius = .6
+	way.shape = body; way.exclude = [rider().get_rid()]
+	way.transform.origin = ground(from) + Vector3.UP * 1.4
+	way.motion = ground(to) + Vector3.UP * 1.4 - way.transform.origin
+	return root.get_world_3d().direct_space_state.cast_motion(way)[0] > .99
 
 func _build():
 	built = true
@@ -92,7 +111,7 @@ func tick(dt: float):
 		_families(dt)
 		return
 	mission.hud.show_lesson(false)
-	mission.hold_notes()
+	mission.content.notes_wait()   # both eyes on the kits
 	if str(p.mode) != "cargo_bike":
 		_unload(p)
 		return
@@ -106,6 +125,7 @@ func tick(dt: float):
 	_scoop()
 	_families(dt)
 	_lean(dt)
+	GAZE.toward(p, p.rotation.y - lerpf(VIEW_SLOW, VIEW_FAST, smoothstep(3.0, 9.0, flat_speed())), VIEW_DOWN, dt, 2.5)
 	_update_hud()
 	var drop := _drop()
 	if drop.is_finite() and rider_xz().distance_to(drop) < RULES.ARRIVE_M and flat_speed() < 3.5: _arrive()
@@ -128,7 +148,8 @@ func _lesson(p: Node3D):
 		return
 	var how := "tap the Wheels button" if PROMPTS.device() == "touch" else "press " + PROMPTS.key("cycle_mode")
 	if ResourceLoader.exists(FIRST_RIDE_PATH): how = str(load(FIRST_RIDE_PATH).how())
-	var body := "%s to switch to the cargo bike, or %s beside it." % [how.left(1).to_upper() + how.substr(1), PROMPTS.action("use").to_lower()]
+	var use := PROMPTS.action("use")
+	var body := "%s to switch to the cargo bike, or %s beside it." % [how.left(1).to_upper() + how.substr(1), use.left(1).to_lower() + use.substr(1)]
 	mission.hud.show_lesson(true, "Hop on Tina's cargo bike", body)
 
 func _load(p: Node3D):
@@ -137,6 +158,7 @@ func _load(p: Node3D):
 	p.global_position = ground(at) + Vector3.UP * .05
 	p.rotation.y = bike.rotation.y
 	p.velocity = Vector3.ZERO; p.speed = 0.0
+	p.reset_physics_interpolation()
 	bike.visible = false
 	_last_speed = 0.0; _last_heading = Vector2.ZERO; _air = 0.0; _t = 0.0
 	_stack_count = -1
@@ -249,7 +271,7 @@ func _families(_dt: float):
 		if RULES.wave_ok(flat_speed(), mission.bell_age()): _hand_flyer(i)
 		elif not _too_fast_hinted and flat_speed() > RULES.WAVE_SPEED:
 			_too_fast_hinted = true
-			say("A family's waving! Slow down and ring your bell.", 3.5)
+			say("A family's waving! Slow down and ring your bell.", 4.0)
 
 # Three spots along the guide's route to the daycare, on dry pavement beside the street.
 func _plan_families():
@@ -322,7 +344,6 @@ func _arrive():
 	mission.sound("party_cup")
 	if is_instance_valid(stack): stack.queue_free()
 	saved.loaded = false
-	mission.release_notes()
 	mission.complete(result)
 
 func _update_hud():
@@ -377,6 +398,5 @@ func on_blocked(blocked: bool):
 	if blocked: _t = 0.0; _last_heading = Vector2.ZERO
 
 func end():
-	mission.release_notes()
 	if is_instance_valid(stack): stack.queue_free()
 	mission.hud.show_lesson(false)

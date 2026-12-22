@@ -3,7 +3,7 @@ extends Node3D
 # Whoever borrows one has it from then on; he does not count them.
 const TACKLE = preload("res://interact/fishing/tackle.gd")
 const HUD = preload("res://ui/hud.gd")
-const REACH := 2.7
+const REACH := 3.4
 const FAR_M := 130.0
 const NOTE := {"name": "A note on the fence", "line": "", "letter": "Borrow it. Bring it back whenever.\nFrank", "go": "Thanks, Frank", "new": false}
 # where the fence stands and which way the water lies from it
@@ -95,6 +95,15 @@ func _bob_his(dt: float):
 	var t := Time.get_ticks_msec() * .001
 	_float.global_position = HIS_FLOAT + Vector3.UP * (.012 * sin(t * 1.9) - (.05 * sin(-_dip * TAU) if _dip < 0.0 else 0.0))
 
+# The rod that comes with his letter, for the letter's page (home/home.gd letter_gift).
+static func in_the_mail() -> Dictionary:
+	var parcel := Node3D.new()
+	var rod := TACKLE.piece("rod")
+	rod.basis = Basis(Vector3.BACK, -.80) * Basis(Vector3.UP, .7)
+	rod.position = -(rod.basis * Vector3(0, .40, 0))      # the cork, the reel and the first two rings; the tip is far out of the picture
+	parcel.add_child(rod)
+	return {"model": parcel, "camera": Vector3(0, .1, 1.35), "target": Vector3.ZERO, "fov": 38.0, "wall": false}
+
 func _show_rods():
 	var hers: bool = fishing.has_rod()
 	for s in _stands: s.rods[0].visible = not hers
@@ -121,10 +130,7 @@ func _process(dt: float):
 	if offered(main.me()) and not HUD.is_prompt(main.hud_prompt): main.hud_prompt += "\nF to borrow a fishing rod"
 	if main.coop == null: return
 	for m in main.coop.members:
-		if not is_instance_valid(m.rider) or not offered(m.rider): continue
-		m.note = "X: Borrow a fishing rod"
-		m.note_t = .4
-		if m.rider._ijp("use"): borrow(m.rider)
+		if is_instance_valid(m.rider) and offered(m.rider) and m.rider._ijp("use"): borrow(m.rider)
 
 func offered(p: Node) -> bool:
 	return _near.has(p) and not fishing.has_rod()

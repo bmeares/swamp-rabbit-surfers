@@ -41,6 +41,7 @@ const AUDIO_CARS := 6            # the nearest cars heard
 const AUDIO_R := 40.0
 const RING := 300.0
 const SPAWN_MIN := 150.0
+const FILL_MIN := 24.0       # m: when a whole place is filled at once, none starts closer to her than this
 const PROX := true               # physical-proximity backstop (bins)
 const CAR_BIN := 8.0
 const OBS_CELL := 16.0
@@ -400,6 +401,7 @@ func _closure_sweep(_player_pos: Vector2):
 
 func census(fill: bool, pos: Vector2):
 	_closure_sweep(pos)
+	var rmin := FILL_MIN if fill else SPAWN_MIN
 	var c: Dictionary = crowd.clock()
 	var ms: Vector3 = crowd.main.lm.get("main_street", Vector3.ZERO)
 	var downtown := pos.distance_to(Vector2(ms.x, ms.z)) < 1200.0
@@ -451,7 +453,7 @@ func census(fill: bool, pos: Vector2):
 		var s: float = rng.randf_range(e[1], e[2])
 		var xz := GEO.at(l, s)
 		var dd := xz.distance_to(pos)
-		if dd > RING or (not fill and dd < SPAWN_MIN) or _closed(xz) or bad(ri):
+		if dd > RING or dd < rmin or _closed(xz) or bad(ri):
 			continue
 		var crowded := false
 		for o in cars:
@@ -467,7 +469,7 @@ func census(fill: bool, pos: Vector2):
 		if near_tc: continue
 		if _spawn(ri, s, xz):
 			n_art += 1
-	var cells: Array = crowd._cells("road", pos, 0.0 if fill else SPAWN_MIN)
+	var cells: Array = crowd._cells("road", pos, rmin)
 	var main_cells := cells.filter(_has_main)
 	var tries := 240 if fill else 8
 	while cars.size() - n_art < want and tries > 0 and not cells.is_empty():
@@ -480,7 +482,7 @@ func census(fill: bool, pos: Vector2):
 		if bad(ri) or (r.cls == "residential" and rng.randf() < 0.6): continue
 		var s: float = r.line.cum[e[k + 1]] + rng.randf() * (r.line.cum[e[k + 1] + 1] - r.line.cum[e[k + 1]])
 		var xz := GEO.at(r.line, s)
-		if xz.distance_to(pos) > RING or (not fill and xz.distance_to(pos) < SPAWN_MIN) or _closed(xz): continue
+		if xz.distance_to(pos) > RING or xz.distance_to(pos) < rmin or _closed(xz): continue
 		var crowded := false
 		for o in cars:
 			if o.xz.distance_squared_to(xz) < 144.0:

@@ -68,7 +68,7 @@ func build(p: String, d: Dictionary, mode_on := false):
 		_islands()
 		return
 	if p == "site":
-		_hoarding()
+		_hoarding(str(d.stage) == "park")
 		_sign()
 		_closed_sign()
 		_lot_remains(d)
@@ -180,18 +180,30 @@ func fence_between(a: Vector3, b: Vector3) -> bool:
 		if lerpf(a.y, b.y, t) < gy(hit) + 2.45: return true
 	return false
 
-func _hoarding():
+# The last job sows the park and rides its paths out to Falls Park and the river: by then the fence on the park's side is
+# down. It stood between the plaza and the flag at the overlook, with one opening off to the side.
+const PARK_SIDE_V := 96.0      # m from Webster St toward the river: the lawns begin here
+var _fence := []               # the panels and their colliders
+
+func open_park_side():
+	if pres == "site": _hoarding(true)
+
+func _hoarding(park := false):
+	for part in _fence:
+		if is_instance_valid(part): part.queue_free()
+	_fence.clear()
+	var down := (func(xz: Vector2) -> bool: return district.to_local_uv(xz).y > PARK_SIDE_V) if park else Callable()
 	fence_segs.clear()
 	_gate_pick()
 	for poly: PackedVector2Array in blocks_local():
 		var pts := []
 		for q in poly: pts.append(district.to_world_uv(q))
-		var h := KIT.hoarding(pts, Callable(self, "gy"), gate_xz, GATE_R)
-		_add(h, "", 900.0)
+		var h := KIT.hoarding(pts, Callable(self, "gy"), gate_xz, GATE_R, down)
+		_fence.append(_add(h, "", 900.0))
 		for i in pts.size():
 			var a: Vector2 = pts[i]
 			var b: Vector2 = pts[(i + 1) % pts.size()]
-			var info := KIT.hoarding_runs(a, b, gate_xz, GATE_R)
+			var info := KIT.hoarding_runs(a, b, gate_xz, GATE_R, down)
 			for run in info.runs:  # one collider per standing run of panels
 				var r0: Vector2 = a.lerp(b, float(run[0]) / info.n)
 				var r1: Vector2 = a.lerp(b, float(run[1]) / info.n)
@@ -200,6 +212,7 @@ func _hoarding():
 				var dd := r1 - r0
 				var y := (gy(r0) + gy(r1)) * 0.5
 				_box_collider(Transform3D(Basis(Vector3.UP, atan2(-dd.y, dd.x)), Vector3(m.x, y + 1.2, m.y)), Vector3(dd.length(), 3.4 + absf(gy(r0) - gy(r1)), 0.3), "hoarding")
+				_fence.append(body.get_child(-1))
 
 # The lot's landscaped islands (FPCD 3 drone photo): planted bulbs at the lot corners, a shrub or a small tree on each,
 # kept clear of every parked car (the World's own: the same islands stand once the lot is closed and empty).

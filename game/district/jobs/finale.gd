@@ -216,7 +216,7 @@ func _begin_job(want: String, task: String):
 	job.setup(self, want, job_task, progress_state(want), state())
 	var title: String = TITLES.get(want, want.to_upper())
 	if want == "crane": title = "RAISE THE DISTRICT · " + ("CONFERENCE CENTER" if job_task == "raise_center" else "OFFICES AND HOMES")
-	hud.show_card(title, 1.8)
+	hud.show_card(title, 2.4)
 
 func _end_job():
 	if job: job.teardown()
@@ -257,6 +257,7 @@ func job_done(j: RefCounted, result: Dictionary):
 		if stage != "done": s.stage = stage
 		commit_district(s)
 		if j.job in ["dozer", "dig"]: d.refresh_world(s if free_active() else {})
+		elif j.job == "crane" and s.stage == "park" and d.view: d.view.open_park_side()
 	_end_job()
 	if j.job == "convoy":
 		_after_convoy()

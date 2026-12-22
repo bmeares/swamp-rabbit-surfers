@@ -30,6 +30,7 @@ func run():
 	root.size = Vector2i(1280,800)
 	host.save.quests.q_steve_concert = {"step":0,"n":0}
 	host.lifestyle.start_story_concert("q_steve_concert")
+	host.lifestyle.begin_story_song()
 	host.lifestyle.backing.seek(30)
 	await capture("concert-deck")
 	root.size = Vector2i(720,1280)

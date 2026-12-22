@@ -321,6 +321,7 @@ func _nature():
 		_text(words,s.fact if record else "Not seen yet.",16,P.LEATHER,null,"Fact")
 		if record:
 			_stamp(words,"First seen at %s, %s" % [record.get("place","Greenville"),record.get("short",record.get("date",""))])
+			if int(record.get("petted",0)) > 0: _stamp(words,"Dogs petted: %d" % int(record.petted))
 
 func _places():
 	var j: Dictionary = ex.journal()

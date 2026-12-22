@@ -10,15 +10,32 @@ const EDGE := 18.0
 const GAP := 8.0
 const FADE := 6.0            # per second
 var main: Node
+var calls: Node              # a chapter's captions (say, caption, clear_captions): words of somebody who is not there
 var held := false            # a menu or a scene is up: nobody speaks, and no word is lost
 var _talk: Array = []        # {node, who, words, left: s, up: m over the feet, a: how clear, cards: {rider's instance id: card}}
+var _lines: Array = []       # [who, words, seconds, over whose head (null: a call), up], waiting for their turn
 
 func _init(owner_main: Node):
 	main = owner_main
 	name = "Voices"
 	layer = 1                # over the divided screens, under the signs
 
-# Over `node`, `up` metres above its feet. Whoever says a second thing takes back the first.
+# One after the other: nobody talks over anybody. With `by` the words stand over that head; without, they are a call.
+func turn(who: String, words: String, seconds: float, by: Node3D = null, up := 2.0):
+	_lines.append([who, words, seconds, by, up])
+	_next()
+
+func _next():
+	if _lines.is_empty() or calls.caption.visible or not quiet(): return
+	var line: Array = _lines.pop_front()
+	if line[3] == null: calls.say(line[0], line[1], line[2])
+	elif is_instance_valid(line[3]): say(line[3], line[0], line[1], line[2], line[4])
+
+# Whether somebody is speaking or about to.
+func talking() -> bool:
+	return not _lines.is_empty() or not quiet() or calls.caption.visible
+
+# Over `node`, `up` metres above its feet, at once. Whoever says a second thing takes back the first.
 func say(node: Node3D, who: String, words: String, seconds: float, up := 2.0):
 	var row := _row(node)
 	if row.is_empty():
@@ -39,7 +56,10 @@ func hurry(node: Node3D, seconds := 0.0):
 	var row := _row(node)
 	if not row.is_empty(): row.left = minf(row.left, seconds)
 
+# Something new begins: older words give way.
 func hush():
+	_lines.clear()
+	if calls: calls.clear_captions()
 	for row: Dictionary in _talk: row.left = 0.0
 
 func _row(node: Node3D) -> Dictionary:
@@ -47,6 +67,7 @@ func _row(node: Node3D) -> Dictionary:
 	return {}
 
 func _process(dt: float):
+	if not held and not _lines.is_empty(): _next()
 	if _talk.is_empty(): return
 	visible = not held
 	if held: return

@@ -138,7 +138,7 @@ func _show_link(i: int, fresh: bool):
 func _finish():
 	mission.complete({"heard": saved.heard.size(), "seconds": float(saved.seconds)})
 	mission.say("Ty", "Five neighbors, five missing links. The county can't build them all alone.", 5.0)
-	mission.say("Calin", "That's where the city comes in. Come back to the board: a grandmother is waiting by the trishaw.", 5.5)
+	mission.say("Calin", "That's where the city comes in. Come back to the board: a grandmother is waiting by the trishaw.", 6.4)
 
 func _next() -> int:
 	var best := -1; var near := INF

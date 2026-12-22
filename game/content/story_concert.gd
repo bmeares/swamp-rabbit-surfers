@@ -12,11 +12,12 @@ const CLAPPERS := 10           # so many of the front rows clap with their hands
 # Where the picture is taken from: place, aim and angle, from the middle of the deck (+Z is the lawn).
 const VIEWS := {
 	"near": [Vector3(-1.7, 1.7, 7.4), Vector3(0.1, 1.3, 0.4), 40.0],      # the two of them, while Steve counts
-	"song": [Vector3(-6.0, 2.2, 13.0), Vector3(0.4, 2.3, 0.0), 50.0],     # the canopy over them, heads in front
+	"song": [Vector3(-3.6, 1.9, 9.8), Vector3(0.25, 1.75, 0.2), 44.0],    # the canopy over them, heads in front
 	"lawn": [Vector3(4.4, 1.7, 3.4), Vector3(-1.4, 0.4, 11.0), 52.0],
 	"bow": [Vector3(1.0, 1.3, 6.6), Vector3(0.05, 1.1, 0.4), 40.0],
 }
-const GLIDE_S := 5.0           # from the near view to the song's
+const GLIDE_S := 5.0           # from the near view to the song's, and back for its last bars
+const LAST_BARS := 11.0
 var life: Node
 var camera: Camera3D
 var audience: Array[Node3D] = []
@@ -73,8 +74,8 @@ func build():
 	camera = Camera3D.new()
 	camera.far = 3000.0
 	add_child(camera)
-	# the song is seen from the lawn, a little to the north of centre (the reference photo's side: the Wyche Pavilion
-	# beyond the stage's south end), looking up at the canopy
+	# seen from the lawn, a little to the north of centre (the reference photo's side: the Wyche Pavilion beyond the
+	# stage's south end)
 	_view("near")
 	camera.make_current()
 
@@ -182,7 +183,7 @@ func _process(dt):
 		banner.outline_modulate.a = banner.modulate.a
 		if banner.modulate.a <= 0.0: banner.visible = false
 	if camera and stage and _claps < 0.0:  # a slow drift so the canopy and lights move against the sky
-		if str(life.concert_phase) == "song": _glide = minf(_glide + dt / GLIDE_S, 1.0)
+		if str(life.concert_phase) == "song": _glide = move_toward(_glide, 1.0 if life.concert_time < life.concert_duration - LAST_BARS else 0.0, dt / GLIDE_S)
 		var k := smoothstep(0.0, 1.0, _glide)
 		cam_base = _at("near").interpolate_with(_at("song"), k)
 		camera.fov = lerpf(VIEWS.near[2], VIEWS.song[2], k)

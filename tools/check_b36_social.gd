@@ -15,7 +15,7 @@ class Home extends Node:
 	var keys := 0
 	func _ready(): add_to_group("home")
 	var inside := false
-	func grant_item(id: String): items.append(id)
+	func grant_item(id: String, _info := {}): items.append(id)
 	func grant_key(): keys += 1
 	func home_marker() -> Dictionary: return {}
 

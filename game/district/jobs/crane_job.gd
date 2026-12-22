@@ -187,7 +187,7 @@ func _touchdown():
 	commit()
 	var words := {"gold": "GOLD FIT!", "silver": "SILVER FIT", "bronze": "BRONZE FIT"}
 	var col: Color = {"gold": PROPS.GOLD, "silver": Color("cfd6da"), "bronze": Color("d39a62")}.get(res.medal, PROPS.CREAM)
-	finale.hud.show_card("%s\n%s" % [words.get(res.medal, "SEATED"), spec.short], 2.0, col)
+	finale.hud.show_card("%s\n%s" % [words.get(res.medal, "SEATED"), spec.short], 2.4, col)
 	sound("coin_pickup" if res.medal == "gold" else "ui_confirm")
 	dust(load_node.global_position + Vector3.UP, 40, size * .12)
 	_raise(id, res)

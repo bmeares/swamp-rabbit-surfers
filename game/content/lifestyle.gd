@@ -43,6 +43,7 @@ var wall_material: StandardMaterial3D
 var rabbit_tokens: Node
 var valet: Node  # Mary's stand (content/valet/mission.gd)
 var progression: Node  # b32: perks, worn gear stats, snack buffs, unlock rules (content/progression.gd)
+var doorstep: Node  # the front doors without a room of their own: she knocks (content/doorstep.gd)
 var _gear_timer := 0.0
 
 func _init():
@@ -77,6 +78,9 @@ func _ready():
 	guide = preload("res://ui/mission_guide.gd").new()
 	guide.main = main
 	add_child(guide)
+	doorstep = preload("res://content/doorstep.gd").new()
+	doorstep.life = self
+	add_child(doorstep)
 	add_child(layer)
 	director = preload("res://content/story_director.gd").new()
 	director.life = self
@@ -216,7 +220,7 @@ func _prepare_entries():
 			var door: Vector3 = xf * Vector3(ent[0], ent[1], ent[2])
 			var f: Vector3 = -xf.basis.z
 			var n := Vector2(f.x, f.z).normalized()
-			var rec := [Vector2(door.x, door.z), n, door.y, serial]
+			var rec := [Vector2(door.x, door.z), n, door.y, serial, id]
 			house_doors.append(rec)
 			var hc := Vector2i(floori(door.x / 16.0), floori(door.z / 16.0))
 			house_grid.get_or_add(hc, []).append(rec)
@@ -253,9 +257,8 @@ func _prepare_entries():
 			_index_entry(r)
 	for h in house_doors:
 		if named.has(h[3]): continue
-		_index_entry(_door_rec({"id":"house_%d" % h[3],"name":"Neighborhood house","kind":"visit"}, h[0], h[1], h[2]))
-	# Downtown doors: the middle of the facade that faces the nearest street. Interiors are small, lazy rooms;
-	# the exterior world is suspended while inside rather than rendered twice.
+		_index_entry(_door_rec({"id":"house_%d" % h[3],"name":"Neighborhood house","kind":"visit","kit":h[4]}, h[0], h[1], h[2]))
+	# Downtown doors: the middle of the facade that faces the nearest street. She does not go in: content/doorstep.gd.
 	for b in w.dt_list:
 		if w.dt_skip.has(b.slug) or b.get("footprint",[]).is_empty(): continue
 		var c := Vector2(float(b.position[0]),float(b.position[2]))
@@ -324,8 +327,9 @@ func prompt(p: Node3D) -> String:
 	if reading: return "Reading in the park · F to close your book"
 	if inside: return "%s · F for room actions" % current.name
 	var v := entry(p)
-	if v.get("kind", "") == "vendor": return "F to buy a snack · %s" % v.name
-	return "Enter %s" % v.name if not v.is_empty() else ""
+	if v.is_empty() or v.kind == "visit": return doorstep.prompt(p)
+	if v.kind == "vendor": return "F to buy a snack · %s" % v.name
+	return "Enter %s" % v.name
 
 func use(p: Node3D) -> bool:
 	var quest := civic_target(p)
@@ -339,7 +343,7 @@ func use(p: Node3D) -> bool:
 		show_actions()
 		return true
 	var v := entry(p)
-	if v.is_empty(): return false
+	if v.is_empty() or v.kind == "visit": return doorstep.use(p)
 	if v.kind == "store":
 		shop()
 		return true
@@ -1019,7 +1023,7 @@ func _show_reward(q: Dictionary, prize: String):
 		if q.get("world_mission", false): button("Browse World Missions", main.world_missions.open_board)  # a story chapter keeps one next step
 	if prize != "":
 		var award := Label.new()
-		award.text = "★  " + prize.replace("_", " ").capitalize() + " unlocked!  ★"
+		award.text = "★  " + str(main.content.VEHICLE_NAMES.get(prize, prize.replace("_", " ").capitalize())) + " unlocked!  ★"
 		award.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		award.add_theme_font_size_override("font_size", 28)
 		award.modulate = Color("ffda81", 0)

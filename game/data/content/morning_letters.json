@@ -232,6 +232,36 @@
    "text": "Dear neighbor,\n\n{hello}I believe I saw the Professor. He is the old catfish in Furman Lake, and I have been after him for forty years. Something came up by the bank, long as a canoe, nodded, and went back down. It may have been a log. Logs do not nod.\n\nI did not have a rod with me. That is the only reason he is still in there.\n\nThis one is for your wall. It has never caught a thing, so it is in perfect condition.\n\nFrank Duckett"
   },
   {
+   "id": "morning_frank_rod",
+   "from": "frank_duckett",
+   "from_name": "Frank Duckett",
+   "title": "This one is for the water",
+   "did": "no_rod",
+   "hello": "We have not met. I am the one with the hooks in his hat.",
+   "gift": "rod",
+   "text": "Dear neighbor,\n\n{hello}I keep a few rods on a piece of fence by the river in Unity Park, for whoever stops. Most people ride by. So this one came to you with the mail. The mail carrier had questions.\n\nStand still by any water and cast. There is no hurry in it anywhere. Whatever comes up, say hello and put it back. It has things to do.\n\nFrank Duckett"
+  },
+  {
+   "id": "morning_frank_bartholomew",
+   "from": "frank_duckett",
+   "from_name": "Frank Duckett",
+   "title": "He never wrote",
+   "did": "met_bartholomew",
+   "hello": "We have not met, but we have a friend in common.",
+   "gift": "bag:picnic_sandwich",
+   "text": "Dear neighbor,\n\n{hello}So that is where he went. Bartholomew used to live in my lake. One wet spring the water came over the bank, and he went with it. Not a word since.\n\nI hear he looks well. I hear he looked at you as if you had parked in his spot. That is him.\n\nIf you see him again, tell him there are no hard feelings. He may keep the lure.\n\nThe sandwich is from me. Do not let him talk you out of it.\n\nFrank Duckett"
+  },
+  {
+   "id": "morning_frank_forty_years",
+   "from": "frank_duckett",
+   "from_name": "Frank Duckett",
+   "title": "Forty years",
+   "did": "met_professor",
+   "hello": "We have not met. I am the other one he knows.",
+   "gift": "bag:coffee_beans",
+   "text": "Dear neighbor,\n\n{hello}When I heard, I had to sit down. I was sitting already, so I sat down again.\n\nForty years I have wanted to look that fish in the eye. You did it on an ordinary day, and then you let him go. I would have done the same. I would only have needed longer to get to the letting go.\n\nHe came by the bank this morning. He looked rested. I believe he is telling the others about you.\n\nThe coffee is from me. The nod is from him.\n\nFrank Duckett"
+  },
+  {
    "id": "morning_mira_squirrel",
    "from": "mira_castellanos",
    "from_name": "Mira Castellanos",

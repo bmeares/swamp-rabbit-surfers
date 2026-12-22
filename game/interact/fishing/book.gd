@@ -31,7 +31,7 @@ func weight(f: Dictionary, now: Dictionary) -> float:
 # log: what she has met so far, id -> {n, ...}
 func pick(now: Dictionary, log: Dictionary, last: String, since_find: int) -> Dictionary:
 	if since_find >= FIND_AFTER and randf() < (FIND_ODDS if data.finds.any(func(f): return not log.has(f.id) and weight(f, now) > 0.0) else KNOWN_ODDS):
-		var thing := _draw_one(data.finds, now, log, last, 6.0)
+		var thing := _draw_one(data.finds, now, log, last, 1000.0)      # the same hat twice only when everything else is found
 		if not thing.is_empty(): return thing
 	return _draw_one(data.species, now, log, last, NEW_ONES)
 

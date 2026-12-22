@@ -23,7 +23,6 @@ var _asset_preloads: Dictionary = {}
 
 signal bell(agent: Dictionary)          # an overtaking cyclist rang ("On your left!")
 signal said(text: String, at: Vector3)  # any speech bubble
-signal waved(agent: Dictionary)
 
 const RING := 250.0
 const NEAR := 64.0           # pooled node inside, instanced low-poly LOD beyond (was 120 m of capsule cards)
@@ -60,7 +59,7 @@ const HANDS := Vector3(0, 1.0, -0.42)   # walker's hands, rider/NPC rest space (
 const CROSS_CLASSES := ["primary", "secondary", "tertiary", "residential", "unclassified", "living_street", "trunk"]
 const CELL := 64.0
 const HIP := 0.58            # NPC sit clip: male hip over a 0.46 m stool (assets-src/npc/README.md)
-const GREET := ["Morning!", "Hey there!", "Nice day for it!", "Howdy!", "Evening!"]
+const TOWNES := [Vector2(-82.96, 13.33), Vector2(.79, .61), 2.0]   # his bench stands where five sidewalks of the map meet
 
 var main: Node
 var player: Node3D
@@ -95,10 +94,18 @@ var bubble_pool: Array[Label3D] = []
 var traffic: Node3D
 var trolley: Node3D
 var pedicab: Node3D
+var hello: Node          # hello.gd: the street answers her bell and nods to her
+var dogs: Node           # dogs.gd: X at a dog
 var rng := RandomNumberGenerator.new()
 var _uid := 0
 var _census_t := 0.0
-var _chat_t := 20.0
+var _riders: Array = []               # everybody who plays on this screen, player 1 first
+var _spots := PackedVector2Array()    # and where they are
+var _spots_before := PackedVector2Array()
+var _census := {}                     # the count in progress: {pos, want, have, cats: kinds still to do}
+var _census_who := 0                  # round which rider the last one was
+var _arrival := {}                    # a place that is being filled: {who: which rider, want, have, cats, tries}
+var _here := {}                       # what kinds of places lie around a spot, by 32 m cell (_around)
 var _hood_cache := {}
 var inst_per_frame := 2      # glb instantiations per physics frame (pool warms up over a few frames)
 const INST_FRAME_US := 3000  # b39
@@ -156,6 +163,11 @@ var _prewarm_templates_done := false
 func _ready():
 	name = "Crowd"
 	rng.seed = 20260924
+	hello = preload("res://crowd/hello.gd").new()
+	dogs = preload("res://crowd/dogs.gd").new()
+	for part: Node in [hello, dogs]:
+		part.crowd = self
+		add_child(part)
 
 func _free_pool():
 	# These nodes are detached between uses, so the SceneTree cannot free them.
@@ -333,7 +345,7 @@ static func _worker_build_boot(w: Dictionary, ms: Vector3, traffic_script: Scrip
 			break
 	var ls := {}
 	ls.trail = w.trail.map(func(l): return GEO.line(l))
-	ls.sidewalk = w.get("sidewalks", []).map(func(l): return GEO.line(l))
+	ls.sidewalk = w.get("sidewalks", []).map(func(l): return GEO.line(GEO.around(l, TOWNES)))
 	ls.bike = []
 	for l in pl.get("bike_lanes", []):
 		ls.bike.append(GEO.line(l))
@@ -628,12 +640,6 @@ func ring_of(poly: Dictionary) -> PackedVector2Array:
 		poly["_ring"] = r
 	return r
 
-# ponytail: profiles have no sociability field; a banner/character that mentions waving or neighbors,
-# or sidewalks on both sides, reads as friendlier.
-func sociability(prof: Dictionary) -> float:
-	var t := (str(prof.get("banner", "")) + str(prof.get("character", ""))).to_lower()
-	return 1.0 + (1.0 if "wave" in t or "neighbor" in t else 0.0) + (0.5 if prof.get("sidewalks") == "both" else 0.0)
-
 # --- clock ----------------------------------------------------------------------------------------
 
 func clock() -> Dictionary:
@@ -757,12 +763,13 @@ static func f_write(m: MultiMesh, i: int, xf: Transform3D, custom: Color):
 # --- main loop ------------------------------------------------------------------------------------
 
 # Every 0.25 s: distance of every agent, the near / far split, per-line mates, LOD slots of the far ones.
-func _classify(pos: Vector2):
+func _classify(_pos := Vector2.INF):
 	near_list.clear()
 	far_list.clear()
 	by_line.clear()
 	for a in agents:
-		var d: float = a.xz.distance_to(pos)
+		a.who = _nearest(a.xz)
+		var d: float = a.xz.distance_to(_spots[a.who])
 		a.dp = d
 		if a.node != null:
 			a.node.visible = d <= NPC_RENDER_RADIUS
@@ -793,15 +800,14 @@ func _physics_process(dt: float):
 		clear()
 	if player == null:
 		return
+	_look_for_riders(_classify_t <= dt)      # right before the next look at everybody
 	_refresh_party_ambient(dt)
 	var t0 := Time.get_ticks_usec()
 	var inst0: int = stats.inst_us
-	_census_t -= dt
-	if _census_t <= 0.0:
-		_census_t = 0.5
-		census(false)
+	var covered: bool = main.get("travel_pending") == true or main.get("begin_pending") == true
+	_keep_count(dt, covered)
 	var t1 := Time.get_ticks_usec()
-	var pos := Vector2(player.global_position.x, player.global_position.z)
+	var pos := _spots[0]
 	_lod_now = fmod(Time.get_ticks_msec() / 1000.0, 20000.0)
 	for k in far:
 		far[k].mat.set_shader_parameter("now", _lod_now)
@@ -820,10 +826,12 @@ func _physics_process(dt: float):
 			_inst_fr = fr
 			_inst_us0 = stats.inst_us
 		ipf = 1 if stats.inst_us - _inst_us0 < INST_FRAME_US else 0
+		if covered and _arrival.is_empty() and stats.inst_us - _inst_us0 < COVERED_INST_US: ipf = 3  # behind the picture: whoever stands near her gets a body now
 	var ctx := [fine_radius, ipf, pos]  # [fine radius, glb instantiations left this frame, player xz]
 	var halve := not PerfTelemetry.b39_off
 	for a in near_list:
 		if not a.dead and a.dp <= NPC_RENDER_RADIUS:
+			ctx[2] = _spots[a.who]
 			var party_far := ambient_party_distance_squared(a.xz) > 32.0 * 32.0
 			var every := maxi(1, roundi(float(Engine.physics_ticks_per_second) / 10.0)) if party_far else 2
 			if party_far or halve and a.dp > MID_R:
@@ -843,6 +851,7 @@ func _physics_process(dt: float):
 		var a: Dictionary = far_list[i]
 		i += stride
 		if not a.dead and a.dp <= NPC_RENDER_RADIUS:
+			ctx[2] = _spots[a.who]
 			_step(a, dt * stride, dt, ctx, true)
 	if not _zones.is_empty():
 		_zone_sweep()
@@ -890,8 +899,9 @@ func _step(a: Dictionary, sdt: float, dt: float, ctx: Array, far_a: bool):
 		_move_free(a, sdt)
 	if a.hidden:  # just went through a shop door
 		return
-	if not far_a:
-		_social(a, sdt, pos)
+	if a.hold != "":  # they wave to her (hello.gd)
+		a.hold_t -= sdt
+		if a.hold_t <= 0.0: a.hold = ""
 	if a.shop == null and a.type in SHOPPERS:
 		a.shop_t -= sdt
 		if a.shop_t <= 0.0:
@@ -920,57 +930,158 @@ func _step(a: Dictionary, sdt: float, dt: float, ctx: Array, far_a: bool):
 	var y: float = a.gy + a.get("lift", 0.0)  # a.gy: the drawn surface under the agent (ribbon lift incl.)
 	if a.node:
 		a.node.position = Vector3(a.xz.x, y, a.xz.y)
-		a.node.rotation.y = a.yaw
+		a.node.rotation.y = a.yaw + a.turned
 		_pose(a, dt, d)
 	else:
 		_far_write(a, y)
 
-# Spawn / recycle to the time-of-day target. fill = true places everyone at once anywhere in the ring
-# (teleports, checks); otherwise a few per census, beyond SPAWN_MIN so nobody pops in view.
+# --- how many people there are, and where -----------------------------------------------------------------------------------------
+# Twice a second the crowd is counted and filled up to what the hour and the place ask for, one kind of people a step so that no
+# picture pays for the whole count; new people start beyond SPAWN_MIN, where nobody sees them appear. When she arrives somewhere
+# (the start of the game, a trip on the map, a way home) that would leave her alone for the first minute: then the whole place is
+# filled at once, a few of each kind close to her. A picture hides it, so it may take some milliseconds a step; without one it
+# takes less, and nobody appears where she is looking.
+const JUMP := 120.0           # m in one step: no ride, a new place
+const ELBOW := 4.0            # m round her that stay free
+const CLOSE := 70.0           # m: the first ones come this near
+const CLOSE_SHARE := 0.3
+const COVERED_US := 4000
+const OPEN_US := 1200
+const COVERED_INST_US := 20000
+const APART := 100.0          # m between two riders: from here on each has people of their own
+const KINDS := ["sidewalk", "patio", "shop", "park", "trail", "yard", "bike"]
+
+func _look_for_riders(again := true):
+	if again or _riders.is_empty() or not is_same(_riders[0], player):
+		_riders = main.local_riders() if main.has_method("local_riders") else []
+		if _riders.is_empty() or not is_same(_riders[0], player): _riders = [player]
+	_spots.resize(_riders.size())
+	for k in _riders.size():
+		if not is_instance_valid(_riders[k]): continue   # player 2 has just left: gone at the next look
+		var at: Vector3 = _riders[k].global_position
+		_spots[k] = Vector2(at.x, at.z)
+
+func _nearest(xz: Vector2) -> int:
+	var best := 0
+	for k in range(1, _spots.size()):
+		if xz.distance_squared_to(_spots[k]) < xz.distance_squared_to(_spots[best]): best = k
+	return best
+
+func _keep_count(dt: float, covered: bool):
+	var known := _spots_before.size()
+	_spots_before.resize(_spots.size())
+	for k in _spots.size():
+		if k >= known or _spots[k].distance_to(_spots_before[k]) > JUMP:
+			if k == 0 or _spots[k].distance_to(_spots[0]) > APART: _arrival = {"who": k}
+		_spots_before[k] = _spots[k]
+	if not _arrival.is_empty():
+		if covered and not main.get("world_ready"): return   # the streets themselves are not there yet
+		_fill_place(COVERED_US if covered else OPEN_US, covered)
+		return
+	_census_t -= dt
+	if _census_t <= 0.0:
+		_census_t = 0.5
+		_census_who = (_census_who + 1) % _spots.size()
+		_begin_census(_census_who if _spots[_census_who].distance_to(_spots[0]) > APART else 0)
+	elif not _census.is_empty():
+		_census_part()
+
+# Everybody at once, anywhere in the ring (checks, pictures).
 func census(fill: bool):
-	var pos := Vector2(player.global_position.x, player.global_position.z)
-	var by_cat := {}
+	_look_for_riders()
+	_begin_census(0)
+	while not _census.is_empty(): _census_part(fill)
+	if fill: _classify()
+
+func _begin_census(who: int):
+	var pos := _spots[who]
+	var alone := true
+	for at in _spots: alone = alone and at.distance_to(_spots[0]) <= APART
+	var have := {}
 	for a in agents.duplicate():
-		if a.xz.distance_to(pos) > RING + 20.0 and a.parent == null:
+		var at: Vector2 = a.xz
+		if a.parent == null and at.distance_to(_spots[_nearest(at)]) > RING + 20.0:
 			despawn(a)
-		else:
-			if not by_cat.has(a.cat): by_cat[a.cat] = []
-			by_cat[a.cat].append(a)
+		elif alone or _nearest(at) == who:
+			have.get_or_add(a.cat, []).append(a)
 	_spawn_memo.clear()
 	var want := targets(pos)
-	for cat in want:
-		var have: Array = by_cat.get(cat, [])
-		var n_have := have.size()
-		if n_have > int(want[cat]):
-			have.sort_custom(func(a, b): return a.xz.distance_squared_to(pos) > b.xz.distance_squared_to(pos))
-			var extra: int = n_have - int(want[cat])
-			for a in have:
-				if extra <= 0: break
-				if a.parent == null and a.dead == false and (fill or a.xz.distance_to(pos) > NEAR * 0.6):
-					extra -= 1 + (agents.filter(func(k): return is_same(k.parent, a)).size() if a.type == "parent" else 0)
-					despawn(a)
-					n_have -= 1
-		var tries := 60 if fill else 8
-		while n_have < int(want[cat]) and tries > 0:
-			tries -= 1
-			var before := agents.size()
-			spawn(cat, pos, 0.0 if fill else SPAWN_MIN)
-			n_have += agents.size() - before
-	if fill:
-		_classify(pos)
+	if not alone:
+		for cat in want: want[cat] = ceili(want[cat] * 0.5)
+	_census = {"pos": pos, "want": want, "have": have, "cats": KINDS.duplicate()}
+
+func _census_part(fill := false):
+	var cat: String = _census.cats.pop_back()
+	var pos: Vector2 = _census.pos
+	var want: int = _census.want.get(cat, 0)
+	var have: Array = _census.have.get(cat, [])
+	var n_have := have.size()
+	if n_have > want:
+		have.sort_custom(func(a, b): return a.xz.distance_squared_to(pos) > b.xz.distance_squared_to(pos))
+		var extra := n_have - want
+		for a in have:
+			if extra <= 0: break
+			if a.parent == null and a.dead == false and (fill or a.xz.distance_to(pos) > NEAR * 0.6):
+				extra -= 1 + (agents.filter(func(k): return is_same(k.parent, a)).size() if a.type == "parent" else 0)
+				despawn(a)
+				n_have -= 1
+	var tries := 60 if fill else 8
+	while n_have < want and tries > 0:
+		tries -= 1
+		var before := agents.size()
+		spawn(cat, pos, ELBOW if fill else SPAWN_MIN)
+		n_have += agents.size() - before
+	if _census.cats.is_empty(): _census = {}
+
+func _fill_place(budget_us: int, covered: bool):
+	var until := Time.get_ticks_usec() + budget_us
+	var who := mini(int(_arrival.who), _spots.size() - 1)
+	var pos := _spots[who]
+	if not _arrival.has("want"):
+		_begin_census(who)   # who stayed behind goes, who is here already counts
+		_arrival.want = _census.want
+		_arrival.have = {}
+		for cat in _census.have: _arrival.have[cat] = _census.have[cat].size()
+		_arrival.cats = KINDS.duplicate()
+		_arrival.tries = 0
+		_census = {}
+		return
+	while not _arrival.cats.is_empty():
+		var cat: String = _arrival.cats[0]
+		var have: int = _arrival.have.get(cat, 0)
+		var want: int = _arrival.want.get(cat, 0)
+		if have >= want or _arrival.tries >= 40:
+			_arrival.cats.pop_front()
+			_arrival.tries = 0
+			continue
+		if Time.get_ticks_usec() > until: return
+		_arrival.tries += 1
+		var before := agents.size()
+		spawn(cat, pos, ELBOW, CLOSE if have < ceili(want * CLOSE_SHARE) and _arrival.tries <= 12 else RING)
+		if not covered:
+			while agents.size() > before and range(before, agents.size()).any(func(i): return _in_view(agents[i].xz)): despawn(agents[-1])
+		_arrival.have[cat] = have + agents.size() - before
+	_arrival = {}
+	_classify()
+	if covered: traffic.census(true, pos)
+
+func _in_view(xz: Vector2) -> bool:
+	if xz.distance_to(_spots[_nearest(xz)]) > NPC_RENDER_RADIUS: return false
+	var at := Vector3(xz.x, 0.0, xz.y)
+	for rider in _riders:
+		var cam = rider.get("cam")
+		if not is_instance_valid(cam): cam = get_viewport().get_camera_3d()
+		if cam == null: continue
+		at.y = rider.global_position.y + 1.0
+		if cam.is_position_in_frustum(at): return true
+	return false
 
 # Desired agents per category near pos: budget split by SHARE over the categories that exist here, hotspots multiplied up.
 func targets(pos: Vector2) -> Dictionary:
 	var c := clock()
 	var h := hot(pos)
 	var dt_near: bool = h > 0.25
-	_ensure_doors()
-	var avail := {}
-	for kind in ["trail", "sidewalk", "bike"]:
-		avail[kind] = 1.0 if not _cells(kind, pos, 0.0).is_empty() else 0.0
-	avail.patio = 1.0 if patios.any(func(q): return q[0].distance_to(pos) < RING) else 0.0
-	avail.park = 1.0 if not _parks(pos).is_empty() else 0.0
-	avail.shop = 1.0 if not _doors_in(pos, RING).is_empty() else 0.0
+	var avail := _around(pos)
 	avail.yard = 1.0 if avail.sidewalk > 0.0 and h < 0.4 else 0.0
 	var tot := 0.0
 	for k in SHARE: tot += SHARE[k] * avail[k]
@@ -990,30 +1101,52 @@ func targets(pos: Vector2) -> Dictionary:
 	out.yard = mini(out.yard, 6 if quality == "High" else 4)  # "a few in yards"
 	return out
 
-func _cells(kind: String, pos: Vector2, rmin: float) -> Array:
+# Which kinds of places lie in the ring round a spot: it stays true for the next few metres.
+func _around(pos: Vector2) -> Dictionary:
+	_ensure_doors()
+	var cell := Vector2i((pos / 32.0).floor())
+	if _here.get("cell") == cell and _here.doors == door_grid.size(): return _here.avail
+	var avail := {}
+	for kind in ["trail", "sidewalk", "bike"]:
+		avail[kind] = 1.0 if not _cells(kind, pos, 0.0).is_empty() else 0.0
+	avail.patio = 1.0 if patios.any(func(q): return q[0].distance_to(pos) < RING) else 0.0
+	avail.park = 1.0 if not _parks(pos).is_empty() else 0.0
+	avail.shop = 1.0 if not _doors_in(pos, RING).is_empty() else 0.0
+	_here = {"cell": cell, "doors": door_grid.size(), "avail": avail}
+	return avail
+
+func _cells(kind: String, pos: Vector2, rmin: float, rmax := RING) -> Array:
 	var out := []
 	var c0 := _cell(pos)
-	var r := ceili(RING / CELL)
+	var r := ceili(rmax / CELL)
+	var cells: Dictionary = grid[kind]
 	for dx in range(-r, r + 1):
 		for dz in range(-r, r + 1):
 			var c := c0 + Vector2i(dx, dz)
+			if not cells.has(c): continue
 			var d := (Vector2(c) * CELL + Vector2.ONE * CELL / 2).distance_to(pos)
-			if grid[kind].has(c) and d < RING + CELL * 0.7 and d > rmin - CELL * 0.7:
+			if d < rmax + CELL * 0.7 and d > rmin - CELL * 0.7:
 				out.append(c)
 	return out
+
+# The same during one count: every try of it asks again.
+func _cells_now(kind: String, pos: Vector2, rmin: float, rmax: float) -> Array:
+	var asked := [kind, rmin, rmax]
+	if not _spawn_memo.has(asked): _spawn_memo[asked] = _cells(kind, pos, rmin, rmax)
+	return _spawn_memo[asked]
 
 func _parks(pos: Vector2) -> Array:
 	return places.get("parks", []).filter(func(pk): return pk.has("rings") and not pk.rings.is_empty() and Vector2(pk.c[0], pk.c[1]).distance_to(pos) < RING + 300.0 \
 		and _park_spot(pk, pos, 0.0) != Vector2.INF)
 
-func _park_spot(pk: Dictionary, pos: Vector2, rmin: float) -> Vector2:
+func _park_spot(pk: Dictionary, pos: Vector2, rmin: float, rmax := RING) -> Vector2:
 	var ring := ring_of(pk)
 	for i in 12:
-		var q := pos + Vector2.from_angle(rng.randf() * TAU) * rng.randf_range(rmin, RING)
+		var q := pos + Vector2.from_angle(rng.randf() * TAU) * rng.randf_range(rmin, rmax)
 		if Geometry2D.is_point_in_polygon(q, ring) and _park_ok(q):
 			return q
 	var c := Vector2(pk.c[0], pk.c[1])
-	return c if c.distance_to(pos) < RING and c.distance_to(pos) >= rmin and Geometry2D.is_point_in_polygon(c, ring) and _park_ok(c) else Vector2.INF
+	return c if c.distance_to(pos) < rmax and c.distance_to(pos) >= rmin and Geometry2D.is_point_in_polygon(c, ring) and _park_ok(c) else Vector2.INF
 
 # Where people in a park may walk: on dry ground. Falls Park has a river, rocks and walls in its middle.
 func _park_ok(q: Vector2) -> bool:
@@ -1028,21 +1161,21 @@ func _agent(type: String, cat: String, xz: Vector2) -> Dictionary:
 	var sp: Array = SPEED.get(type, [0.0, 0.0])
 	var a := {"id": _uid, "type": type, "cat": cat, "kind": "", "li": -1, "s": 0.0, "dir": 1, "v0": rng.randf_range(sp[0], sp[1]), "v": 0.0,
 		"lane": 0.0, "shift": 0.0, "pause": 0.0, "cross": -1.0, "xz": xz, "yaw": rng.randf() * TAU, "node": null, "parent": null,
-		"col": SHIRTS[rng.randi() % SHIRTS.size()].lerp(Color.from_hsv(rng.randf(), 0.4, 0.8), 0.15), "greeted": false, "rang": {}, "hold": "", "hold_t": 0.0, "coast": false, "t": rng.randf_range(2, 6),
+		"col": SHIRTS[rng.randi() % SHIRTS.size()].lerp(Color.from_hsv(rng.randf(), 0.4, 0.8), 0.15), "turned": 0.0, "rang": {}, "hold": "", "hold_t": 0.0, "coast": false, "t": rng.randf_range(2, 6),
 		"home": xz, "goal": xz, "wheel": 0.0, "aside": 0.0, "aside_dir": 0, "blocked": 0.0,
 		"turn_left": 0.0, "turn_from": 0.0, "corner_left": 0.0,
 		"corner_from": xz, "furniture_off": 0.0,
 		"hs": rng.randf_range(0.94, 1.06), "seed": rng.randf() * TAU, "look": float(rng.randi() % 6 + 6 * (rng.randi() % 5) + 30 * (rng.randi() % 5)),
 		"dcol": [Color("#C9A26B"), Color("#3A2E28"), Color("#E8E2D4"), Color("#8A5A3A"), Color("#6B6B70"), Color("#D8B45A")][rng.randi() % 6],
-		"slots": [], "dead": false, "hidden": false, "inside": 0.0, "shop": null, "shop_t": rng.randf_range(4.0, 25.0), "dp": 0.0}
+		"slots": [], "dead": false, "hidden": false, "inside": 0.0, "shop": null, "shop_t": rng.randf_range(4.0, 25.0), "dp": 0.0, "who": 0}
 	a.v = a.v0
 	a.prof = hood(xz)
 	agents.append(a)
 	return a
 
-func spawn(cat: String, pos: Vector2, rmin: float):
+func spawn(cat: String, pos: Vector2, rmin: float, rmax := RING):
 	if cat in ["trail", "sidewalk", "bike"]:
-		var cells := _cells(cat, pos, rmin)
+		var cells := _cells_now(cat, pos, rmin, rmax)
 		if cells.is_empty():
 			return
 		for i in (14 if cat == "sidewalk" else 6):  # rejection sampling: sidewalk density by neighborhood profile
@@ -1055,7 +1188,7 @@ func spawn(cat: String, pos: Vector2, rmin: float):
 				continue
 			var s: float = l.cum[ent[k + 1]] + rng.randf() * (l.cum[ent[k + 1] + 1] - l.cum[ent[k + 1]])
 			var xz := GEO.at(l, s)
-			if xz.distance_to(pos) > RING or xz.distance_to(pos) < rmin:
+			if xz.distance_to(pos) > rmax or xz.distance_to(pos) < rmin:
 				continue
 			if cat == "sidewalk" and rng.randf() > {"both": 1.0, "one": 0.6, "none": 0.0}.get(hood(xz).get("sidewalks", "one"), 0.6):
 				continue
@@ -1069,14 +1202,13 @@ func spawn(cat: String, pos: Vector2, rmin: float):
 			return
 	elif cat == "shop":  # a window shopper: 1.7 m off a storefront door, facing the glass
 		var doors: Array
-		if PerfTelemetry.b39_off:
-			doors = _doors_in(pos, RING).filter(func(q): return q[0].distance_to(pos) >= rmin and not agents.any(func(o): return o.type == "browser" and o.home.distance_squared_to(q[0]) < 9.0))
-		elif _spawn_memo.has("shop"):
+		if _spawn_memo.has("shop") and _spawn_memo.shop_r == rmax:
 			doors = _spawn_memo.shop
 		else:  # b39: once a census (each try re-filtered every door against every agent: 5-11 ms census hitches)
 			var taken: Array = agents.filter(func(o): return o.type == "browser").map(func(o): return o.home)
-			doors = _doors_in(pos, RING).filter(func(q): return q[0].distance_to(pos) >= rmin and not taken.any(func(h): return h.distance_squared_to(q[0]) < 9.0))
+			doors = _doors_in(pos, rmax).filter(func(q): return q[0].distance_to(pos) >= rmin and not taken.any(func(h): return h.distance_squared_to(q[0]) < 9.0))
 			_spawn_memo.shop = doors
+			_spawn_memo.shop_r = rmax
 		if doors.is_empty(): return
 		var q: Array = doors[rng.randi() % doors.size()]
 		var side := Vector2(-q[1].y, q[1].x)
@@ -1089,7 +1221,7 @@ func spawn(cat: String, pos: Vector2, rmin: float):
 		a.v0 = 0.0
 		a.v = 0.0
 	elif cat == "yard":  # a dog out in a front yard: off the sidewalk, on open ground
-		var cells := _cells("sidewalk", pos, rmin)
+		var cells := _cells_now("sidewalk", pos, rmin, rmax)
 		if cells.is_empty(): return
 		for i in 10:
 			var ent: PackedInt32Array = grid.sidewalk[cells[rng.randi() % cells.size()]]
@@ -1099,7 +1231,7 @@ func spawn(cat: String, pos: Vector2, rmin: float):
 			var s: float = l.cum[ent[k + 1]] + rng.randf() * (l.cum[ent[k + 1] + 1] - l.cum[ent[k + 1]])
 			var f := GEO.tangent(l, s)
 			var at := GEO.at(l, s) + GEO.right(f) * (1.0 if rng.randf() < 0.5 else -1.0) * rng.randf_range(5.0, 10.0)
-			if at.distance_to(pos) > RING or at.distance_to(pos) < rmin or hot(at) > 0.4 or not _yard_ok(at):
+			if at.distance_to(pos) > rmax or at.distance_to(pos) < rmin or hot(at) > 0.4 or not _yard_ok(at):
 				continue
 			var a := _agent("yarddog", cat, at)
 			a.v0 = 0.8
@@ -1108,18 +1240,16 @@ func spawn(cat: String, pos: Vector2, rmin: float):
 			return
 	elif cat == "patio":
 		var near: Array
-		if PerfTelemetry.b39_off:
-			near = patios.filter(func(q): return q[0].distance_to(pos) < RING and q[0].distance_to(pos) >= rmin \
-				and not (q[1] and agents.any(func(o): return o.type == "table" and o.home == q[0])))
-		elif _spawn_memo.has("patio"):
+		if _spawn_memo.has("patio") and _spawn_memo.patio_r == rmax:
 			near = _spawn_memo.patio
 		else:  # b39: once a census, the set tables as a lookup (was every patio x every agent per try: 7-17 ms hitches)
 			var set_at := {}
 			for o in agents:
 				if o.type == "table":
 					set_at[o.home] = true
-			near = patios.filter(func(q): return q[0].distance_to(pos) < RING and q[0].distance_to(pos) >= rmin and not (q[1] and set_at.has(q[0])))
+			near = patios.filter(func(q): return q[0].distance_to(pos) < rmax and q[0].distance_to(pos) >= rmin and not (q[1] and set_at.has(q[0])))
 			_spawn_memo.patio = near
+			_spawn_memo.patio_r = rmax
 		if near.is_empty(): return
 		var q: Array = near[rng.randi() % near.size()]
 		if q[1] and _spawn_memo.has("patio"):
@@ -1130,14 +1260,15 @@ func spawn(cat: String, pos: Vector2, rmin: float):
 		a.v0 = 0.0
 		a.v = 0.0
 	elif cat == "park":
-		var pks := _parks(pos)
+		if not _spawn_memo.has("parks"): _spawn_memo.parks = _parks(pos)
+		var pks: Array = _spawn_memo.parks
 		if pks.is_empty(): return
 		var at := Vector2.INF
 		var pg: Vector3 = main.lm.get("unity_park_playground", Vector3.INF)  # playgrounds draw families
-		if pg != Vector3.INF and Vector2(pg.x, pg.z).distance_to(pos) < RING and Vector2(pg.x, pg.z).distance_to(pos) >= rmin and rng.randf() < 0.6:
+		if pg != Vector3.INF and Vector2(pg.x, pg.z).distance_to(pos) < rmax and Vector2(pg.x, pg.z).distance_to(pos) >= rmin and rng.randf() < 0.6:
 			at = Vector2(pg.x, pg.z) + Vector2.from_angle(rng.randf() * TAU) * rng.randf_range(2, 14)
 		else:
-			at = _park_spot(pks[rng.randi() % pks.size()], pos, rmin)
+			at = _park_spot(pks[rng.randi() % pks.size()], pos, rmin, rmax)
 		if at == Vector2.INF: return
 		if rng.randf() < 0.4:  # a dog walker strolling the park
 			_agent("dog", cat, at)
@@ -1217,6 +1348,11 @@ func clear():
 	near_list.clear()
 	far_list.clear()
 	by_line.clear()
+	if hello: hello.clear()
+	if dogs: dogs.clear()
+	_spots_before.clear()
+	_arrival = {}
+	_census = {}
 
 # --- movement -------------------------------------------------------------------------------------
 
@@ -1523,51 +1659,15 @@ func _shop_exit(a: Dictionary):  # steps back out of the door, then walks to its
 	a.yaw = GEO.yaw(a.shop.out)
 	stats.shop_visits = stats.get("shop_visits", 0) + 1
 
-# --- social ---------------------------------------------------------------------------------------
-
-func _social(a: Dictionary, dt: float, ppos: Vector2):
-	if a.hold != "":
-		a.hold_t -= dt
-		if a.hold_t <= 0.0:
-			a.hold = ""
-	var d: float = a.xz.distance_to(ppos)
-	if d < 3.0 and not a.greeted and absf(float(player.get("speed"))) < 3.0:
-		a.greeted = true  # one roll per encounter
-		if rng.randf() < 0.1 * sociability(a.prof):
-			greet(a)
-	elif d > 6.0:
-		a.greeted = false
-
-func greet(a: Dictionary):
-	stats.waves += 1
-	waved.emit(a)
-	if a.type in NPC_TYPES:  # the NPC library has a wave clip; riders nod and say hi instead
-		a.hold = "wave"
-		a.hold_t = 2.0
-	else:
-		say(a, GREET[0] if clock().hour < 12 else GREET[1 + rng.randi() % 3])
-
-func _unhandled_input(e: InputEvent):  # Audio rings the player's bell; pedestrian routes remain independent.
+func _unhandled_input(e: InputEvent):
 	if preload("res://party/input_guard.gd").competition_active(main): return
-	if e.is_action_pressed("bell") and not e.is_echo() and player and player.get("mode") in ["bike", "ebike", "skates", "trishaw"]:
-		bell_heard()
-	elif e.is_action_pressed("call_taxi") and not e.is_echo() and player and pedicab:  # C / D-pad down (T is co-op chat)
+	if e.is_action_pressed("call_taxi") and not e.is_echo() and player and pedicab:  # C / D-pad down (T is co-op chat)
 		pedicab.toggle_phone()
 
-func bell_heard(_rider: Node3D = null):
-	# A bell remains audible, but does not make pedestrians dodge or stop.
-	pass
-
-func _chat(dt: float):  # rare resident lines from the neighborhood profile
-	_chat_t -= dt
-	if _chat_t > 0.0: return
-	_chat_t = rng.randf_range(25.0, 50.0)
-	var ppos := Vector2(player.global_position.x, player.global_position.z)
-	var near := agents.filter(func(a): return a.type in NPC_TYPES and not a.hidden and a.xz.distance_to(ppos) < 25.0 and not a.prof.get("resident_lines", []).is_empty())
-	if not near.is_empty() and rng.randf() < 0.5:
-		var a: Dictionary = near[rng.randi() % near.size()]
-		stats.chats += 1
-		say(a, a.prof.resident_lines[rng.randi() % a.prof.resident_lines.size()])
+# Audio.ring_bell tells the street, whoever has rung. People do not dodge or stop for it, but somebody may answer.
+func bell_heard(rider: Node3D = null):
+	if rider == null: rider = player
+	if hello and rider: hello.heard(rider)
 
 # --- bubbles --------------------------------------------------------------------------------------
 
@@ -1588,7 +1688,6 @@ func say(a, text: String, at := Vector3.INF, secs := 3.0):
 	said.emit(text, pos)
 
 func _bubble_tick(dt: float):
-	_chat(dt)
 	for b in bubbles.duplicate():
 		b[2] -= dt
 		if b[1] is Dictionary and b[1].node:
@@ -1715,6 +1814,7 @@ static func pick_look(n: Dictionary) -> Dictionary:
 
 func _dog_node() -> Node3D:  # dog glb LOD0 (< 40 m) + LOD1 (to NEAR + 10 m)
 	var dg := Node3D.new()
+	dg.name = "Dog"
 	for suf in ["", "_lod1"]:
 		if ResourceLoader.exists(DOG % suf):
 			var g: Node3D = load(DOG % suf).instantiate()
@@ -1942,11 +2042,11 @@ func _pose(a: Dictionary, dt: float, d := 0.0):
 
 # --- API for main / checks ------------------------------------------------------------------------
 
-# F: trolley (Greenlink boarding via content.board) and the Bike Taxi. true = handled.
+# F: trolley (Greenlink boarding via content.board), the Bike Taxi, a dog. true = handled.
 func use(p: Node3D) -> bool:
 	if main == null or (main.get("content") and main.content.riding != null):
 		return false
-	return pedicab.use(p) or trolley.use(p)
+	return pedicab.use(p) or trolley.use(p) or dogs.use(p)
 
 func open_phone():  # map screen's Bike Taxi call button
 	if pedicab: pedicab.toggle_phone()

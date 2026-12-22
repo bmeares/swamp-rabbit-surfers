@@ -21,10 +21,10 @@ const STEP := 4.2
 const TUNE := [1.0, 1.122, 1.26, 1.498, 1.682]
 const GROWS := {"spring": ["daffodil", "tulip", "pansy"], "summer": ["susan", "coneflower", "zinnia", "sunflower"],
 	"fall": ["cosmos", "zinnia", "susan"], "winter": ["camellia", "holly", "camellia"]}
-const PETALS := {"camellia": ["df5f86", "f4e4e2", "c42f45"], "holly": ["c8242c", "3f7a3c", "2f5a35"]}
+const PETALS := {"camellia": ["df5f86", "ecdcd6", "c42f45"], "holly": ["c8242c", "3f7a3c", "2f5a35"]}
 # Her very first ride out of Unity Park (main.FREE_START): metres along it, what, on which hand, and which of the season's
 # flowers. After that it is all chance.
-const FIRST := [[132.0, "coins", 1, 0], [262.0, "flowers", 1, 0], [398.0, "coins", -1, 0], [655.0, "flowers", -1, 1], [775.0, "coins", 1, 0], [905.0, "flowers", 1, 2]]
+const FIRST := [[132.0, "coins", 1, 0], [262.0, "flowers", 1, 0], [432.0, "coins", -1, 0], [655.0, "flowers", -1, 1], [775.0, "coins", 1, 0], [905.0, "flowers", 1, 2]]
 
 var sec: Node
 var main: Node
@@ -117,9 +117,13 @@ func ahead(way: RefCounted, from: float, to: float) -> Array:
 		var what := today(spot)
 		if what[0] == "": continue
 		var live: Dictionary = _live.get(spot.id, {})
-		out.append({"d": d, "hand": int(live.get("side", what[1])) * (1 if way.heading(d).dot(spot.way) > 0.0 else -1), "id": spot.id, "kind": what[0]})
+		out.append({"d": d, "hand": int(live.get("side", what[1])) * (1 if way.heading(d).dot(spot.way) > 0.0 else -1), "id": spot.id, "kind": str(live.get("kind", what[0]))})
 	out.sort_custom(func(a, b): return a.d < b.d)
 	return out
+
+# She has it already, or it is not there today.
+func taken(id: String) -> bool:
+	return id in state().got or (_live.has(id) and _live[id].done)
 
 func _cells_near(way: RefCounted, at: Vector2) -> bool:
 	return at.distance_to(way.points[0]) < way.length + 20.0
@@ -128,6 +132,7 @@ func _cells_near(way: RefCounted, at: Vector2) -> bool:
 func _coin() -> MeshInstance3D:
 	var m := MeshInstance3D.new()
 	m.mesh = BASKET.art("coin")
+	m.scale = Vector3.ONE * 1.35
 	m.material_override = _coin_paint
 	m.visibility_range_end = SEE + 12.0
 	m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -145,8 +150,8 @@ func _patch(kind: String) -> MeshInstance3D:
 
 func _put(spot: Dictionary) -> Dictionary:
 	var what := today(spot)
-	if what[0] == "": return {}
-	var live := {"spot": spot, "kind": what[0], "side": int(what[1]), "flower": what[2], "node": null, "done": false}
+	var live := {"spot": spot, "kind": what[0], "side": int(what[1]), "flower": what[2], "node": null, "done": what[0] == ""}
+	if live.done: return live
 	if what[0] == "flowers":
 		var ground := _soil(spot, int(what[1]))
 		if ground.is_empty():
@@ -159,21 +164,27 @@ func _put(spot: Dictionary) -> Dictionary:
 			live.at = ground.at
 			add_child(live.node)
 	if live.kind == "coins":
+		var world: Node = main.get_node("World")
+		live.done = range(ROW.size()).any(func(i): return world.in_carriageway(_coin_at(live, i), 1.2))
+		if live.done: return live      # nobody should weave about on a street crossing
 		live.node = Node3D.new()
 		live.coins = []
 		live.places = []
 		live.count = 0
 		add_child(live.node)
-		var across: Vector2 = Vector2(-spot.way.y, spot.way.x) * int(live.side)
 		for i in ROW.size():
-			var q: Vector2 = spot.at + spot.way * (i - 2) * STEP + across * ROW[i]
+			var q := _coin_at(live, i)
 			var coin := _coin()
-			coin.position = Vector3(q.x, main.get_node("World").ground_y(q, true) + .82, q.y)
+			coin.position = Vector3(q.x, world.ground_y(q, true) + .82, q.y)
 			live.node.add_child(coin)
 			live.coins.append(coin)
 			live.places.append(q)
 		GLINT.star(live.coins[2], Vector3.UP * .42, Color(1.0, .86, .45), SEE + 12.0, .42)
 	return live
+
+func _coin_at(live: Dictionary, i: int) -> Vector2:
+	var way: Vector2 = live.spot.way
+	return live.spot.at + way * (i - 2) * STEP + Vector2(-way.y, way.x) * int(live.side) * ROW[i]
 
 # Open ground beside the trail for a patch: {xf, at}, or {} where a street, water, a wall or a tree is.
 func _soil(spot: Dictionary, side: int) -> Dictionary:
@@ -204,12 +215,12 @@ func _look_around(p: Node3D):
 		_day = sec.daily_key()
 		_season = main.env.season
 		_first = str(state().first) == _day
-		for id in _live: _live[id].node.queue_free()
+		for id in _live: _away(_live[id])
 		_live.clear()
 	var got: Array = state().got
 	for id in _live.keys():
 		if PARTY.nearest_xz(main, _live[id].spot.at) > SEE + 25.0:
-			_live[id].node.queue_free()
+			_away(_live[id])
 			_live.erase(id)
 	for r in PARTY.riders(main):
 		var here := Vector2(r.global_position.x, r.global_position.z)
@@ -218,11 +229,12 @@ func _look_around(p: Node3D):
 			for y in range(-1, 2):
 				for spot: Dictionary in _cells.get(cell + Vector2i(x, y), []):
 					if spot.id in got or _live.has(spot.id) or spot.at.distance_to(here) > SEE: continue
-					var live := _put(spot)
-					if live.is_empty(): continue
-					_live[spot.id] = live
+					_live[spot.id] = _put(spot)
 					return      # one at a time
 	_dress(p)
+
+func _away(live: Dictionary):
+	if live.node: live.node.queue_free()
 
 func _dress(p: Node3D):
 	BASKET.dress(p, _in_basket(), main.content == null or main.content.free_roam_block() != "chapter running")
@@ -333,7 +345,7 @@ func _landed(p: Node3D):
 	var friends := get_tree().get_first_node_in_group("friends")
 	if friends: friends.add_gift("wildflowers")
 	var home := get_tree().get_first_node_in_group("home")
-	if home and home.has_method("state"): home.state().bunch = "camellia" if _season == "winter" else "trail"      # what the vase on her table shows
+	if home and home.has_method("state"): home.state().bunch = "trail " + " ".join(stems.slice(-BASKET.FULL))      # what the vase on her table shows
 	SOUNDS.play(self, "match", null, 0.0)
 	FX.stars(self, p.global_position + Vector3.UP * 1.2)
 	sec.toast("From the trail", "A bouquet", "For somebody you like, or for the vase at home.", 4.5)

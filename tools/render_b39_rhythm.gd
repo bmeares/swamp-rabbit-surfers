@@ -68,6 +68,7 @@ func shows():
 		host.save.quests["q_steve_concert"] = {"step": 0, "n": 0}
 		life.start_story_concert("q_steve_concert")
 		await frames(30)
+		life.begin_story_song()   # not the buttons to try and Steve's count
 		life.backing.seek(62.0)
 		await frames(150)
 		var ui = life.panel

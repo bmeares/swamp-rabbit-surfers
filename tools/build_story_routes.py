@@ -31,11 +31,12 @@ for pts in w['trail']:way(pts,'Swamp Rabbit Trail')
 # Join this known at-grade entrance explicitly; never infer crossing junctions.
 way([[-830.7,-469.2],[-830.0,-469.7]], "Unity Park trail entrance")
 # b33 (Bennett: "the path to McHan St can also go through Falls Park"): the SRT runs under S Main St at the bridge, so the
-# park's own walks are the way in. From S Main St at the Falls Park Dr signal down the park's west bank walk to the SRT
-# north of the Liberty Bridge: a 1 m grid search over the built game's colliders (every step < 0.3 m, no obstacle; b33
-# probe), simplified to 0.3 m. The SRT then leads south to Furman College Way (world.json, osm_to_world.furman_college_way)
-# and up to the Howe St roundabout. tools/check_b33_geometry.gd walks this line on foot.
-FALLS_PARK=[[-84.3,33.9],[-81.0,34.0],[-73.0,34.0],[-70.0,37.0],[-70.0,38.0],[-69.0,39.0],[-69.0,44.0],[-65.0,48.0],[-63.0,48.0],[-61.0,50.0],[-60.0,50.0],[-57.0,47.0],[-56.0,47.0],[-55.0,48.0],[-54.0,47.0],[-52.0,49.0],[-28.0,49.0],[-27.0,50.0],[-18.0,50.0],[-13.0,45.0],[-13.0,46.0],[-12.0,46.0],[-12.0,50.0],[-13.2,50.3]]
+# park is the way in. From S Main St at the Falls Park Dr signal round the restaurant's terrace, over the lawn and down to
+# the SRT where the retaining wall lets it in, north of the Liberty Bridge: a 1 m grid search over the built game's
+# colliders in December 2026 (no step over 0.36 m, no obstacle, a metre off the walls), then ridden by bike both ways.
+# The SRT then leads south to Furman College Way (world.json, osm_to_world.furman_college_way) and up to the Howe St
+# roundabout.
+FALLS_PARK=[[-84.3,33.9],[-81.0,34.0],[-73.0,34.0],[-70.0,37.0],[-69.0,39.0],[-69.0,44.0],[-65.5,48.0],[-65.0,54.0],[-61.0,60.0],[-56.0,65.0],[-52.0,66.3],[-44.0,66.5],[-38.5,65.5],[-33.5,60.0],[-29.5,54.0],[-26.5,52.0],[-23.0,51.7],[-19.0,48.5],[-15.0,48.2],[-13.2,50.3]]
 assert tuple(FALLS_PARK[0]) in ids and tuple(FALLS_PARK[-1]) in ids, 'Falls Park connector ends must be S Main / SRT vertices'
 way(FALLS_PARK, "Falls Park")
 # Keep the connected city network. Isolated paths get explicit final-approach guidance.

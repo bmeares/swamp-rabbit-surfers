@@ -311,8 +311,8 @@
   "world_furman_tower_view": {
     "name": "Furman · Bell Tower land approach",
     "xz": [
-      -3512.323,
-      -9167.375
+      -3533.0,
+      -9169.0
     ],
     "note": "Authored outdoor mission stop on the game's modeled terrain; not a surveyed amenity."
   },

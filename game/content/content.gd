@@ -6,6 +6,7 @@
 # remote clients get none of this until v2 multiplayer is revived (DESIGN.md: single-player first).
 extends Node3D
 const FOCUS = preload("res://world/focus.gd")
+const QUIET = preload("res://world/quiet.gd")
 const DIFF = preload("res://content/difficulty.gd")  # b39 story difficulty
 const FIRST_RIDE = preload("res://content/first_ride.gd")  # b93: Mike's shift teaches Switch wheels
 const REEDY = preload("res://content/reedy_visit.gd")
@@ -1104,6 +1105,9 @@ func _wander(dt: float):
 	for id in npcs:
 		idx += 1
 		var node: Node3D = npcs[id]
+		var d2 := node.position.distance_squared_to(me_pos)
+		var turn := (_wander_tick + idx) % 12 == 0
+		if d2 > 14400.0 and not turn: continue  # > 120 m away: about five steps a second, at the same walking speed
 		if node.has_meta("on_river_ride"): continue
 		if main.cutscenes:
 			if main.cutscenes.resident_hidden(id):
@@ -1116,11 +1120,8 @@ func _wander(dt: float):
 		if node.get_meta("sit", false):
 			_clip(node, "sit")
 			continue
-		var d2 := node.position.distance_squared_to(me_pos)
 		var eff_dt := dt
-		if d2 > 14400.0:  # > 120 m away: stagger to ~5 Hz with preserved movement speed
-			if (_wander_tick + idx) % 12 != 0:
-				continue
+		if d2 > 14400.0:
 			eff_dt = dt * 12.0
 		elif (d2 < 36.0 or node.has_meta("hailing")) and friends and friends.hellos.attend(node, me_pos, dt):
 			continue  # one wave, and a hello from one person at a time
@@ -1644,8 +1645,13 @@ func nearby_speaker(p: Node3D) -> String:
 		if d < distance:
 			distance = d
 			near = id
-	if near != "" and distance > TALK_FIRST * TALK_FIRST and (near_restaurant(p.global_position) != "" or near_bcycle(p.global_position) != ""): return ""
+	if near != "" and distance > TALK_FIRST * TALK_FIRST and (near_restaurant(p.global_position) != "" or near_bcycle(p.global_position) != "" or _by_the_water(p)): return ""
 	return near
+
+# She stands still at the bank with a rod, or by Frank's fence: beside a neighbor she can fish as well as talk (interact/fishing/).
+func _by_the_water(p: Node3D) -> bool:
+	var fishing := main.get_node_or_null("Fishing")
+	return fishing != null and fishing.wants_f(p)
 
 var _seat_look := Vector3.INF  # where somebody stood at the last look round for a seat, how far from there none is in reach, and what was found
 var _seat_free := 0.0
@@ -2229,7 +2235,8 @@ func advance(id: String):
 	if qs.step < q.steps.size():
 		_step_begin(id)
 		commit("")
-		main.msg = "%s: next, %s" % [q.title, describe(q.steps[qs.step])]
+		var task := describe(q.steps[qs.step])
+		main.msg = "%s · %s" % [q.title, task.left(1).to_upper() + task.substr(1)]
 		return
 	var first_completion: bool = id not in s.get("story_completed", [])
 	var tier := mini(int(qs.get("tier", DIFF.level(main))), DIFF.level(main))  # b39: paid at the lowest level played
@@ -2304,6 +2311,11 @@ func _mission_lore(id: String, index: int):
 		if "lore:" + card not in found: found.append("lore:" + card)
 	var guide = main.lifestyle.guide if main.get("lifestyle") and main.lifestyle else null
 	if first and guide and guide.get("lore_notes"): guide.lore_notes.show_note(note)
+
+# Asked every frame while a chapter needs the whole picture: the Greenville note waits its turn.
+func notes_wait():
+	var guide = main.lifestyle.guide if main.get("lifestyle") and main.lifestyle else null
+	if guide and guide.get("lore_notes"): guide.lore_notes.wait()
 
 static func mission_lore_entries(save: Dictionary, quests: Dictionary) -> Array:
 	var out := []
@@ -2843,7 +2855,7 @@ func _tag(l: Label3D, r: float) -> Label3D:
 
 func _fade_tags(dt: float):
 	_tag_t -= dt
-	if _tag_t > 0.0:
+	if not QUIET.due(_tag_t):
 		return
 	_tag_t = 0.1
 	var cam := get_viewport().get_camera_3d()
@@ -2854,8 +2866,9 @@ func _fade_tags(dt: float):
 	var cs = main.get("cutscenes")
 	var scene_up: bool = sitting or talk.visible or (cs != null and cs.active())  # the conversation already identifies the speaker
 	for l: Label3D in get_tree().get_nodes_in_group(TAG_GROUP):
-		var r: float = l.get_meta("tag_r", 24.0)
 		var to: Vector3 = l.global_position - at
+		if to.length_squared() > 3600.0 and l.modulate.a == 0.0: continue  # out of sight, as nearly all of them are
+		var r: float = l.get_meta(&"tag_r", 24.0)
 		var d := to.length()
 		var want := 0.0
 		if d < r and d > 0.01 and not scene_up:
@@ -3506,12 +3519,19 @@ func _bus_apply_closure(b: Dictionary, distance: float) -> bool:
 		if riding == b: main.msg = "The street is open. Bus service is resuming."
 	return decision.held
 
-func _bus_tick(dt: float):
+func _bus_tick(step_dt: float):
 	_bus_closure_hook()
-	var rider_pos: Vector3 = main.me().global_position if main.me() else Vector3.INF
-	var companion: Node = main.me().get("river_ride") if main.me() else null
+	var who: Node3D = main.me()
+	var rider_pos: Vector3 = who.global_position if who else Vector3.INF
+	var companion: Node = who.get("river_ride") if who else null
 	var lights_on: bool = main.env != null and main.env.night > 0.2
 	for b in buses:
+		# Farther than 250 m from the rider a bus drives in five steps a second instead of thirty.
+		var dt: float = step_dt + float(b.get("vis_t", 0.0))
+		if dt < 0.2 and b != riding and rider_pos.is_finite() and b.node.position.distance_squared_to(rider_pos) > 62500.0:
+			b.vis_t = dt
+			continue
+		b.vis_t = 0.0
 		var stops: Array = b.route.stops
 		b.node.visible = true
 		var distance: float=BUS_V*dt if b.pause<=0.0 else 0.0
@@ -3537,15 +3557,6 @@ func _bus_tick(dt: float):
 		# The single hinged panel has a real front-jamb pivot. Keep its swing
 		# shallow and ease it in/out so it stays visually attached at stops.
 		b.door_angle = move_toward(float(b.door_angle), 0.65 if b.pause > 0.5 else 0.0, dt * 1.8)
-		var far_bus: bool = b != riding and rider_pos.is_finite() and b.node.position.distance_squared_to(rider_pos) > 62500.0
-		if far_bus:
-			var vt: float = float(b.get("vis_t", 0.0)) + dt
-			if vt < 0.2:
-				b.vis_t = vt
-				continue
-			b.vis_t = 0.0
-		else:
-			b.vis_t = 0.0
 		b.steer = steer_angle(b)
 		if b.skel and b.get("near", true):  # wheels / doors only where someone can see them (_anim_cull)
 			_bus_pose(b)
@@ -4005,7 +4016,7 @@ func zones(p: Node3D, parks_only := false):  # b52 COLLECT: parks_only for a loc
 		if not seen_nb.has(np.name) and _in_cached_rings(np, here):
 			seen_nb[np.name] = true
 			var b: Array = data.profiles.get(np.key, {}).get("banner", ["Now entering " + np.name, ""])
-			show_banner(b[0], b[1] if b.size() > 1 else "")
+			_soon.append(show_banner.bind(b[0], b[1] if b.size() > 1 else ""))
 			break
 	var s := st()
 	for pk in places.get("parks", []):
@@ -4015,24 +4026,34 @@ func zones(p: Node3D, parks_only := false):  # b52 COLLECT: parks_only for a loc
 		var bucks: int = PARK_BUCKS.get(pk["class"], 60)
 		s.bucks += bucks
 		var pf := parks_found()
-		show_banner(pk.display, pk.blurb)
-		var audio := get_node_or_null("/root/Audio")
-		if audio:
-			audio.play_event("park_discovered")
-		else:
-			_fanfare()
+		# The card, the chime, the reward line and the saved file one after another, in pictures with time for them: all in
+		# one, every park she found stopped her ride for a moment on a Steam Deck.
+		_soon.append(show_banner.bind(pk.display, pk.blurb))
+		_soon.append(_park_chime)
 		var total_pocket: int = places.parks.filter(func(k): return k["class"] == "pocket").size()
 		var badge: bool = pf[1] == total_pocket and "achievement:pocket_park_hunter" not in s.flags
 		if badge: s.flags.append("achievement:pocket_park_hunter")
-		var display := "Pocket Park Hunter" if badge else str(pk.display)
-		var notice := "%s   ·   +%d Rabbit Bucks" % [display,bucks]
-		var ui := main.get_node_or_null("HUD")
-		if ui and ui.has_method("park_reward"):
-			notice = ui.park_reward(pk.display,places.parks.size(),pf[0],bucks,badge)
-		commit(notice)
+		_soon.append(_park_reward.bind(pk.display, pf[0], bucks, badge))
 		event("go_to_park", pk.name)
 		if parks_only: preload("res://explore/party_pickup.gd").announce(main, p, pk.display)  # b52 COLLECT
 		break
+
+# Small pieces of one event, one in each quiet picture.
+var _soon: Array[Callable] = []
+
+func _park_chime():
+	var audio := get_node_or_null("/root/Audio")
+	if audio:
+		audio.play_event("park_discovered")
+	else:
+		_fanfare()
+
+func _park_reward(title: String, count: int, bucks: int, badge: bool):
+	var notice := "%s   ·   +%d Rabbit Bucks" % ["Pocket Park Hunter" if badge else title, bucks]
+	var ui := main.get_node_or_null("HUD")
+	if ui and ui.has_method("park_reward"):
+		notice = ui.park_reward(title, places.parks.size(), count, bucks, badge)
+	commit(notice)
 
 # A short rising chime (generated, no audio asset). ponytail: Codex / audio pass may replace it.
 var _chime: AudioStreamPlayer
@@ -4067,6 +4088,7 @@ func _process_body(_dt):
 		return
 	_anim_cull(_dt)
 	_fade_tags(_dt)
+	if not _soon.is_empty() and QUIET.due(0.0): _soon.pop_front().call()
 	if preload("res://party/input_guard.gd").competition_active(main): return
 	if not ControllerUI.blocks_gameplay() and Input.is_action_just_pressed("interact"):
 		bus_key(p)  # E: board / get off a Greenlink bus

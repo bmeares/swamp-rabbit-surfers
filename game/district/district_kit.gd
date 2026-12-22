@@ -838,13 +838,14 @@ static func skybridge(a: Vector3, b: Vector3, width: float) -> Node3D:
 
 # b38: the panels of one hoarding edge, as runs [k0, k1) of the n 3 m panels that stay up. A site gate (the entrance by the
 # "Future home" sign, where the crew scenes play) takes out every panel whose middle is within gate_r of `gate`.
-static func hoarding_runs(a: Vector2, b: Vector2, gate := Vector2.INF, gate_r := 0.0) -> Dictionary:
+# `down`: xz -> bool, where the panels have been taken down again (the park's side, once its lawns are next)
+static func hoarding_runs(a: Vector2, b: Vector2, gate := Vector2.INF, gate_r := 0.0, down := Callable()) -> Dictionary:
 	var n := maxi(1, ceili(a.distance_to(b) / 3.0))
 	var runs := []
 	var start := -1
 	for k in n:
 		var mid := a.lerp(b, (float(k) + 0.5) / n)
-		var open := gate.is_finite() and mid.distance_to(gate) < gate_r
+		var open: bool = (gate.is_finite() and mid.distance_to(gate) < gate_r) or (down.is_valid() and down.call(mid))
 		if open:
 			if start >= 0: runs.append([start, k])
 			start = -1
@@ -852,14 +853,14 @@ static func hoarding_runs(a: Vector2, b: Vector2, gate := Vector2.INF, gate_r :=
 	if start >= 0: runs.append([start, n])
 	return {"n": n, "runs": runs}
 
-static func hoarding(pts: Array, gy: Callable, gate := Vector2.INF, gate_r := 0.0) -> MeshInstance3D:
+static func hoarding(pts: Array, gy: Callable, gate := Vector2.INF, gate_r := 0.0, down := Callable()) -> MeshInstance3D:
 	# construction hoarding along world points: 2.4 m panels in the city's green with a cream band; b38: an open site
 	# gate (no panels, a gate post at each end) where the crew scenes play
 	var st := begin()
 	for i in pts.size():
 		var a: Vector2 = pts[i]
 		var b: Vector2 = pts[(i + 1) % pts.size()]
-		var info := hoarding_runs(a, b, gate, gate_r)
+		var info := hoarding_runs(a, b, gate, gate_r, down)
 		var n: int = info.n
 		for run in info.runs:
 			for k in range(run[0], run[1]):
@@ -877,7 +878,7 @@ static func hoarding(pts: Array, gy: Callable, gate := Vector2.INF, gate_r := 0.
 			if gate.is_finite():  # a post where the fence meets the opening
 				for kend in [run[0], run[1]]:
 					var at: Vector2 = a.lerp(b, float(kend) / n)
-					if at.distance_to(gate) < gate_r + 3.5:
+					if at.distance_to(gate) < gate_r + 3.5 or (kend > 0 and kend < n):
 						box(st, Vector3(at.x, float(gy.call(at)) + 1.5, at.y), Vector3(0.4, 3.0, 0.4), Color("e9a91c"))
 	return mesh_node(st, vc_mat(), "hoarding", false)
 

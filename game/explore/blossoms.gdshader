@@ -31,7 +31,7 @@ void vertex() {
 }
 
 void fragment() {
-	vec3 c = pow(COLOR.rgb, vec3(2.2));
+	vec3 c = pow(max(COLOR.rgb, vec3(0.0)), vec3(2.2));
 	float up = (INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).y;
 	ALBEDO = mix(c, vec3(0.9, 0.92, 0.96), weather_snow * smoothstep(0.45, 0.9, up) * 0.6);
 	BACKLIGHT = c * 0.18;

@@ -25,6 +25,7 @@ func check(ok: bool, label: String):
 func run():
 	for node in root.get_children(): node.process_mode = Node.PROCESS_MODE_DISABLED
 	Engine.max_fps = 60
+	load("res://world/quiet.gd").off = true  # every picture alike: this check is about the Party allowance
 	var host := TestHost.new(); host.name = "StreamFixture"; root.add_child(host)
 	host.env = TestEnv.new(); host.add_child(host.env)
 	var party := TestParty.new(); party.name = "Party"; host.add_child(party)

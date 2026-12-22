@@ -59,6 +59,7 @@ var _sync_t := 0.0
 var _save_t := 0.0
 var _pill_t := 0.0
 var _one := preload("res://coop/shared_view.gd").new()   # the one picture for everybody, and when it is divided
+var hands: Node               # hands.gd: what the friends do with their own buttons, and the seat of the trishaw
 var _patches := {}            # member index -> StaticBody3D (a terrain collision patch round a far rider)
 var _map_dots: Control
 var _pill_layer: CanvasLayer
@@ -173,7 +174,7 @@ func _exit_tree():
 	if _root3d_off:
 		var viewport := get_viewport()
 		if viewport:
-			viewport.disable_3d = is_instance_valid(main) and (bool(main.begin_pending) or bool(main.travel_pending))
+			viewport.disable_3d = is_instance_valid(main) and bool(main.begin_pending)
 		_root3d_off = false
 	_widen_p1()
 	_release_pads()
@@ -542,6 +543,11 @@ func _spawn(m: Dictionary):
 		p.mode = host.mode if host.mode in p.allowed and host.mode != "plane" else "walk"
 		p.rotation.y = host.rotation.y
 	m.rider = p
+	p.selector = preload("res://coop/ride_picker.gd").new(self, p)
+	p.add_child(p.selector)
+	if hands == null:
+		hands = preload("res://coop/hands.gd").new(self)
+		add_child(hands)
 	m.tag = _tag(p, m.index)
 	_tag_p1()
 	_ensure_camera(m)
@@ -581,6 +587,7 @@ func _despawn_member(member: Dictionary):
 	if is_instance_valid(member.rider):
 		member.rider.set_physics_process(false)
 		if _interact and _interact.swim: _interact.swim.forget(member.rider)
+		if hands: hands.forget(member.rider)
 		member.rider.queue_free()
 	if member.get("cam") and is_instance_valid(member.cam): member.cam.queue_free()
 	if member.get("view") and is_instance_valid(member.view.box): member.view.box.queue_free()
@@ -628,6 +635,7 @@ func discard_suspended_party():
 func _end():
 	# Keep P1 ownership when the last guest leaves.
 	_release_pads()
+	if hands: hands.rest()   # nobody is left to sit behind him, not even player 1
 	_one.reset()
 	_one.rest()
 	_set_split(false)
@@ -1101,7 +1109,9 @@ func _process(dt: float):
 	_split_fx(not effective_shared() and not riders().is_empty())
 	if _split: _layout()
 	_mirror_p1()
-	_tick_pills()
+	for m in members: m.note_t = maxf(0.0, float(m.get("note_t", 0.0)) - dt)
+	_pill_t -= dt
+	if _pill_t <= 0.0: _tick_pills()
 	if sync:
 		_sync_views()
 		_share()
@@ -1122,6 +1132,9 @@ func _physics_process(dt: float):
 	var jumped := not competing and _p1_last.is_finite() and at.distance_to(_p1_last) > TELEPORT_M
 	_p1_last = at
 	var paused_world: bool = get_node("/root/ControllerUI").blocks_gameplay() or (main.cutscenes != null and main.cutscenes.active())
+	if hands:
+		if competing: hands.rest()
+		else: hands.tick(dt, not paused_world and not main.travel_pending)
 	for m in members:
 		var r: Node3D = m.rider
 		if not is_instance_valid(r): continue
@@ -1158,6 +1171,40 @@ func _physics_process(dt: float):
 		for m in members: _ensure_camera(m)
 	if effective_shared() and _party_view != 1 and not full: _frame_shared(p1, dt)
 	else: _one.rest()
+
+# The part of the screen in which this rider is seen; everything while they share one picture.
+func room_of(r: Node3D) -> Rect2:
+	var all := Rect2(Vector2.ZERO, main.get_viewport().get_visible_rect().size)
+	if not _split: return all
+	if r == main.me(): return p1_view().get("rect", all)
+	for m in members:
+		if m.rider == r and m.get("view") and is_instance_valid(m.view.box): return Rect2(m.view.box.position, m.view.box.size)
+	return all
+
+# Where the friends' lines begin at the lower left of a shared picture.
+func lines_top() -> float:
+	return _pills.position.y if is_instance_valid(_pills) else main.get_viewport().get_visible_rect().size.y - 40.0
+
+# One short line for one of the friends, where his pill is.
+func say_to(r: Node3D, words: String, secs := 2.6):
+	for m in members:
+		if m.rider != r: continue
+		m.note = words
+		m.note_t = secs
+
+func place_beside(r: Node3D):
+	_place_beside(r, r.coop_index)
+
+# Where somebody stands who gets out of a trishaw's seat: beside it, on the side where there is room.
+func step_down(r: Node3D, from: Node3D) -> Vector3:
+	var wide := from.global_basis.x
+	var long := from.global_basis.z
+	for way: Vector3 in [wide * 1.5, -wide * 1.5, wide * 1.4 - long * 1.2, -wide * 1.4 - long * 1.2, long * 2.4, -long * 2.6]:
+		var at := from.global_position + way
+		var g: Vector3 = main.ground(Vector2(at.x, at.z), false, false, from.global_position.y)
+		at.y = g.y + .1 if g.is_finite() and absf(g.y - from.global_position.y) < 1.2 else from.global_position.y + .1
+		if _clear_at(at, [r.get_rid(), from.get_rid()], r.collision_mask): return at
+	return from.global_position + wide * 1.5 + Vector3.UP * .1
 
 func _place_beside(r: Node3D, index: int):
 	var p1: Node3D = main.me()
@@ -1217,6 +1264,10 @@ func _clear_at(pos: Vector3, exclude: Array, mask: int) -> bool:  # a rider's ca
 func _frame_shared(p1: Node3D, dt: float):
 	if p1.get("cam") == null: return
 	p1.cam.global_transform = _one.pose(main.get_node_or_null("World"), p1, members, dt)
+
+# The passenger of a trishaw looks about in the picture for everybody (coop/seat.gd).
+func look_along(stick: Vector2, dt: float):
+	_one.gaze(stick, dt)
 
 # --- split views ----------------------------------------------------------------------------------------------
 
@@ -1329,8 +1380,9 @@ func _set_split(on: bool):
 			root_vp.disable_3d = true
 			_root3d_off = true
 	elif _root3d_off:
-		# Loading owns its own cover even if a replay is cancelled into it.
-		root_vp.disable_3d = bool(main.begin_pending) or bool(main.travel_pending)
+		# Loading owns its own cover even if a replay is cancelled into it, and switches the picture on again by itself.
+		# Fast travel never does: it only lays a sheet over the picture, which must be there when the sheet is lifted.
+		root_vp.disable_3d = bool(main.begin_pending)
 		_root3d_off = false
 
 func _rects(n: int, s: Vector2) -> Array:
@@ -1382,6 +1434,7 @@ func _mirror_p1():
 	if not _split or _p1.is_empty(): return
 	var p1: Node = main.me()
 	var src: Camera3D = p1.cam if p1 else null
+	if p1 and p1.has_meta("own_view") and is_instance_valid(p1.get_meta("own_view")): src = p1.get_meta("own_view")   # while she fishes (interact/fishing/shot.gd)
 	if src == null: src = main.get_viewport().get_camera_3d()
 	if src == null: return
 	var cam: Camera3D = _p1.cam
@@ -1545,6 +1598,12 @@ func _tag(r: Node3D, index: int) -> Label3D:
 	if _party_view == 1: _arena_tag(l)
 	return l
 
+# The names over two heads, off while they sit in one trishaw (seat.gd).
+func name_tags(one, other, on: bool):
+	for r in [one, other]:
+		var tag = r.get_node_or_null("CoopTag") if is_instance_valid(r) else null
+		if tag: tag.visible = on
+
 func _tag_p1():
 	var p1: Node3D = main.me()
 	if p1 and not is_instance_valid(_p1_tag):
@@ -1643,17 +1702,13 @@ func _short_task(text: String) -> String:
 	return text if stop < 0 or text.length() <= 72 else text.left(stop + 1)
 
 func _tick_pills():
-	var dt := get_process_delta_time()
-	_pill_t -= dt
-	for m in members: m.note_t = maxf(0.0, float(m.get("note_t", 0.0)) - dt)
-	if _pill_t > 0.0: return
 	_pill_t = PILL_S
 	var party := main.get_node_or_null("Party")
 	var competing: bool = party != null and party.engaged()
 	var results: bool = competing and party.state.get("phase","")=="results"
 	var waiting: bool = get_node("/root/ControllerUI").blocks_gameplay() or (main.cutscenes and main.cutscenes.active())
 	for m in members:
-		var note := "Controller disconnected · Press Start to reconnect" if m.get("disconnected",false) else String(m.get("note", "")) if m.note_t > 0.0 else ""
+		var note := "Controller disconnected · Press Start to reconnect" if m.get("disconnected",false) else String(m.get("note", "")) if float(m.get("note_t", 0.0)) > 0.0 else ""
 		if note == "" and waiting: note = "Player 1 has the floor. Back in a moment."
 		if m.get("view") and is_instance_valid(m.view.box) and m.view.box.has_node("Pill"):
 			m.view.box.get_node("Pill/Text").text = _line_of(m, true)
@@ -1796,10 +1851,7 @@ func _save_member(m: Dictionary):
 	if m.slot <= 0 or m.save.is_empty() or not m.dirty: return
 	var path := "user://slot_%d.json" % m.slot
 	if path == main.SAVE: return
-	var f := FileAccess.open(path, FileAccess.WRITE)
-	if f:
-		f.store_string(JSON.stringify(m.save))
-		m.dirty = false
+	if main.SAVE_FILE.write(path, m.save): m.dirty = false
 
 func save_profiles():
 	if _party_suspended or (main and bool(main.get("party_session"))): return

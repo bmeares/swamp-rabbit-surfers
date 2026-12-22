@@ -5,6 +5,7 @@ const CARD = preload("res://ui/speech_card.gd")
 const STAY := 3.6           # s, longer for long lines
 const HEAD := Vector3(0, 2.36, 0)
 var who: Node3D             # whose head it is
+var speaker := "Santa"      # and the name on the card
 var christmas: Node
 var _lines: Array = []
 var _left := 0.0
@@ -33,7 +34,7 @@ func _process(dt: float):
 			_words = _lines.pop_front()
 			_left = STAY + maxf(0.0, _words.length() - 34) * .045
 			_pause = .7
-			for card: Control in _cards.values(): card.put("Santa", _words)
+			for card: Control in _cards.values(): card.put(speaker, _words)
 	if _left <= 0.0 and _cards.is_empty(): return
 	var riders: Array = christmas.ev.main().local_riders()
 	for r: Node3D in _cards.keys():
@@ -44,7 +45,7 @@ func _process(dt: float):
 		if not _cards.has(r):
 			_cards[r] = CARD.new()
 			add_child(_cards[r])
-			_cards[r].put("Santa", _words)
+			_cards[r].put(speaker, _words)
 		_follow(r, _cards[r], dt)
 
 func _follow(r: Node3D, card: Control, dt: float):

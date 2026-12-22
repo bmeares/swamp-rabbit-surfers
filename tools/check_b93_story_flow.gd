@@ -282,13 +282,17 @@ func _chain():
 		var guided: bool = marks.is_empty() and mission.begins_with(REEDY.TITLE) and mission.contains(shortcut) \
 			and sm.get("id", "") == REEDY.ID and sm.get("objective", "").contains(shortcut)
 		check(REEDY.due(c) and REEDY.ride(c) == prize and guided and c.victory_entry(id, prize, true).next.begins_with("Reedy Rides"), "%s: the guidance points to the pause shortcut with no waypoint (%s)" % [id, mission.get_slice("\n", 1)])
+		if id == "q_mary_parade": await frames(2)   # her stand opens a frame after her yes and closes what is on the screen
 		host.lifestyle._show_reward(q, prize)
 		await frames(1)
 		var wait := 0
 		while not is_instance_valid(host.lifestyle.panel) and wait < 240:  # the card comes after the friend's last words
+			if host.cutscenes.active(): await _skip_scene()
 			await frames(1)
 			wait += 1
 		var panel: Node = host.lifestyle.panel
+		check(panel != null, "%s: the reward card shows (scene %s, director busy %s)" % [id, host.cutscenes.active(), is_instance_valid(host.lifestyle.director.panel)])
+		if panel == null: continue
 		var texts: Array = []
 		for n in panel.find_children("*", "Button", true, false) + panel.find_children("*", "Label", true, false): texts.append(str(n.text))
 		var old: Array = texts.filter(func(tx): return OLD_PHRASES.any(func(ph): return tx.to_lower().contains(ph)))

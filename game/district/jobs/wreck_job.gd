@@ -42,7 +42,7 @@ func begin():
 	if targets.is_empty():
 		return
 	_stand(true)
-	say("", "Steer the boom onto the target · %s or %s when the ball swings out" % [_key("use"), _key("jump")], 4.5)
+	say("", "Steer the boom onto the target · %s or %s when the ball swings out" % [_key("use"), load("res://ui/input_prompts.gd").key("jump")], 5.4)
 
 func _key(action: String) -> String:
 	return load("res://ui/input_prompts.gd").action(action)

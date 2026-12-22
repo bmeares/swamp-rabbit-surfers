@@ -361,7 +361,8 @@ func _process(_dt):
 	if not life or life.concert_time < 0: return
 	queue_redraw()
 	if not over.is_empty(): return
-	if prelude and not prelude.over():
+	encore.visible = prelude == null or prelude.over()
+	if not encore.visible:
 		prelude.tick(_dt)
 		_fade_sparks()
 		return
@@ -615,7 +616,7 @@ func _draw():
 	var ty: float = g.hit_y - g.h - 26.0 * dp
 	ty = maxf(ty, plate.end.y + 56.0 * dp)
 	_line(heading, ty, line, int((24 if big else 17) * dp))
-	if life.hits.size() < HINT_NOTES: _line(heading, ty + 28.0 * dp, _hint(), int(18 * dp))
+	if life.hits.size() < HINT_NOTES and (begun or prelude.phase == "try"): _line(heading, ty + 28.0 * dp, _hint(), int(18 * dp))
 	if not begun: prelude.draw(heading, dp)
 
 func _line(font: Font, y: float, words: String, px: int):

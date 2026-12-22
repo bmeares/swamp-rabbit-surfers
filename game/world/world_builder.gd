@@ -1536,6 +1536,7 @@ var _stream_plan_later_size := -1
 var stream_plan_metrics := {"calls": 0, "replans": 0, "skips": 0, "candidate_checks": 0}
 var pump_budget_ms := STREAM_BUDGET_MS  # main raises it while a loading screen is up (Continue / New game)
 var _queue := []       # [distance, tile] waiting, nearest first
+const QUIET := preload("res://world/quiet.gd")
 const HURRY_MS := 4.0  # tile work can use the existing urgent frame allowance; all producers still share this cap
 var _hurry_left := 0   # queued tiles within STREAM_NEAR of a focus point (the queue is nearest first)
 var _pump_spent := false  # the last _pump used its whole budget (_stream_glbs then leaves its instantiate to a calmer frame)
@@ -1711,7 +1712,7 @@ func _pump(budget_ms: float):
 	_cm_rot = 0
 	_cm_reap()
 	if _hurry_left > 0:
-		budget_ms = minf(budget_ms, HURRY_MS) if pump_budget_ms<=STREAM_BUDGET_MS*2 else budget_ms
+		budget_ms = minf(budget_ms, HURRY_MS * QUIET.QUIET_MOST) if pump_budget_ms<=STREAM_BUDGET_MS*2 else budget_ms
 	while Time.get_ticks_usec() - t0 < budget_ms * 1000.0:
 		if _cur.is_empty():
 			if _queue.is_empty():
@@ -14820,6 +14821,8 @@ func _dt_frontage(fp: PackedVector2Array, main_i: Dictionary) -> bool:
 			return true
 	return false
 
+const DT_ASK_MS := 3000
+var _dt_asked := {}  # tile -> when all its buildings were last found in memory
 func _dt_stream(focus: Array, sync := false):  # sync: checks / budget < 0, everything in range at once
 	if dt_tiles.is_empty() or server:
 		return
@@ -14842,13 +14845,17 @@ func _dt_stream(focus: Array, sync := false):  # sync: checks / budget < 0, ever
 			want = "near"
 		elif d < _dt_far_range() + tier.hyst:
 			want = "far"
-		if d < near_r + DT_PREFETCH and not sync and _dt_threads():
+		if d < near_r + DT_PREFETCH and not sync and _dt_threads() and Time.get_ticks_msec() - int(_dt_asked.get(k, -DT_ASK_MS)) >= DT_ASK_MS:
 			PerfTelemetry.span_begin(&"dt_prefetch")
+			var missing := false
 			for b in dt_tiles[k].b:
 				for original: String in [b.path, b.lod1]:
 					var p := _dt_resource_path(original)
-					if not ResourceLoader.has_cached(p) and LoadGate.status(p) == ResourceLoader.THREAD_LOAD_INVALID_RESOURCE:
+					if ResourceLoader.has_cached(p): continue
+					missing = true
+					if LoadGate.status(p) == ResourceLoader.THREAD_LOAD_INVALID_RESOURCE:
 						LoadGate.request(p)
+			if not missing: _dt_asked[k] = Time.get_ticks_msec()  # all here: ask again in a few seconds, not four times a second
 			PerfTelemetry.span_end(&"dt_prefetch")
 		if want == cur[0]:
 			continue
@@ -16117,6 +16124,7 @@ func _stream_frame_budget(dt: float) -> float:
 	var allowance := 3.0 if Engine.max_fps <= 60 else 2.0
 	if _hurry_left > 0: allowance = maxf(allowance, HURRY_MS)
 	if pump_budget_ms > STREAM_BUDGET_MS * 2.0: allowance = pump_budget_ms
+	else: allowance *= QUIET.share()  # most of it in the pictures that carry no step of the world (world/quiet.gd)
 	if _party_stream_limited(dt):
 		party_stream_metrics.limited_frames += 1
 		return PARTY_BACKGROUND_BUDGET_MS
@@ -16127,6 +16135,7 @@ func _tile_pump_allowance(remaining: float) -> float:
 	# Urgent frames already reserve 4 ms for all streaming. Let tiles use the
 	# remainder instead of capping them at 2 ms and leaving that allowance idle.
 	var requested := maxf(pump_budget_ms, HURRY_MS) if _hurry_left > 0 else pump_budget_ms
+	if pump_budget_ms <= STREAM_BUDGET_MS * 2.0: requested *= QUIET.share()
 	return maxf(0.0, minf(requested, remaining))
 
 func _process(dt):
@@ -16137,7 +16146,7 @@ func _process(dt):
 	var stream_start:=Time.get_ticks_usec()
 	var frame_budget := _stream_frame_budget(dt)
 	_stream_t -= dt
-	if _stream_t <= 0.0:
+	if QUIET.due(_stream_t):
 		_stream_t = 0.25
 		PerfTelemetry.span_begin(&"stream_plan")
 		stream(_focus())
@@ -16183,7 +16192,7 @@ func _process(dt):
 	stream_frame_metrics.max_us=maxi(stream_frame_metrics.max_us,spent)
 	if spent>int(frame_budget*1000): stream_frame_metrics.overruns+=1
 	_lobby_t -= dt
-	if _lobby_t <= 0.0:
+	if QUIET.due(_lobby_t):
 		_lobby_t = 0.3
 		var cam := get_viewport().get_camera_3d()
 		if cam:
@@ -16194,7 +16203,9 @@ func _process(dt):
 	# direction that wanders ~0.1 rad/s; the pole stays put. Older exports without children: the whole model.
 	wind_dir += sin(Time.get_ticks_msec() * 0.00007) * 0.1 * dt
 	for ws in windsocks:
-		var ax: Node3D = ws.find_child("wind_axis", true, false)
+		if Vector2(ws.global_position.x, ws.global_position.z).distance_squared_to(stream_focus) > 640000.0: continue  # nobody sees it turn from 800 m
+		if not ws.has_meta(&"axis"): ws.set_meta(&"axis", ws.find_child("wind_axis", true, false))
+		var ax: Node3D = ws.get_meta(&"axis")
 		var target: Node3D = ax if ax and ax.get_child_count() > 0 else ws
 		var local := wind_dir - ws.global_rotation.y if target == ax else wind_dir
 		target.rotation.y = lerp_angle(target.rotation.y, local, clampf(dt * 0.5, 0.0, 1.0))

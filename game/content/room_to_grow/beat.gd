@@ -2,14 +2,20 @@ extends RefCounted
 # Shared plumbing for one Room to Grow beat: its runtime props, its saved progress
 # (inside the active quest, so a reload resumes it), people built one per tick so
 # staging never hitches, and small helpers. Subclasses implement begin(), tick(),
-# marks(), instruction(), progress(), use(), prompt() and end().
+# marks(), instruction(), progress(), use(), prompt() and end(); what is still to be seen once it is over: afterglow().
 const RULES = preload("res://content/room_to_grow/rules.gd")
 const PROPS = preload("res://content/room_to_grow/props.gd")
 var mission: Node3D
 var step: Dictionary
 var root: Node3D
+const GONE_M := 70.0
+const ROMP_EVERY := [.5, 1.6]   # s
 var saved: Dictionary
+var folk: Array = []       # everybody who has come
+var playful: Array = []    # the children among them: one or another cannot keep still (romp)
 var _pending: Array = []   # [{row, at: Vector3, yaw, done: Callable}]
+var _over := false
+var _romp_t := 0.0
 
 func setup(owner: Node3D, sp: Dictionary):
 	mission = owner; step = sp
@@ -29,9 +35,39 @@ func on_blocked(_blocked: bool): pass
 func end(): pass
 
 func teardown():
-	end()
+	if not _over: end()
 	if is_instance_valid(root): root.queue_free()
 	root = null
+
+# The part is over. The things go, the people stay where they are.
+func bow_out():
+	end()
+	_over = true
+	_pending.clear()
+	for c in root.get_children():
+		if c not in folk: c.queue_free()
+
+# Until she has gone. False: nobody is left.
+func afterglow(dt: float) -> bool:
+	romp(dt)
+	for i in range(folk.size() - 1, -1, -1):
+		var node = folk[i]
+		if is_instance_valid(node) and not _far(node.global_position): continue
+		if is_instance_valid(node): node.queue_free()
+		folk.remove_at(i)
+	return not folk.is_empty()
+
+func romp(dt: float):
+	_romp_t -= dt
+	if _romp_t > 0.0 or playful.is_empty(): return
+	_romp_t = randf_range(ROMP_EVERY[0], ROMP_EVERY[1])
+	var child = playful.pick_random()
+	if is_instance_valid(child): PROPS.hop(child)
+
+func _far(at: Vector3) -> bool:
+	for p: Node3D in mission.content.main.local_riders():
+		if p.global_position.distance_to(at) < GONE_M: return false
+	return true
 
 func pump_people():
 	if _pending.is_empty(): return
@@ -42,6 +78,7 @@ func pump_people():
 	var lod = body.get_meta("lod1", null)
 	if lod is Node3D: node.add_child(lod); body.remove_meta("lod1")
 	root.add_child(node)
+	folk.append(node)
 	node.global_position = entry.at
 	node.rotation.y = float(entry.yaw)
 	mission.clip(node, str(entry.get("clip", "idle")))
@@ -87,7 +124,7 @@ func facing_yaw(from: Vector2, to: Vector2) -> float:
 	return atan2(-d.x, -d.y)
 
 func say(text: String, seconds := 4.0, speaker := "Tina"):
-	mission.hud.say(speaker, text, seconds)
+	mission.say(speaker, text, seconds)
 
 func save_now():
 	mission.content.commit("")

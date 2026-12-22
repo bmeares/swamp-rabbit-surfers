@@ -513,6 +513,8 @@
         "I've tried bread. I've tried cheese. I've tried an apology.",
         "An engine will tell you what's wrong if you listen. A fish tells you to go home.",
         "My left knee says rain. My right knee says the left one's a liar.",
+        {"t": "He won't even look at my worm anymore. He's been held by somebody with manners.", "if": "flag:fish_professor"},
+        {"t": "Turtles always look like that when you pull them up. It isn't you.", "if": "flag:goes_fishing"},
         {"t": "@node:start", "at": "furman_lake"},
         {"t": "It's Sunday. My boy calls today. You'll have to hush then, too.", "if": "weekday:0"},
         {"t": "My boy called yesterday. Forty minutes. We talked about carburetors, so we wouldn't have to say the rest of it.", "if": "weekday:1", "lvl": 2}
@@ -553,7 +555,10 @@
       },
       "did": [
         {"t": "You got a look at the turtle? He's the only one out here in less of a hurry than me.", "if": "species:turtle"},
-        {"t": "I saw one of your pictures. Nice and still. You'd make a fisherman.", "if": "snap"}
+        {"t": "I saw one of your pictures. Nice and still. You'd make a fisherman.", "if": "snap"},
+        {"t": "You held the Professor. In your hands. And then you let him go. I'd have done the same. I'd just have told more people.", "if": "flag:fish_professor", "re": [["He was very polite.", "He is, out here. It's in the water he gets short with me."], ["I thought you'd be sad.", "Forty years is a long time to be the only one who's seen him. It's nice to have company."]]},
+        {"t": "You met Bartholomew? Big fella, looks at you like you owe him money? He used to live in this lake. Left one wet spring and never wrote.", "at": "furman_lake", "if": "flag:fish_bartholomew", "re": [["He looked happy.", "He would. A whole river, and nobody there who knew him when he was small."], ["Should I tell him something?", "Tell him I'm fine. Don't tell him I asked."]]},
+        {"t": "So you took one of my rods. Good. A rod on a fence is only a stick with plans.", "if": "flag:goes_fishing", "re": [["When do you need it back?", "I've got a shed full. You'd be doing the shed a favor."], ["Any advice?", "Stand still. Most folks can't. That's why the fish are ahead."]]}
       ],
       "ride": {
         "ebike": "Is there a motor in that? Huh. Quieter than anything I ever fixed. Roll it by me again."

@@ -166,9 +166,11 @@ func _apply_closure(distance: float) -> bool:
 		if riding_me(): crowd.main.msg="The street is open. Trolley service is resuming."
 	return decision.held
 
+var _ppos := Vector2.ZERO
 func tick(dt: float, ppos: Vector2):
 	if line.is_empty():
 		return
+	_ppos = ppos
 	_hook()
 	var f := GEO.tangent(line, t.s)
 	hidden_by_closure = false
@@ -254,8 +256,16 @@ func riding_me() -> bool:
 	if c == null or not is_instance_valid(c): return false
 	return c.riding is Dictionary and c.riding.get("node") == t.node
 
+# Where it stands. Near her the street under it is asked for in every step (once), farther off every half meter or more.
+var _foot := Vector2.INF
+var _foot_y := 0.0
 func _pos() -> Vector3:
-	return Vector3(t.xz.x, crowd.main.ground(t.xz).y, t.xz.y)
+	if t.xz != _foot:
+		var away: float = t.xz.distance_squared_to(_ppos)
+		if away < 3600.0 or t.xz.distance_squared_to(_foot) > (0.25 if away < 22500.0 else 6.25):
+			_foot = t.xz
+			_foot_y = crowd.main.ground(t.xz).y
+	return Vector3(t.xz.x, _foot_y, t.xz.y)
 
 func _line(kind: String):
 	var ls: Array = crowd.rides.get("trolley", {}).get(kind, [])

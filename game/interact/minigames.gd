@@ -33,6 +33,7 @@ var ex: Node
 var ending: Control
 var activities := []
 var by_id := {}
+var others := {}               # small adventures outside the journal that end the same way: the rabbit's race, the time trial, the trishaw
 var mice: Array[Vector2] = []
 var blocks: Array[Vector2] = []
 var _dwell := {}
@@ -52,6 +53,7 @@ func _ready():
 	var data = JSON.parse_string(FileAccess.get_file_as_string(DATA))
 	activities = data.get("activities", []) if data is Dictionary else []
 	for a in activities: by_id[a.id] = a
+	for a in data.get("others", []) if data is Dictionary else []: others[a.id] = a
 	_load_zoo()
 	ending = ENDING.new(ex)
 	ex.ui.add_child(ending)
@@ -240,15 +242,28 @@ func _finish(id: String, extra := ""):
 		var secrets := get_tree().get_first_node_in_group("secrets")
 		var prize: int = secrets.pay_for_mice() if secrets else 0
 		if prize > 0: extra = "+%d Rabbit Bucks" % prize
+	_celebrate(a, first, extra, select.bind(id) if id != RIVER.ID else Callable(), "F to go again")
+
+# The end of something that is not in the journal (`others`). The first time it brings its thing for her shelf, too.
+func adventure(id: String, extra := "", again := Callable(), offer := "F to go again", words := ""):
+	var g := state()
+	var first: bool = not g.times.has(id)
+	g.times[id] = int(g.times.get(id, 0)) + 1
+	g.stamped[id] = short_day()
+	ex.commit()
+	_celebrate(others[id], first, extra, again, offer, words)
+
+# words: what they say first, before the sentence of the outing itself.
+func _celebrate(a: Dictionary, first: bool, extra: String, again: Callable, offer: String, words := ""):
+	var g := state()
 	var end: Dictionary = a.end
 	var gift := {}
 	if first:
 		gift = {"name": end.gift}
-		get_tree().call_group("home", "grant_item", "souvenir_" + id, {"id": "souvenir_" + id, "name": end.gift, "desc": end.about,
+		get_tree().call_group("home", "grant_item", "souvenir_" + a.id, {"id": "souvenir_" + a.id, "name": end.gift, "desc": end.about,
 			"kind": "shelf", "color": "c8a060", "souvenir": true})
-	ending.finish({"kind": a.kind, "kicker": end.kicker, "title": a.name, "picture": "res://ui/guide/%s.png" % a.kind, "who": end.who,
-		"says": end.says if first else end.again, "gift": gift, "extra": extra, "count": g.times[id], "day": g.stamped[id],
-		"again": select.bind(id) if id != RIVER.ID else Callable()})
+	ending.finish({"kind": a.kind, "kicker": end.kicker, "title": a.name, "picture": "res://ui/guide/%s.png" % a.get("picture", a.kind), "who": end.who,
+		"says": ("%s %s" % [words, end.says if first else end.again]).strip_edges(), "gift": gift, "extra": extra, "count": g.times[a.id], "day": g.stamped[a.id], "again": again, "offer": offer})
 
 # "Dec 22", for a stamp.
 func short_day() -> String:
@@ -264,6 +279,7 @@ func notify_purchase(rid: String, item_name: String):
 	var drink := item_name.to_lower()
 	var is_coffee := ["coffee", "latte", "cold brew", "cappuccino", "espresso"].any(func(word): return drink.contains(word))
 	if is_coffee:
+		get_tree().call_group("coffee", "take", item_name)
 		if rid in by_id.coffee_circuit.targets: note("coffee", rid)
 	else:
 		var g := state()

@@ -3,9 +3,8 @@ extends Node3D
 # that she can see its ears from the saddle. Its owner says where it is and how fast it goes. The rabbit finds the ground,
 # picks the gait, and turns its head to whatever it is curious about.
 const MODEL = preload("res://assets/v2/wildlife/swamp_rabbit.glb")
-const RACE = preload("res://explore/race.gd")
 const FX = preload("res://content/handwork/fx.gd")
-const SIZE := 1.9
+const SIZE := 2.7
 const GRASS := ["7f9a4a", "a3b563", "5f7d3a", "c9b982"]
 const STEPS := {"sit": 1.0, "nibble": 1.0, "hop": 1.15, "run": 1.0}
 
@@ -16,7 +15,6 @@ var hungry := false               # sitting: nibbles instead of looking about
 var _anim: AnimationPlayer
 var _bones: Skeleton3D
 var _head := -1
-var _shadow: MeshInstance3D
 var _clip := ""
 var _gaze := 0.0
 var _y := NAN
@@ -33,8 +31,7 @@ func _ready():
 	for clip in STEPS: _anim.get_animation(clip).loop_mode = Animation.LOOP_LINEAR
 	_anim.callback_mode_process = AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_MANUAL
 	for m: GeometryInstance3D in body.find_children("*", "GeometryInstance3D", true, false): m.visibility_range_end = 150.0
-	_shadow = RACE.blob_shadow(self)
-	_shadow.scale = Vector3(.62, 1, .80)
+	_soft_shadow()
 
 # There at once: out of nowhere, or on its starting line.
 func put(at: Vector2, way: Vector2):
@@ -80,3 +77,30 @@ func rustle():
 	FX.burst(get_parent(), global_position + Vector3.UP * .25, FX.DOT, GRASS, 14, 2.3, .085, -6.0, .65)
 	var audio := get_node_or_null("/root/Audio")
 	if audio: audio.play_event("leaves_rustle_fall", global_position, 1.0, 1.15)
+
+# A soft dark spot under it, also where the light casts no shadows.
+func _soft_shadow() -> MeshInstance3D:
+	var fade := Gradient.new()
+	fade.set_color(0, Color(1, 1, 1, 1))
+	fade.set_color(1, Color(1, 1, 1, 0))
+	var round_spot := GradientTexture2D.new()
+	round_spot.gradient = fade
+	round_spot.fill = GradientTexture2D.FILL_RADIAL
+	round_spot.fill_from = Vector2(.5, .5)
+	round_spot.fill_to = Vector2(.5, 0)
+	round_spot.width = 64
+	round_spot.height = 64
+	var paint := StandardMaterial3D.new()
+	paint.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	paint.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	paint.albedo_color = Color(.05, .04, .03, .42)
+	paint.albedo_texture = round_spot
+	var m := MeshInstance3D.new()
+	m.name = "SoftShadow"
+	m.mesh = PlaneMesh.new()
+	m.mesh.size = Vector2(.88, 1.35)
+	m.position.y = .03
+	m.material_override = paint
+	m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(m)
+	return m

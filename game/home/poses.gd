@@ -4,7 +4,7 @@ extends RefCounted
 # All places are metres from the spot she stands on, forward is -Z, for a hip height of 0.98 m.
 const MOTION = preload("res://player/locomotion.gd")
 const LIBRARY := "home"
-const LENGTH := {"sit": 6.0, "lounge": 6.0, "bed": 6.0, "stretch": 2.6, "rest_keys": 5.0, "play_keys": 1.3, "pet": 1.7, "kneel": 4.0, "sow": 1.5, "pour": 2.4, "hold": 4.0}
+const LENGTH := {"sit": 6.0, "lounge": 6.0, "bed": 6.0, "stretch": 2.6, "rest_keys": 5.0, "play_keys": 1.3, "pet": 1.7, "kneel": 4.0, "sow": 1.5, "pour": 2.4, "hold": 4.0, "cup": 11.0, "basket": 4.0}
 const KEYS := 16
 static var _baked := {}
 
@@ -67,6 +67,16 @@ static func _shape(clip: String, t: float) -> Dictionary:
 			return {"hips": Vector3(0, .955, .02), "lean": .20, "nod": .22, "turn": .05 * wave,
 				"ankles": [Vector3(.15, .12, -.10), Vector3(-.14, .12, .10)], "toes": .0, "knees": Vector3(0, 0, -1),
 				"hands": [Vector3(.03 + .07 * wave, .99, -.34), Vector3(-.12 + .07 * wave, 1.06, -.30)], "elbows": Vector3(.8, -.6, .5)}
+		"cup":  # on a bench with a coffee in both hands, and now and then a sip
+			var sip := smoothstep(.48, .60, t) * (1.0 - smoothstep(.78, .90, t))
+			return {"hips": Vector3(0, .58, 0), "lean": -.10 + .010 * slow + .04 * sip, "nod": .10 - .24 * sip, "turn": .24 * wave * (1.0 - sip),
+				"ankles": [Vector3(.12, .12, -.46), Vector3(-.13, .12, -.38)], "toes": .0, "knees": Vector3(0, 1, -1),
+				"hands": [Vector3(.062 + .045 * sip, .80 + .004 * slow + .23 * sip, -.30 - .05 * sip), Vector3(-.062 - .045 * sip, .80 + .004 * slow + .23 * sip, -.30 - .05 * sip)],
+				"elbows": Vector3(.9 - .3 * sip, -.6 - .5 * sip, .3)}
+		"basket":  # a full basket, held by its sides
+			return {"hips": Vector3(.012 * wave, .965, .01), "lean": -.06 + .010 * slow, "nod": .20, "turn": .16 * wave,
+				"ankles": [Vector3(.12, .12, -.03), Vector3(-.12, .12, .05)], "toes": .0, "knees": Vector3(0, 0, -1),
+				"hands": [Vector3(.215, .955 + .006 * slow, -.335), Vector3(-.215, .955 + .006 * slow, -.335)], "elbows": Vector3(.7, -.8, .5)}
 		"hold":  # a bunch of flowers in both hands, and a good look at it
 			return {"hips": Vector3(.012 * wave, .965, .01), "lean": -.02 + .010 * slow, "nod": .30, "turn": .10 * wave,
 				"ankles": [Vector3(.12, .12, -.03), Vector3(-.12, .12, .05)], "toes": .0, "knees": Vector3(0, 0, -1),

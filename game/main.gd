@@ -8,6 +8,8 @@ const SLOT_INDEX := "user://slots.json"
 const PRICES = {"bike": 500, "ebike": 2000, "skates": 300, "trishaw": 800}  # ebike needs bike
 const SHOP_RADIUS = 3.0     # around the cafe counter point
 const COUNTER = preload("res://world/coffee_patio.gd").WINDOW
+const QUIET = preload("res://world/quiet.gd")
+const SAVE_FILE = preload("res://save_file.gd")
 const DOOR = Vector3(1, 0, -2.2)
 const PHOTO_BUCKS = 100
 const PHOTO_RADIUS = 3.0
@@ -17,11 +19,6 @@ const DELIVERY_BUCKS = 150
 const DELIVERY_TIME = 90.0
 const BAKERY = preload("res://content/bakery.gd")
 const CP_RADIUS = 8.0
-const RIDE_START = 300     # trishaw ride score, -10 per hard event, floor 50
-const RIDE_PENALTY = 10
-const RIDE_FLOOR = 50
-const HARD_ACCEL = 4.0     # m/s^2
-const HARD_TURN = 120.0    # deg/s
 const TRAVEL_RADIUS = 5.0
 const TUNNEL_BUCKS = 250  # hidden pickup in the Springer St tunnel, once per save
 const PLAYER = preload("res://player/player.gd")
@@ -78,12 +75,7 @@ var target = null                       # client: delivery target Vector3 or nul
 var target_end := 0.0
 var bakery := {}  # local rider's current porch, displayed by the mission guide
 var arrow: Polygon2D
-var ride := {}                          # server: peer -> trishaw ride state
-var passenger := Vector3.ZERO           # trail point by the Roger C. Peace center
-var ride_npc: Node3D                    # the waiting passenger (NPC library); sits on the trishaw `seat` during a ride
-var ride_tag: Label3D
-var ride_host := 0                      # peer carrying the passenger (0: waiting); server-owned, replicated by ride_passenger
-var ride_points: Array[Vector3] = []    # 4 checkpoints around Unity Park
+var trishaw: Node3D                     # once around Unity Park with Miss Lottie in the front seat (content/trishaw_ride.gd)
 var clock := 0.0                        # game seconds (physics), all mini-game timing uses this
 var travel: VBoxContainer
 var freecam: Camera3D                   # F1 debug free-fly
@@ -169,7 +161,9 @@ func _ready():
 	wj = JSON.parse_string(FileAccess.get_file_as_string("res://data/world.json"))
 	load("res://world/deck_clean.gd").clean(wj)  # b38: no cross roads / walks draped over the S Main St arch deck
 	checkpoints = _trial_points(wj)
-	_ride_setup(wj)
+	trishaw = preload("res://content/trishaw_ride.gd").new()
+	trishaw.main = self
+	add_child(trishaw)
 	players.name = "Players"
 	add_child(players)
 	spawner.name = "Spawner"
@@ -193,8 +187,9 @@ func _ready():
 	if FileAccess.file_exists(SLOT_INDEX):
 		var index = JSON.parse_string(FileAccess.get_file_as_string(SLOT_INDEX))
 		if index is Dictionary: SAVE = "user://slot_%d.json" % clampi(int(index.get("active", 1)), 1, 6)
+	SAVE_FILE.keep_copies(str(ProjectSettings.get_setting("application/config/version", "")))
 	if FileAccess.file_exists(SAVE):
-		var loaded = JSON.parse_string(FileAccess.get_file_as_string(SAVE))
+		var loaded = SAVE_FILE.read(SAVE)
 		if loaded is Dictionary: save = loaded
 	if get_tree().has_meta("start_slot"):
 		get_tree().remove_meta("start_slot")
@@ -571,7 +566,8 @@ func begin(new_game: bool, joining := false):  # b36 joining: a co-op client (ne
 	begin_pending = true
 	var events := get_node_or_null("/root/Events")
 	if events and not joining and events.has_method("use_calendar"):
-		events.use_calendar(int(save.get("calendar_month",0)) if not party_session else 0, int(save.get("calendar_year",0)) if not party_session else 0)
+		if party_session: events.use_calendar(0)
+		else: events.use_calendar(int(save.get("calendar_month",0)), int(save.get("calendar_year",0)), int(save.get("calendar_day",1)))
 	_loading_started_ms=Time.get_ticks_msec()
 	_loading_stage_started_ms=_loading_started_ms
 	loading_stage="Opening loading screen"
@@ -615,7 +611,7 @@ func begin(new_game: bool, joining := false):  # b36 joining: a co-op client (ne
 			if old is Dictionary and old.get("appearance") is Dictionary:
 				save.appearance = old.appearance
 		env.load_state({})  # fall, 18:30 (DESIGN.md default)
-		if not party_session: FileAccess.open(SAVE, FileAccess.WRITE).store_string(JSON.stringify(save))
+		if not party_session: SAVE_FILE.write(SAVE, save)
 	else:
 		env.load_state(save.get("time", {}))
 	var kept_time: Dictionary = env.state()  # b40 ROBUST: the clock runs under the loading still; put the saved day + hour back below
@@ -823,7 +819,8 @@ func save_time():
 		save.last_ride = rider._last_ride  # tomorrow a tap of the ride button brings the same one
 	if econ.has(multiplayer.get_unique_id()):
 		econ[multiplayer.get_unique_id()].time = save.time
-	FileAccess.open(SAVE, FileAccess.WRITE).store_string(JSON.stringify(save))
+	save.time.frozen = bool(save.time.get("stopped", false))  # what a scene, a seat or the title holds for a while runs on next time
+	SAVE_FILE.write(SAVE, save)
 
 func set_season(s: String):
 	if env == null:
@@ -1027,14 +1024,14 @@ func _start_exploration(responsive := false):
 		park_trial = preload("res://interact/unity_trial.gd").new()
 		add_child(park_trial)
 	# A Party-first World already has its HUD. Add exploration place names and
-	# the waiting passenger exactly once when the player starts Story/Free Play.
+	# Miss Lottie exactly once when the player starts Story/Free Play.
 	var overlay:=get_node_or_null("HUD")
 	if overlay and content:
 		overlay.polys.clear()
 		overlay._index_places(content.places)
 	if overlay:
 		_setup_exploration_map()
-		_setup_ride_passenger()
+		trishaw.arrive()
 	_exploration_ready=true
 	_exploration_loading=false
 
@@ -1078,10 +1075,7 @@ func _ground_points(t: Node3D):
 		if w.falls != null and id in ["falls_park", "liberty_bridge"]:
 			lm[id].y = w.falls.origin.y  # both hang in the park's own frame, also while their models are not loaded yet: fast travel and photo targets count from there
 		lmx[id].origin.y = lm[id].y
-	for a in [checkpoints, ride_points]:
-		for i in a.size():
-			a[i].y = t.height(a[i].x, a[i].z)
-	passenger.y = t.height(passenger.x, passenger.z)
+	for i in checkpoints.size(): checkpoints[i].y = t.height(checkpoints[i].x, checkpoints[i].z)
 
 # Terrain (the falls glb's surface in its footprint), or a deck / the Springer St embankment over it, plus the ribbon drawn
 # there (world_builder.ground_y: trail, street, walk); under: a trail walker, who goes
@@ -1388,8 +1382,7 @@ func leave_online() -> bool:
 	for id in econ.keys():
 		if id != 1: econ.erase(id)
 	trial.clear()
-	ride.clear()
-	ride_host = 0
+	trishaw.takes(0)
 	if net:
 		net.room = ""
 		net.code = ""
@@ -1399,11 +1392,20 @@ func leave_online() -> bool:
 	print("NET left co-op (host=%s)" % was_host)
 	return true
 
+# Everybody asks who the rider is, a hundred times in every picture: one answer holds for the picture, as long as the
+# rider is there and the connection is the same.
+var _me: Node = null
+var _me_frame := -1
+var _me_peer: MultiplayerPeer = null
 func me() -> Node:
 	if not is_inside_tree() or multiplayer == null: return null
 	var peer: MultiplayerPeer = multiplayer.multiplayer_peer
+	if peer == _me_peer and _me_frame == Engine.get_process_frames() and is_instance_valid(_me) and _me.get_parent() == players: return _me
 	if peer == null or peer.get_connection_status() != MultiplayerPeer.CONNECTION_CONNECTED: return null
-	return players.get_node_or_null(str(multiplayer.get_unique_id()))
+	_me = players.get_node_or_null(str(multiplayer.get_unique_id()))
+	_me_peer = peer
+	_me_frame = Engine.get_process_frames()
+	return _me
 
 # --- economy (server authoritative) --------------------------------------------
 
@@ -1422,7 +1424,7 @@ func hello(client_save: Dictionary):
 		else "Welcome back to Greenville." if "opening" in client_save.get("cutscenes_seen", []) else "Welcome to Greenville."
 	set_save.rpc_id(id, econ[id], welcome)
 	if id != 1:
-		ride_passenger.rpc_id(id, ride_host)  # a late joiner sees a ride already under way
+		trishaw.takes.rpc_id(id, trishaw.host)  # a late joiner sees a ride already under way
 
 @rpc("any_peer", "call_local", "reliable")
 func buy(item: String):
@@ -1459,9 +1461,7 @@ func set_save(s: Dictionary, text: String):
 	if preload("res://explore/party_pickup.gd").suspended(self): return
 	save = s
 	msg = text
-	if not party_session:
-		var f := FileAccess.open(SAVE, FileAccess.WRITE)
-		f.store_string(JSON.stringify(save))
+	if not party_session: SAVE_FILE.write(SAVE, save)
 	if me():
 		_apply_play(me())
 		me().outfit = save.get("outfit", "casual")
@@ -1513,7 +1513,7 @@ func delete_slot(id: int) -> bool:
 		for other in range(1, 7):
 			var remaining := "user://slot_%d.json" % other
 			if FileAccess.file_exists(remaining):
-				var loaded = JSON.parse_string(FileAccess.get_file_as_string(remaining))
+				var loaded = SAVE_FILE.read(remaining)
 				if loaded is Dictionary:
 					SAVE = remaining; save = loaded; break
 	# Keep the index even after the last deletion, so the legacy save is not
@@ -1538,17 +1538,14 @@ func create_slot(id: int, mode: String, difficulty := 0) -> bool:
 	else: load("res://content/first_hour.gd").new_story(fresh)  # October, golden light
 	preload("res://content/free_play_unlocks.gd").grant(fresh)  # a no-op for Story
 	if mode == "story" and difficulty > 0: fresh["difficulty"] = clampi(difficulty, 0, 2)  # b39 content/difficulty.gd; absent = Easy
-	var file := FileAccess.open(path, FileAccess.WRITE)
-	if file == null: return false
-	file.store_string(JSON.stringify(fresh))
-	return true
+	return SAVE_FILE.write(path, fresh)
 
 func select_slot(id: int, mode := "", difficulty := 0):
 	if id < 1 or id > 6 or begin_pending: return  # already on its way: a second press must not start the loading over
 	var path := "user://slot_%d.json" % id
 	if mode != "" and not create_slot(id, mode, difficulty): return
 	if not FileAccess.file_exists(path): return
-	var selected = JSON.parse_string(FileAccess.get_file_as_string(path))
+	var selected = SAVE_FILE.read(path)
 	if not selected is Dictionary:
 		msg = "This slot could not be read. Its file has been preserved."
 		return
@@ -1573,6 +1570,7 @@ func _apply_play(p: Node):
 	if not fp and preload("res://content/trail_network_mission.gd").loans_trishaw(save) and "trishaw" not in p.allowed: p.allowed.append("trishaw")  # b93: Calin's Blue Line ride
 	if not fp and preload("res://content/room_to_grow/rules.gd").loans_cargo_bike(save) and "cargo_bike" not in p.allowed: p.allowed.append("cargo_bike")  # b93: Tina's kit run
 	if not fp and preload("res://content/greenville_welcome/rules.gd").loans_ebike(save) and "ebike" not in p.allowed: p.allowed.append("ebike")  # b93: Shannon's e-bike for the trolley dash
+	if trishaw.lends(p) and "trishaw" not in p.allowed: p.allowed.append("trishaw")
 	if fp and int(p.get("coop_index")) > 0: preload("res://content/free_play_unlocks.gd").apply_rider(self, p)  # local co-op guests
 
 # Cafe points: the v2 glb's `counter` / `entrance` empties when placed, else v1's local offsets.
@@ -1613,7 +1611,7 @@ func near_statue(pos: Vector3) -> String:
 	_statue_free = closest - PHOTO_RADIUS
 	return ""
 
-# F / gamepad X / touch "Use": statue photo, trishaw passenger pickup (fast travel opens client-side).
+# F / gamepad X / touch "Use": statue photo (fast travel opens client-side).
 @rpc("any_peer", "call_local", "reliable")
 func use_action():
 	var id := multiplayer.get_remote_sender_id()
@@ -1621,9 +1619,7 @@ func use_action():
 	if p == null or not econ.has(id):
 		return
 	var sid := near_statue(p.global_position)
-	if _can_pick_up(p):
-		_ride_start(id, p)
-	elif sid == "":
+	if sid == "":
 		note.rpc_id(id, "Get within 10 ft of a bronze statue to take its photo.")
 	elif "photo:" + sid in econ[id].found:
 		note.rpc_id(id, "Already photographed.")
@@ -1756,91 +1752,6 @@ func deliver_to(pos: Vector3, secs: float):
 		bakery.clear()
 		_refresh_bag()
 
-# --- trishaw ride at Unity Park ----------------------------------------------------------
-
-# Passenger waits at the trail point nearest the Roger C. Peace center; the loop is the trail vertex
-# closest to ~106 m out at 45/135/225/315 deg around Unity Park (square of side ~150 m, ~600 m round).
-func _ride_setup(w: Dictionary):
-	var best := INF
-	var near := []
-	for line in w.trail:
-		for q in line:
-			var v := Vector3(q[0], 0, q[1])
-			if v.distance_to(lm.get("roger_c_peace_center", Vector3.ZERO)) < best:
-				best = v.distance_to(lm.roger_c_peace_center)
-				passenger = v
-			var d := v.distance_to(lm.unity_park)
-			if d > 60 and d < 170:
-				near.append(v)
-	ride_points.clear()
-	for k in 4:
-		var ang := PI / 4 + k * PI / 2
-		var want: Vector3 = lm.unity_park + Vector3(sin(ang), 0, -cos(ang)) * 106.0
-		var pick := want
-		for v: Vector3 in near:
-			if v.distance_to(want) < pick.distance_to(want) or pick == want:
-				pick = v
-		ride_points.append(pick)
-
-func ride_length() -> float:
-	var pts: Array = [passenger] + ride_points + [passenger]
-	var L := 0.0
-	for i in pts.size() - 1:
-		L += _flat(pts[i], pts[i + 1])
-	return L
-
-func _can_pick_up(p:Node3D)->bool:
-	return ride_host==0 and _flat(p.global_position,passenger)<4.0
-
-func _ride_start(id: int, p: Node3D):
-	if p.mode != "trishaw":
-		note.rpc_id(id, "Switch to the trishaw (Tab / Y / Mode) to give rides.")
-	elif ride.has(id) or busy(id):
-		note.rpc_id(id, "Finish your current mini-game first.")
-	else:
-		ride[id] = {"next": 0, "events": 0, "ts": clock, "pos": p.global_position, "speed": 0.0, "yaw": p.rotation.y}
-		_ride_sync()
-		_notify(id, "Passenger aboard! Smooth ride through 4 checkpoints, then back here.")
-
-# Server: tell every peer whose trishaw carries the (single) passenger NPC, so co-op clients see it seated too.
-func _ride_sync():
-	var id: int = ride.keys().min() if not ride.is_empty() else 0
-	if id != ride_host:
-		ride_passenger.rpc(id)
-
-@rpc("authority", "call_local", "reliable")
-func ride_passenger(id: int):
-	ride_host = id
-
-# 10 Hz samples of the (client-synced) rider: speed change > 4 m/s^2 or turn > 120 deg/s = hard event.
-# ponytail: samples synced positions, so network jitter can add events; sample on the client if it bites.
-func _ride_tick(id: int, p: Node3D, now: float):
-	var r: Dictionary = ride.get(id, {})
-	if r.is_empty():
-		return
-	if p.mode != "trishaw":
-		ride.erase(id)
-		_ride_sync()
-		_notify(id, "Ride canceled: passenger needs the trishaw.")
-		return
-	var dt: float = now - r.ts
-	if dt >= 0.1:
-		var spd := _flat(p.global_position, r.pos) / dt
-		var turn := rad_to_deg(absf(wrapf(p.rotation.y - r.yaw, -PI, PI))) / dt
-		if absf(spd - r.speed) / dt > HARD_ACCEL or turn > HARD_TURN:
-			r.events += 1
-		r.merge({"ts": now, "pos": p.global_position, "speed": spd, "yaw": p.rotation.y}, true)
-	var goal: Vector3 = ride_points[r.next] if r.next < 4 else passenger
-	if _flat(p.global_position, goal) < CP_RADIUS:
-		r.next += 1
-		if r.next > 4:
-			ride.erase(id)
-			_ride_sync()
-			var score: int = max(RIDE_FLOOR, RIDE_START - RIDE_PENALTY * r.events)
-			_award(id, score, "Ride complete, %d bumps: +%d Rabbit Bucks" % [r.events, score])
-		else:
-			_notify(id, "Checkpoint %d/4, bumps so far: %d" % [r.next, r.events])
-
 # --- fast travel ------------------------------------------------------------------------
 
 func hubs() -> Array:
@@ -1961,7 +1872,7 @@ func recover_stuck(rider: Node = null) -> bool:  # b48: a local co-op rider pass
 	return false
 
 func busy(id: int) -> bool:
-	return trial.get(id, {"next": 0}).next > 0 or (fly.has(id) and not fly[id].get("done")) or dlv.has(id) or ride.has(id) \
+	return trial.get(id, {"next": 0}).next > 0 or (fly.has(id) and not fly[id].get("done")) or dlv.has(id) or trishaw.host == id \
 		or (has_node("/root/Interact") and get_node("/root/Interact").glide.active)  # shared activity-busy state (travel has its own story-only rule)
 
 func _travel_allowed(id: int) -> bool:
@@ -1982,9 +1893,7 @@ func _cancel_travel_game(id: int):
 	fly.erase(id)
 	dlv.erase(id)
 	pending_dlv.erase(id)
-	if ride.has(id):
-		ride.erase(id)
-		_ride_sync()
+	if trishaw.host == id: trishaw.takes.rpc(0)
 
 # The mill's surveyed center is inside the masonry. Keep that point
 # for discovery and put the travel prompt on the public river walk.
@@ -2084,6 +1993,7 @@ func _release_travel_activities(p: Node3D):
 	# old carrier on the next physics tick. A traveling pilot leaves riders here.
 	var carry = preload("res://player/carry.gd")
 	if typeof(p.carried_by) == TYPE_OBJECT: carry.release(p)
+	if p == me() and trishaw: trishaw.part()
 	if is_instance_valid(p.carrying): carry.release(p.carrying)
 	else: p.carrying = null
 	var ix := get_node_or_null("/root/Interact")
@@ -2093,6 +2003,7 @@ func _release_travel_activities(p: Node3D):
 	if lifestyle:
 		if not lifestyle.concert_return.is_empty() or lifestyle.concert_time >= 0: lifestyle.end_story_concert()
 		lifestyle.actions.stop()
+		lifestyle.doorstep.let_go(p)
 		if lifestyle.reading: lifestyle.close_book()
 		if is_instance_valid(lifestyle.panel): lifestyle.close_panel()
 	if content:
@@ -2103,6 +2014,7 @@ func _release_travel_activities(p: Node3D):
 	var net := get_node_or_null("/root/Net")
 	if net and typeof(net.riding_with) == TYPE_OBJECT: net.hop_off()
 	var crowd := get_node_or_null("/root/Crowd")
+	if crowd: crowd.dogs.let_go(p)
 	var taxi = crowd.get("pedicab") if crowd else null
 	if taxi and taxi.job.get("state", "") == "ride":
 		taxi._finish_ride(taxi.job.cab, true, true)
@@ -2244,7 +2156,7 @@ func _travel_menu():
 
 # --- debug free-fly camera (F1, debug builds) ----------------------------------------------
 
-# The bell (player.gd on the `bell` action): Audio rings it, Crowd makes way. Also from the context-sensitive Use (gamepad
+# The bell (player.gd on the `bell` action): Audio rings it and tells the street. Also from the context-sensitive Use (gamepad
 # X shares Use and the bell: nothing usable -> bell) and the touch bell button (ui/touch_controls.gd).
 func ring_bell_action():
 	var p := me()
@@ -2252,9 +2164,6 @@ func ring_bell_action():
 	if p == null or au == null or not au.has_method("ring_bell") or not au.ring_bell(p):
 		return
 	if p.rumble: p.rumble.give("bell")
-	var cr := get_node_or_null("/root/Crowd")
-	if cr and cr.has_method("bell_heard") and cr.get("player") != null:
-		cr.bell_heard()
 
 const HOTKEYS = preload("res://ui/hotkeys.gd")
 
@@ -2356,7 +2265,6 @@ func _physics_process_body(dt):
 		if econ.has(id):
 			FLY_BALL.tick(self, id, p, now)
 			_dlv_tick(id, p, now)
-			_ride_tick(id, p, now)
 		var stash_by: Node = p  # b52 COLLECT: a local co-op rider finds the stash for player 1's save too
 		if p == me() and coop:
 			for r in coop.riders():
@@ -2380,7 +2288,8 @@ func _physics_process_body(dt):
 			var award := clampi(int(400 - secs * 2), 50, 400)
 			econ[id].bucks += award
 			var score := preload("res://interact/unity_trial.gd").result(econ[id],secs,award)
-			set_save.rpc_id(id, econ[id], score)
+			var card: bool = _optional_trial() and is_instance_valid(park_trial) and park_trial.finish(score)
+			set_save.rpc_id(id, econ[id], "" if card else score)
 			_net("race_finished", id, "time trial")
 			t.next = 0
 		trial[id] = t
@@ -2481,7 +2390,7 @@ func _hud():
 		bars[b].modulate = Color("#E8C547") if b == "stamina" else Color("#5FB3E0")
 		ui.add_child(bars[b])
 	if not _defer_exploration(): _setup_exploration_map()
-	if not _defer_exploration():_setup_ride_passenger()
+	if not _defer_exploration(): trishaw.arrive()
 	arrow = Polygon2D.new()
 	arrow.polygon = PackedVector2Array([Vector2(0, -28), Vector2(18, 18), Vector2(0, 8), Vector2(-18, 18)])
 	arrow.color = Color("#DFA63D")
@@ -2503,22 +2412,6 @@ func _setup_exploration_map():
 	map.travel.connect(func(xz): map_travel.rpc_id(1, xz); map.visible = false)
 	map.visibility_changed.connect(_map_shown)  # b36 STAGE: any path that opens the map (pause menu, minimap tap) honours map_blockers
 	add_child(map)
-
-func _setup_ride_passenger():
-	if is_instance_valid(ride_npc):return
-	ride_npc = Node3D.new()  # waiting trishaw passenger
-	var body := CONTENT.npc_body({"id": "ride_passenger", "body_type": "average", "sex": "female", "age_band": "adult", "outfit_style": "sundress", "outfit": "ride_passenger"})
-	ride_npc.add_child(body)
-	if body.has_meta("lod1"):
-		ride_npc.add_child(body.get_meta("lod1"))
-	ride_npc.position = passenger
-	add_child(ride_npc)
-	ride_tag = Label3D.new()
-	ride_tag.text = "Trishaw ride"
-	ride_tag.billboard = BaseMaterial3D.BILLBOARD_ENABLED
-	ride_tag.position = passenger + Vector3.UP * 2.28
-	CONTENT.style_tag(ride_tag)  # the passenger tag in the theme (content.gd)
-	add_child(ride_tag)
 
 func _station_lena():
 	if airport == null or content == null or not content.npcs.has("lena_sorensen"):
@@ -2595,6 +2488,30 @@ func _process(_dt: float):
 	_process_body(_dt)
 	PerfTelemetry.add(&"main", Time.get_ticks_usec() - _pt)
 
+# What Use would do here is a question to two dozen places. Ten times a second is plenty, and in every picture right
+# after she pressed it, when she changed what she rides, or when she suddenly stands somewhere else.
+var _prompt_t := 0.0
+var _prompt_hot := 0
+var _prompt_at := Vector3.INF
+var _prompt_who: Node = null
+var _prompt_mode := ""
+var _prompt_photo := false
+var _prompt_extra := ""
+var _taxi_prompt := ""
+func _prompt_due(dt: float, p: Node, photo: bool) -> bool:
+	_prompt_t -= dt
+	if Input.is_action_just_pressed(&"use"): _prompt_hot = 6
+	if _prompt_hot <= 0 and p == _prompt_who and photo == _prompt_photo and (p == null or (p.mode == _prompt_mode
+			and p.global_position.distance_squared_to(_prompt_at) < 9.0)) and not QUIET.due(_prompt_t): return false
+	_prompt_hot = maxi(0, _prompt_hot - 1)
+	_prompt_t = 0.1
+	_prompt_who = p
+	_prompt_photo = photo
+	if p:
+		_prompt_mode = p.mode
+		_prompt_at = p.global_position
+	return true
+
 func _process_body(_dt: float):
 	var fantasy: bool=sync_party_world()
 	if menus and menus.title_ui and not world_ready: _keep_title_preloads()
@@ -2653,11 +2570,15 @@ func _process_body(_dt: float):
 		map.visible = not map.visible
 	if p and not photo and Input.is_action_just_pressed("read_book") and not ControllerUI.blocks_gameplay() and lifestyle and not (content and is_instance_valid(content.room_to_grow) and content.room_to_grow.owns_dpad()):
 		lifestyle.open_actions()
+	var ask := _prompt_due(_dt, p, photo)
 	var street_crowd:=get_node_or_null("/root/Crowd")
 	var taxi:Node=street_crowd.get("pedicab") if street_crowd else null
-	var taxi_prompt:String=taxi.prompt(p) if p and taxi and not photo else ""
+	if ask: _taxi_prompt = taxi.prompt(p) if p and taxi and not photo else ""
+	var taxi_prompt := _taxi_prompt
 	if p and photo:
 		pass  # photo mode owns F (and M) while it is up
+	elif p and coop and coop.hands and coop.hands.has_her(p):
+		pass  # the seat of a friend's trishaw (coop/hands.gd)
 	elif p and Input.is_action_just_pressed("hammock") and not ControllerUI.blocks_gameplay() and lifestyle:
 		lifestyle.open_actions()
 	elif p and lifestyle and lifestyle.actions.active != "" and Input.is_action_just_pressed("use"):
@@ -2696,8 +2617,10 @@ func _process_body(_dt: float):
 		elif _can_end_trial(p):
 			trial.erase(multiplayer.get_unique_id())
 			msg = "Time trial ended"
-		elif near_statue(p.global_position) != "" or _can_pick_up(p):
+		elif near_statue(p.global_position) != "":
 			use_action.rpc_id(1)
+		elif trishaw.use(p):
+			pass
 		elif wayside.travel(self, p):
 			_travel_menu()
 		elif has_node("/root/Events/Lore") and get_node("/root/Events/Lore").read_nearby():
@@ -2710,7 +2633,9 @@ func _process_body(_dt: float):
 			ring_bell_action()
 		elif content:
 			content.tree_use(p)
-	if taxi_prompt!="":
+	if not ask:
+		extra = _prompt_extra
+	elif taxi_prompt!="":
 		extra="\n"+taxi_prompt
 	elif p:
 		var near_st := near_statue(p.global_position)
@@ -2718,10 +2643,10 @@ func _process_body(_dt: float):
 			extra = "\nF: Start the Unity Park time trial"
 		elif _can_end_trial(p):
 			extra = "\nF: End time trial"
-		elif near_st != "" and "photo:" + near_st not in save.get("found", []):
+		elif near_st != "" and not p.parked and "photo:" + near_st not in save.get("found", []):
 			extra = "\nPhoto op! Press F / X / Use"
-		elif _can_pick_up(p):
-			extra = "\nPassenger waiting: F to pick up (trishaw only)"
+		elif trishaw.offers(p):
+			extra = "\n" + trishaw.OFFER
 		else:
 			var kiosk: Array = wayside.board(self, p)
 			if not kiosk.is_empty():
@@ -2736,6 +2661,9 @@ func _process_body(_dt: float):
 		if not photo:
 			if content:
 				var pr: String = content.npc_prompt(p)
+				if pr != "": extra = "\n" + pr
+			if street_crowd:
+				var pr: String = street_crowd.dogs.prompt(p)
 				if pr != "": extra = "\n" + pr
 			if community:
 				var pr: String = community.prompt(p)
@@ -2759,6 +2687,7 @@ func _process_body(_dt: float):
 			if world_missions:
 				var pr: String = world_missions.arena_prompt()
 				if pr != "": extra = "\n" + pr
+	_prompt_extra = extra
 	if p and p.mode == "plane":
 		extra += "\nPlane: %d mph  throttle %d%%  alt %s  gear %s" % [p.speed * 2.236936, p.thr * 100, preload("res://ui/units.gd").feet(p.global_position.y - ground(Vector2(p.global_position.x, p.global_position.z)).y), "down" if p.gear_down else "up"]
 	bars.stamina.visible = p != null and p.mode in PLAYER.SPRINT_MODES
@@ -2773,19 +2702,9 @@ func _process_body(_dt: float):
 		extra += "\nDelivery: %s, %d s left" % [preload("res://ui/units.gd").distance(_flat(p.global_position, target)), maxf(0, target_end - _now())]
 	if is_instance_valid(park_trial) and not park_trial.line.is_empty() and not photo:
 		extra += "\n" + park_trial.line
+	if p and coop and coop.hands: extra = coop.hands.her_line(p, extra)
 	hud_prompt = extra
 	hud.text = "Rabbit Bucks: %d   Mode: %s\n%s%s" % [save.bucks, p.mode if p else "-", msg, extra]
-	if ride_npc:  # aboard: pelvis on the trishaw `seat` (female sit hip 0.5452 m), else waiting on the trail
-		var rp: Node = players.get_node_or_null(str(ride_host)) if ride_host else null  # any peer's trishaw, not just mine
-		var aboard: bool = rp != null and rp.mode == "trishaw" and rp.visual != null
-		ride_npc.global_transform = rp.visual.global_transform * Transform3D(Basis(), PLAYER.trishaw_seat() + Vector3.DOWN * 0.5452) \
-			if aboard else Transform3D(Basis(), passenger)
-		ride_tag.visible = not aboard and p!=null and _flat(p.global_position,passenger)>4.0
-		for ch in ride_npc.get_children():
-			var ap: AnimationPlayer = ch.get_meta("anim") if ch.has_meta("anim") else null
-			var c := "sit" if aboard else "idle"
-			if ap and ap.has_animation(c) and ap.current_animation != c:
-				ap.play(c, 0.3)
 	var coin := get_node_or_null("World/springer_street_tunnel/pickup")
 	if coin:
 		coin.visible = not preload("res://explore/party_pickup.gd").suspended(self) and "springer_tunnel" not in save.get("found", [])

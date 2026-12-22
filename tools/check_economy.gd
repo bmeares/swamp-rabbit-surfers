@@ -77,46 +77,49 @@ func _initialize():
 	log.append("3 deliveries -> +%d active=%s msg=%s" % [main.save.bucks - before, main.dlv.has(1), main.msg])
 	log.append("bakery opt-in + untimed=%s streets=%s"%[bread_ok,visited])
 	var dlv_ok: bool = bread_ok and main.save.bucks-before==450 and not main.dlv.has(1) and main.bakery.is_empty() and main.save.get("bakery_loops")==1
-	# trishaw ride: refused on foot, then a scripted smooth drive (ramp 2 m/s^2 to 6 m/s, turn <= 60 deg/s)
+	# Once around Unity Park with Miss Lottie (content/trishaw_ride.gd): she lends the trishaw, a scripted drive along her way, own wheels back
 	before = main.save.bucks
 	p.set_physics_process(false)  # the script drives; no move_and_slide nudges
 	p.mode = "walk"
-	p.global_position = main.passenger
+	var way: PackedVector2Array = main.trishaw.WAY
+	p.global_position = main.trishaw.lady.global_position + Vector3(1, 0, 0)
 	for i in 3: await physics_frame
-	main.use_action.rpc_id(1)
-	var refused: String = main.msg
-	p.mode = "trishaw"
-	main.use_action.rpc_id(1)
-	var started: bool = main.ride.has(1)
+	var early: bool = main.trishaw.offers(p)  # a new Story has other things to do first
+	main.trishaw.ask.rpc_id(1)
+	for i in 3: await process_frame
+	var started: bool = main.trishaw.host == 1 and p.mode == "trishaw" and p.carrying == main.trishaw.lady and main.busy(1)
 	var spd := 0.0
 	var frames := 0
-	while main.ride.has(1) and frames < 60 * 400:  # steer toward the current goal, move along the heading
-		var r: Dictionary = main.ride[1]
-		var goal: Vector3 = main.ride_points[r.next] if r.next < 4 else main.passenger
+	var corner := 1
+	while main.trishaw.host == 1 and frames < 60 * 400:  # steer toward the next corner, move along the heading
+		var goal := way[mini(corner, way.size() - 1)]
 		var dt := 1.0 / 60.0
-		var dir := Vector3(goal.x - p.global_position.x, 0, goal.z - p.global_position.z).normalized()
-		var want := atan2(-dir.x, -dir.z)
+		var dir := goal - Vector2(p.global_position.x, p.global_position.z)
+		if dir.length() < 6.0 and corner < way.size() - 1: corner += 1
+		var want := atan2(-dir.x, -dir.y)
 		spd = move_toward(spd, 6.0 if absf(wrapf(want - p.rotation.y, -PI, PI)) < 0.8 else 3.0, 2.0 * dt)  # slow for corners
+		if corner == way.size() - 1 and dir.length() < 12.0: spd = minf(spd, 2.5)
 		p.rotation.y = rotate_toward(p.rotation.y, want, deg_to_rad(60) * dt)
 		p.global_position += -p.global_transform.basis.z * spd * dt
+		p.velocity = -p.global_transform.basis.z * spd
+		p.speed = spd
 		frames += 1
 		await physics_frame
-	log.append("ride on foot -> %s | trishaw started=%s loop=%.0f m points=%s -> +%d msg=%s" % [refused, started,
-		main.ride_length(), main.ride_points.map(func(v): return v.snappedf(1)), main.save.bucks - before, main.msg])
-	var ride_ok: bool = refused.begins_with("Switch") and started and main.save.bucks - before >= 250 and not main.ride.has(1)
+	log.append("trishaw offered too early=%s started=%s loop=%.0f m, %d s -> +%d, back on %s" % [early, started, main.trishaw.length, frames / 60, main.save.bucks - before, p.mode])
+	var ride_ok: bool = not early and started and main.save.bucks - before == main.trishaw.PAY and main.trishaw.host == 0 and p.mode == "walk"
 	var ride_award: int = main.save.bucks - before
-	# jerky ride: teleport between checkpoints (huge speed jumps) -> bumps, floor 50
+	# Off the trishaw in the middle: no pay, nobody aboard, and she waits.
 	var b2: int = main.save.bucks
-	p.global_position = main.passenger
-	main.use_action.rpc_id(1)
-	for goal: Vector3 in main.ride_points + [main.passenger]:
-		for i in 12: await physics_frame
-		p.global_position = goal
-		p.rotation.y += 2.0
-	for i in 12: await physics_frame
-	log.append("jerky ride -> +%d msg=%s" % [main.save.bucks - b2, main.msg])
-	ride_ok = ride_ok and main.save.bucks - b2 >= 50 and main.save.bucks - b2 < ride_award
-	ride_award += main.save.bucks - b2
+	p.global_position = main.trishaw.lady.global_position + Vector3(1, 0, 0)
+	p.speed = 0.0
+	for i in 3: await physics_frame
+	main.trishaw.ask.rpc_id(1)
+	for i in 3: await process_frame
+	var again: bool = main.trishaw.host == 1 and main.trishaw.next == 0
+	p.mode = "walk"
+	for i in 3: await process_frame
+	log.append("off in the middle: aboard=%s -> host=%d +%d" % [again, main.trishaw.host, main.save.bucks - b2])
+	ride_ok = ride_ok and again and main.trishaw.host == 0 and main.save.bucks == b2 and p.carrying == null
 	p.set_physics_process(true)
 	# fast travel: from a trail sign to Unity Park; blocked while a delivery is running
 	var sign: Transform3D = main.get_node("World").props.trail_sign[0]

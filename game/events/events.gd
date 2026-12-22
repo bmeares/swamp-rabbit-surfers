@@ -14,6 +14,7 @@ const MAIN_ST := ["North Main Street", "South Main Street"]
 const USE_R := 3.5
 const FESTIVALS := ["artisphere", "jazz_fest", "fall_for_greenville", "christmas_parade"]  # Audio.music.festival
 const LORE := preload("res://events/lore.gd")
+const QUIET := preload("res://world/quiet.gd")
 const CHRISTMAS := preload("res://events/christmas/christmas.gd")
 const FESTIVAL_PROPS := preload("res://events/festival_props.gd")
 const ENV := preload("res://world/env.gd")
@@ -174,14 +175,15 @@ func now_day() -> int:
 func now_hour() -> float:
 	return env().hour if env() else hour
 
-# A ride may start in its own month. Never rewrite the shared calendar.
-func use_calendar(month: int, year := 0):
+# A ride may start in its own month. Never rewrite the shared calendar. "day" is the date of its day 0.
+func use_calendar(month: int, year := 0, day_of_month := 1):
 	epoch.month = month if month >= 1 and month <= 12 else _default_month
 	epoch.year = year if year > 0 else _default_year
+	epoch.day = maxi(1, day_of_month)
 	_season_day = null
 
 func _epoch_unix() -> int:
-	return Time.get_unix_time_from_datetime_dict({"year": epoch.year, "month": epoch.month, "day": 1, "hour": 12, "minute": 0, "second": 0})
+	return Time.get_unix_time_from_datetime_dict({"year": epoch.year, "month": epoch.month, "day": epoch.get("day", 1), "hour": 12, "minute": 0, "second": 0})
 
 func date(d = null) -> Dictionary:  # {year, month, day, weekday (0 = Sunday)}; default today
 	if d == null: d = now_day()
@@ -1264,7 +1266,11 @@ const WALK_NEAR_TIER := {"Basic": 120.0, "Low": 170.0}  # FESTPERF: Deck/Android
 const WALK_MID := 70.0   # FESTPERF: beyond this, a walker's path is resampled every 3rd tick (0.75 s; the shader glides it)
 var _walk_tick := 0
 var _frame_i := 0
-var _dyn_props := {}  # FESTPERF: id -> the props whose visibility/transform can change (parade, when, night_only, fireworks)
+var _dyn_props := {}  # FESTPERF: id -> [the props that move (parade, fireworks), the props that come and go with the clock]
+var _props_t := 0.0  # until the next look at those that come and go
+var _rider_dt := 0.0  # time since her own progress at the events was looked at
+const RIDER_EVERY := 0.1
+var _lights_at := Vector2(-1.0, -1.0)  # night and number of materials the lights were last set for
 func _update_festival_walkers():
 	var cam := get_viewport().get_camera_3d() if is_inside_tree() else null
 	var eye := Vector2(cam.global_position.x, cam.global_position.z) if cam else Vector2.INF
@@ -1625,11 +1631,11 @@ func _process_body(dt: float):
 		if is_instance_valid(j) and j.is_visible_in_tree(): j.rotation.z = _clock * 5.5
 	for id in festival_walkers:
 		festival_crowds[id].material_override.set_shader_parameter("now",_clock)
-	if _walk_t <= 0.0:
+	if QUIET.due(_walk_t):
 		_walk_t = .25
 		_update_festival_walkers()
 	_cast_t -= dt
-	if _cast_t <= 0.0:
+	if QUIET.due(_cast_t):
 		_cast_t = 0.5
 		if not ablate_event_population and not ablate_event_cast:
 			_sync_nearby_cast()
@@ -1644,26 +1650,36 @@ func _process_body(dt: float):
 		_season_day = e.day
 		if turned and e.season != season_for(date().month):
 			m.set_season(season_for(date().month))
-	if _t <= 0.0:
+	if QUIET.due(_t):
 		_t = 0.25
 		var wx := get_node_or_null("/root/Weather")
 		if wx: weather = wx.state
 		refresh()
 	var nt := night()
-	for k in ["string_lights", "wreath", "parade_float"]:
-		if _mats.has(k):
-			_mats[k].emission_energy_multiplier = float(_mats[k].get_meta("base_e", 1.0)) * (0.15 + nt)
+	if absf(nt - _lights_at.x) > 0.004 or _mats.size() != int(_lights_at.y):
+		_lights_at = Vector2(nt, _mats.size())
+		for k in ["string_lights", "wreath", "parade_float"]:
+			if _mats.has(k):
+				_mats[k].emission_energy_multiplier = float(_mats[k].get_meta("base_e", 1.0)) * (0.15 + nt)
 	var day := now_day()
 	var hour := now_hour()
 	var when_memo := []  # [def, on] pairs, compared by identity (one match_when per prop definition per frame)
 	var cam3 := get_viewport().get_camera_3d() if is_inside_tree() else null
 	_frame_i += 1
 	var k := 0
+	_props_t -= dt
+	var clock_too := QUIET.due(_props_t)  # what the clock switches on and off is looked at four times a second
 	for id in props:
 		if not _dyn_props.has(id):  # FESTPERF: static furniture never changes visibility; only walk the props that can
-			_dyn_props[id] = props[id].filter(func(n): return is_instance_valid(n) and (n.has_meta("parade") or n.get_meta("kind", "") == "fireworks"
-				or n.get_meta("def", {}).has("when") or n.get_meta("def", {}).get("night_only", false)))
-		for n: Node3D in _dyn_props[id]:
+			var moving := []
+			var timed := []
+			for n in props[id]:
+				if not is_instance_valid(n): continue
+				if n.has_meta("parade") or n.get_meta("kind", "") == "fireworks": moving.append(n)
+				elif n.get_meta("def", {}).has("when") or n.get_meta("def", {}).get("night_only", false): timed.append(n)
+			_dyn_props[id] = [moving, timed]
+			clock_too = true
+		for n in (_dyn_props[id][0] + _dyn_props[id][1] if clock_too else _dyn_props[id][0]):
 			if not is_instance_valid(n): continue
 			var pr: Dictionary = n.get_meta("def", {})
 			var on: bool = not pr.get("night_only", false) or nt > 0.15
@@ -1692,9 +1708,13 @@ func _process_body(dt: float):
 			if n.get_meta("kind") == "fireworks" and on and _clock >= _fw_t.get(n.get_instance_id(), 0.0):
 				_fw_t[n.get_instance_id()] = _clock + randf_range(0.8, 2.2)
 				_burst(n.global_position + Vector3(randf_range(-40, 40), randf_range(-15, 25), randf_range(-40, 40)), id)
+	if clock_too: _props_t = 0.25
 	if big.visible and _clock > _big_until:
 		big.visible = false
-	_rider(dt)
+	_rider_dt += dt
+	if QUIET.due(RIDER_EVERY - _rider_dt) or Input.is_action_just_pressed(&"use"):
+		_rider(_rider_dt)
+		_rider_dt = 0.0
 	if m and m.get("map") and overlay == null:
 		overlay = MapOverlay.new()
 		overlay.painter = _paint_map
@@ -1816,7 +1836,8 @@ func _rider(dt: float):
 	var photos: int = m.content.photos if m.content else 0
 	var snapped := photos > _last_photos
 	_last_photos = photos
-	var use := Input.is_action_just_pressed("use")
+	var fishing: bool = m.has_node("Fishing") and m.get_node("Fishing").busy(p)     # her button is for the fish, and nothing lies over it
+	var use := Input.is_action_just_pressed("use") and not fishing
 	var line := banner
 	var on_rink := false
 	for id in active:
@@ -1876,7 +1897,7 @@ func _rider(dt: float):
 			p.allowed.erase("skates")
 			if p.mode == "skates": p.mode = "walk"
 	hud.text = line
-	hud.visible = line != "" and (not m.content or m.content.get("seat_kind") in ["",null])
+	hud.visible = line != "" and not fishing and (not m.content or m.content.get("seat_kind") in ["",null])
 
 func _nearest_prop(id: String, kind: String, pos: Vector3) -> Node3D:
 	for n: Node3D in props.get(id, []):

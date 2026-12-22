@@ -100,7 +100,7 @@ func tick(dt: float):
 		_clear_red()
 	if d > RULES.NODE_MAX and not _hinted:
 		_hinted = true
-		say("", "Ride back to the end of the green path, then a gentler line.", 3.0)
+		say("", "Ride back to the end of the green path, then a gentler line.", 4.2)
 
 # Rise over run of a leg, the steeper of its two halves (so a dip in the middle still counts).
 func _leg(a: Vector2, b: Vector2) -> float:
@@ -119,7 +119,7 @@ func _show_red(a: Vector2, b: Vector2):
 		if _path_red >= 2: _show_hint()
 		pop(ground(b) + Vector3.UP * 3.0, "TOO STEEP · %d%%" % roundi(grade * 100.0), PROPS.RED, .8)
 		sound("ui_back")
-		if _path_red == 1: say("", "Too steep: swing wider and follow the slope down gently.", 3.2)
+		if _path_red == 1: say("", "Too steep: swing wider and follow the slope down gently.", 4.0)
 
 func _clear_red():
 	if red: red.queue_free()

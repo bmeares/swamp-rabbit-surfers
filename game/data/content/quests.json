@@ -1695,7 +1695,7 @@
       "reward_unlocks": [
         "helmet_west_end"
       ],
-      "completed_line": "That mission's complete — we rocked the Peace Center, and the show's in the books! Keep the skates; the stage was yours.",
+      "completed_line": "That mission's complete. We rocked the Peace Center, and the show's in the books! Keep the skates; the stage was yours.",
       "chapter": 3
     },
     {
@@ -1777,7 +1777,7 @@
       "vehicle_reward": "ebike",
       "untimed": true,
       "intro": "A delegation from Harvard, faculty and graduate researchers, has come to see how Greenville rebuilt its downtown around the river. Lead them stop to stop through Falls Park and up Main Street, rebuilt as a tree-lined walking street from 1979.",
-      "completed_line": "Our welcome tour is finished, and the delegation left with a notebook full of ideas. That mission's complete — enjoy the e-bike!",
+      "completed_line": "Our welcome tour is finished, and the delegation left with a notebook full of ideas. That mission's complete. Enjoy the e-bike!",
       "chapter": 4
     },
     {
@@ -2264,7 +2264,7 @@
       "requires": "q_mike_pizza",
       "unlock": "souvenir_river_notebook",
       "story_arc": "A City Worth Showing Up For",
-      "completed_line": "Our wetland survey is finished — the notebook is yours. That mission's complete; come say hi anytime.",
+      "completed_line": "Our wetland survey is finished. The notebook is yours. That mission's complete; come say hi anytime.",
       "requires_all": [
         "q_knox_district"
       ]
@@ -2506,7 +2506,7 @@
       "requires": "q_mike_pizza",
       "unlock": "souvenir_unity_map",
       "story_arc": "A City Worth Showing Up For",
-      "completed_line": "The Unity map is drawn and shared. That mission's done — thanks for every dotted line!",
+      "completed_line": "The Unity map is drawn and shared. That mission's done. Thanks for every dotted line!",
       "requires_all": [
         "q_tima_daycare"
       ]
@@ -2655,7 +2655,7 @@
       "requires": "q_mike_pizza",
       "unlock": "souvenir_monarch_bookmark",
       "story_arc": "A City Worth Showing Up For",
-      "completed_line": "The pollinator route is planted and mapped. That mission is complete — the monarchs thank you.",
+      "completed_line": "The pollinator route is planted and mapped. That mission is complete. The monarchs thank you.",
       "requires_all": [
         "q_shannon_tour"
       ]
@@ -2995,7 +2995,7 @@
       "requires": "q_mike_pizza",
       "unlock": "souvenir_neighbor_spoke_card",
       "story_arc": "A City Worth Showing Up For",
-      "completed_line": "The supply run is done and every pannier delivered. Mission complete — thanks, neighbor!",
+      "completed_line": "The supply run is done and every pannier delivered. Mission complete. Thanks, neighbor!",
       "requires_all": [
         "q_mary_parade"
       ]
@@ -3158,7 +3158,7 @@
       "requires": "q_mike_pizza",
       "unlock": "souvenir_west_end_print",
       "story_arc": "A City Worth Showing Up For",
-      "completed_line": "Print No. 1 is pulled and it's yours. That mission is complete — thank you for noticing the West End."
+      "completed_line": "Print No. 1 is pulled and it's yours. That mission is complete. Thank you for noticing the West End."
     },
     {
       "id": "q_world_reedy_field_notes",
@@ -3577,7 +3577,7 @@
         ]
       },
       "story_arc": "A City Worth Showing Up For",
-      "completed_line": "The field album is full. That mission's complete — enjoy your Field Club pass."
+      "completed_line": "The field album is full. That mission's complete. Enjoy your Field Club pass."
     },
     {
       "id": "q_world_cleanville",
@@ -3883,7 +3883,7 @@
         "perk_bwg_bearings"
       ],
       "story_arc": "A City Worth Showing Up For",
-      "completed_line": "The Reedy Relay is run and the invitations are out. That one's complete — great riding!",
+      "completed_line": "The Reedy Relay is run and the invitations are out. That one's complete. Great riding!",
       "requires_all": [
         "q_mary_parade"
       ]
@@ -4048,7 +4048,7 @@
         "helmet_blue_ridge"
       ],
       "story_arc": "A City Worth Showing Up For",
-      "completed_line": "You stepped up to the plate and made contact. That clinic is complete — your name's on the board."
+      "completed_line": "You stepped up to the plate and made contact. That clinic is complete. Your name's on the board."
     }
   ]
 }

@@ -39,6 +39,7 @@ var _last_real := 0
 var _kind := ""
 var _porch: Node
 var _swings: Node
+var _wall := 0.0              # -1, 1: a wall stands behind this bench, the camera is on this side in front of it
 
 func _ready():
 	caption = Label.new()
@@ -109,12 +110,14 @@ func _process(dt):
 	var u := _blend * _blend * (3.0 - 2.0 * _blend)
 	var want := _view(p)
 	cam.global_transform = _from.interpolate_with(want, u)
-	var where: String = ex.main.content.seat_name
+	var seat: String = ex.main.content.seat_name
+	var where := seat
 	if _kind not in ["bench","porch","swing"] or where in ["","bench"]: where = ex.place_name(p.global_position)
-	caption.text = ("%s at %s, %s" % ["Resting" if _kind == "hammock" else "Sitting", where, ex.clock_text(ex.main.env.hour)]).to_upper()
+	# Near a statue is not at it: its name is for the seat beside the bronze.
+	caption.text = ("%s %s, %s" % ["Resting" if _kind == "hammock" else "Sitting", "downtown" if where.ends_with(" statue") else "at " + where, ex.clock_text(ex.main.env.hour)]).to_upper()
 	if _kind=="swing": caption.text = where + "  ·  " + ex.clock_text(ex.main.env.hour)
-	if where == "Joel Roberts Poinsett statue": caption.text = "Beside Poinsett  ·  "+ex.clock_text(ex.main.env.hour)
-	if where == "Charles Townes statue": caption.text = "Beside Charles Townes  ·  "+ex.clock_text(ex.main.env.hour)
+	if seat == "Joel Roberts Poinsett statue": caption.text = "Beside Poinsett  ·  "+ex.clock_text(ex.main.env.hour)
+	if seat == "Charles Townes statue": caption.text = "Beside Charles Townes  ·  "+ex.clock_text(ex.main.env.hour)
 	if where == PATIO.NAME: caption.text = "Swamp Rabbit Café  ·  "+ex.clock_text(ex.main.env.hour)
 	if where == "Court Square": caption.text = "Court Square  ·  "+ex.clock_text(ex.main.env.hour)
 	if _kind == "porch": caption.text = "On your porch  ·  "+ex.clock_text(ex.main.env.hour)
@@ -169,6 +172,8 @@ func _sit():
 	_kind = ex.main.content.seat_kind
 	_porch = ex.main.get_node_or_null("Home") if _kind == "porch" else null
 	_swings = ex.main.content._meeting_places.logan if _kind=="swing" else null
+	_wall = 0.0
+	if _kind == "bench" and not _clear(p, _view(p).origin): _wall = 1.0 if _clear(p, _along(p, 1.0).origin) else -1.0
 	var from := get_viewport().get_camera_3d()
 	_from = from.global_transform if from else _view(p).translated(Vector3.UP * 2.0)
 	cam = Camera3D.new()
@@ -225,9 +230,21 @@ func _run_clock(dt: float):
 
 # Low and wide over the shoulder: 1 m up, 2.6 m behind, 1.1 m to the side, looking 30 m out and a little up; in a
 # hammock, beside it looking up past the canopy.
+func _clear(p: Node3D, at: Vector3) -> bool:
+	var ray := PhysicsRayQueryParameters3D.create(p.global_position + Vector3.UP * 1.1, at, 1, [p.get_rid()])
+	return p.get_world_3d().direct_space_state.intersect_ray(ray).is_empty()
+
+# On a bench against a shop front: from beside her, along the street, so that the sky and the lamps have their share.
+func _along(p: Node3D, beside: float) -> Transform3D:
+	var fwd := -p.global_basis.z
+	var side := fwd.cross(Vector3.UP) * beside
+	var at := p.global_position + Vector3.UP * 1.3 + fwd * 1.7 + side * 2.3
+	return Transform3D(Basis.looking_at(Vector3.UP * .07 - side - fwd * .20), at)
+
 func _view(p: Node3D) -> Transform3D:
 	if is_instance_valid(_swings): return _swings.view(ex.main.content.park_swing)
 	if is_instance_valid(_porch): return _porch.porch_view(ex.main.content.porch_rocker)
+	if _wall != 0.0: return _along(p, _wall)
 	var fwd := -p.global_basis.z
 	fwd.y = 0.0
 	fwd = fwd.normalized() if fwd.length() > 0.01 else Vector3.FORWARD
@@ -248,7 +265,7 @@ func _view(p: Node3D) -> Transform3D:
 		# Frame both people and the bronze plaque in front of the courthouse.
 		look = p.global_position + side*.468 + Vector3.UP*.898
 		at = look + Vector3.UP*.343 + fwd*2.41 - side*.481
-	if _kind == "bench" and ex.main.content.seat_name == "Charles Townes statue":   # the free place is on his left
+	if _kind == "bench" and ex.main.content.seat_name == "Charles Townes statue":   # the free place is on his right
 		look = p.global_position - side*.26 + Vector3.UP*.90
 		at = look + Vector3.UP*.30 + fwd*2.45 + side*.62
 	if _kind == "hammock":

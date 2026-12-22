@@ -108,9 +108,40 @@ func _in_sight(cam: Camera3D, n: Node3D, rider: Node3D) -> bool:
 func _speak(v: Dictionary, id: String, words: String):
 	_end(v)
 	v.id = id
-	v.left = maxf(STAY, 1.4 + words.length() * 0.05)
+	v.left = _reading(words)
 	v.card.put(friends.npc_name(id), words)
 	friends.content.npcs[id].set_meta("hailing", v.rider)
+
+func _reading(words: String) -> float:
+	return maxf(STAY, 1.4 + words.length() * 0.05)
+
+func speaking(id: String) -> bool:
+	return _views.any(func(v): return v.id == id and v.left > 0.0)
+
+# Her bell has reached this neighbor (crowd/hello.gd): they call back, unless they have called out to somebody lately.
+func call_out(rider: Node3D, id: String) -> bool:
+	for v in _views:
+		if v.rider != rider or v.left > 0.0 or Time.get_ticks_msec() < int(_next.get(id, 0)): continue
+		var words: String = friends.small_talk.passing(id)
+		if words == "": return false
+		_next[id] = Time.get_ticks_msec() + AGAIN_MS
+		_speak(v, id, words)
+		return true
+	return false
+
+# Somebody without a name (crowd/hello.gd) says something to this rider: the same card, when nobody else has it and she sees who
+# it is. tall: how high above the node their head is.
+func stranger(rider: Node3D, node: Node3D, words: String, tall := 2.0) -> bool:
+	for v in _views:
+		if v.rider != rider: continue
+		var view := _view(rider)
+		if v.left > 0.0 or view.is_empty() or not view.cam.is_position_in_frustum(node.global_position + Vector3.UP * 1.5) or not _in_sight(view.cam, node, rider): return false
+		_end(v)
+		v.id = ""
+		v.merge({"node": node, "tall": tall, "left": _reading(words)}, true)
+		v.card.put("", words)
+		return true
+	return false
 
 func _end(v: Dictionary):
 	var n = friends.content.npcs.get(v.id)
@@ -138,15 +169,15 @@ func _follow(v: Dictionary, dt: float):
 		if v.left <= 0.0: _end(v)
 	var card: Control = v.card
 	card.modulate.a = move_toward(card.modulate.a, 1.0 if v.left > 0.0 else 0.0, dt * 6.0)
-	var n = friends.content.npcs.get(v.id)
+	var n = friends.content.npcs.get(v.id) if v.id != "" else v.get("node")
 	var view := _view(v.rider)
-	if not is_instance_valid(n) or view.is_empty():
+	if not is_instance_valid(n) or not n.is_inside_tree() or view.is_empty():
 		v.left = 0.0
 		card.modulate.a = 0.0
 		return
 	var cam: Camera3D = view.cam
 	var rect: Rect2 = view.rect
-	var head: Vector3 = n.global_position + Vector3.UP * (1.45 if n.get_meta("sit", false) else 2.0)
+	var head: Vector3 = n.global_position + Vector3.UP * (v.tall if v.id == "" else 1.45 if n.get_meta("sit", false) else 2.0)
 	var room := rect.grow_individual(-18, -86, -18, -150)
 	if cam.is_position_behind(head):       # she has passed: the words wait at the edge until they have been read
 		card.place(Vector2(room.position.x if card.position.x + card.size.x * 0.5 < rect.get_center().x else room.end.x, card.position.y + card.size.y), room, true)

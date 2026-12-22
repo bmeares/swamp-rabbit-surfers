@@ -75,6 +75,7 @@ var _wall0 := 0
 var _load0 := 0
 var _wait_t := 0.0
 var _frames := PackedFloat32Array()
+var _handed := PackedFloat32Array()  # milliseconds between two pictures handed over for drawing (the row's picture is the one before)
 var _cpu := PackedFloat32Array()  # two a frame: scripts' milliseconds in the frame, and in its physics ticks
 var _hitches := []
 var _draws_max := 0
@@ -224,6 +225,7 @@ func _on_frame(ms: float, _spans: Dictionary) -> void:
 		_frames.append(ms)
 		_cpu.append(PerfTelemetry._process_ms)
 		_cpu.append(PerfTelemetry._physics_ms)
+		_handed.append(PerfTelemetry._phase_clock.get("handed_us", 0) / 1000.0)
 
 func _process(dt: float) -> void:
 	match state:
@@ -395,7 +397,10 @@ func _finish() -> void:
 			var label := ("<%.1f" % BUCKETS[0]) if i == 0 else ((">=%.1f" % BUCKETS[i - 1]) if i == BUCKETS.size() else ("%.1f-%.1f" % [BUCKETS[i - 1], BUCKETS[i]]))
 			hist[label + " ms"] = counts[i]
 		res.frame_histogram = hist
-		res.frame_rows = range(n).map(func(i): return [snappedf(_frames[i], 0.1), snappedf(_cpu[i * 2], 0.1), snappedf(_cpu[i * 2 + 1], 0.1)])  # [frame, process, physics] ms
+		res.frame_rows = range(n).map(func(i): return [snappedf(_frames[i], 0.1), snappedf(_cpu[i * 2], 0.1), snappedf(_cpu[i * 2 + 1], 0.1), snappedf(_handed[i], 0.1)])  # [frame, process, physics, handed over] ms
+		var paced := _handed.duplicate()
+		paced.sort()
+		res.paced = {"p50": snappedf(paced[n / 2], 0.01), "p90": snappedf(paced[int(n * 0.9)], 0.01), "p95": snappedf(paced[int(n * 0.95)], 0.01), "p99": snappedf(paced[int(n * 0.99)], 0.01), "over_16_7": snappedf(100.0 * Array(paced).filter(func(v): return v > 16.7).size() / n, 0.1), "low_1pct": snappedf(1000.0 / _tail_mean(paced, 0.01), 0.1)}
 		var h33 := 0
 		var h50 := 0
 		var h100 := 0
@@ -447,6 +452,7 @@ func _finish() -> void:
 		f.close()
 	var line := "BENCH done fps_avg=%s p50=%s p95=%s p99=%s fps_1pct_low=%s fps_01pct_low=%s hitches33=%s hitches50=%s hitches100=%s frames=%d file=%s" % [res.get("fps_avg"), res.get("frame_ms_p50"), res.get("frame_ms_p95"), res.get("frame_ms_p99"), res.get("fps_1pct_low"), res.get("fps_01pct_low"), res.get("hitches_33ms"), res.get("hitches_50ms"), res.get("hitches_100ms"), n, ProjectSettings.globalize_path(path)]
 	print(line)
+	print("BENCH paced ", JSON.stringify(res.get("paced", {})))  # the same ride as she sees it: between two pictures handed over
 	PerfTelemetry.log_line(line)
 	_restore()
 	if DisplayServer.get_name() == "headless" or OS.has_feature("mobile"):

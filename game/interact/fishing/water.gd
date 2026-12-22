@@ -56,6 +56,7 @@ func at(q: Vector2) -> Dictionary:
 	return {}
 
 func near(q: Vector2) -> bool:
+	if swim == null: return false      # the first moments of a game: nobody knows the ponds yet
 	if swim._has_falls and swim._local(q).length() < 260.0: return true
 	for x in [-9.0, 9.0]:
 		for y in [-9.0, 9.0]:

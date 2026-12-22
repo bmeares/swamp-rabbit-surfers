@@ -121,6 +121,7 @@ func run():
 	host.save.quests["q_steve_concert"] = {"step": 0, "n": 0}
 	hide_ui.call(true)
 	host.lifestyle.start_story_concert("q_steve_concert")
+	host.lifestyle.begin_story_song()   # not the buttons to try and Steve's count
 	for i in 240: await process_frame
 	await shot("07_concert_in_progress")
 	# LB fires the encore (never the map)

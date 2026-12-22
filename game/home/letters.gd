@@ -110,6 +110,7 @@ func _did(what: String) -> bool:
 		"race": return int(found.get("race_wins", 0)) >= 1
 		"postcards": return friends != null and friends.postcard_count() >= 3
 		"story": return home.main.content != null and home.main.content.story_complete()
+		"no_rod", "met_bartholomew", "met_professor": return get_tree().get_nodes_in_group("fishing").any(func(f): return f.did(what))
 	return false
 
 func _put(l: Dictionary):
@@ -139,6 +140,7 @@ func open(id: String):
 	var gift := str(l.get("gift", ""))
 	var h: Dictionary = home.state()
 	if gift.begins_with("seeds:"): home.garden.add_packet(gift.trim_prefix("seeds:"))
+	elif gift == "rod": get_tree().call_group("fishing", "give_rod")
 	elif gift.begins_with("bag:"):
 		var friends := get_tree().get_first_node_in_group("friends")
 		if friends: friends.add_gift(gift.trim_prefix("bag:"))

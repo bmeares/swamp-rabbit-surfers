@@ -45,6 +45,23 @@ func run(s) -> void:
 		var file = s.raw(path)
 		s.check(file is Dictionary and int(file.bucks) == plan.bucks and file.has("position") and file.has("time"), "slot %d: save_time writes bucks, position and the clock" % plan.slot)
 		expected[str(plan.slot)] = {"bucks": plan.bucks, "owned": host.save.owned.duplicate(), "pos": [pos.x, pos.z], "time": host.env.state(), "level": plan.level, "look": look}
+		# the title, a seat or a scene holds the clock for a while: that must not reach the file (until 2.66.1 it did)
+		host.env.frozen = true
+		host.save_time()
+		s.check(not s.raw(path).time.frozen, "slot %d: a clock that only stands for a while is saved as running" % plan.slot)
+		host.env.frozen = false
+		host.env.stopped = true
+		host.save_time()
+		var kept = host.SAVE_FILE.read(path)
+		s.check(kept.time.frozen and kept.time.stopped, "slot %d: a clock stopped in the pause menu stays stopped" % plan.slot)
+		host.env.stopped = false
+		host.save_time()
+		var old: Dictionary = s.raw(path)
+		old.time = {"hour": 9.0, "season": "fall", "day": 1, "frozen": true}
+		s.write_json("user://old_clock.json", old)
+		s.check(not host.SAVE_FILE.read("user://old_clock.json").time.frozen, "a clock an older version left standing runs again")
+		DirAccess.remove_absolute(ProjectSettings.globalize_path("user://old_clock.json"))
+		s.check(not FileAccess.file_exists(path + ".new"), "slot %d: nothing half-written is left behind" % plan.slot)
 	s.write_json(s.EXPECT, expected)
 	# back to the fixture save for the rest of the run
 	host.SAVE = keep_path

@@ -644,9 +644,10 @@ func _process_body(dt: float):
 		_gain_t += dt
 		coin.queue_redraw()
 		gauges.queue_redraw()
-	if p.mode != _mode:
-		_mode = p.mode
-		mode_l.text = MODE_NAME.get(p.mode, p.mode.capitalize())
+	var rides: String = p.carried_by.mode if is_instance_valid(p.carried_by) else p.mode   # in the seat of a friend's trishaw
+	if rides != _mode:
+		_mode = rides
+		mode_l.text = MODE_NAME.get(rides, rides.capitalize())
 		ride_icon.queue_redraw()
 		_resize_card()
 		_card_wake = 0.0

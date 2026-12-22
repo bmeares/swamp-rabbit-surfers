@@ -4,6 +4,13 @@ const TOTAL := 10
 const REQUIRED := 4  # Easy (2.17); required() is the live goal (b39 difficulty: 4 / 5 / 6)
 const DIFF = preload("res://content/difficulty.gd")
 const WINDOW := 0.24
+const HANDS = preload("res://content/handwork/body.gd")
+const TURN = preload("res://content/turn_head.gd")
+const COACH := "carlos_mendez"
+const BOX := Vector3(-1.2, 0, 42.3)            # the batter's box; she faces the plate and looks at the mound
+const MOUND := Vector3(0, .25, 24.5)
+const STANCE := -PI * .5
+const GRIPS := [.17, .02]                      # m along the handle: the back hand is the upper one
 var activity: Node
 
 func required() -> int:
@@ -26,9 +33,9 @@ var old_camera: Camera3D
 var camera: Camera3D
 var ball: MeshInstance3D
 var bat: Node3D
-var arms: Array[MeshInstance3D] = []
-var hands: Array[MeshInstance3D] = []
-var shoulders: Array[Vector3] = []
+var coach: Node3D
+var _batter_hands: RefCounted
+var _coach_hands: RefCounted
 var zone: MeshInstance3D
 var layer: CanvasLayer
 var ui: Control
@@ -63,10 +70,11 @@ func build():
 	main.env.frozen = true
 	var p = main.me()
 	if p:
-		return_state = {"player":p,"parked":p.parked,"physics":p.is_physics_processing(),"visible":p.visible,"velocity":p.velocity}
+		return_state = {"player":p,"parked":p.parked,"physics":p.is_physics_processing(),"visible":p.visible,"velocity":p.velocity,
+			"transform":p.global_transform,"hold_clip":p.hold_clip}
 		p.parked = true
 		p.set_physics_process(false)
-		p.visible = false
+		p.visible = true
 	activity.session_panel.visible = false
 	var saved: Dictionary = activity.session.get("saved", {})
 	pitch = clampi(int(saved.get("pitch", 0)), 0, TOTAL)
@@ -100,14 +108,15 @@ func _mesh(mesh: Mesh, at: Vector3, color: Color) -> MeshInstance3D:
 	return node
 
 func _build_scene():
-	var pitcher_body := CapsuleMesh.new()
-	pitcher_body.radius = .24
-	pitcher_body.height = .95
-	_mesh(pitcher_body, Vector3(0,.85,24.5), Color("ccd5cf"))
-	var pitcher_head := SphereMesh.new()
-	pitcher_head.radius = .18
-	pitcher_head.height = .36
-	_mesh(pitcher_head, Vector3(0,1.5,24.5), Color("e2b991"))
+	coach = main.content.npc_body(main.content.npc(COACH))
+	coach.position = MOUND
+	coach.rotation.y = PI
+	add_child(coach)
+	_coach_hands = _hands_of(coach.find_children("*", "Skeleton3D", true, false))
+	var p = return_state.get("player")
+	if p:
+		if is_instance_valid(p.rider_anim) and p.rider_anim.has_animation("idle"): p.rider_anim.play("idle")
+		_batter_hands = _hands_of([p.rider_skel])
 	var sphere := SphereMesh.new()
 	sphere.radius = 0.23
 	sphere.height = 0.46
@@ -132,45 +141,10 @@ func _build_scene():
 	bat.add_child(wood)
 	wood.position = Vector3(.7, 0, 0)
 	wood.rotation.z = PI / 2
-	bat.rotation.y = -1.2
-	# A lightweight practice partner makes the bat's stance readable.
-	var torso := CapsuleMesh.new()
-	torso.radius = .25
-	torso.height = .9
-	_mesh(torso, Vector3(-1.15, .95, 42.3), Color("38666c"))
-	var head := SphereMesh.new()
-	head.radius = .19
-	head.height = .38
-	_mesh(head, Vector3(-1.15, 1.6, 42.3), Color("e2b991"))
-	for x in [-1.32, -.98]:
-		var leg := CylinderMesh.new()
-		leg.top_radius = .09
-		leg.bottom_radius = .08
-		leg.height = .55
-		_mesh(leg, Vector3(x, .28, 42.3), Color("ccd5cf"))
-	var cap := SphereMesh.new()
-	cap.radius = .21
-	cap.height = .22
-	_mesh(cap, Vector3(-1.15, 1.74, 42.3), Color("38666c"))
-	var brim := BoxMesh.new()
-	brim.size = Vector3(.32,.04,.27)
-	_mesh(brim, Vector3(-1.15,1.72,42.12), Color("38666c"))
-	for offset in [-.08,.08]:
-		var arm := CapsuleMesh.new()
-		arm.radius = .07
-		arm.height = .48
-		var upper := _mesh(arm, Vector3(-1.0,1.22,42.22+offset), Color("e2b991"))
-		upper.rotation.z = -.8
-		arms.append(upper)
-		shoulders.append(Vector3(-1.1,1.32,42.3+offset*2))
-		var hand := SphereMesh.new()
-		hand.radius = .08
-		hand.height = .16
-		var grip := _mesh(hand, Vector3.ZERO, Color("e2b991"))
-		remove_child(grip)
-		bat.add_child(grip)
-		grip.position.x = .08 + offset
-		hands.append(grip)
+	_pose_batter()
+	if p:
+		p.reset_physics_interpolation()
+		TURN.look(p, to_global(MOUND + Vector3.UP * 1.4))
 	camera = Camera3D.new()
 	camera.fov = 62
 	camera.near = .5
@@ -292,7 +266,7 @@ func swing():
 		elapsed = 0
 		feedback.text = ("Sweet spot!" if absf(error) < .08 else "Contact!") + "  +%d · watch it fly" % points
 	else:
-		feedback.text = "Early swing — wait for the gold ring." if error < 0 else "Late swing — try a little sooner."
+		feedback.text = "Early swing. Wait for the gold ring." if error < 0 else "Late swing. Try a little sooner."
 	_checkpoint(true)
 	_update_ui()
 
@@ -300,10 +274,9 @@ func _process(dt: float):
 	if disposed: return
 	if not activity._session_valid(): cancel(); return
 	_camera_fit()
-	bat.position.y = target(pitch).y
 	follow = maxf(0, follow - dt)
-	bat.rotation.y = lerpf(-1.2, 1.4, sin((1.0 - follow / .48) * PI)) if follow > 0 else -1.2
 	_pose_batter()
+	_pose_coach()
 	elapsed += dt
 	match phase:
 		"ready":
@@ -320,7 +293,7 @@ func _process(dt: float):
 			timing.value = minf(1, elapsed / (duration(pitch) + WINDOW))
 			zone.material_override.albedo_color = Color("80ffc1") if absf(elapsed - duration(pitch)) <= WINDOW else Color("f5cf6d")
 			if elapsed > duration(pitch) + WINDOW:
-				if not swung: feedback.text = "No swing — next time, press Swing at the ring."
+				if not swung: feedback.text = "No swing. Next time, press Swing at the ring."
 				phase = "rest"
 				elapsed = 0
 				_update_ui()
@@ -370,13 +343,36 @@ func _update_ui():
 
 
 
+func _hands_of(rigs: Array) -> RefCounted:
+	if rigs.is_empty() or not is_instance_valid(rigs[0]): return null
+	var work := HANDS.new()
+	work.pace = 9.0
+	work.attach(rigs[0])
+	return work
+
+# She waits with the bat over her back shoulder and turns into the swing, both hands on the handle.
 func _pose_batter():
-	for i in arms.size():
-		var grip_at: Vector3 = bat.transform * hands[i].position
-		var reach := grip_at - shoulders[i]
-		arms[i].position = (grip_at + shoulders[i]) * .5
-		arms[i].quaternion = Quaternion(Vector3.UP, reach.normalized())
-		arms[i].scale.y = maxf(.1, reach.length() / .48)
+	var turn := sin((1.0 - follow / .48) * PI) if follow > 0.0 else 0.0
+	bat.position.y = lerpf(1.24, target(pitch).y, minf(turn * 3.0, 1.0))
+	bat.rotation = Vector3(0, lerpf(-1.2, 1.4, turn), lerpf(.95, 0.0, minf(turn * 3.0, 1.0)))
+	var p = return_state.get("player")
+	if not is_instance_valid(p): return
+	p.global_transform = global_transform.orthonormalized() * Transform3D(Basis(Vector3.UP, STANCE + .8 * turn), BOX)
+	if _batter_hands == null: return
+	for i in 2: _batter_hands.reach(["L", "R"][i], bat.to_global(Vector3(GRIPS[i], 0, 0)), global_basis * Vector3(.8, -.2, -.5))
+
+# The coach holds the ball before him, takes it back over his shoulder, and lets it go as the pitch begins.
+func _pose_coach():
+	if _coach_hands == null: return
+	var at := Vector3.INF
+	if phase == "ready": at = Vector3(.08, 1.16, -.34) if elapsed < .55 else Vector3(.42, 1.72, .22)
+	elif phase == "pitch" and elapsed < .45: at = Vector3(.12, 1.3, -.62)
+	if not at.is_finite():
+		_coach_hands.rest()
+		return
+	_coach_hands.reach("L", coach.to_global(at), coach.global_basis * Vector3(0, .4, -.9))
+	if phase == "ready": _coach_hands.reach("R", coach.to_global(Vector3(-.08, 1.16, -.34)), coach.global_basis * Vector3(.3, .5, -.8))
+	else: _coach_hands.rest("R")
 
 func _layout_ui():
 	if not is_instance_valid(ui): return
@@ -435,10 +431,15 @@ func cancel():
 	disposed = true
 	if not return_state.is_empty() and is_instance_valid(return_state.player):
 		var p = return_state.player
+		if _batter_hands: _batter_hands.release()
+		TURN.look(p, Vector3.INF)
+		p.global_transform = return_state.transform
+		p.hold_clip = return_state.hold_clip
 		p.parked = return_state.parked if is_instance_valid(main.lifestyle.panel) else false
 		p.visible = return_state.visible
 		p.velocity = return_state.velocity
 		p.set_physics_process(return_state.physics)
+		p.reset_physics_interpolation()
 	if is_instance_valid(main) and is_instance_valid(main.env): main.env.frozen = frozen_before
 	for node in suspended:
 		if is_instance_valid(node):

@@ -103,14 +103,14 @@ func run():
 	await host.begin(false); await frames(6)
 	timings.retained_world_story_ms = Time.get_ticks_msec() - start
 	check(host.me() != null and host._exploration_ready and host.content != null and host.lifestyle != null and host.world_missions != null,"Story initializes on the retained Party world")
-	check(host.has_node("Home") and host.has_node("ExploreSecrets") and host.wildlife != null and host.zoo != null and host.airport != null and is_instance_valid(host.ride_npc),"exploration restores home, secrets, animals, aircraft and passenger")
+	check(host.has_node("Home") and host.has_node("ExploreSecrets") and host.wildlife != null and host.zoo != null and host.airport != null and is_instance_valid(host.trishaw.lady),"exploration restores home, secrets, animals, aircraft and passenger")
 	check(host.map != null and host.has_node("MapLayer") and not host.map.pins.is_empty(),"Story restores the full exploration map and location index")
 	check(host.content.npcs.has("ty_houck") and host.content.npcs.has("calin_owens") and host.content.community_ride != null,"new Community Ride NPCs and quest are available after Party")
 	var original_content: Node = host.content
-	var original_passenger: Node = host.ride_npc
+	var original_passenger: Node = host.trishaw.lady
 	var child_count: int = host.get_child_count()
 	await host._start_exploration(true)
-	check(host.get_child_count() == child_count and host.content == original_content and host.ride_npc == original_passenger,"repeat Story preparation is idempotent")
+	check(host.get_child_count() == child_count and host.content == original_content and host.trishaw.lady == original_passenger,"repeat Story preparation is idempotent")
 	host.menus.open_pause(); await frames(2)
 	pause_labels = labels(host.menus)
 	check("World Missions" in pause_labels and "Actions" in pause_labels and "Party lobby" not in pause_labels,"Story pause restores its useful mission controls")

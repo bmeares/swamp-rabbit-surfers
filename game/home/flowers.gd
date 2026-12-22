@@ -182,6 +182,9 @@ static func _face(k, a: Vector3, b: Vector3, c: Vector3, ca: Color, cb: Color, c
 # A bunch as she holds it, or standing in its vase (origin: the bottom of the vase).
 static func bunch(kind: String, in_vase: bool) -> Node3D:
 	var k := KIT.new()
+	if kind.begins_with("trail "):      # the five she has picked beside the trail
+		_vessel(k, in_vase)
+		return preload("res://explore/flower_basket.gd").bouquet(k.finish(), kind.split(" ").slice(1), .15 if in_vase else .02)
 	var rng := RandomNumberGenerator.new()
 	rng.seed = hash(kind)
 	var foot := Vector3(0, .15, 0) if in_vase else Vector3(0, .02, 0)
@@ -197,6 +200,10 @@ static func bunch(kind: String, in_vase: bool) -> Node3D:
 	for i in 7:
 		var turn := i * 2.4 + 1.1
 		_leaf(k, foot + Vector3.UP * .02, Vector3(cos(turn) * .75, 1, sin(turn) * .75).normalized(), .17, .055, GREEN.lerp(DEEP, rng.randf()))
+	_vessel(k, in_vase)
+	return k.finish()
+
+static func _vessel(k, in_vase: bool):
 	if in_vase:
 		k.orb(Vector3(0, .075, 0), .066, Color("5f97a6"), Vector3(1, 1.12, 1), 0, Basis(), 16, 10)
 		k.cyl(Vector3(0, .152, 0), .034, .05, Color("5f97a6"), 14, 0, Basis(), .046)
@@ -205,7 +212,6 @@ static func bunch(kind: String, in_vase: bool) -> Node3D:
 	else:   # tied with a ribbon
 		k.cyl(Vector3(0, -.05, 0), .022, .13, DEEP, 7, 0, Basis(), .016)
 		k.cyl(Vector3(0, .015, 0), .026, .026, Color("f1e2c0"), 10)
-	return k.finish()
 
 # The picture on a seed packet, drawn for the choosing page.
 static func icon(ci: CanvasItem, at: Vector2, r: float, kind: String):

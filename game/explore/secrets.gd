@@ -2,7 +2,9 @@ extends Node3D
 # b35 EXPLORE: secrets for a Greenville "Short Hike" (docs/CHECKPOINT-b35-explore.md). One node under Main (main.gd adds
 # it before the HUD so its prompt line lands in main.hud_prompt the same frame). It owns:
 #   explore/rabbit_ears.gd  the 14 Swamp Rabbit ears (group "rabbit_ears"): more midair hops, worn on the head
-#   explore/race.gd         Race the Swamp Rabbit on the trail by Hampton Station
+#   explore/race.gd         Race the Swamp Rabbit on the trail between Unity Park and downtown
+#   explore/first_rabbit.gd the rabbit that leads her there in her first minute, explore/trail_finds.gd what it shows her
+#   explore/coffee_break.gd a coffee to go, a bench and a postcard
 #   golden caches           secrets.json "caches", drawn and paid by content/rabbit_tokens.gd (save.rabbit_caches)
 #   gossip                  b39: removed at Bennett's request (no NPC rumor lines / "Overheard" toasts); unused
 #   scenic overlooks        F at Liberty Bridge, the Honor Tower, Paris Mountain, the Falls Tower roof: a slow pan that
@@ -25,6 +27,7 @@ var tails: Node
 var legs: Node
 var race: Node
 var finds: Node      # explore/trail_finds.gd: coins and flowers along the trail
+var first: Node      # explore/first_rabbit.gd: the rabbit of the first minute
 var shortcuts: Node  # b36 SEASONS
 var seasonal: Node   # b36 SEASONS
 var prompt := ""              # this frame's prompt line (appended to main.hud_prompt)
@@ -69,6 +72,14 @@ func _ready():
 	finds.sec = self
 	finds.main = main
 	add_child(finds)
+	first = load("res://explore/first_rabbit.gd").new()
+	first.sec = self
+	first.main = main
+	add_child(first)
+	var coffee: Node = load("res://explore/coffee_break.gd").new()
+	coffee.sec = self
+	coffee.main = main
+	add_child(coffee)
 	# b36 SEASONS: shortcut gates (explore/shortcuts.gd) and seasonal events (events/seasonal.gd) live under this node so
 	# their prompts join main.hud_prompt in the same frame (the Events autoload processes before Main)
 	shortcuts = load("res://explore/shortcuts.gd").new()

@@ -61,7 +61,11 @@ class PhaseBoundary extends Node:
 	var first := false
 	func _process(_dt):
 		if first: clock.start = Time.get_ticks_usec()
-		else: clock.process_us = Time.get_ticks_usec() - clock.get("start", Time.get_ticks_usec())
+		else:
+			var now := Time.get_ticks_usec()
+			clock.process_us = now - clock.get("start", now)
+			clock.handed_us = now - clock.get("handed", now)  # from the last picture handed over for drawing to this one: what she sees as even or uneven
+			clock.handed = now
 	func _physics_process(_dt):
 		if first: clock.physics_start = Time.get_ticks_usec()
 		else: clock.physics_us = clock.get("physics_us", 0) + Time.get_ticks_usec() - clock.get("physics_start", Time.get_ticks_usec())

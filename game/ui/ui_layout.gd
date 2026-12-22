@@ -33,6 +33,8 @@ var main: Node
 var hud: Node
 var placed: Array = []             # [[Control, Rect2]] last frame's visible placements (checks)
 var _discover_t := 0.0
+const QUIET = preload("res://world/quiet.gd")
+var _look_t := 0.0  # until the next look whether anything moved
 var _was_view := Rect2()
 var _was_paused := false
 
@@ -116,6 +118,10 @@ func _process(dt: float):
 	if _discover_t <= 0.0:
 		_discover_t = 0.5
 		_discover()
+	_look_t -= dt
+	if not _stale:
+		if not QUIET.due(_look_t): return
+		_look_t = 0.03
 	if _stale or _moved(): arrange()
 
 # Would arranging again give another result than last time? A toast with its own fade tween is always looked after.

@@ -61,13 +61,32 @@ func setup(roads_range: float, y_trail: float) -> void:
 	_mat = w._surf("trail" if _kind == "trail" else "streets")
 	_range = minf(roads_range, float(w.tier.stream))
 
-func _process(_dt: float) -> void:
+const NOWHERE := Vector2i(1 << 30, 0)
+var _seen_built := -1
+var _seen_nodes := -1
+var _seen_cur := NOWHERE
+var _watch_t := 0.0
+
+func _process(dt: float) -> void:
 	if not w._boot_complete:
 		return
 	var cam := get_viewport().get_camera_3d()
 	var c: Vector2 = Vector2(cam.global_position.x, cam.global_position.z) if cam else w.stream_focus
 	if not _todo.is_empty():
 		_build_some(c, LOAD_BUILD_MS if w.pump_budget_ms > STREAM_MS else BUILD_MS)
+	# Two hundred stand-ins, and only a finished or removed tile changes any of them; the tile being built is watched
+	# in every picture, everything else when the list of tiles changed (and twice a second in any case).
+	var cur: Vector2i = w._cur.k if not w._cur.is_empty() else NOWHERE
+	_watch_t -= dt
+	if w._built.size() == _seen_built and nodes.size() == _seen_nodes and cur == _seen_cur and _watch_t > 0.0:
+		if nodes.has(cur):
+			var n: MeshInstance3D = nodes[cur]
+			var on: bool = not tile_ready(cur)
+			if n.visible != on:
+				n.visible = on
+				stats.shown += 1 if on else -1
+		return
+	_seen_built = w._built.size(); _seen_nodes = nodes.size(); _seen_cur = cur; _watch_t = 0.5
 	var shown := 0
 	for k: Vector2i in nodes:
 		var on: bool = not tile_ready(k)

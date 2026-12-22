@@ -91,8 +91,10 @@ func state() -> Dictionary:
 	if is_instance_valid(carrier) and carrier.is_inside_tree() and carrier.mode in ["trishaw", "jetpack"]:
 		var pivot: Vector3 = carrier.global_position + Vector3.UP * 1.6
 		if carrier.mode == "jetpack": pivot = (carrier.global_position + p.global_position) * 0.5 + Vector3.UP * 1.6
-		return {"kind":"local_"+str(carrier.mode),"pivot":pivot,"ref":_heading(carrier),"base":6.0,
+		var st := {"kind":"local_"+str(carrier.mode),"pivot":pivot,"ref":_heading(carrier),"base":6.0,
 			"carried":true,"writer":false,"min_arm":1.5,"cam":p.cam,"body":carrier}
+		if carrier.mode == "trishaw": st.merge(preload("res://coop/shared_view.gd").seat_view(carrier), true)
+		return st
 	# Shared world activities and online transport belong to the primary local rider.
 	if int(p.coop_index) > 0: return {}
 	if c and c.get("riding") is Dictionary and is_instance_valid(c.riding.get("node")):
@@ -327,7 +329,8 @@ func _orbit(st: Dictionary) -> Transform3D:
 	return _pose(st, yaw, pitch, st.base * zoom)
 
 func _chase(st: Dictionary) -> Transform3D:
-	return _pose(st, 0.0, deg_to_rad(14.0), st.base)
+	var at := _pose(st, st.get("aside", 0.0), deg_to_rad(14.0), st.base)
+	return at.looking_at(st.toward) if st.has("toward") else at
 
 # Spring-armed pose: a ray pivot -> camera stops 0.3 m short of what it hits (never nearer than min_arm, so the bus
 # is always seen from outside), and the camera never dips under the terrain.
