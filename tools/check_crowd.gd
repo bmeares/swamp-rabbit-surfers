@@ -310,6 +310,7 @@ func _initialize():
 		await physics_frame
 		t_call += tick_seconds()
 	ok("cab_call", why == "" and cab.job.get("state") == "wait" and t_call <= 60.0, "%s arrived in %.1f s %s" % [cab.job.get("cab", {}).get("name", "?"), t_call, why])
+	p.parked = false      # held in place for the steps before; nobody boards who sits or rides already
 	var boarded: bool = crowd.use(p)
 	var t_ride := 0.0
 	var fare: int = cab.job.get("fare", 0)
