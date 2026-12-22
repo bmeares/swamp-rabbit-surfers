@@ -66,6 +66,7 @@ var _far_build_i := 0         # head index avoids Array.pop_front() shifting the
 var _far_build_pending := {}   # region -> queued (stale queue entries are harmless and skipped)
 var _holes := []              # [Transform3D, Vector2 half] for camera and rider collision exclusions
 var _hole_offsets := {}       # Vector2i region -> byte offsets of gorge cells, including unloaded regions
+var _hole_cells := {}         # the same cells by their place on the lattice (opened())
 var _active_regions := {}     # regions added by this streamer; has_regionp may still see removed data
 var _stream_at := Vector2.INF
 var focus0 := Vector2.ZERO    # first streaming point (world_builder sets its stream focus)
@@ -1830,22 +1831,29 @@ func _fallback():
 			m.material_override.cull_mode = BaseMaterial3D.CULL_DISABLED
 			body.add_child(m)
 
-# Cut a hole (Terrain3D only) over a rotated rect: xf = rect center/yaw, half = half extents (m).
+# Cut a hole (Terrain3D only) over rotated rects, each [center/yaw, half extents (m)]; one map update for all of them.
 # ponytail: the fallback path keeps its ground there; the glb's own terrain sits on top.
-func hole(xf: Transform3D, half: Vector2):
+func hole(xf: Transform3D, half: Vector2): holes([[xf, half]])
+
+func holes(rects: Array):
 	if t3d == null:
-		if _web:
-			_web.add_hole(xf, half)
+		for r in rects if _web else []:
+			_web.add_hole(r[0], r[1])
 		return
-	_holes.append([xf, half])
-	var affected := _cut(xf, half)
+	var affected := {}
+	for r in rects:
+		_holes.append(r)
+		for loc in _cut(r[0], r[1]): affected[loc] = true
 	if _slots:  # b40 HITCH2: only the cut regions' control layers (a full rebuild is every slot: ~35 ms on the Deck)
 		if _slot_ready:
 			var regs := []
 			for loc in affected:
 				if _active_regions.has(loc):
 					regs.append(_slot_regs[loc])
+					_mark_cuts(_slot_regs[loc], _hole_offsets[loc], true)
 			_slot_publish(regs, 1)
+			for loc in affected:
+				if _active_regions.has(loc): _mark_cuts(_slot_regs[loc], _hole_offsets[loc], false)
 	else:
 		t3d.data.update_maps(1, true, false)  # 1 = TYPE_CONTROL
 	_collide_rebuild()
@@ -1867,6 +1875,29 @@ func _collide_rebuild():
 		if Vector2(snapped.x, snapped.z).distance_to(_stream_at) > SLOT_SYNC_M:
 			return
 	c.update(true)
+
+# A cut cell is drawn as an opening, but its solid ground lies far down instead of missing. Terrain3D gives a missing cell
+# the height "not a number", and the physics engine works on those triangles all the same: about 40 warnings in every
+# frame near the falls, each written to the log. The graphics card keeps the opening: it got its copy of the maps before.
+# drawn: put the openings back for the next upload.
+const SUNK_Y := -90.0
+func _mark_cuts(reg, offsets: PackedInt32Array, drawn: bool):
+	var control: Image = reg.get_control_map()
+	var heights: Image = reg.get_height_map()
+	if control == null or heights == null or heights.get_format() != Image.FORMAT_RF: return
+	var bits := control.get_data()
+	var ground := heights.get_data()
+	for o in offsets:
+		if drawn: bits[o] |= 4
+		else:
+			bits[o] &= 251
+			ground.encode_float(o, SUNK_Y)
+	control.set_data(control.get_width(), control.get_height(), false, Image.FORMAT_RF, bits)
+	if not drawn: heights.set_data(heights.get_width(), heights.get_height(), false, Image.FORMAT_RF, ground)
+
+# The ground is cut away here: height() still gives the old surface, something else is drawn and stood on.
+func opened(x: float, z: float) -> bool:
+	return _hole_cells.has(Vector2i(roundi(x / px), roundi(z / px)))
 
 func _cut(xf: Transform3D, half: Vector2) -> Array:
 	var touched := {}
@@ -1891,6 +1922,7 @@ func _cut(xf: Transform3D, half: Vector2) -> Array:
 				_hole_offsets[loc] = PackedInt32Array()
 			var cell := Vector2i(ix, iz) - loc * size
 			_hole_offsets[loc].append(4 * (cell.y * size + cell.x))
+			_hole_cells[Vector2i(ix, iz)] = true
 			touched[loc] = true
 			if _active_regions.has(loc) and t3d.data.has_region(loc):
 				t3d.data.set_control_hole(p, true)
@@ -1901,6 +1933,14 @@ func tint(i: int, season: String, snow := 0.0) -> Color:
 	var mul: Color = SEASON_MUL.get(season, SEASON_MUL.summer)[i]
 	var avg: Color = MATS[i][0] * mul
 	return mul.lerp(Color(SNOW.r / avg.r, SNOW.g / avg.g, SNOW.b / avg.b), clampf(snow, 0.0, 1.0) * (0.6 if i == 4 else 0.8))
+
+# What the lawn's texture is really multiplied with, for a mesh that must look like the lawn beside it (Falls Park): the tint
+# array below reaches Terrain3D's shader as a PackedColorArray, and Godot turns those from sRGB to linear on the way.
+func lawn_light(season: String, snow := 0.0) -> Vector3:
+	var gain := AERIAL_GAIN if _aer_on else 1.0
+	var c := tint(0, season, snow)
+	c = Color(c.r * gain, c.g * gain, c.b * gain).srgb_to_linear()
+	return Vector3(c.r, c.g, c.b) / gain
 
 func apply_season(season: String, snow := 0.0):
 	if _web:
@@ -2112,22 +2152,32 @@ func _slot_pump(budget_ms: float):
 			break
 	var tu := Time.get_ticks_usec()
 	_slot_publish(regs, 3)
+	for loc in cut_locs:
+		if _hole_offsets.has(loc): _mark_cuts(_slot_regs[loc], _hole_offsets[loc], false)
 	PerfTelemetry.add(&"terrain_maps", Time.get_ticks_usec() - tu)
 	if cut or budget_ms < 0.0:  # a teleport / first ring: the dynamic collision re-reads the swapped-in heights
 		_collide_rebuild()
 	PerfTelemetry.add(&"terrain_slot", Time.get_ticks_usec() - t0)
 
+# Whenever heights change, the plugin reads its meshes' boxes back from the graphics card, and the game waits for that
+# until the drawing thread is done: a hitch at every new stretch of ground on a Steam Deck. The boxes are made once
+# instead, tall enough for every height on the map.
+func _tall_boxes():
+	t3d.data.calc_height_range(false)
+	t3d.cull_margin = absf(float(meta.rel_max)) + absf(float(meta.rel_min))
+	for c in t3d.data.get_signal_connection_list("height_maps_changed"):
+		if c.callable.get_object() == t3d: t3d.data.disconnect("height_maps_changed", c.callable)
+
 func _slot_publish(regs: Array, map_type: int):  # those regions' layers only (the first call: the one full build)
 	if not _slot_ready:
 		_slot_ready = true
 		t3d.data.update_maps(3, true, false)
+		_tall_boxes()
 		return
 	if regs.is_empty():
 		return
 	for reg in regs:
 		reg.set_edited(true)
-	if map_type != 1:
-		t3d.data.calc_height_range(false)  # the mesher's AABBs (height_maps_changed) read the master range
 	t3d.data.update_maps(map_type, false, false)
 	for reg in regs:
 		reg.set_edited(false)

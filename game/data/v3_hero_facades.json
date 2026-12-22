@@ -50,50 +50,6 @@
       "court_square": true
     },
     {
-      "id": "falls_tower",
-      "massing_slug": "dt_p0051_m0087",
-      "model": "res://assets/v3/heroes/falls_tower.glb",
-      "style": "curtain",
-      "reference": "refs-falls/W05",
-      "anchor_xz": [
-        52.1,
-        -86.5
-      ],
-      "position": [
-        51.057,
-        2.922,
-        -87.309
-      ],
-      "height_m": 73.76,
-      "area_m2": 2505.8,
-      "anchor_in_footprint": true,
-      "anchor_to_centroid_m": 1.32,
-      "triangles": 490,
-      "bytes": 62244
-    },
-    {
-      "id": "landmark_building",
-      "massing_slug": "dt_p0283_m1028",
-      "model": "res://assets/v3/heroes/landmark_building.glb",
-      "style": "marble_fins",
-      "reference": "refs-downtown/B09",
-      "anchor_xz": [
-        286.3,
-        -1030.3
-      ],
-      "position": [
-        282.868,
-        17.869,
-        -1028.034
-      ],
-      "height_m": 99.71,
-      "area_m2": 6424.2,
-      "anchor_in_footprint": true,
-      "anchor_to_centroid_m": 4.11,
-      "triangles": 7368,
-      "bytes": 915156
-    },
-    {
       "id": "westin_poinsett",
       "massing_slug": "dt_p0088_m0416",
       "model": "res://assets/v3/heroes/westin_poinsett.glb",
@@ -173,54 +129,6 @@
       "height_status": "Source stepped roofs starting at 44.28 m; raised core and tiny rooftop elements retained from original source"
     },
     {
-      "id": "wells_fargo_center",
-      "massing_slug": "dt_p0240_m0501",
-      "model": "res://assets/v3/heroes/wells_fargo_center.glb",
-      "style": "wells_grid",
-      "reference": "https://frinv.com/investments/wells-fargo-center",
-      "anchor_xz": [
-        232.883,
-        -504.073
-      ],
-      "position": [
-        240.302,
-        15.862,
-        -500.846
-      ],
-      "height_m": 36.14,
-      "area_m2": 1429.4,
-      "anchor_in_footprint": true,
-      "anchor_to_centroid_m": 8.09,
-      "triangles": 2472,
-      "bytes": 308044,
-      "roof_sign_height_m": 42.41,
-      "height_status": "Source outer roof 36.14 m; raised mechanical roof 42.41 m retained from original source"
-    },
-    {
-      "id": "wells_fargo_place",
-      "massing_slug": "dt_p0214_m0525",
-      "model": "res://assets/v3/heroes/wells_fargo_place.glb",
-      "style": "brown_brick",
-      "reference": "OSM 43592271, Wells Fargo Place, street courtyard",
-      "anchor_xz": [
-        232.59,
-        -543.91
-      ],
-      "position": [
-        213.904,
-        16.524,
-        -525.322
-      ],
-      "height_m": 18.82,
-      "area_m2": 1628.2,
-      "anchor_in_footprint": true,
-      "anchor_to_centroid_m": 26.36,
-      "triangles": 804,
-      "bytes": 101200,
-      "osm_way_id": 43592271,
-      "split_status": "OSM building way clipped to City massing; shared way vertices"
-    },
-    {
       "id": "city_hall",
       "massing_slug": "dt_p0056_m0320",
       "model": "res://assets/v3/heroes/city_hall.glb",
@@ -242,28 +150,6 @@
       "triangles": 5111,
       "bytes": 643852,
       "court_square": true
-    },
-    {
-      "id": "one_insignia",
-      "massing_slug": "dt_p0467_m0934",
-      "model": "res://assets/v3/heroes/one_insignia.glb",
-      "style": "glass",
-      "reference": "refs-heroes/HEROES.md",
-      "anchor_xz": [
-        470.9,
-        -931.0
-      ],
-      "position": [
-        466.995,
-        14.301,
-        -933.951
-      ],
-      "height_m": 76.75,
-      "area_m2": 1592.3,
-      "anchor_in_footprint": true,
-      "anchor_to_centroid_m": 4.89,
-      "triangles": 3996,
-      "bytes": 496996
     },
     {
       "id": "perry_ave_14",
@@ -290,98 +176,6 @@
       "builder": "assets-src/build_perry_ave_14.py",
       "address": "14 Perry Avenue",
       "note": "front gable bay and porch stand in front of the City footprint with their own -convcolonly boxes"
-    },
-    {
-      "id": "davenport",
-      "massing_slug": "dt_p0530_m0427",
-      "model": "res://assets/v3/heroes/davenport.glb",
-      "style": "brown_brick",
-      "reference": "https://www.nationalregister.sc.gov/greenville/S10817723022/index.htm",
-      "builder": "assets-src/downtown/build_davenport.py",
-      "anchor_xz": [
-        518.426,
-        -422.99
-      ],
-      "position": [
-        529.811,
-        16.854,
-        -426.934
-      ],
-      "height_m": 14.58,
-      "area_m2": 1068.0,
-      "anchor_in_footprint": true,
-      "anchor_to_centroid_m": 12.05,
-      "triangles": 8080,
-      "bytes": 1003432
-    },
-    {
-      "id": "408_jackson",
-      "massing_slug": "dt_m0571_p0485",
-      "model": "res://assets/v3/heroes/408_jackson.glb",
-      "style": "brown_brick",
-      "reference": "https://seamonwhiteside.com/408-jackson/",
-      "builder": "assets-src/downtown/build_west_end.py",
-      "anchor_xz": [
-        -577.855,
-        493.65
-      ],
-      "position": [
-        -571.404,
-        21.515,
-        484.638
-      ],
-      "height_m": 21.97,
-      "area_m2": 7677.3,
-      "anchor_in_footprint": true,
-      "anchor_to_centroid_m": 11.08,
-      "triangles": 109908,
-      "bytes": 13630144
-    },
-    {
-      "id": "custom_house",
-      "massing_slug": "dt_m0510_p0151",
-      "model": "res://assets/v3/heroes/custom_house.glb",
-      "style": "brown_brick",
-      "reference": "https://bex.cafe/contact/",
-      "builder": "assets-src/downtown/build_west_end.py",
-      "anchor_xz": [
-        -509.707,
-        150.94
-      ],
-      "position": [
-        -510.102,
-        13.759,
-        150.588
-      ],
-      "height_m": 20.21,
-      "area_m2": 942.9,
-      "anchor_in_footprint": true,
-      "anchor_to_centroid_m": 0.53,
-      "triangles": 20912,
-      "bytes": 2594628
-    },
-    {
-      "id": "custom_house_wing",
-      "massing_slug": "dt_m0488_p0145",
-      "model": "res://assets/v3/heroes/custom_house_wing.glb",
-      "style": "brown_brick",
-      "reference": "https://www.palmettopark.com/greenville/the-custom-house",
-      "builder": "assets-src/downtown/build_west_end.py",
-      "anchor_xz": [
-        -487.615,
-        144.885
-      ],
-      "position": [
-        -487.843,
-        16.186,
-        145.314
-      ],
-      "height_m": 14.37,
-      "area_m2": 345.1,
-      "anchor_in_footprint": true,
-      "anchor_to_centroid_m": 0.49,
-      "triangles": 4468,
-      "bytes": 555568
     },
     {
       "id": "courthouse_tower",
@@ -412,7 +206,7 @@
       "massing_slug": "dt_p0154_m0374",
       "model": "res://assets/v3/heroes/east_court.glb",
       "style": "mercantile",
-      "reference": "refs-downtown/B04, B05, 121\u2013123 S Main (OSM 45207684)",
+      "reference": "refs-downtown/B04, B05, 121–123 S Main (OSM 45207684)",
       "anchor_xz": [
         135.8,
         -375.1

@@ -13,7 +13,7 @@ const STREET := {
 	"concrete": "d8c5a6", "curb": "f1dfbf", "brick": "a55139",
 	"brick_alt": "bd7559", "yellow": "ffca4b", "white": "fff4d4"
 }
-var _awnings := {}
+static var _awnings := {}
 var _season := ""
 var _canopy_season := ""
 var _streets: ShaderMaterial
@@ -70,6 +70,25 @@ func _leaves(mat: ShaderMaterial):
 	mat.set_shader_parameter("bark_color", Color(Canopy.BARK.get(species,"594338")).lerp(Color("90523f"), .24))
 	mat.set_meta("paint_season", _season)
 
+## The painted mesh for one street layer, or null. The builder asks for it before it uploads the instance buffer.
+## Changing the mesh of a filled MultiMesh makes Godot read that buffer back from the graphics card and wait
+## for it: 7 to 8 ms for every cell of lamp posts on a Steam Deck.
+static func street_mesh(layer: String) -> Mesh:
+	var near := layer.begins_with("props_")
+	if near or layer.begins_with("propslod1_"):
+		if layer.contains("_lamp_post_main_st_"):
+			return LANTERN if near else LANTERN_FAR
+		if layer.contains("_sidewalk_planter_"):
+			return PLANTER if near else PLANTER_FAR
+	elif layer.begins_with("sfawning_storefront_"):
+		var narrow := layer.contains("_narrow")
+		var corner := layer.contains("_corner")
+		var style := 2 if corner else (1 if narrow else 0)
+		if not _awnings.has(style):
+			_awnings[style] = preload("res://world/shop_garden.gd").new().make(narrow, corner)
+		return _awnings[style]
+	return null
+
 func _paint(node: Node):
 	if node is MeshInstance3D and node.material_override is ShaderMaterial:
 		var tree_material := node.material_override as ShaderMaterial
@@ -77,18 +96,11 @@ func _paint(node: Node):
 			_leaves(tree_material)
 		return
 	if node is MultiMeshInstance3D:
-		# Keep the original transforms, distance ranges, shadows and lamp
-		# light pool. These meshes have their own shared night material.
-		if node.multimesh and (node.name.begins_with("props_") or node.name.begins_with("propslod1_")):
-			var near := node.name.begins_with("props_")
-			if node.name.contains("_lamp_post_main_st_"):
-				node.multimesh.mesh = LANTERN if near else LANTERN_FAR
-				node.material_override = null
-				return
-			if node.name.contains("_sidewalk_planter_"):
-				node.multimesh.mesh = PLANTER if near else PLANTER_FAR
-				node.material_override = null
-				return
+		# The builder already gave these the painted mesh (street_mesh). They keep the original
+		# transforms, distance ranges, shadows and lamp light pool, and share one night material.
+		if node.multimesh and node.name.begins_with("props") and street_mesh(node.name):
+			node.material_override = null
+			return
 		if node.has_meta("em") and node.name.contains("storefront_"):
 			# The kit's albedo and night mask remain authored. Tint only the
 			# per-world emissive copy, never a material shared with the GLB.
@@ -100,12 +112,6 @@ func _paint(node: Node):
 		if mat and mat.has_meta("canopy_sp") and mat.get_meta("paint_season", "") != _season:
 			_leaves(mat)
 		elif mat and node.name.begins_with("sfawning_storefront_"):
-			var narrow := node.name.contains("_narrow")
-			var corner := node.name.contains("_corner")
-			var style := 2 if corner else (1 if narrow else 0)
-			if not _awnings.has(style):
-				_awnings[style] = preload("res://world/shop_garden.gd").new().make(narrow, corner)
-			node.multimesh.mesh = _awnings[style]
 			mat.set_shader_parameter("garden", true)
 	elif node is MeshInstance3D and node.name.begins_with("streets"):
 		var mat := node.material_override as ShaderMaterial

@@ -1,7 +1,8 @@
 # Authored Falls Park district around the separately streamed Falls core GLB.
 # Coordinates are game world x/z metres; the city.Trails paths are exported in
 # data/falls_district.json. All placed walking mesh vertices have matching
-# trimesh collision. The old core mesh/bridge are deliberately not duplicated.
+# trimesh collision. The falls, their banks and the terrace at the west end of
+# the Liberty Bridge are the falls model's own (assets-src/landmarks/falls_2026.py).
 extends Node3D
 class_name FallsDistrict
 const REEDY_STAGE = preload("res://world/reedy_stage.gd")
@@ -32,8 +33,6 @@ func _ready() -> void:
 		push_error("Falls district plan missing")
 		return
 	_make_materials()
-	_build_perimeter()
-	_build_upstream_join()
 	_build_benches()
 	_build_bridge_landings()
 	for feature in plan.features:
@@ -64,30 +63,6 @@ func _make_materials() -> void:
 	mats.cascade.shader = load("res://world/falls_cascade.gdshader")
 	mats.cascade.render_priority = 2
 	mats.timber = _mat(Color("5a4630"), 0.95)
-	mats.bank = ShaderMaterial.new()
-	mats.bank.shader = load("res://world/falls_bank.gdshader")
-	_bank_textures()
-	mats.snow = ShaderMaterial.new()
-	mats.snow.shader = load("res://world/falls_snow.gdshader")
-
-# b39: the bank wears terrain.gd's painted lawn / rock layers (the cached ImageTextures Terrain3D already uses), tinted
-# by world_builder._terrain_snow with the terrain's own season / snow tint (it finds the material by this meta).
-func _bank_textures() -> void:
-	var t = terrain.get("terrain")
-	if t == null or t.get("t3d") == null or not t.has_method("_noise_tex") or not FileAccess.file_exists("res://data/terrain_tex.bin"):
-		return
-	var M: Array = t.get_script().MATS
-	var lawn: Array = t._noise_tex(M[0][0], M[0][1], M[0][2], 0)
-	var rock: Array = t._noise_tex(M[4][0], M[4][1], M[4][2], 4)
-	mats.bank.set_shader_parameter("lawn_tex", lawn[0])
-	mats.bank.set_shader_parameter("rock_tex", rock[0])
-	mats.bank.set_shader_parameter("use_tex", true)
-	if t.has_method("tint"):
-		var tl: Color = t.tint(0, "summer")
-		var tr: Color = t.tint(4, "summer")
-		mats.bank.set_shader_parameter("lawn_tint", Vector3(tl.r, tl.g, tl.b))
-		mats.bank.set_shader_parameter("rock_tint", Vector3(tr.r, tr.g, tr.b))
-	terrain.set_meta("falls_bank_mat", mats.bank)
 
 func _tex_mat(path: String, tint: Color, roughness: float, two_sided: bool) -> StandardMaterial3D:
 	var m := _mat(tint, roughness)
@@ -118,286 +93,13 @@ func _height(p: Vector2) -> float:
 		return terrain.surface_y(p)
 	return terrain.height(p.x, p.y)
 
-func _build_perimeter() -> void:
-	if not terrain.has_method("falls_y"):
-		return
-	# Terrain3D cuts its control map in coarse pixel increments. A fitted 10 m
-	# annulus covers those serrated hole cells and joins the exact GLB surface
-	# at its inner edge to the real terrain height beyond the outer edge.
-	var st := SurfaceTool.new()
-	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	for side in 4:
-		var along_x := side >= 2
-		var sign := -1.0 if side % 2 == 0 else 1.0
-		var half: float = 62.0 if along_x else 40.0
-		var edge: float = 40.0 if along_x else 62.0
-		for i in int(half*2):
-			var a: float = -half+float(i)
-			var b: float = a+1.0
-			if along_x and sign > 0.0 and a >= -23.0 and b <= -3.0:
-				continue  # the upstream Reedy channel occupies this north-edge band
-			# The core GLB already has an exact visual/collider across its north
-			# interior. Do not lay a second steep green face over those rocks.
-			for j in range(4 if along_x and sign > 0.0 else 0,10):
-				var v0 := _perimeter_point(along_x,sign,edge,a,float(j)/10.0)
-				var v1 := _perimeter_point(along_x,sign,edge,b,float(j)/10.0)
-				var v2 := _perimeter_point(along_x,sign,edge,a,float(j+1)/10.0)
-				var v3 := _perimeter_point(along_x,sign,edge,b,float(j+1)/10.0)
-				var normal := (v1-v0).cross(v2-v0)
-				var verts := [v0,v1,v2,v1,v3,v2] if normal.y>0 else [v0,v2,v1,v1,v2,v3]
-				for p in verts:
-					st.set_uv(Vector2(p.x*.06,p.z*.06))
-					st.add_vertex(p)
-	_add_perimeter_corners(st)
-	st.generate_normals()
-	var mesh := st.commit()
-	var mi := MeshInstance3D.new()
-	mi.name = "planted_bank_perimeter"
-	mi.mesh = mesh
-	mi.material_override = mats.bank
-	add_child(mi)
-	var body := StaticBody3D.new()
-	body.name = "planted_bank_collision"
-	var cs := CollisionShape3D.new()
-	cs.shape = mesh.create_trimesh_shape()
-	cs.shape.backface_collision = true
-	body.add_child(cs)
-	add_child(body)
-	collision_count += 1
-
-# The side strips end at the core's axis limits. Terrain3D removes a whole
-# adjacent triangle when one control vertex is a hole, leaving the four outer
-# corner squares open. Fit visible bank patches to both existing strip edges.
-func _add_perimeter_corners(st: SurfaceTool):
-	for sx in [-1.0,1.0]:
-		for sz in [-1.0,1.0]:
-			for x in 6:
-				for z in 6:
-					var a := _perimeter_corner(sx,sz,float(x),float(z))
-					var b := _perimeter_corner(sx,sz,float(x+1),float(z))
-					var c := _perimeter_corner(sx,sz,float(x),float(z+1))
-					var d := _perimeter_corner(sx,sz,float(x+1),float(z+1))
-					var verts := [a,b,c,b,d,c] if (b-a).cross(c-a).y>0 else [a,c,b,b,c,d]
-					for vertex: Vector3 in verts:
-						st.set_uv(Vector2(vertex.x*.06,vertex.z*.06))
-						st.add_vertex(vertex)
-
-func _perimeter_corner(sx: float, sz: float, dx: float, dz: float) -> Vector3:
-	var u := dx/6.0
-	var v := dz/6.0
-	var left := _perimeter_point(true,sz,40.0,sx*62.0,.4+dz/10.0)
-	var bottom := _perimeter_point(false,sx,62.0,sz*40.0,.4+dx/10.0)
-	var p: Vector3 = falls*Vector3(sx*(62.0+dx),0,sz*(40.0+dz))
-	var right: Vector3 = falls*Vector3(sx*68.0,0,sz*(40.0+dz))
-	var top: Vector3 = falls*Vector3(sx*(62.0+dx),0,sz*46.0)
-	var corner := _perimeter_point(true,sz,40.0,sx*62.0,.4)
-	var bx := _perimeter_point(false,sx,62.0,sz*40.0,1.0)
-	var bz := _perimeter_point(true,sz,40.0,sx*62.0,1.0)
-	var outer: Vector3 = falls*Vector3(sx*68.0,0,sz*46.0)
-	var bilinear := lerpf(lerpf(corner.y,bx.y,u),lerpf(bz.y,terrain.terrain.height(outer.x,outer.z)+.025,u),v)
-	p.y = lerpf(left.y,terrain.terrain.height(right.x,right.z)+.025,u) + lerpf(bottom.y,terrain.terrain.height(top.x,top.z)+.025,v) - bilinear
-	return p
-
-func _perimeter_point(along_x: bool, sign: float, edge: float, along: float, t: float) -> Vector3:
-	var inner: float = edge-4.0
-	# The Reedy approach cuts across the north edge near the west shore. Here
-	# the DEM climbs several metres just outside the core; a 6 m transition
-	# makes a near-vertical, straight-sided bank in the lawn view. Spread only
-	# this shore's outer grade over the existing hillside while preserving the
-	# exact inner/core seam at t = .4.
-	var shore: float = 0.0
-	if along_x and sign > 0.0:
-		shore = smoothstep(-40.0,-27.0,along) * (1.0-smoothstep(-2.0,11.0,along))
-	var outer: float = edge+6.0+12.0*shore
-	var l0 := Vector3(along,0,sign*inner) if along_x else Vector3(sign*inner,0,along)
-	var l1 := Vector3(along,0,sign*outer) if along_x else Vector3(sign*outer,0,along)
-	var w0: Vector3 = falls*l0
-	var w1: Vector3 = falls*l1
-	var le := Vector3(along,0,sign*edge) if along_x else Vector3(sign*edge,0,along)
-	var we: Vector3 = falls*le
-	var p: Vector3 = w0.lerp(we,t/.4) if t <= .4 else we.lerp(w1,(t-.4)/.6)
-	var he: float = terrain.falls_y(Vector2(we.x,we.z))
-	if is_nan(he):he = terrain.terrain.height(we.x,we.z)
-	if t <= 0.4:  # 4 m inside: match the core, including its riverbank slope
-		var hi: float = terrain.falls_y(Vector2(p.x,p.z))
-		p.y = (he if is_nan(hi) else hi) + .025
-	else:  # outside: ease from the exact shared edge to the DEM
-		var u := (t-.4)/.6
-		if along_x and sign > 0.0:
-			# The 4 m DEM cells form jagged one-metre teeth along this bank. A
-			# small five-point filter follows their measured grade but removes
-			# the sawtooth; return to the raw DEM at the outer seam.
-			var dem_here: float = terrain.terrain.height(p.x,p.z)
-			var filtered: float = (dem_here*4.0
-				+terrain.terrain.height(p.x-2.0,p.z)
-				+terrain.terrain.height(p.x+2.0,p.z)
-				+terrain.terrain.height(p.x,p.z-2.0)
-				+terrain.terrain.height(p.x,p.z+2.0))/8.0
-			var distance := u*(outer-edge)
-			var grade := lerpf(filtered,dem_here,smoothstep(outer-edge-3.0,outer-edge,distance))
-			p.y = lerpf(he,grade,smoothstep(0.0,2.5,distance))+.025
-		else:
-			var h1: float = terrain.terrain.height(w1.x,w1.z)
-			p.y = lerpf(he,h1,u*u*(3.0-2.0*u))+.025
-	# The bank skin normally sits 25 mm over the route. At the bistro
-	# that puts both turf and a second collider over the tiled terrace.
-	# Include the neighboring 1 m quads so no edge crosses the slab.
-	const CAFE = preload("res://world/passerelle.gd")
-	var at := Vector2(p.x,p.z)
-	if CAFE.PATIO.grow(1.5).has_point(at) or CAFE.LOOKOUT.grow(1.5).has_point(at):
-		p.y = minf(p.y,CAFE.FLOOR-.045)
-	return p
-
-func _upstream_join_point(t: float, u: float, start_a: Vector2, start_b: Vector2,
-		end_a: Vector3, end_b: Vector3) -> Vector3:
-	var a := start_a.lerp(Vector2(end_a.x,end_a.z),t)
-	var b := start_b.lerp(Vector2(end_b.x,end_b.z),t)
-	var xz := a.lerp(b,u)
-	var mid := a.lerp(b,.5)
-	var outside_y: float = terrain.terrain.height(mid.x,mid.y)+.04
-	var f := clampf((t-.75)/.25,0.0,1.0)
-	f = f*f*(3.0-2.0*f)
-	return Vector3(xz.x,lerpf(outside_y,end_a.y,f),xz.y)
-
-func _upstream_bed_point(t: float, u: float, start_a: Vector2, start_b: Vector2,
-		end_a: Vector3, end_b: Vector3) -> Vector3:
-	var water := _upstream_join_point(t,u,start_a,start_b,end_a,end_b)
-	return Vector3(water.x,minf(water.y-.25,terrain.terrain.height(water.x,water.z)),water.z)
-
-func _upstream_shore_point(t: float, u: float, side: float, start_a: Vector2,
-		start_b: Vector2, end_a: Vector3, end_b: Vector3) -> Vector3:
-	var edge := _upstream_join_point(t,0.0 if side < 0.0 else 1.0,start_a,start_b,end_a,end_b)
-	var mid := _upstream_join_point(t,.5,start_a,start_b,end_a,end_b)
-	var outward := Vector2(edge.x-mid.x,edge.z-mid.z).normalized()
-	var xz := Vector2(edge.x,edge.z)+outward*(2.7*u)
-	var dem_y: float = terrain.terrain.height(xz.x,xz.y)
-	var bank_y := minf(maxf(dem_y+.04,edge.y-.035+.12*u),edge.y+.12)
-	return Vector3(xz.x,lerpf(edge.y-.035,bank_y,u),xz.y)
-
-func _build_upstream_join() -> void:
-	# The GIS river segment ends 6 m before the sculpted Reedy sheet and its
-	# 14 m draped ribbon rises into steep DEM banks. A narrower, level-across
-	# connector follows the surveyed centreline and meets the core water edge.
-	var source := terrain.find_child("water",true,false) as MeshInstance3D
-	if source == null:
-		return
-	var end_a: Vector3 = falls*Vector3(-20.2307,-4.90,40.0)
-	var end_b: Vector3 = falls*Vector3(-5.7693,-4.90,40.0)
-	var start := Vector2(22.1,39.6)
-	var side := Vector2(.94,.34).normalized()*5.0
-	var start_a := start+side
-	var start_b := start-side
-	var st := SurfaceTool.new()
-	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	st.set_normal(Vector3.UP)
-	for j in 32:
-		var t0 := float(j)/32.0
-		var t1 := float(j+1)/32.0
-		for i in 16:
-			var u0 := float(i)/16.0
-			var u1 := float(i+1)/16.0
-			var a := _upstream_join_point(t0,u0,start_a,start_b,end_a,end_b)
-			var b := _upstream_join_point(t0,u1,start_a,start_b,end_a,end_b)
-			var c := _upstream_join_point(t1,u0,start_a,start_b,end_a,end_b)
-			var d := _upstream_join_point(t1,u1,start_a,start_b,end_a,end_b)
-			for v in [a,b,d,a,d,c]:
-				st.set_uv(Vector2(.5,.5))
-				st.add_vertex(v)
-	var mi := MeshInstance3D.new()
-	mi.name = "Reedy_upstream_join"
-	mi.mesh = st.commit()
-	mi.material_override = source.material_override if source.material_override else mats.water
-	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	add_child(mi)
-	# Terrain3D has an intentionally cut-out core footprint. The river
-	# connector crosses that hole, so give its shallow bed an exact visible
-	# collider below the non-solid water; otherwise the removed perimeter
-	# leaves a fall-through gap at the north edge.
-	var bed := SurfaceTool.new()
-	bed.begin(Mesh.PRIMITIVE_TRIANGLES)
-	for j in 32:
-		var t0 := float(j)/32.0
-		var t1 := float(j+1)/32.0
-		for i in 16:
-			var u0 := float(i)/16.0
-			var u1 := float(i+1)/16.0
-			var a := _upstream_bed_point(t0,u0,start_a,start_b,end_a,end_b)
-			var b := _upstream_bed_point(t0,u1,start_a,start_b,end_a,end_b)
-			var c := _upstream_bed_point(t1,u0,start_a,start_b,end_a,end_b)
-			var d := _upstream_bed_point(t1,u1,start_a,start_b,end_a,end_b)
-			var vertices := [a,b,d,a,d,c] if (b-a).cross(c-a).y > 0.0 else [a,d,b,a,c,d]
-			for v in vertices:
-				bed.set_uv(Vector2(v.x*.06,v.z*.06))
-				bed.add_vertex(v)
-	bed.generate_normals()
-	var bed_mesh := bed.commit()
-	var bed_inst := MeshInstance3D.new()
-	bed_inst.name = "Reedy_upstream_bed"
-	bed_inst.mesh = bed_mesh
-	bed_inst.material_override = mats.stone
-	add_child(bed_inst)
-	var bed_body := StaticBody3D.new()
-	bed_body.name = "Reedy_upstream_bed_collision"
-	var bed_shape := CollisionShape3D.new()
-	bed_shape.shape = bed_mesh.create_trimesh_shape()
-	bed_shape.shape.backface_collision = true
-	bed_body.add_child(bed_shape)
-	add_child(bed_body)
-	collision_count += 1
-	# Thin earth shoulders replace the square exposed water-strip edges. They
-	# follow the same centreline, descend to the water at their inner vertices,
-	# and meet the surveyed hill at the outer vertices.
-	var shore := SurfaceTool.new()
-	shore.begin(Mesh.PRIMITIVE_TRIANGLES)
-	for shore_side in [-1.0,1.0]:
-		for j in 32:
-			var t0 := float(j)/32.0
-			var t1 := float(j+1)/32.0
-			for i in 4:
-				var u0 := float(i)/4.0
-				var u1 := float(i+1)/4.0
-				var a := _upstream_shore_point(t0,u0,shore_side,start_a,start_b,end_a,end_b)
-				var b := _upstream_shore_point(t0,u1,shore_side,start_a,start_b,end_a,end_b)
-				var c := _upstream_shore_point(t1,u0,shore_side,start_a,start_b,end_a,end_b)
-				var d := _upstream_shore_point(t1,u1,shore_side,start_a,start_b,end_a,end_b)
-				var vertices := [a,b,d,a,d,c] if (b-a).cross(c-a).y > 0.0 else [a,d,b,a,c,d]
-				for v in vertices:
-					shore.set_uv(Vector2(v.x*.06,v.z*.06))
-					shore.add_vertex(v)
-	shore.generate_normals()
-	var shore_mesh := shore.commit()
-	var shore_inst := MeshInstance3D.new()
-	shore_inst.name = "Reedy_upstream_shores"
-	shore_inst.mesh = shore_mesh
-	shore_inst.material_override = mats.bank
-	add_child(shore_inst)
-	var shore_body := StaticBody3D.new()
-	shore_body.name = "Reedy_upstream_shore_collision"
-	var shore_shape := CollisionShape3D.new()
-	shore_shape.shape = shore_mesh.create_trimesh_shape()
-	shore_shape.shape.backface_collision = true
-	shore_body.add_child(shore_shape)
-	add_child(shore_body)
-	collision_count += 1
-
 # ---- Falls Park tiers (build 3) ----------------------------------------------------------------------------------------
 # Bennett: the Falls Park trail must be light-grey concrete and FLAT beside the wall incline, and the Liberty Bridge must land
-# on real walking paths. Design (data/falls_district.json "tiers", tools/build_falls_district.py) is in the core's local
-# frame; assets-src/landmarks/v3_falls_core.py cuts the terrain to it. Here: the SRT as a level-across concrete slab with
-# retaining walls (west of it the bank is cut, east of it the river drop is filled), the west stairs from the SRT up to the
-# west shelf, the shelf/plateau paths, and the two flush landings of the RAISED Liberty Bridge (its deck plane is tilted
-# DECK_Y_E -> DECK_Y_W, see deck_local_xf()), with stone footings under its two masts. Every tread, riser, slab and wall is
-# collidable; risers are <= 0.165 m.
-# The Liberty Bridge deck plane (falls-local y at the two deck ends, x = -/+ DECK_HALF_X; +x is west). Mirrors
-# tools/build_falls_district.py DECK_Y_E/W; tiers.deck in the json carries the same numbers (check_falls_district compares).
-const DECK_Y_E := 3.6
-const DECK_Y_W := 7.8
-const DECK_HALF_X := 51.017
-static func deck_local_xf() -> Transform3D:  # the liberty_bridge glb's transform relative to falls_park's (same origin)
-	var th := atan2(DECK_Y_W - DECK_Y_E, 2.0 * DECK_HALF_X)
-	return Transform3D(Basis(Vector3(0, 0, 1), th), Vector3(0.0, (DECK_Y_E + DECK_Y_W) * 0.5, 0.0))
-static func deck_y_at(x: float) -> float:  # falls-local y of the deck top at local x
-	return DECK_Y_E + (x + DECK_HALF_X) / (2.0 * DECK_HALF_X) * (DECK_Y_W - DECK_Y_E)
+# on real walking paths. Design (data/falls_district.json "tiers", tools/build_falls_district.py, then
+# tools/falls_paths_2026.py) is in the falls' own frame; assets-src/landmarks/falls_2026.py shapes the ground to it. Here: the
+# SRT as a level-across concrete slab with retaining walls (west of it the bank is cut, east of it the river drop is filled),
+# the west stairs from the SRT up to the west shelf, and the paths at both ends of the Liberty Bridge, flush with its deck
+# (world/liberty.gd). Every tread, riser, slab and wall is collidable; risers are <= 0.165 m.
 const TIER_UV := 0.25        # concrete joints every 4 m
 # b47 (Bennett: "brick in Falls Park at the fork that goes near Passerelle"): the SRT on the west bank from the S Main
 # bridge's south face past Larkin's / the game's Passerelle spot to the fork at the Liberty Bridge's west landing is red
@@ -435,7 +137,6 @@ func _build_bridge_landings() -> void:
 	_rail_col = MB.new()
 	_rail_pending = []
 	var stairs_top := {}
-	_bridge_footings()
 	var brick := MB.new()
 	_tier_brick = brick
 	_tier_srt(T.srt, walk, walls, rails)
@@ -484,45 +185,6 @@ func _build_bridge_landings() -> void:
 	if terrain.has_method("falls_bench_register"):
 		terrain.falls_bench_register(bench_segs)
 	print("FALLS_TIERS srt_core_pts=", (T.srt.core_pts as Array).size(), " segs=", tier_segs.size(), " report=", tier_report)
-
-# The two masts' plinths (glb x +-30.5, z 0.56, base y -8.3, 1.5 m square) stood on the gorge ledges; with the deck raised
-# they would hang in the air. A stone footing shaft from each plinth down to the ground under it (the glb has no mast collider).
-const MAST_BASE_LOCAL := [Vector3(-30.5, -8.3, 0.56), Vector3(30.5, -8.3, 0.56)]
-func _bridge_footings() -> void:
-	var bx: Transform3D = falls * deck_local_xf()
-	for i in 2:
-		var top: Vector3 = bx * MAST_BASE_LOCAL[i]
-		var g := _height(Vector2(top.x, top.z))
-		for off: Vector2 in [Vector2(1, 0), Vector2(-1, 0), Vector2(0, 1), Vector2(0, -1)]:
-			g = minf(g, _height(Vector2(top.x, top.z) + off * 1.0))
-		var bottom := g - 1.2
-		var h := top.y + 0.3 - bottom
-		if h < 0.4:
-			continue
-		var mi := MeshInstance3D.new()
-		mi.name = "Liberty_mast_footing_" + ("east" if i == 0 else "west")
-		var cm := CylinderMesh.new()
-		cm.top_radius = 1.0
-		cm.bottom_radius = 1.25
-		cm.height = h
-		cm.radial_segments = 8
-		cm.rings = 1
-		mi.mesh = cm
-		mi.material_override = mats.wallstone
-		mi.position = Vector3(top.x, bottom + h * 0.5, top.z)
-		add_child(mi)
-		var body := StaticBody3D.new()
-		body.name = mi.name + "_collision"
-		var cs := CollisionShape3D.new()
-		var sh := CylinderShape3D.new()
-		sh.radius = 1.1
-		sh.height = h
-		cs.shape = sh
-		body.position = mi.position
-		body.add_child(cs)
-		add_child(body)
-		collision_count += 1
-		tier_report["mast_footing_" + ("east" if i == 0 else "west")] = {"base_y": snappedf(top.y, 0.01), "ground": snappedf(g, 0.01), "h": snappedf(h, 0.01)}
 
 # One strip of level-across surface with edge walls. P/N: centre line + unit left normals (xz); ys: surface y per sample.
 func _tier_strip(P: PackedVector2Array, N: PackedVector2Array, ys: PackedFloat32Array, hw: float, walk: MB, walls: MB, rails: MB,
@@ -755,7 +417,9 @@ func _tier_stairs(st: Dictionary, walk: MB, walls: MB, rails: MB) -> float:
 			N.append(nrm)
 			ys.append(lerpf(y0, y1, u) + (0.0 if n == 0 else 0.0))
 		_tier_register(P, ys, w*.5, true)
-		if n == 0:
+		if f.has("front"):
+			_tier_foot(f.front, b, d, w, y0, walk, walls)
+		elif n == 0:
 			var la := _v(a - nrm * w * 0.5, y0)
 			var ra := _v(a + nrm * w * 0.5, y0)
 			var lb := _v(b - nrm * w * 0.5, y0)
@@ -800,6 +464,21 @@ func _tier_stairs(st: Dictionary, walk: MB, walls: MB, rails: MB) -> float:
 	tier_report[st.id] = {"steps": steps_total, "max_riser": snappedf(rise_max, 0.001), "top_y": snappedf(last_y, 0.01)}
 	return last_y
 
+# The lowest step of a stair: a deep one, from the edge of the slab it rises from (front: its two corners there) to b, where the
+# flight begins. The two cheek walls end above it, each with a face of its own.
+func _tier_foot(front: Array, b: Vector2, d: Vector2, w: float, y: float, walk: MB, walls: MB) -> void:
+	var nrm := Vector2(-d.y, d.x)
+	var l0 := _lw(float(front[0][0]), float(front[0][1]))
+	var r0 := _lw(float(front[1][0]), float(front[1][1]))
+	var l1 := b - nrm * w * 0.5
+	var r1 := b + nrm * w * 0.5
+	walk.quad(_v(l0, y), _v(r0, y), _v(r1, y), _v(l1, y), Vector3.UP, l0 * TIER_UV, r0 * TIER_UV, r1 * TIER_UV, l1 * TIER_UV)
+	for e: Array in [[l0, r0, -d], [l1, l0, -nrm], [r0, r1, nrm]]:
+		var u := (e[0] as Vector2).distance_to(e[1]) * 0.5
+		walk.quad(_v(e[0], y - 0.5), _v(e[1], y - 0.5), _v(e[1], y), _v(e[0], y), _v(e[2], 0.0), Vector2(0, 0), Vector2(u, 0), Vector2(u, 0.5), Vector2(0, 0.5))
+	for e: Array in [[l1 - nrm * 0.32, l1], [r1, r1 + nrm * 0.32]]:
+		walls.quad(_v(e[0], y - 0.5), _v(e[1], y - 0.5), _v(e[1], y + TIER_PARAPET - 0.16), _v(e[0], y + TIER_PARAPET - 0.16), _v(-d, 0.0), Vector2(0, 0), Vector2(0.2, 0), Vector2(0.2, 0.5), Vector2(0, 0.5))
+
 # A short authored walk between stairs and a neighbouring path: linear grade, level across.
 func _tier_path(p: Dictionary, stairs_top: Dictionary, walk: MB, walls: MB, rails: MB) -> void:
 	var hw := float(p.width_m) * 0.5
@@ -832,79 +511,6 @@ func _tier_path(p: Dictionary, stairs_top: Dictionary, walk: MB, walls: MB, rail
 
 const FALLS_WALK_LIFT_T := 0.055
 
-func _build_sidewalk_link(st: SurfaceTool, pts: Array, full_half_width: float) -> void:
-	var crossing := Vector2(65.563984,73.976398)
-	var parkward := (crossing-Vector2(83.8,75.8)).normalized()
-	var sections := []
-	for i in pts.size():
-		var p := Vector2(float(pts[i][0]),float(pts[i][1]))
-		var before := Vector2(float(pts[maxi(i-1,0)][0]),float(pts[maxi(i-1,0)][1]))
-		var after := Vector2(float(pts[mini(i+1,pts.size()-1)][0]),float(pts[mini(i+1,pts.size()-1)][1]))
-		var incoming := (p-before).normalized() if i > 0 else (after-p).normalized()
-		var outgoing := (after-p).normalized() if i+1 < pts.size() else incoming
-		var left_in := Vector2(-incoming.y,incoming.x)
-		var left_out := Vector2(-outgoing.y,outgoing.x)
-		var miter := (left_in+left_out).normalized()
-		var scale := minf(1.6,1.0/maxf(0.625,miter.dot(left_out)))
-		var half_width := lerpf(0.75,full_half_width,
-			clampf(((p-crossing).dot(parkward)-0.75)/2.5,0.0,1.0))
-		var offset := miter*half_width*scale
-		sections.append([_ground_b(p-offset,0.055),_ground_b(p+offset,0.055)])
-	for i in range(sections.size()-1):
-		var a: Array = sections[i]
-		var b: Array = sections[i+1]
-		# Shared mitered cross-sections make one continuous strip. Clipping only
-		# the west edge leaves the City ramp's transverse end free of overlap.
-		_emit_west_clipped_walk_triangle(st,[a[0],a[1],b[0]])
-		_emit_west_clipped_walk_triangle(st,[a[1],b[1],b[0]])
-
-func _add_walk_triangle(st: SurfaceTool, triangle: Array) -> void:
-	var a: Vector3 = triangle[0]
-	var b: Vector3 = triangle[1]
-	var c: Vector3 = triangle[2]
-	var normal_y := (b-a).cross(c-a).y
-	if absf(normal_y) < 0.00000001:
-		return
-	# Godot's clockwise front face has negative cross.y in world X/Z.
-	# SurfaceTool.generate_normals() then gives the upward shading normal.
-	if normal_y > 0.0:
-		triangle = [a,c,b]
-	for v: Vector3 in triangle:
-		st.set_uv(Vector2(v.x,v.z)*TIER_UV)
-		st.add_vertex(v)
-
-func _emit_west_clipped_walk_triangle(st: SurfaceTool, vertices: Array) -> void:
-	var inverse := falls.affine_inverse()
-	var polygon: Array[Vector2] = []
-	for v: Vector3 in vertices:
-		var local: Vector3 = inverse * v
-		polygon.append(Vector2(local.x,local.z))
-	# The centreline starts at local x=-62. The west half-width would project
-	# over the City approach; retain x>=-62 with an inclusive edge.
-	var clipped: Array[Vector2] = []
-	for i in polygon.size():
-		var a := polygon[i]
-		var b := polygon[(i+1)%polygon.size()]
-		var da := a.x+62.0
-		var db := b.x+62.0
-		if da >= 0.0:
-			clipped.append(a)
-		if (da >= 0.0) != (db >= 0.0):
-			clipped.append(a.lerp(b,da/(da-db)))
-	polygon = clipped
-	if polygon.size() < 3:
-		return
-	for i in range(1,polygon.size()-1):
-		var triangle := []
-		for local in [polygon[0],polygon[i],polygon[i+1]]:
-			var w: Vector3 = falls*Vector3(local.x,0.0,local.y)
-			# The planted bank perimeter crosses the new walk near the north
-			# core edge, 1-4 mm above its surface. A local grade swell keeps
-			# the authored walk visible and physically topmost at that crossing.
-			# It returns to the original grade before the old GIS trail join.
-			var north_edge_lift := 0.008*smoothstep(38.0,39.6,local.y)*(1.0-smoothstep(40.7,41.7,local.y))
-			triangle.append(_ground_b(Vector2(w.x,w.z),0.055+north_edge_lift))
-		_add_walk_triangle(st,triangle)
 func _box(label: String, p: Vector3, size: Vector3, material: Material, solid := true) -> Node3D:
 	var root := Node3D.new()
 	root.name = label
@@ -941,11 +547,10 @@ func _build_feature(f: Dictionary) -> void:
 		"plaza": if f.id=="cancer_survivors_plaza": preload("res://world/survivors_park.gd").install(self)
 		"garden":
 			if f.id=="rock_quarry_garden": preload("res://world/quarry_garden.gd").install(self)
-			else: _garden(p, f.id == "west_terrace_garden")
+			elif f.id != "west_terrace_garden": _garden(p)  # the terrace at the bridge's west end is part of the falls model
 		"lawn":
 			if f.id=="great_lawn": REEDY_STAGE.install(self)
 			# TD Stage and the Peace Center already own their river lawn.
-		"overlook": _overlook(p)
 		"boardwalk": pass  # Part of the adjoining Survivors Park pavilion.
 		"grand_bohemian": _grand_bohemian(p, f.get("footprint_xz", []))
 
@@ -1240,106 +845,12 @@ func _gable_roof(cx: float, cz: float, width: float, depth: float, eave_y: float
 	roof.material_override = mats.roof
 	add_child(roof)
 
-func _main_arches(p: Vector2) -> void:
-	# Two open white concrete arches at the source OSM street/river crossing.
-	# Local X follows South Main Street; local Z spans the roadway. The old
-	# downtown bridge massing is skipped while its surveyed deck height remains.
-	var deck_y := _height(p)
-	var tangent := Vector2(-4.8,6.8).normalized()
-	var root3 := Node3D.new()
-	root3.name = "South_Main_white_two_arch_bridge"
-	root3.position = Vector3(p.x,deck_y,p.y)
-	root3.rotation.y = -atan2(tangent.y,tangent.x)
-	add_child(root3)
-	_bridge_piece(root3,"road_deck",Vector3(0,-.43,0),Vector3(28,.9,17.5),mats.stone)
-	for side in [-1,1]:
-		_bridge_piece(root3,"white_balustrade",Vector3(0,.66,side*8.55),Vector3(28,1.05,.5),mats.white)
-		for x in range(-13,14,2):
-			_bridge_piece(root3,"balustrade_post",Vector3(x,1.35,side*8.55),Vector3(.28,.55,.68),mats.white,false)
-	for face in [-1,1]:
-		for x in [-12.0,0.0,12.0]:
-			_bridge_piece(root3,"arch_pier",Vector3(x,-3.2,face*8.75),Vector3(1.6,5.6,1.4),mats.white)
-		for center in [-6.0,6.0]:
-			_arch_spandrel(root3, center, float(face)*8.75)
-
-func _arch_spandrel(parent: Node3D, center: float, z: float) -> void:
-	# A smooth masonry spandrel follows the open semicircular soffit. Individual
-	# box voussoirs made both openings read as a row of white teeth from W01.
-	var st := SurfaceTool.new()
-	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	for i in 32:
-		var a0 := PI*float(i)/32.0
-		var a1 := PI*float(i+1)/32.0
-		var x0 := center-5.25*cos(a0)
-		var x1 := center-5.25*cos(a1)
-		var y0 := -6.0+4.75*sin(a0)
-		var y1 := -6.0+4.75*sin(a1)
-		for side in [-.7,.7]:
-			var v0 := Vector3(x0,y0,z+side)
-			var v1 := Vector3(x1,y1,z+side)
-			var v2 := Vector3(x0,-.88,z+side)
-			var v3 := Vector3(x1,-.88,z+side)
-			var tri := [v0,v1,v2,v1,v3,v2] if side < 0 else [v0,v2,v1,v1,v2,v3]
-			for v in tri:
-				st.add_vertex(v)
-		for v in [Vector3(x0,y0,z-.7),Vector3(x1,y1,z-.7),Vector3(x0,y0,z+.7),
-			Vector3(x1,y1,z-.7),Vector3(x1,y1,z+.7),Vector3(x0,y0,z+.7)]:
-			st.add_vertex(v)
-	st.generate_normals()
-	var mesh := st.commit()
-	var mi := MeshInstance3D.new()
-	mi.name = "white_arch_spandrel"
-	mi.mesh = mesh
-	mi.material_override = mats.white
-	parent.add_child(mi)
-	var body := StaticBody3D.new()
-	var cs := CollisionShape3D.new()
-	cs.shape = mesh.create_trimesh_shape()
-	body.add_child(cs)
-	parent.add_child(body)
-	collision_count += 1
-
-func _bridge_piece(parent: Node3D, label: String, p: Vector3, size: Vector3, material: Material, solid := true) -> void:
-	var node := Node3D.new()
-	node.name = label
-	node.position = p
-	var mi := MeshInstance3D.new()
-	var mesh := BoxMesh.new()
-	mesh.size = size
-	mi.mesh = mesh
-	mi.material_override = material
-	node.add_child(mi)
-	if solid:
-		var body := StaticBody3D.new()
-		var cs := CollisionShape3D.new()
-		var shape := BoxShape3D.new()
-		shape.size = size
-		cs.shape = shape
-		body.add_child(cs)
-		node.add_child(body)
-		collision_count += 1
-	parent.add_child(node)
-
-func _garden(p: Vector2, terrace_rail := false) -> void:
-	_disc("west_stone_garden_terrace" if terrace_rail else "stone_garden_terrace",p,9.0,6.3,mats.stone)
+func _garden(p: Vector2) -> void:
+	_disc("stone_garden_terrace",p,9.0,6.3,mats.stone)
 	for i in 20:
 		var angle := TAU*i/20.0
 		var q := p+Vector2(cos(angle)*8.5,sin(angle)*5.9)
 		_box("garden_stone_edge",_ground(q,.19),Vector3(1.15,.35,.52),mats.stone)
-	if terrace_rail:
-		for i in 11:
-			var q := p+Vector2(-7.5+i*1.5,5.1)
-			_box("west_terrace_black_post",_ground(q,.72),Vector3(.08,1.44,.08),mats.rail)
-			if i < 10:
-				var mid := q+Vector2(.75,0)
-				_box("west_terrace_black_rail",_ground(mid,1.27),Vector3(1.55,.12,.1),mats.rail)
-				_box("west_terrace_black_midrail",_ground(mid,.74),Vector3(1.55,.09,.09),mats.rail)
-
-func _overlook(p: Vector2) -> void:
-	_disc("falls_overlook",p,5.2,4.0,mats.stone)
-	for i in 10:
-		var q := p+Vector2(-5+i*1.1,3.2)
-		_box("overlook_black_rail",_ground(q,.75),Vector3(.08,1.5,.08),mats.rail,false)
 
 func _build_planting() -> void:
 	# Low garden beds keep a clear stone centre and place small coloured blooms
@@ -1387,10 +898,12 @@ func _build_planting() -> void:
 	var shrub_index := 0
 	for raw in anchors:
 		var c := Vector2(float(raw[0]),float(raw[1]))
+		var bed: bool = raw.size() > 2  # a curved bed: metres out from and to, degrees from and to (0 east, 90 south)
 		for j in 64:
 			var r := 4.0+rng.randf()*3.1
 			var a := rng.randf()*TAU
 			var p := c+Vector2(cos(a)*r,sin(a)*r*.68)
+			if bed: p = c+Vector2.from_angle(deg_to_rad(lerpf(raw[4],raw[5],a/TAU)))*lerpf(raw[2],raw[3],(r-4.0)/3.1)
 			var scale := .8+rng.randf()*.55
 			bushes.set_instance_transform(shrub_index,Transform3D(Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3.ONE * scale * shrub_k),_ground(p,shrub_lift * scale)))
 			shrub_index += 1
@@ -1565,12 +1078,7 @@ func _bench_profile(line: Dictionary) -> Dictionary:
 		var e := _height(P[k])
 		for off: float in [-(hw + 0.45), -hw * 0.5, hw * 0.5, hw + 0.45]:
 			e = maxf(e, _height(P[k] + N[k] * float(off)))
-		var near_core := 0.0
-		if terrain.has_method("falls_y"):
-			var lc: Vector3 = falls.affine_inverse() * Vector3(P[k].x, 0.0, P[k].y)
-			if absf(lc.x) < 76.0 and absf(lc.z) < 54.0 and not REEDY_STAGE.clear(P[k],3.4):
-				near_core = 0.45  # the planted bank annulus round the core sits up to ~0.4 m over the DEM
-		env.append(e + 0.03 + near_core)
+		env.append(e + 0.03)
 		gd[k * 4] = _height(P[k] - N[k] * (hw + 0.3))
 		gd[k * 4 + 1] = _height(P[k] - N[k] * (hw + 0.9))
 		gd[k * 4 + 2] = _height(P[k] + N[k] * (hw + 0.3))

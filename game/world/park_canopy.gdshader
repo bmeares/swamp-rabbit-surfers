@@ -130,7 +130,7 @@ void fragment() {
 		c *= mix(1.0,.49+paint*1.10+.16*print_a.b,close_detail);
 		c += close_detail * edge * vec3(.063,.055,.009);
 		// Only small groups of flowers take on the blossom colour up close.
-		float flowers = mix(.22, .095+.905*smoothstep(.18,.75,print_a.g),close_detail);
+		float flowers = mix(.22, smoothstep(.10,.46,print_a.g),close_detail);
 		c = mix(c,bloom_color*(.76+.39*u),bloomv*flowers);
 		BACKLIGHT = c * backlight;
 		RIM = rim;

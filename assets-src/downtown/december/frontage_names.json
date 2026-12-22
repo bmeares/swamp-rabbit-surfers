@@ -1,0 +1,710 @@
+{
+ "dt_m0011_m0119": [
+  {
+   "name": "THE MOCKINGBIRD",
+   "at": [
+    -13.1,
+    -111.1
+   ],
+   "source": "OSM way/45207646"
+  }
+ ],
+ "dt_m0057_p0047": [
+  {
+   "name": "PASSERELLE BISTRO",
+   "at": [
+    -46.6,
+    61.5
+   ],
+   "source": "authored restaurants.json"
+  },
+  {
+   "name": "SPILL THE BEANS",
+   "at": [
+    -53.7,
+    22.0
+   ],
+   "source": "authored restaurants.json"
+  }
+ ],
+ "dt_m0085_m0030": [
+  {
+   "name": "HALLS CHOPHOUSE",
+   "at": [
+    -72.3,
+    -25.8
+   ],
+   "source": "authored restaurants.json"
+  }
+ ],
+ "dt_m0137_p0043": [
+  {
+   "name": "CHICORA ALLEY",
+   "at": [
+    -121.7,
+    38.8
+   ],
+   "source": "authored restaurants.json"
+  },
+  {
+   "name": "CHRISTOPHER PARK",
+   "at": [
+    -129.7,
+    38.6
+   ],
+   "source": "OSM way/48158338"
+  },
+  {
+   "name": "DZN HOME",
+   "at": [
+    -141.6,
+    48.9
+   ],
+   "source": "OSM way/48158336"
+  },
+  {
+   "name": "JIANNA",
+   "at": [
+    -105.2,
+    36.6
+   ],
+   "source": "authored restaurants.json"
+  },
+  {
+   "name": "POMEGRANATE ON MAIN",
+   "at": [
+    -141.8,
+    65.3
+   ],
+   "source": "authored restaurants.json"
+  },
+  {
+   "name": "RAINER'S",
+   "at": [
+    -119.8,
+    53.1
+   ],
+   "source": "authored restaurants.json"
+  }
+ ],
+ "dt_m0159_p0116": [
+  {
+   "name": "SOUTH MAIN SOCIAL",
+   "at": [
+    -151.6,
+    113.6
+   ],
+   "source": "authored restaurants.json"
+  },
+  {
+   "name": "VINTAGE NOW MODERN",
+   "at": [
+    -166.3,
+    117.2
+   ],
+   "source": "OSM way/48158282"
+  }
+ ],
+ "dt_m0212_p0125": [
+  {
+   "name": "VAULT & VATOR",
+   "at": [
+    -216.8,
+    136.7
+   ],
+   "source": "authored restaurants.json"
+  },
+  {
+   "name": "WEST END DENTAL",
+   "at": [
+    -217.1,
+    121.4
+   ],
+   "source": "OSM way/48158322"
+  }
+ ],
+ "dt_m0220_p0065": [
+  {
+   "name": "BLUEBERRY FROG",
+   "at": [
+    -159.1,
+    71.3
+   ],
+   "source": "authored restaurants.json"
+  },
+  {
+   "name": "CORAL GREENVILLE",
+   "at": [
+    -241.0,
+    81.1
+   ],
+   "source": "authored restaurants.json"
+  },
+  {
+   "name": "DUKE SANDWICH CO",
+   "at": [
+    -263.4,
+    81.9
+   ],
+   "source": "authored restaurants.json"
+  },
+  {
+   "name": "FLYING BISCUIT",
+   "at": [
+    -246.8,
+    81.0
+   ],
+   "source": "authored restaurants.json"
+  },
+  {
+   "name": "RICK ERWIN'S",
+   "at": [
+    -231.3,
+    78.1
+   ],
+   "source": "authored restaurants.json"
+  }
+ ],
+ "dt_m0249_p0134": [
+  {
+   "name": "SPINX",
+   "at": [
+    -247.1,
+    133.5
+   ],
+   "source": "OSM way/48158323"
+  }
+ ],
+ "dt_m0347_p0151": [
+  {
+   "name": "COPPER PENNY",
+   "at": [
+    -353.4,
+    152.1
+   ],
+   "source": "OSM way/165884223"
+  }
+ ],
+ "dt_m0348_p0096": [
+  {
+   "name": "THE MATADOR",
+   "at": [
+    -360.0,
+    111.3
+   ],
+   "source": "authored restaurants.json"
+  }
+ ],
+ "dt_m0398_p0116": [
+  {
+   "name": "CUREAN",
+   "at": [
+    -388.7,
+    119.0
+   ],
+   "source": "authored restaurants.json"
+  },
+  {
+   "name": "SMILEY'S ON THE ROXX",
+   "at": [
+    -398.2,
+    122.5
+   ],
+   "source": "authored restaurants.json"
+  }
+ ],
+ "dt_m0424_p0205": [
+  {
+   "name": "SPLASH ON MAIN",
+   "at": [
+    -439.5,
+    190.5
+   ],
+   "source": "OSM way/904327569"
+  }
+ ],
+ "dt_m0444_p0132": [
+  {
+   "name": "OTTO IZAKAYA",
+   "at": [
+    -444.3,
+    131.1
+   ],
+   "source": "authored restaurants.json"
+  }
+ ],
+ "dt_m0595_p0176": [
+  {
+   "name": "NEW REALM BREWING",
+   "at": [
+    -595.5,
+    179.7
+   ],
+   "source": "OSM way/48158300"
+  }
+ ],
+ "dt_m0662_p0176": [
+  {
+   "name": "MAC'S SPEED SHOP",
+   "at": [
+    -668.7,
+    204.9
+   ],
+   "source": "authored restaurants.json"
+  },
+  {
+   "name": "ZEN",
+   "at": [
+    -648.1,
+    188.1
+   ],
+   "source": "OSM way/48158297"
+  }
+ ],
+ "dt_m0725_p0214": [
+  {
+   "name": "HOMEWOOD SUITES",
+   "at": [
+    -744.9,
+    218.0
+   ],
+   "source": "OSM way/48158265"
+  },
+  {
+   "name": "RISTORANTE BERGAMO",
+   "at": [
+    -703.5,
+    223.5
+   ],
+   "source": "authored restaurants.json"
+  }
+ ],
+ "dt_m0852_p0340": [
+  {
+   "name": "SOFRITO",
+   "at": [
+    -865.5,
+    321.2
+   ],
+   "source": "authored restaurants.json"
+  },
+  {
+   "name": "THE GOAT SPORT BAR",
+   "at": [
+    -858.5,
+    318.8
+   ],
+   "source": "authored restaurants.json"
+  }
+ ],
+ "dt_m0921_p0264": [
+  {
+   "name": "THE WHALE",
+   "at": [
+    -958.6,
+    312.5
+   ],
+   "source": "authored restaurants.json"
+  }
+ ],
+ "dt_p0003_m0299": [
+  {
+   "name": "COURTYARD",
+   "at": [
+    21.8,
+    -285.4
+   ],
+   "source": "OSM way/45268876"
+  },
+  {
+   "name": "INDACO",
+   "at": [
+    11.3,
+    -277.6
+   ],
+   "source": "authored restaurants.json"
+  },
+  {
+   "name": "O-KU",
+   "at": [
+    17.6,
+    -289.8
+   ],
+   "source": "authored restaurants.json"
+  }
+ ],
+ "dt_p0008_m0168": [
+  {
+   "name": "GUNTER THEATRE",
+   "at": [
+    7.8,
+    -172.3
+   ],
+   "source": "OSM way/45207643"
+  }
+ ],
+ "dt_p0070_m0163": [
+  {
+   "name": "AC HOTEL",
+   "at": [
+    74.2,
+    -180.5
+   ],
+   "source": "OSM way/45091890"
+  },
+  {
+   "name": "JUNIPER",
+   "at": [
+    60.6,
+    -164.3
+   ],
+   "source": "authored restaurants.json"
+  },
+  {
+   "name": "PALOMA",
+   "at": [
+    66.0,
+    -191.5
+   ],
+   "source": "authored restaurants.json"
+  },
+  {
+   "name": "PERFECT BUNS",
+   "at": [
+    73.8,
+    -144.3
+   ],
+   "source": "authored restaurants.json"
+  },
+  {
+   "name": "THE PRESS ROOM",
+   "at": [
+    66.2,
+    -174.1
+   ],
+   "source": "authored restaurants.json"
+  }
+ ],
+ "dt_p0116_m0298": [
+  {
+   "name": "GRILL MARKS",
+   "at": [
+    114.2,
+    -296.9
+   ],
+   "source": "authored restaurants.json"
+  }
+ ],
+ "dt_p0119_m0306": [
+  {
+   "name": "SOBY'S",
+   "at": [
+    117.7,
+    -306.3
+   ],
+   "source": "authored restaurants.json"
+  }
+ ],
+ "dt_p0128_m0545": [
+  {
+   "name": "CANTINFLAS",
+   "at": [
+    163.3,
+    -567.0
+   ],
+   "source": "authored restaurants.json"
+  },
+  {
+   "name": "SUSHI MURASAKI",
+   "at": [
+    166.5,
+    -576.5
+   ],
+   "source": "authored restaurants.json"
+  },
+  {
+   "name": "THE CAZBAH",
+   "at": [
+    97.8,
+    -503.5
+   ],
+   "source": "authored restaurants.json"
+  },
+  {
+   "name": "THE ORIENT ON MAIN",
+   "at": [
+    164.7,
+    -571.7
+   ],
+   "source": "authored restaurants.json"
+  },
+  {
+   "name": "TIPSY TACO",
+   "at": [
+    154.4,
+    -529.6
+   ],
+   "source": "authored restaurants.json"
+  }
+ ],
+ "dt_p0130_m0501": [
+  {
+   "name": "TAKOSUSHI",
+   "at": [
+    140.7,
+    -492.0
+   ],
+   "source": "authored restaurants.json"
+  }
+ ],
+ "dt_p0166_m0401": [
+  {
+   "name": "CAN THO",
+   "at": [
+    150.2,
+    -409.8
+   ],
+   "source": "authored restaurants.json"
+  },
+  {
+   "name": "CAROLINA ALE HOUSE",
+   "at": [
+    147.5,
+    -404.0
+   ],
+   "source": "authored restaurants.json"
+  }
+ ],
+ "dt_p0204_m0730": [
+  {
+   "name": "CANTINA 76",
+   "at": [
+    200.1,
+    -707.3
+   ],
+   "source": "authored restaurants.json"
+  },
+  {
+   "name": "CREME SHACK",
+   "at": [
+    218.3,
+    -713.8
+   ],
+   "source": "authored restaurants.json"
+  },
+  {
+   "name": "NEAT",
+   "at": [
+    219.2,
+    -716.9
+   ],
+   "source": "authored restaurants.json"
+  },
+  {
+   "name": "SASSAFRAS",
+   "at": [
+    184.7,
+    -713.0
+   ],
+   "source": "authored restaurants.json"
+  },
+  {
+   "name": "SIP",
+   "at": [
+    208.1,
+    -704.6
+   ],
+   "source": "authored restaurants.json"
+  }
+ ],
+ "dt_p0250_m0593": [
+  {
+   "name": "ABANICO TAPAS BAR",
+   "at": [
+    277.2,
+    -582.9
+   ],
+   "source": "authored restaurants.json"
+  }
+ ],
+ "dt_p0254_m0619": [
+  {
+   "name": "REY'S",
+   "at": [
+    240.4,
+    -645.4
+   ],
+   "source": "authored restaurants.json"
+  },
+  {
+   "name": "SCOUNDREL",
+   "at": [
+    237.5,
+    -625.8
+   ],
+   "source": "authored restaurants.json"
+  }
+ ],
+ "dt_p0255_m0838": [
+  {
+   "name": "TSELIA COFFEE",
+   "at": [
+    269.5,
+    -851.1
+   ],
+   "source": "authored restaurants.json"
+  }
+ ],
+ "dt_p0261_m0643": [
+  {
+   "name": "TRIO",
+   "at": [
+    244.6,
+    -658.3
+   ],
+   "source": "authored restaurants.json"
+  },
+  {
+   "name": "WINDY CITY",
+   "at": [
+    275.6,
+    -647.5
+   ],
+   "source": "authored restaurants.json"
+  }
+ ],
+ "dt_p0268_m0937": [
+  {
+   "name": "LOST AND FOUND",
+   "at": [
+    297.4,
+    -925.6
+   ],
+   "source": "authored restaurants.json"
+  },
+  {
+   "name": "SUSHI KOJI",
+   "at": [
+    299.1,
+    -930.1
+   ],
+   "source": "authored restaurants.json"
+  },
+  {
+   "name": "TAHINI",
+   "at": [
+    279.0,
+    -944.9
+   ],
+   "source": "authored restaurants.json"
+  }
+ ],
+ "dt_p0269_m0688": [
+  {
+   "name": "COFFEE UNDERGROUND",
+   "at": [
+    263.4,
+    -677.4
+   ],
+   "source": "authored restaurants.json"
+  },
+  {
+   "name": "MARBLE SLAB CREAMERY",
+   "at": [
+    266.1,
+    -702.1
+   ],
+   "source": "authored restaurants.json"
+  },
+  {
+   "name": "QAHWAH PALACE",
+   "at": [
+    263.3,
+    -694.5
+   ],
+   "source": "authored restaurants.json"
+  }
+ ],
+ "dt_p0272_m0885": [
+  {
+   "name": "KILPATRICK'S",
+   "at": [
+    271.6,
+    -856.8
+   ],
+   "source": "authored restaurants.json"
+  },
+  {
+   "name": "KUNG FU TEA",
+   "at": [
+    289.3,
+    -902.4
+   ],
+   "source": "authored restaurants.json"
+  },
+  {
+   "name": "THE PANTRY",
+   "at": [
+    290.8,
+    -910.4
+   ],
+   "source": "authored restaurants.json"
+  }
+ ],
+ "dt_p0274_m0711": [
+  {
+   "name": "EMILY'S TABLE",
+   "at": [
+    264.2,
+    -707.1
+   ],
+   "source": "authored restaurants.json"
+  },
+  {
+   "name": "LOST CAJUN",
+   "at": [
+    272.2,
+    -718.1
+   ],
+   "source": "authored restaurants.json"
+  }
+ ],
+ "dt_p0288_m0752": [
+  {
+   "name": "CITY TAVERN",
+   "at": [
+    285.1,
+    -758.4
+   ],
+   "source": "authored restaurants.json"
+  },
+  {
+   "name": "FRESH SALADS ETC",
+   "at": [
+    277.6,
+    -739.3
+   ],
+   "source": "authored restaurants.json"
+  }
+ ],
+ "dt_p0314_m0799": [
+  {
+   "name": "BERTOLO'S PIZZA",
+   "at": [
+    305.4,
+    -807.0
+   ],
+   "source": "authored restaurants.json"
+  }
+ ],
+ "dt_p0406_m0986": [
+  {
+   "name": "HOME2 SUITES",
+   "at": [
+    403.6,
+    -987.0
+   ],
+   "source": "OSM way/448425065"
+  }
+ ]
+}

@@ -70,15 +70,15 @@
     {
       "id": "vendor_peach_cart",
       "name": "Reedy Peach Cart",
-      "x": -63.0,
-      "z": 106.0,
+      "x": -66.0,
+      "z": 120.5,
       "kind": "vendor",
       "menu": [
         "peach_slush",
         "peach_hand_pie"
       ],
       "color": "f2a477",
-      "blurb": "A fictional peach cart beside the Falls Park overlook path."
+      "blurb": "A fictional peach cart on the edge of the Falls Park lawn, beside the trail."
     },
     {
       "id": "vendor_peanut_stand",

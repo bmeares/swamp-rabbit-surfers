@@ -21,6 +21,7 @@ const MAPLE = preload("res://assets/v2/foliage/canopy/red_maple_limbed_medium.gl
 const DOGWOOD = preload("res://assets/v2/foliage/canopy/dogwood_limbed_medium.glb")
 var city
 var seats: Array = []
+var stand: Node3D	# Mary's wheel stands: content/valet/ parks real bikes in them
 var logan := preload("res://world/logan_swings.gd").new()
 
 func _ready():
@@ -214,13 +215,14 @@ func _riverwalk():
 	_solid(sign,Vector3(0,.457,.37),Vector3(1.27,.963,.58))
 	_letter(sign,"Bike Valet",Vector3(0,1.986,.064),.389,true)
 	_letter(sign,"BIKE WALK GREENVILLE",Vector3(0,1.584,.064),.152)
-	for i in 2:
-		var bike := _at("ValetRack"+str(i),RACK,row+along*(1.823+i*1.523)+toward*.565,yaw-.55,true,61.)
-		_solid(bike,Vector3(0,.478,0),Vector3(1.755,.956,.412))
+	var lanterns := []
 	for i in [-1,1]:
 		var lamp := _at("RiverwalkLantern"+str(i),LAMP,mary+along*(5.8*i)-toward*1.076,yaw,true)
 		lamp.scale = Vector3.ONE*.676
 		_solid(lamp,Vector3(0,1.24,0),Vector3(.193,2.68,.193))
+		lanterns.append(lamp)
+	stand = preload("res://world/valet_stand.gd").new()
+	stand.build(self,sign,lanterns)
 
 func _washington():
 	# The normal and contact plane are from the Washington Street frontage

@@ -16,7 +16,7 @@ const INPUTS := [
 	"res://world/reedy_stage.gd", "res://world/market/reedy_circle.res", "res://world/market/reedy_circle_collision.res", "res://world/market/ironwork.gdshader",
 	"res://world/static_detail_cache.gd", "res://world/falls_district.gd", "res://world/linky_walks.gd", "res://world/market/garden_pavers.gdshader", "res://world/market/river_lodge.res", "res://world/market/river_lodge_far.res", "res://world/market/lodge.gdshader", "res://world/market/riverwalk.gdshader", "res://world/paperclip.gd",
 	"res://world/downtown_plaza_details.gd", "res://world/west_end.gd", "res://world/camperdown_plaza.gd",
-	"res://world/canopy.gd", "res://world/canopy.gdshader", "res://world/falls_bank.gdshader", "res://world/falls_snow.gdshader",
+	"res://world/canopy.gd", "res://world/canopy.gdshader", "res://world/reedy_field.gd", "res://data/falls_field.bin", "res://world/liberty.gd",
 	"res://world/falls_cascade.gdshader", "res://world/tex_alias.gd", "res://data/terrain_tex.bin",
 	"res://assets/v2/foliage/canopy/shrub_round.glb", "res://assets/v3/falls_core.glb", "res://assets/v2/downtown/downtown_catalog.json",
 	"res://data/railbed.json", "res://data/landmark_bounds.json", "res://data/texture_alias.json", "res://world/deck_clean.gd",
@@ -31,7 +31,7 @@ var profile := {}
 var io := {}
 var worker := -1
 var records := {}
-var stats := {"loaded": [], "missed": [], "context_rejected": [], "context_filtered": [], "load_ms": 0.0}
+var stats := {"loaded": [], "missed": [], "load_ms": 0.0}
 
 func begin(q: String, density: float, enabled: bool, target := "", runtime_profile: Dictionary={}) -> void:
 	quality = q
@@ -85,22 +85,6 @@ func fetch(key: String, host: Node) -> Dictionary:
 	if not packed is PackedScene: stats.missed.append(key);return {}
 	var bundle: Node=packed.instantiate()
 	var state: Dictionary=bundle.get_meta("state",{})
-	# The procedural district adds this connector only when the first view has
-	# already streamed in its water source. Preserve that exact build context;
-	# a distant venue omits only the five connector nodes before physics setup.
-	if key=="falls_district" and host.has_method("falls_bench_register"):
-		var cooked_water:=bundle.find_child("Reedy_upstream_join",true,false)!=null
-		var live_water:=host.find_child("water",true,false)!=null
-		if not cooked_water and live_water:
-			bundle.free();stats.missed.append(key);stats.context_rejected.append(key+": water source");return {}
-		if cooked_water and not live_water:
-			for child_name: String in ["Reedy_upstream_join","Reedy_upstream_bed","Reedy_upstream_bed_collision","Reedy_upstream_shores","Reedy_upstream_shore_collision"]:
-				var child:=bundle.find_child(child_name,true,false)
-				if child: child.free()
-			state=state.duplicate(true)
-			state.stats=state.get("stats",{}).duplicate(true)
-			state.stats.colliders=maxi(0,int(state.stats.get("colliders",0))-2)
-			stats.context_filtered.append(key+": upstream water")
 	var nodes: Array=[]
 	for child: Node in bundle.get_children():
 		_clear_owners(child);bundle.remove_child(child);host.add_child(child);nodes.append(child)
@@ -143,21 +127,11 @@ static func bind_falls(world: Node, nodes: Array, state: Dictionary) -> void:
 	world.trail_index()
 	world.falls_bench_register(state.get("bench_segs",[]))
 	world.stats.falls_district=state.get("stats",{}).duplicate(true)
-	var bank: ShaderMaterial=state.get("bank_mat")
-	if bank:
-		# Runtime Terrain3D textures are shared with its own layers, rather than
-		# embedding renderer-specific ImageTextures from the baking machine.
-		var binder: Node=load("res://world/falls_district.gd").new()
-		binder.terrain=world;binder.mats={"bank":bank};binder._bank_textures();binder.free()
 	for node: Node in nodes:
 		var shrubs:=node.find_child("garden_shrub_beds",true,false) as MultiMeshInstance3D
 		if shrubs and shrubs.material_override is ShaderMaterial and shrubs.material_override.has_meta("canopy_sp"):
 			var canopy: Script=load("res://world/canopy.gd")
 			shrubs.material_override=canopy.material(canopy.src("res://assets/v2/foliage/shrub_round.glb"),"")
-		var join:=node.find_child("Reedy_upstream_join",true,false) as MeshInstance3D
-		if join:
-			var water:=world.find_child("water",true,false) as MeshInstance3D
-			if water and water.material_override: join.material_override=water.material_override
 
 class NightBinding:
 	extends Node

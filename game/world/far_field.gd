@@ -351,13 +351,14 @@ func _job(k: Vector2i, kits: Array, out: Array) -> void:
 		for bd in dtt.b:
 			if w.dt_skip.has(bd.slug):
 				continue
-			st.set_color(DT_COL)
+			var look: Array = w.dt_looks.get(bd.slug, [DT_COL, fposmod(float(bd.position[0]) * 0.113, 1.0)])
+			st.set_color(look[0])
 			for ring in bd.footprint:
 				var pts := PackedVector2Array()
 				for q in ring:
 					pts.append(Vector2(q[0], q[1]))
 				if pts.size() >= 3:
-					w._box(st, pts, float(bd.get("height_m", 10.0)), fposmod(float(bd.position[0]) * 0.113, 1.0))
+					w._box(st, pts, float(bd.get("height_m", 10.0)), look[1])
 					n_dt += 1
 		if n_dt > 0:
 			st.generate_normals()
@@ -434,6 +435,7 @@ func _make(k: Vector2i, out: Array) -> void:
 		mmi.multimesh.mesh = mesh
 		mmi.multimesh.instance_count = g[4]
 		mmi.multimesh.buffer = g[3]
+		mmi.set_meta(&"instances", g[3])  # world_builder.instances_of()
 		mmi.multimesh.custom_aabb = tree_box
 		if mat:
 			mmi.material_override = mat

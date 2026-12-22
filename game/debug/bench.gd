@@ -11,7 +11,7 @@ extends Node
 #   --bench=sweep  b39: a fast jetpack loop 30 m up at 45 m/s (Falls, Main St, Heritage Green, Hampton Station, Unity Park,
 #                  Fluor Field, Sirrine, the zoo, back to the Hyatt), about 9 km: the worst case for streaming
 #   --bench-shots  instead of the route, park the rider at SHOTS waypoints and save viewport PNGs to user://logs/shots/
-#   --bench-secs=N cap the run; --bench-speed=M m/s; --quality=Low|High|Ultra; --hour=H; --bench-warmup=S (default 8)
+#   --bench-secs=N cap the run; --bench-speed=M m/s; --quality=Low|High|Ultra; --hour=H; --bench-season=fall|winter|spring|summer; --bench-warmup=S (default 8)
 #   --bench-hide=nature  b39 diagnostic: hide every tree / grass MultiMesh ("nature_*") during the run (the foliage fill cost)
 #   --bench-popin  also sample the pop-in probe (debug/popin_probe.gd) every 0.25 s of game time: user://logs/popin_<timestamp>.json
 #                  (it costs main-thread time, so take fps numbers from a run without it)
@@ -37,7 +37,7 @@ const ROUTE: Array[Vector2] = [
 # name, position, look-at point (the rider faces it; the follow camera sits behind). Poses 02/04/05/07/09/10 re-picked on rog
 # (build 3 playtest fix): the old ones put the camera inside a building; these stand on open street / trail / riverwalk.
 const SHOTS := [
-	["falls_lower_pool", Vector2(6, 109), Vector2(0, 80)], ["liberty_bridge", Vector2(0, 150), Vector2(0, 96)],
+	["falls_lower_pool", Vector2(-10, 103), Vector2(14, 60)], ["liberty_bridge", Vector2(0, 150), Vector2(0, 96)],
 	["riverplace_plaza", Vector2(-95, -140), Vector2(-125, -124)], ["s_main_underpass", Vector2(-38, -27), Vector2(-38, -80)],
 	["river_st_underpass", Vector2(-172, -306), Vector2(-186, -326)], ["main_st", Vector2(111.5, -360.8), Vector2(149.2, -461.6)],
 	["academy_viaduct", Vector2(-266, -368), Vector2(-240, -330)], ["auro_bridge", Vector2(-1008, -543), Vector2(-1036, -614)],
@@ -58,6 +58,7 @@ var speed := 24.3   # ebike 18 m/s x sprint 1.35
 var secs := 120.0
 var warmup := 8.0
 var hour := 12.0
+var season := "fall"
 var state := "wait"   # wait -> loading -> warmup -> run -> done   (shots: warmup -> shots)
 var shots := false
 var _shots: Array = []   # SHOTS, or user://shots.json ([[name, [x, z], [look_x, look_z]], ...]) to try poses without a new export
@@ -74,6 +75,7 @@ var _wall0 := 0
 var _load0 := 0
 var _wait_t := 0.0
 var _frames := PackedFloat32Array()
+var _cpu := PackedFloat32Array()  # two a frame: scripts' milliseconds in the frame, and in its physics ticks
 var _hitches := []
 var _draws_max := 0
 var _prims_max := 0
@@ -138,6 +140,8 @@ func _ready() -> void:
 			warmup = float(a.get_slice("=", 1))
 		elif a.begins_with("--hour="):
 			hour = float(a.get_slice("=", 1))
+		elif a.begins_with("--bench-season="):  # a new game begins in the season of the calendar, so winter counts as much as fall
+			season = a.get_slice("=", 1)
 		elif a.begins_with("--quality="):
 			_quality = a.get_slice("=", 1)
 		elif a.begins_with("--bench-res="):
@@ -218,6 +222,8 @@ func _restore() -> void:
 func _on_frame(ms: float, _spans: Dictionary) -> void:
 	if state == "run":
 		_frames.append(ms)
+		_cpu.append(PerfTelemetry._process_ms)
+		_cpu.append(PerfTelemetry._physics_ms)
 
 func _process(dt: float) -> void:
 	match state:
@@ -228,7 +234,7 @@ func _process(dt: float) -> void:
 			_wait_t += dt
 			if main and main.has_method("begin") and main.get("menus") and main.menus.title_ui and main.me() == null and _wait_t > 3.0:
 				state = "loading"
-				main.save = {"bucks": 0, "owned": [], "found": [], "free_play": true, "time": {"season": "fall", "hour": hour, "frozen": true}}
+				main.save = {"bucks": 0, "owned": [], "found": [], "free_play": true, "time": {"season": season, "hour": hour, "frozen": true}}
 				if route_name == "first_mission":
 					main.save.free_play = false
 					main.save.new_slot = true
@@ -389,6 +395,7 @@ func _finish() -> void:
 			var label := ("<%.1f" % BUCKETS[0]) if i == 0 else ((">=%.1f" % BUCKETS[i - 1]) if i == BUCKETS.size() else ("%.1f-%.1f" % [BUCKETS[i - 1], BUCKETS[i]]))
 			hist[label + " ms"] = counts[i]
 		res.frame_histogram = hist
+		res.frame_rows = range(n).map(func(i): return [snappedf(_frames[i], 0.1), snappedf(_cpu[i * 2], 0.1), snappedf(_cpu[i * 2 + 1], 0.1)])  # [frame, process, physics] ms
 		var h33 := 0
 		var h50 := 0
 		var h100 := 0

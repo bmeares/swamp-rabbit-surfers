@@ -142,7 +142,7 @@ def typeface(weight):
     font = TTFont(ROOT/"game/ui/fonts/sourcesans3/SourceSans3.ttf")
     from fontTools import subset
     allowed=subset.Subsetter()
-    allowed.populate(text=" ABCDEFGHIJKLMNOPQRSTUVWXYZ.0123456789&")
+    allowed.populate(text=" ABCDEFGHIJKLMNOPQRSTUVWXYZ.0123456789&'-+Ō")
     allowed.subset(font)
     return instantiateVariableFont(font, {"wght":weight})
 

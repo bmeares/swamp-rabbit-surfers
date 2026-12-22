@@ -1,0 +1,396 @@
+{
+ "version": 1,
+ "source": "tools/install_december_buildings.py",
+ "buildings": {
+  "dt_m0003_m0142": {
+   "id": "dt_m0003_m0142",
+   "near": "res://assets/v3/december/dt_m0003_m0142.glb",
+   "far": "res://assets/v3/december/dt_m0003_m0142_lod1.glb",
+   "colour": "#ad8766"
+  },
+  "dt_m0011_m0119": {
+   "id": "dt_m0011_m0119",
+   "near": "res://assets/v3/december/dt_m0011_m0119.glb",
+   "far": "res://assets/v3/december/dt_m0011_m0119_lod1.glb",
+   "colour": "#a98973"
+  },
+  "dt_m0057_p0047": {
+   "id": "dt_m0057_p0047",
+   "near": "res://assets/v3/december/dt_m0057_p0047.glb",
+   "far": "res://assets/v3/december/dt_m0057_p0047_lod1.glb",
+   "colour": "#7d5849"
+  },
+  "dt_m0085_m0030": {
+   "id": "dt_m0085_m0030",
+   "near": "res://assets/v3/december/dt_m0085_m0030.glb",
+   "far": "res://assets/v3/december/dt_m0085_m0030_lod1.glb",
+   "colour": "#93634f"
+  },
+  "dt_m0137_p0043": {
+   "id": "dt_m0137_p0043",
+   "near": "res://assets/v3/december/dt_m0137_p0043.glb",
+   "far": "res://assets/v3/december/dt_m0137_p0043_lod1.glb",
+   "colour": "#a78b70"
+  },
+  "dt_m0159_p0116": {
+   "id": "dt_m0159_p0116",
+   "near": "res://assets/v3/december/dt_m0159_p0116.glb",
+   "far": "res://assets/v3/december/dt_m0159_p0116_lod1.glb",
+   "colour": "#936551"
+  },
+  "dt_m0212_p0125": {
+   "id": "dt_m0212_p0125",
+   "near": "res://assets/v3/december/dt_m0212_p0125.glb",
+   "far": "res://assets/v3/december/dt_m0212_p0125_lod1.glb",
+   "colour": "#ad8a68"
+  },
+  "dt_m0220_p0065": {
+   "id": "dt_m0220_p0065",
+   "near": "res://assets/v3/december/dt_m0220_p0065.glb",
+   "far": "res://assets/v3/december/dt_m0220_p0065_lod1.glb",
+   "colour": "#9e7c68"
+  },
+  "dt_m0249_p0134": {
+   "id": "dt_m0249_p0134",
+   "near": "res://assets/v3/december/dt_m0249_p0134.glb",
+   "far": "res://assets/v3/december/dt_m0249_p0134_lod1.glb",
+   "colour": "#9b6852"
+  },
+  "dt_m0274_p0073": {
+   "id": "dt_m0274_p0073",
+   "near": "res://assets/v3/december/dt_m0274_p0073.glb",
+   "far": "res://assets/v3/december/dt_m0274_p0073_lod1.glb",
+   "colour": "#8c5f4c"
+  },
+  "dt_m0307_p0084": {
+   "id": "dt_m0307_p0084",
+   "near": "res://assets/v3/december/dt_m0307_p0084.glb",
+   "far": "res://assets/v3/december/dt_m0307_p0084_lod1.glb",
+   "colour": "#915746"
+  },
+  "dt_m0347_p0151": {
+   "id": "dt_m0347_p0151",
+   "near": "res://assets/v3/december/dt_m0347_p0151.glb",
+   "far": "res://assets/v3/december/dt_m0347_p0151_lod1.glb",
+   "colour": "#a18571"
+  },
+  "dt_m0348_p0096": {
+   "id": "dt_m0348_p0096",
+   "near": "res://assets/v3/december/dt_m0348_p0096.glb",
+   "far": "res://assets/v3/december/dt_m0348_p0096_lod1.glb",
+   "colour": "#9a6551"
+  },
+  "dt_m0398_p0116": {
+   "id": "dt_m0398_p0116",
+   "near": "res://assets/v3/december/dt_m0398_p0116.glb",
+   "far": "res://assets/v3/december/dt_m0398_p0116_lod1.glb",
+   "colour": "#8e5748"
+  },
+  "dt_m0424_p0205": {
+   "id": "dt_m0424_p0205",
+   "near": "res://assets/v3/december/dt_m0424_p0205.glb",
+   "far": "res://assets/v3/december/dt_m0424_p0205_lod1.glb",
+   "colour": "#a6755e"
+  },
+  "dt_m0444_p0132": {
+   "id": "dt_m0444_p0132",
+   "near": "res://assets/v3/december/dt_m0444_p0132.glb",
+   "far": "res://assets/v3/december/dt_m0444_p0132_lod1.glb",
+   "colour": "#946d58"
+  },
+  "dt_m0472_p0201": {
+   "id": "dt_m0472_p0201",
+   "near": "res://assets/v3/december/dt_m0472_p0201.glb",
+   "far": "res://assets/v3/december/dt_m0472_p0201_lod1.glb",
+   "colour": "#9d6f56"
+  },
+  "dt_m0488_p0145": {
+   "id": "custom_house_wing",
+   "near": "res://assets/v3/december/custom_house_wing.glb",
+   "far": "res://assets/v3/december/custom_house_wing_lod1.glb",
+   "colour": "#a6947e"
+  },
+  "dt_m0503_p0208": {
+   "id": "dt_m0503_p0208",
+   "near": "res://assets/v3/december/dt_m0503_p0208.glb",
+   "far": "res://assets/v3/december/dt_m0503_p0208_lod1.glb",
+   "colour": "#907160"
+  },
+  "dt_m0510_p0151": {
+   "id": "custom_house",
+   "near": "res://assets/v3/december/custom_house.glb",
+   "far": "res://assets/v3/december/custom_house_lod1.glb",
+   "colour": "#a77d6b"
+  },
+  "dt_m0571_p0485": {
+   "id": "408_jackson",
+   "near": "res://assets/v3/december/408_jackson.glb",
+   "far": "res://assets/v3/december/408_jackson_lod1.glb",
+   "colour": "#937a72"
+  },
+  "dt_m0595_p0176": {
+   "id": "dt_m0595_p0176",
+   "near": "res://assets/v3/december/dt_m0595_p0176.glb",
+   "far": "res://assets/v3/december/dt_m0595_p0176_lod1.glb",
+   "colour": "#a36a51"
+  },
+  "dt_m0662_p0176": {
+   "id": "dt_m0662_p0176",
+   "near": "res://assets/v3/december/dt_m0662_p0176.glb",
+   "far": "res://assets/v3/december/dt_m0662_p0176_lod1.glb",
+   "colour": "#a06a53"
+  },
+  "dt_m0725_p0214": {
+   "id": "dt_m0725_p0214",
+   "near": "res://assets/v3/december/dt_m0725_p0214.glb",
+   "far": "res://assets/v3/december/dt_m0725_p0214_lod1.glb",
+   "colour": "#a78668"
+  },
+  "dt_m0729_p0282": {
+   "id": "dt_m0729_p0282",
+   "near": "res://assets/v3/december/dt_m0729_p0282.glb",
+   "far": "res://assets/v3/december/dt_m0729_p0282_lod1.glb",
+   "colour": "#824a3e"
+  },
+  "dt_m0852_p0340": {
+   "id": "dt_m0852_p0340",
+   "near": "res://assets/v3/december/dt_m0852_p0340.glb",
+   "far": "res://assets/v3/december/dt_m0852_p0340_lod1.glb",
+   "colour": "#7f5f51"
+  },
+  "dt_m0886_p0335": {
+   "id": "dt_m0886_p0335",
+   "near": "res://assets/v3/december/dt_m0886_p0335.glb",
+   "far": "res://assets/v3/december/dt_m0886_p0335_lod1.glb",
+   "colour": "#a5846e"
+  },
+  "dt_m0921_p0264": {
+   "id": "dt_m0921_p0264",
+   "near": "res://assets/v3/december/dt_m0921_p0264.glb",
+   "far": "res://assets/v3/december/dt_m0921_p0264_lod1.glb",
+   "colour": "#8e6452"
+  },
+  "dt_m1018_p0304": {
+   "id": "dt_m1018_p0304",
+   "near": "res://assets/v3/december/dt_m1018_p0304.glb",
+   "far": "res://assets/v3/december/dt_m1018_p0304_lod1.glb",
+   "colour": "#8e5647"
+  },
+  "dt_p0003_m0299": {
+   "id": "dt_p0003_m0299",
+   "near": "res://assets/v3/december/dt_p0003_m0299.glb",
+   "far": "res://assets/v3/december/dt_p0003_m0299_lod1.glb",
+   "colour": "#835549"
+  },
+  "dt_p0008_m0168": {
+   "id": "dt_p0008_m0168",
+   "near": "res://assets/v3/december/dt_p0008_m0168.glb",
+   "far": "res://assets/v3/december/dt_p0008_m0168_lod1.glb",
+   "colour": "#a87458"
+  },
+  "dt_p0051_m0087": {
+   "id": "falls_tower",
+   "near": "res://assets/v3/december/falls_tower.glb",
+   "far": "res://assets/v3/december/falls_tower_lod1.glb",
+   "colour": "#8fbdce"
+  },
+  "dt_p0070_m0163": {
+   "id": "dt_p0070_m0163",
+   "near": "res://assets/v3/december/dt_p0070_m0163.glb",
+   "far": "res://assets/v3/december/dt_p0070_m0163_lod1.glb",
+   "colour": "#87594c"
+  },
+  "dt_p0116_m0298": {
+   "id": "dt_p0116_m0298",
+   "near": "res://assets/v3/december/dt_p0116_m0298.glb",
+   "far": "res://assets/v3/december/dt_p0116_m0298_lod1.glb",
+   "colour": "#ab8363"
+  },
+  "dt_p0119_m0306": {
+   "id": "dt_p0119_m0306",
+   "near": "res://assets/v3/december/dt_p0119_m0306.glb",
+   "far": "res://assets/v3/december/dt_p0119_m0306_lod1.glb",
+   "colour": "#8d5644"
+  },
+  "dt_p0128_m0545": {
+   "id": "dt_p0128_m0545",
+   "near": "res://assets/v3/december/dt_p0128_m0545.glb",
+   "far": "res://assets/v3/december/dt_p0128_m0545_lod1.glb",
+   "colour": "#926552"
+  },
+  "dt_p0130_m0501": {
+   "id": "dt_p0130_m0501",
+   "near": "res://assets/v3/december/dt_p0130_m0501.glb",
+   "far": "res://assets/v3/december/dt_p0130_m0501_lod1.glb",
+   "colour": "#907563"
+  },
+  "dt_p0166_m0401": {
+   "id": "dt_p0166_m0401",
+   "near": "res://assets/v3/december/dt_p0166_m0401.glb",
+   "far": "res://assets/v3/december/dt_p0166_m0401_lod1.glb",
+   "colour": "#a7775f"
+  },
+  "dt_p0167_m0649": {
+   "id": "one_greenville",
+   "near": "res://assets/v3/december/one_greenville.glb",
+   "far": "res://assets/v3/december/one_greenville_lod1.glb",
+   "colour": "#bdbeb0"
+  },
+  "dt_p0202_m0470": {
+   "id": "dt_p0202_m0470",
+   "near": "res://assets/v3/december/dt_p0202_m0470.glb",
+   "far": "res://assets/v3/december/dt_p0202_m0470_lod1.glb",
+   "colour": "#745a4e"
+  },
+  "dt_p0204_m0730": {
+   "id": "dt_p0204_m0730",
+   "near": "res://assets/v3/december/dt_p0204_m0730.glb",
+   "far": "res://assets/v3/december/dt_p0204_m0730_lod1.glb",
+   "colour": "#996a58"
+  },
+  "dt_p0208_m0772": {
+   "id": "dt_p0208_m0772",
+   "near": "res://assets/v3/december/dt_p0208_m0772.glb",
+   "far": "res://assets/v3/december/dt_p0208_m0772_lod1.glb",
+   "colour": "#9c7d6b"
+  },
+  "dt_p0214_m0525": {
+   "id": "wells_fargo_place",
+   "near": "res://assets/v3/december/wells_fargo_place.glb",
+   "far": "res://assets/v3/december/wells_fargo_place_lod1.glb",
+   "colour": "#a68570"
+  },
+  "dt_p0240_m0501": {
+   "id": "wells_fargo_center",
+   "near": "res://assets/v3/december/wells_fargo_center.glb",
+   "far": "res://assets/v3/december/wells_fargo_center_lod1.glb",
+   "colour": "#c2c1c2"
+  },
+  "dt_p0245_m0810": {
+   "id": "dt_p0245_m0810",
+   "near": "res://assets/v3/december/dt_p0245_m0810.glb",
+   "far": "res://assets/v3/december/dt_p0245_m0810_lod1.glb",
+   "colour": "#9d7967"
+  },
+  "dt_p0250_m0593": {
+   "id": "dt_p0250_m0593",
+   "near": "res://assets/v3/december/dt_p0250_m0593.glb",
+   "far": "res://assets/v3/december/dt_p0250_m0593_lod1.glb",
+   "colour": "#a0816b"
+  },
+  "dt_p0254_m0619": {
+   "id": "dt_p0254_m0619",
+   "near": "res://assets/v3/december/dt_p0254_m0619.glb",
+   "far": "res://assets/v3/december/dt_p0254_m0619_lod1.glb",
+   "colour": "#b1a18c"
+  },
+  "dt_p0255_m0838": {
+   "id": "dt_p0255_m0838",
+   "near": "res://assets/v3/december/dt_p0255_m0838.glb",
+   "far": "res://assets/v3/december/dt_p0255_m0838_lod1.glb",
+   "colour": "#a5785f"
+  },
+  "dt_p0261_m0643": {
+   "id": "dt_p0261_m0643",
+   "near": "res://assets/v3/december/dt_p0261_m0643.glb",
+   "far": "res://assets/v3/december/dt_p0261_m0643_lod1.glb",
+   "colour": "#a17762"
+  },
+  "dt_p0268_m0937": {
+   "id": "dt_p0268_m0937",
+   "near": "res://assets/v3/december/dt_p0268_m0937.glb",
+   "far": "res://assets/v3/december/dt_p0268_m0937_lod1.glb",
+   "colour": "#896e5d"
+  },
+  "dt_p0269_m0688": {
+   "id": "dt_p0269_m0688",
+   "near": "res://assets/v3/december/dt_p0269_m0688.glb",
+   "far": "res://assets/v3/december/dt_p0269_m0688_lod1.glb",
+   "colour": "#a27d68"
+  },
+  "dt_p0272_m0885": {
+   "id": "dt_p0272_m0885",
+   "near": "res://assets/v3/december/dt_p0272_m0885.glb",
+   "far": "res://assets/v3/december/dt_p0272_m0885_lod1.glb",
+   "colour": "#84594a"
+  },
+  "dt_p0274_m0711": {
+   "id": "dt_p0274_m0711",
+   "near": "res://assets/v3/december/dt_p0274_m0711.glb",
+   "far": "res://assets/v3/december/dt_p0274_m0711_lod1.glb",
+   "colour": "#825e4e"
+  },
+  "dt_p0283_m0725": {
+   "id": "dt_p0283_m0725",
+   "near": "res://assets/v3/december/dt_p0283_m0725.glb",
+   "far": "res://assets/v3/december/dt_p0283_m0725_lod1.glb",
+   "colour": "#836050"
+  },
+  "dt_p0283_m1028": {
+   "id": "landmark_building",
+   "near": "res://assets/v3/december/landmark_building.glb",
+   "far": "res://assets/v3/december/landmark_building_lod1.glb",
+   "colour": "#aa967d"
+  },
+  "dt_p0288_m0752": {
+   "id": "dt_p0288_m0752",
+   "near": "res://assets/v3/december/dt_p0288_m0752.glb",
+   "far": "res://assets/v3/december/dt_p0288_m0752_lod1.glb",
+   "colour": "#9a7862"
+  },
+  "dt_p0314_m0799": {
+   "id": "dt_p0314_m0799",
+   "near": "res://assets/v3/december/dt_p0314_m0799.glb",
+   "far": "res://assets/v3/december/dt_p0314_m0799_lod1.glb",
+   "colour": "#946d58"
+  },
+  "dt_p0350_m1073": {
+   "id": "dt_p0350_m1073",
+   "near": "res://assets/v3/december/dt_p0350_m1073.glb",
+   "far": "res://assets/v3/december/dt_p0350_m1073_lod1.glb",
+   "colour": "#836f62"
+  },
+  "dt_p0366_m0965": {
+   "id": "dt_p0366_m0965",
+   "near": "res://assets/v3/december/dt_p0366_m0965.glb",
+   "far": "res://assets/v3/december/dt_p0366_m0965_lod1.glb",
+   "colour": "#7c6554"
+  },
+  "dt_p0370_m1163": {
+   "id": "dt_p0370_m1163",
+   "near": "res://assets/v3/december/dt_p0370_m1163.glb",
+   "far": "res://assets/v3/december/dt_p0370_m1163_lod1.glb",
+   "colour": "#ac8866"
+  },
+  "dt_p0391_m1278": {
+   "id": "dt_p0391_m1278",
+   "near": "res://assets/v3/december/dt_p0391_m1278.glb",
+   "far": "res://assets/v3/december/dt_p0391_m1278_lod1.glb",
+   "colour": "#a16b54"
+  },
+  "dt_p0406_m0986": {
+   "id": "dt_p0406_m0986",
+   "near": "res://assets/v3/december/dt_p0406_m0986.glb",
+   "far": "res://assets/v3/december/dt_p0406_m0986_lod1.glb",
+   "colour": "#a69887"
+  },
+  "dt_p0425_m1131": {
+   "id": "dt_p0425_m1131",
+   "near": "res://assets/v3/december/dt_p0425_m1131.glb",
+   "far": "res://assets/v3/december/dt_p0425_m1131_lod1.glb",
+   "colour": "#6a5248"
+  },
+  "dt_p0467_m0934": {
+   "id": "one_insignia",
+   "near": "res://assets/v3/december/one_insignia.glb",
+   "far": "res://assets/v3/december/one_insignia_lod1.glb",
+   "colour": "#67696c"
+  },
+  "dt_p0530_m0427": {
+   "id": "davenport",
+   "near": "res://assets/v3/december/davenport.glb",
+   "far": "res://assets/v3/december/davenport_lod1.glb",
+   "colour": "#9b6e62"
+  }
+ }
+}

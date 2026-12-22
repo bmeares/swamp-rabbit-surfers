@@ -160,12 +160,30 @@ static func _solid(w, center: Vector3,size: Vector3,yaw:=0.):
 	shape.size=size
 	w._collide(shape,frame()*Transform3D(Basis(Vector3.UP,yaw),center))
 
+# The finger post at the fork north of Unity Park: one trail leads up to the cafe, the other back into the park. It stands
+# straight ahead of whoever rides up from the park and points to the left, up the river (tools/bake_cafe_sign.gd).
+const SIGN := Vector2(-1375.3,-1018.)
+const SIGN_FRONT := Vector2(-.755,.656)
+const SIGN_MESH := "res://world/market/cafe_sign.res"
+
+static func signpost(w):
+	var at:=Transform3D(Basis(Vector3.UP,SIGN_FRONT.angle_to(Vector2.DOWN)),w._at(SIGN))
+	var shape:=BoxShape3D.new()
+	shape.size=Vector3(1.96,2.05,.2)
+	w._collide(shape,at.translated_local(Vector3.UP*1.025))
+	w._multimesh("cafe_sign",SIGN_MESH,[at],"props",[0.,116.,0.,8.,64.],load(SIGN_MESH))
+
 static func register(w):
+	signpost(w)
 	_solid(w,Vector3(-5.73,3.,-20.61),Vector3(21.34,8.,19.67))
 	_solid(w,Vector3(-7.197,3.,18.23),Vector3(18.16,8.,11.62))
 	_solid(w,Vector3(-14.34,2.36,1.03),Vector3(4.16,6.954,26.914))
 	_solid(w,Vector3(-42.178,4.944,-10.32),Vector3(12.615,8.8,43.82))
 	_solid(w,Vector3(15.04,1.37,11.782),Vector3(4.68,3.1,10.498))
+	# The wide canvas roof beside the cafe, tilted the way it is built, so that the camera stays below it.
+	var canvas:=BoxShape3D.new()
+	canvas.size=Vector3(11.348,.24,6.912)
+	w._collide(canvas,frame()*Transform3D(Basis(Vector3.UP,PI*.5),Vector3(17.38,0.,11.782))*Transform3D(Basis(Vector3.RIGHT,.07),Vector3(0.,3.24,-1.67)))
 	_solid(w,foot(Vector2(39.331,42.16),1.751),Vector3(9.551,4.27,18.12),-PI*.014)
 	_solid(w,foot(POST,1.219),Vector3(2.23,2.56,.346),.364)
 	_solid(w,foot(REPAIR,.704),Vector3(.68,1.43,.422))

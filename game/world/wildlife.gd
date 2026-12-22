@@ -79,6 +79,7 @@ var foxes := []      # {node, anim, kind, state (off / walk / run / gone), t, po
 var _t := 0.0
 var perch_trees := PackedInt32Array()  # tree_spots indices of willow oaks and red maples
 var river_pts := []  # [pos Vector2, flow dir Vector2]
+const FALLS_POOL := [Vector3(28, -10.9, 72.5), Vector3(23.5, -10.9, 73), Vector3(15, -10.9, 72)]  # mallards below the falls: the map's line runs over the rock beside the water there
 var lake_pts := []   # [pos Vector2, y]
 var heron_homes := []
 
@@ -341,8 +342,11 @@ func _wild_tick(dt):
 		_bird_tick(e, dt)
 	for e in ducks:
 		if e.state == "on":
-			e.pos += e.dir * 0.25 * dt  # drift with the flow (lake ducks have dir 0)
-			e.node.global_position = Vector3(e.pos.x, e.y, e.pos.y)
+			e.t = e.get("t", 0.0) + dt  # up and down a few metres of water, never off it (lake ducks have dir 0: they stay)
+			e.node.global_position = Vector3(e.pos.x, e.y, e.pos.y) + Vector3(e.dir.x, 0.0, e.dir.y) * 3.0 * sin(e.t * 0.08)
+			if e.dir != Vector2.ZERO:
+				var way: Vector2 = e.dir * signf(cos(e.t * 0.08))
+				e.node.rotation.y = rotate_toward(e.node.rotation.y, atan2(-way.x, -way.y), dt)
 	for e in herons:
 		_heron_tick(e, here, dt)
 	for e in squirrels:
@@ -383,8 +387,10 @@ func _retarget(here: Vector3):
 			e.node.visible = false
 	# mallards: river points within 250 m (daytime and night: they sleep on the water), Furman lake if near
 	var spots := []
+	for q: Vector3 in FALLS_POOL:
+		if Vector2(q.x, q.z).distance_to(h2) < 250.0: spots.append([Vector2(q.x, q.z), Vector2.RIGHT, q.y + 0.085])
 	for rp in river_pts:
-		if rp[0].distance_to(h2) < 250.0:
+		if rp[0].distance_to(h2) < 250.0 and not world._in_falls(rp[0]):
 			spots.append([rp[0] + rp[1].orthogonal() * randf_range(-3, 3), rp[1], (world.river_level(rp[0], rp[1]) if world.has_method("river_level") else world.terrain.height(rp[0].x, rp[0].y)) + 0.1 + 0.085])  # b40: the flat river level
 	for lp in lake_pts:
 		if lp[0].distance_to(h2) < 400.0:

@@ -224,14 +224,15 @@ static func _desktop() -> bool:
 # World-content round (decision taken): desktop Low and High run the Mobile renderer (project.godot's default, so a
 # first launch needs no restart), Ultra runs Forward+ from the next launch (the engine reads RENDERER_CFG at startup,
 # before the renderer exists: application/config/project_settings_override). Not on phones (always Mobile) nor headless
-# (checks share user://).
+# (checks share user://). own_thread: the next start also draws on a thread of its own (draw_thread.gd).
+static var own_thread := false
 static func renderer_for(q: String):
 	if not _desktop():
 		return
 	if effective_quality(q) == "Ultra":
 		var f := FileAccess.open(RENDERER_CFG, FileAccess.WRITE)
 		if f:
-			f.store_string("; written by world/env.gd: the Ultra tier on desktop uses the Forward+ renderer\n[rendering]\n\nrenderer/rendering_method=\"forward_plus\"\n")
+			f.store_string("; written by world/env.gd: the Ultra tier on desktop uses the Forward+ renderer\n[rendering]\n\nrenderer/rendering_method=\"forward_plus\"\n" + ("driver/threads/thread_model=2\n" if own_thread else ""))
 	elif FileAccess.file_exists(RENDERER_CFG):
 		DirAccess.remove_absolute(ProjectSettings.globalize_path(RENDERER_CFG))
 
@@ -498,6 +499,13 @@ var quality := "High"
 var render_resolution := "Auto"
 var _party_auto_fx := false
 
+# Ultra on the Steam Deck. No screen-space reflections and no contact shading there: measured with the engine's own
+# timers on 22 December, both together take 3.5 ms of the 12 to 14.5 ms the graphics chip needs for a picture. Most of
+# that is not the effects themselves: while either is on, the first pass has to work out the surface of every pixel
+# (3.5 to 3.8 ms instead of 1.2 to 1.7). Side by side, in the street, at the falls, in rain and at night, the pictures
+# with and without them could hardly be told apart, because almost everything here is matt and has its shading painted on.
+const DECK_FX := {"sdfgi": false, "ssr": false, "ssao": false, "cascades": 2, "shadow_m": 140.0, "atlas": 2048, "vol_size": [48, 32], "vol_len": 180.0}
+
 func party_auto_profile() -> bool:
 	var main:=get_node_or_null("/root/Main")
 	return steam_deck() and quality in ["High","Ultra"] and render_resolution=="Auto" and main!=null and bool(main.get("party_session"))
@@ -507,10 +515,9 @@ func refresh_session_profile():
 	if policy: policy.refresh()
 	if not is_instance_valid(world_env) or RenderingServer.get_current_rendering_method()!="forward_plus":return
 	var active:=party_auto_profile()
-	# Measured on the Deck: screen-space effects cost about 4 ms in this
-	# stylized outdoor scene. Keep city detail, shadows, fog, MSAA and native UI.
-	world_env.environment.ssr_enabled=bool(TIER_FX[quality].ssr) and not active
-	world_env.environment.ssao_enabled=bool(TIER_FX[quality].ssao) and not active
+	# Never on the Deck, not only in a party: see DECK_FX.
+	world_env.environment.ssr_enabled=bool(TIER_FX[quality].ssr) and not active and not steam_deck()
+	world_env.environment.ssao_enabled=bool(TIER_FX[quality].ssao) and not active and not steam_deck()
 	if active!=_party_auto_fx:
 		_party_auto_fx=active
 		print("DECK_PARTY_AUTO active=",active," screen_space_effects=",not active)
@@ -526,8 +533,8 @@ func apply(q: String, renderer := RenderingServer.get_current_rendering_method()
 	var fx: Dictionary = TIER_FX[quality].duplicate(true)
 	var deck_ultra := steam_deck() and quality == "Ultra"
 	if deck_ultra:
-		fx.merge({"sdfgi": false, "cascades": 2, "shadow_m": 140.0, "atlas": 2048, "vol_size": [48, 32], "vol_len": 180.0}, true)
-		print("DECK_ULTRA FSR Auto=75% shadows=2/140m GI=sky AO=half SSR=24 fog=48x32")
+		fx.merge(DECK_FX, true)
+		print("DECK_ULTRA FSR Auto=75% shadows=2/140m GI=sky AO=off SSR=off fog=48x32")
 	var env := world_env.environment
 	var heavy := renderer == "forward_plus"
 	if heavy:  # golden_hour.tres ships these off (Mobile warns at load otherwise); settings live here
