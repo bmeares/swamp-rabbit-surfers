@@ -5,6 +5,7 @@ class Clock extends Node3D:
  var hour:=18.5
  var season:="fall"
  var frozen:=false
+ var stopped:=false
  func state() -> Dictionary:return {"day":day,"hour":hour,"season":season,"frozen":frozen}
  func load_state(value: Dictionary):day=int(value.get("day",0));hour=float(value.get("hour",18.5));season=str(value.get("season","fall"));frozen=bool(value.get("frozen",false))
  func set_season(value: String):season=value

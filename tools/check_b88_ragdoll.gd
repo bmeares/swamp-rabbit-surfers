@@ -10,8 +10,12 @@ var checks:=0
 var failures:=0
 var evidence: Array=[]
 var metrics: Dictionary={}
+class FixtureCoop extends Node:
+ var members := []
+ func host_device() -> int: return -1
+
 class FixtureMain extends Node:
- var coop
+ var coop := FixtureCoop.new()
  var menus: Node
  var map: Control
  var lifestyle: Node

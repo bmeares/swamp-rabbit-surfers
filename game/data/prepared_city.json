@@ -1,40 +1,10 @@
 {
 	"inputs": {
-		"res://data/hero_massing_cull.json": "9c02d346c602422a896828e5cd0d82da",
-		"res://data/v3_hero_facades.json": "cb7d8c52d9121b7ed8406da909ff7298",
-		"res://world/world_builder.gd": "d1f4ce76e752e6f40ab051c4f504e569"
+		"res://data/hero_massing_cull.json": "62c41c13f25f6ff8c2b7435c9d541eed",
+		"res://data/v3_hero_facades.json": "7d436cdd09a5acfaa7c3e435682a3ac1",
+		"res://world/world_builder.gd": "c7c1c12bb9e2f1e824e16cfe2e08dd2c"
 	},
 	"scenes": {
-		"res://assets/v2/downtown/dt_m0488_p0145.glb": {
-			"output_md5": "9df010ed0347c76eb6d2332d3242ce11",
-			"path": "res://assets/v3/prepared_city/dt_m0488_p0145.scn",
-			"source_md5": "4d1114ea414ae3aa6199da95613eb9e9"
-		},
-		"res://assets/v2/downtown/dt_m0488_p0145_lod1.glb": {
-			"output_md5": "eb26a531a1ad09b853cbf8e59cc27a3d",
-			"path": "res://assets/v3/prepared_city/dt_m0488_p0145_lod1.scn",
-			"source_md5": "21c5adc9a3c0ce5b0ec267e54d0c2880"
-		},
-		"res://assets/v2/downtown/dt_m0510_p0151.glb": {
-			"output_md5": "86a04eaf2514c3a71ba0bc6a94703395",
-			"path": "res://assets/v3/prepared_city/dt_m0510_p0151.scn",
-			"source_md5": "6bb33d70a478f0dd072bc854a9e1e44e"
-		},
-		"res://assets/v2/downtown/dt_m0510_p0151_lod1.glb": {
-			"output_md5": "74847e0018d3f76b8f9a8a546fb1cffe",
-			"path": "res://assets/v3/prepared_city/dt_m0510_p0151_lod1.scn",
-			"source_md5": "0cb3639d9fa537a152da160e42ea0c3e"
-		},
-		"res://assets/v2/downtown/dt_m0571_p0485.glb": {
-			"output_md5": "5f3b8f36d8861c218f0a29465122e59e",
-			"path": "res://assets/v3/prepared_city/dt_m0571_p0485.scn",
-			"source_md5": "1b4e38d40723a705d49ba2a9859bf822"
-		},
-		"res://assets/v2/downtown/dt_m0571_p0485_lod1.glb": {
-			"output_md5": "b7ce5f4dafa4b6cd846ef072a2cb57ae",
-			"path": "res://assets/v3/prepared_city/dt_m0571_p0485_lod1.scn",
-			"source_md5": "57b7fbe0afd891b7410db88743dcf24d"
-		},
 		"res://assets/v2/downtown/dt_m1033_p0215.glb": {
 			"output_md5": "a1843fedaa95882e10feb72b2c441eb7",
 			"path": "res://assets/v3/prepared_city/dt_m1033_p0215.scn",
@@ -114,56 +84,6 @@
 			"output_md5": "694ffe8d213832904a111cb327c822aa",
 			"path": "res://assets/v3/prepared_city/dt_p0154_m0374_lod1.scn",
 			"source_md5": "0c2f2e0b4e6b1f22879893a920f5a334"
-		},
-		"res://assets/v2/downtown/dt_p0214_m0525.glb": {
-			"output_md5": "61e0bd073e6c4f4bb094674be3d02a0f",
-			"path": "res://assets/v3/prepared_city/dt_p0214_m0525.scn",
-			"source_md5": "7d6c76494828d14566aad78e4430d276"
-		},
-		"res://assets/v2/downtown/dt_p0214_m0525_lod1.glb": {
-			"output_md5": "ebbe604d626051ccbc5ec8ddf9b035e2",
-			"path": "res://assets/v3/prepared_city/dt_p0214_m0525_lod1.scn",
-			"source_md5": "14f2916adc80af28098eaea98863ba70"
-		},
-		"res://assets/v2/downtown/dt_p0240_m0501.glb": {
-			"output_md5": "471e20c8cc2574cc1c5cc8a3d581a1a3",
-			"path": "res://assets/v3/prepared_city/dt_p0240_m0501.scn",
-			"source_md5": "dde43c7f03ff923f87a6741e3f035891"
-		},
-		"res://assets/v2/downtown/dt_p0240_m0501_lod1.glb": {
-			"output_md5": "352133159dd1a29294bcde485a8f2153",
-			"path": "res://assets/v3/prepared_city/dt_p0240_m0501_lod1.scn",
-			"source_md5": "e971406cc376b3beb574bee33f28fc02"
-		},
-		"res://assets/v2/downtown/dt_p0283_m1028.glb": {
-			"output_md5": "ddfc273528ae0e154caaf7b853381c07",
-			"path": "res://assets/v3/prepared_city/dt_p0283_m1028.scn",
-			"source_md5": "ea0b2137cce312cc6bc56b4589939df1"
-		},
-		"res://assets/v2/downtown/dt_p0283_m1028_lod1.glb": {
-			"output_md5": "984364572b6dae7ec86f5bb5ed224726",
-			"path": "res://assets/v3/prepared_city/dt_p0283_m1028_lod1.scn",
-			"source_md5": "25e9072a169601b1905ac7bf6ba6d1bc"
-		},
-		"res://assets/v2/downtown/dt_p0467_m0934.glb": {
-			"output_md5": "e012c657b9b38d174a3c02af28a09838",
-			"path": "res://assets/v3/prepared_city/dt_p0467_m0934.scn",
-			"source_md5": "31c4960a89e4dada3966289e5f2e70b2"
-		},
-		"res://assets/v2/downtown/dt_p0467_m0934_lod1.glb": {
-			"output_md5": "a410264009ae442b3d191601e3355e6f",
-			"path": "res://assets/v3/prepared_city/dt_p0467_m0934_lod1.scn",
-			"source_md5": "019a08af9f96709c0d7d5120344399d8"
-		},
-		"res://assets/v2/downtown/dt_p0530_m0427.glb": {
-			"output_md5": "a2e62f081b11beda135ce47fcf741eff",
-			"path": "res://assets/v3/prepared_city/dt_p0530_m0427.scn",
-			"source_md5": "8c7230be28a962f2b61e40119bce5259"
-		},
-		"res://assets/v2/downtown/dt_p0530_m0427_lod1.glb": {
-			"output_md5": "8da51e971181af4ded02418c57f5a2ed",
-			"path": "res://assets/v3/prepared_city/dt_p0530_m0427_lod1.scn",
-			"source_md5": "eef145d4206b19b8478fb356b202f824"
 		}
 	},
 	"version": 1
