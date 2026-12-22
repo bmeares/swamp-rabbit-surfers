@@ -58,7 +58,7 @@ func _initialize():
 			for frame in 4: await physics_frame
 			var hole_hit: Dictionary = root.get_world_3d().direct_space_state.intersect_ray(
 				PhysicsRayQueryParameters3D.create(Vector3(0, 20, 0), Vector3(0, -20, 0)))
-			var cut: bool = tr.t3d.data.get_control_hole(Vector3.ZERO)
+			var cut: bool = tr.opened(0.0, 0.0)
 			print("  streamed hole at origin: loaded=%s control_hole=%s ray=%s" % [tr.t3d.data.has_regionp(Vector3.ZERO), cut, hole_hit.get("position", null)])
 			bad += int(not tr.t3d.data.has_regionp(Vector3.ZERO) or not cut or not hole_hit.is_empty())
 		tr.queue_free()  # b36: free() hit "locked object" (this coroutine resumes from a signal the terrain is in)

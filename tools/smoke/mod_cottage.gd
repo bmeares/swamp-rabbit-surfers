@@ -52,23 +52,31 @@ func run(s):
 		elif node != events.root3d: other_hidden = other_hidden and not node.visible and node.process_mode == Node.PROCESS_MODE_DISABLED
 	s.check(other_hidden and home.room.live_windows and home.outside_view.viewport.world_3d == main.get_viewport().find_world_3d(), "cottage windows show the actual static city while outdoor simulation stays stopped")
 	s.check(not is_instance_valid(exterior) or not exterior.visible, "cottage exterior is hidden indoors")
-	p._follow_cam(1.0 / 60)
+	# She comes in under the open front wall and sees herself in the room; D-pad left changes to her own eyes.
+	s.check(is_instance_valid(home.view) and not home.view.eyes and home.view.cam.current and p.house_view == home.view, "the room opens from above with its rider in it")
+	home.view.toggle()
+	p._follow_cam(1.0 / 60)  # the rider has no camera node here; cam_xf is where hers would be
+	var eye: Vector3 = p.cam_xf.origin
 	var head: Vector3 = p.rider_skel.global_transform * p.rider_skel.get_bone_global_pose(p.rider_skel.find_bone("head")).origin
-	s.check(p.cam_xf.origin.distance_to(head) < 0.3 and p.cam_xf.origin.y > head.y and absf(p.cam_pitch) < 0.001 and p.visual.visible,
-		"indoor camera sits at its rider's eyes with the body visible (head delta %.3f, pitch %.3f)" % [p.cam_xf.origin.distance_to(head), p.cam_pitch])
+	s.check(home.view.eyes and eye.distance_to(head) < 0.3 and eye.y > head.y and p.visual.visible,
+		"her own eyes: the camera sits at the rider's eyes with the body visible (head delta %.3f)" % eye.distance_to(head))
+	home.view.toggle()
+	await s.frames(3)
 	prompts.last_device = "pad"
 	home.begin_placement()
 	await s.frames(10)
 	var placement = home.placing
 	s.check(is_instance_valid(placement) and life.panel == placement and placement.is_capturing_shoulder_input(), "actual decorating mode owns its panel and shoulder actions")
 	if is_instance_valid(placement):
+		await s.until(func(): return home._glide >= 1.0, 3.0)  # the picture glides up to the overview first
 		var initial: Transform3D = home.place_cam.transform
 		home.zoom_view(-0.25)
 		home.pan_view(Vector2(80, 20))
 		home.orbit_view(Vector2(90, 15))
 		s.check(not home.place_cam.transform.is_equal_approx(initial) and home.view_controls.distance < home.view_controls.base_distance, "decorating camera can zoom, pan and orbit")
 		home.reset_view()
-		s.check(home.place_cam.transform.is_equal_approx(initial), "Reset view restores the room framing")
+		# the glide sets the pose in the room, reset() in the world: far from the origin the two round a hair differently
+		s.check(home.place_cam.position.distance_to(initial.origin) < 0.005 and home.place_cam.basis.z.angle_to(initial.basis.z) < 0.002, "Reset view restores the room framing (%.4f m)" % home.place_cam.position.distance_to(initial.origin))
 		for resolution in [Vector2i(1280, 800), Vector2i(1152, 720)]:
 			s.root.size = resolution
 			placement._layout()

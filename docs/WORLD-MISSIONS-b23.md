@@ -1,5 +1,7 @@
 # World Missions — b23 / 2.6.0
 
+December 2026: the planning boards and stencil puzzles described below are gone. Those steps are done by hand in the world now: `game/content/handwork/` (places in `sites.gd`), checked by `tools/check_handwork.gd`.
+
 Six optional neighborhood stories open after the first completed Mike pizza shift. They preserve every preexisting quest and character ID. A player can track a branch from **Pause → World Missions**, then meet its character to accept it in person. Switching the tracked story does not abandon progress. Clearing the selection restores the original story guidance.
 
 All six new characters, their projects and conversations are fictional. Their appearance uses the existing native character library with distinct clothing, skin and hair palettes. Their all-day meeting points stay on the playable map. The stories take place outdoors and do not depend on real business opening hours, a calendar event or a purchase.
@@ -50,7 +52,7 @@ Validation commands:
 ```sh
 python3 tools/check_content.py
 python3 tools/check_world_missions.py
-godot --headless --path game --script ../tools/check_world_mission_rules.gd
+godot --headless --path game --script ../tools/check_handwork.gd
 XDG_DATA_HOME="$PWD/build/b23-worldqa/userdata" \
 XDG_CONFIG_HOME="$PWD/build/b23-worldqa/config" \
   godot --headless --path game --script ../tools/check_world_missions.gd \

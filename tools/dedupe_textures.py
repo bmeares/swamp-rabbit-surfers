@@ -26,6 +26,13 @@ RESTORE = "--restore" in sys.argv
 changes = []
 
 
+def write_new(path, text):
+    """A new file in its place: older build folders may share the old one through a hard link."""
+    with open(path + ".tmp", "w") as f:
+        f.write(text)
+    os.replace(path + ".tmp", path)
+
+
 def res(p):
     return "res://" + os.path.relpath(p, GAME).replace(os.sep, "/")
 
@@ -123,7 +130,7 @@ def main():
         if res(p) in alias and not is_skip(imp):
             changes.append(imp)
             if not CHECK:
-                open(imp, "w").write(SKIP_IMPORT)
+                write_new(imp, SKIP_IMPORT)
         elif res(p) not in alias and is_skip(imp):
             changes.append(imp)
             if not CHECK:
@@ -133,7 +140,7 @@ def main():
         changes.append(ALIAS)
         if not CHECK:
             if alias:
-                json.dump(dict(sorted(alias.items())), open(ALIAS, "w"), indent=0)
+                write_new(ALIAS, json.dumps(dict(sorted(alias.items())), indent=0))
             elif os.path.exists(ALIAS):
                 os.remove(ALIAS)
     print("duplicate pngs: %d in %d groups; changes: %d" % (len(alias), sum(1 for g in groups.values() if len(g) > 1), len(changes)))

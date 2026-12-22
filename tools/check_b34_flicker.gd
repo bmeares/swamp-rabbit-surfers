@@ -146,11 +146,11 @@ func _ride():
 		var ids := {}
 		var remap := 0
 		var err_max := 0.0
-		for i in mini(n, live.size()):
-			var ar: Dictionary = live[i]
+		for ar: Dictionary in live:
+			var i: int = ar.slot  # the instance this arrow owns for its whole life
 			ids[i] = ar.id
 			if prev_ids.has(i) and prev_ids[i] != ar.id and float(ar.a) > 0.02: remap += 1
-			if physics_interpolation and _mm_prev.has(i):  # where the renderer draws instance i this frame
+			if guide.road_arrows.is_physics_interpolated() and _mm_prev.has(i):  # where the renderer draws instance i this frame
 				var drawn: Vector3 = (_mm_prev[i] as Vector3).lerp(mm.get_instance_transform(i).origin, frac)
 				var e := drawn.distance_to(ar.pos) * float(ar.a)
 				err_max = maxf(err_max, e)
@@ -203,6 +203,7 @@ func _ride():
 				if bb.get_center().distance_to(p.global_position) > 60.0 + bb.size.length() * 0.5: continue
 				var no := 0
 				var ns := 0
+				var who: Array = []
 				for l: Light3D in lights:
 					var r: float = l.omni_range if l is OmniLight3D else l.spot_range
 					var c: Vector3 = l.global_position
@@ -210,9 +211,12 @@ func _ride():
 					if q.distance_to(c) <= r:
 						if l is OmniLight3D: no += 1
 						else: ns += 1
+						who.append("%s %s r%.1f" % [str(l.get_path()).trim_prefix("/root/Main/"), c.round(), r])
 				st.omni_per_piece_max = maxi(st.omni_per_piece_max, no)
 				st.spot_per_piece_max = maxi(st.spot_per_piece_max, ns)
-				if no > 8 or ns > 8: over = true
+				if no > 8 or ns > 8:
+					if not over and st.over_budget_frames < 3: print("B34 too many lamps on ", m.name, " ", bb, ": ", who)
+					over = true
 			if over: st.over_budget_frames += 1
 			if over != prev_over: st.budget_flips += 1
 			prev_over = over

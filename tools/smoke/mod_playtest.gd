@@ -78,7 +78,7 @@ func run(s):
 	var music_muted := AudioServer.is_bus_mute(AudioServer.get_bus_index("Music"))
 	s.root.get_tree().paused = true
 	audio._menu_audio(main)
-	s.check(AudioServer.is_bus_mute(AudioServer.get_bus_index("Rain")) and AudioServer.is_bus_mute(AudioServer.get_bus_index("SFX")) and AudioServer.is_bus_mute(AudioServer.get_bus_index("UI")) and AudioServer.is_bus_mute(AudioServer.get_bus_index("Music")) == music_muted, "Pause silences every gameplay bus while preserving music")
+	s.check(AudioServer.is_bus_mute(AudioServer.get_bus_index("Rain")) and AudioServer.is_bus_mute(AudioServer.get_bus_index("SFX")) and not AudioServer.is_bus_mute(AudioServer.get_bus_index("UI")) and AudioServer.is_bus_mute(AudioServer.get_bus_index("Music")) == music_muted, "Pause silences every gameplay bus and keeps the music and the menu's own clicks")
 	s.root.get_tree().paused = false
 	main.menus.title_ui = Control.new()
 	audio._menu_audio(main)

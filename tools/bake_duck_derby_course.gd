@@ -2,18 +2,24 @@ extends SceneTree
 # Bake the Duck Derby river corridor from the real world (writes game/data/party_duck_derby.json).
 #   tools/run_check.sh --timeout=600 bake_duck_derby_course -- --write
 # Sources: world.json's Reedy centreline (main.wj.river), the river ribbon's water level
-# (Interact swim.still_water_at, i.e. world_builder.river_level + Y.river), and inside Falls Park
-# the authored falls_core.glb water strip (swim._pool_profile: local z, surface y, bank x range)
-# under the live falls transform. Without --write it only prints the summary.
+# (Interact swim.still_water_at, i.e. world_builder.river_level + Y.river), and in Falls Park what is
+# drawn there: the river's level and the stones (world/reedy_field.gd), and the falling water itself
+# (mesh cascade_sheets of falls_core.glb). Without --write it only prints the summary; --out=PATH writes a copy to look at.
 const OUT:="res://data/party_duck_derby.json"
 const SPACING:=2.0
 const ARC_FROM:=600.0      # world.json arc length of the Reedy line upstream of the RiverPlace steps
 const START_WORLD:=Vector2(-90.5,-146.5) # the start boom: RiverPlace, below the river steps
-const ARC_TO:=1040.0       # a little past the Liberty Bridge pool run-out
+const ARC_TO:=1040.0       # a little past Falls Park
 const START_AT:=18.0       # course s of the start boom (behind it: the toss pen)
-const FINISH_WORLD:=Vector2(30.0,147.9) # floating banner a little way below the plunge pool
+const FINISH_WORLD:=Vector2(30.0,147.9) # floating banner where the river leaves the park
+# Falls Park, world x z. The deep stream drops through a gap of 2.7 m, too narrow for a race with three chutes. So the ducks take
+# the wide rapids under the east bank: over the great flat stone before them (a film of high water covers it), 9 m down past the end of
+# the old mill wall to the pool, across it, between the stepping stones and over the sill into the lower river.
+const PARK_LINE:=[Vector2(25.6,32.5),Vector2(27.0,39.0),Vector2(27.7,44.0),Vector2(28.1,49.0),Vector2(28.6,55.0),Vector2(29.2,61.0),Vector2(28.9,67.0),
+ Vector2(26.4,72.5),Vector2(22.4,77.0),Vector2(19.4,80.6),Vector2(16.8,84.2),Vector2(13.8,88.4),Vector2(10.4,92.8),Vector2(7.2,98.0),Vector2(4.9,105.0),Vector2(3.5,112.5),Vector2(3.0,120.5),Vector2(2.1,130.0)]
+const FILM:=.05            # the race's water stays this far over the stones it runs across
+const PARK_HALVES:=Vector2(4.7,6.6) # narrowest and widest half lane there: the fast line runs 3.9 m left of the middle from the approach to the last ledge
 const RIVER_HALF:=6.4      # inside the 14 m ribbon (swim.RIVER_HALF 7)
-const CORE_MARGIN:=.6
 const MIN_HALF:=3.3        # never narrower than four ducks abreast
 const GROUND_CLEAR:=.22    # derby water stays this far over the channel floor terrain
 var main: Node
@@ -30,6 +36,37 @@ func drawn_level(world: Node,line: Array,xz: Vector2) -> float:
  if best>6.0 or a.distance_to(b)<.05: return NAN
  if world._in_falls(xz) or world._falls_upstream_bank((a+b)*.5) or world._in_falls((a+b)*.5) or world.river_piece_cut(a,b,xz,2.0): return NAN
  return world.river_water_y(a,b,xz)
+## The highest thing a duck would touch at a place in the park: falling water, still water, stone or wall. NAN where nothing is.
+var field: GDScript;var sheets: TriangleMesh;var walls: TriangleMesh;var falls: Transform3D
+func local_of(xz: Vector2) -> Vector2:
+ var l:=falls.affine_inverse()*Vector3(xz.x,0,xz.y);return Vector2(l.x,l.z)
+func park_top(world: Node,xz: Vector2) -> float:
+ var l:=local_of(xz);var y:=-INF
+ for mesh: TriangleMesh in [sheets,walls]:
+  var hit: Dictionary=mesh.intersect_ray(Vector3(l.x+.0013,40,l.y+.0017),Vector3.DOWN)
+  if not hit.is_empty(): y=maxf(y,(hit.position as Vector3).y)
+ for h: float in [field.water(l),field.top(l) if field.inside(l) else world.terrain.height(xz.x,xz.y)-falls.origin.y]:
+  if is_finite(h): y=maxf(y,h)
+ return y+falls.origin.y if y>-INF else NAN
+## One cross-section of the lane in the park: [the race's water, room on the left, on the right, room to a wall or a high stone on the left, on the
+## right]. The water covers every stone within 3 m of the middle (on the rapids nine tenths of the white water, whose crests stand out), so nothing
+## drawn buries a duck; the lane ends where a stone stands out of it, or where the real water lies far below.
+func park_row(world: Node,xz: Vector2,f: Vector2) -> Array:
+ var r:=Vector2(-f.y,f.x);var tops:={}
+ for k in range(-18,19): tops[k]=park_top(world,xz+r*k*.5)
+ var near: Array=range(-6,7).map(func(k): return tops[k]).filter(is_finite)
+ near.sort()
+ var falling:=not sheets.intersect_ray(Vector3(local_of(xz).x,40,local_of(xz).y),Vector3.DOWN).is_empty()
+ var y: float=near[int((near.size()-1)*(.9 if falling else 1.0))]+FILM;var row:=[y]
+ for side in [-1,1]:
+  var k:=0
+  while k<18 and is_finite(tops[(k+1)*side]) and tops[(k+1)*side]<y+.3 and tops[(k+1)*side]>y-.75: k+=1
+  row.append(clampf(k*.5,PARK_HALVES.x,PARK_HALVES.y))
+ for side in [-1,1]:
+  var k:=0
+  while k<18 and not tops[(k+1)*side]>y+.6: k+=1
+  row.append(k*.5)
+ return row
 func _initialize(): call_deferred("run")
 func catmull(points: Array,t: float) -> Vector2:
  var n:=points.size();var i:=clampi(int(floor(t)),0,n-2);var u:=t-i
@@ -42,7 +79,11 @@ func run():
  var world: Node=main.get_node("World")
  var ix: Node=root.get_node("Interact");ix._bind()
  var swim: Node=ix.swim
- var falls: Transform3D=world.falls
+ falls=world.falls
+ field=load("res://world/reedy_field.gd");field.ready()
+ var model: Node=load("res://assets/v3/falls_core.glb").instantiate()
+ sheets=(model.find_child("cascade_sheets") as MeshInstance3D).mesh.generate_triangle_mesh()
+ walls=(model.find_child("falls_built") as MeshInstance3D).mesh.generate_triangle_mesh();model.free()
  var line: Array=[]
  for l in main.wj.river:
   if l.size()>line.size(): line=l
@@ -52,7 +93,9 @@ func run():
   var at:=Vector2(p[0],p[1])
   if prev.is_finite(): arc+=at.distance_to(prev)
   prev=at
-  if arc>=ARC_FROM-60 and arc<=ARC_TO+60: raw.append(at)
+  if arc<ARC_FROM-60 or arc>ARC_TO+60: continue
+  if not field.inside(local_of(at)): raw.append(at)
+  elif PARK_LINE[0] not in raw: raw.append_array(PARK_LINE)
  var dense: Array=[]
  for i in raw.size()-1:
   for k in 8: dense.append(catmull(raw,i+k/8.0))
@@ -70,28 +113,15 @@ func run():
   while j<acc.size()-2 and float(acc[j+1])<s: j+=1
   var t:=(s-float(acc[j]))/maxf(.0001,float(acc[j+1])-float(acc[j]))
   samples.append(dense[j].lerp(dense[j+1],t));s+=SPACING
- # 3. inside the Falls Park core follow the authored water strip.
- var points: Array=[]
- var core_blend:=func(local: Vector3) -> float: return clampf((40.0-absf(local.z))/6.0,0,1)
+ # 3. in Falls Park the drawn park says how high and how wide the water is; elsewhere the river's ribbon and the land beside it.
+ var points: Array=[];var parks: Array=[];var walled:={}
  for i in samples.size():
   var xz: Vector2=samples[i]
-  var local: Vector3=falls.affine_inverse()*Vector3(xz.x,falls.origin.y,xz.y)
   var y:=NAN;var hl:=RIVER_HALF;var hr:=RIVER_HALF;var centre:=xz
-  if absf(local.x)<62 and absf(local.z)<40 and swim._pool_profile.size()>2:
-   var row:=Vector4.ZERO
-   var lo:=0;var hi: int=swim._pool_profile.size()-1
-   while hi-lo>1:
-    var mid: int=(lo+hi)/2
-    if swim._pool_profile[mid].x<=local.z: lo=mid
-    else: hi=mid
-   var a: Vector4=swim._pool_profile[lo];var b: Vector4=swim._pool_profile[hi]
-   row=a.lerp(b,(local.z-a.x)/maxf(.0001,b.x-a.x))
-   var w: float=core_blend.call(local)
-   var mid_world: Vector3=falls*Vector3((row.z+row.w)*.5,row.y,local.z)
-   centre=xz.lerp(Vector2(mid_world.x,mid_world.z),w)
-   y=lerpf(float(swim.still_water_at(xz).surface) if is_finite(float(swim.still_water_at(xz).surface)) else mid_world.y,mid_world.y,w)
-   var half_strip:=maxf(2.6,(row.w-row.z)*.5-CORE_MARGIN)
-   hl=lerpf(RIVER_HALF,half_strip,w);hr=hl
+  parks.append(is_finite(field.water(local_of(xz))) or field.inside(local_of(xz)))
+  if parks[-1]:
+   var row:=park_row(world,xz,(samples[mini(i+1,samples.size()-1)]-samples[maxi(i-1,0)]).normalized())
+   y=row[0];hl=row[1];hr=row[2];walled[i]=[row[3],row[4]]
   else:
    var q: Dictionary=swim.still_water_at(xz)
    y=float(q.surface) if is_finite(float(q.surface)) else NAN
@@ -124,50 +154,40 @@ func run():
      if side<0: hl=clampf(reach,MIN_HALF,RIVER_HALF)
      else: hr=clampf(reach,MIN_HALF,RIVER_HALF)
   points.append([centre,y,hl,hr])
+ # One low stone does not pinch the lane: every half width in the park is the middle one of the five around it. A wall does.
+ var widths: Array=points.map(func(q): return [q[2],q[3]])
+ for i in points.size():
+  if not parks[i]: continue
+  for side in 2:
+   var five: Array=widths.slice(maxi(0,i-2),i+3).map(func(q): return q[side]);five.sort()
+   points[i][2+side]=minf(five[five.size()/2],minf(walled[i][side],minf(walled.get(i-1,walled[i])[side],walled.get(i+1,walled[i])[side])))
  # fill any NaN surface by neighbours
  for i in points.size():
   if not is_finite(float(points[i][1])):
    for d in range(1,20):
     if i-d>=0 and is_finite(float(points[i-d][1])): points[i][1]=points[i-d][1];break
     if i+d<points.size() and is_finite(float(points[i+d][1])): points[i][1]=points[i+d][1];break
- # Smooth the lifted levels: a running max over +-8 m, outside the authored core and never across a real drop.
+ # Smooth the lifted levels: a running max over +-8 m, outside the park and never across a real drop.
  var raw_y: Array=points.map(func(p): return float(p[1]))
  for i in points.size():
-  var local: Vector3=falls.affine_inverse()*Vector3((points[i][0] as Vector2).x,falls.origin.y,(points[i][0] as Vector2).y)
-  if absf(local.x)<62 and absf(local.z)<40: continue
+  if parks[i]: continue
   var top:=-INF
   for k in range(maxi(0,i-4),mini(points.size(),i+5)): top=maxf(top,float(raw_y[k]))
   if top-float(raw_y[i])<1.2: points[i][1]=top
- # 4. re-measure arc length after the core override and resample once more.
- var cs: Array=[0.0]
- for i in range(1,points.size()): cs.append(float(cs[-1])+(points[i][0] as Vector2).distance_to(points[i-1][0]))
- var out: Array=[];s=0.0;j=0
- while s<=float(cs[-1]):
-  while j<cs.size()-2 and float(cs[j+1])<s: j+=1
-  var t:=clampf((s-float(cs[j]))/maxf(.0001,float(cs[j+1])-float(cs[j])),0,1)
-  var c: Vector2=(points[j][0] as Vector2).lerp(points[j+1][0],t)
-  out.append([snappedf(c.x,.01),snappedf(lerpf(points[j][1],points[j+1][1],t),.01),snappedf(c.y,.01),snappedf(lerpf(points[j][2],points[j+1][2],t),.01),snappedf(lerpf(points[j][3],points[j+1][3],t),.01)]);s+=SPACING
- # 5. marks: lip (first sample whose surface falls > .9 m over the next 6 m), base (pool level reached), finish.
- var lip:=-1.0;var base:=-1.0;var finish:=-1.0;var best:=INF
- for i in out.size()-3:
-  var drop: float=float(out[i][1])-float(out[i+3][1])
-  if lip<0 and i*SPACING>START_AT+120 and drop>.9: lip=i*SPACING
- var pool_y:=INF
- for i in out.size():
-  var local: Vector3=falls.affine_inverse()*Vector3(float(out[i][0]),0,float(out[i][2]))
-  if local.z< -2 and absf(local.z)<40: pool_y=minf(pool_y,float(out[i][1])+.25)
- for i in out.size():
-  if lip>=0 and i*SPACING>lip and base<0 and float(out[i][1])<=pool_y: base=i*SPACING
-  var d:=Vector2(float(out[i][0]),float(out[i][2])).distance_to(FINISH_WORLD)
-  if d<best: best=d;finish=i*SPACING
- # Falls Park core: the authored falls_core.glb water strip (the derby draws its own ribbon elsewhere).
- var core_in:=-1.0;var core_out:=-1.0
- for i in out.size():
-  var local: Vector3=falls.affine_inverse()*Vector3(float(out[i][0]),falls.origin.y,float(out[i][2]))
-  if absf(local.x)<62 and absf(local.z)<38:
+ var out: Array=points.map(func(q): return [snappedf(q[0].x,.01),snappedf(q[1],.01),snappedf(q[0].y,.01),snappedf(q[2],.01),snappedf(q[3],.01)])
+ # 4. marks. The lip is the last sample before the water drops away, the base the first one below the last ledge (the pool lies between
+ # them), core_in and core_out where the park's own water begins and ends (the derby draws its ribbon elsewhere).
+ var lip:=-1.0;var base:=-1.0;var finish:=-1.0;var best:=INF;var core_in:=-1.0;var core_out:=-1.0
+ for i in out.size()-1:
+  var drop: float=out[i][1]-out[i+1][1]
+  if parks[i]:
    if core_in<0: core_in=i*SPACING
    core_out=i*SPACING
- # 6. toss line-up: the walkable bank next to the start, on whichever side has ground.
+   if lip<0 and drop>.8: lip=i*SPACING
+   if lip>=0 and drop>.6: base=(i+1)*SPACING
+  var d:=Vector2(out[i][0],out[i][2]).distance_to(FINISH_WORLD)
+  if d<best: best=d;finish=i*SPACING
+ # 5. toss line-up: the walkable bank next to the start, on whichever side has ground.
  var bank: Array=[];var side_score:={-1.0:0,1.0:0};var side_spots:={-1.0:[],1.0:[]}
  for side in [-1.0,1.0]:
   for k in 6:
@@ -183,12 +203,16 @@ func run():
     side_score[side]+=1;side_spots[side].append([g.x,g.y,g.z,-r.x*side,0,-r.y*side]);break
  var bank_side:=1.0 if int(side_score[1.0])>=int(side_score[-1.0]) else -1.0
  bank=side_spots[bank_side]
- var report:={"schema":1,"spacing":SPACING,"source":"tools/bake_duck_derby_course.gd from world.json river + ribbon level + falls_core water strip","falls_xf":[falls.origin.x,falls.origin.y,falls.origin.z],"marks":{"start":START_AT,"lip":lip,"base":base,"finish":finish,"core_in":core_in,"core_out":core_out},"bank_side":bank_side,"bank":bank,"points":out}
+ var report:={"schema":1,"spacing":SPACING,"source":"tools/bake_duck_derby_course.gd from world.json river + ribbon level + Falls Park as drawn","falls_xf":[falls.origin.x,falls.origin.y,falls.origin.z],"marks":{"start":START_AT,"lip":lip,"base":base,"finish":finish,"core_in":core_in,"core_out":core_out},"bank_side":bank_side,"bank":bank,"points":out}
  print("DUCK_BAKE lifted_over_floor=",lifted," worst_lift=",snappedf(worst_lift,.01))
  print("DUCK_BAKE points=",out.size()," length=",(out.size()-1)*SPACING," lip=",lip," base=",base," finish=",finish," bank_side=",bank_side," bank=",bank.size()," sides=",side_score)
- for i in range(0,out.size(),10): print(" s=",i*SPACING," ",out[i])
+ for i in out.size():
+  if i%10==0 or (parks[i] and i*SPACING>lip-30 and i*SPACING<base+20): print(" s=",i*SPACING," ",out[i])
  print("DUCK_BAKE profile ",out.map(func(p): return p[1]))
- if "--write" in OS.get_cmdline_user_args():
-  var file:=FileAccess.open(OUT,FileAccess.WRITE);file.store_string(JSON.stringify(report));file.close()
-  print("DUCK_BAKE wrote ",OUT)
+ var to: Array=Array(OS.get_cmdline_user_args()).filter(func(a): return a.begins_with("--out=")).map(func(a): return a.trim_prefix("--out="))
+ if "--write" in OS.get_cmdline_user_args(): to.append(ProjectSettings.globalize_path(OUT))
+ for path: String in to:
+  # A new file moved over the old one: older builds keep theirs through hard links.
+  var file:=FileAccess.open(path+".new",FileAccess.WRITE);file.store_string(JSON.stringify(report));file.close()
+  DirAccess.rename_absolute(path+".new",path);print("DUCK_BAKE wrote ",path)
  quit(0)

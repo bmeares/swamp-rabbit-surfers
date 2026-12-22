@@ -390,7 +390,7 @@ func play(label: String, strong: bool):
 		await physics(1)
 	check(pair and celebrated, label + ": the finale keeps both collaborators in frame while the network lights up", [pair, celebrated])
 	var panel_text := " ".join(labels)
-	check(buttons.filter(func(b): return b != "Close") == ["Open Reedy Rides"] and panel_text.contains("Chapter complete!") and panel_text.contains("+%d Rabbit Bucks" % REWARD) and panel_text.contains("Ty Houck and Calin Owens") and panel_text.contains("Longboard unlocked"),
+	check(buttons.filter(func(b): return b != "Ride on") == ["Open Reedy Rides"] and panel_text.contains("Chapter complete!") and panel_text.contains("+%d Rabbit Bucks" % REWARD) and panel_text.contains("Ty Houck and Calin Owens") and panel_text.contains("Longboard unlocked"),
 		label + ": the standard chapter reward panel: one Open Reedy Rides, the pay, both friendships and the ride", [buttons, panel_text.left(260)])
 	check(int(card.get("bucks", -1)) == REWARD and Array(card.get("rewards", [])).has("Longboard unlocked") and Array(card.get("rewards", [])).has("Swamp Rabbit ear · +1 midair hop"), label + ": the star card lists the pay, the longboard and the ear", card.get("rewards", card))
 	await settle_ui()

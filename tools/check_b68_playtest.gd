@@ -37,6 +37,7 @@ func run():
 	check(is_equal_approx(day_seconds,5130),"clock takes 85.5 real minutes per day")
 	var origin: Vector3=p.global_position
 	host.content.start_quest("q_mike_pizza")
+	cs.mark("meet:q_mike_pizza")  # Mike has said hello at his oven (content/first_ride.gd): the next step into the beacon is the pickup
 	var audio=root.get_node("Audio")
 	audio.played.clear()
 	p.global_position=host.content.place("story:mikes_pizza")

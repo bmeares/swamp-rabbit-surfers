@@ -351,7 +351,7 @@ func _game():
 	var pad_text: String = ob.body.text
 	PR.last_device = "kb"
 	ob._render()
-	check(pad_text.contains("LT or RT") and ob.body.text.contains("Shift"), "tutorial: the glyph text follows the device (pad: %s)" % pad_text)
+	check(pad_text.contains("RT") and ob.body.text.contains("Shift"), "tutorial: the glyph text follows the device (pad: %s)" % pad_text)
 	await shot("04_tutorial_tip_1280x800")
 	check(p.parked == false, "tutorial: never parks the rider (non-blocking)")
 	ob.tick(0.2)

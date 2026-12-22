@@ -4,6 +4,7 @@ extends SceneTree
 class FixtureEnv extends Node3D:
  var season:="summer"
  var hour:=14.0
+ var day:=0
  var night:=0.0
 class FixtureWorld extends Node3D:
  const SAVE:="user://b86-party-toasts-save.json"

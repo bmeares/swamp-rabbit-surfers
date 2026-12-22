@@ -27,6 +27,11 @@ func frames(count := 4):
 	for i in count:
 		await physics_frame
 
+# Cut cells keep solid ground far down (terrain.gd SUNK_Y): nothing of it near the old surface.
+func solid(at: Vector3) -> bool:
+	var hit := root.world_3d.direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(Vector3(at.x,60.,at.z),Vector3(at.x,-60.,at.z)))
+	return not hit.is_empty()
+
 func run():
 	if not ClassDB.class_exists("Terrain3D"):
 		print("TERRAIN RETURN requires the desktop Terrain3D extension")
@@ -48,7 +53,7 @@ func run():
 		for k in ground._hole_offsets:
 			before[k] = terrain.data.get_region(k).get_control_map().get_data()
 		verify(before.size()==2,"expected the gorge to straddle two riverbanks")
-		verify(terrain.data.get_control_hole(LEDGE),"first cut is open at the bottom of the rope")
+		verify(ground.opened(LEDGE.x,LEDGE.z) and not solid(LEDGE),"first cut is open at the bottom of the rope")
 		for point in [SUMMIT,Vector2(800.,-9750.),FALLS]:
 			print("TERRAIN RETURN at ",point," old ",terrain.get_snapped_position())
 			ground.cam.position = Vector3(point.x,0,point.y)
@@ -57,15 +62,15 @@ func run():
 			var over := Vector3(point.x,ground.height(point.x, point.y),point.y)
 			if point!=FALLS:
 				verify(not ground._active_regions.has(Vector2i(-1,0)),"west bank was released")
-				verify(not terrain.data.get_control_hole(over),"mountain heightmap is solid")
+				verify(not ground.opened(over.x,over.z),"mountain heightmap is solid")
 				var ray := PhysicsRayQueryParameters3D.create(over+Vector3.UP*8.,over+Vector3.DOWN*8.)
 				var hit := root.world_3d.direct_space_state.intersect_ray(ray)
 				verify(not hit.is_empty() and absf(hit.position.y-over.y)<1.1,"mountain collision follows the camera")
 		for k in before:
 			var restored: PackedByteArray = terrain.data.get_region(k).get_control_map().get_data()
 			verify(before[k]==restored,"control image restored exactly in region %s" % [k])
-		verify(terrain.data.get_control_hole(LEDGE),"no invisible terrain inside the rocks on return")
-		verify(not terrain.data.get_control_hole(LEDGE+Vector3.RIGHT*100.),"untouched shore remains solid")
+		verify(ground.opened(LEDGE.x,LEDGE.z) and not solid(LEDGE),"no invisible terrain inside the rocks on return")
+		verify(not ground.opened(LEDGE.x+100.,LEDGE.z),"untouched shore remains solid")
 		ground.queue_free()
 		await frames()
 	OS.remove_logger(logged)

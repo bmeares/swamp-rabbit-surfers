@@ -1,0 +1,280 @@
+extends SceneTree
+## What waits beside the trail and what she carries home from it (explore/trail_finds.gd, explore/flower_basket.gd): the
+## flower patches of the four seasons, the small bunches and the wicker basket on her rear rack, and the trail coin. Drawn with
+## the cottage's own kit and flowers, saved as finished meshes, so that nothing is built while she rides.
+## godot --headless --path game -s ../tools/bake_outings.gd -- --write
+const KIT = preload("res://home/decor_kit.gd")
+const FLOWERS = preload("res://home/flowers.gd")
+const OUT := "res://explore/art/"
+const WICKER := Color("c39a5f")
+const GLOSSY := Color("2f5a35")
+const LONG := 2.7        # m along the trail
+const DEEP := 1.25       # m away from it
+# How many plants stand in a patch, how high they are, and how many blossoms each carries.
+const WILD := {
+	"daffodil": [30, .36, 1], "tulip": [28, .38, 1], "pansy": [20, .17, 2],
+	"susan": [17, .48, 3], "coneflower": [13, .54, 3], "zinnia": [17, .44, 3], "cosmos": [18, .60, 3], "sunflower": [16, .95, 1]}
+const CAMELLIA := ["df5f86", "f4e4e2", "c42f45", "ee9ab2"]
+const BERRY := Color("c8242c")
+
+var valid := true
+var write := false
+var marked := false      # this mesh remembers its blossoms
+var rng := RandomNumberGenerator.new()
+
+func _initialize():
+	write = "--write" in OS.get_cmdline_user_args()
+	if write: DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(OUT))
+	for kind: String in WILD: _save("patch_" + kind, _patch(kind), 10000)
+	_save("patch_camellia", _camellias(), 10000)
+	_save("patch_holly", _hollies(), 10000)
+	for kind: String in FLOWERS.KINDS + ["camellia", "holly"]: _save("bunch_" + kind, _bunch(kind), 1500)
+	_save("basket", _basket(), 3300)
+	_save("coin", _coin(), 1300)
+	quit(0 if valid else 1)
+
+# A kit whose first surface also remembers the middle of the blossom a corner belongs to, and when it is picked.
+func _kit() -> RefCounted:
+	var k := KIT.new()
+	k.sts[0].set_custom_format(0, SurfaceTool.CUSTOM_RGBA_FLOAT)
+	marked = true
+	_green(k)
+	return k
+
+func _green(k):
+	if marked: k.sts[0].set_custom(0, Color(0, 0, 0, -1))
+func _head(k, at: Vector3):
+	if marked: k.sts[0].set_custom(0, Color(at.x, at.y, at.z, clampf(at.x / LONG + .5 + rng.randf_range(-.04, .04), 0.0, 1.0)))
+
+# The flowers are drawn with both sides of every petal. Their shader shows both sides anyway: one is enough.
+func _one_side(st: SurfaceTool) -> SurfaceTool:
+	var a := st.commit_to_arrays()
+	var at: PackedVector3Array = a[Mesh.ARRAY_VERTEX]
+	var normals: PackedVector3Array = a[Mesh.ARRAY_NORMAL]
+	var colors: PackedColorArray = a[Mesh.ARRAY_COLOR]
+	var out := SurfaceTool.new()
+	out.begin(Mesh.PRIMITIVE_TRIANGLES)
+	if marked: out.set_custom_format(0, SurfaceTool.CUSTOM_RGBA_FLOAT)
+	var seen := {}
+	for i in range(0, at.size(), 3):
+		var corners := [at[i].snappedf(.0001), at[i + 1].snappedf(.0001), at[i + 2].snappedf(.0001)]
+		corners.sort()
+		if seen.has(corners) or corners[0] == corners[1] or corners[1] == corners[2]: continue
+		seen[corners] = true
+		for j in range(i, i + 3):
+			out.set_color(colors[j])
+			out.set_normal(normals[j])
+			if marked: out.set_custom(0, Color(a[Mesh.ARRAY_CUSTOM0][j * 4], a[Mesh.ARRAY_CUSTOM0][j * 4 + 1], a[Mesh.ARRAY_CUSTOM0][j * 4 + 2], a[Mesh.ARRAY_CUSTOM0][j * 4 + 3]))
+			out.add_vertex(at[j])
+	return out
+
+func _save(id: String, k, most: int):
+	var st := _one_side(k.sts[0])
+	st.index()
+	var parts := ImporterMesh.new()
+	parts.add_surface(Mesh.PRIMITIVE_TRIANGLES, st.commit_to_arrays(), [], {}, null, "", Mesh.ARRAY_CUSTOM_RGBA_FLOAT << Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT if marked else 0)
+	parts.generate_lods(25.0, 60.0, [])
+	var mesh: ArrayMesh = parts.get_mesh()
+	var faces := mesh.surface_get_array_index_len(0) / 3
+	print("OUTINGS ", id, " faces=", faces, " lods=", parts.get_surface_lod_count(0), " ", mesh.get_aabb())
+	valid = valid and faces > 0 and faces <= most
+	if write: valid = ResourceSaver.save(mesh, OUT + id + ".res", ResourceSaver.FLAG_COMPRESS) == OK and valid
+	marked = false
+
+# --- patches -------------------------------------------------------------------------------------------------------------
+# Scattered as if they had seeded themselves: dense in the middle, a few strays at the rim.
+func _place(i: int, n: int) -> Vector3:
+	var a := i * 2.39996 + rng.randf_range(-.25, .25)
+	var r := sqrt((i + .6) / n) * rng.randf_range(.86, 1.08)
+	return Vector3(cos(a) * r * LONG * .5, 0, sin(a) * r * DEEP * .5)
+
+func _tuft(k, at: Vector3, high: float, col: Color):
+	for j in 5:
+		var turn := j * 1.26 + rng.randf()
+		FLOWERS._leaf(k, at, Vector3(cos(turn) * .42, 1, sin(turn) * .42).normalized(), high * rng.randf_range(.7, 1.1), .030, col.lightened(.05 * (j % 2)))
+
+func _patch(kind: String) -> RefCounted:
+	var k := _kit()
+	rng.seed = hash("trail " + kind)
+	var spec: Array = WILD[kind]
+	var n: int = spec[0]
+	for i in 34: _tuft(k, _place(i, 34) * 1.06, float(spec[1]) * rng.randf_range(.34, .62) + .05, FLOWERS.GREEN.lerp(Color("8a9a4a"), rng.randf() * .6))
+	for i in n: _plant(k, kind, _place(i, n), float(spec[1]) * rng.randf_range(.82, 1.16), int(spec[2]), i)
+	return k
+
+func _plant(k, kind: String, at: Vector3, h: float, heads: int, i: int):
+	var green: Color = FLOWERS.GREEN.lerp(FLOWERS.DEEP, rng.randf() * .8)
+	if kind in ["tulip", "daffodil"]:
+		for j in 4:
+			var turn := j * 1.57 + rng.randf() * .6
+			FLOWERS._leaf(k, at, Vector3(cos(turn) * .34, 1, sin(turn) * .34).normalized(), h * rng.randf_range(.66, .92), .046 if kind == "tulip" else .024, green.lightened(.05 * (j % 2)))
+	elif kind == "pansy":
+		k.orb(at + Vector3(0, .035, 0), .095, green, Vector3(1.2, .62, 1.0), 0, Basis(Vector3.UP, rng.randf() * TAU), 8, 5)
+	for j in heads:
+		var turn := j * TAU / heads + i * 1.3
+		var lean := Vector3(cos(turn) * .30, 1, sin(turn) * .30).normalized() if heads > 1 else Vector3(rng.randf_range(-.12, .12), 1, rng.randf_range(-.12, .12)).normalized()
+		var top := at + lean * h * rng.randf_range(.84, 1.10)
+		k.cyl(at.lerp(top, .5), .016 if kind == "sunflower" else .008, at.distance_to(top), green.darkened(.1), 4, 0, Basis(Quaternion(Vector3.UP, (top - at).normalized())))
+		if not kind in ["tulip", "daffodil", "pansy"]:
+			var leaves := 4 if kind == "sunflower" else 2
+			for l in leaves:
+				var way := turn + l * 2.6 + .8
+				FLOWERS._leaf(k, at.lerp(top, .18 + .52 * l / leaves), Vector3(cos(way), .55, sin(way)).normalized(), h * (.24 if kind == "sunflower" else .34), h * (.15 if kind == "sunflower" else .085), green.lightened(rng.randf_range(.02, .14)))
+		var look := (lean + Vector3(rng.randf_range(-.45, .45), 0, rng.randf_range(-.45, .45))).normalized()
+		_head(k, top)
+		FLOWERS.blossom(k, kind, top, look, i + j, rng.randf() * TAU, 1.10 if kind == "sunflower" else 1.55)
+		_green(k)
+
+# A low evergreen: a few rounded lumps of green, and glossy leaves lying all over them like shingles, tips up and a little out.
+func _bush(k, at: Vector3, r: float, high: float, leaves: int, leaf: Callable) -> Array:
+	var spots := []
+	var turn := rng.randf() * TAU
+	k.orb(at + Vector3(0, high * .50, 0), 1.0, GLOSSY.lightened(.02), Vector3(r * .86, high * .46, r * .82), 0, Basis(), 9, 6)
+	for j in 3:   # it did not grow perfectly round
+		var way := Vector3(cos(turn + j * 2.1), .25 + .30 * (j % 2), sin(turn + j * 2.1))
+		k.orb(at + Vector3(0, high * .46, 0) + way * Vector3(r * .50, high * .42, r * .46), 1.0, GLOSSY.lightened(.05 + .04 * j), Vector3(r * .50, high * .30, r * .48), 0, Basis(), 7, 5)
+	k.cyl(at + Vector3(0, .05, 0), .030, .12, Color("6b523b"), 5)
+	for i in leaves:
+		var up := 1.0 - 1.72 * (i + .5) / leaves
+		var a := i * 2.39996
+		var flat := sqrt(maxf(0.0, 1.0 - up * up))
+		var out := Vector3(cos(a) * flat, up, sin(a) * flat)
+		var bulge := 1.0
+		for j in 3: bulge = maxf(bulge, .90 + .33 * maxf(0.0, out.dot(Vector3(cos(turn + j * 2.1), .25 + .30 * (j % 2), sin(turn + j * 2.1)).normalized())))
+		var root := at + Vector3(0, high * .49, 0) + out * Vector3(r * .88, high * .47, r * .84) * bulge * rng.randf_range(.97, 1.04)
+		if root.y < .03: continue
+		var rise := (Vector3.UP - out * out.y)
+		rise = rise.normalized() if rise.length() > .15 else Vector3(cos(a * 3.1), 0, sin(a * 3.1))
+		rise = rise.rotated(out, rng.randf_range(-1.25, 1.25))
+		leaf.call(root, (rise + out * rng.randf_range(.22, .70)).normalized(), out, .5 + .5 * out.y)
+		spots.append([root, out])
+	return spots
+
+func _camellias() -> RefCounted:
+	var k := _kit()
+	rng.seed = 1886
+	var leaf := func(at: Vector3, way: Vector3, over: Vector3, high: float): FLOWERS._blade(k, at - way * .05, way, over, .150, .080, GLOSSY.lightened(.03 + .13 * high + rng.randf_range(.0, .10)), .22)
+	var bushes := [[Vector3(-.92, 0, .06), .37, .62], [Vector3(-.05, 0, -.10), .45, .76], [Vector3(.88, 0, .08), .38, .58]]
+	for b in bushes.size():
+		var spots := _bush(k, bushes[b][0], bushes[b][1], bushes[b][2], 116, leaf)
+		var tint := b
+		var last := []
+		for s in spots:
+			if s[1].y < -.15 or last.any(func(q): return q.distance_to(s[0]) < .205): continue
+			last.append(s[0])
+			_rosette(k, s[0] + s[1] * .045, (s[1] + Vector3.UP * .25).normalized(), .088 * rng.randf_range(.86, 1.10), Color(CAMELLIA[(tint + (1 if last.size() % 5 == 0 else 0)) % CAMELLIA.size()]))
+	for i in 9: _tuft(k, _place(i, 9), .13, Color("7f8f4c"))
+	# a few petals already lie on the ground
+	for i in 10:
+		var at := _place(i, 10) * 1.05 + Vector3.UP * .016
+		FLOWERS._blade(k, at, Vector3(cos(i * 2.1), .05, sin(i * 2.1)).normalized(), Vector3.UP, .048, .040, Color(CAMELLIA[i % 3]), -.2)
+	return k
+
+# A formal camellia: rings of round petals, tighter and steeper toward the middle.
+func _rosette(k, at: Vector3, up: Vector3, r: float, col: Color):
+	_head(k, at)
+	var side := up.cross(Vector3.FORWARD if absf(up.z) < .9 else Vector3.RIGHT).normalized()
+	var b := Basis(side, up, side.cross(up)).orthonormalized() * Basis(Vector3.UP, rng.randf() * TAU)
+	for ring in 4:
+		var n: int = [8, 7, 5, 3][ring]
+		for j in n:
+			FLOWERS._petal(k, at + up * r * (.02 + ring * .10), b, (j + ring * .5) * TAU / n, .06 + ring * .36, r * (1.0 - ring * .20), r * (.80 - ring * .13), col.lightened(ring * .05 + .03 * (j % 2)), -.16)
+	k.orb(at + up * r * .42, r * .13, Color("f1c552"), Vector3(1, .8, 1), 0, b, 6, 4)
+	_green(k)
+
+func _hollies() -> RefCounted:
+	var k := _kit()
+	rng.seed = 1225
+	var leaf := func(at: Vector3, way: Vector3, over: Vector3, high: float): _holly_leaf(k, at - way * .04, way, over, .158, .096, GLOSSY.lerp(Color("4a8a44"), .15 + .35 * high + rng.randf() * .35))
+	for b: Array in [[Vector3(-.95, 0, -.05), .36, .66], [Vector3(-.02, 0, .10), .42, .82], [Vector3(.93, 0, -.04), .37, .60]]:
+		var last := []
+		for s in _bush(k, b[0], b[1], b[2], 82, leaf):
+			if s[1].y < -.30 or last.any(func(q): return q.distance_to(s[0]) < .205): continue
+			last.append(s[0])
+			_berries(k, s[0] + s[1] * .035, s[1])
+	for i in 9: _tuft(k, _place(i, 9), .13, Color("7f8f4c"))
+	return k
+
+func _berries(k, at: Vector3, out: Vector3):
+	_head(k, at)
+	var side := out.cross(Vector3.UP if absf(out.y) < .9 else Vector3.RIGHT).normalized()
+	for j in 3:
+		k.orb(at + side.rotated(out, j * 2.09) * .021 + out * rng.randf_range(.0, .018), .0225, BERRY.lightened(.10 * (j % 2)), Vector3.ONE, 0, Basis(), 5, 3)
+	_green(k)
+
+# A holly leaf: three points on each side and one in front, the edges a little raised.
+func _holly_leaf(k, at: Vector3, dir: Vector3, over: Vector3, length: float, width: float, col: Color):
+	var side := dir.cross(over).normalized()
+	var ridge := []
+	for u: float in [0.0, .22, .36, .54, .68, .84, 1.0]: ridge.append(at + dir * length * u - over * length * .16 * u * u)
+	var wide := [.10, 1.0, .52, 1.0, .50, .82, .0]
+	for s: float in [-1.0, 1.0]:
+		for i in 6:
+			var a: Vector3 = ridge[i] + side * s * width * .5 * wide[i] + over * width * .16 * wide[i]
+			var b: Vector3 = ridge[i + 1] + side * s * width * .5 * wide[i + 1] + over * width * .16 * wide[i + 1]
+			FLOWERS._face(k, ridge[i], a, b, col.darkened(.12), col.lightened(.10), col.lightened(.10), over)
+			FLOWERS._face(k, ridge[i], b, ridge[i + 1], col.darkened(.12), col.lightened(.10), col.darkened(.12), over)
+
+# --- the basket on her rack ------------------------------------------------------------------------------------------------
+# A few stems with their leaves, standing in the basket. Origin: where they are stuck in.
+func _bunch(kind: String) -> RefCounted:
+	var k := KIT.new()
+	rng.seed = hash("bunch " + kind)
+	if kind == "holly":
+		for j in 7:
+			var way := Vector3(cos(j * 2.4) * .60, 1, sin(j * 2.4) * .60).normalized()
+			_holly_leaf(k, way * .05, way, Vector3(-way.x, .5, -way.z).normalized(), .115, .062, GLOSSY.lerp(Color("3f7a3c"), rng.randf()))
+		_berries(k, Vector3(.012, .115, .014), Vector3.UP)
+		_berries(k, Vector3(-.045, .085, .030), Vector3(-.5, 1, .3).normalized())
+		return k
+	for j in 3:
+		var way := Vector3(cos(j * 2.1 + .5) * .34, 1, sin(j * 2.1 + .5) * .34).normalized()
+		var top := way * rng.randf_range(.125, .175)
+		k.cyl(top * .5, .005, top.length(), FLOWERS.DEEP, 4, 0, Basis(Quaternion(Vector3.UP, way)))
+		if kind == "camellia": _rosette(k, top, (way + Vector3(0, .3, .25)).normalized(), .056, Color(CAMELLIA[j % CAMELLIA.size()]))
+		else: FLOWERS.blossom(k, kind, top, (way + Vector3(0, .2, .30)).normalized(), j, j * 1.7, .52 if kind == "sunflower" else .92)
+	for j in 5:
+		var turn := j * 1.26 + .4
+		FLOWERS._leaf(k, Vector3.UP * .01, Vector3(cos(turn) * .8, 1, sin(turn) * .8).normalized(), .125, .044, GLOSSY.lightened(.08) if kind == "camellia" else FLOWERS.GREEN.lerp(FLOWERS.DEEP, rng.randf()))
+	return k
+
+# Round wicker, woven in rings, with a thick braided rim and a leather strap. Origin: its bottom.
+func _basket() -> RefCounted:
+	var k := KIT.new()
+	rng.seed = 7
+	var rings := 8
+	for i in rings:
+		var u := float(i) / (rings - 1)
+		var r := lerpf(.118, .158, u)
+		for j in 20:   # over one stake, under the next
+			var a0 := TAU * j / 20.0
+			var a1 := TAU * (j + 1) / 20.0
+			var bulge := .006 * (1.0 if (i + j) % 2 else -1.0)
+			var p := Vector3(cos(a0) * (r + bulge), .014 + u * .128, sin(a0) * (r + bulge))
+			var q := Vector3(cos(a1) * (r - bulge), .014 + u * .128, sin(a1) * (r - bulge))
+			k.cyl((p + q) * .5, .0098, p.distance_to(q) * 1.06, WICKER.lightened(.10 * ((i + j) % 2) - .04), 4, 0, Basis(Quaternion(Vector3.UP, (q - p).normalized())))
+	for j in 22:   # the rim
+		var a := TAU * j / 22.0
+		var way := Vector3(-sin(a), .35 if j % 2 else -.35, cos(a)).normalized()
+		k.cyl(Vector3(cos(a) * .163, .152, sin(a) * .163), .0125, .058, WICKER.lightened(.16 if j % 2 else .05), 5, 0, Basis(Quaternion(Vector3.UP, way)))
+	k.cyl(Vector3(0, .010, 0), .118, .016, WICKER.darkened(.22), 16)
+	k.orb(Vector3(0, .118, 0), .148, Color("6f8a45").darkened(.18), Vector3(1, .10, 1), 0, Basis(), 14, 5)   # moss for the stems
+	for x: float in [-.062, .062]: k.box(Vector3(x, .088, .152), Vector3(.020, .118, .012), Color("7a4a2c"), 0, Basis(Vector3.RIGHT, .27))
+	return k
+
+# --- the trail coin -------------------------------------------------------------------------------------------------------------
+# A small gold piece with the rabbit on both sides, standing upright. Origin: its middle.
+func _coin() -> RefCounted:
+	var k := KIT.new()
+	var gold := Color("f6bf3a")
+	var turn := Basis(Vector3.RIGHT, PI * .5)
+	k.cyl(Vector3.ZERO, .270, .046, gold, 28, 0, turn)
+	for j in 28:   # a raised rim
+		var a := TAU * (j + .5) / 28.0
+		k.box(Vector3(cos(a) * .272, sin(a) * .272, 0), Vector3(.030, .063, .074), Color("ffd968"), 0, Basis(Vector3.BACK, a))
+	for s: float in [-1.0, 1.0]:
+		var light := Color("fff0b4")
+		k.orb(Vector3(0, -.075, s * .026), .100, light, Vector3(1.0, .86, .18), 0, Basis(), 12, 6)
+		k.orb(Vector3(0, .040, s * .028), .064, light, Vector3(1.0, .95, .24), 0, Basis(), 11, 6)
+		for x: float in [-1.0, 1.0]: k.orb(Vector3(x * .034, .135, s * .026), .060, light, Vector3(.36, 1.12, .20), 0, Basis(Vector3.BACK, -x * .20), 9, 6)
+	return k

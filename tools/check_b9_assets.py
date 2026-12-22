@@ -14,7 +14,7 @@ def main():
  present={mapping.get(path,path) for path,size in entries}
  species=['willow_oak','southern_magnolia','loblolly_pine','crepe_myrtle','red_maple','dogwood','river_birch']
  required={'assets/v2/foliage/'+s+'_'+age+'.glb' for s in species for age in ['young','medium','mature']}
- required|={'assets/v3/heroes/chamber_commerce.glb','assets/v3/heroes/m_judson.glb','assets/v3/heroes/falls_tower.glb','assets/v2/buildings/rectangular_gazebo.glb'}
+ required|={'assets/v3/heroes/chamber_commerce.glb','assets/v3/heroes/m_judson.glb','assets/v3/december/falls_tower.glb','assets/v2/buildings/rectangular_gazebo.glb'}
  required|={'assets/v2/sky/cloud_deck.png'}
  required|={'ui/loading/b40_'+place+'.png' for place in ['falls','unity','liberty','main']}  # b40: the re-rendered loading stills (main: POLISH2)
  missing=required-present

@@ -28,7 +28,11 @@ func _initialize():
 				planter()
 			surface.index()
 			var mesh := surface.commit()
-			mesh.surface_set_material(0,material)
+			var paint := material
+			if item == "lantern":  # its basket makes room for the lens
+				paint = ShaderMaterial.new()
+				paint.shader = load(DEST + "lantern.gdshader")
+			mesh.surface_set_material(0,paint)
 			var id: String = item + ("_far" if low else "")
 			var tris := mesh.surface_get_array_index_len(0)/3
 			print("STREET ",id," triangles=",tris," ",mesh.get_aabb())

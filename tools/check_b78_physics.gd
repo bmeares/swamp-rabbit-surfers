@@ -9,26 +9,26 @@ func run():
  var world:=Node3D.new(); root.add_child(world); current_scene=world
  var bridge:=Node3D.new(); world.add_child(bridge)
  var builder: Node=load("res://world/world_builder.gd").new()
- builder._liberty_edge_guards(bridge); builder.free()
+ var L: GDScript=builder.LIBERTY; bridge.add_child(L.guards()); builder.free()
  var body:=CharacterBody3D.new(); world.add_child(body)
  var capsule:=CapsuleShape3D.new(); capsule.radius=.3; capsule.height=1.7
  var shape:=CollisionShape3D.new(); shape.shape=capsule; body.add_child(shape)
  await physics_frame; await physics_frame
  for segment in [4,25,50,75,96]:
-  var angle: float=-106.0/180.0+2*(106.0/180.0)*(segment+.5)/100
-  var at:=Vector3(90*sin(angle),-3,90-90*cos(angle))
+  var angle: float=lerpf(L.EAST,L.WEST,(segment+.5)/100)
+  var deck: float=L.deck_y(angle);var at: Vector3=L.at(angle,0,-3)
   body.position=at; body.reset_physics_interpolation()
   for i in 40:
    body.velocity=Vector3.UP*20
    body.move_and_slide()
    await physics_frame
-  check(body.position.y<-.8,"closed bridge underside blocks upward flight at segment %d" % segment)
-  body.position=Vector3(at.x,3,at.z)
+  check(body.position.y<deck-.8,"closed bridge underside blocks upward flight at segment %d" % segment)
+  body.position=L.at(angle,0,3)
   for i in 40:
    body.velocity=Vector3.DOWN*20
    body.move_and_slide()
    await physics_frame
-  check(body.position.y>.80 and body.position.y<.95,"deck still supports riders from above at segment %d" % segment)
+  check(body.position.y>deck+.80 and body.position.y<deck+.95,"deck still supports riders from above at segment %d" % segment)
  world.free()
  var fx=load("res://../tools/party_bots_fixture.gd")
  var main=fx.World.new(); main.name="Main"; root.add_child(main); current_scene=main

@@ -44,8 +44,9 @@ func _init():
 	for f in DirAccess.get_files_at("res://assets/v2/buildings"):
 		if f.ends_with("_lod1.glb"):
 			ASSETS["v2/buildings/" + f.get_basename()] = [[], []]
-	for f in ["landmarks/liberty_bridge", "landmarks/falls_park", "landmarks/rusty_the_rabbit", "props/hammock"]:
+	for f in ["landmarks/liberty_bridge", "landmarks/liberty_bridge_lod1", "landmarks/rusty_the_rabbit", "props/hammock"]:
 		ASSETS["v2/" + f] = [[], []]
+	ASSETS["v3/falls_core"] = [[], []]   # Falls Park: world_builder._model() takes this one, not the older v2/landmarks/falls_park
 	# trail group 3 (codex-0110), trishaw seat + Liberty deck lines (0111), bicycle LOD1s (0114): catalog markers by name
 	var wheels := ["crank", "handlebar", "wheel_front", "wheel_rear"]
 	for v in ["bike_lod1", "ebike_lod1", "road_bike", "road_bike_lod1"]:
@@ -78,10 +79,13 @@ func _init():
 		ASSETS["v2/landmarks/paris_mountain_fire_tower_ruin" + sfx] = [[], []]
 		NODES["v2/landmarks/paris_mountain_fire_tower_ruin" + sfx] = ["viewpoint", "sign", "seat", "entrance", "tower_centre"]
 	NODES["v2/vehicles/trishaw"] = ["seat"]
-	NODES["v2/landmarks/liberty_bridge"] = ["deck_line_a", "deck_line_b"]
+	# what world_builder looks for in the two: _falls_setup() the parts and the mist, LIBERTY.dress() liberty_*, the lamp pool deck_light_*
+	NODES["v2/landmarks/liberty_bridge"] = ["liberty_bridge", "liberty_wires", "deck_line_a", "deck_line_b", "deck", "mast_east", "mast_west", "deck_light_0_-1", "deck_light_21_1"]
+	NODES["v3/falls_core"] = ["falls_park_terrain", "granite_ledges", "falls_built", "water", "cascade_sheets", "solids", "mist_0", "mist_1", "mist_2"]
 	for k in NODES:  # every one of these ships a -colonly collider except the bikes and the trishaw
 		if not k.begins_with("v2/vehicles/"):
 			COLLIDERS[k] = 1
+	NODES["v2/landmarks/liberty_bridge_lod1"] = ["liberty_bridge", "liberty_wires"]   # the far one is only looked at
 	ASSETS["v2/vehicles/greenlink_bus"] = [["chassis", "wheel_front_L", "wheel_front_R", "wheel_rear_L", "wheel_rear_R", "steer_front_L", "steer_front_R", "door_front", "door_rear"], []]
 	for dir in ["landmarks", "props", "nature", "buildings"]:  # everything else Codex has shipped
 		for f in DirAccess.get_files_at("res://assets/models/" + dir):
@@ -117,7 +121,7 @@ func _initialize():
 		print("%s v2/%s.png %s" % ["OK  " if tex else "FAIL", t, tex.get_size() if tex else "not loadable"])
 		fails += int(tex == null)
 	for a in ASSETS:
-		var path := ("res://assets/%s.glb" if a.begins_with("v2/") else "res://assets/models/%s.glb") % a
+		var path := ("res://assets/%s.glb" if a.begins_with("v2/") or a.begins_with("v3/") else "res://assets/models/%s.glb") % a
 		var errs: Array[String] = []
 		var ps: PackedScene = load(path) if ResourceLoader.exists(path) else null
 		if ps == null:
@@ -132,9 +136,6 @@ func _initialize():
 		if a == "v2/props/hammock":
 			for e in ["attach_a", "attach_b", "lie_target"]:
 				if root.find_child(e, true, false) == null: errs.append("empty " + e)
-		if a == "v2/landmarks/falls_park":
-			for e in ["water", "garden_1", "garden_6"]:
-				if root.find_child(e, true, false) == null: errs.append("node " + e)
 		for e in NODES.get(a, []):
 			if root.find_child(e, true, false) == null: errs.append("node " + e)
 		if root.find_children("*", "CollisionShape3D", true, false).size() < COLLIDERS.get(a, 0): errs.append("collider")

@@ -162,8 +162,11 @@ func _mike(arrive_riding: bool):
 	if arrive_riding: p.mode = "skates"  # rides to the pickup on its own wheels
 	put(c.place(c.deliver_target(QUEST)))
 	tick()
+	check(host.cutscenes.playing == FIRST_RIDE.HELLO and float(qs().get("n", 0.0)) == 0.0, "%s: Mike says hello at his oven before he hands over the pizza" % tag)
+	await _skip_scene()
+	tick()
 	check(float(qs().get("n", 0.0)) == 1.0 and p.mode == "walk", "%s: the pizza is picked up on foot (%s)" % [tag, p.mode])
-	check("bike" in p.allowed and FIRST_RIDE.pending(c), "%s: Mike lends the bike at the pickup and the switch lesson starts" % tag)
+	check("bike" in p.allowed and FIRST_RIDE.switching(c), "%s: Mike lends the bike at the pickup and the switch lesson starts" % tag)
 	# the card, per device
 	var devices: Array = ["touch"] if touch else ["kb", "pad"]
 	for d in devices:
@@ -196,12 +199,12 @@ func _mike(arrive_riding: bool):
 	tick()
 	put(c.place(drop))
 	tick()
-	check(int(qs().get("step", -1)) == 0 and FIRST_RIDE.pending(c), "%s: reaching the drop on foot does not deliver; the lesson still waits" % tag)
+	check(int(qs().get("step", -1)) == 0 and FIRST_RIDE.switching(c) and not c.first_hour.door.near(p), "%s: reaching the drop on foot does not deliver; the lesson still waits" % tag)
 	put(c.place(c.data.quests[QUEST].steps[0].from))
 	# a wrong ride gets a nudge
 	p.select_vehicle("skates")
 	tick()
-	check(FIRST_RIDE.pending(c) and host.msg.contains("That's the skates") and ob.body.text.begins_with("That's the skates"), "%s: switching to the skates is nudged back to the bike (%s)" % [tag, ob.body.text])
+	check(FIRST_RIDE.switching(c) and host.msg.contains("That's the skates") and ob.body.text.begins_with("That's the skates"), "%s: switching to the skates is nudged back to the bike (%s)" % [tag, ob.body.text])
 	# cycle with the real input until the bike; nothing before it counts
 	var seen: Array = []
 	var held := true
@@ -210,27 +213,39 @@ func _mike(arrive_riding: bool):
 		tick()
 		seen.append(p.mode)
 		if p.mode == "bike": break
-		held = held and FIRST_RIDE.pending(c)
-	check(p.mode == "bike" and held and not FIRST_RIDE.pending(c) and qs().get(FIRST_RIDE.DONE_KEY, false), "%s: %s Switch wheels presses %s; the step completes only on the bike" % [tag, dev, seen])
+		held = held and FIRST_RIDE.switching(c)
+	check(p.mode == "bike" and held and not FIRST_RIDE.switching(c) and qs().get(FIRST_RIDE.DONE_KEY, false), "%s: %s Switch wheels presses %s; the step completes only on the bike" % [tag, dev, seen])
 	tick()
-	check(not ob.panel.visible and c.mission_text().contains("Bring"), "%s: the card goes away and the delivery continues (%s)" % [tag, c.mission_text().get_slice("\n", 1)])
-	var guard := 0
-	while int(qs().get("step", 0)) == 0 and guard < 8:
-		put(c.place(c.deliver_target(QUEST)))
-		tick()
-		guard += 1
-	check(int(qs().get("step", -1)) == 1, "%s: the pizza is delivered on the bike" % tag)
+	check(not ob.panel.visible and c.mission_text().contains("ring the bell"), "%s: the card goes away and the delivery continues (%s)" % [tag, c.mission_text().get_slice("\n", 1)])
+	# the delivery ends at the door: riding up is not enough, and a scene she skips counts just the same
+	var door: Node = c.first_hour.door
+	put(door.foot())
+	for i in 3: tick()
+	check(int(qs().get("step", -1)) == 0 and door.prompt(p) == "F: Ring the bell", "%s: at the front walk the bell is the next step (%s)" % [tag, door.prompt(p)])
+	check(door.use(p) and host.cutscenes.active(), "%s: she rings and somebody opens" % tag)
+	await _skip_scene()
+	check(int(qs().get("step", -1)) == 1 and p.mode == "bike" and not p.parked and door.FLAG in host.save.flags and c.friends.pts(door.WHO) > 0, "%s: the pizza is delivered, Walt knows her and she is back on the bike" % tag)
 	c.event("talk_to", "main_st_mike")
-	check(c.quest_completed(QUEST) and "bike" in host.save.owned and REEDY.ride(c) == "bike", "%s: back at Mike the shift completes, the bike is kept and Reedy Rides is next" % tag)
+	check(c.quest_completed(QUEST) and "bike" in host.save.owned and c.first_hour.visit.stage() == "letter" and REEDY.ride(c) == "bike", "%s: back at Mike the shift completes, the bike is kept, home is next and Reedy Rides after it" % tag)
+	c.first_hour.visit.finish()
 	# a save made mid-lesson loads into the lesson; one made after the switch does not ask again
 	var saved := {"quests": {QUEST: {"step": 0, "n": 1.0, "cargo": 1, "v": 92}}}
 	var saved_done := {"quests": {QUEST: {"step": 0, "n": 1.0, "cargo": 1, "v": 93, "on_bike": true}}}
 	var before_pickup := {"quests": {QUEST: {"step": 0, "n": 0.0, "v": 92}}}
 	check(FIRST_RIDE.bike_lent(saved) and FIRST_RIDE.bike_lent({"quests": {QUEST: {"step": 1}}}) and not FIRST_RIDE.bike_lent(before_pickup) and not FIRST_RIDE.bike_lent({}), "%s: old saves: the bike is lent from the pickup on (mid-lesson, return step), not before" % tag)
 	host.save.quests = saved_done.quests
-	check(not FIRST_RIDE.pending(c), "%s: a save already past the switch never asks again" % tag)
+	check(not FIRST_RIDE.switching(c), "%s: a save already past the switch never asks again" % tag)
 	host.save.quests = {}
 	clear_ui()
+
+# Hold B, as a player does who has seen it.
+func _skip_scene():
+	var cs: Node = host.cutscenes
+	cs._skip = true
+	if cs.view: cs.view.advanced.emit()
+	var t := Time.get_ticks_msec() + 20000
+	while cs.active() and Time.get_ticks_msec() < t: await process_frame
+	await frames(2)
 
 func _chain():
 	fresh_save()
@@ -243,14 +258,23 @@ func _chain():
 		if not host.save.quests.has(id): c.start_quest(id)
 		var guard := 0
 		while host.save.quests.has(id) and guard < 16:
-			if c.step(id).type == "purchase_powerup":
-				check(c.story_marks().is_empty() and c.mission_text().contains("Pause → Reedy Rides · Shop"), "Steve's power-up step points to the shop shortcut with no waypoint")
 			c.advance(id)
 			guard += 1
 		clear_ui()
 		var q: Dictionary = c.data.quests[id]
 		var prize: String = q.get("vehicle_reward", "")
 		check(c.quest_completed(id), "%s completes" % id)
+		if i == 0:   # Mike's chapter ends at home: the mailbox, then her porch, and only then the shop
+			var home_marks: Array = c.story_marks()
+			check(c.first_hour.visit.due() and home_marks.size() == 1 and home_marks[0].label == "The mailbox" and c.mission_text().begins_with("Your cottage")
+				and c.active_mission_summary().objective.contains("letter") and not c.victory_entry(id, prize, true).next.begins_with("Reedy Rides"), "after Mike's chapter the way leads home first (%s)" % c.mission_text().get_slice("\n", 1))
+			var home: Node = host.get_node("Home")
+			var late := Time.get_ticks_msec() + 9000
+			while not home.mail().has("mail_cameron_welcome") and Time.get_ticks_msec() < late: await process_frame   # it lies there a moment after the key
+			home.read_letter("mail_cameron_welcome")
+			await create_timer(.7).timeout
+			check(c.first_hour.visit.stage() == "chair" and c.story_marks()[0].label == "Your porch", "a letter read indoors counts as well: the porch is next")
+			c.first_hour.visit.finish()
 		var marks: Array = c.story_marks()
 		var sm: Dictionary = c.active_mission_summary()
 		var mission: String = c.mission_text()
@@ -260,14 +284,18 @@ func _chain():
 		check(REEDY.due(c) and REEDY.ride(c) == prize and guided and c.victory_entry(id, prize, true).next.begins_with("Reedy Rides"), "%s: the guidance points to the pause shortcut with no waypoint (%s)" % [id, mission.get_slice("\n", 1)])
 		host.lifestyle._show_reward(q, prize)
 		await frames(1)
+		var wait := 0
+		while not is_instance_valid(host.lifestyle.panel) and wait < 240:  # the card comes after the friend's last words
+			await frames(1)
+			wait += 1
 		var panel: Node = host.lifestyle.panel
 		var texts: Array = []
 		for n in panel.find_children("*", "Button", true, false) + panel.find_children("*", "Label", true, false): texts.append(str(n.text))
 		var old: Array = texts.filter(func(tx): return OLD_PHRASES.any(func(ph): return tx.to_lower().contains(ph)))
 		var reedy: Button = panel.find_child("ReedyRidesButton", true, false)
 		var buttons: Array = panel.find_children("*", "Button", true, false).map(func(b): return b.text)
-		check(old.is_empty() and reedy != null and reedy.text == "Open Reedy Rides" and root.gui_get_focus_owner() == reedy and not buttons.any(func(tx): return "myself" in tx.to_lower() or tx == "Next adventure"),
-			"%s: reward panel %s; Open Reedy Rides is the focused next step" % [id, buttons])
+		check(old.is_empty() and reedy != null and reedy.text == "Open Reedy Rides" and root.gui_get_focus_owner() == panel.close and panel.close.text == "Ride on" and not buttons.any(func(tx): return "myself" in tx.to_lower() or tx == "Next adventure"),
+			"%s: reward panel %s; the calm way on is focused, the shop one press away" % [id, buttons])
 		if out_dir != "" and i == 0: await _still("post-mission-%s.png" % id)
 		match i:
 			0:  # the reward panel's button: the store menu opens in place on the Gear tab; the rider does not move
@@ -287,8 +315,8 @@ func _chain():
 				if b: b.pressed.emit()
 				var st = host.lifestyle.panel
 				check(b != null and b.text == "Reedy Rides · Shop" and host.menus.pause_ui == null and not paused \
-					and st != null and st.name == "ReedyRides" and st.category == "Gear" \
-					and not host.travel_pending and p.global_position.is_equal_approx(stood), "%s: the pause shortcut immediately opens Gear in place" % id)
+					and st != null and st.name == "ReedyRides" and st.category == "Vehicles" and str(st.items[st.index].get("value", "")) == prize \
+					and not host.travel_pending and p.global_position.is_equal_approx(stood), "%s: the pause shortcut opens the shop in place, on the new %s" % [id, prize])
 			2:  # review B3: with a gig or World Mission accepted there is no trip, but the default button still opens the store
 				var gig: String = _a_gig()
 				host.save.quests[gig] = {"step": 0, "n": 0.0, "v": 93}
@@ -333,7 +361,7 @@ func _coop_guest(tag: String):
 	fake.free()
 	if real: real.name = "StoryCoop"
 	ob.tick(0.1)
-	check(hidden and FIRST_RIDE.pending(c) and ob.panel.visible, "%s: a shared-story co-op guest never gets its own save's switch card; it returns outside the session" % tag)
+	check(hidden and FIRST_RIDE.switching(c) and ob.panel.visible, "%s: a shared-story co-op guest never gets its own save's switch card; it returns outside the session" % tag)
 
 # Review B1: with each played chapter under way and a World Mission tracked, the beacon and progress follow the
 # tracked mission (its card already does); untracked, the chapter's own guidance comes back.

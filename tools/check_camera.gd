@@ -1,6 +1,7 @@
 # Third-person rider camera + on-screen joystick, headless (player.gd computes cam_xf even without a Camera3D):
 # the real touch controls (ui/touch_controls.gd) drive the rider through the InputMap: stick UP must give forward
-# velocity (along the rider's -Z) and stick DOWN backward; after 2 s of driving the camera sits behind the rider,
+# velocity (along the rider's -Z), stick DOWN turns her round and walks her towards the camera, which stays where it is
+# (with "Walk where I point" off it pushes her backwards); after 2 s of driving the camera sits behind the rider,
 # more than 1.2 m above the ground, at the mode's distance (4.5 m on foot, 6 m on the bike) with the default
 # pitch (+12 deg, looking slightly down); touch look drags clamp the pitch to -25..+55 deg and never put the
 # camera under the terrain; the spring arm pulls the camera in front of a wall behind the rider.
@@ -58,11 +59,23 @@ func _initialize():
 	ok("camera", cam_h > 1.2 and behind < -3.0 and absf(dist - 4.5) < 0.6 and absf(rad_to_deg(p.cam_pitch) - 12.0) < 3.0 and looks_at_rider > 0.99 and absf(p.cam_fov - 65.0) < 0.1,
 		"after 2 s driving: %.2f m above the ground, %.1f m behind, %.2f m from the pivot (%.2f m over the hips), pitch %.1f deg, FOV %.0f" % [
 		cam_h, -behind, dist, p.cam_pivot.y - p.global_position.y, rad_to_deg(p.cam_pitch), p.cam_fov])
-	# stick down: backward
+	# stick down: towards the camera
+	var looked: float = p.rotation.y + p.cam_yaw
 	tc.set_stick(Vector2(0, 1))
 	await frames(90)
-	var v_back: float = p.velocity.dot(-p.global_transform.basis.z)
-	ok("stick_dn", p.speed < -0.5 and v_back < -0.5, "stick down: speed %.1f m/s, velocity along forward %.1f m/s" % [p.speed, v_back])
+	var v_back: float = p.velocity.dot(fwd)
+	var swung: float = absf(rad_to_deg(wrapf(p.rotation.y + p.cam_yaw - looked, -PI, PI)))
+	ok("stick_dn", p.speed > 3.0 and v_back < -3.0 and swung < 3.0, "stick down: %.1f m/s towards the camera, which turned by %.1f deg" % [-v_back, swung])
+	tc.set_stick(Vector2.ZERO)
+	await frames(30)
+	var comfort: GDScript = load("res://ui/comfort_prefs.gd")
+	comfort.set_on("walk_point", false)
+	var faced: float = p.rotation.y
+	tc.set_stick(Vector2(0, 1))
+	await frames(60)
+	v_back = p.velocity.dot(-p.global_transform.basis.z)
+	ok("stick_old", p.speed < -0.5 and v_back < -0.5 and absf(wrapf(p.rotation.y - faced, -PI, PI)) < 0.02, "\"Walk where I point\" off, stick down: speed %.1f m/s, velocity along forward %.1f m/s" % [p.speed, v_back])
+	comfort.set_on("walk_point", true)
 	tc.set_stick(Vector2.ZERO)
 	await frames(60)
 	# touch look: a long drag up (look up) and down; the pitch clamps, the camera stays above the ground
@@ -78,9 +91,9 @@ func _initialize():
 	var yawed: float = rad_to_deg(p.cam_yaw)
 	ok("pitch", lo >= -25.01 and lo <= -24.0 and hi <= 55.01 and hi >= 54.0 and lo_h > 0.25 and absf(yawed) > 20.0,
 		"drag up -> pitch %.1f (camera %.2f m above ground), drag down -> %.1f (clamp -25..55); drag sideways -> yaw offset %.0f deg" % [lo, lo_h, hi, yawed])
-	# recentres behind the rider when driving again
+	# comes round behind the rider, gently, when she walks on
 	tc.set_stick(Vector2(0, -1))
-	await frames(240)
+	await frames(300)
 	tc.set_stick(Vector2.ZERO)
 	ok("recentre", absf(rad_to_deg(p.cam_yaw)) < 5.0 and absf(rad_to_deg(p.cam_pitch) - 12.0) < 4.0,
 		"after driving: yaw offset %.1f deg, pitch %.1f deg" % [rad_to_deg(p.cam_yaw), rad_to_deg(p.cam_pitch)])

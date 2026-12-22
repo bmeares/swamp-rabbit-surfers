@@ -1,6 +1,6 @@
 extends SceneTree
-# b39 RHYTHM stills (needs a GPU: the Mac). Steve's concert at 2 / 3 / 4 lanes over the live TD Stage at dusk, and
-# Mary's trick-show parade mid-combo (bike on Medium, skates on Hard), at Steam Deck 1280x800.
+# b39 RHYTHM stills (needs a GPU: the Mac). Steve's concert at 2 / 3 / 4 lanes over the live TD Stage at dusk, at Steam
+# Deck 1280x800.
 #   Godot --path game --rendering-driver metal --resolution 1280x800 -s res://../tools/render_b39_rhythm.gd -- --out=/abs/dir
 var host: Node
 var out := ""
@@ -62,7 +62,6 @@ func shows():
 	root.get_node("ControllerUI").pad_active = true
 	var life = host.lifestyle
 	var levels: Array = [0, 1, 2]
-	if "--parade-only" in OS.get_cmdline_user_args(): levels = []
 	if "--retake" in OS.get_cmdline_user_args(): levels = [2]
 	for level in levels:
 		host.save["difficulty"] = level
@@ -91,33 +90,5 @@ func shows():
 			root.get_node("ControllerUI").pad_active = true
 		life.end_story_concert(); life.close_panel()
 		await frames(20)
-	# the parade, mid-combo
-	for spec in [[1, "bike"], [2, "skates"], [0, "bike"]]:
-		host.save["difficulty"] = spec[0]
-		host.save.quests["q_mary_parade"] = {"step": 0, "n": 0.0}
-		life.start_story_parade(spec[1])
-		await frames(10)
-		var pt = life.panel
-		var k := 0
-		var next := 0.6
-		var shots := 0
-		while pt.elapsed < 24.0:
-			if pt.elapsed >= next:
-				pt.trick(pt.tricks.find(pt.request_kind) if pt.request_kind != "" and k % 3 == 0 else k % pt.tricks.size())
-				k += 1
-				next += 1.05
-			await process_frame
-			if shots == 0 and pt.elapsed > 9.0 and pt.big_born > pt.elapsed - .15:
-				await shot("parade_%s_%dtricks_combo" % [spec[1], pt.tricks.size()]); shots += 1
-			elif shots == 1 and pt.elapsed > 17.0 and pt.hype_level == 3 and pt.request_kind != "" and pt.big_born > pt.elapsed - .2:
-				await shot("parade_%s_%dtricks_roaring" % [spec[1], pt.tricks.size()]); shots += 1
-		if shots < 2: await shot("parade_%s_%dtricks_late" % [spec[1], pt.tricks.size()])
-		var count: int = pt.tricks.size()
-		pt.points = maxi(pt.points, pt.target + 1)
-		pt.elapsed = pt.DURATION - .05
-		await frames(10)
-		await shot("parade_%s_%dtricks_result" % [spec[1], count])
-		life.close_panel()
-		await frames(10)
 	print("B39RHYTHM DONE")
 	quit(0)

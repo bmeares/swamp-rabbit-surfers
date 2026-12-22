@@ -249,7 +249,9 @@ func run():
 	check(ex.spots.take_suggestion(player.global_position)==PASS.FRAME.id,"use Garden Ticket on first photo")
 	check(ex.spots.take_suggestion(player.global_position)=="","respect next camera choice")
 	check(ex.photo.frames().any(func(f):return f.id==PASS.FRAME.id),"new frame in camera")
-	check(not tour.select(PASS.ID),"no second prize")
+	check(tour.select(PASS.ID) and tour.state().progress.get(PASS.ID,{}).is_empty() and c._can_stamp(PASS.LIBRARY),"the ticket can be walked once more")
+	check(ex.journal().frames.count(PASS.FRAME.id)==1 and c.st().bucks==total,"no second prize")
+	tour.cancel()
 	await visit(PASS.LIBRARY)
 	var transit="q_bus_loop"
 	c.st().quests[transit]={"step":0,"n":0.}

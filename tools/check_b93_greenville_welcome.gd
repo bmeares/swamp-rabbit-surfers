@@ -211,6 +211,11 @@ func steer_to(target: Vector2, throttle: float) -> float:
 	var fwd: Vector3 = -rider.global_basis.z
 	var err := Vector2(fwd.x, fwd.z).angle_to(target - here)
 	Input.action_release("move_left"); Input.action_release("move_right"); Input.action_release("move_forward"); Input.action_release("move_back")
+	if rider._points():   # on foot one goes where the stick points in the picture
+		var a: float = atan2(here.x - target.x, here.y - target.y) - rider._view_heading()
+		for e in [["move_left", sin(a)], ["move_right", -sin(a)], ["move_forward", cos(a)], ["move_back", -cos(a)]]:
+			if e[1] * throttle > .03: Input.action_press(e[0], e[1] * throttle)
+		return err
 	var steer := clampf(err * 2.4, -1.0, 1.0)
 	if absf(steer) > .03: Input.action_press("move_right" if steer > 0 else "move_left", absf(steer))
 	if throttle > 0.0 and absf(err) < .7: Input.action_press("move_forward", throttle)

@@ -60,14 +60,14 @@ func _closure_any() -> bool: return false
 func _rebuild(_pos: Vector2): pass
 func _audio(_dt: float, _pos: Vector2): pass
 func _far_mm(_dt: float): pass
-func _drive(_car: Dictionary, dt: float, _obs: Array, _scan := false):
+func _drive(_car: Dictionary, dt: float, _scan := false):
 	elapsed += dt
 	updates += 1
 """
 	check(traffic_code.reload() == OK, "real traffic scheduler fixture compiles")
 	var traffic: Node = traffic_code.new(); traffic.crowd = crowd
 	traffic._census_t = 10000.0; traffic._ev_hooked = true
-	var car := {"id": 0, "dead": false, "xz": Vector2(400, 0), "node": null, "far_dt": 0.0}
+	var car := {"id": 0, "dead": false, "xz": Vector2(400, 0), "node": null, "far_dt": 0.0, "nscan": 0}
 	traffic.cars.append(car)
 	var original_hz := Engine.physics_ticks_per_second
 	for hz in [30, 60]:

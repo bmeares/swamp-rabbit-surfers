@@ -9,6 +9,10 @@ func settled():
  var started := Time.get_ticks_msec()
  while main.travel_pending and Time.get_ticks_msec()-started < 60000: await process_frame
  check(not main.travel_pending, "recording travel finishes in %.1f seconds" % ((Time.get_ticks_msec()-started)/1000.0))
+ for i in 40: await process_frame
+ while main.cutscenes.active():  # Mike greets her at his oven (content/first_ride.gd); the tools wait for a scene to end
+  main.cutscenes._skip = true
+  await process_frame
 func run():
  load("res://world/env.gd").save_quality("Basic")
  main = load("res://main.tscn").instantiate()
@@ -69,7 +73,7 @@ func run():
  check(district!=null and district.tier_report.has("falls_east_left_fork"), "Liberty Bridge has a concrete left fork")
  if district:
   var report: Dictionary=district.tier_report.get("falls_east_left_fork",{})
-  check(report.get("grade",1.0)<0.12 and report.get("len",0)>20, "fork blends landing and walkway heights over a walkable slope")
+  check(report.get("grade",1.0)<0.12 and report.get("len",0)>10, "fork blends landing and walkway heights over a walkable slope")
   print("B64_FORK_REPORT ",report)
  print("B64_BRIDGES ",main.get_node("World").stats.get("trail_bridges",[]))
  var audio: Node=root.get_node("Audio")

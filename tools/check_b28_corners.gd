@@ -1,73 +1,62 @@
-extends SceneTree
-var failures: Array[String]=[]
-func check(ok:bool,label:String):
- if not ok:failures.append(label);push_error(label)
-func _initialize():call_deferred("run")
-func run():
- var w=load("res://world/world_builder.gd").new();root.add_child(w);await process_frame
- w.set_process(false);w.pump_budget_ms=10000
- var districts=w.find_children("*","FallsDistrict",true,false)
- var district:Node3D=null
- for child in w.get_children():
-  if child.get_script()==load("res://world/falls_district.gd"):district=child
- check(district!=null,"Falls district exists")
- if district==null:quit(1);return
- var bank: MeshInstance3D=district.get_node("planted_bank_perimeter")
- var faces:PackedVector3Array=bank.mesh.get_faces()
- var samples:=0;var max_gap:=0.0;var capsule_count:=0
- for sx in [-1.0,1.0]:
-  for sz in [-1.0,1.0]:
-   var centre:Vector3=district._perimeter_corner(sx,sz,2,2)
-   w.terrain.cam.global_position=centre+Vector3.UP*2;w.terrain.stream(Vector2(centre.x,centre.z));w.update_colliders([centre])
-   for i in 5:await physics_frame
-   for dx in [.1,1.0,2.0,3.0,4.0,5.9]:
-    for dz in [.1,1.0,2.0,3.0,4.0,5.9]:
-     var point:Vector3=district._perimeter_corner(sx,sz,dx,dz)
-     var drawn_y:=mesh_height(bank,faces,Vector2(point.x,point.z))
-     check(is_finite(drawn_y),"corner has independently sampled visible triangles")
-     point.y=drawn_y
-     var ray:=PhysicsRayQueryParameters3D.create(point+Vector3.UP*.03,point-Vector3.UP*.03)
-     ray.exclude=[w.terrain.t3d.get_collision().get_rid()]
-     var hit=root.get_world_3d().direct_space_state.intersect_ray(ray)
-     samples+=1
-     check(not hit.is_empty(),"visible corner has support "+str([sx,sz,dx,dz]))
-     if hit:
-      var gap:float=absf(hit.position.y-point.y);max_gap=maxf(max_gap,gap)
-      check(gap<.001,"corner collider follows visible bank "+str([sx,sz,dx,dz,gap]))
-   for distance in [0.0,1.0,2.0,3.0,4.0,5.0,6.0]:
-    var a:Vector3=district._perimeter_corner(sx,sz,0,distance)
-    var b:Vector3=district._perimeter_point(true,sz,40,sx*62,.4+distance/10)
-    var c:Vector3=district._perimeter_corner(sx,sz,distance,0)
-    var d:Vector3=district._perimeter_point(false,sx,62,sz*40,.4+distance/10)
-    check(a.distance_to(b)<.0001 and c.distance_to(d)<.0001,"shared strip seams have no height step "+str([sx,sz,distance]))
-   var body:=CharacterBody3D.new();body.floor_snap_length=.5
-   var cs:=CollisionShape3D.new();cs.shape=CapsuleShape3D.new();cs.shape.radius=.35;cs.shape.height=1.8;body.add_child(cs);root.add_child(body)
-   body.position=centre+Vector3.UP*2
-   for i in 120:
-    body.velocity=Vector3(0,maxf(-20,body.velocity.y-9.8/60),0);body.move_and_slide();await physics_frame
-   check(body.is_on_floor(),"capsule stands on corner "+str([sx,sz,body.position]))
-   var gx:float=district._perimeter_corner(sx,sz,2.5,2).y-district._perimeter_corner(sx,sz,1.5,2).y
-   var gz:float=district._perimeter_corner(sx,sz,2,2.5).y-district._perimeter_corner(sx,sz,2,1.5).y
-   var local_direction:=Vector3(-sx*gx,0,-sz*gz).normalized()
-   if local_direction.length()<.1:local_direction=Vector3(sx,0,sz).normalized()
-   var direction:Vector3=w.falls.basis*local_direction
-   var start:Vector3=body.position
-   for i in 90:
-    body.velocity=direction*1.5+Vector3.DOWN;body.move_and_slide();await physics_frame
-   check((body.position-start).dot(direction)>1.8,"capsule traverses fitted corner "+str([sx,sz,body.position]))
-   check(body.is_on_floor(),"capsule stays supported across corner "+str([sx,sz]))
-   capsule_count+=1;body.queue_free()
- print("B28_CORNERS ","PASS" if failures.is_empty() else "FAIL"," ray_samples=",samples," capsule_traversals=",capsule_count," max_surface_gap=",max_gap," failures=",failures)
- quit(int(not failures.is_empty()))
+extends "res://../tools/check_reedy.gd"
+# The rim of the falls' model: there its own ground ends and the game's ground goes on, cut open for it. All around, corners
+# included: no hole, no ledge a wheel would stop at, and a body walks across both ways. On the stage of check_reedy.gd, 20 s.
+#   tools/run_check.sh check_b28_corners
+const LEDGE := 0.25   # m: what the player's wheels climb (player.gd STEP_WHEEL)
 
-func mesh_height(mesh:MeshInstance3D,faces:PackedVector3Array,at:Vector2)->float:
- var top:float=-INF
- for i in range(0,faces.size(),3):
-  var a:Vector3=mesh.global_transform*faces[i];var b:Vector3=mesh.global_transform*faces[i+1];var c:Vector3=mesh.global_transform*faces[i+2]
-  var den:float=(b.z-c.z)*(a.x-c.x)+(c.x-b.x)*(a.z-c.z)
-  if absf(den)<.000001:continue
-  var u:float=((b.z-c.z)*(at.x-c.x)+(c.x-b.x)*(at.y-c.z))/den
-  var v:float=((c.z-a.z)*(at.x-c.x)+(a.x-c.x)*(at.y-c.z))/den
-  var t:float=1-u-v
-  if u>=-.00001 and v>=-.00001 and t>=-.00001:top=maxf(top,u*a.y+v*b.y+t*c.y)
- return top
+func tag() -> String: return "B28_CORNERS"
+
+func run():
+	await stage()
+	var rim := outline(1.0)
+	var holes := []; var ledges := []; var n := 0; var seams := 0
+	for e in rim:
+		var last := {}
+		for i in 46:   # from 2 m inside to 2.5 m outside, across the edge
+			var hit := down(at_world(e[0] + e[1] * (i * 0.1 - 2.0)) + Vector2(0.0013, 0.0017), 14.0, -22.0)   # off the lattice of the terrain: between two of its cells a ray finds nothing
+			n += 1
+			if hit.is_empty(): holes.append([1.0, pt(at_world(e[0]))])
+			elif not last.is_empty() and earth(hit) and earth(last) and hit.collider != last.collider:   # here the one ground goes over into the other
+				seams += 1
+				var jump: float = absf(hit.position.y - last.position.y) - 0.1 * tan(acos(minf(hit.normal.y, last.normal.y)))   # more than the slope itself
+				if jump > LEDGE: ledges.append([jump, "%s, %.1f m outside" % [pt(at_world(e[0])), i * 0.1 - 2.0]])
+			last = hit
+	check(n > 15000 and holes.is_empty(), "the ground is closed all around the model: %d holes in %d places along %d m of rim; %s" % [holes.size(), n, rim.size(), worst(holes)])
+	check(seams > 80 and ledges.is_empty(), "no ledge over %d cm where the two grounds meet: %d of %d places; %s" % [LEDGE * 100, ledges.size(), seams, worst(ledges)])
+	await across(rim)
+	done()
+
+func earth(hit: Dictionary) -> bool: return str(hit.collider.name) in ["falls_park_ground", "Terrain3D"]
+
+## The outline of the model's ground, every `step` metres: [place in the falls' frame, the way out], the corners of its boxes too.
+func outline(step: float) -> Array:
+	var out := []
+	for b: Rect2 in F.boxes:
+		for side in [[b.position, Vector2(b.end.x, b.position.y), Vector2.UP], [Vector2(b.position.x, b.end.y), b.end, Vector2.DOWN], [b.position, Vector2(b.position.x, b.end.y), Vector2.LEFT], [Vector2(b.end.x, b.position.y), b.end, Vector2.RIGHT]]:
+			var m := ceili(side[0].distance_to(side[1]) / step)
+			for i in m + 1:
+				var l: Vector2 = side[0].lerp(side[1], float(i) / m)
+				if not F.inside(l + side[2] * 0.3): out.append([l, side[2]])
+	return out
+
+## The real player with pressed keys, every 8 m out over the rim and back in, wherever there is open ground to walk on.
+func across(rim: Array):
+	var walked := 0; var stuck := []
+	for k in range(0, rim.size(), 8):
+		var e: Array = rim[k]
+		var track := range(-5, 6).map(func(i): return down(at_world(e[0] + e[1] * i * 0.5) + Vector2(0.0013, 0.0017), 14.0, -22.0))
+		if track.any(func(h): return h.is_empty() or not earth(h) or h.normal.y < 0.82): continue   # a path, a wall, stones, a slope nobody walks up
+		if range(-5, 6).any(func(i): return not is_nan(F.water(e[0] + e[1] * i * 0.5)) or w._in_river_water(at_world(e[0] + e[1] * i * 0.5))): continue
+		for way: float in [1.0, -1.0]:
+			var from: Vector3 = track[0 if way > 0 else 10].position
+			var to: Vector3 = track[10 if way > 0 else 0].position
+			rider("walk", Vector2(from.x, from.z), from.y)
+			p.rotation.y = atan2(-(to - from).x, -(to - from).z)
+			for i in 300:
+				await physics_frame
+				head_for(Vector2(to.x, to.z))
+				if here().distance_to(Vector2(to.x, to.z)) < 0.5: break
+			let_go()
+			walked += 1
+			if here().distance_to(Vector2(to.x, to.z)) > 0.6 or absf(p.global_position.y - to.y) > 0.4: stuck.append([p.global_position.distance_to(to), "%s going %s" % [pt(at_world(e[0])), "out" if way > 0 else "in"]])
+	check(walked >= 24 and stuck.is_empty(), "one walks over the rim both ways, %d times; stuck: %s" % [walked, worst(stuck)])

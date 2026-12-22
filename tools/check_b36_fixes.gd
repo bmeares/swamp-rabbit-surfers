@@ -2,7 +2,7 @@ extends SceneTree
 # b36 FIXES (docs/CHECKPOINT-b36-fixes.md): the far-detail residents wave with the attached-arm clip (LOD1 == LOD0
 # wave), traffic holds still and hides near a cutscene camera and comes back after, the Collection renders every
 # "collection_provider" as its own tab, the map draws HOME's home_marker() (with a Home button that pins it for Fast
-# travel) and SEASONS' shortcut map_markers() defensively, the Falls Tower roof HVAC is a shade darker.
+# travel) and SEASONS' shortcut map_markers() defensively, a picture of the Falls Tower roof.
 # Headless:  XDG_DATA_HOME=$(mktemp -d) godot --headless --path game -s res://../tools/check_b36_fixes.gd
 # Stills:    Godot --path game -s res://../tools/check_b36_fixes.gd -- --render --out=/abs/dir   (the Mac)
 var failures := 0
@@ -310,10 +310,10 @@ func map_markers(p: Node3D):
 
 # --- 5. HVAC a shade darker ----------------------------------------------------------------------------------------
 func hvac(p: Node3D):
-	var src := FileAccess.get_file_as_string("res://world/falls_tower_roof.gd")
-	check("Color(\"878b8b\")" in src and not "Color(\"a3a7a7\")" in src, "Falls Tower roof HVAC body a3a7a7 -> 878b8b (and grille, duct, cooling tower a shade darker)")
+	# Since the December 2026 round the roof is a terrace with a garden, so there is no bare plant left to be too bright.
 	if not render: return
-	var tower: Node3D = get_first_node_in_group(&"falls_tower_collision") as Node3D
+	var roof: Node = host.find_child("falls_tower_roof", true, false)
+	var tower: Node3D = roof.get_parent() as Node3D if roof else null
 	var at: Vector3 = tower.global_position if tower else Vector3(18, 76, -360)
 	var top := at
 	var hit := root.get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(at + Vector3.UP * 200, at + Vector3.DOWN * 50))

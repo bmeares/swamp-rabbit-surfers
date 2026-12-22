@@ -60,7 +60,8 @@ func run(s) -> void:
 		s.check(west_end.find_children("*","CollisionObject3D",true,false).is_empty() and west_end.get_meta("clear_lane_width_m",0.0)>=8.0,
 			"District 356 decorations leave an unobstructed road and pedestrian route")
 	for slug in ["dt_m0571_p0485","dt_m0510_p0151","dt_m0488_p0145"]:
-		s.check(w.dt_hero_skins.has(slug) and w.dt_hero_skins[slug].any(func(h): return ResourceLoader.exists(h.model) and h.style in w.DT_PERSISTENT_STYLES),
+		# dt_whole: a December building, complete near and far model, instead of a skin in front of the City's block
+		s.check(w.dt_whole.has(slug) or w.dt_hero_skins.has(slug) and w.dt_hero_skins[slug].any(func(h): return ResourceLoader.exists(h.model) and h.style in w.DT_PERSISTENT_STYLES),
 			"West End authored facade stays visible across downtown LODs: "+slug)
 	var campus: Node=w.get_node_or_null("CamperdownPlaza")
 	s.check(campus!=null and campus.get_meta("textile_totems",0)==3 and campus.get_meta("shade_sails",0)==8 and campus.get_meta("stairs",0)==28,
@@ -180,7 +181,8 @@ func run(s) -> void:
 			if k == "overlap" and f.sev < 3.0 * 2.0: continue  # under 2 m2 shared (sev is m2 x 3 in the core)
 			if k == "overlap" and f.ids[0].begins_with("box@") and f.ids[1].begins_with("box@") and f.sev < 3.0 * 3.0: continue  # two OSM lots' outlines a few cm over each other
 			bad_vol.append(fmt.call(f))
-	s.check(bad_vol.is_empty() and A.vols.size() > 100, "%d core building volumes, %d pairs: no overlap / one inside another / same-way shared facade / wedge slot%s" % [A.vols.size(), A.stats.get("pairs", 0), s.list(bad_vol)])
+	# 62 since the December buildings: the storefront modules that stood in front of those 55 blocks are gone
+	s.check(bad_vol.is_empty() and A.vols.size() > 50, "%d core building volumes, %d pairs: no overlap / one inside another / same-way shared facade / wedge slot%s" % [A.vols.size(), A.stats.get("pairs", 0), s.list(bad_vol)])
 	var bad_skin := []
 	for k in ["skin_gap", "skin_zfight", "skin_inverted", "skin_poke"]:
 		for f in by.get(k, []):

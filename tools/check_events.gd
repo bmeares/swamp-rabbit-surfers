@@ -4,6 +4,7 @@
 # a plain March weekday (nothing active); plus rule spot checks (market, parade, New Year past midnight).
 # Run: godot --headless --path game -s ../tools/check_events.gd
 extends SceneTree
+const LIBERTY := preload("res://world/liberty.gd")
 
 var ev: Node
 var bad := 0
@@ -105,7 +106,8 @@ func _initialize():
 	stand_camera.global_position = stadium * Vector3(30,5,41)
 	stand_camera.make_current()
 	await process_frame
-	if not ev.ablate_event_cast: ev._sync_nearby_cast()
+	if not ev.ablate_event_cast:
+		for i in ev._near_cast_cap(): ev._sync_nearby_cast()  # they are dressed one or two at a time
 	var dressed_fans: Array = ev.festival_cast_indices.get("drive_game_night",[])
 	ok("stand cast",dressed_fans.is_empty() if ev.ablate_event_cast or ev._near_cast_cap()==0 else dressed_fans.size() >= mini(8,ev._near_cast_cap()),
 		"%d nearby seated fans use the dressed cast pool" % dressed_fans.size())
@@ -148,8 +150,9 @@ func _initialize():
 	var bridge_figures: Array = ev.festival_crowd_xforms.get("new_year_fireworks",[])
 	var on_bridge: bool = bridge_figures.size() >= 30 and bridge_figures.all(func(xf):
 		var q: Vector3 = bridge_inv * xf.origin
-		return absf(q.x) <= 44.0 and absf(q.y-1.13) < 0.1 and absf(q.z-(90.0-sqrt(91.85*91.85-q.x*q.x))) < 1.2)
-	ok("NYE bridge",on_bridge,"%d spectators on authored Liberty Bridge arc" % bridge_figures.size())
+		var a: Vector2 = LIBERTY.where(q)
+		return a.x > LIBERTY.EAST and a.x < LIBERTY.WEST and absf(q.y-LIBERTY.deck_y(a.x)) < 0.1 and absf(a.y) > 1.1 and absf(a.y) < LIBERTY.WALK)
+	ok("NYE bridge",on_bridge,"%d spectators along both rails of the Liberty Bridge, its middle free" % bridge_figures.size())
 	await at(12, nth(year_for(12),12,6,1),18.5)
 	var band: Array = ev.props.get("christmas_parade",[]).filter(func(n): return n.get_meta("kind") == "marcher")
 	ok("parade band",band.size() == 36 and band.all(func(n): return n.find_child("ParadeBandMember",true,false) != null and n.find_child("ParadeInstrument",true,false) != null),

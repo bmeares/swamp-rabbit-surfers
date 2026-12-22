@@ -38,14 +38,17 @@ func run():
 	p.stamina = 0.0
 	p.velocity = Vector3(0, 4, -9)
 	Input.action_release("sprint")
-	Input.action_release("move_forward")
+	Input.action_press("move_forward")
 	p._drive(0.1)
 	check(absf(p.speed - 9.0) < .001, "Airborne speed survives sprint release and exhausted stamina")
+	Input.action_release("move_forward")
+	p._drive(0.1)
+	check(absf(p.speed - 8.1) < .001, "Letting go of the stick in the air shortens the jump")
 	sk = p.rider_skel
 	ap = p.rider_anim
 	var actions = load("res://content/actions.gd").new()
 	root.add_child(actions)
-	for kind in ["book", "laptop", "knit", "cup", "cook", "fish"]:
+	for kind in ["book", "laptop", "knit", "cup", "cook"]:
 		var item: Array = actions.ITEMS.filter(func(row): return row[3] == kind)[0]
 		actions.make_clip(p, item)
 		ap.play("activity/pose")

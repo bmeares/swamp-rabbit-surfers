@@ -1,8 +1,7 @@
 extends RefCounted
-# Steve's concert and Mary's parade per tier, live (from check_b39_rhythm.gd): the concert panel has 2 / 3 / 4 lanes with
-# their buttons, colours and shapes, the goal ratio per tier and the pass / fail boundary; the parade goal per tier is
-# reachable by relaxed varied riding but not by one-trick spam; a scripted parade run on the real scene passes, shows
-# one trick button per lane, unlocks tricks and restores the world.
+# Steve's concert per tier, live (from check_b39_rhythm.gd): the concert panel has 2 / 3 / 4 lanes with their buttons,
+# colours and shapes, the goal ratio per tier and the pass / fail boundary. Then a whole day at Mary's bike valet, played
+# with the Use button (valet_day.gd), with a break in the middle as from a save.
 
 func run(s) -> void:
 	var host: Node = s.host
@@ -58,97 +57,7 @@ func run(s) -> void:
 			s.check((int(host.save.quests.q_steve_concert.step) == 1) == pass_test, "tier %d: concert %s at %d of goal %d" % [level, "passes" if pass_test else "fails", goal if pass_test else goal - 1, goal])
 			life.close_panel()
 			await s.frames(1)
-		# The real valet panel must carry a bike through both handoffs before counting it.
-		host.save.quests = {"q_mary_parade": {"step": 0, "n": 0.0, "v":62}}
-		host.save.flags = []
-		life.start_bike_valet("Artisphere")
-		await s.frames(1)
-		var valet = life.panel
-		if s.check(valet != null and valet.name == "BikeValet", "tier %d: Mary opens the festival bike valet" % level):
-			life._process(.1)
-			s.check(life.backing.playing and not life.backing.stream_paused and life.backing.bus=="Music", "valet has looping music on the user Music bus")
-			s.check(int(valet.config.customers) >= 12 and int(valet.config.goal) <= int(valet.config.customers) / 2 and float(valet.config.gap[1]) < float(valet.config.gap[0]) and float(valet.config.duration) <= 150.0, "valet is a short shift with rising tempo and a forgiving goal")
-			valet.set_process(false)
-			if level==0:
-				var start:=InputEventKey.new();start.physical_keycode=KEY_SPACE;start.pressed=true
-				valet.pad_input(start)
-				s.check(valet.running and valet.use_button.text.begins_with("Space") and valet.action_button.text.begins_with("Tab") and valet.leave_button.text.begins_with("Esc"),"Mary's keyboard labels match the actual Space / Tab / Esc controls")
-			valet.begin_shift()
-			if level==0:
-				var original: Vector2i=valet.courier
-				var motion:=InputEventJoypadMotion.new()
-				motion.device=7; motion.axis=JOY_AXIS_LEFT_X; motion.axis_value=.85
-				Input.parse_input_event(motion)
-				await s.frames(1)
-				Input.action_release("move_right")  # the shared modal router releases gameplay aliases
-				valet._process(.14)
-				s.check(valet.courier==original+Vector2i.RIGHT,"valet receives nonzero-device stick input through the modal router after gameplay aliases are released")
-				motion.axis_value=.10; Input.parse_input_event(motion)
-				await s.frames(1)
-				var stopped: Vector2i=valet.courier
-				valet._process(.3)
-				s.check(valet.courier==stopped,"valet stick dead zone stops movement")
-				motion.axis_value=-.85; valet.pad_input(motion)
-				valet.route.clear(); valet.route.append(Vector2i(7,3)); valet._process(.14)
-				s.check(valet.courier==original and valet.route.is_empty(),"manual stick movement cancels automatic routing")
-				valet.pad_connection(7,false)
-				stopped=valet.courier; valet._process(.3)
-				s.check(valet.courier==stopped and valet.stick==Vector2.ZERO,"controller disconnect clears held valet movement")
-				var button:=InputEventJoypadButton.new()
-				button.device=7; button.button_index=JOY_BUTTON_DPAD_UP; button.pressed=true; valet.pad_input(button)
-				valet._process(.14)
-				button.pressed=false; valet.pad_input(button)
-				stopped=valet.courier; valet._process(.3)
-				s.check(stopped==original+Vector2i.UP and valet.courier==stopped,"valet D-pad press and release move once and stop")
-				valet.reset_movement()
-				s.check(valet.manages_pad_focus() and valet.use_button.visible and valet.movement_hint.visible,"valet keeps movement and direct controller action prompts visible")
-				s.check(valet.use_button.text.begins_with("A  ") and valet.action_button.text.begins_with("Y  ") and valet.leave_button.text.begins_with("B  "),"Mary's controller input switches the visible labels to A / Y / B")
-			valet.courier = Vector2i(0,3); valet.interact()
-			var job = valet.job(valet.carrying)
-			valet.courier = valet.rack_cell(1)+Vector2i.DOWN; valet.interact()
-			s.check(valet.served==0 and job.state=="parked", "parking alone does not complete a valet return")
-			valet.tick(float(valet.config.visit[1])+.1)
-			valet.interact(); valet.courier=Vector2i(8,3); valet.interact()
-			s.check(valet.served==1 and job.state=="done", "matching pickup returns a parked bike to its owner")
-			life.finish_bike_valet(true, int(valet.config.goal), 0)
-			await s.frames(1)
-			s.check(int(host.save.quests.q_mary_parade.step)==1 and life.concert_return.is_empty() and not life.backing.playing and life.actions.tricks_unlocked(), "valet success advances to Mary, retains tricks reward and restores rider")
-		life.close_panel()
-		await s.frames(1)
-	# Back is handled by the valet itself, ahead of ControllerUI's shared Back.
-	# Its gameplay aliases must be released before rider physics resumes.
-	host.save.quests={"q_mary_parade":{"step":0,"n":0.0,"v":62}}
-	life.start_bike_valet()
-	await s.frames(1)
-	var leaving=life.panel
-	var back:=InputEventJoypadButton.new()
-	back.device=7; back.button_index=JOY_BUTTON_START; back.pressed=true
-	for action in ["gear","jet_down","dive","pause"]: Input.action_press(action)
-	s.check(leaving.pad_input(back),"valet owns controller Start/Back")
-	await s.frames(1)
-	s.check(["gear","jet_down","dive","pause"].all(func(a): return not Input.is_action_pressed(a))
-		and life.concert_return.is_empty() and not is_instance_valid(life.panel),"valet exit releases gameplay aliases and restores the rider")
-	s.check(not is_instance_valid(host.menus.pause_ui),"leaving valet with Start does not reopen pause")
-	# Review B2: Esc during the SHIFT DONE banner must not discard a passed shift.
-	host.save.quests={"q_mary_parade":{"step":0,"n":0.0,"v":62}}
-	life.start_bike_valet()
-	await s.frames(1)
-	var done=life.panel
-	if s.check(done!=null and done.name=="BikeValet","valet reopens for the finish-banner Back test"):
-		done.set_process(false); done.begin_shift()
-		done.rules.tutorial=false; done.rules.served=int(done.config.goal); done.rules.spawned=int(done.config.customers); done.rules.jobs.clear()
-		done.tick(.1)
-		var esc:=InputEventKey.new(); esc.keycode=KEY_ESCAPE; esc.physical_keycode=KEY_ESCAPE; esc.pressed=true
-		Input.parse_input_event(esc)
-		await s.frames(1)
-		esc=esc.duplicate(); esc.pressed=false; Input.parse_input_event(esc)
-		await s.until(func(): return int(host.save.quests.q_mary_parade.step)==1, done.FINISH_DELAY+1.5)
-		s.check(not is_instance_valid(host.menus.pause_ui),"Esc during the valet finish banner does not open Pause")
-		s.check(int(host.save.quests.q_mary_parade.step)==1 and life.concert_return.is_empty(),"Esc during the valet finish banner still records the pass and advances Mary's chapter")
-		life.close_panel()
-		await s.frames(1)
-	# Keep a failed input assertion from leaking a live modal into later modules.
-	if is_instance_valid(life.panel) and life.panel.name=="BikeValet": life.panel.cancel()
+	await _bike_valet(s, host, life)
 	for action in ["gear","jet_down","dive","pause"]: Input.action_release(action)
 	if is_instance_valid(host.menus.pause_ui): host.menus.close_pause()
 	host.save.erase("difficulty")
@@ -156,3 +65,54 @@ func run(s) -> void:
 	if host.me(): host.me().set_physics_process(true)
 	life.set_process(true)
 	s.fresh_story_save()
+
+# Mary's chapter by hand, on a save from the middle of the step as an older version wrote it.
+func _bike_valet(s, host: Node, life) -> void:
+	var valet: Node3D = life.valet
+	var me: Node3D = host.me()
+	s.fresh_story_save()
+	host.save.erase("bike_valet")
+	host.save.quests = {"q_mary_parade": {"step": 0, "n": 0.0, "v": 62}}
+	me.mode = "walk"
+	me.global_position = host.ground(valet.SITE.STAND.spot(.9, 1.4))
+	var bot = load("res://../tools/smoke/valet_day.gd").new(s, valet, me)
+	var hinted: String = valet.prompt()
+	life.choose_bike_valet()
+	await s.until(func(): return valet.act == "come" and not valet.evening.veiled(), 6.0)
+	if not s.check(valet.act == "come" and hinted == "F to help Mary at the stand", "the bike valet begins at Mary's stand (%s, %s)" % [valet.act, hinted]): return
+	var row := func(): return host.save.quests.q_mary_parade.valet_shift
+	var half: bool = await bot.play(func(): return valet.RULES.count(valet.day, "parked") >= 3)
+	s.check(half and life.panel == null and int(row.call().own) >= 0, "her own bike and three others are in the wheel stands, without any window")
+	# Quit and Continue
+	var kept = JSON.parse_string(JSON.stringify(host.save.quests.q_mary_parade))
+	var stands: Array = valet.RULES.taken(valet.day)
+	valet._fold()
+	host.save.quests.q_mary_parade = kept
+	bot.tick(1.0)
+	s.check(valet.act == "come" and valet.RULES.taken(valet.day) == stands and valet.guests.values().filter(func(g): return is_instance_valid(g.bike)).size() == 3, "after a break the same bikes stand in the same places")
+	var friends_before: int = host.content.friends.pts("nan_whitaker")
+	var over: bool = await bot.play(func(): return valet.act == "done", true)
+	s.check(over and valet.RULES.all_home(valet.day) and bot.refused == 1, "everybody has the right bike back, and a wrong one was only refused (%s, %d refused, %d presses)" % [valet.act, bot.refused, bot.presses])
+	for line in ["F to cut the ribbon", "F to take the handlebars", "F to park it here", "F to pump", "F to wipe"]:
+		s.check(bot.lines.has(line), "the screen offered \"%s\"" % line)
+	await s.until(func(): return int(host.save.quests.get("q_mary_parade", {}).get("step", 0)) == 1, 9.0)
+	s.check(int(host.save.quests.q_mary_parade.step) == 1 and not host.save.quests.q_mary_parade.has("valet_shift") and life.actions.tricks_unlocked(), "then the chapter goes on to Mary, and the riding tricks are there")
+	s.check(int(host.save.bike_valet.days) == 1 and int(host.save.bike_valet.bow) == valet.RULES.HERS and host.content.friends.pts("nan_whitaker") == friends_before + valet.FRIENDSHIP, "a ribbon for her bike, and Nan likes her a little more")
+	# and any Saturday from then on
+	host.save.story_completed.append("q_mary_parade")
+	host.save.quests = {}
+	var today: int = host.env.day
+	var events: Node = s.root.get_node("Events")
+	while int(events.date().weekday) != 6: host.env.day += 1
+	me.global_position = host.ground(valet.SITE.STAND.spot(.9, 1.4))
+	s.check(valet.open_today() and valet.choices("mary_mcgowan").size() == 1 and valet.choices("steve_eager").is_empty(), "on a Saturday Mary offers the stand again")
+	var bucks: int = int(host.save.bucks)
+	valet.begin_open()
+	await s.until(func(): return valet.act == "come" and not valet.evening.veiled(), 6.0)
+	over = await bot.play(func(): return valet.act == "done")
+	s.check(over and int(host.save.bike_valet.days) == 2 and int(host.save.bucks) == bucks + valet.TIP and not host.save.bike_valet.has("day"), "an open Saturday runs to its end, with the tip jar")
+	host.env.day += 1
+	s.check(not valet.open_today(), "on Sunday the stand is closed")
+	host.env.day = today
+	valet._fold()
+	host.save.erase("bike_valet")

@@ -10,6 +10,7 @@ class Host extends Node3D:
  var begin_pending:=false
  var travel_pending:=false
  var free_mode:=true
+ var msg:=""
  var players:=Node3D.new()
  var party:=MatchStub.new()
  func _ready(): add_child(players); add_child(party)
@@ -24,11 +25,13 @@ class Rider extends CharacterBody3D:
  var indoors:=false
  var mode:="bike"
  var knock_t:=0.0
+ var speed:=0.0
  var visual: Node3D
  var hits:=0
  func _init():
   var shape:=CollisionShape3D.new(); shape.shape=CapsuleShape3D.new(); shape.position.y=1; add_child(shape)
  func _ijp(_action: String) -> bool: return false
+ func party_fire_pressed() -> bool: return false
  func knock(push: Vector2): hits+=1; knock_t=1; velocity=Vector3(push.x,0,push.y)
 func check(ok: bool,label: String):
  print("FREEPLAY_TOYS ","PASS " if ok else "FAIL ",label)
@@ -43,29 +46,36 @@ func run():
  service._build()
  check(service.stations.size()==15,"three public toy stations have weapons, surprises and returns")
  a.position=service.stations[0].at
- service._touch_pickups(service._riders(),.1)
- check(service.inventory.get("1",{}).get("weapon","")=="foam","touching rack equips actual foam toy")
- a.position=service.stations[3].at
- service._touch_pickups(service._riders(),.1)
- check(service.inventory["1"].item!="" and service.inventory["1"].weapon=="foam","touching a basket collects an item while preserving the borrowed weapon")
- var collected: String=service.inventory["1"].item
+ for i in 8: service._physics_process(.1)
+ check(service.inventory.is_empty(),"standing at a rack takes nothing by itself")
+ a.speed=9.0
+ check(not service.use(a) and service.inventory.is_empty(),"Use stays the bell for a rider who is passing")
+ a.speed=0.0
+ check(service.use(a) and service.inventory.get("1",{}).get("weapon","")=="foam","Use at the rack borrows the foam toy")
+ service.clock=2
+ check(service.use(a) and service.inventory["1"].weapon=="","Use at the same rack gives it back, a double press swaps nothing")
+ service.clock=3
+ service.use(a)
  service.clock=4
- service._touch_pickups(service._riders(),.1)
- check(service.inventory["1"].item==collected,"standing on basket preserves held item")
+ a.position=service.stations[3].at
+ check(service.use(a) and service.inventory["1"].item!="" and service.inventory["1"].weapon=="foam","Use at the picnic table takes a surprise and keeps the toy")
+ var collected: String=service.inventory["1"].item
+ service.clock=6
+ check(not service.use(a) and service.inventory["1"].item==collected,"a held surprise stays until it is used")
  service.inventory["1"].item=""
  service.pickup_cooldowns["1"]=service.clock+3
- service._touch_pickups(service._riders(),.1)
- check(service.inventory["1"].item=="","touch pickup respects its own refill cooldown")
- service.clock=8
- a.position=service.stations[3].at+Vector3.FORWARD*3
- service.pickup_positions["1"]=service.stations[3].at-Vector3.FORWARD*3
- service._touch_pickups(service._riders(),.2)
- check(service.inventory["1"].item!="","swept basket contact catches fast movement")
- service.inventory["1"].item=""
+ check(not service.use(a),"the table takes a moment to refill")
+ service.clock=10
  a.position=service.stations[1].at
- service.pickup_positions["1"]=a.position
- service._touch_pickups(service._riders(),.1)
- check(service.inventory["1"].weapon=="paint","touching another weapon rack equips its toy")
+ check(service.use(a) and service.inventory["1"].weapon=="paint","another rack swaps the toy")
+ a.position=service.stations[1].at+Vector3.RIGHT*(service.BACK_M-1.0)
+ service._return_strays(service._riders())
+ check(service.inventory["1"].weapon=="paint","the toy may be carried round the lawn")
+ a.position=service.stations[1].at+Vector3.RIGHT*(service.BACK_M+1.0)
+ service._return_strays(service._riders())
+ check(service.inventory["1"].weapon=="" and host.msg.contains("back on its stand"),"ridden far away, it goes back to its stand by itself")
+ service.inventory["1"].weapon="paint"
+ service.cooldowns.clear()
  a.position=Vector3.ZERO; b.position=Vector3(0,0,-6)
  service.clock=1
  service._action("1","use")

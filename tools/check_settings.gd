@@ -71,7 +71,7 @@ func run():
 	entry.grab_focus()
 	await press(JOY_BUTTON_A)
 	check(ui.screen()==panel and not entry.is_visible_in_tree() and not title.get_node("Version").visible,"title gives settings its own page")
-	check(Seasons.starting_season()=="spring","default is spring")
+	check(Seasons.starting_season()==Seasons._season_today(),"default is the season outside")
 	var strip: HBoxContainer = panel.find_child("SeasonPicker",true,false)
 	var i := 1
 	for season in Seasons.MONTH:
@@ -82,7 +82,9 @@ func run():
 		check(Seasons.starting_season()==season and host.save==original,"only new rides affected by "+season)
 		check(host.create_slot(i,"free"),"create new ride "+season)
 		var data: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("user://slot_%d.json"%i))
-		check(data.time.season==season and int(data.calendar_month)==Seasons.MONTH[season],"slot stores the matching season and date "+season)
+		var first: Dictionary = Seasons.first_day(season)
+		check(data.time.season==season and [int(data.calendar_year),int(data.calendar_month),int(data.time.day)]==[first.year,first.month,first.day],"slot stores the matching season and date "+season)
+		check(season!=Seasons._season_today() or int(data.time.day)==Time.get_date_dict_from_system().day-1,"the season outside begins today, not on the first "+season)
 		check(root.get_node("Events").season_for(data.calendar_month)==season,"calendar agrees on day one "+season)
 		i+=1
 	check(host.create_slot(5,"story"),"create story")
@@ -90,7 +92,7 @@ func run():
 	check(not story.has("calendar_month") and not story.has("time"),"story keeps its own starting date")
 	check(not host.create_slot(1,"free"),"cannot overwrite another save")
 	DisplayPrefs.write(Seasons.PREF,"unknown")
-	check(Seasons.starting_season()=="spring","invalid settings do not break new games")
+	check(Seasons.starting_season()==Seasons._season_today(),"invalid settings do not break new games")
 	for sz in [Vector2i(1280,800),Vector2i(960,540),Vector2i(844,390),Vector2i(480,800)]:
 		await check_size(sz,1.32)
 	await press(JOY_BUTTON_B)

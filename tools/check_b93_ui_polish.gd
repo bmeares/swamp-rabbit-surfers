@@ -302,9 +302,9 @@ func run():
 	# --- 6 specific b93 fixes
 	root.size = Vector2i(1280, 800)
 	var A11Y = load("res://ui/a11y_prefs.gd")
-	check(A11Y.pad_name("sprint") == "LT / RT" and A11Y.pad_name("move_forward").begins_with("Left stick up"), "rebind: stick / trigger bindings named (sprint '%s', forward '%s'), not '—'" % [A11Y.pad_name("sprint"), A11Y.pad_name("move_forward")])
+	check(A11Y.pad_name("sprint") == "RT" and A11Y.pad_name("move_forward").begins_with("Left stick up"), "rebind: stick / trigger bindings named (sprint '%s', forward '%s'), not '—'" % [A11Y.pad_name("sprint"), A11Y.pad_name("move_forward")])
 	var pad_text: String = M.CONTROLS_PAD
-	check(not RegEx.create_from_string("\\b[LR][12]\\b").search(pad_text) and pad_text.contains("Sprint: LT or RT"), "controls text: Xbox names only (LT / RT / LB / RB), no L2 / R1 mixed in")
+	check(not RegEx.create_from_string("\\b[LR][12]\\b").search(pad_text) and pad_text.contains("Sprint: RT") and pad_text.contains("Brake: LT"), "controls text: Xbox names only (LT / RT / LB / RB), no L2 / R1 mixed in")
 	check(not M.CONTROLS_KEYBOARD.contains("Actions: H") and M.CONTROLS_KEYBOARD.contains("Hammock: H"), "controls text: H / L3 is the Hammock, not a second 'Actions'")
 	M.open_pause(); await frames(2)
 	root.get_node("Weather")._attach()

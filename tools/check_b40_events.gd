@@ -2,9 +2,6 @@
 #  1. Each first-wave event on its real date: active, its props batched, its crowd, Main St closed, the what's-on lines.
 #  2. Its one calm activity completes by lingering at three stalls/tents (seasonal.gd visit_props); the market basket
 #     puts peaches in the gift bag.
-#  3. Mary's parade on the real Main St: the world stays up, Main St is closed while it runs, 72 spectators + the standing
-#     rows on the real sidewalks, the rider rides the route from McBee Ave to North St with the trick show's clock and is
-#     never off it, a scripted run passes at every tier and restores the world, closure, hour and rider.
 # Run: tools/run_check.sh --timeout=300 check_b40_events.gd   (or: cd game && godot --headless -s ../tools/check_b40_events.gd)
 extends SceneTree
 
@@ -92,59 +89,6 @@ func _initialize():
 			var done: bool = sea.is_done(id, aid)
 			ok(id + " activity", done and (id != "saturday_market" or int(host.save.get("gift_bag", {}).get("peaches", 0)) == bag0 + 1),
 				"%s: %s (%d %s nearby), peaches %d" % [aid, "done" if done else "NOT done", stalls.size(), cs[4], int(host.save.get("gift_bag", {}).get("peaches", 0))])
-	# --- 3: the parade -----------------------------------------------------------------------------------------------
-	ev.set_date(year_for(3), 3, 10, 12.0)  # a plain day: nothing on, nothing closed
-	await frames(3)
-	var life: Node = host.lifestyle
-	var track = load("res://ui/parade_track.gd")
-	var diff = load("res://content/difficulty.gd")
-	for level in [0, 1, 2]:
-		host.save["difficulty"] = level
-		host.save.quests = {"q_mary_parade": {"step": 0, "n": 0.0}}
-		host.save.flags = []
-		host.save.story_completed = []
-		host.save.done = []
-		var back: Transform3D = p.global_transform
-		var hour0: float = host.env.hour
-		life.start_story_parade("bike" if level != 1 else "skates")
-		await frames(2)
-		var pt = life.panel
-		var stage = life.outdoor_stage
-		var w: Node = host.get_node("World")
-		ok("parade %d world" % level, w.visible and w.process_mode != Node.PROCESS_MODE_DISABLED and ev.closure_name(stage.route[stage.route.size() / 2]) != "" and absf(host.env.hour - hour0) > 0.01,
-			"world up, Main St closed (%s), hour %.2f -> %.2f, route %d m" % [ev.closure_name(stage.route[stage.route.size() / 2]), hour0, host.env.hour, int(stage.route_len)])
-		ok("parade %d crowd" % level, stage.audience.size() == 72 and stage.crowd_rows.multimesh.instance_count > 300 and stage.confetti.size() == 2,
-			"72 spectators, %d standing, %d lamps wreathed, %d trees lit" % [stage.crowd_rows.multimesh.instance_count, stage._lamps.size(), stage._trees.size()])
-		var on_kerb := 0
-		for b: Node3D in stage.audience:
-			var q := Vector2(b.global_position.x, b.global_position.z)
-			if ev.dist_to_path(stage.route, q) >= ev.kerb_hw(q) - 0.2: on_kerb += 1
-		ok("parade %d kerb" % level, on_kerb >= 68, "%d/72 spectators behind the kerb" % on_kerb)
-		pt.set_process(false)
-		var worst := 0.0
-		var dy := 0.0
-		var next := 1.0
-		var k := 0
-		while is_instance_valid(pt) and not pt.finished:
-			if pt.elapsed >= next:
-				pt.trick(pt.tricks.find(pt.request_kind) if pt.request_kind != "" else k % pt.tricks.size())
-				k += 1
-				next += 1.2
-			pt.step(1.0 / 30.0)
-			if is_instance_valid(stage) and not pt.finished:
-				stage._process(1.0 / 30.0)
-				var q := Vector2(p.global_position.x, p.global_position.z)
-				worst = maxf(worst, ev.dist_to_path(stage.route, q))
-				dy = maxf(dy, absf(p.global_position.y - host.ground(q).y))
-		await frames(2)
-		var s: Dictionary = host.save
-		ok("parade %d run" % level, worst < 2.5 and dy < 1.6 and life.actions.tricks_unlocked() and "bwg_tricks" in s.flags,
-			"%s: rider within %.2f m of the route, %.2f m of the ground (tricks lift), tricks unlocked" % [diff.name(level), worst, dy])
-		ok("parade %d restore" % level, life.concert_return.is_empty() and life.outdoor_stage == null and ev.closed.is_empty() and absf(host.env.hour - hour0) < 0.01 and p.global_position.distance_to(back.origin) < 0.5,
-			"world restored, closure released, hour %.2f, rider back %.2f m" % [host.env.hour, p.global_position.distance_to(back.origin)])
-		life.close_panel()
-		await frames(2)
-	host.save.erase("difficulty")
 	print("B40E COMPLETE failures=%d" % bad)
 	host.queue_free()
 	await frames(2)

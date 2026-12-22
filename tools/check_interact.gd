@@ -1,6 +1,6 @@
 # Interactivity (game/interact/): the disturbance field fills when the rider moves through grass and
 # decays; entering the Reedy at a reach switches to swim (wheels parked, returned), the swimmer climbs out
-# at a bank; in the Falls Park lower pool the swimmer can't pass the lip; a glide launched from the Honor
+# at a bank; in the pool under the Reedy Falls the swimmer can't get up the falls; a glide launched from the Honor
 # Tower deck lands within 90 s under 3 m/s down after consulting the map; the Three Parks Loop
 # checkpoints pay only in order; a tree shake drops a nut once per game day. Then explore (docs/CHECKPOINT-explore.md):
 # photo mode eases time to 0 and saves a postcard's metadata (headless: no capture), sitting on a bench runs the day
@@ -41,29 +41,29 @@ func put(v: Vector3):
 	p.speed = 0.0
 	await frames(8)
 
-# Colliders over the Falls Park lower pool (the glb's water: local |x| < 18, -40 < z < 10): any hit 0.2-5 m above the
-# pool surface that is not the falls glb's own bank terrain (the water narrows to 15 m by the falls). The pack round
-# found Terrain3D's dynamic collision kept the uncut heightmap over the falls hole (2-4.5 m over the water) until
-# the camera crossed a shape cell. Returns [count, first few].
+# Colliders over the deep pool under the falls: any hit 0.2-5 m above its water that is not the falls' own model (its
+# boulders stand in there). The pack round found Terrain3D's dynamic collision kept the uncut heightmap over the falls hole
+# (2-4.5 m over the water) until the camera crossed a shape cell. Returns [count, first few, places looked at].
+const POOL := [Vector2(20, 74), Vector2(14, 68), Vector2(3, 120.5)]   # the middle, the west bay, and the river under the Liberty Bridge
 func pool_blockers(w: Node3D, s: Node) -> Array:
-	var fx: Transform3D = w.falls
-	var slice: Vector4 = s._pool_slice(Vector3(0,0,-20))
-	if not is_finite(slice.y): return [-1, ["obsolete pool sample is outside authored water; use profile coordinates"]]
-	var surf: float = (fx * Vector3(0, slice.y, 0)).y
 	var space := w.get_world_3d().direct_space_state
 	var fp: Node = w.get_node_or_null("falls_park")
 	var out := []
-	for zi in range(-39, 10):
-		for xi in range(-17, 18):
-			var at: Vector3 = fx * Vector3(xi, 0, zi)
-			var rq := PhysicsRayQueryParameters3D.create(Vector3(at.x, surf + 5.0, at.z), Vector3(at.x, surf + 0.2, at.z))
+	var n := 0
+	for zi in range(58, 90):
+		for xi in range(6, 40):
+			var at := Vector2(xi, zi)
+			var q: Dictionary = s.water_at(at)
+			if q.kind != "pool" or q.depth < s.SWIM_DEPTH: continue
+			n += 1
+			var rq := PhysicsRayQueryParameters3D.create(Vector3(at.x, q.surface + 5.0, at.y), Vector3(at.x, q.surface + 0.2, at.y))
 			if p:
 				rq.exclude = [p.get_rid()]
 			var hit: Dictionary = space.intersect_ray(rq)
 			if hit.is_empty() or (fp and fp.is_ancestor_of(hit.collider)):
 				continue
-			out.append("%s %.1f m %s" % [Vector2i(xi, zi), hit.position.y - surf, hit.collider.name])
-	return [out.size(), out.slice(0, 4)]
+			out.append("%s %.1f m %s" % [at, hit.position.y - q.surface, hit.collider.name])
+	return [out.size(), out.slice(0, 4), n]
 
 func bucks() -> int:
 	return int(main.econ[main.multiplayer.get_unique_id()].bucks)
@@ -87,7 +87,7 @@ func _initialize():
 	assert(main.world_ready, "world did not finish loading")
 	for i in 10:
 		await physics_frame
-	var pb0 := pool_blockers(main.get_node("World"), root.get_node("Interact").swim) if main.get_node("World").falls != null else [-1, ["no falls"]]
+	var pb0 := pool_blockers(main.get_node("World"), root.get_node("Interact").swim) if main.get_node("World").falls != null else [-1, ["no falls"], 0]
 	ix = root.get_node("Interact")
 	ix.enabled = true
 	p = main.me()
@@ -172,47 +172,43 @@ func _initialize():
 		nj += 1
 	ok("swim_jump", jin and not s.swimming and s.water_at(ix.xz(p.global_position)).depth < 1.2, "swimming at %s: Jump -> out in %.2f s at %s (water depth there %.2f)" % [
 		(reach + bank * 4.2).round(), nj / 60.0, ix.xz(p.global_position).round(), s.water_at(ix.xz(p.global_position)).depth])
-	# b36: the old pool sample is obsolete (the falls pools moved to the b6 routes; check_photo_b6.gd and check_b6_routes.gd
-	# cover them): the lip / falls_pool steps are skipped then, and the rest of the check (glide, loop, photo, sit, ...) still runs.
-	var pool_ok: bool = is_finite(s._pool_slice(Vector3(0,0,-20)).y)
-	if not pool_ok:
-		print("lip       SKIP  obsolete pool sample (check_photo_b6.gd / check_b6_routes.gd)")
-		print("falls_pool SKIP  obsolete pool sample")
-	var fx: Transform3D = s._falls
-	if pool_ok:
-		# 3. the falls lip: sprint upstream in the lower pool for 12 s
-		p.mode = "walk"
-		await put(fx * Vector3(0, s._pool_slice(Vector3(0,0,-20)).y + 0.1, -20))
-		var pool_in: bool = s.swimming
-		var up := fx.basis * Vector3.BACK
-		face(Vector2(up.x, up.z))
-		Input.action_press("move_forward")
-		Input.action_press("sprint")
-		var top := -INF
-		for i in 60 * 12:
+	# 3. the pool under the falls: sprint against the falls for 12 s; nobody gets up there
+	var dry := Vector3(-50, main.ground(Vector2(-50, 115)).y + 0.3, 115)   # the lawn west of the trail
+	var pool := func(at: Vector2, up: float) -> Vector3: return Vector3(at.x, s.water_at(at).surface + up, at.y)
+	p.mode = "walk"
+	await put(dry)
+	await put(pool.call(POOL[0], 0.1))
+	var pool_in: bool = s.swimming
+	face(Vector2(17, 50) - POOL[0])
+	Input.action_press("move_forward")
+	Input.action_press("sprint")
+	var top := -INF
+	var near := INF
+	for i in 60 * 12:
+		await physics_frame
+		top = maxf(top, p.global_position.y)
+		near = minf(near, p.global_position.z)
+	Input.action_release("move_forward")
+	Input.action_release("sprint")
+	ok("lip", pool_in and near < 71.0 and near > 52.0 and top < -7.0, "the pool under the falls: swim=%s; 12 s sprinting against the falls reached z %.1f (their brink is at 50) and height %.1f (brink -2.6, pool %.1f), still swimming=%s" % [
+		pool_in, near, top, s.water_at(POOL[0]).surface, s.swimming])
+	# dropped in from 3 m, under the Liberty Bridge too, the rider must fall into the water and swim; nothing may hold it up
+	var drops := []
+	for at: Vector2 in POOL:
+		await put(dry)
+		await frames(20)
+		p.global_position = pool.call(at, 3.0)
+		p.velocity = Vector3.ZERO
+		var t := 0
+		while not s.swimming and t < 120:
 			await physics_frame
-			top = maxf(top, (fx.affine_inverse() * p.global_position).z)
-		Input.action_release("move_forward")
-		Input.action_release("sprint")
-		ok("lip", pool_in and s.swimming and top < s.LIP_Z, "lower pool swim=%s; 12 s sprinting upstream reached local z %.1f (lip %.0f), still swimming=%s" % [pool_in, top, s.LIP_Z, s.swimming])
-		# the plunge pool below the falls and the reach under the Liberty Bridge: dropped in from 3 m (under the deck, 8.4 m
-		# up), the rider must fall into the water and swim; nothing may hold it up over the pool
-		var drops := []
-		for lz in [6.0, 0.0, -12.0]:
-			await put(fx * Vector3(0, 30, -80))  # dry, off the pool
-			await frames(20)
-			p.global_position = fx * Vector3(-4, s._pool_slice(Vector3(0,0,-20)).y + 3.0, lz)
-			p.velocity = Vector3.ZERO
-			var t := 0
-			while not s.swimming and t < 120:
-				await physics_frame
-				t += 1
-			drops.append("z%.0f %s after %.1f s (y %.1f over the pool)" % [lz, "swim" if s.swimming else "NO SWIM", t / 60.0, p.global_position.y - (fx * Vector3(0, s._pool_slice(Vector3(0,0,-20)).y, 0)).y])
-		var pb1 := pool_blockers(w, s)
-		ok("falls_pool", drops.all(func(d): return "NO SWIM" not in d) and pb0[0] == 0 and pb1[0] == 0,
-			"dropped in 3 m over the pool: %s; colliders 0.2-5 m over the pool water (not the falls banks): %d at the title (before a rider), %d at the pool %s" % [
-			", ".join(drops), pb0[0], pb1[0], pb0[1] + pb1[1]])
-		await put(fx * Vector3(0, 2, -80))  # out of the water (teleport exit)
+			t += 1
+		drops.append("%s %s after %.1f s" % [at, "swim" if s.swimming else "NO SWIM", t / 60.0])
+	var pb1 := pool_blockers(w, s)
+	ok("falls_pool", drops.all(func(d): return "NO SWIM" not in d) and pb0[0] == 0 and pb1[0] == 0 and pb1[2] > 200,
+		"dropped in 3 m over the water: %s; colliders 0.2-5 m over the pool (not the falls' own stones) in %d places: %d at the title (before a rider), %d at the pool %s" % [
+		", ".join(drops), pb1[2], pb0[0], pb1[0], pb0[1] + pb1[1]])
+	await put(dry)  # out of the water (teleport exit)
 	# 4. glide from the Honor Tower deck
 	var g: Node = ix.glide
 	var vp: Vector3 = w.elevators[0][1] if w.elevators else Vector3.ZERO

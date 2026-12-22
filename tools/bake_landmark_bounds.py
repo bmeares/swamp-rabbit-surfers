@@ -35,12 +35,17 @@ def bounds(path):
     return [x, z, max(b[2] for b in boxes) - x, max(b[3] for b in boxes) - z]
 
 
+# The park itself: its river and falls run on far past it, and must not clear the city beside the water (world_builder lm_rects).
+FIXED = {'res://assets/v3/falls_core.glb': [-62, -40, 124, 80]}
+
+
 def bake(game):
     records = {}
     for path in sorted((game / 'assets').rglob('*.glb')):
-        b = bounds(path)
+        name = 'res://' + path.relative_to(game).as_posix()
+        b = FIXED.get(name) or bounds(path)
         if b is not None:
-            records['res://' + path.relative_to(game).as_posix()] = b
+            records[name] = b
     out = game / 'data' / 'landmark_bounds.json'
     # Staging may use hard links: replace, never write through an existing file.
     temp = out.with_suffix('.tmp')

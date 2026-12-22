@@ -196,11 +196,11 @@ func run():
 	# ------------------------------------------------------------------ 5. the Falls Tower: one collider, a real roof, cache + overlook
 	await go(main.ground(Vector2(80.0, -60.0)), false)
 	await frames(120)
-	var bodies: Array = get_nodes_in_group("falls_tower_collision")
-	var b35_copy = main.get_node("World").get_node_or_null("b35_falls_tower_collision")
-	check(bodies.size() == 1 and b35_copy == null, "one Falls Tower collider, the world's own (%d world, EXPLORE copy %s)" % [bodies.size(), b35_copy != null])
 	var roof = main.find_child("falls_tower_roof", true, false)
 	var roof_col = main.find_child("falls_tower_roof_collision", true, false)
+	var tower: Node3D = roof.get_parent() if roof else null
+	var bodies: Array = tower.find_children("*", "StaticBody3D", true, false).filter(func(body): return body != roof_col) if tower else []
+	check(bodies.size() == 1, "one Falls Tower collider under its roof's own (%d)" % bodies.size())
 	var tris: int = (roof.mesh.get_faces().size() / 3) if roof else 0
 	check(roof != null and roof_col != null and roof_col.get_child_count() >= 20, "the roof is dressed (%d triangles, %d colliders)" % [tris, roof_col.get_child_count() if roof_col else 0])
 	check(tris > 500 and tris < 12000, "and cheap: one mesh, %d triangles" % tris)
@@ -212,7 +212,6 @@ func run():
 	var hit := space.intersect_ray(rq)
 	check(not hit.is_empty() and absf(hit.position.y - cache_at.y) < 0.3, "the cache spot is open roof (hit %s)" % [hit.get("position", "-")])
 	var parapet_hits := 0
-	var tower: Node3D = bodies[0].get_parent() if bodies.size() > 0 else null
 	if tower:
 		for k in 8:
 			var lp: Vector3 = preload("res://world/falls_tower_roof.gd").A + preload("res://world/falls_tower_roof.gd").U * (3.0 + 6.0 * k) + preload("res://world/falls_tower_roof.gd").V * 0.2

@@ -25,7 +25,7 @@ func shot(name: String):
 
 func drag_activity(name: String):
 	var scroll = host.lifestyle.panel.scroll
-	var before: Array = host.world_missions.session.get("selected", []).duplicate()
+	var before: Array = host.world_missions.session.get("input", []).duplicate()
 	var start: Vector2 = scroll.get_global_rect().get_center()
 	var down := InputEventScreenTouch.new()
 	down.index = 7
@@ -44,7 +44,7 @@ func drag_activity(name: String):
 	up.position = drag.position
 	root.push_input(up, true)
 	await process_frame
-	check(scroll.scroll_vertical > 0 and host.world_missions.session.get("selected", []) == before, name + " touch drag scrolls without selecting an item")
+	check(scroll.scroll_vertical > 0 and host.world_missions.session.get("input", []) == before, name + " touch drag scrolls without selecting an item")
 
 func run():
 	load("res://world/env.gd").save_quality("Basic")
@@ -69,13 +69,11 @@ func run():
 		DisplayServer.window_set_size(shape)
 		root.size = shape
 		for frame in 3: await process_frame
-		for spec in [["q_world_unity_welcome",0,"plan"],["q_world_west_end_print",2,"stencil"],["q_world_furman_echoes",1,"echo"]]:
+		for spec in [["q_world_furman_echoes",1,"echo"]]:
 			host.save.quests[spec[0]] = {"step":spec[1],"n":0}
 			host.world_missions._open_activity(spec[0],spec[1])
-			if spec[2] == "plan": host.world_missions._toggle_supply(0)
-			if spec[2] == "stencil": host.world_missions._hint_stencil()
 			await shot("activity-%s-%dx%d" % [spec[2],shape.x,shape.y])
-			if spec[2] == "plan": await drag_activity("plan-%dx%d" % [shape.x,shape.y])
+			await drag_activity("echo-%dx%d" % [shape.x,shape.y])
 			# Scroll all the way: pinned status and primary action remain on screen.
 			host.lifestyle.panel.scroll.scroll_vertical = 100000
 			await shot("activity-%s-bottom-%dx%d" % [spec[2],shape.x,shape.y])
@@ -89,12 +87,12 @@ func run():
 		host.lifestyle.close_panel()
 		await process_frame
 	# Rotation must relayout an already-open activity, not only fresh panels.
-	host.save.quests.q_world_unity_welcome = {"step":0,"n":0}
-	host.world_missions._open_activity("q_world_unity_welcome",0)
+	host.save.quests.q_world_furman_echoes = {"step":1,"n":0}
+	host.world_missions._open_activity("q_world_furman_echoes",1)
 	for shape in [Vector2i(720,1280),Vector2i(1280,720)]:
 		DisplayServer.window_set_size(shape)
 		root.size = shape
-		await shot("activity-rotated-plan-%dx%d" % [shape.x,shape.y])
+		await shot("activity-rotated-echo-%dx%d" % [shape.x,shape.y])
 		check(host.world_missions.submit_button.get_parent().vertical == (shape.y > shape.x), "open-panel footer follows rotation " + str(shape))
 	print("B24_WORLD_LAYOUT COMPLETE assertions=",assertions," failures=",failures)
 	host.queue_free()

@@ -31,7 +31,7 @@ SITES = {
     "cleveland_shade": site("Cleveland Park · shaded trail bend", 743.9, 422.4),
     "quarry_view": site("Rock Quarry Garden · path-side photo stop", 713.3, 352.7),
     "cleveland_labels": site("Cleveland Park · seed-label handoff", 661.0, 478.0),
-    "west_end_workshop": site("Kit's outdoor print table · Reedy Riverwalk", -78.16194, -167.4591),
+    "west_end_workshop": site("Kit's outdoor print table · Reedy Riverwalk", -84.2, -194.2),
     "west_end_brick": site("Wyche Pavilion · exterior brickwork study", -83.0, -145.0),
     "west_end_windows": site("West End · storefront rhythm study", -292.0, 120.0),
     "west_end_view": site("West End · ballpark approach photo stop", -597.3726, 249.3726),

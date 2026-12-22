@@ -1,5 +1,5 @@
 extends SceneTree
-# b39 RHYTHM: difficulty tiers for Steve's concert (2/3/4 lanes) and Mary's trick-show parade (2/3/4 tricks).
+# b39 RHYTHM: difficulty tiers for Steve's concert (charts for 2, 3 and 4 lanes; the game plays 3, 4 and 4).
 #   cd game && XDG_DATA_HOME=$(mktemp -d) godot --headless -s res://../tools/check_b39_rhythm.gd
 var failures := 0
 func check(ok: bool, label: String):
@@ -19,7 +19,6 @@ func chart_217(source: Array) -> Array:
 
 func run():
 	var track = load("res://ui/concert_track.gd")
-	var parade = load("res://ui/parade_track.gd")
 	var source: Array = JSON.parse_string(FileAccess.get_file_as_string("res://data/concert_chart.json")).notes
 	var authored := {}
 	for n in source: authored[float(n.t)] = true
@@ -62,7 +61,7 @@ func run():
 	check(ResourceLoader.exists("res://content/difficulty.gd"), "difficulty.gd present")
 	for level in 3:
 		host.save["difficulty"] = level
-		var lanes: int = level + 2
+		var lanes: int = [3, 4, 4][level]        # content/difficulty.gd lanes()
 		# concert: scripted perfect run, through the real input path for lane mapping
 		host.save.quests = {"q_steve_concert": {"step": 0, "n": 0}}
 		life.start_story_concert("q_steve_concert"); await process_frame
@@ -119,64 +118,6 @@ func run():
 			life.hits = range(goal if pass_test else goal - 1)
 			life.finish_story_concert(); await process_frame
 			check((int(host.save.quests.q_steve_concert.step) == 1) == pass_test, "tier %d: concert threshold boundary %s (goal %d)" % [level, str(pass_test), goal])
-			life.close_panel(); await process_frame
-		# ---- parade: calibration (stand-alone panels, no scene) ----
-		for ride in ["bike", "skates"]:
-			var scores := {}
-			for style in ["spam", "casual", "relaxed", "engaged"]:
-				var pt = parade.new(); pt.life = life; pt.mode = ride; life.layer.add_child(pt); pt.set_process(false)
-				var next := 1.0
-				var k := 0
-				while not pt.finished:
-					if pt.elapsed >= next:
-						var idx := 0
-						if style in ["relaxed", "casual"]: idx = k % pt.tricks.size()
-						elif style == "engaged": idx = pt.tricks.find(pt.request_kind) if pt.request_kind != "" else k % pt.tricks.size()
-						pt.trick(idx); k += 1
-						next += {"spam": 1.0, "casual": 2.5, "relaxed": 1.5, "engaged": 1.1}[style]
-					pt.step(1.0 / 30.0)
-				scores[style] = pt.points
-				if style == "engaged": check(pt.requests_met >= 3 and pt.hype_level == 3, "tier %d %s: engaged rider meets requests (%d) and the crowd roars" % [level, ride, pt.requests_met])
-				pt.queue_free()
-			await process_frame
-			var goal: int = parade.goal_for(host, lanes)
-			print("B39R PARADE tier=%d ride=%s goal=%d spam=%d casual=%d relaxed=%d engaged=%d" % [level, ride, goal, scores.spam, scores.casual, scores.relaxed, scores.engaged])
-			check(scores.relaxed >= goal * 1.5 and scores.spam < goal, "tier %d %s: relaxed varied riding passes with room (%d >= %d), one-trick spam does not (%d)" % [level, ride, scores.relaxed, goal, scores.spam])
-		# ---- parade: real scene, scripted run passes and unlocks tricks ----
-		for ride in ["bike", "skates"]:
-			host.save.quests = {"q_mary_parade": {"step": 0, "n": 0.0}}; host.save.flags = []
-			host.save.story_completed = []; host.save.done = []
-			check(not life.actions.tricks_unlocked(), "tier %d %s: tricks locked before the parade" % [level, ride])
-			life.start_story_parade(ride); await process_frame
-			var pt = life.panel; pt.set_process(false)
-			check(pt.name == "ParadeTrack" and pt.tricks.size() == lanes and pt.trick_buttons.size() == lanes, "tier %d %s: %d tricks %s" % [level, ride, lanes, str(pt.tricks)])
-			var stage = life.outdoor_stage
-			check(stage.confetti.size() == 2 and stage.audience.size() == 72, "tier %d %s: curbside confetti and the 72-strong crowd" % [level, ride])
-			# B (and every trick button) is a trick here, never Leave
-			var b := InputEventJoypadButton.new(); b.button_index = JOY_BUTTON_B if lanes != 2 else JOY_BUTTON_X; b.pressed = true
-			root.push_input(b, true); await process_frame
-			var bu = b.duplicate(); bu.pressed = false; root.push_input(bu, true); await process_frame
-			check(life.panel == pt and pt.tricks_done == 1, "tier %d %s: pad face button performs a trick without leaving" % [level, ride])
-			var p = host.me()
-			var kind0: String = stage.pose_kind
-			stage._process(.25)
-			var posed: bool = p.visual.transform != Transform3D.IDENTITY
-			for i in 12: stage._process(.1)
-			check(kind0 != "" and posed and p.visual.transform == Transform3D.IDENTITY and stage.pose_kind == "", "tier %d %s: the rider strikes the %s pose, then lands back upright" % [level, ride, kind0])
-			check(stage.crowd_rows.multimesh.instance_count > 300 and stage.crowd_mat != null, "tier %d %s: two-deep standing crowd (%d)" % [level, ride, stage.crowd_rows.multimesh.instance_count])
-			var next := 1.0; var k := 0
-			var saw_burst := false
-			while is_instance_valid(pt) and not pt.finished:
-				if pt.elapsed >= next:
-					pt.trick(pt.tricks.find(pt.request_kind) if pt.request_kind != "" else k % pt.tricks.size()); k += 1; next += 1.2
-				pt.step(1.0 / 30.0)
-				if is_instance_valid(stage) and stage.burst_at > 0: saw_burst = true
-				if k % 10 == 0 and is_instance_valid(stage): stage._process(1.0 / 30.0)
-			check(saw_burst, "tier %d %s: the crowd burst into cheers" % [level, ride])
-			await process_frame
-			check(life.actions.tricks_unlocked() and "bwg_tricks" in host.save.flags, "tier %d %s: passing unlocks tricks (actions.tricks_unlocked)" % [level, ride])
-			check(not host.save.quests.has("q_mary_parade") or host.content.step("q_mary_parade").type != "parade", "tier %d %s: parade steps advanced" % [level, ride])
-			check(life.concert_return.is_empty() and life.outdoor_stage == null, "tier %d %s: world restored" % [level, ride])
 			life.close_panel(); await process_frame
 	host.save["difficulty"] = 0
 	print("B39R COMPLETE failures=", failures, " notes=", sizes)

@@ -35,6 +35,51 @@ func press(button):
 		Input.parse_input_event(event)
 		await process_frame
 
+## The end of the road: tea, the second visit, all ten at the table, the photo, and one gamepad.
+func the_table():
+	var friends = load("res://sunday/neighbors.gd")
+	var spoken := ""
+	for file in ["friends","npcs","dialogue"]: spoken += JSON.stringify(JSON.parse_string(FileAccess.get_file_as_string("res://data/content/"+file+".json")),"",false)
+	for id in friends.AGAIN:
+		for line in friends.AGAIN[id]+friends.TABLE[id]:
+			check(spoken.contains(line.trim_suffix(".")),id+" already says: "+line)
+	check(spoken.contains(friends.CHEESE),"Mike and the cheese")
+	for stop in trip.valley.stops:
+		check(stop.root.distance_to(trip.valley.river.get_closest_point(stop.root))>3.2,stop.id+" stands on dry ground")
+	trip.travel(trip.valley.stops[0].d)
+	trip.action("bell")
+	check(trip.words()!=trip.current.hello or trip.talks[trip.current.id]%2==0,"something new to say")
+	trip.action("ok")
+	trip.action("ok")
+	trip.travel(trip.valley.length)
+	trip.advance(.016,0,0,0)
+	var lanes := {}
+	for petal in trip.particles: lanes[roundi(petal.position.distance_to(trip.valley.at(trip.valley.length)))] = true
+	check(lanes.size()>5,"petals spread at the end of the road")
+	check(trip.terrace.feast and trip.terrace.company.size()==11,"all ten wait for her")
+	await press(JOY_BUTTON_A)
+	check(trip.page=="feast" and trip.terrace.her.visible and not trip.bike.visible,"sits down among them")
+	await press(JOY_BUTTON_X)
+	await frames(20)
+	check(trip.terrace.her.cheers>0.,"raises her cup")
+	await press(JOY_BUTTON_A)
+	for i in 600:
+		if trip.page=="photo": break
+		await process_frame
+	check(trip.page=="photo","photo")
+	if DisplayServer.get_name()!="headless": check(FileAccess.file_exists(trip.PRINT) and trip.picture!=null,"print kept")
+	await press(JOY_BUTTON_A)
+	check(trip.page=="" and trip.bike.visible and trip.heading==-1,"on her way home")
+	var before: float = trip.d
+	for state in [true,false]:
+		var other := InputEventJoypadMotion.new()
+		other.device = 1
+		other.axis = JOY_AXIS_LEFT_Y
+		other.axis_value = -1. if state else 0.
+		Input.parse_input_event(other)
+		await frames(20)
+	check(trip.hand==0 and is_equal_approx(trip.d,before),"a second gamepad leaves her bike alone")
+
 func run():
 	if FileAccess.file_exists("user://sunday.cfg") or FileAccess.file_exists("user://slots.json"):
 		push_error("Use an empty test data directory")
@@ -145,18 +190,19 @@ func run():
 	await press(JOY_BUTTON_A)
 	check(trip.friends.size()==1,"record conversation")
 	await press(JOY_BUTTON_X)
-	check(trip.flowers==0 and trip.gifts.size()==1 and trip.paint==1,"gift for a new paint")
+	check(trip.flowers==0 and trip.gifts.size()==1 and trip.paint==0,"gift unlocks a paint and leaves her bike as it is")
 	check(trip.page=="thanks" and trip.current.actor.flowers!=null and trip.current.actor.THANKS.has(trip.current.id),"recipient responds")
 	await shot("bouquet")
 	await press(JOY_BUTTON_START)
 	check(trip.page=="book","ride book")
 	await shot("book")
-	await press(JOY_BUTTON_DPAD_LEFT)
+	await press(JOY_BUTTON_DPAD_RIGHT)
 	await press(JOY_BUTTON_Y)
 	await press(JOY_BUTTON_RIGHT_SHOULDER)
-	check(trip.paint==0 and trip.sun_time==1 and trip.rider_style==1,"live bike preview")
-	await press(JOY_BUTTON_DPAD_RIGHT)
+	check(trip.paint==1 and trip.sun_time==1 and trip.rider_style==1,"live bike preview")
+	check(trip.valley.lamplight.visible,"lamps are on at sunset")
 	for i in 2: await press(JOY_BUTTON_RIGHT_SHOULDER)
+	check(not trip.valley.lamplight.visible,"lamps are off by day")
 	await press(JOY_BUTTON_X)
 	check(trip.page=="history","read history")
 	await shot("history")
@@ -213,7 +259,8 @@ func run():
 			if stop.id=="mary_mcgowan": await shot("valet")
 		trip.action("ok")
 		check(trip.page=="","return to ride from "+stop.id)
-	check(trip.paint==10 and trip.gifts.size()==10,"all colors unlocked")
+	check(trip.paint==1 and trip.gifts.size()==10,"all colors unlocked, her own kept")
+	await the_table()
 	menu.get_node("Sunday").leave()
 	await frames()
 	for item in ["NewGame","FreePlay"]:

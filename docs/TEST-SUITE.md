@@ -29,7 +29,7 @@ How it runs:
 | boot | 200 s | 60 s | `main.tscn` boots offline: world_ready, rider, content, HUD, lifestyle, world missions, clock | (every check's boot) |
 | save_write | 30 s | 1 s | `menus.start_new_game` writes slots 1 (Medium) and 2 (Hard) with the wardrobe look; the game reads the level; `main.save_time` writes bucks, position and clock; writes the expectations for the reload | check_b39_save write |
 | district | 45 s | 1 s | District node up and not built on a fresh save; the `district_site_host` group call hides the downtown-model buildings in the ring, absorbs Webster/Calvin (junctions kept), and traffic treats them as closed; restore brings everything back | check_b36_district_api |
-| rhythm | 60 s | 5 s | per tier: concert panel with 2/3/4 lanes, buttons, colours, distinct shapes and goal ratio; a scripted run lands every note, passes and restores the world; pass/fail at the goal boundary. Parade goal per tier for bike and skates: relaxed varied riding passes with room, one-trick spam does not. The real parade scene has one trick per lane; a scripted run unlocks tricks and restores the world | check_b39_rhythm |
+| rhythm | 60 s | 5 s | per tier: concert panel with 2/3/4 lanes, buttons, colours, distinct shapes and goal ratio; a scripted run lands every note, passes and restores the world; pass/fail at the goal boundary. | check_b39_rhythm |
 | ui_layout | 45 s | 7 s | tip + mission card + toast + Greenville note + journal toast + unlock toast + tutorial all up at once: no two visible transient panels overlap, at least 3 up, at most one notice, at 1280x800, 1920x1080, phone portrait 720x1560 + touch, and phone landscape 1560x720 + touch. The pause Difficulty row shows and changes the level | check_b39_ui game |
 | difficulty | 60 s | 1 s | an old save is Easy with 2.17 values; set_level; Hard values. At every tier every story destination resolves, and the tiered ones are dry, free of buildings, level, in the map and connected to the route graph; Medium/Hard pizza stops are farther. Hard pays 1.5x; a mid-mission switch keeps the place and pays the starting tier; SRT World Mission stops per tier | check_b39_difficulty 1-5 |
 | story | 60 s | 4 s | every reachable quest's places resolve; next_mission walks the six chapters in order and each grants its ear; story complete opens gigs; journal story rows. Gating after Mike's first shift. All eight stand in town after the story. All 12 World Missions and 20 reachable gigs start and complete (final talk with the real giver) and pay their tier at Easy, Medium and Hard. Cameron's greeting has at most 3 Accepts plus Just chat. Briefings name only real people | check_b35_story chain, check_b39_cast 3 |
@@ -53,8 +53,8 @@ Run the deep checks for the area you changed:
 
 | area | checks |
 |---|---|
-| story, missions, cast | check_b35_story, check_b39_cast, check_b39_difficulty, check_b32_progression, check_b33_missions, check_b37_story, check_world_mission_rules |
-| rhythm (concert, parade) | check_b39_rhythm, check_b36_stage, check_b38_finale_timing |
+| story, missions, cast | check_b35_story, check_b39_cast, check_b39_difficulty, check_b32_progression, check_b33_missions, check_b37_story, check_handwork |
+| rhythm (concert) | check_b39_rhythm, check_b36_stage, check_b38_finale_timing |
 | UI | check_touch_tutorial, check_clipboard_pose, check_b40_tutorial (`-- --touch` exercises the real Android Jump button), check_b39_ui, check_b35_ui, check_b33_deck_ui, check_b36_collection_fit, check_b36_map_close, check_b31_map_pad |
 | saves | check_b39_save (multi-process: share `SRS_DATA_HOME`), check_b16_slot_reload |
 | world, geometry | audit_geometry.gd (b47: ranked overlaps / skins / ground z-fights / colliders with coordinates; `cd game && godot --headless --path . -s res://../tools/audit_geometry.gd -- [--city] [--build-cache]`, ~3 min, report in build/b47/geometry/audit.json), check_b39_world, check_b38_bridges, check_b36_crossings, check_b36_landmark_gaps, check_world (slow: `--timeout=900`), check_spawn_dry (`--timeout=900`, ~460 s), game/district/tests/check_npc_dry.gd (`--timeout=300`), check_terrain |
@@ -147,7 +147,7 @@ Data drift found along the way (not check bugs, left for the owners):
 | check_b27_story_guidance.gd | b27 | stub-host chapter order, gig gating, finale, completion text | KEEP-DEEP | order Mike-Steve-Shannon-Mary-Tina-Knox matches b39; cleanville gating satisfied; exit 0 in b36 | <10s (est) |
 | check_b27_wildlife_photo.gd | b27 | reedy_field_notes bird/rabbit photo capture advances steps | KEEP-DEEP | quest steps and story places (cleveland_meadow/shade) still match | ? |
 | check_b28_batting.gd | b28 | batting round intro/cancel/resume/pass/fail/replay persistence | KEEP-DEEP | mission_batting API intact; fixture injects batting spec into a story quest | ? |
-| check_b28_corners.gd | b28 | Falls district perimeter corner surface gaps and capsule traversal | KEEP-DEEP | falls_district _perimeter_corner/_perimeter_point and planted_bank_perimeter exist | ? |
+| check_b28_corners.gd | b28 | Falls Park: no gap where the falls model and the city's ground meet, walked over by a capsule | KEEP-DEEP | rewritten for the December 2026 park (the old perimeter bank is gone); PASS 12-22 | ~40s |
 | check_b28_fluor_surface.py | b28 | Fluor Field turf triangles in clipped tiles, no depth fighting | KEEP-DEEP | PASS tonight (read-only data check) | <1s (run) |
 | check_b28_geometry.gd | b28 | probes jank-retest points: visible surfaces vs collision, holes | KEEP-DEEP | diagnostic probe, no assertions; writes build/b28-qa/visible-contacts.json | ? |
 | check_b28_hole.gd | b28 | probes park_1 terrain hole neighbours and contact | KEEP-DEEP | diagnostic probe, no assertions; writes build/b28-qa/visible-contacts.json | ? |
@@ -190,13 +190,13 @@ Data drift found along the way (not check bugs, left for the owners):
 | check_b38_finale_timing.gd | b38 | finale shot timing and black gaps; Mac --frames jpg sequence | KEEP-DEEP | b38 release gate PASS headless (12/12 shots); --frames needs Mac Metal | ~183s (HITCH t) |
 | check_b39_cast.gd | b39 | only eight real givers; no invented names; missions at all tiers | KEEP-DEEP | b39 release gate 40/0 | ~68s (HITCH t) |
 | check_b39_difficulty.gd | b39 | Easy/Medium/Hard places, rewards, mid-mission change, SRT ride | KEEP-DEEP | b39 release gate 53/0 | ~65s (HITCH t) |
-| check_b39_rhythm.gd | b39 | concert lanes and parade tricks per difficulty tier | KEEP-DEEP | b39 release gate exit 0 (114/0) | ~71s (HITCH t) |
+| check_b39_rhythm.gd | b39 | concert lanes per difficulty tier | KEEP-DEEP | b39 release gate exit 0 (114/0) | ~71s (HITCH t) |
 | check_b39_save.gd | b39 | title new game -> save -> fresh-process reload restores state | KEEP-DEEP | b39 release; read2 FAIL slot 2 day/hour drift (tolerance too tight) | ~4m (write ~120s + 2 reads ~61s) |
 | check_b39_ui.gd | b39 | rumor gone, slot rows, new-game flow, wardrobe, tips, HUD stacking | KEEP-DEEP | b39 release gate exit 0 (92/0) | ~138s (HITCH t) |
 | check_b39_world.gd | b39 | Unity Park open lawns, SRT Falls-Unity walkable every 1 m | KEEP-DEEP | UNITY PASS (b39-world); SRT part lists unrailed edges, none blocked | ? |
 | check_b6_routes.gd | b6 | player-capsule clearance through road bridges over the trail | ARCHIVED (superseded) | byte-identical to check_b7_routes apart from b6-qa output path and label | ? |
 | check_b7_assets.py | b7 | critical imported assets and native bootstrap inventory in a pack | ARCHIVED (superseded) | check_b9_assets.py is the same plus b9 stills/cloud deck, and is the one build_release uses | ~1s (est) |
-| check_b7_guardrails.gd | b7 | Liberty/span bridge edge rails block a capsule | KEEP-DEEP | _span_rails and _liberty_edge_guards still exist; quick and focused | ? (seconds) |
+| check_b7_guardrails.gd | b7 | Liberty/span bridge edge rails block a capsule, both ends of the Liberty Bridge are open | KEEP-DEEP | uses liberty.gd guards(); PASS 12-22 | 8s |
 | check_b7_native.gd | b7 | quality save, McHan house, Falls Tower colours, Unity bridges, Falls stairs | ARCHIVED (superseded) | check_b8_native is the same script plus garden, tent and lifestyle asserts | ? |
 | check_b7_routes.gd | b7 | capsule clearance on bridge/trail crossings and S Main underpass | KEEP-DEEP | world_builder APIs and path_grade.json main_st_srt exist; writes build/b7-qa/routes.json | ? |
 | check_b7_ui.gd | b7 | early New Game collision gate, map pin rejection, photo hide-player | KEEP-DEEP | title_ui, begin_pending, _set_pending, pin_card, _set_hide_player all present | ~1.5m (est) |
@@ -227,7 +227,9 @@ Data drift found along the way (not check bugs, left for the owners):
 | check_env.gd | core | sun curve, day length, stars/moon, fog, quality tiers | KEEP-DEEP | PASS in b36 check_all run. check_all step | ~62s (HITCH t) |
 | check_events.gd | core | festival calendar, fireworks, Ice on Main, rule spot checks | KEEP-DEEP | PASS 2026-10-05. check_all step | ~5s (HITCH t) |
 | check_falls_benches.gd | core | Falls benches, RiverPlace terraces, Wyche arcade, River St bridge on real DEM | KEEP-DEEP | PASS in b36 (49 -> 0 failures). check_all step | ~3s (HITCH t) |
-| check_falls_district.gd | core | Falls core ground match, colliders, deck slope, swim samples | KEEP-DEEP | falls_core.glb and swim.gd present; PASS 09-29 | ~4s (mtimes) |
+| check_falls_district.gd | core | Falls Park plan: four raised paths, one stair, bridge landings on the deck's height, slabs, walls and rails built and solid | KEEP-DEEP | rewritten for the December 2026 park; PASS 12-22 | 15s |
+| check_reedy.gd | core | The falls as drawn and as solid agree with falls_field.bin: ground, stones, water levels, every path laid, dry, not buried, not floating, no ditch where two meet; where one can swim, wade and get out again | KEEP-DEEP | new, December 2026. Run after every change to falls_2026.py, falls_paths_2026.py or falls_planting_2026.py; PASS 12-22. Other scripts extend it as a stage (stage(), city(), rider(), go()) | 30s |
+| check_liberty.gd | core | Liberty Bridge: deck meets the paths at both ends, rails hold a body on both sides whether or not the model is loaded, crossed both ways by input, far model has the same shape | KEEP-DEEP | new, December 2026; PASS 12-22 | 20s |
 | check_falls_y_closed_rect.gd | core | Falls height sampler over whole closed footprint (report) | KEEP-DEEP | needs --out; world.falls and falls_y exist | ? |
 | check_fast_travel_spawns.gd | core | named fast-travel hubs land on open collider ground | ARCHIVED (stale) | preload ground_ray.gd -> passive_cam (ControllerUI): compile error; check_spawn_dry covers hubs | ? (fails at compile) |
 | check_festival_closure.gd | core | festival closes Main St to cars, trolley, buses, parked cars, then reopens | KEEP-DEEP | preloads only crowd/geo.gd; content/world loaded at runtime; PASS 09-29 | ~2m (mtimes) |
@@ -300,7 +302,7 @@ Data drift found along the way (not check bugs, left for the owners):
 | check_web_mobile.py | core | web3 mobile touch gardening, HUD, fullscreen | WEB/NET | serves build/b6-web-three or a given origin; web3 on hold | ? |
 | check_wildlife.gd | core | Unity Park birds/ducks/squirrels by time, heron flush, dogs | KEEP-DEEP | check_all step; wildlife.gd members exist | ~60s (HITCH t) |
 | check_world.gd | core | every world layer builds, collider streaming, triangle budgets, placement | KEEP-DEEP | check_all world step; b36-wrap run had 6 BAD asserts | ~155s (HITCH t) |
-| check_world_mission_rules.gd | b23 | stencil puzzle scramble reversibility and solver | KEEP-DEEP | pure rules test; 3 stencil steps remain; no layout dependency | ~3s (est) |
+| check_handwork.gd | dec26 | World Mission errands done by hand: places, models, spots, words and old saves | KEEP-DEEP | pure rules test; no world needed | ~12s |
 | check_world_missions.gd | b23 | native world-mission UI, givers, stencil/echo/route flows | ARCHIVED (stale) | preload ground_ray.gd (ControllerUI compile error); assumes unity_welcome opens after Mike (now needs q_tima_daycare) | ~87s (pre-b36 log) |
 | check_world_missions.py | b23 | world missions source/native and schema cross-file checks | ARCHIVED (stale) | fails: data/activities/quests.json != game copy; asserts q_world_fluor_batting giver == coach_lena (removed b39) | <1s (run) |
 | check_zoo.gd | core | Cleveland Park zoo activation, habitats, visitors, animals, far unload | KEEP-DEEP | b39 switched ZOO preload to runtime load() (PerfTelemetry fix); zoo.gd members present | ? (~2m est) |
@@ -416,7 +418,7 @@ Data drift found along the way (not check bugs, left for the owners):
 | render_b37_world.gd | b37 | Peace signs, S Main deck, Court Sq, Eugenia Duke, tunnel, Unity sign | RENDER | terrain S_MAIN_*, unity_sign consts, landmarks exist | ~395s (HITCH t) |
 | render_b38_world.gd | b38 | Peace Center monument and facade, S Main deck, no cross road | RENDER | same harness as b37_world, all present; latest Peace Center/deck pass | ? (~395s like b37) |
 | render_b39_cast.gd | b39 | eight real-cast faces at 1.1 m, 9 m, 45 m (LOD) | RENDER | all 8 ids in npcs.json; npc_body loaded at runtime | <1m (est) |
-| render_b39_rhythm.gd | b39 | Steve concert at 2/3/4 lanes, Mary trick-show parade mid-combo | RENDER | uses new concert/parade APIs (trick(index), lanes, request_kind) | ? |
+| render_b39_rhythm.gd | b39 | Steve concert at 2/3/4 lanes | RENDER | uses the concert API (lanes) | ? |
 | render_b39_world.gd | b39 | tier-1 areas, SRT and mission destinations jank pass at 1280x800 | RENDER | common harness APIs only, all present | ~13m (48 shots, image mtimes) |
 | render_focus_flip_map.py | core | old vs fixed focus-predicate raster from raster_focus_flip.gd | RENDER | needs raster prefix .bin/.json; producer exists; one-off diagnostic | ? (seconds) |
 | render_lineups.gd | core | our assets next to CC0 external foliage/wildlife/vehicles | RENDER | sampled glbs exist; env.set_hour, wildlife.rabbit_visual exist | ~1m (image mtimes) |

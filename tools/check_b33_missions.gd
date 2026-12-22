@@ -109,12 +109,21 @@ func run():
 	content.show_node("accept")
 	content.close_talk()
 	check(host.save.quests.has("q_mike_pizza"), "pizza run started")
-	check(p.mode == "bike", "Mike lends the bike")
+	check(p.mode == "walk" and "bike" not in p.allowed, "the shift starts on foot (content/first_ride.gd)")
+	host.cutscenes.mark("meet:q_mike_pizza")  # Mike has said hello at his oven
 	p.global_position = content.place("story:mikes_pizza")
 	content._quest_tick(p, 0.05)
 	check(float(host.save.quests.q_mike_pizza.n) == 1.0 and int(host.save.quests.q_mike_pizza.get("cargo", 0)) == 1, "picked up one pizza")
-	p.global_position = content.place("story:pizza_5")
+	check("bike" in p.allowed, "Mike lends the bike")
+	p.mode = "bike"
 	content._quest_tick(p, 0.05)
+	var door: Node = content.first_hour.door
+	p.global_position = door.foot()
+	content._quest_tick(p, 0.05)
+	check(int(host.save.quests.q_mike_pizza.step) == 0 and door.use(p), "at 5 McHan she rings the bell (content/first_door.gd)")
+	host.cutscenes._skip = true
+	host.cutscenes.view.advanced.emit()
+	for i in 900: if host.cutscenes.active(): await process_frame
 	check(int(host.save.quests.q_mike_pizza.step) == 1 and content.step("q_mike_pizza").type == "talk_to", "delivered: back to Mike next")
 	check(content.mission_text().contains("Main St Mike") or content.mission_text().to_lower().contains("mike"), "mission card points back to Mike")
 	var overlay = content.victory()

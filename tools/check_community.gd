@@ -13,6 +13,11 @@ class Host extends Node3D:
 	func ground(xz: Vector2): return Vector3(xz.x, 0, xz.y)
 	func _award(peer: int, bucks: int, _text: String): econ[peer].bucks += bucks
 
+class Care extends "res://content/community.gd":
+	var told := []
+	@rpc("authority", "call_local", "reliable")
+	func _picked(id: String): told.append(id)
+
 func _initialize():
 	call_deferred("run")
 
@@ -23,7 +28,7 @@ func run():
 	var rider := Rider.new()
 	rider.name = "1"
 	host.players.add_child(rider)
-	var care: Node = load("res://content/community.gd").new()
+	var care := Care.new()
 	care.main = host
 	host.add_child(care)
 	care.set_process(false)
@@ -56,8 +61,7 @@ func run():
 		care.request(id)
 		assert(RULES.act(s, id, data).is_empty())
 	assert(host.save.bucks == data.harvest_bucks, "Retired pickups never pay")
-	assert(host.save.minigames.progress.community_garden.plot_1)
-	assert(not host.save.minigames.get("completed", {}).has("mchan_cleanup"))
+	assert(care.told == ["plot_1"], "The outing of whoever picked hears of it")
 	care._build()
 	assert(care.crops.size() == data.plots.size() and care.get_child_count() == 7)
 	print("COMMUNITY PASS: proximity, walking, garden cycle, save, retired pickup rejection, garden-only visuals")

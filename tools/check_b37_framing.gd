@@ -30,7 +30,7 @@ func where(id: String) -> Variant:
 	var c = host.content
 	var giver := "knox_white" if id.begins_with("district:") or id.ends_with("q_knox_district") else ""
 	if giver == "":
-		var q: String = id.trim_prefix("pre:").trim_prefix("post:")
+		var q: String = id.trim_prefix("pre:").trim_prefix("post:").trim_prefix("meet:")
 		giver = str(c.data.quests.get(q, {}).get("giver", ""))
 	var n = c.npcs.get(giver)
 	if n and is_instance_valid(n): return n.global_position

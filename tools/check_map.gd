@@ -211,16 +211,18 @@ func _initialize():
 	me_at = map.to_map(Vector2(p.global_position.x, p.global_position.z))
 	ok("you", map._player() == p and Rect2(Vector2.ZERO, map.size).has_point(me_at), "You are here at %s" % me_at.snappedf(0.1))
 	map.visible = false
-	# during the Unity Park time trial: refused, rider stays put
+	# during the Unity Park time trial: the trip goes ahead and ends the trial (b75: only a story chapter keeps her here)
 	p.global_position = main.checkpoints[0]
 	for i in 120:  # b36: the trial starts on the server tick once the rider is in the first ring
 		await physics_frame
 		if main.busy(1): break
 	var at := p.global_position
 	map.travel.emit(want)
-	for i in 30: await physics_frame
-	var blocked: bool = main.busy(1) and p.global_position.distance_to(at) < 1.0 and main.msg.begins_with("No fast travel")
-	ok("trial", blocked, "busy=%s moved=%.1f m msg=%s" % [main.busy(1), p.global_position.distance_to(at), main.msg])
+	for i in 900:
+		await physics_frame
+		if not main.busy(1) and p.global_position.distance_to(at) > 1.0: break
+	var left: bool = not main.busy(1) and p.global_position.distance_to(at) > 1.0
+	ok("trial", left, "busy=%s moved=%.1f m msg=%s" % [main.busy(1), p.global_position.distance_to(at), main.msg])
 	if backup: FileAccess.open("user://save.json", FileAccess.WRITE).store_string(backup)
 	else: DirAccess.remove_absolute("user://save.json")
 	print("PASS" if bad == 0 else "FAIL")

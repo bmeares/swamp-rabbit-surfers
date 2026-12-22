@@ -1,6 +1,6 @@
 extends SceneTree
-# b40 EVENTS stills + frame timing (needs a GPU: the Mac). Each first-wave event on its real date, from the street, and
-# Mary's trick parade on the real Main St, at Steam Deck 1280x800. Timing: mean / p95 frame ms over 150 frames with the
+# b40 EVENTS stills + frame timing (needs a GPU: the Mac). Each first-wave event on its real date, from the street, at
+# Steam Deck 1280x800. Timing: mean / p95 frame ms over 150 frames with the
 # event on, then the same camera with the calendar on a plain day (event off), printed as B40EV_PERF lines.
 #   Godot --path game --rendering-driver metal --resolution 1280x800 -s res://../tools/render_b40_events.gd -- --out=/abs/dir [--quality=High] [--only=a,b]
 var host: Node
@@ -158,37 +158,5 @@ func run():
 			await shot("mary_spot_%s" % v[0])
 		print("B40EV mary at %s (npc node %s)" % [spot, mary.global_position if mary else "-"])
 		if hud: hud.visible = true
-	# Mary's parade on the real Main St
-	if only.is_empty() or "story_parade" in only:
-		ev.set_date(year_for(3), 3, 10, 12.0)
-		var life = host.lifestyle
-		await stream_at(Vector2(160, -520))
-		if pc: pc.make_current()
-		for spec in [[1, "bike"], [2, "skates"]]:
-			host.save["difficulty"] = spec[0]
-			host.save.quests["q_mary_parade"] = {"step": 0, "n": 0.0}
-			life.start_story_parade(spec[1])
-			await frames(10)
-			var pt = life.panel
-			var k := 0
-			var next := 0.6
-			var shots := 0
-			while pt.elapsed < 40.0:
-				if pt.elapsed >= next:
-					pt.trick(pt.tricks.find(pt.request_kind) if pt.request_kind != "" and k % 3 == 0 else k % pt.tricks.size())
-					k += 1
-					next += 1.05
-				await process_frame
-				if shots == 0 and pt.elapsed > 8.0 and pt.big_born > pt.elapsed - .15:
-					await shot("story_parade_%s_combo" % spec[1]); shots += 1
-				elif shots == 1 and pt.elapsed > 20.0 and pt.hype_level >= 2 and pt.big_born > pt.elapsed - .2:
-					await shot("story_parade_%s_roaring" % spec[1]); shots += 1
-					await timing("story_parade_" + spec[1])
-			if shots < 2: await shot("story_parade_%s_late" % spec[1])
-			pt.points = maxi(pt.points, pt.target + 1)
-			pt.elapsed = pt.DURATION - .05
-			await frames(10)
-			life.close_panel()
-			await frames(10)
 	print("B40EV DONE")
 	quit(0)

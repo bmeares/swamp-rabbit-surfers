@@ -191,8 +191,7 @@ func _powerup_shop():
 		c.set_physics_process(was_processing)
 		return
 	legs.mission_gift("q_mike_pizza")
-	c._quest_tick(host.me(), 0.01)
-	s.check(legs.count() == 1 and not c.powerup_purchased() and int(host.save.quests.q_steve_concert.step) == 1, "a free mission pair does not satisfy Steve's paid shop lesson")
+	s.check(legs.count() == 1 and not c.powerup_purchased(), "a free mission pair is not a purchase")
 	host.map.hide()
 	s.clear_ui()
 	host.menus.open_pause()
@@ -205,8 +204,9 @@ func _powerup_shop():
 		if s.check(store != null and store.name == "ReedyRides", "Reedy Rides opens during an active story mission"):
 			s.check(store.category == "Gear" and store.CATEGORIES.slice(0, 2) == ["Gear", "Vehicles"] and store.items[0].kind == "legs", "shop opens on Gear with Vehicles second and Legs ready to buy")
 			store.purchase.pressed.emit()
-			c._quest_tick(host.me(), 0.01)
-			s.check(legs.count() == 2 and int(host.save.bucks) == 150 and int(host.save.quests.q_steve_concert.step) == 2, "buying the first 250-Buck pair advances Steve to his final conversation")
+			s.check(legs.count() == 1 and store.purchase.text == "Yes, buy for 250", "the first press on Buy only asks")
+			store.purchase.pressed.emit()
+			s.check(legs.count() == 2 and int(host.save.bucks) == 150 and c.powerup_purchased() and int(host.save.quests.q_steve_concert.step) == 1, "buying the first 250-Buck pair counts, and Steve's chapter still waits at the talk")
 	host.lifestyle.close_panel()
 	if host.menus.pause_ui: host.menus.close_pause()
 	var rows: Array = s.raw("res://explore/secrets.json").legs

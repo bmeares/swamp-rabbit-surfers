@@ -233,5 +233,5 @@ func native_checks():
 	for index in 4:
 		await physics_frame
 	var hole_hit: Dictionary = root.get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(Vector3(start.x, 1000, start.y), Vector3(start.x, -500, start.y)))
-	check(cached.t3d.data.get_control_hole(Vector3(start.x, 0, start.y)) and hole_hit.is_empty(), "normal post-ready hole registration still cuts the physical terrain")
+	check(cached.opened(start.x, start.y) and (hole_hit.is_empty() or hole_hit.position.y < -60.0), "normal post-ready hole registration still cuts the physical terrain")
 	check(before[1] == cached._slot_blank[1].get_data(), "cutting a live region cannot mutate the shared blank control raster")

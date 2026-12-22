@@ -36,7 +36,8 @@ func run():
  var arm: float=GUARD.trunk_arm(pivot,direction,4.5,trees)
  check(arm>.5 and arm<3,"analytical guard stops arm before scaled mature bark")
  human._cam_fresh=true; human._follow_cam(1.0/60)
- check(human.cam_xf.origin.distance_to(human.cam_pivot)<3,"real follow camera applies trunk guard")
+ var lens: Vector3=human.cam_xf.origin-human.cam_pivot
+ check(lens.length()<3 or GUARD.trunk_arm(human.cam_pivot,lens.normalized(),lens.length(),trees)>=lens.length()-.05,"real follow camera stays in front of the trunk or steps aside and looks past it")
  check(is_equal_approx(GUARD.trunk_arm(pivot+Vector3.RIGHT*4,direction,4.5,trees),4.5),"clear path keeps walking follow distance")
  check(is_equal_approx(GUARD.trunk_arm(pivot+Vector3.UP*40,direction,4.5,trees),4.5),"flight camera above tree keeps normal arm")
  var inside: float=GUARD.trunk_arm(Vector3(spot.x,foot+2,spot.y),Vector3.BACK,4.5,trees)

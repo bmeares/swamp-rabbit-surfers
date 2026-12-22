@@ -1,5 +1,5 @@
 # b33: compile-and-draw smoke test of the night-window shaders and the guide arrow shader on a real GPU (the Mac):
-# a box on building.gdshader with the windows.gdshader overlay pass, a box on hero_glass.gdshader, a MultiMesh of
+# a box on building.gdshader with the windows.gdshader overlay pass, a box on court_square.gdshader (the December buildings), a MultiMesh of
 # guide arrows; night = 1. Any shader compile error lands in the log; the PNG shows they draw.
 #   Godot --path . --rendering-driver metal -s ../tools/check_b33_shaders.gd -- --out=/abs/file.png
 extends SceneTree
@@ -20,7 +20,7 @@ func _initialize():
 	env.environment.background_mode = Environment.BG_COLOR
 	env.environment.background_color = Color(0.02, 0.03, 0.06)
 	root3.add_child(env)
-	var specs := [["res://world/building.gdshader", Vector3(-8, 0, 0)], ["res://world/hero_glass.gdshader", Vector3(8, 0, 0)]]
+	var specs := [["res://world/building.gdshader", Vector3(-8, 0, 0)], ["res://world/court_square.gdshader", Vector3(8, 0, 0)]]
 	for sp in specs:
 		var mi := MeshInstance3D.new()
 		var bm := BoxMesh.new()

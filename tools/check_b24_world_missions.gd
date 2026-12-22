@@ -84,22 +84,6 @@ func run():
 	content.zones_enabled = false
 	life.director.set_process(false)
 	check(module.missions().size() == 6, "existing six branches and IDs preserved")
-	for quest in module.missions():
-		for sp in quest.steps:
-			if sp.get("activity", "") != "plan": continue
-			var hints_work := true
-			for mask in 1 << sp.items.size():
-				var selection: Array = []
-				for i in sp.items.size():
-					if mask & (1 << i): selection.append(i)
-				for move in sp.items.size() + 1:
-					if wm.plan_valid(sp, selection): break
-					var hint: Dictionary = wm.plan_next_change(sp, selection)
-					if hint.is_empty(): break
-					if hint.add: selection.append(int(hint.index))
-					else: selection.erase(int(hint.index))
-				if not wm.plan_valid(sp, selection): hints_work = false
-			check(hints_work, "useful plan hints recover from every possible selection: " + sp.label)
 	var mike: Dictionary = content.data.quests.q_mike_pizza
 	at_step(mike, 0)
 	check(BRIEFING.instruction(host, mike.id).contains("automatically") and BRIEFING.instruction(host, mike.id).contains("Collect"), "delivery explicitly explains automatic pickup")
@@ -113,46 +97,17 @@ func run():
 	host.save.quests = {}
 	module.track(q.id, false)
 	check(not host.save.quests.has(q.id) and module.tracked_marks()[0].position.distance_to(content.npcs[q.giver].position) < 0.1, "board selection still navigates to the character without remote acceptance")
+	# Loading, planting and printing are done by hand in the world (content/handwork/, tools/check_handwork.gd).
 	at_step(q, 0)
+	host.save.quests[q.id].world_activity = {"version": 1, "step": 0, "type": "plan", "selected": [0, 3]}
+	var there: Vector3 = module.hands.spot("cart")
+	check(BRIEFING.instruction(host, q.id) == module.hands.SITES.SITES.cart.far and module.tracked_marks()[0].position.distance_to(there) < 0.1, "the card and the mark lead to the welcome cart")
 	module.use_step(q.id)
-	check(module.submit_button.disabled and not life.panel.scroll.is_ancestor_of(module.submit_button), "incomplete planner blocks submission; primary action stays outside scroll")
-	module._submit_plan()
-	check(int(host.save.quests[q.id].step) == 0, "incomplete plan cannot advance even through a callback")
-	module.activity_buttons[0].pressed.emit()
-	check(host.save.quests[q.id].world_activity.selected == [0], "plan move snapshots unfinished work")
-	await reopen(q, 0)
-	check(module.session.selected == [0] and module.status_label.text.contains("Still needed"), "planner resumes selection and missing-needs feedback after serialized reload")
-	for i in [3, 4]: module.activity_buttons[i].pressed.emit()
-	check(module.status_label.text.contains("Over capacity") and module.submit_button.disabled, "over-capacity load gives actionable feedback")
-	module._hint_plan()
-	check(module.hint_label.text.contains("Try removing"), "planner hint explains a useful removal without changing selection")
-	for attempt in 8:
-		if not module.submit_button.disabled: break
-		var hint: Dictionary = wm.plan_next_change(module.session.spec, module.session.selected)
-		module.activity_buttons[int(hint.index)].pressed.emit()
-	check(not module.submit_button.disabled, "player can follow hints to a valid load")
-	module.submit_button.pressed.emit()
-	module._submit_plan()
-	check(int(host.save.quests[q.id].step) == 1 and not host.save.quests[q.id].has("world_activity"), "planner advances once and removes unfinished work")
-	q = content.data.quests.q_world_west_end_print
-	at_step(q, 2)
-	module.use_step(q.id)
-	var initial: Array = module.session.cells.duplicate()
-	module.activity_buttons[0].pressed.emit()
-	var changed: Array = module.session.cells.duplicate()
-	await reopen(q, 2)
-	check(wm.stencil_matches(changed, module.session.cells) and not module.undo_button.disabled, "stencil cells and undo history survive serialized reload")
-	module.undo_button.pressed.emit()
-	check(wm.stencil_matches(initial, module.session.cells), "undo restores the exact prior proof")
-	module._press_stencil(1)
-	module._reset_stencil()
-	check(wm.stencil_matches(initial, module.session.cells) and module.undo_button.disabled, "reset restores authored scramble and clean history")
-	module._hint_stencil()
-	check(module.hint_label.text.contains("Try pad") and module.activity_buttons[0].text.contains("\n"), "stencil has explicit per-pad targets and a useful hint")
-	for i in wm.stencil_solution(module.session.cells, module.session.spec.target): module.activity_buttons[i].pressed.emit()
-	check(module.activity_progress.value == 9 and not module.submit_button.disabled, "matching all nine pads enables the print action")
-	module.submit_button.pressed.emit()
-	check(int(host.save.quests[q.id].step) == 3, "real pad presses still complete the stencil")
+	check(life.panel == null and int(host.save.quests[q.id].step) == 0, "no list opens for something done by hand")
+	module.hands.finish("cart")
+	check(int(host.save.quests[q.id].step) == 1 and not host.save.quests[q.id].has("world_activity"), "the loaded cart advances once and clears what the old list had kept")
+	module.hands.finish("cart")
+	check(int(host.save.quests[q.id].step) == 1, "finishing twice does not skip a step")
 	q = content.data.quests.q_world_furman_echoes
 	at_step(q, 1)
 	module.use_step(q.id)

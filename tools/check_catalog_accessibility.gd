@@ -28,13 +28,18 @@ class Home extends Node:
 	var colors := {"wall": "w0", "floor": "f0"}
 	var items := {"map_print": {"name": "Greenville map print"}}
 	var letters := [{"id": "one", "title": "A long letter", "from_name": "Friend"}, {"id": "two", "title": "Another letter", "from_name": "Friend"}]
-	var letter_text := ("A Greenville letter with enough lines to read by scrolling.\n").repeat(80)
+	var long_letter := ("A Greenville letter with enough lines to read by scrolling.\n").repeat(80)
+	var catalog_tab := ""
+	var catalog_shelf := 0
+	var catalog_piece := ""
 	func st(): return {"bucks": 100}
 	func unread_n(): return 0
 	func storage(): return []
 	func delivered(): return letters
 	func mail(): return {"one": {"read": true}, "two": {"read": true}}
-	func letter(id): return {"title": "Welcome home!", "from_name": "Cameron Campbell", "gift": "map_print", "text": letter_text}
+	func letter(id): return {"title": "Welcome home!", "from_name": "Cameron Campbell", "gift": "map_print", "text": long_letter}
+	func letter_text(l): return str(l.text)
+	func letter_gift(l): return {"name": "Greenville map print", "where": "In storage", "id": str(l.gift), "preview": preview(l.gift)}
 	func read_letter(_id): pass
 	func stored_n(_id): return 1
 	func preview(_id): return {"model": Node3D.new(), "camera": Vector3(2,2,3), "target": Vector3(0,1,0), "fov": 38.0}
@@ -147,8 +152,8 @@ func run():
 		catalog._select("two" if catalog.sel == "one" else "one", false)
 		await frames()
 		check(reader.scroll_vertical == 0, "different letter starts at top %s" % resolution)
-		var saved_text: String = home.letter_text
-		home.letter_text = "Hi neighbor!\n\nWelcome to the cottage.\n\nCameron"
+		var saved_text: String = home.long_letter
+		home.long_letter = "Hi neighbor!\n\nWelcome to the cottage.\n\nCameron"
 		catalog.tab = "Storage"
 		catalog.sel = ""
 		catalog.refresh()
@@ -164,7 +169,7 @@ func run():
 		catalog.title_l.custom_minimum_size.y = 0
 		await frames(8)
 		check(root.get_visible_rect().encloses(catalog.get_global_rect()), "panel shrinks after transient content minimum settles %s" % resolution)
-		home.letter_text = saved_text
+		home.long_letter = saved_text
 		if rendering:
 			await RenderingServer.frame_post_draw
 			root.get_texture().get_image().save_png(out.path_join("catalog-%dx%d%s.png" % [resolution.x,resolution.y,"-touch" if "--touch" in OS.get_cmdline_user_args() else ""]))

@@ -29,7 +29,7 @@ func _initialize():
 		rng.seed = 29601
 		call(item)
 		surface.index()
-		var mesh := surface.commit()
+		var mesh: ArrayMesh = load("res://../tools/bake_valet.gd").outward(surface.commit())
 		mesh.surface_set_material(0,material)
 		var tris := mesh.surface_get_array_index_len(0)/3
 		print("PLACE ",item," faces=",tris," ",mesh.get_aabb())

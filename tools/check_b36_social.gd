@@ -14,8 +14,10 @@ class Home extends Node:
 	var items: Array = []
 	var keys := 0
 	func _ready(): add_to_group("home")
+	var inside := false
 	func grant_item(id: String): items.append(id)
 	func grant_key(): keys += 1
+	func home_marker() -> Dictionary: return {}
 
 class Ears extends Node:
 	func _ready(): add_to_group("rabbit_ears")
@@ -129,20 +131,18 @@ func run():
 	var home := Home.new()
 	var id := "rosa_alvarado"
 	check(f.level(id) == 0 and f.pts(id) == 0, "a new neighbor starts at 0 hearts")
-	check(f.on_talk(id) and f.pts(id) == 8, "a chat counts once a game day (+8)")
-	check(not f.on_talk(id) and f.pts(id) == 8, "a second chat the same day adds nothing")
-	host.env.day += 1
-	check(f.on_talk(id) and f.pts(id) == 16, "the next day it counts again")
+	check(f.on_talk(id) and f.pts(id) == 20 and f.level(id) == 1, "the first meeting is a whole heart (+20)")
+	check(not f.on_talk(id) and f.pts(id) == 20, "a second chat the same day adds nothing")
 	host.env.day += 30
-	check(f.pts(id) == 16, "no decay after a month away")
+	check(f.pts(id) == 20, "no decay after a month away")
 	var revealed0: int = 0
 	var sec = get_first_node_in_group("secrets")
 	if sec: revealed0 = sec.state().revealed.size()
-	f.add(id, 50)  # -> 66: levels 1 and 2
+	check(f.on_talk(id) and f.pts(id) == 76, "the next day a chat counts again (+56)")
 	check(f.level(id) == 2 and f.rec(id).lvl == 2, "points to level 2 (%d pts, %s)" % [f.pts(id), f.level_name(id)])
 	check(str(f.rec(id).get("hint", "")) != "", "level 2 shares a secret: " + str(f.rec(id).get("hint", "")))
 	if sec: check(sec.state().revealed.size() == revealed0 + 1, "the secret is revealed on the map (secrets group)")
-	f.add(id, 60)  # 126: level 3 keepsake, no home yet -> pending
+	f.add(id, 50)  # 126: level 3 keepsake, no home yet -> pending
 	check(f.level(id) == 3 and f.keepsake_id(id) in host.save.home_pending, "level 3 keepsake waits for HOME when no home node exists")
 	root.add_child(home)
 	await frames(1)
@@ -155,9 +155,22 @@ func run():
 	f.add(id, 100)  # 306: level 5
 	check(f.level(id) == 5 and f.special_id(id) in home.items and f._moment == id, "level 5: special keepsake to home, a moment queued")
 	check(f.progress(id) == 0.0 and f.level_name(id) == "Best friend", "max level: Best friend, the meter stops")
+	# what they say: ten days, ten first sentences, all different, and everything the hearts opened gets told
 	var lines: Array = []
-	for i in 6: lines.append(f.catch_up_line(id))
-	check(lines[0] == f.npc_row(id).lines[4] and lines.all(func(l): return l != ""), "Catch up gives the newest line first, then earlier ones")
+	for i in 10:
+		host.env.day += 1
+		f.on_talk(id)
+		lines.append(str(f.small_talk.opener(id).t))
+	check(lines.all(func(l): return l != "" and lines.count(l) == 1), "ten days, ten different first sentences")
+	host.env.day += 1
+	f.on_talk(id)
+	var more: Dictionary = f.small_talk.one_more(id)
+	for i in 40:
+		if more.is_empty(): break
+		f.small_talk.say(id, more)
+		lines.append(str(more.t))
+		more = f.small_talk.one_more(id)
+	check(f.npc_row(id).lines.all(func(l): return l in lines), "the five heart lines all get told")
 	# the max-level moment: a cutscene with the resident, then the best-friends card
 	var cs = host.cutscenes
 	f.after_talk()
@@ -196,7 +209,7 @@ func run():
 	f.add_gift("bubble_tea", 1)
 	var dp0: int = f.pts(g)
 	var r1: Dictionary = f.give(g, "bread")
-	check(r1.get("ok", false) and r1.get("tier", "") == "love" and f.pts(g) == dp0 + 30 and int(f.bag().bread) == 1 and str(r1.get("line", "")).contains("Loaf of country bread"), "a loved gift: +30, used up, named in the thanks: " + str(r1.get("line", "")))
+	check(r1.get("ok", false) and r1.get("tier", "") == "love" and f.pts(g) == dp0 + 30 and int(f.bag().bread) == 1 and str(r1.get("line", "")).contains("bread"), "a loved gift: +30, used up, named in the thanks: " + str(r1.get("line", "")))
 	var r2: Dictionary = f.give(g, "bubble_tea")
 	check(not r2.get("ok", false) and r2.get("tier", "") == "already" and int(f.bag().bubble_tea) == 1, "one gift a day per resident; the second is kept")
 	host.env.day += 1
@@ -239,7 +252,7 @@ func run():
 		for ch in c.talk.get_children(): if ch is Button: labels.append(ch.text)
 		var hearts = c.talk.friend_hearts
 		check(hearts != null and hearts.visible and hearts.level == f.level(talk_id) and c.talk.friend_name.text == f.npc_name(talk_id), "the conversation header shows %s's hearts (%d)" % [f.npc_name(talk_id), hearts.level if hearts else -1])
-		check(labels.has("Catch up") and labels.any(func(t): return t.begins_with("Give a gift")), "Catch up and Give a gift buttons: %s" % [labels])
+		check(labels.any(func(t): return t.begins_with("Give a gift")) and labels.size() >= 2 and labels[0] != "Give a gift", "Give a gift is there, and never under the first press: %s" % [labels])
 		if render:
 			await settle(8)
 			await still("01_conversation_hearts")
@@ -457,7 +470,7 @@ func run():
 		var was: bool = sh.is_open("bridge_cleveland_park")
 		f.add("nan_whitaker", 70)
 		check(f.level("nan_whitaker") >= 2 and sh.is_open("bridge_cleveland_park"), "two hearts with Nan opens the Cleveland Park footbridge (was open: %s)" % was)
-		check(f.catch_up_line("nan_whitaker").contains("footbridge"), "and she tells you about it when you catch up")
+		check(str(f.rec("nan_whitaker").get("shortcut_line", "")).contains("footbridge") and f._small_buttons("nan_whitaker").any(func(b): return b[0] == "How have you been?"), "and she tells you about it when you ask how she has been")
 	for h in real_homes: if is_instance_valid(h): h.add_to_group("home")
 	print("B36S DONE %d passed, %d failed" % [passes, failures])
 	quit(1 if failures > 0 else 0)

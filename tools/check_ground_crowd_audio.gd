@@ -153,7 +153,7 @@ func run():
 	music._cheer_tick(0.01)
 	ok(not cheer.playing and music._cheer_db == -80.0,"parade crowd cheer stops immediately")
 	ok(a.stream("bicycle_bell") != null and ResourceLoader.exists(music.STORY_DIR + "holiday_parade.ogg"),"bell and parade music assets remain available")
-	for scene_path in ["res://content/story_parade.gd","res://content/mission_batting.gd"]:
+	for scene_path in ["res://content/mission_batting.gd"]:
 		var script: Script = load(scene_path)
 		ok(script != null and script.can_instantiate() and not script.get_script_property_list().any(func(prop): return prop.name == "cheers"),"%s no longer allocates a crowd cheer player" % scene_path.get_file())
 	world.free()

@@ -69,7 +69,11 @@ func spot_ok(key: String, from: Vector2) -> Array:
 	if not preload("res://world/focus.gd").contains(q): why.append("outside map")
 	if not w._poly_at(q).is_empty(): why.append("inside a building")
 	if w._wet_at(q): why.append("in water")
-	if w.terrain.normal(q.x, q.y).y < 0.9: why.append("steep")
+	var lie: float = w.terrain.normal(q.x, q.y).y
+	if w._in_falls(q):   # there one stands on the park's own ground; the land under it is cut away
+		var slope := Vector2(w.ground_y(q + Vector2.RIGHT) - w.ground_y(q + Vector2.LEFT), w.ground_y(q + Vector2.DOWN) - w.ground_y(q + Vector2.UP)) * 0.5
+		lie = 1.0 / sqrt(1.0 + slope.length_squared())
+	if lie < 0.9: why.append("steep")
 	if not is_finite(w.ground_y(q)): why.append("no ground")
 	var b: int = road.graph.get_closest_point(q)
 	if q.distance_to(road.points[b]) > 50.0: why.append("%.0f m from the route graph" % q.distance_to(road.points[b]))
@@ -124,7 +128,7 @@ func run():
 	# ------------------------------------------------------------------ 1. old save = Easy = 2.17
 	check(not host.save.has("difficulty") and DIFF.level(host) == 0 and DIFF.name(DIFF.level(host)) == "Easy", "a save without the key is Easy")
 	check(DIFF.lanes(host) == 3 and DIFF.reward_mult(host) == 1.0 and DIFF.distance_mult(host) == 1.0, "Easy: 3 lanes, x1 rewards, x1 distance")
-	check(is_equal_approx(DIFF.concert_pass_ratio(host), 0.4) and is_equal_approx(DIFF.parade_pass_ratio(host), 0.55), "Easy rhythm goals are 2.17's (40% / 55%)")
+	check(is_equal_approx(DIFF.concert_pass_ratio(host), 0.4), "Easy rhythm goal is 2.17's (40%)")
 	check(DIFF.batting_contacts(host) == 4 and is_inf(DIFF.time_limit(host, 450.0)) and DIFF.score_target(host, 1200) == 1200 and DIFF.race_speed(host, 7.4) == 7.4, "Easy batting 4, unlimited time, unchanged trick targets and race pace")
 	var all_same := true
 	for q in Q.values():

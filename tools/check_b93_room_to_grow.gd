@@ -27,7 +27,9 @@ var timings := {}
 var assists := {}
 var kits := {}
 
-func _initialize(): call_deferred("run")
+func _initialize():
+	load("res://ui/comfort_prefs.gd").set_on("walk_point", false)  # walk_to() turns and pushes the rider with the steering keys
+	call_deferred("run")
 func check(ok: bool, text: String, detail: Variant = ""):
 	checks += 1; failures += int(not ok)
 	print("B93_RTG ", "PASS " if ok else "FAIL ", text, " ", detail)
@@ -553,14 +555,16 @@ func chooser_guard():
 	fake.stop = false
 	await key(KEY_LEFT)
 	check(picks == ["ball"], "guard: the same arrow hands out a kit once play resumes", picks)
-	# Only the pad's D-pad up holds off the mission card (owns_dpad): the up arrow and J leave it alone.
-	var before_frame: int = hud.pad_up_frame
+	# The pad's own press holds off the mission card and the Actions menu (owns_dpad): the keyboard leaves them alone.
+	var before_frame: int = hud.pad_frame
 	await key(KEY_UP); await key(KEY_J)
-	check(hud.pad_up_frame == before_frame, "guard: keyboard up / J never claim the mission-card button")
-	var up := InputEventJoypadButton.new(); up.button_index = JOY_BUTTON_DPAD_UP; up.pressed = true
-	Input.parse_input_event(up); await frames(2)
-	check(hud.pad_up_frame >= 0 and picks.back() == "blocks", "guard: the pad's D-pad up picks blocks and claims that frame only", hud.pad_up_frame)
-	up = up.duplicate(); up.pressed = false; Input.parse_input_event(up); await frames(2)
+	check(hud.pad_frame == before_frame, "guard: keyboard up / J never claim the mission-card button")
+	for want in [[JOY_BUTTON_DPAD_UP, "blocks"], [JOY_BUTTON_DPAD_RIGHT, "paint"]]:
+		hud.pad_frame = -1
+		var press := InputEventJoypadButton.new(); press.button_index = want[0]; press.pressed = true
+		Input.parse_input_event(press); await frames(2)
+		check(hud.pad_frame >= 0 and picks.back() == want[1], "guard: the pad's press picks %s and claims that frame" % want[1], hud.pad_frame)
+		press = press.duplicate(); press.pressed = false; Input.parse_input_event(press); await frames(2)
 	hud.show_card([["Yard raising", 3]], 3, "note")
 	fake.stop = true
 	await key(KEY_ENTER)

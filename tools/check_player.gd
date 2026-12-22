@@ -61,7 +61,9 @@ func _initialize():
 		await physics_frame
 	var held: bool = picker.is_open
 	picker.selected = picker.choices.map(func(c): return c.id).find("jetpack")
-	Input.action_release("cycle_mode")
+	var let_go := InputEventAction.new()  # the list chooses at the button's own event (a finger on the glass sends none)
+	let_go.action = "cycle_mode"
+	Input.parse_input_event(let_go)
 	await physics_frame
 	await physics_frame
 	var released: bool = p.mode == "jetpack" and not picker.is_open

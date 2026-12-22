@@ -267,8 +267,8 @@ func run():
 	check(int(sec.state().race.get("wins", 0)) == 1 and int(main.save.bucks) - b2 == int(race.cfg.prize_first), "beating it pays %d" % (int(main.save.bucks) - b2))
 	# 11. Mice on Main prize, once
 	var b3 := int(main.save.bucks)
-	sec.activity_complete("mice_on_main")
-	sec.activity_complete("mice_on_main")
+	sec.pay_for_mice()
+	sec.pay_for_mice()
 	check(int(main.save.bucks) - b3 == int(sec.data.mice_prize), "Mice on Main prize paid once (+%d)" % (int(main.save.bucks) - b3))
 	# 12. glide still launches from the Honor Tower deck with ears
 	for i in 14: ears.grant("g%d" % i)

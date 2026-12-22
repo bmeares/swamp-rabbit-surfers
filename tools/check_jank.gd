@@ -15,14 +15,17 @@ const STEP := 2.0
 const RAY_UP := 3.0
 const RAY_DOWN := 3.0
 const MAX_GAP := 0.35
-const MESH_CELL := 8.0
+# Falls Park, world x z: the lawn, the great flat stone above the east rapids, the flagstone terrace, the bank under the bridge.
+const DROPS := [Vector2(-52, 122), Vector2(27, 39), Vector2(-55, 90), Vector2(34, 92)]
 const RAISED_WALK_KINDS := ["sidewalk", "main_walk", "bulbout"]
 var offenders := []
 var worst := []
 var counts := {}
 var samples := 0
 var world: Node3D
-var _falls_cells := {}
+var _falls_inv: Transform3D
+var _falls_drawn: Array[TriangleMesh] = []
+var _drawn_of := {}   # Mesh -> its TriangleMesh: one ray through it instead of all its triangles by hand   # what a person can stand on in Falls Park: the ground, the stones, the walls and steps
 var player_drops := []
 var fingerprint_start := {}
 var coverage := {}
@@ -61,6 +64,9 @@ func _initialize():
 	await process_frame
 	var start := Time.get_ticks_msec()
 	# A loaded collider is essential: the audit must never silently measure an unloaded region.
+	if "--falls-only" in OS.get_cmdline_user_args() or "--falls-drops-only" in OS.get_cmdline_user_args():   # the tiles that touch the park are enough
+		world.tier = world.tier.duplicate()
+		world.tier.stream = 180.0
 	world.stream([Vector2.ZERO], -1)
 	world.terrain.stream(Vector2.ZERO)
 	for i in 5:
@@ -101,7 +107,6 @@ func _initialize():
 		quit(int(not offenders.is_empty()))
 		return
 	if "--falls-drops-only" in OS.get_cmdline_user_args():
-		_falls_index()
 		await _falls_drop_probe()
 		_offenders_write()
 		quit(int(not offenders.is_empty()))
@@ -139,7 +144,7 @@ func _fingerprint() -> Dictionary:
 	var files := {}
 	for path in ["res://../tools/check_jank.gd", "res://world/world_builder.gd", "res://world/terrain.gd", "res://world/raised_roads.gd",
 			"res://world/falls_district.gd", "res://world/foundations.gd", "res://assets/v3/falls_core.glb",
-			"res://data/falls_district.json",
+			"res://world/liberty.gd", "res://data/falls_field.bin", "res://data/falls_district.json",
 			"res://data/world.json", "res://data/buildings.bin", "res://data/landmarks.json",
 			"res://data/known_hills.json",
 			"res://data/heightmap_4m.bin"]:
@@ -420,27 +425,30 @@ func _falls_grid():
 	if world.falls == null:
 		_record("falls_park", "missing", Vector2.ZERO, 0.0, NAN, "missing_feature", 1000.0)
 		return
-	_falls_index()
+	var began := Time.get_ticks_msec()
 	coverage["falls_capsule_grid_samples"] = 0
-	var xf: Transform3D = world.falls
-	var half: Vector2 = world.FALLS_HALF
-	for x in range(-int(half.x), int(half.x) + 1, int(STEP)):
-		for z in range(-int(half.y), int(half.y) + 1, int(STEP)):
-			var q: Vector3 = xf * Vector3(x, 0, z)
-			var p := Vector2(q.x, q.z)
-			var y: float = _falls_visual_y(p)
-			if is_finite(y):
-				_sample("falls_park", "falls_%d_%d" % [x, z], p, y, 0.05)
-				if "--fast-falls" not in OS.get_cmdline_user_args(): _capsule_grid_sample("falls_%d_%d" % [x, z], p, y)
+	var done := {}
+	for box: Rect2 in load("res://world/reedy_field.gd").boxes:
+		for x in range(ceili(box.position.x / STEP), floori(box.end.x / STEP) + 1):
+			for z in range(ceili(box.position.y / STEP), floori(box.end.y / STEP) + 1):
+				if done.has(Vector2i(x, z)): continue   # the boxes share their edges
+				done[Vector2i(x, z)] = true
+				var q: Vector3 = world.falls * Vector3(x * STEP, 0, z * STEP)
+				var p := Vector2(q.x, q.z)
+				var y: float = _falls_visual_y(p)
+				if is_finite(y):
+					_sample("falls_park", "falls_%d_%d" % [x * STEP, z * STEP], p, y, 0.05)
+					if "--fast-falls" not in OS.get_cmdline_user_args(): _capsule_grid_sample("falls_%d_%d" % [x * STEP, z * STEP], p, y)
+	print("JANK_FALLS grid=%d ms=%d" % [coverage.falls_capsule_grid_samples, Time.get_ticks_msec() - began])
 
 # The exact rendered contact point for a radius-0.35 m capsule is found from a
-# 2 cm lattice. Raycast at that contact, then compare the collider height with
+# 7 cm lattice (two millimetres off at most on smooth ground). Raycast at that contact, then compare the collider height with
 # the rendered triangle there. The four physical drops separately verify the
 # engine's actual capsule response; casting a shape at every grid point floods
 # Godot's concave-shape normalizer and is prohibitively expensive.
 func _capsule_grid_sample(id: String, p: Vector2, centre_y: float):
 	coverage["falls_capsule_grid_samples"] += 1
-	var support: Dictionary = _capsule_support(p, 0.35, 0.02)
+	var support: Dictionary = _capsule_support(p, 0.35, 0.07)
 	if not is_finite(float(support.y)):
 		_record("falls_capsule_grid", id, p, centre_y, NAN, "capsule_missing_visual_support", 2.5)
 		return
@@ -462,7 +470,7 @@ func _capsule_grid_sample(id: String, p: Vector2, centre_y: float):
 			coverage["falls_grid_bridge_overlay_points"] = int(coverage.get("falls_grid_bridge_overlay_points", 0)) + 1
 			return
 	if gap > 0.05 and _paired_visible_overlay_matches(collider, contact, float(hit.position.y)):
-		var mesh_name: String = "granite_ledges" if str(collider.name).begins_with("rock_") else str(collider.get_parent().name) if "gazebo" in str(collider.get_parent().name) else str(collider.get_parent().get_child(collider.get_index() - 1).name)
+		var mesh_name: String = str(collider.get_parent().name) if "gazebo" in str(collider.get_parent().name) else str(collider.get_parent().get_child(collider.get_index() - 1).name)
 		var by_mesh: Dictionary = coverage.get("falls_grid_walk_overlay_by_mesh", {})
 		by_mesh[mesh_name] = int(by_mesh.get(mesh_name, 0)) + 1
 		coverage["falls_grid_walk_overlay_by_mesh"] = by_mesh
@@ -471,7 +479,7 @@ func _capsule_grid_sample(id: String, p: Vector2, centre_y: float):
 	if absf(gap) > 0.05:
 		var rec: Dictionary = _record("falls_capsule_grid", id, p, support.y, foot,
 			"capsule_below_support" if gap < 0.0 else "capsule_above_support", absf(gap))
-		rec["contact_xz_2cm"] = [contact.x, contact.y]
+		rec["contact_xz"] = [contact.x, contact.y]
 		if collider is Node:
 			var parent: Node = collider.get_parent()
 			var ix: int = collider.get_index()
@@ -487,34 +495,19 @@ func _paired_visible_overlay_matches(collider: Object, p: Vector2, hit_y: float)
 	var ix: int = collider.get_index()
 	if collider.get_parent() is MeshInstance3D:
 		candidates.append(collider.get_parent())
-	if str(collider.name).begins_with("rock_"):
-		var rock: MeshInstance3D = world.landmarks.falls_park.find_child("granite_ledges", true, false)
-		if rock: candidates.append(rock)
-	elif ix > 0 and collider.get_parent().get_child(ix - 1) is MeshInstance3D:
+	if ix > 0 and collider.get_parent().get_child(ix - 1) is MeshInstance3D:
 		candidates.append(collider.get_parent().get_child(ix - 1))
 	if "gazebo" in str(collider.get_parent().name):
 		for child in collider.get_parent().find_children("*", "MeshInstance3D", true, false):
 			if child not in candidates: candidates.append(child)
 	for m: MeshInstance3D in candidates:
 		if not m.is_visible_in_tree() or m.mesh == null: continue
-		var faces: PackedVector3Array = m.mesh.get_faces()
-		for i in range(0, faces.size() - 2, 3):
-			var a: Vector3 = m.global_transform * faces[i]
-			var b: Vector3 = m.global_transform * faces[i + 1]
-			var c: Vector3 = m.global_transform * faces[i + 2]
-			var a2 := Vector2(a.x, a.z)
-			var b2 := Vector2(b.x, b.z)
-			var c2 := Vector2(c.x, c.z)
-			var area := (b2 - a2).cross(c2 - a2)
-			if absf(area) < 1e-8:
-				continue
-			var wb := (p - a2).cross(c2 - a2) / area
-			var wc := (b2 - a2).cross(p - a2) / area
-			if wb < -1e-5 or wc < -1e-5 or wb + wc > 1.00001:
-				continue
-			var visual_y := a.y * (1.0 - wb - wc) + b.y * wb + c.y * wc
-			if absf(visual_y - hit_y) <= 0.05:
-				return true
+		if not _drawn_of.has(m.mesh): _drawn_of[m.mesh] = m.mesh.generate_triangle_mesh()
+		if _drawn_of[m.mesh] == null: continue
+		var back := m.global_transform.affine_inverse()
+		var seen: Dictionary = _drawn_of[m.mesh].intersect_ray(back * Vector3(p.x, hit_y + 0.05, p.y), (back.basis * Vector3.DOWN).normalized())
+		if not seen.is_empty() and hit_y - (m.global_transform * Vector3(seen.position)).y <= 0.05:
+			return true
 	return false
 
 func _main_st_grid():
@@ -568,10 +561,10 @@ func _bridge_decks():
 			var p := centre + along * inside_d
 			_sample("trail_bridge", "truss_%d_%d" % [i, d], p, world.deck_y(p) + world.Y.trail)
 
-# Core7's new authored crossing near world (0, 95), sampled across its width
-# and approaches so a centre-only hit cannot hide a floating edge or seam.
+# The Liberty Bridge at five places along its curve and three across the walk, so a centre-only hit cannot hide a gap at its edge.
 func _core_bridge_probe():
-	var centre := Vector2(0.0, 95.0)
+	var bridge: GDScript = load("res://world/liberty.gd")
+	var centre := Vector2(world.falls.origin.x, world.falls.origin.z)
 	var obsolete := 0
 	for deck in world.dt_decks:
 		if deck[0].get("slug", "") == "dt_m0006_p0106":
@@ -587,10 +580,11 @@ func _core_bridge_probe():
 	for frame in 3:
 		await physics_frame
 	coverage["core_bridge_probe_points"] = 0
-	for dx in [-4.0, -2.0, 0.0, 2.0, 4.0]:
-		for dz in [-8.0, 0.0, 8.0]:
-			var p := centre + Vector2(dx, dz)
-			_sample("core_bridge", "bridge_%.0f_%.0f" % [dx, dz], p, world.ground_y(p), 0.35)
+	for k in 5:
+		var a: float = lerpf(bridge.EAST, bridge.WEST, (k + .5) / 5.0)
+		for s: float in [-1.5, 0.0, 1.5]:
+			var q: Vector3 = world.falls * bridge.at(a, s, bridge.deck_y(a))
+			_sample("core_bridge", "bridge_%d_%.1f" % [k, s], Vector2(q.x, q.z), q.y, 0.05)
 			coverage["core_bridge_probe_points"] += 1
 
 # Every generated road/trail segment, at <=8 m longitudinal spacing and three
@@ -1663,17 +1657,14 @@ func _building_footprints():
 	coverage["extruded_building_footprints"] = tested
 	coverage["foundation_span_histogram"] = spans
 
-# Physical player-sized capsule, released onto the four baseline low spots. It uses the player's
+# Physical player-sized capsule, released over four different surfaces of the park (DROPS). It uses the player's
 # 0.35 m radius / 1.8 m height and move_and_slide(), so a visual-grid mismatch alone cannot pass as fall-through.
 func _falls_drop_probe():
 	world.terrain.cam.global_position = Vector3.ZERO
 	world.terrain.stream(Vector2.ZERO)
 	for frame in 4:
 		await physics_frame
-	var spots := [Vector2(24, 0), Vector2(-24, 0), Vector2(-22, 8), Vector2(22, 8)]
-	for local in spots:
-		var q: Vector3 = world.falls * Vector3(local.x, 0, local.y)
-		var p := Vector2(q.x, q.z)
+	for p: Vector2 in DROPS:
 		var expected: float = _falls_visual_y(p)
 		if not is_finite(expected):
 			_record("player_drop", "nonfinite", p, expected, NAN, "nonfinite", 1000.0)
@@ -1696,13 +1687,13 @@ func _falls_drop_probe():
 		var coarse := _capsule_support(p, shape.radius, 0.02)
 		var support := _capsule_support(p, shape.radius, 0.01)
 		var support_gap: float = foot - float(support.y)
-		player_drops.append({"local_xz": [local.x, local.y], "x": p.x, "z": p.y,
+		player_drops.append({"x": p.x, "z": p.y,
 			"drawn_y": expected, "foot_y": foot, "centre_gap_m": gap,
 			"geometric_support_y_1cm": support.y, "contact_xz_1cm": [support.at.x, support.at.y],
 			"support_gap_m": support_gap, "support_convergence_2cm_to_1cm_m": absf(float(support.y) - float(coarse.y))})
-		print("PLAYER_DROP local=%s drawn_y=%.4f foot_y=%.4f centre_gap_m=%.4f support_y=%.4f support_gap_m=%.4f contact=%s" % [local, expected, foot, gap, support.y, support_gap, support.at])
+		print("PLAYER_DROP at=%s drawn_y=%.4f foot_y=%.4f centre_gap_m=%.4f support_y=%.4f support_gap_m=%.4f contact=%s" % [p, expected, foot, gap, support.y, support_gap, support.at])
 		if absf(support_gap) > 0.05:
-			_record("player_drop", "falls_%d_%d" % [int(local.x), int(local.y)], p, expected, foot,
+			_record("player_drop", "falls_%d_%d" % [int(p.x), int(p.y)], p, expected, foot,
 				"player_fall_through" if support_gap < 0.0 else "player_above_surface", absf(support_gap))
 		rider.queue_free()
 		await physics_frame
@@ -1729,13 +1720,6 @@ func _capsule_support(p: Vector2, radius: float, sample_step: float) -> Dictiona
 	return {"y": best, "at": contact}
 
 func _collision_probe(mode: String):
-	if mode == "remaining_falls":
-		_falls_index()
-		for p in [Vector2(-7.54545164,90.605545), Vector2(-4.737764,99.124382), Vector2(-5.646925,135.170731)]:
-			var expected := _falls_visual_y(p)
-			var hit: Dictionary = root.get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(Vector3(p.x,expected+.35,p.y), Vector3(p.x,expected-3,p.y)))
-			print("REMAINING_FALLS ",p," terrain=",expected," hit=",hit.get("position")," owner=",hit.collider.get_path() if hit else "none"," visible_overlay=",_paired_visible_overlay_matches(hit.get("collider"),p,float(hit.position.y)) if hit else false)
-		return
 	print("PROBE_ENGINE ", ProjectSettings.get_setting("physics/3d/physics_engine"))
 	if mode == "trunk_x16":
 		var p := Vector2(-16.0, -844.25732421875)
@@ -1778,19 +1762,6 @@ func _collision_probe(mode: String):
 		if not was_built:
 			world._free_tile(key)
 		return
-	if mode in ["upstream_join", "stone_terrace", "lawn_wedge"]:
-		_probe_upstream_join(mode)
-		return
-	if mode == "upstream_heights":
-		for lx in [-20.0, -25.0, -30.0]:
-			for lz in [40.0, 43.0, 46.0, 50.0]:
-				var q: Vector3 = world.falls * Vector3(lx, 0.0, lz)
-				var p := Vector2(q.x, q.z)
-				var edge_q: Vector3 = world.falls * Vector3(lx, 0.0, 40.0)
-				var edge_p := Vector2(edge_q.x, edge_q.z)
-				print("PROBE_UPSTREAM_HEIGHT local=(%.1f,%.1f) world=%s dem_y=%.5f core_edge_y=%.5f core_grid_y=%s" % [
-					lx, lz, p, world.terrain.height(p.x, p.y), _falls_visual_y(edge_p), str(world.falls_y(edge_p))])
-		return
 	if mode == "trail_residual":
 		for p in [Vector2(-2005.8, -3060.0), Vector2(-1816.2, -2061.8),
 			Vector2(-1378.4, -1015.1), Vector2(-830.3, -499.3),
@@ -1812,61 +1783,6 @@ func _collision_probe(mode: String):
 				p, world.terrain.height(p.x, p.y), sy, str(dy), lift, gy,
 				gy - world.terrain.height(p.x, p.y), str(hit_y), str(gy - hit_y),
 				str(world._on_bridge(p, 2.1))])
-		return
-	if mode == "edge":
-		for entry in [["south", Vector2(6.0, -40.0), Vector2(0.0, 1.0)],
-				["side", Vector2(62.0, 0.0), Vector2(-1.0, 0.0)]]:
-			var local: Vector2 = entry[1]
-			var inward: Vector2 = entry[2]
-			for shift in [-0.05, 0.0, 0.05]:
-				var at: Vector2 = local + inward * shift
-				var q: Vector3 = world.falls * Vector3(at.x, 0.0, at.y)
-				var p := Vector2(q.x, q.z)
-				var y: float = _falls_visual_y(p)
-				if not is_finite(y):
-					var inward_q: Vector3 = world.falls * Vector3(local.x + inward.x * 0.1, 0.0, local.y + inward.y * 0.1)
-					y = _falls_visual_y(Vector2(inward_q.x, inward_q.z))
-				var hit: Dictionary = root.get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(
-					Vector3(p.x, y + 10.0, p.y), Vector3(p.x, y - 3.0, p.y)))
-				print("PROBE_EDGE %s local=%s shift_inward=%.2f p=%s mesh_y=%.5f hit_y=%s collider=%s" % [
-					entry[0], local, shift, p, y, str(hit.get("position", "none")),
-					str(hit.collider.get_path()) if hit.get("collider") is Node else "none"])
-		return
-	if mode == "contact":
-		for p in [Vector2(-45.31, 72.48), Vector2(-43.6, 74.73), Vector2(55.83, 143.24),
-				Vector2(-11.5085334777832, 133.775680541992)]:
-			var y: float = _falls_visual_y(p)
-			var starts: Array = [3.0, 10.0, 30.0] if p.x < -10.0 and p.x > -12.0 else [0.35, 0.05]
-			for low: float in starts:
-				var hit: Dictionary = root.get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(
-					Vector3(p.x, y + low, p.y), Vector3(p.x, y - 3.0, p.y)))
-				print("PROBE_CONTACT p=%s mesh_y=%.4f from_above=%.2f hit=%s collider=%s layer=%s" % [p, y, low,
-					str(hit.get("position", "none")), str(hit.collider.get_path()) if hit.get("collider") is Node else "none",
-					str(hit.collider.collision_layer) if hit.get("collider") is CollisionObject3D else "none"])
-		return
-	if mode == "falls_contact_top":
-		for p in [Vector2(-58.5368194580078, 108.952201843262),
-				Vector2(-63.0345840454102, 112.336585998535),
-				Vector2(-52.4410934448242, 79.4825057983398)]:
-			var y: float = _falls_visual_y(p)
-			for height in [0.05, 0.35, 3.0]:
-				var hit: Dictionary = root.get_world_3d().direct_space_state.intersect_ray(
-					PhysicsRayQueryParameters3D.create(Vector3(p.x, y + height, p.y),
-						Vector3(p.x, y - 3.0, p.y)))
-				print("PROBE_FALLS_CONTACT p=%s visible_y=%.6f ray_up=%.2f hit_y=%s collider=%s layer=%s" % [
-					p, y, height, str(hit.position.y) if not hit.is_empty() else "none",
-					str(hit.collider.get_path()) if hit.get("collider") is Node else "none",
-					str(hit.collider.collision_layer) if hit.get("collider") is CollisionObject3D else "none"])
-				if height == 0.35 and hit.get("collider") is Node:
-					var body: Node = hit.collider
-					var parent: Node = body.get_parent()
-					var ix: int = body.get_index()
-					var nearby := []
-					for ni in range(maxi(0, ix - 2), mini(parent.get_child_count(), ix + 2)):
-						var sibling: Node = parent.get_child(ni)
-						nearby.append({"name": sibling.name, "type": sibling.get_class(),
-							"position": sibling.global_position if sibling is Node3D else null})
-					print("PROBE_FALLS_OWNER parent=%s siblings=%s" % [parent.get_path(), nearby])
 		return
 	var disabled := 0
 	for id in ["falls_park", "liberty_bridge"]:
@@ -1899,141 +1815,23 @@ func _collision_probe(mode: String):
 			_sample("main_street", "road_probe", p, world.surface_y(p) + world.Y.roads)
 		print("PROBE result=", offenders)
 		return
-	for local in [Vector2(24, 0), Vector2(-24, 0), Vector2(-22, 8), Vector2(22, 8)]:
-		var q: Vector3 = world.falls * Vector3(local.x, 0, local.y)
-		var p := Vector2(q.x, q.z)
+	for p: Vector2 in DROPS:
 		var exact := _falls_visual_y(p)
-		print("PROBE mode=%s disabled_shapes=%d local=%s p=%s grid_y=%.3f mesh_y=%.3f terrain_y=%.3f" % [mode, disabled, local, p, world.falls_y(p), exact, world.terrain.height(p.x, p.y)])
+		print("PROBE mode=%s disabled_shapes=%d p=%s grid_y=%.3f mesh_y=%.3f terrain_y=%.3f" % [mode, disabled, p, world.falls_y(p), exact, world.terrain.height(p.x, p.y)])
 		_sample("probe", mode, p, exact, 0.5)
 	print("PROBE result=", offenders)
 
-func _probe_upstream_join(mode: String):
-	var meshes: Array = world.find_children("*", "MeshInstance3D", true, false)
-	if mode == "stone_terrace":
-		var terrace: MeshInstance3D = world.find_child("stone_garden_terrace", true, false)
-		print("PROBE_TERRACE_NODE path=%s visible=%s in_tree=%s mesh=%s faces=%s" % [
-			str(terrace.get_path()) if terrace else "none", str(terrace.visible) if terrace else "none",
-			str(terrace.is_visible_in_tree()) if terrace else "none", str(terrace.mesh) if terrace else "none",
-			str(terrace.mesh.get_faces().size() / 3) if terrace and terrace.mesh else "none"])
-	var locals := [Vector2(-6, 40), Vector2(-3, 40), Vector2(0, 40), Vector2(3, 40),
-		Vector2(6, 40), Vector2(0, 43), Vector2(0, 47)]
-	if mode == "lawn_wedge":
-		locals.clear()
-		for point in [Vector2(5, 45), Vector2(10, 45), Vector2(15, 45), Vector2(20, 45),
-			Vector2(25, 45), Vector2(30, 45), Vector2(25, 50), Vector2(30, 50),
-			Vector2(18, 51), Vector2(18, 53), Vector2(18, 56), Vector2(10, 54), Vector2(20, 55), Vector2(30, 55),
-			Vector2(35, 55), Vector2(40, 55), Vector2(25, 60), Vector2(35, 65)]:
-			var v: Vector3 = world.falls.affine_inverse() * Vector3(point.x, 0, point.y)
-			locals.append(Vector2(v.x, v.z))
-	if mode == "stone_terrace":
-		locals.clear()
-		for point in [Vector2(-49.4, 81), Vector2(-55, 84), Vector2(-52, 81), Vector2(-49.4, 84)]:
-			var v: Vector3 = world.falls.affine_inverse() * Vector3(point.x, 0, point.y)
-			locals.append(Vector2(v.x, v.z))
-	for local in locals:
-		var q: Vector3 = world.falls * Vector3(local.x, 0, local.y)
-		var p := Vector2(q.x, q.z)
-		var visual: Array = []
-		for node in meshes:
-			var m: MeshInstance3D = node
-			if m.mesh == null or not m.visible:
-				continue
-			var bb: AABB = m.mesh.get_aabb()
-			var bounds := Rect2(Vector2.INF, Vector2.ZERO)
-			var lo := Vector2.INF
-			var hi := -Vector2.INF
-			for xi in [0.0, 1.0]:
-				for yi in [0.0, 1.0]:
-					for zi in [0.0, 1.0]:
-						var v: Vector3 = m.global_transform * (bb.position + bb.size * Vector3(xi, yi, zi))
-						lo = lo.min(Vector2(v.x, v.z))
-						hi = hi.max(Vector2(v.x, v.z))
-			bounds = Rect2(lo, hi - lo)
-			if not bounds.grow(0.01).has_point(p):
-				continue
-			var faces: PackedVector3Array = m.mesh.get_faces()
-			var top := -INF
-			var top_normal_y := NAN
-			for i in range(0, faces.size() - 2, 3):
-				var a: Vector3 = m.global_transform * faces[i]
-				var b: Vector3 = m.global_transform * faces[i + 1]
-				var c: Vector3 = m.global_transform * faces[i + 2]
-				if not a.is_finite() or not b.is_finite() or not c.is_finite():
-					continue
-				var a2 := Vector2(a.x, a.z)
-				var b2 := Vector2(b.x, b.z)
-				var c2 := Vector2(c.x, c.z)
-				var area := (b2 - a2).cross(c2 - a2)
-				if absf(area) < 1e-8:
-					continue
-				var wb := (p - a2).cross(c2 - a2) / area
-				var wc := (b2 - a2).cross(p - a2) / area
-				if wb >= -1e-5 and wc >= -1e-5 and wb + wc <= 1.00001:
-					var y := a.y * (1.0 - wb - wc) + b.y * wb + c.y * wc
-					if y > top:
-						top = y
-						top_normal_y = (b - a).cross(c - a).normalized().y
-			if is_finite(top):
-				visual.append({"y": top, "normal_y": top_normal_y, "path": str(m.get_path())})
-		visual.sort_custom(func(a, b): return a.y > b.y)
-		var collisions: Array = []
-		var excluded: Array[RID] = []
-		for i in 6:
-			var query := PhysicsRayQueryParameters3D.create(Vector3(p.x, 50, p.y), Vector3(p.x, -100, p.y))
-			query.exclude = excluded
-			var hit: Dictionary = root.get_world_3d().direct_space_state.intersect_ray(query)
-			if hit.is_empty():
-				break
-			collisions.append({"y": hit.position.y, "path": str(hit.collider.get_path())})
-			excluded.append(hit.rid)
-		var below_hit: Dictionary = root.get_world_3d().direct_space_state.intersect_ray(
-			PhysicsRayQueryParameters3D.create(Vector3(p.x, -100, p.y), Vector3(p.x, 50, p.y)))
-		print("PROBE_JOIN mode=%s local=%s world=%s terrain_y=%.4f falls_y=%.4f surface_y=%.4f visual=%s collisions=%s" % [
-			mode, local, p, world.terrain.height(p.x, p.y), world.falls_y(p), world.surface_y(p),
-			visual.slice(0, 12), collisions])
-		if mode == "stone_terrace":
-			print("PROBE_TERRACE_BACK p=%s below_hit=%s path=%s" % [p,
-				str(below_hit.get("position", "none")),
-				str(below_hit.collider.get_path()) if below_hit.get("collider") is Node else "none"])
-
-func _falls_visual_y(p: Vector2) -> float:
-	if _falls_cells.is_empty():
-		_falls_index()
-	var key := Vector2i((p / MESH_CELL).floor())
+func _falls_visual_y(p: Vector2) -> float:   # the highest drawn surface of the park here, -INF where it draws nothing
+	if _falls_drawn.is_empty():
+		_falls_inv = world.falls.affine_inverse()
+		for id in ["falls_park_terrain", "granite_ledges", "falls_built"]:
+			_falls_drawn.append((world.landmarks.falls_park.find_child(id, true, false) as MeshInstance3D).mesh.generate_triangle_mesh())
+	var l: Vector3 = _falls_inv * Vector3(p.x, 0, p.y)
 	var best := -INF
-	for tri: Array in _falls_cells.get(key, []):
-		var a: Vector3 = tri[0]
-		var b: Vector3 = tri[1]
-		var c: Vector3 = tri[2]
-		var a2 := Vector2(a.x, a.z)
-		var b2 := Vector2(b.x, b.z)
-		var c2 := Vector2(c.x, c.z)
-		var area := (b2 - a2).cross(c2 - a2)
-		if absf(area) < 1e-8:
-			continue
-		var wb := (p - a2).cross(c2 - a2) / area
-		var wc := (b2 - a2).cross(p - a2) / area
-		if wb < -1e-5 or wc < -1e-5 or wb + wc > 1.00001:
-			continue
-		best = maxf(best, a.y * (1.0 - wb - wc) + b.y * wb + c.y * wc)
+	for m in _falls_drawn:
+		var hit: Dictionary = m.intersect_ray(Vector3(l.x, 60, l.z), Vector3.DOWN)
+		if not hit.is_empty(): best = maxf(best, (hit.position as Vector3).y + world.falls.origin.y)
 	return best
-
-func _falls_index():
-	var m: MeshInstance3D = world.landmarks.falls_park.find_child("falls_park_terrain", true, false)
-	if m == null:
-		return
-	var faces: PackedVector3Array = m.mesh.get_faces()
-	for i in range(0, faces.size() - 2, 3):
-		var a: Vector3 = m.global_transform * faces[i]
-		var b: Vector3 = m.global_transform * faces[i + 1]
-		var c: Vector3 = m.global_transform * faces[i + 2]
-		var lo := Vector2(minf(a.x, minf(b.x, c.x)), minf(a.z, minf(b.z, c.z)))
-		var hi := Vector2(maxf(a.x, maxf(b.x, c.x)), maxf(a.z, maxf(b.z, c.z)))
-		var lk := Vector2i((lo / MESH_CELL).floor())
-		var hk := Vector2i((hi / MESH_CELL).floor())
-		for x in range(lk.x, hk.x + 1):
-			for z in range(lk.y, hk.y + 1):
-				_falls_cells.get_or_add(Vector2i(x, z), []).append([a, b, c])
 
 func _offenders_write():
 	offenders.sort_custom(func(a, b): return a.severity_m > b.severity_m)
@@ -2114,5 +1912,4 @@ func _coverage_complete() -> bool:
 		and coverage.has("extruded_building_footprints")
 	if audit_scope != "whole_world":
 		return citywide and exclusion_rect.size.length_squared() > 0.0
-	return citywide and coverage.get("falls_capsule_grid_samples", 0) > 0 \
-		and coverage.get("falls_capsule_grid_samples", 0) > 0 and player_drops.size() == 4
+	return citywide and coverage.get("falls_capsule_grid_samples", 0) > 0 and player_drops.size() == 4

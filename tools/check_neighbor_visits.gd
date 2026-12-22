@@ -119,10 +119,10 @@ func run():
 	var before: Array = [host.save.done.duplicate(),host.save.story_completed.duplicate(),host.save.quests.duplicate(true)]
 	var album = await book()
 	var start: Vector3 = player.global_position
-	check(album.grid.get_child_count()==N.STOPS.size(),"one portrait per neighbor")
+	check(album.grid.get_child_count()==content.data.npcs.npcs.size(),"one card for everybody in town")
 	for id in N.STOPS:
 		var tile = album.grid.get_node(id)
-		check(tile.image!=null and not tile.active and tile.accessibility_name.contains(content.npc(id).name),id+" portrait and accessible action")
+		check((tile.image!=null)==tile.met and not tile.active and tile.accessibility_name.contains(content.npc(id).name),id+" portrait and accessible action")
 	var first: String = N.STOPS.keys().front()
 	album.grid.get_node(first).pressed.emit()
 	await frames(5)

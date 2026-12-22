@@ -101,6 +101,8 @@ func run():
     controls.focus_screen(chat);await frames(2)
     check(controls.screen()==chat and root.gui_get_focus_owner()!=null and chat.is_ancestor_of(root.gui_get_focus_owner()),"actual conversation owns controller focus")
     check(coop._want_full(),"local co-op switches conversations to shared full view")
+    if chat.speaking():
+     await tap(JOY_BUTTON_A);check(not chat.speaking() and not selected[0],"the first A shows the whole sentence")
     await tap(JOY_BUTTON_A);check(selected[0],"actual guest-pad A selects a professional conversation choice")
     await tap(JOY_BUTTON_B);check(not chat.visible,"actual guest-pad B leaves the shared conversation")
     check(not main.rider.parked and main.rider.mode=="bike","conversation restores rider state")

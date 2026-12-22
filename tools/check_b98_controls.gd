@@ -1,15 +1,6 @@
 extends SceneTree
 var checks:=0
 var failures:=0
-class ValetHost extends Node:
-	var save:={"difficulty":0}
-	var _pause_escape_frame:=0
-class ValetLife extends Node:
-	var main: Node
-	var closed:=false
-	func end_story_concert():pass
-	func close_panel():closed=true
-	func finish_bike_valet(_passed: bool,_returned: int,_mistakes: int):pass
 func _initialize():call_deferred("run")
 func check(ok: bool,label: String):
 	checks+=1;failures+=int(not ok)
@@ -64,35 +55,18 @@ func run():
 	var title_settings: Control=main.menus._settings(false)
 	check(title_settings.find_child("LeftStickSensitivity",true,false)!=null and title_settings.find_child("CameraSensitivity",true,false)!=null and title_settings.find_child("TouchLookSensitivity",true,false)==null,"title settings expose controller controls without a desktop touch slider")
 	title_settings.free()
-	var host:=ValetHost.new();root.add_child(host)
-	var life:=ValetLife.new();life.main=host;root.add_child(life)
-	var prompts: Script=load("res://ui/input_prompts.gd");prompts.last_device="kb"
-	var valet: Control=load("res://ui/bike_valet.gd").new();valet.life=life;root.add_child(valet);valet.set_process(false)
-	check(valet.start_button.text.begins_with("Space / F") and valet.leave_button.text.begins_with("Esc"),"Mary's keyboard labels show actual interact and leave keys")
-	valet.pad_input(key(KEY_SPACE))
-	check(valet.running and valet.use_button.text.begins_with("Space / F"),"the displayed keyboard interact key starts Mary's shift")
-	valet.pad_input(key(KEY_TAB))
-	check(valet.action_button.text.begins_with("Tab") and not valet.route.is_empty(),"the displayed Tab guide key routes to the next task")
-	valet.pad_input(pad(JOY_BUTTON_A))
-	check(valet.use_button.text.begins_with("A  ") and valet.action_button.text.begins_with("Y  ") and valet.leave_button.text.begins_with("B  "),"Mary's labels switch to the actual A/Y/B controller controls")
-	valet.pad_input(pad(JOY_BUTTON_Y))
-	check(not valet.route.is_empty(),"the displayed Y guide button remains functional")
-	valet.pad_input(key(KEY_F))
-	check(valet.use_button.text.begins_with("Space / F") and valet.movement_hint.text.contains("W / A / S / D"),"Mary's prompts return to keyboard after real keyboard input")
+	# A task in the world names the button of whatever is in her hands, also after Use was moved to another one.
+	var prompts: Script=load("res://ui/input_prompts.gd")
+	var line:="F to cut the ribbon"
+	for step in [[key(KEY_W),"F to cut the ribbon","the keyboard"],[pad(JOY_BUTTON_Y),"Press X to cut the ribbon","the controller"],[key(KEY_W),"F to cut the ribbon","the keyboard again"]]:
+		prompts.note_event(step[0])
+		check(prompts.adapt(line)==step[1],"a prompt names the Use button of %s (%s)" % [step[2],prompts.adapt(line)])
 	var bindings: Script=load("res://ui/a11y_prefs.gd")
-	bindings.bind("use",key(KEY_H))
-	valet.refresh_prompts()
-	check(valet.use_button.text.begins_with("Space / H"),"Mary's keyboard interact label follows a rebound Use key")
-	bindings.bind("use",key(KEY_TAB));valet.refresh_prompts()
-	check(valet.use_button.text.begins_with("Space  ") and valet.action_button.text.begins_with("Tab"),"Mary's reserved Guide key is never mislabeled as Interact")
+	prompts.note_event(pad(JOY_BUTTON_Y))
+	bindings.bind("use",pad(JOY_BUTTON_LEFT_STICK))
+	check(prompts.adapt(line)!="Press X to cut the ribbon" and prompts.adapt(line).ends_with(" to cut the ribbon"),"and the new one after Use was moved (%s)" % prompts.adapt(line))
 	bindings.reset_bindings()
-	var touch:=InputEventScreenTouch.new();touch.pressed=true;valet.pad_input(touch)
-	check(valet.use_button.text==valet.interaction_label() and valet.action_button.text=="Guide me" and valet.leave_button.text=="Leave","Mary's touch buttons omit keyboard and controller prefixes")
-	var mouse:=InputEventMouseButton.new();mouse.pressed=true;mouse.device=InputEvent.DEVICE_ID_EMULATION;valet.pad_input(mouse)
-	check(valet.prompt_device=="touch","emulated mouse input cannot overwrite Mary's touch prompts")
-	valet.pad_input(key(KEY_ESCAPE))
-	check(life.closed and valet.cancelled,"the displayed Esc key leaves Mary's mission")
-	valet.free();life.free();host.free()
+	prompts.note_event(key(KEY_W))
 	main.party_session=false;main._party_lobby_frame()
 	for path in main.BOOT_SCRIPTS:
 		while ResourceLoader.load_threaded_get_status(path)==ResourceLoader.THREAD_LOAD_IN_PROGRESS:await process_frame

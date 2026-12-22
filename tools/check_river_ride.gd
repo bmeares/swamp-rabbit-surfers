@@ -119,10 +119,10 @@ func run():
 		var at := Vector2(rider.position.x,rider.position.z)
 		progress = course.curve.get_closest_offset(at)
 		off = maxf(off,at.distance_to(course.at(progress)))
-		if progress>586. and stopped<240:
+		if progress>586. and stopped<900:  # a bike takes about ten seconds to come to rest since the December round
 			Input.action_release("move_forward")
 			stopped += 1
-			if stopped==235:
+			if stopped==895:
 				check(ride.stopped>1. and ride.speed<.1 and ride.guide.planted>.95,"leader waits on the greenway")
 				check(absf(ride.s-progress)<9.,"no flying ahead")
 				check(not ride.done and ride.stage==2,"resting has no penalty")
@@ -148,7 +148,7 @@ func run():
 	check(off<2.65,"remains on the four-metre path, with room to pass")
 	check(is_instance_valid(ride) and ride.done and tour.state().completed.has(id),"finish at Unity Park")
 	check(tour.state().progress.get(id,{}).size()==5 and not tour.is_guided(id),"five stamps and no stray route")
-	check(stopped==240,"took a break")
+	check(stopped==900,"took a break")
 	check(ex.journal().frames.count(ex.spots.RIVER_FRAME.id)==1,"unlocked the two-bike print")
 	if is_instance_valid(ride) and ride.done:
 		var arrival := await choose_mary()

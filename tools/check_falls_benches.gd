@@ -1,60 +1,35 @@
-extends SceneTree
-# Falls district build-3 checks on the REAL 4 m DEM (terrain.gd, server mode): flat path benches, RiverPlace
-# terrace/steps/concrete promenade, open Wyche arcade, Grand Bohemian podium, River St bridge substructure.
-# Run: gd --headless --path game --script res://../tools/check_falls_benches.gd   (or copy under game/tools)
+extends "res://../tools/check_reedy.gd"
+# Falls district build-3 checks on the REAL 4 m DEM: flat path benches, RiverPlace terrace/steps/concrete promenade, open Wyche
+# arcade, Grand Bohemian podium, River St bridge substructure. On the stage of check_reedy.gd: the real builder, so the walks of
+# Falls Park lie in the park's own frame and on the ground they have in the game. 10 s.
+#   tools/run_check.sh check_falls_benches
 
-class Proxy:
-	extends Node
-	var t: Node
-	var terrain: Node
-	var segs := []
-	var tree_spots := PackedVector2Array()  # b36: falls_district's downtown lights read the builder's tree spots
-	func height(x: float, z: float) -> float:
-		return t.height(x, z)
-	func surface_y(p: Vector2) -> float:
-		return t.height(p.x, p.y)
-	func falls_y(_p: Vector2) -> float:
-		return NAN
-	func falls_bench_register(s: Array) -> void:
-		segs = s
+func tag() -> String: return "FALLS_BENCHES"
 
-var fails := 0
 func ok(cond: bool, msg: String) -> void:
 	if not cond:
 		fails += 1
 		print("FAIL ", msg)
 
-func _initialize() -> void:
-	call_deferred("_run")
+func _ray_h(from: Vector3, to: Vector3) -> Dictionary:   # past the land itself: only what the district built counts here
+	q.from = from; q.to = to; q.collision_mask = 1
+	return w.get_world_3d().direct_space_state.intersect_ray(q)
 
 func _ray_y(from_xz: Vector2, top := 60.0, bottom := -60.0) -> float:
-	var hit := root.get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(
-		Vector3(from_xz.x, top, from_xz.y), Vector3(from_xz.x, bottom, from_xz.y)))
+	var at := from_xz + Vector2(.0013, .0017)   # a ray exactly down the seam between two slabs finds neither
+	var hit := _ray_h(Vector3(at.x, top, at.y), Vector3(at.x, bottom, at.y))
 	return NAN if hit.is_empty() else float(hit.position.y)
 
 func _ray_name(from_xz: Vector2) -> String:
-	var hit := root.get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(
-		Vector3(from_xz.x, 60.0, from_xz.y), Vector3(from_xz.x, -60.0, from_xz.y)))
+	var hit := _ray_h(Vector3(from_xz.x, 60.0, from_xz.y), Vector3(from_xz.x, -60.0, from_xz.y))
 	return "-" if hit.is_empty() else str((hit.collider as Node).name)
 
-func _ray_h(from: Vector3, to: Vector3) -> Dictionary:
-	return root.get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(from, to))
-
-func _run() -> void:
-	var tr: Node = load("res://world/terrain.gd").new()
-	tr.server = true
-	var proxy := Proxy.new()
-	proxy.t = tr
-	proxy.terrain = tr
-	root.add_child(tr)
-	root.add_child(proxy)
-	var d := FallsDistrict.new()
-	d.configure(proxy, Transform3D(Basis(Vector3.UP, deg_to_rad(188.0)), Vector3(0, 0, 95.0)))
-	proxy.add_child(d)
-	await physics_frame
-	await physics_frame
+func run():
+	await stage([])   # the district alone, without the two models
+	var d: Node3D = w.get_node("FallsDistrict")
+	var tr: Node3D = w.terrain
 	print("colliders=", d.collision_count)
-	check_walk_coverage(proxy.segs)
+	check_walk_coverage(d.bench_segs)
 	# ---- benches: flat across, graded along, no steps > 0.12 except real stairs (<= 0.17 risers)
 	var worst_grade := 0.0
 	var worst_step := 0.0
@@ -105,7 +80,7 @@ func _run() -> void:
 				if step > 0.12:
 					stair_steps += 1
 					worst_step = maxf(worst_step, step)
-					ok(step <= 0.26 or _ray_name(pos) == "planted_bank_collision", "%s step %.3f at %s [%s] y=%.2f" % [pf.id, step, pos, _ray_name(pos), yc2])
+					ok(step <= 0.26, "%s step %.3f at %s [%s] y=%.2f" % [pf.id, step, pos, _ray_name(pos), yc2])
 			prev = yc2
 			s += 0.1
 	for row in d.bench_report:

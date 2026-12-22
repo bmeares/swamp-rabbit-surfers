@@ -377,13 +377,8 @@ func verge(left:float, right:float, shaded:bool):
 				if shaded and sign>0.:width*=.61
 				var edge:=2.66+.57*cos(walk*.32+sign*.87)
 				var plant:=q+sign*side*(edge+rng.randf_range(.18,width))
-				var crown:=rng.randf_range(.584,.944)
 				if not clear_ground(plant,trail,drives,shaded):continue
-				var p:=walk_at(plant,-.054)
 				var h:=rng.randf_range(.35,.88)*(1.+drift*.18)
-				# Basal mass in tufted clumps. Keep the foreground edge soft.
-				if i%2==0:
-					tuft(p,crown,h,palette[rng.randi_range(0,2)])
 				for j in 4:
 					var b:=plant+d*rng.randf_range(-.54,.54)+side*rng.randf_range(-.47,.47)
 					var pt:=walk_at(b,-.118)
@@ -414,17 +409,6 @@ func clear_ground(q:Vector2, trail:PackedVector2Array, drives:Array, shaded:bool
 	for pair in drives:
 		if Geometry2D.get_closest_point_to_segment(q,pair[0],pair[1]).distance_to(q)<5.23: return false
 	return true
-
-func tuft(p:Vector3,r:float,h:float,c:Color):
-	var last:=X
-	for i in 7:
-		var dir:=X.rotated(U,(i+1)*TAU/7.)
-		tone(c.darkened(.234),.0)
-		vertex(p+r*last,(U+last).normalized())
-		vertex(p+r*dir,(U+dir).normalized())
-		tone(c,.22)
-		vertex(p+U*h*.674,U)
-		last=dir
 
 func coneflower(p:Vector3,h:float,c:Color):
 	var lean:=Z.rotated(U,rng.randf()*TAU)

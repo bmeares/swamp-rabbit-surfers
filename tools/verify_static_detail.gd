@@ -32,8 +32,8 @@ func _surfaces(node: Node):
 			rays.append((a+b+c)/3.0)
 	for child: Node in node.get_children(): _surfaces(child)
 func _dry_context(world: Node,loader: RefCounted,viewport: SubViewport,finger: Script):
-	# Re-run the real source builder from its original pre-district walking
-	# registration state, with every possible live water source hidden by name.
+	# The district must not depend on whether the falls' model, with its river, is loaded yet. Re-run the real source builder
+	# from its original pre-district walking registration state, with every live water hidden by name.
 	var renamed:=[]
 	for node: Node in world.find_children("water","",true,false):
 		renamed.append([node,node.name]);node.name="QA_hidden_water_"+str(renamed.size())
@@ -45,7 +45,7 @@ func _dry_context(world: Node,loader: RefCounted,viewport: SubViewport,finger: S
 	var wet_original: Node=world.get_node("FallsDistrict");wet_original.name="QA_wet_original"
 	var dry:=FallsDistrict.new();dry.name="FallsDistrict";dry.configure(world,world.falls,world.fx_quality);world.add_child(dry)
 	var group: Dictionary=loader.fetch("falls_district",world)
-	check(not group.is_empty(),"no-water start keeps the cooked district fast path")
+	check(not group.is_empty(),"a start without the falls' water keeps the cooked district fast path")
 	var original_holder:=Node3D.new();viewport.add_child(original_holder)
 	var cooked_holder:=Node3D.new();viewport.add_child(cooked_holder)
 	dry.reparent(original_holder);dry.name="FallsDistrict"
@@ -53,12 +53,10 @@ func _dry_context(world: Node,loader: RefCounted,viewport: SubViewport,finger: S
 		var cooked: Node=group.nodes[0];cooked.reparent(cooked_holder);cooked.name="FallsDistrict"
 		world._mob_node(dry);world._mob_node(cooked)
 		var difference:=_different(finger.tree(dry),finger.tree(cooked))
-		check(difference.is_empty(),"full no-water source geometry equals filtered cached geometry")
+		check(difference.is_empty(),"the district built without the falls' water equals the cooked one")
 		if not difference.is_empty(): print("STATIC_DETAIL_DRY_DIFFERENCE ",difference)
-		check(int(group.state.stats.colliders)==dry.collision_count,"filtered cached collider count equals the original no-water build")
-		check(group.state.bench_segs==dry.bench_segs,"water filtering leaves every original registered walking segment unchanged")
-		var names: Array=["Reedy_upstream_join","Reedy_upstream_bed","Reedy_upstream_bed_collision","Reedy_upstream_shores","Reedy_upstream_shore_collision"]
-		check(names.all(func(title):return cooked.find_child(title,true,false)==null),"all five optional connector nodes are absent from the filtered hierarchy")
+		check(int(group.state.stats.colliders)==dry.collision_count,"cooked collider count equals the build without the falls' water")
+		check(group.state.bench_segs==dry.bench_segs,"every registered walking segment is the same without the falls' water")
 	for item: Array in renamed: item[0].name=item[1]
 	wet_original.name="FallsDistrict";world.falls_bench_register(old_benches);world.world_json=old_json
 	original_holder.free();cooked_holder.free()
@@ -72,11 +70,12 @@ func run(world: Node,records: Dictionary) -> bool:
 	var loaded_groups: Dictionary={}
 	for key: String in records:
 		var original: Array=[]
-		var bank_start:=world.get_node("FallsDistrict").get_index()+1
+		var group: Dictionary=loader.fetch(key,holder);loaded_groups[key]=group
+		# The rails have no names of their own: they are the last nodes before the first trail bridge (world_builder _trail_features()).
 		var bank_end:=world.get_node("srt_bridge_0").get_index()
+		var bank_start: int=bank_end-group.get("nodes",[]).size()
 		for child: Node in world.get_children():
 			if key=="falls_district" and child.name=="FallsDistrict" or key=="paperclip" and child.name=="paperclip" or key=="bank_rails" and child.get_index()>=bank_start and child.get_index()<bank_end or key=="plazas" and child.name in ["Downtown_plaza_landmarks","WestEnd","CamperdownPlaza"]: original.append(child)
-		var group: Dictionary=loader.fetch(key,holder);loaded_groups[key]=group
 		check(original.size()==group.get("nodes",[]).size(),key+" root count/hierarchy")
 		for index in mini(original.size(),group.get("nodes",[]).size()):
 			world._mob_node(group.nodes[index])

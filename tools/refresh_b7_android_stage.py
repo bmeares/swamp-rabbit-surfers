@@ -12,7 +12,7 @@ for src in SOURCE.rglob('*'):
  if not src.is_file() or '.godot' in src.parts:continue
  if src.suffix in ['.gd','.gdshader','.gdshaderinc','.tscn','.tres']:
   copy(src.relative_to(SOURCE))
-for name in ['project.godot','export_presets.cfg','data/falls_district.json','data/lifestyle.json','data/community.json','data/unity_landscape.json','data/landmark_bounds.json','assets/v3/heroes/falls_tower.glb','assets/v2/buildings/rectangular_gazebo.glb']:
+for name in ['project.godot','export_presets.cfg','data/falls_district.json','data/lifestyle.json','data/community.json','data/unity_landscape.json','data/landmark_bounds.json','assets/v2/buildings/rectangular_gazebo.glb']:
  if (SOURCE/name).exists():copy(Path(name))
 for src in (SOURCE/'assets/v2/buildings').glob('house_craftsman_bungalow*'):
  if src.is_file() and src.suffix!='.import':copy(src.relative_to(SOURCE))

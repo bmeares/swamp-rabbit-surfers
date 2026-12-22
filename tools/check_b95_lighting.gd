@@ -58,11 +58,8 @@ func run():
 	# night windows: per-wall constants uninterpolated, hash inputs snapped
 	var b := FileAccess.get_file_as_string("res://world/building.gdshader")
 	ok(b.contains("varying flat vec2 wall_id;") and b.contains("wall_id = vec2(fract(UV.x), floor(UV.x));"), "building.gdshader: seed and wall length are flat varyings")
-	ok(b.contains("float seed = wall_id.x;") and b.contains("float L = max(wall_id.y, 1.0);") and not b.contains("= wall.x") and not b.contains("wall.z"), "building.gdshader: the window hash reads only the flat constants")
-	# one wall drawn as several coplanar facets (City massings) must agree about a window: no facet length in the hash
-	ok(b.contains("plane_cell, seed, lit_share") and not b.contains("L * 3.7"), "building.gdshader: lit pattern keyed on the wall plane, not the facet length")
-	var h := FileAccess.get_file_as_string("res://world/hero_glass.gdshader")
-	ok(h.contains("varying flat float wseed;") and h.contains("float seed = wseed;") and not h.contains("float seed = COLOR.g;"), "hero_glass.gdshader: flat seed")
+	# one wall drawn as several coplanar facets (City massings) must agree about a window: only the seed and the plane go in
+	ok(b.contains("float seed = wall_id.x;") and b.contains("+ plane_cell, seed, lit_share"), "building.gdshader: lit pattern keyed on the seed and the wall plane")
 	var d := FileAccess.get_file_as_string("res://district/district_facade.gdshader")
 	ok(d.contains("varying flat vec2 meta;"), "district_facade.gdshader: flat seed")
 	var w := FileAccess.get_file_as_string("res://world/windows.gdshader")

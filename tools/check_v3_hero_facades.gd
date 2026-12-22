@@ -38,20 +38,29 @@ func _initialize():
 			actual_ids.append(skin.name.trim_prefix("hero_facade_"))
 			if skin.name == "hero_facade_" + hero.id:
 				meshes = skin.find_children("*", "MeshInstance3D", true, false)
-		# Falls Tower replaces its massing outright. It must keep the authored
-		# mesh and its own roof collision, with no duplicate curtain wall.
-		if hero.id == "falls_tower" and skins.is_empty():
-			var massing: Dictionary = world.dt_tiles[key].b[index]
-			var tower := holder.get_child(0) as Node3D
-			if tower and massing.path == hero.model and tower.scene_file_path == hero.model and tower.find_child("falls_tower_collision",true,false):
-				meshes = tower.find_children("*","MeshInstance3D",true,false)
-				actual_ids.append(hero.id)
 		expected_ids.sort()
 		actual_ids.sort()
 		var ok := actual_ids == expected_ids and not meshes.is_empty()
 		print("HERO_FACADE %s slug=%s meshes=%d %s" % [hero.id, slug, meshes.size(), "PASS" if ok else "FAIL"])
 		failures += int(not ok)
 		holder.free()
+	# The December buildings stand in for a whole City block: one near and one far model, and a hull to ride against.
+	var whole := 0
+	for tile_key: Vector2i in world.dt_tiles:
+		for i in world.dt_tiles[tile_key].b.size():
+			var slug: String = world.dt_tiles[tile_key].b[i].slug
+			if not world.dt_whole.has(slug) or world.dt_skip.has(slug): continue
+			var holder := Node3D.new()
+			world._dt_add(tile_key, holder, i)
+			var drawn := holder.find_children("december_*", "MeshInstance3D", true, false).size()
+			var hulls := holder.find_children("*", "CollisionShape3D", true, false).size()
+			if drawn < 2 or hulls == 0:
+				print("DECEMBER %s meshes=%d hulls=%d FAIL" % [slug, drawn, hulls])
+				failures += 1
+			whole += 1
+			holder.free()
+	print("DECEMBER count=%d" % whole)
+	if whole != world.dt_whole.size(): failures += 1
 	world.free()
 	print("HERO_FACADE count=%d failures=%d %s" % [entries.size(), failures, "PASS" if failures == 0 else "FAIL"])
 	quit(0 if failures == 0 else 1)

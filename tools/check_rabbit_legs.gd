@@ -108,17 +108,16 @@ func run():
 	content.data = {"quests": content._by_id(quests.quests), "npcs": npcs}
 	main.add_child(content)
 	# Keep ControllerUI out of the movement fixture's modal plumbing; the real UI path is covered in mod_story.
-	main.save = {"bucks": 400, "owned": [], "done": [], "flags": [], "quests": {"q_steve_concert": {"step": 1, "n": 0.0, "v": 66}}}
+	main.save = {"bucks": 400, "owned": [], "done": [], "flags": [], "quests": {}, "reedy_visit": {"quest": "q_steve_concert", "ride": "skates"}}
 	legs.mission_gift("q_mike_pizza")
-	content._quest_tick(p, 0.01)
-	check(not content.powerup_purchased() and int(main.save.quests.q_steve_concert.step) == 1, "a free mission pair cannot satisfy Steve's purchase lesson")
-	check(legs.buy(), "a paid pair can be bought during Steve's mission")
-	content._quest_tick(p, 0.01)
-	check(int(main.save.quests.q_steve_concert.step) == 2, "a paid pair advances Steve to the final conversation")
-	var legacy := {"quests": {"q_steve_concert": {"step": 1, "n": 0.0, "v": 62}}, "done": []}
-	content._repair_quests(legacy)
-	content._repair_quests(legacy)
-	check(int(legacy.quests.q_steve_concert.step) == 2 and int(legacy.quests.q_steve_concert.v) == 66, "older post-concert save retains its final conversation idempotently")
+	check(not content.powerup_purchased() and content.REEDY.objective(content).contains("Ears, Tails or Legs"), "a free mission pair is no purchase: the shop visit after Steve's chapter is about power-ups")
+	check(legs.buy(), "a paid pair can be bought on that visit")
+	check(content.powerup_purchased() and not content.REEDY._powerup_first(content), "whoever has bought a power-up is shown the new ride instead")
+	for old in [{"step": 1, "n": 0.0, "v": 62}, {"step": 1, "n": 0.0, "v": 66}, {"step": 2, "n": 0.0, "v": 93}]:   # the talk; the shop step of 2.62 to 2.66; the talk after it
+		var legacy := {"quests": {"q_steve_concert": old}, "done": []}
+		content._repair_quests(legacy)
+		content._repair_quests(legacy)
+		check(int(legacy.quests.q_steve_concert.step) == 1, "a save after the song goes on with the talk to Steve (%s)" % str(old))
 	var ears = EARS.new()
 	ears.main = main
 	ears.sec = sec

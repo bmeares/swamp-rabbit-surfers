@@ -112,7 +112,17 @@ func regional_changes(audio: Node):
 	main.env=env
 	main.at_title=false
 	music._process_body(1.1)
-	check(not music.score_on and music.mood=="music_box","the holiday score takes over on entering the city")
+	check(music.score_on and music.SCORE_DB.has(music.mood),"the everyday themes play in December too")
+	for tick in 8: music._process_body(1.0)
+	music._score_pass=9999.0
+	music._process_body(.1)
+	check(music._box==1 and music._score_rest>=30.0,"after a full pass in December the theme rests for a music box")
+	var theme: int=music.cur
+	for tick in 8: music._process_body(1.0)
+	check(music._box==2 and music.players[1-theme].playing and music.players[1-theme].volume_db>-16.0 and music.gain[theme]==0.0,"the music box plays alone in the pause")
+	music.players[1-theme].stop()
+	for tick in 60: music._process_body(1.0)
+	check(music._box==0 and music.players[music.cur].playing and music.want[music.cur]==1.0,"the theme comes back after the music box")
 	main.env=null
 	main.at_title=true
 	music._process_body(1.1)

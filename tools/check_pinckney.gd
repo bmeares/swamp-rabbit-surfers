@@ -65,7 +65,8 @@ func chairs():
 		var relative: Vector3 = home._rockers[i].to_local(p.global_position)
 		verify(relative.distance_to(Vector3(0,-.045,.025))<.005,"rider stays with the seat")
 		verify(is_instance_valid(sit.cam) and sit.cam.is_position_in_frustum(p.global_position+Vector3.UP),"camera frames the rider")
-		await frames(80)
+		await create_timer(3.4).timeout   # it starts after three quiet seconds, however fast the frames run
+		await frames()
 		verify(sit.watching and "On your porch" in sit.caption.text,"the porch clock starts")
 		Input.action_press("move_left")
 		await frames(2)
@@ -149,7 +150,7 @@ func records():
 	p.global_position=console.to_global(Vector3(0,.05,.964))
 	p.global_basis=console.global_basis
 	await frames(6)
-	verify(home.near_console(p) and "record" in home.prompt(p),"console is interactive")
+	verify(home.living.nearest(p).get("kind","")=="records" and "record" in home.prompt(p),"console is interactive")
 	verify(home.record_count()==5,"five records on a new shelf")
 	home.change_record(5)
 	verify(home.record_index==-1,"the new LP stays at the square until a concert")

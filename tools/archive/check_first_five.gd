@@ -268,7 +268,7 @@ func _initialize():
 		n += 1
 	await frames(30)
 	var bonus: int = main.save.bucks - bk2 - finds_paid(found2)
-	step("gamenight", ev.is_active("drive_game_night") and other_finds == [ekey] and bonus == 60 and not main._outfield(p.global_position) and not main.fly.has(1),
+	step("gamenight", ev.is_active("drive_game_night") and other_finds == [ekey] and bonus == 60 and not load("res://interact/fly_ball.gd").on_grass(main.lmx.fluor_field, p.global_position) and not main.fly.has(1),
 		"%.2f h at Fluor Field (infield, no Fly Ball round started): %s claimed once, +%d Rabbit Bucks" % [main.env.hour, ekey, bonus])
 	# crowds, downtown: the map's "Call a Bike Taxi" -> the listed destination with the shortest ride -> F -> ride, exact fare
 	var crowd: Node = root.get_node("Crowd")

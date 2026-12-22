@@ -261,7 +261,7 @@ func extras(life, ex):
 	var p1 := pause_page()
 	check(p0 == "Game" and p1 == "World", "RB moves the pause menu to the next tab (%s -> %s)" % [p0, p1])
 	await pad(JOY_BUTTON_LEFT_SHOULDER)
-	check(pause_page() == "Game", "LB moves back a tab")
+	check(pause_page() == "Controls", "LB walks round to the last settings page (B is the way back to the ride)")
 	var f := focus_in(host.menus.pause_ui)
 	check(f != null and not String(f.name).ends_with("Tab"), "after a tab switch focus lands in the page (%s)" % (f.name if f else "none"))
 	check(not host.map.visible, "LB in a menu never opens the map")
@@ -323,6 +323,8 @@ func extras(life, ex):
 	info.current = {"id": "b33", "title": "Falls Park", "body": "The Reedy River falls.", "source": ""}
 	info.minimized = false
 	info.elapsed = 0.0
+	info._company = false  # a card waits while somebody to talk to stands beside her; here nobody does
+	info._look_t = 60.0
 	await frames(3)
 	check(info.panel.visible and info.hint.text.contains("View"), "info card names View on a pad (b40: a buttonless notice, the hint line)")
 	await pad(JOY_BUTTON_BACK)

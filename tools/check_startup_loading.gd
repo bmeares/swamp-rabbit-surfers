@@ -33,11 +33,13 @@ func run():
 	check(main._startup_focus()==main.FREE_START,"new Free Play prepares its trailhead")
 	check(main.create_slot(2,"free"),"new Free Play slot")
 	var fresh = JSON.parse_string(FileAccess.get_file_as_string("user://slot_2.json"))
-	check(fresh.calendar_month==4 and fresh.time.day==0 and fresh.time.hour==10.25,"Free Play opens on a spring morning")
+	var now := Time.get_date_dict_from_system()
+	check(int(fresh.calendar_month)==now.month and int(fresh.calendar_year)==now.year and int(fresh.time.day)==now.day-1 and fresh.time.hour==10.25,"Free Play opens this morning")
 	var events = root.get_node("Events")
 	var month: int = events.epoch.month
-	events.use_calendar(fresh.calendar_month)
-	check(events.date(0).month==4 and events.date(30).month==5,"ride calendar advances")
+	events.use_calendar(int(fresh.calendar_month),int(fresh.calendar_year))
+	var today: Dictionary = events.date(int(fresh.time.day))
+	check([today.year,today.month,today.day]==[now.year,now.month,now.day] and events.date(31).month==now.month%12+1,"ride calendar starts today and advances")
 	events.use_calendar(0)
 	check(events.epoch.month==month,"default calendar restored")
 	main.save={"free_play":false,"new_slot":true}

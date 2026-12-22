@@ -35,6 +35,8 @@ for name, digest in manifest['files'].items():
     path=ROOT/'game'/name.removeprefix('res://')
     assert (hashlib.md5(path.read_bytes()).hexdigest() if path.exists() else '-') == digest, name
 run(['godot','--headless','--path','game','--script','../tools/bake_prepared_city.gd','--','--check'],'prepared-city.log')
+run(['godot','--headless','--path','game','--script','../tools/bake_downtown_far.gd','--','--check'],'downtown-far.log')
+run(['python3','-B','tools/dedupe_textures.py','--check'],'shared-textures.log')  # a redrawn atlas must not dress the other buildings that shared it
 run(['godot','--headless','--path','game','--import'],'release-import.log')
 run(['python3','tools/configure_texture_streaming.py','--write'],'texture-streaming.log')
 run(['godot','--headless','--path','game','--import'],'streaming-import.log')

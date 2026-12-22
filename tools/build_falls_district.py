@@ -3,6 +3,10 @@
 
 The city trail layer supplies actual path centerlines. Hand-placed details are
 explicitly marked authored/approximate. No source photography enters the build.
+
+WARNING: with --write this undoes tools/falls_paths_2026.py (the paths of Falls Park as it was rebuilt in December 2026: the
+real bridge, its landings, the overlook) and every later edit by hand. Run tools/falls_paths_2026.py after it, then
+assets-src/landmarks/falls_2026.py, which shapes the park's ground to the paths.
 """
 import json
 import math
@@ -425,5 +429,9 @@ def main():
     print('paths',len(data['paths']),'features',len(features),'photo poses',len(data['photo_poses']))
 
 if __name__=='__main__':
-    import os as _o, sys as _s; _s.path.insert(0, _o.path.join(_o.path.dirname(_o.path.abspath(__file__)), ".")); import srs_write_gate; srs_write_gate.require("game/data/falls_district.json")  # b36: real data build only with --write (docs/TESTING.md)
+    import os as _o, sys as _s; _s.path.insert(0, _o.path.join(_o.path.dirname(_o.path.abspath(__file__)), ".")); import srs_write_gate
+    if srs_write_gate.allowed():
+        print('WARNING: this undoes tools/falls_paths_2026.py and later edits by hand in game/data/falls_district.json.\n'
+              '         Run tools/falls_paths_2026.py after it, then assets-src/landmarks/falls_2026.py.', file=sys.stderr)
+    srs_write_gate.require("game/data/falls_district.json")  # b36: real data build only with --write (docs/TESTING.md)
     main()

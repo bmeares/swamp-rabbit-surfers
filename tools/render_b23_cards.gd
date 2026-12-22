@@ -27,7 +27,7 @@ func run():
  host.world_missions.open_board()
  for i in 5:await process_frame
  await RenderingServer.frame_post_draw;root.get_texture().get_image().save_png("res://../build/b23-qa/world-board-portrait.png")
- for spec in [["q_world_unity_welcome",0,"plan"],["q_world_west_end_print",2,"stencil"],["q_world_furman_echoes",1,"echo"]]:
+ for spec in [["q_world_furman_echoes",1,"echo"]]:
   host.save.quests[spec[0]]={"step":spec[1],"n":0}
   host.world_missions._open_activity(spec[0],spec[1])
   for i in 5:await process_frame

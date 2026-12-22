@@ -21,11 +21,13 @@ Production hosting and publishing instructions are in [deploy/README.md](deploy/
 
 | Action | Keyboard | Gamepad | Touch |
 |---|---|---|---|
-| Pedal or brake | W or S | Left stick forward or back | Left joystick |
+| Pedal or brake | W or S | Left stick forward or back, LT to brake | Left joystick |
 | Steer | A or D | Left stick left or right | Left joystick |
-| Sprint or hop | Shift or Space | LT or RT to sprint, A to hop | Sprint or Jump |
+| Sprint or hop | Shift or Space | RT to sprint, A to hop | Sprint or Jump |
 | Talk, use, board or sit | F | X | Use |
-| Switch ride | Tab | Y | Wheels |
+| Walk where you point | W A S D | Left stick; R3 brings the view behind you | Left joystick |
+| Get off the ride, or back onto the last one | tap Tab | tap Y | tap Wheels |
+| Choose a ride from the list | hold Tab | hold Y | hold Wheels |
 | Switch first and third person | V | D-pad left | View |
 | Pause, Scrapbook, wardrobe and settings | Esc | Start | Pause |
 | Open the map | M | LB | Map |
@@ -33,7 +35,7 @@ Production hosting and publishing instructions are in [deploy/README.md](deploy/
 | Actions | B | D-pad right | Actions |
 | Show current mission | J | D-pad up | Mission card |
 | Call a Bike Taxi | C | D-pad down | Bike Taxi |
-| Rest in a hammock | H | L3 | Actions |
+| Rest in a hammock | H | D-pad right | Actions |
 | Use an equipped item | G | B | Item |
 | Advance the clock one hour in debug builds | F2 | | |
 | Co-op chat or quick phrases | T or 1–5 | | |

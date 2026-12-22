@@ -97,7 +97,7 @@ for q in quests:
         if ty == "talk_to" and s["npc"] not in N: bad(f"{w}: npc {s['npc']} unknown")
         if ty == "eat_at" and s["business"] not in RS: bad(f"{w}: business {s['business']} unknown")
         if ty == "land_at" and s["place"] != "kgmu_downtown_airport": bad(f"{w}: land_at must be KGMU")
-        if ty not in {"go_to", "talk_to", "photo", "ride_mode_distance", "deliver", "eat_at", "hang_hammock", "fly_through", "land_at", "service", "concert", "parade", "valet", "purchase_powerup", "community_ride", "trail_network", "room_to_grow", "greenville_welcome", "district_finale"}:
+        if ty not in {"go_to", "talk_to", "photo", "ride_mode_distance", "deliver", "eat_at", "hang_hammock", "fly_through", "land_at", "service", "concert", "parade", "valet", "community_ride", "trail_network", "room_to_grow", "greenville_welcome", "district_finale"}:
             bad(f"{w}: step type {ty}")
 arc = [q["unlock"] for q in quests if not q.get("story") and q["unlock"] in ("bike", "ebike", "jetpack", "plane")]
 if arc != ["bike", "ebike", "jetpack", "plane"]: bad(f"main arc unlocks out of order: {arc}")
@@ -189,7 +189,9 @@ rides = SHIP("rides")
 if len(rides["pedicab"]["drivers"]) != 6: bad("rides: want 6 pedicab drivers")
 for d in rides["pedicab"]["drivers"]:
     if d["npc"] not in N or len(d["pickup"]) != 3 or len(d["dropoff"]) != 3: bad(f"rides: driver {d['npc']}")
-if rides["trolley"]["npc"] not in N or not all(rides["trolley"][k] for k in ("boarding", "stop_calls", "alighting")): bad("rides: trolley")
+# what Ray says when she gets on and off is with everybody's words now (crowd/ride_talk.gd)
+_ray = SHIP("neighbor_lines")["people"][rides["trolley"]["npc"]] if rides["trolley"]["npc"] in N else {}
+if not rides["trolley"]["stop_calls"] or not all(_ray.get(k) for k in ("pickup", "dropoff")): bad("rides: trolley")
 
 # hidden spots (game/data/content/spots.json, interact/spots.gd): 9 real places, x/z = the TM projection of lat/lon
 # (data/geo/frame.json), a radius, a height band, a hint, two sentences of lore, a postcard frame reward.

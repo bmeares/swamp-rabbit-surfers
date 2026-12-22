@@ -31,13 +31,6 @@ func run():
  for tent in w.market_tents:
   for body in tent.find_children("*","StaticBody3D",true,false):check(body.collision_layer==0,"Hidden market tent must not block Main Street")
  check(gazebos==1,"Exactly one open gazebo next to 4 McHan, got %d" % gazebos)
- var tower: Node3D = load("res://assets/v3/heroes/falls_tower.glb").instantiate()
- root.add_child(tower)
- w._dt_meshes(tower,"dt_p0051_m0087",0,800)
- for mesh in tower.find_children("*","MeshInstance3D",true,false):
-  for surface in mesh.mesh.get_surface_count():
-   check(mesh.get_active_material(surface).vertex_color_use_as_albedo,"Falls Tower authored materials must retain facade colors")
- tower.queue_free()
  var capsule := CapsuleShape3D.new()
  capsule.radius=.32; capsule.height=1.7
  var bridge_samples := 0

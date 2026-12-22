@@ -24,12 +24,12 @@ func run():
 	var original:=Node3D.new();original.name="ExactGeometry";original.position=Vector3(4.125,1,-3.75);original.add_to_group("authored_fixture")
 	root.add_child(original)
 	var visual:=MeshInstance3D.new();visual.name="VisibleDeck";visual.mesh=BoxMesh.new();visual.mesh.size=Vector3(4,.4,6)
-	var mat:=ShaderMaterial.new();mat.shader=load("res://world/falls_bank.gdshader");mat.set_shader_parameter("lawn_tint",Vector3(.25,.5,.1));visual.material_override=mat;visual.visibility_range_end=317
+	var mat:=ShaderMaterial.new();mat.shader=load("res://world/reedy_ground.gdshader");mat.set_shader_parameter("lawn_tint",Vector3(.25,.5,.1));visual.material_override=mat;visual.visibility_range_end=317
 	original.add_child(visual)
 	var body:=StaticBody3D.new();body.name="MatchingCollision";body.collision_layer=1;original.add_child(body)
 	var shape:=CollisionShape3D.new();shape.name="PhysicalDeck";shape.shape=BoxShape3D.new();shape.shape.size=visual.mesh.size;body.add_child(shape)
 	var cook: RefCounted=cache.new();cook.begin("Ultra",1.0,false,"user://static_fixture")
-	cook.record("falls_district",[original],{"bank_mat":mat,"bench_segs":[[Vector2.ZERO,Vector2.ONE,2.0,3.0,1.2]],"stats":{"colliders":1}})
+	cook.record("falls_district",[original],{"bench_segs":[[Vector2.ZERO,Vector2.ONE,2.0,3.0,1.2]],"stats":{"colliders":1}})
 	check(cook.records.has("falls_district"),"cooks a native portable scene with physical shapes and shader references")
 	var loader: RefCounted=cache.new();loader.io={"scenes":cook.records};var host:=Node3D.new();root.add_child(host)
 	var loaded: Dictionary=loader.fetch("falls_district",host)
@@ -38,11 +38,12 @@ func run():
 	check(replica.get_script()==null and replica.name==original.name,"cached root is native and retains its semantic name")
 	check(replica.is_in_group("authored_fixture"),"nonpersistent runtime groups survive packing")
 	check(finger.tree(original)==finger.tree(replica),"render arrays, shader parameters, ranges, transforms, collision and groups are identical")
-	check(loaded.state.bank_mat==replica.get_node("VisibleDeck").material_override,"sidecar bank binding refers to the material actually drawn")
 	check(loaded.state.bench_segs==[[Vector2.ZERO,Vector2.ONE,2.0,3.0,1.2]],"typed walking-surface registrations round trip exactly")
-	loaded.state.bank_mat.set_shader_parameter("lawn_tint",Vector3(9,8,7))
+	var drawn: ShaderMaterial=replica.get_node("VisibleDeck").material_override
+	drawn.set_shader_parameter("lawn_tint",Vector3(9,8,7))
 	var again: Dictionary=loader.fetch("falls_district",host)
-	check(again.state.bank_mat!=loaded.state.bank_mat and again.state.bank_mat.get_shader_parameter("lawn_tint")==Vector3(.25,.5,.1),"a second world receives fresh mutable shader resources")
+	var fresh: ShaderMaterial=again.nodes[0].get_node("VisibleDeck").material_override
+	check(fresh!=drawn and fresh.get_shader_parameter("lawn_tint")==Vector3(.25,.5,.1),"a second world receives fresh mutable shader resources")
 	original.free() # Only the cooked collider may satisfy the following physical ray.
 	var before:=host.get_child_count();check(loader.fetch("missing",host).is_empty() and host.get_child_count()==before,"a missing recipe leaves a clean procedural fallback")
 	await physics_frame;await physics_frame
@@ -59,26 +60,22 @@ func run():
 	manifest.inputs.erase(cache.REQUIRED[0]);FileAccess.open(path,FileAccess.WRITE).store_string(JSON.stringify(manifest));out={};cache._validate(path,"Ultra",1.0,out);check(str(out.get("reason","")).begins_with("incomplete signature"),"truncated source provenance is rejected")
 	manifest.inputs[cache.REQUIRED[0]]="bad";FileAccess.open(path,FileAccess.WRITE).store_string(JSON.stringify(manifest));out={};cache._validate(path,"Ultra",1.0,out);check(str(out.get("reason","")).begins_with("source changed"),"changed builder code is rejected without rewriting headers")
 	manifest.inputs[cache.REQUIRED[0]]=FileAccess.get_md5(cache.REQUIRED[0]);manifest.qualities.Ultra.scenes.bank_rails.md5="bad";FileAccess.open(path,FileAccess.WRITE).store_string(JSON.stringify(manifest));out={};cache._validate(path,"Ultra",1.0,out);check(str(out.get("reason","")).begins_with("cooked scene changed"),"damaged cooked output is rejected before loading")
+	# The falls' own river stands in the falls model. Nothing in the cooked district may hang on whether that is loaded yet:
+	# a start far away and one at the falls get the same whole district.
 	var context_cook: RefCounted=cache.new();context_cook.begin("Ultra",1.0,false,"user://context_fixture")
-	var wet:=Node3D.new();wet.name="WetDistrict"
-	var kept:=MeshInstance3D.new();kept.name="UnchangedGeometry";kept.material_override=mat;wet.add_child(kept)
-	for child_name: String in ["Reedy_upstream_join","Reedy_upstream_bed","Reedy_upstream_bed_collision","Reedy_upstream_shores","Reedy_upstream_shore_collision"]:
-		var child:=Node3D.new();child.name=child_name;wet.add_child(child)
-	context_cook.record("falls_district",[wet],{"stats":{"colliders":7},"bank_mat":mat});wet.free()
+	var district:=Node3D.new();district.name="FallsDistrict"
+	for child_name: String in ["falls_tier_concrete","falls_tier_concrete_collision","garden_shrub_beds"]:
+		var child:=MeshInstance3D.new();child.name=child_name;child.material_override=mat;district.add_child(child)
+	context_cook.record("falls_district",[district],{"stats":{"colliders":7},"bench_segs":[]});district.free()
 	var context_load: RefCounted=cache.new();context_load.io={"scenes":context_cook.records}
-	var filtered: Dictionary=context_load.fetch("falls_district",world)
-	check(not filtered.is_empty() and world.get_child_count()==1 and filtered.nodes[0].get_child_count()==1 and filtered.state.stats.colliders==5,"distant start prunes exactly five connector children and two colliders before attachment")
-	check(filtered.state.bank_mat==filtered.nodes[0].get_node("UnchangedGeometry").material_override,"filtered sidecar keeps the actual drawn material binding")
-	for node: Node in filtered.nodes: node.free()
+	var far: Dictionary=context_load.fetch("falls_district",world)
 	var water:=MeshInstance3D.new();water.name="water";world.add_child(water)
-	var wet_group: Dictionary=context_load.fetch("falls_district",world)
-	check(not wet_group.is_empty() and world.find_child("Reedy_upstream_join",true,false)!=null,"matching live water source accepts the cooked connector")
-	for node: Node in wet_group.nodes: node.free()
-	var dry:=Node3D.new();dry.name="DryDistrict";context_cook.record("falls_district",[dry]);dry.free()
-	check(context_load.fetch("falls_district",world).is_empty() and world.get_child_count()==1,"dry cook falls back cleanly when the start has a water source")
+	var near: Dictionary=context_load.fetch("falls_district",world)
+	check(not far.is_empty() and far.nodes[0].get_child_count()==3 and int(far.state.stats.colliders)==7,"a start far from the falls loads the whole district")
+	check(not near.is_empty() and near.nodes[0].get_child_count()==3 and near.state==far.state,"a start at the falls, with their water there already, loads the same district")
+	for group: Dictionary in [far,near]:
+		for node: Node in group.nodes: node.free()
 	water.free()
-	var dry_group: Dictionary=context_load.fetch("falls_district",world)
-	check(not dry_group.is_empty() and world.find_child("Reedy_upstream_join",true,false)==null,"matching distant/no-water context accepts the dry cook")
 	var clock_host:=ClockHost.new();clock_host.env=Clock.new();clock_host.add_child(clock_host.env);root.add_child(clock_host)
 	var plaza_world:=Node3D.new();clock_host.add_child(plaza_world)
 	var plaza:=Node3D.new();plaza.name="CamperdownPlaza";plaza_world.add_child(plaza)
