@@ -72,7 +72,7 @@ func run():
  player.speed=7;player.throttle=1
  var angle:float=player.wheel_angle
  player._animate(.1)
- check(player.rider_anim.current_animation==player.MODES.bike.anims[2],"blocked rider coasts despite commanded speed")
+ check(player.rider_anim.current_animation==player.MODES.bike.anims[1],"blocked rider coasts despite commanded speed")  # feet still, not pedaling
  check(absf(player.wheel_angle-angle)<.001,"blocked wheels stop spinning")
  var host := Host.new();host.player=player
  var life := Life.new();life.main=host;host.lifestyle=life

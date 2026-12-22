@@ -416,7 +416,9 @@ func _tick_clock():
 	clock.visible = t != ""
 	if clock_l.text != t:
 		clock_l.text = t
-		_night = float(main.hour) < 6.0 or float(main.hour) >= 19.0
+		# A moon as soon as it is dark outside: half past five in December, nine in June.
+		var sky: Node = main.get("env")
+		_night = sky.sun_elevation() < -2.0 if sky != null and sky.has_method("sun_elevation") else (float(main.hour) < 6.0 or float(main.hour) >= 19.0)
 		clock_l.get_parent().queue_redraw()
 		_sync_clock()
 

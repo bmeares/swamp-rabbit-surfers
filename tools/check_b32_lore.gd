@@ -210,6 +210,7 @@ func run():
 	check(lore.source_line(c).contains("https://"), "lore cards show their source link")
 	host.save.quests = {}
 	guide.target = Vector3.INF
+	host.hud_prompt = ""  # she stands beside a bike station, whose hint would come first
 	check(lore.story_quiet(host, player), "nothing else wants Use: story lore cards may prompt")
 	guide.target = player.global_position
 	check(not lore.story_quiet(host, player), "near the current objective, lore cards stay quiet")

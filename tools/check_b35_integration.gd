@@ -248,18 +248,15 @@ func run():
 		unlook()
 		hud_off = false
 
-	# ------------------------------------------------------------------ 6. the race rabbit: two ears, on the ground, hopping
+	# ------------------------------------------------------------------ 6. the race rabbit: the animal of the wildlife book, on the ground
 	var race = sec.race
 	await go(main.ground(Vector2(race.start.x + 3.0, race.start.z + 3.0)), false)
 	await frames(60)
 	check(race.rabbit != null, "the race rabbit is out")
 	if race.rabbit:
-		var parts: Array = race.rabbit.get_node("Body").find_children("*", "MeshInstance3D", true, false)
-		var ear_parts := parts.filter(func(m): return m.position.y > 0.5 and absf(m.position.x) > 0.06)
-		var left := ear_parts.filter(func(m): return m.position.x < 0).size()
-		var right := ear_parts.filter(func(m): return m.position.x > 0).size()
-		check(left >= 1 and right >= 1 and ear_parts[0].position.distance_to(ear_parts[ear_parts.size() - 1].position) > 0.15, "two splayed ears (%d left, %d right)" % [left, right])
-		check(race._shadow != null and race._shadow.is_inside_tree(), "a blob shadow under it")
+		var bones: Array = race.rabbit.find_children("*", "Skeleton3D", true, false)
+		check(bones.size() == 1 and bones[0].find_bone("head") >= 0, "it can turn its head to her")
+		check(race.rabbit.get_children().any(func(m): return m is MeshInstance3D), "a soft shadow under it")
 		var lowest := INF
 		var highest := -INF
 		var ground_y := INF
@@ -273,8 +270,7 @@ func run():
 				ground_y = h3.position.y
 				lowest = minf(lowest, rp.y - ground_y)
 				highest = maxf(highest, rp.y - ground_y)
-		check(absf(lowest) < 0.06, "it sits on the ground between hops (lowest %.3f m over the surface)" % lowest)
-		check(highest > 0.2 and highest < 0.6, "and hops (peak %.2f m)" % highest)
+		check(absf(lowest) < 0.06 and absf(highest) < 0.06, "it sits on the ground (%.3f to %.3f m over the surface)" % [lowest, highest])
 		if render:
 			var rr: Vector3 = race.rabbit.global_position
 			var side: Vector3 = race.rabbit.global_basis.x
