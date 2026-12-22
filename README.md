@@ -1,19 +1,18 @@
 # Swamp Rabbit Surfers
 
-Open-world, low-poly Greenville, SC built from OpenStreetMap: walk, bike, ebike, skate or pedal a trishaw
-along the Swamp Rabbit Trail, earn Rabbit Bucks in mini-games at real landmarks, multiplayer over ENet.
+Explore Greenville, South Carolina, by bike. Follow the story, wander the greenway, or invite friends for Party Mode. [Ride with Mary, try the outdoor music garden, and save a postcard](docs/sunday-rides.md).
 
 [Download the game](https://swamprabbitsurfers.com/) or [play the Godot browser edition](https://swamprabbitsurfers.com/play/).
 Production hosting and publishing instructions are in [deploy/README.md](deploy/README.md).
 
 ## Open it
 
-1. Install Godot 4.8 beta 1 (standard build, not .NET).
+1. Install Godot 4.8 stable (standard build, not .NET).
 2. Godot Project Manager -> Import -> pick `game/project.godot`. The first import of `game/assets/models/` takes a minute.
-3. Press F5 (main scene `main.tscn`): the title screen offers Continue, New Game, Co-op (Host / Join), Wardrobe, Settings, Quit.
+3. Press F5 (main scene `main.tscn`). Choose Play and then Story Mode, Free Play, Party Mode, or [Sunday Rides](docs/sunday-rides.md) on desktop. Game Slots shows all saves.
 4. Export: Project -> Export has Linux, Windows, macOS, Android and iOS presets (`game/export_presets.cfg`: all resources
    plus `*.json,*.bin` for `game/data` and the `game/assets/v2` catalogs; Terrain3D libraries exist for every preset's
-   platform, Android arm64 only). Install the 4.8 beta 1 export templates first. The published Linux, Windows,
+   platform, Android arm64 only). Install the 4.8 stable export templates first. The published Linux, Windows,
    macOS and Android builds use the [patched Terrain3D bindings](tools/native/README.md); iOS is not validated for 4.8.
    Android also needs the SDK/JDK, iOS a Mac and the
    App Store team id (`application/app_store_team_id`, empty in the preset).
@@ -22,26 +21,22 @@ Production hosting and publishing instructions are in [deploy/README.md](deploy/
 
 | Action | Keyboard | Gamepad | Touch |
 |---|---|---|---|
-| Pedal / brake | W / S or Up / Down | left stick up/down, RT / LT | left joystick |
-| Steer | A / D or Left / Right | left stick left/right | left joystick |
-| Sprint (on foot and on wheels, stamina arc) / jump (wheels: bunny hop; jetpack: hold to thrust; swimming: climb out at the nearest bank) | Shift / Space | L3 / A | Sprint / Jump buttons |
-| Switch first-/third-person view | V | D-pad left | View button |
-| Pause menu: time of day (slider, sunrise / noon / sunset / midnight, freeze), season, wardrobe, quality, controls, quit to title | Esc | Start | - |
-| Map: click anywhere or search a landmark to fast travel (not during mini-games) | M | Back | Map button |
-| Plane at the KGMU apron: F to get in/out; throttle W/S, pitch Up/Down, roll A/D, yaw Q/E, gear G | | RT/LT, right stick, left stick, LB/RB, B | |
-| Talk to an NPC, restaurant menu, board / leave a bus, rent a BCycle, hammock (F at two trees 3-6 m apart or a hammock spot) | F | X / Square | Use button |
-| Quest log | J | D-pad up | - |
-| Photo mode: the world eases to a stop and the HUD hides; orbit A/D, tilt W/S, Shift + W/S dolly, zoom Z/X or wheel (40-70 mm), grade V (Natural / Warm film / Dusk), frame N, thirds grid H, Enter saves a captioned postcard to user://postcards/, P leaves | P, then keys shown on screen | R3; left stick, LB/RB, D-pad right/left, Y, RT | - |
-| Sit and watch: F on a bench, picnic table, swing, porch swing, landmark seat or the Cafe patio (or rest in a hammock); after 3 s the day runs at 60x; any key stands up | F | X / Square | Use button |
-| Journal (wildlife seen, hidden spots found) and Postcards: links under "Paused" | Esc | Start | - |
-| Debug: advance the clock one hour (default 18:30, or `-- --hour=H`) | F2 | - | - |
-| Switch wheels (owned only; all in debug builds; `jetpack` once in save.owned); Mike's first pizza shift teaches it | Tab | Y / Triangle | Wheels (Mode) button |
-| Use: statue photo, trishaw passenger, fast travel at a trail sign or landmark | F | X / Square | Use button |
-| Focus the cafe shop (then A / click to buy); the shop also holds the wardrobe (Wear: casual / cycling / furman) | E | A / Cross | tap a shop button |
-| Title screen (live view from the Liberty Bridge): Continue, New Game, Co-op (Host / Join by code), Wardrobe, Settings (season, quality Low / High / Ultra, free play, volume), Quit; the clock, season and outfit are saved in save.json. A game day is 85.5 real minutes (first launch: fall, 6:30 pm) | - | - | - |
-| Call a Greenville Bike Taxi (phone menu: pick a destination, F to board when it pulls up; also the map's "Call a Bike Taxi" button) | C | D-pad down | map button |
-| Co-op: type a chat line (Enter sends) / quick phrases | T / 1-5 | - | - |
-| Bicycle bell (people within 6 m ahead make way) / paraglider (while falling more than 6 m) / Three Parks Loop route line | B / G / R | X on wheels with nothing to use | Bell button (on wheels) |
+| Pedal or brake | W or S | Left stick forward or back | Left joystick |
+| Steer | A or D | Left stick left or right | Left joystick |
+| Sprint or hop | Shift or Space | LT or RT to sprint, A to hop | Sprint or Jump |
+| Talk, use, board or sit | F | X | Use |
+| Switch ride | Tab | Y | Wheels |
+| Switch first and third person | V | D-pad left | View |
+| Pause, Scrapbook, wardrobe and settings | Esc | Start | Pause |
+| Open the map | M | LB | Map |
+| Open camera and save a postcard | P then Enter | RB then RT | Camera then Save |
+| Actions | B | D-pad right | Actions |
+| Show current mission | J | D-pad up | Mission card |
+| Call a Bike Taxi | C | D-pad down | Bike Taxi |
+| Rest in a hammock | H | L3 | Actions |
+| Use an equipped item | G | B | Item |
+| Advance the clock one hour in debug builds | F2 | | |
+| Co-op chat or quick phrases | T or 1–5 | | |
 | Debug free-fly camera (debug builds) | F1, then WASD, Q/E down/up, Shift fast, right-drag look | - | - |
 
 ## Playtest guide (GPU desktop, High quality)
@@ -51,8 +46,8 @@ Look at these in order; each is about a minute.
 1. **Title vista.** The title screen is the live world from the Liberty Bridge deck toward the falls at 6:30 pm in fall, drifting slowly. Check the sky, fog warmth, the falls water and the gardens.
 2. **Falls Park from the bridge.** New Game, press M, click the bridge, walk the deck and look down the cascade and at the banks where the park meets the terrain.
 3. **Main St at dusk.** Map to Main St, walk north past the storefronts and crepe myrtles as the sun drops: lamp heads, pool lights and windows switch on around sun elevation +2 deg.
-4. **Night at Unity Park.** Esc -> Midnight preset (or rest in a hammock): stars, Milky Way, moon disk and cool moonlight, lamps on the trail. By day: the Auro and Spinks bridges, the splash pad jets, the playground slides, and F at the Honor Tower base for the elevator (map pin "Honor Tower (top)").
-5. **Each season.** Esc -> Season: spring, summer, fall (red maples, bronze oaks, leaf litter on the trail shoulders), winter (bare-ish deciduous crowns, dry grass, low sun).
+4. **Night at Unity Park.** Pause → Settings → World → Midnight (or rest in a hammock): stars, Milky Way, moon disk and cool moonlight, lamps on the trail. By day: the Auro and Spinks bridges, the splash pad jets, the playground slides, and F at the Honor Tower base for the elevator (map pin "Honor Tower (top)").
+5. **Each season.** Choose a season in Pause → Settings → World. Try spring, summer, fall (red maples, bronze oaks, leaf litter on the trail shoulders) and winter (branching deciduous trees, dry grass, low sun).
 6. **A flight from KGMU.** Map to the Downtown Airport, F at a parked plane, throttle W, rotate with Down arrow near 30 m/s, land on the runway (or any grass) under 3 m/s sink with the gear down.
 7. **A bus ride.** Wait at a Greenlink stop (colored signs), F when the bus stops, F again to get off at the next stop.
 
@@ -174,8 +169,7 @@ Run it before a release and after any change to world_builder.gd, the shaders, e
 suite carries a proxy (check_world's frame proxy: script time per frame of the streamed world with the crowd active,
 mean under 4 ms). Tiers and measurements: docs/CHECKPOINT-perf.md, docs/CHECKPOINT-world.md.
 
-**Free play** (Settings > Play): every vehicle (bike, ebike, skates, trishaw, jetpack; the plane at KGMU without the
-licence) and every look, sprint without tiring; saved in `user://settings.json` and the save.
+**Free Play** opens from Play. Every outfit and vehicle is available, including the plane at KGMU. Use Pause → Scrapbook → Journal for community outings, wildlife, and visits. Select a resident to get directions. At the Bike Valet, Mary offers a ride upstream with optional steering assistance. Choose **Story Mode** to continue the Greenville missions and unlock vehicles as you go.
 
 **Caches:** the first launch writes the tile meshes (`user://cache/tiles/<hash>/`) and the global build's state
 (`user://cache/build/<hash>.bin`, ~150 MB: streets, footprints, houses, kits, trees); later launches load them. Any data
@@ -229,10 +223,10 @@ Desktop download archives include a `Steam/` folder with the existing cover, por
 portable shortcut metadata, and instructions. On Linux/Steam Deck, exit Steam and run
 `bash Steam/add-to-steam.sh` inside the extracted game folder, then restart Steam.
 
-The engine and export templates are pinned to **Godot 4.8 beta 1** in `.godot-version` and checked by release tools.
-The [4.8 beta changelog](https://godotengine.org/article/dev-snapshot-godot-4-8-beta-1/) includes mip-level texture streaming.
+The engine and export templates are pinned to **Godot 4.8 stable** in `.godot-version` and checked by release tools.
+Godot 4.8 supports mip-level texture streaming.
 World foliage impostors, surface grain and clouds use streaming with a 512 MB budget; UI textures stay resident.
-The beta requires the new ABI-4 installer; existing slots are preserved. Victory cards use independent Control transforms.
+The game uses the ABI-4 installer and preserves existing slots. Victory cards use independent Control transforms.
 
 Mary's chapter is now **Bike Valet**, beside the trail under the S Main Street bridge in Falls Park.
 Begin one full-screen shift with music. Collect tagged bikes, park them in any open rack,
@@ -283,3 +277,21 @@ Play with Friends. Shared objectives accept supported physical contributions fro
 and authored story activities remain host-led. Regroup, reconnect and assist rewards preserve each guest's
 personal quest progress. See [b79 notes](docs/CHECKPOINT-b79-party.md) for verification and limitations;
 [b78 notes](docs/CHECKPOINT-b78-party.md) record the preceding audio, wardrobe and bridge update.
+
+## Regenerating the chibi cast and Sunday Rides
+
+The landmark and trail extract comes from the local world, story, and lore files. Edit the shared palette and outfit choices in `game/assets/characters/likeness.json`. The shared head mesh is in `game/sunday/face.gd`. Edit the painted features and smiles in `game/sunday/expression.gdshaderinc`, and the clothing, hair, and props in `game/sunday/neighbors.gd`. The cast bake also smooths the modular wardrobe offline using `tools/sunday_wardrobe.gd`. The full city uses baked skinned meshes for the named residents up close, then the existing simplified models at distance. The editor and export used here are Godot 4.8 stable.
+
+```bash
+python3 tools/sunday.py
+godot --headless --path game -s res://../tools/sunday_cast.gd
+godot --path game --rendering-method mobile -s res://../tools/sunday_portraits.gd
+mkdir -p build/sunday
+godot --path game --rendering-method mobile -s res://../tools/render_sunday.gd -- --out="$PWD/build/sunday" --title-only
+cp build/sunday/title.png game/sunday/liberty.png
+godot --headless --path game --import
+tools/run_check.sh check_sunday
+tools/run_check.sh check_b40_char
+```
+
+The two rendering commands need a display. The controller test uses an isolated save directory. For a hardware sample, use the matching editor with the exported Linux pack, the debug Terrain3D library, a fresh XDG data directory, and `tools/check_sunday.gd` with `--sunday-bench`. The samples cover three sections of Sunday Rides.
