@@ -2,6 +2,7 @@
 extends SceneTree
 
 const Canopy = preload("res://world/canopy.gd")
+const Paint = preload("res://world/city_paint.gd")
 var failed := false
 
 func _initialize():
@@ -26,7 +27,7 @@ func _check():
 		group.multimesh = MultiMesh.new()
 		group.multimesh.transform_format = MultiMesh.TRANSFORM_3D
 		group.multimesh.use_custom_data = true
-		group.multimesh.mesh = BoxMesh.new()
+		group.multimesh.mesh = Paint.street_mesh(group.name)   # as the builder does, before it fills the buffer
 		group.multimesh.instance_count = 1
 		group.multimesh.set_instance_transform(0,Transform3D(Basis.IDENTITY,Vector3(12,4,5)))
 		group.multimesh.set_instance_custom_data(0,Color(.25,.125,.75,0))

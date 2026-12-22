@@ -1896,7 +1896,9 @@ func _rider(dt: float):
 		if "skates" not in m.save.get("owned", []):
 			p.allowed.erase("skates")
 			if p.mode == "skates": p.mode = "walk"
-	hud.text = line
+	if hud.text != line:
+		hud.text = line
+		hud.reset_size()     # a label only ever grows by itself: its pill stayed as wide as the longest line it had held
 	hud.visible = line != "" and not fishing and (not m.content or m.content.get("seat_kind") in ["",null])
 
 func _nearest_prop(id: String, kind: String, pos: Vector3) -> Node3D:

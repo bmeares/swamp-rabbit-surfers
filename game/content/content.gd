@@ -38,7 +38,7 @@ const USE_R = 6.0
 const BUFF_S = 180.0      # restaurant buffs last 3 game minutes (coordinator; data "minutes" not used yet)
 const RENTAL_S = 0.0    # Retained for compatibility; rentals have no expiry.
 const BUS_V = 10.0
-const BUS_PAUSE = 10.0  # build 3: long enough to walk up to a stopping bus and press E (was 5 s)
+const BUS_PAUSE = 10.0  # build 3: long enough to walk up to a stopping bus and board it (was 5 s)
 const BUS_HALF = Vector2(1.3, 6.05)  # footprint half width / half length (greenlink_bus.glb: 2.55 x 12 m, origin in the middle)
 const BUS_BOARD_R = 4.5  # m from the bus's footprint edge: beside it is close enough to board
 const RING_R = 6.0
@@ -3692,7 +3692,7 @@ func bus_key(p: Node3D) -> bool:
 			if d < 0.0:
 				d += o.cum[-1]
 			eta = minf(eta, d / BUS_V + maxf(0.0, o.pause))
-	main.msg = "Greenlink %s stop. %s" % [sb.route.id, ("Next bus in about %d s. Press E beside it when it stops." % int(eta)) if eta < INF else "Service paused until the street reopens." if held_route else "No bus running."]
+	main.msg = "Greenlink %s stop. %s" % [sb.route.id, ("Next bus in about %d s. Walk up to it when it stops." % int(eta)) if eta < INF else "Service paused until the street reopens." if held_route else "No bus running."]
 	return true
 
 func board(p: Node3D, b: Dictionary) -> bool:
@@ -3703,7 +3703,7 @@ func board(p: Node3D, b: Dictionary) -> bool:
 	alight_next = false
 	p.parked = true
 	p.visual.visible = false
-	main.msg = "Aboard Greenlink %s %s. E to get off (at the next stop)." % [b.route.id, b.route.name]
+	main.msg = "Aboard Greenlink %s %s. You can get off at any stop." % [b.route.id, b.route.name]
 	return true
 
 func alight(p: Node3D):

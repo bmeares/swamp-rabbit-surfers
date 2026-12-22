@@ -405,6 +405,7 @@ func enter(v: Dictionary):
 			outside_event_process = events.process_mode
 			events.process_mode = Node.PROCESS_MODE_DISABLED
 			events.hud.visible = false   # its line about the festival comes back outside
+			if events.get("lore"): events.lore.prompt.text = ""   # and the sign she stood at is out there, too
 			paused_nodes[events.root3d] = [events.root3d.visible, events.root3d.process_mode]
 			events.root3d.visible = false
 		var crowd := get_node_or_null("/root/Crowd")

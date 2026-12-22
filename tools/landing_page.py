@@ -4,8 +4,8 @@ publish_updates.py calls write() after every release; run by hand to rebuild the
     python tools/landing_page.py [--update-root /mnt/data_pool/greenville/update] [--site /mnt/data_pool/greenville/site]
 The page is plain UTF-8 HTML. Godot captures from tools/landing/shots/ go to <site>/shots/ and the two web fonts
 from tools/landing/fonts/ (subsets of game/ui/fonts/, OFL) go to <site>/fonts/.
-Sections that describe 2.66 content appear only once the page shows 2.66.0 or later, so a rebuild from an
-older live channel never advertises features its downloads lack.
+Sections that describe 2.66 or 2.67 content appear only once the page shows that version or a later one, so a
+rebuild from an older live channel never advertises features its downloads lack.
 Deployment: python3 tools/deploy_hsna.py promote (see deploy/RELEASES.md).
 """
 import argparse,html,json,shutil
@@ -15,6 +15,7 @@ SHOTS=ROOT/'tools/landing/shots'
 FONTS=ROOT/'tools/landing/fonts'
 SITE_URL='https://swamprabbitsurfers.com/'
 SUNDAY=(2,66,0)   # first release with Sunday Rides, the Pinckney cottage and Godot 4.8 stable (ABI 7)
+DECEMBER=(2,67,0) # Falls Park and downtown rebuilt, Christmas, fishing, front doors, two on one sofa
 OLDER=None        # gallery marker for pictures that stand in for 2.66 content on older pages
 FRESH=(2,66,0)    # installs older than this need one fresh install (new engine and launcher boundary)
 
@@ -29,7 +30,8 @@ PLATFORMS=[('windows','Windows','Full download',
             ('Install the APK and allow installs from your browser if asked.','Install over an older version to keep your saves.'))]
 
 # Godot captures of the integrated game (build/poinsett), 1280x800 with a 720 wide copy; heroes 1920x1200 with a 960 copy.
-HERO={'new':('hero-sunday','A rider with a flower basket crosses a suspension bridge above the Reedy River falls in Sunday Rides'),
+HERO={'december':('hero-bridge','Two riders with flower baskets cross the Liberty Bridge above the Reedy River falls in fall'),
+      'new':('hero-sunday','A rider with a flower basket crosses a suspension bridge above the Reedy River falls in Sunday Rides'),
       'old':('hero-party','Two riders on yellow bikes wait at a checkered start line on a brick street under bunting')}
 FEATURES=[  # since, shot, kicker, title, text, alt
     (SUNDAY,'sunday-cafe','Windows, macOS, Linux and Steam Deck','Sunday Rides',
@@ -68,6 +70,36 @@ GALLERY=[  # since, shot, caption, alt (OLDER pictures show only before 2.66, so
     (SUNDAY,'sunday-main','Main Street on a Sunday','A rider pedals down Main Street between striped awnings and flower planters'),
     (OLDER,'main-street','Downtown','A brick plaza on Main Street lined with trees and a street clock'),
 ]
+# From 2.67 on: what is new first, then the older ones that stay on the page.
+DECEMBER_FEATURES=[  # shot, kicker, title, text, alt
+    ('falls-park','Falls Park','The falls and the bridge, rebuilt',
+     'Falls Park, the Liberty Bridge and the fronts on Main Street have been built again. '
+     'Ride over the curve of the bridge, then take the path below and look back at the falls.',
+     'The Liberty Bridge curves around the falls of the Reedy River between fall trees, seen from above'),
+    ('christmas-porch','December 24 to January 1','A present at your door',
+     'Each day a new present stands at your cottage door. Pull the ribbon, lift the lid and read the letter that came with it. '
+     'If your town is in another season, the game asks once whether winter should come.',
+     'A neighbor in a red bobble hat kneels on a porch with string lights and opens a red present'),
+    ('fishing','Unity Park, Falls Park and Furman Lake','Cast a line',
+     'Borrow a rod from the fence by the water and wait for the float to go under. '
+     'Who bites depends on the place, the hour, the season and the rain. The fish go back into the water.',
+     'A neighbor by the river holds a largemouth bass in both hands'),
+    ('flower-beds','Hampton-Pinckney','Flowers and front doors',
+     'Plant the beds beside your porch and cut a bunch for a neighbor. Front doors answer now, too. '
+     'Knock, and now and then somebody opens with a cookie for you or a small favor to ask.',
+     'A neighbor with red hair holds a bunch of flowers beside garden beds and a cream cottage'),
+    ('two-riders','Two players, one screen','Two on one sofa',
+     'A second controller joins with Start. Ride side by side, fish from the same bank, '
+     'help at the Bike Valet or hop into the seat of a trishaw.',
+     'Two riders with flower baskets pedal along a trail under red and gold trees'),
+]
+DECEMBER_KEEPS=('sunday-cafe','cottage-evening','along-the-reedy','party-mode')
+DECEMBER_GALLERY=[  # shot, caption, alt
+    ('santa-ride','A ride with Santa','A rider beside Santa’s sleigh on a brick street lined with neighbors at dusk'),
+    ('december-lights','Main Street in December','A rider on Main Street between lamp posts, lighted trees and small Christmas trees'),
+    ('music-garden','The music garden','A rider pedals across rainbow-colored pavement keys beside a row of tall chime bells'),
+]
+DECEMBER_PICTURES=('record-player','gingerbread','cottage-porch')
 CONTROLS=[('Move, coast and brake','Left stick','W, release W, S'),('Use or talk','X','F'),('Hop','A','Space'),
           ('Map','LB','M'),('Switch ride','Y','Tab'),('Camera','RB','P'),('Save a postcard','RT','Enter'),('Pause','Start','Esc')]
 
@@ -77,12 +109,23 @@ def version_key(version):
 def shown(since,key):
     return key<SUNDAY if since is OLDER else key>=since
 
+def hero(key):
+    return HERO['december' if key>=DECEMBER else 'new' if key>=SUNDAY else 'old']
+
+def features(key):
+    """(shot, kicker, title, text, alt) for each large picture, in page order."""
+    if key>=DECEMBER: return DECEMBER_FEATURES+[row[1:] for row in FEATURES if row[1] in DECEMBER_KEEPS]
+    return [row[1:] for row in FEATURES if key>=row[0]]
+
+def gallery_pictures(key):
+    """(shot, caption, alt) for each small picture."""
+    if key>=DECEMBER: return DECEMBER_GALLERY+[row[1:] for row in GALLERY if row[1] in DECEMBER_PICTURES]
+    return [row[1:] for row in GALLERY if shown(row[0],key)]
+
 def shot_files(version):
     """Every image the page for this version uses, srcset copies included."""
-    new=version_key(version)>=SUNDAY
-    names=[HERO['new' if new else 'old'][0]]
-    names+=[shot for since,shot,*_ in FEATURES if version_key(version)>=since]
-    names+=[shot for since,shot,*_ in GALLERY if shown(since,version_key(version))]
+    key=version_key(version)
+    names=[hero(key)[0]]+[row[0] for row in features(key)]+[row[0] for row in gallery_pictures(key)]
     files=[]
     for name in names:
         for candidate in (f'{name}.jpg',f'{name}-720.jpg',f'{name}-960.jpg'):
@@ -225,7 +268,8 @@ def render(version,notes,installers,steam_artwork=None):
     e=html.escape
     key=version_key(version)
     new=key>=SUNDAY
-    hero_name,hero_alt=HERO['new' if new else 'old']
+    december=key>=DECEMBER
+    hero_name,hero_alt=hero(key)
     cards=[]
     for k,label,hint,steps in PLATFORMS:
         url=installers.get(k)
@@ -246,22 +290,24 @@ def render(version,notes,installers,steam_artwork=None):
     systems=', '.join(label for k,label,*_ in PLATFORMS if installers.get(k))
     fresh=''
     if key>=FRESH:
+        engine=e('.'.join(map(str,FRESH[:2])))
         fresh=('<p class="notice"><strong>Coming from an earlier version?</strong> '
-               f'Version {e(".".join(map(str,FRESH[:2])))} moves to a new Godot engine, so earlier installs need this download once. '
-               'Install it over your current copy and your slots are kept. Updates arrive in the game again after that.</p>')
+               +(f'With {engine} the game moved to a new Godot engine, so installs from before {engine} need this download once. '
+                 if december else f'Version {engine} moves to a new Godot engine, so earlier installs need this download once. ')
+               +'Install it over your current copy and your slots are kept. Updates arrive in the game again after that.</p>')
     steam=('<p>Desktop downloads include Steam artwork and setup helpers. Close Steam, then run the helper in the Steam folder '
            'to add the game and its artwork together.</p>')
     if steam_artwork and steam_artwork.get('url'):
         steam+=(f'<p><a href="{e(steam_artwork["url"])}">Download Steam artwork and setup helpers</a> for an existing installation. '
                 'Extract the Steam folder into the game folder.</p>')
-    features=''.join(
+    tour=''.join(
         f'<article class="feature"><figure class="frame">{picture(shot,alt,"(min-width: 52rem) 40rem, 100vw",1280,800,720)}</figure>'
         f'<div><p class="caps">{e(kicker)}</p><h3>{e(title)}</h3><p>{e(text)}</p></div></article>'
-        for since,shot,kicker,title,text,alt in FEATURES if key>=since)
+        for shot,kicker,title,text,alt in features(key))
     gallery=''.join(
         f'<figure><a href="shots/{shot}.jpg">{picture(shot,alt,"(min-width: 72rem) 22rem, (min-width: 40rem) 45vw, 100vw",1280,800,720)}</a>'
         f'<figcaption>{e(caption)}</figcaption></figure>'
-        for since,shot,caption,alt in GALLERY if shown(since,key))
+        for shot,caption,alt in gallery_pictures(key))
     controls=''
     if new:
         rows=''.join(f'<tr><th scope="row">{e(a)}</th><td>{e(d)}</td><td>{e(k)}</td></tr>' for a,d,k in CONTROLS)
@@ -338,13 +384,13 @@ def render(version,notes,installers,steam_artwork=None):
 <div><h3>Steam</h3>{steam}</div>
 </div>
 <div class="play" id="play"><div><h3>Play in your browser</h3>
-<p>Play the Godot browser edition without installing. A desktop browser with WebGL 2 and S3TC texture support works best. The first download is large and loading may take a minute. Browser saves stay in that browser.</p></div>
+<p>Play the Godot browser edition without installing. A desktop browser with WebGL 2 and S3TC texture support works best. The first download is large and loading may take a minute. Browser saves stay in that browser.{' The browser edition is older, so what is new here is only in the downloads.' if december else ''}</p></div>
 <a class="btn primary" href="/play/">Play the browser edition</a></div>
 </div></section>
 <section class="section" id="tour" aria-labelledby="tour-title"><div class="wrap">
 <p class="caps">A tour of Greenville</p>
-<h2 id="tour-title">{'Sunday Rides and a home of your own' if new else 'A relaxed ride through town'}</h2>
-{features}
+<h2 id="tour-title">{'Falls Park, fishing and a porch of your own' if december else 'Sunday Rides and a home of your own' if new else 'A relaxed ride through town'}</h2>
+{tour}
 <div class="gallery">{gallery}</div>
 </div></section>
 {controls}

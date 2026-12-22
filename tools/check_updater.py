@@ -203,7 +203,11 @@ func _ready():
  get_tree().quit()
 ''')
  def run(cmd):
-  result=subprocess.run(cmd,text=True,capture_output=True,timeout=90,env=dict(os.environ,XDG_DATA_HOME=str(root/'userdata')))
+  # The headless editor now and then exits with 1 after its work (4.8: "singleton" is null in is_cmdline_mode). Imports and
+  # exports get another try for that; a start of the probe itself never does.
+  for attempt in range(3 if cmd[0]=='godot' else 1):
+   result=subprocess.run(cmd,text=True,capture_output=True,timeout=90,env=dict(os.environ,XDG_DATA_HOME=str(root/'userdata')))
+   if result.returncode==0:break
   assert result.returncode==0,(result.stdout,result.stderr)
   assert 'SCRIPT ERROR' not in result.stderr,result.stderr
   return result.stdout
