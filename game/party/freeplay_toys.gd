@@ -1,12 +1,18 @@
 extends Node3D
-# Playground toys in Free Play. Session-only inventory; the host owns hits and buffs.
+# Playground toys in Free Play. Session-only inventory; the host owns hits and buffs. Nothing sticks to a passing rider:
+# a toy is borrowed with Use, and it goes back to its stand by itself once she has ridden on.
 var prompts: Script
 const TOYS=preload("res://party/toy_visuals.gd")
 const PICKUPS=preload("res://party/pickup_visuals.gd")
 const TAG=preload("res://party/station_tag.gd")
+const WAYSIDE=preload("res://interact/wayside.gd")
 const WEAPONS={"foam":{"speed":24.0,"push":8.0,"delay":.5},"paint":{"speed":32.0,"push":10.0,"delay":.75},"pickleball":{"speed":20.0,"push":7.0,"delay":.4}}
 const ITEMS=["bubble","tailwind","spring","confetti"]
 const NAMES={"foam":"Foam blaster","paint":"Paint popper","pickleball":"Pickleball paddle","gift":"Picnic surprises","return":"Return toys","bubble":"Bubble shield","tailwind":"Tailwind","spring":"Spring bounce","confetti":"Confetti burst"}
+const DOES={"foam":"shoot","paint":"splash","pickleball":"serve"}
+const REACH:=4.0     # m from a stand
+const BACK_M:=60.0   # m from its stand a borrowed toy goes back
+const LABEL_S:=6.0   # how long the label names a new toy
 const SITES=[Vector2(-946,-449),Vector2(-136.8,-185.),Vector2(13,-99)]
 var main: Node
 var inventory: Dictionary={}
@@ -16,9 +22,9 @@ var shields: Dictionary={}
 var boosts: Dictionary={}
 var cooldowns: Dictionary={}
 var pickup_cooldowns: Dictionary={}
-var pickup_positions: Dictionary={}
-var weapon_contacts: Dictionary={}
-var weapon_cooldowns: Dictionary={}
+var homes: Dictionary={}  # rider -> the stand the toy belongs to
+var _told: Dictionary={}  # rider -> {name, until}: what the label said last
+var _look:=0.0
 var clock:=0.0
 var scenery: Node3D
 var status: Label
@@ -83,7 +89,7 @@ func _physics_process(dt):
   stations.clear(); shots.clear()
   var had_inventory: bool=not inventory.is_empty()
   _heard_items.clear()
-  inventory.clear(); boosts.clear(); shields.clear(); cooldowns.clear(); pickup_cooldowns.clear(); pickup_positions.clear(); weapon_contacts.clear(); weapon_cooldowns.clear()
+  inventory.clear(); boosts.clear(); shields.clear(); cooldowns.clear(); pickup_cooldowns.clear(); homes.clear(); _told.clear()
   if had_inventory:
    if main:
     for r in _riders().values(): _refresh_visual(r,{})
@@ -95,7 +101,6 @@ func _physics_process(dt):
   if r._ijp("use") or r._ijp("interact"): request_action(_id(r),"borrow")
   if r.party_fire_pressed(): request_action(_id(r),"use")
  if _authority():
-  _touch_pickups(riders,dt)
   _tick_shots(dt,riders)
   if _bonks==null: _bonks=load("res://party/bonks.gd").new()
   var eligible: Dictionary={}
@@ -105,9 +110,7 @@ func _physics_process(dt):
    _hit(contact.target,contact.push)
    if contact.stomp: _effect(contact.attacker,"spring",Vector2.ZERO)
   for id in inventory.keys():
-   if not riders.has(id): inventory.erase(id); boosts.erase(id); shields.erase(id); cooldowns.erase(id)
-  for id in pickup_positions.keys():
-   if not riders.has(id): pickup_positions.erase(id); pickup_cooldowns.erase(id); weapon_contacts.erase(id); weapon_cooldowns.erase(id)
+   if not riders.has(id): _give_back(id); cooldowns.erase(id); pickup_cooldowns.erase(id)
   _sync-=dt
   if _sync<=0:
    _sync=.2
@@ -117,51 +120,62 @@ func _physics_process(dt):
  if pickup_cue(local.map(func(rider): return _id(rider))):
   var audio:=get_node_or_null("/root/Audio")
   if audio: audio.play_event("party_pickup",null,-3.0)
- for station in stations:
-  var near:=false
-  for r in local:
-   if active_for(r) and r.global_position.distance_to(station.at)<4.0: near=true
-  var automatic: bool=station.kind=="gift" or WEAPONS.has(station.kind)
-  var verb: String="Touch to collect" if automatic else "Return"
-  if station.kind=="gift":
-   for r in local:
-    if r.global_position.distance_to(station.at)<4.0 and inventory.get(_id(r),{}).get("item","")!="": verb="Collected · %s to use" % prompts.key("gear"); break
-  station.tag.visible=near
-  station.tag.prompt("" if automatic else prompts.key("interact"),verb,near,prompts.pad())
- _hud(local)
+ _look-=dt
+ if _look<=0.0:
+  _look=.25
+  if _authority(): _return_strays(riders)
+  _signs(local)
+  _hud(local)
 
-func _touch_pickups(riders: Dictionary, dt: float):
- if not _authority() or not available() or get_tree().paused: return
- for id in riders:
-  var rider: Node3D=riders[id]
-  var at: Vector3=rider.global_position
-  var previous: Vector3=pickup_positions.get(id,at)
-  var old: Array=weapon_contacts.get(id,[])
-  var touching: Array=[]
-  pickup_positions[id]=at
-  var item: Dictionary=inventory.get(id,{"weapon":"","item":""})
-  var eligible: bool=active_for(rider) and rider.knock_t<=0 and at.distance_to(previous)<=maxf(12.0,40.0*dt)
-  if rider.is_multiplayer_authority() and _local_input_blocked(rider): eligible=false
-  var chosen: Dictionary={}
-  var nearest:=INF
-  for index in stations.size():
-   var station: Dictionary=stations[index]
-   if WEAPONS.has(station.kind) and at.distance_to(station.at)<=2.0: touching.append(index)
-   if not eligible: continue
-   var contact:=Geometry3D.get_closest_point_to_segment(station.at,previous,at)
-   var distance: float=station.at.distance_to(contact)
-   if distance>2.0: continue
-   if station.kind=="gift" and item.get("item","")=="" and clock>=float(pickup_cooldowns.get(id,0.0)):
-    item.item=ITEMS[_pulse%ITEMS.size()]; _pulse+=1
-    inventory[id]=item
-    pickup_cooldowns[id]=clock+3.0
-   elif WEAPONS.has(station.kind) and index not in old and distance<nearest:
-    chosen=station; nearest=distance
-  weapon_contacts[id]=touching
-  if not chosen.is_empty() and clock>=float(weapon_cooldowns.get(id,0.0)) and item.get("weapon","")!=chosen.kind:
-   item.weapon=chosen.kind
-   inventory[id]=item
-   weapon_cooldowns[id]=clock+1.0
+# The stand Use would serve this rider at now, or -1; who rides past only rings the bell. Only the nearest one counts, so a
+# second press never reaches over to the next stand. A return table is only a table until there is something to return.
+func stand_near(r: Node3D) -> int:
+ if not active_for(r) or WAYSIDE.passing(r): return -1
+ var best:=-1
+ var nearest:=REACH
+ for i in stations.size():
+  var d:=r.global_position.distance_to(stations[i].at)
+  if d<nearest: best=i; nearest=d
+ if best<0: return -1
+ var id:=_id(r)
+ var item: Dictionary=inventory.get(id,{})
+ var surprise: String=item.get("item","")
+ match stations[best].kind:
+  "return": return best if str(item.get("weapon",""))+surprise!="" else -1
+  "gift": return best if surprise=="" and clock>=float(pickup_cooldowns.get(id,0.0)) else -1
+ return best
+
+# main.gd's Use chain: true when the button belongs to a stand here, and not to the bell.
+func use(r: Node3D) -> bool:
+ if stand_near(r)<0: return false
+ request_action(_id(r),"borrow")
+ return true
+
+func _give_back(id: String):
+ inventory.erase(id); boosts.erase(id); shields.erase(id); homes.erase(id)
+
+# A surprise from the picnic table stays until it is used. A toy belongs to its stand.
+func _return_strays(riders: Dictionary):
+ for id in homes.keys():
+  var toy: String=inventory.get(id,{}).get("weapon","")
+  if toy=="": homes.erase(id); continue
+  if riders.has(id) and riders[id].global_position.distance_to(homes[id])<BACK_M: continue
+  inventory[id].weapon=""; homes.erase(id)
+  if riders.has(id) and riders[id] in main.local_riders(): main.msg="The %s is back on its stand." % NAMES[toy].to_lower()
+
+# Every stand close by shows its name, and the key only where Use would do something. People come first.
+func _signs(local: Array):
+ var offers: Array[int]=[]
+ for r in local:
+  var content: Node=main.get("content") if r==main.me() else null
+  if content and content.nearby_speaker(r)!="": continue
+  offers.append(stand_near(r))
+ for i in stations.size():
+  var station: Dictionary=stations[i]
+  station.tag.visible=local.any(func(r): return active_for(r) and r.global_position.distance_to(station.at)<REACH)
+  if not station.tag.visible: continue
+  var carried: bool=local.any(func(r): return inventory.get(_id(r),{}).get("weapon","")==station.kind)
+  station.tag.prompt(prompts.key("use"),"Take one" if station.kind=="gift" else "Give it back" if carried or station.kind=="return" else "Borrow",i in offers,prompts.pad())
 
 func request_action(id: String, action: String):
  var rider: Node=_riders().get(id)
@@ -189,16 +203,18 @@ func _action(id: String, action: String):
  if r==null or not active_for(r) or r.knock_t>0 or clock<float(cooldowns.get(id,0.0)): return
  var item: Dictionary=inventory.get(id,{"weapon":"","item":""})
  if action=="borrow":
-  var closest: Dictionary={}
-  var distance:=4.0
-  for station in stations:
-   if station.kind=="gift": continue
-   var d:=r.global_position.distance_to(station.at)
-   if d<distance: closest=station; distance=d
-  if closest.is_empty(): return
+  var at:=stand_near(r)
+  if at<0: return
   cooldowns[id]=clock+.35
-  if closest.kind=="return": inventory.erase(id); boosts.erase(id); shields.erase(id); return
-  item.weapon=closest.kind
+  var kind: String=stations[at].kind
+  if kind=="return": _give_back(id); return
+  if kind==item.weapon: item.weapon=""; homes.erase(id); inventory[id]=item; return  # its own stand takes it back
+  if kind=="gift":
+   item.item=ITEMS[_pulse%ITEMS.size()]; _pulse+=1
+   pickup_cooldowns[id]=clock+3.0
+  else:
+   item.weapon=kind
+   homes[id]=stations[at].at
   inventory[id]=item
  elif action=="use":
   if item.get("item","")!="":
@@ -303,13 +319,17 @@ func _burst(at: Vector3):
   add_child(bit); bit.global_position=at
   var tween:=bit.create_tween(); tween.tween_property(bit,"global_position",at+Vector3(cos(i*TAU/8)*2.0,-.8,sin(i*TAU/8)*2.0),.7); tween.tween_callback(bit.queue_free)
 
+# Names what she has just taken, and its key. After a moment the road is hers again.
 func _hud(local: Array):
- var lines:=[]
+ var lines: Array[String]=[]
  for r in local:
-  var item: Dictionary=inventory.get(_id(r),{})
-  if item.is_empty(): continue
+  var id:=_id(r)
+  var item: Dictionary=inventory.get(id,{})
   var name: String=item.get("item","") if item.get("item","")!="" else item.get("weapon","")
-  if name!="": lines.append("P%d · %s · %s %s" % [r.coop_index if r.coop_index>0 else 1,NAMES.get(name,name),prompts.key("party_fire"),"Use" if item.get("item","")!="" else "Fire"])
+  if name!=str(_told.get(id,{}).get("name","")): _told[id]={"name":name,"until":clock+LABEL_S}
+  if name=="" or clock>=float(_told[id].until): continue
+  var line:="%s  ·  %s to %s" % [NAMES.get(name,name),prompts.key("party_fire"),DOES.get(name,"use")]
+  lines.append(line if local.size()==1 else "P%d  ·  %s" % [maxi(1,r.coop_index),line])
  status.text="\n".join(lines)
  card.visible=not lines.is_empty()
  card.position.y=maxf(20,get_viewport().get_visible_rect().size.y-card.size.y-18)

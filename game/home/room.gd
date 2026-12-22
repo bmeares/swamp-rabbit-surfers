@@ -62,11 +62,17 @@ var ceiling_light := OmniLight3D.new()
 var fire_light := OmniLight3D.new()
 var fire_glow: MeshInstance3D
 var cutaway := false
+var front_open := false           # home/house_view.gd: the front wall shows and hides by itself like the other three
 var wall_parts := [[],[],[]]
+var hung := [[],[],[]]            # home.gd: the pictures on each wall go with it while she sees the room from outside
 var front_dressing: Array = []    # the front wall's trim and door (hidden in the placement overview)
+var catalog_stand: Node3D
 var decor_root := Node3D.new()
 var _t := 0.0
 var lit_fire := true
+var lamps := 1.0                  # 0 while she sleeps (home/nights.gd): the pendant, the lamps and their shades
+var _sunbeam: SpotLight3D
+var _shaft: MeshInstance3D
 # b40 HOME: the cosy pass (LOOK_B40 flips it back to the b36 room for an A/B): window views that follow the hour and the
 # season, a two-tone beadboard wainscot, ceiling beams, a welcome mat and coat pegs by the door, the memory board
 # (letters' postcards and your own postcards) on the front wall, warmer lamp-lit nights.
@@ -190,8 +196,46 @@ func set_time(night: float, hour: float, season: String):
 		if key != _view_key and not live_windows:
 			_view_key = key
 			for vm in view_mats: vm.albedo_texture = window_view(view_phase(hour), season, int(vm.get_meta("variant", 0)))
+	ceiling_light.light_energy *= lamps
 	fire_light.visible = lit_fire
 	if fire_glow: fire_glow.visible = lit_fire
+
+# The morning comes in through the right-hand window (it looks southeast), over the bed that stands there and across the
+# floor, longer the lower the sun stands. The wall itself cuts the light into a window with its bars, and a faint shaft
+# hangs in the air. k 0..1, height: the sun in degrees.
+func sunlight(k: float, height: float):
+	var on: bool = k > .01 and wall_parts[2][0].visible
+	if not on:
+		if _sunbeam: _sunbeam.visible = false
+		return
+	var opening: Array = OPENINGS[2][0]
+	var window := Vector3(RW * .5, (SILL + HEAD) * .5, opening[0] - RD * .5)
+	if _sunbeam == null:
+		_sunbeam = SpotLight3D.new()
+		_sunbeam.name = "MorningSun"
+		_sunbeam.spot_range = 24.0
+		_sunbeam.spot_attenuation = 0.0
+		_sunbeam.spot_angle = 7.5
+		_sunbeam.spot_angle_attenuation = 9.0
+		_sunbeam.shadow_enabled = true
+		_sunbeam.shadow_bias = .02
+		_sunbeam.shadow_blur = .7
+		add_child(_sunbeam)
+		_shaft = MeshInstance3D.new()
+		_shaft.mesh = TRIM.shaft(opening[1], HEAD - SILL)
+		_shaft.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		_sunbeam.add_child(_shaft)
+		_shaft.top_level = true
+	var tilt := deg_to_rad(clampf(height * 1.2, 16.0, 38.0))
+	var way := Vector3(-cos(tilt) * cos(.30), -sin(tilt), -cos(tilt) * sin(.30))
+	_sunbeam.position = window - way * 9.0
+	_sunbeam.basis = Basis.looking_at(way, Vector3.UP)
+	_sunbeam.light_color = Color("ffa758").lerp(Color("ffdca4"), smoothstep(6.0, 30.0, height))
+	_sunbeam.light_energy = 11.0 * k
+	# Along its own Z the shaft leans with the light; its opening stays in the plane of the window.
+	_shaft.global_transform = global_transform * Transform3D(Basis(Vector3(0, 0, 1), Vector3.UP, way), window)
+	_shaft.set_instance_shader_parameter("glow", Color(_sunbeam.light_color, k))
+	_sunbeam.visible = true
 
 func _process(dt: float):
 	_t += dt
@@ -338,6 +382,7 @@ func _ceiling():
 	k.cyl(Vector3(0, RH - 0.38, 0.2), 0.16, 0.2, Color("f6f1e4"), 10, 1, Basis(), 0.06)
 	var n: Node3D = k.finish()
 	add_child(n)
+	ceiling_dressing.append(n)   # without the ceiling it would float in front of the back wall
 
 func _fixtures():
 	# the fireplace: brick chest, firebox, hearth, a pine mantel (trophies land here first)
@@ -364,9 +409,9 @@ func _fixtures():
 	# the Cottage Catalog stand by the door: a slim table, an open catalog, a mail tray and a little sign
 	var c := KIT.new()
 	TRIM.writing_desk(c,CATALOG)
-	var cs: Node3D = c.finish()
-	add_child(cs)
-	front_dressing.append(cs)
+	catalog_stand = c.finish()
+	catalog_stand.get_node("Mesh").cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF   # with the front open the sun would draw it on the back of a sofa
+	add_child(catalog_stand)
 	_collider(CATALOG + Vector3(0, 0.42, 0), Vector3(0.8, 0.84, 0.42))
 
 func _update_cutaway():
@@ -378,12 +423,35 @@ func _update_cutaway():
 		var show := not cutaway or facing.z>.0
 		if not wall_parts[w].is_empty() and wall_parts[w][0].visible!=show:
 			for segment in wall_parts[w]: segment.visible = show
+			for piece in hung[w]:
+				if is_instance_valid(piece): piece.visible = show or not front_open
+	if front_open:
+		_show(front_dressing, eye.z < RD * .5)
+		_show(ceiling_dressing, eye.y < RH)
 
+func _show(nodes: Array, on: bool):
+	if nodes.is_empty() or not is_instance_valid(nodes[0]) or nodes[0].visible == on: return
+	for n in nodes:
+		if is_instance_valid(n): n.visible = on
+
+# The decorating overview: no front wall and no ceiling, wherever the camera goes.
 func show_front(on: bool):
+	front_open = false
 	cutaway = not on
+	for w in hung:
+		for piece in w:
+			if is_instance_valid(piece): piece.visible = true
 	_update_cutaway()
 	for n in front_dressing + ceiling_dressing:
 		if is_instance_valid(n): n.visible = on
+	catalog_stand.visible = on
+
+# Seen from outside its walls: whatever stands between the camera and the room steps aside.
+func open_front(on: bool):
+	show_front(true)
+	front_open = on
+	cutaway = on
+	_update_cutaway()
 
 func set_window_view(texture: Texture2D):
 	var material := ShaderMaterial.new()
@@ -499,10 +567,12 @@ func _cosy():
 	var beams: Node3D = k.finish()
 	add_child(beams)
 	ceiling_dressing.append(beams)
+	var mat := KIT.new()   # the welcome mat: with the front wall open it shows where the door is
+	mat.box(DOOR + Vector3(0, 0.012, -0.75), Vector3(0.95, 0.024, 0.6), Color("8a5a3a"))
+	mat.box(DOOR + Vector3(0, 0.026, -0.75), Vector3(0.8, 0.006, 0.45), Color("c9a061"))
+	add_child(mat.finish())
 	var d := KIT.new()
-	# a welcome mat inside the door, coat pegs with a cap and a tote, a little shelf over the catalog stand
-	d.box(DOOR + Vector3(0, 0.012, -0.75), Vector3(0.95, 0.024, 0.6), Color("8a5a3a"))
-	d.box(DOOR + Vector3(0, 0.026, -0.75), Vector3(0.8, 0.006, 0.45), Color("c9a061"))
+	# coat pegs with a cap and a tote, a little shelf over the catalog stand
 	var pegs := Vector3(DOOR.x + 0.95, 1.62, RD * 0.5 - 0.03)
 	d.box(pegs, Vector3(0.62, 0.09, 0.03), Color("a77a4b"))
 	for i in 3:
@@ -552,5 +622,11 @@ func set_memories(cards: Array):
 		m.transform = Transform3D(b, at + Vector3(0, 0.01, -0.006))
 		m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		memory_root.add_child(m)
+	if n == 0:   # an empty board says what it is for
+		var note := Vector3(BOARD.x, BOARD.y + 0.04, RD * 0.5 - 0.054)
+		var hung := Basis(Vector3(0, 0, 1), 0.04) * Basis(Vector3.UP, PI)
+		k.box(note, Vector3(0.62, 0.4, 0.006), Color("f6f0e2"), 0, hung)
+		k.ball(note + Vector3(0, 0.17, -0.012), 0.018, Color("c43a2a"), 0)
+		k.label("Pin a postcard\nhere", note + Vector3(0, -0.02, -0.006), 25, Color("5a3a26"), false, PI)
 	var mesh: Node3D = k.finish()
 	memory_root.add_child(mesh)

@@ -16,7 +16,15 @@
         "mouse_7",
         "mouse_8",
         "mouse_9"
-      ]
+      ],
+      "end": {
+        "kicker": "All nine found",
+        "who": "Grace Holloway, librarian",
+        "says": "You said hello to every one of them. Here, take a tenth. He likes a shelf.",
+        "again": "They were all still there? Good. I do worry.",
+        "gift": "The tenth mouse",
+        "about": "Bronze, about as tall as a thumb, and in the middle of a good book."
+      }
     },
     {
       "id": "a_little_music",
@@ -33,7 +41,15 @@
         "teal",
         "blue",
         "violet"
-      ]
+      ],
+      "end": {
+        "kicker": "All eight colors",
+        "who": "Louise Farr, usher at the Peace Center",
+        "says": "I heard the whole garden sing. Was that you? And nobody unwrapped a candy.",
+        "again": "An encore. I stood up for that one.",
+        "gift": "A little xylophone",
+        "about": "Eight colors, eight notes. The violet one is a little shy."
+      }
     },
     {
       "id": "along_the_reedy",
@@ -47,7 +63,15 @@
         "meadow",
         "unity",
         "commons"
-      ]
+      ],
+      "end": {
+        "kicker": "All the way to Unity Park",
+        "who": "Hollis Kemp, who watches the birds",
+        "says": "I saw you two ride by. So did the heron. He only stares at people he likes.",
+        "again": "Again? The river does not mind. I asked the heron.",
+        "gift": "A wooden heron",
+        "about": "Whittled from river driftwood. Every bit as patient as the real one."
+      }
     },
     {
       "id": "a_day_on_the_green",
@@ -62,7 +86,15 @@
         "greenville_theatre",
         "greenville_county_museum_of_art",
         "childrens_museum_upstate"
-      ]
+      ],
+      "end": {
+        "kicker": "Six doors, six stamps",
+        "who": "Otis Greer, museum guide",
+        "says": "Six doors in one day. Most folks need a school bus for that.",
+        "again": "Back for all six? I am going to get you a name tag.",
+        "gift": "A paper pinwheel",
+        "about": "From the children's museum. It turns a little whenever you come home."
+      }
     },
     {
       "id": "zoo_visit",
@@ -70,7 +102,15 @@
       "hint": "Watch each animal at Greenville Zoo. The checklist follows the zoo exhibits.",
       "kind": "zoo",
       "requires": null,
-      "targets": []
+      "targets": [],
+      "end": {
+        "kicker": "Everybody said hello",
+        "who": "Ivy Rivera, six",
+        "says": "Did the giraffe look at you? He looked at me for a whole minute. I counted.",
+        "again": "Ask me anything about red pandas. Go on. Ask me.",
+        "gift": "A plush giraffe",
+        "about": "The softest one in the gift shop. He would like the top shelf."
+      }
     },
     {
       "id": "main_st_walk",
@@ -88,7 +128,15 @@
         "block_7",
         "block_8",
         "block_9"
-      ]
+      ],
+      "end": {
+        "kicker": "Every block, on foot",
+        "who": "Benji Tran, bike courier",
+        "says": "You walked all of Main Street? On purpose? What is it like at three miles an hour?",
+        "again": "Walking it again. You are a mystery to me.",
+        "gift": "Tiny green sneakers",
+        "about": "On a brass hook, laces and all. They have seen every block."
+      }
     },
     {
       "id": "trolley_end_to_end",
@@ -98,7 +146,15 @@
       "requires": "q_first_wheels",
       "targets": [
         "end_to_end"
-      ]
+      ],
+      "end": {
+        "kicker": "End to end",
+        "who": "Ray Littlejohn, trolley driver",
+        "says": "End of the line. You rode the whole way and never once asked if we were there yet.",
+        "again": "Same seat? I kept it warm. Well, the sun did.",
+        "gift": "A tin trolley",
+        "about": "Red and blue, with a bell on top that almost works."
+      }
     },
     {
       "id": "drive_game",
@@ -112,7 +168,15 @@
         "catch_3",
         "catch_4",
         "catch_5"
-      ]
+      ],
+      "end": {
+        "kicker": "Five good catches",
+        "who": "Marcus Bell, peanut man at Fluor Field",
+        "says": "Five balls and no glove. The peanuts are on the house. Catch!",
+        "again": "Five more? Somebody call the front office.",
+        "gift": "A bag of ballpark peanuts",
+        "about": "Marcus threw it from twelve rows up. You caught that, too."
+      }
     },
     {
       "id": "food_tour",
@@ -124,7 +188,15 @@
         "meal_1",
         "meal_2",
         "meal_3"
-      ]
+      ],
+      "end": {
+        "kicker": "Three good tables",
+        "who": "Tomas Ruiz, food truck cook",
+        "says": "Three kitchens in one go. You and I would get along. What did you have? No, start at the beginning.",
+        "again": "Still hungry? That is the spirit.",
+        "gift": "A recipe tin",
+        "about": "Three cards in it so far. One is from Tomas. Nobody can read it."
+      }
     },
     {
       "id": "coffee_circuit",
@@ -136,7 +208,15 @@
         "coffee_coffee",
         "bridge_city_coffee",
         "canvas_coffee_at_gcca"
-      ]
+      ],
+      "end": {
+        "kicker": "Three cups",
+        "who": "June Okafor, barista at the Cafe",
+        "says": "Three coffees? I can hear your spokes humming from here.",
+        "again": "Round two. Please drink some water, too.",
+        "gift": "A daisy cup",
+        "about": "Too pretty to drink from. June says to drink from it anyway."
+      }
     },
     {
       "id": "architecture_tour",
@@ -158,6 +238,14 @@
         "lanneau_norwood_funderburk_house": "https://npgallery.nps.gov/GetAsset/b9cf77ea-9956-407f-af0f-0065d3502e16",
         "huguenot_mill": "https://www.peacecenter.org/assets/doc/Special-Occassions-at-the-Peace-Center-3463dfc8d1.pdf",
         "peace_center": "https://www.peacecenter.org/news/detail/35-years-of-peace-and-counting"
+      },
+      "end": {
+        "kicker": "Three old beauties",
+        "who": "Sofia Marsh, who sketches downtown",
+        "says": "You stopped and looked up. Hardly anybody looks up. I drew you looking up.",
+        "again": "Look at the windows this time. Everybody forgets the windows.",
+        "gift": "A paper house",
+        "about": "Cut, folded and glued by Sofia. The tower took her all evening."
       }
     },
     {
@@ -176,20 +264,38 @@
         "holiday_lights",
         "new_year_fireworks",
         "saturday_market"
-      ]
+      ],
+      "end": {
+        "kicker": "Every festival of the year",
+        "who": "Odessa Pike, from the Saturday Market",
+        "says": "If there is a tent up, there you are. We should give you your own chair.",
+        "again": "A whole year, all over again? I will save you some tomatoes.",
+        "gift": "A Main Street snow globe",
+        "about": "It snows more in there in a minute than it does outside all winter."
+      }
     },
     {
       "id": "community_garden",
       "name": "McHan Street Garden",
-      "hint": "Walk to the garden between 5 and 9 McHan Street. Plant, water and harvest every bed; crops take 45 seconds of play to grow.",
+      "hint": "Six beds between 5 and 9 McHan Street. Plant, water, take a little ride, and pick what came up.",
       "kind": "garden",
       "requires": null,
       "targets": [
         "plot_1",
         "plot_2",
         "plot_3",
-        "plot_4"
-      ]
+        "plot_4",
+        "plot_5",
+        "plot_6"
+      ],
+      "end": {
+        "kicker": "Six beds, all picked",
+        "who": "Hattie Sims, gardener in Poe Mill",
+        "says": "Six beds, and not one thing died. Do you know how rare that is?",
+        "again": "Same beds, new dirt under your nails. That is how it is done.",
+        "gift": "A green watering can",
+        "about": "A small one, for a window sill. It has already met a tomato."
+      }
     }
   ]
 }

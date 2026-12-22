@@ -67,7 +67,10 @@ func _ready():
 	add_child(rig)
 	rain_fx = _fx(1400, 1.1, Vector3(0, -18, 0), Vector2(0.007, 0.5), Color(0.78, 0.82, 0.9, 0.3), 16.0, 10.0)
 	storm_fx = _fx(2600, 0.85, Vector3(0, -25, 0), Vector2(0.012, 0.75), Color(0.78, 0.85, 0.94, 0.48), 20.0, 13.0)
-	snow_fx = _fx(1400, 7.0, Vector3(0, -1.4, 0), Vector2(0.028, 0.065), Color(0.95, 0.97, 1.0, 0.85), 12.0, 8.0)
+	snow_fx = _fx(2200, 7.0, Vector3(0, -1.4, 0), Vector2(0.032, 0.052), Color(0.95, 0.97, 1.0, 0.85), 9.5, 8.0)
+	snow_fx.draw_pass_1.material.set_shader_parameter("room", 8.0)
+	snow_fx.visibility_aabb = AABB(Vector3(-4000, -400, -4000), Vector3(8000, 800, 8000))  # round every eye, player two's as well
+	snow_fx.draw_pass_1.material.set_shader_parameter("after_dark", 0.6)  # flakes catch the light of the street, rain does not
 	flash.light_energy = 0.0
 	flash.light_color = Color(0.8, 0.85, 1.0)
 	flash.visible = false

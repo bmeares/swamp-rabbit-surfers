@@ -15,6 +15,25 @@ static func attach(source: MeshInstance3D, mesh: ArrayMesh, title: String):
 	part.visibility_range_end = source.visibility_range_end
 	source.get_parent().add_child(part)
 
+# A bike standing by itself, the very bike a rider gets: origin on the ground, front to -Z. `paint` is a frame colour;
+# `basket` false leaves the front rack without its flowers (a bike that carries something else). `look`: whose bike it is.
+static func parked(mode := "bike", paint := Color.TRANSPARENT, basket := true, look := {}) -> Node3D:
+	var stand := Node3D.new()
+	stand.name = "ParkedBike"
+	var path := "res://assets/v2/vehicles/%s.glb" % ("ebike" if mode=="ebike" else "bike")
+	if not ResourceLoader.exists(path): return stand
+	var bike: Node3D = load(path).instantiate()
+	stand.add_child(bike)
+	dress(null,bike,mode,look)
+	if paint.a > 0.:
+		var frame := bike.find_child("ebike" if mode=="ebike" else "bike",true,false) as MeshInstance3D
+		frame.set_instance_shader_parameter("accent_tint",paint)
+		frame.set_instance_shader_parameter("accent_replace",1.)
+	if not basket:
+		var flowers := bike.find_child("Daisies",true,false)
+		if flowers: flowers.free()
+	return stand
+
 static func dress(rider: Node3D, bike: Node3D, mode: String, look: Dictionary):
 	var frame := bike.find_child("ebike" if mode=="ebike" else "bike",true,false) as MeshInstance3D
 	if not frame or not frame.skin: return

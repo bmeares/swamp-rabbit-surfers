@@ -1,0 +1,82 @@
+extends Node3D
+# The swamp rabbit of the trail (explore/first_rabbit.gd, explore/race.gd): the animal of the wildlife book, larger than life so
+# that she can see its ears from the saddle. Its owner says where it is and how fast it goes. The rabbit finds the ground,
+# picks the gait, and turns its head to whatever it is curious about.
+const MODEL = preload("res://assets/v2/wildlife/swamp_rabbit.glb")
+const RACE = preload("res://explore/race.gd")
+const FX = preload("res://content/handwork/fx.gd")
+const SIZE := 1.9
+const GRASS := ["7f9a4a", "a3b563", "5f7d3a", "c9b982"]
+const STEPS := {"sit": 1.0, "nibble": 1.0, "hop": 1.15, "run": 1.0}
+
+var main: Node
+var pace := 0.0                   # m/s, sets the gait
+var curious := Vector3.INF        # what it looks at
+var hungry := false               # sitting: nibbles instead of looking about
+var _anim: AnimationPlayer
+var _bones: Skeleton3D
+var _head := -1
+var _shadow: MeshInstance3D
+var _clip := ""
+var _gaze := 0.0
+var _y := NAN
+
+func _ready():
+	name = "SwampRabbit"
+	physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF    # it moves with the pictures, not with the physics
+	var body: Node3D = MODEL.instantiate()
+	body.scale = Vector3.ONE * SIZE
+	add_child(body)
+	_anim = body.find_children("*", "AnimationPlayer", true, false)[0]
+	_bones = body.find_children("*", "Skeleton3D", true, false)[0]
+	_head = _bones.find_bone("head")
+	for clip in STEPS: _anim.get_animation(clip).loop_mode = Animation.LOOP_LINEAR
+	_anim.callback_mode_process = AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_MANUAL
+	for m: GeometryInstance3D in body.find_children("*", "GeometryInstance3D", true, false): m.visibility_range_end = 150.0
+	_shadow = RACE.blob_shadow(self)
+	_shadow.scale = Vector3(.62, 1, .80)
+
+# There at once: out of nowhere, or on its starting line.
+func put(at: Vector2, way: Vector2):
+	_y = NAN
+	step(at, way, 0.0, 10.0)
+
+# One picture further: where it is now, where it is heading.
+func step(at: Vector2, way: Vector2, speed: float, dt: float):
+	pace = speed
+	global_position = Vector3(at.x, _floor(at, dt), at.y)
+	if way.length_squared() > .001: rotation.y = lerp_angle(rotation.y, atan2(-way.x, -way.y), 1.0 - exp(-11.0 * dt))
+
+func _floor(at: Vector2, dt: float) -> float:
+	var world: Node = main.get_node("World")
+	var y: float = world.ground_y(at, true)
+	var ray := PhysicsRayQueryParameters3D.create(Vector3(at.x, y + 1.2, at.y), Vector3(at.x, y - 1.6, at.y))
+	var rider: Node = main.me()
+	if rider is CollisionObject3D: ray.exclude = [rider.get_rid()]
+	var hit := get_world_3d().direct_space_state.intersect_ray(ray)
+	if not hit.is_empty(): y = hit.position.y
+	_y = y if is_nan(_y) or absf(y - _y) > 1.5 else lerpf(_y, y, 1.0 - exp(-22.0 * dt))
+	return _y
+
+func _process(dt: float):
+	if not is_visible_in_tree() or _anim == null: return
+	var want := "run" if pace > 5.2 else "hop" if pace > .4 else "nibble" if hungry else "sit"
+	if want != _clip:
+		_anim.play(want, .10 if want in ["run", "hop"] else .22)
+		_clip = want
+	_anim.advance(dt * (clampf(pace / 6.2, .85, 2.5) if want == "run" else clampf(pace / 2.6, .7, 1.8) if want == "hop" else STEPS[want]))
+	var turn := 0.0
+	if curious.is_finite():
+		var to := to_local(curious)
+		turn = clampf(atan2(-to.x, -to.z), -1.9, 1.9)
+	_gaze = lerp_angle(_gaze, turn, 1.0 - exp(-7.0 * dt))
+	if absf(_gaze) > .01:
+		var neck := _bones.get_bone_parent(_head)
+		var up := (_bones.get_bone_global_pose(neck).basis.inverse() * Vector3.UP).normalized()
+		_bones.set_bone_pose_rotation(_head, Quaternion(up, _gaze) * _bones.get_bone_pose_rotation(_head))
+
+# In or out of the grass.
+func rustle():
+	FX.burst(get_parent(), global_position + Vector3.UP * .25, FX.DOT, GRASS, 14, 2.3, .085, -6.0, .65)
+	var audio := get_node_or_null("/root/Audio")
+	if audio: audio.play_event("leaves_rustle_fall", global_position, 1.0, 1.15)

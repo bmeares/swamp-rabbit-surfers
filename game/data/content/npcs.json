@@ -231,6 +231,11 @@
           "start_hour": 13,
           "end_hour": 16,
           "place": "falls_park"
+        },
+        {
+          "start_hour": 19,
+          "end_hour": 21,
+          "place": "unity_park"
         }
       ],
       "personality": "Volunteer trishaw pilot at the Roger C. Peace Adaptive Sports Center, on the Cycling Without Age trishaw volunteers donated there in 2025; believes everyone deserves wind in their hair.",
@@ -299,6 +304,11 @@
           "start_hour": 14,
           "end_hour": 18,
           "place": "wander:reedy_river"
+        },
+        {
+          "start_hour": 19,
+          "end_hour": 22,
+          "place": "falls_park"
         }
       ],
       "personality": "Quiet birder on the Reedy who logs every heron and kingfisher.",
@@ -507,6 +517,11 @@
           "start_hour": 17,
           "end_hour": 19,
           "place": "swamp_rabbit_cafe"
+        },
+        {
+          "start_hour": 21,
+          "end_hour": 23,
+          "place": "unity_park"
         }
       ],
       "personality": "Parent to Mateo and Ivy; runs on coffee and counting heads.",
@@ -735,6 +750,11 @@
           "start_hour": 18,
           "end_hour": 20,
           "place": "main_street"
+        },
+        {
+          "start_hour": 20,
+          "end_hour": 24,
+          "place": "wander:downtown"
         }
       ],
       "personality": "Bike courier who treats downtown like a racing line.",
@@ -1085,6 +1105,11 @@
           "start_hour": 16,
           "end_hour": 18,
           "place": "cleveland_park_lawn"
+        },
+        {
+          "start_hour": 18,
+          "end_hour": 20,
+          "place": "falls_park"
         }
       ],
       "personality": "Walks everybody's dogs through Cleveland Park and knows all their names.",

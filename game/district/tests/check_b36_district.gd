@@ -377,6 +377,12 @@ func run():
 	while int(main.save.quests.get("q_knox_district", {}).get("step", -1)) != 2 and Time.get_ticks_msec() - t1 < 10000: await process_frame
 	check(int(main.save.quests.get("q_knox_district", {}).get("step", -1)) == 2, "Knox's chapter moves on to the conference center (step %s)" % [main.save.quests.get("q_knox_district", {}).get("step", -1)])
 	fin._end_job()
+	t1 = Time.get_ticks_msec()  # the next step opens with the plan review: let it start, then leave it as a player does
+	while cs2.playing != "district:plan_review" and Time.get_ticks_msec() - t1 < 4000: await process_frame
+	t1 = Time.get_ticks_msec()
+	while cs2.active() and Time.get_ticks_msec() - t1 < 8000:
+		if is_instance_valid(cs2.view): cs2.view.skipped.emit()
+		await process_frame
 	main.save.quests = {}
 	await secs(0.5)
 	check(not dist.meeting_zones.has("district_scene"), "the zone lifts after the scene")

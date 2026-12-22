@@ -124,6 +124,24 @@ func ball(c: Vector3, r: float, col: Color, s := 0, scale := Vector3.ONE, segs :
 			elif j == rings - 1: _tri(s, q.call(u0, v0), q.call(u0, v1), q.call(u1, v0), cc)
 			else: _quad(s, q.call(u0, v0), q.call(u0, v1), q.call(u1, v1), q.call(u1, v0), cc)
 
+# A round, softly shaded ball: cats, cushions, petals. `open` cuts a mouth of that angle around +Z (the egg chair).
+func orb(c: Vector3, r: float, col: Color, scale := Vector3.ONE, s := 0, basis := Basis(), segs := 14, rings := 8, open := 0.0, inside := false):
+	var st: SurfaceTool = sts[s]
+	used[s] = true
+	var at := func(i: int, j: int) -> Array:
+		var a := open + (PI - open) * j / rings          # from +Z backwards
+		var u := TAU * i / segs
+		var n := Vector3(sin(a) * cos(u), sin(a) * sin(u), cos(a))
+		var out := (basis * (n / scale)).normalized()
+		return [c + basis * (n * r * scale), -out if inside else out, .88 + .12 * n.y]
+	for j in rings:
+		for i in segs:
+			var q := [at.call(i, j), at.call(i + 1, j), at.call(i + 1, j + 1), at.call(i, j + 1)]
+			for k: int in ([0, 2, 1, 0, 3, 2] if inside else [0, 1, 2, 0, 2, 3]):
+				st.set_color(Color(col.r * q[k][2], col.g * q[k][2], col.b * q[k][2], col.a))
+				st.set_normal(q[k][1])
+				st.add_vertex(q[k][0])
+
 func label(text: String, pos: Vector3, px: int, col: Color, sans := false, rot_y := 0.0):
 	var l := Label3D.new()
 	l.text = text
@@ -315,9 +333,18 @@ static func build(it: Dictionary) -> Node3D:
 	var H: float = float(it.get("h", 0.5))
 	k.tint = Color(str(it.get("color", "c8a060")))
 	k.title = str(it.get("name", ""))
-	k._recipe(str(it.get("kit", it.id)), W, D, H)
+	if id == "souvenir": load("res://home/souvenirs.gd").draw(k, str(it.id))
+	else: k._recipe(id, W, D, H)
 	var n: Node3D = k.finish()
 	n.name = str(it.id)
+	if id == "cat_bed": n.add_child(load("res://home/cat.gd").new())
+	if str(it.id) == "sunday_table": n.add_child(load("res://sunday/keepsake.gd").sheet())
+	if str(it.id) == "souvenir_west_end_print":
+		var hers: Dictionary = load("res://home/souvenirs.gd").hers()
+		if not hers.is_empty():
+			var sheet: Node3D = load("res://content/handwork/prints.gd").sheet("west_end", hers, .46)
+			sheet.position.z = .020
+			n.add_child(sheet)
 	return n
 
 func _legs(w: float, d: float, h: float, col: Color, t := 0.05, inset := 0.06):
@@ -349,14 +376,27 @@ func _cup(c: Vector3, col: Color, s := 3, scale := 1.0):
 func _recipe(id: String, W: float, D: float, H: float):
 	match id:
 		"bean_bag":
-			ball(Vector3(0, 0.28, 0), 0.45, Color("c3863e"), 0, Vector3(1.0, 0.62, 1.0), 8, 4)
-			ball(Vector3(0, 0.42, -0.2), 0.3, Color("c98e45"), 0, Vector3(1.1, 0.7, 0.6))
+			orb(Vector3(0, 0.23, 0.02), 0.46, Color("c3863e"), Vector3(1.0, 0.5, 1.0), 0, Basis(), 18, 10)
+			orb(Vector3(0, 0.40, -0.24), 0.3, Color("c98e45"), Vector3(1.25, 0.85, 0.6), 0, Basis(Vector3.RIGHT, -0.3), 16, 9)
+			cyl(Vector3(0, 0.66, -0.32), 0.035, 0.05, Color("a56c2c"), 8)   # the tied top
 		"egg_chair":
-			box(Vector3(0, 0.03, 0), Vector3(0.7, 0.05, 0.7), IRON, 3)
-			cyl(Vector3(0, 0.9, -0.15), 0.025, 1.8, IRON, 6, 3)
-			box(Vector3(0, 1.8, 0.05), Vector3(0.05, 0.04, 0.45), IRON, 3)
-			ball(Vector3(0, 1.0, 0.15), 0.42, Color("c9a26a"), 0, Vector3(1.0, 1.25, 0.95), 8, 5)
-			ball(Vector3(0, 0.92, 0.3), 0.33, Color("efe6d2"), 0, Vector3(1.0, 1.1, 0.6), 8, 4)
+			# A woven shell, open to the front, with a cushion to sink into. It hangs from the arm of a round foot.
+			cyl(Vector3(0, 0.03, -0.06), 0.4, 0.05, IRON, 20, 3)
+			cyl(Vector3(0, 0.96, -0.46), 0.028, 1.86, IRON, 8, 3)
+			box(Vector3(0, 1.9, -0.22), Vector3(0.05, 0.045, 0.53), IRON, 3)
+			cyl(Vector3(0, 1.83, 0.02), 0.012, 0.14, IRON, 6, 3)
+			var hub := Vector3(0, 1.07, 0.0)
+			var egg := Vector3(1.02, 1.44, 0.94)
+			orb(hub, 0.515, Color("c9a26a"), egg, 0, Basis(), 22, 12, 0.98)
+			orb(hub, 0.49, Color("a97f4c"), egg, 0, Basis(), 22, 12, 0.98, true)
+			for i in 22:   # the rolled rim
+				var a := TAU * i / 22.0
+				var b := TAU * (i + 1) / 22.0
+				var rim := func(t: float) -> Vector3: return hub + Vector3(sin(.98) * cos(t) * .503, sin(.98) * sin(t) * .503 * 1.44, cos(.98) * .503 * .94)
+				var way: Vector3 = rim.call(b) - rim.call(a)
+				cyl((rim.call(a) + rim.call(b)) * .5, .026, way.length() + .012, Color("b98d55"), 6, 0, Basis(Quaternion(Vector3.UP, way.normalized())))
+			orb(Vector3(0, 0.52, 0.06), 0.36, Color("efe6d2"), Vector3(1.0, 0.3, 0.86), 0, Basis(), 16, 8)
+			orb(Vector3(0, 0.98, -0.25), 0.33, Color("e4d8bf"), Vector3(0.95, 1.1, 0.36), 0, Basis(Vector3.RIGHT, 0.12), 16, 8)
 		"piano":
 			var col := Color("3a2418")
 			box(Vector3(0, 0.66, -0.2), Vector3(W - 0.04, 1.28, 0.42), col)
@@ -364,8 +404,14 @@ func _recipe(id: String, W: float, D: float, H: float):
 			box(Vector3(0, 0.78, 0.14), Vector3(W - 0.2, 0.025, 0.2), Color("f6f2e6"))
 			for i in 20: box(Vector3(-W * 0.5 + 0.18 + i * (W - 0.36) / 20.0, 0.8, 0.09), Vector3(0.025, 0.03, 0.1), Color("141414"))
 			for sx in [-1, 1]: box(Vector3(sx * (W * 0.5 - 0.06), 0.36, 0.12), Vector3(0.08, 0.72, 0.08), col)
-			box(Vector3(0, 0.25, 0.62), Vector3(0.7, 0.05, 0.32), col)   # the bench
-			_legs(0.64, 0.28, 0.23, col, 0.04, 0.03)
+			box(Vector3(0, 0.425, 0.6), Vector3(0.74, 0.05, 0.3), col.lightened(.06))   # the bench, at sitting height, with a cushion
+			box(Vector3(0, 0.462, 0.6), Vector3(0.68, 0.035, 0.26), Color("8f3f36"))
+			for sx in [-1, 1]:
+				for sz in [-1, 1]: box(Vector3(sx * 0.32, 0.2, 0.6 + sz * 0.11), Vector3(0.05, 0.4, 0.05), col)
+			box(Vector3(0, 1.02, 0.03), Vector3(0.62, 0.02, 0.07), col.lightened(.1))   # the music stands on its shelf
+			for page: float in [-.105, .105]:
+				box(Vector3(page, 1.155, 0.035), Vector3(0.2, 0.26, 0.006), Color("f4ecd8"), 0, Basis(Vector3.RIGHT, -0.14))
+				for line in 4: box(Vector3(page, 1.07 + line * .052, 0.048 - line * .0075), Vector3(0.15, 0.008, 0.003), Color("6b6257"), 0, Basis(Vector3.RIGHT, -0.14))
 			for i in 2: box(Vector3(-0.3 + i * 0.6, 1.36, -0.2), Vector3(0.08, 0.14, 0.08), BRASS, 3)
 		"grandfather_clock":
 			var col := WALNUT
@@ -380,12 +426,10 @@ func _recipe(id: String, W: float, D: float, H: float):
 			cyl(Vector3(0, 1.0, 0.1), 0.006, 0.8, BRASS, 4, 3)
 			cyl(Vector3(0, 0.58, 0.1), 0.07, 0.015, BRASS, 10, 3, Basis(Vector3.RIGHT, PI * 0.5))
 		"cat_bed":
-			cyl(Vector3(0, 0.08, 0), 0.22, 0.16, Color("9b6b8f"), 10, 0, Basis(), 0.24)
-			cyl(Vector3(0, 0.12, 0), 0.17, 0.06, Color("e8dccd"), 10)
-			ball(Vector3(0.02, 0.2, 0), 0.11, Color("e39a4b"), 0, Vector3(1.3, 0.6, 1.0))  # a sleeping orange cat
-			ball(Vector3(-0.12, 0.22, 0.04), 0.06, Color("e39a4b"))
-			cone(Vector3(-0.14, 0.26, 0.02), 0.025, 0.05, Color("e39a4b"), 4)
-			cone(Vector3(-0.1, 0.26, 0.07), 0.025, 0.05, Color("e39a4b"), 4)
+			for i in 12:   # a soft rim, lower at the front; the cat itself is alive (home/cat.gd)
+				var a := TAU * i / 12.0
+				orb(Vector3(cos(a) * .215, .075 - .018 * sin(a), sin(a) * .2), .085, Color("9b6b8f").lightened(.05 * (i % 2)), Vector3(1, .8, 1), 0, Basis(), 10, 6)
+			orb(Vector3(0, .05, 0), .2, Color("e8dccd"), Vector3(1.05, .38, 1), 0, Basis(), 16, 6)
 		"floor_lamp":
 			cyl(Vector3(0, 0.02, 0), 0.16, 0.04, BRASS, 10, 3)
 			cyl(Vector3(0, 0.76, 0), 0.015, 1.5, BRASS, 6, 3)

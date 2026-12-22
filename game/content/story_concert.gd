@@ -4,9 +4,25 @@ extends Node3D
 # shown and streaming (lifestyle hides it for the old set), puts Steve and a crowd on the stage and lawn, and frames a
 # camera from the lawn. Nothing in the outdoor world is moved or replaced. Without a TD Stage it falls back to the old
 # temporary set at y = 5000.
+const HANDS = preload("res://content/handwork/body.gd")
+const CLAPS = preload("res://content/sounds/applause.ogg")   # tools/audio/build_concert_sounds.py
+const APPLAUSE_S := 4.8
+const LAWN_S := 2.5            # first the people on the lawn, then the two of them on the stage
+const CLAPPERS := 10           # so many of the front rows clap with their hands, the others wave
+# Where the picture is taken from: place, aim and angle, from the middle of the deck (+Z is the lawn).
+const VIEWS := {
+	"near": [Vector3(-1.7, 1.7, 7.4), Vector3(0.1, 1.3, 0.4), 40.0],      # the two of them, while Steve counts
+	"song": [Vector3(-6.0, 2.2, 13.0), Vector3(0.4, 2.3, 0.0), 50.0],     # the canopy over them, heads in front
+	"lawn": [Vector3(4.4, 1.7, 3.4), Vector3(-1.4, 0.4, 11.0), 52.0],
+	"bow": [Vector3(1.0, 1.3, 6.6), Vector3(0.05, 1.1, 0.4), 40.0],
+}
+const GLIDE_S := 5.0           # from the near view to the song's
 var life: Node
 var camera: Camera3D
 var audience: Array[Node3D] = []
+var _clapping: Array = []      # {body, hands, pace, late, till}
+var _claps := -1.0             # s of applause
+var _glide := 0.0
 var elapsed := 0.0
 var stage: Node3D
 var steve: Node3D
@@ -52,18 +68,65 @@ func build():
 	steve.position = Vector3(1.4, 0.02, 0.4)
 	steve.rotation.y = PI
 	add_child(steve)
-	_play(steve, "wave", 0.0)
+	_play(steve, "idle_guitar", 0.0)
 	_crowd(true)
 	camera = Camera3D.new()
-	camera.fov = 50
 	camera.far = 3000.0
 	add_child(camera)
-	# from the lawn, a little to the north of centre (the reference photo's side: the Wyche Pavilion beyond the stage's
-	# south end), looking up at the canopy
-	camera.position = Vector3(-6.0, 2.2, 13.0)
-	camera.look_at(global_transform * Vector3(0.4, 2.3, 0.0), Vector3.UP)
-	cam_base = camera.transform
+	# the song is seen from the lawn, a little to the north of centre (the reference photo's side: the Wyche Pavilion
+	# beyond the stage's south end), looking up at the canopy
+	_view("near")
 	camera.make_current()
+
+func _view(name_: String):
+	cam_base = _at(name_)
+	camera.transform = cam_base
+	camera.fov = VIEWS[name_][2]
+	camera.reset_physics_interpolation()
+
+func _at(name_: String) -> Transform3D:
+	var v: Array = VIEWS[name_]
+	return Transform3D(Basis.looking_at(v[1] - v[0], Vector3.UP), v[0])
+
+# Where on the picture something over Steve's head belongs.
+func over_steve() -> Vector2:
+	if not is_instance_valid(steve) or not is_instance_valid(camera) or not camera.is_current(): return Vector2.INF
+	return camera.unproject_position(steve.global_position + Vector3.UP * 1.9)
+
+# The song is over: the lawn claps, Steve and she wave. Returns how long.
+func applaud() -> float:
+	_claps = 0.0
+	if stage: _view("lawn")
+	_play(steve, "wave", 0.0)
+	life.main.me().hold_clip = "wave"
+	var noise := AudioStreamPlayer.new()
+	noise.stream = CLAPS
+	noise.bus = &"Music"       # every other bus rests during the concert (audio.gd, solo_music)
+	noise.volume_db = -6.0
+	add_child(noise)
+	noise.play()
+	for i in audience.size():
+		var body := audience[i]
+		var rigs := body.find_children("*", "Skeleton3D", true, false)
+		if i >= CLAPPERS or rigs.is_empty():
+			_play(body, "wave", i * .23)
+			continue
+		var hands := HANDS.new()
+		hands.attach(rigs[0])
+		_clapping.append({"body": body, "hands": hands, "pace": 3.3 + fmod(i * .37, 1.0), "late": fmod(i * .29, .5), "till": APPLAUSE_S + .6 - fmod(i * .41, .9)})
+	return APPLAUSE_S
+
+func _clap():
+	for one: Dictionary in _clapping:
+		if _claps < one.late: continue
+		if _claps > one.till:
+			one.hands.rest()
+			continue
+		var body: Node3D = one.body
+		var gap := .03 + .15 * absf(sin((_claps - one.late) * one.pace * PI))
+		var up := body.global_basis * Vector3(0, .8, -.6)
+		one.hands.reach("L", body.global_transform * Vector3(gap, 1.24, -.36), up)
+		one.hands.reach("R", body.global_transform * Vector3(-gap, 1.24, -.36), up)
 
 func _crowd(outdoor: bool):
 	var candidates: Array = life.main.content.data.npcs.npcs.filter(func(n): return n.get("age_band", "adult") == "adult" and n.id != "steve_eager" and not n.get("story", false))
@@ -108,13 +171,22 @@ func _process(dt):
 	for i in audience.size():
 		audience[i].rotation.z = sin(elapsed * 2.2 + i * .9) * .035
 	if steve: steve.rotation.z = sin(elapsed * 3.1) * .03
+	if _claps >= 0.0:
+		var was := _claps
+		_claps += dt
+		_clap()
+		if stage and was < LAWN_S and _claps >= LAWN_S: _view("bow")
 	var song_t: float = maxf(elapsed, float(life.concert_time) if life else 0.0)
 	if banner and banner.visible and song_t > 5.0:
 		banner.modulate.a = clampf(1.0 - (song_t - 5.0) / 2.0, 0.0, 1.0)
 		banner.outline_modulate.a = banner.modulate.a
 		if banner.modulate.a <= 0.0: banner.visible = false
-	if camera and stage:  # a slow drift so the canopy and lights move against the sky
-		camera.transform = cam_base.translated_local(Vector3(sin(elapsed * 0.12) * 1.2, sin(elapsed * 0.09) * 0.25, 0))
+	if camera and stage and _claps < 0.0:  # a slow drift so the canopy and lights move against the sky
+		if str(life.concert_phase) == "song": _glide = minf(_glide + dt / GLIDE_S, 1.0)
+		var k := smoothstep(0.0, 1.0, _glide)
+		cam_base = _at("near").interpolate_with(_at("song"), k)
+		camera.fov = lerpf(VIEWS.near[2], VIEWS.song[2], k)
+		camera.transform = cam_base.translated_local(Vector3(sin(elapsed * 0.12) * 1.2, sin(elapsed * 0.09) * 0.25, 0) * k)
 
 # ---- the pre-b36 temporary set (no TD Stage in the scene, e.g. a stripped harness) -------------------------------------
 func _build_old_set():

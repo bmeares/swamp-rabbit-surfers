@@ -8,6 +8,7 @@ extends RefCounted
 # round from Help costs nothing; story steps advance exactly once.
 const MENUS = preload("res://ui/menus.gd")
 const BRIEFING = preload("res://content/mission_briefing.gd")
+const PLAYER = preload("res://player/player.gd")
 const KINDS := ["hop", "tricks"]
 const TRICK_MODES := ["bike", "ebike", "cargo_bike", "scooter", "skates"]
 const AIR_GRACE := 0.08
@@ -65,10 +66,10 @@ func start(id: String, index: int, practice: bool, spec: Dictionary, bonus := fa
 func clear():
 	var p = main().me() if wm and wm.main else null
 	if not run.is_empty() and p:
+		p.speed_mult = float(run.get("old_speed_mult", p.speed_mult))
 		if run.kind == "tricks":
 			p.air_tricks = false
 			p.air_spin = 0.0
-			p.speed_mult = float(run.get("old_speed_mult", 1.0))
 			p.stop_trick()
 			if run.get("loaner", false):
 				p.allowed = run.old_allowed
@@ -347,13 +348,25 @@ func _update_banner():
 
 # ---------------------------------------------------------------- hop
 
+# At her full walking pace a jump carries her up to twice as far as the next platform is away. Like this a full stick brings her
+# from the middle of one platform to the middle of the next, and from its edge she still lands on it.
+func _hop_pace(p: Node, course: Array, spread: float) -> float:
+	var apart := 0.0
+	for i in range(1, course.size()):
+		apart += Vector2(float(course[i][0]) - float(course[i - 1][0]), float(course[i][2]) - float(course[i - 1][2])).length() * spread
+	apart /= maxf(1.0, course.size() - 1)
+	var air := sqrt(2.0 * PLAYER.JUMP_H * p.gear_jump / PLAYER.GRAVITY) * 1.85  # s; she lands higher up than she jumped
+	return clampf((apart - .2) / (air * float(PLAYER.MODES.walk.speed) * p.gear_speed), .4, 1.0)
+
 func _start_hop(p: Node):
 	if p.mode != "walk": p.mode = "walk"
+	run.old_speed_mult = p.speed_mult
 	var spec: Dictionary = run.spec
 	var base_y: float = run.center.y
 	var palette: Array = [Color(spec.get("color_a", "d9b98a")), Color(spec.get("color_b", "a8c6a0"))]
 	var style: String = spec.get("style", "stone")
 	var spread := float(spec.get("spread", 1.0))  # b47: horizontal scale of the course and its items (wider gaps)
+	p.speed_mult = minf(p.speed_mult, _hop_pace(p, spec.course, spread))
 	for i in spec.course.size():
 		var c: Array = spec.course[i]
 		var xz := _local(float(c[0]) * spread, float(c[2]) * spread)
@@ -366,9 +379,10 @@ func _start_hop(p: Node):
 		bs.size = size
 		shape.shape = bs
 		body.add_child(shape)
-		scene.add_child(body)
-		body.global_position = Vector3(xz.x, top - size.y * 0.5, xz.y)
+		# Placed before it enters the tree: a bobbing platform follows the physics and jumps back to where it came in.
+		body.position = Vector3(xz.x, top - size.y * 0.5, xz.y)
 		body.rotation.y = run.yaw + deg_to_rad(float(i) * 23.0)
+		scene.add_child(body)
 		var color: Color = palette[i % 2]
 		if i == spec.course.size() - 1: color = Color(spec.get("color_top", "efc77d"))
 		_box(body, size, Vector3.ZERO, color)

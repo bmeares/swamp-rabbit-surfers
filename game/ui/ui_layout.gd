@@ -17,6 +17,8 @@ extends Node
 # other systems' files (journal toast, Three Parks Loop / event pills, quest log, arena banner, co-op line), so those
 # files need no edits. tools/check_b39_ui.gd asserts no two visible transient rects intersect at desktop, Deck and
 # phone sizes.
+# While she rides, most panels are hidden and the few on screen stand still. So every frame only asks whether anything has
+# moved, grown, appeared or gone (_moved), and arranges when it has.
 const GAP := 10.0
 const EDGE := 16.0
 const HELD_X := -40000.0
@@ -24,29 +26,49 @@ const HELD_X := -40000.0
 static var entries: Array = []     # [{c: Control, region, prio, group, coop, seq}]
 static var _seq := 0
 static var obstacles: Array = []   # [Rect2] this frame's fixed rects (touch buttons)
+static var _stale := true          # a panel joined, left or got another place in the order
+static var boards: Array = []      # [[Control, Rect2]] the panels as they lie on the screen now (the arbiter's `placed`)
 
 var main: Node
 var hud: Node
 var placed: Array = []             # [[Control, Rect2]] last frame's visible placements (checks)
 var _discover_t := 0.0
+var _was_view := Rect2()
+var _was_paused := false
 
 static func add(c: Control, region: String, prio: int, opts := {}) -> void:
 	if c == null: return
 	for e in entries:
 		if e.c == c:
+			var was := [e.region, e.prio, e.group, e.reserve]
 			e.region = region; e.prio = prio; e.group = str(opts.get("group", "")); e.coop = bool(opts.get("coop", false)); e.reserve = bool(opts.get("reserve", false))
+			if was != [e.region, e.prio, e.group, e.reserve]: _stale = true
 			if opts.has("tween"): e.tween = opts.tween
 			return
 	_seq += 1
+	_stale = true
 	entries.append({"c": c, "region": region, "prio": prio, "group": str(opts.get("group", "")), "coop": bool(opts.get("coop", false)),
 		"reserve": bool(opts.get("reserve", false)), "seq": _seq, "tween": opts.get("tween", Callable())})
 
 static func remove(c: Control) -> void:
+	_stale = true
 	entries = entries.filter(func(e): return is_instance_valid(e.c) and e.c != c)
 
 # True while the arbiter parks this panel (no room, or another notice is up). Owners pause their timers.
 static func held(c: Control) -> bool:
 	return c != null and c.has_meta("ui_held") and bool(c.get_meta("ui_held"))
+
+# Where a small mark (the goal arrow) may lie: down past every panel that would be under it, but not below `lowest`.
+static func beside(at: Vector2, margin: float, lowest: float) -> Vector2:
+	var free := at
+	for _i in 4:
+		var hit := false
+		for b in boards:
+			if not (b[1] as Rect2).grow(margin).has_point(free): continue
+			free.y = b[1].end.y + margin
+			hit = true
+		if not hit: return free if free.y <= lowest else at
+	return at
 
 func _init(m: Node = null, h: Node = null):
 	main = m
@@ -85,14 +107,36 @@ static func size_of(c: Control) -> Vector2:
 # b51: the co-op HUD moves the minimap and clock to the screen's centre ("free": placed by their owner) while split.
 static func set_region(c: Control, region: String) -> void:
 	for e in entries:
-		if e.c == c: e.region = region
+		if e.c == c and e.region != region:
+			e.region = region
+			_stale = true
 
 func _process(dt: float):
 	_discover_t -= dt
 	if _discover_t <= 0.0:
 		_discover_t = 0.5
 		_discover()
-	arrange()
+	if _stale or _moved(): arrange()
+
+# Would arranging again give another result than last time? A toast with its own fade tween is always looked after.
+func _moved() -> bool:
+	if get_tree().paused != _was_paused or _view() != _was_view or _touch_obstacles() != obstacles: return true
+	for e in entries:
+		var c = e.c
+		if not is_instance_valid(c): return true
+		var on: bool = c.is_visible_in_tree() and (e.reserve or alpha(c) > 0.02)
+		if on != e.get("on", false): return true
+		if on and (e.tween.is_valid() or c.get_global_transform() != e.at or c.size != e.size or c.get_combined_minimum_size() != e.least): return true
+	return false
+
+func _remember(live: Array, view: Rect2) -> void:
+	_stale = false
+	_was_view = view
+	_was_paused = get_tree().paused
+	for e in live:
+		e.at = e.c.get_global_transform()
+		e.size = e.c.size
+		e.least = e.c.get_combined_minimum_size()
 
 # The view's usable rect (phone safe area aside, the HUD's own insets).
 func _view() -> Rect2:
@@ -118,12 +162,14 @@ func arrange():
 	obstacles = _touch_obstacles()
 	var taken: Array = obstacles.duplicate()
 	placed.clear()
+	boards = placed
 	var live: Array = []
 	var keep: Array = []
 	for e in entries:
 		if not is_instance_valid(e.c): continue
 		keep.append(e)
-		if occupies(e): live.append(e)
+		e.on = occupies(e)
+		if e.on: live.append(e)
 		elif held(e.c): e.c.set_meta("ui_held", false)  # gone or faded: nothing to hold
 	entries = keep
 	if get_tree().paused:  # b39: nothing transient draws behind the pause menu (paused owners cannot hide themselves)
@@ -131,6 +177,7 @@ func arrange():
 			if e.get("reserve", false): continue
 			e.c.set_meta("ui_held", true)
 			if e.c.global_position.x != HELD_X: e.c.global_position = Vector2(HELD_X, e.c.global_position.y)
+		_remember(live, view)
 		return
 	live.sort_custom(func(a, b): return a.prio < b.prio or (a.prio == b.prio and a.seq < b.seq))
 	var notice_up := false
@@ -158,6 +205,7 @@ func arrange():
 		if not c.global_position.is_equal_approx(r.position): c.global_position = r.position
 		taken.append(r)
 		placed.append([c, r])
+	_remember(live, view)
 
 # An owner's fade tween (a toast that is not ours) waits while its panel is held, so it is not lost.
 func _tween(e: Dictionary, hold: bool):

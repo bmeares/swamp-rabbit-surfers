@@ -5,6 +5,7 @@ extends "res://content/trail_network/task.gd"
 # Calin standing there, finishes it (any lamps you went around light up then).
 const SIDE_M := 3.1
 const START_AHEAD_M := 80.0     # joining the link this close to its start also begins the ride
+const GONE_M := 120.0           # the lamps stay lit until she is this far from the link
 var length := 0.0
 var spots: Array = []
 var gates: Array = []           # per spot: [left lamp, right lamp]
@@ -17,7 +18,7 @@ func begin():
 	if not saved.has("started"): saved.started = false
 	if not saved.has("s"): saved.s = 0.0
 	_s = float(saved.s)
-	root.add_child(PROPS.dashed_line(ROUTES.GOLD, PROPS.COLORS.gold, ground, 5.0, length - 4.0))
+	root.add_child(PROPS.dashes(ROUTES.GOLD, PROPS.COLORS.gold, ground, 5.0, length - 4.0))
 	var first: Vector2 = ROUTES.tangent(ROUTES.GOLD, 3.0)
 	add(PROPS.arch("gold", "CITY LINK", 4.4), ROUTES.at(ROUTES.GOLD, 3.0), atan2(first.x, first.y))
 	for s in spots:
@@ -46,7 +47,8 @@ func tick(dt: float):
 		var hit: Dictionary = ROUTES.project(ROUTES.GOLD, here, 0.0, START_AHEAD_M)
 		if here.distance_to(ROUTES.GOLD[0]) < RULES.LINK_START_M or float(hit.off) < 12.0:
 			saved.started = true
-			mission.say("Calin", "This is the city's link. Ride it back to the board; the lamps come on as you go.", 5.5)
+			if not mission.talking():   # straight from the trishaw Calin has just said so
+				mission.say("Calin", "This is the city's link. Ride it back to the board; the lamps come on as you go.", 5.5)
 		else: return
 	clock(dt)
 	if not flying():
@@ -66,8 +68,11 @@ func _finish():
 		if person: mission.content._clip(person, "wave")
 	mission.sound("party_cup")
 	mission.complete({"lamps": by_route, "of": gates.size(), "seconds": float(saved.seconds)})
-	mission.say("Calin", "Welcome to where our two lines meet.", 4.0)
-	mission.say("Ty", "Come and see the board with us.", 4.0)
+	mission.say("Calin", "Welcome to where our two lines meet.", 4.0, mission.npc("calin_owens"))
+	mission.say("Ty", "Come and see the board with us.", 4.0, mission.npc("ty_houck"))
+
+func afterglow(_dt: float) -> bool:
+	return Engine.get_physics_frames() % 30 > 0 or float(ROUTES.project(ROUTES.GOLD, rider_xz()).off) < GONE_M
 
 func instruction() -> String:
 	if not bool(saved.started): return "Ride to the city link at Hudson Street"

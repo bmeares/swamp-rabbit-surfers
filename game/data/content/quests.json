@@ -1560,7 +1560,7 @@
       "repeatable": false,
       "vehicle_reward": "bike",
       "intro": " Mike adds, “The neighbors are getting ready for Fall for Greenville. Delivering dinner is a good way to learn who makes this city feel like home.”",
-      "completed_line": "That's the job done — the bike's yours, and 5 McHan St got their pizza hot. Thanks for the delivery! No more shifts needed; go enjoy the ride.",
+      "completed_line": "That's the job done: the bike's yours, and 5 McHan St got their pizza hot. Thanks for the delivery!",
       "chapter": 1
     },
     {
@@ -1658,7 +1658,7 @@
       "id": "q_steve_concert",
       "giver": "steve_eager",
       "title": "Greenville Takes the Stage",
-      "description": "Rehearse Steve’s music, buy a Rabbit power-up in Reedy Rides’ Gear tab, then return to Steve. Earlier power-up purchases count. Retries are free.",
+      "description": "Rehearse Steve’s music and play it with him at the TD Stage, then talk to Steve. Retries are free.",
       "steps": [
         {
           "type": "concert",
@@ -1671,11 +1671,6 @@
             "url": "https://www.peacecenter.org/news/detail/the-td-stage-at-the-peace-center-is-the-place-to-be-this-summer",
             "cards": []
           }
-        },
-        {
-          "type": "purchase_powerup",
-          "label": "Buy Ears, Tails, or Legs from Reedy Rides",
-          "brief": "Open Pause → Reedy Rides · Shop, then buy a Rabbit power-up in Gear. Your earlier purchase counts too."
         },
         {
           "type": "talk_to",
@@ -1789,12 +1784,12 @@
       "id": "q_mary_parade",
       "giver": "mary_mcgowan",
       "title": "Bike Valet",
-      "description": "Help Mary run the festival bike valet under the S Main Street bridge in Falls Park. Collect tagged bikes, park them in any open rack, then return the right bikes when their owners come back. Keep the queues moving before patience runs out.",
+      "description": "Help Mary run the festival bike valet under the S Main Street bridge in Falls Park. Tie half a ribbon to every bike that rolls in, park it wherever you like, and find it again when its owner comes back with the other half.",
       "steps": [
         {
           "type": "valet",
           "place": "story:bike_valet",
-          "label": "Help at the festival bike valet",
+          "label": "Help Mary at the bike valet",
           "lore": {
             "title": "Bikeshare, 2013",
             "text": "Greenville B-cycle launched in March 2013 with 10 stations and 50 bikes, run by Upstate Forever with the Greenville Health System. The City took it over in late 2019.",
@@ -2123,13 +2118,13 @@
       "region": "Unity Park",
       "duration": "10–15 min",
       "reward_bucks": 450,
-      "description": "Walk a three-stop river survey along the Reedy's restored banks at Unity Park, take a bank-side photo, build a wetland care plan, carry the field notes to the welcome cart, and bring the notebook back to Knox.",
+      "description": "Make a three-stop river survey along the Reedy's restored banks at Unity Park, take a bank-side photo, plant the riverside bed, carry the field notes to the welcome cart, and bring the notebook back to Knox.",
       "intro": "Knox spreads out a map of Unity Park. “This park was built so the river would have room as much as people do. The wetlands along the north side are doing that work now. Walk them with a clipboard, put together a care plan, and show me what you notice.”",
       "outro": "Knox turns the pages of your pocket notebook. “You noticed the quiet work this place does. That's the best way to see a park.” The welcome cart now tells the river's story to visitors.",
       "souvenir": {
         "id": "souvenir_river_notebook",
         "name": "Reedy Field Notebook",
-        "description": "Three river observations, a bank-side photograph, and a care plan for the wetlands."
+        "description": "Three river observations, a bank-side photograph, and a pressed iris from the riverside bed."
       },
       "sources": [
         {
@@ -2156,12 +2151,19 @@
         {
           "type": "service",
           "place": "story:world_unity_upstream",
-          "label": "Walk the river field circuit",
+          "label": "Follow the river field circuit",
           "activity": "route",
-          "brief": "Visit the three markers in order. Walk between them and pause inside each marker until the observation is recorded. There is no time limit.",
+          "brief": "Visit the three markers in order, on foot or on wheels. Stop inside each one until the observation is recorded. There is no time limit.",
           "mode": "walk",
           "allowed_modes": [
-            "walk"
+            "walk",
+            "bike",
+            "ebike",
+            "cargo_bike",
+            "bmx",
+            "scooter",
+            "longboard",
+            "skates"
           ],
           "checkpoints": [
             {
@@ -2213,56 +2215,10 @@
         {
           "type": "service",
           "place": "story:world_unity_fielddesk",
-          "label": "Build the wetland care plan",
+          "label": "Plant the riverside bed",
           "activity": "plan",
-          "brief": "Choose a mix of projects that provides flood space, habitat and visitor access within six work tokens. Several plans can work; the totals are your guide.",
+          "brief": "Tall grass and irises for the wet edge of the park, and a sign so that people stay on the path. Everything stands ready on the cart beside the bed. Carry it over one at a time and plant it where you like.",
           "mode": "walk",
-          "capacity": 6,
-          "needs": {
-            "Flood space": 2,
-            "Habitat": 2,
-            "Access": 1
-          },
-          "items": [
-            {
-              "name": "Native planting strip",
-              "cost": 2,
-              "provides": {
-                "Habitat": 2
-              }
-            },
-            {
-              "name": "Low river meadow",
-              "cost": 3,
-              "provides": {
-                "Flood space": 2,
-                "Habitat": 1
-              }
-            },
-            {
-              "name": "Path-edge wayfinding",
-              "cost": 1,
-              "provides": {
-                "Access": 1
-              }
-            },
-            {
-              "name": "Raised viewing platform",
-              "cost": 4,
-              "provides": {
-                "Access": 2,
-                "Habitat": 1
-              }
-            },
-            {
-              "name": "Small rain garden",
-              "cost": 2,
-              "provides": {
-                "Flood space": 1,
-                "Habitat": 1
-              }
-            }
-          ],
           "lore": {
             "title": "Room for floods",
             "text": "More than 95 percent of Unity Park lies in the Reedy's 100-year floodplain. The banks were benched and terraced so the river can spread out safely.",
@@ -2320,7 +2276,7 @@
       "region": "Unity Park",
       "duration": "10–15 min",
       "reward_bucks": 500,
-      "description": "Help Tina make a Unity Park map for a family meet-up. Fit a welcome kit onto one cart, test the walking route with full stops, and photograph Honor Tower from the ground.",
+      "description": "Help Tina make a Unity Park map for a family meet-up. Load the welcome cart, test the meet-up route with full stops, and photograph Honor Tower from the ground.",
       "intro": "Tina wants the Fall for Greenville map to work for families who have never visited before. She unfolds a map that is almost entirely arrows. “I asked families where they wanted to go. Apparently the answer is everywhere.”",
       "outro": "Tina draws one last dotted line and hands you a copy. “A map that shows how a family spends a good afternoon together. That's the one I wanted.” Your stops become the meet-up's route.",
       "souvenir": {
@@ -2339,54 +2295,10 @@
         {
           "type": "service",
           "place": "story:world_unity_welcome",
-          "label": "Pack the welcome cart",
+          "label": "Load the welcome cart",
           "activity": "plan",
-          "brief": "You have six spaces on the cart. Pack enough wayfinding, comfort and play for the family meet-up. Useful supplies compete for the same space.",
+          "brief": "A map for finding the way, water and shade for a rest, and a box of games. Everything stands ready on the grass. Carry it to the cart, in any order.",
           "mode": "walk",
-          "capacity": 6,
-          "needs": {
-            "Wayfinding": 2,
-            "Comfort": 2,
-            "Play": 1
-          },
-          "items": [
-            {
-              "name": "Large-print maps and signs",
-              "cost": 2,
-              "provides": {
-                "Wayfinding": 2
-              }
-            },
-            {
-              "name": "Water and folding shade",
-              "cost": 3,
-              "provides": {
-                "Comfort": 2
-              }
-            },
-            {
-              "name": "Pocket scavenger cards",
-              "cost": 1,
-              "provides": {
-                "Play": 1
-              }
-            },
-            {
-              "name": "Big lawn-game set",
-              "cost": 3,
-              "provides": {
-                "Play": 3
-              }
-            },
-            {
-              "name": "Portable information table",
-              "cost": 4,
-              "provides": {
-                "Wayfinding": 2,
-                "Comfort": 1
-              }
-            }
-          ],
           "lore": {
             "title": "Half a park taken",
             "text": "In 1938 the city leased about half of Mayberry Park's land for Meadowbrook Park, a ballpark for an all-white minor-league team. Black fans were barred from its stands. It burned in 1972.",
@@ -2414,12 +2326,19 @@
         {
           "type": "service",
           "place": "story:world_unity_westbank",
-          "label": "Test the walking route",
+          "label": "Test the meet-up route",
           "activity": "route",
-          "brief": "Walk the route in order. Come to a gentle stop at each marker so a mixed-pace group can regroup. Your progress saves at every stop.",
+          "brief": "Follow the route in order, on foot or on wheels. Come to a gentle stop at each marker so a mixed-pace group can regroup. Your progress saves at every stop.",
           "mode": "walk",
           "allowed_modes": [
-            "walk"
+            "walk",
+            "bike",
+            "ebike",
+            "cargo_bike",
+            "bmx",
+            "scooter",
+            "longboard",
+            "skates"
           ],
           "checkpoints": [
             {
@@ -2599,7 +2518,7 @@
       "region": "Cleveland Park",
       "duration": "10–15 min",
       "reward_bucks": 550,
-      "description": "Help Shannon build a garden guide for Cleveland Park's visitors. Walk an observation circuit, balance a habitat plan, and deliver plant labels after a Rock Quarry Garden photo stop.",
+      "description": "Help Shannon build a garden guide for Cleveland Park's visitors. Follow an observation circuit, plant a pocket habitat, and deliver plant labels after a Rock Quarry Garden photo stop.",
       "intro": "Shannon is preparing a garden stop for Fall for Greenville visitors, with room to pause and notice the small neighbors. “A good garden guide should help you look up from the guide. Shall we test that theory?”",
       "outro": "Shannon tucks a monarch-shaped bookmark into your notebook. “You gave the little things enough room in the plan.” Your route becomes the visitors' garden walk.",
       "souvenir": {
@@ -2618,12 +2537,19 @@
         {
           "type": "service",
           "place": "story:world_cleveland_desk",
-          "label": "Walk the observation circuit",
+          "label": "Follow the observation circuit",
           "activity": "route",
-          "brief": "Walk the three observation markers along the park paths. Stop at each to collect a note for your garden plan. Look around at your own pace.",
+          "brief": "Follow the three observation markers along the park paths, on foot or on wheels. Stop at each to collect a note for your garden plan. Look around at your own pace.",
           "mode": "walk",
           "allowed_modes": [
-            "walk"
+            "walk",
+            "bike",
+            "ebike",
+            "cargo_bike",
+            "bmx",
+            "scooter",
+            "longboard",
+            "skates"
           ],
           "checkpoints": [
             {
@@ -2661,55 +2587,10 @@
         {
           "type": "service",
           "place": "story:world_cleveland_desk",
-          "label": "Plan a pocket habitat",
+          "label": "Plant a pocket habitat",
           "activity": "plan",
-          "brief": "Fit a complete habitat into seven planting tokens. The demonstration plan needs all four habitat benefits in the checklist.",
+          "brief": "Milkweed, coneflowers, a little shrub and a bowl of water: something to eat, a place to hide and something to drink. Carry the pots from the cart to the bed and plant them where you like. The garden stays, and fills out over the next days.",
           "mode": "walk",
-          "capacity": 7,
-          "needs": {
-            "Nectar": 2,
-            "Host plants": 1,
-            "Shelter": 1,
-            "Water": 1
-          },
-          "items": [
-            {
-              "name": "Milkweed patch",
-              "cost": 2,
-              "provides": {
-                "Host plants": 1,
-                "Nectar": 1
-              }
-            },
-            {
-              "name": "Mixed flowering patch",
-              "cost": 2,
-              "provides": {
-                "Nectar": 2
-              }
-            },
-            {
-              "name": "Sheltered native shrub",
-              "cost": 2,
-              "provides": {
-                "Shelter": 1
-              }
-            },
-            {
-              "name": "Shallow water feature",
-              "cost": 1,
-              "provides": {
-                "Water": 1
-              }
-            },
-            {
-              "name": "Large flower display",
-              "cost": 5,
-              "provides": {
-                "Nectar": 4
-              }
-            }
-          ],
           "lore": {
             "title": "A Monarch Waystation",
             "text": "Cleveland Park has a certified Monarch Waystation. The city lists milkweeds, coneflowers and goldenrod among the plants it grows for pollinators.",
@@ -2786,7 +2667,7 @@
       "region": "Furman Lake",
       "duration": "10–15 min on campus",
       "reward_bucks": 750,
-      "description": "Help Steve make an audio postcard about the Furman Bell Tower. Echo three short chime phrases, walk a lakeside circuit, and connect a new photograph to the tower's two-campus history.",
+      "description": "Help Steve make an audio postcard about the Furman Bell Tower. Echo three short chime phrases, follow a lakeside circuit, and connect a new photograph to the tower's two-campus history.",
       "intro": "Steve hums three notes. “I want a little audio postcard from Furman for Fall for Greenville: a tune, the lake, and the story of the Bell Tower. Help me give it a beginning, middle and end?”",
       "outro": "Steve plays the finished postcard: a short tune, the lakeside walk, and the story of two campuses. “Now it sounds like being somewhere with a friend.” You keep a little three-note chime card.",
       "souvenir": {
@@ -2878,12 +2759,19 @@
         {
           "type": "service",
           "place": "story:world_furman_tower_view",
-          "label": "Walk the audio postcard route",
+          "label": "Follow the audio postcard route",
           "activity": "route",
           "brief": "Visit each land-side marker and pause to let the recorder settle. The little tune is an original game composition; the tower provides its setting.",
           "mode": "walk",
           "allowed_modes": [
-            "walk"
+            "walk",
+            "bike",
+            "ebike",
+            "cargo_bike",
+            "bmx",
+            "scooter",
+            "longboard",
+            "skates"
           ],
           "checkpoints": [
             {
@@ -2922,26 +2810,9 @@
           "type": "service",
           "activity": "stencil",
           "place": "story:world_furman_desk",
-          "label": "Print the audio postcard sleeve",
+          "label": "Print the postcard sleeve",
           "mode": "walk",
-          "target": [
-            0,
-            1,
-            0,
-            0,
-            1,
-            0,
-            1,
-            1,
-            1
-          ],
-          "scramble": [
-            1,
-            2,
-            4,
-            6
-          ],
-          "brief": "The sound is done; now make the paper sleeve. Match the bell-tower silhouette using the cross-flip ink pads. The tower copies Old Main's 1854 tower from the downtown campus.",
+          "brief": "The sound is done; now the postcard gets its paper sleeve. Pick two inks, roll them on, press the paper down and pull it off. The tower on the block copies Old Main's 1854 tower from the downtown campus.",
           "lore": {
             "title": "Edgefield to Greenville",
             "text": "Furman was founded in 1826 in Edgefield, named for Baptist minister Richard Furman, and moved twice more before coming to Greenville in 1851.",
@@ -2983,7 +2854,7 @@
       "region": "Hampton Station & the Trail",
       "duration": "12–18 min",
       "reward_bucks": 700,
-      "description": "Supply a bike repair afternoon at Hampton Station. Balance the pannier load, collect a parcel at the Cafe, ride a three-stop relay, and print the crew's little spoke-card emblem.",
+      "description": "Supply a bike repair afternoon at Hampton Station. Load the cargo bike, collect a parcel at the Cafe, ride a three-stop relay, and print the crew's little spoke-card emblem.",
       "intro": "Mary is lining up volunteers for a bike repair afternoon at Hampton Station before Fall for Greenville. “Wheels need tools, tubes and somebody to carry them. Can you be our supply rider?”",
       "outro": "Mary clips a small spoke card onto your wheel. “Official mark of a successful supply run.” The repair afternoon has what it needs.",
       "souvenir": {
@@ -3002,54 +2873,10 @@
         {
           "type": "service",
           "place": "story:world_hampton_workshop",
-          "label": "Balance the repair-day load",
+          "label": "Load the bike for repair day",
           "activity": "plan",
-          "brief": "Choose a useful load within seven pannier spaces. The repair afternoon needs tools, replacement parts and something to help volunteers refuel.",
+          "brief": "The repair afternoon needs tools, spare tubes and something to eat. Carry the three bundles from the bench to the cargo bike.",
           "mode": "walk",
-          "capacity": 7,
-          "needs": {
-            "Tools": 2,
-            "Parts": 2,
-            "Refuel": 1
-          },
-          "items": [
-            {
-              "name": "Compact shared tool roll",
-              "cost": 2,
-              "provides": {
-                "Tools": 2
-              }
-            },
-            {
-              "name": "Tubes and patch supplies",
-              "cost": 3,
-              "provides": {
-                "Parts": 2
-              }
-            },
-            {
-              "name": "Water and snack parcel",
-              "cost": 2,
-              "provides": {
-                "Refuel": 1
-              }
-            },
-            {
-              "name": "Full workshop toolbox",
-              "cost": 5,
-              "provides": {
-                "Tools": 4
-              }
-            },
-            {
-              "name": "Display wheel and tire",
-              "cost": 4,
-              "provides": {
-                "Parts": 1,
-                "Tools": 1
-              }
-            }
-          ],
           "lore": {
             "title": "Cotton warehouses",
             "text": "Hampton Station reuses cotton warehouses built around 1919, during Greenville's textile boom. It opened as a dining and shopping stop on the Swamp Rabbit Trail in 2016.",
@@ -3139,25 +2966,8 @@
           "place": "story:world_hampton_workshop",
           "label": "Print the relay emblem",
           "activity": "stencil",
-          "brief": "Make the crew's spoke-card emblem match the target proof. A press flips that square and its direct neighbors. You can ask for the next move.",
+          "brief": "A spoke card for the whole crew. Pick two inks, roll them on, press the paper down and pull it off.",
           "mode": "walk",
-          "target": [
-            1,
-            0,
-            1,
-            0,
-            1,
-            0,
-            1,
-            0,
-            1
-          ],
-          "scramble": [
-            1,
-            3,
-            6,
-            8
-          ],
           "lore": {
             "title": "Shared bikes",
             "text": "Greenville B-cycle launched in March 2013 with 10 stations and 50 bikes, run by Upstate Forever with the Greenville Health System.",
@@ -3197,7 +3007,7 @@
       "region": "West End & Reedy Riverwalk",
       "duration": "15–20 min",
       "reward_bucks": 650,
-      "description": "Make a print for a West End neighborhood exchange. Collect exterior texture studies, solve a nine-pad printing puzzle, and carry the edition to a small West End display.",
+      "description": "Make a print for a West End neighborhood exchange. Collect exterior texture studies, ink a block and pull a two-color print, and carry the edition to a small West End display.",
       "intro": "Shanna Raines lays out old photographs of West End storefronts. “Neighbors are trading prints of their own streets for Fall for Greenville. Study the brickwork and windows, pull a clean proof, and the exchange gets a picture made by the people who live here.”",
       "outro": "Shanna numbers the first clean print and hands it to you. “You can walk past a place a hundred times before you notice its rhythm. Now you have a little of that rhythm to take home.” The exchange keeps the rest of your edition.",
       "souvenir": {
@@ -3218,10 +3028,17 @@
           "place": "story:world_west_end_workshop",
           "label": "Collect three texture studies",
           "activity": "route",
-          "brief": "Walk the outdoor markers from the riverwalk into the West End. Stop to study brickwork, windows and the overall streetscape.",
+          "brief": "Follow the outdoor markers from the riverwalk into the West End, on foot or on wheels. Stop to study brickwork, windows and the overall streetscape.",
           "mode": "walk",
           "allowed_modes": [
-            "walk"
+            "walk",
+            "bike",
+            "ebike",
+            "cargo_bike",
+            "bmx",
+            "scooter",
+            "longboard",
+            "skates"
           ],
           "checkpoints": [
             {
@@ -3273,27 +3090,10 @@
         {
           "type": "service",
           "place": "story:world_west_end_workshop",
-          "label": "Pull a clean stencil proof",
+          "label": "Pull a print",
           "activity": "stencil",
-          "brief": "Match the small target proof. Pressing a square flips that ink pad and its direct neighbors. Hints are available whenever you want them.",
+          "brief": "Your brick and window studies are cut into a block. Pick two inks, roll them on, press the paper down and pull it off. Come back for another one in other colors whenever you like.",
           "mode": "walk",
-          "target": [
-            0,
-            1,
-            0,
-            1,
-            1,
-            1,
-            0,
-            1,
-            0
-          ],
-          "scramble": [
-            0,
-            4,
-            8,
-            2
-          ],
           "lore": {
             "title": "Bricks from the mills",
             "text": "Fluor Field opened on April 6, 2006. Its outside walls use more than 500,000 bricks reclaimed from local textile mills.",
@@ -3323,55 +3123,10 @@
         {
           "type": "service",
           "place": "story:world_west_end_print_drop",
-          "label": "Arrange the small display",
+          "label": "Set up the small display",
           "activity": "plan",
-          "brief": "The exchange has six setup tokens. Make the print visible, give visitors room, and credit the people who made it.",
+          "brief": "Your print goes on the easel, the name card and the flowers on the little table beside it.",
           "mode": "walk",
-          "capacity": 6,
-          "needs": {
-            "Visibility": 2,
-            "Room to pass": 1,
-            "Artist credit": 1
-          },
-          "items": [
-            {
-              "name": "Wall-height display rail",
-              "cost": 2,
-              "provides": {
-                "Visibility": 2
-              }
-            },
-            {
-              "name": "Clear floor plan",
-              "cost": 2,
-              "provides": {
-                "Room to pass": 1
-              }
-            },
-            {
-              "name": "Large caption card",
-              "cost": 1,
-              "provides": {
-                "Artist credit": 1
-              }
-            },
-            {
-              "name": "Full display cabinet",
-              "cost": 5,
-              "provides": {
-                "Visibility": 3,
-                "Artist credit": 1
-              }
-            },
-            {
-              "name": "Small raised easel",
-              "cost": 3,
-              "provides": {
-                "Visibility": 1,
-                "Room to pass": 1
-              }
-            }
-          ],
           "lore": {
             "title": "Almost called Branwood",
             "text": "West Greenville was its own town from 1914 to 1948. Sitting between Brandon and Woodside mills, its founders nearly named it Branwood. Pendleton Street is now an arts district.",
@@ -4050,9 +3805,9 @@
             "handcycle"
           ],
           "time_limit": 240.0,
-          "gold_seconds": 55.0,
-          "silver_seconds": 90.0,
-          "brief": "Begin at the welcome cart. Follow the six east-bank checkpoints: playground path, dry splash-pad path, east corner, north return, welcome approach and back to the cart. Follow the road arrows around buildings; stay on the paths. Bronze allows four minutes, including time to learn the turns. Silver (90 s) and Gold (55 s) are optional. Menus pause the clock and retries are free.",
+          "gold_seconds": 60.0,
+          "silver_seconds": 95.0,
+          "brief": "Begin at the welcome cart. Follow the six east-bank checkpoints: playground path, dry splash-pad path, east corner, north return, welcome approach and back to the cart. Follow the road arrows around buildings; stay on the paths. Bronze allows four minutes, including time to learn the turns. Silver (95 s) and Gold (60 s) are optional. Menus pause the clock and retries are free.",
           "checkpoints": [
             {
               "place": "story:world_unity_play_edge",

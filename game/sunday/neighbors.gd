@@ -27,13 +27,13 @@ static func stops() -> Array:
 		_row("mary_mcgowan","bike_valet","Bike Valet","falls_cottage",-1,
 			"Best part of a bike valet shift? All the things people carry home.",
 			"Flowers in a bottle cage. A baguette strapped to a rack. Even a little dog!"),
-		_row("steve_eager","festival_stage","Peace Center","peace_center",1,
+		_row("steve_eager","festival_stage","Peace Center","peace_center",-1,
 			"Can I borrow the sound of your bike for a song?",
 			"That little tick when you coast is just right. The river can do the bass line."),
 		_row("calin_owens","srt_unity_meetup","Unity Park","unity_bridges",-1,
 			"See the paths on the other bank? Look how close they are.",
 			"Before a bridge goes in, that short trip can take you all the way around the block."),
-		_row("ty_houck","ty_trail_hub","Spinks Bridge","srt_rail",1,
+		_row("ty_houck","ty_trail_hub","Spinks Bridge","srt_rail",-1,
 			"You can feel a little bit of railroad history right through your pedals.",
 			"See how gently the trail climbs? A train liked an easy grade as much as we do.")
 	]
@@ -55,6 +55,56 @@ const THANKS = {
 	"calin_owens":"I’ll take the long way back so I can show these off.",
 	"ty_houck":"Thank you! These remind me of the first blooms along the old rail bed."
 }
+
+# On the second visit. Every sentence here and below is one they already say in Greenville (data/content/friends.json,
+# npcs.json and dialogue.json), some of them shortened.
+const AGAIN := {
+	"shanna_raines":["Good to see you back. Found anything interesting out there?",
+		"You notice things and you write them down. That makes you a good researcher."],
+	"tima_belge":["I'm glad you came back.",
+		"The best part of community work is seeing families meet each other."],
+	"main_st_mike":["Everybody's a regular if they come back twice. You've come back a lot.",
+		"Main Street's the heart of the city, friend. Trees, patios, people. Best block in the South."],
+	"cameron_campbell":["How's the day treating you? Busy one downtown.",
+		"Every tree, bench and crosswalk out here was somebody's project once."],
+	"shannon_lavrine":["Good to see you again.",
+		"Good cities are built one block at a time, by many hands."],
+	"knox_white":["Come stand at the rail. Listen to the water.",
+		"People said we couldn't give the river back to the city. Look at it now."],
+	"mary_mcgowan":["You ride like a true advocate. Courteous, careful and happy.",
+		"I want a kid to be able to bike from any neighborhood to the Swamp Rabbit Trail safely."],
+	"steve_eager":["Hey, come up here. Stand where the band stands.",
+		"I want every corner of Greenville in a song someday."],
+	"calin_owens":["Is there somewhere you always ring your bell? I hear a whole chorus near the bridges.",
+		"Coming back from downtown, I like to take a different way home. Even one block can change the ride."],
+	"ty_houck":["Glad you are out on the trail. Where are you heading?",
+		"A trail map tells you how to get there. I like to ask riders what made them stop along the way."]
+}
+
+# At the café table: one before the cup, one after it.
+const TABLE := {
+	"shanna_raines":["A library is a place where anyone can sit down and find out more.",
+		"People come in with one old photograph and leave with a whole story."],
+	"tima_belge":["Listen to them. That's the sound of a neighborhood working.",
+		"I notice the small things: where a tired parent can sit, where a child can see a familiar face."],
+	"main_st_mike":["A good shift leaves time to notice who's waiting at the door.",
+		"Pizza's always on me."],
+	"cameron_campbell":["You show up, you help, and nobody has to ask twice. Thank you.",
+		"Main Street works because a lot of small things go right at once: trees, sidewalks, benches, people."],
+	"shannon_lavrine":["The best tour leaves space for somebody to point out the thing I walked past a hundred times.",
+		"Falls Park is proof a city can give a river back to its people."],
+	"knox_white":["A great city has a great park at its heart. Greenville has a few.",
+		"Everyone says the same thing: you showed up and helped. Thank you."],
+	"mary_mcgowan":["Every new bike lane starts with neighbors asking for it.",
+		"Thank you for riding with us."],
+	"steve_eager":["Honey! For the voice. You know your musicians.",
+		"Playing for a home crowd is the best feeling there is."],
+	"calin_owens":["A front porch with two bikes leaning against it. I like that.",
+		"I can tell you know this town. You point out a good place to stop before you tell me which way to turn."],
+	"ty_houck":["The best part of a trail for me is watching two friends come along, talking the whole way.",
+		"What a find! The trail rewards you for taking a little time to look around."]
+}
+const CHEESE := "Cheese! You know what this is? This is the start of a pizza."     # Mike, and nobody else
 
 var head_pivot: Node3D
 var expression_mat: ShaderMaterial
@@ -93,6 +143,14 @@ func react(reply: bool, delighted := false):
 		gesture.parallel().tween_method(func(v): expression_mat.set_shader_parameter("delight",v),1.,0.,.43).set_delay(.24)
 
 func make(look: Dictionary):
+	_limbs(look)
+	make_coat(look)
+	_props(look)
+	finish()
+	_head(look)
+	shade(UP*.016,.93,.67)
+
+func _limbs(look: Dictionary):
 	var skin := Color(look.get("skin_colour","#f3c2a3"))
 	var coat := Color(look.outfit_colour)
 	var tailored := is_tailored(look)
@@ -117,9 +175,8 @@ func make(look: Dictionary):
 		ball(hand-x*.057+UP*.026+Z*.04,Vector3(.041,.055,.042),skin)
 	if look.outfit_style=="cardigan":
 		sew([[.335,.303,.202,0],[.348,.312,.211,0],[.46,.296,.188,0],[.674,.247,.157,0]],coat.darkened(.34))
-	make_coat(look)
-	_props(look)
-	finish()
+
+func _head(look: Dictionary):
 	# Group only the head under a pivot at the neck. The city bake instead
 	# binds the same pieces to the rig's existing animated head joint.
 	head_pivot = Node3D.new()
@@ -131,7 +188,6 @@ func make(look: Dictionary):
 	expression_mat = get_node("Face").material_override
 	for item in get_children().slice(start): item.reparent(head_pivot,false)
 	for item in head_pivot.get_children(): item.position -= head_pivot.position
-	shade(UP*.016,.93,.67)
 
 static func is_tailored(look: Dictionary) -> bool:
 	return look.outfit_style in ["business","pantsuit","cardigan","blazer"] or look.hair=="curls"

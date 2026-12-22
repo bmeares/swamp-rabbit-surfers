@@ -21,6 +21,8 @@ const QUEST := "q_mike_pizza"
 const GAP_S := 1.2           # pause between one tip finishing and the next appearing
 const DONE_S := 0.9          # the tick mark shows this long
 const READ_S := 1.5          # b40 CAMTUNE: a tip stays up at least this long before its tick, so it is read, not flashed
+const TIP_S := 12.0          # nobody has to obey a tip: after this long the next one comes, and other notices get their turn
+const LOOK_S := 0.25         # with an empty card it looks for the next tip or lesson four times a second
 
 var main: Node
 var stage := ""              # "", "tips", "done"   ("welcome" no longer exists; mission_guide still compares to it)
@@ -39,6 +41,7 @@ var auto_check := true       # checks drive tick() themselves
 var fresh := false           # this session created the slot (main.begin erases "new_slot" once the world is up)
 var forced := false          # start_tips(): replay regardless of the mission
 var _offer_t := 0.0
+var _nap := 0.0
 var _gap := 0.0
 var _done_t := 0.0
 var _sprint_s := 0.0
@@ -366,6 +369,11 @@ func _blocked() -> bool:
 	return false
 
 func _process(dt):
+	if stage != "tips" and lesson.is_empty() and not (main and main.save.has("new_slot")):  # a new game is seen at once
+		_nap += dt
+		if _nap < LOOK_S: return
+		dt = _nap
+		_nap = 0.0
 	panel.size.y = panel.get_combined_minimum_size().y
 	if auto_check: tick(dt)
 
@@ -420,17 +428,15 @@ func tick(dt: float):
 	if _done_t > 0.0:
 		_done_t -= dt
 		if _done_t <= 0.0:
-			index += 1
-			_reset_counters()
-			if index >= tips.size():
-				_finish("done")
-				if main: main.msg = "That's the basics. Enjoy Greenville!"
-				return
-			_gap = GAP_S
+			_next_tip()
+			return
 		panel.visible = show
 		return
 	panel.visible = show
-	if show or (map_open and _map_seen): _shown_t += dt  # the map tip reads on while its map is open
+	if (show or (map_open and _map_seen)) and not LAYOUT.held(panel): _shown_t += dt  # the map tip reads on while its map is open
+	if _shown_t >= TIP_S and not tips[index].done.call():
+		_next_tip()
+		return
 	var tip: Dictionary = tips[index]
 	if tip.id == "map" and main.has_method("map_block_reason") and main.map_block_reason() != "":
 		return  # the story has the map closed for this beat: the tip waits
@@ -442,6 +448,16 @@ func tick(dt: float):
 	if dev != _last_device:
 		_last_device = dev
 		_render()
+
+func _next_tip():
+	index += 1
+	_reset_counters()
+	panel.visible = false
+	if index >= tips.size():
+		_finish("done")
+		main.msg = "That's the basics. Enjoy Greenville!"
+		return
+	_gap = GAP_S
 
 # b39: hidden the moment the pause lands (its _process stops while paused, so it would stay frozen behind the menu)
 func _notification(what):

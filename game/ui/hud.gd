@@ -56,6 +56,10 @@ var device := "kb"            # last input: kb / pad / touch
 var place := ""
 var _place_t := 0.0
 var _banner_t := 99.0
+const PROMPTS = preload("res://ui/input_prompts.gd")
+var _said := ""               # main.msg as it came, the device it was put into words for, and those words
+var _said_on := ""
+var _said_here := ""
 var _msg := ""
 var _msg_t := 99.0
 var _bucks := -1
@@ -688,10 +692,14 @@ func _process_body(dt: float):
 	if place_l.visible != show_place:
 		place_l.visible = show_place
 		_resize_card()
-	# message toast
-	var m: String = preload("res://ui/input_prompts.gd").adapt(main.msg)
-	if _park_folded and m == _park_key: m = ""
-	if preload("res://ui/input_prompts.gd").pad(): m = m.replace("F to", "X to").replace("F for", "X for").replace("F:", "X:").replace("(J", "(D-pad up").replace("(P)", "(RB)")
+	# message toast: put into this device's words only when the message or the device changes
+	var said_on: String = PROMPTS.device()
+	if main.msg != _said or said_on != _said_on:
+		_said = main.msg
+		_said_on = said_on
+		_said_here = PROMPTS.adapt(_said)
+		if said_on == "pad": _said_here = _said_here.replace("F to", "X to").replace("F for", "X for").replace("F:", "X:").replace("(J", "(D-pad up").replace("(P)", "(RB)")
+	var m := "" if _park_folded and _said_here == _park_key else _said_here
 	if m != _msg:
 		_msg = m
 		_msg_t = 0.0 if m != "" else 99.0

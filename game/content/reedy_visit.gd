@@ -15,16 +15,28 @@ static func due(content) -> bool:
 static func ride(content) -> String:
 	return str(content.st().get(KEY, {}).get("ride", "")) if due(content) else ""
 
-# lifestyle.shop: the store opened, so the errand is done. Returns the ride to show first ("" for none).
+# lifestyle.shop: the store opened, so the errand is done. Returns the ride to show first ("" for the Gear shelf).
 static func visited(content) -> String:
 	if not due(content): return ""
-	var r := ride(content)
+	var r := "" if gear_first(content) or _powerup_first(content) else ride(content)
 	content.st().erase(KEY)
 	return r
 
+# Her first visit, after Mike's chapter, is about gear (Bennett). Later ones start with the ride she has just been given.
+static func gear_first(content) -> bool:
+	return str(content.st().get(KEY, {}).get("quest", "")) == "q_mike_pizza"
+
+# Steve recommends a power-up. Whoever has not bought one yet finds the Gear shelf open after his chapter too.
+static func _powerup_first(content) -> bool:
+	return str(content.st().get(KEY, {}).get("quest", "")) == "q_steve_concert" and not content.powerup_purchased()
+
+static func _what(content) -> String:
+	if gear_first(content): return "pick your first Rabbit gear"
+	if _powerup_first(content): return "pick Ears, Tails or Legs"
+	return "see your new %s" % ride_name(content) if ride(content) != "" else "spend your reward"
+
 static func objective(content) -> String:
-	var what := "see your new %s" % ride_name(content) if ride(content) != "" else "spend your reward"
-	return "Open Pause → Reedy Rides · Shop to %s." % what
+	return "Open Pause → Reedy Rides · Shop to %s." % _what(content)
 
 static func ride_name(content) -> String:
 	var r := ride(content)
@@ -41,4 +53,4 @@ static func summary(content) -> Dictionary:
 
 # content.victory_entry: the card's "Next" line.
 static func next_line(content) -> String:
-	return "Reedy Rides · " + ("see your new %s" % ride_name(content) if ride(content) != "" else "spend your reward")
+	return "Reedy Rides · " + _what(content)

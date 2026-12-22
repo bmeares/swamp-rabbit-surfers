@@ -8,7 +8,7 @@ extends Node3D
 #   scenic overlooks        F at Liberty Bridge, the Honor Tower, Paris Mountain, the Falls Tower roof: a slow pan that
 #                           reveals the secrets in view
 #   golden rabbit of the day one real-day spot from secrets.json "daily", a small bonus and a streak
-#   Mice on Main            finishing the hunt (interact/minigames.gd) pays a Goodnight Moon prize
+#   Mice on Main            the ninth mouse (interact/minigames.gd) pays a Goodnight Moon prize
 #   the Ear Keeper's Cart   three ears for sale outside Reedy Rides
 # Group "secrets": neighborhood_progress() -> {name: [found, total]}, map_markers() -> [{pos, kind, label}],
 # collection() -> rows for the collection screen. State: save.secrets {revealed, overlooks, daily, streak, race, mice}.
@@ -16,8 +16,6 @@ const DATA := "res://explore/secrets.json"
 const GLINT = preload("res://explore/glint.gd")
 const PARTY = preload("res://explore/party_pickup.gd")  # b52 COLLECT
 const CONTENT = preload("res://content/content.gd")
-const FALLS_TOWER := "res://assets/v3/heroes/falls_tower.glb"
-const FALLS_TOWER_AT := Vector3(51.057, 2.922, -87.309)
 const DAILY_BUCKS := 75
 
 var main: Node
@@ -26,6 +24,7 @@ var ears: Node
 var tails: Node
 var legs: Node
 var race: Node
+var finds: Node      # explore/trail_finds.gd: coins and flowers along the trail
 var shortcuts: Node  # b36 SEASONS
 var seasonal: Node   # b36 SEASONS
 var prompt := ""              # this frame's prompt line (appended to main.hud_prompt)
@@ -34,7 +33,6 @@ var _gossip_t := 40.0         # the first rumour comes after a little while
 var _tick := 0.0
 var _t := 0.0
 var _hoods := {}              # secret id -> neighbourhood / park display name
-var _tower_body: StaticBody3D
 var _daily_node: Node3D
 var _daily_key := ""
 var daily_override := ""      # checks: a fixed date key
@@ -67,6 +65,10 @@ func _ready():
 	race.sec = self
 	race.main = main
 	add_child(race)
+	finds = load("res://explore/trail_finds.gd").new()
+	finds.sec = self
+	finds.main = main
+	add_child(finds)
 	# b36 SEASONS: shortcut gates (explore/shortcuts.gd) and seasonal events (events/seasonal.gd) live under this node so
 	# their prompts join main.hud_prompt in the same frame (the Events autoload processes before Main)
 	shortcuts = load("res://explore/shortcuts.gd").new()
@@ -289,12 +291,13 @@ func _process(dt: float):
 	_tick -= dt
 	if _tick <= 0.0:
 		_tick = 0.25
-		_tower(p)
 		_daily(p, ok)
 	if ok and not p.parked:
 		_overlook_prompt(p)
 		_cart_prompt(p)
 		race.prompt_for(p)
+		var ex := explore()
+		if ex and ex.minigames: ex.minigames.ending.offer(self, p)
 		# b39 UI (Bennett): the NPC rumor ("Overheard") text is removed; _gossip() is no longer called
 	if prompt != "" and not (main.cutscenes and main.cutscenes.active()):
 		var hp: String = main.hud_prompt
@@ -307,45 +310,6 @@ func offer(line: String, action: Callable):
 	if prompt != "": return
 	prompt = line
 	_prompt_action = action
-
-# --- the Falls Tower roof: the hero glb has no collider here (it is drawn in the falls district), so its own
-# triangles become one while the rider is within 300 m. --------------------------------------------------------
-func _tower(p: Node3D):
-	var near := Vector2(p.global_position.x - FALLS_TOWER_AT.x, p.global_position.z - FALLS_TOWER_AT.z).length() < 300.0
-	# b35 integration: the world builder now keeps the tower's own trimesh collider (group "falls_tower_collision") on
-	# every renderer; this runtime copy is only a fallback when that one is absent (no double collision)
-	if get_tree().get_first_node_in_group("falls_tower_collision") != null:
-		near = false
-	if near and _tower_body == null and ResourceLoader.exists(FALLS_TOWER):
-		_tower_body = tower_body()
-		if _tower_body: main.get_node("World").add_child(_tower_body)
-	elif not near and is_instance_valid(_tower_body):
-		_tower_body.queue_free()
-		_tower_body = null
-
-static func tower_body() -> StaticBody3D:
-	var root: Node3D = load(FALLS_TOWER).instantiate()
-	var faces := PackedVector3Array()
-	for m: MeshInstance3D in root.find_children("*", "MeshInstance3D", true, false):
-		if m.mesh == null: continue
-		var xf := Transform3D()
-		var n: Node = m
-		while n != root and n is Node3D:
-			xf = (n as Node3D).transform * xf
-			n = n.get_parent()
-		for v in m.mesh.get_faces(): faces.append(xf * v)
-	root.free()
-	if faces.is_empty(): return null
-	var shape := ConcavePolygonShape3D.new()
-	shape.set_faces(faces)
-	shape.backface_collision = true
-	var body := StaticBody3D.new()
-	body.name = "b35_falls_tower_collision"
-	var cs := CollisionShape3D.new()
-	cs.shape = shape
-	body.add_child(cs)
-	body.position = FALLS_TOWER_AT
-	return body
 
 # --- gossip ------------------------------------------------------------------------------------------------
 func _gossip(p: Node3D, dt: float):
@@ -599,12 +563,11 @@ func _make_cart() -> Node3D:
 	n.add_child(board)
 	return n
 
-# --- Mice on Main (interact/minigames.gd calls this when an activity completes) ----------------------------------
-func activity_complete(id: String):
-	if id != "mice_on_main": return
+# --- Mice on Main (interact/minigames.gd asks once, when the ninth is found) -----------------------------------------
+func pay_for_mice() -> int:
 	var g := state()
-	if g.get("mice", false): return
+	if g.get("mice", false): return 0
 	g.mice = true
 	var prize := int(data.get("mice_prize", 300))
-	pay(prize, "All nine Mice on Main! +%d Rabbit Bucks" % prize)
-	toast("Mice on Main", "Goodnight, mice", "All nine found, from the Hyatt to the Westin Poinsett. +%d Rabbit Bucks" % prize, 5.0)
+	pay(prize, "")
+	return prize

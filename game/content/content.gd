@@ -10,6 +10,7 @@ const DIFF = preload("res://content/difficulty.gd")  # b39 story difficulty
 const FIRST_RIDE = preload("res://content/first_ride.gd")  # b93: Mike's shift teaches Switch wheels
 const REEDY = preload("res://content/reedy_visit.gd")
 const TRAIL = preload("res://content/trail_network/rules.gd")  # 2.61.x: Ty and Calin's one chapter (and its merge)
+var first_hour: Node
 var _ground_diag_count := 0
 var _world_entities_ready := false
 
@@ -30,7 +31,8 @@ const WANDER = {"srt_downtown": "falls_park", "downtown": "main_street", "reedy_
 	"greenlink_routes": "hughes_main_library"}  # wander:<area> -> anchor landmark (ponytail: no area polygons yet)
 const NPC_MESH = "res://assets/v2/npc/%s.glb"
 const NPC_SHADER = preload("res://content/npc_tint.gdshader")
-const TALK_R = 3.0
+const TALK_R = 4.5     # m: she stops beside somebody, not on their toes
+const TALK_FIRST = 3.0 # m: from here on a person comes before the door or the e-bike dock beside them
 const USE_R = 6.0
 const BUFF_S = 180.0      # restaurant buffs last 3 game minutes (coordinator; data "minutes" not used yet)
 const RENTAL_S = 0.0    # Retained for compatibility; rentals have no expiry.
@@ -86,6 +88,8 @@ static func _glow(c: Color, e: float) -> StandardMaterial3D:
 var main: Node
 var data := {}            # npcs, dialogue, quests (id -> quest), restaurants (id -> r), hammock_spots, tips
 var story_places: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/content/story_places.json"))
+# Hand-picked places to stand, each with what there is to look at (its _doc says how to add some for another place).
+var stands: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/content/neighbor_spots.json"))
 var places := {}
 # Generated on the finished city footprint. The source addresses and bus
 # centerlines stay intact, with interactions moved onto walkable frontage.
@@ -250,6 +254,9 @@ func _ready():
 	district_finale = preload("res://district/jobs/finale.gd").new()  # b93: Knox's played finale
 	district_finale.content = self
 	add_child(district_finale)
+	first_hour = preload("res://content/first_hour.gd").new()  # her first evening: a door that opens, the way home, the porch
+	first_hour.content = self
+	add_child(first_hour)
 	if not main.party_session and not async_init:
 		prepare_world_entities()
 
@@ -336,11 +343,8 @@ func _repair_quests(s: Dictionary):
 		mary.elapsed = 0.0
 		mary.v = 62
 		for field in ["cargo", "world_route", "world_activity"]: mary.erase(field)
-	# Steve's new shop lesson follows the song. Preserve an older save already at his final conversation.
-	var steve: Dictionary = s.quests.get("q_steve_concert", {})
-	if not steve.is_empty() and int(steve.get("v", 0)) < 66:
-		if int(steve.get("step", 0)) >= 1: steve.step = 2
-		steve.v = 66
+	# Steve's chapter is the song and the talk after it: a save from the time when a trip to the shop stood between the two
+	# (its steps 1 and 2) goes on with the talk, step 1 below. The shop is the stop after the chapter (reedy_visit.gd).
 	# b93: Ty's and Calin's chapter is played tasks; 2.61.x merged its two quests into one. Completed halves and rewards
 	# stay, an in-progress half keeps its task, and an older layout restarts at its half's first task (trail_network/rules.gd).
 	TRAIL.migrate(s)
@@ -531,10 +535,18 @@ func _point_in(np: Dictionary) -> Vector2:
 # --- NPCs ----------------------------------------------------------------------------------
 
 func slot(n: Dictionary) -> String:
+	var evening: String = first_hour.slot(n.id) if first_hour else ""
+	if evening != "": return evening
 	for s in n.schedule:
 		if main.hour >= s.start_hour and main.hour < s.end_hour:
 			return s.place
 	return n.home
+
+# From ten in the evening until six nobody stands in the street in front of their own house. Who is out that late has a
+# reason, and hours for it in npcs.json.
+func at_home(n: Dictionary) -> bool:
+	return (main.hour >= 22.0 or main.hour < 6.0) and not n.get("story", false) \
+		and not n.schedule.any(func(s): return main.hour >= s.start_hour and main.hour < s.end_hour)
 
 var story_standing := {}
 func story_meeting(id: String) -> Vector3:
@@ -560,6 +572,10 @@ func _settle_npcs():
 		if node.get_meta("sit", false) or node.has_meta("anchor_ok"):
 			continue
 		node.set_meta("anchor_ok", true)
+		if node.has_meta("view"):  # on a hand-picked spot, which may be a deck over the water: only its height is looked up
+			var foot := _footing(node.position)
+			if foot.is_finite(): node.position = foot
+			continue
 		var q := _walk_y(xz(node.position))
 		if not q.is_finite():
 			continue  # retain the finite spawn point when this ground query is unavailable
@@ -607,7 +623,7 @@ func _npc_build_step(st: Dictionary, until_us: int, prebuild: bool) -> bool:
 	while st.i < rows.size():
 		var n: Dictionary = rows[st.i]
 		st.i += 1
-		if not npc_available(n): continue
+		if not npc_available(n) or at_home(n): continue
 		if n.id.begins_with("cab_") or n.id == "trolley_driver":
 			continue  # crowd/ drives these
 		var node = _npc_node(n, st.rng, st.taken)
@@ -697,6 +713,32 @@ func data_npc(id: String) -> Dictionary:
 		if n.id == id: return n
 	return {}
 
+# A free spot for this resident where the schedule has them now: one meant for them, else one meant for nobody, else any.
+# {at, yaw}, or {} where the place has no list (or it is full).
+func _stand(n: Dictionary, taken: Dictionary) -> Dictionary:
+	var id := slot(n)
+	if id.begins_with("wander:"): id = WANDER.get(id.trim_prefix("wander:"), "main_street")
+	var list: Array = stands.get(id, [])
+	var first := absi(str(n.id).hash()) + (int(main.env.day) if main.env else 0)
+	var best := 0
+	var out := {}
+	for k in list.size():
+		var s: Dictionary = list[(first + k) % list.size()]
+		var at := Vector3(s.at[0], s.at[1], s.at[2])
+		var liking := 2 if not s.has("for") else (3 if n.id in s["for"] else 1)
+		if liking > best and not taken.has(at):
+			best = liking
+			out = {"at": at, "yaw": atan2(at.x - float(s.look[0]), at.z - float(s.look[1]))}  # models face -Z
+	if best > 0: taken[out.at] = true
+	return out
+
+# What carries someone at about this height: the bridge's deck, not the river under it. INF where nothing does.
+func _footing(at: Vector3) -> Vector3:
+	var rider: Node = main.me()
+	var h: Dictionary = preload("res://world/ground_ray.gd").intersect(main.get_world_3d().direct_space_state,
+		PhysicsRayQueryParameters3D.create(at + Vector3.UP * 1.6, at + Vector3.DOWN * 2.4, 0xFFFFFFFF, [rider.get_rid()] if rider is CollisionObject3D else []))
+	return h.position if h else Vector3.INF
+
 # One resident's node for this hour (off the tree, without its body), or null when it is not out on the map.
 func _npc_node(n: Dictionary, rng: RandomNumberGenerator, taken: Dictionary):
 	var at = place(slot(n))
@@ -712,7 +754,8 @@ func _npc_node(n: Dictionary, rng: RandomNumberGenerator, taken: Dictionary):
 	l.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 	node.add_child(_tag(l, 14.0))
 	var spawn_xz := xz(at) + (Vector2(3, 0) if n.get("story", false) else Vector2(rng.randf_range(-6, 6), rng.randf_range(-6, 6)))
-	var ground: Vector3 = story_meeting(n.id) if n.get("story", false) else main.ground(spawn_xz)
+	var stand := {} if n.get("story", false) else _stand(n, taken)
+	var ground: Vector3 = story_meeting(n.id) if n.get("story", false) else stand.get("at", main.ground(spawn_xz))
 	if n.get("story", false) and not ground.is_finite():
 		node.free()
 		return null
@@ -725,7 +768,7 @@ func _npc_node(n: Dictionary, rng: RandomNumberGenerator, taken: Dictionary):
 		ground = Vector3(spawn_xz.x, terrain_y, spawn_xz.y)
 	# b36: a resident scheduled at a place whose centre is in the river (Rosa at Falls Park stood in the Reedy with the
 	# rider beside her): snap to the World's dry spawn (safe_spawn) before the settle pass, which only looks 12 m out
-	if not n.get("story", false) and (_inside_building(spawn_xz) or not _dry_cell(spawn_xz, ground)):
+	if not n.get("story", false) and stand.is_empty() and (not _clear_of_walls(spawn_xz) or not _dry_cell(spawn_xz, ground)):
 		var dg := _dry_spot_cached(spawn_xz)
 		if dg.is_finite():
 			ground = dg
@@ -733,6 +776,9 @@ func _npc_node(n: Dictionary, rng: RandomNumberGenerator, taken: Dictionary):
 			node.free()
 			return null
 	node.position = ground
+	if stand:
+		node.rotation.y = stand.yaw
+		node.set_meta("view", stand.yaw)
 	if n.get("story", false):  # b40 EVENTS: a story place may say which way its giver faces (Mary: toward S Main)
 		var sp_row: Dictionary = story_places.get(str(n.get("home", "")).trim_prefix("story:"), {})
 		var sp_face: Array = sp_row.get("face_xz", [])
@@ -747,7 +793,7 @@ func _npc_node(n: Dictionary, rng: RandomNumberGenerator, taken: Dictionary):
 	if n.get("story", false): node.set_meta("anchor_ok", true)
 	node.set_meta("anchor", node.position)
 	node.set_meta("goal", node.position)
-	node.set_meta("sit", not n.get("story", false) and places.restaurants.has(slot(n)))  # at a restaurant: seated on a stool
+	node.set_meta("sit", not n.get("story", false) and stand.is_empty() and places.restaurants.has(slot(n)))  # at a restaurant: seated on a stool
 	if node.get_meta("sit") and slot(n) == PATIO.ID and patio:
 		var place_to_sit := patio.seat_guest(taken)
 		if not place_to_sit.is_empty():
@@ -756,7 +802,7 @@ func _npc_node(n: Dictionary, rng: RandomNumberGenerator, taken: Dictionary):
 			node.set_meta("bench", true)
 			node.set_meta("anchor", node.position)
 			node.set_meta("goal", node.position)
-	if not n.get("story", false) and not node.get_meta("sit") and rng.randf() < 0.35:  # some residents take a nearby bench / picnic seat
+	if not n.get("story", false) and not node.get_meta("sit") and rng.randf() < 0.35 and stand.is_empty():  # some residents take a nearby bench / picnic seat
 		for seat in main.get_node("World").seats:
 			if seat[0].distance_to(node.position) < 12.0 and _inside(xz(seat[0])) and not taken.has(seat[0]):
 				taken[seat[0]] = true
@@ -944,16 +990,6 @@ func _clip(node: Node3D, c: String):
 		if ap and ap.has_animation(c) and ap.current_animation != c:
 			ap.play(c, 0.3)
 
-# A greeting: the resident's own three plus their neighborhood's resident_lines (profiles.json).
-func greeting(n: Dictionary) -> String:
-	var lines: Array = n.get("greetings", []).duplicate()
-	var home: String = n.get("home", "")
-	if home.begins_with("neighborhood:"):
-		var np = neighborhood(home.trim_prefix("neighborhood:"))
-		if np != null and np.has("key"):
-			lines += data.profiles.get(np.key, {}).get("resident_lines", [])
-	return DIFF.text(main, lines.pick_random()) if lines else "Hi!"
-
 func npc(id: String) -> Dictionary:
 	if _npc_by_id.has(id):
 		return _npc_by_id[id]
@@ -963,7 +999,7 @@ func npc(id: String) -> Dictionary:
 			return n
 	return {}
 
-# Clips by state: talk in dialogue, sit at restaurants, wave at a player within 6 m, walk while
+# Clips by state: talk in dialogue, sit at restaurants, turn and wave once at a player within 6 m (hellos.gd), walk while
 # wandering (15 m around the anchor), idle for a few seconds at each goal.
 # The drawn surface under a walker / bus, re-sampled once it has moved 0.6 m (world-content round: main.ground reads the
 # ribbon lift and the decks now; per frame for 16 buses and every walking resident it was ~2 ms of the M1's frame).
@@ -993,6 +1029,12 @@ func _bus_road_y(at: Vector2, route: Vector2) -> float:
 func _inside_building(at: Vector2) -> bool:
 	var city := main.get_node_or_null("World")
 	return city != null and city.has_method("_poly_at") and not city._poly_at(at).is_empty()
+
+# A place to stop needs half a meter more, or a sleeve comes out of the wall.
+func _clear_of_walls(at: Vector2) -> bool:
+	for step_ in [Vector2.ZERO, Vector2(0.5, 0), Vector2(-0.5, 0), Vector2(0, 0.5), Vector2(0, -0.5)]:
+		if _inside_building(at + step_): return false
+	return true
 
 # A resident's footing: main.ground, or a walkable collider above it within 12 m (the Liberty Bridge deck: residents
 # anchored there stood in the falls pool once main.ground followed the falls surface).
@@ -1038,20 +1080,17 @@ func _dry_spot(at: Vector2) -> Vector3:
 		var dq: Vector2 = w.safe_spawn(at)
 		if dq.is_finite(): start = dq
 	var g: Vector3 = main.ground(start)
-	if g.is_finite() and not _inside_building(start) and _dry(g): return g
+	if g.is_finite() and _clear_of_walls(start) and _dry(g): return g
 	for r in range(2, 41, 2):
 		for d in 16:
 			var q := start + Vector2.from_angle(d * TAU / 16.0 + r * 0.3) * float(r)
-			if w and w.has_method("_poly_at") and not w._poly_at(q).is_empty(): continue
+			if not _clear_of_walls(q): continue
 			var gq: Vector3 = main.ground(q)
 			if gq.is_finite() and _dry(gq): return gq
 	return Vector3.INF
 
 # Not standing in the Reedy, the falls pool or a lake (a deck over them is fine).
 func _dry(q: Vector3) -> bool:
-	var w: Node = main.get_node_or_null("World")
-	if w and w._in_falls(xz(q)) and q.y < w.terrain.height(q.x, q.z) - 1.0:
-		return false  # in the falls glb's gorge (its pool and the reach under the Liberty Bridge: swim.gd has no volume there)
 	var ix := get_node_or_null("/root/Interact")
 	if ix == null or ix.get("swim") == null:
 		return true
@@ -1072,7 +1111,7 @@ func _wander(dt: float):
 				continue
 			if main.cutscenes.active() and main.cutscenes.actors.get(id) == node: continue
 		if node.get_meta("talking", false):
-			_clip(node, "sit" if node.get_meta("sit", false) else "talk")
+			_clip(node, "sit" if node.get_meta("sit", false) else str(node.get_meta("speak_clip", "talk")))  # ui/conversation.gd
 			continue
 		if node.get_meta("sit", false):
 			_clip(node, "sit")
@@ -1083,20 +1122,13 @@ func _wander(dt: float):
 			if (_wander_tick + idx) % 12 != 0:
 				continue
 			eff_dt = dt * 12.0
-		elif d2 < 36.0:
-			var to := me_pos - node.position
-			node.rotation.y = atan2(-to.x, -to.z)
-			_clip(node, "wave")
-			if not node.get_meta("greeted", false):
-				node.set_meta("greeted", true)
-				# Let the wave and the talk prompt be the invitation. The story
-				# greetings can refer to chapters the Free Play rider never did.
-				if not (main.free_play() and NEIGHBORS.STOPS.has(id)):
-					var who := npc(id)
-					main.msg = "%s: %s" % [who.name, greeting(who)]
-			continue
-		node.set_meta("greeted", false)
+		elif (d2 < 36.0 or node.has_meta("hailing")) and friends and friends.hellos.attend(node, me_pos, dt):
+			continue  # one wave, and a hello from one person at a time
 		if node.get_meta("story", false):
+			_clip(node, "idle")
+			continue
+		if node.has_meta("view"):  # a hand-picked spot: they stay, and turn back to the view once the rider has passed
+			node.rotation.y = rotate_toward(node.rotation.y, node.get_meta("view"), 2.0 * eff_dt)
 			_clip(node, "idle")
 			continue
 		var wait: float = node.get_meta("wait", 0.0)
@@ -1113,7 +1145,7 @@ func _wander(dt: float):
 			node.set_meta("wait", randf_range(2.0, 6.0))
 			for k in 4:  # a goal on the anchor's level (on a bridge deck: not over its rail into the water below)
 				var q := _walk_y(xz(a) + Vector2.from_angle(randf() * TAU) * randf() * 15.0)
-				if q.is_finite() and absf(q.y - a.y) < 1.5 and not _inside_building(xz(q)) and _dry(q):
+				if q.is_finite() and absf(q.y - a.y) < 1.5 and _clear_of_walls(xz(q)) and _dry(q):
 					node.set_meta("goal", q)
 					break
 		else:
@@ -1158,6 +1190,9 @@ func conversation_spot(n: Node3D, p: Node3D) -> Vector3:
 	var here := p.global_position - at
 	here.y = 0.0
 	here = here.normalized() if here.length() > 0.01 else -front
+	if n.has_meta("view"):  # often at a railing: meet on the rider's side of it, on the level they both stand on
+		var meet := _footing(at + here * CONVERSATION_STAND_M)
+		return meet if absf(meet.y - at.y) < 0.7 else p.global_position
 	var spot := at + front * CONVERSATION_STAND_M
 	var world := main.get_node_or_null("World")
 	if world:
@@ -1191,6 +1226,7 @@ func stand_for_conversation(id: String) -> String:
 	p.mode = "walk"
 	p.hold_clip = ""
 	p.ground_for_conversation()
+	if n.has_meta("view") and spot.is_finite(): p.global_position = spot  # that ground is the river's when they meet on the bridge
 	return prev
 
 func open_talk(id: String, chat := false):
@@ -1241,13 +1277,13 @@ func open_talk(id: String, chat := false):
 	talk.begin(self)
 	npcs[id].set_meta("talking", true)
 	event("talk_to", id)
-	var save_visit: bool = main.free_play() and NEIGHBORS.stamp(st(), id)
+	if main.free_play(): NEIGHBORS.stamp(st(), id)
 	if id == visiting: guide_visit("")
 	if friends:  # a chat once a game day grows the friendship
 		friends.last_level_up = {}
-		if friends.on_talk(id): save_visit = true
-	if save_visit: commit("")
+		friends.on_talk(id)
 	show_node(data.dialogue[n.dialogue_id].start)
+	commit(main.msg)  # the visit, the friendship, and what they have said now
 
 # --- b37: accept / complete without the dialogue tree ------------------------------------------------------------
 # The quest this giver (or step target) completes by being talked to: the last step is a talk_to with this npc.
@@ -1267,6 +1303,12 @@ func _offered_quests(id: String) -> Array:
 		if is_chapter(str(q.id)) and next_chapter().get("id", "") != q.id: continue
 		out.append(q)
 	out.sort_custom(func(a: Dictionary, b: Dictionary): return bool(a.get("opening_adventure", false)) and not bool(b.get("opening_adventure", false)))
+	var came_for: String = main.world_missions.tracked_id() if main.get("world_missions") else ""
+	for q in out:
+		if str(q.id) != came_for: continue
+		out.erase(q)          # the mission that sent her here is the first one, and selected
+		out.push_front(q)
+		break
 	return out
 
 func completed_greeting(qid: String) -> String:
@@ -1359,7 +1401,18 @@ func _visit_suggestion(id: String):
 	talk.change_shot()
 	talk.get_child(1).grab_focus()
 
+# What a page of dialogue.json does once it is read.
+func node_effects(node_id, node: Dictionary):
+	for e in node.effects:
+		if e.begins_with("give_quest:") and _quest_over(e.get_slice(":", 1)): continue  # b33: finished stays finished
+		if e.begins_with("give_bucks:"):  # b33: a gift is given once ("on the house for a first-timer"), not farmed
+			var gift := "gift:%s:%s" % [npc(talk_npc).dialogue_id, node_id]
+			if gift in st().flags: continue
+			st().flags.append(gift)
+		effect(e)
+
 func show_node(node_id):
+	if friends and friends.speaks(talk_npc, node_id): return  # an invented neighbor: content/small_talk.gd has their words
 	for c in talk.get_children():  # called from a child button's signal: detach, free later
 		talk.remove_child(c)
 		c.queue_free()
@@ -1368,13 +1421,7 @@ func show_node(node_id):
 		close_talk()
 		return
 	var node: Dictionary = data.dialogue[n.dialogue_id].nodes[node_id]
-	for e in node.effects:
-		if e.begins_with("give_quest:") and _quest_over(e.get_slice(":", 1)): continue  # b33: finished stays finished
-		if e.begins_with("give_bucks:"):  # b33: a gift is given once ("on the house for a first-timer"), not farmed
-			var gift := "gift:%s:%s" % [n.dialogue_id, node_id]
-			if gift in st().flags: continue
-			st().flags.append(gift)
-		effect(e)
+	node_effects(node_id, node)
 	var l := Label.new()
 	var line: String = node.text
 	var variant_line := false
@@ -1403,6 +1450,7 @@ func show_node(node_id):
 	# greeting should make sense even if the rider has never played a chapter.
 	var visiting_here: bool = node_id == data.dialogue[n.dialogue_id].start and main.free_play() and NEIGHBORS.STOPS.has(talk_npc)
 	if visiting_here: line = NEIGHBORS.STOPS[talk_npc].hello
+	if friends and node_id == data.dialogue[n.dialogue_id].start: line = friends.first_words(talk_npc, line)  # not the same every day
 	var giver_quests: Array = data.quests.values().filter(func(q): return q.get("giver", "") == talk_npc).map(func(q): return q.id)
 	l.text = DIFF.text(main, "%s: %s" % [n.name, line], giver_quests)  # b39: tiered places and rewards. b36: friendship hearts sit in the conversation header (friends.header)
 	l.autowrap_mode = TextServer.AUTOWRAP_WORD
@@ -1419,7 +1467,7 @@ func show_node(node_id):
 		b.pressed.connect(show_node.bind(c.get("next")))
 		talk.add_child(b)
 	if node_id == data.dialogue[n.dialogue_id].start:  # b36: catch up, gifts and photo requests (after the story choices)
-		var social: Array = (photo_requests.choices(talk_npc) if photo_requests else []) + (friends.choices(talk_npc) if friends else [])
+		var social: Array = (main.lifestyle.valet.choices(talk_npc) if main.lifestyle else []) + (photo_requests.choices(talk_npc) if photo_requests else []) + (friends.choices(talk_npc) if friends else [])
 		for c in social:
 			var b := Button.new()
 			b.text = c[0]
@@ -1586,7 +1634,8 @@ func refresh_npc_tags():
 # Two people can share one trail board. Respect an explicit destination,
 # otherwise choose the nearer speaker. Use the same pick for the hint and action.
 func nearby_speaker(p: Node3D) -> String:
-	var near := ""
+	var near: String = first_hour.expected(p) if first_hour else ""
+	if near != "": return near
 	var distance := TALK_R * TALK_R
 	for id in npcs:
 		var d: float = npcs[id].global_position.distance_squared_to(p.global_position)
@@ -1595,34 +1644,48 @@ func nearby_speaker(p: Node3D) -> String:
 		if d < distance:
 			distance = d
 			near = id
+	if near != "" and distance > TALK_FIRST * TALK_FIRST and (near_restaurant(p.global_position) != "" or near_bcycle(p.global_position) != ""): return ""
 	return near
 
+var _seat_look := Vector3.INF  # where somebody stood at the last look round for a seat, how far from there none is in reach, and what was found
+var _seat_free := 0.0
+var _seat_found: Array = []
+var _seats_known := -1
+# The seat in reach of somebody who has stopped: on a plaza, in a park, beside a street or next to a bronze. A bench never calls after a rider.
 func _near_plaza_seat(p: Node3D) -> Array:
+	if Vector2(p.velocity.x, p.velocity.z).length_squared() > 2.25 or not is_instance_valid(_meeting_places): return []
+	var here := p.global_position
+	var all := seats()
+	if _seats_known == all.size() and here.distance_to(_seat_look) < maxf(_seat_free, .1): return _seat_found
 	var distance := 1.3*1.3
-	var best: Array = patio.near(p.global_position, distance) if patio else []
-	if not best.is_empty() or not is_instance_valid(_meeting_places): return best
-	# This bench comes from the streamed bronze's own seat marker. Only
-	# inspect the landmark when within reach of the west side of the square.
-	if absf(p.position.x-94.)<2. and absf(p.position.z+353.28)<2.:
-		var world := main.get_node_or_null("World")
-		var id := "joel_poinsett_statue"
-		if world and main.lmx.has(id):
-			var point: Vector3 = world.anchors.get(id,{}).get(&"seat", Vector3.INF)
-			if p.position.distance_squared_to(point)<distance:
-				return [point,main.lmx[id].basis.get_euler().y,_name(id)]
-	for seat in _meeting_places.seats:
-		var d := p.global_position.distance_squared_to(seat[0])
+	var closest := INF
+	_seat_found = []
+	for seat in all:
+		var d := here.distance_squared_to(seat[0])
+		closest = minf(closest, d)
 		if d < distance:
 			distance = d
-			best = seat
-	return best
+			_seat_found = seat
+	_seats_known = all.size()
+	_seat_look = here
+	_seat_free = sqrt(closest) - 1.3
+	return _seat_found
+
+# The seat Use takes. Somebody standing closer than the bench, or waiting for her, comes first.
+func _seat_offered(p: Node3D) -> Array:
+	var seat := _near_plaza_seat(p)
+	var who := nearby_speaker(p) if not seat.is_empty() else ""
+	if who == "": return seat
+	var first: bool = who == visiting or (first_hour and first_hour.expected(p) == who)
+	return [] if first or npcs[who].global_position.distance_squared_to(p.global_position) < p.global_position.distance_squared_to(seat[0]) else seat
 
 func _day_pass(stop:String)->String:
 	return "%s:%d" % [stop, main.env.day if main.env else 0]
 
 func _can_stamp(stop:String)->bool:
 	var rides:Dictionary=st().get("minigames",{})
-	return rides.get("selected","")==PASS.ID and not rides.get("completed",{}).has(PASS.ID) and not rides.get("progress",{}).get(PASS.ID,{}).has(stop)
+	return rides.get("selected","")==PASS.ID and (not rides.get("completed",{}).has(PASS.ID) or rides.get("again",{}).has(PASS.ID)) \
+		and not rides.get("progress",{}).get(PASS.ID,{}).has(stop)
 
 # Once today's activity is done the history prompt can use the same
 # button. Keep the destination available for Cameron's library trip.
@@ -1668,7 +1731,7 @@ func npc_prompt(p: Node3D) -> String:
 		if _green_action(stop):
 			if _can_stamp(stop): return "F to stamp your ticket"
 			return "F to "+str(PASS.STOPS[stop][1]).to_lower()
-		var seat := _near_plaza_seat(p)
+		var seat := _seat_offered(p)
 		if not seat.is_empty(): return "F to swing" if seat.size()>3 else "F to sit for a while"
 	var id := nearby_speaker(p)
 	if id == "":
@@ -1732,7 +1795,8 @@ func victory_entry(id: String, prize := "", first := true) -> Dictionary:
 	if is_chapter(id) and first and DIFF.ear_gift(main, id, tier): add.call("Ear Keeper's gift · another Swamp Rabbit ear")  # b39
 	var nxt := next_mission()
 	var next_text := ""
-	if first and is_chapter(id) and REEDY.due(self): next_text = REEDY.next_line(self)  # b93: the store comes first
+	if first and going_home(): next_text = first_hour.visit.next_line()  # after Mike's chapter: home, then the store
+	elif first and is_chapter(id) and REEDY.due(self): next_text = REEDY.next_line(self)  # b93: the store comes first
 	elif not nxt.is_empty(): next_text = "%s%s · meet %s" % ["Final chapter · " if nxt.id == FINAL_CHAPTER else "", nxt.title, npc(nxt.giver).get("name", nxt.giver)]
 	elif story_complete() and not main.free_play(): next_text = "Rabbit Bucks gigs are open · look for $ over neighbors"
 	var kicker := ""
@@ -1865,7 +1929,7 @@ func chapter_number(id: String) -> int:
 	return STORY_CHAIN.find(id) + 1
 
 # b35 story_state API. True only in genuine free roam: a rider in the world, no story chapter under way, no mission
-# round / route / concert / parade / activity panel, no explore minigame, no cutscene or director scene, no
+# round / route / concert / parade / activity panel, no ride with Mary, no cutscene or director scene, no
 # conversation, no victory card, no photo mode, not inside a building, no menu or panel up. An accepted side gig does
 # not count as a running mission (gigs are low-key); its active round does.
 func is_free_exploration() -> bool:
@@ -1897,7 +1961,7 @@ func free_roam_block() -> String:
 		var photo = ix.explore.get("photo")
 		if photo and photo.get("active"): return "photo mode"
 		var games = ix.explore.get("minigames")
-		if games and games.has_method("state") and str(games.state().get("selected", "")) != "": return "explore minigame"
+		if games and is_instance_valid(games.get("outing")): return "the ride with Mary"   # the other outings are free roaming: trail, cards and finds stay with her
 	return ""
 
 # {} when nothing is under way. Otherwise {id, title, giver, objective, step_text, progress (0..1, -1 unknown),
@@ -1917,6 +1981,7 @@ func active_mission_summary() -> Dictionary:
 	if id == "" and photo_requests:  # b36: a tracked photo request (a light quest) on the map card
 		var pr: Dictionary = photo_requests.tracked_summary()
 		if not pr.is_empty(): return pr
+	if id == "" and going_home(): return first_hour.visit.summary()
 	if id == "" and REEDY.due(self): return REEDY.summary(self)  # b93
 	if id == "":
 		var nxt := next_mission()
@@ -2079,6 +2144,14 @@ func deliver_target(id: String) -> String:
 	var i := int(qs.get("via", 0))
 	return str(vias[i].place) if i < vias.size() else sp.to
 
+# Where that is on the ground (null beyond the map). Mike's pizza ends at the porch steps, below the bell.
+func deliver_point(id: String):
+	return first_hour.door.foot() if id == FIRST_RIDE.QUEST and first_hour.door.due() else place(deliver_target(id))
+
+# After Mike's chapter the way leads to her own porch first (content/home_visit.gd).
+func going_home() -> bool:
+	return first_hour != null and first_hour.visit.due()
+
 # Route guidance (road_guidance.gd) prefers the Swamp Rabbit Trail for a step marked "guide": "trail" when its
 # current target is the goal being routed to.
 func prefers_trail(goal: Vector2) -> bool:
@@ -2176,6 +2249,7 @@ func advance(id: String):
 	var prize: String = q.get("vehicle_reward", "") if first_completion else ""
 	if prize != "" and prize not in s.owned: s.owned.append(prize)
 	if first_completion and is_chapter(id): REEDY.begin(self, id, prize)  # b93: the next stop is Reedy Rides
+	if first_completion: first_hour.visit.begin(id)  # after Mike's chapter home comes first
 	if first_completion:
 		var friendships: Dictionary = s.get_or_add("friendships", {})
 		for who in givers(q):
@@ -2202,7 +2276,8 @@ func advance(id: String):
 	var cs = main.get("cutscenes")  # b34: card, then the story scene (director queue), then the reward panel
 	if q.get("story", false) and main.lifestyle and cs and first_completion and cs.has_post(id):
 		var life = main.lifestyle
-		chapter = func(): life.director.enqueue_cutscene("post:" + id, life._show_reward.bind(q, prize))
+		var panel: Callable = Callable() if going_home() else life._show_reward.bind(q, prize)  # the way home needs no form
+		chapter = func(): life.director.enqueue_cutscene("post:" + id, panel)
 		if id == FINAL_CHAPTER and cs.has_method("wants_finale"):  # b35: post scene, then the finale tour and credits
 			chapter = func(): life.director.enqueue_cutscene("post:" + id, func(): life.director.enqueue_cutscene("finale", life._show_reward.bind(q, prize)))
 	var overlay := victory()
@@ -2298,7 +2373,6 @@ func describe(sp: Dictionary) -> String:
 		"room_to_grow": return room_to_grow.instruction() if is_instance_valid(room_to_grow) and room_to_grow.active() else str(sp.get("label", "Room to Grow"))
 		"greenville_welcome": return greenville_welcome.instruction() if is_instance_valid(greenville_welcome) and greenville_welcome.active() else str(sp.get("label", "A Greenville Welcome"))
 		"district_finale": return district_finale.instruction() if is_instance_valid(district_finale) and district_finale.instruction() != "" else str(sp.get("label", "The Conference District"))  # b93
-		"purchase_powerup": return "buy Ears, Tails, or Legs · Pause → Reedy Rides · Shop → Gear"
 		"service", "concert", "valet": return sp.label + " at " + _name(sp.place)
 		"go_to": return "go to " + _name(sp.place)
 		"talk_to": return "talk to " + npc(sp.npc).get("name", sp.npc)
@@ -2463,8 +2537,6 @@ func _quest_tick(p: Node3D, dt: float):
 		var sp := step(id)
 		var qs: Dictionary = st().quests[id]
 		match sp.type:
-			"purchase_powerup":
-				if powerup_purchased(): advance(id)
 			"go_to":
 				var pk = park(sp.place)
 				if pk != null and in_rings(pk.rings, here) or pk == null and place(sp.place) != null and here.distance_to(xz(place(sp.place))) < 20.0: advance(id)
@@ -2478,6 +2550,7 @@ func _quest_tick(p: Node3D, dt: float):
 				var dest = place(target)
 				if dest != null and here.distance_to(xz(dest)) < 12.0:
 					if float(qs.get("n", 0.0)) == 0.0:
+						if FIRST_RIDE.meets(self, id, dest): continue  # Mike says hello first
 						qs.n = 1.0
 						qs.cargo = int(sp.get("batch_size", 1))
 						_objective_jingle()
@@ -2491,7 +2564,7 @@ func _quest_tick(p: Node3D, dt: float):
 						var via_note: String = deliver_vias(id)[int(qs.via) - 1].get("note", "Waypoint reached.")
 						commit("")
 						main.msg = "%s Next: %s." % [via_note, _name(deliver_target(id))]
-					else:
+					elif id != FIRST_RIDE.QUEST or not first_hour.door.due():  # Mike's pizza waits for the doorbell
 						qs.cargo = maxi(0, int(qs.get("cargo", 1)) - 1)
 						advance(id)
 			"land_at":
@@ -2507,12 +2580,13 @@ func _quest_tick(p: Node3D, dt: float):
 			if qs.n >= step(r[1]).rings: advance(r[1])
 
 func story_marks() -> Array:
+	if main.lifestyle and main.lifestyle.valet.active(): return main.lifestyle.valet.marks()  # Mary's stand: nothing to point at while she is there
 	var wm = main.world_missions
 	if wm:  # b93: a tracked World Mission or a live arena round owns the beacon, as it owns the card; then the chapters
 		var tracked_id: String = wm.tracked_id()
 		if (tracked_id != "" and not is_chapter(tracked_id)) or (wm.arena != null and wm.arena.active()):
 			var tracked: Array = wm.tracked_marks()
-			if not tracked.is_empty(): return tracked
+			if not tracked.is_empty() or wm.hands.here(tracked_id): return tracked  # beside the bed or the print table nothing is left to point at
 	if is_instance_valid(trail_network) and trail_network.active(): return trail_network.marks()  # b93
 	if is_instance_valid(room_to_grow) and room_to_grow.active(): return room_to_grow.marks()  # b93
 	if is_instance_valid(greenville_welcome) and greenville_welcome.active(): return greenville_welcome.marks()  # b93
@@ -2528,7 +2602,7 @@ func story_marks() -> Array:
 		var dest = null
 		if sp.type == "talk_to":
 			dest = npcs[sp.npc].position if npcs.has(sp.npc) else place(npc(sp.npc).home)
-		elif sp.type == "deliver": dest = place(deliver_target(id))
+		elif sp.type == "deliver": dest = deliver_point(id)
 		elif sp.type == "concert": dest = npcs.steve_eager.position if npcs.has("steve_eager") else story_meeting("steve_eager")
 		elif sp.has("place"): dest = place(sp.place)
 		if dest != null: out.append({"xz": xz(dest), "position": dest, "label": describe(sp)})
@@ -2537,6 +2611,7 @@ func story_marks() -> Array:
 		if side != "":
 			var dest = quest_destination(side)
 			if dest != null: out.append({"xz": xz(dest), "position": dest, "label": describe(step(side))})
+	if out.is_empty() and going_home(): return first_hour.visit.marks()
 	if out.is_empty() and not REEDY.due(self):
 		var nxt := next_mission()  # b35: the next chapter, in story order
 		if not nxt.is_empty():
@@ -2560,6 +2635,7 @@ func mission_text() -> String:
 	if side != "":
 		var sq: Dictionary = data.quests[side]
 		return "%s · %d/%d\n%s" % [sq.title, int(s.quests[side].step) + 1, sq.steps.size(), preload("res://content/mission_briefing.gd").instruction(main, side)]
+	if going_home(): return first_hour.visit.text()
 	if REEDY.due(self): return REEDY.text(self)  # b93
 	var nxt := next_mission()
 	if not nxt.is_empty():
@@ -2580,7 +2656,7 @@ func quest_destination(id: String):
 	var qs: Dictionary = st().quests[id]
 	match sp.type:
 		"talk_to": return npcs[sp.npc].position if npcs.has(sp.npc) else place(npc(sp.npc).home)
-		"deliver": return place(deliver_target(id))
+		"deliver": return deliver_point(id)
 		"eat_at": return place(sp.business)
 		"hang_hammock", "fly_through": return place(sp.near)
 	return place(sp.place) if sp.has("place") else null
@@ -3734,10 +3810,14 @@ func use(p: Node3D) -> bool:
 	if index>=0:
 		sliding=Chute.start(p,wb.slides[index],index)
 		return true
+	var visit:=PASS.nearest(main,p.global_position)
+	if _green_action(visit):
+		_visit_green(visit)
+		return true
 	var cottage := main.get_node_or_null("Home")
 	var porch: Array = cottage.porch_seat(p) if cottage else []
-	var closest := _near_plaza_seat(p) if porch.is_empty() else porch
-	for seat in ([closest] if not closest.is_empty() else seats()):
+	var closest := _seat_offered(p) if porch.is_empty() else porch
+	for seat in ([closest] if not closest.is_empty() else []):
 		if seat[0].distance_to(p.global_position) < 1.3:
 			_seat_return_pos = p.global_position
 			_seat_return_yaw = p.rotation.y
@@ -3766,10 +3846,6 @@ func use(p: Node3D) -> bool:
 			p.regen_mult = maxf(p.regen_mult, 3. if seat_name == PATIO.NAME else 2.)
 			main.msg = "Stay a while. Move to stand up."
 			return true
-	var visit:=PASS.nearest(main,p.global_position)
-	if _green_action(visit):
-		_visit_green(visit)
-		return true
 	for e in main.get_node("World").elevators:  # Honor Tower: "take the elevator" both ways
 		if p.global_position.distance_to(e[1]) < 8.0:
 			p.global_position = e[0] + Vector3(0, 0.5, 4.0)

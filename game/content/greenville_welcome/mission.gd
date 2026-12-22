@@ -10,8 +10,10 @@ const RULES = preload("res://content/greenville_welcome/rules.gd")
 const HUD = preload("res://content/greenville_welcome/hud.gd")
 const TOUR = preload("res://content/greenville_welcome/tour.gd")
 const DELEGATES = preload("res://content/delegates.gd")
+const VOICES = preload("res://content/voices.gd")
 var content: Node
 var hud: CanvasLayer
+var voices: CanvasLayer          # what the delegates say, over their heads
 var tour: RefCounted
 var _was_blocked := false
 
@@ -20,6 +22,8 @@ func _ready():
 	process_physics_priority = 110
 	hud = HUD.new(content.main if content else null)
 	add_child(hud)
+	voices = VOICES.new(content.main if content else null)
+	add_child(voices)
 
 func current() -> Dictionary:
 	if content == null or content.main == null or not content.data.has("quests") or not content.data.quests.has(RULES.QUEST): return {}
@@ -74,6 +78,7 @@ func _physics_process(dt: float):
 	var now_blocked := blocked()
 	if now_blocked != _was_blocked: tour.on_blocked(now_blocked)
 	_was_blocked = now_blocked
+	voices.held = now_blocked
 	if not now_blocked: tour.tick(dt)
 
 func _end():

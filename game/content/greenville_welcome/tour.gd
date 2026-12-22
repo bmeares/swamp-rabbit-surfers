@@ -1,23 +1,43 @@
 extends RefCounted
 # THE TOUR (A Greenville Welcome, q_shannon_tour): one rule from the first stop to the trolley. The
 # delegation follows you; lead them stop to stop along the gold line (rules.gd has the stops, the lines and
-# every number). The delegates walk the line at their own adult pace a few metres behind you; the one group
-# indicator shows how close they are. At a stop they gather and face the landmark, one of them says one line,
-# another photographs it, and the stop's lore card is filed (content.advance at the end of each quest step).
-# Main Street: stand on the photographer's spot and press Use once. Then Shannon's e-bike (the switch-wheels
-# card) and the same gold line past City Hall's welcome bags to the delegation's trolley, and one star card.
+# every number). Two of them walk at your shoulders, where you see them, the others in pairs behind; the one group
+# indicator shows how close they are. At a stop they gather and face the landmark, and so does the view while you stand
+# still; one of them says one line, another photographs it, and the stop's lore card is filed (content.advance at the end
+# of each quest step). Main Street: stand on the photographer's spot, see the six of them pose, and press Use once; the
+# picture is held up for a moment. Then Shannon's e-bike (the switch-wheels card) and the same gold line past City Hall's
+# welcome bags to the delegation's trolley, and one star card.
 # Phases: wait (the group stands at stop `at`, you are elsewhere), lead (on foot to stop at + 1), stop (the
-# group's moment at a stop), press (the photo), mount (the e-bike), ride (on wheels to stop at + 1), card.
+# group's moment at a stop), press (the photo), admire (the picture in your hand), mount (the e-bike), ride (on wheels to
+# stop at + 1), card.
 const RULES = preload("res://content/greenville_welcome/rules.gd")
 const PROPS = preload("res://content/greenville_welcome/props.gd")
+const GOLD_LINE = preload("res://content/greenville_welcome/gold_line.gd")
 const PROMPTS = preload("res://ui/input_prompts.gd")
+const GAZE = preload("res://content/gaze.gd")
+const TURN = preload("res://content/turn_head.gd")
+const HANDS = preload("res://content/handwork/body.gd")
+const PICTURE = preload("res://content/handwork/picture.gd")
+const PRINT = preload("res://content/print_card.gd")
 const FIRST_RIDE_PATH := "res://content/first_ride.gd"
-const LINE_STEP_M := 1.0             # the gold line is sampled this often along the leg
-const LINE_REFRESH_S := 1.5          # and laid again this often on the surfaces loaded round the rider
+const PAIR := 2                      # so many walk beside you ...
+const BESIDE_M := 2.6                # ... this far ahead of the group's head, which is level with you
+const BESIDE_SIDE := 1.35            # m either side of you
+const ASIDE_M := 1.4                 # so far off the line they still keep to your sides
+const REAR_M := 4.0                  # the others come behind the lens (4.5 m behind you), never in front of it
 const SLOT_GAP := 1.6                # m between the rows of the walking group
 const SLOT_SIDE := .85               # m either side of the line
+const LINE_S := 5.5                  # s a spoken line stays
+const HEAD_UP := 2.0
+const STANDING := .4                 # m/s
+const POSE_LEAN := .30               # rad: the six stand beside your head in the picture, not behind it
+const POSE_PITCH := .10
+const POSE_DIST := 3.4
+const POSE_WIDE := 3.5               # m from the middle of the picture to its edge
+const HOLD_UP := Vector3(0, 1.34, -.40)
 const SLOT_V := RULES.CATCH_V * 1.15 # a delegate closing on their place in the moving group (b95: was GROUP_V x 1.25)
 const LOST_M := 14.0                 # a delegate this far from their place (held up by the ground) steps back into it
+const LEVEL_M := 4.0                 # farther above or below than this is another level: the Main Street bridge runs 8 m over the trail
 const RACK := Vector3(0, 1.0, .78)   # the bags ride on the e-bike's rear rack
 const BIKE_USE_M := 3.0
 var mission: Node3D
@@ -30,7 +50,7 @@ var leg_len := 0.0
 var s_group := 0.0
 var s_you := 0.0
 var gap := 0.0
-var line_node: MeshInstance3D
+var line_node: Node3D
 var uses := {}                       # stop index -> Use presses that did something there (the check: at most one)
 var spot_ring: Node3D
 var bike: Node3D
@@ -41,9 +61,11 @@ var _trolley := {}
 var _hold := 0.0
 var _phone: Node3D
 var _capturing := false
-var _line_ok := false
 var _speaker_i := -1
-var _line_t := 0.0
+var _aside := 0.0                    # how far beside the line you walk
+var _glance_t := [0.0, 1.6]          # the two beside you look about while they walk
+var _hands: RefCounted               # yours, with your phone up at the photo
+var _my_phone: Node3D
 
 func setup(owner: Node3D):
 	mission = owner
@@ -61,6 +83,8 @@ func setup(owner: Node3D):
 	else: phase = "wait"
 
 func teardown():
+	_lower_phone()
+	mission.voices.hush()
 	if is_instance_valid(bags_rack): bags_rack.queue_free()
 	var p := rider()
 	if is_instance_valid(p): p.visible = true
@@ -78,8 +102,7 @@ func _stop(k: int) -> Dictionary:
 # --- per frame -------------------------------------------------------------------------------
 func tick(dt: float):
 	if root == null: return
-	_line_t -= dt
-	if is_instance_valid(line_node) and (not _line_ok or _line_t <= 0.0): _build_line()   # follows the colliders streaming in round the rider
+	if is_instance_valid(line_node): line_node.tick(dt, rider_xz())
 	match phase:
 		"wait": _wait(dt)
 		"lead": _lead(dt)
@@ -88,6 +111,11 @@ func tick(dt: float):
 			_gathered(dt)
 			_count(dt)
 			_show_group(true)
+			_aim(dt)
+		"admire":
+			_gathered(dt)
+			_hold -= dt
+			if _hold <= 0.0: _start_mount()
 		"mount": _mount_tick(dt)
 		"ride": _ride(dt)
 	if phase in ["mount", "ride", "card"] or (phase == "stop" and int(gw.at) > RULES.PHOTO): _queue_at_trolley(dt)
@@ -100,9 +128,13 @@ func _wait(dt: float):
 	var at := int(gw.at)
 	_gathered(dt)
 	mission.hud.show_group(false)
-	if rider_xz().distance_to(_stop(at).xz) > RULES.MEET_M: return
+	if not _is_at(_stop(at).xz, RULES.MEET_M): return
 	if bool(gw.done): _start_lead()
 	else: _arrive(at)
+
+# There, and not on a bridge above it: Main Street and the Liberty Bridge both cross over a stop.
+func _is_at(xz: Vector2, near: float) -> bool:
+	return rider_xz().distance_to(xz) <= near and absf(rider().global_position.y - ground(xz).y) < LEVEL_M
 
 # --- leading: the group walks the line behind you ------------------------------------------------
 func _start_lead():
@@ -111,6 +143,7 @@ func _start_lead():
 	leg_len = RULES.length(leg_pts)
 	s_group = 0.0
 	s_you = 0.0
+	_aside = 0.0
 	phase = "lead"
 	_build_line()
 
@@ -119,26 +152,38 @@ func _lead(dt: float):
 	_count(dt)
 	s_you = RULES.project(leg_pts, rider_xz())
 	var stop_xz: Vector2 = _stop(k).xz
-	var at_stop := rider_xz().distance_to(stop_xz) < RULES.ARRIVE_M
+	var at_stop := _is_at(stop_xz, RULES.ARRIVE_M)
 	var was := s_group
 	s_group = RULES.group_step(s_group, s_you, leg_len, at_stop, dt)
 	_walk_group(dt, (s_group - was) / maxf(dt, .001))
 	gap = RULES.gap(s_you, s_group)
 	RULES.tally(gw, RULES.closeness(gap), dt)
 	_show_group(true)
+	if s_you < 2.0 and flat_speed() < STANDING:      # the way on, once everybody has seen what there was to see
+		var on := RULES.point_at(leg_pts, 9.0)
+		GAZE.toward(rider(), _yaw(rider_xz(), on), deg_to_rad(12.0), dt, 1.6)
 	if at_stop and s_group >= leg_len - RULES.GROUP_ARRIVE_M: _arrive(k)
 
 # b95: each delegate tracks their moving place at the group's own pace (plus a gentle pull for the distance off it),
 # so they walk steadily with the group instead of dashing at SLOT_V and stopping (a jog-stop stutter).
 func _walk_group(dt: float, pace := RULES.GROUP_V):
 	var p := rider()
+	var way := RULES.dir_at(leg_pts, s_you)
+	var off_line := (rider_xz() - RULES.point_at(leg_pts, s_you)).dot(Vector2(-way.y, way.x))
+	_aside = lerpf(_aside, clampf(off_line, -ASIDE_M, ASIDE_M), 1.0 - exp(-3.0 * dt))
 	for i in group.size():
 		var a: Node3D = group[i]
-		var back := float(i / 2) * SLOT_GAP
-		var s := maxf(s_group - back, 0.0)
+		var beside := i < PAIR
+		var s := s_group + (BESIDE_M if beside else -REAR_M - float(i / 2 - 1) * SLOT_GAP)
+		if s <= 0.0:           # not their turn yet: they set off in pairs
+			face(a, p.global_position, dt)
+			clip(a, "idle")
+			continue
+		s = minf(s, leg_len)
 		var at := RULES.point_at(leg_pts, s)
 		var dir := RULES.dir_at(leg_pts, s)
-		var side := Vector2(-dir.y, dir.x) * (SLOT_SIDE if i % 2 == 0 else -SLOT_SIDE)
+		var side := Vector2(-dir.y, dir.x) * ((BESIDE_SIDE if beside else SLOT_SIDE) * (1.0 if i % 2 == 0 else -1.0) + (_aside if beside else 0.0))
+		if beside: _glance(i, a, p, dt)
 		var goal := at + side
 		if Vector2(a.global_position.x, a.global_position.z).distance_to(goal) > LOST_M:   # held up on a kerb or a slope: rejoin the group
 			a.global_position = footing(ground(goal))
@@ -146,6 +191,20 @@ func _walk_group(dt: float, pace := RULES.GROUP_V):
 		if walk(a, Vector3(goal.x, a.global_position.y, goal.y), clampf(pace + 2.0 * (off - .5), .6, SLOT_V), dt):
 			var to: Vector3 = p.global_position if p.global_position.distance_to(a.global_position) < 12.0 else a.global_position + Vector3(dir.x, 0, dir.y)
 			face(a, to, dt)
+
+# While they walk they look at whoever shows them round, at what comes next, or just ahead.
+func _glance(i: int, a: Node3D, p: Node3D, dt: float):
+	_glance_t[i] -= dt
+	if _glance_t[i] > 0.0: return
+	_glance_t[i] = randf_range(1.8, 3.6)
+	var to := Vector3.INF
+	var next: Vector3 = ground(_stop(int(gw.at) + 1).look) + Vector3.UP * 1.5
+	if randf() < .5 or mission.voices.speaking(a): to = p.global_position + Vector3.UP * 1.5
+	elif randf() < .5 and next.distance_to(a.global_position) < 60.0: to = next
+	TURN.look(a, to)
+
+func _eyes_front():
+	for i in mini(PAIR, group.size()): TURN.look(group[i], Vector3.INF)
 
 func _centre() -> Vector2:
 	if group.is_empty(): return rider_xz()
@@ -163,10 +222,14 @@ func _arrive(k: int):
 	gw.at = k
 	gw.done = not s.get("press", false)
 	_clear_line()
+	_eyes_front()
 	gap = 0.0
-	mission.hud.say(_speaker(s), str(s.line), 4.5)
+	_put_phone_away()
+	if str(s.speaker) == "Shannon" or group.is_empty(): mission.hud.say("Shannon (on the phone)" if str(s.speaker) == "Shannon" else "Delegate", str(s.line), LINE_S)
+	else:
+		_speaker_i = k % PAIR          # one of the two at your side: you see who is speaking
+		mission.voices.say(group[_speaker_i], "Delegate", str(s.line), LINE_S, HEAD_UP)
 	if not s.get("press", false) and not s.get("wheels", false): _photograph_landmark(k)
-	elif k == RULES.LAST and not group.is_empty(): _speaker_i = 1
 	mission.sound("ui_confirm", null, -8.0)
 	if s.get("press", false):
 		phase = "press"
@@ -177,27 +240,34 @@ func _arrive(k: int):
 	save_now()
 	if int(s.get("step", -1)) >= 0 and k != RULES.LAST: mission.advance_step()   # files this stop's lore card
 
-func _speaker(s: Dictionary) -> String:
-	return "Shannon (on the phone)" if str(s.speaker) == "Shannon" else "Delegate"
-
 func _stop_moment(dt: float):
 	_count(dt)
 	if int(gw.at) < RULES.PHOTO: _gathered(dt)
 	_show_group(int(gw.at) < RULES.PHOTO)
+	if flat_speed() < STANDING: _look_there(dt)
 	_hold -= dt
 	if _hold > 0.0: return
 	_put_phone_away()
 	if int(gw.at) >= RULES.LAST: _show_card()
 	else: _start_lead()
 
+# What the stop is about comes into the picture: the landmark, or the six of them at their trolley.
+func _look_there(dt: float):
+	var p := rider()
+	var there: Vector3 = ground(_stop(int(gw.at)).look)
+	if int(gw.at) >= RULES.LAST:
+		var c := _centre()
+		there = Vector3(c.x, p.global_position.y, c.y)
+	var far := Vector2(there.x - p.global_position.x, there.z - p.global_position.z).length()
+	if far < 1.5: return
+	GAZE.toward(p, GAZE.yaw_to(p.global_position, there), clampf(atan2(p.global_position.y + 1.2 - there.y, far), .10, .36), dt, 1.6)
+
 # One delegate photographs the landmark while another speaks (talk), the rest stand and look.
 func _photograph_landmark(k: int):
-	if group.is_empty(): return
-	_put_phone_away()
-	var who: Node3D = group[(k * 2 + 3) % group.size()]
+	if group.size() <= PAIR: return
+	var who: Node3D = group[PAIR + k % (group.size() - PAIR)]
 	_phone = PROPS.phone(); who.add_child(_phone)
 	_phone.position = Vector3(.1, 1.48, -.34)
-	_speaker_i = (k * 2 + 1) % group.size()
 
 func _put_phone_away():
 	if is_instance_valid(_phone): _phone.queue_free()
@@ -227,7 +297,7 @@ func _gathered(dt: float):
 			var target: Vector3 = ground(s.look) if phase != "wait" or p.global_position.distance_to(a.global_position) > 15.0 else p.global_position
 			if at == RULES.PHOTO: target = ground(RULES.STOPS[RULES.PHOTO].xz)
 			face(a, target, dt)
-			clip(a, "talk" if phase == "stop" and i == _speaker_i else "idle")
+			clip(a, "talk" if i == _speaker_i and mission.voices.speaking(a) else "idle")
 
 # --- the photo (one Use on the photographer's spot) -------------------------------------------------
 func _photo_props():
@@ -238,66 +308,67 @@ func _photo_props():
 func on_spot() -> bool:
 	return phase == "press" and rider_xz().distance_to(RULES.STOPS[RULES.PHOTO].xz) <= RULES.PHOTO_SPOT_M
 
+# On the spot you turn to the six of them, your phone goes up, and the view comes close enough to see their faces.
+func _aim(dt: float):
+	var p := rider()
+	var ready := on_spot() and flat_speed() < STANDING and str(p.mode) == "walk"
+	if not ready:
+		_lower_phone()
+		return
+	var yaw := GAZE.yaw_to(p.global_position, ground(RULES.PHOTO_LINE))
+	if absf(wrapf(yaw - p.rotation.y, -PI, PI)) > .02: p._face(rotate_toward(p.rotation.y, yaw, 4.0 * dt))
+	GAZE.toward(p, yaw + POSE_LEAN, POSE_PITCH, dt, 2.6, POSE_DIST)
+	if _hands == null and is_instance_valid(p.get("rider_skel")):
+		_hands = HANDS.new()
+		_hands.attach(p.rider_skel)
+		_my_phone = PROPS.phone()
+		root.add_child(_my_phone)
+	if _hands == null: return
+	var at: Vector3 = p.global_transform * HOLD_UP
+	_my_phone.global_transform = Transform3D(p.global_basis.orthonormalized() * Basis(Vector3.BACK, PI * .5), at)
+	var side: Vector3 = p.global_basis.x.normalized() * .09
+	_hands.reach("L", at + side, Vector3.UP)
+	_hands.reach("R", at - side, Vector3.UP)
+
+func _lower_phone():
+	if _hands: _hands.release()
+	_hands = null
+	if is_instance_valid(_my_phone): _my_phone.queue_free()
+	_my_phone = null
+
 func snap():
 	if not on_spot() or _capturing: return
 	_capturing = true
 	uses[RULES.PHOTO] = int(uses.get(RULES.PHOTO, 0)) + 1
 	mission.sound("photo_shutter")
-	var meta := {}
-	var ex = _explore()
-	if ex and ex.has_method("when"): meta = ex.when()
-	var frame: Dictionary = ex.spots.default_frame if ex and ex.get("spots") else {}
-	var spot: Vector2 = RULES.STOPS[RULES.PHOTO].xz
-	meta.merge({"place": RULES.CAPTION, "grade": "Natural", "frame": str(frame.get("id", "")), "frame_name": str(frame.get("name", "")), "subjects": [],
-		"photo_target": {}, "x": snappedf(spot.x, .1), "z": snappedf(spot.y, .1), "file": "", "thumb": "", "group_photo": RULES.QUEST,
-		"ready": group.size(), "of": group.size()})
-	if DisplayServer.get_name() != "headless":
-		# The photo is drawn by its own camera into its own viewport on the same world: the street and the
-		# delegation, never the HUD (the main view and every overlay stay as they are).
-		var p := rider()
-		var vp := SubViewport.new(); vp.name = "GroupPhoto"
-		vp.size = Vector2i(1280, 800); vp.world_3d = mission.get_viewport().world_3d
-		vp.render_target_update_mode = SubViewport.UPDATE_ALWAYS
-		var cam := Camera3D.new(); cam.fov = 52.0; cam.far = 1500.0
-		vp.add_child(cam); root.add_child(vp)
-		cam.global_position = ground(spot) + Vector3.UP * RULES.PHOTO_EYE_H
-		cam.look_at(ground(RULES.PHOTO_LINE) + Vector3.UP * 1.25, Vector3.UP)
-		cam.current = true
-		p.visible = false
-		await RenderingServer.frame_post_draw
-		await RenderingServer.frame_post_draw
-		var img := vp.get_texture().get_image()
-		if is_instance_valid(p): p.visible = true
-		vp.queue_free()
-		if img and not img.is_empty():
-			DirAccess.make_dir_recursive_absolute("user://postcards")
-			var stamp: String = Time.get_datetime_string_from_system().replace(":", "").replace("-", "") + "_%03d" % (Time.get_ticks_msec() % 1000)
-			var path := "user://postcards/postcard_%s.png" % stamp
-			if img.save_png(path) == OK:
-				meta.file = path
-				var th: Image = img.duplicate()
-				th.resize(384, maxi(1, int(384.0 * img.get_height() / img.get_width())), Image.INTERPOLATE_LANCZOS)
-				if th.save_png(path.get_basename() + "_thumb.png") == OK: meta.thumb = path.get_basename() + "_thumb.png"
-	_capturing = false
-	if root == null: return   # the tour ended while the frame was drawing
 	mission.hud.flash()
-	if ex and ex.has_method("journal"): ex.journal().postcards.append(meta)
+	# Taken from where you stand, past the phone in your hands; near or far, the six fill the picture.
+	var p := rider()
+	var middle := ground(RULES.PHOTO_LINE)
+	var on := Vector3(middle.x - p.global_position.x, 0, middle.z - p.global_position.z).normalized()
+	var from: Vector3 = p.global_position + on * .8 + Vector3.UP * RULES.PHOTO_EYE_H
+	var half := atan(POSE_WIDE / maxf(from.distance_to(middle), 3.0))
+	var kept := []
+	var meta: Dictionary = await PICTURE.take(mission, from, middle + Vector3.UP * 1.15, rad_to_deg(2.0 * atan(tan(half) / 1.6)), RULES.CAPTION,
+		{"group_photo": RULES.QUEST, "ready": group.size(), "of": group.size()}, kept)
+	_capturing = false
+	if root == null: return   # the tour ended while the picture was being made
+	_lower_phone()
 	mission.record().photo = {"file": meta.file, "thumb": meta.thumb, "of": group.size()}
-	if ex and ex.has_method("commit"): ex.commit()
-	mission.hud.popup("Photo saved to your postcards", PROPS.CREAM)
 	mission.file_lore(int(RULES.STOPS[RULES.PHOTO].lore))
 	if is_instance_valid(spot_ring): spot_ring.queue_free()
 	gw.done = true
 	save_now()
 	_wheels_props()
-	_start_mount()
+	if kept.is_empty():
+		_start_mount()
+		return
+	phase = "admire"
+	_hold = RULES.ADMIRE_S
+	PRINT.hold_up(mission.hud.root, kept[0], RULES.CAPTION, RULES.ADMIRE_S - .4).gone.connect(func(): _hold = minf(_hold, .4))
 
 func capturing() -> bool:
 	return _capturing
-
-func _explore():
-	var ix := mission.get_node_or_null("/root/Interact")
-	return ix.get("explore") if ix else null
 
 # --- Shannon's e-bike and the trolley ---------------------------------------------------------------
 func _wheels_props():
@@ -385,11 +456,12 @@ func _queue_at_trolley(dt: float):
 		var xz: Vector2 = door + _trolley.sidewalk * (2.6 + (i % 2) * .9) + along * (2.5 - float(i / 2) * 1.3)
 		if place(group[i], footing(ground(xz)), RULES.GROUP_V, dt):
 			face(group[i], rider().global_position if rider().global_position.distance_to(group[i].global_position) < 30.0 else ground(door), dt)
-			clip(group[i], "talk" if phase == "stop" and i == _speaker_i else "idle")
+			clip(group[i], "talk" if i == _speaker_i and mission.voices.speaking(group[i]) else "idle")
 
 # --- the star card and the end of the chapter -----------------------------------------------------
 func _show_card():
 	phase = "card"
+	mission.voices.hush()
 	mission.hud.show_group(false)
 	var level: int = mission.level()
 	var total := RULES.stars(gw, level)
@@ -443,6 +515,7 @@ func prompt() -> String:
 func instruction() -> String:
 	match phase:
 		"ride": return RULES.objective(int(gw.at), "lead")
+		"admire": return RULES.MOUNT_LINE
 		"card": return RULES.FAREWELL
 	return RULES.objective(int(gw.at), phase)
 
@@ -458,60 +531,19 @@ func marks() -> Array:
 # --- the gold line ----------------------------------------------------------------------------------------
 func _build_line():
 	_clear_line()
-	_line_t = LINE_REFRESH_S
 	if leg_pts.is_empty(): return
-	var query := _surface_query()
-	var pts := PackedVector3Array()
-	var y: float = footing(ground(leg_pts[0])).y   # the walking surface at the start (the trail, not a deck above it) ...
+	var y: float = footing(ground(leg_pts[0])).y   # the walking surface at the start: the trail, not a deck above it
 	if rider_xz().distance_to(leg_pts[0]) < 12.0: y = rider().global_position.y
-	_line_ok = true
-	var rise := 0.0
-	var s := 0.0
-	while true:
-		var xz := RULES.point_at(leg_pts, s)
-		var g: Vector3 = mission.content.main.ground(xz, false, true, y)   # ... and on along the nearest surface to the last point
-		if g.is_finite():   # where colliders are loaded (round the rider), the surface you actually walk on (paths sit above the terrain);
-			var top := _surface(xz, g.y, query)   # beyond them, the last measured rise of the path over the terrain
-			if is_finite(top): rise = clampf(top - g.y, 0.0, .5); g.y = top
-			else: g.y += rise
-		if not g.is_finite():
-			_line_ok = false
-			g = Vector3(xz.x, y if is_finite(y) else rider().global_position.y, xz.y)
-		pts.append(g); y = g.y
-		if s >= leg_len: break
-		s = minf(s + LINE_STEP_M, leg_len)
-	line_node = PROPS.route_line(pts)
+	line_node = GOLD_LINE.new()
 	root.add_child(line_node)
-
-# The ground sampler already knows the base elevation. Test just the extra
-# surfaces above it. Terrain3D marks holes with NaN at the falls, where
-# querying the raw height map can produce an invalid triangle normal.
-func _surface_query() -> PhysicsRayQueryParameters3D:
-	var q := PhysicsRayQueryParameters3D.new()
-	var skip: Array[RID] = []
-	for r in mission.content.main.players.get_children():
-		if r is CollisionObject3D: skip.append(r.get_rid())
-	var terrain = mission.content.main.get_node("World").terrain
-	var collision = terrain.t3d.get_collision() if terrain.t3d else null
-	if collision and collision.is_enabled() and collision.get_rid().is_valid():
-		skip.append(collision.get_rid())
-	q.exclude = skip
-	return q
-
-func _surface(xz: Vector2, y: float, q: PhysicsRayQueryParameters3D) -> float:
-	# A railing, vehicle or edge of a staircase can stand well above the
-	# pavement. Do not paint the directions across its top.
-	q.from = Vector3(xz.x, y + .52, xz.y)
-	q.to = Vector3(xz.x, y - .5, xz.y)
-	var hit := mission.get_world_3d().direct_space_state.intersect_ray(q)
-	return hit.position.y if hit and hit.normal.y > .6 else NAN
+	line_node.lay(mission.content.main, leg_pts, y)
 
 func _clear_line():
 	if is_instance_valid(line_node): line_node.queue_free()
 	line_node = null
 
 func line_points() -> int:
-	return line_node.mesh.get_faces().size() if is_instance_valid(line_node) and line_node.mesh else 0
+	return line_node.laid.size() if is_instance_valid(line_node) else 0
 
 # --- helpers ------------------------------------------------------------------------------------
 func rider() -> Node3D:

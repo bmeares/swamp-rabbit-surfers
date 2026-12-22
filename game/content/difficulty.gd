@@ -47,7 +47,7 @@ static func set_level(main, l: int) -> void:
 		if f: f.store_string(JSON.stringify(s))
 
 # --- the knobs -------------------------------------------------------------------------------------------------------
-# Rhythm lanes for Steve's concert and Mary's parade (RHYTHM reads this).
+# Rhythm lanes for Steve's concert (ui/concert_track.gd reads this).
 static func lanes(main) -> int:
 	return [3, 4, 4][level(main)]
 
@@ -71,9 +71,6 @@ static func chapter_ears(main, quest_id: String, l := -1) -> int:
 # Rhythm pass thresholds (fraction of cues). The extra lanes already make Medium/Hard harder, so the goal barely moves.
 static func concert_pass_ratio(main) -> float:
 	return [0.40, 0.42, 0.45][level(main)]
-
-static func parade_pass_ratio(main) -> float:
-	return [0.55, 0.55, 0.58][level(main)]
 
 static func pass_ratio(main, base: float) -> float:
 	return base + [0.0, 0.02, 0.05][level(main)]

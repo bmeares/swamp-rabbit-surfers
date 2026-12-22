@@ -156,6 +156,9 @@ func on_trail(pos: Vector3, r := 8.0) -> bool:
 	var w = main().get_node_or_null("World") if main() else null
 	if w == null or not w.has_method("_sg"): return false
 	var xz := Vector2(pos.x, pos.z)
+	if w._on_street(xz):   # South Main crosses above the trail: up there she is on the street
+		var below: float = w.ground_y(xz, true)
+		if pos.y > below + 2.2 and w.ground_y(xz) > below + 2.2: return false
 	var c := Vector2i(floori(pos.x / 32.0), floori(pos.z / 32.0))
 	for dx in [-1, 0, 1]:
 		for dz in [-1, 0, 1]:
@@ -296,9 +299,17 @@ func show_ask(id: String):
 	var g := state()
 	if id not in g.heard: g.heard.append(id)
 	var text := "%s\n\n(%s · +%d Rabbit Bucks)" % [str(r.ask), str(r.hint), int(r.get("bucks", 0))]
-	var tracked: bool = g.tracked == id
-	var buttons: Array = [["Stop tracking it" if tracked else "I'll take it! (track on the map)", func(): track(id); show_ask(id)], ["Back", f.back_to.bind(r.npc)]]
+	var buttons: Array = [["I'll take it!", take.bind(id)], ["Back", f.back_to.bind(r.npc)]]
+	if g.tracked == id:
+		buttons = [["On my way", content.close_talk], ["Take it off the map", func(): track(id); f.back_to(r.npc)]]
 	f._page(r.npc, text, buttons)
+
+# A promise ends the talk: she is on her way, and the next press of A cannot take it back.
+func take(id: String):
+	var r := req(id)
+	if state().tracked != id: track(id)
+	content.close_talk()
+	content.commit("On your map: %s. P to open the camera." % r.title)
 
 func deliver(id: String) -> bool:
 	var r := req(id)
@@ -339,6 +350,7 @@ func map_markers() -> Array:
 		var t: Dictionary = r.get("target", {})
 		if t.has("rider") and m: at = m.lm.get("swamp_rabbit_cafe", Vector3.INF)
 		if t.get("mice", false) and m: at = m.lm.get("main_street", at)
+		if is_taken(r.id) and is_instance_valid(content.npcs.get(r.npc)): at = content.npcs[r.npc].global_position   # now it is about the person
 		if not at.is_finite(): continue
 		out.append({"pos": at, "kind": "photo_request", "label": ("Photo for %s · %s" % [npc_name(r.npc), r.title]) if not is_taken(r.id) else ("Deliver to %s · %s" % [npc_name(r.npc), r.title]), "id": r.id, "tracked": r.id == state().tracked})
 	return out

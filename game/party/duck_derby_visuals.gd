@@ -132,10 +132,31 @@ func _build_water():
 	var world: Node=party.main.get_node_or_null("World") if party.main else null
 	node.material_override=world._water_mat() if world and world.has_method("_water_mat") else _material(Color("3f8f95"),.15,false,.92)
 	add_child(node)
+	if course.core_in>=0 and world and world.has_method("_falls_mat"):_build_film(world._falls_mat("water"))
+
+## The great flat stone before the rapids lies dry in the park. The race brings the high water that carries the ducks over it: the park's own
+## water, which bends down into the river on both sides of the stone and over the brink at its end.
+const FILM_RUN:=14.0 # metres before the lip
+const FILM_ROW:=[[-1.0,1.3,-.8,.8,0.0],[-1.0,.4,-.08,.5,.25],[-.5,0.0,0.0,.36,1.0],[0.0,0.0,0.0,.36,1.0],[.5,0.0,0.0,.36,1.0],[1.0,.4,-.08,.5,.25],[1.0,1.3,-.8,.8,0.0]] # share of the half width, metres past it, lift, foam, room to the edge
+func _build_film(material: Material):
+	var st:=SurfaceTool.new();st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var rows:=int(FILM_RUN)+2
+	for i in rows:
+		var s: float=course.lip_s-FILM_RUN+i;var thin:=clampf((i-1)/6.0,0,1) # it begins as deep, plain river, so nobody sees where
+		for e: Array in FILM_ROW:
+			var lat: float=course.half(s,e[0])*float(e[0])+signf(e[0])*float(e[1])
+			var at: Vector3=course.world(s,lat);at.y+=float(e[2])+.02-(.4 if i==0 else 0.0)
+			st.set_normal(Vector3.UP);st.set_uv(Vector2(lat,s));st.set_uv2(Vector2(3.2,0));st.set_color(Color(float(e[3])*thin,lerpf(1,e[4],thin),lerpf(.62,.2,thin),0));st.add_vertex(at)
+		if i==0:continue
+		for k in FILM_ROW.size()-1:
+			var a: int=(i-1)*FILM_ROW.size()+k;var b: int=a+FILM_ROW.size()
+			for v: int in [a,b,a+1,a+1,b,b+1]:st.add_index(v)
+	var node:=MeshInstance3D.new();node.name="DerbyFilm";node.mesh=st.commit();node.material_override=material
+	node.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF;add_child(node)
 
 ## White water: foam bands along every cascade ledge (one MultiMesh, pulsing), and a
 ## pool of short foam streaks thrown up wherever a duck hits a ledge. No particles.
-const LEDGE_DROP:=.45
+const LEDGE_DROP:=1.25 # per 2 m: only where the ducks really leap; the new falls bring their own white water
 const STREAKS:=10
 const STREAK_LIFE:=.55
 var _ledge_foam: MultiMeshInstance3D

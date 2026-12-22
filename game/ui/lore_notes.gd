@@ -4,7 +4,7 @@ extends CanvasLayer
 # Never modal, never in the way: it waits while a conversation, menu, chapter scene or world game runs.
 const ART = preload("res://ui/hud_art.gd")
 const P = preload("res://ui/palette.gd")
-const SHOW_S := 14.0
+const SHOW_S := 9.0           # the text is kept in the Journal
 
 var main: Node
 var queue: Array = []
@@ -80,15 +80,19 @@ func _blocked() -> bool:
 	if life and not life.concert_return.is_empty(): return true
 	var wm = main.get("world_missions")
 	if wm and wm.arena and wm.arena.active(): return true
+	if wm and wm.hands and wm.hands.place and wm.hands.place.get("who") != null: return true  # somebody is printing: the note waits
 	if main.content and main.content.photo_cam != null: return true
 	return false
 
 func _process(dt):
+	if current.is_empty() and queue.is_empty():  # nothing to tell
+		if panel.visible: panel.hide()
+		return
 	# Labels reflow after the width is set; keep the card exactly as tall as its text.
 	panel.size.y = panel.get_combined_minimum_size().y
 	var blocked := _blocked()
 	if current.is_empty():
-		if queue.is_empty() or blocked:
+		if blocked:
 			panel.hide()
 			return
 		current = queue.pop_front()

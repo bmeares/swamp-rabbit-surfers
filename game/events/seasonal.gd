@@ -15,6 +15,7 @@ var concert: NOMA
 const DATA := "res://events/seasonal.json"
 const GLINT = preload("res://explore/glint.gd")
 const FP = preload("res://events/festival_props.gd")
+const REEDY = preload("res://world/reedy_field.gd")
 const PICK_R := 320.0         # collectibles are drawn within this many metres
 const NUDGE_R := 110.0        # within this the colliders round a collectible have streamed: it is moved onto open ground
 
@@ -37,7 +38,7 @@ var _forced := false
 var _drift_at := Vector2.INF
 var _drift: MultiMeshInstance3D
 var _ducks: MultiMeshInstance3D
-var _duck_path: Array = []    # [Vector3] every 2 m along the Reedy from above the falls
+var _duck_path: Array = []    # [Vector3, metres of water to each side] every 2 m along the Reedy from above the falls
 var _duck_t := 0.0
 var _fw_next := 0.0
 var _river: PackedVector2Array
@@ -346,7 +347,8 @@ func complete(eid: String, aid: String):
 	if item != "" and not item in g.decor:
 		g.decor.append(item)
 		decor_new = true
-		get_tree().call_group("home", "grant_item", item)
+		get_tree().call_group("home", "grant_item", item, {"id": item, "name": str(d.get("decor_name", item)), "desc": "From %s, %d." % [d.name, y],
+			"kind": str(d.get("decor_place", "shelf")), "color": "c8a060"})
 	var badge_new := false
 	if not eid in g.badges and d.get("activities", []).all(func(x): return bool(g.done.get(akey(eid, x.id), false))):
 		g.badges.append(eid)
@@ -723,6 +725,18 @@ func _stream_drift(p: Node3D):
 
 # --- the Duck Derby: a few hundred rubber ducks pour over the falls at 2:30 -----------------------------------------
 
+# Their way through Falls Park: [x, z, metres of water to each side]. The river's line on the map runs over the dry rock
+# between the chutes; the ducks take the main one, below the brick overlook, cross the pool and leave over its low rim.
+const DERBY := [[21.3, 26.0, 3.2], [16.0, 33.0, 3.2], [9.5, 38.5, 3.0], [5.6, 42.4, 2.0], [4.65, 44.7, 1.1], [5.7, 46.9, 1.3],
+	[7.3, 49.5, 1.7], [9.0, 52.4, 2.4], [10.1, 55.9, 2.9], [10.6, 60.1, 3.0], [11.0, 62.4, 3.0], [13.0, 67.0, 2.0], [20.0, 72.0, 3.2],
+	[22.0, 77.0, 3.2], [18.0, 82.0, 2.6], [18.0, 84.6, 2.4], [14.0, 88.5, 3.2], [8.0, 93.0, 3.2]]
+
+func _float_y(q: Vector2) -> float:  # the river's level, or the thin water on the stone where it slides and falls
+	var w: Node3D = main.get_node("World")
+	var level: float = REEDY.water(w._falls_at(q)) + w.falls.origin.y if w.falls != null else NAN
+	if is_nan(level) and not w._in_falls(q): level = _water(q).surface
+	return level if is_finite(level) else main.ground(q).y + 0.12
+
 func _build_ducks(parent: Node3D):
 	var r := _river_line()
 	if r.size() < 2: return
@@ -733,18 +747,22 @@ func _build_ducks(parent: Node3D):
 		if dd < best:
 			best = dd
 			start = i
+	var course := []
+	for i in range(start, mini(start + 19, r.size())):
+		if r[i].y < DERBY[0][1] or r[i].y > DERBY[-1][1]: course.append([r[i].x, r[i].y, 3.2])
+		elif not course.has(DERBY[0]): course.append_array(DERBY)
 	_duck_path = []
-	for i in range(start, mini(start + 18, r.size() - 1)):
-		var a := r[i]
-		var b := r[i + 1]
+	for i in course.size() - 1:
+		var a := Vector2(course[i][0], course[i][1])
+		var b := Vector2(course[i + 1][0], course[i + 1][1])
 		var L := a.distance_to(b)
 		var s := 0.0
 		while s < L:
 			var q := a.lerp(b, s / L)
-			var w := _water(q)
-			var y: float = float(w.surface) if w.kind in ["river", "pool"] and is_finite(float(w.surface)) else main.ground(q).y
-			_duck_path.append(Vector3(q.x, y, q.y))
+			_duck_path.append([Vector3(q.x, _float_y(q), q.y), lerpf(course[i][2], course[i + 1][2], s / L)])
 			s += 2.0
+	for j in range(_duck_path.size() - 2, -1, -1):  # water never runs uphill: over the brink they land on the pool, not under it
+		_duck_path[j][0].y = maxf(_duck_path[j][0].y, _duck_path[j + 1][0].y)
 	var mm := MultiMesh.new()
 	mm.transform_format = MultiMesh.TRANSFORM_3D
 	mm.mesh = look_mesh("rubber_duck_small")
@@ -763,8 +781,8 @@ func _build_ducks(parent: Node3D):
 	rng.seed = 77
 	var ixf: Array = []
 	for j in range(0, _duck_path.size(), 2):
-		var a: Vector3 = _duck_path[j]
-		var b: Vector3 = _duck_path[mini(j + 1, _duck_path.size() - 1)]
+		var a: Vector3 = _duck_path[j][0]
+		var b: Vector3 = _duck_path[mini(j + 1, _duck_path.size() - 1)][0]
 		var dir := b - a
 		dir.y = 0.0
 		var sdv := Vector3(-dir.z, 0, dir.x).normalized() if dir.length() > 0.01 else Vector3.RIGHT
@@ -804,7 +822,7 @@ func _animate(dt: float, p: Node3D):
 			_duck_t = 0.05
 			var u := race_progress()
 			var mm := _ducks.multimesh
-			var near := p.global_position.distance_to(_duck_path[0]) < 450.0
+			var near := p.global_position.distance_to(_duck_path[0][0]) < 450.0
 			if u < 0.0 or not near:
 				mm.visible_instance_count = 0
 			else:
@@ -816,12 +834,12 @@ func _animate(dt: float, p: Node3D):
 					var s := clampf(u * L * 1.35 * lead - float(i % 40) * 0.6, 0.0, L - 0.1)
 					var f := s / 2.0
 					var j := int(f)
-					var a: Vector3 = _duck_path[j]
-					var b: Vector3 = _duck_path[mini(j + 1, _duck_path.size() - 1)]
+					var a: Vector3 = _duck_path[j][0]
+					var b: Vector3 = _duck_path[mini(j + 1, _duck_path.size() - 1)][0]
 					var at := a.lerp(b, f - j)
 					var dir := (b - a)
 					dir.y = 0.0
-					var side := Vector3(-dir.z, 0, dir.x).normalized() * (float((h / 1000) % 9) - 4.0) * 0.8
+					var side := Vector3(-dir.z, 0, dir.x).normalized() * (float((h / 1000) % 9) - 4.0) * 0.25 * float(_duck_path[j][1])
 					var bob := 0.03 * sin(_t * 3.0 + i)
 					var yaw := atan2(-dir.x, -dir.z) + sin(_t + i) * 0.4
 					mm.set_instance_transform(i, Transform3D(Basis(Vector3.UP, yaw), at + side + Vector3.UP * (0.04 + bob)))

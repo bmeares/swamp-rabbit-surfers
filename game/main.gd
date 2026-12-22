@@ -11,11 +11,8 @@ const COUNTER = preload("res://world/coffee_patio.gd").WINDOW
 const DOOR = Vector3(1, 0, -2.2)
 const PHOTO_BUCKS = 100
 const PHOTO_RADIUS = 3.0
-const HOME = Vector3(0, 0, 43)           # fluor_field.glb local home plate (Codex)
-const BALLS = 5
-const FLIGHT = 4.0                       # s per fly ball
-const BALL_GAP = 1.5
-const CATCH_BUCKS = 60
+const FLY_BALL = preload("res://interact/fly_ball.gd")
+var wayside := preload("res://interact/wayside.gd").new()  # trail boards, signs and fast travel: who gets the Use button
 const DELIVERY_BUCKS = 150
 const DELIVERY_TIME = 90.0
 const BAKERY = preload("res://content/bakery.gd")
@@ -29,6 +26,7 @@ const TRAVEL_RADIUS = 5.0
 const TUNNEL_BUCKS = 250  # hidden pickup in the Springer St tunnel, once per save
 const PLAYER = preload("res://player/player.gd")
 const ENV = preload("res://world/env.gd")
+const DRAW_THREAD = preload("res://world/draw_thread.gd")
 const MAP = preload("res://ui/map_screen.gd")
 const CONTENT = preload("res://content/content.gd")
 const MENUS = preload("res://ui/menus.gd")
@@ -40,7 +38,8 @@ const COVERED_STREAM_BUDGET_MS := 24.0
 # Swamp Rabbit Trail at Unity Park, looking southeast along world.json trail 10.
 const FREE_START := Vector2(-1117.2,-708.7)
 const FREE_FACING := Vector2(-1102.,-696.3)
-const STORY_START := Vector2(173.0, -552.0)  # South Main sidewalk; opening actors use the same stage
+const STORY_START := Vector2(211.06, -573.97)  # Main and East Washington: shops across the street, open sky; the opening's stage
+const STORY_FACING := Vector2(0.7071, -0.7071)
 const LANDING_RADIUS := 24.0
 # b75 (Bennett: "sometimes the player is stuck floating in the air and controls do not work" after fast travel):
 # the mandatory landing ring used to be waited on with no bound. A starved tile pump (a long teleport can keep the
@@ -53,6 +52,7 @@ const LoadGate = preload("res://world/load_gate.gd")
 const WARMUP = preload("res://world/pipeline_warmup.gd")
 const HUD = preload("res://ui/hud.gd")    # themed HUD + touch controls (it reads save / msg / hud_prompt)
 const FOCUS = preload("res://world/focus.gd")
+const REEDY_FIELD = preload("res://world/reedy_field.gd")
 const GROUND_RAY = preload("res://world/ground_ray.gd")
 const TOWER_RAMP = preload("res://world/tower_drive.gd")
 const AIRPORT = preload("res://world/airport.gd")
@@ -74,7 +74,6 @@ var lmx := {}                           # landmark id -> Transform3D (position +
 var statues := []                       # landmark ids flagged "statue"
 var fly := {}                           # server: peer -> fly ball state
 var dlv := {}                           # server: peer -> delivery state
-var balls := []                         # client: flying ball visuals
 var target = null                       # client: delivery target Vector3 or null
 var target_end := 0.0
 var bakery := {}  # local rider's current porch, displayed by the mission guide
@@ -151,6 +150,11 @@ func _ready():
 	get_tree().auto_accept_quit = false  # the window's close button goes through quit_now (instant, saved)
 	if ENV.first_launch_tier():  # Iris Xe class laptop: Low on the Mobile renderer, from a quick restart
 		OS.set_restart_on_exit(true, OS.get_cmdline_args())
+		get_tree().quit()
+		return
+	if DRAW_THREAD.start(self):  # the Steam Deck's first start of a version: once more, drawing on its own thread
+		if updater: updater.mark_healthy()  # not a failed start
+		OS.set_restart_on_exit(true, DRAW_THREAD.launch_args())
 		get_tree().quit()
 		return
 	_apply_physics_tier(ENV.load_quality())
@@ -234,11 +238,10 @@ func _title():
 		RenderingServer.frame_post_draw.connect(func(): PerfTelemetry.log_line("TITLE first_presented at_ms=%d" % Time.get_ticks_msec()), CONNECT_ONE_SHOT)
 	if "--launch-smoke-test" in args: call_deferred("_launch_smoke_test")  # b36: the world builds after New Game, so the smoke test starts one
 
-# The title camera (polish round): Codex's deck pose (menu_vista.json: 1.75 m over the rail, 24 m from the crest) had the
-# white sheets fill the frame; now 66 m downstream and 20 m up over the gorge, looking up the Reedy: the pools, the
-# ledges and the cascade under the Liberty Bridge's masts and cables, the lawns either side, downtown and the river
-# beyond. In the Liberty Bridge / Falls Park frame, as menu_vista.json.
-const TITLE_CAM := {"position_m": [0.0, 20.0, -66.0], "look_at_m": [0.0, -4.0, 22.0], "vertical_fov_degrees": 45.0}
+# The title's view, in the Liberty Bridge / Falls Park frame (as menu_vista.json): from the lower lawn up the Reedy, the
+# falls under the curve of the bridge, the Falls Tower behind. The title shows a photograph of it, ui/loading/reedy.png
+# (tools/render_postcards.gd, "tour"): the falls stand in the gap between the menu and the rider.
+const TITLE_CAM := {"position_m": [-1.12, -3.12, -29.53], "look_at_m": [1.56, -1.62, 17.55], "vertical_fov_degrees": 52.0}
 func _title_vista():
 	if menus.vista.is_empty() and FileAccess.file_exists(menus.VISTA):
 		menus.vista = JSON.parse_string(FileAccess.get_file_as_string(menus.VISTA))
@@ -568,7 +571,7 @@ func begin(new_game: bool, joining := false):  # b36 joining: a co-op client (ne
 	begin_pending = true
 	var events := get_node_or_null("/root/Events")
 	if events and not joining and events.has_method("use_calendar"):
-		events.use_calendar(int(save.get("calendar_month",0)) if not party_session else 0)
+		events.use_calendar(int(save.get("calendar_month",0)) if not party_session else 0, int(save.get("calendar_year",0)) if not party_session else 0)
 	_loading_started_ms=Time.get_ticks_msec()
 	_loading_stage_started_ms=_loading_started_ms
 	loading_stage="Opening loading screen"
@@ -622,6 +625,8 @@ func begin(new_game: bool, joining := false):  # b36 joining: a co-op client (ne
 			await content.prepare_world_entities_async()
 		else:
 			content.prepare_world_entities()
+	if has_node("/root/Crowd"): $"/root/Crowd".prepare()
+	if not party_session and lifestyle: lifestyle._prepare_entries()  # every door in town: now, not at her first step (a tenth of a second on a Steam Deck)
 	menus.hide_title()
 	if me() == null and joining:
 		var tj := 0
@@ -697,6 +702,7 @@ func begin(new_game: bool, joining := false):  # b36 joining: a co-op client (ne
 		preload("res://camera/canopy.gd").warm(w)
 		if is_instance_valid(rider) and not party_session and rider.free_play:
 			rider._trail_steering.bind(w,wj)
+		if not party_session and has_node("/root/Interact"): $"/root/Interact".swim.prepare()
 		await get_tree().process_frame
 	if not party_session:
 		if map and map.has_method("warm"):
@@ -814,6 +820,7 @@ func save_time():
 		if lifestyle and not lifestyle.concert_return.is_empty(): pos = lifestyle.concert_return.transform.origin
 		if is_instance_valid(party) and not party.state.is_empty(): pos = party.exploration_position(rider)
 		save.position = [pos.x, pos.y, pos.z]
+		save.last_ride = rider._last_ride  # tomorrow a tap of the ride button brings the same one
 	if econ.has(multiplayer.get_unique_id()):
 		econ[multiplayer.get_unique_id()].time = save.time
 	FileAccess.open(SAVE, FileAccess.WRITE).store_string(JSON.stringify(save))
@@ -836,6 +843,7 @@ func quit_now():
 	competitive_party().stop_round()
 	save_time()
 	if coop: coop.save_profiles()  # b48: local co-op players on a game slot keep what they earned
+	DRAW_THREAD.finish()
 	if not OS.has_feature("mobile") and not OS.has_feature("web") and DisplayServer.get_name() != "headless":
 		OS.kill(OS.get_process_id())
 	get_tree().quit()
@@ -1011,6 +1019,7 @@ func _start_exploration(responsive := false):
 		add_child(zoo)
 		if responsive: await get_tree().process_frame
 	add_child(load("res://explore/secrets.gd").new())  # b35 EXPLORE: ears, caches, overlooks, gossip (before the HUD: its prompt joins hud_prompt)
+	if not dedicated: _add_optional("res://interact/fishing/fishing.gd")  # a line in the Reedy, the lakes and the ponds (before the HUD, as above)
 	if responsive: await get_tree().process_frame
 	if not dedicated: _add_optional("res://home/home.gd")  # b36 HOME: the cottage to decorate (node "Home", group "home")
 	if responsive: await get_tree().process_frame
@@ -1066,6 +1075,8 @@ func _ground_points(t: Node3D):
 	var w := get_node("World")
 	for id in lm:
 		lm[id].y = w.landmarks[id].position.y if w.landmarks.has(id) else t.height(lm[id].x, lm[id].z)  # bridge: deck height
+		if w.falls != null and id in ["falls_park", "liberty_bridge"]:
+			lm[id].y = w.falls.origin.y  # both hang in the park's own frame, also while their models are not loaded yet: fast travel and photo targets count from there
 		lmx[id].origin.y = lm[id].y
 	for a in [checkpoints, ride_points]:
 		for i in a.size():
@@ -1208,6 +1219,7 @@ func _spawn_player(data) -> Node:
 		p.free_play = free_play()
 	p.position = ground(Vector2(lm.unity_park.x + 8 + (int(id) % 7) * 2, lm.unity_park.z)) + Vector3.UP
 	if str(id) == str(multiplayer.get_unique_id()):
+		p._last_ride = str(save.get("last_ride", "bike"))
 		var saved_position = save.get("position")
 		if saved_position is Array and saved_position.size() == 3:
 			var at := Vector3(float(saved_position[0]), float(saved_position[1]), float(saved_position[2]))
@@ -1220,7 +1232,7 @@ func _spawn_player(data) -> Node:
 			p.rotation.y = atan2(-direction.x,-direction.y)
 		elif save.get("new_slot", false) and not free_play() and content:
 			p.position = ground(STORY_START) + Vector3.UP * .05
-			p.rotation.y = -0.358
+			p.rotation.y = atan2(-STORY_FACING.x, -STORY_FACING.y)
 	if data is Dictionary and data.get("position") is Vector3 and data.position.is_finite() and FOCUS.contains(Vector2(data.position.x,data.position.z)):
 		p.position=data.position
 		if data.get("rotation") is Vector3 and data.rotation.is_finite():p.rotation=data.rotation
@@ -1406,7 +1418,8 @@ func hello(client_save: Dictionary):
 	preload("res://content/free_play_unlocks.gd").grant(econ[id])  # Free Play: every ride, perk, hop, ring and shortcut
 	if dedicated or check:
 		print("SERVER hello from %d peers=%d" % [id, multiplayer.get_peers().size() + 1])
-	var welcome := "Follow the gold beacon for your next story objective." if not bool(client_save.get("free_play", false)) else "Ride the trail at Unity Park for Rabbit Bucks."
+	var welcome := "Ride the trail at Unity Park for Rabbit Bucks." if bool(client_save.get("free_play", false)) \
+		else "Welcome back to Greenville." if "opening" in client_save.get("cutscenes_seen", []) else "Welcome to Greenville."
 	set_save.rpc_id(id, econ[id], welcome)
 	if id != 1:
 		ride_passenger.rpc_id(id, ride_host)  # a late joiner sees a ride already under way
@@ -1518,8 +1531,11 @@ func create_slot(id: int, mode: String, difficulty := 0) -> bool:
 	if mode == "free":
 		var seasons := preload("res://ui/season_picker.gd")
 		var start: String = seasons.starting_season()
-		fresh["calendar_month"] = seasons.MONTH[start]
-		fresh["time"] = {"season":start, "hour":10.25, "day":0, "frozen":false}
+		var first: Dictionary = seasons.first_day(start)
+		fresh["calendar_month"] = first.month
+		fresh["calendar_year"] = first.year
+		fresh["time"] = {"season":start, "hour":10.25, "day":first.day, "frozen":false}
+	else: load("res://content/first_hour.gd").new_story(fresh)  # October, golden light
 	preload("res://content/free_play_unlocks.gd").grant(fresh)  # a no-op for Story
 	if mode == "story" and difficulty > 0: fresh["difficulty"] = clampi(difficulty, 0, 2)  # b39 content/difficulty.gd; absent = Easy
 	var file := FileAccess.open(path, FileAccess.WRITE)
@@ -1528,7 +1544,7 @@ func create_slot(id: int, mode: String, difficulty := 0) -> bool:
 	return true
 
 func select_slot(id: int, mode := "", difficulty := 0):
-	if id < 1 or id > 6: return
+	if id < 1 or id > 6 or begin_pending: return  # already on its way: a second press must not start the loading over
 	var path := "user://slot_%d.json" % id
 	if mode != "" and not create_slot(id, mode, difficulty): return
 	if not FileAccess.file_exists(path): return
@@ -1583,10 +1599,18 @@ func _award(id: int, bucks: int, text: String):
 
 # --- photo hunt: 100 bucks once per statue per save -------------------------------
 
+var _statue_look := Vector3.INF  # after a look round from here no statue is in reach before _statue_free metres are gone
+var _statue_free := 0.0
 func near_statue(pos: Vector3) -> String:
+	if statues.is_empty() or _flat(pos, _statue_look) < _statue_free: return ""
+	var closest := INF
 	for sid in statues:
-		if _flat(pos, lm[sid]) < PHOTO_RADIUS:
+		var d := _flat(pos, lm[sid])
+		if d < PHOTO_RADIUS:
 			return sid
+		closest = minf(closest, d)
+	_statue_look = pos
+	_statue_free = closest - PHOTO_RADIUS
 	return ""
 
 # F / gamepad X / touch "Use": statue photo, trishaw passenger pickup (fast travel opens client-side).
@@ -1608,49 +1632,7 @@ func use_action():
 		_award(id, PHOTO_BUCKS, "Photo! +%d Rabbit Bucks (%d/%d statues)" % [PHOTO_BUCKS,
 			econ[id].found.filter(func(f): return f.begins_with("photo:")).size(), statues.size()])
 
-# --- Fly Ball at Fluor Field (Codex landing formula, field-local coords) -------------
-
-func _outfield(pos: Vector3) -> bool:
-	var l: Vector3 = lmx.fluor_field.affine_inverse() * pos
-	var theta := atan2(l.x, HOME.z - l.z)
-	var r := Vector2(l.x, HOME.z - l.z).length()
-	return absf(theta) <= PI / 4 and r >= 45 and r <= 123 - 34 * absf(theta / (PI / 4))
-
-func _landing() -> Vector3:
-	var theta := randf_range(-PI / 4, PI / 4)
-	var r := randf_range(45, 123 - 34 * absf(theta / (PI / 4)))
-	return lmx.fluor_field * Vector3(r * sin(theta), 0, HOME.z - r * cos(theta))
-
-func _fly_tick(id: int, p: Node3D, now: float):
-	var f: Dictionary = fly.get(id, {})
-	var inside := _outfield(p.global_position)
-	if f.is_empty():
-		if inside:
-			fly[id] = {"n": 0, "flying": false, "at": now + 1.0}
-			_notify(id, "Fly Ball! Catch %d balls: be within 7 ft of where each lands." % BALLS)
-		return
-	if f.get("done"):
-		if not inside:
-			fly.erase(id)  # re-arm after leaving the outfield
-		return
-	if not f.flying and now >= f.at:
-		f.flying = true
-		f.t0 = now
-		f.land = _landing()
-		ball.rpc_id(id, lmx.fluor_field * HOME, f.land, FLIGHT)
-	elif f.flying and now - f.t0 >= FLIGHT:
-		f.flying = false
-		f.n += 1
-		f.at = now + BALL_GAP
-		if _flat(p.global_position, f.land) <= 2.0:
-			_award(id, CATCH_BUCKS, "Caught %d/%d! +%d Rabbit Bucks" % [f.n, BALLS, CATCH_BUCKS])
-			if id == multiplayer.get_unique_id():
-				minigame_fly_catch()
-			else:
-				minigame_fly_catch.rpc_id(id)
-		else:
-			_notify(id, "Missed %d/%d" % [f.n, BALLS])
-		f.done = f.n >= BALLS
+# --- Fly Ball at Fluor Field: interact/fly_ball.gd ---------------------------------------
 
 @rpc("authority", "call_local", "reliable")
 func minigame_fly_catch():
@@ -1660,21 +1642,7 @@ func minigame_fly_catch():
 
 @rpc("authority", "call_local", "reliable")
 func ball(from: Vector3, to: Vector3, secs: float):
-	if hud == null:
-		return
-	var m := MeshInstance3D.new()
-	m.mesh = SphereMesh.new()
-	m.mesh.radius = 0.4
-	m.mesh.height = 0.8
-	add_child(m)
-	var ring := MeshInstance3D.new()
-	ring.mesh = CylinderMesh.new()
-	ring.mesh.top_radius = 2.0
-	ring.mesh.bottom_radius = 2.0
-	ring.mesh.height = 0.1
-	ring.position = to + Vector3.UP * 0.1
-	add_child(ring)
-	balls.append({"m": m, "ring": ring, "a": from, "b": to, "t0": _now(), "T": secs})
+	if hud: add_child(FLY_BALL.new(from, to, secs))
 
 # --- café bread runs and timed event deliveries ---------------------------------------------
 
@@ -1882,9 +1850,9 @@ func hubs() -> Array:
 	var world := get_node_or_null("World")
 	if world and world.landmarks.has("furman_bell_tower"):
 		furman = world.landmarks.furman_bell_tower.global_transform * Vector3(0, 1, 34)
-	# Falls Park hub: the trail under the Liberty Bridge's south side at world (-25, 66), on dry ground. The bridge's own
-	# origin (0, 96) is over the deepened lower pool now (b4 playtest: spawned in the waterfall).
-	return [["Downtown / Falls Park", Vector3(lm.liberty_bridge.x - 25.0, lm.liberty_bridge.y + 1.0, lm.liberty_bridge.z - 29.6)],
+	# Falls Park hub: the trail at the brick overlook above the falls, at world (-25, 67), a metre over the ground. The
+	# bridge's own origin (0, 96) lies in the river (b4 playtest: spawned in the waterfall).
+	return [["Downtown / Falls Park", lm.liberty_bridge + Vector3(-25.1, 2.4, -28.7)],
 		["Unity Park", lm.unity_park + Vector3(8, 1, 0)],
 		["Swamp Rabbit Cafe", door() + Vector3.UP],
 		["Travelers Rest", lmx.travelers_rest_main_st * Vector3(0, 1, -12)],
@@ -1904,7 +1872,8 @@ func _paris_hub() -> Vector3:
 func _travel_open_xz(requested: Vector2) -> Vector2:
 	var world := get_node_or_null("World")
 	if world == null: return Vector2.INF
-	var q: Vector2 = world.safe_spawn(requested)
+	var safe := func(at: Vector2) -> Vector2: return at if world._in_falls(at) else world.safe_spawn(at)
+	var q: Vector2 = safe.call(requested)
 	var furman: Node3D = world.landmarks.get("furman_bell_tower")
 	var furman_entry := Vector2.INF
 	if furman:
@@ -1916,19 +1885,30 @@ func _travel_open_xz(requested: Vector2) -> Vector2:
 		if absf(local.x) < 55.0 and local.z > -60.0 and local.z < 67.0 and world._under_landmark(q):
 			q = world.safe_spawn(furman_entry)
 	var clear := func(at: Vector2) -> bool:
-		if not FOCUS.contains(at) or not world._poly_at(at).is_empty(): return false
-		if world._under_landmark(at) and at.distance_to(furman_entry) > 1.0: return false
-		var y: float = world.ground_y(at)
-		return is_finite(y) and world.terrain.normal(at.x, at.y).y > 0.65
+		if not FOCUS.contains(at): return false
+		if world.falls != null and REEDY_FIELD.distance(world._falls_at(at)) < 20.0 and not _park_open(world, at): return false
+		if world._in_falls(at): return true
+		if not world._poly_at(at).is_empty() or world._under_landmark(at) and at.distance_to(furman_entry) > 1.0: return false
+		return is_finite(world.ground_y(at)) and world.terrain.normal(at.x, at.y).y > 0.65
 	if clear.call(q): return q
 	# For arbitrary map pins inside another landmark hull, find an open point
 	# beside it. A failed search refuses travel rather than placing the rider in
 	# geometry. OSM building interiors were already moved by safe_spawn().
 	for radius in range(4, 85, 4):
 		for direction in 16:
-			var candidate: Vector2 = world.safe_spawn(q + Vector2.from_angle(direction * TAU / 16.0) * radius)
+			var candidate: Vector2 = safe.call(q + Vector2.from_angle(direction * TAU / 16.0) * radius)
 			if clear.call(candidate): return candidate
 	return Vector2.INF
+
+# Falls Park is a landmark to be in, and the Liberty Bridge's frame spans its lawns, so the rules for buildings do not
+# fit there: any level, dry ground will do, off the stones and walls. The land beside it may slope as its lanes do, but
+# not like the rocks above the river.
+func _park_open(world: Node, at: Vector2) -> bool:
+	var l: Vector2 = world._falls_at(at)
+	var y: float = world.ground_y(at)
+	var slope := 0.4 if world._in_falls(at) else 0.7
+	return not REEDY_FIELD.top(l) - REEDY_FIELD.ground(l) > 0.1 and is_nan(REEDY_FIELD.water(l)) \
+		and range(8).all(func(k): return absf(world.ground_y(at + Vector2.from_angle(k * TAU / 8.0)) - y) < slope)
 
 # Nearby physical escape point for P19. Keep this local to the rider: it
 # validates both a walkable collider beneath the spot and capsule clearance.
@@ -1953,7 +1933,7 @@ func recover_stuck(rider: Node = null) -> bool:  # b48: a local co-op rider pass
 	for radius in range(2, 33, 2):
 		for angle in 16:
 			var q: Vector2 = from + Vector2.from_angle(float(angle) * TAU / 16.0) * float(radius)
-			if not FOCUS.contains(q) or not world._poly_at(q).is_empty() or world._under_landmark(q):
+			if not FOCUS.contains(q) or (not _park_open(world, q) if world._in_falls(q) else not world._poly_at(q).is_empty() or world._under_landmark(q)):
 				continue
 			var ground_y: float = world.ground_y(q, false, true, p.global_position.y)  # b40: never up onto a deck overhead
 			if not is_finite(ground_y) or world.terrain.normal(q.x, q.y).y < 0.65:
@@ -2107,6 +2087,7 @@ func _release_travel_activities(p: Node3D):
 	if is_instance_valid(p.carrying): carry.release(p.carrying)
 	else: p.carrying = null
 	var ix := get_node_or_null("/root/Interact")
+	if ix and ix.swim: ix.swim.release(p)  # out of the river first, or she arrives still parked
 	var ex = ix.get("explore") if ix else null
 	if ex and ex.bind(): ex.photo.exit(true)
 	if lifestyle:
@@ -2150,10 +2131,7 @@ func teleport(pos: Vector3, exact := false):
 	if not bakery.is_empty():
 		bakery.clear()
 		_refresh_bag()
-	for ball_state in balls:
-		for key in ["m", "ring"]:
-			if is_instance_valid(ball_state[key]): ball_state[key].queue_free()
-	balls.clear()
+	get_tree().call_group("fly_balls", "queue_free")
 	var was_parked: bool = p.parked
 	p.parked = true
 	var w := get_node("World")
@@ -2253,7 +2231,6 @@ func map_travel(xz: Vector2):
 		if at.is_finite():
 			_cancel_travel_game(id)
 			teleport.rpc_id(id, Vector3(at.x, 0, at.y))
-			note.rpc_id(id, "Fast travel: %d, %d" % [xz.x, xz.y])
 		else:
 			note.rpc_id(id, "No open landing near this map pin.")
 
@@ -2274,6 +2251,7 @@ func ring_bell_action():
 	var au := get_node_or_null("/root/Audio")
 	if p == null or au == null or not au.has_method("ring_bell") or not au.ring_bell(p):
 		return
+	if p.rumble: p.rumble.give("bell")
 	var cr := get_node_or_null("/root/Crowd")
 	if cr and cr.has_method("bell_heard") and cr.get("player") != null:
 		cr.bell_heard()
@@ -2376,7 +2354,7 @@ func _physics_process_body(dt):
 		if travel_pending and p == me(): continue
 		var id := p.name.to_int()
 		if econ.has(id):
-			_fly_tick(id, p, now)
+			FLY_BALL.tick(self, id, p, now)
 			_dlv_tick(id, p, now)
 			_ride_tick(id, p, now)
 		var stash_by: Node = p  # b52 COLLECT: a local co-op rider finds the stash for player 1's save too
@@ -2667,44 +2645,52 @@ func _process_body(_dt: float):
 	var ix := get_node_or_null("/root/Interact")
 	var photo: bool = ix != null and ix.get("explore") != null and ix.explore.photo != null and ix.explore.photo.active
 	hud.get_parent().visible = p != null and menus.title_ui == null and not photo
-	if p and not photo and not ControllerUI.blocks_gameplay() and not p.parked and not p.indoors and p.mode != "plane" and Input.is_action_just_pressed("toggle_view"):
+	if p and not photo and Input.is_action_just_pressed("toggle_view") and not ControllerUI.blocks_gameplay() and not p.parked and not p.indoors and p.mode != "plane":
 		var feel = preload("res://player/feel_prefs.gd")
 		feel.set_first_person(not feel.first_person())
 		msg = "First-person view" if feel.first_person() else "Third-person view"
-	if map and Input.is_action_just_pressed("map") and not photo and not (map.visible and map.manages_pad_focus()) and not _shoulder_captured() and int(map.get_meta("closed_frame", -9)) < Engine.get_process_frames() - 1:  # controller map: LB zooms, B closes; b36: not the press that just closed it
+	if map and Input.is_action_just_pressed("map") and not photo and (map.visible or not ControllerUI.blocks_gameplay()) and not (map.visible and map.manages_pad_focus()) and not _shoulder_captured() and int(map.get_meta("closed_frame", -9)) < Engine.get_process_frames() - 1:  # controller map: LB zooms, B closes; b36: not the press that just closed it
 		map.visible = not map.visible
-	if p and not photo and not ControllerUI.blocks_gameplay() and Input.is_action_just_pressed("read_book") and lifestyle:
+	if p and not photo and Input.is_action_just_pressed("read_book") and not ControllerUI.blocks_gameplay() and lifestyle and not (content and is_instance_valid(content.room_to_grow) and content.room_to_grow.owns_dpad()):
 		lifestyle.open_actions()
 	var street_crowd:=get_node_or_null("/root/Crowd")
 	var taxi:Node=street_crowd.get("pedicab") if street_crowd else null
 	var taxi_prompt:String=taxi.prompt(p) if p and taxi and not photo else ""
 	if p and photo:
 		pass  # photo mode owns F (and M) while it is up
-	elif p and not ControllerUI.blocks_gameplay() and Input.is_action_just_pressed("hammock") and lifestyle:
+	elif p and Input.is_action_just_pressed("hammock") and not ControllerUI.blocks_gameplay() and lifestyle:
 		lifestyle.open_actions()
 	elif p and lifestyle and lifestyle.actions.active != "" and Input.is_action_just_pressed("use"):
 		lifestyle.actions.stop()
-	elif taxi_prompt!="" and not ControllerUI.blocks_gameplay() and Input.is_action_just_pressed("use") and taxi.use(p):
+	elif p and has_node("Fishing") and $Fishing.busy(p):
+		pass  # both hands are on the rod, and so is every button (interact/fishing/)
+	elif taxi_prompt!="" and Input.is_action_just_pressed("use") and not ControllerUI.blocks_gameplay() and taxi.use(p):
 		taxi_prompt=taxi.prompt(p)
-	elif p and not ControllerUI.blocks_gameplay() and Input.is_action_just_pressed("use") and world_missions and world_missions.arena_use(p):
+	elif p and Input.is_action_just_pressed("use") and not ControllerUI.blocks_gameplay() and world_missions and world_missions.arena_use(p):
 		pass  # a build round owns Use: place / pick up (content/mission_arena.gd)
-	elif p and not ControllerUI.blocks_gameplay() and Input.is_action_just_pressed("use") and has_node("Home") and $Home.use(p):
+	elif p and Input.is_action_just_pressed("use") and not ControllerUI.blocks_gameplay() and content and content.first_hour.use(p):
+		pass  # the first evening: a doorbell, a letter, the rocking chair (content/first_hour.gd)
+	elif p and Input.is_action_just_pressed("use") and not ControllerUI.blocks_gameplay() and get_node("/root/Events").christmas.use(p):
+		pass  # a present on her porch, Santa's float (events/christmas/christmas.gd)
+	elif p and Input.is_action_just_pressed("use") and not ControllerUI.blocks_gameplay() and has_node("Home") and $Home.use(p):
 		pass  # b36 HOME: the cottage door, the Cottage Catalog, Decorate (home/home.gd)
-	elif p and not ControllerUI.blocks_gameplay() and Input.is_action_just_pressed("use") and has_node("District") and $District.use(p):
+	elif p and Input.is_action_just_pressed("use") and not ControllerUI.blocks_gameplay() and has_node("District") and $District.use(p):
 		pass  # b36 DISTRICT: the "Future home" sign opens Build the District (district/district.gd)
-	elif p and not ControllerUI.blocks_gameplay() and Input.is_action_just_pressed("use") and lifestyle and lifestyle.use(p):
+	elif p and Input.is_action_just_pressed("use") and not ControllerUI.blocks_gameplay() and lifestyle and lifestyle.use(p):
 		pass
-	elif p and not ControllerUI.blocks_gameplay() and Input.is_action_just_pressed("use") and community and community.use(p):
+	elif p and Input.is_action_just_pressed("use") and not ControllerUI.blocks_gameplay() and community and community.use(p):
 		pass
-	elif p and not ControllerUI.blocks_gameplay() and Input.is_action_just_pressed("use") and _plane_use(p):
+	elif p and Input.is_action_just_pressed("use") and not ControllerUI.blocks_gameplay() and _plane_use(p):
 		pass
-	elif p and map and not ControllerUI.blocks_gameplay() and Input.is_action_just_pressed("use") and not get_node("World").near_kiosk(p.global_position).is_empty():
-		map.open_at(get_node("World").near_kiosk(p.global_position)[1])  # trailhead kiosk: the trail map, centred here
-	elif p and not ControllerUI.blocks_gameplay() and Input.is_action_just_pressed("use") and has_node("/root/Crowd") and get_node("/root/Crowd").use(p):
+	elif p and map and Input.is_action_just_pressed("use") and not ControllerUI.blocks_gameplay() and not wayside.board(self, p).is_empty() and (content == null or content.nearby_speaker(p) == ""):
+		map.open_at(wayside.board(self, p)[1])  # trailhead kiosk: the trail map, centred here (people first, as the pill says)
+	elif p and Input.is_action_just_pressed("use") and not ControllerUI.blocks_gameplay() and has_node("/root/Crowd") and get_node("/root/Crowd").use(p):
 		pass  # trolley / Bike Taxi (crowd/)
-	elif p and not ControllerUI.blocks_gameplay() and Input.is_action_just_pressed("use") and content and content.use(p):
+	elif p and Input.is_action_just_pressed("use") and not ControllerUI.blocks_gameplay() and content and content.use(p):
 		pass
-	elif p and not ControllerUI.blocks_gameplay() and Input.is_action_just_pressed("use"):
+	elif p and Input.is_action_just_pressed("use") and not ControllerUI.blocks_gameplay() and has_node("FreePlayToys") and $FreePlayToys.use(p):
+		pass  # borrow a playground toy, or give it back
+	elif p and Input.is_action_just_pressed("use") and not ControllerUI.blocks_gameplay():
 		if _can_start_trial(p):
 			_trial_start(multiplayer.get_unique_id(),clock)
 		elif _can_end_trial(p):
@@ -2712,10 +2698,14 @@ func _process_body(_dt: float):
 			msg = "Time trial ended"
 		elif near_statue(p.global_position) != "" or _can_pick_up(p):
 			use_action.rpc_id(1)
-		elif _travel_allowed(multiplayer.get_unique_id()) and near_travel_point(p.global_position):
+		elif wayside.travel(self, p):
 			_travel_menu()
 		elif has_node("/root/Events/Lore") and get_node("/root/Events/Lore").read_nearby():
 			pass
+		elif has_node("Fishing") and $Fishing.use(p):
+			pass  # she casts a line, or borrows a rod for it
+		elif has_node("ExploreSecrets") and $ExploreSecrets.prompt != "":
+			pass  # it has its own line up and answers to it (explore/secrets.gd)
 		elif p.mode in ["bike", "ebike", "skates", "trishaw"]:  # nothing to use on wheels: gamepad X / F rings the bell
 			ring_bell_action()
 		elif content:
@@ -2733,10 +2723,10 @@ func _process_body(_dt: float):
 		elif _can_pick_up(p):
 			extra = "\nPassenger waiting: F to pick up (trishaw only)"
 		else:
-			var kiosk: Array = world.near_kiosk(p.global_position)
+			var kiosk: Array = wayside.board(self, p)
 			if not kiosk.is_empty():
 				extra = "\n%s trailhead: F for the trail map" % kiosk[2]
-			elif _travel_allowed(multiplayer.get_unique_id()) and near_travel_point(p.global_position):
+			elif wayside.travel(self, p):
 				extra = "\nF: fast travel"
 			elif p.mode != "plane":
 				for pl in planes:
@@ -2757,10 +2747,15 @@ func _process_body(_dt: float):
 			if home_n:
 				var pr: String = home_n.prompt(p)
 				if pr != "": extra = "\n" + pr  # b36 HOME (inside the cottage it replaces lifestyle's "room actions" line)
+			var gift_line: String = get_node("/root/Events").christmas.prompt(p)
+			if gift_line != "": extra = "\n" + gift_line
 			var dist_n := get_node_or_null("District")
 			if dist_n:
 				var pr: String = dist_n.prompt(p)
 				if pr != "": extra = "\n" + pr  # b36 DISTRICT
+			if content:
+				var pr: String = content.first_hour.prompt(p)
+				if pr != "": extra = "\n" + pr
 			if world_missions:
 				var pr: String = world_missions.arena_prompt()
 				if pr != "": extra = "\n" + pr
@@ -2776,13 +2771,6 @@ func _process_body(_dt: float):
 		var local: Vector3 = p.global_transform.basis.inverse() * (target - p.global_position)
 		arrow.rotation = atan2(local.x, -local.z)
 		extra += "\nDelivery: %s, %d s left" % [preload("res://ui/units.gd").distance(_flat(p.global_position, target)), maxf(0, target_end - _now())]
-	for bl in balls.duplicate():
-		var u := clampf((_now() - bl.t0) / bl.T, 0, 1)
-		bl.m.position = bl.a.lerp(bl.b, u) + Vector3.UP * (1 + 120 * u * (1 - u))  # apex ~31 m
-		if u >= 1:
-			bl.m.queue_free()
-			bl.ring.queue_free()
-			balls.erase(bl)
 	if is_instance_valid(park_trial) and not park_trial.line.is_empty() and not photo:
 		extra += "\n" + park_trial.line
 	hud_prompt = extra

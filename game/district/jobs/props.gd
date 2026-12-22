@@ -14,6 +14,7 @@ const DARK := Color("253f40")
 const ASPHALT := Color("4b4d50")
 const SIT_LIFT := 0.36          # m: the seated body's origin above the bike's (pelvis on the saddle)
 const SIT_BACK := 0.12
+const FRAMES := ["277f7b", "e8b855", "c66c4b", "5f86a8", "b8576f"]   # each friend's own frame colour
 static var _meshes := {}
 static var _material: StandardMaterial3D
 
@@ -50,7 +51,7 @@ static func tag(parent: Node3D, text: String, height := 2.3) -> Label3D:
 static func rider(body: Node3D, name: String) -> Node3D:
 	var rig := Node3D.new(); rig.name = "ride_" + name
 	if ResourceLoader.exists(BIKE):
-		var bike: Node3D = load(BIKE).instantiate(); bike.name = "bike"; rig.add_child(bike)
+		var bike: Node3D = preload("res://player/touring.gd").parked("bike", Color(FRAMES[absi(name.hash()) % FRAMES.size()])); bike.name = "bike"; rig.add_child(bike)
 	rig.add_child(body); body.position = Vector3(0, SIT_LIFT, SIT_BACK)
 	var lod = body.get_meta("lod1", null)
 	if lod is Node3D:

@@ -402,7 +402,7 @@ func _gathering(people := true):
 			if is_instance_valid(lod):
 				_world.add_child(lod); lod.transform = resident.transform; resident.remove_meta("lod1")
 		if ResourceLoader.exists("res://assets/v2/vehicles/bike.glb"):
-			var bike: Node3D = load("res://assets/v2/vehicles/bike.glb").instantiate()
+			var bike: Node3D = preload("res://player/touring.gd").parked("bike", Color(["#277f7b", "#e8b855", "#c66c4b"][i]))
 			_world.add_child(bike); bike.position = _floor(lawn_at(2.8 + i * .95, 5.3))
 			bike.rotation = Vector3(0, SITE_YAW + PI, -.06)
 			bike.set_meta("community_display", "bike")

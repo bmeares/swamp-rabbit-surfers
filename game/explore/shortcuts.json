@@ -7,10 +7,11 @@
       "name": "Falls Tower zip line",
       "place": "Falls Tower roof to Falls Park",
       "top": [
-        49.6,
+        38.49,
         76.68,
-        -82.4
+        -77.98
       ],
+      "top_post_m": 4.8,
       "bottom": [
         -38.0,
         "ground",
@@ -32,9 +33,9 @@
         -606.0
       ],
       "bottom": [
-        -868.0,
+        -867.0,
         "ground",
-        -478.0
+        -473.5
       ],
       "top_name": "the Honor Tower deck",
       "bottom_name": "the Swamp Rabbit Trail by the Reedy",
@@ -68,18 +69,18 @@
       "name": "Liberty Bridge rope",
       "place": "Liberty Bridge to the rocks below the falls",
       "top": [
-        -10.0,
+        19.5,
         "top",
-        94.5
+        99.2
       ],
       "top_name": "the Liberty Bridge",
       "bottom_name": "the granite below the falls",
       "hint": "Tie a rope off the Liberty Bridge rail and the climb up from the falls is one quick haul.",
       "line": "From the river rocks straight up to the bridge deck.",
       "bottom": [
-        -11.0,
-        -12.1,
-        98.0
+        19.6,
+        "ground",
+        96.7
       ]
     },
     {

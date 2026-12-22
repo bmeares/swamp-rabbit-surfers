@@ -30,6 +30,7 @@ const KB := {"a": "Enter", "b": "Esc", "x": "Del", "y": "Tab", "rotate": "R", "l
 var home: Node
 var mode := BROWSE
 var from_room := false           # HOLD came from ARRANGE (a placed piece being moved), not from the drawer
+var more := false                # just put the last new piece down: until the next press Y goes back to its shelf in the shop
 var cat := ""
 var cats: Array = []
 var cards: Array = []            # [{key, kind, id, name, n, color}], parallel to list's buttons
@@ -247,13 +248,11 @@ func _layout():
 	preview_box.custom_minimum_size.y = clampf(side.size.y*.268,94.*dp,142.*dp)
 	desc_l.visible = side.size.y > 400.0 * dp
 	# the overview camera: centre the room in the space the drawer and the legend leave
-	var pc: Camera3D = home.place_cam if is_instance_valid(home) else null
-	if is_instance_valid(pc):
-		pc.fov = 54.0  # a touch wider than b36's 48: the drawer and legend take a third of the screen
+	if is_instance_valid(home) and is_instance_valid(home.place_cam):
+		var fov := 54.0  # a touch wider than b36's 48: the drawer and legend take a third of the screen
 		var dist: float = home.view_controls.distance if home.view_controls else 11.4
-		var px := 2.0 * dist * tan(deg_to_rad(pc.fov) * 0.5) / maxf(1.0, view.y)
-		pc.h_offset = -(sw + m) * 0.5 * px
-		pc.v_offset = -(foot.size.y + m) * 0.5 * px
+		var px := 2.0 * dist * tan(deg_to_rad(fov) * 0.5) / maxf(1.0, view.y)
+		home.frame_overview(fov, -(sw + m) * 0.5 * px, -(foot.size.y + m) * 0.5 * px)
 	_scroll_to_sel.call_deferred()
 
 func _exit_tree():
@@ -278,7 +277,7 @@ func _cards_for(c: String) -> Array:
 	var out := []
 	match c:
 		EMPTY:
-			out.append({"key": "shop", "kind": "shop", "id": "", "name": "Open the Cottage Catalog", "n": 0})
+			out.append({"key": "shop", "kind": "shop", "id": "", "name": "More from the shop", "n": 0})
 		WALLS, FLOORS:
 			var h: Dictionary = home.state()
 			var k := "walls" if c == WALLS else "floors"
@@ -414,8 +413,8 @@ func _show_detail():
 			swatch.visible = true
 			swatch.color = cd.color
 		"shop":
-			name_l.text = "Storage is empty"
-			desc_l.text = "Everything you own is on show. Buy more in Reedy Rides' Interior Design Department, or move what's in the room."
+			name_l.text = "Everything is in its place"
+			desc_l.text = "The Cottage Catalog has more. Or move what is already in the room."
 		_:
 			name_l.text = ""
 			desc_l.text = ""
@@ -451,7 +450,7 @@ func _activate():
 			_say("Floor: " + str(cd.name))
 			_preview_key = ""
 			_rebuild()
-		"shop": _catalog()
+		"shop": _catalog("Shop")
 
 # LB / RB with a piece from storage in hand: the previous / next piece of this category.
 func _swap_piece(step: int):
@@ -477,11 +476,14 @@ func _put_back():
 # One press of a (logical) button, in the current level.
 func _press(b: String):
 	if not is_instance_valid(home) or home.placing != self: return
+	var after_piece := more
+	more = false
 	match mode:
 		BROWSE:
 			match b:
 				"a": _activate()
 				"b": _done(); return
+				"y" when after_piece: _catalog("Shop"); return
 				"y", "right": mode = ARRANGE
 				"up": _move_sel(-1)
 				"down": _move_sel(1)
@@ -527,7 +529,9 @@ func _press(b: String):
 					if home.primary():
 						_say("Placed.")
 						_rebuild(id)
-						if home.held.is_empty(): mode = ARRANGE if from_room else BROWSE
+						if home.held.is_empty():
+							mode = ARRANGE if from_room else BROWSE
+							more = not from_room and (home.shopping or home.storage().is_empty())
 					elif home.last_reason != "": _say(home.last_reason)
 				"y", "rotate": home.rotate_held(1)
 				"x":
@@ -553,10 +557,10 @@ func _press(b: String):
 	if home.held.is_empty() and mode == HOLD: mode = ARRANGE if from_room else BROWSE
 	_refresh()
 
-func _catalog():
+func _catalog(tab := ""):
 	var h := home
 	h.end_placement()
-	h.open_catalog()
+	h.open_catalog(tab)
 
 func _done():
 	var life = home.main.lifestyle
@@ -572,8 +576,8 @@ func _legend_rows() -> Array:
 			var kind: String = cards[sel].kind if sel < cards.size() else ""
 			out.append(["browse", "Browse", ""])
 			out.append(["lb_rb", "Category", "rb"])
-			out.append(["a", {"item": "Place", "walls": "Paint", "floors": "Lay floor", "shop": "Catalog"}.get(kind, "Choose"), "a"])
-			out.append(["y", "Move things", "y"])
+			out.append(["a", {"item": "Place", "walls": "Paint", "floors": "Lay floor", "shop": "Shop"}.get(kind, "Choose"), "a"])
+			out.append(["y", "More from the shop" if more else "Move things", "y"])
 			out.append(["start", "Catalog", "start"])
 			out.append(["b", "Done", "b"])
 		ARRANGE:

@@ -4,8 +4,11 @@
 # sits under the quest log (J), and the loading screen teaches one lore line. Child of the Events autoload.
 extends Node
 
+const WAYSIDE = preload("res://interact/wayside.gd")
 const BUCKS := 15
 const R := {"landmark": 25.0, "neighborhood": 20.0, "park": 40.0}
+# Where one stands to read, when the landmark's own point is in the river: the park's sign by the trail, the brick overlook.
+const AT := {"falls_park": Vector2(-35.3, 102.8), "reedy_river_falls": Vector2(-22.0, 61.0)}
 
 var ev: Node
 var cards: Array = []
@@ -56,7 +59,7 @@ func _resolve(m: Node):
 		var q = null
 		match c.kind:
 			"landmark":
-				if m.lm.has(c.key): q = Vector2(m.lm[c.key].x, m.lm[c.key].z)
+				if m.lm.has(c.key): q = AT.get(c.key, Vector2(m.lm[c.key].x, m.lm[c.key].z))
 				if c.key=="fluor_field" and m.lmx.has(c.key):
 					var post: Vector2 = preload("res://world/world_builder.gd").FIELD_HISTORY
 					var at: Vector3 = m.lmx[c.key] * Vector3(post.x,0.,post.y)
@@ -115,7 +118,11 @@ func _process(_dt):
 		return
 	var cs: Array = spots[near][2]
 	var c: Dictionary = cs[_next.get(near, 0) % cs.size()]
-	prompt.text = "F: read about %s%s" % [c.title, "" if c.id in read_ids() or c.get("solemn", false) else "  (+%d)" % BUCKS]
+	var known: bool = "lore:" + str(c.id) in m.save.get("found", [])
+	if known and WAYSIDE.passing(p):  # riding past something she has read: Use stays the bell
+		prompt.text = ""
+		return
+	prompt.text = "F: read about %s%s" % [c.title, "" if known or c.get("solemn", false) else "  (+%d)" % BUCKS]
 
 # Called only if the usual location-specific interactions didn't claim Use.
 func read_nearby() -> bool:

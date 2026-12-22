@@ -13,8 +13,8 @@ var judged := {}
 var combo := 0
 var best_combo := 0
 var points := 0
-var feedback := "One note at a time · Tap rings · Hold long tails"
-var feedback_until := 8.0
+var feedback := ""
+var feedback_until := 0.0
 var next_miss := 0
 var held := {}
 var energy := 0
@@ -33,6 +33,11 @@ var key_labels: Array = KEY_LABELS
 var shapes: Array = ["circle", "diamond"]
 var pass_ratio := PASS_RATIO
 var crowd: Array = []
+var prelude: RefCounted               # every button once, and Steve's "1, 2, 3, 4" (ui/concert_prelude.gd)
+var song := "res://assets/v3/audio/greenville.ogg"
+var song_s := 214.601
+var over: Array = []                  # the title and the notes she hit, once the song has ended and the lawn claps
+const HINT_NOTES := 5                 # how it is played stays on the picture until so many notes are hit
 const COLORS = [Color("ffb347"),Color("7cc8ff")]  # amber and sky: warm and cool stage gels, also told apart by note shape
 const COLOR_NAMES = ["Amber","Sky"]
 const PAD_LABELS = ["A","X"]
@@ -66,7 +71,9 @@ const HOLD_GRACE := .22
 const MIN_NOTE_GAP := 1.2
 const PASS_RATIO := .4  # Easy; the live goal is pass_ratio (DIFF.concert_pass_ratio: .40 / .42 / .45)
 const DIFF_PATH := "res://content/difficulty.gd"
-const BEAT := 60.0 / 89.1
+const BEAT := 60.0 / 89.1             # the charts are laid out with this one
+const SONG_BEAT := 60.0 / 90.0        # what the recording really plays, and its first beat (s): the lines on the road
+const FIRST_BEAT := .39
 const PERSPECTIVE := 2.4
 const INK := Color("120a05")
 const CREAM := Color("fff1d2")
@@ -137,6 +144,18 @@ static func chart_for(source: Array, count: int, hard := false) -> Array:
 		if room >= .5: chart[i]["hold"] = minf(1.0, room)
 	return chart
 
+# Easy plays one verse and two choruses to the song's real ending (tools/audio/build_concert_sounds.py makes the cut): the
+# notes of what is left out go, the later ones move up.
+static func short_notes(source: Array, cut: Dictionary) -> Array:
+	var kept: Array = []
+	for note in source:
+		var t := float(note.t)
+		if t >= float(cut.out) and t < float(cut["in"]): continue
+		var one: Dictionary = note.duplicate()
+		if t >= float(cut["in"]): one.t = t - float(cut["in"]) + float(cut.out)
+		kept.append(one)
+	return kept
+
 static func gentle_chart(source: Array) -> Array:
 	var chart: Array = []
 	for source_note in source:
@@ -199,6 +218,7 @@ func _ready():
 	canvas.add_child(encore)
 	get_viewport().size_changed.connect(layout)
 	layout()
+	prelude = preload("res://ui/concert_prelude.gd").new(self)
 
 # b39: picks the lane set and builds the chart for 2, 3 or 4 lanes (also used by tools/check_b39_rhythm.gd).
 func set_lanes(count: int):
@@ -211,7 +231,14 @@ func set_lanes(count: int):
 	colors = preload("res://ui/a11y_prefs.gd").lane_colors(colors)  # b40 UX: the colour-blind-safe set when chosen
 	lane_flash.resize(lanes)
 	lane_flash.fill(0.0)
-	notes = chart_for(JSON.parse_string(FileAccess.get_file_as_string("res://data/concert_chart.json")).notes, lanes, life != null and load(DIFF_PATH).level(life.main) == 2)
+	var chart: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/concert_chart.json"))
+	var level: int = load(DIFF_PATH).level(life.main) if life != null else 1
+	var source: Array = chart.notes
+	if level == 0:
+		source = short_notes(source, chart.short)
+		song = chart.short.audio
+		song_s = float(chart.short.duration)
+	notes = chart_for(source, lanes, level == 2)
 	judged.clear(); held.clear(); next_miss = 0
 	if row: _build_lane_buttons()
 
@@ -234,7 +261,7 @@ func _build_lane_buttons():
 func key_slot(e: InputEventKey) -> int:
 	return key_slot_for(lanes, e)
 
-static func key_slot_for(lanes: int, e: InputEventKey) -> int:  # shared with ui/parade_track.gd
+static func key_slot_for(lanes: int, e: InputEventKey) -> int:
 	var pk: int = e.physical_keycode
 	var kc: int = e.keycode
 	if lanes == 2:
@@ -256,7 +283,7 @@ static func key_slot_for(lanes: int, e: InputEventKey) -> int:  # shared with ui
 func pad_slot(button: int) -> int:
 	return pad_slot_for(lanes, button)
 
-static func pad_slot_for(lanes: int, button: int) -> int:  # shared with ui/parade_track.gd
+static func pad_slot_for(lanes: int, button: int) -> int:
 	if lanes == 2:
 		var s: int = PAD_BUTTONS.find(button)
 		if s < 0: s = PAD_ALIASES.find(button)
@@ -281,11 +308,16 @@ func _style_lane_button(b: Button, slot: int):
 		st.shadow_size = 12 if state == "pressed" else 5
 		b.add_theme_stylebox_override(state, st)
 
+# The song's clock; it comes from below zero while Steve counts.
 func clock() -> float:
-	return life.concert_time
+	return life.concert_time - (prelude.lead() if prelude else 0.0)
 func strike(slot: int):
 	if held.has(slot):return
 	lane_flash[slot] = Time.get_ticks_msec() / 1000.0 + .16
+	if prelude and not prelude.over():
+		prelude.press(slot)
+		return
+	if not over.is_empty(): return
 	var now := clock()
 	var best := -1
 	var error := HIT_WINDOW
@@ -306,9 +338,11 @@ func strike(slot: int):
 		best_combo = maxi(combo,best_combo)
 		points += (100 if error < PERFECT_WINDOW else 60) * (1 + mini(3,combo/10)) * (2 if clock()<encore_until else 1)
 		feedback = "Perfect!" if error < PERFECT_WINDOW else "Good!"
-		sparks.append({"slot": slot, "born": Time.get_ticks_msec() / 1000.0, "perfect": error < PERFECT_WINDOW})
+		sparkle(slot, error < PERFECT_WINDOW)
 		if life.main.me(): life.main.me().hold_clip = "wave" if combo % 8 == 0 else "dance"
 	feedback_until = now+.5
+func sparkle(slot: int, perfect: bool):
+	sparks.append({"slot": slot, "born": Time.get_ticks_msec() / 1000.0, "perfect": perfect})
 func award(index:int):
 	life.hits.append(index)
 	energy=mini(100,energy+5)
@@ -324,7 +358,13 @@ func boost():
 	energy=0;encore_until=clock()+8;feedback="ENCORE · Double points!";feedback_until=clock()+2
 func _process(_dt):
 	if input_style()!=device_style: layout()
-	if not life or clock() < 0: return
+	if not life or life.concert_time < 0: return
+	queue_redraw()
+	if not over.is_empty(): return
+	if prelude and not prelude.over():
+		prelude.tick(_dt)
+		_fade_sparks()
+		return
 	for slot in held.keys():
 		if clock()>=float(held[slot].end):release_lane(slot)
 	var new_phrase := int(clock()/16.0)
@@ -339,9 +379,28 @@ func _process(_dt):
 			judged[next_miss] = false
 			combo = 0
 		next_miss += 1
+	_fade_sparks()
+
+func _fade_sparks():
+	if sparks.is_empty(): return
 	var now := Time.get_ticks_msec() / 1000.0
 	sparks = sparks.filter(func(sp): return now - float(sp.born) < .7)
+
+# The last note has rung out: the road, the buttons and the meters go, and the lawn has the picture (story_concert.gd).
+func finale(title: String, words: String):
+	over = [title, words]
+	for one: Control in [row, encore, back]: one.visible = false
 	queue_redraw()
+
+# What a lane's button is called on what she holds in her hands.
+func lane_label(slot: int) -> String:
+	return str(pad_labels[slot] if device_style == "pad" else key_labels[slot] if device_style == "keys" else color_names[slot])
+
+func _hint() -> String:
+	if device_style == "touch": return "Tap a lane when its note reaches the ring. Hold the long ones."
+	var keys: Array = pad_labels if device_style == "pad" else key_labels
+	return "Press %s or %s when a note reaches its ring. Hold the long ones." % [", ".join(keys.slice(0, -1)), keys[-1]]
+
 func _input(e):
 	preload("res://ui/input_prompts.gd").note_event(e)  # labels follow the device last used, not a plugged-in pad
 	if e is InputEventKey and not e.echo:
@@ -393,12 +452,24 @@ func _glow(p: Vector2, r: float, c: Color, layers := 4):
 		var k := float(i + 1) / layers
 		draw_circle(p, r * (1.9 - 1.3 * k), Color(c, c.a * (.10 + .30 * k * k)))
 
+func _draw_over():
+	var heading := get_theme_font("font", "Heading")
+	var foot := size.y - 96.0 * dp
+	draw_polygon(PackedVector2Array([Vector2(0, foot - 150 * dp), Vector2(size.x, foot - 150 * dp), size, Vector2(0, size.y)]),
+		PackedColorArray([Color(INK, 0), Color(INK, 0), Color(INK, .82), Color(INK, .82)]))
+	for one in [[over[0], 46.0, 0.0, CREAM], [over[1], 24.0, 42.0, Color("ffe2a4")]]:
+		draw_string_outline(heading, Vector2(0, foot + one[2] * dp), one[0], HORIZONTAL_ALIGNMENT_CENTER, size.x, int(one[1] * dp), int(8 * dp), Color(INK, .9))
+		draw_string(heading, Vector2(0, foot + one[2] * dp), one[0], HORIZONTAL_ALIGNMENT_CENTER, size.x, int(one[1] * dp), one[3])
+
 func _draw():
 	if not life: return
+	if not over.is_empty():
+		_draw_over()
+		return
 	var g := _geom()
 	var now := Time.get_ticks_msec() / 1000.0
 	var clk := maxf(clock(), 0.0)
-	var beat_phase := fmod(clk / BEAT, 1.0)
+	var beat_phase := fposmod((clock() - FIRST_BEAT) / SONG_BEAT, 1.0)
 	var heat := clampf(float(combo) / 24.0, 0.0, 1.0)
 	var font := get_theme_font("font", "Label")
 	var heading := get_theme_font("font", "Heading")
@@ -410,12 +481,12 @@ func _draw():
 	var inv := 1.0 / lanes
 	for slot in lanes:
 		var x0 := -.5 + inv * slot
-		var flash: float = clampf((lane_flash[slot] - now) / .16, 0.0, 1.0)
+		var flash: float = maxf(clampf((lane_flash[slot] - now) / .16, 0.0, 1.0), prelude.shine(slot) if prelude else 0.0)
 		var base := .10 + .30 * flash + (.12 if held.has(slot) else 0.0)
 		_quad(g, 0.0, 1.05, x0 + .03 * inv, x0 + .97 * inv, Color(colors[slot], base), Color(colors[slot], 0.0))
 	# beat lines sweeping toward the ring
 	for i in 8:
-		var t := (float(i) + 1.0 - beat_phase) * BEAT / approach_seconds
+		var t := (float(i) + 1.0 - beat_phase) * SONG_BEAT / approach_seconds
 		if t < 0.0 or t > 1.0: continue
 		var pa := _p(g, t, -.5)
 		var pb := _p(g, t, .5)
@@ -451,14 +522,17 @@ func _draw():
 	for slot in lanes:
 		var cp := _p(g, 0.0, _sx(slot))
 		var r: float = g.lane_w * .19
-		var flash2: float = clampf((lane_flash[slot] - now) / .16, 0.0, 1.0)
-		_glow(cp, r * 1.6, Color(colors[slot], .45 + .5 * flash2), 4)
+		var shine: float = prelude.shine(slot) if prelude else 0.0
+		var flash2: float = maxf(clampf((lane_flash[slot] - now) / .16, 0.0, 1.0), shine)
+		_glow(cp, r * (1.6 + .7 * shine), Color(colors[slot], .45 + .5 * flash2), 4)
 		draw_set_transform(cp, 0.0, Vector2(1.0, .58))
 		draw_arc(Vector2.ZERO, r, 0.0, TAU, 40, Color(colors[slot].lightened(.35), .95), 4.0 * dp, true)
 		draw_arc(Vector2.ZERO, r * .72, 0.0, TAU, 32, Color(colors[slot], .5), 2.0 * dp, true)
 		draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 		var key_hint: String = pad_labels[slot] if device_style == "pad" else key_labels[slot] if device_style == "keys" else ""
-		if key_hint != "": draw_string(heading, cp + Vector2(-5.0 * dp * key_hint.length(), 7.0 * dp), key_hint, HORIZONTAL_ALIGNMENT_CENTER, -1, int(20 * dp), Color(CREAM, .85))
+		if key_hint != "":
+			var px := (20.0 + 12.0 * shine) * dp
+			draw_string(heading, cp + Vector2(-.25 * px * key_hint.length(), .35 * px), key_hint, HORIZONTAL_ALIGNMENT_CENTER, -1, int(px), Color(CREAM, .85 + .15 * shine))
 	# notes (far to near so the near ones sit on top)
 	var last := notes.size() - 1
 	for i in range(mini(last, notes.size()) , maxi(0, next_miss - 3) - 1, -1):
@@ -533,13 +607,20 @@ func _draw():
 	var meter := Rect2(Vector2(plate.position.x + 6.0 * dp, plate.end.y + 6.0 * dp), Vector2(plate.size.x - 12.0 * dp, 7.0 * dp))
 	draw_rect(meter, Color(INK, .7))
 	draw_rect(Rect2(meter.position, Vector2(meter.size.x * energy / 100.0, meter.size.y)), Color(GLOW, .9 if energy < 100 else .7 + .3 * sin(now * 8.0)))
-	# the line of feedback above the ring
-	var line: String = feedback if clock() < feedback_until else "%d / %d notes · Goal %d" % [life.hits.size(), notes.size(), ceili(notes.size() * pass_ratio)]
-	var fs := int(24 * dp) if clock() < feedback_until else int(17 * dp)
+	# the line of feedback above the ring, and how it is played until that is clear
+	var begun: bool = prelude == null or prelude.over()
+	var big := not begun or clock() < feedback_until
+	var line: String = feedback if big else "%d / %d notes · Goal %d" % [life.hits.size(), notes.size(), ceili(notes.size() * pass_ratio)]
+	if not begun: line = prelude.line()
 	var ty: float = g.hit_y - g.h - 26.0 * dp
 	ty = maxf(ty, plate.end.y + 56.0 * dp)
-	draw_string_outline(heading, Vector2(0, ty), line, HORIZONTAL_ALIGNMENT_CENTER, size.x, fs, int(6 * dp), Color(INK, .9))
-	draw_string(heading, Vector2(0, ty), line, HORIZONTAL_ALIGNMENT_CENTER, size.x, fs, Color("ffe2a4"))
+	_line(heading, ty, line, int((24 if big else 17) * dp))
+	if life.hits.size() < HINT_NOTES: _line(heading, ty + 28.0 * dp, _hint(), int(18 * dp))
+	if not begun: prelude.draw(heading, dp)
+
+func _line(font: Font, y: float, words: String, px: int):
+	draw_string_outline(font, Vector2(0, y), words, HORIZONTAL_ALIGNMENT_CENTER, size.x, px, int(6 * dp), Color(INK, .9))
+	draw_string(font, Vector2(0, y), words, HORIZONTAL_ALIGNMENT_CENTER, size.x, px, Color("ffe2a4"))
 
 func _sx(slot: int) -> float:  # lane centre across the highway (-0.5 .. 0.5); two lanes: -0.25, 0.25
 	return -.5 + (slot + .5) / lanes

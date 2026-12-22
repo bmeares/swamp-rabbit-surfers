@@ -3,10 +3,15 @@ extends RefCounted
 ## are measured across the path, so a bend never looks like a clear lane.
 const Course = preload("res://interact/river_course.gd")
 const LANES := [-1.22,-.94,-.62,-.32,0.,.32,.72,1.07,1.24]
+## The grass edge on both sides, for somebody exploring on her own when people walk abreast.
+const EDGES := [-2.2,2.2]
+const EDGE_COST := .9
+const WALKING := 2.5  # m/s: past people she rolls on, she does not wait until they have gone
 var center := 0.
 var lead := .72
 var bike_limit := INF
 var guide_limit := INF
+var around := false   # she leaves her usual lane for somebody
 var _elapsed := 0.
 var _near: Array[Vector3] = []
 
@@ -38,8 +43,9 @@ func reset_lane():
 	_elapsed = 0.
 	center = 0.
 	bike_limit = INF
+	around = false
 
-func local_lane(crowd: Node, feet: Vector3, axis: Vector2, anchor: Vector2, dt: float) -> Vector2:
+func local_lane(crowd: Node, feet: Vector3, axis: Vector2, anchor: Vector2, dt: float, home := 0., edges := true) -> Vector2:
 	_elapsed -= dt
 	if _elapsed<=0.:
 		_elapsed = .105
@@ -52,22 +58,25 @@ func local_lane(crowd: Node, feet: Vector3, axis: Vector2, anchor: Vector2, dt: 
 				var along := d.dot(axis)
 				if along< -2.45 or along>15.2: continue
 				var across := axis.cross(d)
-				if absf(across)>2.45: continue
+				if absf(across)>3.3: continue
 				# Look a little farther ahead at full free-play speed.
 				_near.append(Vector3(along*.63,across,1.12 if a.type in crowd.WHEELED else .956))
-		var choice := choose(0.,center,0.,true)
+		var choice := choose(0.,center,home,true,edges)
 		center = choice.x
 		bike_limit = choice.y
+		around = not _near.is_empty() and absf(center-home)>.25
 	return Vector2(center,bike_limit)
 
-func choose(s: float, previous: float, home: float, solo := false) -> Vector2:
+func choose(s: float, previous: float, home: float, solo := false, edges := false) -> Vector2:
 	var best := INF
 	var offset := home
 	var speed := INF
-	for lane: float in LANES:
+	for i in LANES.size()+(EDGES.size() if solo and edges else 0):
+		var lane: float = LANES[i] if i<LANES.size() else EDGES[i-LANES.size()]
 		# A little hysteresis keeps cyclists on the passing line until
 		# both wheels are past the walker, even if a second bike appears.
 		var score := absf(lane-home)*.61 + absf(lane-previous)*.37
+		if i>=LANES.size(): score += EDGE_COST
 		var first := INF
 		for a in _near:
 			var ahead := a.x-s
@@ -84,4 +93,4 @@ func choose(s: float, previous: float, home: float, solo := false) -> Vector2:
 			best = score
 			offset = lane
 			speed = sqrt(maxf(0.,first-1.48)*8.5)
-	return Vector2(offset,speed)
+	return Vector2(offset,maxf(WALKING,speed) if solo else speed)

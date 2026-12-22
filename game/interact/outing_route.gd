@@ -66,7 +66,10 @@ static func _next(tour: Node, a: Dictionary, found: Dictionary) -> Dictionary:
 				if plot.id==key:
 					return _stop(main.ground(Vector2(plot.xz[0],plot.xz[1])),"McHan Street garden","Tend the bed")
 		"flyball":
-			return _stop(main.anchor("fluor_field","main_st_gate",main.lm.get("fluor_field",Vector3.INF)),"Fluor Field","Play Fly Ball")
+			if not main.lmx.has("fluor_field"): return {}
+			# On the grass by the left-field line, straight in from the gate where the walls are low.
+			return _stop(main.lmx.fluor_field*Vector3(-50,0,-14),"Fluor Field, over the low wall","Play Fly Ball",
+				"Go in at the gate and hop over the low wall onto the grass. Five balls come your way.")
 		"trolley":
 			var crowd = tour.get_node_or_null("/root/Crowd")
 			if not crowd or not is_instance_valid(crowd.trolley) or not rider: return {}

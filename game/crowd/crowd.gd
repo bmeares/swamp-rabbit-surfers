@@ -1010,10 +1010,18 @@ func _park_spot(pk: Dictionary, pos: Vector2, rmin: float) -> Vector2:
 	var ring := ring_of(pk)
 	for i in 12:
 		var q := pos + Vector2.from_angle(rng.randf() * TAU) * rng.randf_range(rmin, RING)
-		if Geometry2D.is_point_in_polygon(q, ring):
+		if Geometry2D.is_point_in_polygon(q, ring) and _park_ok(q):
 			return q
 	var c := Vector2(pk.c[0], pk.c[1])
-	return c if c.distance_to(pos) < RING and c.distance_to(pos) >= rmin and Geometry2D.is_point_in_polygon(c, ring) else Vector2.INF
+	return c if c.distance_to(pos) < RING and c.distance_to(pos) >= rmin and Geometry2D.is_point_in_polygon(c, ring) and _park_ok(c) else Vector2.INF
+
+# Where people in a park may walk: on dry ground. Falls Park has a river, rocks and walls in its middle.
+func _park_ok(q: Vector2) -> bool:
+	if _world == null or not is_instance_valid(_world):
+		_world = main.get_node_or_null("World") if main else null
+	if _world == null or not _world.has_method("_in_falls"):
+		return true
+	return main._park_open(_world, q) if _world._in_falls(q) else not _world._in_river_water(q, 1.5)
 
 func _agent(type: String, cat: String, xz: Vector2) -> Dictionary:
 	_uid += 1
@@ -1136,7 +1144,8 @@ func spawn(cat: String, pos: Vector2, rmin: float):
 			return
 		var par := _agent("parent", cat, at)
 		for i in 1 + rng.randi() % 2:
-			var kid := _agent("kid", cat, at + Vector2(rng.randf_range(-3, 3), rng.randf_range(-3, 3)))
+			var beside := at + Vector2(rng.randf_range(-3, 3), rng.randf_range(-3, 3))
+			var kid := _agent("kid", cat, beside if _park_ok(beside) else at)
 			kid.parent = par
 
 func _pick_trail() -> String:  # the type furthest below its MIX share (exact mix, no dice streaks)
@@ -1212,6 +1221,25 @@ func clear():
 # --- movement -------------------------------------------------------------------------------------
 
 var _world: Node3D  # main's World (trail gates), bound on first use
+
+# Under the loading curtain (main.begin): the table below takes 15 to 35 ms on a Steam Deck, and it was made at the first
+# step of the first walker who came near.
+func prepare():
+	if not is_instance_valid(_world): _world = main.get_node_or_null("World") if is_instance_valid(main) else null
+	_ensure_furniture()
+	if not is_instance_valid(main) or DisplayServer.get_name() == "headless": return
+	for type: String in FIRST_PEOPLE:
+		var kept: Array = pool.get_or_add(type, [])
+		while kept.size() < FIRST_PEOPLE[type]:
+			var n := build(type)
+			add_child(n)  # (its first time in the scene costs as much as making it)
+			remove_child(n)
+			kept.append(n)
+
+# The first people of a ride, made while the loading picture is up. Each one made on the way costs a picture: 10 to 15 ms
+# on a Steam Deck, some fifteen times in the first minute downtown.
+const FIRST_PEOPLE := {"ped": 5, "walker": 3, "browser": 3, "diner": 3, "table": 1, "parent": 1, "kid": 1, "dog": 1, "stroller": 1,
+	"jogger": 1, "cyclist": 2, "ebike": 1, "skater": 1}
 
 func _ensure_furniture():
 	if not furniture_grid.is_empty() or _world == null or not "props" in _world or _world.props.is_empty():
@@ -1384,7 +1412,8 @@ func _move_free(a: Dictionary, dt: float):
 		a.pause -= dt
 		a.v = 0.0
 		if a.pause <= 0.0:
-			a.goal = anchor + Vector2.from_angle(rng.randf() * TAU) * rng.randf_range(1.0, 7.0 if a.parent else (3.0 if a.type == "yarddog" else 15.0))
+			var to_there := anchor + Vector2.from_angle(rng.randf() * TAU) * rng.randf_range(1.0, 7.0 if a.parent else (3.0 if a.type == "yarddog" else 15.0))
+			a.goal = to_there if a.cat != "park" or _park_ok(to_there) and _park_ok(a.xz.lerp(to_there, 0.5)) else a.xz  # not across a river: they look again after the next pause
 		return
 	var to: Vector2 = a.goal - a.xz
 	if to.length() < 0.4:
@@ -1525,7 +1554,7 @@ func _unhandled_input(e: InputEvent):  # Audio rings the player's bell; pedestri
 	elif e.is_action_pressed("call_taxi") and not e.is_echo() and player and pedicab:  # C / D-pad down (T is co-op chat)
 		pedicab.toggle_phone()
 
-func bell_heard():
+func bell_heard(_rider: Node3D = null):
 	# A bell remains audible, but does not make pedestrians dodge or stop.
 	pass
 

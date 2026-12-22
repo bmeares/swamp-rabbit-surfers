@@ -14,9 +14,11 @@ const MAIN_ST := ["North Main Street", "South Main Street"]
 const USE_R := 3.5
 const FESTIVALS := ["artisphere", "jazz_fest", "fall_for_greenville", "christmas_parade"]  # Audio.music.festival
 const LORE := preload("res://events/lore.gd")
+const CHRISTMAS := preload("res://events/christmas/christmas.gd")
 const FESTIVAL_PROPS := preload("res://events/festival_props.gd")
 const ENV := preload("res://world/env.gd")
 const CONTENT := preload("res://content/content.gd")
+const LIBERTY := preload("res://world/liberty.gd")
 const NEAR_CAST_POOL := 48
 # kind -> [placeholder size, color, emissive energy (0 = none), label]
 const PROPS := {
@@ -45,6 +47,7 @@ signal started(id: String)
 signal ended(id: String)
 
 var _default_month := 0
+var _default_year := 0
 var epoch := {}                     # {year, month}
 var defs := {}                      # id -> events.json def merged with events_content.json
 var order := []
@@ -63,6 +66,7 @@ var festival_cast_indices := {}     # previous MultiMesh indices hidden by cast
 var festival_walkers := {}  # path, lane and pace; cheap shader limbs, no skeletons
 var _walk_t := 0.0
 var _cast_t := 0.0
+const CAST_STEP_US := 2000           # a call of _sync_nearby_cast dresses people for this long, at least one
 # Diagnostic-only startup switches for matched scene profiling. They leave the
 # calendar active, but can remove its rendered population without editing data.
 var ablate_event_population := OS.get_environment("SRS_ABLATE_EVENT_POPULATION") == "1"
@@ -74,6 +78,7 @@ var fireworks := 0                  # bursts launched
 var weather := "clear"              # mirror of Weather.state (game/weather)
 var root3d := Node3D.new()
 var lore: Node
+var christmas: Node                 # presents on her porch, the ride with Santa (events/christmas/)
 var _lm := {}                       # landmark id -> [Vector2 xz, heading_deg]
 var _graph: AStar2D
 var _main_segs := []
@@ -126,6 +131,7 @@ func _ready():
 		var f := FileAccess.open(CAL, FileAccess.WRITE)
 		if f: f.store_string(JSON.stringify(epoch))
 	_default_month = epoch.month
+	_default_year = epoch.year
 	var s = JSON.parse_string(FileAccess.get_file_as_string(SHARED)) if FileAccess.file_exists(SHARED) else null
 	shared = s if s is Dictionary else {}
 	var choice = JSON.parse_string(FileAccess.get_file_as_string(OVERRIDE)) if FileAccess.file_exists(OVERRIDE) else null
@@ -149,6 +155,9 @@ func _ready():
 	lore = LORE.new()
 	lore.ev = self
 	add_child(lore)
+	christmas = CHRISTMAS.new()
+	christmas.ev = self
+	add_child(christmas)
 
 # --- calendar -----------------------------------------------------------------------------------
 
@@ -166,8 +175,9 @@ func now_hour() -> float:
 	return env().hour if env() else hour
 
 # A ride may start in its own month. Never rewrite the shared calendar.
-func use_calendar(month: int):
+func use_calendar(month: int, year := 0):
 	epoch.month = month if month >= 1 and month <= 12 else _default_month
+	epoch.year = year if year > 0 else _default_year
 	_season_day = null
 
 func _epoch_unix() -> int:
@@ -275,6 +285,7 @@ func active_now() -> Array:
 	var held := story_held()
 	if not held.is_empty():  # FINALE: a story-held festival owns its street; calendar street festivals step aside
 		on = order.filter(func(id): return id in held or (id in on and not defs[id].get("road_closed", false)))
+	if christmas and christmas.lights() and "holiday_lights" not in on: on.append("holiday_lights")  # Santa's float is out
 	return on
 
 # --- b40 FINALE: the story opens a festival ----------------------------------------------------------------------------
@@ -406,14 +417,38 @@ func _population_ready() -> bool:
 	# geometry there bakes zero/incomplete terrain heights into the batches.
 	return m == null or (m.world_ready and m.has_node("World"))
 
+# Set up before the game's own scene was there: the small launcher opens it a moment after the start. Everything then stands on height 0
+# (the people on the Liberty Bridge hung 3 m over its deck), so it is set up once more as soon as there is a world.
+var _set_up_blind := false
+
 func _populate_active():
 	if ablate_event_population or not _population_ready(): return
+	if _set_up_blind and main():
+		for id in props.keys(): _take_down(id)
+		_dyn_props.clear()
+		_set_up_blind = false
 	for id in active:
 		if not defs.has(id) or props.has(id): continue
+		_set_up_blind = main() == null
 		_gy_cache.clear()
 		_place(id)
 		_batch_props(id)
 		_place_festival_crowd(id)
+
+func _take_down(id: String):
+	for n in props.get(id, []):
+		_fw_t.erase(n.get_instance_id())
+		n.queue_free()
+	for burst in root3d.get_children():
+		if burst.get_meta("event_owner", "") == id:
+			burst.queue_free()
+	props.erase(id)
+	_drop_crowd(id)
+	if id == "fall_for_greenville":
+		for c in _steam:
+			if is_instance_valid(c): c.queue_free()
+		_steam.clear()
+	juggles = juggles.filter(func(j): return is_instance_valid(j) and not j.is_queued_for_deletion())
 
 func refresh():
 	var now := active_now()
@@ -422,28 +457,7 @@ func refresh():
 		_set_closures()  # b40: a street festival closes its street CLOSE_LEAD_H before it opens (no-op when unchanged)
 		return
 	for id in active.filter(func(x): return x not in now):
-		for n in props.get(id, []):
-			_fw_t.erase(n.get_instance_id())
-			n.queue_free()
-		for burst in root3d.get_children():
-			if burst.get_meta("event_owner", "") == id:
-				burst.queue_free()
-		props.erase(id)
-		if festival_crowds.has(id):
-			festival_crowds[id].queue_free()
-			festival_crowds.erase(id)
-		festival_crowd_xforms.erase(id)
-		festival_walkers.erase(id)
-		festival_seat_xforms.erase(id)
-		festival_cast_indices.erase(id)
-		if festival_cast.has(id):
-			for cast: Node3D in festival_cast[id]: cast.queue_free()
-			festival_cast.erase(id)
-		if id == "fall_for_greenville":
-			for c in _steam:
-				if is_instance_valid(c): c.queue_free()
-			_steam.clear()
-		juggles = juggles.filter(func(j): return is_instance_valid(j) and not j.is_queued_for_deletion())
+		_take_down(id)
 		ended.emit(id)
 	var fresh: Array = now.filter(func(x): return x not in active)
 	active = now.duplicate()
@@ -487,13 +501,10 @@ func xz_of(place: String, off = null) -> Vector2:
 
 func ground(xz: Vector2, place := "") -> Vector3:
 	var m := main()
-	if m and place == "liberty_bridge" and m.lm.has(place):
-		var w: Node = m.get_node_or_null("World")
-		if w and w.landmarks.has(place):  # the deck is tilted (raised to the upper paths): its height at xz from the bridge's transform
-			var bx: Transform3D = w.landmarks[place].global_transform
-			var lp: Vector3 = bx.affine_inverse() * Vector3(xz.x, bx.origin.y, xz.y)
-			return Vector3(xz.x, (bx * Vector3(lp.x, 0.0, lp.z)).y, xz.y)
-		return Vector3(xz.x, m.lm[place].y, xz.y)  # deck height
+	if m and place == "liberty_bridge" and m.lm.has(place):  # the walking surface of its deck, which climbs to the west
+		var bx := _lm_xf(place)
+		var a: float = LIBERTY.where(bx.affine_inverse() * Vector3(xz.x, bx.origin.y, xz.y)).x
+		return Vector3(xz.x, bx.origin.y + LIBERTY.deck_y(clampf(a, LIBERTY.EAST, LIBERTY.WEST)), xz.y)
 	if m and m.has_node("World"):
 		return m.ground(xz)
 	return Vector3(xz.x, 0, xz.y)
@@ -976,28 +987,15 @@ func _place(id: String):
 				for i in n:
 					var q: Vector2 = c + ax * (-L / 2 + (i + 0.5) * L / n)
 					nodes.append(_prop(kind, _xf(q, ax.orthogonal(), place, float(pr.get("up_m", 1.2))), i == 0, Vector3(0.06, 0.06, L / n)))
-			"arc":  # the bridge rail arc (Codex liberty_bridge: centre XZ (0, 90), r 91.85, ends at deck_line_a/b)
+			"handrails":  # of the Liberty Bridge: strands along both, on the outside, so they show from the deck and from the park
 				var bx := _lm_xf(place)
-				var ends := [Vector3(-51.02, 1.13, 13.62), Vector3(51.02, 1.13, 13.62)]
-				if w and w.landmarks.has(place):
-					for j in 2:
-						var dn: Node3D = w.landmarks[place].find_child("deck_line_" + "ab"[j], true, false)
-						if dn: ends[j] = w.landmarks[place].global_transform.affine_inverse() * dn.global_position
-				var r := float(pr.get("radius_m", 91.85))
-				var ctr := Vector2(pr.get("centre", [0, 90])[0], pr.get("centre", [0, 90])[1])
-				var half := asin(clampf(absf(ends[1].x - ctr.x) / r, 0.0, 1.0))  # ~0.589 rad
 				var n := int(pr.count)
-				for i in n:
-					var t0 := lerpf(-half, half, float(i) / n)
-					var t1 := lerpf(-half, half, float(i + 1) / n)
-					var a := Vector3(ctr.x + r * sin(t0), ends[0].y + float(pr.get("up_m", 1.0)), ctr.y - r * cos(t0))
-					var b := Vector3(ctr.x + r * sin(t1), a.y, ctr.y - r * cos(t1))
-					var wa: Vector3 = bx * a
-					var wb: Vector3 = bx * b
-					var mid := (wa + wb) / 2.0
-					var node := _prop(kind, Transform3D(Basis.looking_at(wb - wa, Vector3.UP), mid), i == 0, Vector3(0.06, 0.06, wa.distance_to(wb)))
-					node.position.y -= 0.03
-					nodes.append(node)
+				for s: float in [-LIBERTY.RAIL_S - 0.08, LIBERTY.RAIL_S + 0.08]:
+					for i in n:
+						var a := bx * LIBERTY.at(lerpf(LIBERTY.EAST, LIBERTY.WEST, float(i) / n), s, LIBERTY.RAIL_Y)
+						var b := bx * LIBERTY.at(lerpf(LIBERTY.EAST, LIBERTY.WEST, float(i + 1) / n), s, LIBERTY.RAIL_Y)
+						nodes.append(_prop(kind, Transform3D(Basis.looking_at(b - a, Vector3.UP), (a + b) / 2.0), i == 0 and s < 0.0,
+							Vector3(0.06, 0.06, snappedf(a.distance_to(b), 0.02))))
 			"trees", "trees_along":
 				var spots: PackedVector2Array = w.tree_spots if w else PackedVector2Array()
 				var got := 0
@@ -1065,6 +1063,18 @@ func _batch_props(id: String):
 		props[id].append(mmi)
 		i += 1
 
+func _drop_crowd(id: String):
+	if festival_crowds.has(id):
+		festival_crowds[id].queue_free()
+		festival_crowds.erase(id)
+	festival_crowd_xforms.erase(id)
+	festival_walkers.erase(id)
+	festival_seat_xforms.erase(id)
+	festival_cast_indices.erase(id)
+	if festival_cast.has(id):
+		for cast: Node3D in festival_cast[id]: cast.queue_free()
+		festival_cast.erase(id)
+
 func _place_festival_crowd(id: String):
 	# One low-poly MultiMesh per active event makes the festival feel attended
 	# without adding hundreds of animated scene nodes to the city stream.
@@ -1077,7 +1087,7 @@ func _place_festival_crowd(id: String):
 	elif path.size() > 1:
 		count = clampi(int(path_len(path) / 1.55),36,1200)
 	elif e.place.has("point"):
-		count = 60 if id == "drive_game_night" else (56 if id == "jazz_fest" else (38 if id == "new_year_fireworks" else 24))
+		count = 60 if id == "drive_game_night" else (56 if id == "jazz_fest" else (72 if id == "new_year_fireworks" else 24))
 	if ENV.load_quality() == "Basic": count = mini(count, 180)
 	elif OS.has_feature("mobile"): count = mini(count, 450)
 	if count == 0: return
@@ -1103,7 +1113,8 @@ func _place_festival_crowd(id: String):
 	rng.seed = absi(id.hash())
 	var palette := [Color("#C85B45"),Color("#D6A15E"),Color("#4F7B8E"),Color("#779762"),Color("#E8D6AE"),Color("#8A6B95")]
 	var length := path_len(path) if path.size() > 1 else 0.0
-	var bridge_xf: Transform3D = _lm_xf("liberty_bridge") if id == "new_year_fireworks" else Transform3D.IDENTITY
+	var launch: Vector2 = xz_of(e.props[0].place,e.props[0].offset) if id == "new_year_fireworks" else Vector2.INF
+	if id == "new_year_fireworks": _drop_crowd("holiday_lights")  # they are among tonight's crowd on the bridge
 	var jazz_stage: Node3D = props.get(id,[]).filter(func(n): return n.get_meta("kind") == "stage").front() if id == "jazz_fest" else null
 	var crowd_xforms := []
 	var walkers := []
@@ -1111,13 +1122,20 @@ func _place_festival_crowd(id: String):
 		var q: Vector2
 		var facing: Vector2
 		var xf: Transform3D
-		if id == "new_year_fireworks":
-			# The attendance activity is on Liberty Bridge. Line its actual
-			# authored arc, facing the river launch site, for a grounded midnight
-			# crowd in both play and the fireworks view.
-			var deck_x := lerpf(-43.0,43.0,(float(i)+0.5)/float(count))
-			var deck_z := 90.0-sqrt(91.85*91.85-deck_x*deck_x)+rng.randf_range(-1.1,1.1)
-			xf = Transform3D(bridge_xf.basis,bridge_xf*Vector3(deck_x,1.13,deck_z))
+		if e.place.get("point", "") == "liberty_bridge":
+			# On its deck, in threes along both rails; the middle stays free, two
+			# metres wide, for whoever wants to ride across. In December they look
+			# out over the rail, at midnight down the river at the fireworks.
+			var group := i / 6
+			var along := (group + 0.5 + 0.3 * sin(group * 2.4)) * 6.0 / count
+			var side := 1.0 if i % 2 == 0 else -1.0
+			var a := lerpf(LIBERTY.EAST,LIBERTY.WEST,lerpf(0.08,0.92,along)) + ((i / 2) % 3 - 1.0 + side * 1.6 + rng.randf_range(-0.2,0.2)) * 0.85 / LIBERTY.RADIUS
+			var bridge := _lm_xf("liberty_bridge")
+			var at: Vector3 = bridge * LIBERTY.at(a,side*rng.randf_range(1.34,1.48))
+			var over: Vector3 = bridge.basis * LIBERTY.out(a) * side
+			q = Vector2(at.x,at.z)
+			facing = ((launch-q).normalized() if launch.is_finite() else Vector2(over.x,over.z)).rotated(rng.randf_range(-0.3,0.3))
+			xf = Transform3D(Basis(Vector3.UP,atan2(-facing.x,-facing.y)),at)
 		elif id == "jazz_fest" and jazz_stage:
 			# Gather the audience in front of the music stage instead of
 			# scattering them in a ring behind the backdrop and buildings.
@@ -1400,9 +1418,13 @@ func _sync_nearby_cast():
 			var d := eye.distance_squared_to(q)
 			if d < 30.0*30.0: near.append([d,i])
 		near.sort_custom(func(a,b): return a[0] < b[0])
-		if not near.is_empty() and not festival_cast.has(id):
-			var cast := []
-			for slot in _near_cast_cap():
+		if not near.is_empty() and festival_cast.get(id, []).size() < _near_cast_cap():
+			# One or two people at a time: all 48 in one frame stopped the ride for a tenth of a second on a Steam Deck. The
+			# others stay part of the batched crowd until it is their turn, nearest first.
+			var cast: Array = festival_cast.get_or_add(id, [])
+			var began := Time.get_ticks_usec()
+			while cast.size() < _near_cast_cap() and Time.get_ticks_usec() - began < CAST_STEP_US:
+				var slot := cast.size()
 				var n := Node3D.new()
 				n.name = "EventCast_%s_%02d" % [id,slot]
 				var data := {"id":"event_cast_%s_%02d" % [id,slot], "body_type":["average","slim","athletic","sturdy"][slot%4],
@@ -1417,7 +1439,7 @@ func _sync_nearby_cast():
 				n.visible = false
 				root3d.add_child(n)
 				cast.append(n)
-			festival_cast[id] = cast
+			if cast.size() < _near_cast_cap(): _cast_t = 0.05
 		var selected := []
 		for slot in festival_cast.get(id,[]).size():
 			var n: Node3D = festival_cast[id][slot]
@@ -1440,6 +1462,8 @@ func _sync_nearby_cast():
 func _lm_xf(place: String) -> Transform3D:  # the landmark glb's world transform (else landmarks.json pose)
 	var m := main()
 	var w: Node = m.get_node_or_null("World") if m else null
+	if w and w.falls != null and place in ["falls_park", "liberty_bridge"]:
+		return w.falls  # both hang in the park's own frame. Their models load after the set is built: the people on the bridge stood 3 m over it
 	if w and w.landmarks.has(place):
 		return w.landmarks[place].global_transform
 	var y: float = m.lm[place].y if m and m.lm.has(place) else 0.0
@@ -1613,9 +1637,12 @@ func _process_body(dt: float):
 	_t -= dt
 	var m := main()
 	var e := env()
-	if e and m.me() and e.day != _season_day:  # a new calendar day: season follows the month
+	# The season she saved or picked in Settings stays until the calendar turns into the next one. A save that has never
+	# had one gets the calendar's.
+	if e and m.me() and e.day != _season_day:
+		var turned: bool = not m.save.get("time", {}).has("season") if _season_day == null else season_for(date(_season_day).month) != season_for(date().month)
 		_season_day = e.day
-		if e.season != season_for(date().month):
+		if turned and e.season != season_for(date().month):
 			m.set_season(season_for(date().month))
 	if _t <= 0.0:
 		_t = 0.25
@@ -1870,9 +1897,10 @@ func _paint_map(o: Control):
 	for id in active:
 		var mk: Dictionary = defs.get(id, {}).get("marker", {})
 		if mk.is_empty(): continue
-		var at: Vector2 = mp.to_map(xz_of(mk.at))
+		var at: Vector2 = mp.to_map(xz_of(mk.at, mk.get("offset")))
 		o.draw_colored_polygon(PackedVector2Array([at + Vector2(0, -9), at + Vector2(7, 0), at + Vector2(0, 9), at + Vector2(-7, 0)]), Color("#E8546B"))
-		o.draw_string(font, at + Vector2(10, -6), mk.label, HORIZONTAL_ALIGNMENT_LEFT, -1, 13, Color("#FFD6DC"))
+		o.draw_string_outline(font, at + Vector2(11, 5), mk.label, HORIZONTAL_ALIGNMENT_LEFT, -1, 16, 5, Color("#FFF1D6"))
+		o.draw_string(font, at + Vector2(11, 5), mk.label, HORIZONTAL_ALIGNMENT_LEFT, -1, 16, Color("#A3283F"))
 
 class MapOverlay extends Control:
 	var painter: Callable

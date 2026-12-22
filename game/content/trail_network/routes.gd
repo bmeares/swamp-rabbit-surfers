@@ -44,6 +44,20 @@ static func at(route: Array, s: float) -> Vector2:
 		s -= d
 	return route[-1]
 
+# The farthest point ahead, up to `most` metres, that can be ridden at in a straight line without leaving the path: a marker
+# there never points across the bend of a river or past the end of a bridge.
+static func lead(route: Array, s: float, most := 25.0, stray := 1.0) -> float:
+	var far := most
+	while far > 6.0:
+		var a := at(route, s); var b := at(route, s + far)
+		var straight := true
+		for k in range(1, ceili(far / 3.0)):
+			var q := at(route, s + k * 3.0)
+			if q.distance_to(Geometry2D.get_closest_point_to_segment(q, a, b)) > stray: straight = false; break
+		if straight: break
+		far -= 3.0
+	return s + far
+
 static func tangent(route: Array, s: float) -> Vector2:
 	var a := at(route, s - 1.5); var b := at(route, s + 1.5)
 	return (b - a).normalized() if a.distance_to(b) > .01 else Vector2(0, -1)

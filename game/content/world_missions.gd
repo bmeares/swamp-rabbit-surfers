@@ -5,8 +5,8 @@ extends Node
 const TRACKED := "tracked_world_mission"
 const ROUTE_KEY := "world_route"
 const WORK_KEY := "world_activity"
-const ACTIVITIES := ["plan", "stencil", "echo", "route", "layout", "timed_route", "batting", "hop", "tricks"]  # b93: Knox's district steps became district/jobs/
-const PRACTICE_ACTIVITIES := ["plan", "stencil", "echo", "layout", "timed_route", "batting", "hop", "tricks"]  # b93: Tina's grid build became content/room_to_grow/
+const ACTIVITIES := ["echo", "route", "layout", "timed_route", "batting", "hop", "tricks"]  # b93: Knox's district steps became district/jobs/
+const PRACTICE_ACTIVITIES := ["echo", "layout", "timed_route", "batting", "hop", "tricks"]  # b93: Tina's grid build became content/room_to_grow/
 const BRIEFING = preload("res://content/mission_briefing.gd")
 const DIFF = preload("res://content/difficulty.gd")  # b39 story difficulty
 var main: Node
@@ -32,6 +32,7 @@ var _last_position := Vector3.INF
 var layout_game: RefCounted
 var trial_practice: Dictionary = {}
 var arena  # content/mission_arena.gd: in-world hop / tricks / build rounds
+var hands: Node3D  # content/handwork/workshop.gd: the "plan" and "stencil" steps, done by hand in the world
 var batting_game: Node3D
 var _observation: Node3D
 var _observation_key := ""
@@ -41,6 +42,9 @@ var _observation_animal: Node3D
 func _ready():
 	arena = preload("res://content/mission_arena.gd").new(self)
 	name = "WorldMissions"
+	hands = preload("res://content/handwork/workshop.gd").new()
+	hands.wm = self
+	add_child(hands)
 	chime = AudioStreamPlayer.new()
 	chime.bus = "SFX" if AudioServer.get_bus_index("SFX") >= 0 else "Master"
 	chime.volume_db = -13.0
@@ -246,13 +250,18 @@ func tracked_marks() -> Array:
 	else:
 		var qs: Dictionary = _route_state(id)
 		var sp: Dictionary = q.steps[int(qs.step)]
+		if hands.by_hand(sp): return hands.marks(id)
 		if step_running(id):
 			var r: Dictionary = qs[ROUTE_KEY]
 			var stop_id: String = _route_origin(sp, r) if r.get("recovering", false) else sp.checkpoints[int(r.index)].place
 			at = _place(stop_id)
 			label = "Resume this leg here" if r.get("recovering", false) else sp.checkpoints[int(r.index)].label
 		elif sp.type == "talk_to": at = _npc_position(sp.npc)
-		elif sp.type == "deliver": at = _place(main.content.deliver_target(id))  # b39: pickup, waypoints, drop
+		elif sp.type == "deliver":  # b39: pickup, waypoints, drop
+			var to = main.content.deliver_point(id)
+			if to != null: at = to
+			var door: Node = main.content.first_hour.door
+			if id == door.QUEST and door.due(): near_action = "Ring the bell"
 		elif sp.has("place"): at = _place(sp.place)
 	if not at.is_finite(): return []
 	return [{"xz": Vector2(at.x, at.z), "position": at, "label": label, "near_action": near_action}]
@@ -407,7 +416,7 @@ func use_step(id: String) -> bool:
 		return true
 	var allowed: Array = sp.get("allowed_modes", [sp.get("mode", "walk")])
 	if not arena.is_kind(sp.activity) and player.mode not in allowed:
-		main.msg = "This task needs " + BRIEFING.mode_names(allowed) + ". " + BRIEFING.action("cycle_mode") + " to change."
+		main.msg = BRIEFING.change_hint(allowed)
 		return true
 	track(id, false)
 	_open_activity(id, int(state().quests[id].step))
@@ -430,8 +439,6 @@ func _open_activity(id: String, index: int, practice := false, bonus: Dictionary
 	session_panel.tree_exiting.connect(_panel_exiting.bind(session_panel))
 	if sp.activity != "route": session_panel.close.text = "Close practice" if practice else "Save & close"
 	match sp.activity:
-		"plan": _build_plan()
-		"stencil": _build_stencil()
 		"echo": _build_echo()
 		"layout":
 			layout_game = preload("res://content/mission_layout.gd").new(self)
@@ -446,7 +453,7 @@ func _open_activity(id: String, index: int, practice := false, bonus: Dictionary
 			_button(sp.get("begin", "Start"), _start_arena)
 		"route", "timed_route":
 			_label(sp.get("brief", ""))
-			_label("Follow the %d checkpoints in order. Finish within %d seconds for Bronze; Silver and Gold are optional. Retries cost nothing. The timer pauses in menus." % [sp.checkpoints.size(), int(time_limit(sp))] if sp.activity == "timed_route" and is_finite(time_limit(sp)) else "Release movement inside each marker until the hold bar fills. The next stop appears automatically. Easy has no time limit; Medium and Hard have a mission timer.")
+			_label("Follow the %d checkpoints in order. Finish within %d seconds for Bronze; Silver and Gold are optional. Retries cost nothing. The timer pauses in menus." % [sp.checkpoints.size(), int(time_limit(sp))] if sp.activity == "timed_route" and is_finite(time_limit(sp)) else "Come to a stop inside each marker and wait until the bar is full. The next stop appears automatically. Easy has no time limit; Medium and Hard have a mission timer.")
 			for i in sp.checkpoints.size(): _label("%d. %s · hold %.1f s" % [i + 1, sp.checkpoints[i].label, sp.checkpoints[i].hold_seconds])
 			_button("Begin the route", _start_route)
 	if is_instance_valid(submit_button): _pin_submit()
@@ -491,9 +498,9 @@ func _work_valid() -> bool:
 func _store_work():
 	# Update the live save dictionary after each meaningful move. Close commits it
 	# once; normal autosave also includes it without a disk write for every press.
-	if not _work_valid() or session.spec.activity not in ["plan", "stencil", "echo", "layout"]: return
+	if not _work_valid() or session.spec.activity not in ["echo", "layout"]: return
 	var saved := {"version": 1, "step": int(session.step), "type": session.spec.activity}
-	var fields: Array = {"plan": ["selected"], "stencil": ["cells", "moves", "history"], "echo": ["round", "input", "written", "slow", "phase"], "layout": ["layout_positions", "layout_history"]}[session.spec.activity]
+	var fields: Array = {"echo": ["round", "input", "written", "slow", "phase"], "layout": ["layout_positions", "layout_history"]}[session.spec.activity]
 	for key in fields:
 		if session.has(key): saved[key] = session[key].duplicate(true) if session[key] is Array or session[key] is Dictionary else session[key]
 	state().quests[session.quest][WORK_KEY] = saved
@@ -541,235 +548,8 @@ static func _integer_array(values, upper: int) -> Array:
 			if (value is int or value is float) and int(value) >= 0 and int(value) < upper: out.append(int(value))
 	return out
 
-static func plan_totals(sp: Dictionary, selection: Array) -> Dictionary:
-	var out := {"cost": 0, "needs": {}}
-	var unique := {}
-	for value in selection:
-		var i := int(value)
-		if i < 0 or i >= sp.items.size() or unique.has(i): continue
-		unique[i] = true
-		out.cost += int(sp.items[i].cost)
-		for key in sp.items[i].provides: out.needs[key] = int(out.needs.get(key, 0)) + int(sp.items[i].provides[key])
-	return out
-
-static func plan_valid(sp: Dictionary, selection: Array) -> bool:
-	var totals := plan_totals(sp, selection)
-	if int(totals.cost) > int(sp.capacity): return false
-	for need in sp.needs:
-		if int(totals.needs.get(need, 0)) < int(sp.needs[need]): return false
-	return true
-
-static func plan_next_change(sp: Dictionary, selection: Array) -> Dictionary:
-	if plan_valid(sp, selection): return {}
-	var best: Array = []
-	var best_distance := 1000000
-	var best_cost := 1000000
-	for mask in 1 << sp.items.size():
-		var candidate: Array = []
-		var edits := 0
-		for i in sp.items.size():
-			if mask & (1 << i): candidate.append(i)
-			if (i in selection) != bool(mask & (1 << i)): edits += 1
-		if not plan_valid(sp, candidate): continue
-		var cost := int(plan_totals(sp, candidate).cost)
-		if edits < best_distance or (edits == best_distance and cost < best_cost):
-			best = candidate
-			best_distance = edits
-			best_cost = cost
-	if best_distance == 1000000: return {}
-	# Clear an unnecessary item before suggesting an addition; this also makes
-	# an over-capacity hint useful immediately, without solving the plan for you.
-	for i in selection:
-		if i not in best: return {"index": int(i), "add": false}
-	for i in best:
-		if i not in selection: return {"index": int(i), "add": true}
-	return {}
-
-func _build_plan():
-	_activity_header()
-	var sp: Dictionary = session.spec
-	session.selected = []
-	for i in _integer_array(session.saved.get("selected", []), sp.items.size()):
-		if i not in session.selected: session.selected.append(i)
-	session.hint_index = -1
-	need_label = _label("")
-	for i in sp.items.size(): activity_buttons.append(_button("", _toggle_supply.bind(i)))
-	_button("Suggest one useful change", _hint_plan)
-	hint_label = _label("Choose an item to add it; choose it again to remove it. Several combinations may work.", Color("b7c9bd"))
-	submit_button = _button("Use this plan", _submit_plan)
-	_update_plan()
-
-func _toggle_supply(index: int):
-	if not _session_valid(): return
-	if index in session.selected: session.selected.erase(index)
-	else: session.selected.append(index)
-	session.hint_index = -1
-	hint_label.text = "Your plan is ready to submit." if plan_valid(session.spec, session.selected) else "Watch the needs and the space budget as you change the load."
-	_update_plan()
-	_store_work()
-
-func _update_plan():
-	var sp: Dictionary = session.spec
-	var totals := plan_totals(sp, session.selected)
-	var needs: Array[String] = []
-	var missing: Array[String] = []
-	var met := 0
-	for need in sp.needs:
-		var have := int(totals.needs.get(need, 0))
-		var want := int(sp.needs[need])
-		if have >= want: met += 1
-		else: missing.append("%s %d" % [need, want - have])
-		needs.append("%s %s · %d/%d" % ["✓" if have >= want else "○", need, have, want])
-	need_label.text = "\n".join(needs)
-	var over := int(totals.cost) - int(sp.capacity)
-	status_label.text = "%d/%d spaces · %d/%d needs met\n" % [totals.cost, sp.capacity, met, sp.needs.size()]
-	status_label.text += "Over capacity by %d. Remove or swap a supply." % over if over > 0 else ("Ready · Submit your plan below." if missing.is_empty() else "Still needed: " + ", ".join(missing))
-	activity_progress.max_value = sp.needs.size()
-	activity_progress.value = met
-	for i in activity_buttons.size():
-		var item: Dictionary = sp.items[i]
-		var gives: Array[String] = []
-		for need in item.provides: gives.append("%s +%d" % [need, item.provides[need]])
-		activity_buttons[i].text = "%s %s · %d spaces\n%s" % ["✓" if i in session.selected else "+", item.name, item.cost, ", ".join(gives)]
-		activity_buttons[i].modulate = Color("efc77d") if i == int(session.hint_index) else Color("bbddc4") if i in session.selected else Color.WHITE
-	submit_button.disabled = not plan_valid(sp, session.selected)
-
-func _hint_plan():
-	if not _session_valid(): return
-	var change := plan_next_change(session.spec, session.selected)
-	if change.is_empty(): hint_label.text = "Every need is met and the plan fits. Submit when you're ready."; return
-	session.hint_index = change.index
-	var item: Dictionary = session.spec.items[int(change.index)]
-	var benefits: Array[String] = []
-	for need in item.provides: benefits.append("%s +%d" % [need, item.provides[need]])
-	hint_label.text = ("Try adding %s: %s for %d spaces." % [item.name, ", ".join(benefits), item.cost]) if change.add else ("Try removing %s to free %d spaces for the remaining needs." % [item.name, item.cost])
-	_update_plan()
-
-func _submit_plan():
-	if _session_valid() and plan_valid(session.spec, session.selected): _finish_activity("All needs met within the available space.")
-
-static func stencil_press(cells: Array, index: int) -> Array:
-	var out := cells.duplicate()
-	if index < 0 or index >= 9 or cells.size() != 9: return out
-	var x := index % 3
-	var y := int(index / 3)
-	for other in 9:
-		if absi(other % 3 - x) + absi(int(other / 3) - y) <= 1: out[other] = 1 - int(out[other])
-	return out
-
-static func stencil_matches(cells: Array, target: Array) -> bool:
-	if cells.size() != 9 or target.size() != 9: return false
-	# JSON represents numbers as floats; Godot Array equality distinguishes their
-	# types even when individual numeric values compare equal.
-	for i in 9:
-		if int(cells[i]) != int(target[i]): return false
-	return true
-
-static func stencil_solution(cells: Array, target: Array) -> Array:
-	# Nine switches: exhaustive search is at most 512 tiny states, independent of
-	# UI timing and guaranteed to find a hint for every authored scramble.
-	var best: Array = []
-	var found := false
-	for mask in 512:
-		var candidate := cells.duplicate()
-		var moves: Array = []
-		for i in 9:
-			if mask & (1 << i): candidate = stencil_press(candidate, i); moves.append(i)
-		if stencil_matches(candidate, target) and (not found or moves.size() < best.size()): best = moves; found = true
-	return best
-
-func _build_stencil():
-	var sp: Dictionary = session.spec
-	session.cells = _integer_array(session.saved.get("cells", []), 2)
-	if session.cells.size() != 9: session.cells = _stencil_start(sp)
-	session.moves = maxi(0, int(session.saved.get("moves", 0)))
-	session.history = []
-	for row in session.saved.get("history", []):
-		var cells := _integer_array(row, 2)
-		if cells.size() == 9: session.history.append(cells)
-	while session.history.size() > 64: session.history.pop_front()
-	session.hint_index = -1
-	_activity_header()
-	_label("Each pad shows its current ink and its goal. A press flips that pad and the neighbors directly above, below, left and right.")
-	var grid := GridContainer.new()
-	grid.columns = 3
-	grid.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	main.lifestyle.column.add_child(grid)
-	for i in 9:
-		var b := Button.new()
-		b.custom_minimum_size = Vector2(76, 76) * _dp()
-		b.add_theme_font_size_override("font_size", int(17 * _dp()))
-		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		b.pressed.connect(_press_stencil.bind(i))
-		grid.add_child(b)
-		activity_buttons.append(b)
-	undo_button = _button("Undo last press", _undo_stencil)
-	_button("Show a useful next press", _hint_stencil)
-	_button("Reset this proof", _reset_stencil)
-	hint_label = _label("✓ means a pad matches. Changing one pad can change its neighbors too.", Color("b7c9bd"))
-	submit_button = _button("Pull the finished print", _submit_stencil)
-	_update_stencil()
-
-static func _stencil_start(sp: Dictionary) -> Array:
-	var cells: Array = sp.target.duplicate()
-	for index in sp.scramble: cells = stencil_press(cells, int(index))
-	return cells
-
 func _dp() -> float:
 	return preload("res://ui/touch_scroll.gd").dp(get_viewport()) if preload("res://ui/touch_controls.gd").wanted() else 1.0
-
-func _press_stencil(index: int):
-	if not _session_valid() or index < 0 or index >= 9: return
-	session.history.append(session.cells.duplicate())
-	if session.history.size() > 64: session.history.pop_front()
-	session.cells = stencil_press(session.cells, index)
-	session.moves += 1
-	session.hint_index = -1
-	hint_label.text = "Pad %d and its direct neighbors flipped. Undo is available." % (index + 1)
-	_update_stencil()
-	_store_work()
-
-func _undo_stencil():
-	if not _session_valid() or session.history.is_empty(): return
-	session.cells = session.history.pop_back()
-	session.moves = maxi(0, int(session.moves) - 1)
-	session.hint_index = -1
-	hint_label.text = "Last press undone. Try a different pad."
-	_update_stencil()
-	_store_work()
-
-func _reset_stencil():
-	if not _session_valid(): return
-	session.cells = _stencil_start(session.spec)
-	session.moves = 0
-	session.history = []
-	session.hint_index = -1
-	hint_label.text = "Proof reset. Match each pad to the goal printed below it."
-	_update_stencil()
-	_store_work()
-
-func _update_stencil():
-	var matched := 0
-	for i in activity_buttons.size():
-		var matches: bool = int(session.cells[i]) == int(session.spec.target[i])
-		if matches: matched += 1
-		activity_buttons[i].text = "%d · %s\n%s %s" % [i + 1, "Ink" if int(session.cells[i]) else "Paper", "✓" if matches else "Goal:", "Ink" if int(session.spec.target[i]) else "Paper"]
-		activity_buttons[i].modulate = Color("efc77d") if i == int(session.hint_index) else Color("bbddc4") if matches else Color.WHITE
-	status_label.text = "%d/9 pads match · %d presses\n%s" % [matched, session.moves, "Ready · Pull the finished print below." if matched == 9 else "Match each pad's Ink or Paper goal."]
-	activity_progress.max_value = 9
-	activity_progress.value = matched
-	undo_button.disabled = session.history.is_empty()
-	submit_button.disabled = matched != 9
-
-func _hint_stencil():
-	if not _session_valid(): return
-	var moves := stencil_solution(session.cells, session.spec.target)
-	session.hint_index = -1 if moves.is_empty() else int(moves[0])
-	hint_label.text = "The proof already matches. Pull your print below." if moves.is_empty() else "Try pad %d next. This begins a solution with %d more presses; some matching pads may flip along the way." % [int(moves[0]) + 1, moves.size()]
-	_update_stencil()
-
-func _submit_stencil():
-	if _session_valid() and stencil_matches(session.cells, session.spec.target): _finish_activity("A clean proof in %d presses." % session.moves)
 
 func _build_echo():
 	session.round = clampi(int(session.saved.get("round", 0)), 0, session.spec.rounds.size())
@@ -1024,6 +804,9 @@ func _arena_records(id: String) -> Array:
 	return out
 
 func arena_use(p: Node) -> bool:
+	var stand: Node = main.lifestyle.get("valet") if main.lifestyle else null  # Mary's stand: ribbons, handlebars, a dog that wants petting
+	if stand and stand.use(p): return true
+	if hands and hands.use(p): return true  # a pot, a crate, the print table
 	var yard: Node = main.content.get("room_to_grow") if main.content else null  # b93: Tina's beats own Use (pieces, the cargo bike)
 	if yard and yard.use(p): return true
 	var welcome: Node = main.content.get("greenville_welcome") if main.content else null  # b93: Shannon's tour owns Use (the group photo, the e-bike)
@@ -1033,8 +816,12 @@ func arena_use(p: Node) -> bool:
 	return arena != null and arena.use(p)
 
 func arena_prompt() -> String:
+	var stand: Node = main.lifestyle.get("valet") if main.lifestyle else null
+	var line: String = stand.prompt() if stand else ""
+	if line == "" and hands: line = hands.prompt()
+	if line != "": return line
 	var yard: Node = main.content.get("room_to_grow") if main.content else null
-	var line: String = yard.prompt() if yard else ""
+	line = yard.prompt() if yard else ""
 	if line != "": return line
 	var welcome: Node = main.content.get("greenville_welcome") if main.content else null
 	line = welcome.prompt() if welcome else ""
@@ -1126,28 +913,28 @@ func route_status(id: String) -> Dictionary:
 	var hold := maxf(0.1, float(stop.hold_seconds))
 	var phase := "travel"
 	var fraction := 0.0
-	var instruction: String = "Stop %d/%d · %s. Follow the marker %s." % [index + 1, sp.checkpoints.size(), stop.label, BRIEFING.mode_names(sp.allowed_modes)]
+	var instruction: String = "Stop %d/%d · %s" % [index + 1, sp.checkpoints.size(), stop.label]
 	var progress: String = "%d of %d stops complete" % [index, sp.checkpoints.size()]
 	if player:
 		var here: Vector3 = player.global_position
 		var distance := Vector2(here.x - dest.x, here.z - dest.z).length()
 		if player.mode not in sp.allowed_modes:
 			phase = "mode"
-			instruction = "Stop %d/%d · This route needs %s. %s to change." % [index + 1, sp.checkpoints.size(), BRIEFING.mode_names(sp.allowed_modes), BRIEFING.action("cycle_mode")]
-			progress = "Waiting for the required travel mode"
+			instruction = "Stop %d/%d · %s" % [index + 1, sp.checkpoints.size(), BRIEFING.change_hint(sp.allowed_modes)]
+			progress = "The route waits for you"
 		elif r.get("recovering", false):
 			phase = "recovery"
-			instruction = "Return to %s to resume this leg %s." % [main.content._name(_route_origin(sp, r)), BRIEFING.mode_names(sp.allowed_modes)]
+			instruction = "Return to %s to go on from there." % main.content._name(_route_origin(sp, r))
 			progress = "Previous stops kept · Resume at the marker"
 		elif distance < float(stop.radius) and absf(here.y - dest.y) < 4.0:
 			var needed := maxf(4.0, Vector2(origin.x - dest.x, origin.z - dest.z).length() * 0.45)
 			if float(r.distance) < needed:
 				phase = "approach"
-				instruction = "Stop %d/%d · Complete this leg by traveling %s more %s." % [index + 1, sp.checkpoints.size(), preload("res://ui/units.gd").distance(needed - float(r.distance)), BRIEFING.mode_names(sp.allowed_modes)]
+				instruction = "Stop %d/%d · Travel %s more, then come back here." % [index + 1, sp.checkpoints.size(), preload("res://ui/units.gd").distance(needed - float(r.distance))]
 				progress = "Travel through the park, then return to this marker"
 			elif float(r.get("speed", 0.0)) >= 2.0:
 				phase = "slow"
-				instruction = "Stop %d/%d · %s. Release movement and slow to a stop." % [index + 1, sp.checkpoints.size(), stop.label]
+				instruction = "Stop %d/%d · %s. Come to a stop." % [index + 1, sp.checkpoints.size(), stop.label]
 				progress = "Slow down · The hold starts below walking pace"
 			else:
 				phase = "hold"
@@ -1200,8 +987,8 @@ func _tick_route(id: String, dt: float):
 		main.content.commit("Route paused after fast travel. Return to the previous stop to resume this leg.")
 		return
 	if player.mode not in sp.allowed_modes:
-		r.dwell = 0.0
-		if moved > 0.1: r.recovering = true; r.distance = 0.0
+		r.dwell = 0.0   # what she covers this way does not count; only against the clock does the leg start over
+		if moved > 0.1 and sp.activity == "timed_route": r.recovering = true; r.distance = 0.0
 		return
 	var origin := _place(_route_origin(sp, r))
 	var stop: Dictionary = sp.checkpoints[int(r.index)]

@@ -74,6 +74,8 @@ func _swap_shaders():
 	for path in ix.world.foliage_mats:
 		if String(path).begins_with("impostor:"):
 			continue  # b40 CANOPY: impostor cards keep world/impostor.gdshader (the swap made them 1 m atlas quads)
+		if String(path).ends_with("/reedy_garden.res"):
+			continue  # painted per vertex, with this same push and wind in its own shader (the swap left it white)
 		var m: ShaderMaterial = ix.world.foliage_mats[path]
 		if m.shader != shader:
 			m.shader = shader

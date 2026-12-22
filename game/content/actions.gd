@@ -36,6 +36,8 @@ func reason(item: Array) -> String:
 	var ix = get_node_or_null("/root/Interact")
 	if ix and ix.swim and ix.swim.swimming: return "Find dry ground first"
 	if context in ["dog", "baby"] and nearby_companion(context).is_empty(): return "Approach a dog walker" if context == "dog" else "Approach a family with a stroller"
+	if context == "cat" and str(life.current.get("kind", "")) == "b36_home" and life.inside:   # the cottage has a real cat, asleep on its bed
+		return "" if life.main.get_node("Home").has_cat() else "A cat would like a cat bed first"
 	if context == "cat" and not (life.inside and life.current.get("kind") == "home" and life.current.id in life.state().owned): return "Visit your cat at home"
 	if context in ["grass", "garden"]:
 		if life.inside: return "Find a park lawn"
@@ -45,13 +47,9 @@ func reason(item: Array) -> String:
 		if not found: return "Find a park lawn"
 	# b36: HOME's mill cottage enters with kind "b36_home" (home/home.gd HOME_ID); a bought lifestyle home is "home"
 	if context == "cook" and not (life.inside and str(life.current.get("kind", "")) in ["home", "b36_home"]): return "Use your home kitchen"
-	if context == "fish":
-		var near := false
-		if ix and ix.swim:
-			for i in 8:
-				var at: Vector3 = p.global_position + Vector3(sin(i * PI / 4), 0, cos(i * PI / 4)) * 5
-				if float(ix.swim.water_at(Vector2(at.x, at.z)).get("depth", 0)) > 0.2: near = true
-		if not near: return "Stand on a riverbank near water"
+	if context == "fish":   # the real thing (interact/fishing/)
+		var fishing := get_tree().get_first_node_in_group("fishing")
+		return fishing.reason(p) if fishing else "Stand by the water"
 	if context == "ice":
 		var events = get_node_or_null("/root/Events")
 		var on_ice := false
@@ -75,8 +73,6 @@ func open(category := ""):
 			var why := reason(item)
 			life.button(item[0] + (" · " + why if why != "" else ""), func(): start(item))
 			life.column.get_child(-1).disabled = why != ""
-		if category == "Tricks" and tricks_unlocked() and not life.inside:
-			life.button("Christmas parade rehearsal", life.choose_story_parade)
 		life.button("Back", func(): open())
 	life.button("Close", life.close_panel)
 	ControllerUI.focus_screen(life.panel)
@@ -95,6 +91,12 @@ func start(item: Array):
 	if item[3] == "photo":
 		var ix = get_node_or_null("/root/Interact")
 		if ix and ix.explore: ix.explore.photo.enter()
+		return
+	if item[3] == "cat" and str(life.current.get("kind", "")) == "b36_home":
+		life.main.get_node("Home").pet_cat(p)
+		return
+	if item[3] == "fish":
+		get_tree().call_group("fishing", "start", p)
 		return
 	if item[3] == "ice":
 		if "skates" not in p.allowed: p.allowed.append("skates")
@@ -142,7 +144,6 @@ func start(item: Array):
 	elif kind == "laptop":
 		box(Vector3(0, 0.72, -0.35), Vector3(0.4, 0.025, 0.28), Color("777f87"))
 		box(Vector3(0, 0.86, -0.48), Vector3(0.4, 0.27, 0.02), Color("345e73"))
-	elif kind == "fish": box(Vector3(0.3, 1.3, -0.8), Vector3(0.025, 0.025, 1.8), Color("97653b"))
 	elif kind == "knit":
 		box(Vector3(0, 0.8, -0.3), Vector3(0.25, 0.06, 0.23), Color("b879a1"))
 		for x in [-0.1, 0.1]: box(Vector3(x, 0.88, -0.3), Vector3(0.015, 0.015, 0.38), Color("dac492"))
@@ -233,7 +234,6 @@ static func _activity_wrist(kind: String, side: String, phase: float, scale: flo
 	elif kind == "cup":
 		if side == "L": return shoulder + Vector3(.06, -.48, -.05) * scale
 		target = Vector3(.24, 1.18 + sin(phase) * .1, -.22)
-	elif kind == "fish": target = Vector3(sign * .2, 1.12, -.40)
 	elif kind == "rope": target = Vector3(sign * .38, 1.0 + cos(phase) * .15, -.12 + sin(phase) * .22)
 	elif kind in ["dance", "sing", "stretch", "yoga"]: target = Vector3(sign * (.32 + sin(phase) * .1), 1.15 + cos(phase) * .2, -.28)
 	return target * scale

@@ -1,15 +1,20 @@
 # b36 SOCIAL: friendship with Greenville's named residents (data/content/friends.json; source data/npc/friends.json).
 # A child of content/content.gd. Gentle by design: no decay, never negative, a disliked gift still counts a little.
-#   points    a chat once a game day, a finished gig or chapter (first time), a gift once a day per resident (loved /
-#             liked / neutral / disliked by their own tastes), a delivered photo request (content/photo_requests.gd)
+#   talk      content/small_talk.gd picks what they say; this file shows it. An invented neighbor's whole talk is built here
+#             (speaks()): their first sentence, what she can ask, one more thing a day, a gift. The ten real people keep
+#             their pages in content.gd show_node and only get their own old sentences in a better order (first_words()).
+#   points    the first meeting (a whole heart), a chat once a game day, a finished gig or chapter (first time), a gift once
+#             a day per resident (loved / liked / neutral / disliked by their own tastes), a delivered photo request
+#             (content/photo_requests.gd). Best friends after about six evenings, sooner with gifts.
 #   levels    0..5 hearts at levels[i].at points; each level is granted once, in order, whatever raised it:
-#             1 a new line ("Catch up"), 2 a secret (the secrets group's gossip_pick + reveal: a ? on the map),
+#             1 they know her, 2 a secret (the secrets group's gossip_pick + reveal: a ? on the map),
 #             3 a keepsake for your home (home group grant_item), 4 something to wear (a wardrobe store item, free),
 #             5 a special keepsake and a short personal moment (a cutscene after the conversation, then a card)
 #   gifts     save.gift_bag {gift id: count}; bought "to go" at shop counters (content.open_menu), market tents on
 #             Saturdays, a wrapped gift anywhere; found in parks once a game day (up to 3); a postcard print from any
 #             saved postcard (free, never runs out)
-# Save: save.friends {npc: {pts, lvl, talk_day, gift_day, hint, heard}}, save.gift_bag, save.friend_items (home keepsake
+# Save: save.friends {npc: {pts, lvl, talk_day, gift_day, gifts, hint, hint_told, asked, chat_day, loved, and the memory of
+# small_talk.gd}}, save.gift_bag, save.friend_items (home keepsake
 # ids granted), save.home_pending (granted while no home node existed; flushed once HOME is up), save.forage {day, parks}.
 # Groups: "friends" (this API) and "collection_provider" (collection_sections()).
 # HOME hooks: get_tree().call_group("home", "grant_item", id) for keepsakes (gift_info(id) describes one) and
@@ -27,6 +32,17 @@ var _moment := ""                # npc whose max-level moment plays when the con
 var _key_save = null             # the save the HOME key was last granted for
 var _flush_t := 0.0
 var _forage_t := 0.0
+var small_talk: RefCounted       # content/small_talk.gd
+var hellos: Node                 # content/hellos.gd: the hello in passing, the goodbye
+var whereabouts: Node            # content/whereabouts.gd: who is where, and the way there
+var mateo_race: Node             # content/mateo_race.gd: a race on foot to Honor Tower, only for fun
+var guest: Node3D                # a driver she talks with beside the cab (talk_to_driver()): they are not in content.npcs
+var _got_out := false            # she has just left that cab
+var _now := {}                   # the page that is up: {id, text, buttons}
+var _before := {}                # the page under the gift bag, so that "Never mind" goes back to it
+var _first := {}                 # {id, text}: the first sentence of this talk with one of the ten
+var _asked_now: Array = []       # topics of this talk
+var _bye_from := ""              # whom she is talking to for the first time today: they call something after her
 var last_level_up := {}          # checks / the header: {npc, level, rewards}
 
 func _ready():
@@ -38,9 +54,19 @@ func _ready():
 	for g in data.get("gifts", []): gifts[g.id] = g
 	levels = data.get("levels", [{"at": 0}])
 	points = data.get("points", {})
+	small_talk = preload("res://content/small_talk.gd").new(self)
+	hellos = preload("res://content/hellos.gd").new()
+	hellos.friends = self
+	add_child(hellos)
+	whereabouts = preload("res://content/whereabouts.gd").new()
+	whereabouts.friends = self
+	add_child(whereabouts)
+	mateo_race = preload("res://content/mateo_race.gd").new()
+	mateo_race.friends = self
+	add_child(mateo_race)
 
 func main() -> Node:
-	return content.main if content else null
+	return content.get("main") if content else null   # a check may stand in for the content
 
 func st() -> Dictionary:
 	return content.st()
@@ -63,6 +89,10 @@ func rec(id: String) -> Dictionary:
 func pts(id: String) -> int:
 	var all = st().get("friends", {})
 	return int(all.get(id, {}).get("pts", 0)) if all is Dictionary and all.get(id) is Dictionary else 0
+
+func has_met(id: String) -> bool:
+	var all = st().get("friends", {})
+	return all is Dictionary and all.get(id) is Dictionary and all[id].has("talk_day")
 
 static func level_for(levels_: Array, p: int) -> int:
 	var l := 0
@@ -99,21 +129,29 @@ func add(id: String, amount: int, why := "") -> Array:
 	r.lvl = maxi(granted, level(id))
 	if not reached.is_empty():
 		var name_ := npc_name(id)
-		last_level_up = {"npc": id, "level": reached[-1], "rewards": reached.map(func(l): return reward_text(l))}
-		_toast("Friendship · %s" % name_, "%s  ·  %s" % [levels[reached[-1]].get("name", ""), reward_text(reached[-1])])
-	if content and content.talk.visible and content.talk_npc == id: header(id, not reached.is_empty())
+		last_level_up = {"npc": id, "level": reached[-1], "rewards": reached.map(func(l): return reward_text(l)), "shown": false}
+		if reached[-1] > 1: _toast("Friendship · %s" % name_, "%s  ·  %s" % [levels[reached[-1]].get("name", ""), reward_text(reached[-1])])  # the first heart comes with every first hello
+	if content and content.talk.visible and content.talk_npc == id: header(id)
 	return reached
 
 func reward_text(l: int) -> String:
 	return str(data.get("rewards", {}).get(str(l), ""))
 
-# A chat once a game day.
+# A talk begins, or a ride with a driver. True when it is the first one today, and only that one counts for the friendship.
 func on_talk(id: String) -> bool:
+	_bye_from = ""
 	if not has_friend(id): return false
+	whereabouts.met(id)
 	var r := rec(id)
-	if int(r.get("talk_day", -999)) == today(): return false
+	var first := not r.has("talk_day")
+	var again := not first and int(r.talk_day) == today()
+	small_talk.begin(id, "first" if first else ("again" if again else "day"), str(content.talk.was_mode) if content else "")
+	_asked_now = []
+	_first = {}
+	if again: return false
+	_bye_from = id
 	r.talk_day = today()
-	add(id, int(points.get("talk_daily", 8)), "talk")
+	add(id, int(points.get("first" if first else "talk_daily", 8)), "talk")
 	return true
 
 # A finished gig / chapter / World Mission (content.advance, first completion).
@@ -290,12 +328,27 @@ func give(id: String, gid: String) -> Dictionary:
 	var r := rec(id)
 	r.gift_day = today()
 	r.gifts = int(r.get("gifts", 0)) + 1
-	var lines: Array = data.get("reactions", {}).get(tier, ["Thank you!"])
-	var line: String = str(lines[int(r.gifts) % lines.size()]).replace("{item}", gift_name(gid))
-	if tier == "love" and str(npc_row(id).get("love_line", "")) != "": line += " " + str(npc_row(id).love_line)
+	r.got = gid   # they thank her for it the next time (small_talk.gd)
+	var line := ""
+	if tier == "love":
+		var loved: Array = r.get_or_add("loved", [])
+		line = small_talk.love_line(id, gid)     # about exactly this gift
+		if line == "": line = _reaction("love_again" if gid in loved else ("love" if knows_real(id) else "love_first"), gid, int(r.gifts))
+		if gid not in loved: loved.append(gid)
+	else: line = _reaction(tier, gid, int(r.gifts))
 	var amount := int(points.get("gift_" + tier, 8))
 	add(id, amount, "gift")
 	return {"ok": true, "tier": tier, "line": line, "points": amount}
+
+func _reaction(kind: String, gid: String, n: int) -> String:
+	var lines: Array = data.get("reactions", {}).get(kind, ["Thank you!"])
+	return str(lines[n % lines.size()]).replace("{item}", gift_name(gid))
+
+# What they love, once she has found out: by giving it, or with the second heart.
+func known_loves(id: String) -> Array:
+	if not has_met(id): return []
+	var row := npc_row(id)
+	return (row.get("loves", []) if level(id) >= 2 else row.get("loves", []).filter(func(g): return g in rec(id).get("loved", []))).map(gift_name)
 
 # Shop counters (content.open_menu): the gifts this restaurant / tent / truck sells, [gift row].
 const CUISINE := {
@@ -379,30 +432,124 @@ static func forage_pick(park: String, day: int, season: String) -> String:
 func npc_name(id: String) -> String:
 	return str(content.npc(id).get("name", id)) if content else id
 
-# The header over the dialogue: name, hearts, level name (ui/conversation.gd set_friend).
-func header(id: String, pulse := false):
+# The header over the dialogue: name, hearts, level name (ui/conversation.gd set_friend). A new heart beats once, with a chime.
+func header(id: String):
 	if content == null or not content.talk.has_method("set_friend"): return
 	if not has_friend(id):
 		content.talk.set_friend(npc_name(id), -1, 0.0, "", "")
 		return
 	var note := ""
+	var fresh := false
 	if not last_level_up.is_empty() and last_level_up.npc == id:
-		note = "New: " + ", ".join(PackedStringArray(last_level_up.rewards)).to_lower()
-	content.talk.set_friend(npc_name(id), level(id), progress(id), level_name(id), note, pulse)
+		if int(last_level_up.level) > 1: note = "New: " + ", ".join(PackedStringArray(last_level_up.rewards.filter(func(w): return w != ""))).to_lower()
+		fresh = not last_level_up.shown and content.talk.visible
+		last_level_up.shown = last_level_up.shown or fresh
+	content.talk.set_friend(npc_name(id), level(id), progress(id), level_name(id), note, fresh)
 
-# Extra buttons at the start of a conversation: [[text, Callable]].
+func knows_real(id: String) -> bool:   # one of the ten real people
+	return content != null and content.NEIGHBORS.STOPS.has(id)
+
+# content.gd show_node asks first: true when this is an invented neighbor, and the page is up.
+func speaks(id: String, node_id) -> bool:
+	if node_id == null or knows_real(id) or not small_talk.has(id): return false
+	var tree: Dictionary = content.data.dialogue.get(content.npc(id).get("dialogue_id", id), {})
+	if not tree.get("nodes", {}).has(node_id): return false
+	if node_id == tree.start:
+		var usual: Dictionary = tree.nodes[node_id]
+		_say(id, small_talk.opener(id, str(usual.text) if small_talk.fits(id, {"at": usual.get("at", "any"), "when": usual.get("when", [])}) else ""))   # content.gd open_talk writes the save afterwards
+		content.talk.visible = true
+		content.talk.change_shot()
+		header(id)
+		return true
+	var node: Dictionary = tree.nodes[node_id]
+	content.node_effects(node_id, node)
+	_note_topic(id, str(node_id))
+	var text := str(node.text)
+	for other in node.get("text_if", []):
+		if small_talk.holds(id, str(other.condition)): text = str(other.text)
+	_page(id, text, _buttons(id, node))
+	return true
+
+# The first sentence of one of the ten: usual the first time, later one of their own other sentences. In the story only once
+# nothing of theirs is open: what they say about a mission comes first, and so does "that mission is complete", once.
+func first_words(id: String, usual: String) -> String:
+	if _first.get("id", "") != id:   # else "Back" in the same talk: the same sentence
+		_first = {"id": id, "text": str(small_talk.opener(id, usual).get("t", usual)) if small_talk.has(id) and _at_leisure(id) else usual}
+	return _first.text
+
+func _at_leisure(id: String) -> bool:
+	if main().free_play(): return true
+	for q in content.data.quests.values():
+		if content.gives(q, id) and not content._quest_over(q.id): return false
+	if not content.giver_done(id) or rec(id).get("done_told", false): return true
+	rec(id).done_told = true
+	return false
+
+# One line of small_talk.gd with its replies, or with what she can ask.
+func _say(id: String, l: Dictionary):
+	var buttons: Array = []
+	for reply in l.get("re", []): buttons.append([str(reply[0]), _reply.bind(id, reply)])
+	_page(id, str(l.get("t", "")), buttons if not buttons.is_empty() else _buttons(id))
+
+func _reply(id: String, reply: Array):
+	if reply.size() > 2:
+		rec(id)[str(reply[2]).get_slice("=", 0)] = str(reply[2]).get_slice("=", 1)
+		content.commit("")
+	_page(id, str(reply[1]), _buttons(id))
+
+func _note_topic(id: String, node_id: String):
+	_asked_now.append(node_id)
+	var asked: Array = rec(id).get_or_add("asked", [])
+	if node_id not in asked: asked.append(node_id)
+
+# What she can ask here and now. A question of dialogue.json may carry at / when / lvl / cond (the "if") of a small_talk.gd
+# line, "once" (never offered again), "always" (offered every time), and "starts" in place of an answer: "race" is Mateo's.
+func _questions(id: String, node: Dictionary) -> Array:
+	var asked: Array = rec(id).get("asked", [])
+	return content.choices(node).filter(func(c): return (c.get("next") != null or c.has("starts")) and (c.next == null or c.next not in _asked_now) and not (c.get("once", false) and c.next in asked) \
+		and small_talk.fits(id, {"at": c.get("at", "any"), "when": c.get("when", []), "lvl": c.get("lvl", 0), "if": c.get("cond", [])}))
+
+# What she can ask and do: what follows from this answer, then up to two questions she has not asked yet (when she has asked
+# them all, one old one a day), one more thing from them, a secret, a gift. Pressing A again and again leads to the end of the
+# talk, never into the gift bag.
+func _buttons(id: String, after := {}) -> Array:
+	if is_driver(id): return _driver_buttons(id)
+	var open: Array = _questions(id, after) if not after.is_empty() else []
+	var tree: Dictionary = content.data.dialogue.get(content.npc(id).get("dialogue_id", id), {})
+	var all: Array = _questions(id, tree.nodes[tree.start]) if tree.has("start") else []
+	var asked: Array = rec(id).get("asked", [])
+	var fresh: Array = all.filter(func(c): return c.get("always", false) or c.next not in asked)
+	if fresh.is_empty() and _asked_now.is_empty() and not all.is_empty(): fresh = [all[(today() + absi(id.hash())) % all.size()]]
+	for c in fresh:
+		if open.size() < 2 and not open.any(func(o): return o.next == c.next): open.append(c)
+	var out: Array = open.map(func(c): return [str(c.text), content.show_node.bind(c.next) if not c.has("starts") else mateo_race.start])
+	out += _small_buttons(id)
+	if out.is_empty(): out.append(["Bye", content.close_talk])
+	if _can_give(id): out.append(["Give a gift", show_gifts.bind(id)])
+	return out
+
+func _small_buttons(id: String) -> Array:
+	var out: Array = []
+	var r := rec(id)
+	if str(r.get("hint", "")) != "" and not r.get("hint_told", int(r.get("heard", 0)) >= 2): out.append(["What’s the secret?", _secret.bind(id)])
+	if int(r.get("chat_day", -1)) != today() and not small_talk.one_more(id).is_empty():
+		out.append(["How have you been?" if int(r.get("gifts", 0)) > 0 or level(id) > 1 else "What’s new around here?", show_more.bind(id)])
+	return out
+
+func _can_give(id: String) -> bool:
+	return not gifted_today(id) and not giftable().is_empty()
+
+# Extra buttons at the start of a talk with one of the ten: [[text, Callable]].
 func choices(id: String) -> Array:
 	if not has_friend(id): return []
-	var out: Array = []
-	if level(id) >= 1: out.append(["Catch up", show_catch_up.bind(id)])
-	if not giftable().is_empty(): out.append(["Give a gift" + ("" if not gifted_today(id) else " (tomorrow)"), show_gifts.bind(id)])
-	return out
+	return _small_buttons(id) + ([["Give a gift", show_gifts.bind(id)]] if _can_give(id) else [])
 
 func _page(id: String, text: String, buttons: Array):
 	var talk = content.talk
 	for c in talk.get_children():
 		talk.remove_child(c)
 		c.queue_free()
+	_now = {"id": id, "text": text, "buttons": buttons}
 	var l := Label.new()
 	l.text = "%s: %s" % [npc_name(id), text]
 	l.autowrap_mode = TextServer.AUTOWRAP_WORD
@@ -417,38 +564,42 @@ func _page(id: String, text: String, buttons: Array):
 	header(id)
 	if talk.get_child_count() > 1: (talk.get_child(1) as Control).grab_focus.call_deferred()
 
+# Back to the talk after "Never mind" (photo_requests.gd uses it too): the page she came from, or their first page.
 func back_to(id: String):
+	if _before.get("id", "") == id:
+		_page(id, _before.text, _before.buttons)
+		_before = {}
+		return
 	var n: Dictionary = content.npc(id)
 	content.show_node(content.data.dialogue[n.dialogue_id].start)
 
-# The newest line they have to share (once heard, a random earlier one), plus their secret from level 2.
-func catch_up_line(id: String) -> String:
-	var row := npc_row(id)
-	var lines: Array = row.get("lines", [])
-	var l := mini(level(id), lines.size())
-	if l <= 0: return ""
-	var r := rec(id)
-	var heard := int(r.get("heard", 0))
-	var i := l - 1
-	if heard >= l: i = absi(hash(str(today()) + id)) % l
-	r.heard = maxi(heard, l)
-	var text: String = lines[i]
-	if l >= 2 and str(r.get("hint", "")) != "" and i == 1: text += "\n\nOh, and between us: " + str(r.hint)
-	if str(r.get("shortcut_line", "")) != "" and not r.get("shortcut_told", false):
-		r.shortcut_told = true
-		text += "\n\n" + str(r.shortcut_line)
-	return text
+func _after(id: String) -> Array:   # under an answer: the rest of what she can say
+	return _buttons(id) if not knows_real(id) else _small_buttons(id) + [["Back", back_to.bind(id)], ["Bye", content.close_talk]]
 
-func show_catch_up(id: String):
-	var text := catch_up_line(id)
-	if level(id) >= 2 and str(rec(id).get("hint", "")) != "" and "between us" not in text:
-		text += "\n\nRemember what I told you? " + str(rec(id).hint)
-	_page(id, text, [["Back", back_to.bind(id)], ["Bye", content.close_talk]])
+# One more thing a day that they have not told her yet.
+func show_more(id: String):
+	var r := rec(id)
+	r.chat_day = today()
+	if str(r.get("shortcut_line", "")) != "" and not r.get("shortcut_told", false):   # a way she has just opened comes first
+		r.shortcut_told = true
+		content.commit("")
+		return _page(id, str(r.shortcut_line), _after(id))
+	var l: Dictionary = small_talk.one_more(id)
+	if l.is_empty(): return back_to(id)
+	small_talk.say(id, l)
+	content.commit("")
+	if l.has("re"): _say(id, l)
+	else: _page(id, str(l.t), _after(id))
+
+# The second heart: something hidden in town, now a ? on her map.
+func _secret(id: String):
+	var r := rec(id)
+	r.hint_told = true
+	content.commit("")
+	_page(id, str(r.hint), _after(id))
 
 func show_gifts(id: String):
-	if gifted_today(id):
-		_page(id, str(data.get("reactions", {}).get("already", "")), [["Back", back_to.bind(id)]])
-		return
+	_before = _now
 	var buttons: Array = []
 	for g in giftable():
 		var gid: String = g[0]
@@ -460,16 +611,33 @@ func show_gifts(id: String):
 func _give_pressed(id: String, gid: String):
 	var res := give(id, gid)
 	content.commit("")
-	var hearts: String = {"love": "They love it!", "like": "They like it.", "neutral": "", "dislike": "Not their thing, but they're touched."}.get(str(res.get("tier", "")), "")
-	_page(id, str(res.get("line", "")), [["Back", back_to.bind(id)], ["Bye", content.close_talk]])
-	if hearts != "": main().msg = "%s · +%d friendship" % [hearts, int(res.get("points", 0))]
+	_before = {}
+	_page(id, str(res.get("line", "")), _after(id))
+	content.talk.delight(str(res.get("tier", "")))
 
 # After the conversation closes (content.close_talk): the max-level moment, once.
 func after_talk():
-	if _moment == "": return
+	small_talk.end()
+	var left := _bye_from
+	_bye_from = ""
+	_now = {}
+	_before = {}
+	guest = null
+	if is_driver(_moment): _moment = ""   # theirs comes with the next ride (ride_moment())
+	if _moment == "":
+		if left != "" and hellos and has_friend(left): hellos.call_after(left, small_talk.bye(left))
+		return
 	var id := _moment
 	_moment = ""
 	play_moment(id)
+
+func best_friends(id: String):   # the card after the moment
+	var row := npc_row(id)
+	var vc = content.victory() if content else null
+	var sp: Dictionary = row.get("special", {})
+	if vc: vc.celebrate({"id": "friend_" + id, "title": npc_name(id), "kicker": "♥  Best friends  ♥", "bucks": 0,
+		"rewards": ["Keepsake: " + str(sp.get("name", ""))] if not sp.is_empty() else [], "lore": [],
+		"line": "%s: “%s”" % [npc_name(id), str(row.get("moment", [""])[-1])], "next": "Your keepsake is waiting at home"})
 
 func play_moment(id: String):
 	var row := npc_row(id)
@@ -477,12 +645,7 @@ func play_moment(id: String):
 	var r := rec(id)
 	if r.get("moment_played", false): return
 	r.moment_played = true
-	var finish := func():
-		var vc = content.victory() if content else null
-		var sp: Dictionary = row.get("special", {})
-		if vc: vc.celebrate({"id": "friend_" + id, "title": npc_name(id), "kicker": "♥  Best friends  ♥", "bucks": 0,
-			"rewards": ["Keepsake: " + str(sp.get("name", ""))] if not sp.is_empty() else [], "lore": [],
-			"line": "%s: “%s”" % [npc_name(id), str(row.get("moment", [""])[-1])], "next": "Your keepsake is waiting at home"})
+	var finish := best_friends.bind(id)
 	if cs == null or row.get("moment", []).is_empty() or main().me() == null:
 		finish.call()
 		return
@@ -491,6 +654,46 @@ func play_moment(id: String):
 		lines.append({"speaker": id, "text": str(row.moment[i]), "anim": "wave" if i == 0 else "talk"})
 	cs.scenes["friend:" + id] = {"title": npc_name(id), "actors": [id], "lines": lines}
 	cs.play("friend:" + id, finish, true)
+
+# --- the drivers (crowd/pedicab.gd, crowd/trolley.gd; what they say on the way: crowd/ride_talk.gd) ------------------------------
+static func is_driver(id: String) -> bool:
+	return id.begins_with("cab_") or id == "trolley_driver"
+
+func driven() -> bool:   # she sits in a Bike Taxi
+	var crowd := get_node_or_null("/root/Crowd") if is_inside_tree() else null
+	return crowd != null and crowd.pedicab != null and crowd.pedicab.job.get("state", "") == "ride"
+
+# Beside the cab: a talk like any other. after: she has just got out.
+func talk_to_driver(id: String, cab: Node3D, after: bool):
+	if content.talk.visible: content.close_talk()
+	guest = cab
+	_got_out = after
+	content.talk_npc = id
+	content.talk.begin(content)
+	last_level_up = {}
+	on_talk(id)
+	var words: String = small_talk.turn(id, "curb") if after else ""
+	if words == "": words = str(small_talk.opener(id).get("t", ""))
+	content.commit(main().msg)
+	content.talk.visible = true
+	_page(id, words, _buttons(id))
+	content.talk.change_shot()
+
+func _driver_buttons(id: String) -> Array:
+	var ride: Array = [["I need a ride", _another_ride]]
+	var rest: Array = _small_buttons(id) + ([["Give a gift", show_gifts.bind(id)]] if _can_give(id) else [])
+	return (rest + ride if _got_out else ride + rest) + [["Bye", content.close_talk]]
+
+func _another_ride():
+	content.close_talk()
+	get_node("/root/Crowd").pedicab.toggle_phone.call_deferred()
+
+# Best friends with a driver: what they say then belongs on the way, not into a scene at the curb. Once.
+func ride_moment(id: String) -> Array:
+	var r := rec(id)
+	if level(id) < MAX or r.get("moment_played", false): return []
+	r.moment_played = true
+	return npc_row(id).get("moment", [])
 
 # --- per frame (cheap) --------------------------------------------------------------------------------------------------
 func _process(dt: float):

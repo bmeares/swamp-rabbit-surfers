@@ -326,10 +326,10 @@ func _blocked() -> bool:
 	var owner := get_parent()
 	return owner != null and owner.has_method("blocked") and owner.blocked()
 
-var pad_up_frame := -1   # the process frame a D-pad up press picked blocks (content.gd skips the mission-card peek then)
+var pad_frame := -1   # the process frame a D-pad press picked a kit (no mission card and no Actions menu on that press)
 
 func _input(e: InputEvent):
-	if _blocked(): return
+	if not (card.visible or chooser.visible) or _blocked(): return
 	if card.visible:
 		if (e is InputEventKey and e.pressed and not e.echo and e.physical_keycode in [KEY_ENTER, KEY_KP_ENTER, KEY_SPACE, KEY_F]) \
 				or (e is InputEventJoypadButton and e.pressed and e.button_index in [JOY_BUTTON_A, JOY_BUTTON_X]):
@@ -347,11 +347,10 @@ func _input(e: InputEvent):
 	elif e is InputEventJoypadButton and e.pressed:
 		match e.button_index:
 			JOY_BUTTON_DPAD_LEFT: dir = "left"
-			JOY_BUTTON_DPAD_UP:
-				dir = "up"
-				pad_up_frame = Engine.get_process_frames()
+			JOY_BUTTON_DPAD_UP: dir = "up"
 			JOY_BUTTON_DPAD_RIGHT: dir = "right"
 			JOY_BUTTON_DPAD_DOWN: dir = "down"
+		if dir != "": pad_frame = Engine.get_process_frames()
 	elif e is InputEventJoypadMotion and e.axis in [JOY_AXIS_LEFT_X, JOY_AXIS_LEFT_Y]:
 		if absf(e.axis_value) < .3: _stick_ready = true
 		elif _stick_ready and absf(e.axis_value) > STICK:
@@ -359,8 +358,8 @@ func _input(e: InputEvent):
 			dir = ("left" if e.axis_value < 0 else "right") if e.axis == JOY_AXIS_LEFT_X else ("up" if e.axis_value < 0 else "down")
 	if dir == "": return
 	get_viewport().set_input_as_handled()
-	# Event-driven actions (D-pad down = call a taxi) stop at set_input_as_handled; the polled mission-card button
-	# is held off only for the pad's D-pad up press (content.gd asks room_to_grow.owns_dpad()); J still peeks.
+	# Event-driven actions (D-pad down = call a taxi) stop at set_input_as_handled; the polled ones (the mission card, the
+	# Actions menu) ask room_to_grow.owns_dpad() about the pad's press. J and B on the keyboard still work.
 	_pick(_dir_kind(dir))
 
 # --- the closing star card --------------------------------------------------------------

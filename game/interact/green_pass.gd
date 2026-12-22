@@ -26,15 +26,16 @@ static func nearest(main:Node,pos:Vector3)->String:
 		if target(main,id).distance_squared_to(pos)<9.:return id
 	return ""
 
-static func stamp(stops:Node,key:String,found:Dictionary,done:bool):
+static func stamp(stops:Node,key:String,found:Dictionary):
 	var ex:Node=stops.ex
-	if done:
-		var frames:Array=ex.journal().frames
-		if FRAME.id not in frames: frames.append(FRAME.id)
-		ex.spots.suggested_frame=FRAME.id
-		ex.show_toast("Six stamps collected","A Day on the Green","Your Garden Ticket frame is ready in the camera.",5.8)
-	else:
-		ex.show_toast("A Day on the Green   %d / 6"%found.size(),STOPS[key][0],STOPS[key][3],4.6)
+	ex.show_toast("A Day on the Green   %d / 6"%found.size(),STOPS[key][0],STOPS[key][3],4.6)
 	if ex.toast.visible: ex.toast.show_stamps(found,key)
 	var audio:=stops.get_node_or_null("/root/Audio")
-	if audio: audio.play_event("park_discovered",null,-7. if done else -12.)
+	if audio: audio.play_event("park_discovered",null,-12.)
+
+# The full ticket is a frame for her postcards; the camera offers it next.
+static func keep(ex:Node)->bool:
+	ex.spots.suggested_frame=FRAME.id
+	if FRAME.id in ex.journal().frames: return false
+	ex.journal().frames.append(FRAME.id)
+	return true

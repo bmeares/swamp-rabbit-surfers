@@ -25,11 +25,15 @@ const LOOK_DEFAULT := 0.35
 static var look := Vector2.ZERO   # accumulated look drag, design px; the camera consumes it
 static var present := false       # touch controls are up (the camera ignores emulated mouse drags then)
 
+static var _sensitivity := -1.0  # read once: the camera asks in every physics step
 static func look_sensitivity() -> float:
-	var data = JSON.parse_string(FileAccess.get_file_as_string(SETTINGS)) if FileAccess.file_exists(SETTINGS) else {}
-	return clampf(float(data.get("touch_look_sensitivity", LOOK_DEFAULT)), 0.25, 2.0) if data is Dictionary else LOOK_DEFAULT
+	if _sensitivity < 0.0:
+		var data = JSON.parse_string(FileAccess.get_file_as_string(SETTINGS)) if FileAccess.file_exists(SETTINGS) else {}
+		_sensitivity = clampf(float(data.get("touch_look_sensitivity", LOOK_DEFAULT)), 0.25, 2.0) if data is Dictionary else LOOK_DEFAULT
+	return _sensitivity
 
 static func set_look_sensitivity(value: float) -> void:
+	_sensitivity = clampf(value, 0.25, 2.0)
 	var data = JSON.parse_string(FileAccess.get_file_as_string(SETTINGS)) if FileAccess.file_exists(SETTINGS) else {}
 	if not data is Dictionary:
 		data = {}

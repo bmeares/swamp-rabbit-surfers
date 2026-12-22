@@ -1567,7 +1567,7 @@
       "id": "q_steve_concert",
       "giver": "steve_eager",
       "title": "Greenville Takes the Stage",
-      "description": "Rehearse Steve’s music, buy a Rabbit power-up in Reedy Rides’ Gear tab, then return to Steve. Earlier power-up purchases count. Retries are free.",
+      "description": "Rehearse Steve’s music and play it with him at the TD Stage, then talk to Steve. Retries are free.",
       "steps": [
         {
           "type": "concert",
@@ -1580,11 +1580,6 @@
             "url": "https://www.peacecenter.org/news/detail/the-td-stage-at-the-peace-center-is-the-place-to-be-this-summer",
             "cards": []
           }
-        },
-        {
-          "type": "purchase_powerup",
-          "label": "Buy Ears, Tails, or Legs from Reedy Rides",
-          "brief": "Open Pause → Reedy Rides · Shop, then buy a Rabbit power-up in Gear. Your earlier purchase counts too."
         },
         {
           "type": "talk_to",
@@ -2336,7 +2331,7 @@
       "region": "Unity Park",
       "duration": "10–15 min",
       "reward_bucks": 450,
-      "description": "Walk a three-stop river survey along the Reedy's restored banks at Unity Park, take a bank-side photo, build a wetland care plan, carry the field notes to the welcome cart, and bring the notebook back to Knox.",
+      "description": "Make a three-stop river survey along the Reedy's restored banks at Unity Park, take a bank-side photo, build a wetland care plan, carry the field notes to the welcome cart, and bring the notebook back to Knox.",
       "intro": "Knox spreads out a map of Unity Park. “This park was built so the river would have room as much as people do. The wetlands along the north side are doing that work now. Walk them with a clipboard, put together a care plan, and show me what you notice.”",
       "outro": "Knox turns the pages of your pocket notebook. “You noticed the quiet work this place does. That's the best way to see a park.” The welcome cart now tells the river's story to visitors.",
       "souvenir": {
@@ -2369,12 +2364,19 @@
         {
           "type": "service",
           "place": "story:world_unity_upstream",
-          "label": "Walk the river field circuit",
+          "label": "Follow the river field circuit",
           "activity": "route",
-          "brief": "Visit the three markers in order. Walk between them and pause inside each marker until the observation is recorded. There is no time limit.",
+          "brief": "Visit the three markers in order, on foot or on wheels. Stop inside each one until the observation is recorded. There is no time limit.",
           "mode": "walk",
           "allowed_modes": [
-            "walk"
+            "walk",
+            "bike",
+            "ebike",
+            "cargo_bike",
+            "bmx",
+            "scooter",
+            "longboard",
+            "skates"
           ],
           "checkpoints": [
             {
@@ -2627,12 +2629,19 @@
         {
           "type": "service",
           "place": "story:world_unity_westbank",
-          "label": "Test the walking route",
+          "label": "Test the meet-up route",
           "activity": "route",
-          "brief": "Walk the route in order. Come to a gentle stop at each marker so a mixed-pace group can regroup. Your progress saves at every stop.",
+          "brief": "Follow the route in order, on foot or on wheels. Come to a gentle stop at each marker so a mixed-pace group can regroup. Your progress saves at every stop.",
           "mode": "walk",
           "allowed_modes": [
-            "walk"
+            "walk",
+            "bike",
+            "ebike",
+            "cargo_bike",
+            "bmx",
+            "scooter",
+            "longboard",
+            "skates"
           ],
           "checkpoints": [
             {
@@ -2831,12 +2840,19 @@
         {
           "type": "service",
           "place": "story:world_cleveland_desk",
-          "label": "Walk the observation circuit",
+          "label": "Follow the observation circuit",
           "activity": "route",
-          "brief": "Walk the three observation markers along the park paths. Stop at each to collect a note for your garden plan. Look around at your own pace.",
+          "brief": "Follow the three observation markers along the park paths, on foot or on wheels. Stop at each to collect a note for your garden plan. Look around at your own pace.",
           "mode": "walk",
           "allowed_modes": [
-            "walk"
+            "walk",
+            "bike",
+            "ebike",
+            "cargo_bike",
+            "bmx",
+            "scooter",
+            "longboard",
+            "skates"
           ],
           "checkpoints": [
             {
@@ -2999,7 +3015,7 @@
       "region": "Furman Lake",
       "duration": "10–15 min on campus",
       "reward_bucks": 750,
-      "description": "Help Steve make an audio postcard about the Furman Bell Tower. Echo three short chime phrases, walk a lakeside circuit, and connect a new photograph to the tower's two-campus history.",
+      "description": "Help Steve make an audio postcard about the Furman Bell Tower. Echo three short chime phrases, follow a lakeside circuit, and connect a new photograph to the tower's two-campus history.",
       "intro": "Steve hums three notes. “I want a little audio postcard from Furman for Fall for Greenville: a tune, the lake, and the story of the Bell Tower. Help me give it a beginning, middle and end?”",
       "outro": "Steve plays the finished postcard: a short tune, the lakeside walk, and the story of two campuses. “Now it sounds like being somewhere with a friend.” You keep a little three-note chime card.",
       "souvenir": {
@@ -3091,12 +3107,19 @@
         {
           "type": "service",
           "place": "story:world_furman_tower_view",
-          "label": "Walk the audio postcard route",
+          "label": "Follow the audio postcard route",
           "activity": "route",
           "brief": "Visit each land-side marker and pause to let the recorder settle. The little tune is an original game composition; the tower provides its setting.",
           "mode": "walk",
           "allowed_modes": [
-            "walk"
+            "walk",
+            "bike",
+            "ebike",
+            "cargo_bike",
+            "bmx",
+            "scooter",
+            "longboard",
+            "skates"
           ],
           "checkpoints": [
             {
@@ -3431,10 +3454,17 @@
           "place": "story:world_west_end_workshop",
           "label": "Collect three texture studies",
           "activity": "route",
-          "brief": "Walk the outdoor markers from the riverwalk into the West End. Stop to study brickwork, windows and the overall streetscape.",
+          "brief": "Follow the outdoor markers from the riverwalk into the West End, on foot or on wheels. Stop to study brickwork, windows and the overall streetscape.",
           "mode": "walk",
           "allowed_modes": [
-            "walk"
+            "walk",
+            "bike",
+            "ebike",
+            "cargo_bike",
+            "bmx",
+            "scooter",
+            "longboard",
+            "skates"
           ],
           "checkpoints": [
             {
@@ -4263,9 +4293,9 @@
             "handcycle"
           ],
           "time_limit": 240.0,
-          "gold_seconds": 55.0,
-          "silver_seconds": 90.0,
-          "brief": "Begin at the welcome cart. Follow the six east-bank checkpoints: playground path, dry splash-pad path, east corner, north return, welcome approach and back to the cart. Follow the road arrows around buildings; stay on the paths. Bronze allows four minutes, including time to learn the turns. Silver (90 s) and Gold (55 s) are optional. Menus pause the clock and retries are free.",
+          "gold_seconds": 60.0,
+          "silver_seconds": 95.0,
+          "brief": "Begin at the welcome cart. Follow the six east-bank checkpoints: playground path, dry splash-pad path, east corner, north return, welcome approach and back to the cart. Follow the road arrows around buildings; stay on the paths. Bronze allows four minutes, including time to learn the turns. Silver (95 s) and Gold (60 s) are optional. Menus pause the clock and retries are free.",
           "checkpoints": [
             {
               "place": "story:world_unity_play_edge",

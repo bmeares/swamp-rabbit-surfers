@@ -1,0 +1,3408 @@
+{
+  "_doc": "What the neighbors say. Read by game/content/small_talk.gd (the format is explained there), checked by tools/check_neighbor_lines.gd.",
+  "that": {"wrapped_gift": "that present", "coffee_beans": "that coffee", "pastry_box": "those pastries", "ice_cream": "that ice cream", "bubble_tea": "that bubble tea", "pizza_box": "that pizza", "bbq_plate": "that barbecue", "takeout_box": "that takeout", "picnic_sandwich": "that sandwich", "peaches": "those peaches", "honey": "that honey", "greens": "those greens", "bread": "that bread", "pickles": "those pickles", "flowers": "those flowers", "cheese": "that cheese", "jam": "that jam", "wildflowers": "those wildflowers", "river_stone": "that river stone", "pinecone": "that pinecone", "autumn_leaf": "that leaf", "postcard_print": "that picture"},
+  "people": {
+    "elena_rivera": {
+      "hint": [
+        "A mother in the park, counting to two."
+      ],
+      "first": [
+        {"t": "Hi. I'm Elena. Both kids are in bed, and I'm standing in a park, doing nothing. It's going very well.", "at": "unity_park", "when": "night", "re": [["Long day?", "It hasn't started yet. I'm a nurse, and I work nights. This is my morning."], ["Do you come here a lot?", "Every day, with two children. This is what it sounds like without them. I didn't know you could hear the river."]]},
+        {"t": "Hi! Quick count. Dinosaur shirt, one. Butterfly net, two. Okay. I'm Elena. I can talk for about forty seconds.", "at": "unity_park", "when": ["morning", "midday", "afternoon"], "re": [["Forty seconds it is.", "Best park in town. This is the best spot, too. I can see both of them from here. Thirty-one. You seem nice. Twenty-eight."], ["Long day?", "I'm a nurse. I work nights, then I do this. The coffee is doing most of the talking."]]},
+        {"t": "Hi. I'm Elena. I came in for one coffee. That was two coffees ago.", "at": "swamp_rabbit_cafe", "re": [["Long day?", "I'm a nurse. I work nights. This is my breakfast, or my supper. I've stopped asking which."], ["Sounds like a good plan.", "It's the only plan I've made all week that worked."]]}
+      ],
+      "again": [
+        {"t": "Still two. I checked.", "at": "unity_park", "when": ["morning", "midday", "afternoon"]},
+        "You again! Good. You're the first grown-up I've talked to twice today.",
+        "If you find a small shoe, it's ours. We're always short one."
+      ],
+      "day": [
+        "You came back! Mateo said you would. Ivy said you'd bring a frog.",
+        "I slept five hours. In a row. I feel like I could lift a car.",
+        "A patient asked what I do for fun. I said I sit down.",
+        "Somebody put a rock in my bag. It has a face drawn on it. I think I'm supposed to keep it.",
+        {"t": "@node:start", "at": "unity_park", "when": ["morning", "midday", "afternoon"]}
+      ],
+      "rain": [
+        {"t": "They won't come in. I asked. Puddles are for science, apparently.", "at": "unity_park", "when": ["morning", "midday", "afternoon"]},
+        {"t": "I packed three raincoats. We are wearing none of them. Don't ask me how.", "when": ["morning", "midday", "afternoon"]}
+      ],
+      "snow": [
+        "They saw one flake at four this morning. Nobody in our house has slept since."
+      ],
+      "evening": [
+        {"t": "Dinner is biscuits. Don't tell a nurse. Wait. I'm the nurse.", "at": "swamp_rabbit_cafe"},
+        {"t": "I start work when they go to bed. I say good night to two children, then I go and look after eleven grown-ups.", "at": "swamp_rabbit_cafe"}
+      ],
+      "night": [
+        {"t": "They're both asleep. I've got ten quiet minutes before work, and I'm spending two of them on you.", "at": "unity_park"},
+        {"t": "Same park, no kids. I keep counting to two anyway.", "at": "unity_park"}
+      ],
+      "season": [
+        {"t": "The splash pad is off until it's warm. Mateo is looking into it.", "at": "any", "if": "season:winter"},
+        {"t": "Everything's in bloom and everybody's sneezing. I carry tissues for the whole park.", "at": "unity_park", "if": "season:spring"},
+        {"t": "The splash pad's on. I brought four towels. It won't be enough.", "at": "unity_park", "when": ["morning", "midday", "afternoon"], "if": "season:summer"},
+        {"t": "Ivy's leaf collection has its own room now. It was my room.", "if": "season:fall"}
+      ],
+      "holiday": [
+        {"t": "I'm working Christmas, so we're having ours on the twenty-sixth. Ivy wrote to Santa about it. He's fine with it.", "if": "date:12-14..12-24"}
+      ],
+      "gift": {
+        "coffee_beans": "That coffee got me through a night shift and a loose tooth. Thank you.",
+        "pastry_box": "There were six pastries. I hid two. A mother learns."
+      },
+      "gift_any": [
+        "{That} came to work with me. The whole night shift knows about you now."
+      ],
+      "love": {
+        "coffee_beans": "@love",
+        "pastry_box": "Pastries! Quick, stand in front of me while I open this."
+      },
+      "about": {
+        "mateo_rivera": "If Mateo asks you to race, say yes. He's been practicing in the hallway.",
+        "ivy_rivera": "Ivy asked me how old the river is. I said, old. She wrote that down, and then she wrote my name next to it.",
+        "june_okafor": {"t": "June at the cafe saw me coming and started a double. I never said a word. That's care.", "at": "any"},
+        "walt_pruitt": "Walt let the kids ring the trishaw bell. Once, he told them. Poor Walt.",
+        "hollis_kemp": "Hollis taught Ivy to whisper near birds. Only near birds, it turns out."
+      },
+      "did": [
+        {"t": "You found a monarch? Please tell Ivy. Slowly. She'll want every detail.", "if": "species:butterfly_monarch"},
+        {"t": "Somebody showed me one of your pictures. You make this town look like it got some sleep.", "if": "photo"}
+      ],
+      "ride": {
+        "trishaw": "Is that a trishaw? Does it hold two children and no mother?",
+        "jetpack": "Is that a jetpack? Please don't let Mateo see it. Please."
+      },
+      "wear": [
+        "Is that new? It looks great on you. I'm wearing yogurt."
+      ],
+      "pass": [
+        {"t": "@greet:0", "at": "unity_park", "when": ["morning", "midday", "afternoon"]},
+        {"t": "@greet:2", "at": "unity_park"},
+        {"t": "@greet:1", "when": ["morning", "midday", "afternoon"], "if": "season:summer"},
+        {"t": "Hi! Can't stop, somebody's climbing!", "at": "unity_park", "when": ["morning", "midday", "afternoon"]},
+        {"t": "Listen. Nothing. Isn't it great?", "at": "unity_park", "when": "night"},
+        {"t": "Two kids, both dry! It's a miracle!", "when": ["morning", "midday", "afternoon"]}
+      ],
+      "bye": [
+        "@node:bye",
+        "Go. Save yourself."
+      ]
+    },
+    "mateo_rivera": {
+      "hint": [
+        "A boy in a dinosaur shirt. He wants to race."
+      ],
+      "first": [
+        {"t": "Are you fast? You look kind of fast. I'm Mateo. I'm the fastest.", "re": [["Fastest at what?", "Stairs. Grass. Getting dressed. Everything except homework."], ["I'm about medium.", "That's okay. Somebody has to be."]]}
+      ],
+      "again": [
+        "You came back! Did you come back for a race or just to look at me?",
+        "Are you following me? I would follow me.",
+        {"t": "I ran around the whole playground while you were gone. Twice.", "at": "unity_park"}
+      ],
+      "day": [
+        "Guess what. My tooth came out! I put it somewhere safe and now I can't find it.",
+        "I made a list of everything I'm faster than. Ducks. Mom. Some buses.",
+        "Mom says five more minutes, and then she talks to somebody for an hour. Is it you? Are you the somebody?",
+        "I can hold my breath for a whole minute. Ivy counts, though, and she counts weird.",
+        "My shoes light up when I stomp. When I run, they can't keep up."
+      ],
+      "rain": [
+        "Did you know you can't get wet if you run between the drops? I'm still practicing.",
+        {"t": "Rain makes the slide faster. That's science.", "at": "unity_park"}
+      ],
+      "snow": [
+        "SNOW! It's actual SNOW! Do you know how many snowballs that is?"
+      ],
+      "season": [
+        {"t": "I stood on the splash pad for ten minutes in case it works in winter. It doesn't.", "at": "any", "if": "season:winter"},
+        {"t": "I asked for a race car. Mom said, a small one. I said, how small?", "if": "month:12"},
+        {"t": "Ivy says I can't run through the flowers. So I run around them. It's longer. I'm training.", "if": "season:spring"},
+        {"t": "I was in the splash pad so long that my fingers got old.", "at": "any", "if": "season:summer"},
+        {"t": "I jumped in the biggest leaf pile there was. It was Ivy's. She counts those.", "if": "season:fall"}
+      ],
+      "event": [
+        {"t": "There's ice skating downtown! I fell eleven times. That's the most of anybody.", "at": "any", "if": "event:ice_on_main"}
+      ],
+      "holiday": [
+        {"t": "Santa has to be the fastest person in the world. I'd still race him.", "if": "date:12-18..12-25"}
+      ],
+      "gift": {
+        "ice_cream": "I told Ivy about the ice cream. It was an accident. Now you have to bring two.",
+        "pizza_box": "I had pizza for dinner and pizza for breakfast. That was the best day, and you did it."
+      },
+      "gift_any": [
+        "I showed Mom {that}. She said, what do you say? So, thank you."
+      ],
+      "love": {
+        "ice_cream": "@love",
+        "pizza_box": "A whole pizza? For ME? I mean, for us. I mean, for me."
+      },
+      "about": {
+        "ivy_rivera": "Ivy named all the ducks. They're all named Kevin. She says they know.",
+        "elena_rivera": "Mom can sleep standing up. I've seen it. It's her superpower.",
+        "gus_petrakis": "Gus let me hold his skateboard. I held it really well. He said so.",
+        "jo_pemberton": "Jo has a bike that goes with your hands. I tried it. My arms were jelly all day.",
+        "ray_mabry": {"t": "Ray rides up the Paperclip over and over, for fun. I want to be that when I grow up. That, or a race car.", "at": "any"}
+      },
+      "did": [
+        {"t": "I told everybody at school about our race. I told it so I was even farther ahead.", "if": "raced"}
+      ],
+      "ride": {
+        "jetpack": "IS THAT A JETPACK? Can I have it when you're done? Not forever. Just a year.",
+        "skates": "Skates! I'd race you on those. You'd fall, but it'd be close.",
+        "bmx": "Do a trick. Do one. Do one. Do one."
+      },
+      "pass": [
+        {"t": "@greet:0", "at": "unity_park"},
+        "@greet:2",
+        {"t": "@greet:1", "at": "unity_park", "if": "season:summer"},
+        "Too slow!",
+        "Beep beep!",
+        "I'm winning!"
+      ],
+      "bye": [
+        "Bye! I'm already running!",
+        "Don't practice without me!"
+      ]
+    },
+    "ivy_rivera": {
+      "hint": [
+        "A small girl with a butterfly net and big questions."
+      ],
+      "first": [
+        {"t": "There aren't any leaves now, so I'm doing sticks. This is a good one. You can hold it. I'm Ivy.", "if": "season:winter", "re": [["It is a good stick.", "It's the best one. I have thirty at home. Mom says that's enough. It isn't."], ["What's it for?", "It's for having."]]},
+        {"t": "Stand still. There's a bug on your shoe. He lives there now. I'm Ivy.", "re": [["What kind of bug?", "A small one. I asked his name, but he's shy."], ["Can he get off?", "When he's ready. You can't rush bugs."]]}
+      ],
+      "again": [
+        "I already told you everything. Wait, no. Ducks have three eyelids.",
+        "You again! I saved you a rock. It's the medium one.",
+        "I didn't move. I'm waiting to see what the ants think."
+      ],
+      "day": [
+        "I put you in my leaf book. You're under P, for person.",
+        {"t": "If you lie on the bridge and look down, the river goes and you stay. Then after a while it's you that goes.", "at": "unity_park_bridge"},
+        "I have a question. If a worm has a favorite end, which one is it?",
+        "My teacher says I ask too many questions. I asked her how many is too many.",
+        {"t": "@node:start", "if": "!season:winter"}
+      ],
+      "rain": [
+        "Worms come up when it rains. I moved nine of them off the path. You're welcome.",
+        "These are my rain boots. I wear them every day, so it had to be right sometime."
+      ],
+      "snow": [
+        "I caught a snowflake and it turned into a wet spot. I put the wet spot in my book."
+      ],
+      "season": [
+        {"t": "The white trees are sycamores. You can only see it now, when the leaves are off. It's like a secret, but big.", "if": "season:winter"},
+        {"t": "Trees aren't dead in winter. They're just not talking.", "if": "season:winter"},
+        {"t": "Mom says we can't have two Christmas trees. I said, what if one of them is outside and it's all of them?", "if": "month:12"},
+        {"t": "Everything is coming out at the same time! I can't keep up! I have homework!", "if": "season:spring"},
+        {"t": "I watched a caterpillar eat a whole leaf. He has very bad manners.", "if": "season:summer"},
+        {"t": "This is my busy season. I can only talk if you hold the bag.", "if": "season:fall"}
+      ],
+      "holiday": [
+        {"t": "I'm leaving Santa one cookie and one leaf. He gets cookies everywhere.", "if": "date:12-16..12-24"}
+      ],
+      "gift": {
+        "autumn_leaf": "Your leaf is on page one now. I had to move a whole oak.",
+        "wildflowers": "I pressed your flowers in Mom's big nurse book. They're on the page about feet."
+      },
+      "gift_any": [
+        "I took {that} to show and tell. It isn't a contest, but I won."
+      ],
+      "love": {
+        "autumn_leaf": "@love",
+        "wildflowers": "Flowers! Did you ask them first? It's okay. I'll tell them you're nice."
+      },
+      "about": {
+        "mateo_rivera": "Mateo runs everywhere, so he misses everything. I saw four squirrels today. He saw zero.",
+        "elena_rivera": "Mom fell asleep with her shoes on. I put a blanket on the shoes.",
+        "hollis_kemp": "Hollis lets me look in the binoculars. I looked at a bird and the bird looked at me.",
+        "carla_ayers": "Carla has a whole mountain. It's her job. I'm going to ask for her job.",
+        "pearl_oakes": "Pearl makes bowls out of mud. She's a grown-up and nobody stops her."
+      },
+      "did": [
+        {"t": "You saw a MONARCH? What did it say? Did it sit on you? Which hand?", "if": "species:butterfly_monarch"},
+        {"t": "You saw the turtle! He isn't slow. He's just already where he wants to be.", "if": "species:turtle"}
+      ],
+      "ride": {
+        "skates": "Your shoes have wheels. Did you know? I didn't want you to be surprised."
+      },
+      "wear": [
+        "You look different. Did you molt? Birds do that."
+      ],
+      "pass": [
+        "@greet:0",
+        "@greet:1",
+        "@greet:2",
+        "I have a stick!",
+        {"t": "Don't step on the ants!", "if": "!season:winter"}
+      ],
+      "bye": [
+        "Bye! Look at the ground! That's where everything is!",
+        "Bye. Say bye to the stick."
+      ]
+    },
+    "walt_pruitt": {
+      "hint": [
+        "Pedals three wheels, slowly, with somebody happy up front."
+      ],
+      "first": [
+        {"t": "Hello there. I'm Walt. I drive a trishaw, so nobody expects me on time.", "re": [["What's a trishaw?", "Three wheels. Two passengers up front, one old man behind them, pedaling. It's the best seat in the house, and I don't mean mine."], ["Who rides with you?", "Folks who can't ride by themselves anymore. We go slow. Nobody's complained yet, and some of them are complainers."]]}
+      ],
+      "again": [
+        "Back so soon? I've gone about forty feet.",
+        "You again. My passengers will talk.",
+        "Well, sit down this time. No? All right. Stand, then. You're young."
+      ],
+      "day": [
+        "I had a passenger yesterday, ninety-one years old. She told me to speed up. So I did, a little.",
+        "I taught shop class for thirty years and I've still got all ten fingers. In my line, that's a diploma.",
+        "A boy I taught fixed my furnace last week. Gray hair and all. Wouldn't take a dime. He still measures twice.",
+        "A fellow asked how fast the trishaw goes. I told him it's never come up.",
+        {"t": "I come by here when I'm done with the house. Nothing in a garden needs sanding.", "at": "story:mchan_garden"},
+        {"t": "That's Sawdust. He came to one shop class and never left. Good student. Ate his homework.", "if": "dog"}
+      ],
+      "rain": [
+        "The trishaw has a little roof over the front seat. There isn't one over mine. You can tell who matters.",
+        "One of my regulars likes the rain on the canopy. She says it sounds like her mother's porch."
+      ],
+      "snow": [
+        "Snow. I've got two blankets, a thermos and no passengers. More for us."
+      ],
+      "evening": [
+        {"t": "Evening rounds. Sawdust reads every post along the path, and I wait. I've had students like that.", "at": "unity_park", "if": "dog"},
+        {"t": "The trishaw's put up for the night, and here I am, still going slow. It gets into you.", "at": "unity_park"},
+        {"t": "One more row, and then supper. I've been saying that for an hour.", "at": "story:mchan_garden"}
+      ],
+      "season": [
+        {"t": "I keep two blankets on the front seat in winter. One to sit on, and one to argue about.", "if": "season:winter"},
+        {"t": "Somebody tied a ribbon on my bell. I'm told I'm festive.", "if": "month:12"},
+        {"t": "First warm days, and everybody wants the front seat. I've got a waiting list and a thermos.", "if": "season:spring"},
+        {"t": "I freeze a wet towel and hang it around my neck. Thirty summers in a hot shop. You learn.", "if": "season:summer"},
+        {"t": "In the fall I pedal slower. Nobody's asked me why.", "if": "season:fall"}
+      ],
+      "holiday": [
+        {"t": "My last passenger wanted to see the lights at Falls Park. She sang the whole way there. On the way home she didn't say one word.", "at": "any", "if": "date:12-12..12-31"}
+      ],
+      "gift": {
+        "pastry_box": "Those pastries went for a ride with me. Two passengers, three miles. I got a corner of one.",
+        "wildflowers": "Your flowers rode in the basket all day. A lady asked who the lucky fellow was. I said, me."
+      },
+      "gift_any": [
+        "{That} rode up front with me all day. No complaints from the front seat."
+      ],
+      "love": {
+        "wildflowers": "@love",
+        "pastry_box": "Pastries. My doctor and I have an understanding. He doesn't ask, and I don't bring him any."
+      },
+      "about": {
+        "nan_whitaker": "Nan's dogs chase everything but my trishaw. I'm trying not to take it personally.",
+        "elena_rivera": "Elena sat down in my front seat once, just to see. She was asleep before I reached the pedals.",
+        "mateo_rivera": "Mateo asked if he could race me. I said sure, if we both go slow. He went to find somebody else.",
+        "jo_pemberton": "Jo coaches folks on handcycles. Strongest arms I ever shook hands with, and the gentlest handshake."
+      },
+      "did": [
+        {"t": "Your tomato grew right here. It was the last one. I'd been saving it for somebody.", "at": "story:mchan_garden", "if": "flag:first_door"},
+        {"t": "The stove is out of the bathtub. It got as far as the hallway. We're both resting.", "if": ["flag:first_door", "done:q_mike_pizza"]},
+        {"t": "There's a new pizza on the board at Belladina's. One good tomato, it says. I know that tomato.", "at": "any", "if": ["flag:first_door", "done:q_mike_pizza"]},
+        {"t": "I heard you took somebody out on a trishaw. You'll be late for things from now on. It's worth it.", "if": "done:q_trishaw_tour"},
+        {"t": "I saw a picture you took. You waited for it. People don't wait for things anymore.", "if": "photo"}
+      ],
+      "ride": {
+        "trishaw": "Well, look at that. Three wheels. Now you know the secret. Nobody ever honks at one."
+      },
+      "wear": [
+        "You're looking sharp. My wife would have noticed first. I had to think about it."
+      ],
+      "pass": [
+        "@greet:1",
+        {"t": "@greet:2", "at": ["falls_park", "unity_park"]},
+        "Easy does it!",
+        "That's the pace!",
+        "Wind in your hair! That's the stuff!"
+      ],
+      "bye": [
+        "@node:bye",
+        "Take the long way."
+      ]
+    },
+    "june_okafor": {
+      "hint": [
+        "Wears an apron, even after work. Smells like fresh coffee."
+      ],
+      "first": [
+        {"t": "Welcome to the Swamp Rabbit Cafe! Helmet hair. Perfect, you'll fit right in. I'm June.", "at": "swamp_rabbit_cafe", "if": "on:wheels", "re": [["What's good?", "Biscuits. They came out four minutes ago. In about six minutes they'll be a memory."], ["Just looking.", "That's how it starts."]]},
+        {"t": "Welcome to the Swamp Rabbit Cafe! You walked? Then you've earned whatever you order. I'm June.", "at": "swamp_rabbit_cafe", "re": [["What's good?", "Biscuits. And sitting down. You can start with either one."], ["Just looking.", "Look all you like. The biscuits are used to it."]]},
+        {"t": "You don't know me, but I've probably handed you a biscuit. I'm June, from the Swamp Rabbit Cafe.", "at": "any", "re": [["I'd remember a biscuit.", "Then come by and get one. I'll wait right here while you think about it."], ["Nice to meet you.", "Same here. It's nice to say that without a tray in my hand."]]}
+      ],
+      "again": [
+        {"t": "Back already? I haven't even wiped your crumbs.", "at": "swamp_rabbit_cafe"},
+        "That's twice today. One more and you get your own mug.",
+        {"t": "Hey, it's you again. I'm on a delivery. I'm making it last.", "at": ["hampton_station", "falls_park"]}
+      ],
+      "day": [
+        {"t": "There you are. I started making your usual. Then I realized I don't know your usual. What's your usual?", "at": "swamp_rabbit_cafe", "if": "usual=", "re": [["Biscuit, honey.", "Good. Simple. I can do that with my eyes shut.", "usual=biscuit"], ["Surprise me.", "Dangerous words in a kitchen. Okay.", "usual=surprise"], ["Tea, sorry.", "Tea. In a coffee shop. I respect the courage.", "usual=tea"]]},
+        {"t": "One biscuit, honey. See? I listen.", "at": "swamp_rabbit_cafe", "if": "usual=biscuit"},
+        {"t": "Your surprise today is oat milk and cinnamon. Don't ask why. It's a surprise.", "at": "swamp_rabbit_cafe", "if": "usual=surprise"},
+        {"t": "One tea, coming up. I hide the box behind the espresso. For your safety.", "at": "swamp_rabbit_cafe", "if": "usual=tea"},
+        {"t": "I burned a tray this morning. First one in two years. I told everybody it was a new recipe.", "at": "swamp_rabbit_cafe"},
+        "Somebody left me a big tip and a drawing of my face. My hair has never looked that good.",
+        {"t": "I practice saying it sometimes. \"June's Bakery.\" Then somebody orders a flat white and I come back.", "lvl": 2},
+        {"t": "This is Crumb. Nobody named him. It just happened.", "if": "dog"}
+      ],
+      "rain": [
+        {"t": "You came out in this? Sit by the window. Drip wherever you like.", "at": "swamp_rabbit_cafe"},
+        "Delivering in the rain is easy. Nobody asks why you're late. They just hand you a towel."
+      ],
+      "snow": [
+        {"t": "It's snowing and we sold out by nine. People panic and buy biscuits. I understand them.", "at": "swamp_rabbit_cafe"}
+      ],
+      "evening": [
+        {"t": "I'm off the clock, but I forgot to take off the apron. Three people have ordered lattes from me.", "at": "falls_park"}
+      ],
+      "season": [
+        {"t": "December is cinnamon. It's in my hair, it's in my shoes, it's in my phone.", "if": "month:12"},
+        {"t": "Cold morning, hot cup, and nobody says anything for a minute. That's my favorite part of the job.", "at": "swamp_rabbit_cafe", "when": "morning", "if": "season:winter"},
+        {"t": "Strawberries are close. I can feel it. I've already cleared a shelf.", "if": "season:spring"},
+        {"t": "It's ninety degrees and people still order it hot. I admire that. From behind the fan.", "at": "swamp_rabbit_cafe", "if": "season:summer"},
+        {"t": "Everybody wants pumpkin in the fall. I put in nutmeg and let them believe.", "if": "season:fall"}
+      ],
+      "holiday": [
+        {"t": "I've boxed up four hundred cookies this week. If I have to tie one more bow, tell my mother I was brave.", "if": "date:12-15..12-24"}
+      ],
+      "gift": {
+        "honey": "The honey's gone. I'd say I shared it. I'd be lying.",
+        "flowers": "Your flowers are by the register in a syrup bottle. Three people asked who they're from. I said, a regular."
+      },
+      "gift_any": [
+        "I put {that} on the shelf behind the counter. The good shelf. Nobody else touches it."
+      ],
+      "love": {
+        "honey": "@love",
+        "flowers": "Flowers? I'm usually the one who hands people nice things. This is strange. I like it."
+      },
+      "about": {
+        "bev_tolliver": {"t": "If you ride up to Travelers Rest, say hi to Bev at the bike shop. She'll act grumpy. Watch her eyebrows.", "at": "any"},
+        "elena_rivera": "Elena orders coffee the way other people call an ambulance.",
+        "ted_albright": "Ted counts the bikes outside while his pastry gets cold. I've started warming it twice.",
+        "pearl_oakes": {"t": "Pearl made some of the mugs at the cafe. Every one of them leans a little. I think they're listening.", "at": "any"}
+      },
+      "did": [
+        {"t": "I heard you worked a lunch rush. You've got the look now. It goes away after soup.", "if": "done:q_barista_rush"},
+        {"t": "You went all the way up Paris Mountain? On those legs? Sit. Eat something.", "at": "any", "if": "park:Paris Mountain State Park"}
+      ],
+      "ride": {
+        "skates": "You skated here? On purpose?",
+        "cargo_bike": "Is that a cargo bike? I could fit two hundred biscuits in there. I'm just saying a number."
+      },
+      "wear": [
+        "New look! Stand back, flour jumps."
+      ],
+      "pass": [
+        {"t": "@greet:0", "at": "swamp_rabbit_cafe"},
+        {"t": "@greet:1", "at": "swamp_rabbit_cafe"},
+        {"t": "@greet:2", "at": "swamp_rabbit_cafe"},
+        {"t": "Careful! Hot coffee on board!", "at": ["hampton_station", "falls_park"]},
+        {"t": "There goes my regular!", "lvl": 1}
+      ],
+      "bye": [
+        "@node:bye",
+        {"t": "Go on. I'll keep one warm.", "at": "swamp_rabbit_cafe"}
+      ]
+    },
+    "hollis_kemp": {
+      "hint": [
+        "Stands very still by the water, with binoculars."
+      ],
+      "first": [
+        {"t": "Shh. Owl. No. That was a bus. I'm Hollis.", "at": "falls_park", "when": ["evening", "night"], "re": [["Is there an owl?", "I heard one twice. The second time it was a child. I still count it."], ["I'll be quiet.", "You already are. Most people announce it."]]},
+        {"t": "Stop right there. Not you. Well, yes, you. Look left. Slowly.", "at": "falls_park", "re": [["Is it a heron?", "It's the heron. He's been on one leg for twenty minutes. I've got nowhere to be, and neither does he. I'm Hollis."], ["I don't see anything.", "Neither did I, the first year. Keep looking. I'm Hollis."]]},
+        {"t": "Kingfisher, over the creek. You'll hear him first. He sounds like a loose bicycle chain. No offense. I'm Hollis.", "at": "unity_park", "re": [["I hear it!", "Good. Most people hear a bicycle chain."], ["What does he want?", "A small fish and some privacy."]]}
+      ],
+      "again": [
+        {"t": "Still there. Still on one leg.", "at": "falls_park", "when": ["morning", "midday", "afternoon"]},
+        "You came back quietly. I noticed. So did the wren.",
+        "Nothing new since you left. That's not a complaint."
+      ],
+      "day": [
+        "I wrote you down. \"One rider, quiet brakes, good company.\"",
+        "Fourteen species before breakfast. Fifteen, if you count the man in the feathered hat.",
+        "A crow has been following me for a week. I think I'm in his notebook.",
+        "I waited an hour for a bird this morning. He was behind me. He'd been there the whole hour.",
+        {"t": "That's Thicket. She's never barked at a bird in her life. Joggers are another matter.", "if": "dog"}
+      ],
+      "rain": [
+        "Everybody goes home when it rains. Except the herons. And now you.",
+        "My notebook's waterproof. I'm not. We've agreed on who stays dry."
+      ],
+      "snow": [
+        "Look at the snow by the water. You can read where everybody walked. Raccoon, squirrel, squirrel, regret."
+      ],
+      "evening": [
+        {"t": "I come back after supper for the owl. He's never here. That's how I know he's good.", "at": "falls_park"},
+        {"t": "Too dark for birds. I know. I like to hear them settle in.", "at": "falls_park"}
+      ],
+      "season": [
+        {"t": "Winter's the best time, really. No leaves. Nobody can hide from me.", "if": "season:winter"},
+        {"t": "The robins travel in crowds in winter. Forty of them in one holly, all eating with their mouths open.", "if": "season:winter"},
+        {"t": "The warblers are coming through. They're the size of a thumb, and some of them flew across the Gulf. I drove here.", "if": "season:spring"},
+        {"t": "The young herons are out on their own. They miss a lot. It's very encouraging.", "if": "season:summer"},
+        {"t": "Everybody's leaving for the south. I stay. Somebody has to write it down.", "if": "season:fall"}
+      ],
+      "holiday": [
+        {"t": "They count birds all over the country around Christmas. Volunteers, for a whole day, in the cold. It's my favorite holiday.", "if": "date:12-14..01-05"}
+      ],
+      "gift": {
+        "river_stone": "Your stone's on my windowsill. The wren inspects it every morning.",
+        "pinecone": "That pinecone has a tenant now. A spider. She keeps to herself. We get along."
+      },
+      "gift_any": [
+        "{That} came birding with me this morning. We saw a towhee. I put it all in the notebook."
+      ],
+      "love": {
+        "river_stone": "@love",
+        "pinecone": "A whole one. The squirrels never leave a whole one. How did you beat them to it?"
+      },
+      "about": {
+        "ivy_rivera": "Ivy borrowed my binoculars for an hour. She looked at one duck. She knows that duck better than I know anybody.",
+        "pearl_oakes": "Pearl walks the creek for clay and I walk it for birds. We nod. That's a whole friendship.",
+        "dev_kapoor": "Dev and I both wait for things to hold still. He's got the better camera. I've got the better hat.",
+        "rosa_alvarado": "Rosa runs past every morning and never scares a single bird. I've asked her how. She says, rhythm."
+      },
+      "did": [
+        {"t": "I heard you saw the cardinal. Everybody sees the cardinal. Okay. It's a very good cardinal.", "if": "species:cardinal"},
+        {"t": "So you've met the heron. Did he look at you like you owed him money? He does that.", "if": "species:great_blue_heron"},
+        {"t": "You saw a swamp rabbit. I had to sit down for my first one. In the mud. It didn't matter.", "if": "species:swamp_rabbit"}
+      ],
+      "ride": {
+        "jetpack": "I'm not angry. The ducks are angry. I'm just the one who speaks English."
+      },
+      "wear": [
+        "That's a good color. A hawk could see you from a mile up. I'd stay out of tall grass."
+      ],
+      "pass": [
+        {"t": "@greet:0", "at": ["falls_park", "unity_park"], "when": ["morning", "midday", "afternoon"]},
+        {"t": "@greet:1", "at": "falls_park", "when": "morning"},
+        "@greet:2",
+        "Quiet brakes! Thank you!",
+        "Above you! No, gone."
+      ],
+      "bye": [
+        "Walk like you're late for nothing.",
+        "If it sings, tell me."
+      ]
+    },
+    "frank_duckett": {
+      "hint": [
+        "Has been after the same fish for years."
+      ],
+      "first": [
+        {"t": "Shh. He's listening.", "at": "furman_lake", "re": [["Who is?", "The Professor. Catfish. Forty years I've known him, and he's never once been polite about my bait."], ["(whisper) Sorry.", "That's the right voice. You can stay."]]},
+        {"t": "Don't mind the hat. The hooks are for the fish. I'm Frank. I'm only in town for a sandwich.", "at": "travelers_rest_main_st", "re": [["Any luck today?", "Caught a nap. Threw it back."], ["What kind of sandwich?", "The kind somebody else makes."]]}
+      ],
+      "again": [
+        {"t": "Nothing yet. I'd have yelled.", "at": "furman_lake"},
+        {"t": "You just missed him. Everybody's always just missed him.", "at": "furman_lake"},
+        "Back again? Good. The fish have heard all my stories."
+      ],
+      "day": [
+        "He took my worm and left the hook. I'm not mad. I'm taking notes.",
+        "I've tried bread. I've tried cheese. I've tried an apology.",
+        "An engine will tell you what's wrong if you listen. A fish tells you to go home.",
+        "My left knee says rain. My right knee says the left one's a liar.",
+        {"t": "@node:start", "at": "furman_lake"},
+        {"t": "It's Sunday. My boy calls today. You'll have to hush then, too.", "if": "weekday:0"},
+        {"t": "My boy called yesterday. Forty minutes. We talked about carburetors, so we wouldn't have to say the rest of it.", "if": "weekday:1", "lvl": 2}
+      ],
+      "rain": [
+        "Best fishing weather there is. That's what I tell my knees.",
+        "Fish don't mind the rain. They figure we're the odd ones."
+      ],
+      "snow": [
+        {"t": "If this lake freezes over, I'll just sit here and look at it. That's most of fishing anyhow.", "at": "furman_lake"}
+      ],
+      "season": [
+        {"t": "In the cold, a catfish moves about as often as a courthouse.", "if": "season:winter"},
+        {"t": "The bream are bedding. You can smell it, a little like watermelon. Nobody believes me until they smell it.", "if": "season:spring"},
+        {"t": "Too hot for bass and too hot for me. We've both found some shade. His is deeper.", "if": "season:summer"},
+        {"t": "Geese came in this morning, loud as a machine shop. I felt right at home.", "if": "season:fall"}
+      ],
+      "holiday": [
+        {"t": "My boy's driving up for Christmas. I've cleaned the house. I've cleaned the lures. I'm about out of things to clean.", "if": "date:12-10..12-24"},
+        {"t": "My boy was here for Christmas. He still remembers how to tie the knot. I didn't say a thing. I just watched him do it.", "if": "date:12-26..12-31"}
+      ],
+      "gift": {
+        "picnic_sandwich": "I gave the Professor the crust. He's got standards. He took the ham.",
+        "coffee_beans": "Good coffee. The Professor doesn't get any. He's wound up enough."
+      },
+      "gift_any": [
+        "I set {that} next to me on the dock all morning. Good company. Quiet."
+      ],
+      "love": {
+        "picnic_sandwich": "@love",
+        "coffee_beans": "Coffee! Now I can stay wide awake for nothing happening."
+      },
+      "about": {
+        "quinn_delgado": "That Quinn ran past nine times this morning. The fish have started counting.",
+        "priya_natarajan": "Priya takes a little jar of my lake home with her every week. I told her to check it for fish. She says that's not how it works.",
+        "sam_hartsell": "Sam lent me a book about an old man and a fish. I could have told him how it ends.",
+        "bev_tolliver": "Bev and I trade tools. I've got her torque wrench. She's got my good screwdriver, and no shame."
+      },
+      "did": [
+        {"t": "You got a look at the turtle? He's the only one out here in less of a hurry than me.", "if": "species:turtle"},
+        {"t": "I saw one of your pictures. Nice and still. You'd make a fisherman.", "if": "snap"}
+      ],
+      "ride": {
+        "ebike": "Is there a motor in that? Huh. Quieter than anything I ever fixed. Roll it by me again."
+      },
+      "pass": [
+        {"t": "@greet:0", "at": "furman_lake"},
+        {"t": "@greet:1", "at": "furman_lake"},
+        {"t": "@greet:2", "at": "furman_lake", "if": "on:wheels"},
+        {"t": "Shh! Roll soft!", "at": "furman_lake"},
+        {"t": "Not a bite!", "at": "furman_lake"},
+        {"t": "Sandwich first! Fish later!", "at": "travelers_rest_main_st"}
+      ],
+      "bye": [
+        "Walk soft going out.",
+        "@node:bye"
+      ]
+    },
+    "rosa_alvarado": {
+      "hint": [
+        "Runs before breakfast. Says good morning without slowing down."
+      ],
+      "first": [
+        {"t": "Hey! Don't stop, I'll jog in place. I'm Rosa. How far are you going?", "at": "falls_park", "re": [["As far as the snacks.", "Good answer. The best runners I know run for breakfast."], ["Just around the corner.", "That's what I said once. Now I own eleven pairs of shoes."]]},
+        {"t": "Hi. I'm Rosa. I shelve books here. People think it's quiet work. It's two hundred squats.", "at": "hughes_main_library", "re": [["What do you do for fun?", "I run at dawn. I know. I've heard how that sounds."], ["What's the best floor?", "The stairs."]]}
+      ],
+      "again": [
+        {"t": "Lapped you.", "at": "falls_park"},
+        "You again. Are you pacing me? I think you're pacing me.",
+        {"t": "You're back! Hold this. No, that one goes low. Low is where the squats are.", "at": "hughes_main_library"}
+      ],
+      "day": [
+        "I ran past a man eating a doughnut at six in the morning. We nodded. We were both right.",
+        "Slept badly, ran anyway, feel great. Don't tell the people who are asleep.",
+        "Eight miles today. My legs filed a complaint. I put it with the others.",
+        {"t": "Gerald got me again. Left knee. I said sorry to him. To a root.", "lvl": 2}
+      ],
+      "rain": [
+        "Rain's fine. You only get wet once.",
+        "My shoes have been wet since Tuesday. They squeak in rhythm now. I've decided it helps."
+      ],
+      "snow": [
+        "I ran in the snow this morning. My footprints out, my footprints back, and a rabbit's right through the middle. Better form than mine."
+      ],
+      "evening": [
+        {"t": "Evening miles are for people who missed the morning ones. I did both. I'm fine. I'm fine.", "at": "falls_park"},
+        {"t": "My evening lap is the slow one. I look in the windows and see what everybody's having for dinner.", "at": "falls_park"}
+      ],
+      "season": [
+        {"t": "It was freezing at dawn. I wore two hats and regretted one.", "if": "season:winter"},
+        {"t": "It gets dark so early that I run with a light on my head. The raccoons think I'm a very slow car.", "at": "falls_park", "when": "evening", "if": "season:winter"},
+        {"t": "The trail smells like honeysuckle. I run with my mouth shut and my nose open.", "at": "any", "if": "season:spring"},
+        {"t": "I start at five in the summer. By eight you could bake a biscuit on the trail.", "at": "any", "if": "season:summer"},
+        {"t": "Leaves hide the roots. It's my most dangerous season. It's also my favorite.", "if": "season:fall"}
+      ],
+      "holiday": [
+        {"t": "I ran past every lit-up house on my street. Then I went around again. I told myself it was for the miles.", "if": "date:12-10..12-26"},
+        {"t": "Everybody's running this week. I love it. By February it's me and the herons again.", "if": "date:01-01..01-15"}
+      ],
+      "gift": {
+        "peaches": "Two peaches after eight miles. I ate them over the sink. No regrets.",
+        "bubble_tea": "I drank that bubble tea walking. Walking! People stared."
+      },
+      "gift_any": [
+        "I thought about {that} around mile four. That's where I always need something nice."
+      ],
+      "love": {
+        "peaches": "@love",
+        "bubble_tea": "Bubble tea! I'm not even going to jog in place for this."
+      },
+      "about": {
+        "dev_kapoor": {"t": "Some mornings Dev is on the bridge before I am, waiting for the light. We're the only two people who know what six o'clock looks like.", "at": "any"},
+        "ray_mabry": "Ray does hills on purpose. I do flat on purpose. We respect each other from a distance.",
+        "quinn_delgado": "Quinn asked me for training advice. I said, sleep. She looked at me like I'd said it in French.",
+        "grace_holloway": "Grace keeps a book about a runner behind the desk for me. I've had it out four times. I know how it ends. He keeps running."
+      },
+      "did": [
+        {"t": "You saw a swamp rabbit? A real one? I've run this trail for six years, and I've seen the back half of one.", "if": "species:swamp_rabbit", "at": "any"},
+        {"t": "You saw the fox? We pass each other at dawn. Neither of us slows down.", "if": "species:red_fox"}
+      ],
+      "ride": {
+        "jetpack": "That's cheating. I want one."
+      },
+      "wear": [
+        "New gear! Do two miles in it. If it still feels good, it's yours."
+      ],
+      "pass": [
+        {"t": "@greet:0", "at": "falls_park", "when": "morning"},
+        {"t": "@greet:1", "at": "falls_park", "when": "morning"},
+        {"t": "@greet:2", "at": "falls_park", "when": "morning"},
+        "On your left!",
+        "Looking strong!",
+        {"t": "Shh! Hi!", "at": "hughes_main_library"}
+      ],
+      "bye": [
+        "@node:end",
+        "Go! I'm timing you!"
+      ]
+    },
+    "nan_whitaker": {
+      "hint": [
+        "An older lady with a good deal of dog."
+      ],
+      "first": [
+        {"t": "Biscuit, that is a bicycle. We've talked about bicycles. Hello, dear. I'm Nan.", "if": "on:bike", "re": [["Which one's Biscuit?", "The one sitting on your foot."], ["Can I pet them?", "Pepper first. She's the manager."]]},
+        {"t": "Biscuit, manners. Hello, dear. He's never met you and he's already decided. I'm Nan.", "re": [["Decided what?", "That you've got food. Do you? He's usually right."], ["May I say hello to them?", "To Pepper first. She's the manager."]]}
+      ],
+      "again": [
+        "They think you left and came back as somebody new. They're thrilled.",
+        "Duke wants it noted that you were gone for nine minutes.",
+        "Oh, good. Pepper had just started to worry. She'd never say so."
+      ],
+      "day": [
+        {"t": "Duke heard your bell from the zoo side. He told everybody.", "at": "cleveland_park_lawn", "if": "on:bike"},
+        "Biscuit ate half a glove. Not ours. If you meet a man with one cold hand, tell him I'm sorry.",
+        "I said the word \"bath\" this morning. By accident. We're all still recovering.",
+        {"t": "You know all three of them by now. Be honest. Who's your favorite? They can't spell.", "if": "dog=", "re": [["B, I, S, C, U, I, T.", "Everybody says that. He'll be unbearable.", "dog=biscuit"], ["P, E, P, P, E, R.", "She knew already. She's always known.", "dog=pepper"], ["D, U, K, E.", "He'd shake your hand, but he's thinking.", "dog=duke"]]},
+        {"t": "Biscuit saw you a block away and sat down to look handsome. It didn't last.", "if": "dog=biscuit"},
+        {"t": "Pepper found a stick for you. She doesn't do sticks. I hope you understand what that means.", "if": "dog=pepper"},
+        {"t": "Duke sat by the door this morning like he had an appointment. I think it was you.", "if": "dog=duke"},
+        "Pepper won't walk past the blue house. I asked the man what he did. He got a cat."
+      ],
+      "rain": [
+        "Three wet dogs, one small car. Pray for me.",
+        "They shake one at a time, in order of rank. I've learned where to stand."
+      ],
+      "snow": [
+        "Biscuit's never seen so much of nothing. He's trying to eat all of it."
+      ],
+      "evening": [
+        {"t": "The evening walk's the important one, dear. Everything has to be smelled again.", "at": "falls_park"},
+        {"t": "We do the river after supper. Duke likes the lights. Biscuit likes whatever's under the benches.", "at": "falls_park"}
+      ],
+      "season": [
+        {"t": "Duke wears a sweater in the winter. He picked it out. I held up two.", "if": "season:winter"},
+        {"t": "I put antlers on all three of them for a picture. I've got forty pictures of Pepper leaving.", "if": "month:12"},
+        {"t": "Duke sneezed at a tulip and it fell right over. He's been very quiet since.", "if": "season:spring"},
+        {"t": "We walk early in the summer. By noon the pavement's too hot for bare feet. They've got twelve. I've got shoes.", "if": "season:summer"},
+        {"t": "Acorns. Biscuit thinks every one of them is a treat. Every one, every year.", "if": "season:fall"}
+      ],
+      "holiday": [
+        {"t": "One present each, I told them. Biscuit opened all three and went to sleep on the paper.", "if": "date:12-25..12-30"}
+      ],
+      "gift": {
+        "picnic_sandwich": "That sandwich was gone before I'd said grace. Biscuit looks guilty. Biscuit always looks guilty.",
+        "jam": "That jam went on a biscuit. The bread kind. Biscuit had questions."
+      },
+      "gift_any": [
+        "All three of them inspected {that}. It took a while. Everybody signed off."
+      ],
+      "love": {
+        "picnic_sandwich": "@love",
+        "jam": "Jam! Put it away, dear, quick. Biscuit can't read, but he can guess."
+      },
+      "about": {
+        "ray_mabry": "Ray Mabry says dogs can't tell time. Duke was at his gate at five sharp.",
+        "walt_pruitt": "Walt let Duke ride in the front seat once. He sat up straight the whole way, like he was being elected.",
+        "hattie_sims": "Hattie Sims gave me a cutting from her fig. The dogs have dug it up twice and I've planted it three times. I'm ahead.",
+        "grace_holloway": "Grace leaves a water bowl out for us by the book drop. Pepper won't drink from any other."
+      },
+      "did": [
+        {"t": "I hear you've been taking pictures of dogs. Was one of them mine? They've been acting famous.", "if": "species:dog"},
+        {"t": "Somebody said you have a trishaw now. Three seats, dear. I've got three dogs. I'm only counting.", "if": "owns:trishaw"}
+      ],
+      "ride": {
+        "skates": "Eight wheels, dear? The dogs would like a word with your feet."
+      },
+      "wear": [
+        "Look at you! Don't bend down, whatever you do. They'll shed on it."
+      ],
+      "pass": [
+        "@greet:0",
+        "@greet:1",
+        {"t": "@greet:2", "when": ["morning", "midday", "afternoon"], "if": "weather:clear"},
+        "Mind the noses!",
+        "Leash on your left, dear!"
+      ],
+      "bye": [
+        "Say goodbye, everybody. Biscuit, that isn't goodbye.",
+        "@node:end"
+      ]
+    },
+    "grace_holloway": {
+      "hint": [
+        "A librarian. She likes a hard question."
+      ],
+      "first": [
+        {"t": "Hello. You look like somebody with a question. I'm Grace. I'm a librarian. Questions are the whole job.", "re": [["What's the oddest one?", "A man wanted a blue book. That was all he knew. I found it in nine minutes."], ["I've only got a small one.", "Careful with the small ones. You look up at midnight and you've read about glaciers."]]}
+      ],
+      "again": [
+        "Back for volume two?",
+        "You're back before you were due. No fine.",
+        "I've thought of four more facts since you left. I'll spare you two."
+      ],
+      "day": [
+        "Somebody returned a book that was due in 1994. With a note. And a very nice bookmark.",
+        "Somebody used a slice of cheese as a bookmark. I've made my peace with it. The book hasn't.",
+        "A little girl asked me if statues get cold. I said I'd find out. I've been looking all day.",
+        "I alphabetized my spice rack last night. It was a very good evening."
+      ],
+      "rain": [
+        {"t": "Rain is good for reading, and it's good for libraries. I try not to look pleased.", "at": "hughes_main_library"},
+        {"t": "People come into the library to get dry and leave with three novels. I don't point it out.", "at": "any"}
+      ],
+      "snow": [
+        "If it sticks, we'll close early. I've already picked my book. And a spare."
+      ],
+      "evening": [
+        {"t": "I say good night to the museums on my way home. They never say it first.", "at": "cultural_corridor"},
+        {"t": "I counted the lit windows on the way over. Behind one of them, somebody's reading. I can always tell which.", "at": "cultural_corridor"}
+      ],
+      "season": [
+        {"t": "Poinsettias everywhere, and the man they're named for has a statue on Main Street. I've told eleven people today. You're twelve.", "at": "any", "if": "month:12"},
+        {"t": "Winter is when people read the long ones. I've got three Russians checked out already.", "if": "season:winter"},
+        {"t": "School visits all week. Thirty children, one statue, eleven very good questions.", "if": "season:spring"},
+        {"t": "A boy read forty books for summer reading and asked what comes next. I nearly hugged him.", "if": "season:summer"},
+        {"t": "The first cool day, everybody wants a mystery. You could set a clock by it.", "if": "season:fall"}
+      ],
+      "holiday": [
+        {"t": "We're closed for Christmas. I came back for a book. I can't sleep in a house with only eighty of them.", "if": "date:12-24..12-25"},
+        {"t": "My resolution is to read something I'd normally hate. Nobody's been brave enough to pick it for me.", "if": "date:01-01..01-12"}
+      ],
+      "gift": {
+        "postcard_print": "Your postcard's on the reference desk. Two people asked where it was taken. I made them guess.",
+        "honey": "That honey lives next to my teapot now. Nobody may borrow it."
+      },
+      "gift_any": [
+        "I gave {that} a call number. It seemed only right."
+      ],
+      "love": {
+        "postcard_print": "@love",
+        "honey": "Honey. The real kind, where the lid sticks. Oh, that's a good evening right there."
+      },
+      "about": {
+        "otis_greer": "Otis tells the story of Sterling High better than any book I own. I've asked him to write it down. He says he's busy telling it.",
+        "sam_hartsell": {"t": "Sam sells books in Travelers Rest. I lend them for nothing. We've agreed not to discuss it.", "at": "any"},
+        "sofia_marsh": "Sofia drew me at work once. I look like I'm winning an argument with a shelf.",
+        "nan_whitaker": "Pepper sits by the book drop like she's waiting for a hold to come in. I've started saying good morning to her first."
+      },
+      "did": [
+        {"t": "You asked me about 1960. Most people don't. I've been glad about it ever since.", "if": "asked:history", "lvl": 1},
+        {"t": "I've seen one of your photographs. You take your time. It shows.", "if": "photo"}
+      ],
+      "ride": {
+        "skates": {"t": "On skates, at a library. I'm required to frown. Consider it done.", "at": "hughes_main_library"}
+      },
+      "wear": [
+        "That suits you. I'd file it under \"striking.\""
+      ],
+      "pass": [
+        {"t": "@greet:0", "at": "hughes_main_library"},
+        {"t": "@greet:1", "at": "hughes_main_library"},
+        "@greet:2",
+        "No running! Oh. Carry on.",
+        "Good day for chapter one!"
+      ],
+      "bye": [
+        "@node:bye",
+        "Go on. I'll keep your place."
+      ]
+    },
+    "marcus_bell": {
+      "hint": [
+        "Sells peanuts. You'll hear him before you see him."
+      ],
+      "first": [
+        {"t": "PEANUTS! Sorry. Habit. I'm Marcus. I sell them up and down the aisles at the ballpark.", "at": "any", "re": [["Is there a game today?", "Look at the lights. If they're on, there's a game. If they're off, it's just me."], ["How's your throwing arm?", "Row twelve, from the aisle, underhand. People clap."]]}
+      ],
+      "again": [
+        "Two visits in one day! That's a doubleheader.",
+        "You're back! Stretch first. You always stretch first.",
+        "Back to back! Somebody write that down."
+      ],
+      "day": [
+        "My nephew dropped three fly balls and caught the fourth one with his face. He's never been happier.",
+        "I practice my throw with oranges. Same weight as a bag of peanuts. My neighbors have a lot of oranges.",
+        {"t": "A quiet ballpark's a strange thing. I said \"peanuts\" out loud, and it came back.", "at": "fluor_field", "if": "!event:drive_game_night"},
+        {"t": "I dreamed I was on the mound. Full house. Then I looked down, and I was wearing the apron.", "lvl": 2}
+      ],
+      "event": [
+        {"t": "Game night! Smell that? That's onions and hope.", "at": "fluor_field", "if": "event:drive_game_night"},
+        {"t": "My voice goes around the fifth inning. After that I just point, and people know.", "at": "fluor_field", "if": "event:drive_game_night"}
+      ],
+      "rain": [
+        "Rain delay. That's when you find out who really loves it.",
+        "Nobody wants a wet peanut. I've asked around."
+      ],
+      "snow": [
+        {"t": "There's snow on the Green Monster. I took a picture and sent it to everybody I know. Then I sent it again.", "at": "any"}
+      ],
+      "evening": [
+        {"t": "The gates are shut and I still walk the aisle. I like to check on the seats.", "at": "fluor_field", "if": "!event:drive_game_night"}
+      ],
+      "night": [
+        {"t": "Late, isn't it? A ballpark doesn't sleep. It just stops selling peanuts.", "at": "fluor_field"}
+      ],
+      "season": [
+        {"t": "A hundred-some days till opening day. I'm not counting. My kitchen wall is counting.", "if": "month:12"},
+        {"t": "No games in the winter, so I toss peanuts to the squirrels. Their fielding's coming along.", "if": "season:winter"},
+        {"t": "Opening month. I ironed the apron.", "if": "month:4"},
+        {"t": "It's so hot in the stands that the peanuts are roasting twice.", "if": "season:summer"},
+        {"t": "Season's over. I swept row twelve myself. You leave a place nice.", "if": "month:10"}
+      ],
+      "holiday": [
+        {"t": "I gave everybody peanuts for Christmas. Everybody knew.", "if": "date:12-18..12-28"}
+      ],
+      "gift": {
+        "bbq_plate": {"t": "I ate that barbecue in row twelve with the whole ballpark to myself. Best seat I ever had.", "at": "any"},
+        "pizza_box": "I shared that pizza with my nephew. Now you're his favorite person, and he's never met you."
+      },
+      "gift_any": [
+        "Everybody in row twelve heard about {that}. I've got a loud voice and no secrets."
+      ],
+      "love": {
+        "bbq_plate": "@love",
+        "pizza_box": "A whole pie! Throw it here. No. Wait. Don't throw it."
+      },
+      "about": {
+        "tomas_ruiz": {"t": "Tomas parks his truck out by the ballpark. I've never once walked past it. I've tried.", "at": "any"},
+        "carlos_mendez": "Carlos has ten-year-olds running laps and saying thank you for it. I don't know what he tells them.",
+        "cab_jonah": "Jonah practices his announcer voice on me. \"Now selling, number nine, Marcus Bell.\" I could get used to it.",
+        "gus_petrakis": "Gus skated down the ramp by the gate and landed in my peanuts. He bought the peanuts. That's good parents."
+      },
+      "did": [
+        {"t": "Word is you carried peanuts for the ballpark. How's the shoulder?", "at": "any", "if": "done:q_peanuts_at_the_drive"},
+        {"t": "I heard you took some swings. Did you point at the wall first? You've got to point at the wall.", "if": "done:q_world_fluor_batting"}
+      ],
+      "ride": {
+        "longboard": "Careful on that thing. Slide into home, not into me."
+      },
+      "wear": [
+        "Look at that uniform! You're batting third."
+      ],
+      "pass": [
+        "@greet:0",
+        {"t": "@greet:1", "if": "event:drive_game_night"},
+        {"t": "@greet:2", "at": "fluor_field"},
+        "Safe!",
+        "Heads up! Kidding!"
+      ],
+      "bye": [
+        "@node:bye",
+        "Keep your eye on the ball!"
+      ]
+    },
+    "benji_tran": {
+      "hint": [
+        "A courier with a big bag. You'll have to be quick."
+      ],
+      "first": [
+        {"t": "Package for you? No. You're not on the list. Hi. I'm Benji. I deliver things.", "re": [["Are you always in a hurry?", "I'm never in a hurry. I'm early. It looks the same from outside."], ["What's in the bag?", "Somebody's lunch, somebody's keys and a cake. I took the corners like a saint."]]}
+      ],
+      "again": [
+        {"t": "You again! You've either got a route or a crush on Main Street.", "at": "main_street"},
+        {"t": "I've been to the West End and back since I saw you. What have you been up to?", "at": "any"},
+        "Still got the cake. Nobody's home. The cake and I are getting close."
+      ],
+      "day": [
+        "New personal best this morning. Then I realized I'd forgotten the package.",
+        "A lady tipped me in lemons. I've got six lemons. Do you need a lemon?",
+        "I made every green light today. I've never felt so lucky or so tired.",
+        {"t": "Five of us said yes to the co-op. Now we need a name, and one person who can do math.", "lvl": 3}
+      ],
+      "rain": [
+        "Rain's when everybody orders. I own two ponchos and zero dry socks.",
+        "Watch the painted lines when it's wet. They're ice. I've got the elbow to prove it."
+      ],
+      "snow": [
+        "Nobody else is riding today. So I'm in first place. I'm also in last. I'm taking both."
+      ],
+      "evening": [
+        "Suppertime. Everybody gets hungry at the same minute. It's beautiful and it's awful.",
+        "Last run of the day. After this I ride home slowly, so my legs remember how."
+      ],
+      "night": [
+        "Noodles for a guy on the fourth floor. No elevator. He knows what he did."
+      ],
+      "season": [
+        {"t": "My fingers quit at forty degrees. I ring doorbells with my elbow.", "if": "season:winter"},
+        {"t": "Every box I carry this month has a bow on it. I ride like it's asleep.", "if": "month:12"},
+        {"t": "The pollen's so thick I left a trail. You could have followed me home.", "if": "season:spring"},
+        {"t": "My lock burned my hand. My own lock.", "if": "season:summer"},
+        {"t": "Leaves on the road look pretty and ride like soap. Take it easy in the turns.", "if": "season:fall"}
+      ],
+      "event": [
+        {"t": "Main Street, no cars. It should be my best day of the year. It's also full of people looking at their plates.", "at": "main_street", "if": "event:fall_for_greenville"}
+      ],
+      "holiday": [
+        {"t": "My last delivery before Christmas is a drum set. I'm so sorry, neighbors.", "if": "date:12-23..12-25"}
+      ],
+      "gift": {
+        "bubble_tea": "I finished that bubble tea in two blocks. I've been chasing the feeling ever since.",
+        "takeout_box": "I told the other couriers somebody brought me takeout. They didn't believe me."
+      },
+      "gift_any": [
+        "I carried {that} in the top pocket all day. The top pocket is first class."
+      ],
+      "love": {
+        "bubble_tea": "@love",
+        "takeout_box": "Wait. You delivered food to me? Do I tip you? How does this work?"
+      },
+      "about": {
+        "tasha_grier": {"t": "Tasha's bus and I get to the library at the same time every day. We don't race. I win, though.", "at": "any"},
+        "mira_castellanos": "Mira sold her car and got an e-bike. Now she waves at traffic. It's a little smug. I love it.",
+        "wes_lindqvist": "Wes fixed my brakes with a spoon once. I don't ask. They work.",
+        "sofia_marsh": "Sofia tried to draw me, but I kept leaving. It's a really good drawing of a street."
+      },
+      "did": [
+        {"t": "You did the courier sprint! Welcome to the fastest tired people in town.", "if": "done:q_courier_sprint"},
+        {"t": "I saw you down by the falls. Just standing there. Is that allowed? How does it feel?", "if": "park:Falls Park", "at": "any"}
+      ],
+      "ride": {
+        "cargo_bike": "You could haul a couch in that. Don't. I've done it.",
+        "ebike": "A motor, huh? I'm not jealous. My knees are jealous."
+      },
+      "wear": [
+        "Fresh look. You know what I see? Aerodynamics."
+      ],
+      "pass": [
+        "@greet:0",
+        {"t": "@greet:1", "at": "any"},
+        "@greet:2",
+        "Clear on the right!",
+        "Coming through! Sorry! Thanks!"
+      ],
+      "bye": [
+        "@node:bye",
+        "Later! I'm already late. I'm never late."
+      ]
+    },
+    "dale_whitlock": {
+      "hint": [
+        "Worked in the mill. Still hears it when the wind is right."
+      ],
+      "first": [
+        {"t": "Well, hey there. I'm Dale. I've been standing here since before you were born, more or less.", "re": [["What are you looking at?", "That brick up there. Third row. It's crooked. It's been crooked since I was six. I check on it."], ["Did you grow up here?", "Two streets over. My mama could call me to supper from the porch, and the whole village came."]]}
+      ],
+      "again": [
+        "You're back quick. Sit down. I'll finish the story.",
+        "Didn't hear you come up. I was listening to the bricks."
+      ],
+      "day": [
+        "I whistle at noon, out of habit. Some fellow in the studios upstairs has started whistling back.",
+        "My daddy's lunch pail is on my kitchen table. I keep the mail in it.",
+        "I went to see a ball game. Not one of those boys had worked a shift first, and they still looked tired.",
+        {"t": "My wife planted the roses by our old step. Somebody else waters them now. I tip my hat when I go by.", "lvl": 3}
+      ],
+      "rain": [
+        "Rain on a tin roof and I'm eight years old. Works every time."
+      ],
+      "snow": [
+        "When it snowed, they blew the whistle just the same. You couldn't see a soul coming, but they came."
+      ],
+      "season": [
+        {"t": "My daddy said the spinning room was the warmest place in the county. He didn't mean it kindly.", "if": "season:winter"},
+        {"t": "My mama put an orange in my stocking every Christmas. I still buy one. I just sit and look at it a while.", "if": "month:12"},
+        {"t": "Porch season. I've swept mine twice and nobody's sat down on it yet.", "if": "season:spring"},
+        {"t": "You call this hot? So do I, but I was raised not to say it.", "if": "season:summer"},
+        {"t": "Ball season's over and the leaves are coming down. Good time of year to lean on something.", "if": "season:fall"}
+      ],
+      "gift": {
+        "bread": "That bread lasted two days. It would've lasted three if I'd kept the lid on the jam.",
+        "jam": "I put that jam on a biscuit, shut my eyes, and there was my mama, telling me to use a plate."
+      },
+      "gift_any": [
+        "I put {that} in my daddy's lunch pail. That's where the good things go."
+      ],
+      "love": {
+        "bread": "Fresh bread. Smell that. I'm going to stand here and smell it a minute. Don't wait on me.",
+        "jam": "Blackberry. My mama put up forty jars every July. I got to lick the spoon. One time.",
+        "any": "@love"
+      },
+      "about": {
+        "hattie_sims": {"t": "Hattie's from Poe Mill and I'm from Judson. We don't agree on who had the better ball team. It's only been sixty years.", "at": "any"},
+        "pearl_oakes": {"t": "Pearl makes pots in an old mill up at the Bleachery. I went to see it. Same light. No lint.", "at": "any"},
+        "nico_vance": "Nico asked me if he could paint the side of a mill. I told him to ask the bricks. He stood there a long time. I like him."
+      },
+      "ride": {
+        "jetpack": "In my day, if a fellow left the ground, it was because he'd slipped."
+      },
+      "pass": [
+        "@greet:0",
+        {"t": "@greet:1", "at": ["judson_mill", "brandon_mill"]},
+        "@greet:2",
+        "Porch is open!",
+        "Where's the fire?"
+      ],
+      "bye": [
+        {"t": "@node:bye", "at": ["judson_mill", "brandon_mill"]},
+        "Come back when you've got nothing to do. That's the best time."
+      ]
+    },
+    "priya_natarajan": {
+      "hint": [
+        "Carries a bucket of mud and calls it homework."
+      ],
+      "first": [
+        {"t": "Careful, that bucket's science. I'm Priya. It looks like mud. It's very good mud.", "at": ["furman_bell_tower", "furman_lake"], "re": [["What's good about it?", "It used to be a mountain. You just have to wait. Quite a while."], ["Can I touch it?", "Please. My roommate never asks."]]},
+        {"t": "Don't mind the boots. I came straight from the creek. I'm Priya. Is there something on my face?", "at": "travelers_rest_main_st", "re": [["A little mud.", "Okay. Would you say it's more tan, or more gray? It matters."], ["No, you're fine.", "You're kind. I can feel it drying."]]}
+      ],
+      "again": [
+        "Same spot, new water. That's the thing about rivers. You just missed the old water.",
+        "You again! Hold this. Thanks. That's all."
+      ],
+      "day": [
+        "My roommate asked why the fridge is full of creek. I'd labeled everything. I thought that would help.",
+        "I got a B on the midterm and an A on the puddle. The puddle was extra credit.",
+        "My professor said to follow the data. The data went under a fence.",
+        "I fell in. Only up to the knee. It was for science. It was also an accident."
+      ],
+      "rain": [
+        "Rain! Everybody's running indoors, and I'm running to the creek. I've got nine jars."
+      ],
+      "evening": [
+        {"t": "I came up here to study. So far I've studied dinner. Twice.", "at": "travelers_rest_main_st"}
+      ],
+      "season": [
+        {"t": "Finals are over. I slept for eleven hours and dreamed about sediment.", "if": "date:12-10..12-22"},
+        {"t": "Cold water holds more oxygen. The fish are having a great month, and nobody's asked them about it.", "if": "season:winter"},
+        {"t": "The creek's full of tadpoles. I lost two hours. I'd do it again.", "if": "season:spring"},
+        {"t": "The water's so low you can see all the good rocks. It's like a store window.", "if": "season:summer"},
+        {"t": "Lakes turn over in the fall. The top sinks and the bottom comes up. I do that around midterms.", "if": "season:fall"}
+      ],
+      "holiday": [
+        {"t": "Everybody went home for the break. I stayed for the river. My mother calls every night to ask how it's doing.", "if": "date:12-20..01-06"}
+      ],
+      "gift": {
+        "river_stone": "I put your stone under the microscope. That rock is older than flowers. I had to go and tell somebody.",
+        "bubble_tea": "I finished the bubble tea and washed out the cup. It's Site Twelve now."
+      },
+      "gift_any": [
+        "I wrote {that} down in my field notes. Under \"unexpected.\""
+      ],
+      "love": {
+        "river_stone": "@love",
+        "bubble_tea": "Bubble tea! You know those pearls are basically sediment? Don't let me ruin it for you."
+      },
+      "about": {
+        "frank_duckett": "Every week Frank asks if his catfish showed up in my sample. I finally said yes. He was so happy.",
+        "quinn_delgado": "Quinn runs past my bucket nine times a morning. I wave at every other lap. I have to pace myself.",
+        "carla_ayers": {"t": "Ranger Carla let me sample the lake on Paris Mountain. She counted my jars going in, and she counted them coming out.", "at": "any"}
+      },
+      "did": [
+        {"t": "You found the heron? If he's fishing, the water's good. He's cheaper than my lab.", "if": "species:great_blue_heron"},
+        {"t": "You've been to Lake Conestee! That's where the river slows down and tells you everything it's been carrying. I could talk about it for a week.", "if": "park:Lake Conestee Nature Park", "at": "any"}
+      ],
+      "pass": [
+        {"t": "@greet:0", "at": ["furman_bell_tower", "furman_lake"]},
+        {"t": "@greet:1", "if": "!season:summer"},
+        {"t": "@greet:2", "at": ["furman_bell_tower", "furman_lake"]},
+        "Mind the jars!",
+        "For science!"
+      ],
+      "bye": [
+        "If you see a good puddle, think of me."
+      ]
+    },
+    "lena_sorensen": {
+      "hint": [
+        "Teaches people to fly. Never goes anywhere without a list."
+      ],
+      "first": [
+        {"t": "You're standing exactly where you should be. That's rare. I'm Lena. I teach people to fly.", "at": "kgmu_downtown_airport", "re": [["Is it hard?", "Flying is easy. Landing is a negotiation."], ["Is it safe?", "It is if you read the list. So we read the list."]]},
+        {"t": "Excuse me. Your shoelace. No, the other one. I'm Lena. I check things for a living.", "re": [["Thank you.", "You're welcome. Now you're cleared for takeoff."], ["What sort of things?", "Airplanes, mostly. Weather. Students. Doors. I can't help it with the doors."]]}
+      ],
+      "again": [
+        "Second contact today. Noted.",
+        "Welcome back. Nothing to report. That's the best kind of report."
+      ],
+      "day": [
+        "A student landed so softly this morning that neither of us said anything for a whole minute.",
+        "I keep a checklist for leaving the house. Item six is the checklist.",
+        {"t": "Clear sky, calm wind, and I'm doing paperwork. Life is unfair at every altitude.", "if": "weather:clear"},
+        "My mother asks when I'm coming down. I tell her, about an hour after I go up. Same as always."
+      ],
+      "rain": [
+        "Nobody's flying in this. I made tea and read the manual. There's a typo on page 212. I've written to them."
+      ],
+      "snow": [
+        "Snow on the wings means nobody goes anywhere. We sweep it off with a broom. It's the most honest part of aviation."
+      ],
+      "evening": [
+        {"t": "After a day up there, I walk down Main Street and everybody looks so close.", "at": "main_street"}
+      ],
+      "season": [
+        {"t": "Cold air is thick. In winter the planes climb like they're late for something.", "if": "season:winter"},
+        {"t": "It's windy this time of year. My students are getting very good at sideways.", "if": "season:spring"},
+        {"t": "It gets bumpy up there after lunch. That's why I fly early. That's also why I skip lunch.", "if": "season:summer"},
+        {"t": "From the air, the trees come in one street at a time. I've been keeping track. Yours was Tuesday.", "if": "season:fall"}
+      ],
+      "holiday": [
+        {"t": "From up there at night, all the Christmas lights run together. You can't tell whose house is whose.", "if": "date:12-05..12-31"}
+      ],
+      "gift": {
+        "coffee_beans": "The coffee was ground, measured and finished by six forty. Ideal conditions.",
+        "pastry_box": "I shared the pastries with the control tower. We've had excellent manners on the radio all day."
+      },
+      "gift_any": [
+        "I added {that} to the checklist, under \"good things.\" It's a short section. It's growing."
+      ],
+      "love": {
+        "coffee_beans": "@love",
+        "pastry_box": "Pastries. Let me look them over first. All right. All present. All cleared."
+      },
+      "about": {
+        "earl_maddox": "Earl says that biplane will fly by spring. He says it every spring. I keep one Saturday open, just in case.",
+        "tasha_grier": "Tasha runs two minutes early. I noticed in March. I haven't told anybody. Pilots don't tell on drivers.",
+        "ray_mabry": "I flew over the mountain at sunrise, and there was Ray, going up it. An hour later he was still going up it."
+      },
+      "ride": {
+        "jetpack": "You flew here. Did you do the checklist? All of it? Even the boring part?"
+      },
+      "pass": [
+        {"t": "@greet:0", "at": "kgmu_downtown_airport"},
+        {"t": "@greet:1", "at": "kgmu_downtown_airport", "if": "weather:clear"},
+        "@greet:2",
+        "Cleared to pass!",
+        "Brakes, lights, bell. Good."
+      ],
+      "bye": [
+        "@node:bye",
+        "Land softly."
+      ]
+    },
+    "tasha_grier": {
+      "hint": [
+        "Drives the bus. Knows your stop before you do."
+      ],
+      "first": [
+        {"t": "You look like you're waiting on something, hon. I'm Tasha. I drive the bus. I'm what people wait on.", "re": [["Is it running late?", "Baby, I'm never late. Every now and then the clock is early."], ["I've got my own ride.", "Good for you. When it rains, you know where I am."]]}
+      ],
+      "again": [
+        "Round trip, huh? Me too.",
+        "There you are again, hon. Same stop, same smile."
+      ],
+      "day": [
+        "A little boy pulled the cord at every single stop, just to hear it ding. I let him. It was a good day for dings.",
+        "Somebody left a roller skate on my bus. One. I've been looking at everybody's feet.",
+        "I sang through the whole morning route. Nobody complained. Two people got off early.",
+        {"t": "My mama rode with me yesterday, front seat, all the way around. She told every single person, that's my child driving.", "lvl": 2}
+      ],
+      "rain": [
+        "Everybody loves the bus when it rains. I'm not bitter. I keep towels up front."
+      ],
+      "snow": [
+        "They've got me creeping along at ten miles an hour. Fine by me. I get to see who's got a snowman."
+      ],
+      "evening": [
+        "Evening route's the quiet one. Everybody's looking out the window, thinking about supper."
+      ],
+      "season": [
+        {"t": "I keep the heat up, and folks are asleep by the second stop. I know where they all get off. I wake them up.", "if": "season:winter"},
+        {"t": "I've got a little tree on my dashboard this month. It's been farther than most people.", "if": "month:12"},
+        {"t": "Windows down all day. I know what everybody on my route is cooking.", "if": "season:spring"},
+        {"t": "The air's working, hon. I'm telling everybody. It's a whole different bus.", "if": "season:summer"},
+        {"t": "School's back. That's forty book bags and one trombone. We make room for the trombone.", "if": "season:fall"}
+      ],
+      "gift": {
+        "coffee_beans": "That coffee got the five o'clock route out of bed. Including me.",
+        "pastry_box": "I passed those pastries back down the bus. The box came back empty, with a thank-you note in it."
+      },
+      "gift_any": [
+        "I rode around with {that} on the front seat all day. Every single person asked."
+      ],
+      "love": {
+        "coffee_beans": "@love",
+        "pastry_box": "Pastries! Sit right down. The bus can wait one minute. One."
+      },
+      "about": {
+        "benji_tran": "That Benji tries to race my bus every day. I let him win, hon. He needs it.",
+        "grace_holloway": {"t": "Grace holds the library door with her foot when I pull up. Both arms full of books. Every day, like it's a dance.", "at": "any"},
+        "mira_castellanos": "Mira used to be one of mine. Then she got that e-bike. She still waves. I still save her seat."
+      },
+      "ride": {
+        "skates": "Both skates. So you're not the one who left one on my bus."
+      },
+      "pass": [
+        "@greet:0",
+        "@greet:1",
+        "@greet:2",
+        "Hey, hon! Looking good!",
+        "Hold on tight!"
+      ],
+      "bye": [
+        "@node:bye",
+        "Get home safe, hon."
+      ]
+    },
+    "nico_vance": {
+      "hint": [
+        "Paint on both sleeves. Reads a blank wall like a menu."
+      ],
+      "first": [
+        {"t": "Hold still. You're standing in front of the best part. Okay, now you're the best part. I'm Nico.", "re": [["The best part of what?", "The wall. It's blank. It could still be anything. I get a little emotional."], ["Are you a painter?", "Walls, mostly. Also these pants, but that was an accident."]]}
+      ],
+      "again": [
+        "You're back. Is it the wall? It's the wall.",
+        "Stand there again. Same spot. No, I'm not drawing you. I might be drawing you."
+      ],
+      "day": [
+        "I mixed a blue yesterday that I'll never get again. I wrote down everything but the amounts.",
+        "The neighbors get to vote on what goes on the wall. They voted for a rooster. It's going to be a very serious rooster.",
+        "Three pigeons sat down in the wet yellow. Those are the fanciest pigeons in the county now.",
+        "My mom came to see one of my murals. She said, \"It's big.\" I've decided that's a good review."
+      ],
+      "rain": [
+        "No painting in the rain. I sit in the truck and argue with orange."
+      ],
+      "evening": [
+        {"t": "Look at the brick right now. It does that by itself for ten minutes a day, and nobody paid for it.", "at": "poe_mill", "if": "!season:winter"},
+        {"t": "I paint by headlamp in the winter. In the morning I find out what I did.", "at": "any", "if": "season:winter"}
+      ],
+      "season": [
+        {"t": "Paint won't dry when it's this cold. So in the winter I draw, and I complain.", "if": "season:winter"},
+        {"t": "Somebody hired me to paint snowmen on a shop window. One of them looks like my landlord. Nobody's noticed.", "if": "month:12"},
+        {"t": "Wall weather. I've got four ladders booked and one back.", "if": "season:spring"},
+        {"t": "The brick's so hot the paint dries on the brush. I've got about nine seconds per idea.", "if": "season:summer"},
+        {"t": "The leaves have better colors than I do. I'm trying to be big about it.", "if": "season:fall"}
+      ],
+      "gift": {
+        "postcard_print": "Your postcard's taped up in my truck. I stole the sky out of it. It's going on a wall.",
+        "bubble_tea": "I dipped my brush in the bubble tea by mistake. It's a nice brown. I kept it in."
+      },
+      "gift_any": [
+        "I drew {that} before I did anything else. Old habit. It's a good drawing."
+      ],
+      "love": {
+        "postcard_print": "@love",
+        "bubble_tea": "Bubble tea! Look at the fade on that. I can't drink that. Okay, I can."
+      },
+      "about": {
+        "dale_whitlock": "Dale told me to ask the bricks before I paint. I felt silly for about a minute. Then I moved the whole design to the left.",
+        "sofia_marsh": "Sofia draws small and I draw big. We traded once. She needed a ladder. I needed a nap.",
+        "hattie_sims": "Hattie let me paint her garden shed. She picked the green. I've never seen anybody be so sure about a green."
+      },
+      "did": [
+        {"t": "I saw one of your pictures. That wall in the back. Where is that? Is it taken?", "if": "snap"}
+      ],
+      "wear": [
+        "That color on you. Don't ever explain it."
+      ],
+      "pass": [
+        "@greet:0",
+        "@greet:1",
+        "@greet:2",
+        "Look up! Good wall!",
+        "Nice palette!"
+      ],
+      "bye": [
+        "@node:bye"
+      ]
+    },
+    "bev_tolliver": {
+      "hint": [
+        "Owns a bike shop. Can hear what's wrong with yours."
+      ],
+      "first": [
+        {"t": "Roll it over here. I can hear that chain from the door. I'm Bev.", "at": "travelers_rest_main_st", "if": "on:bike", "re": [["Is it bad?", "It's thirsty. Everybody forgets the chain. You drink water, don't you?"], ["It's fine, isn't it?", "\"Fine\" is a noise I hear a lot, right before a repair."]]},
+        {"t": "You walked. I'm not going to say anything. I'm Bev. I own a bike shop.", "if": "on:foot", "re": [["I like walking.", "I said I wasn't going to say anything."], ["I have a bike.", "Then where is it? All by itself somewhere? Go and get it."]]},
+        {"t": "I'm Bev. I fix bikes. I've been told to say something friendly first. Hi.", "re": [["Hi!", "See? That wasn't so hard for either one of us."], ["Busy day?", "Eleven flats and a squeak. I got the flats. The squeak and I are still talking."]]}
+      ],
+      "again": [
+        "You're back. Did something fall off? No? Huh. Then it's just a visit.",
+        {"t": "What's that rattle? That wasn't there before.", "if": "on:bike"},
+        "Still open. Still me."
+      ],
+      "day": [
+        "A man did the squeak for me over the phone. Good impression, too. It was his seat post.",
+        "A kid saved up for a bell. I let him ring every one in the shop. Took an hour. He bought the first one.",
+        "I've got a sign in the shop that says \"No Whining.\" It's mostly for me.",
+        "I gave away a little red bike this morning. If anybody asks, it was stolen."
+      ],
+      "rain": [
+        "Rain washes the oil right off a chain. You're going to dry yours tonight. That wasn't a question."
+      ],
+      "snow": [
+        "Snow day. Shop's open, nobody's coming, and I've got the good radio. Best day of the year."
+      ],
+      "evening": [
+        {"t": "I close up and go for a ride. It's the only way to find out if any of it works.", "at": "trailblazer_park"}
+      ],
+      "season": [
+        {"t": "Winter's when I fix what everybody did all summer.", "if": "season:winter"},
+        {"t": "First warm Saturday, there's a line out the door and every tire's flat. It's like Christmas, with more yelling.", "if": "season:spring"},
+        {"t": "Everybody wants it fixed today. I tell them, it's been broken since March. It can wait until I've had lunch.", "if": "season:summer"},
+        {"t": "Leaves in the derailleur. Every year. And every year, people act surprised.", "if": "season:fall"}
+      ],
+      "holiday": [
+        {"t": "I've got nineteen little bikes in the back with bows on them. If a kid walks in, you cough.", "if": "date:12-08..12-24"}
+      ],
+      "gift": {
+        "coffee_beans": "Drank your coffee. Trued six wheels. Didn't talk to a soul. Perfect morning.",
+        "pickles": "I ate those pickles standing at the bench with greasy hands. Don't make a face. That's how you do it."
+      },
+      "gift_any": [
+        "I put {that} on the shelf over my bench, next to the good tools. Don't read anything into it."
+      ],
+      "love": {
+        "coffee_beans": "@love",
+        "pickles": "Pickles. Who told you? Was it June? It was June."
+      },
+      "about": {
+        "june_okafor": "June told you I'm nice, didn't she? That girl is going to ruin my business.",
+        "mira_castellanos": "Mira puts more miles on that e-bike than most people put on a car. I change her brake pads and pretend I'm not proud.",
+        "frank_duckett": "Frank still has my torque wrench. He thinks I forgot. I'm letting the interest build.",
+        "wes_lindqvist": "Wes fixed his first bike with a spoon. I've hired worse with a whole toolbox."
+      },
+      "ride": {
+        "skates": "Eight little wheels, and not one of them will hold a pannier.",
+        "bmx": "Who's been jumping that? You've been jumping that."
+      },
+      "pass": [
+        {"t": "@greet:0", "at": "travelers_rest_main_st"},
+        {"t": "@greet:1", "if": "on:foot"},
+        "@greet:2",
+        {"t": "Oil that chain!", "if": "on:bike"},
+        {"t": "Shift before the hill!", "if": "on:bike"}
+      ],
+      "bye": [
+        "Go on. Air's free.",
+        {"t": "@node:end", "at": "travelers_rest_main_st"}
+      ]
+    },
+    "sam_hartsell": {
+      "hint": [
+        "Sells books, and already has one in mind for you."
+      ],
+      "first": [
+        {"t": "Don't tell me. You like a story with a river in it. I'm Sam. I run the bookshop.", "re": [["How did you know?", "I didn't. Everybody likes a river. It's a safe guess, and it makes me look wise."], ["I like mysteries.", "Then never read the back cover. They tell you far too much. I've written letters."]]}
+      ],
+      "again": [
+        "Back already? That's either a fast reader or a short book.",
+        "There you are again. I saved your page."
+      ],
+      "day": [
+        {"t": "I'm writing your staff pick card. I need to know one thing. Mystery, or nature?", "if": "book=", "re": [["Mystery.", "Good. I won't tell you who did it. I'll just say I read the last page standing up.", "book=mystery"], ["Nature.", "Good. There's a chapter on moss. Don't skip it. Nobody believes me about the moss.", "book=nature"]]},
+        {"t": "How's the mystery? Have you met the aunt yet? Say nothing. Just keep an eye on the aunt.", "if": "book=mystery"},
+        {"t": "Did you get to the moss? You did. I can see it on your face. You got to the moss.", "if": "book=nature"},
+        "Somebody asked for a book that's sad, but not too sad, with a dog, where the dog is fine. I had three.",
+        {"t": "I've written chapter four again. That's the ninth chapter four. It keeps getting shorter.", "lvl": 3},
+        {"t": "This is Chapter. Good dog. He ate a mystery once, so now we'll never know.", "if": "dog"}
+      ],
+      "rain": [
+        "When it rains, everybody wants a window seat and a long book. I put the kettle on and lose money. It's wonderful."
+      ],
+      "snow": [
+        "If we get snowed in, I've got four thousand books and half a sandwich. I've given this a lot of thought."
+      ],
+      "evening": [
+        {"t": "I read one page out here before I go home. Some nights it's forty.", "at": "trailblazer_park"}
+      ],
+      "season": [
+        {"t": "I moved the good chair next to the heater. There's a waiting list. I'm the waiting list.", "if": "season:winter"},
+        {"t": "I put a cart of books outside for spring. The wind's read about half of them.", "if": "season:spring"},
+        {"t": "In the summer I put the short ones up front. People have lakes to get to.", "if": "season:summer"},
+        {"t": "Ghost stories are in the window. I say good night to them when I lock up. I couldn't tell you when that started.", "if": "season:fall"}
+      ],
+      "holiday": [
+        {"t": "I wrap books all day long. People ask, can you tell it's a book? You can always tell it's a book.", "if": "date:12-06..12-24"}
+      ],
+      "gift": {
+        "postcard_print": "Your postcard's holding my place in a very long novel about a whale. It's the best part of the book.",
+        "coffee_beans": "I drank your coffee and wrote two pages. Good ones. I'm afraid to look at them again."
+      },
+      "gift_any": [
+        "I shelved {that} under \"local favorites.\" That shelf's not for sale."
+      ],
+      "love": {
+        "postcard_print": "@love",
+        "coffee_beans": "Coffee. That's chapter ten, right there in that bag."
+      },
+      "about": {
+        "abby_lusk": "Abby's customers drip on my step. I put out a mat. She put sprinkles on it.",
+        "grace_holloway": {"t": "Grace at the library sends me the people who want to own things. I send her the people who don't. It works out.", "at": "any"},
+        "frank_duckett": "I lent Frank a novel about fishing. He brought it back with corrections.",
+        "priya_natarajan": "Priya comes in to study and buys whatever's nearest when she leaves. She owns four books on bread now."
+      },
+      "wear": [
+        "You look like a main character today."
+      ],
+      "pass": [
+        {"t": "@greet:0", "at": "travelers_rest_main_st"},
+        "@greet:1",
+        "@greet:2",
+        "Good plot so far!",
+        "No spoilers!"
+      ],
+      "bye": [
+        "To be continued.",
+        "Mind the last step. It's a cliffhanger."
+      ]
+    },
+    "carla_ayers": {
+      "hint": [
+        "A ranger. She'd like to know what's in your pockets."
+      ],
+      "first": [
+        {"t": "Welcome to the mountain. I'm Carla. I'm the ranger. What's in your pockets?", "re": [["Nothing.", "Good. Same on the way out."], ["Snacks.", "The snacks can come in. The wrapper goes home with you. I count."]]}
+      ],
+      "again": [
+        "Still have the wrapper? Good.",
+        "You came back. The mountain noticed. I noticed."
+      ],
+      "day": [
+        "I found a picnic table halfway up a tree this morning. I have questions and no suspects.",
+        "Somebody asked me where the elevator is. I pointed at the trail.",
+        "An owl followed me on my rounds last night. I believe I'm being supervised.",
+        {"t": "A little boy picked up eleven bottle caps and wanted to know who to give them to. I gave him my whistle.", "lvl": 2}
+      ],
+      "rain": [
+        "The rocks are slick when it's wet. Go slow on the way down. It isn't a race, whatever Ray tells you."
+      ],
+      "snow": [
+        "I closed the road for the snow. Then I stood in the middle of it for ten minutes, because I could."
+      ],
+      "evening": [
+        "The gate closes soon. I'm not chasing you off. I'm just going to stand here and look at my watch."
+      ],
+      "season": [
+        {"t": "Leaves are down, so you can see for miles. You can also see every piece of litter.", "if": "season:winter"},
+        {"t": "The trilliums are up. If I see one in a vase, I'll know.", "if": "season:spring"},
+        {"t": "The lake's open for swimming. Every towel goes home with whoever brought it. I now own eleven towels.", "if": "season:summer"},
+        {"t": "The color's at its best and the parking's at its worst.", "if": "season:fall"}
+      ],
+      "holiday": [
+        {"t": "Somebody hung an ornament on a pine up here. I should take it down. I'll take it down in January.", "if": "date:12-10..01-05"}
+      ],
+      "gift": {
+        "pinecone": "I put your pinecone on my desk. I had to log it out, and then I had to log it in. Rules are rules.",
+        "autumn_leaf": "That leaf's in my hat band. The other rangers have said nothing. Loudly."
+      },
+      "gift_any": [
+        "{That} made it into the ranger station. Almost nothing makes it into the ranger station."
+      ],
+      "love": {
+        "pinecone": "@love",
+        "autumn_leaf": "Off the ground? You're sure? Then that's the best one I've seen all year."
+      },
+      "about": {
+        "ivy_rivera": "Ivy Rivera told me she wants my job. I let her try on the hat. She's thinking it over.",
+        "ray_mabry": "Ray goes past the station eleven times a day. On the twelfth, he waves.",
+        "priya_natarajan": "Priya came up here for water samples. She asked before she stepped off the trail. I nearly hugged her."
+      },
+      "did": [
+        {"t": "You saw a deer, and you didn't follow it off the trail. I know, because I'd have heard.", "if": "species:white_tailed_deer"},
+        {"t": "So you've met the fox. Don't feed him. He'll tell you he hasn't eaten. He's lying.", "if": "species:red_fox"}
+      ],
+      "ride": {
+        "jetpack": "There's no rule against those up here. I'm writing one now."
+      },
+      "pass": [
+        {"t": "@greet:0", "at": "paris_mountain_state_park"},
+        {"t": "@greet:1", "at": "paris_mountain_state_park"},
+        "@greet:2",
+        "Slow in the curves!",
+        "On the trail. Good."
+      ],
+      "bye": [
+        "@node:bye",
+        "Leave it nicer than you found it."
+      ]
+    },
+    "gus_petrakis": {
+      "hint": [
+        "A teenager on skates. He's fine. He meant to do that."
+      ],
+      "first": [
+        {"t": "Yo! Did you see that? Tell me you saw that. I'm Gus. I'm not usually on the ground.", "re": [["I saw it.", "Okay, so pretend you saw the one before. The one before was sick."], ["Are you okay?", "I'm great. I've got pads on my pads."]]}
+      ],
+      "again": [
+        "Dude, you missed it again. I swear it only works when you leave.",
+        "Back for round two? Respect."
+      ],
+      "day": [
+        "I landed it yesterday. Nobody was there. A duck was there. The duck knows.",
+        "My dad put my picture up in the diner. It's from third grade. I'm holding a fish. Everybody at school has seen it.",
+        "I told my mom I'm focused on my future. I was upside down at the time."
+      ],
+      "rain": [
+        "Wet pavement, so I'm just walking around like a regular person. It's awful."
+      ],
+      "snow": [
+        "I tried to skate in the snow. There's a hole back there shaped like me."
+      ],
+      "evening": [
+        {"t": "Nighttime's the best. Cool pavement, nobody around. My mom thinks I'm at the library.", "at": "falls_park"},
+        "I've got to be back for the dinner rush. I can carry four plates now. On skates. Dad doesn't know about the skates."
+      ],
+      "season": [
+        {"t": "My bearings get slow in the cold. That's my excuse for today, anyway.", "if": "season:winter"},
+        {"t": "Everybody's sneezing, bro. I sneezed in the middle of a jump. That's a whole new trick.", "if": "season:spring"},
+        {"t": "School's out. My whole week says \"skate\" and \"dishes.\"", "if": "season:summer"},
+        {"t": "Acorns, dude. Tiny little traps. I went down so fast.", "if": "season:fall"}
+      ],
+      "event": [
+        {"t": "Ice skating's just regular skating with worse shoes. I've been three times this week.", "at": "any", "if": "event:ice_on_main"}
+      ],
+      "holiday": [
+        {"t": "I asked for wheels for Christmas. My grandma heard \"wool.\" I've got two sweaters coming.", "if": "date:12-10..12-26"}
+      ],
+      "gift": {
+        "bubble_tea": "That bubble tea, bro. I landed three in a row after that. It's basically medicine.",
+        "pizza_box": "I took your pizza into my dad's diner. He looked at the box. He looked at me. I'm never doing that again."
+      },
+      "gift_any": [
+        "I told my family you gave me {that}. My mom says you're coming to dinner. It wasn't a question."
+      ],
+      "love": {
+        "bubble_tea": "@love",
+        "pizza_box": "PIZZA. This isn't from my dad's place, is it? Good. I mean, don't tell him."
+      },
+      "about": {
+        "mateo_rivera": "Mateo does everything I do now. So I've got to stretch first and say please. It's a lot of pressure.",
+        "louise_farr": {"t": "Miss Louise told me to quit skating by the doors of the Peace Center. Then she asked to see the spin. She clapped, bro.", "at": "any"},
+        "kim_yarbrough": "Kim says my arms are weak. I said, I don't skate on my arms. Then I fell on my arms."
+      },
+      "ride": {
+        "skates": "You're on skates! Finally! Okay, soft knees. Softer. You look like a chair.",
+        "longboard": "Longboard. Classic. My uncle has one. No offense."
+      },
+      "wear": [
+        "Yo, nice fit. I'd be scared to fall down in that."
+      ],
+      "pass": [
+        "@greet:0",
+        "@greet:1",
+        "@greet:2",
+        "Yo, nice line!",
+        "Send it!"
+      ],
+      "bye": [
+        "@node:bye",
+        "Later! Watch me leave!"
+      ]
+    },
+    "odessa_pike": {
+      "hint": [
+        "A farmer. She looks at your hands first, then at you."
+      ],
+      "first": [
+        {"t": "Hey there, sugar. Look at those hands. You ever pull a carrot? I'm Odessa. I farm.", "re": [["Once.", "Once is how it starts. Next thing you know, you've got a truck."], ["What do you grow?", "Tomatoes, peaches, greens and opinions. The opinions come in all year."]]}
+      ],
+      "again": [
+        "Back again, sugar? I've got nothing left but dirt and advice.",
+        "You again! Good. Hold this crate. I'm kidding. Unless you want to."
+      ],
+      "day": [
+        "Something was eating my lettuce. I sat up all night with a flashlight. It was my husband.",
+        "We named the new goat Patience. She ate the gate.",
+        "The rooster's been crowing at three in the morning. The sun's not up. Nobody's up. He just wants to talk.",
+        "My daughter drove the truck to town by herself. I only followed her about half the way.",
+        {"t": "That's Turnip. He's not much of a farm dog. He's scared of the chickens.", "if": "dog"}
+      ],
+      "rain": [
+        "That's money falling out of the sky, sugar. Don't you dare put up an umbrella."
+      ],
+      "snow": [
+        "I went out at five to see about the goats in the snow. They were fine. They'd made a game of it."
+      ],
+      "season": [
+        {"t": "Collards are sweeter after a frost. And don't you go and bring me any.", "if": "season:winter"},
+        {"t": "The garden's asleep, so I'm reading seed catalogs. I've circled everything.", "if": "season:winter"},
+        {"t": "The first seedlings went in. I tucked them in like children. Then it hailed.", "if": "season:spring"},
+        {"t": "Peaches are in. I've had them for breakfast nine days running. I'm peach from the knees up.", "if": "season:summer"},
+        {"t": "Last of the tomatoes. The green ones go in the skillet. Nothing on my place gets to quit.", "if": "season:fall"}
+      ],
+      "event": [
+        {"t": "Market day, sugar! Come early or come smiling. The good ones are gone by nine.", "at": "main_street", "if": "event:saturday_market"}
+      ],
+      "holiday": [
+        {"t": "I make cedar wreaths in December. There's a little of my thumb in every one. That stuff bites.", "if": "date:12-01..12-24"}
+      ],
+      "gift": {
+        "flowers": "Your flowers are on the kitchen table. My husband asked who from. I'm letting him wonder.",
+        "jam": "We opened your jam at breakfast and finished it at breakfast. It never had a chance."
+      },
+      "gift_any": [
+        "I drove home with {that} on the front seat, buckled in."
+      ],
+      "love": {
+        "flowers": "@love",
+        "jam": "Jam I didn't have to stir! Sugar, you have no idea."
+      },
+      "about": {
+        "hattie_sims": "Hattie Sims and I traded tomato seeds. Hers came in bigger. I've told her it was the weather.",
+        "abby_lusk": "Abby wants a peach for her ice cream that doesn't exist yet. I've brought her eleven kinds. She keeps saying, close.",
+        "tomas_ruiz": "Tomas buys my greens by the armload, and he smells every bunch first. That's a cook."
+      },
+      "pass": [
+        {"t": "@greet:0", "if": "season:summer"},
+        {"t": "@greet:1", "if": "!season:winter"},
+        {"t": "@greet:2", "if": "season:summer"},
+        "Hey, sugar!",
+        "Slow down and smell something!"
+      ],
+      "bye": [
+        "Get some dirt on you, sugar.",
+        {"t": "@node:bye", "if": "event:saturday_market"}
+      ]
+    },
+    "mira_castellanos": {
+      "hint": [
+        "Goes to work on an e-bike and tells everybody."
+      ],
+      "first": [
+        {"t": "Twenty-four minutes. That's a record. Sorry, hi. I'm Mira. I bike to work and I can't stop talking about it.", "re": [["Is it far?", "Ten miles. By the time I'm at my desk, I've seen a heron and forgiven everybody."], ["What about when it rains?", "There's a jacket for that. I own four. I've become that person."]]}
+      ],
+      "again": [
+        "Still me. Still not looking for parking.",
+        "Twice today! That never happens in a car. In a car I never met anybody."
+      ],
+      "day": [
+        "A squirrel threw an acorn at me. I'm choosing to believe it was an accident.",
+        "My coworker asked where I park. I pointed at the big plant. It's behind the big plant.",
+        "Somebody else in my office bought a bike. That's two of us. I've ordered another plant."
+      ],
+      "rain": [
+        "I got to work wet and in a good mood. My boss got there dry and in traffic."
+      ],
+      "season": [
+        {"t": "I carry two pairs of gloves. One for me, and one for whoever forgot theirs.", "if": "season:winter"},
+        {"t": "I put Christmas lights on the bike. A little boy asked if I was a very small parade.", "if": "month:12"},
+        {"t": "Everything on the trail turned green at once. I was six minutes late, and I'm not going to apologize.", "if": "season:spring"},
+        {"t": "Still no shower at the office. I keep a towel, a shirt and a brave face in my desk.", "if": "season:summer"},
+        {"t": "The mornings are dark again. I've got a front light, a back light and a thermos. The thermos matters most.", "if": "season:fall"}
+      ],
+      "gift": {
+        "coffee_beans": "Your coffee's in my desk drawer. I told everybody it's tea, so it'll last.",
+        "bubble_tea": "I put the bubble tea in my bottle cage. It rode ten miles. We made friends."
+      },
+      "gift_any": [
+        "{That} came home with me in the pannier. Ten miles, and I took every bump like I was carrying eggs."
+      ],
+      "love": {
+        "coffee_beans": "@love",
+        "bubble_tea": "Bubble tea! It fits in my bottle cage. That's the first thing I ever tested."
+      },
+      "about": {
+        "bev_tolliver": "Bev told me my chain sounds \"acceptable.\" I've been happy about it for two days.",
+        "benji_tran": "Benji tried to race me up a hill. I have a motor. He had feelings.",
+        "ted_albright": "Ted says I'm the most counted person on the trail. I've never been the most anything."
+      },
+      "ride": {
+        "ebike": "You got one! Isn't it great? It's like somebody nice is always pushing."
+      },
+      "pass": [
+        "@greet:0",
+        "@greet:1",
+        "@greet:2",
+        "No traffic today!",
+        "What a commute!"
+      ],
+      "bye": [
+        "@node:end"
+      ]
+    },
+    "ted_albright": {
+      "hint": [
+        "Counts whoever goes by. You're in there somewhere."
+      ],
+      "first": [
+        {"t": "Ninety-six. That's you. Congratulations. I'm Ted.", "re": [["Ninety-six what?", "People on the trail since I sat down. You're the first one who asked."], ["Do I win something?", "You're in the data. Forever. I think that's better than a mug."]]}
+      ],
+      "again": [
+        "I'm only allowed to count you once a day. It's been bothering me.",
+        "One more. No. Wait. I've already got you today."
+      ],
+      "day": [
+        "I counted a man on a unicycle. I put him down as a half.",
+        "Yesterday there was a duck on the trail for eleven minutes. I didn't know which column.",
+        "My wife asked how many dishes were in the sink. I said fourteen. She'd meant something else by it.",
+        "Tuesday's numbers came in. Don't get me started. All right, get me started."
+      ],
+      "rain": [
+        "Nine people so far. Nine! In this! I'd like to shake every one of their hands."
+      ],
+      "snow": [
+        "Three. And one of them was a snowman. I've got a call in to somebody."
+      ],
+      "season": [
+        {"t": "My winter chart's mostly the same few people. I call it the faithful.", "if": "season:winter"},
+        {"t": "Strollers are way up. I love this time of year.", "if": "season:spring"},
+        {"t": "Busiest stretch I've ever had. I had to sharpen the pencil twice.", "if": "season:summer"},
+        {"t": "A leaf blew past the counter forty times on Sunday. It's my most loyal rider.", "if": "season:fall"}
+      ],
+      "holiday": [
+        {"t": "The day after Christmas, everybody tries out the new bike. I've got fresh batteries and a folding chair.", "if": "date:12-16..12-25"},
+        {"t": "Look at all the new bikes! Look how shiny they are! I've gone through two pencils.", "if": "date:12-26..12-30"},
+        {"t": "Happy New Year. I'm back to zero. It's terrifying.", "if": "date:01-01..01-06"}
+      ],
+      "gift": {
+        "pastry_box": "I had one pastry a day, all week, at ten fifteen. It's the best graph I ever made.",
+        "coffee_beans": "Your coffee added nineteen riders to my count this morning. They were always there. I just stayed awake."
+      },
+      "gift_any": [
+        "I entered {that} in the log. I had to start a new column. It's called \"nice.\""
+      ],
+      "love": {
+        "pastry_box": "@love",
+        "coffee_beans": "Coffee! My margin of error just went down."
+      },
+      "about": {
+        "june_okafor": "June keeps warming up my pastry. She thinks I haven't noticed. That's eleven times now.",
+        "mira_castellanos": "Mira's gone past my counter more than anybody. There's going to be a plaque. Forget I said that.",
+        "rosa_alvarado": "Rosa trips the counter at six-oh-four every morning. I set my watch by her."
+      },
+      "ride": {
+        "skates": "Skates! I don't get many of those. Would you mind going by again?"
+      },
+      "pass": [
+        "@greet:0",
+        "@greet:1",
+        "@greet:2",
+        "Got you!",
+        "Plus one!"
+      ],
+      "bye": [
+        "Go around twice. I won't say a word."
+      ]
+    },
+    "louise_farr": {
+      "hint": [
+        "Dressed for the theater, whatever time it is."
+      ],
+      "first": [
+        {"t": "Darling, what an entrance. I'm Louise. I'm an usher at the Peace Center. I've seen a great many entrances.", "at": "any", "re": [["Thank you!", "You're welcome. Next time, pause a moment. Let us look at you."], ["What's the best part of the job?", "The dark. That one second when the lights go down and the whole house holds its breath."]]}
+      ],
+      "again": [
+        "An encore! I do love an encore.",
+        "Back for the second act, darling?"
+      ],
+      "day": [
+        "A gentleman proposed in the lobby last night. She said yes. I cried all over the programs.",
+        "Somebody's phone rang during the quiet part. I looked at him. That's all I did. I hear he's moved to Charlotte.",
+        "I found one white glove under row M. Long, satin. I've been making up who she was all day.",
+        {"t": "This is Maestro. He only barks at a wrong note.", "if": "dog"}
+      ],
+      "rain": [
+        "Umbrellas drip on the carpet. I stand there and I smile and I think about the carpet."
+      ],
+      "snow": [
+        "Snow! Somebody up there finally found the right box of props."
+      ],
+      "evening": [
+        {"t": "This is the hour I like best. Everybody's dressed up and nobody's coughed yet.", "at": "peace_center"}
+      ],
+      "night": [
+        {"t": "They all went home humming. That's how you know, darling. If they hum, it was good.", "at": "peace_center"}
+      ],
+      "season": [
+        {"t": "Winter is coats, darling. Coats on every chair. I once saw a mink sit on a parka.", "if": "season:winter"},
+        {"t": "I've heard The Nutcracker so many times that I brush my teeth to it.", "if": "month:12"},
+        {"t": "The dogwoods are out and everybody's overdressed. My favorite season.", "if": "season:spring"},
+        {"t": "In the summer they all fan themselves with the program. From the back it looks like a field of butterflies.", "if": "season:summer"},
+        {"t": "A new season always starts in the fall. I polish my name badge. Nobody's ever noticed.", "if": "season:fall"}
+      ],
+      "holiday": [
+        {"t": "On Christmas Eve I sing in my kitchen with the window open. Last year somebody across the street joined in.", "if": "date:12-20..12-25"}
+      ],
+      "gift": {
+        "flowers": "Your flowers are in my dressing room. It's a broom closet. It's never looked better.",
+        "pastry_box": "I had one of your pastries before the show and one after. Never during, darling. Never during."
+      },
+      "gift_any": [
+        "I told the whole box office about {that}. We gave you a round of applause. You'd gone home by then."
+      ],
+      "love": {
+        "flowers": "@love",
+        "pastry_box": "Pastries! Little ones! Oh, it's just like a cast party."
+      },
+      "about": {
+        "cab_hannah": "Hannah pedals that taxi like she's making an entrance. I told her, one day you'll use the stage door. She thought I was joking.",
+        "gus_petrakis": "That Gus does a spin right by the front doors. I've told him to stop it. I've also told him to point his toes.",
+        "otis_greer": "Otis and I have had coffee every Thursday for twenty years. He talks history. I talk shoes. It evens out."
+      },
+      "wear": [
+        "Oh, the costume! Turn around. Slowly. Yes. You may go on."
+      ],
+      "pass": [
+        {"t": "@greet:0", "at": "peace_center"},
+        {"t": "@greet:1", "at": "peace_center", "when": "afternoon"},
+        "@greet:2",
+        "Bravo!",
+        "Break a leg, darling!"
+      ],
+      "bye": [
+        "Exit stage left, darling.",
+        {"t": "@node:end", "when": "evening"}
+      ]
+    },
+    "ray_mabry": {
+      "hint": [
+        "Rides up a hill, turns around, and does it again."
+      ],
+      "first": [
+        {"t": "Hi. Hang on. Breathing. Okay. I'm Ray. That was number sixty-two.", "at": "paperclip_top", "re": [["Sixty-two what?", "Times up the mountain this year. I'm going for a hundred. I haven't told my legs."], ["Are you all right?", "Never better. Could you hold this hill for a minute?"]]},
+        {"t": "I'm Ray. I'd wave, but I was up the mountain at six and my arms are still up there.", "re": [["For fun?", "That's the word I use, yes."], ["Do you want to sit down?", "If I sit down, I'll find out how tired I am."]]}
+      ],
+      "again": [
+        "You again. Good. Talking's easier than climbing.",
+        "Still standing. I'm as surprised as you are."
+      ],
+      "day": [
+        "A man passed me on the climb, singing. Singing! I think about him a lot.",
+        "My watch says I've climbed Everest this year. My watch doesn't know about lunch.",
+        "My wife wants to go somewhere flat this year. I said, how flat?"
+      ],
+      "rain": [
+        "Going up's fine in the rain. Going down, I say please."
+      ],
+      "season": [
+        {"t": "It was twenty-eight degrees up top. My water bottle's a club now.", "if": "season:winter"},
+        {"t": "Everything's in bloom up there. I hear it's lovely. I was looking at my front wheel.", "if": "season:spring"},
+        {"t": "It's cooler at the top. By about one degree. I've earned that degree.", "if": "season:summer"},
+        {"t": "Leaves on the switchbacks. I take every turn like I'm carrying soup.", "if": "season:fall"}
+      ],
+      "holiday": [
+        {"t": "I rode up on Christmas morning. Nobody. Just me and all those lights down there. Then I went home and burned the rolls.", "if": "date:12-25..12-31"}
+      ],
+      "gift": {
+        "bbq_plate": "That barbecue got me up the last mile. I could still smell it on my gloves.",
+        "honey": "I ate your honey with a spoon at the top of the climb. No bread. No dignity."
+      },
+      "gift_any": [
+        "I thought about {that} on the steep part. It helped. Everything else I think up there is just \"why.\""
+      ],
+      "love": {
+        "bbq_plate": "@love",
+        "honey": "Honey! That's two climbs in a jar."
+      },
+      "about": {
+        "carla_ayers": "Ranger Carla leaves a cup of water on the wall for me. She says it's for the birds.",
+        "nan_whitaker": "Nan's dog Duke was at my gate at five on the dot. I'd said dogs can't tell time. I owe him an apology.",
+        "rosa_alvarado": "Rosa runs on the flat and gets there happy. I've asked her how. She says that is how.",
+        "mateo_rivera": "Mateo asked how many times I've ridden up the mountain. I told him. He said, \"What about one more?\""
+      },
+      "ride": {
+        "ebike": "With a motor? Up a hill? I'm not saying anything. I'm just breathing at you."
+      },
+      "pass": [
+        {"t": "@greet:0", "at": "paperclip_top"},
+        "@greet:1",
+        "@greet:2",
+        "Low gear! Low gear!",
+        "Up is good!"
+      ],
+      "bye": [
+        "@node:bye"
+      ]
+    },
+    "ana_beltran": {
+      "hint": [
+        "Two trees and a hammock. She'll be in the middle."
+      ],
+      "first": [
+        {"t": "Breathe out. There. You looked like you'd been holding that one since Monday. I'm Ana.", "re": [["That was nice.", "It's free, too. Most people forget they're allowed."], ["I'm in a hurry.", "Of course you are. It'll still be there in ten minutes. Everything is."]]}
+      ],
+      "again": [
+        "You came back slower. I'm so proud.",
+        "Nothing's happened since you left. It was wonderful."
+      ],
+      "day": [
+        "I answered one email today. It said, \"No, thank you.\"",
+        "Two squirrels had an argument on top of my hammock. I didn't get involved.",
+        "I lent my hammock to a man in a suit. He took off one shoe, and then he looked at the other one for a long time.",
+        {"t": "This is Nap. He teaches the advanced class.", "if": "dog"}
+      ],
+      "rain": [
+        "I'm not hiding from the rain. I'm letting it go first."
+      ],
+      "snow": [
+        "Listen to that. Snow turns the whole town down."
+      ],
+      "evening": [
+        {"t": "The sky's about to do its thing. I cancel everything for this. I didn't have anything. I canceled it anyway.", "at": "unity_park", "if": "!season:winter"}
+      ],
+      "season": [
+        {"t": "People put the hammock away in the winter, and that's when they need it. Bring a blanket. Bring a hat. Bring soup.", "if": "season:winter"},
+        {"t": "Everybody has such a long list this month. Mine says \"list.\" I'll get to it.", "if": "month:12"},
+        {"t": "The trees are awake again. I asked two of them for a favor.", "if": "season:spring"},
+        {"t": "Two trees and one breeze. If I'm missing in July, look there first.", "if": "season:summer"},
+        {"t": "Leaves land on you in the hammock. Three today. I stayed until I had five.", "if": "season:fall"}
+      ],
+      "gift": {
+        "wildflowers": "I hung your wildflowers at the foot of the hammock and watched them for an hour. Nothing happened. I loved it.",
+        "honey": "I had your honey in warm milk at nine o'clock. That's the whole story. I slept like a stone."
+      },
+      "gift_any": [
+        "I lay there and thought about {that}, and how nice people are. That was my afternoon."
+      ],
+      "love": {
+        "wildflowers": "@love",
+        "honey": "Honey. Slow, golden and in no hurry. We have a lot in common."
+      },
+      "about": {
+        "elena_rivera": "I put Elena in the hammock for five minutes. That was at two o'clock. I had the children whispering until four.",
+        "benji_tran": "Benji lay down in my hammock once. He asked how long it takes. I said, how long does what take? He said, \"This.\"",
+        "hollis_kemp": "Hollis and I once sat by the river for an hour and didn't say a word. Best conversation I had all month."
+      },
+      "ride": {
+        "jetpack": "You're going to sleep so well tonight. Please land first."
+      },
+      "wear": [
+        "That looks soft. That's the nicest thing I know how to say."
+      ],
+      "pass": [
+        "@greet:0",
+        "@greet:1",
+        "@greet:2",
+        "No rush! None!",
+        "Shoulders down!"
+      ],
+      "bye": [
+        "Go gently.",
+        "Don't hurry back. But come back."
+      ]
+    },
+    "otis_greer": {
+      "hint": [
+        "Tells the story of this city, the plain way."
+      ],
+      "first": [
+        {"t": "Good to see you. I'm Otis. I tell people about this city. Do you have a minute, or do you have two?", "re": [["I've got two.", "Then start with this. Every street in this town was somebody's way to school."], ["Just one.", "Then just look around. That counts, too."]]}
+      ],
+      "again": [
+        "You came back. Most folks mean to.",
+        "Twice in one day. I'll have to find you a better story."
+      ],
+      "day": [
+        "A boy asked me if I was in the history. I told him, everybody is. He went very quiet.",
+        {"t": "I polished my shoes this morning. I like to look right when I stand next to that memorial.", "at": "any"},
+        "My wife says I tell the same stories. I say, so does the river, and nobody's asked it to stop.",
+        {"t": "This is Scholar. He's heard every one of my talks. He still sits up for the good part.", "if": "dog"}
+      ],
+      "rain": [
+        "Folks hurry past in the rain. I understand. I'll be right here when it stops."
+      ],
+      "season": [
+        {"t": "This coat's older than most of the people I talk to. It has better buttons, too.", "if": "season:winter"},
+        {"t": "I sang tenor when I was young. Every December I check to see if it's still there. It is, mostly.", "if": "month:12"},
+        {"t": "A class came to the memorial this week. One little girl took her cap off. Nobody had told her to.", "at": "any", "if": "season:spring"},
+        {"t": "In this heat I tell the short version, and I tell it in the shade.", "if": "season:summer"},
+        {"t": "It's cooler now. I can get two stories in between one bench and the next.", "if": "season:fall"}
+      ],
+      "gift": {
+        "postcard_print": "Your postcard's in the album now. I wrote the date on the back. You always write the date.",
+        "coffee_beans": "I made your coffee and sat down with the morning paper. An old man couldn't ask for more."
+      },
+      "gift_any": [
+        "I told my wife about {that}. She'd like to know who raised you so well."
+      ],
+      "love": {
+        "postcard_print": "@love",
+        "coffee_beans": "Now, that's coffee. No straw, no bubbles. Thank you."
+      },
+      "about": {
+        "grace_holloway": "Grace keeps asking me to write it all down. I've started. I'm on page two. I'm nine years old on page two.",
+        "louise_farr": "Louise and I have had coffee every Thursday for twenty years. I've learned a great deal about shoes.",
+        "hattie_sims": "Hattie Sims remembers the mill whistle, and I remember the school bell. Between the two of us, we've got the whole morning."
+      },
+      "did": [
+        {"t": "You let me finish the story the other day. People don't always. I noticed.", "if": "asked:sterling", "lvl": 1}
+      ],
+      "pass": [
+        "@greet:0",
+        "@greet:1",
+        "@greet:2",
+        "Take care, now!"
+      ],
+      "bye": [
+        "Mind how you go."
+      ]
+    },
+    "kim_yarbrough": {
+      "hint": [
+        "Chalk on her hands. Looks at walls and sees a way up."
+      ],
+      "first": [
+        {"t": "See that wall? You could climb that. You shouldn't. I could, and I shouldn't either. I'm Kim. I set climbing routes.", "re": [["What does that mean?", "I put the holds up. Then I stand there and listen to people say my name in a bad way."], ["Where does a beginner start?", "At the bottom. You'd be surprised how many people skip it."]]}
+      ],
+      "again": [
+        "Back for another try? That's the whole sport.",
+        "You haven't fallen off anything. Good."
+      ],
+      "day": [
+        "I set a route so hard that I can't climb it. I've been mad at myself all day.",
+        {"t": "A seven-year-old walked up my hardest wall like it was stairs. Then she asked for juice.", "at": "any"},
+        "I looked up at the top shelf in the grocery store today and planned it. Left foot on the soup.",
+        {"t": "This is Crimp. He's a terrible climber. He's very good at the bottom.", "if": "dog"}
+      ],
+      "rain": [
+        {"t": "Rain's when everybody remembers that we're indoors.", "at": "hampton_station"}
+      ],
+      "evening": [
+        {"t": "My arms are done for the day. That's why I'm walking. Walking doesn't need arms.", "at": "falls_park"}
+      ],
+      "season": [
+        {"t": "Cold hands stick better. It's true. Everybody complains, and everybody climbs harder.", "if": "season:winter"},
+        {"t": "I set a route shaped like a Christmas tree. There's a star at the top. Nobody's reached the star. I put it too high.", "if": "month:12"},
+        {"t": "Everybody's strong in the spring. Then the nice weather comes and I don't see them until it rains.", "if": "season:spring"},
+        {"t": "Chalk turns to paste in this humidity. I look like I've been baking.", "if": "season:summer"},
+        {"t": "Cool, dry and no bugs. This is real rock weather. My whole crew comes down with a cough this week, every year.", "if": "season:fall"}
+      ],
+      "gift": {
+        "bubble_tea": "That bubble tea took both hands. Neither one of them was working by itself.",
+        "takeout_box": "Somebody ate half my takeout out of the staff fridge. There was chalk on the lid. That narrows it down to everybody."
+      },
+      "gift_any": [
+        "I showed {that} to the whole gym. I let them look. I didn't let them touch."
+      ],
+      "love": {
+        "bubble_tea": "@love",
+        "takeout_box": "Takeout! I've had half a granola bar since breakfast. The other half fell off a wall."
+      },
+      "about": {
+        "gus_petrakis": "Gus came by to try the wall. Perfect balance, spaghetti arms. He fell off laughing.",
+        "jo_pemberton": "Jo did forty pull-ups in my gym and then asked if we had a harder bar.",
+        "nico_vance": "Nico painted a wall at the gym. I put a hold right in the middle of it. He's still talking to me. Barely."
+      },
+      "pass": [
+        "@greet:0",
+        {"t": "@greet:1", "at": "hampton_station"},
+        "@greet:2",
+        "Nice balance!",
+        "Quiet feet! Good!"
+      ],
+      "bye": [
+        "Three points of contact!",
+        "Watch your head. Everything here's a hold."
+      ]
+    },
+    "dev_kapoor": {
+      "hint": [
+        "A photographer. He's waiting for the light."
+      ],
+      "first": [
+        {"t": "Do you see that light? On that wall, right there? It'll be gone in a minute. I'm Dev. It's gone.", "re": [["What did I miss?", "Forty seconds of gold. It's all right. There's another one tomorrow."], ["Did you get it?", "I was talking to you. It's fine. You were nice about it."]]}
+      ],
+      "again": [
+        "I've taken two hundred pictures since you left. One of them's good.",
+        "You're back, and the light's different. So it's a whole new conversation."
+      ],
+      "day": [
+        "I waited an hour for a cloud and got a picture of a man waiting for a bus. It's better.",
+        "My mother put one of my pictures on her fridge upside down. She says it's art either way.",
+        "My grandfather took one picture of a thing. One. He said, if you missed it, you weren't looking."
+      ],
+      "rain": [
+        "Everybody puts the camera away when it rains. That's exactly when the street turns into a mirror."
+      ],
+      "snow": [
+        "It snowed, and nobody had stepped in it yet. I took one picture. Then I didn't want to step in it either."
+      ],
+      "evening": [
+        {"t": "This is the blue hour. It's the twenty minutes right after everybody with a camera goes home.", "at": "falls_park"}
+      ],
+      "season": [
+        {"t": "The winter sun stays low all day. It's golden from lunch to supper. I keep forgetting supper.", "if": "season:winter"},
+        {"t": "Everybody wants a picture under the dogwoods. I've got a list. It's mostly dogs.", "if": "season:spring"},
+        {"t": "The good light's at six in the morning, so I'm up at five. I nap at noon like a cat.", "if": "season:summer"},
+        {"t": "These are the two weeks I live for. If I'm rude, it's because there's a tree behind you.", "if": "season:fall"}
+      ],
+      "event": [
+        {"t": "The lights are up on the bridge. Set your camera on something solid and hold your breath. That's the whole trick.", "at": ["falls_park", "liberty_bridge"], "if": "event:holiday_lights"}
+      ],
+      "holiday": [
+        {"t": "I take one picture of my family every Christmas. Same couch, same order. The only thing that changes is everybody.", "if": "date:12-20..12-28"}
+      ],
+      "gift": {
+        "postcard_print": "I hung your postcard next to one of my grandfather's. I moved his over a little. He'd have done the same.",
+        "coffee_beans": {"t": "Your coffee got me to the bridge by six. You should have seen it. I'll show you.", "at": "any"}
+      },
+      "gift_any": [
+        "I took eleven pictures of {that} by the window. I kept nine."
+      ],
+      "love": {
+        "postcard_print": "@love",
+        "coffee_beans": "Coffee! That's tomorrow's sunrise. You just gave me a sunrise."
+      },
+      "about": {
+        "rosa_alvarado": "Rosa ran right through my shot this morning. She's the best thing in it.",
+        "sofia_marsh": "Sofia says a photo's too easy. I say a drawing's too late. We have lunch on Fridays.",
+        "hollis_kemp": "Hollis told me to wait longer. I asked, longer than what? Hollis just looked at me."
+      },
+      "did": [
+        {"t": "I saw one of your postcards. I'm jealous. I'm not going to say which one.", "if": "snap"}
+      ],
+      "wear": [
+        "That color, with that sky. Could you stand there forever?"
+      ],
+      "pass": [
+        {"t": "@greet:0", "when": ["morning", "midday", "afternoon"]},
+        "@greet:1",
+        "@greet:2",
+        "Got it! Beautiful!",
+        {"t": "Turn into the light!", "when": ["morning", "midday", "afternoon"]}
+      ],
+      "bye": [
+        "@node:end",
+        "Chase it while it's there."
+      ]
+    },
+    "hattie_sims": {
+      "hint": [
+        "A gardener. Mind where you step."
+      ],
+      "first": [
+        {"t": "Don't step there, child. No, there. That's next spring. I'm Hattie.", "re": [["What's planted?", "Nothing yet. I can see it, though. Beans."], ["Sorry!", "You're all right. That dirt's forgiven worse than you."]]}
+      ],
+      "again": [
+        "Back again, child? Then hold this string.",
+        "I was just telling the fig tree about you."
+      ],
+      "day": [
+        "There's a crow that sits on my scarecrow. I believe they've made friends.",
+        "My grandson set up his phone to tell me when to water. I told it to go outside and look.",
+        "I won a ribbon for a tomato when I was thirty. I've still got the ribbon."
+      ],
+      "rain": [
+        "Good. That's two days I don't carry the can."
+      ],
+      "snow": [
+        "Snow keeps the ground warm. Folks never believe me. They've never asked the ground."
+      ],
+      "season": [
+        {"t": "The garden's resting. I go out and sit with it anyhow. It's sat with me enough times.", "if": "season:winter"},
+        {"t": "I put lights on the fig tree. There's not one leaf on it, and it looks like a queen.", "if": "month:12"},
+        {"t": "Put your ear down by that bed and you'll hear nothing at all. That's the bulbs, working.", "if": "season:winter"},
+        {"t": "Don't plant your beans before Good Friday. My mama said so, and my mama never lost a bean.", "if": "season:spring"},
+        {"t": "I've left tomatoes on every porch on this street. Folks have started turning off the light when they see me coming.", "if": "season:summer"},
+        {"t": "The figs are done, the okra's done, and I'm just about done. Then I find one more pepper.", "if": "season:fall"}
+      ],
+      "gift": {
+        "flowers": "Your flowers are by the porch in my mama's pitcher. Everybody slows down to look.",
+        "pastry_box": "I had one of your pastries with the grandbabies and one after they went home. The second one was better."
+      },
+      "gift_any": [
+        "I set {that} in the kitchen window. That window's for things I like."
+      ],
+      "love": {
+        "flowers": "@love",
+        "pastry_box": "Pastries! Child, I don't bake for just one anymore. Come here and let me look at you."
+      },
+      "about": {
+        "dale_whitlock": {"t": "Dale Whitlock says Judson had the better ball team. He can say it. Saying is free.", "at": "any"},
+        "odessa_pike": "Odessa's tomatoes came in small this year. I told her it was the weather. I was being kind.",
+        "nan_whitaker": "Nan's dogs dug up that fig cutting again. I've got more cuttings than she's got dogs.",
+        "nico_vance": "Nico painted my shed. I told him green. He asked me which green. I took him out to see the beans."
+      },
+      "pass": [
+        {"t": "@greet:0", "if": "!season:winter"},
+        "@greet:1",
+        {"t": "@greet:2", "if": "!season:winter"},
+        "Mind the beds, child!",
+        "You're going too fast to see anything!"
+      ],
+      "bye": [
+        "Shut the gate, child. There's no gate. Go on.",
+        "Come back when something's up."
+      ]
+    },
+    "carlos_mendez": {
+      "hint": [
+        "A coach. He thinks you've got it in you."
+      ],
+      "first": [
+        {"t": "You showed up. I like that. I'm Coach Mendez. You're not on the team? You could be on the team.", "re": [["I can't throw.", "Good. I've got plenty who can throw. I need people who show up."], ["What do I have to do?", "Show up. That's eighty percent of it. The rest is laundry."]]}
+      ],
+      "again": [
+        "Two-a-days! That's the spirit.",
+        "You came back. That's how you make varsity."
+      ],
+      "day": [
+        "My kicker passed algebra. I ran a lap around the field with my arms up. By myself.",
+        "I gave a halftime speech so good I forgot we were winning.",
+        "My daughter asked me to coach her for the spelling bee. I told her to keep her knees bent."
+      ],
+      "rain": [
+        "We practice in the rain. Not because I'm tough. Because they asked."
+      ],
+      "evening": [
+        {"t": "When the lights come on, they all stand up straighter. So do I.", "at": "sirrine_stadium"},
+        {"t": "I walk the day off down here. I still catch myself telling people to hustle.", "at": "main_street"}
+      ],
+      "night": [
+        {"t": "Go home and get some sleep. That's an order. I'm going, too. I'm right behind you.", "at": "main_street"}
+      ],
+      "season": [
+        {"t": "The off-season's when they grow. I've got a kid who left in November and came back a tree.", "if": "season:winter"},
+        {"t": "Spring practice. Nobody remembers the plays. Everybody remembers lunch.", "if": "season:spring"},
+        {"t": "Too hot to yell. I hold up a sign that says \"HUSTLE.\" They run faster for the sign.", "if": "season:summer"},
+        {"t": "Friday's coming. I haven't slept right since August, and I wouldn't trade it.", "if": "season:fall"}
+      ],
+      "holiday": [
+        {"t": "I wrote every kid on the team a card. One thing they did right this year. I went through three pens.", "if": "date:12-10..12-26"}
+      ],
+      "gift": {
+        "takeout_box": "I put that takeout down in the locker room and turned around. It was gone. I was proud of the teamwork.",
+        "bbq_plate": "I ate that barbecue in the car with the windows up. A football team can smell it through glass."
+      },
+      "gift_any": [
+        "I told the team about {that}. I drew it up on the board. That's called sportsmanship."
+      ],
+      "love": {
+        "takeout_box": "@love",
+        "bbq_plate": "Barbecue! All right, bring it in. Huddle up. This stays between you and me."
+      },
+      "about": {
+        "marcus_bell": "Marcus came and talked to my quarterbacks about throwing. Underhand. They were very polite.",
+        "sofia_marsh": "Sofia sits up in the top row and draws practice. She made my left tackle look like a cathedral. He's got it on his wall.",
+        "jo_pemberton": "Jo ran one practice for me. My boys slept for two days."
+      },
+      "pass": [
+        "@greet:0",
+        {"t": "@greet:1", "at": "sirrine_stadium"},
+        "@greet:2",
+        "Knees up! Good!",
+        "Finish strong!"
+      ],
+      "bye": [
+        "@node:end",
+        "Drink some water!"
+      ]
+    },
+    "pearl_oakes": {
+      "hint": [
+        "Makes pots. There's clay up to her elbows."
+      ],
+      "first": [
+        {"t": "Careful, I'm all over clay. I'm Pearl. I make pots. Some of them are even round.", "re": [["What's wrong with not round?", "Nothing. I call those \"character.\" They sell better."], ["Is it hard?", "Only the first thousand."]]}
+      ],
+      "again": [
+        "You're back, and I'm exactly as muddy.",
+        "Look at that. Twice around. A bowl starts the same way."
+      ],
+      "day": [
+        "I opened the kiln this morning. Nineteen mugs and one frog. I didn't make a frog.",
+        "I dropped my best bowl. Then I made a better one, because I was angry.",
+        "Somebody asked if I could make a mug that doesn't tip. I'd never thought of it as a feature."
+      ],
+      "rain": [
+        "Good clay day. The creek does half the digging for me."
+      ],
+      "snow": [
+        "Snow's the only white I can't make. I went out and just stood in it and took notes."
+      ],
+      "evening": [
+        {"t": "I come here to drink out of my own mugs. I turn each one over to see who made it. It's always me.", "at": "swamp_rabbit_cafe"}
+      ],
+      "season": [
+        {"t": "The clay's cold as a fish in winter. I warm my hands on the kiln and tell people I'm checking it.", "if": "season:winter"},
+        {"t": "I cut ornaments out of the scraps. Stars, mostly. They all start out as stars.", "if": "month:12"},
+        {"t": "The creek's up and it's brought me three new colors of mud. It's like getting mail.", "if": "season:spring"},
+        {"t": "It's two thousand degrees in the kiln, and the studio isn't far behind.", "if": "season:summer"},
+        {"t": "There's one maple I've been trying to match for six years. It's only that red for about two days.", "if": "season:fall"}
+      ],
+      "gift": {
+        "river_stone": "I matched a glaze to your stone. It took eleven tries. The stone was very patient.",
+        "flowers": "Your flowers are in a vase I'd given up on. It turns out it was waiting for them."
+      },
+      "gift_any": [
+        "I made a little dish exactly the right size for {that}. I didn't plan to. My hands did it."
+      ],
+      "love": {
+        "river_stone": "@love",
+        "flowers": "Flowers! I'm going to make them a vase before they find out I don't have one."
+      },
+      "about": {
+        "june_okafor": "June says my mugs lean. They don't lean. They're paying attention.",
+        "hollis_kemp": "Hollis and I were on the creek at the same time this morning. We nodded. It was a long one.",
+        "ivy_rivera": "Ivy came by the studio and made eleven worms. She said they were bowls that weren't ready yet.",
+        "dale_whitlock": "Dale came up to see the studio. He stood where the machines used to be and took off his cap."
+      },
+      "did": [
+        {"t": "How's the mug? Does it hold coffee? Good. That was the plan.", "if": "owns:item_reedy_green_mug"}
+      ],
+      "pass": [
+        {"t": "@greet:0", "at": "union_bleachery"},
+        "@greet:1",
+        {"t": "@greet:2", "at": "union_bleachery"},
+        "I'd wave, but look at my hands!",
+        "Handle with care!"
+      ],
+      "bye": [
+        "Mind your sleeves."
+      ]
+    },
+    "wes_lindqvist": {
+      "hint": [
+        "Looks after the rental bikes, and worries about them."
+      ],
+      "first": [
+        {"t": "Hi. I'm Wes. I promised myself I'd stop looking at people's seat height.", "if": "on:bike", "re": [["Is it wrong?", "It's an inch low. I'll stop tomorrow."], ["Thank you.", "I'll think about it all day, though."]]},
+        {"t": "Hi. I'm Wes. I look after the rental bikes. If you see one lying down, would you stand it up?", "re": [["Of course.", "Thank you. They don't like it down there."], ["Do they have names?", "Numbers. But there's a way you can say a number."]]}
+      ],
+      "again": [
+        {"t": "Still an inch low.", "if": "on:bike"},
+        "You again. Nothing's broken. I checked you on the way in.",
+        "I'm still on the same bolt. It's a good bolt."
+      ],
+      "day": [
+        "I found a bike in a fountain. Second time. It's always number forty.",
+        {"t": "Bike number twelve went to Travelers Rest and back by itself. That's what the computer says. I'm proud of it.", "at": "any"},
+        "I tightened one bolt yesterday and the whole day got better."
+      ],
+      "rain": [
+        "Wet seats. I carry a towel and dry them off. Nobody asked me to. It's the best part of my job."
+      ],
+      "snow": [
+        "Fifteen docks, fifteen little snow hats. I'm going to leave them on until lunch."
+      ],
+      "evening": [
+        {"t": "Last round of the day. I say all the numbers out loud. If one's missing, I can't sleep.", "at": "unity_park"}
+      ],
+      "season": [
+        {"t": "Tires go soft in the cold. So do I. I pump us both up every morning.", "if": "season:winter"},
+        {"t": "Somebody tied a bow on number nine. It hasn't been back to the dock since. Everybody wants number nine.", "if": "month:12"},
+        {"t": "The first warm weekend, every dock was empty. I just stood there and clapped.", "if": "season:spring"},
+        {"t": "Black seats in July. I put a hand on every one before anybody sits down. I have a tough hand.", "if": "season:summer"},
+        {"t": "Leaves in the spokes. Everybody sounds like a kid with a playing card in the wheel.", "if": "season:fall"}
+      ],
+      "gift": {
+        "coffee_beans": "That coffee was so good I fixed two bikes that weren't broken.",
+        "picnic_sandwich": "I ate your sandwich on a curb between two flat tires. Best lunch this month."
+      },
+      "gift_any": [
+        "I keep {that} in the top of the toolbox. The top's for things nobody borrows."
+      ],
+      "love": {
+        "coffee_beans": "@love",
+        "picnic_sandwich": "A sandwich! In wax paper! I can eat that with my gloves on. You thought of everything."
+      },
+      "about": {
+        "bev_tolliver": "Bev taught me to true a wheel with my eyes shut. Then she took the wheel away. I kept going for a while.",
+        "benji_tran": "Benji goes through brake pads like gum. I told him, try stopping less. He said that's the plan.",
+        "cab_darius": "Darius wants to put a solar panel on his taxi. I lent him a wrench and a sun hat."
+      },
+      "ride": {
+        "skates": "No seat. No seat height. I don't know what to do with my eyes. Nice skates."
+      },
+      "pass": [
+        "@greet:0",
+        {"t": "@greet:1", "if": "on:bike"},
+        "@greet:2",
+        "Good posture!",
+        {"t": "Tires look great!", "if": "on:bike"}
+      ],
+      "bye": [
+        "@node:end",
+        {"t": "One inch! That's all I'm saying!", "if": "on:bike"}
+      ]
+    },
+    "jo_pemberton": {
+      "hint": [
+        "Rides a handcycle, and would like a race."
+      ],
+      "first": [
+        {"t": "You just rolled right past me. Nobody does that. I'm Jo. When do we race?", "if": "on:wheels", "re": [["Right now?", "Look at you. No. Eat something first. I want a fair win."], ["You'd win.", "I would. You'd be surprised how much fun second place is, though."]]},
+        {"t": "I'm Jo. I coach. I've decided you're on my team. You can argue, but you'll be doing it while you warm up.", "re": [["What team?", "Everybody. That's the name of it."], ["I'm not very sporty.", "Perfect. No bad habits."]]}
+      ],
+      "again": [
+        "Is this a rematch? It feels like a rematch.",
+        "Two laps today. I see you."
+      ],
+      "day": [
+        {"t": "One of my athletes did a whole mile today. First one ever. The whole gym stopped and counted out loud.", "at": "any"},
+        "I arm-wrestled my brother at dinner. The gravy didn't make it.",
+        "I told my group, ten more. They did twelve. I've got nothing left to teach them."
+      ],
+      "rain": [
+        "Gloves get wet, hands get wet, nobody quits. I love the rain. You find out who's silly."
+      ],
+      "snow": [
+        "You know what's great in the snow? Three wheels. I waited my whole career to say that."
+      ],
+      "evening": [
+        {"t": "This is when I do my own ride. No whistle, no coaching. I still yell at myself a little.", "at": "unity_park"}
+      ],
+      "season": [
+        {"t": "It's basketball in the winter. I've got a bruise on my elbow shaped like Ohio.", "if": "season:winter"},
+        {"t": "My team gave me a mug for Christmas. It says \"Ten More.\" I don't know what they mean by it.", "if": "month:12"},
+        {"t": "First long ride of the spring. My arms remembered everything. My lungs asked for my name.", "if": "season:spring"},
+        {"t": "Water before, water during, water after. I say it so much my niece thinks it's a song.", "if": "season:summer"},
+        {"t": "Best trail weather there is. If anybody's looking for me, I'm twelve miles from the office.", "if": "season:fall"}
+      ],
+      "gift": {
+        "bubble_tea": "I drank your bubble tea between sets. The pearls count as protein. I've decided.",
+        "takeout_box": "Your takeout fed me and two goalkeepers. You're on the roster now."
+      },
+      "gift_any": [
+        "I put {that} up on the trophy shelf. Everything else up there, I had to sweat for."
+      ],
+      "love": {
+        "bubble_tea": "@love",
+        "takeout_box": "Takeout! You know what I was going to have for lunch? Almonds."
+      },
+      "about": {
+        "mateo_rivera": "Mateo tried my handcycle. He went in a circle for ten minutes and told me he won.",
+        "walt_pruitt": "Walt brings his passengers over to watch us play. By halftime they're all coaching.",
+        "kim_yarbrough": "Kim says I broke her pull-up bar. I didn't break it. I finished it."
+      },
+      "pass": [
+        "@greet:0",
+        "@greet:1",
+        "@greet:2",
+        "Ten more!",
+        "Is that all you've got? Kidding!"
+      ],
+      "bye": [
+        "Same time tomorrow. Bring arms.",
+        "@node:end"
+      ]
+    },
+    "tomas_ruiz": {
+      "hint": [
+        "Cooks in a truck. Follow your nose."
+      ],
+      "first": [
+        {"t": "You're hungry. Don't argue. I can see it from here. I'm Tomas. I cook.", "re": [["Is it that obvious?", "You looked at my tongs before you looked at me. It's all right. They're good tongs."], ["What do you cook?", "Carnitas. My grandmother's recipe. I changed one thing. I'll never say what."]]}
+      ],
+      "again": [
+        "You're back? That's not a visit. That's a meal plan.",
+        "You smell that? I moved the truck so the wind would find you."
+      ],
+      "day": [
+        "A man cried at my window today. I said, too spicy? He said no, it's just my mother's.",
+        "My grandmother called. She asked if I'm eating. I own a food truck.",
+        "I named the truck after my grandmother. Now when it won't start, I can't yell at it."
+      ],
+      "rain": [
+        "Raining, and there's still a line. I love this town. I handed out foil for hats."
+      ],
+      "evening": [
+        {"t": "This is when it gets good. The onions are soft, and so is everybody.", "at": "fluor_field"}
+      ],
+      "event": [
+        {"t": "Game night. A foul ball landed in the salsa once. I still served it. The salsa, not the ball.", "at": "fluor_field", "if": "event:drive_game_night"}
+      ],
+      "season": [
+        {"t": "Cold days, I put a big pot of soup on. Half of them don't order it. They just come and stand near it.", "if": "season:winter"},
+        {"t": "The first real cilantro's in. I've been smelling my own hands all day.", "if": "season:spring"},
+        {"t": "It's a hundred and ten degrees in the truck. The limes are the only ones having a good time.", "if": "season:summer"},
+        {"t": "Squash season. I put it in a taco. My grandmother went quiet on the phone. Then she asked how much salt.", "if": "season:fall"}
+      ],
+      "holiday": [
+        {"t": "We make tamales every Christmas. Forty people, one kitchen. Somebody always cries. It's the onions. It's usually me.", "if": "date:12-08..12-31"}
+      ],
+      "gift": {
+        "greens": "I cooked your greens with a little garlic. I meant to sell them. I'm sorry. I didn't.",
+        "cheese": "Your cheese is gone. I put a little on everything, to be fair to everything."
+      },
+      "gift_any": [
+        "I built a taco around {that}. Don't ask me how. It worked."
+      ],
+      "love": {
+        "greens": "@love",
+        "cheese": "Let me smell it. Oh. Oh, no. Now I have to change the whole menu."
+      },
+      "about": {
+        "odessa_pike": "Odessa saves me the greens with the dirt still on. That's how you know they're fresh. It's also how you know she likes you.",
+        "marcus_bell": "Marcus says he's only walking by. He's walked by four times. I've started his plate.",
+        "nico_vance": "Nico painted the side of my truck. Now people take pictures first and eat second. I owe him about nine hundred tacos."
+      },
+      "pass": [
+        "@greet:0",
+        "@greet:1",
+        "@greet:2",
+        "That smell? That's lunch!",
+        "Eat first, ride later!"
+      ],
+      "bye": [
+        "@node:bye",
+        "Come back with an appetite."
+      ]
+    },
+    "abby_lusk": {
+      "hint": [
+        "Scoops ice cream. Cone or cup?"
+      ],
+      "first": [
+        {"t": "Cone or cup? Sorry. I ask everybody. I'm Abby. I asked my dentist.", "re": [["Cone.", "Good. Cup people are fine, too. I say that to both."], ["Cup.", "Sensible. You'll go far, and you'll get there clean."]]}
+      ],
+      "again": [
+        "Back for seconds? No? You just came to see me? That's even better.",
+        "You've got sprinkles on you. No, you don't. I just like to say it."
+      ],
+      "day": [
+        {"t": "I'm testing a new one, and I can only make one. You pick. Fig and honey, or burnt sugar?", "if": "flavor=", "re": [["Fig and honey.", "That's what I thought. The burnt sugar people are louder, though.", "flavor=fig"], ["Burnt sugar.", "I knew it. You've got a burnt sugar face. That's a compliment.", "flavor=sugar"]]},
+        {"t": "Your fig and honey sold out by three. I put it on the board. You won, eight to seven.", "if": "flavor=fig"},
+        {"t": "The burnt sugar's a hit. Now I have to burn it on purpose. It's harder than it sounds.", "if": "flavor=sugar"},
+        "A man ordered vanilla and said he was sorry. Never be sorry for vanilla.",
+        "A little girl dropped her cone and looked at me like the world was over. It took me eleven seconds to fix. I love this job.",
+        {"t": "It's Friday. The lady who used to own the counter's coming in. I've wiped everything down twice.", "if": "weekday:5"}
+      ],
+      "rain": [
+        "Nobody wants ice cream in the rain. Except the real ones. I know all four of them by name."
+      ],
+      "snow": [
+        "It snowed, and I still sold two cones. I'm framing the receipt."
+      ],
+      "evening": [
+        "After supper it's all families and sticky hands. You should see my door."
+      ],
+      "season": [
+        {"t": "Winter's slow. I've put the sprinkles in order. By mood.", "if": "season:winter"},
+        {"t": "Peppermint's in. I've smelled like a candy cane since Thanksgiving. Dogs follow me home.", "if": "month:12"},
+        {"t": "The first warm day, the line went to the corner. I'd missed every single one of them.", "if": "season:spring"},
+        {"t": "It's so hot that every cone comes with a deadline.", "if": "season:summer"},
+        {"t": "I made a sweet potato flavor. Somebody said it tastes like being hugged by an aunt. That's going on the sign.", "if": "season:fall"}
+      ],
+      "gift": {
+        "peaches": "I made four batches with your peaches. Batch three made me call my mother.",
+        "honey": "There's a honey swirl now. People ask where I got the honey. I say, I know somebody."
+      },
+      "gift_any": [
+        "I thought about putting {that} in an ice cream. Then I thought again. Then I tried it."
+      ],
+      "love": {
+        "peaches": "@love",
+        "honey": "Honey! Okay. Nobody talk to me for an hour. I've got an idea."
+      },
+      "about": {
+        "sam_hartsell": "Sam has a sign in his window about ice cream. It was crooked, so I bought him a nicer one.",
+        "odessa_pike": "Odessa has brought me eleven kinds of peach. The ninth one was so close I had to lie down.",
+        "bev_tolliver": "Bev says she doesn't like sweets. She says it every Tuesday, with a spoon in her hand."
+      },
+      "wear": [
+        "Cute! What flavor is that? That's at least a sherbet."
+      ],
+      "pass": [
+        "@greet:0",
+        "@greet:1",
+        "@greet:2",
+        "Don't melt!",
+        "Brain freeze is worth it!"
+      ],
+      "bye": [
+        "Lick the side first!",
+        "@node:end"
+      ]
+    },
+    "quinn_delgado": {
+      "hint": [
+        "Runs laps between classes. You've got ninety seconds."
+      ],
+      "first": [
+        {"t": "I've got ninety seconds until my next lap, so tell me something good. I'm Quinn.", "re": [["I like your shoes.", "These? They've got four hundred miles on them. They smell like it, too."], ["You look fast.", "I'm twelve seconds from fast. Twelve seconds is so long."]]}
+      ],
+      "again": [
+        "You're still here! I've been all the way around.",
+        "Tell me I look fresh. Lie if you have to."
+      ],
+      "day": [
+        "I fell asleep in a lecture today. The lecture was about sleep.",
+        "A goose chased me for half a lap. It was my best split of the week.",
+        "I know every squirrel on this loop. One of them has started running with me. His form's terrible.",
+        {"t": "Five-eleven yesterday. That's one whole second. I bought myself a muffin.", "lvl": 4}
+      ],
+      "rain": [
+        "Rain runs are the best. You're a mess in the first minute, and then there's nothing left to worry about."
+      ],
+      "snow": [
+        "I ran a lap in the snow. From above, it must look like somebody underlined the whole lake."
+      ],
+      "season": [
+        {"t": "I can see my own breath, so I race it.", "if": "season:winter"},
+        {"t": "Track season. I've had pasta six nights in a row. I'm about forty percent noodle.", "if": "season:spring"},
+        {"t": "Eighty degrees at seven in the morning. I ran through a sprinkler. Twice. It wasn't on the route.", "if": "season:summer"},
+        {"t": "Cross country season. Mud up to here. I've never been happier.", "if": "season:fall"}
+      ],
+      "holiday": [
+        {"t": "Campus is empty until January. I've got the whole lake to myself. I let the ducks have the inside lane.", "at": ["furman_lake", "furman_bell_tower"], "if": "date:12-14..01-06"}
+      ],
+      "gift": {
+        "bubble_tea": "Your bubble tea was my whole cool-down. Coach asked what it was. I said, hydration.",
+        "peaches": "I ate your peaches on the bus to a meet. The whole team smelled like summer."
+      },
+      "gift_any": [
+        "I told my coach about {that}. She said, that's what support looks like. Then she added two laps."
+      ],
+      "love": {
+        "bubble_tea": "Bubble tea! Coach isn't here, is she? Then this never happened.",
+        "peaches": "@love"
+      },
+      "about": {
+        "frank_duckett": "Frank says I scare his fish. So now I tiptoe past the dock. It's great for my calves.",
+        "rosa_alvarado": "Rosa told me to sleep more. It's the only thing I can't figure out how to do faster.",
+        "priya_natarajan": "Priya keeps a bucket by the path. I jump it every lap. Eight times out of nine, it's fine."
+      },
+      "ride": {
+        "skates": "Can you pace me on those? Not too fast. Okay, too fast. That's what I need."
+      },
+      "pass": [
+        "@greet:0",
+        "@greet:1",
+        {"t": "@greet:2", "at": ["furman_lake", "furman_bell_tower"]},
+        "Time me!",
+        "Breathing! Can't talk!"
+      ],
+      "bye": [
+        "@node:end",
+        "Cheer for lap ten!"
+      ]
+    },
+    "earl_maddox": {
+      "hint": [
+        "An old pilot with a story. Bring some time."
+      ],
+      "first": [
+        {"t": "You ever been chased by a cloud? No? Then we've got nothing in common yet. I'm Earl.", "re": [["Were you?", "Twice. The second time, I turned around and asked it what it wanted."], ["Is that true?", "About half. I won't say which half."]]}
+      ],
+      "again": [
+        "You again! Did I tell you about the goat? I'll tell you about the goat.",
+        "Back so soon? I haven't made anything new up yet."
+      ],
+      "day": [
+        "I once flew so slow that a bird sat down on the wing and asked for directions.",
+        {"t": "I've got one bolt left over from the biplane. That's good news. Last week it was three.", "at": "any"},
+        "I've never been lost. I was curious for two hours over Georgia once.",
+        {"t": "She started. The biplane. Just for a second. She coughed once and looked at me. I about fell off the stool.", "lvl": 3}
+      ],
+      "rain": [
+        "I dusted a field in rain like this one time. Cleanest beans in the county."
+      ],
+      "snow": [
+        "I landed in the snow once and left three tracks. A fella followed them for a mile, looking for the animal."
+      ],
+      "evening": [
+        {"t": "The doctor says to walk in the evening. It's the same sky from down here. There's just more of it.", "at": "cultural_corridor"}
+      ],
+      "season": [
+        {"t": "It's cold in the hangar, so I talk to the engine to keep warm. Good listener. Bad starter.", "if": "season:winter"},
+        {"t": "Wind's up. A good spring wind will teach you some manners.", "if": "season:spring"},
+        {"t": "You could fry an egg on that wing in August. I have. Over easy.", "if": "season:summer"},
+        {"t": "Geese going over. I used to join the end of the line. They never once let me lead.", "if": "season:fall"}
+      ],
+      "holiday": [
+        {"t": "I played Santa one year and came in by airplane. The children cheered. I'd only meant to land.", "if": "date:12-10..12-26"}
+      ],
+      "gift": {
+        "coffee_beans": "That coffee was strong enough to start the biplane. I thought about it.",
+        "pastry_box": "I ate two of your pastries and gave one to the propeller, for luck. Then I ate that one."
+      },
+      "gift_any": [
+        "I've been telling folks about {that}. The story gets bigger every time I tell it."
+      ],
+      "love": {
+        "coffee_beans": "Coffee! Black, I hope. I like a cup you could land on.",
+        "pastry_box": "Pastries! Set them on the wing. That's the only clean spot I've got.",
+        "any": "@love"
+      },
+      "about": {
+        "lena_sorensen": "Lena's got a checklist for everything. I've got one, too. It says \"Go.\"",
+        "frank_duckett": "Frank Duckett says his fish is forty years old. And folks say I'm the one who tells stories.",
+        "tasha_grier": "Tasha let me sit up front on her bus once. I called out the altitude at every stop. She let me do it, too."
+      },
+      "ride": {
+        "jetpack": "It straps right on your back, huh? I'd have given my left boot for that when I was twenty."
+      },
+      "pass": [
+        {"t": "@greet:0", "at": "kgmu_downtown_airport"},
+        "@greet:1",
+        "@greet:2",
+        "Nose level! Good!",
+        "Clear for landing!"
+      ],
+      "bye": [
+        "@node:end",
+        "Remind me about the goat!"
+      ]
+    },
+    "sofia_marsh": {
+      "hint": [
+        "Sits on a curb and draws whatever holds still."
+      ],
+      "first": [
+        {"t": "Psst. Stay right there a second. You're hiding me from a pigeon. I'm drawing him. I'm Sofia.", "re": [["How's it going?", "He keeps changing his mind about his neck."], ["Can I see?", "Not yet. Okay, look. That's his good side. He doesn't know it."]]}
+      ],
+      "again": [
+        "You found me again. I must be getting easy.",
+        "Same page. You've been gone for exactly one pigeon."
+      ],
+      "day": [
+        "I drew the same door four days in a row. Today it was open. Now I have to start over.",
+        "I filled a whole page with chimneys. A man asked if I was up to something. I drew him, too.",
+        "A little kid told me my tree looks like broccoli. I've been thinking about it. He's right."
+      ],
+      "rain": [
+        "I let the rain hit the page. It does half the shading, and it never asks for credit."
+      ],
+      "snow": [
+        "I tried to draw the snow. It's just the paper. I've got three finished pages."
+      ],
+      "evening": [
+        {"t": "I draw people through the restaurant windows. Everybody looks kind when they're eating.", "at": "main_street"}
+      ],
+      "season": [
+        {"t": "You can see the bones of the trees now. I draw with my gloves off until I can't feel the pen. Then I draw worse.", "if": "season:winter"},
+        {"t": "I drew the lights on Main Street. It's just eight hundred little circles. I'm so proud of it.", "at": "any", "if": "month:12"},
+        {"t": "Everything's got leaves on it again. It's a lot more work for me.", "if": "season:spring"},
+        {"t": "The tunnel's the coolest place in town in August. I'm only telling you because I trust you.", "at": "springer_street_tunnel", "if": "season:summer"},
+        {"t": "I drew one leaf coming down. It took me nine leaves.", "if": "season:fall"}
+      ],
+      "gift": {
+        "postcard_print": "I drew your postcard from memory, and then I looked. I'd added a dog. I'm keeping the dog.",
+        "coffee_beans": "I spilled your coffee on page forty. It looks like a map of somewhere. I'm going to find out where."
+      },
+      "gift_any": [
+        "I drew {that} very small, in the corner of a big page. It's the best page in the book."
+      ],
+      "love": {
+        "postcard_print": "@love",
+        "coffee_beans": "Coffee! That's one more hour of daylight, as far as I'm concerned."
+      },
+      "about": {
+        "dev_kapoor": "Dev takes a picture in a second. I take an hour. His looks more like it. Mine took longer.",
+        "carlos_mendez": "Coach Mendez asked me to draw his whole team. They all pulled in their stomachs at the same time.",
+        "nico_vance": "Nico let me paint one square foot of a wall. I've never been so tired. It's a very nice square foot.",
+        "grace_holloway": "I drew Grace putting a book back. She held perfectly still until I was done. Very professional."
+      },
+      "did": [
+        {"t": "Did you go through the tunnel? Did you say hello in there? Everybody says hello. It's the law of tunnels.", "at": "any", "if": "asked:show"}
+      ],
+      "ride": {
+        "skates": "Could you skate past again? I only got one leg."
+      },
+      "wear": [
+        "New lines! Now I have to draw you all over again."
+      ],
+      "pass": [
+        "@greet:0",
+        "@greet:1",
+        {"t": "@greet:2", "at": "springer_street_tunnel"},
+        "Got your elbow!",
+        "Hold that pose!"
+      ],
+      "bye": [
+        "Pretend you never saw me."
+      ]
+    },
+    "cab_darius": {
+      "hint": [
+        "Drives a Bike Taxi. Would improve it, if you let him."
+      ],
+      "first": [
+        "Climb in. I'm Darius. Sit back, you're in good legs."
+      ],
+      "again": [
+        "You again! Same bench? It's the only bench."
+      ],
+      "pickup": [
+        "@pickup:1",
+        "@pickup:2",
+        "Right on time. You are, I mean. I've been here a while."
+      ],
+      "day": [
+        {"t": "I did the math once. One loop of Main Street comes out to about one biscuit.", "at": "any"},
+        "People think the hard part's the hill. The hard part's when nobody talks. So, do you like bridges?",
+        "I've got a thermodynamics exam on Thursday. If you think about it, I'm taking it right now.",
+        "There's room for a battery right under your seat. I measured. Don't worry, you're only sitting on an idea.",
+        {"t": "I drew the solar roof again last night. It could run on one good Tuesday.", "lvl": 3}
+      ],
+      "rain": [
+        "You've got the canopy. I've got a towel. I designed neither of them, and I have notes."
+      ],
+      "night": [
+        "Listen. No engine. That's the best part of the whole machine."
+      ],
+      "season": [
+        {"t": "In the winter I've got the warmest legs in town and the coldest nose.", "if": "season:winter"},
+        {"t": "My professor wanted a final project. I told her she could ride in it.", "if": "month:12"},
+        {"t": "The back of my shirt's a map of South Carolina right now. Don't look.", "if": "season:summer"}
+      ],
+      "gift": {
+        "bbq_plate": "That barbecue took me twice around downtown. I'd call that good mileage.",
+        "takeout_box": "I ate your takeout on the back bench, like a passenger. I gave myself five stars."
+      },
+      "gift_any": [
+        "I showed my lab partner {that}. He asked where a person finds a friend like you."
+      ],
+      "love": {
+        "bbq_plate": "@love",
+        "takeout_box": "Food! I've been running on pretzels since noon. You just doubled my output."
+      },
+      "about": {
+        "cab_pete": "Pete's told you about Clarence, right? If we hit Clarence, don't say hello. It only encourages him.",
+        "wes_lindqvist": "Wes lent me a wrench and a sun hat for my solar panel. I understood the wrench."
+      },
+      "passing": {
+        "falls_park": "Hear the falls? This is where everybody stops talking. I don't take it personally.",
+        "fluor_field": "That's the ballpark. On a game night I could make rent right on this corner.",
+        "peace_center": "I picked up a cellist there once. The cello got the good seat.",
+        "hughes_main_library": "I study in there. Third table. That table knows my elbows."
+      },
+      "dropoff": [
+        "@dropoff:0",
+        "@dropoff:1",
+        "@dropoff:2",
+        "Four hundred and ten turns of the pedals, door to door. You were worth every one."
+      ],
+      "curb": [
+        "I've got a minute. My legs were hoping for two.",
+        "You came back to the curb. Nobody comes back to the curb. What's up?",
+        "I was just listening to the chain. It's got opinions. What do you need?"
+      ]
+    },
+    "cab_hannah": {
+      "hint": [
+        "Drives a Bike Taxi, with very good posture."
+      ],
+      "first": [
+        "I'm Hannah. Feet in, chin up, shoulders down. Sorry. I'm a dancer. You're doing great."
+      ],
+      "again": [
+        "There's my partner! Same tempo as last time?"
+      ],
+      "pickup": [
+        {"t": "@pickup:0", "when": "evening"},
+        "Ready? And five, six, seven, eight.",
+        "Good entrance. Sit anywhere that's soft."
+      ],
+      "day": [
+        "I count in eights. Uphill, it's eights. Downhill, I just let it be jazz.",
+        "I had rehearsal this morning. I was a tree. I was a very good tree.",
+        "My teacher says I pedal with my whole back. I think she meant it as a correction.",
+        "If you look at the shop windows, you can see us go by. I always check my posture.",
+        {"t": "I've got an audition next month. I'm not telling anybody. So I'm telling you.", "lvl": 3}
+      ],
+      "rain": [
+        "Everybody walks faster in the rain. The whole sidewalk's in double time."
+      ],
+      "night": [
+        "At night the streetlights are my spotlight. Nobody's looking. I do it anyway."
+      ],
+      "season": [
+        {"t": "Cold muscles are grumpy muscles. I stretch at every stop. If a car honks, I bow.", "if": "season:winter"},
+        {"t": "I've been a snowflake four Decembers in a row. This year I'm the back half of something.", "if": "month:12"},
+        {"t": "Everything's budding and everybody's waltzing. They don't know they're doing it. I do.", "if": "season:spring"}
+      ],
+      "gift": {
+        "flowers": "I tied your flowers to the handlebars. I got two compliments and a proposal.",
+        "pastry_box": "I had one of your pastries before rehearsal. The tree was very lively."
+      },
+      "gift_any": [
+        "I told everybody at the studio about {that}. Somebody did a leap. We're like that."
+      ],
+      "love": {
+        "flowers": "@love",
+        "pastry_box": "Pastries! I can't eat before rehearsal. When's rehearsal? Tomorrow? Then we're fine."
+      },
+      "about": {
+        "louise_farr": {"t": "Louise at the Peace Center says I'll use the stage door one day. I laughed. She didn't.", "at": "any"},
+        "cab_tess": "Tess studies while she waits for riders. She can name every bone in my foot. It's useful, and it's awful."
+      },
+      "passing": {
+        "peace_center": "That's the one. I'm going to dance in there. I say so every time we pass, so the building gets used to me.",
+        "falls_park": "Everybody gasps when they see the falls. Go ahead. It's included.",
+        "main_street": "Look at these trees. It's a stage, isn't it? Lights, wings, and everybody's in it.",
+        "liberty_bridge": "I danced on that bridge at six in the morning once. One jogger saw me. He said, \"Don't stop.\""
+      },
+      "dropoff": [
+        "@dropoff:0",
+        {"t": "@dropoff:1", "when": ["evening", "night"]},
+        "@dropoff:2",
+        "And finish. Arms down. Beautiful."
+      ],
+      "curb": [
+        "Water break. What can I do for you?",
+        "An encore! I knew it. Or did you forget your bag?",
+        "I'm holding fourth position. It only looks like waiting. What's up?"
+      ]
+    },
+    "cab_pete": {
+      "hint": [
+        "Drives a Bike Taxi. Knows every pothole by name."
+      ],
+      "first": [
+        "I'm Pete. Twenty years in a delivery truck, and not one package ever said hello. Climb aboard."
+      ],
+      "again": [
+        "Look who it is! You want the same bumps as last time, or some new ones?"
+      ],
+      "pickup": [
+        "@pickup:0",
+        "@pickup:2",
+        "This side up. Kidding. Sit however you like."
+      ],
+      "day": [
+        "Hold on. Here comes Clarence. Hello, Clarence.",
+        "That little pothole by the bank's called Denise. She's new. She's got potential.",
+        "They patched Walter in the spring. I took my hat off.",
+        "In the truck I made eighty stops a day and said nine words. Now I can't shut up. Ask anybody.",
+        "A pigeon's been riding with me all week. He gets off at the same corner every time. I think he's got a job."
+      ],
+      "rain": [
+        "When it rains, the potholes all look the same. You've got to remember who's who."
+      ],
+      "night": [
+        "The late shift's the good shift. Everybody's either in love or hungry."
+      ],
+      "season": [
+        {"t": "Potholes get bigger in the winter. I tell them they look wonderful.", "if": "season:winter"},
+        {"t": "I've got my sash ready for the parade. Nobody's asked me to be in it. But if they do.", "if": "month:12"},
+        {"t": "Tar goes soft in this heat. Clarence is at his most comfortable.", "if": "season:summer"}
+      ],
+      "gift": {
+        "pizza_box": "I put your pizza on the back bench and drove it around like a customer. Then I ate the customer.",
+        "picnic_sandwich": "That sandwich had a pickle in it. My wife puts a pickle in. I knew you were all right."
+      },
+      "gift_any": [
+        "I tell all my fares about {that}. On the short rides I have to talk fast."
+      ],
+      "love": {
+        "pizza_box": "@love",
+        "picnic_sandwich": "A sandwich! For twenty years I ate those over a steering wheel. Let me just hold it in the open air a minute."
+      },
+      "about": {
+        "cab_darius": "Darius wants to put a battery in these things. I told him, son, I am the battery.",
+        "tasha_grier": "Tasha's bus is the only thing downtown that's bigger than my stories. We wave."
+      },
+      "passing": {
+        "main_street": "I must've double-parked on this street ten thousand times. I still feel guilty right about here.",
+        "fluor_field": "I delivered hot dog buns to a ballpark once. Nine hundred buns. That's as close as I got to the majors.",
+        "falls_park": "I brought my wife here on our first date. In the truck. She helped me unload.",
+        "hughes_main_library": "I delivered books for a while. Heaviest thing in the world, a book. Worse than a piano. Nobody expects it."
+      },
+      "dropoff": [
+        "@dropoff:0",
+        "@dropoff:1",
+        "@dropoff:2",
+        "Delivered, in one piece. Sign here. Sorry. Old habit."
+      ],
+      "curb": [
+        "Forget something? People leave umbrellas. One man left a cake.",
+        "I've got the brake on and nowhere to be. Talk to me.",
+        "In the truck, nobody ever walked back to the window. This is nice."
+      ]
+    },
+    "cab_marisol": {
+      "hint": [
+        "Drives a Bike Taxi with a blanket on board."
+      ],
+      "first": [
+        "Hi, I'm Marisol. Blanket's under the seat. My abuela says you're cold. She's never met you. She's sure."
+      ],
+      "again": [
+        "You're back! I folded the blanket. Go ahead and mess it up again."
+      ],
+      "pickup": [
+        "@pickup:1",
+        "Come on up. Watch the blanket. No, use the blanket.",
+        "There's room for you, your bag and whatever kind of day you had."
+      ],
+      "day": [
+        "My abuela calls at every meal to ask what I ate. Then she tells me what I should have eaten.",
+        "Two people fell asleep back there last week. I went around the block four more times. They looked so comfortable.",
+        "My abuela thinks I drive a boat. I've stopped correcting her. She tells everybody I'm a captain.",
+        "I say hello to every dog. They're better about waving back.",
+        {"t": "I've got a date for my abuela's ride. She's picked out a coat. She picked it out in August.", "lvl": 3}
+      ],
+      "rain": [
+        "Blanket for the knees, umbrella for the lap. The shoes are on their own."
+      ],
+      "evening": [
+        "Somebody on this street bakes bread at night. I've never found out who. I'm getting close."
+      ],
+      "season": [
+        {"t": "It's so cold that my abuela's wearing her hat on top of her other hat.", "if": "season:winter"},
+        {"t": "I pedal slower on Main in December. People need time to say, \"Look.\"", "at": "any", "if": "month:12"},
+        {"t": "Nobody wants the blanket in July. I bring it anyway. You don't leave family at home.", "if": "season:summer"},
+        {"t": "First chilly night, and I'm the most popular person on Main Street. It's the blanket. I know it's the blanket.", "at": "any", "if": "season:fall"}
+      ],
+      "gift": {
+        "jam": "My abuela put your jam on a cracker and asked if you're eating enough. She's adopted you. It's done.",
+        "pastry_box": "I took your pastries home. My abuela said they were too sweet. She said it three times. That's three pastries."
+      },
+      "gift_any": [
+        "I told my abuela about {that}. She was so pleased. Then she asked if you own a coat."
+      ],
+      "love": {
+        "jam": "@love",
+        "pastry_box": "Pastries! My abuela can hear a pastry box from two rooms away. I'll have to walk in backward."
+      },
+      "about": {
+        "cab_hannah": "Hannah does her stretches on my back bench. People think it's part of the ride.",
+        "june_okafor": {"t": "June at the cafe saves me the broken biscuits. There's nothing wrong with them. They've just been through something.", "at": "any"}
+      },
+      "passing": {
+        "main_street": "Look up. They put lights in all of these trees. My abuela says it's like riding through a necklace.",
+        "falls_park": "That's the river. My abuela says it sounds like home, if you close your eyes and keep your coat on.",
+        "peace_center": "I love it when a show lets out. Everybody's still half in it. A man tipped me in French once."
+      },
+      "dropoff": [
+        "@dropoff:0",
+        "@dropoff:1",
+        "@dropoff:2",
+        "Button up. That's from my abuela."
+      ],
+      "curb": [
+        "Still here? Good. I was about to fold the blanket, and I don't like folding.",
+        "Want the blanket for the walk? No? My abuela's going to ask if I offered. So I offered.",
+        "I'm never in a hurry. My abuela says that's my whole problem."
+      ]
+    },
+    "cab_jonah": {
+      "hint": [
+        "Drives a Bike Taxi. You'll be announced."
+      ],
+      "first": [
+        "Now boarding, in the back seat, for the home team: you! I'm Jonah. I practice."
+      ],
+      "again": [
+        "Returning to the lineup! The crowd goes wild. I'm the crowd."
+      ],
+      "pickup": [
+        {"t": "@pickup:0", "when": "night", "if": "event:drive_game_night"},
+        {"t": "@pickup:2", "when": "night", "if": "event:drive_game_night"},
+        "Batting first, and looking good out there! Watch your step.",
+        "Your starting passenger tonight! It might be daytime. I always say tonight."
+      ],
+      "day": [
+        "I announce my breakfast. \"Now batting, the egg.\" My roommate moved out.",
+        "Coming up on your left, a mailbox! Let's hear it for the mailbox!",
+        "Pretend there's an echo. Everything sounds better with an echo. Echo. Echo.",
+        "I can spell every name on the roster. I still can't spell \"bicycle\" on the first try.",
+        {"t": "I sent a tape to the ballpark. A real person wrote back. They said, \"Thanks.\" I framed it.", "at": "any", "lvl": 3}
+      ],
+      "rain": [
+        "Rain delay! I've got forty minutes of material for a rain delay. You're in the seat. You get the rain delay."
+      ],
+      "night": [
+        "When it's this late, I do the whole lineup in a whisper. It still works."
+      ],
+      "season": [
+        {"t": "The cold's bad for the voice. I've got one scarf, two lozenges and a dream.", "if": "season:winter"},
+        {"t": "I did the family dinner as a batting order. Grandma hits fourth. Grandma cleans up.", "if": "month:12"},
+        {"t": "Pitchers and catchers! I don't even need to say the rest. Pitchers and catchers!", "if": "season:spring"}
+      ],
+      "gift": {
+        "pizza_box": "I announced your pizza one slice at a time. The eighth slice got a standing ovation.",
+        "bubble_tea": "That bubble tea fixed my voice. I hit a low note that set off a car."
+      },
+      "gift_any": [
+        "I announced {that} to the whole garage. There was applause. It was me."
+      ],
+      "love": {
+        "pizza_box": "@love",
+        "bubble_tea": "Bubble tea! For the pipes! Tonight's broadcast is brought to you by you."
+      },
+      "about": {
+        "marcus_bell": [{"t": "No baseball in the winter, so Marcus tosses peanuts to the squirrels and I do the play-by-play.", "if": "season:winter"}, "Marcus never misses when I announce his throw. He says he'd make it anyway. We've never tested it."],
+        "cab_pete": "Pete names the potholes. I announce them. We're thinking about selling tickets."
+      },
+      "passing": {
+        "fluor_field": "There it is. Ladies and gentlemen, the most beautiful building in the world.",
+        "main_street": "Main Street! Leading the league in trees, for as long as anybody can remember!",
+        "falls_park": "And the river's having a great season, folks. Runs every day. Never missed a game."
+      },
+      "dropoff": [
+        "@dropoff:0",
+        "@dropoff:2",
+        {"t": "@dropoff:1", "if": "event:drive_game_night"},
+        "Safe at the curb! What a finish!"
+      ],
+      "curb": [
+        "And we're going to extra innings here at the curb!",
+        "A return to the field! What's the call?",
+        "Time-out at the curb. I'm the umpire, the mascot and the fellow selling peanuts. Go ahead."
+      ]
+    },
+    "cab_tess": {
+      "hint": [
+        "Drives a Bike Taxi and studies at the red lights."
+      ],
+      "first": [
+        "Hi, I'm Tess. If you feel faint, tell me. I'm not worried. I'm just studying."
+      ],
+      "again": [
+        "You again! Good color today. Sorry. I've got an exam."
+      ],
+      "pickup": [
+        {"t": "@pickup:1", "when": ["evening", "night"]},
+        "Mind your knees. They're more complicated than people think.",
+        "Hop up. How are we feeling today? Good. That's what I like to hear."
+      ],
+      "day": [
+        "I've got flash cards taped to the handlebars. Quick, what's a clavicle? Collarbone. See, you'd pass.",
+        "My pulse on this hill is one thirty-one. That's fine. I looked it up. I looked it up twice.",
+        "A kid had the hiccups back there once. I told him three jokes. Cured. That's going on my resume.",
+        "I practice my calm voice on the steep parts. \"Everything is going to be just fine.\" How was that?",
+        {"t": "I had my first day on a real floor. A little boy asked me if I was the boss. I said, not yet.", "lvl": 3}
+      ],
+      "rain": [
+        "Keep your feet dry and your head warm. That isn't medicine. That's my mother."
+      ],
+      "season": [
+        {"t": "Cold fingers just mean your body's looking after the important parts. I love bodies. That came out strange.", "if": "season:winter"},
+        {"t": "I'm cutting paper snowflakes for the kids at the clinic. I've done sixty. My hand's stuck like this.", "if": "month:12"},
+        {"t": "Drink some water. Not later. I'll wait.", "if": "season:summer"},
+        {"t": "Everybody thinks they're dying in the spring. It's pollen. It's always pollen.", "if": "season:spring"}
+      ],
+      "gift": {
+        "flowers": "I gave one of your flowers to everybody in my study group and kept the yellow one.",
+        "honey": "Honey in my tea every night, all exam week. I passed. I can't prove it was the honey."
+      },
+      "gift_any": [
+        "I had a bad day yesterday, and then I remembered {that}. So it was a medium day."
+      ],
+      "love": {
+        "flowers": "@love",
+        "honey": "Honey! For my throat, my tea and my soul. Two of those are medical."
+      },
+      "about": {
+        "elena_rivera": "Elena's a nurse, too. I asked her for the secret. She said, socks. Good socks.",
+        "cab_marisol": "Marisol's blanket has cured more people than I have. So far."
+      },
+      "passing": {
+        "liberty_bridge": {"t": "There's my bridge, all lit up. I've seen it four hundred times, and I still slow down.", "when": ["evening", "night"]},
+        "falls_park": "I come here before every exam. The river never asks me anything.",
+        "peace_center": "I drove a man to a concert, and he hummed the whole thing on the way there. Then he said, \"Well, now I've heard it.\""
+      },
+      "dropoff": [
+        "@dropoff:0",
+        "@dropoff:2",
+        "Stand up slowly. Good. You're going to live."
+      ],
+      "curb": [
+        "Everything all right? You're standing well. Sorry. Habit.",
+        "I was going over the bones of the hand. Want to lend me yours? No? What's up?",
+        "Take your time. My next exam isn't until Monday."
+      ]
+    },
+    "trolley_driver": {
+      "hint": [
+        "Rings the bell on the trolley, mostly for fun."
+      ],
+      "first": [
+        "All aboard! I'm Ray. It's free, so I can't give you your money back. I can give you a good seat."
+      ],
+      "again": [
+        "Welcome back! I kept your pole warm."
+      ],
+      "pickup": [
+        "All aboard! It's free, come on in.",
+        "Grab a seat or hold the pole.",
+        "Come on up. She's slow, she's loud, and she's never been in a hurry in her life."
+      ],
+      "day": [
+        "I call out the stops even when it's empty. The stops like to hear it.",
+        "A man rode six loops with me yesterday. I asked where he was going. He said, \"This is it.\"",
+        "Ding ding. That doesn't mean anything. I just like it.",
+        "A little girl asked me if the trolley's alive. I rang the bell. She said, \"Okay, then.\""
+      ],
+      "rain": [
+        "Rain on the windows and everybody's shoulders touching. It's the friendliest ride of the week."
+      ],
+      "night": [
+        "Late loops are the best. Folks lean on each other. I drive like everybody's asleep."
+      ],
+      "season": [
+        {"t": "Heater's on and the bell's polished. If it snows, we're a snow globe.", "if": "season:winter"},
+        {"t": "I asked if I could put lights on every window. They're thinking about it. I've already untangled them.", "if": "month:12"},
+        {"t": "All the windows are open. If you hear singing, that's either a passenger or me. Usually it's me.", "if": "season:summer"}
+      ],
+      "gift": {
+        "coffee_beans": "I had your coffee at the turnaround with the doors open. Best four minutes of the shift.",
+        "pastry_box": "I set your pastries up by the bell. Nobody got off all morning. They didn't want to leave them."
+      },
+      "gift_any": [
+        {"t": "I told every stop about {that}. Main Street was very happy for me.", "at": "any"}
+      ],
+      "love": {
+        "coffee_beans": "@love",
+        "pastry_box": "Pastries! Everybody stay seated. I'll only be a minute."
+      },
+      "about": {
+        "tasha_grier": "Tasha and I drove the same bus once. On different days. We left each other notes about the brakes.",
+        "benji_tran": "Benji waves at every stop like he's getting on. He has never once gotten on."
+      },
+      "passing": {
+        "fluor_field": "Next stop, the West End. Peanuts on your left, baseball straight ahead.",
+        "falls_park": "Next stop, Falls Park. If you hear water, that isn't the trolley.",
+        "main_street": "Next stop, Main Street. I've called it ten thousand times, and it's never once let me down."
+      },
+      "dropoff": [
+        "Watch your step going down.",
+        "Enjoy downtown!",
+        "See you on the way back.",
+        "Mind the step. It's been there the whole time, and it still surprises people."
+      ]
+    },
+    "main_st_mike": {
+      "again": [
+        "@greet:2"
+      ],
+      "day": [
+        "@node:about"
+      ],
+      "pass": [
+        {"t": "@greet:2", "lvl": 1}
+      ],
+      "love": {
+        "cheese": "@love"
+      }
+    },
+    "steve_eager": {
+      "again": [
+        "@greet:2"
+      ],
+      "day": [
+        "@node:about"
+      ],
+      "pass": [
+        {"t": "@greet:2", "lvl": 1}
+      ],
+      "love": {
+        "honey": "@love"
+      }
+    },
+    "shannon_lavrine": {
+      "again": [
+        "@greet:2"
+      ],
+      "day": [
+        "@node:about"
+      ],
+      "line_tags": {"1": {"if": "done:q_shannon_tour"}},
+      "pass": [
+        {"t": "@greet:2", "lvl": 1}
+      ],
+      "love": {
+        "flowers": "@love"
+      }
+    },
+    "tima_belge": {
+      "again": [
+        "@greet:2"
+      ],
+      "day": [
+        "@node:about"
+      ],
+      "line_tags": {"4": {"if": "done:q_tima_daycare"}},
+      "pass": [
+        {"t": "@greet:2", "lvl": 1}
+      ],
+      "love": {
+        "wildflowers": "@love"
+      }
+    },
+    "mary_mcgowan": {
+      "did": [
+        {"t": "@node:after", "if": "done:q_mary_parade"}
+      ],
+      "day": [
+        "@node:about",
+        {"t": "@greet:2", "if": "done:q_mary_parade"}
+      ],
+      "pass": [
+        {"t": "@greet:2", "if": "done:q_mary_parade"}
+      ],
+      "love": {
+        "wildflowers": "@love"
+      }
+    },
+    "knox_white": {
+      "again": [
+        "@greet:2"
+      ],
+      "day": [
+        {"t": "@node:about", "if": "done:q_knox_district"}
+      ],
+      "line_tags": {"4": {"if": "done:q_knox_district"}},
+      "pass": [
+        {"t": "@greet:2", "lvl": 1}
+      ],
+      "love": {
+        "flowers": "@love",
+        "wildflowers": "@love"
+      }
+    },
+    "ty_houck": {
+      "did": [
+        {"t": "@done:q_ty_trail_connections", "if": "done:q_ty_trail_connections"}
+      ],
+      "again": [
+        "@greet:0"
+      ],
+      "day": [
+        "@node:about",
+        "@greet:1"
+      ],
+      "pass": [
+        "@greet:0"
+      ],
+      "love": {
+        "autumn_leaf": "@love",
+        "river_stone": "@love"
+      }
+    },
+    "calin_owens": {
+      "did": [
+        {"t": "@done:q_ty_trail_connections", "if": "done:q_ty_trail_connections"}
+      ],
+      "again": [
+        "@greet:0"
+      ],
+      "day": [
+        "@node:about",
+        "@greet:1",
+        "@greet:2"
+      ],
+      "pass": [
+        "@greet:0"
+      ],
+      "love": {
+        "postcard_print": "@love",
+        "coffee_beans": "@love"
+      }
+    },
+    "cameron_campbell": {
+      "again": [
+        "@greet:2",
+        "@node:catchup"
+      ],
+      "day": [
+        "@node:about",
+        "@node:connection"
+      ],
+      "pass": [
+        {"t": "@greet:2", "lvl": 1}
+      ],
+      "love": {
+        "coffee_beans": "@love"
+      }
+    },
+    "shanna_raines": {
+      "again": [
+        "@greet:2",
+        "@node:catchup"
+      ],
+      "day": [
+        "@node:about",
+        "@node:connection"
+      ],
+      "pass": [
+        {"t": "@greet:2", "lvl": 1}
+      ],
+      "love": {
+        "postcard_print": "@love"
+      }
+    }
+  }
+}

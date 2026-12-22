@@ -241,16 +241,10 @@ static func wave_ring() -> MeshInstance3D:
 	mi.scale = Vector3(1, .15, 1)
 	return mi
 
-# Tina's cargo bike, parked: the same bike model and cargo box the rider gets.
+# Tina's cargo bike, parked: the same bike and crate the rider gets.
 static func cargo_bike() -> Node3D:
 	var node := Node3D.new(); node.name = "LoanCargoBike"
-	var path := "res://assets/v2/vehicles/bike.glb"
-	if ResourceLoader.exists(path): node.add_child(load(path).instantiate())
-	node.add_child(_instance("cargo_box", func(st: SurfaceTool):
-		var c := Color("9b7551")
-		RP._box(st, Vector3(.65, .08, .55), Vector3(0, .9, -.75), c)
-		for x in [-.32, .32]: RP._box(st, Vector3(.035, .3, .55), Vector3(x, 1.05, -.75), c)
-		for z in [-1.02, -.48]: RP._box(st, Vector3(.65, .3, .035), Vector3(0, 1.05, z), c)))
+	node.add_child(preload("res://player/touring.gd").parked("cargo_bike"))
 	return node
 
 # The kit stack for the cargo deck: KITS crates, two by three, each a child that can fall.

@@ -1,5 +1,5 @@
 {
-  "_doc": "b36 SOCIAL: friendship with named residents (game/content/friends.gd). Source of truth; game/data/content/friends.json is a byte-identical copy. Points come from a daily chat, finished gigs and chapters, gifts and photo requests; there is no decay. levels[i].at is the points needed for level i (0..5 hearts). Each level unlocks: 1 a new line, 2 a secret hint (the secrets group's gossip), 3 a keepsake for your home (home group grant_item), 4 an outfit or accessory from the wardrobe store (granted free), 5 a special keepsake and a short personal moment (cutscene). Gift ids are in gifts[]; loves / likes / dislikes match a gift id or one of its tags. Real public figures (Knox White, Shannon Lavrin, Tina Belge, Mary McGowan, Steve Eager, Main St Mike, Cameron Campbell, Shanna Raines, Ty Houck, Calin Owens) only talk about their public roles and public Greenville places.",
+  "_doc": "b36 SOCIAL: friendship with named residents (game/content/friends.gd). Source of truth; game/data/content/friends.json is a byte-identical copy. Points come from the first meeting (the first heart), a daily chat, finished gigs and chapters, gifts and photo requests; there is no decay. Best friends on the sixth evening by talking alone, a day or two sooner with gifts they love. levels[i].at is the points needed for level i (0..5 hearts). Each level unlocks: 1 a new line, 2 a secret hint (the secrets group's gossip), 3 a keepsake for your home (home group grant_item), 4 an outfit or accessory from the wardrobe store (granted free), 5 a special keepsake and a short personal moment (cutscene). Gift ids are in gifts[]; loves / likes / dislikes match a gift id or one of its tags. Real public figures (Knox White, Shannon Lavrin, Tina Belge, Mary McGowan, Steve Eager, Main St Mike, Cameron Campbell, Shanna Raines, Ty Houck, Calin Owens) only talk about their public roles and public Greenville places.",
   "levels": [
     {"at": 0, "name": "Neighbor"},
     {"at": 20, "name": "Acquaintance"},
@@ -8,7 +8,7 @@
     {"at": 200, "name": "Good friend"},
     {"at": 300, "name": "Best friend"}
   ],
-  "points": {"talk_daily": 8, "gift_love": 30, "gift_like": 18, "gift_neutral": 8, "gift_dislike": 2, "photo": 35, "mission": 40},
+  "points": {"first": 20, "talk_daily": 56, "gift_love": 30, "gift_like": 18, "gift_neutral": 8, "gift_dislike": 2, "photo": 35, "mission": 40},
   "rewards": {
     "1": "A new conversation",
     "2": "A secret they know",
@@ -17,7 +17,9 @@
     "5": "A special keepsake and a moment together"
   },
   "reactions": {
-    "love": ["{item}? Oh, you remembered! This is exactly my kind of thing.", "No way. {item}! You really know me.", "{item}! This just made my whole week."],
+    "love": ["No way. {item}! You really know me.", "{item}! This just made my whole week."],
+    "love_first": ["{item}? How did you know? This is exactly my kind of thing.", "{item}! This just made my whole week.", "No way. {item}! Who told you?"],
+    "love_again": ["{item}? Oh, you remembered! This is exactly my kind of thing.", "No way. {item}! You really know me."],
     "like": ["{item}! That's so thoughtful. Thank you.", "Oh, how nice. {item}. Thank you, friend.", "For me? {item}! You're sweet."],
     "neutral": ["Oh, {item}. Thank you, that's kind of you.", "{item}. Well, isn't that nice. Thanks!"],
     "dislike": ["Ah, {item}. That's really kind of you. It's not quite my thing, but I appreciate you thinking of me.", "{item}... you're so thoughtful. I'll find someone who'll love it."],

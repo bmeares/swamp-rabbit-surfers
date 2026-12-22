@@ -37,6 +37,8 @@ func _ready():
 	add_child(view)
 	view.add_child(trip)
 	trip.start()
+	trip.hand = preload("res://coop/coop.gd").host_device()
+	Input.joy_connection_changed.connect(func(device,connected): if device==trip.hand and not connected: trip.hand = -1)
 	set_process_input(true)
 
 func leave():
@@ -48,8 +50,17 @@ func leave():
 	title.get_node("Menu/Sunday").grab_focus.call_deferred()
 	queue_free()
 
+## Only the gamepad in her own hands: a second one on the couch neither steers nor presses anything here.
+func _hers(event: InputEvent) -> bool:
+	if not (event is InputEventJoypadButton or event is InputEventJoypadMotion): return true
+	if trip.hand<0 and (event.pressed if event is InputEventJoypadButton else absf(event.axis_value)>.6): trip.hand = event.device
+	return event.device==trip.hand
+
 func _input(event):
 	if is_queued_for_deletion(): return
+	if not _hers(event):
+		get_viewport().set_input_as_handled()
+		return
 	var key := ""
 	if event is InputEventJoypadMotion:
 		pad = true
@@ -129,6 +140,13 @@ func _draw():
 		if trip.page=="history": draw_rect(Rect2(0,0,w,h),Color(PINE,.75))
 		_book(x,y)
 		return
+	if trip.page in ["photo","print"]:
+		_print(w,h)
+		return
+	if trip.page in ["tea","feast","cheese"]:
+		_table_talk(w*.5-397,h-190)
+		if trip.flash>0: draw_rect(Rect2(0,0,w,h),Color(PAPER,minf(1.,trip.flash)))
+		return
 	if trip.page in ["hello","reply","thanks"]:
 		_dialogue(w*.5-397,h-198)
 		return
@@ -153,10 +171,15 @@ func _draw():
 		_panel(w*.5-205,h-144,410,56,PAPER,28)
 		_stamp(stop.id,Vector2(w*.5-175,h-116),50)
 		_key(w*.5-134,h-116,"X" if pad else "F","Say hello to "+stop.person.name)
-	elif trip.d==0 or trip.d==trip.valley.length:
+	elif trip.at_cafe():
+		_panel(w*.5-226,h-108,452,56,PAPER,26)
+		_key(w*.5-198,h-80,"A" if pad else "Space","Sit down for tea")
+		_key(w*.5+36,h-80,"Y" if pad else "R","Turn around")
+	elif trip.d==0:
 		_panel(w*.5-116,h-144,232,53,PAPER,24)
 		_key(w*.5-77,h-117,"Y" if pad else "R","Turn around")
-	if trip.speed<.8:
+	if trip.at_cafe(): pass          # one thing at a time
+	elif trip.speed<.8:
 		_panel(w*.5-403,h-75,806,50,PINE,25)
 		_key(w*.5-380,h-50,"Stick" if pad else "WASD","Ride",true)
 		_key(w*.5-230,h-50,"A" if pad else "Space","Hop",true)
@@ -175,16 +198,14 @@ func _dialogue(x: float,y: float):
 	_flower(Vector2(x+54,y-1),14,HONEY)
 	_text(x+81,y+8,stop.person.name,27,PAPER,true)
 	draw_string(body,Vector2(x+447,y+29),stop.area,HORIZONTAL_ALIGNMENT_RIGHT,314,19,JADE)
-	var line: String = stop.hello if trip.page=="hello" else stop.reply
-	if trip.page=="thanks": line = stop.actor.THANKS[stop.id]
-	draw_multiline_string(body,Vector2(x+36,y+62),line,HORIZONTAL_ALIGNMENT_LEFT,723,25,-1,INK)
+	draw_multiline_string(body,Vector2(x+36,y+62),trip.words(),HORIZONTAL_ALIGNMENT_LEFT,723,25,-1,INK)
 	draw_dashed_line(Vector2(x+34,y+111),Vector2(x+758,y+111),Color("d9c8a4"),1.5,6)
 	_key(x+36,y+138,"A" if pad else "Enter","Tell me more" if trip.page=="hello" else "Ride on")
 	if trip.page=="hello":
 		_key(x+614,y+138,"B" if pad else "Esc","Leave")
 	elif trip.page=="thanks":
 		draw_circle(Vector2(x+496,y+138),15,PINE,true,-1,true)
-		draw_circle(Vector2(x+496,y+138),12,Color(trip.PALETTE[trip.paint]),true,-1,true)
+		draw_circle(Vector2(x+496,y+138),12,Color(trip.PALETTE[trip.gifts.size()]),true,-1,true)
 		_text(x+522,y+145,"New bike paint unlocked",20,JADE)
 	elif stop.id in trip.gifts:
 		_flower(Vector2(x+552,y+138),13,HONEY)
@@ -193,6 +214,47 @@ func _dialogue(x: float,y: float):
 		_key(x+524,y+138,"X" if pad else "F","Give three flowers")
 	else:
 		_text(x+463,y+145,"Gather three flowers for a gift",20,JADE)
+
+func _table_talk(x: float,y: float):
+	_panel(x,y,794,160,PAPER,32)
+	var who: String = trip.speaker
+	if trip.page=="cheese": who = "main_st_mike" if trip.moment>=1.1 else ""
+	var label: String = trip.valley.data.people[who].name if who!="" else "Swamp Rabbit Cafe"
+	var name_w := header.get_string_size(label,HORIZONTAL_ALIGNMENT_LEFT,-1,27).x+92
+	_panel(x+24,y-28,name_w,53,PINE,26)
+	if who!="": _stamp(who,Vector2(x+54,y-1),44)
+	else: _flower(Vector2(x+54,y-1),14,HONEY)
+	_text(x+84,y+8,label,27,PAPER,true)
+	if trip.page=="cheese":
+		draw_multiline_string(header if who=="" else body,Vector2(x+36,y+(88 if who=="" else 78)),trip.table_words(),HORIZONTAL_ALIGNMENT_LEFT,723,38 if who=="" else 27,-1,INK)
+		return
+	draw_multiline_string(body,Vector2(x+36,y+60),trip.table_words(),HORIZONTAL_ALIGNMENT_LEFT,723,25,-1,INK)
+	draw_dashed_line(Vector2(x+34,y+105),Vector2(x+758,y+105),Color("d9c8a4"),1.5,6)
+	_key(x+36,y+131,"X" if pad else "F","Raise your cup")
+	if trip.page=="feast":
+		_key(x+290,y+131,"A" if pad else "Space","Take a photo" if trip.picture==null else "Take another photo")
+		_key(x+620,y+131,"B" if pad else "Esc","Ride on")
+	else: _key(x+620,y+131,"A" if pad else "Space","Ride on")
+
+## The photo of all of them, as a print in her hand.
+func _print(w: float,h: float):
+	draw_rect(Rect2(0,0,w,h),Color(PINE,.62 if trip.page=="photo" else .9))
+	var k := minf(size.x/1280.,size.y/720.)
+	var settle: float = clampf(1.-trip.flash,0.,1.)
+	var turn := lerpf(-.09,-.022,settle)
+	draw_set_transform(Vector2(w*.5,h*.45)*k,turn,Vector2.ONE*k)
+	_panel(-392,-262,784,566,Color("fffaf0"),6)
+	if trip.picture: draw_texture_rect(trip.picture,Rect2(-368,-238,736,490.7),false)
+	else: draw_rect(Rect2(-368,-238,736,490.7),JADE)
+	draw_string(header,Vector2(-368,289),"Sunday at the Swamp Rabbit Cafe",HORIZONTAL_ALIGNMENT_CENTER,736,26,INK)
+	draw_set_transform(Vector2.ZERO,0,Vector2.ONE*k)
+	if trip.flash>0: draw_rect(Rect2(0,0,w,h),Color(PAPER,minf(1.,trip.flash)))
+	if trip.page=="print":
+		_key(w*.5-96,h-36,"B" if pad else "Esc","Back to my ride book",true)
+		return
+	_panel(w*.5-397,h-62,794,48,PAPER,24)
+	_text(w*.5-370,h-31,"It is in your ride book now, and a print goes to your cottage.",20,INK)
+	_key(w*.5+264,h-38,"A" if pad else "Space","Ride on")
 
 func _book(x: float,y: float):
 	_panel(x+71,y+39,1138,580,Color("c28b51"),28)
@@ -256,13 +318,21 @@ func _book(x: float,y: float):
 	draw_dashed_line(Vector2(sx,y+419),Vector2(sx+476,y+419),Color("decda8"),1.5,6)
 	_text(sx,y+459,"Flowers for friends",26,INK,true)
 	_text(sx+341,y+457,"%d / 10 gifts" % trip.gifts.size(),20,JADE)
-	var tip := "Ring your bell near daisies. Hop for high ones. Give three flowers after a chat to unlock a paint color."
-	if trip.gifts.size()==10: tip = "Every color is yours! Choose a neighbor and read the local stories you collected."
-	draw_multiline_string(body,Vector2(sx,y+493),tip,HORIZONTAL_ALIGNMENT_LEFT,476,20,-1,INK)
+	var tip := "Ring your bell near daisies, hop for high ones. Three flowers after a chat unlock a paint color and save you a seat at the café."
+	if trip.gifts.size()==10: tip = "Every color is yours, and all ten are waiting at the café. Tea is on."
+	if trip.picture: tip = "Every color is yours. The photo is from the long table at the café."
+	draw_multiline_string(body,Vector2(sx,y+493),tip,HORIZONTAL_ALIGNMENT_LEFT,300 if trip.picture else 476,20,-1,INK)
+	if trip.picture:
+		var k := minf(size.x/1280.,size.y/720.)
+		draw_set_transform(Vector2(sx+398,y+517)*k,.045,Vector2.ONE*k)
+		_panel(-74,-50,148,104,Color("fffaf0"),4)
+		draw_texture_rect(trip.picture,Rect2(-69,-45,138,92),false)
+		draw_set_transform(Vector2.ZERO,0,Vector2.ONE*k)
 	_text(sx,y+583,"© OpenStreetMap contributors   ·   Fictional conversations",16,JADE)
 	_key(x+108,y+660,"D-pad" if pad else "Up / down","Choose",true)
 	_key(x+305,y+660,"A" if pad else "Enter","Travel",true)
 	var can_read: bool = trip.selected<10 and trip.valley.stops[trip.selected].id in trip.friends
-	_key(x+467,y+660,"X" if pad else "F","Read story" if can_read else "Meet to unlock story",true)
+	if trip.selected<10: _key(x+467,y+660,"X" if pad else "F","Read story" if can_read else "Meet to unlock story",true)
+	elif trip.selected==10 and trip.picture: _key(x+467,y+660,"X" if pad else "F","See the photo",true)
 	_key(x+765,y+660,"B" if pad else "Esc","Resume",true)
 	_key(x+961,y+660,"View" if pad else "Q","Save & exit",true)

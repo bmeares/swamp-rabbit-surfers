@@ -27,13 +27,13 @@ const STOPS := [
 	{"id": "meet", "name": "Main Street bridge", "xz": Vector2(-18.7, -7.4), "look": Vector2(-25.0, -14.0), "step": -1,
 		"meet": "Meet the delegation by the Main Street bridge",
 		"speaker": "Delegate", "line": "Thank you for meeting us. We'd like to see what the river did for downtown."},
-	{"id": "overlook", "name": "The falls", "xz": Vector2(-23.1, 62.6), "look": Vector2(21.0, 75.6), "step": 0,
+	{"id": "overlook", "name": "The falls", "xz": Vector2(-21.5, 59.8), "look": Vector2(12.0, 58.0), "step": 0,
 		"lead": "Lead the delegation to the falls", "meet": "Rejoin the delegation at the falls",
 		"speaker": "Delegate", "line": "A four-lane bridge hid these falls until 2002. Taking it down was a bold call."},
-	{"id": "bridge", "name": "Below the Liberty Bridge", "xz": Vector2(-38.0, 97.6), "look": Vector2(-10.0, 92.5), "step": 1,
+	{"id": "bridge", "name": "Below the Liberty Bridge", "xz": Vector2(-38.0, 97.6), "look": Vector2(-33.7, 100.5), "step": 1,
 		"lead": "Lead the delegation below the Liberty Bridge", "meet": "Rejoin the delegation below the Liberty Bridge",
 		"speaker": "Delegate", "line": "Cables on one side only. I'd like to see the engineering drawings."},
-	{"id": "lawn", "name": "Falls Park lawn", "xz": Vector2(-40.0, 49.0), "look": Vector2(-60.0, 60.0), "step": 2,
+	{"id": "lawn", "name": "Falls Park lawn", "xz": Vector2(-64.5, 113.5), "look": Vector2(-114.2, 95.4), "step": 2,
 		"lead": "Lead the delegation to the Falls Park lawn", "meet": "Rejoin the delegation on the Falls Park lawn",
 		"speaker": "Delegate", "line": "A garden club started all this? Patient work, and it shows."},
 	{"id": "photo", "name": "Main Street", "xz": Vector2(79.0, -206.8), "look": Vector2(72.0, -209.4), "step": -1, "press": true, "lore": 3,
@@ -53,18 +53,17 @@ const PHOTO := 4
 
 # The gold line of each leg on foot (leg k runs from stop k-1 to stop k), on walkable ground checked in the
 # actual world (check_b93_greenville_welcome; the paths are data/story_routes.json's walking network): the
-# Swamp Rabbit Trail along the river from the Main Street bridge to the falls and under the Liberty Bridge,
-# the Falls Park path up to the lawn and on up to Main Street, then Main Street's east sidewalk (10 m off the
-# centre line, clear of the carriageway) to the photographer's spot.
+# Swamp Rabbit Trail along the river from the Main Street bridge to the brick overlook at the falls, under the
+# Liberty Bridge and on to where the lawn meets it without a wall, up the lawn, past the round stage and the
+# Passerelle to Main Street, then Main Street's east sidewalk (10 m off the centre line, clear of the
+# carriageway) to the photographer's spot.
 const ROUTES := {
 	1: [Vector2(-18.7, -7.4), Vector2(-16.0, -3.8), Vector2(-12.6, 5.5), Vector2(-7.8, 12.1), Vector2(-4.3, 19.4), Vector2(-4.1, 27.6), Vector2(-4.7, 31.7),
-		Vector2(-7.0, 39.6), Vector2(-10.7, 46.9), Vector2(-13.2, 50.3), Vector2(-20.9, 58.4), Vector2(-23.1, 62.6)],
-	2: [Vector2(-23.1, 62.6), Vector2(-25.1, 66.9), Vector2(-27.7, 76.1), Vector2(-31.2, 84.1), Vector2(-38.0, 97.6)],
-	3: [Vector2(-38.0, 97.6), Vector2(-31.2, 84.1), Vector2(-27.7, 76.1), Vector2(-25.1, 66.9), Vector2(-23.1, 62.6), Vector2(-20.9, 58.4), Vector2(-13.2, 50.3),
-		# Round the end of the garden retaining wall before climbing to the lawn.
-		Vector2(-11.9, 47.7), Vector2(-13.5, 45.8), Vector2(-17.5, 46.0), Vector2(-22.8, 48.4), Vector2(-27.0, 50.0), Vector2(-28.0, 49.0), Vector2(-40.0, 49.0)],
-	4: [Vector2(-40.0, 49.0), Vector2(-52.0, 49.0), Vector2(-54.0, 47.0), Vector2(-57.0, 47.0), Vector2(-60.0, 50.0), Vector2(-61.0, 50.0), Vector2(-64.0, 49.5),
-		Vector2(-69.0, 47.0), Vector2(-69.0, 39.5), Vector2(-70.0, 37.0), Vector2(-72.7, 35.3), Vector2(-66.0, 27.0), Vector2(-62.1, 21.7),
+		Vector2(-7.0, 39.6), Vector2(-10.7, 46.9), Vector2(-13.2, 50.3), Vector2(-20.9, 58.4), Vector2(-21.5, 59.8)],
+	2: [Vector2(-21.5, 59.8), Vector2(-23.1, 62.6), Vector2(-25.1, 66.9), Vector2(-27.7, 76.1), Vector2(-31.2, 84.1), Vector2(-38.0, 97.6)],
+	3: [Vector2(-38.0, 97.6), Vector2(-47.2, 110.9), Vector2(-57.5, 120.3), Vector2(-62.5, 119.6), Vector2(-64.3, 117.0), Vector2(-64.5, 113.5)],
+	4: [Vector2(-64.5, 113.5), Vector2(-61.2, 107.0), Vector2(-61.2, 91.0), Vector2(-60.6, 72.0), Vector2(-61.8, 62.5), Vector2(-65.5, 52.0), Vector2(-65.5, 48.0),
+		Vector2(-67.5, 45.5), Vector2(-68.0, 36.5), Vector2(-69.5, 32.5), Vector2(-66.0, 27.0), Vector2(-62.1, 21.7),
 		Vector2(-58.4, 17.0), Vector2(-56.0, 13.9), Vector2(-52.3, 9.2), Vector2(-48.6, 4.4), Vector2(-45.8, 0.9), Vector2(-42.4, -4.0), Vector2(-40.2, -7.0),
 		Vector2(-36.8, -11.9), Vector2(-33.3, -16.8), Vector2(-29.9, -21.8), Vector2(-22.9, -31.6),
 		Vector2(-15.8, -41.7), Vector2(-9.7, -50.4), Vector2(-2.5, -60.0), Vector2(4.7, -69.6), Vector2(9.8, -76.5), Vector2(12.5, -79.1), Vector2(14.9, -83.2), Vector2(15.9, -86.8),
@@ -96,7 +95,8 @@ const MEET_M := 9.0                 # walking up to a waiting delegation this cl
 const ARRIVE_M := 6.0               # you at a stop this close ...
 const GROUP_ARRIVE_M := 4.0         # ... and the group's head this close to the end of the line: arrived
 const PHOTO_SPOT_M := 2.6           # Use counts this close to the photographer's spot
-const STOP_HOLD_S := 4.5            # the group gathers and the line plays before the next leg starts
+const STOP_HOLD_S := 5.5            # the group gathers, everybody looks, and the line plays before the next leg starts
+const ADMIRE_S := 3.8               # the group photo is held up this long before Shannon calls about her e-bike
 const BAG_M := 7.0                  # riding this close to City Hall's bags picks them up
 const TROLLEY_M := 10.0             # stopping this close to the trolley arrives (slower than ARRIVE_V)
 const ARRIVE_V := 7.0

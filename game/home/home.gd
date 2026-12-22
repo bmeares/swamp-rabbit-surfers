@@ -17,6 +17,19 @@ const DECOR := "res://home/decor.json"
 const MAIL := "res://data/content/home_mail.json"   # b40: letters from the cast after story chapters
 const KIT = preload("res://home/decor_kit.gd")
 const ROOM = preload("res://home/room.gd")
+const VIEW = preload("res://home/house_view.gd")        # the open front wall, and her own eyes
+const LIVING = preload("res://home/at_home.gd")         # sit, lie down, piano, cat, postcards
+const NIGHTS = preload("res://home/nights.gd")          # sleeping, and how a new day begins
+const POST = preload("res://home/letters.gd")           # a letter from a neighbor for every real day
+const GARDEN = preload("res://home/flower_beds.gd")
+const VASES = preload("res://home/vases.gd")
+const HINTS = preload("res://home/house_hints.gd")
+const SOUVENIRS = preload("res://home/souvenirs.gd")
+const PORCH = preload("res://home/porch_lights.gd")
+const FLOWERS = preload("res://home/flowers.gd")
+const FACES = preload("res://home/face.gd")
+const POSES = preload("res://home/poses.gd")
+const FEEL = preload("res://player/feel_prefs.gd")
 const HOME_ID := "b36_home"
 # b40: moved from Traction St (Village of West Greenville, 2.6 km out) to an empty lot on Pinckney Street in the
 # Hampton-Pinckney historic district, ~0.7 km from N Main St and ~1.3 km from Falls Park (tools/probe_b40_home_lot.gd
@@ -68,6 +81,12 @@ var outside_view: Node
 var view_controls: RefCounted
 var _weather_was := true
 var _toasts: Array = []
+var _notice_wait := 0                    # s until the next notice may come: each one stays about six seconds
+# The catalog opens where she left it, for this session: tab, shelf and piece (home/catalog_panel.gd writes them).
+var catalog_tab := ""
+var catalog_shelf := 0
+var catalog_piece := ""
+var shopping := false                    # decorating with a piece straight from the shop: one press leads back to its shelf
 var nodes := {}                          # uid -> decor Node3D (inside)
 # placement state (home/placement.gd drives it)
 var cursor := {"wall": -1, "c": Vector2i(9, 7), "u": 0}
@@ -87,6 +106,17 @@ var _mail_flag: Node3D
 var _mem_sig := ""
 var _thumbs := {}                        # postcard path -> Texture2D (the memory board)
 var _lamps: Array = []                   # the decor lamps' OmniLights (b40: brighter and warmer as night falls)
+var view: Node3D                         # home/house_view.gd, while she is inside
+var living: Node
+var nights: Node
+var post: Node
+var garden: Node3D
+var vases: Node
+var hints: CanvasLayer
+var _porch: MeshInstance3D
+var _warmed := false
+var _signs_t := 0.0
+var _mail_in := -1                       # s until a word about a letter she has not seen, -1 = none
 
 func _ready():
 	name = "Home"
@@ -109,6 +139,18 @@ func _ready():
 	_layer.add_child(_fade)
 	_build_exterior.call_deferred()
 	_fix_saved_position()
+	garden = GARDEN.new()
+	garden.home = self                   # stands on the lot, with the house
+	hints = HINTS.new()
+	hints.chosen.connect(_sign_pressed)
+	add_child(hints)
+	vases = VASES.new()
+	living = LIVING.new()
+	post = POST.new()
+	nights = NIGHTS.new()                # last: it may already plan where this session begins
+	for part in [vases, living, post, nights]:
+		part.home = self
+		add_child(part)
 
 # --- save ------------------------------------------------------------------------------------------------------------
 func st() -> Dictionary:
@@ -203,6 +245,7 @@ func _starter_layout(h: Dictionary):
 		{"id": "armchair", "x": 4, "z": 6, "rot": 3},
 		{"id": "side_table", "x": 4, "z": 8, "rot": 0},
 		{"id": "fern", "x": 0, "z": 10, "rot": 0},
+		{"id": "bed", "x": 14, "z": 0, "rot": 0},
 	]
 	var table := -1
 	for p in plan:
@@ -218,6 +261,30 @@ func _starter_layout(h: Dictionary):
 			lamp.uid = _new_uid()
 			h.placed.append(lamp)
 
+# A piece that somebody has carried in for her: with its back to a wall, or wherever there is room for it.
+func make_room(id: String) -> bool:
+	if placed_n(id) >= owned_n(id): return false
+	for snug in [true, false]:
+		for turn in [0, 3, 1, 2]:
+			var f := footprint(items[id], turn)
+			for z in ROOM.GZ - f.y + 1:
+				for x in range(ROOM.GX - f.x, -1, -1):
+					if snug and not [z == 0, x == 0, false, x == ROOM.GX - f.x][turn]: continue
+					var r := {"uid": 0, "id": id, "x": x, "z": z, "rot": turn, "on": -1, "wall": -1, "u": 0}
+					if can_place(r) != "": continue
+					r.uid = _new_uid()
+					state().placed.append(r)
+					if inside: rebuild_decor()
+					return true
+	return false
+
+# The Actions book (content/actions.gd) knows the cat on the cat bed as well.
+func has_cat() -> bool:
+	return inside and not living.has("cat").is_empty()
+
+func pet_cat(p: Node3D):
+	if not _busy and not placing: living.to_cat(p)
+
 func _new_uid() -> int:
 	var h := state()
 	var u := int(h.next_uid)
@@ -226,13 +293,12 @@ func _new_uid() -> int:
 
 # SOCIAL: friendship keepsakes (friend_<npc>_keepsake / _special). Idempotent: one piece per id, placed by itself
 # like a trophy. Its look comes from friends.gift_info(id) {name, desc, kind wall|shelf|rug, color}, kept in the save.
-func grant_item(id: String):
+func grant_item(id: String, info := {}):
 	var h := state()
 	if not h.get("gifts") is Dictionary: h.gifts = {}
 	if h.gifts.has(id) and owned_n(id) > 0: return
-	var info := {}
 	var fr := get_tree().get_first_node_in_group("friends")
-	if fr and fr.has_method("gift_info"): info = fr.gift_info(id)
+	if info.is_empty() and fr and fr.has_method("gift_info"): info = fr.gift_info(id)
 	if info.is_empty(): info = {"id": id, "name": "A keepsake", "desc": "A gift from a friend.", "kind": "shelf", "color": "c8a060"}
 	h.gifts[id] = info
 	_gift_item(id, info)
@@ -250,6 +316,7 @@ func _gift_item(id: String, info: Dictionary):
 		"wall": it.merge({"place": "wall", "band": "mid", "w": 2, "d": 1, "h": 0.6, "kit": "keepsake_wall"})
 		"rug": it.merge({"place": "rug", "w": 4, "d": 3, "h": 0.02, "kit": "keepsake_rug"})
 		_: it.merge({"place": "small", "w": 1, "d": 1, "h": 0.32, "kit": "keepsake_shelf"})
+	if info.get("souvenir", false): it.kit = "souvenir"
 	if not items.has(id): data.items.append(it)
 	items[id] = it
 
@@ -258,6 +325,24 @@ func _restore_gifts():
 	if g is Dictionary:
 		for id in g:
 			if not items.has(id): _gift_item(str(id), g[id])
+
+# What she brings home from the missions (content/world_missions.gd keeps the list) gets a place in her cottage.
+const ON_THE_WALL := ["souvenir_community_ride", "souvenir_unity_map", "souvenir_west_end_print", "souvenir_cleanville_kit", "souvenir_reedy_relay_map", "souvenir_srt_unity_banner"]
+var _souvenirs := 0
+func _check_souvenirs():
+	var brought = st().get("world_souvenirs", [])
+	if not has_key() or not brought is Array or brought.size() == _souvenirs or main.content == null: return
+	_souvenirs = brought.size()
+	var fresh := 0
+	for q in main.content.data.quests.values():
+		var it: Dictionary = q.get("souvenir", {})
+		var id := str(it.get("id", ""))
+		if id == "" or id not in brought or owned_n(id) > 0: continue
+		fresh += 1
+		grant_item(id, {"id": id, "name": str(it.name), "desc": str(it.description), "kind": "wall" if id in ON_THE_WALL else "shelf", "color": "c8a060", "souvenir": true})
+	if fresh > 0 and not state().get("souvenirs_told", false):
+		state().souvenirs_told = true
+		_toasts.append(["Your cottage", "A keepsake for your cottage" if fresh == 1 else "Keepsakes for your cottage", "What you bring back from missions finds its place there."])
 
 # --- per frame -------------------------------------------------------------------------------------------------------
 func _process(dt: float):
@@ -271,8 +356,55 @@ func _process(dt: float):
 		elif is_instance_valid(room) and main.env:
 			room.set_time(float(main.env.night), float(main.env.hour), str(main.env.season))
 			_lamp_tune()
+			_signs_t -= dt
+			if _signs_t <= 0.0:
+				_signs_t = .25
+				_show_signs()
+				_morning_sun()
+			elif nights.asleep: _morning_sun()
 	if placing and is_instance_valid(placing):
+		if _glide < 1.0: _glide_on(dt)
 		_update_place_visuals()
+
+# How much of the morning comes through her window: from sunrise to the middle of the morning, less behind clouds.
+const SUNNY := {"clear": 1.0, "hazy": .8, "fog": .2, "overcast": .12, "rain": 0.0, "storm": 0.0, "thunderstorm": 0.0, "snow": .1}
+func _morning_sun():
+	var height: float = main.env.sun_elevation()
+	var hour: float = main.env.hour
+	var weather := get_node_or_null("/root/Weather")
+	var k := smoothstep(.5, 5.0, height) * (1.0 - smoothstep(9.8, 11.6, hour))
+	if weather: k *= float(SUNNY.get(weather.state, 1.0))
+	room.sunlight(k, height)
+
+# The two small signs at the bottom: what else she can do in here. Nothing the big prompt says already.
+func _show_signs():
+	var p: Node3D = main.me()
+	var say: Array = []
+	var frame := get_viewport().get_camera_3d()   # another camera has the picture: a photograph, a story scene
+	if p != null and view and frame in [view.cam, p.get("cam")] and not placing and not _busy and not nights.asleep and not ControllerUI.blocks_gameplay() and not get_tree().paused:
+		if living.in_bed(p): say.append(["gear", "Get up"])
+		elif not living.busy(p) and prompt(p) != DECORATE: say.append(["cycle_mode", "Decorate"])
+		if not view.leaning.get("still", false): say.append(["toggle_view", "The whole room" if view.eyes else "Your own eyes"])
+	hints.say(say)
+
+func _sign_pressed(action: String):
+	if not inside or placing or _busy or nights.asleep or view == null: return
+	match action:
+		"cycle_mode":
+			if not living.busy(main.me()): begin_placement()
+		"toggle_view":
+			if not view.leaning.get("still", false): view.toggle()
+		"gear": living.stop(main.me())
+
+# Decorating from anywhere in the room, and the two ways to look at it. In here the bike's and the camera's buttons are free.
+func _input(e: InputEvent):
+	if not inside or placing or _busy or view == null or ControllerUI.blocks_gameplay() or get_tree().paused: return
+	if (e is InputEventJoypadButton or e is InputEventJoypadMotion) and Engine.has_meta("coop_pads") and e.device in Engine.get_meta("coop_pads"): return
+	for action in ["cycle_mode", "toggle_view"]:
+		if e.is_action_pressed(action):
+			get_viewport().set_input_as_handled()
+			_sign_pressed(action)
+			return
 
 func _life_inside_mine() -> bool:
 	var life = main.get("lifestyle")
@@ -288,14 +420,51 @@ func _slow_tick():
 		_toasts.append(["Your cottage", "Now on %s" % STREET_SHORT, "Closer to Main Street, in %s. Look for ⌂ on the map." % HOOD])
 	_check_trophies()
 	_check_mail()
+	_check_souvenirs()
+	if has_key(): preload("res://sunday/keepsake.gd").hang(self)
+	_check_morning()
 	_exterior_tick()
-	if not _toasts.is_empty() and _quiet():
+	_notice_wait = maxi(0, _notice_wait - 1)
+	if _notice_wait == 0 and not _toasts.is_empty() and _quiet() and not _notice_up():
 		var t: Array = _toasts.pop_front()
-		toast(t[0], t[1], t[2])
-		main.msg = "%s · %s" % [t[1], t[2]]
+		toast(t[0], t[1], t[2], 4.6)
+		_notice_wait = 7
 		state().key_seen = true
 
+# The clock has passed six in the morning while she was out riding, or she comes from another day: what was watered blooms.
+func _check_morning():
+	if main.begin_pending or main.me() == null or main.env == null or nights.starting or nights._part != "": return
+	var count: int = nights.morning_count()
+	if count > int(state().get("morning", count)): new_morning()
+	else: state().morning = count
+	if not has_key(): return
+	if not state().has("letters_used"):   # the key is new: the first letter is already in the mailbox
+		state().day = nights._today()
+		post.welcome()
+		commit("")
+		if main.free_play(): _mail_in = 240   # in the Story Cameron's letter says it
+	elif nights.turn_page():              # tomorrow came while the game was open
+		new_morning()
+		_mail_in = 40
+	if _mail_in < 0: return
+	_mail_in -= 1
+	if _mail_in == 0 and unread_n() > 0 and not inside:
+		var newest: Dictionary = delivered()[0]
+		_toasts.append(["Mail at your cottage", "A letter from %s" % newest.from_name, "It's waiting in the mailbox, with a little something."])
+
+func new_morning():
+	state().morning = nights.morning_count()
+	garden.morning()
+	vases.morning()
+
+# Somebody else's notice (a sighting, an event) is still on the screen.
+func _notice_up() -> bool:
+	var ix := get_node_or_null("/root/Interact")
+	var ex = ix.get("explore") if ix else null
+	return ex != null and is_instance_valid(ex.get("toast")) and ex.toast.visible
+
 func _quiet() -> bool:
+	if nights._part != "": return false
 	if main.get("party_session")==true or preload("res://party/input_guard.gd").competition_active(main): return false
 	if main.me() == null or main.begin_pending or main.travel_pending: return false
 	if main.menus and main.menus.title_ui != null: return false
@@ -322,6 +491,14 @@ func door_out() -> Transform3D:
 	var at := lot_xf * Vector3(DOOR_LOCAL.x, FL + 0.08, 3.5)
 	var street := lot_xf.basis * Vector3(0, 0, 1)
 	return Transform3D(Basis.looking_at(street, Vector3.UP), at)
+
+# A visitor may be waiting right in front of the door: then she comes out beside them, not on top of their head.
+func _step_out() -> Transform3D:
+	var out := door_out()
+	for aside: float in [0.0, -.9, -1.8]:
+		var at := Transform3D(out.basis, out.origin + lot_xf.basis.x * aside)
+		if not main.players.get_children().any(func(p): return p != main.me() and p.global_position.distance_to(at.origin) < .8): return at
+	return out
 
 func travel_xz() -> Vector2:
 	var p := lot_xf * Vector3(STEP_X, 0, 6.7)   # on the sidewalk at the front walk
@@ -429,6 +606,9 @@ func _build_exterior():
 	porch_light.visible = false
 	exterior.add_child(porch_light)
 	_colliders(tilt,midpoint,length,height)
+	garden.build(exterior)
+	_porch = PORCH.new()
+	exterior.add_child(_porch)
 	_season = ""
 	_exterior_tick()
 
@@ -477,6 +657,9 @@ func _exterior_tick():
 	porch_light.visible = night > 0.15
 	porch_light.light_energy = 1.3 * night
 	ext_glass.set_shader_parameter("occupied",has_key())
+	var events := get_node_or_null("/root/Events")
+	_porch.visible = has_key() and events != null and int(events.date().month) == 12
+	if _porch.visible: _porch.glow(night)
 	var s := str(main.env.season)
 	if s != _season:
 		_season = s
@@ -533,6 +716,17 @@ func near_door(p: Node3D) -> bool:
 	var out := l.z - DOOR_LOCAL.z
 	return out >= -0.5 and out <= 1.5 and absf(l.x - DOOR_LOCAL.x) <= 1.3 and absf(l.y - DOOR_LOCAL.y) < 1.4
 
+func on_ground(p: Node3D) -> bool:
+	return str(p.get("mode")) not in ["plane", "jetpack"]
+
+# On wheels the front walk counts as the door: she rides up, presses once and is inside (lifestyle.enter gets her off).
+func at_door(p: Node3D) -> bool:
+	if p == null or not on_ground(p) or not is_instance_valid(exterior): return false
+	if near_door(p): return true
+	if p.get("mode") == "walk": return false
+	var l := lot_xf.affine_inverse() * p.global_position
+	return l.z > 2.5 and l.z < 7.4 and absf(l.x - STEP_X) < 1.5 and absf(l.y) < 2.0
+
 func _local(p: Node3D) -> Vector3:
 	return room.to_local(p.global_position) if is_instance_valid(room) else Vector3.INF
 
@@ -544,13 +738,6 @@ func near_catalog(p: Node3D) -> bool:
 	var l := _local(p)
 	return l.is_finite() and Vector2(l.x - ROOM.CATALOG.x, l.z - ROOM.CATALOG.z).length() < 1.3
 
-func near_console(p: Node3D) -> bool:
-	if not inside or not is_instance_valid(room): return false
-	for console in _consoles:
-		if not is_instance_valid(console): continue
-		var relative := console.to_local(p.global_position)
-		if absf(relative.x)<.93 and relative.z>.18 and relative.z<1.36: return true
-	return false
 
 func open_records():
 	var life = main.lifestyle
@@ -583,34 +770,44 @@ func change_record(index: int):
 func _exit_tree():
 	if record_index>=0: change_record(-1)
 
+const DECORATE := "F: Decorate your cottage"
+const QUIET := " "                       # nothing to press just now; an empty line would bring back lifestyle's "room actions"
 func prompt(p: Node3D) -> String:
-	if p == null or _busy or placing: return ""
 	if inside and _life_inside_mine():
+		if p == null or _busy or placing or nights.asleep: return QUIET
+		if living.busy(p):
+			var now: String = living.words(p)
+			return now if now != "" else QUIET
 		if near_exit(p): return "F: Step out onto the porch"
 		if near_catalog(p): return "F: Browse the Cottage Catalog"
-		if near_console(p): return "F: Choose a record"
-		return "F: Decorate your cottage"
-	if p.get("mode") == "walk" and near_mailbox(p):
+		var here: String = living.words(p)
+		return here if here != "" else DECORATE
+	if p == null or _busy or placing: return ""
+	if on_ground(p) and near_mailbox(p):
 		var n := unread_n()
 		if n > 0: return "F: Check the mailbox · %d new letter%s" % [n, "" if n == 1 else "s"]
 		if not delivered().is_empty(): return "F: Read your letters"
+	var flowers: String = garden.words(p)
+	if flowers != "": return flowers
 	if not porch_seat(p).is_empty(): return "F: Rest on the porch"
-	if p.get("mode") != "walk" or not near_door(p): return ""
+	if not at_door(p): return ""
 	return "F: Go inside your cottage" if has_key() else "A little cottage · locked"
 
 func use(p: Node3D) -> bool:
 	if p == null or _busy or placing: return false
 	if inside and _life_inside_mine():
-		if near_exit(p): leave_home()
+		if nights.asleep: return true
+		if living.busy(p): living.use(p)
+		elif near_exit(p): leave_home()
 		elif near_catalog(p): open_catalog()
-		elif near_console(p): open_records()
-		else: begin_placement()
+		elif not living.use(p): begin_placement()
 		return true
-	if p.get("mode") == "walk" and near_mailbox(p):
-		if delivered().is_empty(): main.msg = "The mailbox is empty. Friends write when there's news."
+	if on_ground(p) and near_mailbox(p):
+		if delivered().is_empty(): main.msg = "The mailbox is empty. The mail comes in the morning."
 		else: open_catalog("Mail")
 		return true
-	if p.get("mode") != "walk" or not near_door(p): return false
+	if garden.use(p): return true
+	if not at_door(p): return false
 	if not has_key():
 		main.msg = "Locked. Someone in town might know whose cottage this is."
 		return true
@@ -653,6 +850,13 @@ func enter_home(instant := false):
 		p.cam.global_position = p.global_position+p.global_basis*Vector3(0,2.0,2.4)
 		p.cam.look_at(p.global_position + Vector3.UP * 1.0)
 	if "_cam_fresh" in p: p._cam_fresh = true
+	POSES.install(p)
+	hints.main_hud = main.get_node_or_null("HUD")
+	view = VIEW.new()
+	view.home = self
+	view.room = room
+	room.add_child(view)
+	_signs_t = 0.0
 	outside_view = preload("res://home/outside_view.gd").new()
 	add_child(outside_view)
 	outside_view.setup(main, room, lot_xf)
@@ -660,8 +864,14 @@ func enter_home(instant := false):
 	if w and w.get("rig"):
 		_weather_was = w.rig.visible
 		w.rig.visible = false
-	main.msg = "Home sweet home · F to decorate, or browse the Cottage Catalog by the door"
-	if not instant: await _fade_to(0.0, 0.45)
+	main.msg = "Home sweet home."
+	if not instant:
+		if not _warmed:   # her sleeping and her happy face are drawn once in the dark, so no picture stops for them later
+			_warmed = true
+			for mood in ["asleep", "happy", ""]:
+				FACES.wear(p, mood)
+				await get_tree().process_frame
+		await _fade_to(0.0, 0.45)
 	_busy = false
 
 func leave_home(instant := false):
@@ -671,7 +881,10 @@ func leave_home(instant := false):
 	if placing: end_placement()
 	if not instant: await _fade_to(1.0, 0.3)
 	_close_outside_view()
-	if life.inside: life.leave()
+	_close_view()
+	if life.inside:
+		life.outside = _step_out()
+		life.leave()
 	_on_left()
 	main.msg = "Back on the porch."
 	if not instant: await _fade_to(0.0, 0.45)
@@ -682,6 +895,7 @@ func _on_left():
 	_consoles.clear()
 	_close_outside_view()
 	if placing: end_placement()
+	_close_view()
 	inside = false
 	if is_instance_valid(exterior): exterior.visible = true
 	room = null
@@ -690,6 +904,16 @@ func _on_left():
 	if w and w.get("rig"): w.rig.visible = _weather_was
 	if not is_instance_valid(exterior): _build_exterior()
 	_check_rating()
+
+func _close_view():
+	living.clear()
+	nights.break_off()
+	if is_instance_valid(room):
+		room.lamps = 1.0
+		_lamp_tune()
+	if is_instance_valid(view): view.hand_back()
+	view = null
+	hints.say([])
 
 func _close_outside_view():
 	if is_instance_valid(outside_view): outside_view.close()
@@ -838,6 +1062,7 @@ func rebuild_decor():
 	for c in room.decor_root.get_children(): c.free()
 	nodes.clear()
 	_consoles.clear()
+	room.hung = [[], [], []]
 	var lights := []
 	for r in state().placed:
 		var it: Dictionary = items.get(str(r.id), {})
@@ -847,6 +1072,10 @@ func rebuild_decor():
 		room.decor_root.add_child(n)
 		nodes[int(r.uid)] = n
 		if str(r.id)=="record_console": _consoles.append(n)
+		var on_wall := int(r.get("wall", -1))
+		if on_wall >= 0:
+			room.hung[on_wall].append(n)
+			n.visible = not room.front_open or room.wall_parts[on_wall][0].visible
 		for l in n.get_meta("lights", []): lights.append(n.transform * l)
 		var place := str(it.place)
 		if place == "floor" or (place == "small" and int(r.get("on", -1)) == -1 and float(it.h) > 0.3):
@@ -874,6 +1103,8 @@ func rebuild_decor():
 	_lamp_tune()
 	if record_index>=0 and _consoles.is_empty() and held.get("id")!="record_console":
 		change_record(-1)
+	vases.draw()
+	living.survey()
 	_refresh_memories()
 
 # --- b40 HOME: mail from the cast ---------------------------------------------------------------------------------------
@@ -918,7 +1149,9 @@ func _check_mail():
 	var got: Array = []
 	for l in letters:
 		if m.has(str(l.id)) or not _letter_due(l): continue
-		m[str(l.id)] = {"read": false, "n": m.size() + 1}
+		var last := 0
+		for note in m.values(): last = maxi(last, int(note.get("n", 0)))
+		m[str(l.id)] = {"read": false, "n": last + 1}
 		var g := str(l.get("gift", ""))
 		if items.has(g): h.owned[g] = int(h.owned.get(g, 0)) + 1
 		got.append(l)
@@ -935,8 +1168,28 @@ func read_letter(id: String):
 	var m := mail()
 	if m.has(id) and not bool(m[id].get("read", false)):
 		m[id].read = true
+		post.open(id)
 		commit("")
 		_update_flag()
+
+func letter_text(l: Dictionary) -> String:
+	return post.text(l)
+
+# What was in the envelope, for the letter's page: {name, where, id (a piece to place), preview}.
+func letter_gift(l: Dictionary) -> Dictionary:
+	var gift := str(l.get("gift", ""))
+	if gift.begins_with("seeds:"):
+		var kind := gift.trim_prefix("seeds:")
+		return {"name": FLOWERS.word(kind), "where": "Seeds for a bed by your porch", "id": "", "preview": _small_preview(FLOWERS.bunch(kind, false), Vector3(0, .06, 0), .52)}
+	if gift.begins_with("bag:"):
+		var friends := get_tree().get_first_node_in_group("friends")
+		var words: String = friends.gift_name(gift.trim_prefix("bag:")) if friends else "A small present"
+		return {"name": words, "where": "In your bag, until you give it to somebody", "id": "", "preview": _small_preview(SOUVENIRS.parcel(), Vector3(0, .07, 0), .62)}
+	if not items.has(gift): return {}
+	return {"name": str(items[gift].name), "where": "In storage" if stored_n(gift) > 0 else "On display", "id": gift, "preview": preview(gift)}
+
+func _small_preview(model: Node3D, target: Vector3, far: float) -> Dictionary:
+	return {"model": model, "camera": target + Vector3(.35, .42, 1.0) * far, "target": target, "fov": 38.0, "wall": false}
 
 func _update_flag():
 	if is_instance_valid(_mail_flag): _mail_flag.rotation.x = 0.0 if unread_n() > 0 else -PI * 0.5
@@ -991,7 +1244,8 @@ func memory_cards() -> Array:
 		if not pinned:
 			for letter_data in delivered():
 				if out.size() >= BOARD_SLOTS: break
-				var cd: Dictionary = letter_data.get("card", {})
+				if not letter_data.has("card"): continue   # the morning mail comes without a postcard
+				var cd: Dictionary = letter_data.card
 				out.append({"texture":LETTER_PRINTS.get(str(letter_data.id)), "kind": str(cd.get("kind", "falls")), "color": str(cd.get("color", "c43a2a")), "id": str(letter_data.id)})
 		for i in range(cards.size()-1,-1,-1):
 			if out.size() >= BOARD_SLOTS: break
@@ -1023,33 +1277,34 @@ func _lamp_tune():
 	var nk: float = room.night_k if ROOM.LOOK_B40 else 0.0
 	for l in _lamps:
 		if not is_instance_valid(l): continue
-		l.light_energy = lerpf(0.57, 0.92, nk)
+		l.light_energy = lerpf(0.57, 0.92, nk) * room.lamps
 		l.omni_range = lerpf(3.4, 4.6, nk)
 		l.light_color = Color("ffcf8f").lerp(Color("ffb468"), nk * 0.6)
+	var shades: StandardMaterial3D = KIT.materials()[1]
+	var shine: float = 1.6 * room.lamps
+	if shades.emission_energy_multiplier != shine: shades.emission_energy_multiplier = shine
 
 # --- placement (home/placement.gd is the b48 editor: drawer, legend and input; the 3D cursor, ghost and camera live here) --------------------
 func begin_placement(item_id := ""):
 	if not (inside and _life_inside_mine()) or placing: return
 	var life = main.lifestyle
 	life.close_panel()
+	living.clear()
 	var p: Node3D = main.me()
 	if p: p.parked = true
 	place_cam = Camera3D.new()
 	place_cam.name = "PlaceCam"
-	place_cam.fov = 48.0
-	var env := Environment.new()
-	env.background_mode = Environment.BG_COLOR
-	env.background_color = Color("313927")
-	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	env.ambient_light_color = Color("fff3e0")
-	env.ambient_light_energy = 0.38
-	env.tonemap_exposure = .78
-	env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
-	place_cam.environment = env
+	place_cam.fov = VIEW.FOV
+	place_cam.environment = VIEW.light()     # the same room, with all its lights on for this
 	room.add_child(place_cam)
 	view_turn = 0
 	view_controls = preload("res://home/inspect_camera.gd").new()
 	view_controls.setup(place_cam, Vector3(0, 0.2, -0.4), Vector3(0, 7.4, 8.4), true)
+	_glide = 1.0
+	if view and not view.eyes and not FEEL.reduce_motion():
+		_glide = 0.0
+		_glide_from = view.pose_numbers()
+		_glide_on(0.0)
 	place_cam.make_current()
 	room.show_front(false)
 	_make_place_visuals()
@@ -1078,6 +1333,30 @@ func _hide_banners(off: bool):
 	elif _banners_hidden:
 		layer.visible = true
 		_banners_hidden = false
+
+# The picture glides from the open house up to the overview; home/house_view.gd takes it back down the same way.
+var _glide := 1.0
+var _glide_from := []
+var _lens := Vector3(VIEW.FOV, 0, 0)     # angle and the two offsets that keep the room clear of the drawer and the legend
+func frame_overview(fov: float, sideways: float, down: float):
+	_lens = Vector3(fov, sideways, down)
+	if _glide >= 1.0: _set_lens(_lens)
+
+func _set_lens(lens: Vector3):
+	place_cam.fov = lens.x
+	place_cam.h_offset = lens.y
+	place_cam.v_offset = lens.z
+
+func _glide_on(dt: float):
+	_glide = minf(1.0, _glide + dt / .42)
+	var k := smoothstep(0.0, 1.0, _glide)
+	var yaw := lerp_angle(_glide_from[1], view_controls.yaw, k)
+	var pitch := lerpf(_glide_from[2], view_controls.pitch, k)
+	var at: Vector3 = _glide_from[0].lerp(view_controls.target, k)
+	place_cam.position = at + Vector3(sin(yaw) * cos(pitch), sin(pitch), cos(yaw) * cos(pitch)) * lerpf(_glide_from[3], view_controls.distance, k)
+	place_cam.basis = Basis.looking_at(at - place_cam.position, Vector3.UP)
+	_set_lens(_glide_from[4].lerp(_lens, k))
+	VIEW.tune(place_cam.environment, float(main.env.night) * (1.0 - k) if main.env else 0.0)
 
 # b40: the overview turns a little either way (Z / X, the right stick, the bar's Turn button) to see behind tall pieces;
 # the front wall stays the cut-away one, so the cursor keeps the room's axes. It glides there.
@@ -1133,12 +1412,16 @@ func end_placement():
 	if placing == null: return
 	var pl := placing
 	placing = null
+	shopping = false
 	if not held.is_empty(): cancel()
 	if is_instance_valid(pl) and not pl.is_queued_for_deletion():
 		var life = main.get("lifestyle")
 		if life and life.panel == pl: life.panel = null
 		pl.queue_free()
-	if is_instance_valid(place_cam): place_cam.queue_free()
+	var overview := []
+	if is_instance_valid(place_cam):
+		if _glide >= 1.0 and view_controls: overview = [view_controls.target, view_controls.yaw, view_controls.pitch, view_controls.distance, Vector3(place_cam.fov, place_cam.h_offset, place_cam.v_offset)]
+		place_cam.queue_free()
 	place_cam = null
 	view_controls = null
 	for n in [_ghost, _hl, _grid]:
@@ -1152,8 +1435,9 @@ func end_placement():
 	var p: Node3D = main.me()
 	if p:
 		p.parked = false
-		if p.get("cam"): p.cam.make_current()
 		if is_instance_valid(room) and _player_blocked(p): p.global_position = room.to_global(ROOM.SPAWN)
+		if is_instance_valid(view): view.resume(overview)
+		elif p.get("cam"): p.cam.make_current()
 	_check_rating(true)
 	commit("")
 
@@ -1532,13 +1816,22 @@ func buy(id: String) -> String:
 	commit("%s · delivered to your cottage storage." % it.name)
 	return ""
 
+# Without a tab: new mail first, then where she was last, then something to unpack, then the shop.
 func open_catalog(tab := ""):
 	var life = main.get("lifestyle")
 	if life == null: return
 	life.close_panel()
+	if tab == "":
+		tab = catalog_tab
+		if tab in ["", "Mail"]: tab = "Storage"
+		if tab == "Storage" and storage().is_empty(): tab = "Shop"
+		if unread_n() > 0: tab = "Mail"
 	var cp: Control = load("res://home/catalog_panel.gd").new()
 	cp.home = self
-	if tab != "": cp.tab = tab
+	cp.tab = tab
+	if tab == "Shop":
+		cp.shop_category = catalog_shelf
+		cp.sel = catalog_piece
 	life.panel = cp
 	life.layer.add_child(cp)
 	if main.me(): main.me().parked = true
@@ -1580,7 +1873,7 @@ func rating() -> Dictionary:
 	var tiers: Array = data.rating.tiers
 	var tier := -1
 	for i in tiers.size():
-		if total >= int(tiers[i].score): tier = i
+		if total >= int(tiers[i].score) or (i == 0 and str(tiers[i].name) in h.tiers): tier = i   # the first step was lower once: whoever has it keeps it
 	var tips := []
 	if not tags.has("light"): tips.append("A lamp or two would give the room a warm glow.")
 	elif lights < 3: tips.append("Three or more lights make evenings cozier.")
@@ -1611,7 +1904,7 @@ func _check_rating(announce := true):
 		var s := st()
 		s.bucks = int(s.get("bucks", 0)) + paid
 		if newest == str(tiers[tiers.size() - 1].name): _grant_trophy("trophy_home")
-		commit("Home rating: %s · +%d Rabbit Bucks" % [newest, paid])
+		commit("")
 		var stars := 1
 		for i in tiers.size():
 			if str(tiers[i].name) == newest: stars = i + 1

@@ -61,6 +61,7 @@ func _ready():
 	_social()
 	_history()
 	if in_book:
+		add_to_group("pad_wired")  # controller_ui.gd asks for _wire_page() again whenever it has laid its own way
 		resized.connect(_fit)
 		_open(_tabs.keys()[0])
 		_fit()
@@ -188,7 +189,7 @@ func _wire_page():
 # tickets and rewards below the page. Wait for the new text to wrap after
 # pressing Start. For cards taller than the pane, keep following the button.
 func _reveal_card(card: Control, target: Control):
-	await get_tree().process_frame
+	for i in 2: await get_tree().process_frame  # the first may still belong to the frame of the press itself
 	if not is_instance_valid(target) or not target.has_focus(): return
 	if card.size.y <= _scroll.size.y: _scroll.ensure_control_visible(card)
 
@@ -244,6 +245,7 @@ func _stamp(words: Node, txt: String):
 	_text(words, txt, 15, P.MOSS, ART.bold(), "Stamp")
 
 func _refresh_activities(focus_id := ""):
+	var page_at := _scroll.scroll_vertical
 	for item in _activities.get_children():
 		_activities.remove_child(item)
 		item.queue_free()
@@ -255,6 +257,9 @@ func _refresh_activities(focus_id := ""):
 		var count := _text(line,"%d / %d" % [a.found,a.total],16,P.MOSS,ART.bold(),"Count")
 		count.autowrap_mode = TextServer.AUTOWRAP_OFF
 		count.size_flags_horizontal = SIZE_SHRINK_END
+		if a.done:
+			count.hide()
+			line.add_child(preload("res://interact/outing_stamp.gd").new(a.kind,a.stamped,a.times,70.))
 		var desc: String = a.hint
 		var route: Dictionary = {}
 		if a.total == 0: desc = "The zoo is getting ready for visitors."
@@ -271,8 +276,8 @@ func _refresh_activities(focus_id := ""):
 			var facts: Dictionary = a.get("facts",{})
 			for key in ex.minigames.state().progress.get(a.id,{}):
 				if facts.has(key): _text(words,facts[key])
-		if a.done and not a.selected: _stamp(words,"Completed")
-		if (not a.done or a.kind=="river_ride") and not a.locked and a.total > 0:
+		if a.done and not a.selected: _stamp(words,"Completed" if a.times<2 else "Completed %d times" % a.times)
+		if not a.locked and a.total > 0:
 			if a.selected: _stamp(words, "Next stop  ·  " + route.label if route.get("label","") != "" else "In progress")
 			var actions := _column(words if _compact else words.get_parent(),6)
 			actions.size_flags_horizontal = SIZE_FILL
@@ -280,12 +285,14 @@ func _refresh_activities(focus_id := ""):
 			if not route.is_empty():
 				var pin := _button(actions,"Hide route" if ex.minigames.is_guided(a.id) else "Guide me","Guide")
 				pin.pressed.connect(_change.bind(a.id,"guide"))
-			var button := _button(actions, "Stop" if a.selected else "Ride again" if a.done else "Start", "Select")
+			var button := _button(actions, "Stop" if a.selected else "Again" if a.done else "Start", "Select")
 			button.pressed.connect(_change.bind(a.id,"stop" if a.selected else "start"))
 			if focus_id == a.id: focus = button
 	if focus_id != "":
 		_wire_page()
-		if focus: focus.grab_focus()
+		if focus:
+			focus.grab_focus()
+			_scroll.scroll_vertical = page_at  # the new cards have no place yet: the page stays where she was reading
 
 func _change(id: String, action: String):
 	match action:

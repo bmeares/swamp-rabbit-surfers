@@ -1,0 +1,27 @@
+{
+  "_doc": "Hand-picked places to stand, for neighbors whose place has a middle that is no place to be: a waterfall, a bridge, a stage (content/content.gd _stand). Key: a schedule place of npcs.json, or what wander:<area> stands for there (WANDER in content.gd). at = [x, y, z] in world metres, y within a metre of what one stands on, so that a bridge's deck is not mixed up with the ground below it. look = [x, z], what the neighbor watches. for (optional) = who likes this one best. Two neighbors never share a spot, and each keeps the same one for as long as the schedule leaves them there. A place without a list scatters its neighbors around its middle.",
+  "falls_park": [
+    {"at": [-19.5, -1.47, 59.35], "look": [9, 50], "for": ["rosa_alvarado"], "note": "Brick overlook, at the rail, above the first cascade"},
+    {"at": [-22.9, -1.66, 65.8], "look": [12, 63], "for": ["hollis_kemp"], "note": "Brick overlook, at the rail, over the pool where the herons fish"},
+    {"at": [-31.0, -2.08, 79.95], "look": [-4, 72], "for": ["ted_albright", "walt_pruitt"], "note": "Trail, back to the garden wall, watching riders and the river"},
+    {"at": [-51.4, 4.3, 81.5], "look": [-5, 101], "for": ["june_okafor", "kim_yarbrough"], "note": "Flagstone terrace, at the rail, along the Liberty Bridge"},
+    {"at": [-54.0, 4.3, 85.2], "look": [-30, 112], "note": "Flagstone terrace, at the rail, down to the lawns"},
+    {"at": [-46.25, -0.21, 93.5], "look": [-8, 92], "for": ["ana_beltran"], "note": "Under the oak below the terrace, by the flowers"},
+    {"at": [-66.0, -0.2, 108.0], "look": [-38, 91], "for": ["dev_kapoor"], "note": "Main lawn, with the bridge and the falls between the trees"},
+    {"at": [-36.5, -8.41, 117.0], "look": [-4, 112], "for": ["louise_farr"], "note": "Lower lawn, by the sound of the river"},
+    {"at": [42.6, 0.69, 79.5], "look": [12, 60], "for": ["gus_petrakis"], "note": "Plaza at the bridge's east end, at the railing"},
+    {"at": [43.5, 0.69, 82.6], "look": [8, 66], "note": "Plaza at the bridge's east end, at the railing"},
+    {"at": [-5.24, 2.86, 100.31], "look": [12, 56], "note": "Liberty Bridge, middle, at the rail to the falls"},
+    {"at": [-19.13, 3.38, 97.06], "look": [8, 58], "note": "Liberty Bridge, west part, at the rail to the falls"}
+  ],
+  "liberty_bridge": [
+    {"at": [-5.24, 2.86, 100.31], "look": [12, 56], "for": ["dev_kapoor"], "note": "Middle, at the rail to the falls"},
+    {"at": [-19.13, 3.38, 97.06], "look": [8, 58], "note": "West part, at the rail to the falls"},
+    {"at": [2.54, 2.57, 103.39], "look": [5, 150], "note": "Over the river, at the mast side's rail, downstream"}
+  ],
+  "furman_lake": [
+    {"at": [-3552.3, 27.4, -9132.9], "look": [-3553, -9118], "for": ["frank_duckett"], "note": "South shore below the bell tower, beside his own rod (interact/fishing/lender.gd). The middle of this place is under water"},
+    {"at": [-3544.6, 27.4, -9140.6], "look": [-3528, -9131], "for": ["priya_natarajan", "quinn_delgado"], "note": "South shore, eastern side"},
+    {"at": [-3554.6, 27.4, -9140.2], "look": [-3575, -9131], "note": "South shore, western side"}
+  ]
+}

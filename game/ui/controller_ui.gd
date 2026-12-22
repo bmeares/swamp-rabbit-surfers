@@ -23,6 +23,10 @@ var _slider_app_focused := true
 func _ready():
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	preload("res://player/feel_prefs.gd").ensure_view_action()
+	# A firm push on the left stick also clicks it, and that click opened the Actions menu in the middle of a ride.
+	# D-pad right opens the same menu.
+	for event in InputMap.action_get_events("hammock"):
+		if event is InputEventJoypadButton and event.button_index == JOY_BUTTON_LEFT_STICK: InputMap.action_erase_event("hammock", event)
 	pad_active = not Input.get_connected_joypads().is_empty()
 	_share_menu_bindings()
 	Input.joy_connection_changed.connect(_pad_connection_changed)
@@ -59,25 +63,27 @@ static func _share_menu_bindings():
 			if event is InputEventJoypadButton or event is InputEventJoypadMotion:
 				event.device = -1
 
+# Asked some thirty times for every picture: the names below are written as &"" and ^"" so that none is made anew each time.
 func screen() -> Node:
-	var keyboard := get_tree().get_first_node_in_group("controller_keyboard")
+	var tree := get_tree()
+	var keyboard := tree.get_first_node_in_group(&"controller_keyboard")
 	if keyboard and not keyboard.is_queued_for_deletion(): return keyboard
-	var tools := get_node_or_null("/root/Main/GameTools")
+	var m := get_node_or_null(^"/root/Main")
+	var tools := m.get_node_or_null(^"GameTools") if m else null
 	if tools and tools.is_open(): return tools.panel
-	var updater := get_node_or_null("/root/GameUpdate")
+	var updater := get_node_or_null(^"/root/GameUpdate")
 	if updater and is_instance_valid(updater.panel): return updater.panel
-	var guest_wardrobe := get_tree().get_first_node_in_group("coop_wardrobe")
+	var guest_wardrobe := tree.get_first_node_in_group(&"coop_wardrobe")
 	if guest_wardrobe and not guest_wardrobe.is_queued_for_deletion(): return guest_wardrobe
-	var coop_join := get_tree().get_first_node_in_group("coop_join_panel")  # b48 local co-op: Add player (B: meta on_back)
+	var coop_join := tree.get_first_node_in_group(&"coop_join_panel")  # b48 local co-op: Add player (B: meta on_back)
 	if coop_join and not coop_join.is_queued_for_deletion(): return coop_join
-	var m := get_node_or_null("/root/Main")
 	if m == null: return null
-	var party := m.get_node_or_null("Party")
+	var party := m.get_node_or_null(^"Party")
 	if party:
 		var replay: Node = party.get("_replay")
 		if is_instance_valid(replay) and replay.active(): return replay
 	if m.menus:
-		var wardrobe: Node = m.menus.get_node_or_null("Wardrobe")
+		var wardrobe: Node = m.menus.get_node_or_null(^"Wardrobe")
 		if wardrobe and not wardrobe.is_queued_for_deletion(): return wardrobe
 		if m.menus.title_ui:
 			var title: Control = m.menus.title_ui
@@ -102,24 +108,31 @@ func screen() -> Node:
 		if ix and ix.explore and is_instance_valid(ix.explore.page) and not ix.explore.page.is_queued_for_deletion(): return ix.explore.page
 		return m.menus.pause_ui
 	if party and party.state.get("phase", "") == "results" and not party.state.get("vote_open", false):
-		var results = party.get("_results_scroll")
+		var results = party.get(&"_results_scroll")
 		if is_instance_valid(results) and results.is_visible_in_tree():
 			results.set_meta("on_back", party.open_menu)
 			return results
-	var crowd := get_node_or_null("/root/Crowd")
-	if crowd and crowd.get("pedicab") and is_instance_valid(crowd.pedicab.phone): return crowd.pedicab.phone
+	var crowd := get_node_or_null(^"/root/Crowd")
+	if crowd and crowd.pedicab and is_instance_valid(crowd.pedicab.phone): return crowd.pedicab.phone
 	if m.map and m.map.is_visible_in_tree(): return m.map
 	if m.content:
 		for n in [m.content.talk, m.content.menu, m.content.log_panel]:
 			if n and n.is_visible_in_tree(): return n
 	for n in [m.travel, m.menu]:
 		if n and n.is_visible_in_tree(): return n
-	for selector in get_tree().get_nodes_in_group("vehicle_selector"):
+	for selector in tree.get_nodes_in_group(&"vehicle_selector"):
 		if selector.is_open and not selector.is_queued_for_deletion(): return selector
 	return null
 
 func blocks_gameplay() -> bool:
 	return screen() != null
+
+# A stick or the mouse sends hundreds of movements each second while she rides. They share one answer for each picture.
+var _free_frame := -1
+func no_menu() -> bool:
+	var frame := Engine.get_process_frames()
+	if _free_frame != frame and screen() == null: _free_frame = frame
+	return _free_frame == frame
 
 func _focusables(n: Node, out: Array[Control]):
 	if n.is_queued_for_deletion(): return
@@ -160,6 +173,7 @@ func focus_screen(root: Node):
 		while parent and parent != root:
 			if parent is ScrollContainer: parent.follow_focus = true
 			parent = parent.get_parent()
+	get_tree().call_group("pad_wired", "_wire_page")  # a page that knows its own way (the journal's lists) has the last word
 
 # b48 (Deck: the Wardrobe cursor "got lost" going Down onto the ‹ › steppers): a plain forward + 3 x lateral score of
 # centres let Down from a swatch skip a stepper row (its arrows sit at the row's ends, a label between them) for the
@@ -374,7 +388,7 @@ func cycle_tab(root: Node, step: int) -> bool:
 	for row in root.find_children("*", "Container", true, false):
 		if not row.has_meta("pad_tabs") or not row.is_visible_in_tree(): continue
 		var folded: bool = row.get_meta("folded_tabs",false)
-		var tabs: Array = row.get_children().filter(func(b): return b is BaseButton and (folded or b.is_visible_in_tree()) and not b.disabled and b.toggle_mode)
+		var tabs: Array = row.get_children().filter(func(b): return b is BaseButton and (folded or b.is_visible_in_tree()) and not b.disabled and b.toggle_mode and not b.get_meta("pad_skip",false))
 		if tabs.size() < 2: continue
 		var at := 0
 		for i in tabs.size(): if tabs[i].button_pressed: at = i
@@ -488,9 +502,14 @@ func _slider_repeat(dt: float):
 	_slider_hold.remaining = SLIDER_REPEAT_INTERVAL  # at most one repeat per frame, even after a loading hitch
 
 func _input(e: InputEvent):
+	var main := get_node_or_null(^"/root/Main")
+	var coop: Node = main.get(&"coop") if main else null
+	if (e is InputEventJoypadMotion or e is InputEventMouseMotion) and (coop == null or coop.alone()) and no_menu():
+		if e is InputEventJoypadMotion and absf(e.axis_value) > 0.35:
+			pad_active = true
+			_menu_device = e.device
+		return
 	var owned_screen := screen()
-	var main := get_node_or_null("/root/Main")
-	var coop: Node = main.get("coop") if main else null
 	if coop and coop.has_method("handle_join_input") and coop.handle_join_input(e):
 		get_viewport().set_input_as_handled()
 		return
@@ -541,7 +560,7 @@ func _input(e: InputEvent):
 		get_viewport().set_input_as_handled()
 		return
 	_track_slider_hold(root, e)
-	if e is InputEventJoypadButton and e.pressed and e.button_index in [JOY_BUTTON_LEFT_SHOULDER, JOY_BUTTON_RIGHT_SHOULDER] and root.name not in ["ConcertTrack", "ParadeTrack", "BikeValet"]:
+	if e is InputEventJoypadButton and e.pressed and e.button_index in [JOY_BUTTON_LEFT_SHOULDER, JOY_BUTTON_RIGHT_SHOULDER] and root.name != "ConcertTrack":
 		if cycle_tab(root, -1 if e.button_index == JOY_BUTTON_LEFT_SHOULDER else 1):
 			for action in ["map", "photo", "photo_zoom_in", "photo_zoom_out", "yaw_left", "yaw_right"]: Input.action_release(action)
 			get_viewport().set_input_as_handled()
@@ -561,7 +580,7 @@ func _input(e: InputEvent):
 			Input.action_release("map")
 			get_viewport().set_input_as_handled()
 		return
-	if root.name in ["ConcertTrack","ParadeTrack","BikeValet"]: return
+	if root.name == "ConcertTrack": return
 	# GUI input also updates Input's polled actions; consume gameplay aliases of A/X/Y.
 	for action in ["jump", "use", "interact", "cycle_mode", "photo", "read_book", "hammock", "call_taxi", "gear", "quest_log", "jet_down", "bell", "dive", "map"]:
 		if e.is_action(action): Input.action_release(action)

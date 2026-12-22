@@ -96,8 +96,7 @@ static func phone() -> Node3D:
 # Shannon's e-bike, parked: the same model the rider gets.
 static func ebike() -> Node3D:
 	var node := Node3D.new(); node.name = "LoanEbike"
-	var path := "res://assets/v2/vehicles/ebike.glb"
-	if ResourceLoader.exists(path): node.add_child(load(path).instantiate())
+	node.add_child(preload("res://player/touring.gd").parked("ebike"))
 	return node
 
 # The welcome bags: six plain tote bags (a pile on the City Hall steps, or a stack on the rack).

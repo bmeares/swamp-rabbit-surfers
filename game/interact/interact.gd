@@ -63,7 +63,7 @@ func _bind() -> bool:
 		if main == null:
 			return false
 	var w: Node3D = main.get_node_or_null("World")
-	if w == null or w.terrain == null:
+	if w == null or not w._boot_complete:  # not while the city goes up: the falls, the bridge, the tower and the parks come after the ground
 		return false
 	if w != world:
 		world = w
@@ -160,10 +160,10 @@ func clip(want: String, fallback: String) -> String:
 	return want if p and p.rider_anim and p.rider_anim.has_animation(want) else fallback
 
 # Ground under a point: physics ray (decks, banks, buildings) or the terrain, whichever is higher.
-func ground_y(at: Vector2, from_y: float) -> float:
+func ground_y(at: Vector2, from_y: float, who: CollisionObject3D = null) -> float:   # `who`: whose own body does not count
 	var g: float = world.surface_y(at) if world.has_method("surface_y") else world.terrain.height(at.x, at.y)  # the falls glb's own ground in its footprint
 	var q := PhysicsRayQueryParameters3D.create(Vector3(at.x, from_y, at.y), Vector3(at.x, from_y - 200.0, at.y))
-	q.exclude = [p.get_rid()]
+	q.exclude = [(who if who else p).get_rid()]
 	var hit: Dictionary = preload("res://world/ground_ray.gd").intersect(p.get_world_3d().direct_space_state, q)
 	return maxf(g, hit.position.y) if hit else g
 

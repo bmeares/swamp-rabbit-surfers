@@ -1,5 +1,5 @@
 {
-  "_doc": "b34 story cutscenes (game/content/cutscenes.gd, game/ui/cutscene_player.gd). 'opening' plays once on a new game over the loading screen (cards), then in the world (lines), then hands out give_quest. 'pre:<quest>' plays the first time you talk to the giver while the story mission is offered; 'post:<quest>' plays after the Mission accomplished card. Each plays once (save.cutscenes_seen). Speakers are npcs.json ids; '' is narration. story_only lines are dropped in a Free Play slot. Real places and history only; real people speak only in their in-game roles. b35: 'finale' plays once after post:q_knox_district: a camera tour of real places in the game world ('tour': shots with a look point [x, z], a camera start 'from' and end 'to' as [x, z, height above the look point's ground], seconds, and a subtitled line; 'kids' spawns children playing at that shot), then 'credits' cards. Knox speaks in subtitles only (no voice blips). Facts come from in-game lore cards (lore.json).",
+  "_doc": "b34 story cutscenes (game/content/cutscenes.gd, game/ui/cutscene_player.gd). 'opening' plays once on a new game over the loading screen (cards), then in the world (lines), then hands out give_quest. 'pre:<quest>' plays the first time you talk to the giver while the story mission is offered; 'meet:<quest>' plays when she walks up to the person a running mission starts with (content/first_ride.gd). 'post:<quest>' plays after the Mission accomplished card. Each plays once (save.cutscenes_seen). Speakers are npcs.json ids; '' is narration. story_only lines are dropped in a Free Play slot. Real places and history only; real people speak only in their in-game roles. b35: 'finale' plays once after post:q_knox_district: a camera tour of real places in the game world ('tour': shots with a look point [x, z], a camera start 'from' and end 'to' as [x, z, height above the look point's ground], seconds, and a subtitled line; 'kids' spawns children playing at that shot), then 'credits' cards. Knox speaks in subtitles only (no voice blips). Facts come from in-game lore cards (lore.json).",
   "scenes": {
     "opening": {
       "title": "Welcome to Greenville",
@@ -34,36 +34,31 @@
         },
         {
           "speaker": "cameron_campbell",
-          "text": "Here's why you're here: the whole city is getting ready for Fall for Greenville, our big food festival on Main Street, and we need fresh eyes to help it all come together."
-        },
-        {
-          "speaker": "cameron_campbell",
           "text": "This is Main Street. The falls on the Reedy are just down the hill. Everybody here started out new once."
         },
         {
           "speaker": "cameron_campbell",
           "story_only": true,
           "text": "First stop: Main St Mike. Nobody knows the neighbors like the person who delivers their pizza."
-        },
+        }
+      ],
+      "give_quest": "q_mike_pizza"
+    },
+    "meet:q_mike_pizza": {
+      "title": "At Mike's oven",
+      "lines": [
         {
           "speaker": "main_st_mike",
-          "story_only": true,
           "anim": "wave",
           "prop": "pizza_bike",
           "text": "Hey, friend! Cameron said you'd be coming. The oven's hot and I've got a pizza that needs a ride."
         },
         {
           "speaker": "main_st_mike",
-          "story_only": true,
           "prop": "pizza_bike",
           "text": "Borrow my delivery bike. One pizza to 5 McHan Street, then swing back here and the bike is yours."
-        },
-        {
-          "speaker": "cameron_campbell",
-          "text": "See? Five minutes in Greenville and you already have friends. Welcome home!"
         }
-      ],
-      "give_quest": "q_mike_pizza"
+      ]
     },
     "post:q_mike_pizza": {
       "title": "Word gets around",
@@ -71,20 +66,13 @@
         {
           "speaker": "main_st_mike",
           "anim": "wave",
-          "text": "You know what you just did? You met a whole street. 5 McHan already texted me a thumbs-up."
+          "text": "You know what you just did? You met a whole street. 5 McHan already texted me a thumbs-up.",
+          "prop": "tomato"
         },
         {
           "speaker": "main_st_mike",
-          "text": "Three Rabbit gifts for the road: Ears add midair hops, Tails add sprint rings, and Legs make your sprint faster. Find more around town or earn them helping friends."
-        },
-        {
-          "speaker": "main_st_mike",
-          "text": "Here, take this for luck: a Swamp Rabbit ear. Each ear gives you one more hop in midair: press Jump again while you're in the air. Find more and you can hop higher and higher.",
+          "text": "Here, take this for luck: a Swamp Rabbit ear. Each ear gives you one more hop in midair: press Jump again while you're in the air.",
           "prop": "ear"
-        },
-        {
-          "speaker": "main_st_mike",
-          "text": "Open Pause and choose Reedy Rides. Gear comes first: buy Ears, Tails, or Legs with your delivery money. Any one counts toward Steve’s mission."
         },
         {
           "speaker": "main_st_mike",
@@ -93,14 +81,6 @@
         {
           "speaker": "main_st_mike",
           "text": "It's a short ride up from Main. Look for the little house on your map and fix it up however you like."
-        },
-        {
-          "speaker": "main_st_mike",
-          "text": "Cameron is working on the festival welcome, too. Ty Houck and Calin Owens are together at Unity Park's trail network board. Go see how people can reach downtown on the trail."
-        },
-        {
-          "speaker": "main_st_mike",
-          "text": "After the trail, do you have rhythm? Doesn't matter. Steve Eager is at the TD Stage, down by the river behind the Peace Center. Tell him Mike sent you."
         }
       ]
     },
@@ -268,7 +248,7 @@
         },
         {
           "speaker": "mary_mcgowan",
-          "text": "Take each bike at drop-off, park it in any open rack, and return the right bike when its owner comes back. Watch both queues!"
+          "text": "Take each bike at drop-off, park it in any open rack, and return the right bike when its owner comes back."
         }
       ]
     },
@@ -543,18 +523,18 @@
           "id": "district_overlook",
           "look": [
             20.0,
-            100.0,
-            0.0
+            88.0,
+            6.0
           ],
           "from": [
-            166.8,
-            142.1,
-            4.0
+            154.0,
+            94.0,
+            15.0
           ],
           "to": [
-            171.2,
-            150.2,
-            4.0
+            140.0,
+            92.0,
+            12.0
           ],
           "secs": 7.0,
           "text": "The Open Park runs down to the Reedy. Rebuild it for a better medal any time from the district plaque on Falls Street."
@@ -570,19 +550,19 @@
         {
           "id": "falls",
           "look": [
-            12.0,
-            70.0,
-            0.83
-          ],
-          "from": [
-            -5.0,
-            116.0,
+            13.0,
+            57.0,
             2.75
           ],
+          "from": [
+            15.5,
+            97.0,
+            1.15
+          ],
           "to": [
-            -2.8,
-            112.0,
-            2.1
+            14.5,
+            92.0,
+            0.55
           ],
           "secs": 9.0,
           "text": "For more than forty years, a four-lane highway bridge ran right over these falls. Most people driving across never knew they were here.",
@@ -592,19 +572,19 @@
         {
           "id": "liberty_bridge",
           "look": [
-            0.0,
-            95.0,
-            10.1
+            4.0,
+            97.0,
+            15.22
           ],
           "from": [
-            9.0,
-            141.0,
-            6.7
+            -49.0,
+            83.0,
+            25.52
           ],
           "to": [
-            13.0,
-            135.0,
-            7.45
+            -45.0,
+            85.0,
+            24.32
           ],
           "secs": 9.0,
           "text": "In 2002 Greenville took the Camperdown Bridge down and built Falls Park and the Liberty Bridge instead: a bridge just for people.",
@@ -781,19 +761,19 @@
         {
           "id": "falls_wide",
           "look": [
-            5.0,
-            80.0,
-            4.0
+            6.0,
+            74.0,
+            7.96
           ],
           "from": [
-            6.0,
-            126.0,
-            20.0
+            2.0,
+            144.0,
+            25.96
           ],
           "to": [
-            11.0,
-            123.0,
-            18.0
+            5.0,
+            138.0,
+            22.96
           ],
           "secs": 10.0,
           "text": "Greenville is special because it builds for people: places to walk, to ride, to play and to sit by the river.",
@@ -803,19 +783,19 @@
         {
           "id": "falls_close",
           "look": [
-            12.0,
-            70.0,
-            0.58
+            13.0,
+            56.0,
+            1.61
           ],
           "from": [
-            13.0,
-            127.0,
-            1.34
+            11.0,
+            89.0,
+            -0.49
           ],
           "to": [
-            16.0,
-            122.0,
-            0.69
+            12.5,
+            85.0,
+            -0.89
           ],
           "secs": 8.0,
           "text": "Thank you for helping build it, neighbor. Now go enjoy it.",

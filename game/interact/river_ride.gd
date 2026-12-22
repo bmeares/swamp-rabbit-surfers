@@ -4,6 +4,7 @@ extends Node3D
 const PROMPT = preload("res://ui/input_prompts.gd")
 const Course = preload("res://interact/river_course.gd")
 const Cyclist = preload("res://content/river_cyclist.gd")
+const Mate = preload("res://interact/river_mate.gd")
 const ID := "along_the_reedy"
 const WHO := "mary_mcgowan"
 const BIKES := ["bike","ebike","cargo_bike","bmx","trishaw"]
@@ -16,7 +17,16 @@ var tour: Node
 var actor: Node3D
 var rider: Node3D
 var follow := true
-var _manual := 0.
+# Everybody on this screen who rides along, player 1 first. Mary goes by whoever is last, and nobody rides away from the rest.
+const CALL := 30.        # m: whoever is this close to player 1 at the start comes along, on a bicycle
+const JOIN := 9.
+const LOST := 45.        # m from the path or from player 1: gone his own way, nobody waits for him any longer
+var group: Array[Mate] = []
+var _her := Mate.new()
+var _friends_t := 0.
+var _lanes_t := 0.
+var _manual: float:
+	get: return _her.manual
 var _stop_at := INF
 # Intersections with Greenlink 504/507, 502 and 506 in places.json.
 const CROSSINGS := [Vector2(-192.28,-307.29),Vector2(-246.74,-393.11),Vector2(-295.63,-341.00)]
@@ -31,10 +41,11 @@ var separated := 0.
 var done := false
 var closed := false
 var distance := 0.
-var _last_s := 0.
-var _last_position := Vector2.INF
 var _floor := {}
 var _warned := false
+
+func _init():
+	add_child(_her)
 
 static func available(main: Node) -> bool:
 	return main.free_play() and not main.party_session and main.multiplayer.multiplayer_peer is OfflineMultiplayerPeer
@@ -59,6 +70,11 @@ func depart():
 	rider = p
 	_crowd = get_node_or_null("/root/Crowd")
 	p.river_ride = self
+	_her.ride = self
+	_her.guide = guide
+	_her.rider = p
+	group = [_her]
+	_call_friends(CALL)
 	_swap(main.content.npcs[WHO])
 	var tangent := course.forward(0.)
 	p.rotation.y = atan2(-tangent.x,-tangent.y)
@@ -90,6 +106,33 @@ func _detach():
 	if is_instance_valid(rider) and rider.river_ride==self:
 		rider.river_ride = null
 	rider = null
+	for who in group.slice(1): _let_go(who)
+
+# The friends beside her. At the start they get their bicycles as she does; later whoever rides up to her joins in.
+func _call_friends(reach: float):
+	var coop: Node = tour.ex.main.get("coop")
+	if coop==null or not is_instance_valid(rider): return
+	for r: Node3D in coop.riders():
+		if r.river_ride or r.parked or r.carried_by!=null or r.global_position.distance_to(rider.global_position)>reach: continue
+		if r.mode not in BIKES and (reach<CALL or not r.select_vehicle("bike")): continue
+		if reach>=CALL: coop.place_beside(r)
+		var who := Mate.new()
+		who.ride = self
+		who.guide = guide
+		who.rider = r
+		who.place = group.size()
+		who.lane = who.home()
+		if who.place==1: _her.lane = _her.home()
+		add_child(who)
+		group.append(who)
+		r.river_ride = who
+		coop.say_to(r,"Riding with Mary")
+
+func _let_go(who: Mate):
+	group.erase(who)
+	for i in group.size(): group[i].place = i
+	if is_instance_valid(who.rider) and who.rider.river_ride==who: who.rider.river_ride = null
+	who.queue_free()
 
 func _exit_tree():
 	_detach()
@@ -137,39 +180,51 @@ func _place(dt: float, moved: float, p: Node3D):
 # Manual steering wins immediately. Never write the player's transform or
 # bypass the regular slope, braking, turning and collision simulation.
 func pedal(throttle: float, steer: float, dt: float) -> Vector2:
+	return assist(_her,throttle,steer,dt)
+
+func assist(who: Mate, throttle: float, steer: float, dt: float) -> Vector2:
 	var input := Vector2(throttle,steer)
-	if closed or not is_instance_valid(rider): return input
+	var on: Node3D = who.rider
+	if closed or not is_instance_valid(on) or not is_instance_valid(rider): return input
 	if done:
 		if follow and throttle>.02 and absf(steer)<.02:
-			rider.speed = 0.
+			on.speed = 0.
 			return Vector2.ZERO
-		_detach()
+		if who==_her: _detach()
+		else: _let_go(who)
 		return input
 	if not follow: return input
-	_manual = .85 if absf(steer)>.015 or throttle<0. else maxf(0.,_manual-dt)
-	if _manual>0. or throttle<=.01 or not _last_position.is_finite(): return input
-	var here := Vector2(rider.position.x,rider.position.z)
-	if here.distance_squared_to(course.at(_last_s))>4.*4.: return input
-	var v := maxf(0.,rider.speed)
-	var arrival := smoothstep(course.length-9.,course.length-3.,_last_s)
-	var lane := lerpf(passers.center,-.81,arrival)
-	var aim := course.lane(_last_s+clampf(1.72+.24*v,1.9,4.5),lane)
+	who.manual = .85 if absf(steer)>.015 or throttle<0. else maxf(0.,who.manual-dt)
+	if who.manual>0. or throttle<=.01 or not who.at.is_finite(): return input
+	var here := Vector2(on.position.x,on.position.z)
+	if here.distance_squared_to(course.at(who.along))>4.*4.: return input
+	var v := maxf(0.,on.speed)
+	var arrival := who.arrived(course)
+	var alone := group.size()<2
+	var last := who.PULL_UP*who.place
+	var lane := lerpf(passers.center if alone else who.lane,-.81 if who==_her else .02,arrival)
+	var aim := course.lane(who.along+clampf(1.72+.24*v,1.9,4.5),lane)
 	var toward := here.direction_to(aim)
-	var turn := wrapf(atan2(-toward.x,-toward.y)-rider.rotation.y,-PI,PI)
+	var turn := wrapf(atan2(-toward.x,-toward.y)-on.rotation.y,-PI,PI)
 	if absf(turn)>1.65: return input
-	var bend := absf(course.forward(_last_s).angle_to(course.forward(_last_s+6.)))
+	var bend := absf(course.forward(who.along).angle_to(course.forward(who.along+6.)))
 	var limit := lerpf(8.6,3.2,smoothstep(.14,1.06,maxf(bend,absf(turn))))
 	# Leave room to pull up alongside a stopped guide. Ease off at the
 	# crossing and the end of the ride, even if the pedals are held down.
-	var room := minf(s-lerpf(2.55,.5,arrival),_stop_at-3.)-_last_s
-	limit = minf(limit,sqrt(4.5*maxf(0.,course.length-.75-_last_s)))
-	limit = minf(minf(limit,passers.bike_limit),sqrt(2.*6.8*maxf(0.,room)))
-	var top: float = rider.MODES[rider.mode].speed
+	var room := minf(s-lerpf(2.55,.5,arrival),_stop_at-3.)-who.along-last*arrival
+	limit = minf(limit,sqrt(4.5*maxf(0.,course.length-.75-last-who.along)))
+	limit = minf(minf(limit,passers.bike_limit if alone else who.limit),sqrt(2.*6.8*maxf(0.,room)))
+	# One pace for everybody: whoever is ahead of their place takes it a little slower until the other one is beside them.
+	for other in group:
+		if other==who or not other.riding or other.pace<.6: continue
+		var ahead := who.along+who.back()-other.along-other.back()
+		if ahead>.12: limit = minf(limit,maxf(1.2,other.pace-ahead*1.15))
+	var top: float = on.MODES[on.mode].speed
 	input.x = minf(throttle,maxf(.054,limit/top))
-	if v>limit and v>.04: rider.speed = move_toward(v,limit,dt*10.)
+	if v>limit and v>.04: on.speed = move_toward(v,limit,dt*10.)
 	if (room<=.06 or limit<.25) and v<.5:
 		input.x = 0.
-		rider.speed = 0.
+		on.speed = 0.
 	input.y = clampf(turn*3.9,-1.,1.)
 	return input
 
@@ -212,18 +267,26 @@ func _physics_process(dt: float):
 	_swap(main.content.npcs.get(WHO))
 	var here := Vector2(p.position.x,p.position.z)
 	var gap := here.distance_to(course.at(s))
-	var along := course.curve.get_closest_offset(here)
-	var away := here.distance_to(course.at(along))
 	if done and gap>32.:
 		leave()
 		return
-	if gap>90. or p.mode=="plane" or (_last_position.is_finite() and here.distance_to(_last_position)>35.):
+	if gap>90. or p.mode=="plane" or (_her.at.is_finite() and here.distance_to(_her.at)>35.):
 		tour.end_ride(true)
 		return
-	var together: bool = p.mode in BIKES and not p.parked and away<15.
-	var pace := maxf(0.,(along-_last_s)/maxf(.001,dt)) if _last_position.is_finite() else 0.
-	_last_position = here
-	_last_s = along
+	# Whoever is last sets the pace for Mary, and she waits for everybody who has stopped or got off.
+	var along := INF
+	var away := 0.
+	var pace := 0.
+	var together := true
+	_keep_together(dt)
+	for who in group:
+		who.look(course,dt,BIKES)
+		together = together and who.riding and who.away<15.
+		away = maxf(away,who.away)
+		var here_now := who.along+who.back()+who.PULL_UP*who.place*who.arrived(course)
+		if here_now<along:
+			along = here_now
+			pace = who.pace
 	if not together and not done:
 		separated += dt
 		if separated>4. and not _warned:
@@ -234,7 +297,9 @@ func _physics_process(dt: float):
 		separated = 0.
 		_warned = false
 	_crosswalk(along,away)
-	if not done: passers.refresh(dt,_crowd,course,p.position,along,s)
+	if not done:
+		passers.refresh(dt,_crowd,course,p.position,along,s)
+		_share_the_path(dt)
 	var old := s
 	# Keep a short lead at riding speed. Braking or stopping to take a
 	# picture has no penalty, and the guide never teleports to catch up.
@@ -248,9 +313,32 @@ func _physics_process(dt: float):
 	if not done and together:
 		distance = maxf(distance,along)
 		var last := stage==Course.STOPS.size()-1
-		var reach := .96 if last and follow and _manual<=0. else 3.5
+		var reach := .96 if last and follow and not group.any(func(who): return who.manual>0.) else 3.5
 		if minf(distance,s)>=course.stations[stage]-reach:
 			_reach()
+
+# Friends come and go: a bicycle beside hers joins in, and nobody waits for somebody who has gone his own way.
+func _keep_together(dt: float):
+	for i in range(group.size()-1,0,-1):
+		if not is_instance_valid(group[i].rider): _let_go(group[i])   # he has put the gamepad down for good
+	_friends_t -= dt
+	if _friends_t>0. or done or not is_instance_valid(rider): return
+	_friends_t = .5
+	for who in group.slice(1):
+		var r: Node3D = who.rider
+		if r.carried_by!=null or r.mode in ["plane","jetpack"] or who.away>LOST or r.global_position.distance_to(rider.global_position)>LOST: _let_go(who)
+	_call_friends(JOIN)
+
+# Everybody keeps their own side of the path and makes room for the people on it.
+func _share_the_path(dt: float):
+	_lanes_t -= dt
+	if _lanes_t>0. or group.size()<2: return
+	_lanes_t = .15
+	for who in group:
+		var way := passers.choose(who.along,who.lane,who.home())
+		who.lane = way.x
+		who.limit = way.y
+		if who.place%2: who.keep_clear(group[who.place-1])
 
 func _reach():
 	var stop: Array = Course.STOPS[stage]

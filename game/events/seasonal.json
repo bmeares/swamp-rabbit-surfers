@@ -30,7 +30,7 @@
           "bucks": 50
         }
       ],
-      "decor_item": "decor_fall_festival_poster",
+      "decor_item": "decor_fall_festival_poster", "decor_place": "wall",
       "decor_name": "Fall for Greenville poster",
       "badge": "Festival Taster"
     },
@@ -275,7 +275,7 @@
           "bucks": 30
         }
       ],
-      "decor_item": "decor_leaf_wreath",
+      "decor_item": "decor_leaf_wreath", "decor_place": "wall",
       "decor_name": "Autumn leaf wreath",
       "badge": "Leaf Peeper"
     },
@@ -428,7 +428,7 @@
           "bucks": 40
         }
       ],
-      "decor_item": "decor_artisphere_print",
+      "decor_item": "decor_artisphere_print", "decor_place": "wall",
       "decor_name": "Artisphere print",
       "badge": "Art Walker"
     },
@@ -502,6 +502,14 @@
             [
               -30.0,
               60.0
+            ],
+            [
+              -31.0,
+              48.0
+            ],
+            [
+              -24.0,
+              125.0
             ]
           ]
         },
@@ -511,67 +519,64 @@
             [
               -44.0,
               44.0
+            ],
+            [
+              -40.0,
+              38.0
+            ],
+            [
+              -46.0,
+              36.0
+            ],
+            [
+              -36.0,
+              42.0
+            ],
+            [
+              -31.0,
+              44.0
+            ],
+            [
+              -32.0,
+              123.0
+            ],
+            [
+              -28.0,
+              126.0
+            ],
+            [
+              -22.0,
+              127.0
             ]
           ]
         },
         {
-          "look": "booth_tent",
-          "around": [
-            -46.0,
-            40.0
-          ],
-          "radius_m": 7,
-          "count": 3
-        },
-        {
           "look": "bunting_derby",
           "around": [
-            -36.0,
-            52.0
+            -32.5,
+            56.0
           ],
-          "radius_m": 13,
+          "radius_m": 6.5,
           "count": 9
         },
         {
-          "look": "booth_tent",
-          "around": [
-            -40.0,
-            48.0
-          ],
-          "radius_m": 13,
-          "count": 6
-        },
-        {
           "look": "bunting_derby",
           "around": [
-            -30.0,
-            56.0
+            -25.0,
+            117.0
           ],
-          "radius_m": 22,
+          "radius_m": 10,
           "count": 16
-        },
-        {
-          "look": "duck_banner",
-          "at": [
-            [
-              -44.0,
-              60.0
-            ],
-            [
-              -20.0,
-              72.0
-            ]
-          ]
         },
         {
           "look": "picnic_blanket",
           "scatter": [
-            -30.0,
-            58.0
+            -25.0,
+            117.0
           ],
           "half": [
-            16.0,
-            12.0
+            8.0,
+            7.0
           ],
           "count": 10,
           "seed": 410
@@ -579,29 +584,29 @@
         {
           "look": "lawn_chair",
           "scatter": [
-            -30.0,
-            58.0
+            -25.0,
+            117.0
           ],
           "half": [
-            16.0,
-            12.0
+            8.0,
+            7.0
           ],
           "count": 14,
           "seed": 411,
           "face_to": [
-            10.0,
-            80.0
+            2.0,
+            108.0
           ]
         },
         {
           "look": "rubber_duck",
           "scatter": [
-            -36.0,
-            52.0
+            -33.0,
+            55.0
           ],
           "half": [
-            8.0,
-            8.0
+            5.0,
+            7.0
           ],
           "count": 10,
           "seed": 412
@@ -609,137 +614,137 @@
         {
           "look": "person_0",
           "scatter": [
-            -30.0,
-            58.0
+            -33.0,
+            57.0
           ],
           "half": [
-            16.0,
-            12.0
+            5.5,
+            9.0
           ],
           "count": 10,
           "seed": 400,
           "face_to": [
-            10.0,
-            80.0
+            8.0,
+            58.0
           ]
         },
         {
           "look": "person_1",
           "scatter": [
-            -30.0,
-            58.0
+            -33.0,
+            57.0
           ],
           "half": [
-            16.0,
-            12.0
+            5.5,
+            9.0
           ],
           "count": 10,
           "seed": 401,
           "face_to": [
-            10.0,
-            80.0
+            8.0,
+            58.0
           ]
         },
         {
           "look": "person_2",
           "scatter": [
-            -30.0,
-            58.0
+            -33.0,
+            57.0
           ],
           "half": [
-            16.0,
-            12.0
+            5.5,
+            9.0
           ],
           "count": 9,
           "seed": 402,
           "face_to": [
-            10.0,
-            80.0
+            8.0,
+            58.0
           ]
         },
         {
           "look": "person_3",
           "scatter": [
-            -30.0,
-            58.0
+            -25.0,
+            117.0
           ],
           "half": [
-            16.0,
-            12.0
+            8.0,
+            7.0
           ],
           "count": 9,
           "seed": 403,
           "face_to": [
-            10.0,
-            80.0
+            2.0,
+            108.0
           ]
         },
         {
           "look": "person_4",
           "scatter": [
-            -30.0,
-            58.0
+            -25.0,
+            117.0
           ],
           "half": [
-            16.0,
-            12.0
+            8.0,
+            7.0
           ],
           "count": 8,
           "seed": 404,
           "face_to": [
-            10.0,
-            80.0
+            2.0,
+            108.0
           ]
         },
         {
           "look": "person_5",
           "scatter": [
-            -30.0,
-            58.0
+            -25.0,
+            117.0
           ],
           "half": [
-            16.0,
-            12.0
+            8.0,
+            7.0
           ],
           "count": 8,
           "seed": 405,
           "face_to": [
-            10.0,
-            80.0
+            2.0,
+            108.0
           ]
         },
         {
           "look": "kid_0",
           "scatter": [
-            -30.0,
-            58.0
+            -33.0,
+            57.0
           ],
           "half": [
-            16.0,
-            12.0
+            5.5,
+            9.0
           ],
           "count": 6,
           "seed": 420,
           "face_to": [
-            10.0,
-            80.0
+            8.0,
+            58.0
           ]
         },
         {
           "look": "kid_1",
           "scatter": [
-            -30.0,
-            58.0
+            -25.0,
+            117.0
           ],
           "half": [
-            16.0,
-            12.0
+            8.0,
+            7.0
           ],
           "count": 6,
           "seed": 421,
           "face_to": [
-            10.0,
-            80.0
+            2.0,
+            108.0
           ]
         }
       ],

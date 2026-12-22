@@ -471,16 +471,68 @@ func band() -> int:
 
 # --- open / view ---------------------------------------------------------------------------------------
 
-# Trailhead kiosk (F): the map opens on the kiosk at close zoom; M or Close resets to the whole map.
+# Trailhead kiosk (F): the map opens on the kiosk at close zoom.
 func open_at(xz: Vector2, z := 8.0):
 	zoom = z
 	focus = xz
 	visible = true
 	_view()
 
+# Opened without a place (LB, M, the pause menu): herself in the middle, under the cursor, and her goal a hand's breadth
+# away, clear of the mission card. Only a goal on the far side of the county moves her out of the middle.
+func _frame_me():
+	var p := _player()
+	if p == null: return
+	var me := Vector2(p.global_position.x, p.global_position.z)
+	panel.visible = not _mobile and not _pad_mode()  # as _apply_pad_mode() decides a moment later: the framing needs its width
+	_look(true)
+	zoom = 8.0
+	focus = me
+	var goal := _goal()
+	if goal == Vector2.INF: return
+	var unit := _k() / zoom
+	var middle := _view_px_center()
+	var free := Rect2(90, 70, size.x - _panel_w() - 180, size.y - 190)
+	var card: Control = overlay.card if is_instance_valid(overlay) and not overlay.summary().is_empty() else null
+	var covered := Rect2(card.position, Vector2(card.size.x, maxf(card.size.y, 290.0))).grow(50.0) if card else Rect2()
+	var z := clampf(120.0 / maxf(me.distance_to(goal) * unit, 0.01), 8.0, 40.0)
+	while z >= 4.0:
+		var at := middle + (goal - me) * unit * z
+		if free.has_point(at) and not covered.has_point(at):
+			zoom = z
+			return
+		z *= 0.85
+	var box := Rect2(me, Vector2.ZERO).expand(goal)
+	var rooms: Array[Rect2] = [free]
+	if covered.has_area():  # beside the mission card, or on a tall screen under it
+		rooms = [Rect2(covered.end.x, free.position.y, free.end.x - covered.end.x, free.size.y), Rect2(free.position.x, covered.end.y, free.size.x, free.end.y - covered.end.y)]
+	var best := 0.0
+	var at := middle
+	for room in rooms:
+		var k := clampf(minf(room.size.x / maxf(box.size.x, 1.0), room.size.y / maxf(box.size.y, 1.0)), unit, unit * 10.0)
+		if k > best and room.size.x > 0.0 and room.size.y > 0.0:
+			best = k
+			at = room.get_center()
+	if best <= 0.0: return
+	zoom = best / unit
+	focus = box.get_center() - (at - middle) / best
+
+# Where she is going: the story's next place, the host's when she rides along, or the outing she picked in Free Play.
+func _goal() -> Vector2:
+	if _main == null: return Vector2.INF
+	var guide = _main.lifestyle.guide if _main.get("lifestyle") else null
+	var story: Node = _main.get_node_or_null("StoryCoop")
+	if guide and guide.target.is_finite() and (guide.visiting() or (story and story.guest() and story.shared())):
+		return Vector2(guide.target.x, guide.target.z)
+	if _main.content and not _main.free_play():
+		var marks: Array = _main.content.story_marks()
+		if not marks.is_empty(): return marks[0].xz
+	return Vector2.INF
+
 func _center_on_me():
 	var p := _player()
 	if p:
+		_look(true)
 		_animate_to(Vector2(p.global_position.x, p.global_position.z), maxf(zoom, 4.0))
 
 func zoom_by(f: float, about: Vector2):
@@ -630,6 +682,7 @@ func _notification(what):
 		if not visible:
 			zoom = 1.0
 			focus = Vector2.INF
+			_first_look = false
 			_set_pending(Vector2.INF, "")
 			_touches.clear()
 			_drag = {}
@@ -647,7 +700,8 @@ func _notification(what):
 			if is_instance_valid(search_pad): search_pad.visible = false
 			if not aerial_on and aerial_available() and _settings().get("map_aerial", false):
 				set_aerial(true, false)  # the saved choice (loaded on first open, not at boot)
-			_relayout.call_deferred()
+			if focus == Vector2.INF: _frame_me()
+			(func(): if _pad_layout_dirty: _apply_pad_mode()).call_deferred()  # one layout, whichever comes first: this or _process()
 
 func _exit_tree():
 	if _base_rid.is_valid():
@@ -716,7 +770,8 @@ func pad_input(e: InputEvent) -> bool:
 		JOY_BUTTON_X: _center_on_me()
 		JOY_BUTTON_Y: _open_pad_search()
 		JOY_BUTTON_LEFT_SHOULDER: return false  # b36: LB is the map toggle: LB again closes it (ui/controller_ui.gd back()); zoom is LT / RT
-		JOY_BUTTON_RIGHT_SHOULDER: zoom_by(1.4, _view_px_center())
+		JOY_BUTTON_RIGHT_SHOULDER:
+			if not go_home_pin(): zoom_by(1.4, _view_px_center())  # no cottage yet: RT's zoom, one step
 		JOY_BUTTON_DPAD_UP, JOY_BUTTON_DPAD_DOWN, JOY_BUTTON_DPAD_LEFT, JOY_BUTTON_DPAD_RIGHT: pass  # held: panned in _process
 		_: return false
 	return true
@@ -822,6 +877,7 @@ func go_home_pin() -> bool:
 	if not is_instance_valid(overlay) or not overlay.has_method("home_marker"): return false
 	var h: Dictionary = overlay.home_marker()
 	if h.is_empty(): return false
+	_look(false)
 	_pick(h.travel, str(h.get("label", "Home")))
 	return pending != Vector2.INF
 
@@ -896,10 +952,15 @@ func warm():
 	for il in [park_items, list]:  # shape the park list and the search results now, not in the first open's draw
 		if il and il.has_method("force_update_list_size"): il.force_update_list_size()
 	if world_rect.has_area() and size.x > 0.0:  # the opening view's road / park geometry, so the first open only replays it
+		_relayout()  # the side panel gets its width
+		_frame_me()
 		_drawn_k = _k()
 		var dv := view_rect()
 		_base_view = dv.grow(dv.size.length() * 0.2)
 		_ensure_base()
+		zoom = 1.0  # as after every closing
+		focus = Vector2.INF
+		_first_look = false
 
 func _prepare():
 	if _ready_data:
@@ -1493,7 +1554,10 @@ func _load_search():
 			# normalized keys. Keep its dictionaries instead of normalizing 25k
 			# names on the first typed character.
 			_search_entries = index.get("entries", [])
+			var now := {}  # a landmark is where it stands in the game; the index was made before many of them moved
+			for l in JSON.parse_string(FileAccess.get_file_as_string("res://data/landmarks.json")): now[l.name] = [l.x, l.z]
 			for entry in _search_entries:
+				if entry.get("source", "") == "landmarks.json" and now.has(entry.name): entry.xz = now[entry.name]
 				if entry.name == "Reedy Rides":
 					var venues: Array = JSON.parse_string(FileAccess.get_file_as_string("res://data/lifestyle.json")).venues
 					for v in venues:
@@ -1596,6 +1660,8 @@ func _ready():
 var _pad_was := false
 var _pad_moving := false
 var _hover := {}
+var _hover_mark := ""          # the overlay marker (home, a shortcut gate) under the reticle, by name
+var _first_look := false       # the map just came to her: no name covers her until the pointer moves
 var _near_was := false
 
 func _pad_mode() -> bool:
@@ -1750,6 +1816,7 @@ func _pad_tick(dt: float):
 			JOY_BUTTON_DPAD_UP: pan.y -= 1.0
 	var moving := pan.length() > 0.15 or absf(zoom_axis) > 0.12
 	if moving:
+		_look(false)
 		_gesture = true
 		if pan.length() > 0.15: focus = center() + pan.limit_length(1.0) * 560.0 * dt / _k()
 		if absf(zoom_axis) > 0.12:
@@ -1765,36 +1832,51 @@ func _pad_tick(dt: float):
 		_near_was = near_pin
 		_update_hints()
 
+func _look(first: bool):
+	if first == _first_look: return
+	_first_look = first
+	_update_hints()
+
 func _update_hover():
 	var c := _view_px_center() - labels.position
 	var best := {}
 	var best_d := 44.0
-	if not _gesture:
+	if not _gesture and not _first_look:
 		for e in placed:
 			var d: float = 0.0 if e.r.grow(6.0).has_point(c) else e.r.get_center().distance_to(c)
 			if d < best_d:
 				best_d = d
 				best = e
-	if best != _hover:
+	var mark := ""
+	if not _gesture and not _first_look and is_instance_valid(overlay):
+		var m: Dictionary = overlay.marker_at(c + labels.position - overlay.position, 18.0)
+		if not m.is_empty(): mark = str(m.label) if str(m.label) != "" else "Home" if m.style == "home" else ""
+	if best != _hover or mark != _hover_mark:
 		_hover = best
+		_hover_mark = mark
 		reticle.queue_redraw()
 		_update_hints()
 
 func _draw_reticle():
 	var c := _view_px_center()
-	var col := GOLD if not _hover.is_empty() else Color(TEXT, 0.95)
+	var col := GOLD if not _hover.is_empty() or _hover_mark != "" else Color(TEXT, 0.95)
 	reticle.draw_arc(c, 15.0, 0.0, TAU, 40, Color(INK, 0.55), 6.0, true)
 	reticle.draw_arc(c, 15.0, 0.0, TAU, 40, col, 2.5, true)
 	for d in [Vector2.UP, Vector2.DOWN, Vector2.LEFT, Vector2.RIGHT]:
 		reticle.draw_line(c + d * 20.0, c + d * 28.0, Color(INK, 0.55), 5.0, true)
 		reticle.draw_line(c + d * 20.0, c + d * 28.0, col, 2.0, true)
-	if not _hover.is_empty():
+	if not _hover.is_empty() and _hover_mark == "":
 		var r: Rect2 = _hover.r
 		r.position += labels.position
 		reticle.draw_style_box(MENUS._box(Color(0, 0, 0, 0), GOLD, 2, 8, 0, 0), r.grow(4.0))
 
 func _hint(button: String, action: String) -> String:
 	return "[color=#%s][b]%s[/b][/color] %s" % [GOLD.to_html(false), button, action]
+
+# A marker's name in the one hint line: without its kind, and never so long that the line breaks.
+func _short(name_: String) -> String:
+	name_ = name_.trim_prefix("Shortcut: ").trim_prefix("Shortcut (locked): ")
+	return name_ if name_.length() <= 32 else name_.left(31).strip_edges() + "…"
 
 func _update_hints():
 	if not is_instance_valid(hint_text): return
@@ -1803,11 +1885,14 @@ func _update_hints():
 		parts = [_hint("A", "Type / choose"), _hint("X", "Delete"), _hint("Y", "Space"), _hint("LB/RB", "Keys ↔ results"), _hint("B", "Back to map")]
 	else:
 		var near_pin := pending != Vector2.INF and to_map(pending).distance_to(_view_px_center()) < 40.0
-		if near_pin and _can_travel(): parts.append(_hint("A", "Fast travel to " + (pending_name if pending_name != "" else "this spot")))
+		if near_pin and _can_travel(): parts.append(_hint("A", "Fast travel to " + (_short(pending_name) if pending_name != "" else "this spot")))
+		elif _first_look: parts.append(_hint("Stick", "Look around"))
+		elif _hover_mark != "": parts.append(_hint("A", "Select " + _short(_hover_mark)))
 		elif not _hover.is_empty(): parts.append(_hint("A", ("Zoom into %d places" % _hover.members.size()) if _hover.members.size() > 1 else "Select " + str(_hover.item.text)))
 		else: parts.append(_hint("A", "Select this spot"))
 		parts.append(_hint("Y", "Search addresses"))
 		parts.append(_hint("X", "Find me"))
+		if is_instance_valid(overlay) and not overlay.home_marker().is_empty(): parts.append(_hint("RB", "Home"))
 		parts.append(_hint("LT/RT", "Zoom"))
 		parts.append(_hint("B", "Clear pin" if pending != Vector2.INF else "Close"))
 	hint_text.text = "   ·   ".join(parts)
@@ -1816,6 +1901,10 @@ func _update_hints():
 func _pad_select():
 	if pending != Vector2.INF and to_map(pending).distance_to(_view_px_center()) < 40.0:
 		_request_travel(pending)
+		return
+	if _first_look:  # nothing is named yet: the first A shows what the next one picks
+		_look(false)
+		_update_hover()
 		return
 	if _marker_pin(_view_px_center()):
 		_update_hints()

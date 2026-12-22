@@ -22,13 +22,13 @@
   ],
   "rating": {
     "tiers": [
-      {"name": "Cozy", "score": 50, "bucks": 100},
+      {"name": "Cozy", "score": 90, "bucks": 100},
       {"name": "Homey", "score": 130, "bucks": 250},
       {"name": "Charming", "score": 240, "bucks": 500},
       {"name": "Greenville Gem", "score": 380, "bucks": 1000}
     ]
   },
-  "starter": ["rag_rug", "armchair", "side_table", "table_lamp", "fern"],
+  "starter": ["rag_rug", "armchair", "side_table", "table_lamp", "fern", "bed"],
   "items": [
     {"id": "porch_rocker", "name": "Porch rocking chair", "cat": "Furniture", "price": 180, "place": "floor", "w": 2, "d": 2, "h": 1.05, "cozy": 6, "tags": ["seat"], "desc": "The rocking chair every mill-village porch had. It works indoors too."},
     {"id": "armchair", "name": "Overstuffed armchair", "cat": "Furniture", "price": 220, "place": "floor", "w": 2, "d": 2, "h": 0.95, "cozy": 7, "tags": ["seat"], "desc": "Deep cushions for reading on a rainy afternoon."},

@@ -30,7 +30,10 @@ func contacts(riders: Dictionary, dt: float) -> Array:
     var towards:=Vector2(victim.global_position.x-rider.global_position.x,victim.global_position.z-rider.global_position.z)
     var movement:=Vector2(velocity.x,velocity.z)
     var drop: bool=rider.global_position.y>victim.global_position.y+.65 and velocity.y<-.8 and towards.length()<1.2
-    var ram: bool=absf(rider.global_position.y-victim.global_position.y)<.8 and movement.length()>float(VEHICLES.profile(str(victim.get("mode"))).threshold) and movement.normalized().dot(towards.normalized())>.5
+    # How fast they meet counts, not how fast they ride: side by side or close behind each other nobody falls.
+    var other: Vector3=victim.get("velocity") if victim.get("velocity") is Vector3 else Vector3.ZERO
+    var closing:=(movement-Vector2(other.x,other.z)).dot(towards.normalized())
+    var ram: bool=absf(rider.global_position.y-victim.global_position.y)<.8 and closing>float(VEHICLES.profile(str(victim.get("mode"))).threshold) and movement.normalized().dot(towards.normalized())>.5
     if not drop and not ram: continue
     attacker=str(ids[a] if choice==0 else ids[b])
     target=str(ids[b] if choice==0 else ids[a])

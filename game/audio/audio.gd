@@ -110,6 +110,8 @@ var place := {"falls_m": 1e9, "river_m": 1e9, "downtown_m": 1e9, "elev_m": 0.0}
 var bird_boost := 0.0       # b40: 0..1 near Unity Park (more birdsong)
 var bird_log: Array[float] = []  # times of the recent bird calls (BIRD_CAP per 10 s)
 var _bird_next := {}       # bird key -> time of its next call
+var _bird_ride := -1.0     # while she rides: time of the next call of whichever bird is nearest (-1 = not riding)
+const BIRD_RIDE_V := 4.0   # m/s: from here on she counts as riding past
 var _now := 0.0            # seconds of unpaused audio time
 var _pool2d: Array[AudioStreamPlayer] = []
 var _pool3d: Array[AudioStreamPlayer3D] = []
@@ -182,6 +184,7 @@ func _ready():
 	load_settings()
 	get_tree().node_added.connect(_on_node_added)
 	get_viewport().size_changed.connect(_refit_focused_volume)
+	get_viewport().gui_focus_changed.connect(_menu_tick)
 
 # --- streams, events ------------------------------------------------------------------------------
 
@@ -373,17 +376,46 @@ func _on_node_added(n: Node):  # every button in the game clicks; Back/Resume/Cl
 		n.pressed.connect(func():
 			var t: String = n.text.to_lower() if "text" in n else ""
 			play_event("ui_back" if t in ["resume", "back", "close", "close (m)", "quit to title", "cancel"] else ("ui_confirm" if t.begins_with("buy") or t.begins_with("host co-op") or t in ["continue", "new game", "wear", "join", "offline"] else "ui_click")))
+	if n is CharacterBody3D and n.has_signal("jump_started") and n.has_signal("landed"):  # a rider (player/player.gd), both on a shared screen
+		n.jump_started.connect(_hop.bind(n))
+		n.landed.connect(_landing.bind(n))
+
+# Walking through a menu with the stick, the D-pad or the arrow keys ticks softly, one tick for each step. A menu that opens
+# and picks its first button by itself stays quiet, and so does the mouse.
+var _menu_tick_ms := 0
+func _menu_tick(_control: Control):
+	var now := Time.get_ticks_msec()
+	if now - _menu_tick_ms < 70: return
+	for step in ["ui_up", "ui_down", "ui_left", "ui_right", "ui_focus_next", "ui_focus_prev"]:
+		if Input.is_action_pressed(step):
+			_menu_tick_ms = now
+			play_event("ui_click", null, -9.0, 1.3)
+			return
+
+# A hop and its landing, soft enough to stay behind the wind. Party games bring their own.
+func _hop(rider: Node):
+	if _hears(rider): play_event("party_spring", null, -9.0, randf_range(0.96, 1.05))
+
+func _landing(impact: float, rider: Node):
+	if _hears(rider) and impact < 8.0:  # a harder one is a fall, and that has its own sound (rider_fall)
+		play_event("party_race_landing", null, clampf(impact - 14.0, -11.0, -6.0), randf_range(0.94, 1.04))
+
+func _hears(rider: Node) -> bool:
+	if not rider.is_inside_tree() or not rider.is_multiplayer_authority() or get_tree().paused: return false
+	return not rider.get("party_locked") and rider.get("party_stats").is_empty()
 
 # The player's bell (player.gd, the "bell" action: B, gamepad X/Square; a touch button calls it too): on
-# wheels only, pitch 1.0, 0.4 s cooldown (COOLDOWN). The bell leaves NPC routes unchanged;
-# crowd.gd still answers the B key itself, so it is only called here for the other inputs.
+# wheels only, pitch 1.0, 0.4 s cooldown (COOLDOWN). It leaves the ways of the people unchanged, but somebody
+# near may wave, call a hello or ring back (crowd/hello.gd). Every way to ring comes through here, for both riders.
 func ring_bell(p: Node = null) -> bool:
 	p = p if p else _me()
 	if p == null or not ("mode" in p) or p.mode not in WHEELS + ["skates", "longboard", "scooter"]:
 		return false
 	if play_event("bicycle_bell", null, 0.0, 1.0) == null:
 		return false
-	return true  # Bell audio does not change NPC routes.
+	var street := get_node_or_null("/root/Crowd")
+	if street and street.has_method("bell_heard"): street.bell_heard(p)
+	return true
 
 # Every playing player Audio owns, by kind (beds, loops, points, events) and in total.
 func voices() -> Dictionary:
@@ -594,7 +626,9 @@ static func bird_window(h: float, season: String) -> Dictionary:
 
 # One scheduling step for bird calls. spots: [[key, Vector3, species or ""]] nearest first (perched birds).
 # Returns the calls started [[bird_species, Vector3, key]]; dry = do not play (checks). Global cap: BIRD_CAP per 10 s.
-func bird_tick(now: float, h: float, season: String, spots: Array, dry := false) -> Array:
+# riding: at trail speed she is past a bird before its own clock rings, so one clock serves all of them, no faster than
+# the clock of a single bird, and the nearest one sings when it is due.
+func bird_tick(now: float, h: float, season: String, spots: Array, dry := false, riding := false) -> Array:
 	var w := bird_window(h, season)
 	if bird_boost > 0.0 and not w.is_empty():  # b40: Unity Park's meadow and trees sing more (still under BIRD_CAP)
 		w = w.duplicate()
@@ -605,7 +639,17 @@ func bird_tick(now: float, h: float, season: String, spots: Array, dry := false)
 		bird_log.remove_at(0)
 	if w.is_empty() or rain > 0.4:
 		_bird_next.clear()
+		_bird_ride = -1.0
 		return out
+	if riding:
+		_bird_next.clear()
+		if _bird_ride < 0.0:
+			_bird_ride = now + randf_range(0.2, 0.6) * w.period.x
+		elif now >= _bird_ride and not spots.is_empty() and (bird_log.is_empty() or now - bird_log[-1] > 3.0):
+			_bird_ride = now + randf_range(w.period.x, w.period.y)
+			_bird_sings(now, spots[0], w, out, dry)
+		return out
+	_bird_ride = -1.0
 	var live := {}
 	for sp in spots.slice(0, w.max):
 		var k = sp[0]
@@ -613,16 +657,19 @@ func bird_tick(now: float, h: float, season: String, spots: Array, dry := false)
 		if not _bird_next.has(k):
 			_bird_next[k] = now + randf_range(0.2, 1.0) * w.period.y
 		elif now >= _bird_next[k] and bird_log.size() < BIRD_CAP and (bird_log.is_empty() or now - bird_log[-1] > 3.0):
-			var species: String = sp[2] if sp[2] in BIRD_SPECIES and randf() < 0.7 else w.species[randi() % w.species.size()]
-			bird_log.append(now)
 			_bird_next[k] = now + randf_range(w.period.x, w.period.y)
-			out.append(["bird_" + species, sp[1], k])
-			if not dry:
-				play_event("bird_" + species, sp[1], 0.0, randf_range(0.97, 1.03))
+			_bird_sings(now, sp, w, out, dry)
 	for k in _bird_next.keys():
 		if not live.has(k):
 			_bird_next.erase(k)
 	return out
+
+func _bird_sings(now: float, spot: Array, w: Dictionary, out: Array, dry: bool):
+	var species: String = spot[2] if spot[2] in BIRD_SPECIES and randf() < 0.7 else w.species[randi() % w.species.size()]
+	bird_log.append(now)
+	out.append(["bird_" + species, spot[1], spot[0]])
+	if not dry:
+		play_event("bird_" + species, spot[1], 0.0, randf_range(0.97, 1.03))
 
 # --- people ("trail life"): pure scheduling (tools/check_audio.gd) -----------------------------------
 
@@ -723,7 +770,7 @@ func _menu_audio(m: Node):
 		var preview: String = VOLS.get(_preview_key, "") if now < _preview_until and not solo_music else ""
 		for i in AudioServer.bus_count:
 			var bus := AudioServer.get_bus_name(i)
-			if bus in ["Master", "Music"]: continue
+			if bus in ["Master", "Music", "UI"]: continue  # UI: the clicks of the menu's own buttons
 			if not _menu_bus_mutes.has(bus): _menu_bus_mutes[bus] = AudioServer.is_bus_mute(i)
 			if bus == preview:
 				AudioServer.set_bus_mute(i, vol.get(_preview_key, 1.0) <= 0.001)  # hear the slider you are dragging
@@ -769,7 +816,7 @@ func _process_body(dt: float):
 		_points(env, pos)
 		_bells(m, env, pos)
 		_buses(m, pos)
-		_birds(m, env, pos)
+		_birds(m, env, pos, p.velocity if p is CharacterBody3D else Vector3.ZERO)
 		_people(m, env, pos)
 		set_reverb(in_reverb(pos))
 	_fade_beds(dt)
@@ -994,8 +1041,10 @@ func _bells(m: Node, env, pos: Vector3):  # noon peal from the nearest church / 
 	if near.size():
 		play_event("church_bell_noon", near[0])
 
-func _birds(m: Node, env, pos: Vector3):  # single calls from the nearest perched birds (world/wildlife.gd), else from the trees around
+func _birds(m: Node, env, pos: Vector3, going := Vector3.ZERO):  # single calls from the nearest perched birds (world/wildlife.gd), else from the trees around
 	var spots := []
+	var riding := going.length() > BIRD_RIDE_V
+	if riding: pos += going  # a call lasts a second or two: the bird she is about to pass, not the one she has left behind
 	var wl = m.get("wildlife")
 	if wl is Node and is_instance_valid(wl) and wl.get("birds") is Array:
 		for b in wl.birds:
@@ -1014,7 +1063,7 @@ func _birds(m: Node, env, pos: Vector3):  # single calls from the nearest perche
 			spots.append(["u%d" % i, pos + Vector3(cos(a) * (14.0 + 7.0 * i), 6.0, sin(a) * (14.0 + 7.0 * i)), ""])
 	if place.downtown_m <= 0.0:
 		spots = spots.slice(0, 1)  # Main St: the odd bird, not a chorus
-	bird_tick(_now, env.hour, env.season, spots)
+	bird_tick(_now, env.hour, env.season, spots, false, riding)
 
 # Ambient human crowd beds are disabled; nearby dogs keep their occasional barks.
 func _people(m: Node, env, pos: Vector3):
@@ -1049,7 +1098,8 @@ func _poll_events(m: Node, p):
 			if _now - maxf(float(_recent.get("quest_complete", -1e9)), float(_recent.get("victory_chime", -1e9))) > 0.5:
 				play_event("victory_chime")  # b95: a finished mission chimes (content.gd plays it at the last objective)
 		elif now.found > _last.found:
-			play_event("park_discovered")
+			if _now - float(_recent.get("park_discovered", -1e9)) > 0.5:  # content.gd chimes with its own card
+				play_event("park_discovered")
 		elif now.bucks > _last.bucks:
 			play_event("coin_pickup")
 		if now.photos > _last.photos:

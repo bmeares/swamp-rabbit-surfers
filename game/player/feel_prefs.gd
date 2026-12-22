@@ -67,8 +67,28 @@ static func separate_camera() -> bool:
 static func set_separate_camera(on: bool):
 	_write("separate_camera", on)
 
+# One trigger, one job: RT rides faster, LT brakes. An installed game keeps the older map, where LT is part of "sprint" as well and
+# therefore braked and sprinted at once. The jetpack still sinks with LT.
+static func _sort_triggers():
+	for event in InputMap.action_get_events("sprint"):
+		if event is InputEventJoypadMotion and event.axis == JOY_AXIS_TRIGGER_LEFT:
+			InputMap.action_erase_event("sprint", event)
+			if InputMap.has_action("jet_down"): InputMap.action_add_event("jet_down", event)
+	# On wheels RT is also "forward" and LT "back". On foot they must not bend the way the thumb points (player.gd walk_stick), so the
+	# stick and the triggers can be read apart.
+	for part: Array in [["stick_up", JOY_AXIS_LEFT_Y, -1.0], ["stick_down", JOY_AXIS_LEFT_Y, 1.0],
+			["trigger_right", JOY_AXIS_TRIGGER_RIGHT, 1.0], ["trigger_left", JOY_AXIS_TRIGGER_LEFT, 1.0]]:
+		if InputMap.has_action(part[0]): continue
+		InputMap.add_action(part[0], 0.2)
+		var motion := InputEventJoypadMotion.new()
+		motion.device = -1
+		motion.axis = part[1]
+		motion.axis_value = part[2]
+		InputMap.action_add_event(part[0], motion)
+
 # Register at runtime so existing ABI-4 installers also get the new control.
 static func ensure_view_action():
+	_sort_triggers()
 	if InputMap.has_action("toggle_view"): return
 	InputMap.add_action("toggle_view", 0.2)
 	var key := InputEventKey.new()

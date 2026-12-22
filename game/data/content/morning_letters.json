@@ -1,0 +1,471 @@
+{
+ "_doc": "The morning mail (home/letters.gd): one letter for each real day she plays, by the invented residents only. gift: a piece from home/decor.json, bag:<gift from friends.json> or seeds:<flower from home/flowers.gd>. season, month, weather, did: only then (did: see letters.gd). hello: may also come from somebody she has not met; these words then stand at {hello}. The first one comes with the key.",
+ "letters": [
+  {
+   "id": "morning_hattie_beds",
+   "from": "hattie_sims",
+   "from_name": "Hattie Sims",
+   "title": "Three beds by your porch",
+   "hello": "",
+   "gift": "seeds:cosmos",
+   "text": "Neighbor,\n\nThat little house of yours has a good porch, but the yard could use some color. So my grandson and I put in three flower beds, to the right of your steps. Some seeds are in your kitchen drawer. This packet of cosmos is from my own garden.\n\nPut them in, give them water, and leave the rest to the morning. Flowers do not mind waiting, and neither do I.\n\nHattie Sims, Poe Mill"
+  },
+  {
+   "id": "morning_dale_bed",
+   "from": "dale_whitlock",
+   "from_name": "Dale Whitlock",
+   "title": "A bed, hardly used",
+   "hello": "",
+   "did": "no_bed",
+   "gift": "bed",
+   "text": "Morning,\n\nMy daughter says nobody should sleep in an armchair, and I hear your house has no bed. I had one in the back room. It is iron, so it will outlive us both. The quilt is my sister's second best. She kept the best one and told me to say so.\n\nMy grandson carried it in. I told him how to lift, so we did it together.\n\nSleep well.\n\nDale Whitlock, Judson Mill"
+  },
+  {
+   "id": "morning_dale_chair",
+   "from": "dale_whitlock",
+   "from_name": "Dale Whitlock",
+   "title": "It was not broken",
+   "gift": "dining_chair",
+   "text": "Morning,\n\nI fixed a chair yesterday. It was not broken. I just had the tools out.\n\nIf anything at your place wobbles, don't throw it away. Write to me. If nothing wobbles, write anyway.\n\nDale Whitlock, Judson Mill"
+  },
+  {
+   "id": "morning_june_crooked",
+   "from": "june_okafor",
+   "from_name": "June Okafor",
+   "title": "The crooked ones",
+   "gift": "bag:pastry_box",
+   "text": "Hey you,\n\nThe first batch came out a little crooked this morning. They taste the same, but people are particular about biscuits, so I kept the crooked ones back for you.\n\nEat them warm. If they are cold by now, pretend.\n\nJune, from the Cafe"
+  },
+  {
+   "id": "morning_june_cozy",
+   "from": "june_okafor",
+   "from_name": "June Okafor",
+   "title": "Three people told me",
+   "did": "cozy",
+   "gift": "monstera",
+   "text": "Hey you,\n\nThree different people told me your place is getting cozy. One of them has never been inside. That's how cozy it is.\n\nI've been meaning to bring you a plant since you moved in, but then there were biscuits. Here it is. It forgives a lot. I picked it for that.\n\nJune, from the Cafe"
+  },
+  {
+   "id": "morning_marcus_sleep",
+   "from": "marcus_bell",
+   "from_name": "Marcus Bell",
+   "title": "I said it in my sleep",
+   "season": [
+    "spring",
+    "summer"
+   ],
+   "gift": "fluor_pennant",
+   "text": "Friend,\n\nI yelled PEANUTS in my sleep last night. My wife says it was one of my best. Clear, lots of heart, and the neighbors' light went on.\n\nNo peanuts in this envelope, they never make it through the mail. But I had a pennant left over, and a bare wall is a sad thing.\n\nSee you at the ballpark,\nMarcus"
+  },
+  {
+   "id": "morning_lena_checklist",
+   "from": "lena_sorensen",
+   "from_name": "Lena Sorensen",
+   "title": "Before you leave the house",
+   "gift": "bag:picnic_sandwich",
+   "text": "Good morning. Please complete the following.\n\nShoes: on, both. Coffee: in cup, not on shirt. Bell: rings. Weather: look up. Not at your phone. Up. Snack: enclosed.\n\nIf all items are complete, you are cleared for anywhere.\n\nLena Sorensen, Downtown Airport"
+  },
+  {
+   "id": "morning_walt_bright",
+   "from": "walt_pruitt",
+   "from_name": "Walt Pruitt",
+   "title": "From Mrs. Bright",
+   "hello": "We have not met. I am Walt Pruitt, and I drive the trishaw.",
+   "gift": "seeds:tulip",
+   "text": "Good morning,\n\n{hello}I took Mrs. Bright around Unity Park yesterday. She is ninety-one and says I brake too late. She may be right.\n\nShe asked me to say hello to the rider with the loud bell. I told her that fits half of Greenville, but I believe she means you.\n\nThe tulips are from her. She says they are the only flowers that sit up straight, and that I could learn from them.\n\nWalt"
+  },
+  {
+   "id": "morning_tasha_plant",
+   "from": "tasha_grier",
+   "from_name": "Tasha Grier",
+   "title": "Lost and found",
+   "hello": "You don't know me yet. I drive the bus.",
+   "gift": "snake_plant",
+   "text": "Hey hon,\n\n{hello}This plant rode my bus to the end of the line and back yesterday. Twice, all by itself. Nobody came for it. It never once pulled the cord.\n\nI can't keep it, it blocks the mirror. I have been calling it Gerald, but you can change that.\n\nTasha"
+  },
+  {
+   "id": "morning_tasha_december",
+   "from": "tasha_grier",
+   "from_name": "Tasha Grier",
+   "title": "My list",
+   "month": [
+    12
+   ],
+   "gift": "bag:pastry_box",
+   "text": "Hey hon,\n\nI see a lot of porches from the driver's seat. Yours made my list this year. It's a short list, and I don't usually tell people they're on it, but it's December and I'm in a good mood.\n\nThe cookies are from the whole bus. Even the 5:15, and that is a tired bus.\n\nTasha"
+  },
+  {
+   "id": "morning_hollis_heron",
+   "from": "hollis_kemp",
+   "from_name": "Hollis Kemp",
+   "title": "Seven minutes",
+   "gift": "bag:river_stone",
+   "text": "I stood still for seven minutes this morning, and a heron stood still with me. Then it caught its breakfast, and I went home and had toast.\n\nThe stone is from where we stood. Hold it when you want to be somewhere quiet.\n\nHollis Kemp"
+  },
+  {
+   "id": "morning_nico_walls",
+   "from": "nico_vance",
+   "from_name": "Nico Vance",
+   "title": "About your walls",
+   "gift": "unity_poster",
+   "text": "Hi,\n\nI rode past your place and thought about your walls. It's a condition. My doctor knows.\n\nDon't worry, I won't paint the house. But hang something up. One picture makes a whole room stand up straight. Here is a start.\n\nNico"
+  },
+  {
+   "id": "morning_bev_chain",
+   "from": "bev_tolliver",
+   "from_name": "Bev Tolliver",
+   "title": "Your chain",
+   "gift": "bag:jam",
+   "text": "I could hear your chain from inside the shop. I'm not saying it is loud. I'm saying I was in the back, with the radio on.\n\nOne drop of oil per link, then wipe it off. And don't tell June I wrote. She'll say I'm getting soft.\n\nThe jam is from next door. I'm no good with cards.\n\nBev"
+  },
+  {
+   "id": "morning_sam_bookmark",
+   "from": "sam_hartsell",
+   "from_name": "Sam Hartsell",
+   "title": "Page thirty",
+   "hello": "We have not met. I have the bookshop in Travelers Rest.",
+   "gift": "seeds:daffodil",
+   "text": "Dear reader,\n\n{hello}A book came home to the shop yesterday with a seed packet in it, as a bookmark. Page thirty, a poem about daffodils. So it was at least the right page.\n\nI kept the book. The packet should go to somebody with a flower bed.\n\nCome in when it rains. The chairs are good and nobody will ask you to buy anything. I may look up once, but that is all.\n\nSam Hartsell"
+  },
+  {
+   "id": "morning_carla_report",
+   "from": "carla_ayers",
+   "from_name": "Ranger Carla Ayers",
+   "title": "Official report",
+   "season": [
+    "fall",
+    "winter"
+   ],
+   "gift": "bag:pinecone",
+   "text": "Good morning from Paris Mountain.\n\nOfficial report: one pinecone, perfect, found on the trail at 7:40. No owner, no damage. I checked twice, because you do not see that often.\n\nI am sending it on before a squirrel files a claim.\n\nRanger Carla Ayers"
+  },
+  {
+   "id": "morning_mateo_race",
+   "from": "mateo_rivera",
+   "from_name": "Mateo Rivera",
+   "title": "RACE",
+   "gift": "bag:wrapped_gift",
+   "text": "Hi,\n\nI am faster now. I practiced on Saturday AND Sunday. You can have a head start, because your legs are long but old.\n\nMom says that is not nice. I said it is true. She said it can be both.\n\nShe wrapped something for you. I don't know what it is. I shook it.\n\nMateo (9)"
+  },
+  {
+   "id": "morning_mateo_how",
+   "from": "mateo_rivera",
+   "from_name": "Mateo Rivera",
+   "title": "HOW",
+   "did": "rabbit",
+   "gift": "bag:river_stone",
+   "text": "HOW do you find the golden rabbit??\n\nI looked in Unity Park for an hour. I looked under a bench. I looked under Ivy.\n\nPlease write back with the trick. I will only tell Ivy and Mom and my whole class.\n\nI am paying with my second best rock.\n\nMateo (9)"
+  },
+  {
+   "id": "morning_ray_race",
+   "from": "ray_mabry",
+   "from_name": "Ray Mabry",
+   "title": "Word gets around",
+   "did": "race",
+   "gift": "bag:pizza_box",
+   "text": "I heard you beat the Swamp Rabbit. Two questions. What gear? And are you free tomorrow at six in the morning?\n\nYou can say no. I will be at the bottom of the Paperclip anyway, thinking about my choices.\n\nThe pizza is for your legs.\n\nRay Mabry"
+  },
+  {
+   "id": "morning_ivy_leaves",
+   "from": "ivy_rivera",
+   "from_name": "Ivy Rivera",
+   "title": "Facts",
+   "season": [
+    "fall"
+   ],
+   "gift": "bag:autumn_leaf",
+   "text": "Dear you,\n\nFACT. A leaf can be bigger than my face. I checked with my face.\n\nFACT. I have eleven leaves under my pillow. Mom knows about nine.\n\nThis one is number twelve. It is for you.\n\nFrom Ivy (6)"
+  },
+  {
+   "id": "morning_ivy_worms",
+   "from": "ivy_rivera",
+   "from_name": "Ivy Rivera",
+   "title": "More facts",
+   "season": [
+    "spring"
+   ],
+   "gift": "bag:wildflowers",
+   "text": "Dear you,\n\nFACT. I saw a bee today and it saw me.\n\nFACT. Worms do not want a hat. I tried two hats.\n\nI picked these for you. Mom says some of them are weeds. They are the pretty kind.\n\nFrom Ivy (6)"
+  },
+  {
+   "id": "morning_elena_quiet",
+   "from": "elena_rivera",
+   "from_name": "Elena Rivera",
+   "title": "Five quiet minutes",
+   "gift": "bag:coffee_beans",
+   "text": "Hi,\n\nBoth children are asleep. I wanted to tell somebody, and you are the only person I know who won't call back and wake them.\n\nSo: it is quiet. There is coffee. I am sitting down. That is the whole letter.\n\nHere are some beans, in case you get five minutes too.\n\nElena"
+  },
+  {
+   "id": "morning_gus_beanbag",
+   "from": "gus_petrakis",
+   "from_name": "Gus Petrakis",
+   "title": "yo",
+   "gift": "bean_bag",
+   "text": "yo\n\ni fell today in front of like thirty people and a dog. the dog was nice about it\n\nanyway it made me think. you should have something at home you can fall into ON PURPOSE. this was my sister's, she moved out\n\ngus"
+  },
+  {
+   "id": "morning_odessa_peaches",
+   "from": "odessa_pike",
+   "from_name": "Odessa Pike",
+   "title": "More peaches than family",
+   "season": [
+    "summer"
+   ],
+   "gift": "bag:peaches",
+   "text": "Morning,\n\nI have more peaches than family this year. My nephew was going to come and help. My nephew was going to do a lot of things.\n\nSo I'm sending them around in small baskets. Eat them over the sink. A peach you can eat at the table is not ready.\n\nOdessa Pike"
+  },
+  {
+   "id": "morning_odessa_sunflowers",
+   "from": "odessa_pike",
+   "from_name": "Odessa Pike",
+   "title": "The jar says squash",
+   "gift": "seeds:sunflower",
+   "text": "Morning,\n\nThe jar says squash. My nephew wrote the label. I put one in the ground to make sure, and by August it was looking down at me over the barn door.\n\nThey are sunflowers. I have no use for them and a whole jar of them, so here is a handful.\n\nOdessa Pike"
+  },
+  {
+   "id": "morning_frank_professor",
+   "from": "frank_duckett",
+   "from_name": "Frank Duckett",
+   "title": "He nodded",
+   "hello": "We have not met, but I have to tell somebody.",
+   "gift": "fishing_rod",
+   "text": "Dear neighbor,\n\n{hello}I believe I saw the Professor. He is the old catfish in Furman Lake, and I have been after him for forty years. Something came up by the bank, long as a canoe, nodded, and went back down. It may have been a log. Logs do not nod.\n\nI did not have a rod with me. That is the only reason he is still in there.\n\nThis one is for your wall. It has never caught a thing, so it is in perfect condition.\n\nFrank Duckett"
+  },
+  {
+   "id": "morning_mira_squirrel",
+   "from": "mira_castellanos",
+   "from_name": "Mira Castellanos",
+   "title": "6:52 in the morning",
+   "season": [
+    "fall",
+    "winter"
+   ],
+   "gift": "lantern",
+   "text": "Quick one before work.\n\nA squirrel ran onto the trail this morning, stopped in the middle, looked at me and went back. The same one as yesterday. I think we are carpooling.\n\nIt gets dark early now. The lantern is for wherever you need it most.\n\nMira"
+  },
+  {
+   "id": "morning_ted_number",
+   "from": "ted_albright",
+   "from_name": "Ted Albright",
+   "title": "You are a number",
+   "hello": "I am the man who counts riders on the trail.",
+   "gift": "bag:pickles",
+   "text": "Dear rider,\n\n{hello}By my count you have passed me several times. I can't say how many, because I only write down the total. But I can tell you it would be lower without you.\n\nThat is the nicest thing I know how to say.\n\nThe pickles are a separate matter. I made too many.\n\nTed Albright"
+  },
+  {
+   "id": "morning_louise_row_k",
+   "from": "louise_farr",
+   "from_name": "Louise Farr",
+   "title": "Row K",
+   "gift": "candles",
+   "text": "Darling,\n\nA gentleman in row K fell asleep in the second act last night, and he still clapped in the right place. Forty years of practice, his wife told me.\n\nThe candles are from the lobby. Nobody ever lit them. Somebody should.\n\nLouise, from the Peace Center"
+  },
+  {
+   "id": "morning_louise_piano",
+   "from": "louise_farr",
+   "from_name": "Louise Farr",
+   "title": "Overheard",
+   "did": "piano",
+   "gift": "bag:flowers",
+   "text": "Darling,\n\nI walked down Pinckney Street last evening and somebody was playing the piano. Not perfectly. Happily, which is harder.\n\nIn my line of work one claps. So I stood by your mailbox and clapped. A dog looked at me.\n\nA pianist should have flowers.\n\nLouise, from the Peace Center"
+  },
+  {
+   "id": "morning_benji_letter",
+   "from": "benji_tran",
+   "from_name": "Benji Tran",
+   "title": "From me, by me",
+   "hello": "We have not met. I am Benji, and I ride packages around downtown.",
+   "gift": "bag:bubble_tea",
+   "text": "Hey,\n\n{hello}This is the first letter I ever delivered that I also wrote. It felt strange. I almost asked myself to sign for it.\n\nEleven minutes from my kitchen to your mailbox, and I stopped for tea. The second one is yours. Drink it before the ice gives up.\n\nBenji"
+  },
+  {
+   "id": "morning_grace_blue_book",
+   "from": "grace_holloway",
+   "from_name": "Grace Holloway",
+   "title": "The blue book",
+   "gift": "table_lamp",
+   "text": "Good morning,\n\nYesterday somebody asked me for the blue book, the one about the man. I found it in four minutes. My last blue book took nine. I do not want to brag, so I am only telling you and two other people.\n\nBring me a question some time. The harder, the better.\n\nThe lamp is from my own desk. I have moved on to a brighter one.\n\nGrace Holloway, Hughes Main Library"
+  },
+  {
+   "id": "morning_grace_folder",
+   "from": "grace_holloway",
+   "from_name": "Grace Holloway",
+   "title": "For the record",
+   "did": "story",
+   "gift": "bookshelf",
+   "text": "Good morning,\n\nI keep a folder of things people will want to know in fifty years. Yesterday I put you in it. You are between the trolley and a very good recipe for pimento cheese.\n\nThank you for what you have done for this town. I would say it louder, but I am at work.\n\nThe bookshelf is surplus. I know you will fill it.\n\nGrace Holloway, Hughes Main Library"
+  },
+  {
+   "id": "morning_ana_instructions",
+   "from": "ana_beltran",
+   "from_name": "Ana Beltran",
+   "title": "Instructions",
+   "gift": "herb_shelf",
+   "text": "Lie down. Anywhere is fine. Look at the ceiling. Count to a number you like.\n\nGood. You may get up now.\n\nThat was the letter. I hope it helped. The herbs are for the window, and for you, when you walk by and need a minute.\n\nAna"
+  },
+  {
+   "id": "morning_otis_olden_days",
+   "from": "otis_greer",
+   "from_name": "Otis Greer",
+   "title": "The olden days",
+   "gift": "falls_print",
+   "text": "Good morning,\n\nA boy on my tour asked if I was from the olden days. I said yes. He asked if we had bicycles. I said we had one, and nine cousins, and a schedule.\n\nHe wrote that down. I expect to be quoted.\n\nThe picture is for your wall. A house should know what town it lives in.\n\nOtis Greer"
+  },
+  {
+   "id": "morning_kim_groceries",
+   "from": "kim_yarbrough",
+   "from_name": "Kim Yarbrough",
+   "title": "A new route",
+   "gift": "bag:bread",
+   "text": "Hi!\n\nThere is a new route on the big wall. I named it Groceries, because you try to do it all in one trip and you regret it near the top.\n\nCome and climb it, or come and watch and eat something. Both count as support.\n\nThe bread is from my actual groceries. One trip. I regret nothing.\n\nKim"
+  },
+  {
+   "id": "morning_dev_postcards",
+   "from": "dev_kapoor",
+   "from_name": "Dev Kapoor",
+   "title": "Your postcards",
+   "did": "postcards",
+   "gift": "string_lights",
+   "text": "Hey,\n\nSomebody showed me one of your postcards. The light was exactly where it should be. Do you know how often that happens? I do. I keep count, and it is mostly me.\n\nKeep going. And hang them where you walk by. A picture in a drawer is just paper.\n\nThe little lights are for that wall.\n\nDev"
+  },
+  {
+   "id": "morning_hattie_color",
+   "from": "hattie_sims",
+   "from_name": "Hattie Sims",
+   "title": "There is color",
+   "did": "bloom",
+   "gift": "seeds:coneflower",
+   "text": "Neighbor,\n\nMy grandson rode by and said there is color at your place. That boy notices nothing, so it must be a great deal of color.\n\nNow cut them. People are shy about cutting. But a bunch on the table is what they are for, and somebody on your street could use one too.\n\nHere is another packet. Don't thank me, thank last summer.\n\nHattie"
+  },
+  {
+   "id": "morning_nan_biscuit",
+   "from": "nan_whitaker",
+   "from_name": "Nan Whitaker",
+   "title": "An apology from Biscuit",
+   "hello": "We have not met, but I walk three dogs, and one of them has met your porch.",
+   "gift": "bag:cheese",
+   "text": "Dear neighbor,\n\n{hello}Biscuit would like to apologize for your left shoe. You have not noticed yet. You will.\n\nPepper and Duke had nothing to do with it and want that in writing.\n\nThe cheese is from me. There was more of it this morning.\n\nNan Whitaker"
+  },
+  {
+   "id": "morning_nan_cat",
+   "from": "nan_whitaker",
+   "from_name": "Nan Whitaker",
+   "title": "To the cat",
+   "did": "cat",
+   "gift": "round_rug",
+   "text": "To the cat of the house,\n\nMy dogs tell me you have moved in. They would like to know if you accept visitors. I told them no, but I promised to ask.\n\nThe rug is for you. The person who lives with you may step on it.\n\nNan Whitaker, for Biscuit, Pepper and Duke"
+  },
+  {
+   "id": "morning_jo_notes",
+   "from": "jo_pemberton",
+   "from_name": "Jo Pemberton",
+   "title": "Practice report",
+   "gift": "bag:honey",
+   "text": "Coach's notes.\n\nYou wave with your whole arm. Good form. Don't let anybody correct it.\n\nWe had a new rider on the handcycles this week, sixty-eight years old. She wanted to try it once around the park. That was Tuesday. She still has the bike.\n\nHoney on toast before a ride. That part is not optional.\n\nJo"
+  },
+  {
+   "id": "morning_tomas_research",
+   "from": "tomas_ruiz",
+   "from_name": "Tomas Ruiz",
+   "title": "Research",
+   "gift": "bag:takeout_box",
+   "text": "Friend,\n\nI have invented something. I will not say what is in it, because the last time I did, three people sat down.\n\nEat it and tell me one word. Not \"good\". I can't cook with \"good\".\n\nTomas"
+  },
+  {
+   "id": "morning_abby_winter",
+   "from": "abby_lusk",
+   "from_name": "Abby Lusk",
+   "title": "Forty degrees",
+   "season": [
+    "winter"
+   ],
+   "gift": "bag:ice_cream",
+   "text": "Hi!\n\nNobody buys ice cream when it is forty degrees, so I have time to write letters. You are the fourth one today.\n\nI made a flavor for cold weather. It is the same as the others, but you keep your gloves on.\n\nAbby"
+  },
+  {
+   "id": "morning_quinn_laps",
+   "from": "quinn_delgado",
+   "from_name": "Quinn Delgado",
+   "title": "Twelve laps",
+   "season": [
+    "spring",
+    "summer",
+    "fall"
+   ],
+   "gift": "bag:wildflowers",
+   "text": "Twelve laps before breakfast. The bell tower rang on lap seven, and I decided it was for me.\n\nCoach says to write down three things I'm grateful for. Shoes. Geese that move over. You, because you always wave.\n\nI picked these on the cool-down.\n\nQuinn"
+  },
+  {
+   "id": "morning_earl_glasses",
+   "from": "earl_maddox",
+   "from_name": "Earl Maddox",
+   "title": "My other cap",
+   "gift": "bag:bbq_plate",
+   "text": "Dear neighbor,\n\nI found my reading glasses. They were on my head, under my cap, under my other cap. It has been that kind of week.\n\nIt reminds me of the time I came home with a corn husk in the landing gear. But I believe I told you that one. I will tell you again.\n\nThe barbecue is from my cousin. He cooks the way I used to fly: low and slow.\n\nEarl"
+  },
+  {
+   "id": "morning_sofia_tunnel",
+   "from": "sofia_marsh",
+   "from_name": "Sofia Marsh",
+   "title": "The tunnel says hi",
+   "gift": "mushroom_garden",
+   "text": "ok so I stood in the Springer Street tunnel and said your name, and it said it back four times. I counted.\n\nI also drew you. It's mostly helmet. I'm working on faces.\n\nThe jar is a very small forest. I made it. Please do not eat it.\n\nSofia"
+  },
+  {
+   "id": "morning_pearl_leaned",
+   "from": "pearl_oakes",
+   "from_name": "Pearl Oakes",
+   "title": "It leaned a little",
+   "hello": "We have not met. I make pots in an old mill by the trail.",
+   "gift": "magnolia_vase",
+   "text": "Hello,\n\n{hello}This one leaned a little in the kiln. I was going to call it a second. Then I put a branch in it, and now it looks as if it meant to.\n\nThat works for people, too.\n\nPearl Oakes"
+  },
+  {
+   "id": "morning_wes_inspection",
+   "from": "wes_lindqvist",
+   "from_name": "Wes Lindqvist",
+   "title": "Inspection",
+   "gift": "bag:greens",
+   "text": "Hi,\n\nI walked past your mailbox and could not help it. The post is solid. The hinge is good. The flag goes up and comes down. Passed.\n\nI could not get at your tires. Please check them for me, front and back. I would sleep better.\n\nThe greens are from my balcony. Also inspected.\n\nWes"
+  },
+  {
+   "id": "morning_carlos_team_talk",
+   "from": "carlos_mendez",
+   "from_name": "Coach Carlos Mendez",
+   "title": "Team talk",
+   "gift": "bag:pastry_box",
+   "text": "Listen up.\n\nIt's early. Nobody feels ready. You know who else doesn't feel ready? Everybody. So put your shoes on, go to the end of the street, and come back.\n\nThat's a win. We count every win.\n\nBreakfast is in the bag. That is an order.\n\nCoach Mendez"
+  },
+  {
+   "id": "morning_priya_rain",
+   "from": "priya_natarajan",
+   "from_name": "Priya Natarajan",
+   "title": "It is raining",
+   "weather": [
+    "rain",
+    "storm",
+    "thunderstorm"
+   ],
+   "gift": "bag:coffee_beans",
+   "text": "Good morning,\n\nIt is raining and I could not be happier. The water on your roof is on its way to the Reedy, and from there to the ocean. It just doesn't know it yet.\n\nIf you go out today, step in a puddle for me. It helps the data. It doesn't, really. But step in one.\n\nCoffee, because one of us should be dry.\n\nPriya"
+  },
+  {
+   "id": "morning_rosa_report",
+   "from": "rosa_alvarado",
+   "from_name": "Rosa Alvarado",
+   "title": "5:40",
+   "hello": "We have not met. I am Rosa, and I run past your house most mornings.",
+   "gift": "wall_clock",
+   "text": "Good morning!\n\n{hello}I ran past your porch at 5:40 and you were asleep, so here is the report. Two birds, one cat, and the sky was pink for about four minutes. I took it personally.\n\nSet an alarm one day and see for yourself.\n\nThe clock runs five minutes fast. So do I.\n\nRosa"
+  },
+  {
+   "id": "morning_ray_seat",
+   "from": "trolley_driver",
+   "from_name": "Ray Littlejohn",
+   "title": "Your seat",
+   "hello": "We have not met. I drive the downtown trolley.",
+   "gift": "trolley_model",
+   "text": "Good morning,\n\n{hello}I keep the second seat on the left free for you until about ten. Nobody has asked why. People respect a seat that looks taken.\n\nThe trolley is free, so I can't send you a ticket. This one runs on a shelf.\n\nRay Littlejohn"
+  }
+ ]
+}

@@ -61,7 +61,7 @@ func layout():
 	dp = SCALE.dp(vp) if TOUCH.wanted() else 1.0
 	if ticket: ticket.custom_minimum_size.y=66.*dp
 	var extent := vp.get_visible_rect().size
-	var width := minf(extent.x - 32 * dp, clampf(extent.x * 0.32, 302, 362) * dp)
+	var width := minf(extent.x - 32 * dp, clampf(extent.x * 0.25, 296, 340) * dp)
 	custom_minimum_size.x = width
 	size.x = width
 	paper = ART.sign(ART.PAPER, roundi(18 * dp), 0, 0)

@@ -164,10 +164,10 @@ func guidance_progress() -> Dictionary:
 func use(p: Node3D) -> bool:
 	return beat != null and not blocked() and beat.use(p)
 
-# The pad's D-pad up that just picked blocks is not also the mission-card button (content.gd asks first). Only
-# that press, this frame: J on the keyboard still peeks the card.
+# A D-pad press that just picked a kit is not also the mission-card or Actions button (content.gd and main.gd ask first).
+# Only that press, this frame: the keys on the keyboard keep their own jobs.
 func owns_dpad() -> bool:
-	return is_instance_valid(hud) and hud.pad_up_frame == Engine.get_process_frames()
+	return is_instance_valid(hud) and hud.pad_frame == Engine.get_process_frames()
 
 func prompt() -> String:
 	return beat.prompt() if beat and not blocked() else ""

@@ -10,7 +10,17 @@ var minimized:=false  # b35: unused (no minimize any more); kept so older checks
 # b35 (Bennett): cards only during free exploration (never in a mission, mini-game, cutscene or conversation). A card
 # that arrives while suppressed is dropped from the overlay (it is still saved in the library), so nothing piles up
 # for after a mission. A shown card fades out after SHOW_S; no minimize dot left on screen.
+# While she rides it leaves the way free sooner, and it stays away while she is close enough to talk to somebody.
 const SHOW_S:=9.0
+const RIDE_S:=5.0
+const COMPANY_M:=6.0
+const AGAIN_MS:=60000        # the same place names itself at most once a minute
+const ROOM:=140              # letters on the card; the whole text is in the Scrapbook
+const NO_END:=["st","dr","mr","mrs","ms","ave","rd","blvd","jr","sr","no","co","inc","rev","gen","ft","mt","ca","vs","capt","col","gov","sen"]
+var _said:={}                # title -> when it was last on screen (ms)
+var _company:=false
+var _look_t:=0.0
+var _waited:=0.0
 var _fade:=0.0
 var hint:Label
 var _park_detail := ""
@@ -113,10 +123,34 @@ func remember(id:String,title:String,body:String,source:String="",automatic:=tru
 		persist()
 	if _split_screen(): return
 	if automatic and (existing or state().hidden or has_discovery() or not free_exploration(main)):return
+	var place:=title.trim_prefix("Now entering ").strip_edges().to_lower()
+	if automatic and Time.get_ticks_msec()-int(_said.get(place,-AGAIN_MS))<AGAIN_MS:return
+	_said[place]=Time.get_ticks_msec()
 	_park_detail=""
-	current=entry;elapsed=0
-	var short:=body.left(180).strip_edges()+("…" if body.length()>180 else "")
-	sign.show_text("Greenville",title,short,"Saved in your Scrapbook")
+	current=entry;elapsed=0;_waited=0.0
+	sign.show_text("Greenville",title,opening(body,ROOM),"Saved in your Scrapbook")
+
+# As many whole sentences as fit; a first sentence that is too long ends at a word. "St." or "N." ends no sentence.
+static func opening(text:String,room:int)->String:
+	text=text.strip_edges()
+	if text.length()<=room:return text
+	var cut:=0
+	for i in range(1,room):
+		if text[i] not in [".","!","?"] or i+1>=text.length() or text[i+1] not in [" ","\n"]:continue
+		var from:=i
+		while from>0 and text[from-1] not in [" ","\n"]:from-=1
+		var word:=text.substr(from,i-from).to_lower()
+		if word.length()>1 and "." not in word and word not in NO_END:cut=i+1
+	if cut>0:return text.left(cut)
+	return text.left(text.rfind(" ",room)).rstrip(",;:")+"…"
+
+# Somebody she could talk to is near: the card would hide the face. Looked up four times a second.
+func _near_somebody()->bool:
+	var p:Node3D=main.me()
+	if p==null or main.content==null:return false
+	for n in main.content.npcs.values():
+		if is_instance_valid(n) and n.global_position.distance_squared_to(p.global_position)<COMPANY_M*COMPANY_M:return true
+	return false
 func dismiss():
 	current={};panel.hide();_fade=0.0;panel.modulate.a=0.0
 	_park_detail=""
@@ -129,14 +163,28 @@ func _process(dt):
 	if not current.is_empty() and not allowed and _fade>0.0 and elapsed>0.5:
 		dismiss()  # a mission / scene / talk began over the card: drop it (it stays in the library)
 		return
-	if allowed and not preload("res://ui/ui_layout.gd").held(panel):elapsed+=dt
-	var want:=1.0 if allowed and elapsed<SHOW_S else 0.0
+	if current.is_empty():
+		panel.visible=false
+		return
+	_look_t-=dt
+	if _look_t<=0.0:
+		_look_t=0.25
+		_company=allowed and _near_somebody()
+	if _company:
+		_waited+=dt
+		if _waited>20.0:  # a long stop with a neighbor: old news by now, and it is in the Scrapbook
+			dismiss()
+			return
+	elif allowed and not preload("res://ui/ui_layout.gd").held(panel):elapsed+=dt
+	var rider:Node=main.me()
+	var stay:=RIDE_S if rider and rider.mode!="walk" and absf(rider.speed)>3.0 else SHOW_S
+	var want:=1.0 if allowed and not _company and elapsed<stay else 0.0
 	_fade=move_toward(_fade,want,dt/(0.3 if want>_fade else 0.7))
 	panel.modulate.a=_fade
 	# A fresh discovery can arrive in the same step as a conversation or menu.
 	# Never fade over a modal, even during the initial half-second grace period.
 	panel.visible=allowed and _fade>0.01
-	if allowed and elapsed>=SHOW_S and _fade<=0.0:current={}
+	if allowed and elapsed>=stay and _fade<=0.0:current={}
 	if panel.visible and _park_detail.is_empty():  # b33: the buttons are mouse / touch; a pad reads the card with View
 		var pad:=preload("res://ui/input_prompts.gd").pad()
 		hint.text="Saved in your Scrapbook · View to read" if pad else "Saved in your Scrapbook"

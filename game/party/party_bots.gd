@@ -111,13 +111,12 @@ func _make_ground(cell: Vector2i,terrain: Node):
  var heights:=PackedFloat32Array(); heights.resize(33*33)
  var finite_count:=0
  var world: Node=party.main.get_node_or_null("World") if party.main else null
- var holes=terrain.t3d.data if terrain.get("t3d")!=null and terrain.t3d.get("data")!=null else null
  for z in 33:
   for x in 33:
    var at:=Vector3(center.x+x-16,0,center.y+z-16)
    var height: float=terrain.height(at.x,at.z)
    if world and world.has_method("ground_y"): height=world.ground_y(Vector2(at.x,at.z),false) # only soccer / Fort Fight build patches: both are grounded events off the trail
-   elif holes and holes.get_control_hole(at): height=NAN
+   elif terrain.has_method("opened") and terrain.opened(at.x,at.z): height=NAN
    if is_finite(height): finite_count+=1
    heights[z*33+x]=height if is_finite(height) else NAN
  if finite_count==0: return

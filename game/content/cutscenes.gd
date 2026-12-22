@@ -6,7 +6,10 @@
 #                  with your own camera; the final fade waits until the place round the first mission has loaded, and
 #                  fades into q_mike_pizza already accepted (story slots).
 #   pre:<quest>    the first time you talk to the giver while that story mission is offered (content.open_talk).
+#   meet:<quest>   when she walks up to somebody a running mission sends her to (content/first_ride.gd: Mike at his oven).
 #   post:<quest>   after the "Mission accomplished" card, through the story director's queue (content.advance).
+# stage() lends screen, camera and the way out to a scene that another module directs with its own props
+# (content/first_door.gd, content/porch_evening.gd).
 # Each scene plays once (save.cutscenes_seen). While a scene is in the world, its root is lent to the story director as
 # director.panel, so every system that already waits for a director scene (HUD prompts, guide, lore notes, events,
 # controller focus) waits for this one too.
@@ -16,7 +19,6 @@ const PLAYER = preload("res://ui/cutscene_player.gd")
 const DATA := "res://data/content/cutscenes.json"
 const DIFF = preload("res://content/difficulty.gd")  # b39: tiered places named in lines (Easy text unchanged)
 const READY_TIMEOUT_MS := 12000   # the final fade never waits longer than this for the first mission's surroundings
-const OPENING_FORWARD := Vector3(0.35, 0.0, -0.93675)
 
 var main: Node
 var scenes := {}
@@ -106,7 +108,7 @@ func play(id: String, finished := Callable(), replay := false):
 	view.set_letterbox(true)
 	if id == "post:" + FINALE_AFTER and wants_finale():  # b38: the finale's first place streams in during this scene
 		_pre_stream([scenes.finale.tour[0]])
-	await _world_lines(scenes[id], id.trim_prefix("pre:").trim_prefix("post:"))
+	await _world_lines(scenes[id], id.get_slice(":", 1))
 	if not _abort:
 		await view.fade_to(1.0, 0.35)
 		_close()
@@ -121,6 +123,80 @@ func play(id: String, finished := Callable(), replay := false):
 		_close()
 		_drop_view()  # b36: an aborted scene must not leave active() true (it blocked free roam after an abort)
 	if finished.is_valid(): finished.call()
+
+# --- scenes directed by another module ------------------------------------------------------------------------------
+# act() is a coroutine: it puts its people and props in place and uses look(), say() and pause(); all three return at once
+# when she skips, so act() always reaches its end. done(ok) runs under the black before the city comes back: ok is false
+# only when the game is leaving (back to the title), and then nothing that happened in the scene may count.
+func stage(id: String, act: Callable, done: Callable):
+	var p: Node3D = main.me()
+	if active() or p == null:
+		done.call_deferred(false)
+		return
+	played.append(id)
+	_open(id)
+	phase = "world"
+	view.set_letterbox(true)
+	p.ground_for_conversation()
+	_was_parked = p.parked
+	p.parked = true
+	p.velocity = Vector3.ZERO
+	_lend_panel()
+	prev_cam = get_viewport().get_camera_3d()
+	cam = Camera3D.new()
+	cam.far = 4000.0
+	main.add_child(cam)
+	cam.global_transform = prev_cam.global_transform if prev_cam else p.global_transform
+	cam.fov = prev_cam.fov if prev_cam else 60.0
+	cam.make_current()
+	await act.call()
+	if not _abort: await view.fade_to(1.0, 0.35 if not _skip else 0.2)
+	_close()
+	done.call(not _abort)
+	if _abort: _drop_view()
+	else: await _fade_in()
+
+func skipping() -> bool:
+	return _skip or _abort
+
+func look(from: Vector3, to: Vector3, fov := 45.0):
+	cam.fov = fov
+	cam.look_at_from_position(from, to)
+
+func say(id: String, text: String, clip := "talk"):
+	if skipping(): return
+	if actors.has(id): _clip(actors[id], clip)
+	view.show_line(_name(id), id, text)
+	await _wait_advance()
+	view.clear_text()
+	if is_instance_valid(actors.get(id)): _clip(actors[id], "idle")
+
+# A letter on the stationery of the opening. It stays until she turns it away.
+func letter(text: String):
+	if skipping(): return
+	view.play_cards([{"letter": true, "text": text}])
+	view._card_hold_ms = 600000
+	while view.cards_playing() and not skipping():
+		if main.menus and main.menus.title_ui != null: _abort = true
+		await get_tree().process_frame
+	view.stop_cards()
+	view.clear_text()
+
+func pause(secs: float):
+	var end := Time.get_ticks_msec() + int(secs * 1000.0)
+	while Time.get_ticks_msec() < end and not skipping():
+		if main.menus and main.menus.title_ui != null: _abort = true
+		await get_tree().process_frame
+
+# Somebody from town for the scene, wherever they are just now: a stand-in, and the resident stays out of sight.
+func bring(id: String, at: Vector3, facing: Vector3) -> Node3D:
+	_hide_resident(id, main.content.npcs.get(id) if main.content else null)
+	var a := _stand_in(id)
+	a.global_position = at
+	_face(a, at + facing)
+	actors[id] = a
+	_clip(a, "idle")
+	return a
 
 # --- opening --------------------------------------------------------------------------------------------------------
 func start_opening():
@@ -177,7 +253,7 @@ func _run_opening():
 	_close()
 	if story and main.content and opening_quest() != "":
 		main.content.start_quest(opening_quest())
-	main.msg = DIFF.text(main, "Welcome to Greenville! Walk over to Mike's for the pizza; he'll lend you his delivery bike.") if story \
+	main.msg = "Mike's oven is across Main Street. Follow the blue arrows." if story \
 		else "Welcome to Greenville! Free Play: every ride is yours. Explore anywhere."
 	await _fade_in()
 
@@ -280,16 +356,17 @@ func _cast(lines: Array, extra: Array, quest_id: String):
 	if playing == "opening":
 		# All speakers stand on the same checked sidewalk, including Mike.
 		# Residents near the old pizza-shop spawn may be inside a City model.
+		var ahead := Vector3(main.STORY_FACING.x, 0.0, main.STORY_FACING.y)
 		for i in want.size():
 			var id: String = want[i]
 			if not npc_rows.has(id): continue
 			_hide_resident(id, main.content.npcs.get(id) if main.content else null)
 			var a := _stand_in(id)
-			var at: Vector3 = p.global_position + OPENING_FORWARD * (2.6 + i * 2.2)
+			var at: Vector3 = p.global_position + ahead * (2.6 + i * 2.2)
 			a.global_position = main.ground(Vector2(at.x, at.z))
 			actors[id] = a
 			_face(a, p.global_position)
-		p.rotation.y = atan2(-OPENING_FORWARD.x, -OPENING_FORWARD.z)
+		p.rotation.y = atan2(-ahead.x, -ahead.z)
 		return
 	if want.size() > 4:
 		_cast_crew(want, giver, p, fwd, side)
@@ -334,20 +411,35 @@ var _hidden: Array[Node3D] = []
 var _hidden_ids := {}
 
 func _stage_opening(p: Node3D):
-	# Validate after collision tiles have loaded, before uncovering the backdrop.
-	# Keep the whole group together when a tree or prop occupies the preferred spot.
-	var opening_xz: Vector2 = main.STORY_START
-	for offset in [0.0, 4.0, -4.0, 8.0, -8.0, 12.0, -12.0, 16.0, -16.0, 20.0, -20.0]:
-		var at: Vector3 = Vector3(opening_xz.x, p.global_position.y, opening_xz.y) + OPENING_FORWARD * offset
-		var clear := true
-		for distance in [0.0, 2.6, 4.8]:
-			if not _opening_clear(at + OPENING_FORWARD * distance, p): clear = false; break
-		if clear:
+	# The corner is chosen by hand (main.STORY_START). Look again once the ground is there and before the backdrop lifts:
+	# if something stands on it, or right in front of the camera that follows her, the pair moves a little together.
+	var home := Vector3(main.STORY_START.x, p.global_position.y, main.STORY_START.y)
+	var ahead := Vector3(main.STORY_FACING.x, 0.0, main.STORY_FACING.y)
+	for ring in 9:
+		for i in (1 if ring == 0 else 8):
+			var at: Vector3 = home + ahead.rotated(Vector3.UP, TAU * i / 8.0) * ring * 1.5
+			if not _opening_clear(at, p) or not _opening_clear(at + ahead * 2.6, p) or not _lens_clear(at, ahead, p): continue
 			p.global_position = main.ground(Vector2(at.x, at.z)) + Vector3.UP * .05
 			p.velocity = Vector3.ZERO
 			p.reset_physics_interpolation()
 			return
 	push_error("No clear Main Street opening stage")
+
+# Nothing hangs or stands where the camera rides behind her: no trunk, lamp or flower basket fills her first view.
+func _lens_clear(at: Vector3, ahead: Vector3, p: Node3D) -> bool:
+	var ground: Vector3 = main.ground(Vector2(at.x, at.z))
+	var eye := ground - ahead * 4.6 + Vector3.UP * 2.5
+	var world: Node = main.get_node("World")
+	if not world.trees_near(Vector2(eye.x, eye.z), 1.0).is_empty(): return false
+	var cell := Vector2i((Vector2(eye.x, eye.z) / 64.0).floor())
+	for dx in range(-1, 2):
+		for dz in range(-1, 2):
+			for head: Vector3 in world.lamp_grid.get(cell + Vector2i(dx, dz), []):
+				for back in [2.4, 4.6]:
+					if Vector2(head.x - at.x, head.z - at.z).distance_to(Vector2(-ahead.x, -ahead.z) * back) < 1.6: return false
+	var ray := PhysicsRayQueryParameters3D.create(ground + Vector3.UP * 1.5, eye)
+	if p is CollisionObject3D: ray.exclude = [(p as CollisionObject3D).get_rid()]
+	return p.get_world_3d().direct_space_state.intersect_ray(ray).is_empty()
 
 func _opening_clear(at: Vector3, p: Node3D) -> bool:
 	if not _slot_ok(at,p): return false
@@ -524,6 +616,11 @@ func _world_lines(sc: Dictionary, quest_id: String, opening := false):
 			gift.position = Vector3(0.0, 1.25, -0.35)
 			preload("res://explore/glint.gd").ear_mesh(gift, Vector3.ZERO, 0.65)
 			_temp.append(gift)
+		if actor and prop == "tomato" and "first_door" in main.content.st().get("flags", []):  # from the first door, with greetings
+			line_prop = preload("res://content/first_door.gd").tomato_model()
+			actor.add_child(line_prop)
+			line_prop.position = Vector3(0.0, 1.12, -0.36)
+			_temp.append(line_prop)
 		for id in actors:
 			if is_instance_valid(actors[id]): _clip(actors[id], "idle")
 		if actor:

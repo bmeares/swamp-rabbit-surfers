@@ -35,7 +35,7 @@ func _process(dt):
 	if borrowed:
 		if not is_instance_valid(panel): release(null)
 		return
-	if life.main.menus.title_ui != null or not life.main.me():
+	if life.main.menus == null or life.main.menus.title_ui != null or not life.main.me():  # a dedicated server has no menus
 		queue.clear()
 		if panel: finish(false)
 		return

@@ -46,7 +46,11 @@ class Tag extends Control:
 		var fs := int(22 * dp)
 		draw_string(font, Vector2(ix + isz + 8 * dp, h * .5 + fs * .34), text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, ink)
 const CATEGORIES := ["Gear", "Vehicles", "Clothing", "Accessories", "Ride kit"]
+const BUY := "Buy"
+const BUY_DECOR := "Buy for your cottage"
+const RIDE := "Ride it now"
 var life: Node
+var first_ride := ""   # a chapter's prize: the shop opens on it
 var index := 0
 var category := "Gear"
 var items: Array = []
@@ -88,6 +92,7 @@ var _grabbing := false
 var _idle := 5.
 var _lens := 42.
 var _last := ""
+var _sure := ""        # what the button said before it asked "Yes, buy for 250"; "" while it is not asking
 var _category_index := {}
 const ART = preload("res://ui/hud_art.gd")
 
@@ -184,7 +189,8 @@ func _ready():
 	tray.add_theme_constant_override("separation",6)
 	content.add_child(tray)
 	prev_b = add_button(tray,"",_browse.bind(-1))
-	purchase = add_button(tray,"Buy",_primary)
+	purchase = add_button(tray,BUY,_press)
+	purchase.focus_exited.connect(_calm)
 	purchase.name = "Purchase"
 	purchase.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	next_b = add_button(tray,"",_browse.bind(1))
@@ -199,10 +205,14 @@ func _ready():
 	# Free Play already owns every travel upgrade. Open on something the
 	# rider can actually wear. The chapter reward flow always starts on Gear.
 	if life.main.free_play() and category == "Gear": category = "Clothing"
+	if first_ride != "":
+		var rides: Array = life.catalog.store.filter(func(it): return it.kind == "vehicle")
+		var at: int = rides.find_custom(func(it): return str(it.get("value",it.id)) == first_ride)
+		if at >= 0: category = "Vehicles"; index = at
 	layout()
 	refresh()
 	get_viewport().size_changed.connect(layout)
-	(purchase if not purchase.disabled else next_b).grab_focus()
+	(purchase if purchase.text == RIDE else next_b).grab_focus()  # never on Buy: the A that closed the last card must not spend anything
 	ControllerUI.focus_screen(self)
 
 func _build_preview():
@@ -307,6 +317,10 @@ func in_category(it: Dictionary) -> bool:
 		"Gear": return it.kind in ["perk","upgrade"]
 		"Ride kit": return it.kind == "accessory" and str(it.slot) in GEAR.RIDE_SLOTS
 	return it.kind not in ["vehicle","outfit","perk","upgrade"] and not (it.kind == "accessory" and str(it.slot) in GEAR.RIDE_SLOTS)
+# Hers already, and she stands outside on something else: the shop hands it over.
+func _can_ride(id: String) -> bool:
+	var p: Node3D = life.main.me()
+	return p != null and p.mode not in [id, "plane"] and id in p.allowed and not p.indoors and p.party_stats.is_empty()
 func worn(it: Dictionary) -> bool:
 	return it.kind == "accessory" and GEAR.equipped(life.main.PLAYER.saved_look(life.main.save), str(it.slot)) == it.id
 # b35 integration: EXPLORE's Swamp Rabbit ears are sold here too, beside the Ear Keeper's Cart on the sidewalk (same
@@ -349,7 +363,7 @@ func _refresh_decor(it: Dictionary):
 	var lock: String = h.lock_reason()
 	_set_tag("locked" if lock != "" else "price", int(it.price), bucks, lock != "", "Locked", n)
 	detail.text = (lock + "\n" if lock != "" else "") + "%s · %s Delivered to your cottage's storage; place it from Decorate at home." % [it.cat, it.description]
-	purchase.text = "Buy for your cottage" if lock == "" else "Locked"
+	purchase.text = BUY_DECOR if lock == "" else "Locked"
 	_show_lock(lock != "")
 	purchase.disabled = lock != "" or (bucks < int(it.price) and not life.main.free_play())
 	if is_instance_valid(model): model.free()
@@ -360,6 +374,20 @@ func _refresh_decor(it: Dictionary):
 	preview_camera.look_at(pv.target)
 	preview_camera.fov = pv.fov
 	base_yaw = PI * 0.15
+# Rabbit Bucks change hands on the second press: the first one only asks. Wear, Equip and Take off stay one press.
+func _press():
+	if items.is_empty(): return
+	if _sure == "" and (purchase.text == BUY or (purchase.text == BUY_DECOR and not life.main.free_play())):
+		_sure = purchase.text
+		purchase.text = "Yes, buy for %d" % int(items[index].price)
+		return
+	_calm()
+	_primary()
+
+func _calm():
+	if _sure != "": purchase.text = _sure
+	_sure = ""
+
 func _primary():
 	if items.is_empty(): return
 	var it: Dictionary = items[index]
@@ -372,7 +400,10 @@ func _primary():
 		get_tree().call_group({"tail":"rabbit_tails", "ear":"rabbit_ears", "legs":"rabbit_legs"}[it.kind], "buy")
 		refresh()
 		return
-	if it.kind == "accessory" and (it.id in life.main.save.get("owned",[]) or life.main.save.get("free_play",false)):
+	if purchase.text == RIDE:
+		life.close_panel()
+		life.main.me().select_vehicle(str(it.value))
+	elif it.kind == "accessory" and (it.id in life.main.save.get("owned",[]) or life.main.save.get("free_play",false)):
 		life.equip_item(it, not worn(it))
 	else:
 		life.buy_item(it)
@@ -388,6 +419,7 @@ func _set_tag(state: String, price: int, bucks: int, is_locked: bool, why: Strin
 func _dp() -> float:
 	return preload("res://ui/touch_scroll.gd").dp(get_viewport()) if preload("res://ui/touch_controls.gd").wanted() else 1.0
 func refresh():
+	_sure = ""
 	preview_camera.v_offset = 0.
 	_refresh_item()
 	if items.is_empty(): return
@@ -461,9 +493,12 @@ func _refresh_item():
 		purchase.text = "Take off" if worn(it) else ("Wear" if owned else "Try on (Free Play)")
 		purchase.disabled = false
 	else:
-		purchase.text = "Owned" if owned and it.kind in ["vehicle","perk","upgrade"] else "Equip" if owned else ("Earned in play" if it.has("unlock") else "Locked") if locked != "" else "Buy"
+		purchase.text = "Owned" if owned and it.kind in ["vehicle","perk","upgrade"] else "Equip" if owned else ("Earned in play" if it.has("unlock") else "Locked") if locked != "" else BUY
 		purchase.disabled = (owned and it.kind in ["vehicle","perk","upgrade"]) or (not owned and (locked != "" or bucks < int(it.price)))
 		if not owned and locked != "" and locked == life.progression.vehicle_lock(it): purchase.text = locked.trim_suffix(".")  # b40: "Unlock the jetpack first"
+		if owned and it.kind == "vehicle" and _can_ride(str(it.value)):
+			purchase.text = RIDE
+			purchase.disabled = false
 	if is_instance_valid(model): model.free()
 	var view: Dictionary = preload("res://ui/gear_preview.gd").build(life, it)
 	model = view.model
@@ -500,8 +535,8 @@ func _refresh_ear(it: Dictionary):
 	var bucks: int = int(life.main.save.get("bucks",0))
 	if it.sold_out: _set_tag("owned", 0, bucks, false, "Cart sold out")
 	else: _set_tag("price", int(it.price), bucks, false, "")
-	detail.text = "%d %s found\n%s" % [it.owned_n, {"tail":"tails", "ear":"ears", "legs":"pairs"}[it.kind], str(it.description)]
-	purchase.text = "Sold out" if it.sold_out else "Buy"
+	detail.text = "%d %s found\n%s" % [it.owned_n, {"tail":"tail", "ear":"ear", "legs":"pair"}[it.kind] + ("" if it.owned_n == 1 else "s"), str(it.description)]
+	purchase.text = "Sold out" if it.sold_out else BUY
 	_show_lock(false)
 	purchase.disabled = it.sold_out or bucks < int(it.price)
 	if is_instance_valid(model): model.free()

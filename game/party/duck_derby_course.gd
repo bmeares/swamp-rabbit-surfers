@@ -266,7 +266,7 @@ func _build_features():
 		waves.append({"s":s0+run*.05,"lat":thread(s0+run*.05),"r":1.4})
 	whirlpools.append({"s":start_s+run*.40,"lat":-.45*minf(half(start_s+run*.4,-1),half(start_s+run*.4,1)),"r":3.2})
 	whirlpools.append({"s":base_s+9,"lat":.4*minf(half(base_s+9,-1),half(base_s+9,1)),"r":3.4})
-	for f: Array in [[.16,.62],[.53,-.62],[.77,.6],[1.06,-.55]]:
+	for f: Array in [[.16,.62],[.53,-.62],[.77,.6],[1.12,-.55]]:
 		var s:=start_s+run*float(f[0]);var room:=minf(half(s,-1),half(s,1))
 		lilies.append({"s":s,"lat":float(f[1])*room,"r":2.0})
 	for k in 3:logs.append({"s0":start_s+run*(.08+k*.3),"span":run*.22,"lat":[-.2,.25,0.0][k]*4.0,"amp":1.6,"speed":LOG_DRIFT,"len":3.2,"phase":k*7.3})

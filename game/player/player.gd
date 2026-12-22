@@ -392,6 +392,7 @@ static func trishaw_seat() -> Vector3:
 var mode := "walk":
 	set(v):
 		mode = v
+		if v not in ["walk", "plane"]: _last_ride = v
 		if is_node_ready():  # before _ready (a replicated spawn sets it on entering the tree) _ready builds it
 			_build_visual()
 var outfit: String:  # legacy view of appearance.outfit: main.gd sets it from the save on every set_save
@@ -438,6 +439,10 @@ var jet_fire := 0.0          # b52 JETFX: synced flame size for player/jet_flame
 var _jet_push := 0.0
 var _mode_hold := 0.0
 var _mode_armed := false
+var _mode_step := MODE_HOLD   # a guest's held button: when the next ride comes by
+var _last_ride := "bike"      # what a tap of the ride button gets her back onto
+var _taps := 0                # taps in quick succession
+var _tap_t := 0.0
 var selector: CanvasLayer
 var cam: Camera3D
 var cam_xf := Transform3D()           # the camera pose, computed even headless (tools/check_camera.gd)
@@ -469,6 +474,7 @@ var rider_lod1: Node3D
 var wheel_angle := 0.0
 var _cycle_phase := PI / 2 # mechanical phase survives drive/coast clip changes
 var indoors := false
+var house_view: Node = null   # home/house_view.gd while her cottage is seen from above: it owns the camera and says where the stick points
 var _mouse_fire_pending := false
 var _mouse_fire_tick := 0
 var _mouse_fire_release_pending := false
@@ -504,7 +510,9 @@ var _sprint_latch := false   # b40 toggle sprint
 var _sprint_idle := 0.0
 var _steer_s := 0.0          # b40 CAMTUNE: the eased steer input on wheels
 var speed_lines := 0.0       # b40: 0..1 strength for camera/speed_lines.gd (already 0 with Reduce motion)
+signal wall_hit(pace: float)  # m/s she rode against a wall with
 signal landed(impact: float)  # b40: m/s down at touchdown (>= SQUASH_FROM), for dust / audio
+var rumble: RefCounted        # player/rumble.gd: the small touches of the gamepad
 
 func _init():
 	var col := CollisionShape3D.new()
@@ -576,6 +584,7 @@ func _ready():
 		appearance = normalize({})
 	_pull_look()
 	_build_visual()
+	rumble = preload("res://player/rumble.gd").new(self)
 	if is_multiplayer_authority() or multiplayer.is_server():
 		add_to_group("collide_focus")  # world streams tile colliders around these
 	if coop_index > 0:  # b48: coop/coop.gd gives it a camera in its split view (none with the shared camera); no picker
@@ -624,6 +633,7 @@ func show_bread_bag(loaves:int):
 	bag.mesh=LOAF_BAGS[_loaves]
 
 func _build_visual():
+	if has_meta(&"put_on") and preload("res://interact/spare_body.gd").put_on(self): return   # out of the river: the body that waited at the bank
 	stop_trick()
 	var physical:=preload("res://party/physical_ragdoll.gd").find_pose(self)
 	if physical and physical.has_method("activate"):physical.finish()
@@ -717,8 +727,7 @@ func _build_visual():
 				m.visibility_range_begin = 40.0
 				m.visibility_range_end = 400.0
 	if mode in ["longboard", "bmx", "scooter"]:
-		var deck: String=GEAR.equipped(appearance,"deck")
-		NEW_RIDES.build(visual,mode,Color(str(GEAR.item(deck).color)) if deck!="" and mode=="scooter" else Color("47947c") if mode=="scooter" else Color("c47d43"))
+		NEW_RIDES.build(visual,mode,deck_color(mode))
 		NEW_RIDES.install(rider_anim, rider_skel, mode)
 		if rider_lod1:
 			var skeletons := rider_lod1.find_children("*", "Skeleton3D", true, false)
@@ -743,6 +752,11 @@ func _build_visual():
 		if rc==null:
 			rc=RIDE_CONTACT.new();rc.name="RideContact";add_child(rc);rc.setup(self)
 		rc.sync()
+
+func deck_color(ride: String) -> Color:
+	if ride!="scooter": return Color("c47d43")
+	var deck: String=GEAR.equipped(appearance,"deck")
+	return Color(str(GEAR.item(deck).color)) if deck!="" else Color("47947c")
 
 func _cache_vehicle_bones():
 	_veh_bones.clear()
@@ -889,7 +903,7 @@ var _blocked_move_s := 0.0
 var _hung_s := 0.0  # b47 GEOMETRY: s wedged off the ground (neither falling nor moving)
 func _ix_air_mode() -> bool:  # swimming or gliding: held in the air / water by Interact, not wedged
 	var ix := get_node_or_null("/root/Interact")
-	return ix != null and ((ix.swim and ix.swim.swimming) or (ix.glide and ix.glide.active))
+	return afloat or (ix != null and coop_index == 0 and ix.glide and ix.glide.active)
 var _falls_hole_terrain_rid: RID
 var _hole_patch: Node
 
@@ -1021,6 +1035,7 @@ func _physics_process_body(dt):
 			_drive(dt)
 		_trick_input(dt)
 		_feel_tick(dt)
+		if rumble: rumble.tick(dt)  # the computer riders of a party have none
 		motion_hint=Vector2(velocity.y,(1.0 if grounded() else 0.0)+(RACE_KART_RIDER.hint(self) if party_stats.get("racing",false) else 0.0))
 	else:
 		if not party_locked and not get_meta("party_physics_hold",false):_dive_t = maxf(0.0, _dive_t - dt)
@@ -1408,7 +1423,7 @@ func _squash_step(dt: float):
 func can_select_vehicle() -> bool:
 	if party_locked or knock_t > 0.0 or _dive_t > 0.0: return false
 	if not party_stats.is_empty() and not party_stats.get("vehicles",false): return false
-	if parked or mode == "plane":
+	if parked or mode == "plane" or house_view:   # no bicycles in her living room, for a guest either
 		return false
 	var m := get_node_or_null("/root/Main")
 	if m:
@@ -1422,7 +1437,7 @@ func can_select_vehicle() -> bool:
 		if content_ui and ((content_ui.talk and content_ui.talk.is_visible_in_tree()) or (content_ui.menu and content_ui.menu.is_visible_in_tree()) or content_ui.photo_cam):
 			return false
 	var ix := get_node_or_null("/root/Interact")
-	if ix and ((ix.swim and ix.swim.swimming) or (ix.glide and ix.glide.active)):
+	if afloat or (ix and coop_index == 0 and ix.glide and ix.glide.active):
 		return false
 	return true
 
@@ -1445,8 +1460,43 @@ func select_vehicle(id: String) -> bool:
 		return true
 	if id not in allowed and (not party_stats.is_empty() or not OS.is_debug_build()):
 		return false
+	if mode == "walk" and _points():  # on foot she may face anywhere. The ride stands the way the picture looks, so "forward" stays forward.
+		_face(_view_heading())
 	mode = id
 	return true
+
+const MODE_HOLD := 0.25  # s: longer than a tap
+const TAP_AGAIN := 0.9   # s: tapped again so soon, she wants another ride than the one she got
+
+# A tap gets her off the ride, and from her feet back onto the last one, or onto the one somebody has just lent her. Whoever
+# keeps tapping goes on through all the rides, and the list (hold) has everything at a glance.
+func _tapped_ride() -> String:
+	var rides: Array = []
+	for choice: Dictionary in vehicle_choices():
+		if choice.available and choice.id not in ["walk", "plane"]: rides.append(choice.id)
+	_taps = _taps + 1 if _tap_t > 0.0 else 1
+	_tap_t = TAP_AGAIN
+	if rides.is_empty() or (mode != "walk" and _taps == 1): return "walk"
+	if mode == "walk" and _taps <= 2:
+		var main := get_node_or_null("/root/Main")
+		if not free_play and party_stats.is_empty() and main and main.get("save") is Dictionary and allowed.back() in rides and allowed.back() not in main.save.get("owned", []):
+			return allowed.back()  # lent rides stand at the end (main.gd _apply_play)
+		return _last_ride if _last_ride in rides else rides[0]
+	return (["walk"] + rides)[(rides.find(mode) + 2) % (rides.size() + 1)]
+
+# A guest has no list on the shared screen: held down, the rides come by one after the other, with their name.
+func _guest_next_ride():
+	_tap_t = TAP_AGAIN
+	_taps = 2
+	var id := _tapped_ride()
+	if not select_vehicle(id): return
+	var main := get_node_or_null("/root/Main")
+	var coop: Node = main.get("coop") if main else null
+	if coop == null: return
+	for member: Dictionary in coop.members:
+		if member.rider == self:
+			member.note = preload("res://ui/vehicle_selector.gd").NAMES.get(id, id)
+			member.note_t = 1.6
 
 func _mode_input(dt: float):
 	var party_main := get_node_or_null("/root/Main")
@@ -1464,27 +1514,24 @@ func _mode_input(dt: float):
 		_mode_hold = 0.0
 		if selector: selector.hide_selector()
 		return
+	_tap_t = maxf(0.0, _tap_t - dt)
 	if _ijp("cycle_mode"):
 		_mode_armed = true
 		_mode_hold = 0.0
+		_mode_step = MODE_HOLD
 	if _mode_armed and _ip("cycle_mode"):
 		_mode_hold += dt
-		if _mode_hold >= 0.25 and selector and not selector.is_open:
-			selector.open_selector(vehicle_choices())
+		if _mode_hold >= _mode_step:
+			if selector:
+				if not selector.is_open: selector.open_selector(vehicle_choices())  # it chooses by itself when the button is let go
+			elif coop_index > 0:
+				_mode_step += 0.8
+				_guest_next_ride()
 	if _mode_armed and _ijr("cycle_mode"):
-		if selector and selector.is_open:
-			var selected: String = selector.selected_id()
-			selector.hide_selector()
-			if selected != mode:
-				select_vehicle(selected)
-		else:
-			var pool: Array = vehicle_choices().filter(func(choice): return choice.available and choice.id != "plane").map(func(choice): return choice.id)
-			if OS.is_debug_build() and party_stats.is_empty():
-				pool = MODES.keys().filter(func(k): return k != "plane")
-			if not pool.is_empty():
-				select_vehicle(pool[(pool.find(mode) + 1) % pool.size()])
+		if _mode_step == MODE_HOLD:
+			var id := _tapped_ride()
+			if id != mode: select_vehicle(id)
 		_mode_armed = false
-		_mode_hold = 0.0
 
 const ROLLING = preload("res://player/rolling.gd")
 var _board_push_phase := 0.0
@@ -1501,6 +1548,49 @@ func _arena_walk_controls(overview: bool, stick: Vector2) -> bool:
 		_arena_walk_held = true
 		_arena_walk_scheme = overview
 	return _arena_walk_scheme
+
+# On foot she walks where the thumb points in the picture (Settings > Comfort > "Walk where I point"; off: the stick turns and
+# pushes her, as on wheels). Parties keep their own controls, and in first person there is nobody to turn.
+const COMFORT = preload("res://ui/comfort_prefs.gd")
+const FOOT_TURN := 10.0   # rad/s at most, about a third of a second to face about
+var _behind_t := 0.0      # s: the click of the right stick brings the view round behind her
+var afloat := false       # interact/swim.gd moves her, by the same stick
+
+func _points() -> bool:
+	return mode == "walk" and party_stats.is_empty() and not indoors and not FEEL.first_person() and COMFORT.on("walk_point")
+
+# Heading of the picture she is seen in: her own view, or player 1's while everybody shares one.
+func _view_heading() -> float:
+	if coop_index > 0 and cam == null:
+		var main := get_node_or_null("/root/Main")
+		var host: Node3D = main.me() if main else null
+		if host: return host.rotation.y + host.cam_yaw
+	return rotation.y + cam_yaw
+
+# Turns her without moving the view.
+func _face(yaw: float):
+	cam_yaw = wrapf(cam_yaw + rotation.y - yaw, -PI, PI)
+	rotation.y = wrapf(yaw, -PI, PI)
+	_cam_rider_yaw = rotation.y
+
+# The left stick alone, x to the right, y towards her, length 0..1 past a round dead zone. RT also means "forward" and LT "back"
+# on wheels; on foot RT is only for running, and without the stick it runs straight ahead.
+func _walk_stick() -> Vector2:
+	var hurry := _ip("trigger_right")
+	var stick := Input.get_vector(_act("move_left"), _act("move_right"), _act("stick_up" if hurry else "move_forward"), _act("stick_down" if _ip("trigger_left") else "move_back"))
+	return Vector2(0.0, -1.0) if hurry and stick == Vector2.ZERO else stick
+
+# Returns how much of her pace she may use while she still turns: she looks first, then goes.
+func _walk_turn(stick: Vector2, dt: float) -> float:
+	if stick == Vector2.ZERO: return 0.0
+	var off := wrapf(_view_heading() + atan2(-stick.x, -stick.y) - rotation.y, -PI, PI)
+	var most := (FOOT_TURN if grounded() and not afloat else FOOT_TURN * .35) * dt  # a jump or a swimmer bends, nobody flips round
+	_face(rotation.y + clampf(off * minf(1.0, 16.0 * dt), -most, most))
+	return smoothstep(-.25, .75, cos(off))
+
+const STAND_S := .4       # s
+var _stand_t := STAND_S
+var _bump_t := 0.0        # s against a wall on wheels
 
 static func drive_acceleration(id: String, accel: float, input: float, current: float, target: float) -> float:
 	# Wheels coast on release; the rolling step applies slope gravity separately.
@@ -1560,17 +1650,21 @@ func _drive(dt):
 		return
 	if _ijp("bell") and mode in ["bike", "ebike", "trishaw", "skates", "bmx", "longboard"]:  # Audio.ring_bell: 0.4 s cooldown, NPCs make way
 		var au := get_node_or_null("/root/Audio")
-		if au and au.has_method("ring_bell"):
-			au.ring_bell(self)
+		if au and au.has_method("ring_bell") and au.ring_bell(self) and rumble: rumble.give("bell")
 	throttle = _iax("move_back", "move_forward")
 	var steer := _iax("move_right", "move_left")
-	var fps_walk: bool = mode == "walk" and not get_meta("party_bot",false) and (indoors or FEEL.first_person()) and not (party and party.get("_arena_camera") and party._arena_camera.enabled())
+	var fps_walk: bool = mode == "walk" and house_view == null and not get_meta("party_bot",false) and (indoors or FEEL.first_person()) and not (party and party.get("_arena_camera") and party._arena_camera.enabled())
 	var fps_direction := Vector3.ZERO
 	if fps_walk:
 		var axes := Vector2(_iax("move_left","move_right"),-throttle).limit_length()
 		fps_direction = Basis(Vector3.UP,rotation.y)*Vector3(axes.x,0,axes.y)
 		throttle = axes.length()
 		steer = 0.0
+	elif house_view:
+		var way: Vector3 = house_view.walk_direction(Vector2(_iax("move_left","move_right"),-throttle))
+		throttle = way.length()
+		steer = 0.0
+		if throttle > .05: rotation.y = rotate_toward(rotation.y,atan2(-way.x,-way.z),12.0*dt)
 	var arena_walk := false
 	if not fps_walk and mode == "walk" and not party_stats.is_empty() and not party_stats.get("stationary", false) and party and is_instance_valid(party.get("_arena_camera")):  # b95: a seated turret gunner's W/A/S/D aim (party/fort_turret.gd steer_local), never a facing snap
 		var overview: bool = party._arena_camera.enabled()
@@ -1579,6 +1673,24 @@ func _drive(dt):
 	else:
 		_arena_walk_held = false
 		_arena_walk_scheme = false
+	var pointing := not fps_walk and not arena_walk and _points()
+	var turned := 1.0
+	if pointing:
+		var stick := _walk_stick()
+		throttle = stick.length()
+		steer = 0.0
+		turned = _walk_turn(stick, dt)
+	# Out and about (parties have their own physics): LT is the brake even while the stick still says forward, a push to the side
+	# rolls her round from a standstill, and after braking she stands for a moment before she rolls backwards.
+	var wheels: bool = mode in ROLLING.MODES and party_stats.is_empty()
+	if wheels:
+		if _ip("trigger_left"): throttle = -Input.get_action_strength(_act("trigger_left")) if speed > .05 or not _ip("stick_up") else 0.0
+		elif absf(throttle) < .15 and absf(speed) < 2.2 and absf(steer) > .5: throttle = .18
+		if throttle > -.05: _stand_t = STAND_S
+		elif speed > .05: _stand_t = STAND_S
+		elif _stand_t > 0.0:
+			_stand_t -= dt
+			throttle = 0.0
 	if arena_walk:
 		var direction: Vector3 = party._arena_camera.walk_direction(Vector2(_iax("move_left", "move_right"), -throttle))
 		throttle = direction.length()
@@ -1631,15 +1743,20 @@ func _drive(dt):
 	var top: float = m.speed * (1.0 if party_stats.get("racing",false) else sprint_mult(mode, sprinting)) * (1.0 if not party_stats.is_empty() else speed_mult * gear_speed)
 	if sprinting and party_stats.is_empty(): top *= rabbit_sprint_speed
 	if not party_stats.is_empty(): top = minf(top, 38.0)
-	var target: float = throttle * top * (1.0 if throttle >= 0 else 0.3)
+	var target: float = throttle * top * (1.0 if throttle >= 0 else 0.3) * turned
 	var floor := grounded()
 	# Airborne riders carry launch momentum through sprint release or exhausted stamina.
 	if party_stats.get("racing",false): # Cup ride: slip, sprint meter, start turbo; turns rotation.y itself
 		RACE_KART_RIDER.drive(self, throttle, steer, top, m.accel, floor, sprint_input and not race_guided, dt)
+	elif wheels and mode in ROLLING.WEIGHT and not air_tricks:  # the trick park's ramps were built for the quick start of step()
+		speed = ROLLING.ride(speed, throttle, top * _trail_steering.draft, float(m.accel) / float(MODES[mode].accel) * (1.4 if sprinting else 1.0), get_floor_normal() if is_on_floor() else Vector3.UP, -global_basis.z, dt, mode, floor)
 	elif floor and mode in ROLLING.MODES:
-		speed = ROLLING.step(speed, throttle, top, m.accel, get_floor_normal() if is_on_floor() else Vector3.UP, -global_basis.z, dt, mode)
+		if wheels and absf(throttle) < .05 and absf(speed) < .05: speed = 0.0  # a foot on the ground, on any hill
+		else: speed = ROLLING.step(speed, throttle, top, m.accel, get_floor_normal() if is_on_floor() else Vector3.UP, -global_basis.z, dt, mode)
 	elif floor or mode == "jetpack" or absf(target) > absf(speed) or bool(party_stats.get("bounce_bump", false)):
 		speed = move_toward(speed, target, drive_acceleration(mode, m.accel, throttle, speed, target) * dt)
+	elif pointing and (throttle < .3 or turned < .3):  # in the air on foot: letting go, or pulling back, shortens the jump
+		speed = move_toward(speed, target, 9.0 * dt)
 	if air_tricks and not floor and not arena_walk:  # trick park (content/mission_arena.gd): steering in the air spins the rider, not the line
 		air_spin += deg_to_rad(AIR_SPIN_RATE) * steer * dt
 	else:
@@ -1724,8 +1841,9 @@ func _drive(dt):
 		var can_fly: bool = fuel > 0.0 or free_play
 		var forward_input: bool = throttle > 0.1 and can_fly and not floor
 		_jet_push = move_toward(_jet_push, JET_FWD if forward_input else 0.0, m.accel * dt)
-		# Shift / L3 (the sprint action) descends in the air, same rate as Ctrl (jet_down, kept as an alias); Space still wins
-		var descend: bool = (_ip("sprint") or (InputMap.has_action(_act("jet_down")) and _ip("jet_down"))) and not floor
+		# Shift (the sprint key) descends in the air, same rate as Ctrl / B / LT (jet_down); Space still wins. RT is "sprint" too, but
+		# there it only leans into the flight.
+		var descend: bool = ((_ip("sprint") and not _ip("trigger_right")) or _ip("jet_down")) and not floor
 		if thrusting:
 			vy = move_toward(velocity.y, JET_CLIMB * (0.75 if is_instance_valid(carrying) else 1.0), JET_ACCEL * dt)  # b52 CARRY: a passenger slows the climb
 			if not free_play:
@@ -1766,7 +1884,9 @@ func _drive(dt):
 			velocity.x=_bounce_horizontal.x;velocity.z=_bounce_horizontal.y
 	_falls_hole_collision_exception(dt)
 	contact.carry(dt)
+	var before := Vector2(global_position.x, global_position.z)
 	_move_with_curb_step(dt, floor)
+	if wheels: _wall_bump(before.distance_to(Vector2(global_position.x, global_position.z)) / maxf(dt, .001), dt)
 	if is_on_floor() and velocity.y < 0:
 		velocity.y = 0
 	if race_planar.is_finite(): RACE_KART_RIDER.after_move(self, race_planar, Vector2(push.x, push.z)) # Cup fence scrape
@@ -1781,18 +1901,21 @@ func _drive(dt):
 	# Recover only a rider who keeps asking to move but makes almost no ground
 	# progress. Standing still, waiting at a stop, or pausing never arms it.
 	var moved_mps: float = Vector2(global_position.x - move_from.x, global_position.z - move_from.z).length() / maxf(dt, 0.001)
-	if not party_stats.get("racing",false) and mode != "jetpack" and absf(throttle) > 0.35 and absf(speed) > 0.5 and grounded() and moved_mps < maxf(0.15, absf(speed) * 0.08):
+	if not party_stats.get("racing",false) and not indoors and mode != "jetpack" and absf(throttle) > 0.35 and absf(speed) > 0.5 and grounded() and moved_mps < maxf(0.15, absf(speed) * 0.08):
 		_blocked_move_s += dt
 	else:
 		_blocked_move_s = 0.0
 	# b47 GEOMETRY: a rider wedged between colliders off the ground (hung on a ledge, a gap between two buildings): not on
 	# a floor, not jetting or flying, not swimming or gliding, and neither falling nor moving for 1.5 s.
-	if not party_stats.get("racing",false) and mode not in ["jetpack", "plane"] and not grounded() and absf(global_position.y - move_from.y) < 0.002 \
+	if not party_stats.get("racing",false) and not indoors and mode not in ["jetpack", "plane"] and not grounded() and absf(global_position.y - move_from.y) < 0.002 \
 			and Vector2(global_position.x - move_from.x, global_position.z - move_from.z).length() < 0.004 and not _ix_air_mode():
 		_hung_s += dt
 	else:
 		_hung_s = 0.0
-	if not party_stats.get("racing",false) and (_blocked_move_s >= 2.0 or _hung_s >= 1.5):
+	# Falling below the ground (inside a house or between two things there may be no floor): set her down beside it.
+	if not party_stats.get("racing",false) and not indoors and mode != "plane" and velocity.y < -6.0 and not grounded() and not _ix_air_mode() and _sunk():
+		_hung_s = 9.0
+	if not party_stats.get("racing",false) and (_blocked_move_s >= (5.0 if mode == "walk" else 2.0) or _hung_s >= 1.5):  # leaning on a tree or a fence is no emergency
 		var hung := _hung_s >= 1.5
 		_blocked_move_s = 0.0
 		_hung_s = 0.0
@@ -1803,12 +1926,31 @@ func _drive(dt):
 	_ride_height(dt)
 	_follow_cam(dt)
 
+# A wall takes the way off a ride: without this she would shoot away at full speed as soon as she has turned aside. Three
+# ticks, so that the seam between two walls is no wall, and a rest of speed, so that she can still turn on it.
+func _wall_bump(real: float, dt: float):
+	_bump_t = _bump_t + dt if speed > 2.2 and real < speed * .5 and is_on_wall() else 0.0
+	if _bump_t < .045: return
+	_bump_t = 0.0
+	wall_hit.emit(speed)
+	speed = maxf(real, 2.2)
+
 # CharacterBody3D treats a vertical curb face as a wall. World-content round (Bennett: "only bikes pop curbs"): every ground
 # mode steps over the compact world's 12-18 cm sidewalk lips (feet 0.35 m, wheels 0.25 m): retry blocked horizontal travel
 # from a raised pose, then settle onto the top. A short coyote window keeps it working across a one-frame floor loss, and
 # the jetpack skimming the ground slides up edges too. _step_smooth eases the visual so the body's snap is not a pop.
 func _step_height() -> float:
 	return STEP_FOOT if mode in ["walk", "jetpack"] else STEP_WHEEL
+
+# True while she falls under everything one could stand on here: more than 3 m below both the ground and the trail under a bridge.
+func _sunk() -> bool:
+	var w := _world_node()
+	if w == null or not w.has_method("ground_y"): return false
+	var at := Vector2(global_position.x, global_position.z)
+	var low := minf(w.ground_y(at), w.ground_y(at, true))
+	if not is_finite(low) or global_position.y > low - 3.0: return false
+	global_position.y = low + 0.3  # recover_stuck looks for clear ground near her own height
+	return true
 
 func _world_node() -> Node:
 	return get_parent().get_parent().get_node_or_null("World") if get_parent() and get_parent().get_parent() else null
@@ -1877,9 +2019,15 @@ func _push_out():
 	global_position += Vector3(c.x, 0.0, c.y)
 	var fwd := -global_transform.basis.z
 	if Vector2(fwd.x, fwd.z).dot(c.normalized()) < -0.3 and speed > 0.0:  # moving into it
-		speed = minf(speed, 0.6)
+		speed = _pressed_pace()
 	elif Vector2(fwd.x, fwd.z).dot(c.normalized()) > 0.3 and speed < 0.0:
 		speed = maxf(speed, -0.6)
+
+# What is left of her pace while she presses against somebody. On wheels she rolls on past at walking pace, she does not stand
+# there until they have gone.
+func _pressed_pace() -> float:
+	if mode in ROLLING.MODES and party_stats.is_empty(): return minf(speed, lerpf(speed, 2.5, .2))
+	return minf(speed, 0.6)
 
 # Build 3 (Bennett: "add collision from player to bus"): the Greenlink buses are content.gd visuals with no body, so like
 # the crowd's cars they push the rider out of their 2.6 x 12 m footprint (content.bus_footprints). Skipped aboard a bus.
@@ -1917,7 +2065,7 @@ func _bus_push():
 	global_position += Vector3(out.x, 0.0, out.y)
 	var fwd := -global_transform.basis.z
 	if Vector2(fwd.x, fwd.z).dot(out.normalized()) < -0.3 and speed > 0.0:
-		speed = minf(speed, 0.6)
+		speed = _pressed_pace()
 	elif Vector2(fwd.x, fwd.z).dot(out.normalized()) > 0.3 and speed < 0.0:
 		speed = maxf(speed, -0.6)
 
@@ -1957,7 +2105,7 @@ func first_person_mouse_look() -> bool:
 		and get_viewport().get_camera_3d() == cam
 
 func _unhandled_input(e: InputEvent):
-	if not is_multiplayer_authority() or coop_index > 0:  # b48: the mouse and touch look belong to player 1
+	if not e is InputEventMouse or not is_multiplayer_authority() or coop_index > 0:  # b48: the mouse and touch look belong to player 1
 		return
 	if parked or get_tree().paused or ControllerUI.blocks_gameplay(): return
 	if e is InputEventMouseButton and e.button_index==MOUSE_BUTTON_LEFT and e.device!=InputEvent.DEVICE_ID_EMULATION:
@@ -2095,7 +2243,250 @@ func _canopy_arm_calm(pivot: Vector3, dir: Vector3, arm: float, dt: float) -> fl
 		_canopy_cap = move_toward(_canopy_cap, want, dt * (1.2 if want < _canopy_cap else 1.0))
 	return minf(arm, _canopy_cap)
 
+# What stands between two points, as the camera sees it.
+func _view_ray(from: Vector3, to: Vector3) -> Dictionary:
+	if not is_inside_tree() or not from.is_finite() or not to.is_finite(): return {}  # b36: a non-finite ground under a carrier must not spam ray warnings
+	var q := PhysicsRayQueryParameters3D.create(from, to)
+	q.collision_mask &= ~1024 # Ball-only arena nets do not obstruct player cameras.
+	if party_stats.get("racing",false): q.collision_mask &= ~16384 # Track safety rails must not shorten the chase camera.
+	q.exclude = [get_rid()]
+	var hole_rid: RID = _passive.hole_terrain_rid(_terrain, from, to) if _passive else RID()
+	if not hole_rid.is_valid() and _falls_hole_terrain_rid.is_valid(): hole_rid = _falls_hole_terrain_rid  # b40 MOVE: the rider's near-hole exception covers the arm too
+	if hole_rid.is_valid():  # b36: the Falls' NaN hole cells warn on every ray; the gorge has its own colliders
+		q.exclude = [get_rid(), hole_rid]
+	return get_world_3d().direct_space_state.intersect_ray(q)
+
+# How far the lens may stay back before a wall or a roof (x), and how far away the first slim thing on that line stands (y, INF for
+# none). A lamp, a porch post or a trunk hides her for a moment at most, so the line goes on behind it.
+const SLIM := [.7, 1.2]   # m to both sides of the line that must be free; the second for a lamp right beside a tree
+func _sight(pivot: Vector3, dir: Vector3, dist: float) -> Vector2:
+	var end := pivot + dir * (dist + 0.3)
+	var from := pivot
+	var slim := INF
+	for i in 3:
+		var hit := _view_ray(from, end)
+		if hit.is_empty(): return Vector2(dist, slim)
+		var far := pivot.distance_to(hit.position)
+		if i == 2 or not party_stats.is_empty() or not (_passes_by(hit.position, dir, SLIM[0], hit) or _passes_by(hit.position, dir, SLIM[1], hit)):
+			return Vector2(maxf(0.5, far - 0.3), slim)
+		slim = minf(slim, far)
+		from = hit.position + dir * .65
+	return Vector2(dist, slim)
+
+func _passes_by(at: Vector3, dir: Vector3, side: float, thing := {}) -> bool:
+	var aside := dir.cross(Vector3.UP).normalized() * side
+	var front := at - dir * .3
+	for s: Vector3 in [aside, -aside]:
+		if not _view_ray(front + s, at + dir * .7 + s).is_empty(): return false
+		if thing.is_empty(): continue
+		var wall := _view_ray(front, front + s)  # met at a slant a wall leaves free air on both sides too, on one of them behind the bricks
+		if wall and wall.rid == thing.rid and wall.shape == thing.shape: return false
+	return true
+
+# A trunk that only crosses the line of sight is let pass: a jump of the camera for every tree she walks by is far worse than
+# half a second of bark. The lens never goes into the wood, and if she stays behind the tree the view comes round to her side.
+const TRUNK_WAIT := .5
+var _trunk_t := 0.0
+var _trunk_near := false  # the lens is on her side of the trunk already
+var _hidden := false      # she stands so close behind it that only another direction helps (_make_room)
+func _trunk_arm(pivot: Vector3, dir: Vector3, arm: float, slim: float, dt: float) -> float:
+	var clear := CANOPY_CAM.trunk_arm(pivot, dir, arm)
+	var bark := CANOPY_CAM.lens_in_bark or absf(slim - arm) < .5
+	if slim < arm and (bark or _trunk_t <= TRUNK_WAIT or not _passes_by(pivot + dir * slim, dir, .22)):  # behind a thin post she stays in sight
+		clear = minf(clear, maxf(0.5, slim - .3))
+	_hidden = false
+	if clear >= arm:
+		_trunk_t = 0.0 if slim >= arm else _trunk_t
+		_trunk_near = false
+		return arm
+	_trunk_t += dt
+	_trunk_near = _trunk_near or bark or _trunk_t > TRUNK_WAIT
+	if not _trunk_near: return arm
+	_hidden = clear < CRAMPED and _points()
+	return arm if _hidden and not bark else clear
+
+# With her back to a wall there is no room for the picture, it would end in her hair. Then the view comes round to the nearest side
+# with room, the way a friend with a camera steps aside. The same when she stops right behind a post. If she has turned the view
+# with her own hand it stays until she walks on.
+const CRAMPED := 1.8      # m
+const CRAMPED_SOON := 3.4 # m, while she walks towards the lens and pushes it into the wall
+var _room_t := 0.0
+var _room_turn := 0.0     # rad the view still comes round
+var _room_pace := 1.0
+var _own_view := false
+func _make_room(arm: float, pitch: float, dt: float):
+	var soon := speed > 1.0 and cos(cam_yaw) < -.5
+	var cramped := arm < (CRAMPED_SOON if soon else CRAMPED) or _hidden
+	if absf(speed) > 1.0: _own_view = false
+	if not _points() or FEEL.separate_camera():
+		_room_turn = 0.0
+		_room_t = .2
+	elif _room_turn != 0.0:
+		var step := clampf(_room_turn * 3.5, -2.4, 2.4) * _room_pace * dt
+		cam_yaw = wrapf(cam_yaw + step, -PI, PI)
+		_room_turn -= step
+		if absf(_room_turn) < .03: _room_turn = 0.0
+	elif not _own_view and (cramped or (_veiled and absf(speed) < .5)):
+		_room_t -= dt * (4.0 if soon else 1.0 if cramped else .15)  # behind a post she may stand for a moment
+		if _room_t > 0.0: return
+		_room_t = .5
+		_room_pace = 1.0 if cramped else .4
+		var first := -1.0 if cam_yaw > 0.0 else 1.0  # rather round behind her than round in front
+		_room_turn = _roomy([.6 * first, -.6 * first, 1.1 * first, -1.1 * first, 1.6 * first, -1.6 * first, 2.2 * first, -2.2 * first, PI], pitch)
+	else:
+		_room_t = .2
+
+# Something slim between her and the lens (a lamp she has just walked round, a porch post, a trunk): the lens takes a small step
+# towards the side that is free, as anybody with a camera would. Ten looks a second; what only flits by is let pass, and the
+# thumb still points the same way.
+const ASIDE := [.12, -.12, .22, -.22, .32, -.32]  # rad
+var _aside := 0.0
+var _aside_v := 0.0
+var _aside_want := 0.0
+var _aside_t := 0.0
+var _aside_looks := 0  # in a row with something in the way (up to 3), or without (down to -8)
+var _veiled := false   # no small step helps
+func _step_aside(pitch: float, set_down: bool, dt: float):
+	if mode == "plane" or not party_stats.is_empty():
+		_aside = 0.0
+		_veiled = false
+		return
+	_aside_t -= dt
+	if set_down or _aside_t <= 0.0:
+		_aside_t = .1
+		if set_down: _aside_want = 0.0
+		if _clear_line(0.0, pitch):
+			_veiled = false
+			_aside_looks = maxi(mini(_aside_looks, 0) - 1, -8)
+			if (_aside_looks == -8 and absf(speed) > .5) or (_aside_want != 0.0 and not _clear_line(_aside_want, pitch)): _aside_want = 0.0  # while she stands the picture stands
+		else:
+			_aside_looks = mini(maxi(_aside_looks, 0) + 1, 3)
+			if set_down or _aside_looks == 3:
+				_veiled = _aside_want == 0.0 or not _clear_line(_aside_want, pitch)
+				if _veiled:
+					for turn: float in ASIDE:
+						if _aside < 0.0: turn = -turn
+						if _clear_line(turn, pitch):
+							_aside_want = turn
+							_veiled = false
+							break
+		if set_down:
+			_aside = _aside_want
+			_aside_v = 0.0
+	_aside_v += ((_aside_want - _aside) * 36.0 - _aside_v * 12.0) * dt
+	_aside += _aside_v * dt
+
+static var _lens: PhysicsShapeQueryParameters3D
+func _clear_line(turn: float, pitch: float) -> bool:
+	var look := Basis(Vector3.UP, _cam_heading + turn) * Vector3(0.0, sin(pitch), cos(pitch))
+	if CANOPY_CAM.trunk_arm(cam_pivot, look, _cam_dist) < _cam_dist - .05: return false
+	if not is_inside_tree() or not cam_pivot.is_finite(): return true
+	if _lens == null:
+		_lens = PhysicsShapeQueryParameters3D.new()
+		_lens.shape = SphereShape3D.new()
+		_lens.shape.radius = .3
+		_lens.collision_mask = ~1024  # as _view_ray
+	var skip: Array[RID] = [get_rid()]
+	if _falls_hole_terrain_rid.is_valid(): skip.append(_falls_hole_terrain_rid)
+	var main := get_node_or_null("/root/Main")
+	if main and main.get("coop"):  # whoever rides right behind her is company, not a post
+		for member: Dictionary in main.coop.members:
+			if is_instance_valid(member.rider): skip.append(member.rider.get_rid())
+		if coop_index > 0 and main.me(): skip.append(main.me().get_rid())
+	_lens.exclude = skip
+	_lens.transform = Transform3D(Basis(), cam_pivot)
+	_lens.motion = look * _cam_dist
+	return get_world_3d().direct_space_state.cast_motion(_lens)[1] >= 1.0
+
+# Right before a wall the lens looks her in the face instead of over her head at the bricks. Measured at the usual height, so that
+# looking lower never changes the answer.
+var _close := 0.0
+var _close_want := 0.0
+var _close_t := 0.0
+func _close_step(dt: float) -> float:
+	if _cam_fresh:
+		_close = 0.0
+		_close_want = 0.0
+	_close_t -= dt
+	if _close_t <= 0.0:
+		_close_t = .125
+		_close_want = 0.0
+		if (_cam_arm < 3.0 or _close > 0.0) and party_stats.is_empty() and mode != "plane":
+			var over := global_position + Vector3.UP * (CAM_HIP + CAM_LIFT)
+			var look := Basis(Vector3.UP, _cam_heading) * Vector3(0.0, sin(cam_pitch), cos(cam_pitch))
+			_close_want = .75 * (1.0 - smoothstep(1.2, 3.0, _sight(over, look, _cam_dist).x))
+	_close = move_toward(_close, _close_want, dt * 2.0)
+	return _close
+
+# The first of these turns with room for the whole picture, or else the one with the most; 0 when it is tight all around.
+func _roomy(turns: Array, pitch: float) -> float:
+	var best := 0.0
+	var most := CRAMPED + .4
+	for turn: float in turns:
+		var look := Basis(Vector3.UP, _cam_heading + turn) * Vector3(0.0, sin(pitch), cos(pitch))
+		var free := _sight(cam_pivot, look, _cam_dist)
+		var arm := CANOPY_CAM.trunk_arm(cam_pivot, look, minf(free.x, free.y))
+		if arm >= _cam_dist - .2 and not _clear_line(turn, pitch): arm *= .7
+		if arm > most:
+			most = arm
+			best = turn
+		if arm >= _cam_dist - .2: break
+	return best
+
+var _cam_lead := Vector3.ZERO
+var _cam_was := Vector3.ZERO  # where she was at the last look
+var _in_hair := false
+
+# Low ceilings: on a porch the point the camera looks at (2.35 m up) sits right under the boards and the view ends in the back of
+# her head. A look straight up, eight times a second, lowers that point to stay clear of them.
+const CEILING_ROOM := .7
+var _ceiling := 0.0
+var _ceiling_want := 0.0
+var _ceiling_t := 0.0
+func _ceiling_step(dt: float) -> float:
+	_ceiling_t -= dt
+	if _ceiling_t <= 0.0 or _cam_fresh:
+		_ceiling_t = .125
+		_ceiling_want = 0.0
+		if mode != "plane" and not indoors:
+			var from := global_position + Vector3.UP * 1.5
+			var up := CAM_HIP + CAM_LIFT + CEILING_ROOM - 1.5
+			var hit := _view_ray(from, from + Vector3.UP * up)
+			if hit: _ceiling_want = clampf(from.y + up - hit.position.y, .4, .9)
+		if _cam_fresh: _ceiling = _ceiling_want
+	_ceiling = move_toward(_ceiling, _ceiling_want, dt * (3.0 if _ceiling_want > _ceiling else 1.0))
+	return _ceiling
+
+# Under a roof the usual look from above would end at the boards: look a little lower instead, so that the camera keeps its
+# distance. Found with one ray along the look she would like, eight times a second.
+var _roof_limit := INF
+var _roof_want := INF
+var _roof_t := 0.0
+func _roof_pitch(preference: float, dt: float) -> float:
+	_roof_t -= dt
+	if _roof_t <= 0.0:
+		_roof_t = .125
+		_roof_want = INF
+		if preference > .02:
+			var look := Basis(Vector3.UP, _cam_heading + _aside) * Vector3(0.0, sin(preference), cos(preference))
+			var over := cam_pivot + Vector3.UP * minf(.4, _ceiling)  # on a porch the edge of the roof must not cut off her head either
+			var hit := _view_ray(over, over + look * (_cam_dist + .3))
+			if hit and absf(hit.normal.y) > .6 and hit.position.y > cam_pivot.y + .05:
+				_roof_want = asin(clampf((hit.position.y - .35 - cam_pivot.y) / _cam_dist, -.09, 1.0))
+	if is_nan(_roof_limit): _roof_limit = _roof_want  # just set down here: no easing
+	if _roof_want < preference:
+		_roof_limit = maxf(_roof_want, minf(_roof_limit, preference) - dt * .9)
+	elif _roof_limit < preference:
+		_roof_limit += dt * .3
+	else:
+		_roof_limit = INF
+	return minf(preference, _roof_limit)
+
 func _follow_cam(dt: float, off := Vector3.ZERO):
+	if house_view:
+		preload("res://player/first_person_visual.gd").apply(self,false)
+		_cam_fresh = true
+		return
 	if preload("res://party/spectator_view.gd").apply(self): return
 	if preload("res://party/racing_finish.gd").apply_camera(self,dt): return
 	if preload("res://party/launch_camera.gd").apply(self,dt): return
@@ -2108,7 +2499,10 @@ func _follow_cam(dt: float, off := Vector3.ZERO):
 		_first_person_was = first_person
 	_first_person_mounted_was = mounted
 	if visual: visual.visible = get_node_or_null("PartyBonkPose") == null and not visual.has_meta("party_pose_hidden")
-	preload("res://player/first_person_visual.gd").apply(self,first_person)
+	# In the tightest corner the lens ends up in her hair. Then it looks past her, as if through her own eyes.
+	var in_hair := cam_xf.origin.distance_to(global_position + Vector3.UP * 1.45)
+	_in_hair = party_stats.is_empty() and not _cam_fresh and in_hair < (1.15 if _in_hair else .95)
+	preload("res://player/first_person_visual.gd").apply(self, first_person or _in_hair)
 	var dist: float = CAM_DIST.get(mode, 4.5) if off == Vector3.ZERO else clampf(off.length() * 0.75, 3.5, 12.0)
 	if _passive and _passive.handoff:  # b36: a passive state just ended (off the bus, up from the bench): go on from its view
 		var from: Transform3D = _passive.release()
@@ -2119,6 +2513,8 @@ func _follow_cam(dt: float, off := Vector3.ZERO):
 		elif from.origin.is_finite() and from.origin.distance_to(global_position) < 60.0:  # not after a teleport (fast travel)
 			cam_take_over(from)
 			_cam_fresh = false
+	var pointing: bool = not first_person and _points() and (not parked or afloat)
+	if pointing and _cam_fresh: cam_yaw = 0.0  # set down somewhere new: look from behind her, wherever the thumb had turned her
 	var separate: bool = FEEL.separate_camera() and mode != "plane" and not get_meta("party_bot",false)
 	# Keep the world-space view heading as the left stick turns the rider. The
 	# right stick/mouse/touch remains the only source of look rotation.
@@ -2154,16 +2550,38 @@ func _follow_cam(dt: float, off := Vector3.ZERO):
 	if look != Vector2.ZERO:
 		_look_idle = 0.0
 		_cam_home = 0.0
+		_room_turn = 0.0
+		_room_t = 1.0
+		_own_view = true
 		cam_yaw = wrapf(cam_yaw - look.x, -PI, PI)
 		cam_pitch = clampf(cam_pitch + look.y, deg_to_rad(CAM_PITCH_MIN), maxf(deg_to_rad(CAM_PITCH_MAX), minf(cam_pitch, cam_pitch + look.y)))  # b36: a higher orbit pitch handed over is never snapped down
 	else:
 		_look_idle += dt
-		if (not separate and _look_idle > 1.5 and absf(speed) > 1.0) or _cam_home > 0.0:  # united view follows movement; an explicit passive-camera handoff still eases home
+		if _behind_t > 0.0:
+			_behind_t -= dt
+			cam_yaw = lerp_angle(cam_yaw, 0.0, clampf(dt * 7.0, 0.0, 1.0))
+			cam_pitch = lerpf(cam_pitch, deg_to_rad(CAM_PITCH0), clampf(dt * 7.0, 0.0, 1.0))
+		elif pointing and absf(speed) > .5:
+			# The view stays where it is while she walks about. Only when she walks more or less into the picture does it come
+			# round behind her, so gently that she can follow a bend with the thumb held forward.
+			if not separate and _look_idle > 1.5:
+				cam_yaw -= cam_yaw * .5 * (1.0 - smoothstep(.35, .8, absf(cam_yaw))) * dt
+				cam_pitch = lerpf(cam_pitch, deg_to_rad(CAM_PITCH0), clampf(dt * .8, 0.0, 1.0))
+		elif (not separate and _look_idle > 1.5 and absf(speed) > 1.0) or _cam_home > 0.0:  # united view follows movement; an explicit passive-camera handoff still eases home
 			var r := clampf(dt * 1.6, 0.0, 1.0)
 			cam_yaw = lerp_angle(cam_yaw, 0.0, r)
 			cam_pitch = lerpf(cam_pitch, deg_to_rad(CAM_PITCH0), r)
 	var hv := Vector3(velocity.x, 0.0, velocity.z)
-	var want_pivot := global_position + Vector3.UP * (CAM_HIP + CAM_LIFT - _canopy_duck) + hv.limit_length(12.0) * 0.1
+	# A little ahead of her, by the way she really makes: at the lip of a bridge her speed reads zero for one tick, and in front of
+	# a wall it reads full while she stands, and then the point the lens looks at would slip into the bricks.
+	if _cam_fresh or not party_stats.is_empty():
+		_cam_lead = hv.limit_length(12.0) * 0.1
+	else:
+		var way := (global_position - _cam_was) / maxf(dt, .001)
+		var lead := Vector3(way.x, 0.0, way.z).limit_length(12.0) * 0.1
+		_cam_lead = _cam_lead.lerp(lead, clampf(dt * (20.0 if lead.length_squared() < _cam_lead.length_squared() else 8.0), 0.0, 1.0))
+	_cam_was = global_position
+	var want_pivot := global_position + Vector3.UP * (CAM_HIP + CAM_LIFT - _canopy_duck - maxf(_ceiling_step(dt), _close_step(dt))) + _cam_lead
 	if mode == "plane":
 		want_pivot = global_position + Vector3.UP * 2.2
 	# Shift slightly to the right of the saddle while the two bikes are
@@ -2173,11 +2591,20 @@ func _follow_cam(dt: float, off := Vector3.ZERO):
 		side = .185*(1.-smoothstep(.03,.62,absf(cam_yaw)))
 		want_pivot += global_basis.x * (side*2.8) + Vector3.UP*side
 	var k := clampf(dt * lerpf(10.0, 3.0, clampf(_cam_home / 3.0, 0.0, 1.0)), 0.0, 1.0)  # b36: softer pivot just after a hand-over
-	if _cam_fresh:
+	var set_down := _cam_fresh
+	if set_down:
 		_overpass.reset()
+		_roof_t = 0.0
+		_roof_limit = NAN
+		_trunk_t = TRUNK_WAIT  # nothing to let pass: she has just been set down here
 		cam_pivot = want_pivot
 		_cam_heading = rotation.y + cam_yaw + side
 		_cam_dist = dist
+		_room_turn = 0.0
+		if pointing and _sight(cam_pivot, Basis(Vector3.UP, _cam_heading) * Vector3(0.0, sin(cam_pitch), cos(cam_pitch)), dist).x < CRAMPED:
+			# She has just come out of a door: the picture shows her from the street, and "towards me" leads out to it.
+			cam_yaw = wrapf(cam_yaw + _roomy([PI, 2.4, -2.4, 1.6, -1.6, .8, -.8], cam_pitch), -PI, PI)
+			_cam_heading = rotation.y + cam_yaw
 		_cam_arm = dist
 		_cam_fresh = false
 	cam_pivot = cam_pivot.lerp(want_pivot, k)
@@ -2187,28 +2614,20 @@ func _follow_cam(dt: float, off := Vector3.ZERO):
 	var view_pitch := cam_pitch - _canopy_dip_step(cam_pivot, _cam_heading, cam_pitch, dt)
 	if mode!="plane" and not indoors and not party_stats.get("racing",false):
 		view_pitch = _overpass.pitch(_world_node(),cam_pivot,_cam_heading,_cam_dist,view_pitch,dt)
-	var dir := Basis(Vector3.UP, _cam_heading) * Vector3(0.0, sin(view_pitch), cos(view_pitch))
+		view_pitch = _roof_pitch(view_pitch, dt)
+	_step_aside(view_pitch, set_down, dt)
+	var dir := Basis(Vector3.UP, _cam_heading + _aside) * Vector3(0.0, sin(view_pitch), cos(view_pitch))
 	# spring arm: one ray pivot -> camera; stop 0.3 m short of what it hits; snap in, ease back out
-	var arm := _cam_dist
-	if is_inside_tree() and cam_pivot.is_finite():  # b36: a non-finite ground under a carrier must not spam ray warnings
-		var q := PhysicsRayQueryParameters3D.create(cam_pivot, cam_pivot + dir * (_cam_dist + 0.3))
-		q.collision_mask &= ~1024 # Ball-only arena nets do not obstruct player cameras.
-		if party_stats.get("racing",false): q.collision_mask &= ~16384 # Track safety rails must not shorten the chase camera.
-		q.exclude = [get_rid()]
-		var hole_rid: RID = _passive.hole_terrain_rid(_terrain, cam_pivot, q.to) if _passive else RID()
-		if not hole_rid.is_valid() and _falls_hole_terrain_rid.is_valid(): hole_rid = _falls_hole_terrain_rid  # b40 MOVE: the rider's near-hole exception covers the arm too
-		if hole_rid.is_valid():  # b36: the Falls' NaN hole cells warn on every ray; the gorge has its own colliders
-			q.exclude = [get_rid(), hole_rid]
-		var hit := get_world_3d().direct_space_state.intersect_ray(q)
-		if hit:
-			arm = maxf(0.5, cam_pivot.distance_to(hit.position) - 0.3)
-	arm = CANOPY_CAM.trunk_arm(cam_pivot, dir, arm)
+	var sight := _sight(cam_pivot, dir, _cam_dist)
+	var arm := _trunk_arm(cam_pivot, dir, sight.x, sight.y, dt)
+	_make_room(arm, view_pitch, dt)
 	arm = _canopy_arm(cam_pivot, dir, arm, dt)
 	# b36: just off the bus / trolley the stop beside it is between the orbit pose and the rider: ease in, don't snap
 	if arm < _cam_arm and _cam_home <= 0.0:
-		_cam_arm = arm
+		_cam_arm = arm if set_down else lerpf(minf(_cam_arm, sight.x), arm, clampf(dt * 9.0, 0.0, 1.0))  # at once before a wall, gently round a trunk or a lamp
 	else:
-		_cam_arm = lerpf(_cam_arm, arm, clampf(dt * (5.0 if arm < _cam_arm else 4.0), 0.0, 1.0))
+		var out := lerpf(_cam_arm, arm, clampf(dt * (5.0 if arm < _cam_arm else 4.0), 0.0, 1.0))
+		_cam_arm = minf(out, _cam_arm + 6.0 * dt) if party_stats.is_empty() else out  # away from a wall without a rush
 	var at := cam_pivot + dir * _cam_arm
 	if _terrain == null and get_parent() and get_parent().get_parent():
 		var w := get_parent().get_parent().get_node_or_null("World")
@@ -2217,7 +2636,7 @@ func _follow_cam(dt: float, off := Vector3.ZERO):
 		var floor_y: float = _terrain.height(at.x, at.z) + 0.35
 		# b40: except over the Falls control holes, where the heightmap is the old surface above the gorge's own colliders:
 		# lifting to it put the lens up through the S Main St deck over the trail (render_b40_feel.gd)
-		if floor_y > at.y and not (_terrain.get("t3d") != null and _terrain.t3d.data.get_control_hole(at)):
+		if floor_y > at.y and not (_terrain.has_method("opened") and _terrain.opened(at.x, at.z)):
 			at.y = floor_y
 	var calm: bool = FEEL_ON and not FEEL.reduce_motion()
 	if (cam_pivot - at).length() > 0.01:
@@ -2253,6 +2672,8 @@ func cam_take_over(xf: Transform3D):
 	cam_pitch = clampf(asin(clampf(v.y / d, -1.0, 1.0)), deg_to_rad(CAM_PITCH_MIN), deg_to_rad(65.0))
 	v = Basis(Vector3.UP, _cam_heading) * Vector3(0.0, sin(cam_pitch), cos(cam_pitch)) * d  # as _follow_cam builds it
 	cam_pivot = xf.origin - v
+	_aside = 0.0
+	_aside_want = 0.0
 	_cam_dist = d
 	_cam_arm = _cam_dist
 	_look_idle = 0.0
@@ -2353,6 +2774,7 @@ func can_ride_trick() -> bool:
 
 # The click never changes steering, velocity, contacts or jump counts.
 func _trick_input(dt: float):
+	if _points() and _ijp("trick"): _behind_t = .6
 	if not can_ride_trick():
 		if trick_controlled: stop_trick()
 		return
@@ -2481,6 +2903,7 @@ func _animate(dt):
 		clip = "fly"
 	elif hold_clip != "":
 		clip = "motion/chute" if hold_clip=="motion/slide" and chute_phase>=0. else hold_clip
+		if rider_anim and not rider_anim.has_animation(clip) and clip.begins_with("home/"): preload("res://home/poses.gd").install(self)   # somebody else's screen
 		if rider_anim and clip == "water/swim": rider_anim.speed_scale = 1.3 if sprinting else 1.0
 	elif not animation_grounded and mode == "walk":
 		clip = "jump" if animation_vy > .5 else "motion/fall"

@@ -25,6 +25,8 @@ var story_concert := ""
 var active_beats: Array = []
 var active_window := 0.22
 var concert_duration := 0.0
+var concert_phase := ""              # Steve's concert: "ready" (buttons, count-in), "song", "applause", "home"
+var _applause_left := 0.0
 var audio_latency := 0.0
 var outdoor_stage: Node3D
 var concert_return := {}
@@ -39,6 +41,7 @@ var director: Node
 var mission_music: Node
 var wall_material: StandardMaterial3D
 var rabbit_tokens: Node
+var valet: Node  # Mary's stand (content/valet/mission.gd)
 var progression: Node  # b32: perks, worn gear stats, snack buffs, unlock rules (content/progression.gd)
 var _gear_timer := 0.0
 
@@ -68,6 +71,9 @@ func _ready():
 	rabbit_tokens = preload("res://content/rabbit_tokens.gd").new()
 	rabbit_tokens.life = self
 	add_child(rabbit_tokens)
+	valet = preload("res://content/valet/mission.gd").new()
+	valet.life = self
+	add_child(valet)
 	guide = preload("res://ui/mission_guide.gd").new()
 	guide.main = main
 	add_child(guide)
@@ -79,7 +85,7 @@ func _ready():
 	add_child(singer)
 	add_child(backing)
 	backing.finished.connect(func():
-		if story_concert != "": finish_story_concert())
+		if concert_phase == "song": _story_applause())
 	audio_latency = AudioServer.get_output_latency()
 
 func state() -> Dictionary:
@@ -287,7 +293,7 @@ func civic_target(p: Node3D) -> String:
 		if not main.content.data.quests.has(id): continue
 		if main.world_missions and main.world_missions.step_running(id): continue
 		var sp: Dictionary = main.content.step(id)
-		if sp.type not in ["service", "concert", "valet"]: continue
+		if sp.type not in ["service", "concert"] or main.world_missions and main.world_missions.hands.by_hand(sp): continue
 		var dest = main.content.story_meeting("steve_eager") if sp.type == "concert" else main.content.place(sp.place)
 		if dest != null and Vector2(p.position.x - dest.x, p.position.z - dest.z).length() < 9.0 and absf(p.position.y - dest.y) < 5.0:
 			return id
@@ -296,9 +302,6 @@ func civic_target(p: Node3D) -> String:
 func civic_use(id: String):
 	if main.world_missions and main.world_missions.use_step(id): return
 	var sp: Dictionary = main.content.step(id)
-	if sp.type == "valet":
-		choose_bike_valet()
-		return
 	if sp.type == "concert":
 		start_story_concert(id)
 		return
@@ -430,6 +433,7 @@ func enter(v: Dictionary):
 		if events:
 			outside_event_process = events.process_mode
 			events.process_mode = Node.PROCESS_MODE_DISABLED
+			events.hud.visible = false   # its line about the festival comes back outside
 			paused_nodes[events.root3d] = [events.root3d.visible, events.root3d.process_mode]
 			events.root3d.visible = false
 		var crowd := get_node_or_null("/root/Crowd")
@@ -535,8 +539,9 @@ func shop():
 		var before: int = main.save.get("owned", []).size()
 		main.world_missions._repair_keepsakes()
 		if main.save.get("owned", []).size() != before: save()
+	var prize := ""
 	if main.content and main.content.REEDY.due(main.content):  # b93: the after-chapter errand is done
-		main.content.REEDY.visited(main.content)
+		prize = main.content.REEDY.visited(main.content)
 		save()
 	if is_instance_valid(panel) and panel.name == "ReedyRides":
 		panel.refresh()
@@ -544,6 +549,7 @@ func shop():
 	close_panel()
 	panel = preload("res://ui/ride_store.gd").new()
 	panel.life = self
+	panel.first_ride = prize
 	layer.add_child(panel)
 	if main.me(): main.me().parked = true
 
@@ -764,9 +770,6 @@ func start_story_concert(id: String):
 	story_concert = id
 	var au := get_node_or_null("/root/Audio")
 	if au: au.solo_music = true  # Steve's song only: no wind, river, traffic or crowd over it
-	active_beats = catalog.steve_concert.beats
-	active_window = float(catalog.steve_concert.window)
-	concert_duration = float(catalog.steve_concert.duration)
 	if inside: leave()
 	actions.stop()
 	main.content.close_talk()
@@ -794,15 +797,41 @@ func start_story_concert(id: String):
 	panel.life = self
 	layer.add_child(panel)
 	p.parked = true
-	backing.stream = load("res://assets/v3/audio/greenville.ogg")
+	active_beats = []
+	backing.stream = load(panel.song)
+	concert_duration = panel.song_s
 	hits = []
 	concert_time = 0.0
+	concert_phase = "ready"   # she tries the buttons and Steve counts to four (ui/concert_prelude.gd): the clock waits
+
+func begin_story_song():
+	if story_concert == "" or concert_phase != "ready": return
+	concert_phase = "song"
 	backing.play()
+
+func _story_score() -> Dictionary:
+	var count: int = panel.notes.size() if is_instance_valid(panel) and panel.name == "ConcertTrack" else 0
+	var goal: float = preload("res://ui/concert_track.gd").goal_ratio(main)  # b39: DIFF.concert_pass_ratio (.40 Easy)
+	return {"hit": hits.size(), "of": count, "goal": goal, "passed": hits.size() >= ceili(count * goal)}
+
+# The last note has rung out: first the lawn claps, whatever the score, and then she is back beside Steve.
+func _story_applause():
+	concert_phase = "applause"
+	_applause_left = outdoor_stage.applaud()
+	var score := _story_score()
+	var words := "%d of %d notes" % [score.hit, score.of]
+	if score.passed: panel.finale("Encore!", words)
+	else: panel.finale(words, "The lawn claps anyway.")
+
+func _story_home():
+	concert_phase = "home"
+	if not preload("res://content/veil.gd").over(layer, finish_story_concert): finish_story_concert()
 
 func end_story_concert():
 	var au := get_node_or_null("/root/Audio")
 	if au: au.solo_music = false
 	concert_time = -1
+	concert_phase = ""
 	story_concert = ""
 	backing.stop()
 	if concert_return.is_empty(): return
@@ -906,14 +935,15 @@ func _process(dt):
 	if scenery_time <= 0:
 		scenery_time = 1.0
 		scenery_tick()
-	# Valet owns the backing loop without running the concert note clock.
-	if is_instance_valid(panel) and panel.name == "BikeValet":
-		backing.stream_paused = get_tree().paused
-		return
 	if concert_time < 0 or get_tree().paused:
 		backing.stream_paused = true
 		return
 	backing.stream_paused = false
+	if story_concert != "" and concert_phase != "song":
+		if concert_phase == "applause":
+			_applause_left -= dt
+			if _applause_left <= 0.0: _story_home()
+		return
 	concert_time += dt
 	if story_concert != "" and backing.playing:
 		concert_time = maxf(0.0, backing.get_playback_position() + AudioServer.get_time_since_last_mix() - audio_latency)
@@ -924,7 +954,7 @@ func _process(dt):
 		rhythm.modulate = Color("e4bc75") if near else Color.WHITE
 	if concert_time >= concert_duration:
 		if story_concert != "":
-			finish_story_concert()
+			_story_applause()
 			return
 		var reward := hits.size() * int(catalog.concert.reward_per_hit)
 		main.save.bucks += reward
@@ -938,21 +968,24 @@ func _process(dt):
 func finish_story_concert():
 	if story_concert == "": return
 	var quest := story_concert
-	var count: int = panel.notes.size() if is_instance_valid(panel) and panel.name == "ConcertTrack" else active_beats.size()
-	var score := hits.size()
-	var ratio: float = preload("res://ui/concert_track.gd").goal_ratio(main)  # b39: DIFF.concert_pass_ratio (.40 Easy)
-	var passed: bool = score >= ceili(count * ratio)
+	var score := _story_score()
 	end_story_concert()
-	if passed and main.content.st().quests.has(quest) and main.content.step(quest).type == "concert": main.content.advance(quest)
-	var after := "Go talk to Steve."  # b36: Steve performs only in his own chapter (Knox's opening night is gone)
-	show_panel("Encore!" if passed else "Let’s rehearse again", "%d / %d cues. %s" % [score, count, after if passed else "Hit %d%% of notes to finish the mission." % roundi(ratio * 100.0)])
+	if score.passed:   # beside Steve again, free to talk to him: the notes stood under the applause
+		close_panel()
+		if main.content.st().quests.has(quest) and main.content.step(quest).type == "concert": main.content.advance(quest)
+		return
+	show_panel("Let’s rehearse again", "%d / %d cues. Hit %d%% of notes to finish the mission." % [score.hit, score.of, roundi(score.goal * 100.0)])
+	button("Try again", func(): close_panel(); start_story_concert(quest))
 	button("Back outside", close_panel)
-	if not passed: button("Try again", func(): close_panel(); start_story_concert(quest))
 
 func _input(event):
-	if preload("res://party/input_guard.gd").competition_active(main): return
-	if is_instance_valid(panel) and panel.name == "ConcertTrack" and event is InputEventJoypadButton and event.button_index in [JOY_BUTTON_A,JOY_BUTTON_B,JOY_BUTTON_X,JOY_BUTTON_Y]: return
-	if (event.is_action_pressed("pause") or event.is_action_pressed("ui_cancel")) and is_instance_valid(panel):
+	if not is_instance_valid(panel) or preload("res://party/input_guard.gd").competition_active(main): return
+	if concert_phase in ["applause", "home"]:   # Start cuts the applause short, never the concert she has just played
+		if event.is_action_pressed("pause") or event.is_action_pressed("ui_cancel"): get_viewport().set_input_as_handled()
+		if concert_phase == "applause" and event.is_action_pressed("pause"): _applause_left = 0.0
+		return
+	if panel.name == "ConcertTrack" and event is InputEventJoypadButton and event.button_index in [JOY_BUTTON_A,JOY_BUTTON_B,JOY_BUTTON_X,JOY_BUTTON_Y]: return
+	if event.is_action_pressed("pause") or event.is_action_pressed("ui_cancel"):
 		end_story_concert()
 		reading = false
 		if main.me(): main.me().hold_clip = ""
@@ -996,73 +1029,23 @@ func _show_reward(q: Dictionary, prize: String):
 		tween.tween_property(award, "self_modulate", Color("ffffff"), 0.5).from(Color("fff0a0"))
 	var reedy := button("Open Reedy Rides", shop)
 	reedy.name = "ReedyRidesButton"
-	reedy.grab_focus()
+	panel.close.text = "Ride on"  # the calm way on has the focus; the shop waits in Pause
+	panel.close.icon = preload("res://ui/icons.gd").texture("bike", 20, preload("res://ui/palette.gd").HONEY)
+	panel.close.grab_focus()
 	ControllerUI.focus_screen(panel)
 
 # The giver, and a chapter's partner giver (Ty and Calin), for the reward panel's friendship line.
 func _friend_names(q: Dictionary) -> String:
 	return " and ".join(main.content.givers(q).map(func(id): return str(main.content.npc(id).get("name", id))))
 
-# Mary's old quest key remains stable for saved chapters; the playable task is now bike valet.
+# Mary's bike valet happens at her stand, with the town around it (content/valet/mission.gd). The old quest key stays
+# for saved chapters.
 func choose_bike_valet():
 	main.content.close_talk()
-	start_bike_valet()
-
-func start_bike_valet(_legacy_festival := ""):
-	if main.me() == null or not concert_return.is_empty(): return
-	if not main.content.st().quests.has("q_mary_parade") or main.content.step("q_mary_parade").type != "valet": return
 	if inside: leave()
 	actions.stop()
-	main.content.close_talk()
 	close_panel()
-	var p = main.me()
-	concert_return = {"transform":p.global_transform,"mode":p.mode,"parked":p.parked,"hold_clip":p.hold_clip,"frozen":main.env.frozen,"physics":p.is_physics_processing(),"interpolation":p.physics_interpolation_mode}
-	main.env.frozen = true
-	for node in [main.get_node("World"), main.content, main.community, main.wildlife, get_node_or_null("/root/Crowd")]:
-		if node:
-			concert_hidden[node] = [node.visible,node.process_mode]
-			node.visible = false
-			node.process_mode = Node.PROCESS_MODE_DISABLED
-	p.mode = "walk"
-	p.parked = true
-	p.hold_clip = "idle"
-	p.velocity = Vector3.ZERO
-	p.set_physics_process(false)
-	panel = preload("res://ui/bike_valet.gd").new()
-	panel.life = self
-	# Reuse the shared backing player so the ambient/mission score yields to it.
-	backing.stream = load("res://assets/v3/audio/missions/parade_roll.ogg").duplicate()
-	backing.stream.loop = true
-	backing.volume_db = 0.0
-	backing.stream_paused = false
-	backing.play()
-	layer.add_child(panel)
-
-func finish_bike_valet(passed: bool, returned: int, mistakes: int):
-	var valet = panel if is_instance_valid(panel) and panel.name == "BikeValet" else null
-	var points: int = int(valet.score) if valet else 0
-	var stars: int = valet.stars() if valet else (2 if passed else 0)
-	var best_streak: int = int(valet.rules.best_combo) if valet else 0
-	var record := false
-	if passed:
-		var key: String = "valet:%d" % preload("res://content/difficulty.gd").level(main) if valet else "festival"
-		var best: Dictionary = main.content.st().get_or_add("valet_best", {})
-		record = points > int(best.get(key, 0))
-		best[key] = maxi(int(best.get(key,0)),points)
-	end_story_concert()
-	close_panel()
-	if passed:
-		var s: Dictionary = main.content.st()
-		if "bwg_tricks" not in s.flags: s.flags.append("bwg_tricks")
-		if s.quests.has("q_mary_parade") and main.content.step("q_mary_parade").type == "valet": main.content.advance("q_mary_parade")
-		main.content.commit("")
-	var rating: String = "★".repeat(stars) + "☆".repeat(3 - stars)
-	var mary: String = ["", "Mary: \"We got through the rush together. Thank you!\"", "Mary: \"Smooth! The line never backed up.\"", "Mary: \"Valet legend! Want a permanent vest?\""][clampi(stars, 0, 3)]
-	var summary := "%s   %d bikes returned · %d points · best streak %d · %d mix-ups/walkouts.%s\n\n" % [rating, returned, points, best_streak, mistakes, "  New best!" if record else ""]
-	show_panel("Bike valet complete!" if passed else "Another shift?", summary + (mary + " Talk to Mary for your reward. She also showed you the town's riding tricks: Actions → Tricks." if passed else "Tag bikes as they arrive and hand back the bike that matches each claim tag. Retries are free and a shift takes about a minute."))
-	if not passed: button("Try again", choose_bike_valet)
-	button("Back to Falls Park", close_panel)
-	ControllerUI.focus_screen(panel)
+	valet.begin()
 
 # Registered in content code so installed small launchers receive the binding too.
 func _register_trick_input():

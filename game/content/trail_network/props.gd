@@ -152,6 +152,26 @@ static func dashed_line(route: Array, color: Color, ground: Callable, s0 := 0.0,
 	node.visibility_range_end = 260.0
 	return node
 
+# The same dashes laid a stretch a frame: every one asks for the ground six times, and half a mile of them at once would
+# stop the picture just when she rides up to somebody.
+static func dashes(route: Array, color: Color, ground: Callable, s0: float, s1: float) -> Node3D:
+	var layer := Dashes.new()
+	layer.next = s0
+	layer.last = s1
+	layer.stretch = func(a: float, b: float): return dashed_line(route, color, ground, a, b)
+	return layer
+
+class Dashes extends Node3D:
+	const STRETCH_M := 48.0      # twelve dashes and their gaps
+	var next := 0.0
+	var last := 0.0
+	var stretch: Callable
+	func _process(_dt: float):
+		var to := minf(next + STRETCH_M, last)
+		add_child(stretch.call(next, to))
+		next = to
+		if next >= last - .3: set_process(false)
+
 # A floating word that rises and fades: "+2", "Thanks!", "Whoa!".
 static func pop_text(parent: Node, at: Vector3, text: String, color: Color, size := 56, pixel := .006, hold := .35) -> Label3D:
 	var label := Label3D.new(); label.text = text; label.font_size = size; label.pixel_size = pixel

@@ -3,12 +3,23 @@ extends HBoxContainer
 const PAPER = preload("res://ui/palette.gd")
 const PREFS = preload("res://ui/display_prefs.gd")
 const ICONS = preload("res://ui/icons.gd")
-const MONTH := {"spring":4,"summer":7,"fall":10,"winter":1}
+# Winter begins in December, with the lights on Main Street and the parade still ahead.
+const MONTH := {"spring":4,"summer":7,"fall":10,"winter":12}
 const PREF := "new_free_play_season"
 
 static func starting_season() -> String:
-	var k := str(PREFS.read().get(PREF,"spring"))
-	return k if MONTH.has(k) else "spring"
+	var k := str(PREFS.read().get(PREF,""))
+	return k if MONTH.has(k) else _season_today()
+
+static func _season_today() -> String:
+	return load("res://events/events.gd").season_for(Time.get_date_dict_from_system().month)
+
+# The first day of a new Free Play ("day" counts from the first of the month): today when the season is today's, else
+# the first of the season's own month.
+static func first_day(k: String) -> Dictionary:
+	var now := Time.get_date_dict_from_system()
+	if k == _season_today(): return {"year": now.year, "month": now.month, "day": now.day - 1}
+	return {"year": now.year, "month": MONTH[k], "day": 0}
 
 func _init(main: Node, playing: bool):
 	name = "SeasonPicker"

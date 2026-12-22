@@ -15,6 +15,7 @@ var _last_tab := ""
 var sender: TextureRect
 var byline: Label
 var gift_row: BoxContainer
+var enclosed: PanelContainer             # what came with the letter, under the list, so that the whole letter has its page
 var stationery: PanelContainer
 var tab := "Storage"
 var sel := ""
@@ -109,7 +110,6 @@ func _ready():
 		b.custom_minimum_size.y = 44 * dp
 		b.pressed.connect(func(): tab = k; sel = ""; refresh())
 		tabs_row.add_child(b)
-	if tab == "" or (tab == "Shop" and home.unread_n() > 0 and home.inside): tab = "Mail"
 	body = BoxContainer.new()
 	body.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	body.add_theme_constant_override("separation", 14 * dp)
@@ -142,6 +142,10 @@ func _ready():
 	list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	list.add_theme_constant_override("separation", 6 * dp)
 	scroll.add_child(list)
+	enclosed = PanelContainer.new()
+	enclosed.name = "Enclosed"
+	enclosed.add_theme_stylebox_override("panel",MENUS._box(P.PAPER,P.OAT,2,15,roundi(10*dp),roundi(10*dp)))
+	left.add_child(enclosed)
 	detail = VBoxContainer.new()
 	detail.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	detail.add_theme_constant_override("separation", 8 * dp)
@@ -227,6 +231,7 @@ func _ready():
 	desc_l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	ART.type(desc_l,ART.body(),roundi(18*dp),P.LEATHER)
 	desc_l.add_theme_constant_override("line_spacing",roundi(2*dp))
+	desc_l.add_theme_constant_override("paragraph_spacing",roundi(7*dp))
 	detail.add_child(desc_l)
 	detail.add_child(gift_row)
 	var actions := VBoxContainer.new()
@@ -272,10 +277,13 @@ func _layout():
 	var view := get_viewport().get_visible_rect().size
 	var narrow := view.x < 820 * dp
 	body.vertical = narrow
-	left.size_flags_stretch_ratio = 0.4 if narrow else .86
+	left.size_flags_stretch_ratio = 0.4 if narrow else (.56 if tab == "Mail" else .86)
 	detail_scroll.size_flags_stretch_ratio = 0.6 if narrow else 1.0
 	scroll.custom_minimum_size.y = 120 * dp if narrow else 0.0
 	gift_row.vertical = tab != "Mail" or view.x < 530*dp
+	var place: Container = enclosed if tab == "Mail" and not narrow else detail
+	if gift_row.get_parent() != place: gift_row.reparent(place, false)
+	enclosed.visible = place == enclosed and preview_box.visible and detail.visible
 	var height := clampf(view.y/dp-(435 if tab=="Shop" else 407),128,212)
 	preview_box.custom_minimum_size = (Vector2(100,96) if tab=="Mail" else Vector2(0,126 if narrow else height))*dp
 	preview_box.size_flags_horizontal = SIZE_EXPAND_FILL if gift_row.vertical else SIZE_FILL
@@ -321,7 +329,7 @@ func refresh():
 			_: hint_l.text = "Q / E tabs · Z / X %s · Enter choose · Esc close" % verb
 		list_position = 0
 		_bought = ""
-		focus_id = ""
+		focus_id = sel   # empty on a new tab, the remembered piece when she comes back to its shelf
 		detail_scroll.scroll_vertical = 0
 		_last_tab = tab
 	shop_bar.visible = tab=="Shop"
@@ -379,6 +387,7 @@ func refresh():
 		"Rating":
 			_rating()
 	detail_scroll.visible = detail.visible or report.visible
+	home.catalog_tab = tab
 	_queue_layout()
 	_restore_list.call_deferred(focus_id, list_position)
 
@@ -423,6 +432,7 @@ func _purchase():
 		if home.inside:
 			home.main.lifestyle.close_panel()
 			home.begin_placement(sel)
+			home.shopping = true
 		else:
 			tab = "Storage"
 			refresh()
@@ -625,6 +635,9 @@ func _select(id: String, focus_place := true):
 		_detail_id = tab + ":" + id
 	if id!=sel: _bought = ""
 	sel = id
+	if tab == "Shop":
+		home.catalog_shelf = shop_category
+		home.catalog_piece = id
 	_detail()
 	_sync_rows()
 	detail_scroll.visible = detail.visible
@@ -640,18 +653,18 @@ func _letter_detail():
 	byline.visible = true
 	byline.text = "From %s" % l.from_name
 	name_l.text = str(l.title)
-	desc_l.text = str(l.text)
-	var g := str(l.get("gift", ""))
-	var it: Dictionary = home.items.get(g, {})
-	preview_box.visible = not it.is_empty()
-	price_l.text = ("%s\n%s" % [it.name, "In storage" if home.stored_n(g) > 0 else "On display"]) if not it.is_empty() else ""
-	place_b.visible = home.inside and home.stored_n(g) > 0
+	desc_l.text = home.letter_text(l).replace("\n\n", "\n")
+	var gift: Dictionary = home.letter_gift(l)
+	var piece := str(gift.get("id", ""))   # empty for seeds and for what went into her bag
+	preview_box.visible = not gift.is_empty()
+	price_l.text = "%s\n%s" % [gift.name, gift.where] if not gift.is_empty() else ""
+	place_b.visible = home.inside and piece != "" and home.stored_n(piece) > 0
 	place_b.text = "Place gift"
 	place_b.disabled = false
 	if is_instance_valid(model): model.queue_free()
 	model = null
-	if not it.is_empty():
-		var pv: Dictionary = home.preview(g)
+	if not gift.is_empty():
+		var pv: Dictionary = gift.preview
 		model = pv.model
 		viewport.add_child(model)
 		preview_controls = preload("res://home/inspect_camera.gd").new()

@@ -2,6 +2,8 @@ extends Node3D
 # Lightweight procedural beds; identical location, rules and rewards in Three.js.
 const RULES = preload("res://content/community_rules.gd")
 const DATA = "res://data/community.json"
+const SAYS := {"plant": "F to plant %s", "water": "F to water the %s", "grow": "The %s are coming up. Take a little ride.", "harvest": "F to pick the %s"}
+const DID := {"water": "%s are in the ground. They look thirsty.", "grow": "Good. The sun does the rest.", "plant": "%s for the whole street."}
 var main: Node
 var data: Dictionary
 var crops := {}
@@ -46,7 +48,8 @@ func _build():
 	var sign := Label3D.new()
 	sign.text = data.name + "\nPlant · Water · Harvest"
 	sign.font_size = 38
-	sign.pixel_size = 0.01
+	sign.pixel_size = 0.005
+	sign.visibility_range_end = 45.0
 	sign.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 	sign.position = main.ground(Vector2(data.center[0], data.center[1])) + Vector3.UP * 2.5
 	add_child(sign)
@@ -78,9 +81,9 @@ func target(player: Node) -> Dictionary:
 	var best := float(data.radius)
 	var found := {}
 	for p in data.plots:
-		var pos: Vector3 = main.ground(Vector2(p.xz[0], p.xz[1]))
-		var distance := Vector2(player.position.x - pos.x, player.position.z - pos.z).length()
-		if distance < best and absf(player.position.y - pos.y) < 3.0:
+		var at := Vector2(p.xz[0], p.xz[1])
+		var distance := Vector2(player.position.x, player.position.z).distance_to(at)
+		if distance < best and absf(player.position.y - main.ground(at).y) < 3.0:  # the ground last: she is far away nearly always
 			best = distance
 			found = p
 	return found
@@ -90,8 +93,7 @@ func prompt(player: Node) -> String:
 	if p.is_empty(): return ""
 	var s := state(main.save)
 	var k: String = RULES.stage(s, p.id, data)
-	if k == "grow": return "%s: growing (%ds)" % [p.crop, ceili(data.grow_seconds - (s.elapsed - s.plots[p.id].watered))]
-	return "F / Use: %s %s" % [k, p.crop.to_lower()]
+	return SAYS[k] % p.crop.to_lower()
 
 func use(player: Node) -> bool:
 	var p := target(player)
@@ -113,14 +115,11 @@ func request(id: String):
 	if Vector2(player.position.x - pos.x, player.position.z - pos.z).length() >= data.radius or absf(player.position.y - pos.y) >= 3.0: return
 	var result: Dictionary = RULES.act(state(main.econ[peer]), id, data)
 	if result.is_empty(): return
-	var journal: Dictionary = main.econ[peer].get_or_add("minigames", {})
-	var activity: String = "community_garden" if result.get("kind") == "garden" else ""
-	if activity != "":
-		var progress: Dictionary = journal.get_or_add("progress", {})
-		var found: Dictionary = progress.get_or_add(activity, {})
-		found[id] = true
-		var total: int = data.plots.size()
-		if found.size() >= total:
-			journal.get_or_add("completed", {})[activity] = true
-			result.text += " Activity complete!"
-	main._award(peer, int(result.bucks), result.text)
+	main._award(peer, int(result.bucks), DID[RULES.stage(state(main.econ[peer]), id, data)].replace("%s", hits[0].crop))
+	if result.get("kind") == "garden": _picked.rpc_id(peer, id)
+
+# The outing belongs to whoever picked (interact/minigames.gd): her own card, her own journal.
+@rpc("authority", "call_local", "reliable")
+func _picked(id: String):
+	var ix := get_node_or_null("/root/Interact")
+	if ix and ix.get("explore") and ix.explore.get("minigames") and ix.explore.bind(): ix.explore.minigames.note("garden", id)

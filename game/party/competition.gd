@@ -107,6 +107,7 @@ func _observe_replay():
  if state.get("phase","")!="results" or int(state.get("round",0))==_replay_round: return
  moments().observe_events(true)
  _replay_round=int(state.get("round",0))
+ if str(state.get("kind",""))=="duck_derby": return # it has just crowned its winner; a clip would show riders without their ducks
  if DisplayServer.get_name()=="headless" or preload("res://player/feel_prefs.gd").reduce_motion(): return
  var clip: Dictionary=moments().finish().get("replay",{})
  if clip.is_empty():return
@@ -1083,7 +1084,8 @@ func _competition_tick(dt: float):
   if state.get("cup_complete",false):
    _sync_state(dt)
    return
-  state.next_in=maxf(0,float(state.next_in)-dt)
+  # The highlight covers the scores, so the clock waits for it. Practice waits for a button.
+  if state.config.get("format","")!="practice" and not (is_instance_valid(_replay) and _replay.active()): state.next_in=maxf(0,float(state.next_in)-dt)
   if state.next_in<=0:
    advance_stage("automatic")
    return
@@ -1377,7 +1379,7 @@ func _hud_text():
     lines.append("%s · %d–%d" % [KINDS.display_name(kind),int(event.points[0]),int(event.points[1])])
    if not state.get("cup_complete",false): lines.append("Next: %s%s · %ds" % [KINDS.display_name(str(state.next_kind))," · FINALE x2" if CUP.finale_next(state.cup) else "",ceili(float(state.next_in))])
    else: lines.append("Win 3 · Tie 1 · Finale x2 · Same teams throughout")
-  else: lines.append("Practice · Next round in %ds" % ceili(float(state.next_in)))
+  else: lines.append("Practice")
  else:
   for id in _result_ranking():
    lines.append(participant_name(str(id))+" · "+("%d Cup points" % int(scores.get(id,0)) if state.config.get("format","")=="racing" else rider_status(_riders().get(id))))

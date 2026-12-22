@@ -2,8 +2,8 @@
 # Bennett: no dialogue shot under the Main St bridge, inside or behind geometry, or with the subject's head cut off.
 # A shot passes when: the camera is at least MIN_DIST from the head, a ray from the camera to the head hits nothing,
 # the camera is not inside a collider and not under a roof / bridge deck (unless the subject is too), and the head
-# lands inside the frame with a margin. best() tries the preferred over-the-shoulder spot first, then rings of other
-# angles / distances / heights, and returns the first that passes (else the best scoring one).
+# lands inside the frame with a margin. best() tries the preferred over-the-shoulder spot first, then other angles in front
+# of the face at every distance, then the sides, and returns the first that passes (else the best scoring one).
 extends RefCounted
 
 const CANOPY = preload("res://camera/canopy.gd")  # b37 MOVE: crowns have no colliders
@@ -13,6 +13,9 @@ const FRAME_MARGIN := 0.12   # the head must sit inside [m, 1-m] of the frame, b
 const ROOF_UP := 12.0        # m: a camera with a solid this close overhead is under a bridge / roof
 const ROOF_MIN_FREE := 7.0
 const CLEAR_R := 0.3         # m of free space round the lens
+# Degrees round the speaker, 0 = the listener's side, in the order they are tried, each from close to far: rather a closer
+# look at the face than one from the side, and the back of a head only when nothing else is left.
+const SIDES := [[[0.0, 25.0, -25.0, 50.0, -50.0], 0.0], [[80.0, -80.0], 4.0], [[120.0, -120.0, 160.0], 14.0]]
 
 static func covered(space: PhysicsDirectSpaceState3D, at: Vector3, exclude: Array) -> bool:
 	var q := PhysicsRayQueryParameters3D.create(at + Vector3.UP * 0.3, at + Vector3.UP * ROOF_UP)
@@ -102,21 +105,21 @@ static func check(space: PhysicsDirectSpaceState3D, xf: Transform3D, fov: float,
 static func best(space: PhysicsDirectSpaceState3D, head: Vector3, pref: Vector3, toward: Vector3, exclude: Array, fov: float, aspect: float, dist := 3.2) -> Transform3D:
 	var subject_cov := covered(space, head - Vector3.UP * 1.3, exclude)
 	var look := head + Vector3.DOWN * 0.22
-	var cands: Array[Vector3] = [pref]
+	var cands: Array = [[pref, 0.0]]     # [where, how much worse this side is]
 	toward.y = 0.0
 	toward = toward.normalized() if toward.length() > 0.1 else Vector3.BACK
-	for dd in [dist, dist + 1.2, dist - 0.7, dist + 2.4, dist + 3.6]:
-		for ang in [0.0, 25.0, -25.0, 50.0, -50.0, 80.0, -80.0, 120.0, -120.0, 160.0]:
-			for h in [0.25, 0.9, 1.6]:
-				cands.append(head + toward.rotated(Vector3.UP, deg_to_rad(ang)) * maxf(dd, MIN_DIST + 0.2) + Vector3.UP * h)
+	for side in SIDES:
+		for dd in [dist, dist - 0.7, dist + 1.2, dist + 2.4, dist + 3.6]:
+			for ang in side[0]:
+				for h in [0.25, 0.9, 1.6]:
+					cands.append([head + toward.rotated(Vector3.UP, deg_to_rad(ang)) * maxf(dd, MIN_DIST + 0.05) + Vector3.UP * h, side[1]])
 	var best_xf := Transform3D(Basis(), pref).looking_at(look, Vector3.UP)
 	var best_score := -1000.0
 	for c in cands:
-		# pull a spot that has something between it and the head in front of that thing, as the old rule did
-		var xf := Transform3D(Basis(), c).looking_at(look, Vector3.UP)
+		var xf := Transform3D(Basis(), c[0]).looking_at(look, Vector3.UP)
 		var r := check(space, xf, fov, aspect, head, exclude, subject_cov)
 		if r.ok: return xf
-		var score := -float((r.why as Array).size()) * 10.0 - c.distance_to(pref) * 0.1
+		var score := -float((r.why as Array).size()) * 10.0 - (c[0] as Vector3).distance_to(pref) * 0.1 - float(c[1])
 		if score > best_score:
 			best_score = score
 			best_xf = xf

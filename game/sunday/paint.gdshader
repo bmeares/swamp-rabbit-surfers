@@ -3,6 +3,7 @@ render_mode diffuse_burley, specular_schlick_ggx;
 varying vec3 wp;
 varying vec3 wn;
 varying float finish;
+uniform float evening : hint_range(0.,1.) = 0.;   // Sunday's lamps and windows: 0 by day, 1 at dusk
 float hash(vec2 p) {
 	vec3 q = fract(vec3(p.xyx) * .1031);
 	q += dot(q, q.yzx + 33.33);
@@ -37,6 +38,14 @@ void fragment() {
 		float m = wash(wp.xz*3.7+wp.y*2.)+.36*wash(wp.xz*10.);
 		paint *= mix(vec3(.56,.74,.78),vec3(1.24,1.13,.9),smoothstep(.28,1.1,m*.75+wn.y*.31));
 		shade = .84+.16*wn.y;
+	} else if (finish < .7) {
+		// A window somebody turns a lamp on behind, once the sun is low.
+		EMISSION = vec3(.86,.47,.16) * evening * .85;
+		paint = mix(paint,vec3(.80,.48,.22),evening*.7);
+	} else if (finish < .8) {
+		// A lamp in its own color.
+		EMISSION = paint * vec3(1.05,.80,.46) * evening;
+		paint = mix(paint,paint*vec3(1.,.84,.6),evening);
 	} else {
 		shade *= .96+.04*wash(wp.xz*47.+wp.y);
 	}

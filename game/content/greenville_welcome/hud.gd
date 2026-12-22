@@ -10,6 +10,7 @@ const RULES = preload("res://content/greenville_welcome/rules.gd")
 const PROPS = preload("res://content/greenville_welcome/props.gd")
 const CAPTION_SECONDS := 4.0
 const POP_SECONDS := 1.6
+const NEAR_SECONDS := 5.0    # with everybody around you the banner goes: you see them yourself
 const INK := Color("1f2a2b")
 const TEXT := Color("f4e6bd")
 const NEAR := Color("5fc46a")
@@ -34,6 +35,7 @@ var meter_value := 1.0
 var _queue: Array = []
 var _caption_t := 0.0
 var _pop_t := 0.0
+var _near_t := NEAR_SECONDS
 
 func _init(owner_main: Node):
 	main = owner_main
@@ -90,8 +92,9 @@ func _build_banner():
 
 # closeness 0..1 (RULES.closeness); words from RULES.indicator_words.
 func show_group(on: bool, closeness := 1.0, words := ""):
-	banner.visible = on
-	if not on: return
+	_near_t = _near_t - get_physics_process_delta_time() if on and closeness >= .999 else NEAR_SECONDS
+	banner.visible = on and _near_t > 0.0
+	if not banner.visible: return
 	line.text = words
 	line.add_theme_color_override("font_color", TEXT if closeness >= .999 else FAR.lerp(TEXT, closeness))
 	if absf(meter_value - closeness) > .002:

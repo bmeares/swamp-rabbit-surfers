@@ -10,6 +10,7 @@ extends Node3D
 const RULES = preload("res://content/trail_network/rules.gd")
 const PROPS = preload("res://content/trail_network/props.gd")
 const HUD = preload("res://content/trail_network/hud.gd")
+const VOICES = preload("res://content/voices.gd")
 const TASKS := {
 	"listen": preload("res://content/trail_network/listen_task.gd"),
 	"trishaw": preload("res://content/trail_network/trishaw_task.gd"),
@@ -25,12 +26,17 @@ var task_quest := ""
 var _board_key := ""
 var _celebrated := ""
 var _was_blocked := false
+var voices: CanvasLayer          # words over the heads of whoever is there to be seen
+var _lines: Array = []           # [who, text, seconds, over whose head (null: by walkie-talkie), up]: nobody talks over anybody
+var _leaving: Array = []         # tasks that are done; their people and lamps stay until she has ridden on
 
 func _ready():
 	name = "TrailNetwork"
 	process_physics_priority = 110
 	hud = HUD.new(content.main if content else null)
 	add_child(hud)
+	voices = VOICES.new(content.main if content else null)
+	add_child(voices)
 
 # Whether a rider may play a loaned trishaw (main.gd _apply_play): only while
 # the Blue Line grandmother's ride (the city half's first step) is the current step.
@@ -42,7 +48,7 @@ static func loans_trishaw(save: Dictionary) -> bool:
 static func help(task_id: String) -> String:
 	match task_id:
 		"listen": return "Ride the Swamp Rabbit Trail north-west from the board, along the green dashes. Five neighbors stand beside it at their own gates: ride (or walk) up to each one and they tell you where they wish the trail reached. No buttons, any order, any speed."
-		"trishaw": return "Walk up to the trishaw at the board (or switch to it: it is a loan for this ride) to take the grandmother aboard. Start and stop gently (release to coast instead of braking hard), slow down for corners, keep under about 7 mph in the SLOW zones at the bridge and the trailhead, ring before passing, and never hop curbs. Comfort sets one to three stars; every finished ride completes the task. Changing rides lets her wait where you stopped; after a reload she waits at the last checkpoint along the way."
+		"trishaw": return "Stop beside the trishaw at the board, on foot or on any ride, and the grandmother comes aboard; it is a loan for this ride. Start and stop gently (release to coast instead of braking hard), slow down for corners, keep under about 7 mph in the SLOW zones at the bridge and the trailhead, ring before passing, and never hop curbs. Comfort sets one to three stars; every finished ride completes the task. When you get off, she waits where you stopped until you switch back to the trishaw; after a reload she waits at the last checkpoint along the way."
 		"link": return "From the South Hudson Street trailhead, ride the gold-dashed city link back to the board. Each pair of lamps switches on as you pass. There is no clock and no one to beat: Ty and Calin wait where the link meets the county's trail."
 	return ""
 
@@ -82,6 +88,7 @@ func blocked() -> bool:
 func _physics_process(dt: float):
 	if not _available():
 		_end_task()
+		_clear_leaving()
 		return
 	_sync_board()
 	_watch_celebration()
@@ -89,8 +96,16 @@ func _physics_process(dt: float):
 	if str(cur.get("task", "")) != task_name or str(cur.get("quest", "")) != task_quest:
 		_end_task()
 		if not cur.is_empty() and TASKS.has(cur.task): _begin_task(cur)
-	if task == null: return
+	if task == null and _leaving.is_empty() and _lines.is_empty() and voices.quiet(): return
 	var now_blocked := blocked()
+	voices.held = now_blocked
+	if not now_blocked:
+		for done in _leaving.duplicate():
+			if done.afterglow(dt): continue
+			done.teardown()
+			_leaving.erase(done)
+		_talk_on()
+	if task == null: return
 	if now_blocked != _was_blocked and task.has_method("on_blocked"): task.on_blocked(now_blocked)
 	_was_blocked = now_blocked
 	if not now_blocked: task.tick(dt)
@@ -99,6 +114,10 @@ func _physics_process(dt: float):
 		hud.show_meter(str(shown.get("label", "")) if shown.get("visible", false) and not now_blocked else "")
 
 func _begin_task(cur: Dictionary):
+	for done in _leaving.duplicate():    # the same task again (another save, a second run): its old props go first
+		if str(done.step.get("task", "")) != str(cur.task): continue
+		done.teardown()
+		_leaving.erase(done)
 	task_name = cur.task; task_quest = cur.quest
 	task = TASKS[task_name].new()
 	task.setup(self, cur.step)
@@ -107,6 +126,11 @@ func _end_task():
 	if task: task.teardown()
 	task = null; task_name = ""; task_quest = ""; _was_blocked = false
 	if is_instance_valid(hud): hud.show_meter("")
+
+func _clear_leaving():
+	for done in _leaving: done.teardown()
+	_leaving.clear()
+	if is_instance_valid(hud): hush()
 
 # Per-task saved progress inside the active quest (survives a reload, cleared
 # with the quest when the chapter completes).
@@ -127,6 +151,8 @@ func complete(result: Dictionary):
 	r.times[task_name] = snappedf(float(result.get("seconds", 0.0)), .1)
 	r[task_name] = result
 	var joined := line == RULES.COUNTY_LINES[-1]  # the county's half is on the board; the city's starts at the trishaw
+	_leaving.append(task)
+	task = null
 	_end_task()
 	content.advance(quest)
 	_sync_board()
@@ -153,8 +179,26 @@ func rider() -> Node3D:
 func ground(xz: Vector2) -> Vector3:
 	return content.main.ground(xz)
 
-func say(speaker: String, text: String, seconds := HUD.CAPTION_SECONDS):
-	hud.say(speaker, text, seconds)
+# Lines wait for each other. With `by` they stand over that head; without, somebody calls by walkie-talkie (a caption).
+func say(speaker: String, text: String, seconds := HUD.CAPTION_SECONDS, by: Node3D = null, up := 2.0):
+	_lines.append([speaker, text, seconds, by, up])
+	_talk_on()
+
+func _talk_on():
+	if _lines.is_empty() or hud.caption.visible or not voices.quiet(): return
+	var line: Array = _lines.pop_front()
+	if line[3] == null: hud.say(line[0], line[1], line[2])
+	elif is_instance_valid(line[3]): voices.say(line[3], line[0], line[1], line[2], line[4])
+
+# Whether somebody is speaking or about to.
+func talking() -> bool:
+	return not _lines.is_empty() or hud.caption.visible or not voices.quiet()
+
+# A new part begins: older lines give way.
+func hush():
+	_lines.clear()
+	hud.clear_captions()
+	voices.hush()
 
 func sound(event: String, at = null, db := 0.0, pitch := 1.0):
 	var audio := get_node_or_null("/root/Audio")
@@ -208,3 +252,4 @@ func _cheer(whole: bool):
 
 func _exit_tree():
 	_end_task()
+	_clear_leaving()

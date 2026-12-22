@@ -32,6 +32,9 @@ func teardown():
 
 func end(): pass
 
+# The task is done, but whoever took part does not vanish before her eyes: this runs until it says false.
+func afterglow(_dt: float) -> bool: return false
+
 func clock(dt: float):
 	saved.seconds = float(saved.seconds) + dt
 

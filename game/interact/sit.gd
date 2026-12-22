@@ -114,14 +114,14 @@ func _process(dt):
 	caption.text = ("%s at %s, %s" % ["Resting" if _kind == "hammock" else "Sitting", where, ex.clock_text(ex.main.env.hour)]).to_upper()
 	if _kind=="swing": caption.text = where + "  ·  " + ex.clock_text(ex.main.env.hour)
 	if where == "Joel Roberts Poinsett statue": caption.text = "Beside Poinsett  ·  "+ex.clock_text(ex.main.env.hour)
+	if where == "Charles Townes statue": caption.text = "Beside Charles Townes  ·  "+ex.clock_text(ex.main.env.hour)
 	if where == PATIO.NAME: caption.text = "Swamp Rabbit Café  ·  "+ex.clock_text(ex.main.env.hour)
 	if where == "Court Square": caption.text = "Court Square  ·  "+ex.clock_text(ex.main.env.hour)
 	if _kind == "porch": caption.text = "On your porch  ·  "+ex.clock_text(ex.main.env.hour)
 	caption.modulate.a = move_toward(caption.modulate.a, 1.0, dt * 1.5)
 
 func _input(e: InputEvent):
-	if preload("res://party/input_guard.gd").competition_active(ex.main): return
-	if not seated or _grace > 0.0:
+	if not seated or _grace > 0.0 or preload("res://party/input_guard.gd").competition_active(ex.main):
 		return
 	var press: bool = (e is InputEventKey and e.pressed and not e.echo) or (e is InputEventJoypadButton and e.pressed) \
 		or (e is InputEventMouseButton and e.pressed) or (e is InputEventJoypadMotion and absf(e.axis_value) > 0.6)
@@ -248,6 +248,9 @@ func _view(p: Node3D) -> Transform3D:
 		# Frame both people and the bronze plaque in front of the courthouse.
 		look = p.global_position + side*.468 + Vector3.UP*.898
 		at = look + Vector3.UP*.343 + fwd*2.41 - side*.481
+	if _kind == "bench" and ex.main.content.seat_name == "Charles Townes statue":   # the free place is on his left
+		look = p.global_position - side*.26 + Vector3.UP*.90
+		at = look + Vector3.UP*.30 + fwd*2.45 + side*.62
 	if _kind == "hammock":
 		at = p.global_position + Vector3.UP * 0.9 - fwd * 3.0 + side * 0.6
 		look = p.global_position + fwd * 20.0 + Vector3.UP * 9.0

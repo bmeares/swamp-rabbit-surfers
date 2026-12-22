@@ -1,5 +1,5 @@
 # Paraglider. Launch on foot by jumping at a launch point (Paris Mountain summit, the Honor Tower deck,
-# the Liberty Bridge mast base, or anywhere with 20 m of drop within 30 m), or press G while falling
+# the middle of the Liberty Bridge, or anywhere with 20 m of drop within 30 m), or press G while falling
 # more than 6 m. Arcade glide: 9 m/s forward (W faster and sinkier, S brakes), 1.5 m/s sink, A/D bank
 # into turns, auto-flare in the last 3 m, land anywhere; touchdown faster than 3 m/s down is a hard
 # landing. Lift: summer-afternoon thermals over sun-warmed parks (rising leaf particles) and ridge lift
@@ -8,6 +8,7 @@
 # when imported, else a curved 10 m arc of Swamp Rabbit orange/green quads.
 extends Node
 
+const LIBERTY := preload("res://world/liberty.gd")
 const FWD := 9.0
 const SINK := 1.5
 const TURN := 40.0          # deg/s at full bank
@@ -35,7 +36,7 @@ var landings := 0
 var hard := 0
 var last_vy := 0.0
 var t_air := 0.0
-var launch_points := []     # [name, Vector3]
+var _top := Vector3.INF      # Paris Mountain's summit
 var thermals := []          # Vector3 park centres (ground)
 var wing: Node3D
 var _bank := 0.0
@@ -49,12 +50,7 @@ func unlocked() -> bool:
 
 func bind():
 	var w: Node3D = ix.world
-	launch_points.clear()
-	for e in w.elevators:
-		launch_points.append(["Honor Tower", e[1]])
-	if w.landmarks.has("liberty_bridge"):  # the mast's top vertex is at glb (-30.5, 19.4, -6.4); its base on the deck
-		launch_points.append(["Liberty Bridge mast", w.landmarks.liberty_bridge.transform * Vector3(-30.5, 0.0, -6.4)])
-	launch_points.append(["Paris Mountain summit", _summit()])
+	_top = _summit()
 	thermals.clear()
 	for pk in w.parks_zones:
 		if pk.get("class", "") in ["regional", "community"] and pk.get("area_ha", 0.0) > 2.0:
@@ -123,9 +119,12 @@ func lift(at: Vector3, agl: float) -> float:
 	return up
 
 func _near_launch(at: Vector3) -> bool:
-	for lp in launch_points:
-		if lp[1].distance_to(at) < LAUNCH_R:
-			return true
+	var points: Array = ix.world.elevators.map(func(e): return e[1])  # the Honor Tower's deck
+	points.append(_top)
+	if ix.world.falls != null:  # the Liberty Bridge's deck, where it crosses the river
+		points.append(ix.world.falls * LIBERTY.at(-0.18))
+	if points.any(func(q: Vector3): return q.distance_to(at) < LAUNCH_R):
+		return true
 	for i in 8:  # any point with a 20 m drop within 30 m
 		var d := Vector2.from_angle(i * TAU / 8.0) * DROP_R
 		if ix.ground_y(ix.xz(at) + d, at.y + 2.0) < at.y - DROP_M:

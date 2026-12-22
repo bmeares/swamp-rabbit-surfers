@@ -6,7 +6,7 @@
     {"id": "pr_falls_sunset", "npc": "knox_white", "title": "The falls at sunset", "target": {"landmark": "reedy_river_falls"}, "max_m": 140, "time": "sunset", "bucks": 120,
      "ask": "Falls Park at sunset is something everyone should see. Could you photograph the falls when the low light turns the spray gold?",
      "hint": "Reedy River Falls in Falls Park, when the sun is low in the evening.", "thanks": "That's the falls at their best. Golden. Thank you."},
-    {"id": "pr_liberty_below", "npc": "knox_white", "title": "Liberty Bridge from below", "target": {"landmark": "liberty_bridge"}, "max_m": 90, "below": true, "below_m": 3.0, "bucks": 100,
+    {"id": "pr_liberty_below", "npc": "knox_white", "title": "Liberty Bridge from below", "target": {"landmark": "liberty_bridge", "dy": 5.99}, "max_m": 90, "below": true, "below_m": 3.0, "bucks": 100,
      "ask": "Could you photograph the Liberty Bridge from below, down by the water? From there it looks like it's floating over the Reedy.",
      "hint": "Go down below Liberty Bridge, by the Reedy, and look up at it.", "thanks": "There it is, floating over the river. Thank you."},
     {"id": "pr_bike_trail", "npc": "mary_mcgowan", "title": "A bike on the Swamp Rabbit Trail", "target": {"rider": "bike", "trail": true}, "max_m": 25, "bucks": 90,

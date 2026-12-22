@@ -45,6 +45,21 @@ var instruction := ""
 const FINAL_LOST_M := 60.0
 var _final := false
 var _final_d := 0.0
+# The next stop is often just across a lawn while the streets lead round the whole block. When the road makes no sense,
+# content/lawn_way.gd looks for the short way over open ground, and then arrows, map and distance all follow that. It is
+# only chosen when a route is solved, and once chosen it stays for this stop as long as she is anywhere near, so the
+# arrows never swing between the lawn and the street.
+const LAWN_WAY = preload("res://content/lawn_way.gd")
+const LAWN_M := 260.0          # no farther than this
+const LAWN_DETOUR := 1.8       # the road is this many times longer than the straight line ...
+const LAWN_DETOUR_M := 40.0    # ... plus this much
+const LAWN_MS := 1.5           # of looking per frame
+const WALL_AHEAD_M := 40.0     # solid things only exist near her, so the way ahead is looked at again while she walks
+const WALL_SIDES := [-3.0, -1.5, 0.0, 1.5, 3.0]  # m: a tree or a parked car is walked around, a wall this wide is not
+var lawn := false              # the current route is the short way
+var _way: RefCounted           # still looking for it
+var _walls := 0                # how often a wall has turned up on the way to this stop
+var _wall_t := 0.0
 func _init():
 	thread = Thread.new()
 	thread.start(_build)
@@ -78,10 +93,16 @@ func _build():
 
 func _solve(at: Vector2, goal: Vector2):
 	elapsed = RESOLVE_COOLDOWN_S
+	var near_before := destination.distance_to(goal)
+	var kept := lawn and near_before < 20.0  # a neighbor who strolls on: the same kind of way as before
+	if near_before > 3.0: _walls = 0
+	lawn = false
+	_way = null
 	origin = at
 	destination = goal
 	current_index = 0
 	_off_t = 0.0
+	_wall_t = 1.0
 	_final = false
 	path.clear()
 	path_ids.clear()
@@ -92,14 +113,80 @@ func _solve(at: Vector2, goal: Vector2):
 	if a>=0 and b>=0 and at.distance_to(points[a])<180 and goal.distance_to(points[b])<400:
 		path_ids = (trail_graph if on_trail else graph).get_id_path(a,b)
 		for id in path_ids: path.append(points[id])
+	_seek_lawn(at, goal, 0.7 if kept else 1.0)
 	_measure()
 	reroutes += 1
 	progress = 0.0
 	_project(at, true)
 
-func _wants_trail(goal: Vector2) -> bool:
+# Is the stop near enough to walk over, while the streets go a long way round (or do not go there at all)?
+func _seek_lawn(at: Vector2, goal: Vector2, ease: float):
+	var straight := at.distance_to(goal)
+	if straight < 15.0 or straight > LAWN_M or _walls > 3: return
+	if on_trail: ease *= 2.0  # a ride that is about the trail leaves it only for real nonsense
+	var by_road := INF
+	if path.size() > 1:
+		by_road = at.distance_to(path[0]) + path[-1].distance_to(goal)
+		for i in path.size() - 1: by_road += path[i].distance_to(path[i + 1])
+	if by_road <= (straight * LAWN_DETOUR + LAWN_DETOUR_M) * ease: return
+	var main := _main()
+	var w: Node = main.get_node_or_null("World") if main else null
+	if w == null or not w.has_method("ground_y"): return
+	var ix := (Engine.get_main_loop() as SceneTree).root.get_node_or_null("Interact")
+	_way = LAWN_WAY.new(w, ix.get("swim") if ix else null, main.me() as CollisionObject3D, at, goal, minf(by_road * 0.7, straight * 2.5 + 80.0))
+
+# A little per frame. While it looks, the beacon alone shows the direction (show_arrows): no road arrows that turn round.
+func look_for_lawn(ms := LAWN_MS):
+	if _way == null: return
+	_way.work(ms)
+	if not _way.finished: return
+	if _way.path.size() > 1:
+		lawn = true
+		path = _way.path
+		path_ids.clear()
+		cum.clear()
+		current_index = 0
+		_measure()
+		_project(origin, true)
+	_way = null
+
+func looking() -> bool:
+	return _way != null
+
+# A wall that turns up once she is near: look for another way from here, a few times, then it is the streets.
+func _look_ahead(at: Vector2, goal: Vector2, dt: float):
+	_wall_t -= dt
+	if _wall_t > 0.0 or off_route > 6.0: return
+	_wall_t = 1.0
+	var left := minf(WALL_AHEAD_M, length() - progress - 6.0)
+	for i in int(left / 4.0):
+		if not _wall_between(_at(progress + i * 4.0), _at(progress + i * 4.0 + 4.0)): continue
+		_walls += 1
+		_solve(at, goal)
+		return
+
+func _wall_between(a: Vector2, b: Vector2) -> bool:
+	var main := _main()
+	var p := main.me() as CollisionObject3D if main and main.has_method("me") else null
+	if p == null or not p.is_inside_tree(): return false
+	var space: PhysicsDirectSpaceState3D = p.get_world_3d().direct_space_state
+	var side := (b - a).normalized().orthogonal()
+	var ray := PhysicsRayQueryParameters3D.new()
+	ray.collision_mask = p.collision_mask
+	ray.exclude = [p.get_rid()]
+	for off: float in WALL_SIDES:
+		ray.from = main.ground(a + side * off) + Vector3.UP * 0.9
+		ray.to = main.ground(b + side * off) + Vector3.UP * 0.9
+		var hit := space.intersect_ray(ray)
+		if hit.is_empty() or not hit.collider is StaticBody3D or hit.normal.y > 0.6: return false
+	return true
+
+func _main() -> Node:
 	var tree := Engine.get_main_loop() as SceneTree
-	var main = tree.root.get_node_or_null("Main") if tree else null
+	return tree.root.get_node_or_null("Main") if tree else null
+
+func _wants_trail(goal: Vector2) -> bool:
+	var main := _main()
 	return main != null and main.get("content") != null and main.content.has_method("prefers_trail") and main.content.prefers_trail(goal)
 
 # Closest point of the route to `at`, searched near the last known segment unless `full` (or that search is far off).
@@ -148,6 +235,7 @@ func follow_trail(at: Vector2, route: PackedVector2Array) -> Vector2:
 		cum.clear()
 		current_index = 0
 		on_trail = true
+		lawn = false
 		_final = false
 		next_turn_m = INF
 		_measure()
@@ -162,7 +250,7 @@ func update(at: Vector2, goal: Vector2, dt: float) -> Vector2:
 		thread.wait_to_finish()
 		ready = true
 	elapsed -= dt
-	if destination.distance_to(goal)>3 or (path.size()>=2 and path_ids.is_empty()):
+	if destination.distance_to(goal)>3 or (path.size()>=2 and path_ids.is_empty() and not lawn):
 		_solve(at, goal)
 	elif path.size() < 2:
 		if elapsed<=0 and origin.distance_to(at)>8: _solve(at, goal)  # no route yet: retry as the player moves
@@ -176,11 +264,17 @@ func update(at: Vector2, goal: Vector2, dt: float) -> Vector2:
 			# re-solve only if it would change something: the road node nearest the player is not on this route (in a
 			# park 40 m from any street the route still starts at that street: re-solving would just churn)
 			var a := graph.get_closest_point(at)
-			if a >= 0 and _dist_to_path(points[a]) > 6.0: _solve(at, goal)
+			if lawn or (a >= 0 and _dist_to_path(points[a]) > 6.0): _solve(at, goal)
 			else: elapsed = RESOLVE_COOLDOWN_S; _off_t = 0.0
+		if lawn: _look_ahead(at, goal, dt)
+	look_for_lawn()
 	remaining = at.distance_to(goal)
 	instruction = "Head to the beacon"
-	if path.size()<2 or at.distance_to(goal)<15: return goal
+	if path.size()<2 or at.distance_to(goal)<15 or looking(): return goal
+	if lawn:
+		remaining = off_route + length() - progress
+		instruction = "Straight across"
+		return _at(progress + 12.0)
 	var index := current_index
 	var projected := sample(progress)[0] as Vector2
 	# latch at the route's end, or on its last leg once the rider is already nearer the goal than the route's end is
@@ -214,6 +308,7 @@ func update(at: Vector2, goal: Vector2, dt: float) -> Vector2:
 # whenever the rider is off the route, and for the final approach; on a long straight they rest (the beacon, the map
 # route and the turn instruction always stay). Easy and Medium always show them.
 func show_arrows(level: int) -> bool:
+	if looking(): return false
 	if level < 2 or not ready or path.size() < 2: return true
 	return progress < 60.0 or off_route > 12.0 or next_turn_m < 120.0 or _final or remaining < 120.0
 

@@ -9,7 +9,7 @@ static func add_to(host: Node3D, look: Dictionary, wardrobe := false, rider := f
 	var style := STYLES.find(look.hair)
 	if look.outfit_style in ["pantsuit","uniform"]: style = STYLES.find(look.outfit_style)
 	if wardrobe: style = 10+maxi(0,WARDROBE.find(look.face))
-	if rider: style = 14
+	if rider or look.get("her",false): style = 14
 	var skin := Color(look.get("skin_colour","#f3c2a3"))
 	var angular: bool = look.face in ["angular","stubble","beard"]
 	var jaw := .243 if angular else (.225 if look.face=="round" else .201)

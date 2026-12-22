@@ -137,3 +137,35 @@ static func hearth(k: KIT, flame: KIT, origin: Vector3, top: float):
 		flame.ball(c,radius,Color("d7481d"),1,Vector3(1.,1.27,1.),8,4)
 		flame.cyl(c+Vector3(0,h*.42,0),radius,h*.92,Color("ff9134"),8,1,Basis(Vector3.RIGHT,sin(i*14.)*.166),.004)
 		flame.ball(c+Vector3(.048,0,.013),radius*.651,Color("ffe786"),1,Vector3(1.,1.61,1.),6,4)
+
+# Sunlight hanging in the air behind a window: four thin sides and two sheets between them, brightest at the glass. Local
+# X and Y lie in the window, Z runs along the light (the owner leans it).
+const SHAFT_LONG := 5.2
+static var _shaft_look: ShaderMaterial
+static func shaft(width: float, height: float) -> ArrayMesh:
+	if _shaft_look == null:
+		var shader := Shader.new()
+		shader.code = """shader_type spatial;
+render_mode unshaded, blend_add, cull_disabled, depth_draw_never, shadows_disabled;
+instance uniform vec4 glow : source_color = vec4(1., .8, .5, 1.);
+void fragment() {
+	float along = pow(1. - UV.y, 1.7) * smoothstep(0., .05, UV.y);
+	float across = smoothstep(0., .30, UV.x) * smoothstep(1., .70, UV.x);
+	ALBEDO = glow.rgb * glow.a * along * across * .060;
+}
+"""
+		_shaft_look = ShaderMaterial.new()
+		_shaft_look.shader = shader
+	var x := width * .5
+	var y := height * .5
+	var tool := SurfaceTool.new()
+	tool.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for sheet in [[Vector3(-x, -y, 0), Vector3(x, -y, 0)], [Vector3(-x, y, 0), Vector3(x, y, 0)], [Vector3(-x, 0, 0), Vector3(x, 0, 0)],
+			[Vector3(-x, -y, 0), Vector3(-x, y, 0)], [Vector3(x, -y, 0), Vector3(x, y, 0)], [Vector3(0, -y, 0), Vector3(0, y, 0)]]:
+		var far := Vector3(0, 0, SHAFT_LONG)
+		var corners := [[sheet[0], Vector2(0, 0)], [sheet[1], Vector2(1, 0)], [sheet[1] + far, Vector2(1, 1)], [sheet[0] + far, Vector2(0, 1)]]
+		for i in [0, 1, 2, 0, 2, 3]:
+			tool.set_uv(corners[i][1])
+			tool.add_vertex(corners[i][0])
+	tool.set_material(_shaft_look)
+	return tool.commit()

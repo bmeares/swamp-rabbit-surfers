@@ -3,7 +3,7 @@ extends PanelContainer
 const MENUS = preload("res://ui/menus.gd")
 const ART = preload("res://ui/hud_art.gd")
 const P = preload("res://ui/palette.gd")
-const TABS := ["Journal", "Postcards", "Photo requests", "Info cards", "Collection"]
+const TABS := ["Journal", "Fish", "Postcards", "Photo requests", "Info cards", "Collection"]
 var tabs: Array = TABS.duplicate()
 var pause_area: Control
 var dp := 1.0
@@ -22,6 +22,7 @@ func _init(explore: Node, start_tab := ""):
 	name = "Scrapbook"
 	if main and main.free_play() and main.content and not main.get("party_session"):
 		tabs.push_front("Neighbors")
+	if main == null or not main.has_node("Fishing"): tabs.erase("Fish")
 	tab = start_tab if start_tab in tabs else tabs[0]
 
 func _ready():
@@ -156,6 +157,7 @@ func show_tab(k: String):
 	match k:
 		"Neighbors": current = preload("res://ui/neighbor_album.gd").new(self)
 		"Journal": current = _host("res://ui/journal.gd", k)
+		"Fish": current = preload("res://ui/fish_album.gd").new(self, main.get_node("Fishing"))
 		"Postcards": current = _host("res://ui/postcards.gd", k)
 		"Photo requests": current = _requests()
 		"Info cards": current = _info_cards()
@@ -167,6 +169,7 @@ func show_tab(k: String):
 		var first: Control = current.grid.get_child(0)
 		if main.content.visiting != "": first = current.grid.get_node(main.content.visiting)
 		_focus_page.call_deferred(current,first)
+	elif k == "Fish": _focus_page.call_deferred(current,current.first())
 	else: _focus_page.call_deferred(current,buttons[k])
 
 # An existing page (journal.gd / postcards.gd) inside the area: no frame of its own, no Close (the Scrapbook has one).

@@ -395,7 +395,16 @@ static func vehicle(p: Node):
 		for q in [Vector3(-0.09, 0.95, -0.6), Vector3(0.06, 0.955, -0.66), Vector3(0.0, 0.97, -0.58)]:
 			ball(bars, 0.048, q, Color("f0955a"))
 	id = fits.call("streamers")
-	if id != "" and bars:
+	if id == "garland_santa" and bars:  # events/christmas/gifts.gd: fir and little lights along the bar
+		var fir := MeshInstance3D.new()
+		fir.mesh = load("res://events/christmas/art/bike_garland.res")
+		fir.position = controls
+		bars.add_child(fir)
+		if touring and mode in ["bike", "ebike"]:
+			var rack := MeshInstance3D.new()
+			rack.mesh = load("res://events/christmas/art/rack_garland.res")
+			frame.add_child(rack)
+	elif id != "" and bars:
 		var cols := [Color("e14b4b"), Color("f2c14e"), Color("5aa469")]
 		for side in [-1.0, 1.0]:
 			for i in 3:

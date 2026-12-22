@@ -108,7 +108,7 @@ func _render(key: String):
  rim.light_color=Color("8cd7d3");rim.light_energy=.7;rim.shadow_enabled=false;viewport.add_child(rim)
  var camera:=Camera3D.new();viewport.add_child(camera);frame(camera,bounds(stage))
  viewport.render_target_update_mode=SubViewport.UPDATE_ONCE
- await RenderingServer.frame_post_draw
+ await preload("res://world/draw_thread.gd").drawn()
  if not is_inside_tree() or is_queued_for_deletion():return
  var captured:=viewport.get_texture().get_image()
  if captured and not captured.is_empty():cache[key]=ImageTexture.create_from_image(captured);rendered+=1;_apply(key)

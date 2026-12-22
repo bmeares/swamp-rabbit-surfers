@@ -660,8 +660,9 @@ func _close_chat():
 	if p and riding_with == null: p.parked = false
 
 func _unhandled_input(e):
+	if not (e is InputEventKey and e.pressed and not e.echo): return
 	var m := main()
-	if not (e is InputEventKey and e.pressed and not e.echo) or m == null or m.me() == null or get_tree().paused or line.visible:
+	if m == null or m.me() == null or get_tree().paused or line.visible:
 		return
 	if e.physical_keycode >= KEY_1 and e.physical_keycode <= KEY_5:
 		phrase(e.physical_keycode - KEY_1)

@@ -6,10 +6,16 @@ static func action(id: String) -> String:
 	return load("res://ui/input_prompts.gd").action(id)
 
 static func mode_names(modes: Array) -> String:
+	if "walk" in modes and modes.size() > 2: return "on foot or on wheels"
 	var labels: Array[String] = []
 	for mode in modes:
 		labels.append({"walk": "on foot", "ebike": "e-bike", "cargo_bike": "cargo bike"}.get(str(mode), str(mode).replace("_", " ")))
 	return " or ".join(labels)
+
+# She is here, but not in the way this part is done.
+static func change_hint(allowed: Array) -> String:
+	if "walk" in allowed: return "This part is a walk. %s to park your ride." % action("cycle_mode")
+	return "This part is a ride. %s for your bike, or hold it to choose." % action("cycle_mode")
 
 static func panel_controls() -> String:
 	match load("res://ui/input_prompts.gd").device():
@@ -77,15 +83,15 @@ static func _instruction(main: Node, id: String) -> String:
 		"land_at": return "Land the plane at %s. Line up with the runway, ease off the throttle and touch down gently." % content._name(sp.place)
 		"go_to": return "Reach %s. This step completes on arrival." % content._name(sp.place)
 		"service":
+			if main.get("world_missions") and main.world_missions.hands.by_hand(sp): return main.world_missions.hands.instruction(id)  # content/handwork/
 			var allowed: Array = sp.get("allowed_modes", [sp.get("mode", "walk")])
 			if sp.get("activity", "") in ["hop", "tricks"]: return "%s at %s. %s at the marker to start the round." % [sp.label, content._name(sp.place), action("use")]
-			if main.me() and main.me().mode not in allowed:
-				return "Travel %s for this task. %s to choose your ride, then follow the marker." % [mode_names(allowed), action("cycle_mode")]
+			if main.me() and main.me().mode not in allowed: return change_hint(allowed)
 			return "%s at %s. %s at the marker to begin." % [sp.label, content._name(sp.place), action("use")]
 		"concert":
 			var DIFF = load("res://content/difficulty.gd")  # b39: the live tier's note goal
 			return "%s near Steve%s to perform. Play through the song and reach the note goal shown on the track (%d%% of the cues on %s)." % [action("use"), " at the TD Stage" if id != "q_steve_concert" else " by the TD Stage", roundi(DIFF.concert_pass_ratio(main) * 100.0), DIFF.name(DIFF.level(main))]
-		"valet": return "%s near Mary under the S Main Street bridge to help park and return festival bikes." % action("use")
+		"valet": return main.lifestyle.valet.instruction()  # content/valet/mission.gd
 		"ride_mode_distance":
 			var remaining := maxf(0.0, float(sp.meters) - float(qs.n))
 			return "Travel %s for %s more. Actual movement counts toward this step.%s" % [mode_names([sp.mode]), preload("res://ui/units.gd").distance(remaining), ride_hint(main, str(sp.mode))]
@@ -108,8 +114,6 @@ static func activity_goal(sp: Dictionary) -> String:
 			if is_inf(float(sp.time_limit)): return "Ride all %d checkpoints in order. No time limit on Easy; optional medals reward quick rides." % sp.checkpoints.size()
 			return "Ride all %d checkpoints in order within %d seconds. Optional medals and your best time never change the story reward." % [sp.checkpoints.size(), int(sp.time_limit)]
 		"batting": return "Watch ten pitches and time each swing at the plate. %s contacts pass; retry for free." % ["Four", "Five", "Six"][clampi(int(sp.get("contacts", 4)) - 4, 0, 2)]
-		"plan": return "Meet every need using at most %d spaces, then submit your plan." % int(sp.capacity)
-		"stencil": return "Match all nine pads to their targets, then pull the finished print."
 		"echo": return "Echo all %d phrases, then save the melody. Your turn has no time limit." % sp.rounds.size()
 		"route": return "Reach all %d stops in order %s. Stop inside each marker for %.1f seconds." % [sp.checkpoints.size(), mode_names(sp.allowed_modes), float(sp.checkpoints[0].hold_seconds)]
 		"layout": return "Place every piece, keep IN connected to OUT, and meet the layout goals. Several arrangements work."
@@ -152,13 +156,13 @@ static func _help(main: Node, id: String) -> String:
 		"talk_to": text += "\n\nWalk close enough for the Use prompt. The conversation counts when you open it; your next task then appears on the mission card."
 		"go_to": text += "\n\nFollow the gold marker into the destination. There is no extra interaction button for an arrival step."
 		"service":
-			text += "\n\n" + activity_goal(main.world_missions.tiered(sp) if main.get("world_missions") else sp)  # b39 tiers
+			if sp.get("activity", "") not in ["plan", "stencil"]: text += "\n\n" + activity_goal(main.world_missions.tiered(sp) if main.get("world_missions") else sp)  # b39 tiers
 			if sp.has("brief"): text += "\n" + sp.brief
 			elif sp.has("question"): text += "\n" + sp.question
-			if sp.get("activity", "") in ["plan", "stencil", "echo", "layout"]: text += "\n\nYour work is kept when you close the activity. Experimenting and retries have no cost."
+			if sp.get("activity", "") in ["echo", "layout"]: text += "\n\nYour work is kept when you close the activity. Experimenting and retries have no cost."
 			if sp.get("activity", "") in ["hop", "tricks"]: text += "\n\n" + arena_controls(sp) + "\n\nA round lasts only while you play. Leaving the area ends it, and retries are free."
 		"concert": text += "\n\nPlay one note at a time as it reaches its matching ring. Each lane has its own color and shape. Keep holding long notes through their tails. Keys: D F J on Easy, D F J K on Medium and Hard (arrow keys work too). Gamepad: X A B on Easy, X A B Y on Medium and Hard (the D-pad works too). Start leaves the concert. Finish the song before the result is counted. You can retry as often as you like; the next step appears after you pass."
-		"valet": text += "\n\nRiders line up at DROP-OFF: tag a bike and park it in any open rack (its matching color rack pays a bonus). Owners soon come back to PICKUP with a claim tag; find that bike in the racks and hand it over before their patience runs out. Clean handoffs build a streak multiplier, arrivals speed up in waves, and a shift takes about a minute. Move with WASD, arrows, stick or D-pad; F / Space / A works a station; Y walks to the suggested station; tap a station on touch. Return a few bikes to pass; stars reward speed and streaks. Retries are free."
+		"valet": text += "\n\nCut a ribbon with everybody who rides in. Half of it stays on the saddle, the other half goes along with them. Roll the bike to any wheel stand you like. When they come back, the ribbon in their hand tells you which bike is theirs.\n\nThere is no clock, and a wrong bike simply goes back to its stand. If you ride away, the bikes wait for you."
 	if sp.has("hint") and not str(sp.hint).is_empty(): text += "\n\nLocal direction: " + load("res://ui/input_prompts.gd").adapt(sp.hint)
 	text += about(sp)
 	return text

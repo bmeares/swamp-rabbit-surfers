@@ -181,16 +181,19 @@ static func occluded_by_canopy(from: Vector3, to: Vector3, wn: Node = null) -> b
 # FEEL / MOVE dip and duck). The follow cam calls this at 10 Hz; materials are only touched when a value changes.
 const WORLD_CANOPY = preload("res://world/canopy.gd")
 const CLEAR_ON := true      # flip to false for the b40 look (no clearance; player.gd CAMTUNE_CANOPY also brings the dip back)
-static var _clear := [-1.0, -1.0, 0]
+static var _clear := [-1.0, -1.0, 0, 0.0]
+static var wide := Vector2.ZERO   # while everybody shares one picture (coop/shared_view.gd): how far away its lens is, and half of how far apart they are
 static func set_clearance(on: bool, arm: float) -> void:
 	var c := 1.0 if on and CLEAR_ON else 0.0
-	var l := snappedf(arm, 0.25)
+	var l := snappedf(wide.x if wide.x > 0.0 else arm, 0.25)
+	var r := snappedf(1.7 + wide.y, 0.5) if wide.x > 0.0 else 1.7
 	var n: int = WORLD_CANOPY.mats.size()
-	if c == _clear[0] and absf(l - _clear[1]) < 0.2 and n == _clear[2]: return
-	_clear = [c, l, n]
+	if c == _clear[0] and absf(l - _clear[1]) < 0.2 and n == _clear[2] and r == _clear[3]: return
+	_clear = [c, l, n, r]
 	for m: ShaderMaterial in WORLD_CANOPY.mats.values():
 		m.set_shader_parameter("clear_on", c)
 		m.set_shader_parameter("clear_len", l)
+		m.set_shader_parameter("clear_ray", r)
 
 # Camera trunks follow the canopy asset's bark dimensions, not the world's small
 # movement colliders (0.3 m radius, 4 m high; young forest trees omit those).
@@ -225,8 +228,11 @@ static func _trunk(wn: Node, i: int) -> Array:
 	return result
 
 # Exact segment/cylinder intervals: one nearby-tree query, no sampling or mesh loads.
-# Pull in immediately; the rider's existing spring arm eases back to its usual distance.
+# How far the lens may stay back without a trunk in the line of sight. The rider's camera decides what to do about it: at once when
+# the lens itself would be in the bark (lens_in_bark, with a hand's breadth of air), later when a tree only stands in between.
+static var lens_in_bark := false
 static func trunk_arm(pivot: Vector3, direction: Vector3, arm: float, wn: Node = null) -> float:
+	lens_in_bark=false
 	wn=wn if wn else world()
 	if not _ok(wn) or not pivot.is_finite() or not direction.is_finite() or arm<=0: return arm
 	var planar := Vector2(direction.x,direction.z)
@@ -236,13 +242,16 @@ static func trunk_arm(pivot: Vector3, direction: Vector3, arm: float, wn: Node =
 	for i in wn.trees_near(Vector2(mid.x,mid.z),arm*.5+2.0):
 		var trunk := _trunk(wn,i)
 		var offset := Vector2(pivot.x-float(trunk[0]),pivot.z-float(trunk[1]))
-		var radius: float = float(trunk[4])+.28
+		var radius: float = float(trunk[4])
+		var bark: bool = (offset+planar*arm).length_squared()<pow(radius+.28,2.0)
+		if bark: radius+=.28
 		var start := 0.0
 		var end := arm
 		if a<.000001:
 			if offset.length_squared()>radius*radius: continue
 		else:
 			var b := offset.dot(planar)
+			if b>0.0: continue  # the tree stands in front of her or beside her, not between her and the lens
 			var discriminant := b*b-a*(offset.length_squared()-radius*radius)
 			if discriminant<0: continue
 			var root := sqrt(discriminant)
@@ -257,5 +266,7 @@ static func trunk_arm(pivot: Vector3, direction: Vector3, arm: float, wn: Node =
 			var y1 := (top-pivot.y)/direction.y
 			start=maxf(start,minf(y0,y1))
 			end=minf(end,maxf(y0,y1))
-		if start<=end: limit=minf(limit,maxf(.5,start-.10))
+		if start<=end:
+			limit=minf(limit,maxf(.5,start-.10))
+			if bark: lens_in_bark=true
 	return minf(arm,limit)

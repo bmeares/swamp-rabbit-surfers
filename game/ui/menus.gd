@@ -12,9 +12,9 @@ const CORAL := PALETTE.PERSIMMON
 const FRAUNCES := "res://ui/fonts/fraunces/Fraunces.ttf"          # OFL, variable: opsz wght SOFT WONK
 const SOURCE_SANS := "res://ui/fonts/sourcesans3/SourceSans3.ttf"  # OFL, variable: wght
 const TIME_PRESETS := ["Sunrise", "Noon", "Sunset", "Midnight"]
-const CONTROLS_PAD := "Move: left stick     Sprint: LT or RT, including while riding     Jump: A     Dive: B\nUse: X     Map: LB     Postcard camera: RB     Save postcard: RT     Actions: D-pad right     Switch ride: Y     View: D-pad left     Pause: Start\nQuest log: D-pad up     Bike Taxi: D-pad down     Hammock: L3 click\nRiding: release stick to coast; pull back to brake. Toys / items: B.\nTricks: hold R3 for a wheelie / board manual; tap R3 in the air for a trick. Skates: tap R3 to twirl.\nPhoto camera: left stick orbit/tilt     LT + stick dolly     LB/RB zoom     D-pad grade/frame     Y grid     A hide player\nMenus: D-pad / left stick to move, A select, B back, LB / RB switch tabs, right stick scrolls.     Info card: View "
-const CONTROLS_TOUCH := "Move: on-screen stick     Sprint: Sprint button     Jump: Jump button     Use: Use button\nMap, postcard camera, actions, and pause: top-right controls     Save a postcard: Save button\nRiding: release stick to coast; pull back to brake.\nSwitch ride: Wheels button     Bike Taxi: Bike Taxi button     Actions: Actions button\nPhoto camera: drag to orbit/tilt     Use the on-screen buttons to change the grade, hide the player, save, or leave."
-const CONTROLS_KEYBOARD := "Move: W A S D     Sprint: Shift (on foot and while riding)     Jump: Space     Dive: Ctrl\nUse: F     Map: M     Postcard camera: P     Save postcard: Enter     Actions: B     Switch ride: Tab     View: V\nQuest log: J     Bike Taxi: C     Hammock: H     Pause: Esc\nRiding: release W to coast; S to brake. Toys / items: G.\nTricks: hold K for a wheelie / board manual; tap K in the air for a trick. Skates: tap K to twirl.\nPhoto camera: A/D orbit, W/S tilt, Shift + W/S dolly, Z/X zoom, V grade, N frame, H grid, O hide player."
+const CONTROLS_PAD := "Move: left stick     Sprint: RT     Brake: LT     Jump: A     Dive: B\nUse: X     Map: LB     Postcard camera: RB     Save postcard: RT     Actions: D-pad right     On or off your ride: tap Y     Choose a ride: hold Y     View: D-pad left     Pause: Start\nQuest log: D-pad up     Bike Taxi: D-pad down\nRiding: release stick to coast; pull back to brake. Toys / items: B.\nTricks: hold R3 for a wheelie / board manual; tap R3 in the air for a trick. Skates: tap R3 to twirl. On foot: R3 brings the view behind you.\nPhoto camera: left stick orbit/tilt     LT + stick dolly     LB/RB zoom     D-pad grade/frame     Y grid     A hide player\nMenus: D-pad / left stick to move, A select, B back, LB / RB switch tabs, right stick scrolls.     Info card: View "
+const CONTROLS_TOUCH := "Move: on-screen stick     Sprint: Sprint button     Jump: Jump button     Use: Use button\nMap, postcard camera, actions, and pause: top-right controls     Save a postcard: Save button\nRiding: release stick to coast; pull back to brake.\nOn or off your ride: tap Wheels     Choose a ride: hold Wheels     Bike Taxi: Bike Taxi button     Actions: Actions button\nPhoto camera: drag to orbit/tilt     Use the on-screen buttons to change the grade, hide the player, save, or leave."
+const CONTROLS_KEYBOARD := "Move: W A S D     Sprint: Shift (on foot and while riding)     Jump: Space     Dive: Ctrl\nUse: F     Map: M     Postcard camera: P     Save postcard: Enter     Actions: B     On or off your ride: tap Tab     Choose a ride: hold Tab     View: V\nQuest log: J     Bike Taxi: C     Hammock: H     Pause: Esc\nRiding: release W to coast; S to brake. Toys / items: G.\nTricks: hold K for a wheelie / board manual; tap K in the air for a trick. Skates: tap K to twirl. On foot: K brings the view behind you.\nPhoto camera: A/D orbit, W/S tilt, Shift + W/S dolly, Z/X zoom, V grade, N frame, H grid, O hide player."
 
 func controls_text() -> String:
 	var text := CONTROLS_TOUCH if OS.has_feature("mobile") else CONTROLS_PAD if preload("res://ui/input_prompts.gd").pad() else CONTROLS_KEYBOARD
@@ -34,6 +34,7 @@ const UISIZE = preload("res://ui/ui_size.gd")
 const TOUCH = preload("res://ui/touch_controls.gd")
 const WARDROBE = preload("res://ui/wardrobe.gd")
 const A11Y = preload("res://ui/a11y_prefs.gd")
+const COMFORT = preload("res://ui/comfort_prefs.gd")
 const TOUCH_SCROLL = preload("res://ui/touch_scroll.gd")
 const ICONS = preload("res://ui/icons.gd")
 const UI_FONTS = preload("res://ui/ui_fonts.gd")
@@ -1292,13 +1293,24 @@ func _populate_settings(pages: Dictionary, with_time: bool):
 	v = pages.Sound
 	var audio := get_node_or_null("/root/Audio")
 	if audio:
-		v.add_child(_label("Volume"))
+		var voices := CheckButton.new()
+		voices.name = "TalkVoice"
+		voices.text = "Voices while talking"
+		voices.button_pressed = COMFORT.on("talk_voice")
+		voices.toggled.connect(func(on): COMFORT.set_on("talk_voice", on))
 		var volume_hint := _label("Drag a slider to change the volume." if TOUCH.wanted() else "Left and right change the volume. Up and down select a sound.","Small")
 		volume_hint.name = "VolumeHint"
 		volume_hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		volume_hint.add_theme_font_size_override("font_size", 15)
 		volume_hint.add_theme_color_override("font_color", Color(TEXT, 0.76))
-		v.add_child(volume_hint)
+		var words := VBoxContainer.new()
+		words.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		words.add_child(_label("Volume"))
+		words.add_child(volume_hint)
+		var head := HBoxContainer.new()  # beside the heading: all sliders still fit on a small screen
+		head.add_child(words)
+		head.add_child(voices)
+		v.add_child(head)
 		var volumes: Control = audio.sliders()
 		for volume in volumes.find_children("*", "Slider", true, false):
 			volume.scrollable = false
@@ -1369,9 +1381,11 @@ func _accessibility(v: VBoxContainer):
 		v.add_child(t)
 	if FEEL:
 		add_toggle.call("FirstPerson", "First-person camera", FEEL.first_person(), func(on): FEEL.set_first_person(on))
+		add_toggle.call("WalkPoint", "Walk where I point", COMFORT.on("walk_point"), func(on): COMFORT.set_on("walk_point", on))
 		add_toggle.call("TrailSteering", "Follow trail bends in solo Free Play", FEEL.trail_steering(), func(on): FEEL.set_trail_steering(on))
 		add_toggle.call("SprintToggle", "Tap to sprint instead of holding", FEEL.sprint_toggle(), func(on): FEEL.set_sprint_toggle(on))
 		add_toggle.call("ReduceMotion", "Reduce camera motion and speed effects", FEEL.reduce_motion(), func(on): FEEL.set_reduce_motion(on))
+	add_toggle.call("Vibration", "Vibration", COMFORT.on("vibration"), func(on): COMFORT.set_on("vibration", on))
 	add_toggle.call("ColorBlind", "Color-blind-safe lane colors", A11Y.colorblind(), func(on): A11Y.set_colorblind(on))
 	v.add_child(_label("Caption size"))
 	var cap := OptionButton.new()
@@ -1426,7 +1440,7 @@ func open_pause():
 	if SI.can_capture(main):  # b39: the slot's picture, drawn for one frame without any 2D layer (HUD, cards, prompts)
 		_pausing = true
 		var hidden: Array = SI.hide_2d(get_tree())
-		await RenderingServer.frame_post_draw
+		await preload("res://world/draw_thread.gd").drawn()
 		view = SI.capture(main)
 		SI.show_2d(get_tree(), hidden)
 		_pausing = false
@@ -1860,11 +1874,15 @@ func _open_pause_touch(view: Image = null) -> void:
 	var wrap := func():
 		var available: float = (sc.size.x if sc.size.x>0. else vp.get_visible_rect().size.x)/dp
 		for grid in grids:
-			grid.columns = mini(maxi(1,grid.get_child_count()),3 if available>=655. else 2 if available>=444. else 1)
+			grid.columns = mini(maxi(1,grid.get_child_count()),4 if available>=700. and grid==game_g else 3 if available>=655. else 2 if available>=444. else 1)
 	sc.resized.connect(wrap)
 	# b51: one Friends page (players on this screen, invite online friends, leave) instead of Add player / Leave co-op
 	var fr_b: Button = ibutton.call(game_g, "Friends", "gamepad", open_friends, "Co-op · Party Mode · Invite friends")
 	fr_b.name = "Friends"
+	var cottage: Node = get_tree().get_first_node_in_group("home")
+	var door: Dictionary = cottage.home_marker() if cottage and not cottage.inside and not competing else {}
+	if not door.is_empty() and main._travel_allowed(main.multiplayer.get_unique_id()):
+		ibutton.call(game_g, "Go home", "cottage", func(): close_pause(); main.map_travel.rpc_id(1, door.travel))
 	var camera_party := main.get_node_or_null("Party")
 	if camera_party and camera_party.engaged():
 		var camera_row := VBoxContainer.new()
@@ -1886,8 +1904,19 @@ func _open_pause_touch(view: Image = null) -> void:
 
 	ibutton.call(game_g, "Get unstuck", "unstuck", func():
 		close_pause()
-		if main and main.has_method("recover_stuck"):
-			main.recover_stuck())
+		var rider: Node = main.me()
+		if rider == null or main.travel_pending: return
+		var ix := get_node_or_null("/root/Interact")
+		var bank: Vector3 = ix.swim.last_dry if ix and ix.swim and ix.swim.swimming else Vector3.ZERO
+		main._release_travel_activities(rider)  # whatever holds her lets go first: this button always works
+		rider.parked = false
+		if bank == Vector3.ZERO: main.recover_stuck()
+		else:  # out of the river where she went in, with her back to the water
+			var ashore: Vector3 = bank - rider.global_position
+			rider.global_position = bank
+			rider.rotation.y = atan2(-ashore.x, -ashore.z)
+			rider._cam_fresh = true
+			main.msg = "Back on dry ground.")
 	var tools_b: Button = _button("Game tools", func(): main.get_node("GameTools").open())
 	tools_b.icon=ICONS.texture("gamepad",icon_px,ACCENT,TEXT)
 	tools_b.name="GameToolsButton"
@@ -1913,6 +1942,7 @@ func _open_pause_touch(view: Image = null) -> void:
 			pages[k].visible = k == tab
 			tabs[k].visible = not mode.ride
 			tabs[k].set_pressed_no_signal(k == tab)
+		tabs["Game"].set_meta("pad_skip", not mode.ride)  # LB / RB stay among the settings; B goes back to the ride
 		resume.visible = mode.ride
 		settings.visible = mode.ride
 		vista_card.visible = mode.ride

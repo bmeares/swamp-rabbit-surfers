@@ -7,7 +7,7 @@ extends Node
 
 const PARKS := [["Unity Park", "unity_park"], ["Falls Park", "falls_park"], ["Cleveland Park", ""]]
 const CLEVELAND := Vector2(1257.9, -100.8)  # places.json Cleveland Park centroid
-const FALLS := Vector2(0.0, 60.0)           # the lower pool / Liberty Bridge side of Falls Park
+const FALLS := Vector2(-23.1, 62.6)         # the brick overlook on the trail, above the falls
 const CP_R := 12.0
 const BUCKS := 50
 const JOIN := 6.0
@@ -164,8 +164,11 @@ func _signs():
 		var a := route[maxi(i - 1, 0)]
 		var b := route[mini(i + 1, route.size() - 1)]
 		var dir := Vector2(b.x - a.x, b.z - a.z).normalized()
-		var pos := Vector2(route[i].x, route[i].z) - dir * 4.0 + dir.orthogonal() * 3.0
-		var text := "Three Parks Loop\n%s  %.1f mi ahead" % [PARKS[k][0], absf(cum[cp_idx[k]] - cum[i]) / MI]
+		var back := Vector2(route[i].x, route[i].z) - dir * 4.0
+		var pos := back + dir.orthogonal() * 3.0
+		if absf(ix.main.ground(pos).y - ix.main.ground(back).y) > 0.5:  # not down in the rocks below the Falls Park overlook: across the trail, on its bricks
+			pos = back - dir.orthogonal() * 2.3
+		var text := "Three Parks Loop\n%s\n%.1f mi ahead" % [PARKS[k][0], absf(cum[cp_idx[k]] - cum[i]) / MI]
 		signs.append([_sign(pos, -dir, text), text])
 
 func _sign(at: Vector2, front: Vector2, text: String) -> Node3D:
@@ -180,7 +183,7 @@ func _sign(at: Vector2, front: Vector2, text: String) -> Node3D:
 	l.text = text
 	l.position = Vector3(0, 1.79, -0.2)  # Codex trail_sign `front` empty
 	l.rotation.y = PI                     # Label3D reads along +Z; face -Z
-	l.pixel_size = 0.0035
+	l.pixel_size = 0.0021                 # the board is 1.08 m wide
 	l.font = preload("res://content/content.gd").tag_font()  # printed on the sign face: small caps, no backing card
 	l.font_size = 48
 	l.outline_size = 6

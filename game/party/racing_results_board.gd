@@ -118,5 +118,5 @@ static func _footer(dash: Control,area: Rect2,model: Dictionary,dp: float):
  var next:=""
  if model.complete:next="Champions crowned · start a new Cup from the menu"
  elif model.series:next="Next: "+str(preload("res://party/racing_routes.gd").TITLES.get(party.state.get("scheduled_course","unity"),"Greenville"))+" in "+PAINT.number(ceili(float(party.state.get("next_in",0))))+"s"
- else:next="Race again in "+PAINT.number(ceili(float(party.state.get("next_in",0))))+"s"
+ elif party.state.config.get("format","")!="practice":next="Race again in "+PAINT.number(ceili(float(party.state.get("next_in",0))))+"s"
  PAINT.text(dash,Vector2(area.position.x,area.end.y),next,roundi(16*dp),PAINT.PAPER,"bold")

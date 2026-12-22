@@ -1,4 +1,6 @@
-# Selectable journal activities. The selected activity alone collects progress; completion is durable in save.minigames.
+# The outings of the journal. What she stumbles on counts at once, and becomes her outing when she has none; what one only
+# passes by (blocks, old houses, animals, festivals) waits until she chooses it. Every outing ends the same way
+# (interact/outing_end.gd) and can be done again; what she has reached stays in save.minigames.
 extends Node
 
 const DATA := "res://data/content/minigames.json"
@@ -21,8 +23,14 @@ const MOUSE_CLUES := [
 const PASS = preload("res://interact/green_pass.gd")
 const ROUTE := preload("res://interact/outing_route.gd")
 const RIVER := preload("res://interact/river_ride.gd")
+const ENDING := preload("res://interact/outing_end.gd")
+const MAIN_STREET := Rect2(35, -926, 350, 622)      # where the nine mice sit
+const NEW_FRAME := "New in your camera: the %s frame"
+const FOUND_BY_CHANCE := {"mouse": "mice_on_main", "chimes": "a_little_music", "garden": "community_garden", "coffee": "coffee_circuit",
+	"food": "food_tour", "flyball": "drive_game"}
 var outing: Node3D
 var ex: Node
+var ending: Control
 var activities := []
 var by_id := {}
 var mice: Array[Vector2] = []
@@ -38,12 +46,15 @@ var _settle_time := 0.0
 var _zoo_dwell := {}
 var _garden_stamps := -1
 var _chime_wait := 0.
+var _heard := false            # the keys have told her once that they are an outing
 
 func _ready():
 	var data = JSON.parse_string(FileAccess.get_file_as_string(DATA))
 	activities = data.get("activities", []) if data is Dictionary else []
 	for a in activities: by_id[a.id] = a
 	_load_zoo()
+	ending = ENDING.new(ex)
+	ex.ui.add_child(ending)
 
 func _load_zoo():
 	if not FileAccess.file_exists(ZOO): return
@@ -62,6 +73,9 @@ func state() -> Dictionary:
 	var g: Dictionary = s.minigames
 	if not g.get("progress") is Dictionary: g.progress = {}
 	if not g.get("completed") is Dictionary: g.completed = {}
+	if not g.get("again") is Dictionary: g.again = {}      # finished once, and under way once more
+	if not g.get("times") is Dictionary: g.times = {}      # how often, and the day of the last stamp
+	if not g.get("stamped") is Dictionary: g.stamped = {}
 	if not g.get("selected") is String: g.selected = ""
 	if g.selected == "mchan_cleanup": g.selected = ""  # b87: retire the old pickup activity in every save mode.
 	return g
@@ -73,8 +87,13 @@ func available(id: String) -> bool:
 	var req = by_id[id].get("requires")
 	return req == null or req == "" or req in ex.st().get("done", [])
 
+# Still something to do in it: never finished, or begun once more.
+func open(id: String) -> bool:
+	var g := state()
+	return not g.completed.has(id) or g.again.has(id)
+
 func select(id: String) -> bool:
-	if not available(id) or (id!=RIVER.ID and state().completed.has(id)): return false
+	if not available(id): return false
 	if id == "zoo_visit" and by_id[id].targets.is_empty(): _load_zoo()
 	if id == "zoo_visit" and by_id[id].targets.is_empty(): return false
 	var g := state()
@@ -84,6 +103,10 @@ func select(id: String) -> bool:
 	end_ride(false,true)
 	_chime_wait = 0.
 	g.selected = id
+	if id != RIVER.ID and not open(id):
+		g.again[id] = true
+		g.progress[id] = {}
+		if id == "food_tour": g.food_businesses = {}
 	_refresh_pin(id)
 	_trolley_aboard = false
 	_trolley_distance = 0.0
@@ -99,8 +122,10 @@ func entries() -> Array:
 		var entry: Dictionary = a.duplicate(true)
 		entry.locked = not available(a.id)
 		entry.selected = g.selected == a.id
-		entry.done = g.completed.has(a.id)
-		entry.found = g.progress.get(a.id, {}).size()
+		entry.done = not open(a.id)
+		entry.stamped = str(g.stamped.get(a.id, ""))
+		entry.times = maxi(int(g.times.get(a.id, 0)), 1 if g.completed.has(a.id) else 0)
+		entry.found = a.targets.size() if entry.done else g.progress.get(a.id, {}).size()
 		entry.total = a.targets.size()
 		out.append(entry)
 	return out
@@ -130,10 +155,11 @@ func pass_stop(key: String):
 	seen[key] = true
 	g.progress[RIVER.ID] = seen
 	if outing.done:
-		g.completed[RIVER.ID] = true
-		var frames: Array = ex.journal().frames
-		if not ex.spots.RIVER_FRAME.id in frames: frames.append(ex.spots.RIVER_FRAME.id)
+		var frame: Dictionary = ex.spots.RIVER_FRAME
+		var fresh: bool = not frame.id in ex.journal().frames
+		if fresh: ex.journal().frames.append(frame.id)
 		end_ride(false)
+		_finish(RIVER.ID, NEW_FRAME % frame.name if fresh else "")
 		return
 	if is_guided(RIVER.ID): _refresh_pin(RIVER.ID)
 	ex.commit()
@@ -153,45 +179,81 @@ func end_ride(departed: bool, remove := false):
 		outing = null
 
 func play_key(index: int):
-	if not ex or not ex.bind() or state().selected != "a_little_music": return
+	if not ex or not ex.bind() or _counting("chimes") == "": return
 	var colors: Array = by_id.a_little_music.targets
 	if index >= 0 and index < colors.size(): note("chimes",colors[index])
 
+# The outing something of this kind counts for right now: the chosen one, or the one it belongs to by nature.
+func _counting(kind: String) -> String:
+	var id: String = state().selected
+	if not by_id.has(id) or by_id[id].kind != kind: id = str(FOUND_BY_CHANCE.get(kind, ""))
+	return id if by_id.has(id) and available(id) and open(id) else ""
+
 func note(kind: String, key: String) -> bool:
+	var id := _counting(kind)
+	if id == "": return false
 	var g := state()
-	var id: String = g.selected
-	if id == "" or not by_id.has(id) or not available(id) or g.completed.has(id): return false
 	var a: Dictionary = by_id[id]
-	if a.kind != kind or not key in a.targets: return false
+	if not key in a.targets: return false
 	var found: Dictionary = g.progress.get(id, {})
 	if found.has(key): return false
+	var by_chance: bool = g.selected == ""
+	if by_chance: g.selected = id        # no route on the ground for it: she has found it without one
 	found[key] = true
 	g.progress[id] = found
-	if found.size() >= a.targets.size() and not a.targets.is_empty():
-		g.completed[id] = true
-		_chime_wait = 0.
-		if kind=="campus": PASS.stamp(self,key,found,true)
-		else: ex.show_toast("Activity complete", a.name, "Find another adventure in your journal.")
-	elif kind=="campus":
-		PASS.stamp(self,key,found,false)
+	if found.size() >= a.targets.size():
+		_finish(id, NEW_FRAME % PASS.FRAME.name if kind == "campus" and PASS.keep(ex) else "")
+		return true
+	if kind == "campus":
+		PASS.stamp(self,key,found)
 	elif kind == "chimes":
 		# A single pass can play several notes per frame. Save a partial
 		# phrase once the rider pauses, without eight toasts or reroutes.
 		_chime_wait = .82
 		return true
+	elif kind == "mouse":
+		var next: Array = a.targets.filter(func(t): return not found.has(t))
+		var clue: String = MOUSE_CLUES[a.targets.find(next[0])]
+		if by_chance: ex.show_toast("Mice on Main   %d / 9" % found.size(),"You found a bronze mouse","There are nine along Main Street. " + clue,6.)
+		else: ex.show_toast("Mice on Main   %d / 9" % found.size(),MOUSE_NAMES[a.targets.find(key)],clue,5.)
 	else:
-		if kind == "mouse":
-			var i: int = a.targets.find(key)
-			var next: Array = a.targets.filter(func(t): return not found.has(t))
-			ex.show_toast("Mice on Main   %d / 9" % found.size(),MOUSE_NAMES[i],MOUSE_CLUES[a.targets.find(next[0])],5.)
-		else:
-			ex.show_toast(a.name, "%d / %d" % [found.size(), a.targets.size()], a.hint)
+		ex.show_toast(a.name, "%d / %d" % [found.size(), a.targets.size()], a.hint)
 	if is_guided(id):
 		_refresh_pin(id)
 	ex.commit()
-	if g.completed.has(id):
-		get_tree().call_group("secrets", "activity_complete", id)  # b35: the Mice on Main prize (explore/secrets.gd)
 	return true
+
+# The last one: the outing leaves the map, the stamp gets its day, and the ending comes up (interact/outing_end.gd).
+func _finish(id: String, extra := ""):
+	var g := state()
+	var a: Dictionary = by_id[id]
+	var first: bool = not g.completed.has(id)
+	g.times[id] = int(g.times.get(id, 0 if first else 1)) + 1
+	g.completed[id] = true
+	g.again.erase(id)
+	g.stamped[id] = short_day()
+	_chime_wait = 0.
+	if is_guided(id): _clear_pin()
+	if g.selected == id: g.selected = ""
+	ex.commit()
+	if first and id == "mice_on_main":
+		var secrets := get_tree().get_first_node_in_group("secrets")
+		var prize: int = secrets.pay_for_mice() if secrets else 0
+		if prize > 0: extra = "+%d Rabbit Bucks" % prize
+	var end: Dictionary = a.end
+	var gift := {}
+	if first:
+		gift = {"name": end.gift}
+		get_tree().call_group("home", "grant_item", "souvenir_" + id, {"id": "souvenir_" + id, "name": end.gift, "desc": end.about,
+			"kind": "shelf", "color": "c8a060", "souvenir": true})
+	ending.finish({"kind": a.kind, "kicker": end.kicker, "title": a.name, "picture": "res://ui/guide/%s.png" % a.kind, "who": end.who,
+		"says": end.says if first else end.again, "gift": gift, "extra": extra, "count": g.times[id], "day": g.stamped[id],
+		"again": select.bind(id) if id != RIVER.ID else Callable()})
+
+# "Dec 22", for a stamp.
+func short_day() -> String:
+	var words: PackedStringArray = str(ex.when().short).split(" ")
+	return "%s %s" % [words[1], words[2]] if words.size() == 3 else ""
 
 func notify_animal(species_id: String):
 	# WP12 habitats expose species_id metadata on zoo_animal nodes; observations happen here.
@@ -201,21 +263,18 @@ func notify_animal(species_id: String):
 func notify_purchase(rid: String, item_name: String):
 	var drink := item_name.to_lower()
 	var is_coffee := ["coffee", "latte", "cold brew", "cappuccino", "espresso"].any(func(word): return drink.contains(word))
-	if rid in by_id.coffee_circuit.targets and is_coffee:
-		note("coffee", rid)
-	elif is_coffee:
-		return
+	if is_coffee:
+		if rid in by_id.coffee_circuit.targets: note("coffee", rid)
 	else:
 		var g := state()
 		var used: Dictionary = g.get("food_businesses", {})
 		if used.has(rid): return
 		var found: Dictionary = g.progress.get("food_tour", {})
 		var key := "meal_%d" % [found.size() + 1]
-		if note("food", key):
-			used[rid] = true
-			g.food_businesses = used
-			if is_guided("food_tour"): _refresh_pin("food_tour")
-			ex.commit()
+		used[rid] = true
+		g.food_businesses = used
+		if note("food", key): ex.commit()
+		else: used.erase(rid)
 
 func notify_fly_catch():
 	var found: Dictionary = state().progress.get("drive_game", {})
@@ -233,16 +292,21 @@ func _process(dt: float):
 	var id: String = g.selected
 	if _chime_wait > 0.:
 		_chime_wait -= dt
-		if _chime_wait <= 0. and id == "a_little_music":
-			if is_guided(id): _refresh_pin(id)
+		if _chime_wait <= 0.:
+			var tune: Dictionary = by_id.a_little_music
+			var played: int = g.progress.get(tune.id, {}).size()
+			if is_guided(tune.id): _refresh_pin(tune.id)
+			elif not _heard: ex.show_toast(tune.name, "%d / %d" % [played, tune.targets.size()], tune.hint)
+			_heard = true
 			ex.commit()
 	if id == "community_garden" and _garden_stamps != g.progress.get(id,{}).size():
 		_garden_stamps = g.progress.get(id,{}).size()
 		if is_guided(id): _refresh_pin(id)
-	if id == "" or g.completed.has(id) or not available(id): return
 	var p: Node3D = ex.rider()
 	if p == null: return
-	if id in ["mice_on_main", "main_st_walk"]: _street_tick(id, p)
+	if MAIN_STREET.has_point(Vector2(p.global_position.x, p.global_position.z)) and _counting("mouse") != "": _street_tick("mice_on_main", p)
+	if id == "" or not open(id) or not available(id): return
+	if id == "main_st_walk": _street_tick(id, p)
 	elif id == "zoo_visit": _zoo_tick(p, dt)
 	elif id == "architecture_tour": _architecture_tick(p, dt)
 	elif id == "festival_passport": _festival_tick(p, dt)
@@ -271,7 +335,7 @@ func _street_points():
 func _settle_mice(p:Node3D):
 	if not p or not is_instance_valid(_mice_root) or (ex.main.lifestyle and ex.main.lifestyle.inside): return
 	var here := Vector2(p.global_position.x,p.global_position.z)
-	if here.x < 35.0 or here.x > 385. or here.y < -926. or here.y > -304.: return
+	if not MAIN_STREET.has_point(here): return
 	for i in mice.size():
 		if here.distance_squared_to(mice[i]) <= 82.*82.:
 			var n: MeshInstance3D = _mice_root.get_child(i)

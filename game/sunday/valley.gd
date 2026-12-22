@@ -4,6 +4,9 @@ extends "res://sunday/workshop.gd"
 const PAPER = "fff0c9"
 const SLATE = "2a4b54"
 const WOOD = "995737"
+# Finishes that light up in the evening (paint.gdshader): a lamp glows in its own color, a pane turns warm.
+const LAMP = .75
+const PANE = .65
 const LEAF = ["417445","79a743","377152","83a338","a6b448","619445","e5a448"]
 const BLOOM = ["fff5d7","ffbc28","ff6654","f89db3"]
 var road := Curve3D.new()
@@ -14,6 +17,8 @@ var span: float
 var length: float
 var stops := []
 var trees: Array[Vector3] = []
+var terrace: Node3D          # the café's tables (terrace.gd)
+var lamps: Array[Vector3] = []
 
 func point(pair: Array) -> Vector3:
 	return Vector3(pair[0],0,pair[1])
@@ -67,6 +72,7 @@ func side(d: float) -> Vector3:
 
 func build():
 	rng.seed = 864
+	var hall: Dictionary = stops.filter(func(stop): return stop.id=="shannon_lavrine")[0]
 	finish_type = .1
 	box(Vector3(-80,-.26,-100),Vector3(460,.4,510),"9ab962")
 	finish_type = 1.0
@@ -113,7 +119,11 @@ func build():
 					var site := at(d,s*8.9)
 					if _clear(site,5.65) and site.distance_to(river.get_closest_point(site))>5.9:
 						origin = Transform3D(Basis.looking_at(side(d)*s,UP),site)
-						_house(i+int(s),true)
+						if absf(d-hall.d)<5 and s==hall.side:
+							var dice := rng.state      # the rest of the road keeps its trees where they are
+							_city_hall()
+							rng.state = dice
+						else: _house(i+int(s),true)
 						origin = Transform3D.IDENTITY
 		if i%2==0:
 			for s in [-1,1]:
@@ -148,6 +158,11 @@ func build():
 		stop.actor = person
 	_landmarks()
 	finish()
+	_lamplight()
+	terrace = preload("res://sunday/terrace.gd").new()
+	add_child(terrace)
+	terrace.transform = Transform3D(Basis.looking_at(direction(length),UP),at(length))
+	terrace.lay(false)
 
 func _clear(p: Vector3, radius: float) -> bool:
 	if p.distance_to(road.get_closest_point(p)) < radius: return false
@@ -186,7 +201,10 @@ func _ribbon(curve: Curve3D, width: float, y: float, paint: String, start := 0.0
 func _lamp(p: Vector3):
 	rod(p,p+UP*2.64,.057,SLATE)
 	rod(p,p+UP*.34,.12,SLATE)
+	finish_type = LAMP
 	box(p+UP*2.64,Vector3(.24,.36,.24),"ffdc84")
+	finish_type = 1.0
+	lamps.append(p)
 	rod(p+UP*2.82,p+UP*3.03,.264,SLATE,true)
 	rod(p+UP*2.43,p+UP*2.5,.18,SLATE)
 	ball(p+UP*3.04,Vector3.ONE*.068,"e2ae4a")
@@ -315,7 +333,10 @@ func _house(index: int, town: bool):
 			var p := Vector3(i*2.11,1.31+k*2.76,2.6)
 			box(p,Vector3(1.6,2.08,.14),PAPER)
 			box(p+Z*.085,Vector3(1.37,1.91,.13),SLATE)
+			# Downstairs a lamp is on all day; upstairs somebody is home here and there after dark.
+			finish_type = LAMP if k==0 else (PANE if posmod(index*3+k*5+i*7,4)<2 else 1.0)
 			box(p+Z*.16,Vector3(1.21,1.72,.03),"609899" if k else "ffcf77")
+			finish_type = 1.0
 			box(p+Z*.22,Vector3(.074,1.88,.068),SLATE)
 			box(p+Z*.22+UP*.27,Vector3(1.36,.074,.068),SLATE)
 			box(p+Z*.22-UP*1.02,Vector3(1.75,.16,.38),PAPER)
@@ -337,6 +358,75 @@ func _house(index: int, town: bool):
 		var stripe: String = trim if i%2==0 else PAPER
 		box(p,Vector3(.401,.105,1.26),stripe,Basis(X,.34))
 		ball(p+Z*.58-UP*.23,Vector3(.202,.159,.075),stripe)
+
+# 206 S Main: the banded brick wing, the pale and taller lift slab beside it, and the canopy over the door. Fewer floors than
+# the real one, like everything along this road.
+func _city_hall():
+	var brick := "a4553d"
+	var pale := "d9bd9c"
+	var copper := "c78a60"
+	var floors := 5
+	var h := 3.1+floors*2.02
+	box(Vector3(-.82,h*.5-.1,0),Vector3(6.5,h,5.3),brick)
+	box(Vector3(3.13,h*.5+.42,-.35),Vector3(1.5,h+1.04,4.7),pale)
+	box(Vector3(3.13,h+.98,-.35),Vector3(1.66,.16,4.86),"8b6a4f")
+	box(Vector3(-.82,h-.08,0),Vector3(6.72,.3,5.52),copper)
+	for i in 4:
+		box(Vector3(3.13,2.1+i*2.6,2.03),Vector3(.34,1.5,.06),SLATE)
+	for k in floors:
+		var y := 3.32+k*2.02
+		box(Vector3(-.82,y-.12,2.7),Vector3(6.34,.13,.2),copper)
+		box(Vector3(-.82,y+1.24,2.68),Vector3(6.34,.1,.16),"8b6a4f")
+		for i in 6:
+			finish_type = PANE if posmod(i*5+k*3,4)<2 else 1.0
+			box(Vector3(-3.52+i*1.08,y+.56,2.66),Vector3(.93,1.2,.1),"4f7180")
+			finish_type = 1.0
+			box(Vector3(-2.98+i*1.08,y+.56,2.7),Vector3(.1,1.3,.13),"b8634a")
+	# Glass doors under the canopy; its lettering is what one reads from the saddle.
+	for i in 6:
+		finish_type = LAMP if i in [2,3] else PANE
+		box(Vector3(-3.52+i*1.08,1.1,2.66),Vector3(.95,2.1,.1),"f2c57a" if i in [2,3] else "6d9b98")
+		finish_type = 1.0
+		box(Vector3(-2.98+i*1.08,1.1,2.71),Vector3(.09,2.2,.12),SLATE)
+	box(Vector3(-.82,2.62,2.68),Vector3(6.4,.7,.1),pale)
+	box(Vector3(-.82,2.21,3.2),Vector3(4.5,.12,1.25),pale)
+	box(Vector3(-.82,2.38,3.79),Vector3(4.5,.46,.09),SLATE)
+	for x in [-2.9,1.26]: rod(Vector3(x,0,3.66),Vector3(x,2.2,3.66),.07,copper)
+	rod(Vector3(1.62,h-1.36,2.66),Vector3(1.62,h-1.36,2.78),.52,"294335")
+	part("ring",Vector3(1.62,h-1.36,2.79),Vector3.ONE*.49,"e2ae4a",Basis(X,PI/2))
+	for s in [-1,1]:
+		var p := Vector3(-.82+s*2.75,0,3.55)
+		box(p+UP*.2,Vector3(.9,.4,.62),"c8b8a0")
+		_flowers(p+UP*.4,.4)
+	var letters := Label3D.new()
+	letters.text = "CITY HALL"
+	letters.font = preload("res://ui/fonts/sourcesans3/SourceSans3.ttf")
+	letters.font_size = 64
+	letters.pixel_size = .0058
+	letters.modulate = Color(PAPER)
+	letters.outline_size = 6           # the face is a light one: its own color around it makes it readable from the saddle
+	letters.outline_modulate = Color(PAPER)
+	letters.transform = origin*Transform3D(Basis.IDENTITY,Vector3(-.82,2.38,3.85))
+	add_child(letters)
+
+# After dark: a warm pool under every lamp. One batch, drawn only in the evening (ride.gd _light).
+var lamplight: MultiMeshInstance3D
+func _lamplight():
+	var pool := PlaneMesh.new()
+	pool.size = Vector2(5.4,5.4)
+	var mat := ShaderMaterial.new()
+	mat.shader = preload("res://sunday/lamplight.gdshader")
+	pool.material = mat
+	var batch := MultiMesh.new()
+	batch.mesh = pool
+	batch.transform_format = MultiMesh.TRANSFORM_3D
+	batch.instance_count = lamps.size()
+	for i in lamps.size(): batch.set_instance_transform(i,Transform3D(Basis.IDENTITY,lamps[i]+UP*.1))
+	lamplight = MultiMeshInstance3D.new()
+	lamplight.multimesh = batch
+	lamplight.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	lamplight.visible = false
+	add_child(lamplight)
 
 func _stand(paint: String):
 	for x in [-1,1]: rod(Vector3(x*1.14,0,-.55),Vector3(x*1.14,2.75,-.55),.058,WOOD)
@@ -392,7 +482,9 @@ func _end_stop(cafe: bool):
 		var p := Vector3(i*1.47,1.36,-7.41)
 		box(p,Vector3(1.41,2.51,.14),PAPER)
 		box(p+Z*.09,Vector3(1.22,2.34,.1),SLATE)
+		finish_type = PANE if i else LAMP
 		box(p+Z*.16,Vector3(1.106,2.1,.06),"6d9b98" if i else "e9b361")
+		finish_type = 1.0
 		box(p+Z*.22,Vector3(.06,2.25,.07),SLATE)
 		box(p+Z*.22+UP*.51,Vector3(1.17,.085,.07),SLATE)
 		if not cafe:
@@ -411,24 +503,6 @@ func _end_stop(cafe: bool):
 				rod(p,p+UP*3.8,.206,PAPER)
 				for y in [.03,3.48]: box(p+UP*y,Vector3(.58,.34,.58),PAPER)
 			box(Vector3(0,3.77,-6.87),Vector3(9.41,.23,2.4),PAPER)
-		else:
-			# The drone frames show cream tensile sails and a courtyard of long tables.
-			var shift: Vector3 = X*s*4.31-Z*2.67
-			for corner in [Vector3(-1.73,3.,-1.78),Vector3(1.73,3.86,-1.78),Vector3(1.73,3.,1.78),Vector3(-1.73,3.86,1.78)]:
-				rod(shift+corner-UP*corner.y,shift+corner,.054,SLATE)
-			for j in 12:
-				var u := (j+.5)/6.-1.
-				var p := shift+Vector3(1.73*u,3.43,0)
-				var lift := .43*u
-				beam(p+Vector3(0,lift,-1.78),p+Vector3(0,-lift,1.78),.295,.059,"fff2ca")
-			box(shift+UP*.784,Vector3(1.26,.116,2.32),WOOD)
-			for side_x in [-1,1]:
-				var seat: Vector3 = shift+X*side_x*.826
-				box(seat+UP*.438,Vector3(.371,.11,2.29),"c48148")
-				for side_z in [-1,1]:
-					box(seat+UP*.215+Z*side_z*.893,Vector3(.108,.43,.125),SLATE)
-					box(shift+Vector3(side_x*.46,.38,side_z*.9),Vector3(.11,.765,.11),SLATE)
-			_flowers(shift+UP*.86,.225)
 	var plaque := Vector3(0,3.05 if cafe else 3.46,-6.94 if cafe else -5.57)
 	box(plaque,Vector3(6.76,.727,.2),Color("245443"))
 	var sign_label := Label3D.new()

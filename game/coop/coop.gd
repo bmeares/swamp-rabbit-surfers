@@ -29,14 +29,15 @@ const TEXT := Color(0.97, 0.92, 0.83)
 const DROP_IDLE := 12.0       # s: a drop-in chooser (a controller pressed Start during play) closes if nothing happens
 const SPLIT_LOD := 1.5        # mesh LOD threshold (px) multiplier in split views
 const SPLIT_SHADOW_M := 120.0 # sun shadow reach while split
-const LEASH_SOFT := 30.0      # shared camera: m from player 1 before the "head back" note
-const LEASH_HARD := 46.0      # ... and before the calm hop back beside player 1
 const TELEPORT_M := 40.0      # player 1 moved this far in one tick (fast travel, map travel): everyone comes along
 const PATCH_FROM := 46.0      # m from player 1: beyond Terrain3D's collision ring, a co-op rider brings its own ground
 const SAVE_EVERY := 30.0
+const PILL_S := .25          # s between two looks at what the friends' pills say
+const LETTERS := 15.0        # px on the screen at least, whatever size the HUD has
 
 var main: Node
-var members: Array = []       # {index, device, rider, slot, save, earned, view, cam, tag, note, dirty, far_t}
+var _interact: Node           # the autoload that knows the water
+var members: Array = []       # {index, device, rider, slot, save, earned, view, cam, tag, note, dirty}
 var _party_suspended := false # Keep paired seats on the title without live riders or Story rewards.
 var shared := false
 var _party_view := -1 # -1 preference, 0 split race/option, 1 compact arena
@@ -56,8 +57,8 @@ var _p1_last := Vector3.INF
 var _narrowed: Array = []     # original gameplay pad event devices (restored on scene exit)
 var _sync_t := 0.0
 var _save_t := 0.0
-var _shared_xf := Transform3D()
-var _shared_fresh := true
+var _pill_t := 0.0
+var _one := preload("res://coop/shared_view.gd").new()   # the one picture for everybody, and when it is divided
 var _patches := {}            # member index -> StaticBody3D (a terrain collision patch round a far rider)
 var _map_dots: Control
 var _pill_layer: CanvasLayer
@@ -136,6 +137,7 @@ static func _ensure_trick_action():
 	InputMap.action_add_event("trick", pad)
 
 func _ready():
+	_interact = get_node_or_null("/root/Interact")
 	Input.joy_connection_changed.connect(_joy_connection_changed)
 
 func _joy_connection_changed(device: int, connected: bool):
@@ -207,7 +209,7 @@ func p1_view() -> Dictionary:
 
 # Party overrides never write prefs or destroy the split cameras being borrowed.
 func effective_shared() -> bool:
-	return shared if _party_view < 0 else _party_view == 1
+	return shared and not _one.apart if _party_view < 0 else _party_view == 1
 
 func set_party_view(view: int):
 	if _party_view == view: return
@@ -227,7 +229,7 @@ func set_party_view(view: int):
 		if is_instance_valid(_p1_tag): _arena_tag(_p1_tag)
 		for member in members:
 			if is_instance_valid(member.get("tag")): _arena_tag(member.tag)
-	_shared_fresh = true
+	_one.reset()
 	for m in members: _ensure_camera(m)
 	if main:
 		var split := not effective_shared() and not _want_full() and not riders().is_empty()
@@ -250,7 +252,7 @@ func _release_party_view_leases():
 func set_shared(on: bool):
 	shared = on
 	set_shared_pref(on)
-	_shared_fresh = true
+	_one.reset()
 	for m in members:
 		_ensure_camera(m)
 
@@ -387,7 +389,7 @@ func join(device: int, slot: int) -> Dictionary:
 		_claim_host(0)
 	var index := _free_index()
 	if index < 0: return {}
-	var m := {"index": index, "device": device, "rider": null, "slot": slot, "save": {}, "earned": 0, "dirty": false, "far_t": 0.0}
+	var m := {"index": index, "device": device, "rider": null, "slot": slot, "save": {}, "earned": 0, "dirty": false}
 	if slot > 0:
 		var path := "user://slot_%d.json" % slot
 		var d = JSON.parse_string(FileAccess.get_file_as_string(path)) if FileAccess.file_exists(path) else null
@@ -578,6 +580,7 @@ func leave_all():
 func _despawn_member(member: Dictionary):
 	if is_instance_valid(member.rider):
 		member.rider.set_physics_process(false)
+		if _interact and _interact.swim: _interact.swim.forget(member.rider)
 		member.rider.queue_free()
 	if member.get("cam") and is_instance_valid(member.cam): member.cam.queue_free()
 	if member.get("view") and is_instance_valid(member.view.box): member.view.box.queue_free()
@@ -586,7 +589,6 @@ func _despawn_member(member: Dictionary):
 		_patches.erase(member.index)
 	member.rider = null
 	for key in ["cam", "view", "tag"]: member.erase(key)
-	member.far_t = 0.0
 
 func suspend_party():
 	# Runtime ownership only: never persist device IDs or keep physical riders
@@ -601,7 +603,6 @@ func suspend_party():
 	for member in members: _despawn_member(member)
 	if get_tree().has_meta("coop_pending"): get_tree().remove_meta("coop_pending")
 	_p1_last = Vector3.INF
-	_shared_fresh = true
 	_host_prev.clear()
 	refresh_input_bindings()
 	_publish_pads()
@@ -627,6 +628,8 @@ func discard_suspended_party():
 func _end():
 	# Keep P1 ownership when the last guest leaves.
 	_release_pads()
+	_one.reset()
+	_one.rest()
 	_set_split(false)
 	_split_fx(false)
 	if is_instance_valid(_p1_tag): _p1_tag.queue_free()
@@ -870,9 +873,13 @@ func _reconnect_member(event: InputEvent) -> bool:
 	get_viewport().set_input_as_handled()
 	return true
 
+func alone() -> bool:   # nobody has joined and nobody is choosing a rider
+	return members.is_empty() and _choosers.is_empty()
+
 func _input(e: InputEvent):
 	if not (e is InputEventJoypadButton or e is InputEventJoypadMotion): return
 	var dev: int = e.device
+	if e is InputEventJoypadMotion and dev == host_device() and alone() and get_node(^"/root/ControllerUI").no_menu(): return
 	if _reconnect_member(e): return
 	if host_device() < 0 and dev not in _pads() and _intentional_pad(e):
 		_claim_host(dev)
@@ -1130,17 +1137,8 @@ func _physics_process(dt: float):
 			r.velocity = Vector3.ZERO
 			m.note = "Back toward town"
 			m.note_t = 3.0
-		if effective_shared() and not competing:
-			m.far_t = m.far_t + dt if d > LEASH_HARD else 0.0
-			if d > LEASH_SOFT and d <= LEASH_HARD:
-				m.note = "Head back to the group"
-				m.note_t = 0.5
-			if m.far_t > 1.2 and not paused_world:
-				m.far_t = 0.0
-				_place_beside(r, m.index)
-				m.note = "Back with the group"
-				m.note_t = 2.5
 		_ground_patch(m, r, d)
+		if not paused_world and _interact and _interact.swim: _interact.swim.tick_friend(r, dt)   # friends swim as well
 		# Racing already follows the venue's authoritative road surface. Avoid
 		# querying city terrain once more for every local racing camera's rider.
 		if not r.party_stats.get("racing",false):
@@ -1155,10 +1153,11 @@ func _physics_process(dt: float):
 				r.reset_physics_interpolation()
 				m.note = "Back above ground"
 				m.note_t = 3.0
-	if effective_shared() and _party_view != 1 and not _want_full():
-		_frame_shared(p1, dt)
-	else:
-		_shared_fresh = true
+	var full := _want_full()
+	if shared and _party_view < 0 and not competing and not full and _one.look(p1, members, dt):
+		for m in members: _ensure_camera(m)
+	if effective_shared() and _party_view != 1 and not full: _frame_shared(p1, dt)
+	else: _one.rest()
 
 func _place_beside(r: Node3D, index: int):
 	var p1: Node3D = main.me()
@@ -1182,7 +1181,7 @@ func regroup_local_players():
 		rider.visible=true
 		_ensure_camera(member)
 		member.note="Back with the group";member.note_t=3.0
-	_shared_fresh=true
+	_one.reset()
 
 # A clear spot beside player 1 for rider `index` (spawn, fast travel, the shared camera's hop back). A rider must never
 # appear inside another body even for one tick: player 1 would stand on it and ride along when it moves (platform carry).
@@ -1215,33 +1214,9 @@ func _clear_at(pos: Vector3, exclude: Array, mask: int) -> bool:  # a rider's ca
 	q.exclude = exclude
 	return get_world_3d().direct_space_state.intersect_shape(q, 1).is_empty()
 
-# Shared camera: behind player 1's heading, over the riders' middle, pulled back and up as they spread.
 func _frame_shared(p1: Node3D, dt: float):
 	if p1.get("cam") == null: return
-	var pts: Array = [p1.global_position]
-	for r in riders(): pts.append(r.global_position)
-	var c := Vector3.ZERO
-	for q in pts: c += q
-	c /= float(pts.size())
-	var spread := 0.0
-	for q in pts: spread = maxf(spread, Vector2(q.x - c.x, q.z - c.z).length())
-	var heading: float = p1.get("_cam_heading") if p1.get("_cam_heading") != null else p1.rotation.y
-	var pitch := deg_to_rad(lerpf(16.0, 40.0, clampf(spread / 26.0, 0.0, 1.0)))
-	var dist := clampf(6.0 + spread * 1.5, 6.0, 36.0)
-	var dir := Basis(Vector3.UP, heading) * Vector3(0.0, sin(pitch), cos(pitch))
-	var target := c + Vector3.UP * 1.3
-	var eye := target + dir * dist
-	var t3 = main.get_node_or_null("World")
-	if t3 and t3.get("terrain") and t3.terrain.has_method("height"):
-		eye.y = maxf(eye.y, t3.terrain.height(eye.x, eye.z) + 1.0)
-	var want := Transform3D(Basis.looking_at(target - eye, Vector3.UP), eye)
-	if _shared_fresh:
-		_shared_xf = want
-		_shared_fresh = false
-	else:
-		var k := 1.0 - exp(-4.0 * dt)
-		_shared_xf = Transform3D(_shared_xf.basis.slerp(want.basis, k).orthonormalized(), _shared_xf.origin.lerp(want.origin, k))
-	p1.cam.global_transform = _shared_xf
+	p1.cam.global_transform = _one.pose(main.get_node_or_null("World"), p1, members, dt)
 
 # --- split views ----------------------------------------------------------------------------------------------
 
@@ -1291,12 +1266,7 @@ func _ensure_camera(m: Dictionary):
 	var r: Node = m.rider
 	if not is_instance_valid(r): return
 	if effective_shared():
-		if _party_view == 1: return
-		if m.get("view") and is_instance_valid(m.view.box): m.view.box.queue_free()
-		m.erase("view")
-		if m.get("cam") and is_instance_valid(m.cam): m.cam.queue_free()
-		m.erase("cam")
-		r.cam = null
+		if _party_view != 1: r.cam = null   # their own picture stays ready for when they part
 		return
 	_ensure_layer()
 	if not (m.get("view") and is_instance_valid(m.view.box)):
@@ -1312,8 +1282,13 @@ func _ensure_camera(m: Dictionary):
 		cam.global_transform = r.cam_xf if r.cam_xf.origin != Vector3.ZERO else Transform3D(Basis(), r.global_position + Vector3(0, 2.2, 6))
 		cam.make_current()
 		m.cam = cam
-		r.cam = cam
 		r._cam_fresh = true
+	if r.cam != m.cam:
+		if _one.apart:   # it opens in the direction of the picture they shared: the stick goes on meaning what it meant
+			r.cam_yaw = wrapf(main.me()._cam_heading - r.rotation.y, -PI, PI)
+			r._cam_heading = main.me()._cam_heading
+			r._cam_fresh = false
+		r.cam = m.cam
 	_tag_view(m)
 
 func set_party_replay(active: bool):
@@ -1339,6 +1314,7 @@ func _set_split(on: bool):
 	var root_vp := main.get_viewport()
 	if on != _split:
 		_split = on
+		_pill_t = 0.0
 		if is_instance_valid(_layer): _layer.visible = on
 		if not _p1.is_empty():
 			_p1.vp.render_target_update_mode = SubViewport.UPDATE_ALWAYS if on else SubViewport.UPDATE_DISABLED
@@ -1504,7 +1480,6 @@ func _ground_patch(m: Dictionary, r: Node3D, d_p1: float):
 	var n := 33
 	var data := PackedFloat32Array()
 	data.resize(n * n)
-	var holes = t.t3d.data if t.get("t3d") != null and t.t3d.get("data") != null else null
 	var competition: Node=main.get_node_or_null("Party")
 	var grounded_match: bool=competition!=null and competition.engaged() and competition.state.get("kind","") in ["soccer","shootout","baseball","greenville_race"]
 	var use_trail: bool=grounded_match and competition.state.kind=="greenville_race" and competition.state.get("course","")=="unity"
@@ -1514,7 +1489,7 @@ func _ground_patch(m: Dictionary, r: Node3D, d_p1: float):
 			var wz := c.y + float(z - n / 2)
 			var h: float = t.height(wx, wz)
 			if grounded_match and w.has_method("ground_y"): h=w.ground_y(Vector2(wx,wz),use_trail,false,r.global_position.y)
-			elif holes and holes.has_method("get_control_hole") and holes.get_control_hole(Vector3(wx, 0.0, wz)): h = NAN
+			elif t.has_method("opened") and t.opened(wx, wz): h = NAN
 			data[z * n + x] = h if is_finite(h) else NAN
 	if not is_instance_valid(body):
 		body = StaticBody3D.new()
@@ -1604,8 +1579,10 @@ func _tag_view(m: Dictionary):  # the small pill at the top-left of a co-op play
 	note.add_theme_constant_override("outline_size", 6)
 	note.add_theme_font_size_override("font_size", 18)
 	note.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	note.vertical_alignment = VERTICAL_ALIGNMENT_BOTTOM
+	note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	note.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
-	note.offset_top = -64
+	note.offset_top = -110
 	note.offset_bottom = -30
 	note.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	m.view.box.add_child(note)
@@ -1615,6 +1592,17 @@ func _tag_view(m: Dictionary):  # the small pill at the top-left of a co-op play
 func _corner_pill(box: Control):
 	var pill: Control = box.get_node("Pill")
 	var k := hud_scale()
+	var letters := maxi(18, ceili(LETTERS / k))
+	var text: Label = pill.get_node("Text")
+	if text.get_theme_font_size("font_size") != letters:
+		text.add_theme_font_size_override("font_size", letters)
+		(box.get_node("Note") as Label).add_theme_font_size_override("font_size", letters)
+	# A long task goes on in the next line; a short one keeps a small pill.
+	var most := box.size.x * .52 / k
+	var wraps := text.get_theme_font("font").get_multiline_string_size(text.text, HORIZONTAL_ALIGNMENT_LEFT, -1, letters).x > most
+	text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART if wraps else TextServer.AUTOWRAP_OFF
+	text.custom_minimum_size.x = most if wraps else 0.0
+	pill.reset_size()
 	var party := main.get_node_or_null("Party")
 	if party and party.engaged():
 		var minimum := pill.get_combined_minimum_size()
@@ -1634,37 +1622,41 @@ func _corner_pill(box: Control):
 func _bucks_of(m: Dictionary) -> int:
 	return int(m.save.get("bucks", 0)) if not m.save.is_empty() else int(m.earned)
 
-func _line_of(m: Dictionary, short := false) -> String:
+func _line_of(m: Dictionary, own_view := false) -> String:
 	var party := main.get_node_or_null("Party") if main else null
 	if party and party.engaged():
 		return "P%d\n%s" % [m.index, party.rider_status(m.rider)]
+	var who := "P%d · %d Bucks" % [m.index, _bucks_of(m)]
 	var story: Node=main.get_node_or_null("StoryCoop") if main else null
-	if story and story.shared():
+	if own_view and story and story.shared():   # in one picture for everybody the task stands on player 1's card
 		var objective: Dictionary=story.guidance(m.rider)
 		if not objective.is_empty():
-			var task: String=str(objective.get("objective","Follow the host"))
-			var limit: int=50 if short else 72
-			if task.length()>limit: task=task.left(limit-3)+"..."
+			who += "\n" + _short_task(str(objective.get("objective","Follow the host")))
 			var crew: String = str(objective.get("progress_label", "")) if objective.get("kind", "") == "community_ride" else ""
-			if crew == "": crew = "Everyone can help" if objective.get("can_help",false) else "Player 1 leads this activity"
-			return "P%d · %d Bucks\n%s\n%s" % [m.index,_bucks_of(m),task,crew]
-	if short:  # b51: a quarter view (640 x 400 on a Deck)
-		return "P%d · %s · %d Bucks" % [m.index, "Guest" if m.slot == 0 else "Slot %d" % m.slot, _bucks_of(m)]
-	var who := "Player %d · Guest" % m.index if m.slot == 0 else "Player %d · Slot %d" % [m.index, m.slot]
-	return "%s · %d Rabbit Bucks" % [who, _bucks_of(m)]
+			if crew == "" and objective.get("can_help",false): crew = "Everyone can help"
+			if crew != "": who += "\n" + crew
+	return who
+
+# A friend reads where everybody is going; how player 1 starts it stands on player 1's own card.
+func _short_task(text: String) -> String:
+	var stop := text.find(". ", 24)
+	return text if stop < 0 or text.length() <= 72 else text.left(stop + 1)
 
 func _tick_pills():
 	var dt := get_process_delta_time()
+	_pill_t -= dt
+	for m in members: m.note_t = maxf(0.0, float(m.get("note_t", 0.0)) - dt)
+	if _pill_t > 0.0: return
+	_pill_t = PILL_S
 	var party := main.get_node_or_null("Party")
 	var competing: bool = party != null and party.engaged()
 	var results: bool = competing and party.state.get("phase","")=="results"
 	var waiting: bool = get_node("/root/ControllerUI").blocks_gameplay() or (main.cutscenes and main.cutscenes.active())
 	for m in members:
-		m.note_t = maxf(0.0, float(m.get("note_t", 0.0)) - dt)
 		var note := "Controller disconnected · Press Start to reconnect" if m.get("disconnected",false) else String(m.get("note", "")) if m.note_t > 0.0 else ""
 		if note == "" and waiting: note = "Player 1 has the floor. Back in a moment."
 		if m.get("view") and is_instance_valid(m.view.box) and m.view.box.has_node("Pill"):
-			m.view.box.get_node("Pill/Text").text = _line_of(m, m.view.box.size.x < 760.0)
+			m.view.box.get_node("Pill/Text").text = _line_of(m, true)
 			m.view.box.get_node("Pill").visible = not waiting and not results and not (competing and party.state.get("kind","")=="greenville_race")
 			m.view.box.get_node("Note").text = "" if competing else note
 			m.view.box.get_node("Note").visible = not waiting

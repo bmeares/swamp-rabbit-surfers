@@ -1,6 +1,6 @@
 # Light ambient road traffic: Codex sedan / small_suv / pickup / delivery_van (+ LOD1) on the world.json
 # streets, right-hand lane, speed by road class capped at 13 m/s (ponytail: class table, not the streets
-# layer's speed_mph, which world.json drops), Main St downtown at a 3..5 m/s crawl in one lane each way.
+# layer's speed_mph, which world.json drops), Main St downtown at an easy 6..8 m/s in one lane each way.
 # Stop 2 s at intersections and before trail crossings, never on roads that run along the trail or through
 # parks, yield to the player / trolley / pedicabs / crowd agents ahead (stop within 6 m), honk once after
 # 3 s of a player standing in the lane. Density by time and place; closures from an `Events` autoload.
@@ -27,7 +27,7 @@ const ART_PER_KM := 95.0         # build 3 (Bennett: "highways and roads need ma
 const ART_CAP := {"High": 170, "Low": 72, "Basic": 20}
 const ART_GAP := 18.0            # m of clear lane at an arterial spawn (a moving lane holds a car per ~22 m)
 const FAR_R := 170.0             # m: beyond it a car has no node (instanced model), updates at FAR_HZ
-const FAR_HZ := 10.0
+const FAR_HZ := 5.0              # its picture moves on at MM_HZ in between (_far_mm)
 const MID_R := 60.0              # m: between MID_R and FAR_R a car updates at MID_HZ (its wheels and body are small on screen)
 const MID_HZ := 20.0
 const NEAR_R := 30.0             # b39: within it a car updates every physics tick
@@ -328,6 +328,35 @@ func _closed(p: Vector2) -> bool:  # Festival streets and pedestrian-only distri
 	var ev := get_node_or_null("/root/Events")
 	return ev != null and ev.has_method("road_closed") and ev.road_closed(p)
 
+# The absorbed streets of the Conference District are closed on every single day, so "is anything closed" is always true.
+# Boxes round everything that is closed right now, with room for the farthest look ahead, tell the few cars near one from all
+# the others, which need no closer look (that look was a quarter of the whole traffic cost).
+const SHUT_LOOK := 30.0
+var _shut: Array[Rect2] = []
+
+func _find_closures():
+	_shut.clear()
+	_parked_open.clear()
+	if crowd:
+		for z in crowd._zones.values():
+			_shut.append(Rect2(z.center, Vector2.ZERO).grow(float(z.radius) + 8.0 + SHUT_LOOK))
+	var w := _site_world()
+	if w:
+		for ring: PackedVector2Array in w._district_rings["roads"]: _shut.append(_box(ring).grow(SHUT_LOOK))
+	var ev := _events()
+	if ev != null and "closed" in ev:
+		for path: PackedVector2Array in ev.closed: _shut.append(_box(path).grow(10.0 + SHUT_LOOK))  # events.gd CLOSE_MARGIN
+
+static func _box(points: PackedVector2Array) -> Rect2:
+	var r := Rect2(points[0], Vector2.ZERO)
+	for q in points: r = r.expand(q)
+	return r
+
+func _near_closure(p: Vector2) -> bool:
+	for r in _shut:
+		if r.has_point(p): return true
+	return false
+
 func _site_world() -> Node:  # the world, when the Conference District has absorbed streets (set_district_cleared "roads")
 	var m = crowd.get("main") if is_instance_valid(crowd) else null
 	var w = m.get_node_or_null("World") if is_instance_valid(m) else null
@@ -337,7 +366,6 @@ func _site_world() -> Node:  # the world, when the Conference District has absor
 # leave the ambient pool immediately; approaching cars stop before their next movement.
 const SEE_NEAR := 45.0   # m: a car this close to the player counts as seen
 var _ev_hooked := false
-var _closures_active := false
 
 func _events() -> Node:
 	return get_node_or_null("/root/Events")
@@ -348,8 +376,8 @@ func _closure_any() -> bool:
 	var ev := _events()
 	return ev != null and "closed" in ev and not ev.closed.is_empty()
 
-func _on_closure_changed(_paths: Array):
-	_closures_active = _closure_any()
+func _on_closure_changed(_paths := []):
+	_find_closures()
 	_closure_sweep(_pos)
 	_census_t = 0.0
 
@@ -491,7 +519,7 @@ func _spawn(ri: int, s: float, xz: Vector2) -> bool:
 		"model": names[rng.randi() % names.size()] if not names.is_empty() else "", "paint": PAINTS[rng.randi() % PAINTS.size()],
 		"node": null, "blocked": 0.0, "honked": false, "wheel": 0.0, "target": 0.0, "id": rng.randi(),
 		"jsig": -1, "ji": 0, "holds": [], "jdone": NOJ, "jwait": 0.0, "nxt": null,
-		"stall": 0.0, "obsb": false, "prox": null, "dead": false, "force": false, "room": INF}
+		"stall": 0.0, "obsb": false, "prox": null, "dead": false, "force": false, "room": INF, "far_dt": 0.0, "nscan": 0}
 	_enter(car, ri)
 	car.v = car.v0
 	var f0: Vector2 = GEO.tangent(l, s) * dir  # in its lane and heading at once (a far car is next driven up to 0.1 s later)
@@ -509,7 +537,7 @@ func _has_main(cl: Vector2i) -> bool:
 func _enter(car: Dictionary, ri: int):
 	var r: Dictionary = roads[ri]
 	car.ri = ri
-	car.v0 = rng.randf_range(3.0, 5.0) if r.main else minf(13.0, V[r.cls]) * rng.randf_range(0.85, 1.0)
+	car.v0 = rng.randf_range(6.0, 8.0) if r.main else minf(13.0, V[r.cls]) * rng.randf_range(0.85, 1.0)
 	car.lane = CHURCH.OUTER_LANE if r.get("divided",false) else (1.8 if r.main else ROAD_W[r.cls] / 4.0)
 	car.target = car.v0
 
@@ -591,7 +619,6 @@ func tick(dt: float, pos: Vector2):
 	_now += dt
 	_down_t = maxf(0.0, _down_t - dt)
 	_pos = pos
-	_closures_active = _closure_any()
 	if not _ev_hooked:
 		var ev := _events()
 		if ev != null and ev.has_signal("closure_changed"):
@@ -601,13 +628,16 @@ func tick(dt: float, pos: Vector2):
 	var _t0 := Time.get_ticks_usec()
 	if _census_t <= 0.0:
 		_census_t = 1.0
+		_find_closures()
 		census(false, pos)
 		_purge()
 	var _t1 := Time.get_ticks_usec()
 	_frame += 1
 	var every := 2 if Engine.physics_ticks_per_second <= 30 or PerfTelemetry.b39_off else 3  # b39: 20 Hz at 60 ticks (scans run at 10 Hz)
-	if _frame % every == 0 or lanes.is_empty():  # membership lists and obstacle cells every 2nd frame (cars re-file themselves on a road change)
+	if _frame % every == 0 or lanes.is_empty():  # membership lists every 2nd frame (cars re-file themselves on a road change)
 		_rebuild(pos)
+	if _frame % (every * 3) == 1:
+		_file_people()
 	var _t2 := Time.get_ticks_usec()
 	if not Engine.is_editor_hint():
 		_audio(dt, pos)
@@ -615,6 +645,8 @@ func tick(dt: float, pos: Vector2):
 	PerfTelemetry.add(&"tr_census", _t1 - _t0)
 	PerfTelemetry.add(&"tr_rebuild", _t2 - _t1)
 	PerfTelemetry.add(&"tr_audio", _t3 - _t2)
+	var party: bool = crowd._party_ambient
+	var hz := Engine.physics_ticks_per_second
 	for car in cars:  # cars out of sight update at FAR_HZ, accumulating their actual elapsed time
 		if car.dead:
 			continue
@@ -626,21 +658,18 @@ func tick(dt: float, pos: Vector2):
 			rate = MID_HZ
 		elif d2 > NEAR_R * NEAR_R and not PerfTelemetry.b39_off:
 			rate = NEAR_HZ  # b39: 30-60 m at 30 Hz (every tick on the 30 Hz tiers); within 30 m every tick
-		rate = party_ambient_rate(crowd.ambient_party_distance_squared(car.xz), rate)
+		if party: rate = party_ambient_rate(crowd.ambient_party_distance_squared(car.xz), rate)
 		if rate > 0.0:
-			car.far_dt = float(car.get("far_dt", 0.0)) + dt
-			var phase: int = int(car.id) % 6
-			if far_due(_frame, phase, Engine.physics_ticks_per_second, rate):
-				var scan := true
-				if rate == NEAR_HZ:  # b39: its obstacle scan stays at 10 Hz (every third 30 Hz step)
-					car.nscan = (int(car.get("nscan", 0)) + 1) % 3
-					scan = car.nscan == 0
-				_drive(car, car.far_dt, _obs, scan)
+			car.far_dt += dt
+			if far_due(_frame, int(car.id) % 6, hz, rate):
+				# b39: its obstacle scan stays at 10 Hz (every third 30 Hz step, every second 20 Hz step)
+				car.nscan = (car.nscan + 1) % (3 if rate == NEAR_HZ else (2 if rate == MID_HZ else 1))
+				_drive(car, car.far_dt, car.nscan == 0)
 				car.far_dt = 0.0
 		else:
-			var elapsed := dt + float(car.get("far_dt", 0.0))
+			var elapsed: float = dt + car.far_dt
 			car.far_dt = 0.0
-			_drive(car, elapsed, _obs)
+			_drive(car, elapsed)
 	if not _kill.is_empty():
 		for c in _kill:
 			_drop(c)
@@ -650,26 +679,32 @@ func tick(dt: float, pos: Vector2):
 	_far_mm(dt)
 	PerfTelemetry.add(&"tr_farmm", Time.get_ticks_usec() - _t4)
 
+# People and bikes by cell, 5 times a second: they move by a hand's breadth in between.
+func _file_people():
+	obs_grid.clear()
+	for a in crowd.agents:
+		if a.kind == "sidewalk" or a.kind == "bike":
+			var at: Vector2 = a.xz
+			var cell := Vector2i(floori(at.x / OBS_CELL), floori(at.y / OBS_CELL))
+			var o := [at, false, float(a.get("gy", NAN)), 1.8]
+			if obs_grid.has(cell): obs_grid[cell].append(o)
+			else: obs_grid[cell] = [o]
+
 func _rebuild(pos: Vector2):
-	var obs := []  # [xz, is_player, world base height, body height]
+	_movers.clear()  # whoever is quick or matters most, looked at by every scan: [xz, is_player, world base height, body height]
 	if not (crowd.get("player") and crowd.player.get("on_roof")):  # a rider on a roof is not in the lane
-		obs.append([pos, true, crowd.player.global_position.y if crowd.player else NAN, 1.8])
+		_movers.append([pos, true, crowd.player.global_position.y if crowd.player else NAN, 1.8])
+	if crowd.main and crowd.main.has_method("local_riders"):
+		for rider: Node3D in crowd.main.local_riders():  # the second rider on a shared screen
+			if rider != crowd.player and not rider.get("on_roof"):
+				_movers.append([Vector2(rider.global_position.x, rider.global_position.z), true, rider.global_position.y, 1.8])
 	var ride: Node = crowd.player.get("river_ride") if crowd.get("player") else null
 	if ride:
 		var companion: Vector3 = ride.guide.global_position
-		obs.append([Vector2(companion.x,companion.z),false,companion.y,1.8])
-	if crowd.trolley and crowd.trolley.t.has("xz") and crowd.trolley.t.node.visible: obs.append([crowd.trolley.t.xz, false, crowd.trolley.t.node.global_position.y, 3.0])
+		_movers.append([Vector2(companion.x,companion.z),false,companion.y,1.8])
+	if crowd.trolley and crowd.trolley.t.has("xz") and crowd.trolley.t.node.visible: _movers.append([crowd.trolley.t.xz, false, crowd.trolley.t.node.global_position.y, 3.0])
 	for cab in crowd.pedicab.cabs:
-		obs.append([cab.xz, false, cab.node.global_position.y if is_instance_valid(cab.get("node")) else NAN, 1.8])
-	for a in crowd.agents:
-		if a.kind == "sidewalk" or a.kind == "bike": obs.append([a.xz, false, float(a.get("gy", NAN)), 1.8])
-	nobs = obs.size()
-	_obs = obs
-	obs_grid.clear()
-	for o in obs:
-		var oc := Vector2i(floori(o[0].x / OBS_CELL), floori(o[0].y / OBS_CELL))
-		if obs_grid.has(oc): obs_grid[oc].append(o)
-		else: obs_grid[oc] = [o]
+		_movers.append([cab.xz, false, cab.node.global_position.y if is_instance_valid(cab.get("node")) else NAN, 1.8])
 	# lane lists for the leader search (a lane = one road in one direction)
 	lanes = {}
 	bins = {}
@@ -697,9 +732,16 @@ const PARKED_LAT := 2.0          # m: moving half width 0.95 + parked half width
 var _parked_grid := {}           # OBS_CELL cell -> PackedVector2Array of parked-car centres
 var _parked_world: Node = null
 var _parked_ready := false
+var _parked_open := {}           # cell -> the parked cars that are not cleared away by a closure (made anew every second)
 func _parked_near(oc: Vector2i) -> PackedVector2Array:
+	if _parked_open.has(oc): return _parked_open[oc]
 	if not _parked_ready:
 		_parked_index()
+	var open := _parked_standing(oc)
+	_parked_open[oc] = open
+	return open
+
+func _parked_standing(oc: Vector2i) -> PackedVector2Array:
 	var cell: PackedVector2Array = _parked_grid.get(oc, PackedVector2Array())
 	if cell.is_empty() or _parked_world == null or not _parked_world.has_method("_parked_shut"):
 		return cell
@@ -732,9 +774,8 @@ func _parked_index():
 					a.append(q)
 					_parked_grid[oc] = a
 
-var nobs := 0
-var _obs := []
-var obs_grid := {}  # OBS_CELL m cells -> [xz, is_player] (people, bikes, cabs, the trolley, the player), rebuilt every tick
+var _movers := []   # the riders, the trolley, the cabs and whoever rides along
+var obs_grid := {}  # OBS_CELL m cells -> people and bikes, same rows as _movers
 # b37 MOVE: a rider knocked down by a vehicle (player/vehicle_contact.gd) holds every car within DOWN_R of her still
 # for `secs` (they never drive through a downed rider); no honk, no penalty beyond the wait.
 const DOWN_R := 9.0
@@ -754,7 +795,7 @@ func _body_level(car: Dictionary, y: float, height: float) -> bool:
 	return not is_finite(y) or preload("res://player/vehicle_contact.gd").overlaps_height(y, _gy(car, 1.0), 1.55, height)
 
 func _stop_for_closure(car: Dictionary, dt: float) -> bool:
-	if not _closures_active: return false
+	if not _near_closure(car.xz): return false
 	if _closed(car.xz):
 		car.v = 0.0
 		car.target = 0.0
@@ -779,7 +820,7 @@ func _stop_for_closure(car: Dictionary, dt: float) -> bool:
 			return true
 	return false
 
-func _drive(car: Dictionary, dt: float, obs: Array, scan := false):
+func _drive(car: Dictionary, dt: float, scan := false):
 	if _stop_for_closure(car, dt): return
 	if _down_t > 0.0 and car.xz.distance_squared_to(_down_xz) < DOWN_R * DOWN_R and _body_level(car, _down_y, 1.8):
 		car.v = 0.0
@@ -790,28 +831,38 @@ func _drive(car: Dictionary, dt: float, obs: Array, scan := false):
 	var l: Dictionary = r.line
 	var dir: int = car.dir
 	var sig: int = car.ri * 2 + (1 if dir > 0 else 0)
+	var sig0 := sig
 	if scan or (_frame + car.id) % scan_stride(Engine.physics_ticks_per_second) == 0:  # obstacle scan at 10 Hz per near car
+		var here: Vector2 = car.xz
 		var f: Vector2 = GEO.tangent(l, car.s) * dir
-		var target: float = car.v0
+		var side := GEO.right(f)
+		var pace: float = car.v0
+		var target := pace
 		var by_player := false
-		var oc := Vector2i(floori(car.xz.x / OBS_CELL), floori(car.xz.y / OBS_CELL))
-		for ox in range(-1, 2):  # obstacles within 14 m ahead: the 3x3 cells of OBS_CELL round the car
-			for oz in range(-1, 2):
-				for o in obs_grid.get(oc + Vector2i(ox, oz), EMPTY):
-					var d: Vector2 = o[0] - car.xz
+		# Obstacles within 14 m ahead: the riders and cabs, and the people of the cells which that strip touches.
+		var tip := here + f * 14.0
+		var wide := side.abs() * PARKED_LAT
+		var lo := (here.min(tip) - wide) / OBS_CELL
+		var hi := (here.max(tip) + wide) / OBS_CELL
+		var lists := [_movers]
+		for ox in range(floori(lo.x), floori(hi.x) + 1):
+			for oz in range(floori(lo.y), floori(hi.y) + 1):
+				var cell := Vector2i(ox, oz)
+				if obs_grid.has(cell): lists.append(obs_grid[cell])
+				for q: Vector2 in _parked_near(cell):  # b35 backstop: a parked car in the lane is an obstacle too
+					var d := q - here
 					var fwd := d.dot(f)
-					if fwd > 0.5 and fwd < 14.0 and absf(d.dot(GEO.right(f))) < 1.7:
-						if o.size() >= 4 and not _body_level(car, o[2], o[3]): continue
-						var lim: float = 0.0 if fwd < 6.0 else car.v0 * (fwd - 6.0) / 8.0
-						if lim < target:
-							target = lim
-							by_player = o[1]
-				for q: Vector2 in _parked_near(oc + Vector2i(ox, oz)):  # b35 backstop: a parked car in the lane is an obstacle too
-					var d: Vector2 = q - car.xz
-					var fwd := d.dot(f)
-					if fwd > 0.5 and fwd < 14.0 and absf(d.dot(GEO.right(f))) < PARKED_LAT:
-						var lim: float = 0.0 if fwd < 7.0 else car.v0 * (fwd - 7.0) / 7.0
-						target = minf(target, lim)
+					if fwd > 0.5 and fwd < 14.0 and absf(d.dot(side)) < PARKED_LAT:
+						target = minf(target, 0.0 if fwd < 7.0 else pace * (fwd - 7.0) / 7.0)
+		for list: Array in lists:
+			for o: Array in list:
+				var d: Vector2 = o[0] - here
+				var fwd := d.dot(f)
+				if fwd > 0.5 and fwd < 14.0 and absf(d.dot(side)) < 1.7 and _body_level(car, o[2], o[3]):
+					var lim := 0.0 if fwd < 6.0 else pace * (fwd - 6.0) / 8.0
+					if lim < target:
+						target = lim
+						by_player = o[1]
 		car.target = target
 		car.prox = _proximity(car, f) if PROX else null
 		car.obsb = target < 0.5
@@ -819,9 +870,8 @@ func _drive(car: Dictionary, dt: float, obs: Array, scan := false):
 		if car.blocked > 3.0 and not car.honked:
 			car.honked = true
 			honks += 1
-			pass  # horn removed (sound round: no traffic noise)
 			honk.emit(car)
-		if _closed(car.xz + f * 10.0):  # closed street ahead: turn back, or hold at its edge
+		if _near_closure(here) and _closed(here + f * 10.0):  # closed street ahead: turn back, or hold at its edge
 			if not r.get("divided",false) and _lane_clear(car.ri * 2 + (0 if dir > 0 else 1), car.s):
 				car.dir = -dir
 				dir = car.dir
@@ -986,13 +1036,15 @@ func _drive(car: Dictionary, dt: float, obs: Array, scan := false):
 		_next_road(car)
 		r = roads[car.ri]
 		l = r.line
-	var f2: Vector2 = GEO.tangent(l, car.s) * car.dir
-	car.xz = GEO.at(l, car.s) + GEO.right(f2) * car.lane
-	car.yaw = GEO.yaw(f2)
+	var moved := ds != 0.0 or sig != sig0
+	if moved:
+		var f2: Vector2 = GEO.tangent(l, car.s) * car.dir
+		car.xz = GEO.at(l, car.s) + GEO.right(f2) * car.lane
+		car.yaw = GEO.yaw(f2)
 	var dpl: float = car.xz.distance_squared_to(crowd.player_xz())
 	if car.node and dpl > NODE_FREE_R * NODE_FREE_R and not PerfTelemetry.deckcpu_off:
 		_unnode(car)  # b40 DECKCPU: far again: back to the pool, an instanced model (_far_mm) as for any car this far
-	elif dpl < NODE_R * NODE_R or car.node:
+	elif car.node == null and dpl < NODE_R * NODE_R or car.node and moved:  # a car that stands still costs nothing to draw
 		_visual(car, ds)
 
 # b40 DECKCPU (Deck Ultra CPU): a car keeps its model node only while it is near; a node used to stay with its car until the
@@ -1014,7 +1066,9 @@ func _proximity(car: Dictionary, f: Vector2):
 	var hit = null
 	for dx in range(-1, 2):
 		for dz in range(-1, 2):
-			for o in bins.get(c + Vector2i(dx, dz), EMPTY):
+			var cell := c + Vector2i(dx, dz)
+			if not bins.has(cell): continue
+			for o in bins[cell]:
 				if o.id == car.id:
 					continue
 				var dd: Vector2 = o.xz - car.xz
@@ -1198,8 +1252,7 @@ func _visual(car: Dictionary, distance: float):
 	var n: Node3D = car.node
 	var dp: float = car.xz.distance_to(crowd.player_xz())
 	# ground re-sampled every metre (perf round), every 3 m past MID_R (b40 DECKCPU: a far car's height error is sub-pixel)
-	n.position = Vector3(car.xz.x, _gy(car, 1.0 if dp < MID_R or PerfTelemetry.deckcpu_off else 3.0), car.xz.y)  # main.ground: the street surface (ribbon lift incl.)
-	n.rotation.y = car.yaw
+	n.transform = Transform3D(Basis(Vector3.UP, car.yaw), Vector3(car.xz.x, _gy(car, 1.0 if dp < MID_R or PerfTelemetry.deckcpu_off else 3.0), car.xz.y))  # main.ground: the street surface (ribbon lift incl.)
 	if placed:
 		n.reset_physics_interpolation()  # a pooled car may have last been on another street
 	car.wheel += distance
@@ -1210,11 +1263,15 @@ func _visual(car: Dictionary, distance: float):
 	if skels.size() > 1:  # the LOD the player sees (LOD0 < 60 m)
 		skels = [skels[0] if dp < 60.0 else skels[1]]
 	for sk: Skeleton3D in skels:
-		if not sk.has_meta("wheels"):  # bone indices, looked up once per skeleton
-			sk.set_meta("wheels", PackedInt32Array(["wheel_front_L", "wheel_front_R", "wheel_rear_L", "wheel_rear_R"].map(func(b): return sk.find_bone(b))))
-		for i: int in sk.get_meta("wheels"):
-			if i >= 0:
-				sk.set_bone_pose_rotation(i, sk.get_bone_rest(i).basis.get_rotation_quaternion() * Quaternion(Vector3.UP, -car.wheel / rad))
+		if not sk.has_meta("wheels"):  # bones and their rest rotation, looked up once per skeleton
+			var wheels := []
+			for b in ["wheel_front_L", "wheel_front_R", "wheel_rear_L", "wheel_rear_R"]:
+				var i := sk.find_bone(b)
+				if i >= 0: wheels.append([i, sk.get_bone_rest(i).basis.get_rotation_quaternion()])
+			sk.set_meta("wheels", wheels)
+		var turn := Quaternion(Vector3.UP, -car.wheel / rad)
+		for w: Array in sk.get_meta("wheels"):
+			sk.set_bone_pose_rotation(w[0], w[1] * turn)
 
 func _build(model: String) -> Node3D:
 	var root := Node3D.new()
@@ -1248,7 +1305,7 @@ func _build(model: String) -> Node3D:
 # Someone on foot within 7 m of a junction (the crosswalks round it): the car waits for them.
 func _waiting(j: Vector2) -> bool:
 	for a in crowd.agents:
-		if a.kind in ["sidewalk", ""] and a.xz.distance_squared_to(j) < 49.0:
+		if (a.kind == "sidewalk" or a.kind == "") and a.xz.distance_squared_to(j) < 49.0:
 			return true
 	return j.distance_squared_to(crowd.player_xz()) < 49.0
 
@@ -1456,7 +1513,8 @@ func _far_mm(dt: float):
 		if i >= MM_MAX:
 			continue
 		var mm: MultiMesh = _mms[kind].multimesh
-		mm.set_instance_transform(i, Transform3D(Basis(Vector3.UP, car.yaw), Vector3(car.xz.x, _gy(car, 6.0), car.xz.y)))
+		var facing := Basis(Vector3.UP, car.yaw)
+		mm.set_instance_transform(i, Transform3D(facing, Vector3(car.xz.x, _gy(car, 6.0), car.xz.y) - facing.z * (car.v * car.far_dt)))
 		mm.set_instance_color(i, car.paint)
 		n[kind] = i + 1
 	far_drawn = 0

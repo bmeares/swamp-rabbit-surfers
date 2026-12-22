@@ -11,7 +11,19 @@ const PLAYER = preload("res://player/player.gd")
 const PASSENGER := {"id": "trail_network_passenger", "sex": "female", "age_band": "senior", "body_type": "average", "face": "glasses", "hair": "bun",
 	"outfit_style": "cardigan", "outfit_colour": "#7B5EA7", "hair_colour": "#DAD6CF", "skin_colour": "#94603D"}
 const NAME := "Grandmother"
+const BRIEFING = preload("res://content/mission_briefing.gd")
+const VEIL = preload("res://content/veil.gd")
 const BOARD_REACH_M := 3.6
+const CART_REACH_M := 2.5
+const STOP_SPEED := 4.0         # m/s: whoever rolls past on her own wheels takes nobody along
+const DROP_M := .5              # beside the trishaw the ground may be so much lower; at the edge of a bridge it is the river
+const BEHIND_M := 1.7           # there she waits on the deck, behind it
+const HOME_M := 9.0             # so far she walks toward her street once she is there
+const HOME_PACE := .95
+const GONE_M := 70.0
+const LOST_M := 2.5             # so far off the path and so much below it, they are in the river, not on a detour
+const LOST_DROP_M := 1.4
+const LOST_S := 1.6
 const ARRIVE_M := 12.0
 const SAMPLE := .1
 const CHECKPOINT_M := 90.0      # a reload resumes the ride at the last of these
@@ -31,14 +43,18 @@ var _last_speed := 0.0
 var _last_heading := Vector2.ZERO
 var _air := 0.0
 var _remark_t := 0.0
-var _bubble: Label3D
-var _bubble_t := 0.0
+var _off := false               # she has just got off here: only the trishaw itself, or coming back, takes her on again
+var _lost_t := 0.0              # s down there
+var _bye_t := 0.0               # s since they got there
+var _way := Vector2.ZERO        # toward her street
 # Ride camera: swing the chase camera off the rider's shoulder and up a little, so the
 # passenger in the front seat stays in view (the player's own look input always wins).
 const CAM_YAW := 1.15           # rad toward the passenger's side; the player's recentring settles it near 40°
 const CAM_PITCH_DEG := 30.0
 const CAM_EASE := 2.5
 var _s := 0.0
+var _lead := 0.0                # where the marker stands, and for which _s
+var _led_from := -INF
 
 func begin():
 	length = ROUTES.length(ROUTES.BLUE)
@@ -48,7 +64,7 @@ func begin():
 	if not saved.has("zones"): saved.zones = []
 	saved.aboard = false   # a reload or interruption leaves the passenger waiting at the last checkpoint
 	_s = float(saved.cp)
-	root.add_child(PROPS.dashed_line(ROUTES.BLUE, PROPS.COLORS.blue, ground, 4.0, length))
+	root.add_child(PROPS.dashes(ROUTES.BLUE, PROPS.COLORS.blue, ground, 4.0, length))
 	var end_along: Vector2 = ROUTES.tangent(ROUTES.BLUE, length)
 	add(PROPS.arch("blue", "HUDSON STREET TRAILHEAD", 4.6), ROUTES.at(ROUTES.BLUE, length - 2.0), atan2(end_along.x, end_along.y))
 	for zone in ROUTES.SLOW_ZONES: _slow_zone(zone)
@@ -57,15 +73,12 @@ func begin():
 	passenger = Node3D.new(); passenger.name = "TrishawPassenger"
 	var body: Node3D = mission.content.npc_body(PASSENGER)
 	passenger.add_child(body)
-	_bubble = Label3D.new(); _bubble.name = "PassengerSays"; _bubble.billboard = BaseMaterial3D.BILLBOARD_ENABLED
-	_bubble.position = Vector3.UP * 1.9; _bubble.width = 640.0; _bubble.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	mission.content.style_tag(_bubble, 1.0, true, 44); _bubble.pixel_size = .0042; _bubble.no_depth_test = true; _bubble.visible = false
 	if body.has_meta("lod1"): passenger.add_child(body.get_meta("lod1")); body.remove_meta("lod1")
 	root.add_child(passenger)
 	_stage_waiting()
 
 # The waiting trishaw and passenger, on the lawn side of the trail: at the board,
-# where the rider stepped off (`at`), or after a reload at the last checkpoint.
+# where the rider stepped off (`at`), or after a reload at the last checkpoint. On a bridge she stands on the deck.
 func _wait_point(at := -1.0) -> Dictionary:
 	var s := clampf(float(saved.cp) if at < 0.0 else at - 4.0, 0.0, length - 20.0)
 	var along: Vector2 = ROUTES.tangent(ROUTES.BLUE, s + 4.0)
@@ -76,9 +89,12 @@ func _stage_waiting(at := -1.0):
 	var spot := _wait_point(at)
 	if not is_instance_valid(cart) and ResourceLoader.exists("res://assets/v2/vehicles/trishaw.glb"):
 		cart = load("res://assets/v2/vehicles/trishaw.glb").instantiate(); root.add_child(cart)
+	var by := ground(spot.cart)
+	var her := ground(spot.person)
+	if her.y < by.y - DROP_M: her = by + Vector3(sin(spot.yaw), 0, cos(spot.yaw)) * BEHIND_M
 	if is_instance_valid(cart):
-		cart.visible = true; cart.global_position = ground(spot.cart); cart.rotation.y = spot.yaw
-	passenger.global_transform = Transform3D(Basis(Vector3.UP, spot.yaw + PI * .5), ground(spot.person))
+		cart.visible = true; cart.global_position = by; cart.rotation.y = spot.yaw
+	passenger.global_transform = Transform3D(Basis(Vector3.UP, spot.yaw + PI * .5), her)
 	_clip("idle")
 
 func _slow_zone(zone: Dictionary):
@@ -90,10 +106,9 @@ func _slow_zone(zone: Dictionary):
 		add(PROPS.slow_sign(zone.label), ROUTES.at(ROUTES.BLUE, s) + right * 2.9, atan2(-along.x, -along.y))
 		for side in [-1.0, 1.0]: add(PROPS.cone(), ROUTES.at(ROUTES.BLUE, s) + right * side * 2.2)
 
-# Her one-liners appear in a speech bubble above her seat, not in the HUD caption.
+# What she says stands over her head, on the seat a little lower.
 func _speak(text: String, seconds := 4.0):
-	_bubble.text = text; _bubble.visible = true; _bubble_t = seconds
-	if _bubble.get_parent() != passenger: passenger.add_child(_bubble)
+	mission.say(NAME, text, seconds, passenger, 1.62 if bool(saved.aboard) else 1.85)
 
 func _frame_passenger(p: Node3D, dt: float):
 	if not p.get("cam") or float(p.get("_look_idle")) < 1.0: return
@@ -106,9 +121,6 @@ func _clip(name: String):
 
 func tick(dt: float):
 	users.step(dt)
-	if _bubble_t > 0.0:
-		_bubble_t -= dt
-		if _bubble_t <= 0.0: _bubble.visible = false
 	var p := rider()
 	if not bool(saved.aboard):
 		if _can_board(p): _board(p)
@@ -123,6 +135,8 @@ func tick(dt: float):
 	_air = _air + dt if not p.grounded() else 0.0
 	var hit: Dictionary = ROUTES.project(ROUTES.BLUE, rider_xz(), maxf(0.0, _s - 25.0), _s + 45.0)
 	if float(hit.off) < 15.0: _s = maxf(_s, float(hit.s))
+	_lost_t = _lost_t + dt if float(hit.off) > LOST_M and ground(ROUTES.at(ROUTES.BLUE, hit.s)).y - p.global_position.y > LOST_DROP_M else 0.0
+	if _lost_t > LOST_S: _lift(p, hit.s)
 	if _s - float(saved.cp) >= CHECKPOINT_M: saved.cp = floorf(_s / CHECKPOINT_M) * CHECKPOINT_M
 	_chat()
 	for crossing in users.detect(rider_xz(), heading(), flat_speed(), mission.bell_age(), dt):
@@ -154,25 +168,35 @@ func _discomfort(kind: String, charged: bool):
 	if not charged: return
 	mission.sound("party_bump", null, -8.0)
 	PROPS.pop_text(root, passenger.global_position + Vector3.UP * 1.7, "-comfort", Color("e0604a"), 40)
-	if _remark_t <= 0.0:
+	if _remark_t <= 0.0 and not mission.talking():
 		_remark_t = REMARK_COOLDOWN
-		_speak(REMARKS[kind], 3.0)
+		_speak(REMARKS[kind], 3.4)
 
 func _chat():
 	var i := int(saved.chat)
-	if i >= CHATS.size() or _s / length < float(CHATS[i][0]): return
+	if i >= CHATS.size() or _s / length < float(CHATS[i][0]) or mission.talking(): return
 	saved.chat = i + 1
 	if _remark_t < 2.0: _remark_t = 2.0
-	_speak(CHATS[i][1], 5.0)
+	_speak(CHATS[i][1], 6.0)
 
-# Only a rider on the trishaw, or on foot beside it, at ground level, picks her up:
-# never a jetpack, plane or bus passing overhead.
-const BOARD_MODES := ["trishaw", "walk"]
+# She comes along with whoever stops beside her or beside the trishaw, on foot or on any wheels of her own, at ground level:
+# never with a jetpack, plane or bus passing overhead. After getting off here she does not pull the rider back on at once.
+const BOARD_MODES := ["trishaw", "walk", "bike", "ebike", "cargo_bike", "bmx", "longboard", "skates", "scooter"]
 const BOARD_HEIGHT_M := 1.5
 func _can_board(p: Node3D) -> bool:
-	if str(p.mode) not in BOARD_MODES or mission.content.get("riding") != null or p.get("parked") == true: return false
-	var at := passenger.global_position
-	return rider_xz().distance_to(Vector2(at.x, at.z)) < BOARD_REACH_M and absf(p.global_position.y - at.y) < BOARD_HEIGHT_M
+	var mode := str(p.mode)
+	var here := _beside(p)
+	if not here: _off = false
+	if not here or mode not in BOARD_MODES or mission.content.get("riding") != null or p.get("parked") == true: return false
+	return mode == "trishaw" or not _off and (mode == "walk" or flat_speed() < STOP_SPEED)
+
+func _beside(p: Node3D) -> bool:
+	if _reaches(p, passenger, BOARD_REACH_M): return true
+	return is_instance_valid(cart) and _reaches(p, cart, CART_REACH_M)
+
+func _reaches(p: Node3D, what: Node3D, far: float) -> bool:
+	var to := p.global_position - what.global_position
+	return absf(to.y) < BOARD_HEIGHT_M and Vector2(to.x, to.z).length() < far
 
 func _board(p: Node3D):
 	if not saved.has("prev_mode"): saved.prev_mode = str(p.mode) if str(p.mode) not in ["trishaw", "plane", "jetpack", "walk"] else "bike"
@@ -188,23 +212,45 @@ func _board(p: Node3D):
 	_clip("sit")
 	_last_speed = 0.0; _last_heading = Vector2.ZERO
 	mission.sound("bicycle_bell")
-	if float(saved.cp) < 1.0:
-		mission.hud.clear_captions()  # the ride starts now: older lines from the trail give way
-		_speak("My grandson wishes the trail reached my street. Until it does, this path gets me home. To Hudson Street, please!", 5.5)
-		mission.say("Calin", "Smooth starts, slow corners and the bridge, and a bell before you pass. Comfort is the score.", 5.5)
+	mission.hush()  # the ride starts now: older lines from the trail give way
+	if float(saved.cp) < 1.0 and _s < 12.0:
+		_speak("My grandson wishes the trail reached my street. Until it does, this path gets me home. To Hudson Street, please!", 6.5)
+		mission.say("Calin", "Smooth starts, slow corners and the bridge, and a bell before you pass. Comfort is the score.", 6.0)
 	else:
 		_speak("Off we go again. Nice and easy.", 3.0)
 	save_now()
 
+# Off the bridge and into the river: nobody has to push a trishaw up the bank.
+func _lift(p: Node3D, s: float):
+	_lost_t = -4.0
+	VEIL.over(mission.hud, func():
+		if not is_instance_valid(p) or str(p.mode) != "trishaw" or root == null: return
+		var along: Vector2 = ROUTES.tangent(ROUTES.BLUE, s)
+		p.global_position = ground(ROUTES.at(ROUTES.BLUE, s)) + Vector3.UP * .05
+		p.rotation.y = atan2(-along.x, -along.y)
+		p.velocity = Vector3.ZERO; p.speed = 0.0
+		p.reset_physics_interpolation()
+		mission.hush()
+		_speak("Well, my feet needed a wash. Back on the path we go, dear.", 5.0))
+
 func _dismount(line: String):
 	saved.aboard = false
+	_off = true
 	_stage_waiting(_s)  # she waits right where you stopped
+	mission.hush()
 	_speak(line, 3.5)
 
+# They are there: she stands beside the trishaw, looks at her rider, says thank you and walks the last steps home (afterglow).
 func _arrive():
 	saved.aboard = false
 	var p := rider()
-	passenger.global_transform = Transform3D(Basis(Vector3.UP, p.rotation.y + PI * .5), ground(rider_xz() + Vector2(1.6, 0).rotated(-p.rotation.y)))
+	var side := Vector2(1, 0).rotated(-p.rotation.y)
+	var on := side.orthogonal()     # the way they were going
+	_way = on
+	if is_instance_valid(cart):
+		cart.visible = true; cart.global_position = ground(rider_xz() + side * 1.9); cart.rotation.y = p.rotation.y
+	var to := side * -1.2 - on * 1.8
+	passenger.global_transform = Transform3D(Basis(Vector3.UP, atan2(-to.x, -to.y)), ground(rider_xz() - to))
 	_clip("wave")
 	_restore_ride(p)
 	var comfort := float(saved.comfort.comfort)
@@ -214,8 +260,8 @@ func _arrive():
 	var result := {"comfort": roundi(comfort), "stars": stars, "jolts": int(saved.comfort.jolts), "swerves": int(saved.comfort.swerves), "hops": int(saved.comfort.hops),
 		"slow_misses": int(saved.comfort.slow_misses), "rude": int(saved.comfort.rude), "seconds": float(saved.seconds)}
 	mission.complete(result)
-	mission.say(NAME, ["Well, we made it! Next time, a little gentler.", "That was a lovely ride. Thank you!", "Smooth as the Reedy on a calm day. Thank you, dear!"][stars - 1], 4.5)
-	mission.say("Calin", "Thanks for getting her home. Now ride our link back to the board; Ty and I will meet you there.", 5.5)
+	_speak(["Well, we made it! Next time, a little gentler.", "That was a lovely ride. Thank you!", "Smooth as the Reedy on a calm day. Thank you, dear!"][stars - 1], 4.5)
+	mission.say("Calin", "Thanks for getting her home. Now ride our link back to the board; Ty and I will meet you there.", 6.8)
 
 # The loaned trishaw goes back from every local rider (co-op seats too); their own wheels return.
 func _restore_ride(p: Node3D):
@@ -232,11 +278,25 @@ func _restore_ride(p: Node3D):
 		if str(rider_node.mode) == "trishaw": rider_node.mode = back
 		rider_node.allowed.erase("trishaw")
 
+const BYE_S := 6.0
+func afterglow(dt: float) -> bool:
+	users.step(dt)
+	var was := _bye_t
+	_bye_t += dt
+	var walk_s := HOME_M / HOME_PACE
+	if _bye_t >= BYE_S and _bye_t < BYE_S + walk_s:
+		if was < BYE_S: _clip("walk")
+		var at := Vector2(passenger.global_position.x, passenger.global_position.z) + _way * HOME_PACE * dt
+		var yaw := rotate_toward(passenger.rotation.y, atan2(-_way.x, -_way.y), 2.5 * dt)
+		passenger.global_transform = Transform3D(Basis(Vector3.UP, yaw), ground(at))
+	elif was < BYE_S + walk_s and _bye_t >= BYE_S + walk_s: _clip("idle")
+	return rider().global_position.distance_to(passenger.global_position) < GONE_M
+
 func on_blocked(blocked: bool):
 	if blocked: _t = 0.0; _last_heading = Vector2.ZERO
 
 func instruction() -> String:
-	if not bool(saved.aboard): return "Walk or ride the trishaw to her"
+	if not bool(saved.aboard): return "Hop back on the trishaw" if _off else "Meet the grandmother by the trishaw"
 	if _inside_any_zone(): return "Slow zone: ease off"
 	return "Ride smoothly to Hudson Street"
 
@@ -246,14 +306,17 @@ func _inside_any_zone() -> bool:
 	return false
 
 func marks() -> Array:
-	if not bool(saved.aboard): return [mark(Vector2(passenger.global_position.x, passenger.global_position.z), NAME, "Ride up to the trishaw")]
-	var ahead := minf(length, _s + 60.0)
+	if not bool(saved.aboard):
+		return [mark(Vector2(passenger.global_position.x, passenger.global_position.z), NAME, BRIEFING.action("cycle_mode") + " for the trishaw" if _off else "Stop beside the trishaw")]
+	if absf(_s - _led_from) > 1.0:   # asked several times a frame
+		_led_from = _s
+		_lead = minf(length, ROUTES.lead(ROUTES.BLUE, _s))
 	if length - _s < 70.0: return [mark(ROUTES.BLUE[-1], "Hudson Street trailhead", "Stop gently")]
-	return [mark(ROUTES.at(ROUTES.BLUE, ahead), "Hudson Street trailhead", "Follow the blue dashes")]
+	return [mark(ROUTES.at(ROUTES.BLUE, _lead), "Hudson Street trailhead", "Follow the blue dashes")]
 
 func progress() -> Dictionary:
 	var comfort := float(saved.comfort.comfort)
-	return {"visible": true, "value": comfort, "max": RULES.COMFORT_START, "label": "Comfort %d · %d / 3 stars" % [roundi(comfort), RULES.stars(comfort)]}
+	return {"visible": bool(saved.aboard), "value": comfort, "max": RULES.COMFORT_START, "label": "Comfort %d · %d / 3 stars" % [roundi(comfort), RULES.stars(comfort)]}
 
 func end():
 	var p := rider()

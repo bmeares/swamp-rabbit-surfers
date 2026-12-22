@@ -249,7 +249,7 @@ func _process(dt: float):
 	var mi := -1
 	var pt := _point
 	var pad: bool = map.has_method("_pad_mode") and map._pad_mode()
-	if pad: pt = map._view_px_center()
+	if pad: pt = Vector2.INF if map._first_look else map._view_px_center()
 	if pt.is_finite() and not _progress.is_empty():
 		var hv: Dictionary = map.get("_hover") if pad else {}
 		if not hv.is_empty() and hv.members.size() == 1 and hv.item.kind == "hood":

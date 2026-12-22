@@ -35,7 +35,7 @@ func consider(node: Node):
  if not is_instance_valid(world) or not is_instance_valid(node) or not world.is_ancestor_of(node) or not node is MultiMeshInstance3D: return
  var visual: MultiMeshInstance3D=node; var mm:=visual.multimesh
  if not is_instance_valid(mm) or not is_instance_valid(mm.mesh) or entries.has(mm.get_instance_id()): return
- var original:=mm.buffer
+ var original:=preload("res://world/world_builder.gd").instances_of(visual)
  if original.is_empty(): return # The headless dummy renderer has no instance buffer.
  var stride:=12+(4 if mm.use_colors else 0)+(4 if mm.use_custom_data else 0)
  var result:=filtered_buffer(original,mm.instance_count,stride,mm.mesh.get_aabb(),visual.global_transform)

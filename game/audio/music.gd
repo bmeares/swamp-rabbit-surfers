@@ -12,7 +12,7 @@
 # silent in a hammock. Downtown mood only inside the downtown outline; trail at dusk (18:00-21:30) plays
 # the same fragments with the pad stem +2 dB and plucks -2 dB; trail at dawn (05:30-08:30) unmutes the third
 # stem, glockenspiel or ukulele accents. Voices are sampled acoustic instruments (tools/audio/sampler.py). Hooks for other scripts: `Audio.music.festival`
-# (festival set in D: ukulele + light cajon, inside downtown or on Main St; brushes over downtown if it has none) and `Audio.music.december` (music-box motif for the December lights).
+# (festival set in D: ukulele + light cajon, inside downtown or on Main St; brushes over downtown if it has none) and `Audio.music.december` (a music box plays once in the pauses of the score).
 extends Node
 
 const DIR := "res://assets/v2/audio/music/"
@@ -40,13 +40,15 @@ const PARADE_FAR := 110.0
 # home and on the title screen; C "Main St Keys" (warm electric-piano groove) in the downtown core (Main St, Falls Park,
 # West End: Audio's downtown outline) and in the pause menus. Night (21:30-05:30) and rain / storm / overcast play the
 # soft versions. A change crossfades over SCORE_XFADE s and the other track keeps its place for when you come back;
-# after each full pass the score rests now and then (SCORE_REST) so the nature ambience has the stage. Festivals and
-# the December music box keep the old sets; story, cutscene and mission music still duck it exactly as before.
+# after each full pass the score rests now and then (SCORE_REST) so the nature ambience has the stage. In December it
+# rests after every pass, and a music box plays into that pause. Festivals keep the old sets; story, cutscene and mission
+# music still duck it exactly as before.
 # SCORE_B40 = false goes back to the fragment pool.
 const SCORE_B40 := true
 const SCORE_DIR := "res://assets/v2/audio/music_b40/"
 const SCORE_XFADE := 5.0
 const SCORE_REST := Vector2(25.0, 60.0)   # s of silence after a pass (half the passes)
+const BOX := "layer_music_box"             # the ornament of December, 27 s
 const SCORE_DB := {"porch_day": -7.0, "porch_soft": -5.0, "keys_day": -9.0, "keys_soft": -7.0}  # files -20.5 / -25.5 LUFS
 
 # The score track for a moment: title screen = porch, pause menus = keys (day versions); else by place, soft at night
@@ -63,6 +65,7 @@ const FANFARE := {"party_soccer_goal":-6.0,"party_bag_launch":-3.0,"party_finish
 
 var festival := false
 var december := false
+var _box := 0                 # 0 none, 1 it plays in this pause as soon as the score has faded, 2 it plays
 var resting := false          # hammock: ambience only
 var man := {}                 # fragment name -> {mood, key, bpm, bars, secs}
 var players: Array[AudioStreamPlayer] = []
@@ -437,10 +440,10 @@ func _process_body(dt: float):
 		ctx.park = _in_park(m, A)
 		var place := place_of(ctx)
 		var fest := festival and (place == "downtown" or _on_main(m))
-		var md := "music_box" if december else mood_for(place, env.hour, fest)
-		var k := "D" if december else key_for(place, env.season, fest)
+		var md := mood_for(place, env.hour, fest)
+		var k := key_for(place, env.season, fest)
 		var W := get_node_or_null("/root/Weather")
-		var st := "music_box" if december else set_for(md, place, env.hour, str(W.state) if W else "", env.season, fest)
+		var st := set_for(md, place, env.hour, str(W.state) if W else "", env.season, fest)
 		if st != md and has_set(man, st, k):
 			md = st
 		_dusk = md == "trail" and dusk(env.hour)
@@ -481,7 +484,7 @@ func _process_body(dt: float):
 	for i in 2:
 		gain[i] = move_toward(gain[i], want[i], dt / (SCORE_XFADE if score_on else XFADE))
 		var p := players[i]
-		var base: float = SCORE_DB.get(_score_name(i), -9.0) if score_on else BASE_DB.get(mood, -9.0)
+		var base: float = BASE_DB.music_box if _box == 2 and i != cur else SCORE_DB.get(_score_name(i), -9.0) if score_on else BASE_DB.get(mood, -9.0)
 		p.volume_db = base + swell + duck_db + linear_to_db(maxf(gain[i], 0.0001))
 		if gain[i] <= 0.0001 and p.playing and want[i] == 0.0 and not (score_on and i == cur):  # b40: a resting score keeps time
 			p.stop()
@@ -514,7 +517,7 @@ func _score_stream(track: String) -> AudioStream:
 		_score_files[track] = st
 	return _score_files[track]
 
-# Once a second: is the score in charge, and which track? false = the old sets run (festival here, December, or no files).
+# Once a second: is the score in charge, and which track? false = the old sets run (festival here, or no files).
 func _score_tick(m: Node, env, title: bool) -> bool:
 	if apply_volume_settings(): return true
 	var A := get_parent()
@@ -529,9 +532,7 @@ func _score_tick(m: Node, env, title: bool) -> bool:
 	var menu: bool = menus != null and menus.get("pause_ui") != null and is_instance_valid(menus.pause_ui) and menus.pause_ui.visible
 	var W := get_node_or_null("/root/Weather")
 	var track := score_track(place, env.hour if env else 12.0, str(W.state) if W and env else "", title, menu and not title)
-	# Holiday events are registered before a world exists. Their fragment
-	# player needs a live environment, so keep the porch theme on the title.
-	if (december and not title) or fest or _score_stream(track) == null:
+	if fest or _score_stream(track) == null:
 		if score_on:  # hand back to the old sets: fade the score out, the fragment logic picks up
 			score_on = false
 			_score_fade_out()
@@ -543,11 +544,12 @@ func _score_tick(m: Node, env, title: bool) -> bool:
 		mood = ""
 		_score_rest = 0.0
 		want = [0.0, 0.0]
-	if track != mood:
+	if track != mood and _box < 2:   # the music box may finish its tune first
 		_score_switch(track)
 	return true
 
 func _score_fade_out():
+	_box = 0
 	for i in 2:
 		var nm := _score_name(i)
 		if nm != "" and players[i].playing and (want[i] > 0.0 or i == cur):
@@ -582,6 +584,7 @@ func _score_manifest() -> Dictionary:
 func _score_rest_tick(dt: float, hush: bool):
 	if mood == "":
 		return
+	if _box > 0: _box_tick(hush)
 	if hush:
 		want[cur] = 0.0
 		return
@@ -597,12 +600,31 @@ func _score_rest_tick(dt: float, hush: bool):
 	var secs: float = float(_score_manifest().get(mood, {}).get("secs", 180.0))
 	if _score_pass >= secs:
 		_score_pass = 0.0
-		if rng.randf() < 0.5:
+		if december:
+			_box = 1
+			_score_rest = SCORE_XFADE * 1.6 + float(man.get(BOX, {}).get("secs", 27.0)) + rng.randf_range(2.0, 14.0)
+		elif rng.randf() < 0.5:
 			_score_rest = rng.randf_range(SCORE_REST.x, SCORE_REST.y)
+
+# On the player the score leaves free. It comes in when the theme has gone, plays its tune once and makes room again.
+func _box_tick(hush: bool):
+	var other := 1 - cur
+	if _box == 1:
+		if hush or gain[cur] > .02: return
+		_box = 2
+		players[other].stream = _stream(BOX)
+		players[other].play()
+		gain[other] = .4
+		want[other] = 1.0
+	elif not players[other].playing:
+		_box = 0
+		gain[other] = 0.0
+		want[other] = 0.0
+	else: want[other] = 0.0 if hush else 1.0
 
 func _start(md: String, k: String):
 	if apply_volume_settings(): return
-	var n := "layer_music_box" if md == "music_box" else pick(man, md, k, last, rng, recent, man.get(last, {}))
+	var n := pick(man, md, k, last, rng, recent, man.get(last, {}))
 	if n == "":
 		return
 	var old := cur

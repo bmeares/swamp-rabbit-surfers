@@ -105,6 +105,7 @@ var _subject_cache_at := -1000
 var _pad_device := -1
 var _saved_fade: Tween
 var _zoom_at_entry := false
+var _riding_hand := false    # the thumb that was steering when the camera came out: it frames only after a rest
 
 func _ready():
 	layer.layer = 50
@@ -160,6 +161,7 @@ func enter(selected_frame := "") -> bool:
 	active = true
 	# RB opens the view and is also Zoom in. A held entry press must never zoom.
 	_zoom_at_entry = Input.is_action_pressed("photo_zoom_in")
+	_riding_hand = true
 	_session += 1
 	_subject_cache_at = -1000
 	_photo_rider = p
@@ -315,8 +317,13 @@ func _process(_dt):
 		return
 	if _saving:
 		return
-	yaw -= Input.get_axis("move_left", "move_right") * 1.4 * dt
+	var turn := Input.get_axis("move_left", "move_right")
 	var motion := _framing_motion()
+	if _riding_hand:
+		_riding_hand = not (is_zero_approx(turn) and motion.is_zero_approx())
+		turn = 0.0
+		motion = Vector2.ZERO
+	yaw -= turn * 1.4 * dt
 	dist = clampf(dist + motion.y * 4.0 * dt, 3.0, max_distance())
 	pitch = clampf(pitch - motion.x * 0.9 * dt, -0.15, 1.2)
 	if _zoom_at_entry and not Input.is_action_pressed("photo_zoom_in"): _zoom_at_entry = false

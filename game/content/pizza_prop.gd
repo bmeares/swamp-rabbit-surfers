@@ -64,7 +64,7 @@ static func parked_bike(open := true) -> Node3D:
 	var n := Node3D.new()
 	n.name = "MikesDeliveryBike"
 	if ResourceLoader.exists(BIKE):
-		var bike: Node3D = load(BIKE).instantiate()
+		var bike: Node3D = preload("res://player/touring.gd").parked("bike", Color.TRANSPARENT, false)
 		bike.rotation_degrees.z = -4.0  # leaning a little on its kickstand
 		n.add_child(bike)
 		var stand := Node3D.new()
