@@ -2,13 +2,25 @@ extends RefCounted
 ## A saved game on the disk.
 
 # Written beside the old one first, so that a crash or an empty battery in the middle of it leaves the last good one.
+# On a full disk there is no room for that: then over the old one, whose place is not given up before the new one is in.
 static func write(path: String, save: Dictionary) -> bool:
-	var file := FileAccess.open(path + ".new", FileAccess.WRITE)
+	var bytes := JSON.stringify(save).to_utf8_buffer()
+	if _put(path + ".new", FileAccess.WRITE, bytes): return DirAccess.rename_absolute(path + ".new", path) == OK
+	DirAccess.remove_absolute(path + ".new")
+	var old := FileAccess.get_file_as_bytes(path) if FileAccess.file_exists(path) else PackedByteArray()
+	if old.is_empty(): return false
+	if _put(path, FileAccess.READ_WRITE, bytes): return true
+	_put(path, FileAccess.READ_WRITE, old)
+	return false
+
+# Only reading it back tells whether it is all there: when just the last block finds no room, no error is reported.
+static func _put(path: String, mode: int, bytes: PackedByteArray) -> bool:
+	var file := FileAccess.open(path, mode)
 	if file == null: return false
-	file.store_string(JSON.stringify(save))
-	var whole := file.get_error() == OK
+	file.store_buffer(bytes)
+	if file.get_length() > bytes.size(): file.resize(bytes.size())
 	file.close()
-	return whole and DirAccess.rename_absolute(path + ".new", path) == OK
+	return FileAccess.get_file_as_bytes(path) == bytes
 
 # The game in a file, or null.
 static func read(path: String):

@@ -38,9 +38,10 @@ static func start(host: Node) -> bool:
 	var by_hand := plain_start()
 	var again := judge(_read(), str(ProjectSettings.get_setting("application/config/version", "0.0.0")), on, by_hand)
 	if by_hand and not note.has("graphics") and not note.get("off", false):  # once for every version
-		note.graphics = GRAPHICS.install()
-		print("DECK_GRAPHICS ", note.graphics)
-		again = again or str(note.graphics).begins_with("installed")
+		var put := GRAPHICS.install()
+		print("DECK_GRAPHICS ", put)
+		if put != "no room": note.graphics = put      # she may have made room by the next start
+		again = again or put.begins_with("installed")
 	else: GRAPHICS.unlock()
 	_next_start(again)
 	if not _write(): return false  # nothing can be remembered: never restart
@@ -125,9 +126,15 @@ static func _read() -> Dictionary:
 	var d = JSON.parse_string(FileAccess.get_file_as_string(NOTE)) if FileAccess.file_exists(NOTE) else null
 	return d if d is Dictionary else {}
 
+# True when it is really on the disk: on a full one the file stays empty and no call says so, and a start that finds no
+# note wants its one restart again and again.
 static func _write() -> bool:
+	var text := JSON.stringify(note)
 	var f := FileAccess.open(NOTE, FileAccess.WRITE)
-	return f != null and f.store_string(JSON.stringify(note))
+	if f == null: return false
+	f.store_string(text)
+	f.close()
+	return FileAccess.get_file_as_string(NOTE) == text
 
 func _input(event: InputEvent):
 	if event is InputEventJoypadButton or event is InputEventKey or event is InputEventMouseButton: _touched = Time.get_ticks_msec()

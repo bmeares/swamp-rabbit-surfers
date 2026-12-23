@@ -8,6 +8,7 @@ extends RefCounted
 const DIR := "res://data/deck_graphics/"
 const PIPELINES := "user://vulkan/"
 const SHADERS := "user://shader_cache/"
+const SPARE := 16 * 1048576     # bytes that stay free on the disk beside them: her saved games need room, too
 const READ_ONLY := FileAccess.UNIX_READ_OWNER | FileAccess.UNIX_READ_GROUP | FileAccess.UNIX_READ_OTHER
 
 # In words, for the log. Only an answer that begins with "installed" is worth a restart.
@@ -22,6 +23,8 @@ static func install() -> String:
 		if str(entry.get("renderer", "")) != RenderingServer.get_current_rendering_method(): continue
 		if "%s-driver-%d" % [entry.get("uuid", ""), int(entry.get("driver", 0))] != driver: continue
 		var target := PIPELINES + str(entry.target).get_file()
+		var disk := DirAccess.open("user://")
+		if disk == null or disk.get_space_left() < int(entry.bytes) + _missing_bytes(book.get("shaders", {})) + SPARE: return "no room"
 		var fresh := _shaders(book.get("shaders", {}))
 		if fresh < 0: return "shaders damaged"
 		if FileAccess.file_exists(target) and FileAccess.get_sha256(target) == str(entry.sha256):
@@ -48,10 +51,17 @@ static func engine() -> String:
 	var v := Engine.get_version_info()
 	return "%d.%d%s.%s.%s.%s" % [v.major, v.minor, ".%d" % v.patch if v.patch > 0 else "", v.status, v.build, str(v.hash).left(9)]
 
+static func _missing(entries: Dictionary) -> Array:
+	return entries.keys().filter(func(name): return not FileAccess.file_exists(SHADERS + name))
+
+static func _missing_bytes(list: Dictionary) -> int:
+	var entries: Dictionary = list.get("entries", {})
+	return _missing(entries).reduce(func(sum: int, name: String): return sum + int(entries[name].bytes), 0)
+
 # Puts the missing ones beside the player's own; the names are fingerprints of the source. How many, or -1.
 static func _shaders(list: Dictionary) -> int:
 	var entries: Dictionary = list.get("entries", {})
-	var missing := entries.keys().filter(func(name): return not FileAccess.file_exists(SHADERS + name))
+	var missing := _missing(entries)
 	if missing.is_empty(): return 0
 	if FileAccess.get_sha256(DIR + "shaders.bin") != str(list.get("sha256", "")): return -1
 	var archive := ZIPReader.new()
