@@ -223,7 +223,7 @@ func _layout():
 	var narrow := s.x < 480.0 * dp
 	for index in 3:  # three words side by side on a phone: smaller, without the little pictures
 		var tab := tab_buttons[index]
-		tab.icon = null if narrow else preload("res://ui/icons.gd").texture(["shirt","person","glasses"][index],int(22*dp),MENUS.ACCENT)
+		tab.icon = null if narrow else (preload("res://ui/closet_icons.gd").glasses_tab(int(22*dp),MENUS.ACCENT) if index == 2 else preload("res://ui/icons.gd").texture(["shirt","person"][index],int(22*dp),MENUS.ACCENT))
 		tab.add_theme_font_size_override("font_size",roundi((15 if narrow else 18)*dp))
 		for state in ["normal","hover","pressed","hover_pressed","focus"]:
 			tab.remove_theme_stylebox_override(state)

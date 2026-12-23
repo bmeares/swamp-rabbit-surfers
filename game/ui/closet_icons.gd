@@ -68,3 +68,12 @@ static func glasses(id: String, color: Color) -> Texture2D:
 
 static func _line(path: String, color: String, wide: float) -> String:
 	return '<path d="%s" fill="none" stroke="%s" stroke-width="%s" stroke-linejoin="round" stroke-linecap="round"/>' % [path,color,wide]
+
+# For the tab. Not in ui/icons.gd: that file belongs to the installed base game, which an update cannot count on replacing.
+static func glasses_tab(px: int, color: Color) -> Texture2D:
+	var key := "tab_%d_%s" % [px, color.to_html(false)]
+	if not patches.has(key):
+		var image := Image.new()
+		if image.load_svg_from_string('<svg xmlns="http://www.w3.org/2000/svg" width="%d" height="%d" viewBox="0 0 100 100"><path d="M10 52L5 36M90 52L95 36M43 51Q50 45 57 51" fill="none" stroke="#%s" stroke-width="8" stroke-linecap="round"/><circle cx="27" cy="56" r="17" fill="none" stroke="#%s" stroke-width="8"/><circle cx="73" cy="56" r="17" fill="none" stroke="#%s" stroke-width="8"/></svg>' % [px, px, color.to_html(false), color.to_html(false), color.to_html(false)]) != OK: return null
+		patches[key] = ImageTexture.create_from_image(image)
+	return patches[key]
