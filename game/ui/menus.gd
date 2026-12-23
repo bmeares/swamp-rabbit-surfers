@@ -268,8 +268,8 @@ func _version() -> Label:
 	l.anchor_bottom = 1.0
 	l.offset_left = -360
 	l.offset_right = -32
-	l.offset_top = -44
-	l.offset_bottom = -22
+	l.offset_top = -70      # above the frame rate, which sits in this corner when it is switched on (display_prefs.gd)
+	l.offset_bottom = -48
 	return l
 
 # Code first, then the material: in 4.7.2, setting .code on a Shader already on a material never takes
