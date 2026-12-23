@@ -30,5 +30,50 @@
   "lufs": -25.5,
   "tp": -11.1,
   "kb": 703
+ },
+ "trail_a": {
+  "title": "The Long Way to TR",
+  "secs": 182.857,
+  "bars": 64,
+  "bpm": 84,
+  "lufs": -20.5,
+  "tp": -4.2,
+  "kb": 1791
+ },
+ "trail_b": {
+  "title": "Blue Heron Bend",
+  "secs": 180.0,
+  "bars": 72,
+  "bpm": 96,
+  "lufs": -20.5,
+  "tp": -3.5,
+  "kb": 1778
+ },
+ "winter": {
+  "title": "Mittens on the Radiator",
+  "secs": 186.667,
+  "bars": 56,
+  "bpm": 72,
+  "lufs": -21.5,
+  "tp": -3.6,
+  "kb": 1638
+ },
+ "quiet": {
+  "title": "Where the Water Slows",
+  "secs": 176.0,
+  "bars": 44,
+  "bpm": 60,
+  "lufs": -24.5,
+  "tp": -5.7,
+  "kb": 1571
+ },
+ "downtown": {
+  "title": "Open at Nine",
+  "secs": 187.317,
+  "bars": 64,
+  "bpm": 82,
+  "lufs": -20.5,
+  "tp": -3.5,
+  "kb": 1835
  }
 }
