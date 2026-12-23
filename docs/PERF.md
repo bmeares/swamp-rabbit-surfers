@@ -193,9 +193,9 @@ Steam Deck, Ultra, 1280x800, 45 s through downtown at 24 m/s on a winter day (th
 | --- | --- | --- | --- | --- | --- |
 | 2.66.1 | 33 | 13 | many | 222 to 259 ms | nearly all |
 | with the drawing thread, before this pass | 74 | 34 | 3 / 2 | 54 ms | about 32 % |
-| after it, winter day | 90 | 41 | 0 / 0 | 31 ms | 11 % |
-| after it, winter night | 79 | 34 | 4 / 2 | 72 ms (shaders seen for the first time) | 13 % |
-| after it, northern trail | 86 | 38 | 2 / 0 | 35 ms | 14 % |
+| 2.67.0 as released, winter day | 87 | 39 | 1 / 0 | 36 ms | 10 % |
+| 2.67.0 as released, winter night | 82 | 35 | 4 / 2 | 61 ms | 14 % |
+| 2.67.0 as released, northern trail | 87 | 40 | 0 / 0 | 33 ms | 10 % |
 
 Two riders on one Deck along Main Street, split picture or shared picture, reach the 60 pictures per second of its screen (59.9 and 59.8,
 one rider alone 60.0; no picture over 50 ms).

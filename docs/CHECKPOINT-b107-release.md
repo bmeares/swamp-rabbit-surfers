@@ -46,7 +46,8 @@ The engine is Godot 4.8 stable. The `godot` on this server's path is a beta, so 
    in a private folder, **without** the drawing thread. With it, the engine does not write its pipeline cache when it closes.
    The 72 scenes take about two hours. Then `bake_graphics.py SOURCE assets-src/cache/steamdeck --engine … --game game/data/deck_graphics`.
 4. Build again, with launchers and the Mac app. Change no source file from here on: the publisher compares checksums.
-5. Try the update on a Deck from the installed version, with copies of real saves.
+5. Try the update on a Deck from the installed version, with copies of real saves: `tools/steamdeck/try_update.sh`. Keys work
+   there. A simulated stick does nothing, because the Deck's own stick, at rest, overrides it.
 6. Follow [RELEASES.md](../deploy/RELEASES.md). GitHub takes the files, then the update server gets the channel.
 
 A new shader or material after step 3 means recording that scene again. Changes to scripts or texts do not.
