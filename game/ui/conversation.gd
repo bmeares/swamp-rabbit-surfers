@@ -442,7 +442,7 @@ func finish():
 	camera = null
 	if content and content.main.me():
 		var p = content.main.me()
-		p.parked = was_parked
+		p.parked = was_parked and p.parked       # what held her before may have let go of her meanwhile
 		p.hold_clip = was_hold
 		if was_mode != "" and str(p.mode) != was_mode:
 			p.mode = was_mode  # back on the bicycle (or whatever) after the conversation

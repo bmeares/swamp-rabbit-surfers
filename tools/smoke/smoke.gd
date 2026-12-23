@@ -32,13 +32,14 @@ const MODULES := [
 	["rhythm", "mod_rhythm.gd", 60, "main"],
 	["ui_layout", "mod_ui_layout.gd", 45, "main"],
 	["ux", "mod_ux.gd", 30, "main"],
+	["let_go", "mod_let_go.gd", 45, "main"],
 	["camtune", "mod_camtune.gd", 30, "main"],  # b40 CAMTUNE
 	["difficulty", "mod_difficulty.gd", 60, "main"],
 	["playtest", "mod_playtest.gd", 90, "main"],
 	["cottage", "mod_cottage.gd", 90, "main"],
 	["story", "mod_story.gd", 60, "main"],
 	["zoo", "mod_zoo.gd", 30, "main"],
-	["stream", "mod_stream.gd", 60, "main"],
+	["stream", "mod_stream.gd", 75, "main"],
 	["geometry", "mod_geometry.gd", 60, "main"],  # b47 GEOMETRY: Main St building overlaps, hero skins, ground z-fights
 	["save_reload", "mod_save_reload.gd", 280, "reload"],
 ]

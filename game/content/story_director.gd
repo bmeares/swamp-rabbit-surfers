@@ -147,7 +147,7 @@ func finish(deliver := true):
 	if not panel: return
 	if is_instance_valid(previous_camera): previous_camera.make_current()
 	if is_instance_valid(camera): camera.queue_free()
-	if is_instance_valid(player): player.parked = was_parked
+	if is_instance_valid(player): player.parked = was_parked and player.parked
 	panel.queue_free()
 	panel = null
 	camera = null

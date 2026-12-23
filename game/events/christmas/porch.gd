@@ -186,7 +186,7 @@ func _held(p: Node) -> bool:
 
 func _process(dt: float):
 	if _job.is_empty(): return
-	var p: Node3D = _job.p
+	var p = _job.p                           # without a type: at the title screen she is gone already
 	if not is_instance_valid(p) or not is_visible_in_tree() or home.main.get("travel_pending") or (home.main.cutscenes and home.main.cutscenes.active()):
 		_end(true)
 		return
@@ -347,6 +347,10 @@ func _folded():
 		else: away.tween_property(gift, "scale", Vector3.ONE * .01, .28).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_IN)
 		away.tween_callback(gift.queue_free)
 	_job.after = str(_job.letter.get("after", ["Good to the last crumb.", "Gone. The letter stays.", "Crumbs are part of it.", "You could have shared. Nobody saw a thing."][int(_job.day) % 4]))
+
+# A trip takes her away this very moment (main.gd).
+func let_go(p: Node3D):
+	if _job.get("p") == p: _end(true)
 
 func _end(broken := false):
 	var p = _job.p

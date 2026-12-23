@@ -148,4 +148,13 @@ func run(s) -> void:
 		s.note("commit orphan profiles="+str(w._cm_orphans.map(func(j): return [j.get("key",""),j.get("profile",[])])))
 		s.note("slowest stream steps (us): "+str(w.slow_steps.slice(0,12)))
 	s.check(loaded, "the place round the rider finishes loading after the ride (%.0f %%, %.1f s)" % [100.0 * w.ring_progress(at, 100.0, false), (Time.get_ticks_msec() - t1) / 1000.0])
+	# What lies behind her must not pile up either: it stays in memory until it is taken apart. A trip across town leaves
+	# some 20,000 parts; at the city's own pace alone they took over a minute, and the next trip added to them.
+	for i in 120:
+		var body := StaticBody3D.new()
+		for j in 170: body.add_child(CollisionShape3D.new())
+		w._zombies.append([body, body.get_children(), 0])
+	var t2 := Time.get_ticks_msec()
+	var cleared: bool = await s.until(func(): return w._zombies.is_empty(), 12.0)
+	s.check(cleared, "what a trip across town leaves behind is cleared away within 12 s (%.1f s, %d blocks still wait)" % [(Time.get_ticks_msec() - t2) / 1000.0, w._zombies.size()])
 	host.lifestyle.director.set_process(false)

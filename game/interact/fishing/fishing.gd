@@ -144,6 +144,10 @@ func _called_away(s: RefCounted) -> bool:
 	if not is_instance_valid(s.p) or not s.p.parked or s.p.hold_clip != "idle" or s.p.global_position.distance_to(s._stood) > 1.5: return true
 	return main.travel_pending or main.begin_pending or GUARD.competition_active(main) or (main.cutscenes != null and main.cutscenes.active())
 
+# A trip takes her away this very moment (main.gd).
+func let_go(p: Node3D):
+	for s in sessions.duplicate(): if s.p == p: _end(s, true)
+
 func _end(s: RefCounted, at_once: bool):
 	if at_once: s.drop()
 	s.close()

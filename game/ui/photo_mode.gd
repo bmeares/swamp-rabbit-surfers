@@ -255,7 +255,7 @@ func exit(instant := false):
 		if is_instance_valid(ex.main.map): ex.main.map.visible = _was_map
 		if is_instance_valid(ex.main.content): ex.main.content.photo_cam = null
 	if p:
-		p.parked = _was_parked
+		p.parked = _was_parked and p.parked
 		if is_instance_valid(p.cam): p.cam.make_current()
 	if cam and is_instance_valid(cam):
 		cam.queue_free()
@@ -321,6 +321,9 @@ func _process(_dt):
 	if p == null or not is_instance_valid(p):
 		exit(true)
 		return
+	if not p.parked:      # what held her (a dog, a present) has let go: she stands still for the picture and walks afterwards
+		p.parked = true
+		_was_parked = false
 	_apply_photo_visibility()
 	_hide_layers()  # main.gd re-shows its HUD layer every frame
 	if (Input.is_action_just_pressed("ui_cancel") or _leave_requested) and not _saving:

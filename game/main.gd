@@ -820,7 +820,7 @@ func save_time():
 	if econ.has(multiplayer.get_unique_id()):
 		econ[multiplayer.get_unique_id()].time = save.time
 	save.time.frozen = bool(save.time.get("stopped", false))  # what a scene, a seat or the title holds for a while runs on next time
-	SAVE_FILE.write(SAVE, save)
+	if not SAVE_FILE.write(SAVE, save): msg = "The game can't save right now. Your disk may be full."
 
 func set_season(s: String):
 	if env == null:
@@ -2016,6 +2016,9 @@ func _release_travel_activities(p: Node3D):
 	if net and typeof(net.riding_with) == TYPE_OBJECT: net.hop_off()
 	var crowd := get_node_or_null("/root/Crowd")
 	if crowd: crowd.dogs.let_go(p)
+	if has_node("Fishing"): $Fishing.let_go(p)
+	var porch = get_node("/root/Events").christmas.porch
+	if is_instance_valid(porch): porch.let_go(p)
 	var taxi = crowd.get("pedicab") if crowd else null
 	if taxi and taxi.job.get("state", "") == "ride":
 		taxi._finish_ride(taxi.job.cab, true, true)
@@ -2052,6 +2055,7 @@ func teleport(pos: Vector3, exact := false):
 	if not _travel_current(ticket, p, w):
 		_cancel_travel_transition(ticket, p, was_parked)
 		return
+	was_parked = _still_held(p, was_parked)
 	var q := Vector2(pos.x, pos.z)
 	w.terrain.stream(q)
 	var previous: Vector3 = p.global_position
@@ -2077,6 +2081,7 @@ func teleport(pos: Vector3, exact := false):
 		if not _travel_current(ticket, p, w):
 			_cancel_travel_transition(ticket, p, was_parked)
 			return
+		was_parked = _still_held(p, was_parked)
 	# Fill the nearby canopy under the cover too, including neighboring tiles.
 	# The collision-only landing ring can finish while the park is still bare.
 	var nearby_start := Time.get_ticks_msec()
@@ -2085,6 +2090,7 @@ func teleport(pos: Vector3, exact := false):
 		if not _travel_current(ticket, p, w):
 			_cancel_travel_transition(ticket, p, was_parked)
 			return
+		was_parked = _still_held(p, was_parked)
 	if w.ring_progress(q, NEARBY_SCENERY_RADIUS, false) < 1.0:
 		push_warning("TRAVEL nearby scenery timed out after %d ms" % (Time.get_ticks_msec() - nearby_start))
 	# Optional landmark visuals must not hold a trip forever on a failed load.
@@ -2094,18 +2100,28 @@ func teleport(pos: Vector3, exact := false):
 		if not _travel_current(ticket, p, w):
 			_cancel_travel_transition(ticket, p, was_parked)
 			return
+		was_parked = _still_held(p, was_parked)
 	w.update_colliders([p.global_position])
 	await get_tree().physics_frame
 	if not _travel_current(ticket, p, w):
 		_cancel_travel_transition(ticket, p, was_parked)
 		return
+	was_parked = _still_held(p, was_parked)
 	await menus.travel_cover(false)
 	if not _travel_current(ticket, p, w):
 		_cancel_travel_transition(ticket, p, was_parked)
 		return
+	was_parked = _still_held(p, was_parked)
 	p.parked = was_parked or (cutscenes != null and cutscenes.active())      # a scene that began on the way keeps her
 	_restore_travel_budget()
 	travel_pending = false
+
+# Whoever held her when the trip began (the print table, the valet's evening) may let go of her on the way. She stays held
+# until she is there, since the ground is not ready before that, and can walk when she arrives.
+func _still_held(p: Node3D, was_parked: bool) -> bool:
+	var held: bool = was_parked and p.parked
+	p.parked = true
+	return held
 
 func _restore_travel_budget():
 	var world := get_node_or_null("World")
@@ -2121,7 +2137,7 @@ func _cancel_travel_transition(ticket := -1, p = null, was_parked := false):
 	_travel_serial += 1
 	_restore_travel_budget()
 	travel_pending = false
-	if is_instance_valid(p): p.parked = was_parked
+	if is_instance_valid(p): p.parked = was_parked and p.parked
 	if is_instance_valid(menus) and is_instance_valid(menus._travel_cover): menus._travel_cover.hide()
 
 # Free-play travel ends the current mini-game before moving.
@@ -2491,6 +2507,16 @@ func _process(_dt: float):
 	var _pt := Time.get_ticks_usec()
 	_process_body(_dt)
 	PerfTelemetry.add(&"main", Time.get_ticks_usec() - _pt)
+	_clear_left_blocks()
+
+# City blocks she has left are taken apart a few pieces at a time. The city's own share for it (world_builder.gd: half a
+# millisecond in every sixth picture) clears 300 pieces a second, and one trip across town leaves 20,000. After an evening
+# of trips they filled the memory. So while any wait, every picture takes a little more of them, the quiet ones most.
+const CLEAR_MS := 0.6
+func _clear_left_blocks():
+	var city := get_node_or_null("World")
+	var waiting = city.get("_zombies") if city else null
+	if waiting and not party_session: city._free_step(CLEAR_MS * QUIET.share())
 
 # What Use would do here is a question to two dozen places. Ten times a second is plenty, and in every picture right
 # after she pressed it, when she changed what she rides, or when she suddenly stands somewhere else.
@@ -2589,6 +2615,8 @@ func _process_body(_dt: float):
 		lifestyle.actions.stop()
 	elif p and has_node("Fishing") and $Fishing.busy(p):
 		pass  # both hands are on the rod, and so is every button (interact/fishing/)
+	elif p and street_crowd and street_crowd.dogs.busy(p):
+		pass  # both hands are on the dog (crowd/dogs.gd)
 	elif taxi_prompt!="" and Input.is_action_just_pressed("use") and not ControllerUI.blocks_gameplay() and taxi.use(p):
 		taxi_prompt=taxi.prompt(p)
 	elif p and Input.is_action_just_pressed("use") and not ControllerUI.blocks_gameplay() and world_missions and world_missions.arena_use(p):

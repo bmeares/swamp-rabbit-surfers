@@ -297,7 +297,7 @@ func _close():
 	if is_instance_valid(cam): cam.queue_free()
 	cam = null
 	prev_cam = null
-	if p and phase in ["world", "out"]: p.parked = _was_parked
+	if p and phase in ["world", "out"]: p.parked = _was_parked and p.parked      # what held her before may have let go during the scene
 	phase = ""
 	playing = ""
 	if is_instance_valid(view):
