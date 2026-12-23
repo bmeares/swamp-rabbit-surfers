@@ -1,5 +1,9 @@
 # 2.67.0 (b107), December 2026: Falls Park, winter and a faster Steam Deck
 
+**Published on December 22, 2026, at 8:12 pm** (Linux, Steam Deck, macOS, Android and Windows; built from `c1948eb`). Minutes later
+a Steam Deck with 2.66.1 and copies of real saves fetched it from the live server: message on the title, download (718 MB in about a
+minute), one restart on the first start, the question about winter, her game goes on.
+
 Bennett approved the round on 2026-12-21. The game is a present for his wife, who loves Animal Crossing and riding her bike in
 Greenville. When two goals compete, that decides: calm, kind, and Greenville as it really looks.
 
@@ -55,7 +59,8 @@ A new shader or material after step 3 means recording that scene again. Changes 
 ## Checks
 
 The release test (`tools/smoke/run_smoke.sh`, 22 modules) has to pass. On December 22 the 158 checks that
-[TEST-SUITE.md](TEST-SUITE.md) marks as worth keeping ran against the finished scripts as well: 117 pass. The rest:
+[TEST-SUITE.md](TEST-SUITE.md) marks as worth keeping ran against the finished scripts as well: 117 pass, and
+`check_update_service` since the version is live. The rest:
 
 | Check | Why |
 | --- | --- |

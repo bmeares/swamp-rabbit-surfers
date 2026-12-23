@@ -25,7 +25,8 @@ job=$!
 way() { grep -aoE "gamescope-[0-9]+" "$log" | tail -1; }
 screen() { grep -aoE "Xwayland on :[0-9]+" "$log" | tail -1 | grep -oE ":[0-9]+"; }
 say() { echo "$(( $(date +%s) - start )) s  $*"; }
-# Steam tells its screen which game to show. Without Steam that is up to us, or nothing is drawn and no picture can be taken.
+# Steam tells its screen which game to show. Without Steam that is up to us, or nothing is drawn, no picture can be taken and
+# no key arrives.
 focus() { DISPLAY=$(screen) xprop -root -f GAMESCOPECTRL_BASELAYER_APPID 32c -set GAMESCOPECTRL_BASELAYER_APPID $id 2>/dev/null; }
 folder() { ls -d "$app"/updates*/ | tail -1; }
 while read -r -u 7 step a rest; do
@@ -34,9 +35,9 @@ while read -r -u 7 step a rest; do
     wait) sleep "$a";;
     shot) focus; sleep .4; GAMESCOPE_WAYLAND_DISPLAY=$(way) timeout 10 gamescopectl screenshot "$out/$a.png" >/dev/null 2>&1; sleep 2
       say "picture $a: $([ -s "$out/$a.png" ] && echo ok || echo MISSING)";;
-    key) for k in $a $rest; do DISPLAY=$(screen) xdotool key --clearmodifiers "$k"; sleep .35; done; say "keys $a $rest";;
-    hold) DISPLAY=$(screen) xdotool keydown "$a"; sleep "${rest:-2}"; DISPLAY=$(screen) xdotool keyup "$a"; say "held $a ${rest:-2} s";;
-    until) got=NO; for ((i = 0; i < a; i++)); do compgen -G "$(folder)$rest" >/dev/null && { got=yes; break; }; sleep 1; done; say "$rest: $got";;
+    key) focus; sleep .4; for k in $a $rest; do DISPLAY=$(screen) xdotool key --clearmodifiers "$k"; sleep .35; done; say "keys $a $rest";;
+    hold) focus; sleep .4; DISPLAY=$(screen) xdotool keydown "$a"; sleep "${rest:-2}"; DISPLAY=$(screen) xdotool keyup "$a"; say "held $a ${rest:-2} s";;
+    until) got=NO; for ((i = 0; i < a; i++)); do kill -0 $job 2>/dev/null || break; compgen -G "$(folder)$rest" >/dev/null && { got=yes; break; }; sleep 1; done; say "$rest: $got";;
     note) say "$(ls -l "$(folder)" | awk 'NR>1{print $5, substr($9, length($9) - 11)}' | tr '\n' '|') $(cat "$app/draw_thread.json" 2>/dev/null)";;
   esac
 done 7<"$steps"
