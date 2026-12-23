@@ -11,7 +11,10 @@ Status: done, not committed.
   - Skin (7 round swatches, gold ring on the chosen one)
   - Hair (9, ‹ › stepper)
   - Hair colour (6 swatches)
-  - Face (4 per build: Classic, Round, Glasses + Beard or Freckles)
+  - Face (Classic, Round, Freckles; Beard for the masculine build)
+  - Glasses, a tab of their own: 12 pairs or none, 9 frame colors. Look keys `glasses` (id, default "none") and
+    `glasses_colour` (index); the old face "glasses" becomes the round pair on a classic face. One mesh beside the face
+    (`game/sunday/cast/<build>_glasses_<id>.res`, baked by `tools/sunday_glasses.gd`), `tools/check_glasses.gd` checks it
   - Outfit (12, display names)
   It also has Randomise and Done. The live preview is a SubViewport with the build's glb, the idle clip and a
   0.35 rad/s turntable on a dark pad, warm key and cool rim light; changes apply in place, and the glb reloads only

@@ -240,13 +240,13 @@ func run():
 				push_error("Unable to save "+key)
 				quit(1)
 				return
-		for face in side.face_variants:
+		for face in ["face_oval","face_round","face_freckles"]+(["face_beard"] if build=="male" else []):
 			var recipe := {"skin_colour":"ffffff","hair_colour":"00ff00","props":[],
 				"face":face.trim_prefix("face_"),"outfit_style":"","hair":"bob" if build=="female" else "crop"}
 			var actor := Actor.new()
 			actor.make_head(recipe,true)
 			parts.clear()
-			joint(rig.mi[face].skin,"head")
+			joint(rig.mi.face_oval.skin,"head")
 			assemble(actor,Transform3D(Basis(Vector3.UP,PI).scaled(Vector3(f*.94,f,f*1.07)),center-Vector3.UP*1.575*f))
 			var mesh := Kit.mesh_of(Kit.merge_arrays(parts))
 			mesh.set_meta("preserved_head_detail",true)

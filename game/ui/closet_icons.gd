@@ -1,5 +1,5 @@
 extends RefCounted
-# Cloth patches for the twelve city outfits. One small texture per cut, shared by all seats.
+# Cloth patches for the twelve city outfits and small drawings of the glasses. One texture each, shared by all seats.
 const CLOTH := {"casual":"f8edcf","cycling":"28845c","furman":"704899","jogger":"e67539",
 	"skater":"dfa137","sundress":"ee9584","hoodie":"507c46","business":"314460",
 	"flannel":"b64231","rainshell":"f6be39","volunteer":"657882","wintercoat":"84433d"}
@@ -33,3 +33,38 @@ static func patch(style: String) -> Texture2D:
 	image.generate_mipmaps()
 	patches[style] = ImageTexture.create_from_image(image)
 	return patches[style]
+
+# The right half of each pair, in a picture of 100 x 60; the left half is its mirror image.
+const FRAMES := {"none":"M71 13A18 18 0 1 0 71.1 13Z",
+	"round":"M71 12A19 19 0 1 0 71.1 12Z", "oval":"M71 17A20 14 0 1 0 71.1 17Z",
+	"rectangle":"M57 19H86Q91 19 91 24V38Q91 43 86 43H57Q52 43 52 38V24Q52 19 57 19Z", "square":"M60 15H85Q91 15 90 22L88 40Q87 46 81 46H63Q57 46 56 40L54 22Q53 15 60 15Z",
+	"halfrim":"M52 32V24Q52 18 58 18H85Q91 18 91 24V32", "halfround":"M53 26A19 19 0 0 1 89 26",
+	"browline":"M53 26Q53 17 61 17H84Q92 17 91 26", "cateye":"M56 21L94 12Q95 30 87 39Q80 46 67 44Q55 41 53 26Q52 22 56 21Z",
+	"aviator":"M58 17H86Q93 18 92 29Q90 45 76 48Q64 49 56 34Q50 19 58 17Z", "hexagon":"M61 14H81L91 31 81 47H61L51 31Z",
+	"heart":"M71 21Q75 13 83 13Q92 14 92 24Q91 36 71 50Q51 36 50 24Q50 14 59 13Q67 13 71 21Z", "sunglasses":"M59 16H85Q92 16 91 23L89 38Q87 46 80 46H64Q57 46 55 38L53 23Q52 16 59 16Z"}
+# What shows below a frame that is open at the bottom.
+const UNDER := {"halfrim":"M52 30V38Q52 43 57 43H86Q91 43 91 38V30", "halfround":"M53 26A19 19 0 1 0 89 26", "browline":"M54 24L56 38Q58 45 65 45H80Q87 45 88 38L90 24"}
+const STROKE := {"oval":3.5,"aviator":3.5,"square":7.0,"browline":7.5,"sunglasses":6.0,"none":3.0}
+
+static func glasses(id: String, color: Color) -> Texture2D:
+	if patches.has("glasses_"+id): return patches["glasses_"+id]
+	var wide: float = STROKE.get(id,4.5)
+	var paint := "#"+color.to_html(false)
+	var half := ""
+	if UNDER.has(id): half += _line(UNDER[id],"#c49a4b" if id=="browline" else "#9fb1b3",3)
+	if id=="sunglasses": half += '<path d="'+FRAMES[id]+'" fill="#39434f"/><path d="M64 36L72 23M71 37L77 27" stroke="#c9d6e0" stroke-width="3"/>'
+	var frame: String = FRAMES[id]+("" if id=="none" else "M90 24L97 21")
+	half += _line(frame,"#284446",wide+3.)+_line(frame,paint,wide) if id!="none" else _line(frame,"#9aa79f",wide)
+	var svg := '<svg xmlns="http://www.w3.org/2000/svg" width="200" height="120" viewBox="0 0 100 60">'
+	var bridge := "M46 28Q50 24 54 28"
+	svg += _line(bridge,"#9aa79f",3.) if id=="none" else _line(bridge,"#284446",minf(wide,4.5)+3.)+_line(bridge,paint,minf(wide,4.5))
+	svg += half+'<g transform="translate(100 0) scale(-1 1)">'+half+'</g>'
+	if id=="none": svg += _line("M20 53L80 7","#b64231",5.)
+	var image := Image.new()
+	if image.load_svg_from_string(svg+"</svg>") != OK: return null
+	image.generate_mipmaps()
+	patches["glasses_"+id] = ImageTexture.create_from_image(image)
+	return patches["glasses_"+id]
+
+static func _line(path: String, color: String, wide: float) -> String:
+	return '<path d="%s" fill="none" stroke="%s" stroke-width="%s" stroke-linejoin="round" stroke-linecap="round"/>' % [path,color,wide]

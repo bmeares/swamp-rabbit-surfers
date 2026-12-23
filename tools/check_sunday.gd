@@ -125,7 +125,8 @@ func run():
 	for build in ["female","male"]:
 		for face in player.ids("faces",build):
 			var rider = player.wardrobe_rider(player.normalize({"build":build,"face":face}))
-			var mesh = rider.find_child("face_"+face,true,false)
+			# a kit without that face node wears the sculpt on its plain face
+			var mesh = rider.find_children("face_*","MeshInstance3D",true,false).filter(func(m): return m.visible).front()
 			check(mesh!=null and mesh.mesh.resource_path.ends_with(build+"_face_"+face+".res"),build+" "+face+" wardrobe")
 			for part in rider.find_children("*","MeshInstance3D",true,false):
 				if part.visible and (part.name=="body" or str(part.name).begins_with("outfit_") or str(part.name).begins_with("hair_")):

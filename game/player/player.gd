@@ -145,12 +145,21 @@ static func normalize(a, legacy_outfit := "") -> Dictionary:
 	out.outfit = outfit if outfit in ids("outfits") else d.outfit
 	out.hair = src.get("hair", d.hair) if src.get("hair", "") in ids("hair") else d.hair
 	out.face = src.get("face", d.face) if src.get("face", "") in ids("faces", out.build) else d.face
+	out.glasses = src.get("glasses", "round" if src.get("face", "") == "glasses" else "none")  # they used to be one of the faces
+	if not out.glasses in ids("glasses"): out.glasses = "none"
+	out.glasses_colour = clampi(int(src.get("glasses_colour", 0)), 0, maxi(0, w.get("glasses_colours", []).size() - 1))
 	out.skin_tone = clampi(int(src.get("skin_tone", d.skin_tone)), 0, maxi(0, w.get("skin_tones", []).size() - 1))
 	out.helmet_colour = clampi(int(src.get("helmet_colour", 1)), 0, HELMET_COLOURS.size() - 1)
 	out.hair_colour = clampi(int(src.get("hair_colour", d.hair_colour)), 0, maxi(0, w.get("hair_colours", []).size() - 1))
 	var gear := GEAR.clean(src.get("gear", {}))  # b32 accessories {slot: id}; absent when nothing is worn
 	if not gear.is_empty(): out.gear = gear
 	return out
+
+# A pair for about one in three, often in the color that suits it.
+static func random_glasses() -> Dictionary:
+	var pair: Dictionary = wardrobe().glasses.pick_random()
+	if randf() > .36 or pair.id == "none": return {"glasses": "none"}
+	return {"glasses": pair.id, "glasses_colour": pair.colour if randf() < .5 else randi() % wardrobe().glasses_colours.size()}
 
 static func helmet(outfit_id: String) -> bool:
 	return outfit_id in wardrobe().get("helmet_outfits", ["cycling", "skater"])
@@ -1537,6 +1546,7 @@ const COMFORT = preload("res://ui/comfort_prefs.gd")
 const FOOT_TURN := 10.0   # rad/s at most, about a third of a second to face about
 var _behind_t := 0.0      # s: the click of the right stick brings the view round behind her
 var afloat := false       # interact/swim.gd moves her, by the same stick
+var _thumb := Vector2.ZERO  # the way the left stick points on foot, length 1
 
 func _points() -> bool:
 	return mode == "walk" and party_stats.is_empty() and not indoors and not FEEL.first_person() and COMFORT.on("walk_point")
@@ -1564,6 +1574,7 @@ func _walk_stick() -> Vector2:
 
 # Returns how much of her pace she may use while she still turns: she looks first, then goes.
 func _walk_turn(stick: Vector2, dt: float) -> float:
+	_thumb = stick.normalized()
 	if stick == Vector2.ZERO: return 0.0
 	var off := wrapf(_view_heading() + atan2(-stick.x, -stick.y) - rotation.y, -PI, PI)
 	var most := (FOOT_TURN if grounded() and not afloat else FOOT_TURN * .35) * dt  # a jump or a swimmer bends, nobody flips round
@@ -2299,7 +2310,9 @@ var _own_view := false
 func _make_room(arm: float, pitch: float, dt: float):
 	var soon := speed > 1.0 and cos(cam_yaw) < -.5
 	var cramped := arm < (CRAMPED_SOON if soon else CRAMPED) or _hidden
-	if absf(speed) > 1.0: _own_view = false
+	if absf(speed) > 1.0:
+		_own_view = false
+		_stepped_aside = false
 	if not _points() or FEEL.separate_camera():
 		_room_turn = 0.0
 		_room_t = .2
@@ -2315,8 +2328,44 @@ func _make_room(arm: float, pitch: float, dt: float):
 		_room_pace = 1.0 if cramped else .4
 		var first := -1.0 if cam_yaw > 0.0 else 1.0  # rather round behind her than round in front
 		_room_turn = _roomy([.6 * first, -.6 * first, 1.1 * first, -1.1 * first, 1.6 * first, -1.6 * first, 2.2 * first, -2.2 * first, PI], pitch)
+		_stepped_aside = _room_turn != 0.0
 	else:
 		_room_t = .2
+
+# One view for walking and looking, unless Settings > "Separate camera from movement" is on. The more she walks to the side, the
+# faster it turns after her, as if she steered a bike; straight towards the lens it stays, or she could never come closer. Once she
+# has stood for a moment it comes to rest behind her. Not where there is no room for it, and not when it was turned by hand: then
+# it waits until she walks on.
+const SWING := 130.0      # deg/s with the thumb all the way to the side, x Settings > Steering sensitivity
+const REST_SWING := 1.8   # rad/s at most
+const REST_S := .8        # s
+var _swing := 0.0         # rad/s
+var _rest_t := REST_S     # s until the next look at what is behind her
+var _resting := false
+var _stepped_aside := false
+var _led_t := 0.0         # s: a scene shows her something (content/gaze.gd, content/valet/stage.gd)
+func _swing_round(dt: float):
+	var want := 0.0
+	if absf(speed) > .5:
+		_rest_t = REST_S
+		_resting = false
+		var pace := minf(_cam_lead.length() * 10.0 / float(MODES.walk.speed), 1.0)  # the way she really makes: not in front of a wall
+		want = -stick_curve(_thumb.x) * deg_to_rad(SWING) * FEEL.turn_sensitivity() * pace
+	else:
+		_rest_t -= dt
+		if _rest_t <= 0.0:
+			_rest_t = .3
+			_resting = not _own_view and not _stepped_aside and absf(cam_yaw) > .02 and _room_behind_her()
+		if _resting: want = clampf(-cam_yaw * 2.4, -REST_SWING, REST_SWING)
+	if _room_turn != 0.0 or _led_t > 0.0: want = 0.0
+	_swing = move_toward(_swing, want * smoothstep(.5, 1.5, _look_idle), 5.0 * dt)
+	cam_yaw = wrapf(cam_yaw + _swing * dt, -PI, PI)
+	if _look_idle > 1.5 and _led_t <= 0.0 and (_resting or absf(speed) > .5): cam_pitch = lerpf(cam_pitch, deg_to_rad(CAM_PITCH0), clampf(dt * .8, 0.0, 1.0))
+
+func _room_behind_her() -> bool:
+	var look := Basis(Vector3.UP, rotation.y) * Vector3(0.0, sin(cam_pitch), cos(cam_pitch))
+	var free := _sight(cam_pivot, look, _cam_dist)
+	return CANOPY_CAM.trunk_arm(cam_pivot, look, minf(free.x, free.y)) > CRAMPED_SOON and _clear_line(rotation.y - _cam_heading, cam_pitch)
 
 # Something slim between her and the lens (a lamp she has just walked round, a porch post, a trunk): the lens takes a small step
 # towards the side that is free, as anybody with a camera would. Ten looks a second; what only flits by is let pass, and the
@@ -2529,6 +2578,8 @@ func _follow_cam(dt: float, off := Vector3.ZERO):
 		if coop_index == 0: CANOPY_CAM.set_clearance(false, 0.0)
 		return
 	_cam_home = maxf(_cam_home - dt, 0.0)
+	_led_t = maxf(_led_t - dt, 0.0)
+	if look != Vector2.ZERO or not pointing or separate: _swing = 0.0
 	if look != Vector2.ZERO:
 		_look_idle = 0.0
 		_cam_home = 0.0
@@ -2543,12 +2594,8 @@ func _follow_cam(dt: float, off := Vector3.ZERO):
 			_behind_t -= dt
 			cam_yaw = lerp_angle(cam_yaw, 0.0, clampf(dt * 7.0, 0.0, 1.0))
 			cam_pitch = lerpf(cam_pitch, deg_to_rad(CAM_PITCH0), clampf(dt * 7.0, 0.0, 1.0))
-		elif pointing and absf(speed) > .5:
-			# The view stays where it is while she walks about. Only when she walks more or less into the picture does it come
-			# round behind her, so gently that she can follow a bend with the thumb held forward.
-			if not separate and _look_idle > 1.5:
-				cam_yaw -= cam_yaw * .5 * (1.0 - smoothstep(.35, .8, absf(cam_yaw))) * dt
-				cam_pitch = lerpf(cam_pitch, deg_to_rad(CAM_PITCH0), clampf(dt * .8, 0.0, 1.0))
+		elif pointing and (absf(speed) > .5 or _cam_home <= 0.0):
+			if not separate: _swing_round(dt)  # separate: the view stays where her own thumb left it
 		elif (not separate and _look_idle > 1.5 and absf(speed) > 1.0) or _cam_home > 0.0:  # united view follows movement; an explicit passive-camera handoff still eases home
 			var r := clampf(dt * 1.6, 0.0, 1.0)
 			cam_yaw = lerp_angle(cam_yaw, 0.0, r)

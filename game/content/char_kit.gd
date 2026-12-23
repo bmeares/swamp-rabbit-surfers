@@ -443,11 +443,33 @@ static func preserve_head_detail(mi: MeshInstance3D):
 		_head_meshes[id] = mesh
 	mi.mesh = _head_meshes[id]
 
+# The glasses are one more skinned piece beside the face, the same one near and far; without glasses there is none.
+static func _wear_glasses(r: Node3D, id: String, build: String):
+	var worn := r.find_child("glasses", true, false) as MeshInstance3D
+	var path := "res://sunday/cast/%s_glasses_%s.res" % [build, id]
+	if id == "none" or not ResourceLoader.exists(path):
+		if worn:
+			worn.get_parent().remove_child(worn)
+			worn.free()
+		return
+	if not worn:
+		var face := r.find_child("face_oval", true, false) as MeshInstance3D
+		worn = face.duplicate(0)
+		worn.name = "glasses"
+		worn.visible = true
+		face.add_sibling(worn)
+	if not _frames.has(path): _frames[path] = load(path)
+	worn.mesh = _frames[path]
+
+static var _frames := {}
+
 static func apply_rider_look(r: Node3D, a: Dictionary, riding_helmet: bool, helmet_outfit: bool, w: Dictionary, helmet_col: Color):
 	var hat: bool = GEAR.hat_on(a, riding_helmet, helmet_outfit)
 	var covered: bool = helmet_outfit or riding_helmet
 	var hair_node: String = "hair_tucked" if covered or (hat and GEAR.tuck_hair(a)) else "hair_" + str(a.hair)
-	var want := {"outfit_" + str(a.outfit): true, hair_node: true, "face_" + str(a.face): true, "body": true}
+	var face_node := "face_" + str(a.face)
+	if not r.find_child(face_node, true, false): face_node = "face_oval"  # its sculpt goes on the plain face
+	var want := {"outfit_" + str(a.outfit): true, hair_node: true, face_node: true, "body": true}
 	if covered:
 		want["helmet_riding"] = true
 	var skin := Color(w.skin_tones[a.skin_tone].srgb) if w.get("skin_tones", []).size() > a.skin_tone else Color.WHITE
@@ -456,6 +478,8 @@ static func apply_rider_look(r: Node3D, a: Dictionary, riding_helmet: bool, helm
 	var rig := str(r.get_meta("kit"))
 	var build_name := rig.get_file().get_basename().trim_suffix("_lod1").trim_prefix("rider_wardrobe_")
 	var distant := neighbor_template(rig,true) if far else {}
+	_wear_glasses(r, str(a.get("glasses", "none")), build_name)
+	var frame: Dictionary = w.glasses_colours[a.get("glasses_colour", 0)] if w.has("glasses_colours") else {"srgb": "#FFFFFF"}
 	var tint := {"outfit_tint": GEAR.jersey_tint(a), "outfit_replace": 0.0, "skin_tint": skin, "hair_tint": hair,
 		"hair_lift": clampf((hair.get_luminance() - 0.55) / 0.35, 0.0, 0.7), "accent_tint": Color.WHITE, "accent_replace": 0.0}
 	for mi: MeshInstance3D in r.find_children("*", "MeshInstance3D", true, false):
@@ -469,7 +493,7 @@ static func apply_rider_look(r: Node3D, a: Dictionary, riding_helmet: bool, helm
 					_head_meshes[key] = part
 				mi.mesh = _head_meshes[key]
 			elif not far:
-				var sculpt := "res://sunday/cast/%s_%s.res" % [build_name,n]
+				var sculpt := "res://sunday/cast/%s_%s.res" % [build_name,"face_"+str(a.face) if n==face_node else n]
 				if ResourceLoader.exists(sculpt): mi.mesh = load(sculpt)
 		if (want.has(n) and (n.begins_with("face_") or n.begins_with("hair_"))) or n == "hair_under_" + str(a.hair): preserve_head_detail(mi)
 		if n.begins_with("outfit_") or n.begins_with("hair_") or n.begins_with("face_") or n.begins_with("prop_") or n == "body" or n == "helmet_riding":
@@ -477,6 +501,10 @@ static func apply_rider_look(r: Node3D, a: Dictionary, riding_helmet: bool, helm
 		mi.material_override = material()
 		for k in tint:
 			mi.set_instance_shader_parameter(k, tint[k])
+		if n == "glasses":  # "blend": the sculpt's own tortoise pattern shows through
+			mi.set_instance_shader_parameter("accent_tint", Color(frame.get("blend", frame.srgb)))
+			mi.set_instance_shader_parameter("accent_replace", 0.0 if frame.has("blend") else 1.0)
+			mi.set_instance_shader_parameter("outfit_tint", skin.lerp(Color.WHITE, .2))  # the bare edge of a lens: a glint on her own skin
 		if n == "helmet_riding" or n == "hair_cap":
 			mi.set_instance_shader_parameter("accent_tint", helmet_col if n == "helmet_riding" else Color.WHITE)
 			mi.set_instance_shader_parameter("accent_replace", 1.0 if n == "helmet_riding" else 0.0)

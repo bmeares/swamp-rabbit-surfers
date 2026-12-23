@@ -314,6 +314,7 @@ func random_cpu(index: int) -> Dictionary:
  var body: String=["male","female"][rng.randi_range(0,1)]
  var looks:=PLAYER.wardrobe()
  var look:=PLAYER.normalize({"build":body,"outfit":PLAYER.ids("outfits").pick_random(),"hair":PLAYER.ids("hair").pick_random(),"face":PLAYER.ids("faces",body).pick_random(),"skin_tone":rng.randi_range(0,maxi(0,looks.get("skin_tones",[]).size()-1)),"hair_colour":rng.randi_range(0,maxi(0,looks.get("hair_colours",[]).size()-1)),"helmet_colour":rng.randi_range(0,PLAYER.HELMET_COLOURS.size()-1)})
+ look.merge(PLAYER.random_glasses(),true)
  if not look.has("gear"): look.gear={}
  var costume: Dictionary=GEAR.PARTY_ITEMS.filter(func(entry): return entry.slot=="costume").pick_random()
  look.gear.costume=costume.id;look.gear.head=costume.hat;look.outfit=costume.outfit

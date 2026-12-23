@@ -419,7 +419,8 @@ func cycle_tab(root: Node, step: int) -> bool:
 		next.button_pressed = true
 		next.pressed.emit()
 		focus_screen(root)
-		var first: Control = _first_content_focus(root, row)
+		var first: Control = root.page_focus() if root.has_method("page_focus") else null
+		if first == null: first = _first_content_focus(root, row)
 		if first: first.grab_focus()
 		return true
 	return false

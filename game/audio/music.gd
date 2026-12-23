@@ -49,7 +49,26 @@ const SCORE_DIR := "res://assets/v2/audio/music_b40/"
 const SCORE_XFADE := 5.0
 const SCORE_REST := Vector2(25.0, 60.0)   # s of silence after a pass (half the passes)
 const BOX := "layer_music_box"             # the ornament of December, 27 s
-const SCORE_DB := {"porch_day": -7.0, "porch_soft": -5.0, "keys_day": -9.0, "keys_soft": -7.0}  # files -20.5 / -25.5 LUFS
+const SCORE_DB := {"porch_day": -7.0, "porch_soft": -5.0, "keys_day": -9.0, "keys_soft": -7.0,  # files -20.5 / -25.5 LUFS
+	"porch_roll": -7.5, "river_waltz": -7.0, "first_frost": -6.5, "reedy_glass": -5.5, "coffee_main": -9.0}
+# Companions (tools/audio/music_companions.py). Each theme opens its part of town; after every full pass another piece of the
+# same family takes over, and the theme itself comes back every second time.
+const SCORE_KIN := {"porch_day": ["porch_roll", "river_waltz"], "porch_soft": ["reedy_glass"], "keys_day": ["coffee_main"]}
+
+static func score_kin(theme: String, h: float, season := "") -> Array:
+	var kin: Array = SCORE_KIN.get(theme, []).duplicate()
+	if theme == "porch_day":
+		if h < 8.5 or h >= 18.0: kin.push_front("reedy_glass")
+		if season == "winter": kin.push_front("first_frost")
+	return kin
+
+# theme A B: A theme B theme A ... The one that waited longest is next.
+static func score_next(theme: String, now: String, kin: Array, heard: Array) -> String:
+	if now != theme or kin.is_empty(): return theme
+	var left := kin.filter(func(t): return not t in heard)
+	if not left.is_empty(): return left[0]
+	kin.sort_custom(func(a, b): return heard.rfind(a) < heard.rfind(b))
+	return kin[0]
 
 # The score track for a moment: title screen = porch, pause menus = keys (day versions); else by place, soft at night
 # or in wet weather.
@@ -103,6 +122,9 @@ var _cheer_want := -80.0
 var _ext := false
 var _ext_t := 0.0
 var rng := RandomNumberGenerator.new()
+var _score_theme := ""        # the theme whose family is playing
+var _score_now := {}          # theme -> the piece of its family that is on
+var _score_heard: Array = []
 var score_on := false         # b40: the score (not the fragment pool) is playing now
 var _score_pos := {}          # track -> playback position when it was faded out (resume there)
 var _score_pass := 0.0        # s played of the current track since it (re)started
@@ -544,8 +566,14 @@ func _score_tick(m: Node, env, title: bool) -> bool:
 		mood = ""
 		_score_rest = 0.0
 		want = [0.0, 0.0]
-	if track != mood and _box < 2:   # the music box may finish its tune first
-		_score_switch(track)
+	if title: _score_now.erase(track)   # the title always has its own theme
+	var piece: String = _score_now.get(track, track)
+	_score_hour = env.hour if env else 12.0
+	_score_season = str(env.season) if env else ""
+	var stays := _score_theme == track
+	_score_theme = track
+	if piece != mood and _box < (1 if stays else 2):   # the music box may finish its tune first
+		_score_switch(piece)
 	return true
 
 func _score_fade_out():
@@ -572,6 +600,8 @@ func _score_switch(track: String):
 	mood = track
 	_score_pass = 0.0
 
+var _score_hour := 12.0
+var _score_season := ""
 var _score_man := {}
 func _score_manifest() -> Dictionary:
 	if _score_man.is_empty() and FileAccess.file_exists(SCORE_DIR + "manifest.json"):
@@ -600,6 +630,13 @@ func _score_rest_tick(dt: float, hush: bool):
 	var secs: float = float(_score_manifest().get(mood, {}).get("secs", 180.0))
 	if _score_pass >= secs:
 		_score_pass = 0.0
+		var piece := score_next(_score_theme, mood, score_kin(_score_theme, _score_hour, _score_season), _score_heard)
+		if _score_theme != "" and piece != mood and _score_stream(piece) != null:
+			_score_heard.erase(piece)
+			_score_heard.append(piece)
+			_score_now[_score_theme] = piece
+			_score_pos.erase(mood)
+			_score_pos[piece] = 0.0   # a new piece begins at its beginning
 		if december:
 			_box = 1
 			_score_rest = SCORE_XFADE * 1.6 + float(man.get(BOX, {}).get("secs", 27.0)) + rng.randf_range(2.0, 14.0)

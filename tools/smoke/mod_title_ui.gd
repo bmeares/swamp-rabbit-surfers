@@ -50,11 +50,12 @@ func _start_visible(wd: Control):
 		s.check(st != null and st.is_visible_in_tree() and vr.encloses(st.get_global_rect()) and vr.encloses(wd.panel.get_global_rect()) and vr.encloses(wd.footer.get_global_rect()),
 			label + ": panel and pinned Start stay on screen")
 		s.check(tabs != null and tabs.is_visible_in_tree() and vr.encloses(tabs.get_global_rect()) and not wd.scroll.is_ancestor_of(tabs) and not wd.scroll.is_ancestor_of(wd.footer) and st != null and wd.footer.is_ancestor_of(st) and wd.scroll.is_ancestor_of(wd.rows_box),
-			label + ": Story keeps both tabs and actions outside the picker scroll")
+			label + ": Story keeps the tabs and actions outside the picker scroll")
 		var reachable := true
-		for key in ["outfit","build","skin_tone","hair","hair_colour","face"]:
-			if key in ["outfit","build"]:
-				wd.tab_buttons[0 if key=="outfit" else 1].pressed.emit()
+		for key in ["outfit","build","skin_tone","hair","hair_colour","face","glasses","glasses_colour"]:
+			if key in ["outfit","build","glasses"]:
+				wd.tab_buttons[["outfit","build","glasses"].find(key)].pressed.emit()
+				if key=="glasses": wd.set_value("glasses","halfrim")
 				await s.frames(3)
 			var row: Dictionary = wd.rows[key]
 			reachable = reachable and row.box.is_visible_in_tree() and not row.buttons.is_empty()
@@ -63,6 +64,9 @@ func _start_visible(wd: Control):
 				await s.frames(2)
 				reachable = reachable and choice.is_visible_in_tree() and wd.scroll.get_global_rect().grow(1.5).encloses(choice.get_global_rect())
 		s.check(reachable and st != null and vr.encloses(st.get_global_rect()),label + ": normal look choices remain reachable with Start pinned")
+		wd.set_value("glasses","none")
+		wd.select_tab(false)
+		await s.frames(2)
 		s.check(not wd.rows.has("costume") and not wd.rows.has("head") and wd.rows.build.box.is_visible_in_tree() and wd.rows.face.box.is_visible_in_tree(),label + ": Story has no costume closet or novelty hats")
 		wd.scroll.scroll_vertical = 0
 		await s.frames(2)

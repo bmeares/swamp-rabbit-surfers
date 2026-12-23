@@ -752,7 +752,7 @@
   ],
   "wardrobe": {
     "schema": 1,
-    "summary": "Player look = build + outfit + hair + face + skin tone + hair colour. One glb per build holds every part as a named MeshInstance3D; show exactly one of each group, hide the rest. Colours are shader parameters, no new meshes.",
+    "summary": "Player look = build + outfit + hair + face + glasses + skin tone + hair colour. Glasses are baked by tools/sunday_glasses.gd (colour: the color a pair starts with; blend: shows the sculpt's own pattern). One glb per build holds every part as a named MeshInstance3D; show exactly one of each group, hide the rest. Colours are shader parameters, no new meshes.",
     "builds": [
       {
         "id": "male",
@@ -908,14 +908,14 @@
           "display": "Round"
         },
         {
-          "id": "glasses",
-          "node": "face_glasses",
-          "display": "Glasses"
-        },
-        {
           "id": "beard",
           "node": "face_beard",
           "display": "Beard"
+        },
+        {
+          "id": "freckles",
+          "node": "face_freckles",
+          "display": "Freckles"
         }
       ],
       "female": [
@@ -930,17 +930,126 @@
           "display": "Round"
         },
         {
-          "id": "glasses",
-          "node": "face_glasses",
-          "display": "Glasses"
-        },
-        {
           "id": "freckles",
           "node": "face_freckles",
           "display": "Freckles"
         }
       ]
     },
+    "glasses": [
+      {
+        "id": "none",
+        "display": "No glasses"
+      },
+      {
+        "id": "round",
+        "display": "Round",
+        "colour": 0
+      },
+      {
+        "id": "oval",
+        "display": "Oval wire",
+        "colour": 2
+      },
+      {
+        "id": "rectangle",
+        "display": "Rectangle",
+        "colour": 0
+      },
+      {
+        "id": "square",
+        "display": "Bold square",
+        "colour": 1
+      },
+      {
+        "id": "halfrim",
+        "display": "Half-rim",
+        "colour": 0
+      },
+      {
+        "id": "halfround",
+        "display": "Round half-rim",
+        "colour": 3
+      },
+      {
+        "id": "browline",
+        "display": "Browline",
+        "colour": 1
+      },
+      {
+        "id": "cateye",
+        "display": "Cat-eye",
+        "colour": 4
+      },
+      {
+        "id": "aviator",
+        "display": "Aviator",
+        "colour": 2
+      },
+      {
+        "id": "hexagon",
+        "display": "Hexagon",
+        "colour": 3
+      },
+      {
+        "id": "heart",
+        "display": "Hearts",
+        "colour": 5
+      },
+      {
+        "id": "sunglasses",
+        "display": "Sunglasses",
+        "colour": 0
+      }
+    ],
+    "glasses_colours": [
+      {
+        "index": 0,
+        "display": "Ink",
+        "srgb": "#29354A"
+      },
+      {
+        "index": 1,
+        "display": "Tortoise",
+        "srgb": "#7A4526",
+        "blend": "#C98544"
+      },
+      {
+        "index": 2,
+        "display": "Gold",
+        "srgb": "#D9A441"
+      },
+      {
+        "index": 3,
+        "display": "Silver",
+        "srgb": "#B4BFC8"
+      },
+      {
+        "index": 4,
+        "display": "Berry",
+        "srgb": "#B8324F"
+      },
+      {
+        "index": 5,
+        "display": "Rose",
+        "srgb": "#EF93A3"
+      },
+      {
+        "index": 6,
+        "display": "Forest",
+        "srgb": "#3F7D5A"
+      },
+      {
+        "index": 7,
+        "display": "Sky",
+        "srgb": "#4F97C4"
+      },
+      {
+        "index": 8,
+        "display": "Cream",
+        "srgb": "#F3E6CF"
+      }
+    ],
     "skin_tones": [
       {
         "index": 0,
@@ -1024,7 +1133,9 @@
       "hair": "crop",
       "face": "oval",
       "skin_tone": 3,
-      "hair_colour": 1
+      "hair_colour": 1,
+      "glasses": "none",
+      "glasses_colour": 0
     },
     "legacy": "rider_<outfit>.glb (casual, cycling, furman, jogger, skater) stay as fixed looks for the current player.gd and crowd.gd",
     "helmet_outfits": [

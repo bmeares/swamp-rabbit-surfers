@@ -1,8 +1,8 @@
 extends SceneTree
 # b48: headless check of pad focus on the Wardrobe (Deck report: the cursor vanished pressing Down onto the ‹ › arrows).
-# Opens the Wardrobe (pause and new-game variants) at a few window sizes, walks it with ui_down / ui_up / ui_left /
+# Opens the Wardrobe (pause and new-game variants) at a few window sizes, walks each tab with ui_down / ui_up / ui_left /
 # ui_right the way ControllerUI does (focus_screen before every event) and asserts after every step that a visible
-# control inside the Wardrobe owns focus, that every stepper arrow is reached, and that A on an arrow steps the value.
+# control inside the Wardrobe owns focus, that every choice is reached, and that A chooses it.
 #   XDG_DATA_HOME=$(mktemp -d /tmp/srs-data.XXXXXX) godot --headless --path game -s res://tools/check_wardrobe_focus.gd
 var WARDROBE: GDScript  # loaded at run time: the autoloads it names exist only once the tree is up
 var fails := 0
@@ -49,10 +49,29 @@ func _walk(size: Vector2i, k: float, new_game: bool):
 	await _frames(2)
 	root.get_node("ControllerUI").readable(wd)  # the Deck font floor, as ControllerUI applies it to every screen
 	await _frames(3)
-	var tag := "%dx%d x%.1f %s (%s)" % [size.x, size.y, k, "new" if new_game else "pause", wd.arrangement]
-	_owner_ok(wd, tag + " open")
-	var arrows: Array = []
-	for key in ["hair", "face", "outfit"]: arrows.append_array(wd.rows[key].buttons)
+	var where := "%dx%d x%.1f %s" % [size.x, size.y, k, "new" if new_game else "pause"]
+	_owner_ok(wd, where + " open")
+	for tab in 3:
+		await _tab(wd, tab, "%s tab %d" % [where, tab])
+	# Randomize (a full refresh) keeps focus
+	(wd.footer.get_node("Randomize") as Control).grab_focus()
+	await _press("ui_accept")
+	_owner_ok(wd, where + " after Randomize")
+	wd.queue_free()
+	await _frames(2)
+
+func _tab(wd: Control, tab: int, tag: String):
+	var ctl: Node = root.get_node("ControllerUI")
+	if tab > 0: ctl.cycle_tab(wd, 1)  # the shoulder button
+	await _frames(3)
+	_ok(wd.page == tab, tag + ": the shoulder button opens it")
+	if tab == 2:
+		wd.set_value("glasses", "halfrim")  # with a pair on there are colors to choose
+		ctl.cycle_tab(wd, -1)
+		ctl.cycle_tab(wd, 1)
+		_ok(root.gui_get_focus_owner() == wd.glasses_cards.halfrim, tag + ": the cursor starts on the pair she wears")
+	await _frames(2)
+	if size_is_deck(): _ok(wd.rows_box.size.y <= wd.scroll.size.y + 1.5, "%s: fits without scrolling (%s of %s)" % [tag, wd.rows_box.size.y, wd.scroll.size.y])
 	# every control reachable from the first focus, pressing each direction from each one (a breadth-first walk)
 	var seen := {}
 	var todo: Array = [root.gui_get_focus_owner()]
@@ -67,57 +86,38 @@ func _walk(size: Vector2i, k: float, new_game: bool):
 			var o := _owner_ok(wd, "%s %s from %s" % [tag, a, wd.get_path_to(at)])
 			if OS.get_environment("WF_TRACE") != "": print("  ", wd.get_path_to(at), " ", a, " -> ", wd.get_path_to(o) if o else "NONE")
 			if o and not seen.has(o): todo.append(o)
-	for b in arrows: _ok(seen.has(b), "%s: %s not reachable with the d-pad" % [tag, wd.get_path_to(b)])
-	for b in wd.footer.get_children(): _ok(seen.has(b), "%s: footer %s not reachable" % [tag, b.name])
-	# Down / Up move exactly one picker row (the same column in the two-column layout), Left / Right stay in the row:
-	# the Deck bug was Down from a swatch skipping a ‹ › row and Right from ‹ jumping a row up.
-	var boxes: Array = wd.rows_box.get_children()
-	var cols: int = wd.rows_box.columns
-	for i in boxes.size():
-		var key := _key_of(wd, boxes[i])
-		var btns: Array = wd.rows[key].buttons
-		for b in btns:
-			for a in ["ui_down", "ui_up"]:
-				var j: int = i + (cols if a == "ui_down" else -cols)
-				(b as Control).grab_focus()
-				await _frames(1)
-				await _press(a)
-				var o := root.gui_get_focus_owner()
-				if j >= 0 and j < boxes.size():
-					_ok(o != null and boxes[j].is_ancestor_of(o), "%s: %s from %s/%s lands on %s, not the %s row" % [tag, a, key, b.name, wd.get_path_to(o) if o else "nothing", _key_of(wd, boxes[j])])
-				elif a == "ui_down":
-					_ok(o != null and wd.footer.is_ancestor_of(o), "%s: Down from the last row %s/%s lands on %s, not the footer" % [tag, key, b.name, wd.get_path_to(o) if o else "nothing"])
-		if btns.size() == 2 and btns[0].name == "Prev":
-			btns[0].grab_focus()
+	var rows: Array = wd.rows.values().filter(func(r): return r.box.visible)
+	for r in rows:
+		for b: Control in r.buttons: _ok(seen.has(b), "%s: %s not reachable with the d-pad" % [tag, wd.get_path_to(b)])
+	for b in wd.footer.get_children() + wd.tab_buttons: _ok(seen.has(b), "%s: %s not reachable" % [tag, b.name])
+	# Left / Right go along a row of cards or swatches and between the arrows
+	for r in rows:
+		var grid := (r.buttons[0] as Control).get_parent() as GridContainer
+		for i in r.buttons.size() - 1:
+			if grid and (i + 1) % grid.columns == 0: continue
+			r.buttons[i].grab_focus()
 			await _frames(1)
 			await _press("ui_right")
-			_ok(root.gui_get_focus_owner() == btns[1], "%s: Right from %s ‹ reaches ›" % [tag, key])
+			_ok(root.gui_get_focus_owner() == r.buttons[i + 1], "%s: Right from %s" % [tag, wd.get_path_to(r.buttons[i])])
 			await _press("ui_left")
-			_ok(root.gui_get_focus_owner() == btns[0], "%s: Left from %s › reaches ‹" % [tag, key])
-	# A on an arrow steps the value and keeps focus on it
-	var nxt: Control = wd.rows.outfit.buttons[1]
+			_ok(root.gui_get_focus_owner() == r.buttons[i], "%s: Left back to %s" % [tag, wd.get_path_to(r.buttons[i])])
+	# A chooses and keeps focus
+	var key: String = ["outfit", "hair", "glasses"][tab]
+	var nxt: Control = wd.rows[key].buttons[1]
 	nxt.grab_focus()
 	await _frames(1)
-	var before: String = wd.look.outfit
+	var before: String = wd.look[key]
 	await _press("ui_accept")
-	_ok(wd.look.outfit != before, "%s: A on Outfit › steps the outfit" % tag)
-	_ok(root.gui_get_focus_owner() == nxt, "%s: focus stays on Outfit › after A" % tag)
-	# Randomize (a full refresh) keeps focus
-	(wd.footer.get_node("Randomize") as Control).grab_focus()
-	await _press("ui_accept")
-	_owner_ok(wd, tag + " after Randomize")
-	wd.queue_free()
-	await _frames(2)
+	_ok(wd.look[key] != before, "%s: A changes the %s" % [tag, key])
+	_ok(root.gui_get_focus_owner() == nxt, "%s: focus stays after A" % tag)
 
-func _key_of(wd: Control, box: Node) -> String:
-	for k in wd.rows:
-		if wd.rows[k].get("box") == box: return k
-	return ""
+func size_is_deck() -> bool:
+	return root.size == Vector2i(1280, 800)
 
 func _run():
 	await _frames(3)
 	WARDROBE = load("res://ui/wardrobe.gd")
-	for c in [[Vector2i(1280, 800), 1.2], [Vector2i(1280, 800), 1.32], [Vector2i(1280, 720), 1.0], [Vector2i(800, 1280), 1.15], [Vector2i(1920, 1080), 1.0]]:
+	for c in [[Vector2i(1280, 800), 1.0], [Vector2i(1280, 800), 1.2], [Vector2i(1280, 800), 1.32], [Vector2i(1280, 720), 1.0], [Vector2i(800, 1280), 1.15], [Vector2i(1920, 1080), 1.0]]:
 		for ng in [false, true]:
 			await _walk(c[0], c[1], ng)
 	print("WARDROBE_FOCUS %s (%d failures)" % ["PASS" if fails == 0 else "FAIL", fails])

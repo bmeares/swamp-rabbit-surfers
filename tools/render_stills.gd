@@ -749,7 +749,7 @@ func _initialize():
 		main.menus.open_wardrobe()
 		await frames(2)
 		var wd: Control = main.menus.wardrobe_ui
-		for kv in [["build", "female"], ["skin_tone", 5], ["hair", "curls"], ["hair_colour", 0], ["face", "glasses"], ["outfit", "flannel"]]:
+		for kv in [["build", "female"], ["skin_tone", 5], ["hair", "curls"], ["hair_colour", 0], ["glasses", "round"], ["outfit", "flannel"]]:
 			wd.set_value(kv[0], kv[1])
 		await settle(2.5)
 		shot("wardrobe")

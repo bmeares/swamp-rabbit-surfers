@@ -309,6 +309,16 @@ func _checks():  # on the first frame: the autoloads are in the tree and ready
 	var tr: AudioStream = mu._stream("trail_G_1")
 	ok(tr is AudioStreamSynchronized and tr.stream_count == 3 and absf(tr.get_sync_stream(0).get_length() - tr.get_sync_stream(1).get_length()) < 0.01 and absf(tr.get_sync_stream(0).get_length() - tr.get_sync_stream(2).get_length()) < 0.01, "music: trail fragments play as synchronized pad + plucks + accents stems")
 	# b40 score: A (porch) on the trail / title, C (keys) downtown / menus, soft versions at night and in wet weather
+	var played: Array = []
+	var turn: Array = ["porch_day"]
+	for n in 6:
+		turn.append(MU.score_next("porch_day", turn[-1], MU.score_kin("porch_day", 12.0, "winter"), played))
+		played.erase(turn[-1])
+		played.append(turn[-1])
+	ok(turn == ["porch_day", "first_frost", "porch_day", "porch_roll", "porch_day", "river_waltz", "porch_day"], "score companions take turns with the theme: %s" % [turn])
+	ok(MU.score_next("keys_soft", "keys_soft", MU.score_kin("keys_soft", 23.0), []) == "keys_soft", "a theme without companions goes on")
+	var kin_all: Array = ["porch_day", "porch_soft", "keys_day"].reduce(func(a, t): return a + MU.score_kin(t, 7.0, "winter"), [])
+	ok(kin_all.all(func(t): return MU.SCORE_DB.has(t) and ResourceLoader.exists(MU.SCORE_DIR + t + ".ogg")), "every companion has its file and level")
 	var sc_ok: bool = MU.score_track("trail", 12.0) == "porch_day" and MU.score_track("park", 23.0) == "porch_soft" and MU.score_track("downtown", 14.0) == "keys_day" \
 		and MU.score_track("downtown", 14.0, "rain") == "keys_soft" and MU.score_track("downtown", 14.0, "", true) == "porch_day" and MU.score_track("trail", 2.0, "", false, true) == "keys_day"
 	var sc_files := ["porch_day", "porch_soft", "keys_day", "keys_soft"].filter(func(t):

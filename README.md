@@ -276,6 +276,7 @@ The landmark and trail extract comes from the local world, story, and lore files
 ```bash
 python3 tools/sunday.py
 godot --headless --path game -s res://../tools/sunday_cast.gd
+godot --headless --path game -s res://../tools/sunday_glasses.gd
 godot --path game --rendering-method mobile -s res://../tools/sunday_portraits.gd
 mkdir -p build/sunday
 godot --path game --rendering-method mobile -s res://../tools/render_sunday.gd -- --out="$PWD/build/sunday" --title-only

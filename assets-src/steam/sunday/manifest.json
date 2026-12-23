@@ -3,15 +3,15 @@
   "composition": "tools/compose_library.gd",
   "icon_source": "game/icon.png",
   "sha256": {
-    "hero.png": "84277a9f9396ed2fbf5258835825ab58d555f06226e3d2213d6a359d5a1d2023",
+    "hero.png": "bd1ecade606f4c3d2286880f9494f227c9a5b1ee0a1dcd067260df11a9cea5d1",
     "icon.png": "74103ab182510dc7de74b3343a684cc58d86b0b5ed63f192d9cffffaa5bcc902",
     "logo-position.json": "aba2c26d6f3050674661b8c115e574a610ed85d59531c2b82631fafa98b322fe",
     "logo.png": "aaa1cbdbb8b0a88f811d687f0660aceb32ee124cb0c06ff3ab46a7a4da628d6d",
-    "portrait.png": "15fcb211b2f0da4712a045fa41e34dc4d11e41609f35d0c2f0e68e8bd6092202",
-    "raw/banner.png": "84277a9f9396ed2fbf5258835825ab58d555f06226e3d2213d6a359d5a1d2023",
-    "raw/capsule.png": "ca2e951b3f0c587f799937f51b46c31f27f63baacb9cd5bc648584693e8fe8fc",
-    "raw/cover.png": "6b83f189f782077dd4f4f2e433477a967f2b430aeeb6129f6a58acbcdccbf4b4",
-    "wide.png": "7cd5b843048f44ad90a8f758234037853a978a56652df30d428b7068efbc7847"
+    "portrait.png": "fe2430226f36d443455222436f188ee8ad07ad4f5758ba5cfe0105141ddd63fd",
+    "raw/banner.png": "bd1ecade606f4c3d2286880f9494f227c9a5b1ee0a1dcd067260df11a9cea5d1",
+    "raw/capsule.png": "5317eed7db3929ad27a5fdcfb23fa1620b61b1217a95706a730b5cd95006cc89",
+    "raw/cover.png": "9df7a9353bbabf822aefd1f2d1afaae1f0c76865484b265abf1b75dc4962267e",
+    "wide.png": "664a236e773548bba6a40d273135c173930e9be638f69f2990dd7a77e9972414"
   },
   "source": "Swamp Rabbit Surfers, Falls Park on the Reedy, Godot 4.8",
   "wordmark": "Original Steam Deck logo and placement from ingame"

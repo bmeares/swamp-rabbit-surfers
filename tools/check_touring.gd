@@ -41,7 +41,7 @@ func run():
 		var saved: Dictionary = p.appearance.duplicate(true)
 		var body: MeshInstance3D = p.rider_skel.find_child("body",true,false)
 		var side := preload("res://content/char_kit.gd").sidecar("res://assets/characters/rider/rider_wardrobe_"+build+".glb")
-		for key in side.outfit_variants+side.hair_variants+side.face_variants+["helmet_riding","body"]:
+		for key in side.outfit_variants+side.hair_variants+side.face_variants.filter(func(f): return f!="face_glasses")+["face_freckles","glasses_round","glasses_halfrim","helmet_riding","body"]:
 			var path := "res://sunday/cast/%s_%s.res" % [build,key]
 			var mesh = load(path)
 			check(mesh!=null and not weighted(mesh,body.skin).is_empty(),path+" fits original skin")

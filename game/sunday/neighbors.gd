@@ -310,12 +310,6 @@ func make_head(look: Dictionary, wardrobe := false):
 			ball(face+x*.32-UP*.081+Z*.202,Vector3.ONE*.026,"fff8d9")
 			ball(face+x*.32-UP*.049+Z*.201,Vector3.ONE*.014,GOLD)
 	preload("res://sunday/face.gd").add_to(self,look,wardrobe)
-	if wardrobe and look.face=="glasses":
-		for s in [-1,1]:
-			var frame := face+Vector3(.139*s,-.03,.341)
-			part("ring",frame,Vector3.ONE*.103,INK,Basis(X,PI/2))
-			rod(frame+X*.093*s,face+X*.36*s,.012,INK)
-		rod(face+Vector3(-.04,-.023,.341),face+Vector3(.04,-.023,.341),.012,INK)
 	if not wardrobe: _hair(face,look,hair)
 	if "helmet" in look.props:
 		sew([[1.676,.341,.339,0],[1.691,.39,.386,0],[1.718,.406,.393,-.006],

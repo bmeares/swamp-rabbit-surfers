@@ -56,7 +56,9 @@ func _heading(q: Node3D) -> float:
 func _ease(q: Node3D, dt: float):
 	var near := 1.0 - smoothstep(NEAR_M, FAR_M, desk.gap(q))
 	var calm: float = smoothstep(1.4, 3.4, q._look_idle) * near
-	if near > 0.0: q._cam_dist = lerpf(q._cam_dist, DIST, near * (1.0 - exp(-10.0 * dt)))
+	if near > 0.0:
+		q._cam_dist = lerpf(q._cam_dist, DIST, near * (1.0 - exp(-10.0 * dt)))
+		q._led_t = .25   # the view does not come round behind her meanwhile (player/player.gd)
 	if calm <= 0.0: return
 	var ease_ := calm * (1.0 - exp(-1.7 * dt))
 	q.cam_yaw = wrapf(q.cam_yaw + wrapf(_heading(q) - q.rotation.y - q.cam_yaw, -PI, PI) * ease_, -PI, PI)

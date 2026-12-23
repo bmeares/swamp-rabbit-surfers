@@ -79,7 +79,7 @@ func setup(density: float, who: String, fallback: String):
 	details.add_child(choice_grid)
 	wardrobe.name = "Wardrobe"
 	wardrobe.text = "Open the wardrobe"
-	wardrobe.tooltip_text = "Choose a face, outfit and accessories"
+	wardrobe.tooltip_text = "Choose a face, glasses, outfit and accessories"
 	wardrobe.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	wardrobe.custom_minimum_size.y = 46*dp
 	details.add_child(wardrobe)

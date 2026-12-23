@@ -123,7 +123,7 @@ func run():
 		{"build": "female", "outfit": "sundress", "hair": "bun", "face": "freckles", "skin_tone": 1, "hair_colour": 3},
 		{"build": "male", "outfit": "furman", "hair": "curls", "face": "beard", "skin_tone": 5, "hair_colour": 0},
 		{"build": "female", "outfit": "cycling", "hair": "ponytail", "face": "round", "skin_tone": 2, "hair_colour": 4, "helmet_colour": 2},
-		{"build": "male", "outfit": "flannel", "hair": "long", "face": "glasses", "skin_tone": 0, "hair_colour": 2, "gear": {"head": "hat_beanie_paris"}},
+		{"build": "male", "outfit": "flannel", "hair": "long", "face": "oval", "glasses": "round", "skin_tone": 0, "hair_colour": 2, "gear": {"head": "hat_beanie_paris"}},
 		{"build": "female", "outfit": "wintercoat", "hair": "bob", "face": "oval", "skin_tone": 4, "hair_colour": 1, "gear": {"head": "hat_straw_market"}}]
 	var hs := []
 	for i in looks.size():

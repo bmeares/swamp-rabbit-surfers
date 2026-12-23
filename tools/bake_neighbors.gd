@@ -69,8 +69,16 @@ func bake_riders(build: String, write: bool):
 	stock.binding = base.mi.body.skin.duplicate()
 	stock.mount = base.parent.body
 	for key in base.order:
-		var model := load("res://sunday/cast/%s_%s.res"%[build,key]) as ArrayMesh
+		var glasses: bool = key=="face_glasses"
+		var model := load("res://sunday/cast/%s_%s.res"%[build,"face_oval" if glasses else key]) as ArrayMesh
 		assert(model!=null,key)
+		if glasses:
+			# People on the trail wear the round pair in plain ink, as part of the face.
+			var pair: Array = Kit.part_arrays(load("res://sunday/cast/%s_glasses_round.res"%build))
+			for i in pair[0][4].size():
+				pair[0][4][i] = Color("352b35").srgb_to_linear()
+				pair[0][5][i].x = .01
+			model = Kit.mesh_of(Kit.merge_arrays([Kit.part_arrays(model),pair]))
 		stock.primary[key] = Kit.part_arrays(model)
 		var simple := Reduce.reduce(model,maxi(24,model.surface_get_array_index_len(0)/24))
 		stock.distant[key] = Kit.part_arrays(simple)

@@ -43,12 +43,13 @@ func run():
  for config in [[Vector2i(1280,800),1.0],[Vector2i(1280,800),1.32],[Vector2i(390,844),1.15],[Vector2i(844,390),1.15],[Vector2i(640,360),1.0]]:
   root.size=config[0]; root.content_scale_factor=config[1]
   screen.free(); screen=load("res://ui/wardrobe.gd").new(null,{},{"new_game":true,"party_mode":true}); root.add_child(screen); await frames()
-  for dress in [true,false]:
-   screen.select_tab(dress); await frames(8)
+  for page in 3:
+   var dress: bool=page==0
+   screen.select_tab(page); await frames(8)
    var area:=Rect2(Vector2.ZERO,root.get_visible_rect().size).grow(1)
-   ok(area.encloses(screen.panel.get_global_rect()),"panel fits "+str(config)+" dress="+str(dress))
-   ok(area.encloses(screen.footer.get_global_rect()),"actions stay visible "+str(config)+" dress="+str(dress))
-   ok(screen.rows.head.box.visible==dress and screen.rows.face.box.visible!=dress,"category switches keep only relevant choices visible")
+   ok(area.encloses(screen.panel.get_global_rect()),"panel fits "+str(config)+" page="+str(page))
+   ok(area.encloses(screen.footer.get_global_rect()),"actions stay visible "+str(config)+" page="+str(page))
+   ok(screen.rows.head.box.visible==dress and screen.rows.face.box.visible==(page==1) and screen.rows.glasses.box.visible==(page==2),"category switches keep only relevant choices visible")
  screen.free()
  print("B78_WARDROBE_RESULT failures=",failures)
  quit(0 if failures==0 else 1)

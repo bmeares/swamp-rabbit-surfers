@@ -29,14 +29,14 @@ func _initialize():
 	var wbad := []
 	for b in ["male", "female"]:
 		for o in p.ids("outfits"):
-			p.appearance = {"build": b, "outfit": o, "hair": "ponytail", "face": "glasses", "skin_tone": 5, "hair_colour": 3}
+			p.appearance = {"build": b, "outfit": o, "hair": "ponytail", "face": "oval", "glasses": "round", "skin_tone": 5, "hair_colour": 3}
 			var l0: Node = p.visual.find_child("wardrobe_" + b, false, false)
 			var l1: Node = p.visual.find_child("wardrobe_%s_lod1" % b, false, false)
 			var vis := func(n: Node) -> Array:
 				var a: Array = n.find_children("*", "MeshInstance3D", true, false).filter(func(m): return m.visible).map(func(m): return String(m.name)) if n else []
 				a.sort()
 				return a
-			var want := ["body", "face_glasses", "hair_tucked" if o in W.helmet_outfits else "hair_ponytail", "outfit_" + o]
+			var want := ["body", "face_oval", "hair_tucked" if o in W.helmet_outfits else "hair_ponytail", "outfit_" + o]
 			want.sort()
 			# b36 WARDROBE: under a helmet the full-detail model also shows the ponytail coming out from under it
 			# (gear_visuals.hair_under: hair_tucked + hair_under_ponytail); LOD1 has no under piece and keeps the old set

@@ -133,7 +133,7 @@
     "res://world/unity_destination_layout.gd": "cd9907b4a6ce4e3cc1407d352bfb2a1a"
   },
   "cache": {
-    "version": "2.67.0",
+    "version": "2.67.2",
     "bc_version": "bc2",
     "cache_version": "world2",
     "signature_entries": 136,
@@ -278,29 +278,29 @@
     "qualities": {
       "Basic": {
         "density": 0.22,
-        "header": "45a349ad2cadcee56bb4c775f7bdb10e.bin",
-        "landmarks": "45a349ad2cadcee56bb4c775f7bdb10e.lm",
+        "header": "704c1238397a124e8846c29bc423912a.bin",
+        "landmarks": "704c1238397a124e8846c29bc423912a.lm",
         "sha256": "c5562fcd4b50647240b5dbc1e5ec5d7e53fd6e7057ed5e4294829fd9d35705b7",
         "landmarks_sha256": "f20c0ac8d9ed698cb3655c93c71ad299407a9745ea879491b52b6595012b846b"
       },
       "Low": {
         "density": 0.5,
-        "header": "8e87509201c5ca10482981ca16a09358.bin",
-        "landmarks": "8e87509201c5ca10482981ca16a09358.lm",
+        "header": "bb690d0319703c9886ba2de2b0e0dbd9.bin",
+        "landmarks": "bb690d0319703c9886ba2de2b0e0dbd9.lm",
         "sha256": "0c919621438fcbbe5fab14611265f31b3b5d10331d09710c546ab4ff7660cd0c",
         "landmarks_sha256": "f20c0ac8d9ed698cb3655c93c71ad299407a9745ea879491b52b6595012b846b"
       },
       "High": {
         "density": 1.0,
-        "header": "96e2a3bafff8b0f2aa61077c48a986ca.bin",
-        "landmarks": "96e2a3bafff8b0f2aa61077c48a986ca.lm",
+        "header": "673fb19d8576cdbe9b1a952be66cd68c.bin",
+        "landmarks": "673fb19d8576cdbe9b1a952be66cd68c.lm",
         "sha256": "a3a6583b88809cf0cbfd3a67b78ba8b642acfa607f442552b22610adb64d6218",
         "landmarks_sha256": "f20c0ac8d9ed698cb3655c93c71ad299407a9745ea879491b52b6595012b846b"
       },
       "Ultra": {
         "density": 1.0,
-        "header": "22860febbe455dbfc8003fa09ab10400.bin",
-        "landmarks": "22860febbe455dbfc8003fa09ab10400.lm",
+        "header": "c35662641e414d8f72b6f7dbffb5b2a1.bin",
+        "landmarks": "c35662641e414d8f72b6f7dbffb5b2a1.lm",
         "sha256": "f46a7dc1458f7432d01f84ef80183322aeb93507084f1c3d6f92c57b066a123f",
         "landmarks_sha256": "f20c0ac8d9ed698cb3655c93c71ad299407a9745ea879491b52b6595012b846b"
       }
