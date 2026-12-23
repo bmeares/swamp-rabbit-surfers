@@ -76,6 +76,20 @@ What a check says about a place or a person is worth a look in the game before a
 check was out of date and the game was right. The dogs on a leash were the other way round: every check passed, and
 nobody could pet them.
 
+## 2.67.3, the evening of December 22
+
+Published at 11:49 pm: twelve pairs of glasses, a dress that moves with the legs, a camera setting that also counts on
+foot, new title and loading pictures, five pieces of music by GPT 6.3 Astra. The build is b109, from `2e263ab`.
+2.67.1 and 2.67.2 were tried on one Deck only and never published.
+
+- **`game/ui/icons.gd` belongs to the installed base game.** One new icon in it made `publish_updates.py` refuse b108
+  ("Native/bootstrap boundary changed"). New icons for the wardrobe go into `closet_icons.gd`. The same holds for
+  `palette.gd`, `ui_fonts.gd`, `game/update/`, `game/launcher/` and everything in `project.godot` except the version.
+- **A version for one Deck:** `try_private.py` signs it, `try_update.sh` tries it on a copy, `install_private.sh` takes it
+  into the real game and backs up the saves (all in `tools/steamdeck/`). The next version always needs a higher number.
+- **The very first startup picture** is in the base game, so an update does not change it. `swap_in_pack.py` does.
+- Sitting at a picnic bench, the back of the skirt still dips slightly into the seat.
+
 ## Left for later
 
 - The browser edition is still the older one.
