@@ -181,6 +181,8 @@ func use_calendar(month: int, year := 0, day_of_month := 1):
 	epoch.year = year if year > 0 else _default_year
 	epoch.day = maxi(1, day_of_month)
 	_season_day = null
+	_next_cache = [-1, ""]               # what was known for this day number belongs to the old date
+	if christmas: christmas._asked = -1
 
 func _epoch_unix() -> int:
 	return Time.get_unix_time_from_datetime_dict({"year": epoch.year, "month": epoch.month, "day": epoch.get("day", 1), "hour": 12, "minute": 0, "second": 0})

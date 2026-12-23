@@ -108,7 +108,7 @@ To end a day, lie down on your bed with **X** (F), and press it again to sleep u
 
 The presents and the question about winter go by the date of your Deck or computer. Most of the rest goes by the calendar of your town.
 
-* **Let winter come.** If your town is in another season, the game asks once between December 20 and January 1. Choose **Yes, let it be winter**, and your town has today's date and lights on Main Street. After **Not now**, you can still pick winter in **Pause → Settings → World**. Only the date stays as it was. In Story Mode the question waits until the last chapter is done.
+* **Let winter come.** If your town is in another season, the game asks once between December 20 and December 31. Choose **Yes, let it be winter**, and your town has today's date and lights on Main Street. After **Not now**, you can still pick winter in **Pause → Settings → World**. Only the date stays as it was. In Story Mode the question waits until the last chapter is done.
 * **All December.** Lights hang on the Liberty Bridge, and the ice rink is open. The Christmas tree stands on Main Street, and eight ornaments have rolled away. From four in the afternoon until half past ten, Santa waits at Court Square. Look for the red hat on the map and press **X** (F) to ride with him. On the first Saturday evening, the Christmas parade comes up Main Street instead.
 * **December 24.** If it is winter in your town, snow begins to fall in the late afternoon and lasts into the next morning.
 * **December 24 to January 1.** Each day a new present stands at your cottage door. Press **X** (F), then hold it to pull the ribbon. What you have not opened waits until January 6.

@@ -37,7 +37,7 @@ func _process(dt: float):
 			for card: Control in _cards.values(): card.put(speaker, _words)
 	if _left <= 0.0 and _cards.is_empty(): return
 	var riders: Array = christmas.ev.main().local_riders()
-	for r: Node3D in _cards.keys():
+	for r in _cards.keys():                  # without a type: at the title screen the rider is gone already
 		if is_instance_valid(r) and r in riders: continue
 		_cards[r].queue_free()
 		_cards.erase(r)

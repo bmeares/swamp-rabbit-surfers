@@ -149,11 +149,11 @@ func _snow(today: Dictionary):
 func _roams(main: Node) -> bool:
 	return main.free_play() or (main.content != null and main.content.story_complete())
 
-# Asked once a winter, in a quiet moment between December 20 and New Year's Day.
+# Asked once a winter, in a quiet moment between December 20 and New Year's Eve: from January on there are no lights and no Santa.
 func _offer_winter(today: Dictionary, main: Node):
 	var winter := CALENDAR.winter(today)
 	if _fresh < 6.0 or main.env.season == "winter" or book().get("asked", "") == winter or not _roams(main): return
-	if today.day < 20 if today.month == 12 else today.month != 1 or today.day > 1: return
+	if today.month != 12 or today.day < 20: return
 	if CALENDAR.pretend == "" and get_tree().get_script(): return      # a test plays the game: nobody is there to answer
 	if home.inside or main.lifestyle.inside or not home._quiet() or home._notice_up() or not main.multiplayer.multiplayer_peer is OfflineMultiplayerPeer: return
 	if is_instance_valid(main.lifestyle.panel) or main.world_missions.tracked_id() != "" or main.busy(main.multiplayer.get_unique_id()): return

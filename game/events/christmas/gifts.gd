@@ -18,7 +18,7 @@ static func learn_hat():
 	GEAR.items()[HAT.id] = HAT
 
 static func learn():
-	for file in ["save.json", "slot_1.json", "slot_2.json", "slot_3.json"]:
+	for file: String in ["save.json"] + range(1, 7).map(func(i): return "slot_%d.json" % i):
 		var text := FileAccess.get_file_as_string("user://" + file) if FileAccess.file_exists("user://" + file) else ""
 		if text.contains(HAT.id): learn_hat()
 		if text.contains(GARLAND.id): GEAR.items()[GARLAND.id] = GARLAND
