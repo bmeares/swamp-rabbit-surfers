@@ -50,17 +50,17 @@ const SCORE_XFADE := 5.0
 const SCORE_REST := Vector2(25.0, 60.0)   # s of silence after a pass (half the passes)
 const BOX := "layer_music_box"             # the ornament of December, 27 s
 const SCORE_DB := {"porch_day": -7.0, "porch_soft": -5.0, "keys_day": -9.0, "keys_soft": -7.0,  # files -20.5 / -25.5 LUFS
-	"porch_roll": -7.5, "river_waltz": -7.0, "first_frost": -6.5, "reedy_glass": -5.5, "coffee_main": -9.0}
-# Companions (tools/audio/music_companions.py). Each theme opens its part of town; after every full pass another piece of the
+	"trail_a": -7.0, "trail_b": -7.0, "winter": -6.5, "quiet": -5.5, "downtown": -9.0}
+# Companions (written by GPT 6.3 Astra). Each theme opens its part of town; after every full pass another piece of the
 # same family takes over, and the theme itself comes back every second time.
-const SCORE_KIN := {"porch_day": ["porch_roll", "river_waltz"], "porch_soft": ["reedy_glass"], "keys_day": ["coffee_main"]}
+const SCORE_KIN := {"porch_day": ["trail_a", "trail_b"], "porch_soft": ["quiet"], "keys_day": ["downtown"]}
 
 static func score_kin(theme: String, h: float, season := "") -> Array:
 	var kin: Array = SCORE_KIN.get(theme, []).duplicate()
 	if theme == "porch_day":
-		if h < 8.5 or h >= 18.0: kin.push_front("reedy_glass")
-		if season == "winter": kin.push_front("first_frost")
-	return kin
+		if h < 8.5 or h >= 18.0: kin.push_front("quiet")
+		if season == "winter": kin.push_front("winter")
+	return kin.filter(func(t): return ResourceLoader.exists(SCORE_DIR + t + ".ogg"))
 
 # theme A B: A theme B theme A ... The one that waited longest is next.
 static func score_next(theme: String, now: String, kin: Array, heard: Array) -> String:

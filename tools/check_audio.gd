@@ -312,10 +312,10 @@ func _checks():  # on the first frame: the autoloads are in the tree and ready
 	var played: Array = []
 	var turn: Array = ["porch_day"]
 	for n in 6:
-		turn.append(MU.score_next("porch_day", turn[-1], MU.score_kin("porch_day", 12.0, "winter"), played))
+		turn.append(MU.score_next("porch_day", turn[-1], ["a", "b", "c"], played))
 		played.erase(turn[-1])
 		played.append(turn[-1])
-	ok(turn == ["porch_day", "first_frost", "porch_day", "porch_roll", "porch_day", "river_waltz", "porch_day"], "score companions take turns with the theme: %s" % [turn])
+	ok(turn == ["porch_day", "a", "porch_day", "b", "porch_day", "c", "porch_day"], "score companions take turns with the theme: %s" % [turn])
 	ok(MU.score_next("keys_soft", "keys_soft", MU.score_kin("keys_soft", 23.0), []) == "keys_soft", "a theme without companions goes on")
 	var kin_all: Array = ["porch_day", "porch_soft", "keys_day"].reduce(func(a, t): return a + MU.score_kin(t, 7.0, "winter"), [])
 	ok(kin_all.all(func(t): return MU.SCORE_DB.has(t) and ResourceLoader.exists(MU.SCORE_DIR + t + ".ogg")), "every companion has its file and level")

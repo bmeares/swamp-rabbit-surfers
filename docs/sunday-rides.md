@@ -1,4 +1,4 @@
-# Swamp Rabbit Surfers 2.67.0 · Sunday Rides
+# Swamp Rabbit Surfers 2.67.3 · Sunday Rides
 
 **Continue** picks up your last ride. Open **Play** for Story Mode, Free Play, Party Mode, Game Slots and Play with Friends. Desktop also has a shorter Sunday Rides route. In Free Play every ride is yours from the start. Game Slots shows your six local saves.
 

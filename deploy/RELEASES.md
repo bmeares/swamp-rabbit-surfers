@@ -35,7 +35,7 @@ Mac app on the website (`MAC_EDITIONS` in `tools/landing_page.py` names the
 versions that have one). Run `python3 tools/deploy_hsna.py plan` for the current set.
 
 - `/win` follows the current Windows ZIP.
-- `/mac` and `/mac15` both use the full app for 2.66.1 and 2.67.0. The landing page also
+- `/mac` and `/mac15` both use the full app for 2.66.1, 2.67.0 and 2.67.3. The landing page also
   offers the smaller Tahoe launcher. The full app's deployment targets are
   macOS 11 for Intel and macOS 13 for Apple silicon. It is ad hoc signed
   and lacks Apple notarization. See [the native build notes](../tools/native/README.md).

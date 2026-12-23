@@ -282,8 +282,8 @@ func _build(sk: Skeleton3D,push: Vector2):
    var elbow:=ConeTwistJoint3D.new();elbow.swing_span=2.5;elbow.twist_span=1.6
    joint=elbow
   elif str(record.bone).begins_with("shin") and rider.mode=="longboard":
-   # The authored sideways board stance changes the bend plane without
-   # supplying anatomical thigh roll. A bounded cone permits that stance;
+   # The sideways board stance bends the knees across the heading, where the
+   # hinge below would lock them. A bounded cone permits that stance;
    # ordinary walking, skating and pedalling retain their knee hinges.
    var knee:=ConeTwistJoint3D.new();knee.swing_span=2.8;knee.twist_span=1.6
    joint=knee

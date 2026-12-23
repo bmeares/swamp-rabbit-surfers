@@ -55,6 +55,7 @@ Run the deep checks for the area you changed:
 |---|---|
 | story, missions, cast | check_b35_story, check_b39_cast, check_b39_difficulty, check_b32_progression, check_b33_missions, check_b37_story, check_handwork |
 | rhythm (concert) | check_b39_rhythm, check_b36_stage, check_b38_finale_timing |
+| clothes | check_skirt (legs stay under skirts in every clip and ride, near and far; ~30 s), check_b78_wardrobe, check_sunday |
 | UI | check_touch_tutorial, check_clipboard_pose, check_b40_tutorial (`-- --touch` exercises the real Android Jump button), check_b39_ui, check_b35_ui, check_b33_deck_ui, check_b36_collection_fit, check_b36_map_close, check_b31_map_pad |
 | saves | check_b39_save (multi-process: share `SRS_DATA_HOME`), check_b16_slot_reload |
 | starting the game | check_draw_thread (when a Steam Deck restarts once and when the drawing thread is switched off), check_b84_terrain_startup, check_startup_loading, check_pipeline_seed |

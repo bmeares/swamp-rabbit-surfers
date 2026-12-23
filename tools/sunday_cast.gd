@@ -3,6 +3,7 @@ extends SceneTree
 ## surface per actor, with the distant LOD, props, and animation library intact.
 const Kit = preload("res://content/char_kit.gd")
 const Actor = preload("res://sunday/neighbors.gd")
+const Skirt = preload("res://../tools/skirt.gd")
 const OUTPUT = "res://sunday/cast/"
 var parts := []
 var bind := 0
@@ -11,6 +12,8 @@ var waist_level := 0.
 var wardrobe := false
 var hair_piece_active := false
 var paint_channel := -1
+var thighs := []    # the two bones that carry the cloth while a skirt is sewn
+var skirt_top := Vector3.ZERO
 var frame := Transform3D.IDENTITY
 
 func _initialize():
@@ -47,6 +50,11 @@ func add_part(mesh: Mesh, xf: Transform3D, tint: Color, face := false, gingham :
 				uv.append(Vector2(.8+vertices[i].x,vertices[i].y))
 			else:
 				uv.append(Vector2(channel,.95+.05*normals[i].y))
+		if thighs:
+			var share := Skirt.hold(vertices[i]-skirt_top)
+			bones.append_array([bind,thighs[0],thighs[1],0])
+			weights.append_array([share.x,share.y,share.z,0.])
+			continue
 		var blend := 0.
 		if hips_bind>=0:
 			blend = 1.-smoothstep(waist_level+.061,waist_level+.31,vertices[i].y)
@@ -75,6 +83,17 @@ func assemble(actor, xf: Transform3D):
 				add_part(mesh,xf*entry[0],entry[1])
 	actor.free()
 
+# A skirt hangs from the hips and moves with the legs.
+func drape(actor, skin: Skin):
+	var carriers := []
+	for side in [".L",".R"]:
+		joint(skin,"thigh"+side)
+		carriers.append(bind)
+	skirt_top = joint(skin,"hips")
+	thighs = carriers
+	assemble(actor,Transform3D.IDENTITY)
+	thighs = []
+
 func joint(skin: Skin, bone: String) -> Vector3:
 	for i in skin.get_bind_count():
 		if skin.get_bind_name(i)==bone:
@@ -98,11 +117,16 @@ func tailor(look: Dictionary,skin: Skin,head: Vector3):
 	var hips := joint(skin,"hips")
 	var hip_index := bind
 	var waist := Actor.new()
-	waist.ball(hips-Vector3.UP*.02,Vector3(.212,.12,.127),trousers)
+	var cloth := Color("41314a")
 	if skirt:
-		waist.sew([[-.452,.304,.19,0],[-.438,.311,.203,0],[-.386,.306,.201,0],
-			[-.118,.273,.177,0],[.07,.246,.153,0]],"41314a").position = hips
-	assemble(waist,Transform3D.IDENTITY)
+		var hem := [-.452,.304,.19,0]
+		waist.sew(Skirt.rings([hem,[-.438,.311,.203,0],[-.386,.306,.201,0],
+			[-.118,.273,.177,0],[.07,.246,.153,0]]),cloth).position = hips
+		waist.sew(Skirt.lining(hem),cloth.darkened(.15)).position = hips
+		drape(waist,skin)
+	else:
+		waist.ball(hips-Vector3.UP*.02,Vector3(.212,.12,.127),trousers)
+		assemble(waist,Transform3D.IDENTITY)
 	for side in [".L",".R"]:
 		var hand := joint(skin,"hand"+side)
 		var limb := Actor.new()
@@ -136,9 +160,17 @@ func tailor(look: Dictionary,skin: Skin,head: Vector3):
 		var leg := Actor.new()
 		var seam := thigh-Vector3.RIGHT*signf(thigh.x)*.05
 		var end := knee.lerp(seam,.19) if shorts else knee
-		leg.sweep([seam+Vector3.UP*.071,seam+Vector3.UP*.036,seam,seam.lerp(end,.43),
-			end,end-Vector3.UP*.033,end-Vector3.UP*(.035 if shorts else .078)],
-			[.013,.088,.121,.121,.104,.096,.012],trousers,1.06,2,12)
+		if skirt:
+			# Slim and in the skirt's own cloth down to the hem.
+			var top := Vector3(thigh.x*.95,thigh.y-.105,.016)
+			leg.sweep([top,top.lerp(knee,.06),top.lerp(knee,.2),top.lerp(knee,.7),knee,
+				knee-Vector3.UP*.033,knee-Vector3.UP*.034],[.001,.04,.066,.09,.104,.096,.085],cloth,1.06,1,12)
+			leg.sweep([knee-Vector3.UP*.014,knee-Vector3.UP*.034,knee-Vector3.UP*.078],
+				[.088,.0945,.012],trousers,1.06,1,12)
+		else:
+			leg.sweep([seam+Vector3.UP*.071,seam+Vector3.UP*.036,seam,seam.lerp(end,.43),
+				end,end-Vector3.UP*.033,end-Vector3.UP*(.035 if shorts else .078)],
+				[.013,.088,.121,.121,.104,.096,.012],trousers,1.06,2,12)
 		if shorts: leg.ball(knee+Vector3.UP*.029,Vector3(.071,.101,.069),skin_color)
 		assemble(leg,Transform3D.IDENTITY)
 	joint(skin,"spine")

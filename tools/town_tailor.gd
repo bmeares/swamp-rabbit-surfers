@@ -2,6 +2,7 @@ extends RefCounted
 ## Cut the city's interchangeable garments directly in bind space. This tool
 ## is offline only. A loaded resident still takes one skinned surface.
 const Face = preload("res://sunday/face.gd")
+const Skirt = preload("res://../tools/skirt.gd")
 const FIXED = 0
 const CLOTH = 1
 const SKIN = 2
@@ -37,6 +38,8 @@ var anchor: int
 var partner := 0
 var blend_center := 0.
 var blend_extent := 0.
+var hanging := false    # set while a skirt is cut: the hips and both thighs carry it
+var shade := 1.
 
 func _init(skin: Skin, distant: bool):
 	far = distant
@@ -66,6 +69,8 @@ func attach(bone: String, lower := "", center := 0., radius := .0):
 	partner = index.get(lower,0)
 	blend_center = center
 	blend_extent = radius
+	hanging = false
+	shade = 1.
 
 func paint(color: String, channel := FIXED):
 	ink = Color(color).srgb_to_linear()
@@ -75,7 +80,12 @@ func point(p: Vector3, normal: Vector3):
 	v.append(p*f)
 	n.append(normal)
 	c.append(ink)
-	uv.append(Vector2(dye/8.,.922+.078*normal.y))
+	uv.append(Vector2(dye/8.,(.922+.078*normal.y)*shade))
+	if hanging:
+		var share := Skirt.hold(p-xyz.hips)
+		b.append_array([anchor,index["thigh.L"],index["thigh.R"],0])
+		w.append_array([share.x,share.y,share.z,0.])
+		return
 	var u := 0. if blend_extent==0. else 1.-smoothstep(blend_center-blend_extent,blend_center+blend_extent,p.y)
 	b.append_array([anchor,partner,0,0])
 	w.append_array([1.-u,u,0.,0.])
@@ -381,17 +391,23 @@ func outfit(style: String):
 				cord([wrist,wrist.lerp(elbow,.18)],.063,8)
 				paint("ffc75f")
 				oval(wrist+Vector3(0,.033,-.056),Vector3(.034,.033,.015),7,4)
-		leg(side,pants,shorts,skirt,sport,coat,apron)
+		leg(side,pants,shorts,fabric if skirt else "",sport,coat,apron)
 	attach("hips")
-	paint(pants)
-	oval(hip+Vector3.UP*.019, Vector3(.221,.156,.162),14,6)
 	if skirt:
+		var edge := [-.366,.312,.244]
+		hanging = true
 		paint(fabric,CLOTH)
-		loft(hip,[[-.38,.03,.02],[-.366,.312,.244],[-.345,.323,.254],[-.16,.292,.214],
-			[.035,.243,.179],[.115,.193,.137]],16)
+		loft(hip,Skirt.rings([edge,[-.345,.323,.254],[-.16,.292,.214],
+			[.035,.243,.179],[.115,.193,.137]],.12 if far else .05),16)
 		if not far:
 			paint(CANVAS,ACCENT)
 			loft(hip,[[-.35,.326,.256],[-.329,.324,.255]],16)
+			paint(fabric,CLOTH)
+		shade = .75
+		loft(hip,Skirt.lining(edge),16)
+	else:
+		paint(pants)
+		oval(hip+Vector3.UP*.019, Vector3(.221,.156,.162),14,6)
 	attach("spine","hips",hip.y+.164,.141)
 	var large := style in ["hoodie","furman"]
 	var tight := sport or style=="sundress"
@@ -463,16 +479,22 @@ func outfit(style: String):
 	if not far and not skirt and not apron and not coat:
 		loft(collar,[[end+.024,hem+.001,depth+.001,-collar.z],[end+.042,hem+.005,depth+.004,-collar.z]],16)
 
-func leg(side: String,pants: String,shorts: bool,skirt: bool,sport: bool,coat: bool,apron: bool):
+func leg(side: String,pants: String,shorts: bool,skirt: String,sport: bool,coat: bool,apron: bool):
 	var thigh: Vector3 = xyz["thigh"+side]
 	var knee: Vector3 = xyz["shin"+side]
 	var at: Vector3 = xyz["foot"+side]
 	var crotch := thigh-Vector3.RIGHT*signf(thigh.x)*.038
-	var bare := shorts or skirt
+	var bare := shorts or skirt!=""
 	attach("thigh"+side,"shin"+side,knee.y,.103)
 	if bare:
 		paint(WHITE,SKIN)
-		sweep([at,knee.lerp(at,.46),knee,knee.lerp(crotch,.49)],[.066,.079,.086,.101],10)
+		var bend := knee.lerp(crotch,.17 if skirt else .49)
+		sweep([at,knee.lerp(at,.46),knee,bend],[.066,.079,.086,.091 if skirt else .101],10)
+		if skirt:
+			# Slim and in the cloth of the dress from the hem up.
+			var top := Vector3(thigh.x*.95,thigh.y-.105,thigh.z+.016)
+			paint(skirt,CLOTH)
+			sweep([bend,bend.lerp(top,.3),bend.lerp(top,.75),bend.lerp(top,.94),top],[.092,.087,.066,.04,.001],10)
 		paint(CANVAS,ACCENT)
 		sweep([at,knee.lerp(at,.64),knee.lerp(at,.617)],[.073,.084,.08],9)
 	else:

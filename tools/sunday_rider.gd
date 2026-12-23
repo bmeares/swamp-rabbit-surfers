@@ -3,6 +3,7 @@ extends RefCounted
 ## Each piece uses the original Skin, so the existing animations and IK drive it.
 const Kit = preload("res://content/char_kit.gd")
 const W = preload("res://sunday/workshop.gd")
+const Skirt = preload("res://../tools/skirt.gd")
 const UP = Vector3.UP
 const X = Vector3.RIGHT
 const Z = Vector3.BACK
@@ -218,12 +219,11 @@ func outfit(style: String, color: Color, build: String):
 		details.ball(UP*1.468,Vector3(.217,.083,.197),RED)
 		details.ball(Vector3(-.091,1.302,-.18),Vector3(.066,.17,.032),RED,Basis(Z,-.22))
 	sew(details,"spine",0,Transform3D.IDENTITY,true)
-	var seat := W.new()
-	seat.ball(UP*.98,Vector3(.233,.145,.151),pants)
-	if style=="sundress":
-		seat.sew([[.67,.301,.206,0],[.685,.315,.22,0],[.74,.308,.209,0],[1.043,.235,.17,0]],color)
-		seat.sew([[.69,.318,.222,0],[.723,.315,.219,0]],CREAM)
-	sew(seat,"hips")
+	if style=="sundress": skirt(color)
+	else:
+		var seat := W.new()
+		seat.ball(UP*.98,Vector3(.233,.145,.151),pants)
+		sew(seat,"hips")
 	for side in [".L",".R"]:
 		var hand: Vector3 = bake.joint(skin,"hand"+side)
 		var shoulder: Vector3 = bake.joint(skin,"upper_arm"+side)
@@ -259,9 +259,20 @@ func outfit(style: String, color: Color, build: String):
 		var leg := W.new()
 		var seam := hip-X*signf(hip.x)*.032
 		var hemline := knee+UP*(.066 if shorts else 0.)
-		leg.sweep([seam+UP*.108,seam+UP*.076,seam,seam.lerp(hemline,.45),
-			hemline,hemline-UP*.045,hemline-UP*(.052 if shorts else .086)],
-			[.01,.093,.121,.118,.097,.084,.005],pants,1.073,2,16)
+		if style=="sundress":
+			# Down to the hem a leg is cloth of the dress, slim at the hip so it
+			# stays inside the skirt. Only the shorts' cuffs look out below.
+			var top := Vector3(hip.x*.95,hip.y-.105,.016)
+			var low := hemline+UP*.068
+			leg.sweep([top,top.lerp(low,.08),top.lerp(low,.29),top.lerp(low,.55),
+				top.lerp(low,.81),low,low-UP*.004],
+				[.001,.04,.066,.08,.086,.0955,.085],color,1.073,1,16)
+			leg.sweep([hemline+UP*.084,hemline+UP*.056,hemline,hemline-UP*.045,
+				hemline-UP*.052],[.08,.1,.097,.084,.005],pants,1.073,1,16)
+		else:
+			leg.sweep([seam+UP*.108,seam+UP*.076,seam,seam.lerp(hemline,.45),
+				hemline,hemline-UP*.045,hemline-UP*(.052 if shorts else .086)],
+				[.01,.093,.121,.118,.097,.084,.005],pants,1.073,2,16)
 		if shorts:
 			leg.sweep([hemline+UP*.023,hemline+UP*.017,hemline,hemline-UP*.022],
 				[.104,.11,.109,.104],"59748a",1.08,1,16)
@@ -289,6 +300,21 @@ func outfit(style: String, color: Color, build: String):
 			var lace := toe+UP*(.083-.006*i)-Z*(.024+.031*i)
 			shoe.rod(lace-X*.049,lace+X*.049,.007,CREAM)
 		sew(shoe,"foot"+side)
+
+# The dress below the belt. Its strips share their edges, so the cream band
+# stays on the cloth wherever the legs take it.
+func skirt(color: Color):
+	var hem := [.67,.301,.206,0]
+	var low := [.69,.3145,.219,0]
+	var high := [.723,.31,.2125,0]
+	var cloth := W.new()
+	cloth.sew([hem,[.678,.309,.2135,0],low],color,28)
+	cloth.sew([low,[.692,.3185,.223,0],[.721,.3145,.2165,0],high],CREAM,28)
+	cloth.sew(Skirt.rings([high,[.74,.308,.209,0],[1.043,.235,.17,0]]),color,28)
+	cloth.sew(Skirt.lining(hem),color.darkened(.15),28)
+	bake.paint_channel = 0
+	bake.drape(cloth,skin)
+	bake.paint_channel = -1
 
 func build_art():
 	DirAccess.make_dir_recursive_absolute(ART)

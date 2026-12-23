@@ -149,10 +149,15 @@ static func bake(sk: Skeleton3D, path: String, id: String, drive: bool) -> Anima
 	for side in ["L","R"]:
 		for pair in [["upper_arm","forearm"],["forearm","hand"],["thigh","shin"],["shin","foot"],["foot","toe"]]: endpoints[pair[0]+"."+side]=pair[1]+"."+side
 	var scale: float = rest.hips.origin.y/.98
+	var board := id=="longboard"
+	var turn := Basis(Vector3.UP,PI/2 if board else 0.0)
+	# A board is ridden sideways. The body turns along with its joints, so arms
+	# and skirt sit right; only the neck and the head face down the trail.
+	var stance := {}
+	for n in rest:
+		stance[n] = Transform3D(rest[n].basis if n in ["neck","head"] else turn*rest[n].basis,turn*rest[n].origin)
 	for frame in 33:
 		var t := frame/32.0
-		var board := id=="longboard"
-		var turn := Basis(Vector3.UP,PI/2 if board else 0.0)
 		var weight := sin(t*PI) if board and drive else 0.0
 		# The BMX saddle top is .825 m. Seat the pelvis above it so the low
 		# compact frame does not require either knee to fold into its hard stop.
@@ -189,7 +194,7 @@ static func bake(sk: Skeleton3D, path: String, id: String, drive: bool) -> Anima
 			positions["forearm."+side]=MOTION.joint(shoulder,wrist,upper,lower,Vector3.BACK)
 			positions["hand."+side]=wrist
 			ends["hand."+side]=wrist+(wrist-positions["forearm."+side]).normalized()*.09*scale
-		MOTION._key(anim,sk,rest,tracks,endpoints,positions,ends,t*anim.length)
+		MOTION._key(anim,sk,stance,tracks,endpoints,positions,ends,t*anim.length)
 	return anim
 
 static func scooter_kick(t: float) -> Vector3:

@@ -30,45 +30,5 @@
   "lufs": -25.5,
   "tp": -11.1,
   "kb": 703
- },
- "porch_roll": {
-  "secs": 160.0,
-  "bars": 64,
-  "bpm": 96,
-  "lufs": -20.5,
-  "tp": -5.6,
-  "kb": 1594
- },
- "river_waltz": {
-  "secs": 158.4,
-  "bars": 88,
-  "bpm": 100,
-  "lufs": -21.0,
-  "tp": -7.4,
-  "kb": 1535
- },
- "first_frost": {
-  "secs": 160.0,
-  "bars": 48,
-  "bpm": 72,
-  "lufs": -21.5,
-  "tp": -5.7,
-  "kb": 1436
- },
- "reedy_glass": {
-  "secs": 176.0,
-  "bars": 44,
-  "bpm": 60,
-  "lufs": -24.5,
-  "tp": -10.5,
-  "kb": 1404
- },
- "coffee_main": {
-  "secs": 171.429,
-  "bars": 60,
-  "bpm": 84,
-  "lufs": -20.5,
-  "tp": -6.2,
-  "kb": 1501
  }
 }

@@ -255,7 +255,7 @@ def picture(name,alt,sizes,width,height,small,eager=False):
 
 # The Mac launchers of these versions embed a Tahoe-only terrain library. Their portable
 # app carries the identical game pack with a broader native deployment target.
-MAC_EDITIONS={'2.66.1':'2.66.1-mac1','2.67.0':'2.67.0-mac1'}
+MAC_EDITIONS={'2.66.1':'2.66.1-mac1','2.67.0':'2.67.0-mac1','2.67.3':'2.67.3-mac1'}
 
 def mac_download(version,launcher):
     edition=MAC_EDITIONS.get(version)
