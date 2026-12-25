@@ -35,8 +35,8 @@ func reset():
 func setup_three():
 	reset()
 	await tap(3, JOY_BUTTON_START)
-	await tap(0, JOY_BUTTON_START)
-	await tap(6, JOY_BUTTON_START)
+	coop.join(0, 0)
+	coop.join(6, 0)
 func run():
 	fixture = load("res://../tools/b84_couch_fixture.gd")
 	for child in root.get_children():
@@ -44,7 +44,7 @@ func run():
 	root.get_node("ControllerUI").set_process(false)
 	main = fixture.Main.new(); main.name = "Main"; root.add_child(main); main.add_child(main.menus)
 	reset()
-	var panel := VBoxContainer.new(); panel.name = "PartyGames"; panel.add_to_group("coop_join_panel"); root.add_child(panel)
+	var panel := VBoxContainer.new(); panel.name = "JoinPage"; panel.add_to_group("coop_join_panel"); root.add_child(panel)
 	var first := Button.new(); first.text = "First"; panel.add_child(first)
 	var second := Button.new(); second.text = "Second"; panel.add_child(second)
 	first.pressed.connect(func(): accepted += 1); second.pressed.connect(func(): accepted += 1)
@@ -55,9 +55,8 @@ func run():
 	await tap(3, JOY_BUTTON_A)
 	check(coop.host_device() == 3 and coop.members.is_empty(), "first intentional nonzero controller owns P1 with no keyboard ghost guest")
 	check(accepted == 1 and not Input.is_action_pressed("jump"), "first pad activates a real GUI button without a gameplay jump")
-	await tap(0, JOY_BUTTON_START)
-	check(coop.members.size() == 1 and coop.members[0].device == 0 and coop.members[0].index == 2, "second controller Start pairs P2 once, including device zero")
-	check(not is_instance_valid(coop.guest_wardrobe), "Party pairing keeps its shared crew-card flow")
+	coop.join(0, 0)
+	check(coop.members.size() == 1 and coop.members[0].device == 0 and coop.members[0].index == 2, "a second controller pairs P2 once, including device zero")
 	first.grab_focus(); await tap(0, JOY_BUTTON_DPAD_DOWN); await tap(0, JOY_BUTTON_A)
 	check(root.gui_get_focus_owner() == second and accepted == 2, "P2 navigates and activates actual shared GUI controls")
 	check(not Input.is_action_pressed("p2_jump") and not Input.is_action_pressed("p2_move_back"), "menu movement and acceptance cannot leak to the guest's gameplay actions")
@@ -114,8 +113,8 @@ func run():
 	check(coop.host_device() == 15 and Input.is_action_pressed("move_forward") and not Input.is_action_pressed("p2_move_forward"), "an unfamiliar replacement claims missing P1 and immediately drives only its action")
 	axis(15, 0.0)
 	reset(); await tap(3, JOY_BUTTON_START)
-	for device: int in [0, 6, 8, 9, 10, 11, 12, 13, 14, 15, 16]: await tap(device, JOY_BUTTON_START)
-	check(coop.members.size() == 11 and coop.members.map(func(member): return member.index) == range(2,13), "twelve controller Start events fill exactly P1 through P12")
+	for device: int in [0, 6, 8, 9, 10, 11, 12, 13, 14, 15, 16]: coop.join(device, 0)
+	check(coop.members.size() == 11 and coop.members.map(func(member): return member.index) == range(2,13), "twelve controllers fill exactly P1 through P12")
 	for index in 11:
 		var device: int = coop.members[index].device
 		event(device, JOY_BUTTON_X); await process_frame

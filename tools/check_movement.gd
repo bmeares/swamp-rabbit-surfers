@@ -1,5 +1,5 @@
-# Movement on flat ground: sprint/walk speed ratio (1.8x, stamina drains), jump height 1.0..1.4 m,
-# bike bunny hop lower, jetpack climbs on fuel, plane autopilot takes off, lands (<3 m/s down) and a
+# Movement on flat ground: sprint/walk speed ratio (1.8x, stamina drains), a held jump 1.7..2.1 m,
+# a tapped one much lower, the bike's bunny hop a little lower, jetpack climbs on fuel, plane autopilot takes off, lands (<3 m/s down) and a
 # steep dive counts as a crash. Exit 0 = pass.
 # Run: godot --headless --path game --fixed-fps 60 -s ../tools/check_movement.gd
 extends SceneTree
@@ -17,12 +17,13 @@ func tap(action: String):
 	Input.action_release(action)
 
 # Max height reached after one jump press, relative to the start.
-func jump_height() -> float:
+func jump_height(held := 24) -> float:
 	var y0 := p.global_position.y
 	var top := y0
-	await tap("jump")
+	Input.action_press("jump")
 	for i in 120:
 		await physics_frame
+		if i == held: Input.action_release("jump")
 		top = maxf(top, p.global_position.y)
 	return top - y0
 
@@ -52,11 +53,12 @@ func _initialize():
 	bad += int(absf(run / walk - 1.8) > 0.05 or stam > 0.9)
 	# jump
 	var jh := await jump_height()
+	var tapped := await jump_height(2)
 	p.mode = "bike"
 	await frames(5)
 	var hop := await jump_height()
-	print("jump height=%.2f m bike hop=%.2f m" % [jh, hop])
-	bad += int(jh < 1.0 or jh > 1.4 or hop >= jh or hop < 0.1)
+	print("jump height=%.2f m tapped=%.2f m bike hop=%.2f m" % [jh, tapped, hop])
+	bad += int(jh < 1.7 or jh > 2.1 or tapped > .6 * jh or hop >= jh or hop < 0.1)
 	# jetpack
 	p.mode = "jetpack"
 	await frames(5)

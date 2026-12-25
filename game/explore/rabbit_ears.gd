@@ -68,7 +68,7 @@ func count() -> int:
 func max_hops() -> int:  # the ground jump + one midair hop per ear
 	return 1 + count()
 
-func grant(source_id) -> void:
+func grant(source_id, quiet := false) -> void:
 	source_id = str(source_id)
 	if source_id == "" or main == null or has(source_id) or owned().size() >= TOTAL: return
 	var s := st()
@@ -76,9 +76,8 @@ func grant(source_id) -> void:
 	list.append(source_id)
 	s.rabbit_ears = list
 	var n := mini(list.size(), TOTAL)
-	var line := "You found a Swamp Rabbit ear! %d/%d" % [n, TOTAL]
-	sec.commit(s, line)
-	sec.toast("Swamp Rabbit ear", "%d / %d" % [n, TOTAL], "One more hop in the air. Press Jump again while airborne." if n == 1 else "Now %d hops in the air." % n)
+	sec.commit(s, "")   # the card says it
+	if not quiet and not source_id.begins_with("q_"): sec.toast("Swamp Rabbit ear", "%d / %d" % [n, TOTAL], "One more hop in the air. Press Jump again while airborne." if n == 1 else "Now %d hops in the air." % n)
 	var au := get_node_or_null("/root/Audio")
 	if au and au.has_method("play_event"): au.play_event("park_discovered", null, -2.0, 1.1)
 	_flash = 1.6
@@ -118,8 +117,7 @@ func gift(quest_id) -> void:
 	if quest_id in given: return
 	given.append(quest_id)
 	if next_price() >= 0 and owned().size() < TOTAL:
-		grant("shop_%d" % (shop_bought() + 1))
-		main.msg = "The Ear Keeper heard about your ride and sends a Swamp Rabbit ear from her cart, free."
+		grant("shop_%d" % (shop_bought() + 1), true)
 	else:
 		sec.pay(int(shop.get("prices", [300])[0]), "The Ear Keeper's cart is sold out, so she tips you instead.")
 
@@ -154,9 +152,6 @@ func _apply_capacity():
 	var host_count := count()
 	for rider in PARTY.riders(main):
 		if not is_instance_valid(rider) or rider.get("air_hops_max") == null: continue
-		# Match loadouts own their budget; Story resumes from the saved collection afterward.
-		var round_stats: Variant = rider.get("party_stats")
-		if round_stats is Dictionary and not round_stats.is_empty(): continue
 		var total: int = coop.powerup_count(rider, "rabbit_ears", host_count) if coop else host_count
 		rider.air_hops_max = clampi(total, 0, TOTAL)
 

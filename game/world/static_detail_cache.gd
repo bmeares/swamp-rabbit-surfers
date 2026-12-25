@@ -21,7 +21,7 @@ const INPUTS := [
 	"res://assets/v2/foliage/canopy/shrub_round.glb", "res://assets/v3/falls_core.glb", "res://assets/v2/downtown/downtown_catalog.json",
 	"res://data/railbed.json", "res://data/landmark_bounds.json", "res://data/texture_alias.json", "res://world/deck_clean.gd", "res://data/walk_twins.json",
 	"res://world/focus.gd", "res://world/bridge_timber.gdshader", "res://world/falls_brick.gdshader",
-	"res://world/landmark_skirts.gd", "res://world/landmark_signs.gd", "res://world/honor_plaza.gd"]
+	"res://world/landmark_skirts.gd", "res://world/landmark_signs.gd", "res://world/honor_plaza.gd", "res://world/unity_grounds.gd", "res://assets/v3/unity/honor_plaza.json", "res://assets/v3/unity/unity_grounds.json", "res://world/north_town.gd", "res://assets/v3/north/north_shops.json"]
 const REQUIRED := ["res://world/world_builder.gd", "res://world/terrain.gd", "res://data/world.json", "res://data/landmarks.json",
 	"res://data/falls_district.json", "res://data/heightmap_4m.bin", "res://data/heightmap_4m.rgba.bin", "res://data/path_grade.json"]
 var quality := ""
@@ -80,7 +80,7 @@ func fetch(key: String, host: Node) -> Dictionary:
 		stats.missed.append(key);return {}
 	var started:=Time.get_ticks_usec()
 	# Resources must be local to this world: snow/night changes cannot mutate a
-	# second scene or persist across another title -> Party launch.
+	# second scene or persist across another launch from the title.
 	var packed=ResourceLoader.load(io.scenes[key].path,"PackedScene",ResourceLoader.CACHE_MODE_IGNORE)
 	if not packed is PackedScene: stats.missed.append(key);return {}
 	var bundle: Node=packed.instantiate()

@@ -1,6 +1,7 @@
 // Full-city foliage. The mesh encoding, wind and lens clearance use the
 // same contract as canopy.gdshader so baked tiles can share their geometry.
 shader_type spatial;
+// The crowns are closed skins and a bunch of leaves round the lens steps aside, so no inside is ever seen: backs stay culled.
 render_mode cull_back;
 
 uniform sampler2D leaf_print : filter_linear_mipmap, repeat_enable;
@@ -36,6 +37,8 @@ uniform float clear_on = 0.0;        // 0 off, 1 on (the follow cam is the curre
 uniform float clear_near = 4.2;      // m round the lens
 uniform float clear_ray = 2.4;       // m round the sight line
 uniform float clear_len = 6.0;       // m from the lens along the view (the follow cam's arm, to the rider)
+uniform float wood_near = 3.4;       // m round the lens, trunks and limbs
+uniform float wood_ray = 1.15;       // m round the sight line, trunks and limbs
 global uniform sampler2D interact_disturb;
 global uniform vec2 interact_disturb_origin;
 global uniform float interact_disturb_size;
@@ -83,12 +86,28 @@ void vertex() {
 					1.0 - smoothstep(clear_ray * .42, clear_ray, length(rel - overhead)));
 			k *= 1.0 - f * clear_on;
 		}
+		if (PROJECTION_MATRIX[3][3] < 0.5) {   // any lens inside a bunch of leaves (a cutscene's): that bunch steps aside
+			vec3 lens = (MODEL_MATRIX * vec4(bc * vs, 1.0)).xyz - CAMERA_POSITION_WORLD;
+			k *= smoothstep(1.4, 2.8, length(lens));
+		}
 		// Slightly scalloped edges, flattened as the crown spreads outward.
 		vec3 local = VERTEX - bc;
 		float tuft = sin(9.2*VERTEX.x+3.0*VERTEX.z)*cos(7.8*VERTEX.y-5.1*VERTEX.z);
 		VERTEX = bc + local*vec3(.982,.956,.982)*k*(1.0+.046*tuft);
 		// a slow per-puff breathing so the crown never looks frozen
 		VERTEX += NORMAL * sin(TIME * 1.3 + COLOR.a * 6.2831853) * 0.035 * w * k;
+	} else if (clear_on > 0.0 && PROJECTION_MATRIX[3][3] < 0.5 && abs(PROJECTION_MATRIX[1][1] - 1.0) > 0.002) {
+		// Trunks and limbs make way as the leaves do: every ring of bark knows the middle of its limb (UV, UV2.x) and shrinks
+		// to it, so the wood right at the lens or between the lens and the rider thins away. No discard, no blending. Heights
+		// count less than widths: a trunk goes as a whole column. What stands beyond the rider always stays.
+		vec3 axis = vec3(UV.x, UV.y, UV2.x);
+		vec3 rel = (MODEL_MATRIX * vec4(axis * vs, 1.0)).xyz - CAMERA_POSITION_WORLD;
+		vec3 view = -INV_VIEW_MATRIX[2].xyz;
+		vec3 off = rel - view * clamp(dot(rel, view), 0.0, max(clear_len - 1.0, 0.0));
+		off.y *= 0.25;
+		rel.y *= 0.25;
+		float f = max(1.0 - smoothstep(wood_near * 0.55, wood_near, length(rel)), 1.0 - smoothstep(wood_ray * 0.5, wood_ray, length(off)));
+		VERTEX = mix(VERTEX, axis, f * clear_on);
 	}
 	VERTEX *= vs;
 	vec3 wp = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
@@ -116,6 +135,10 @@ void fragment() {
 	float grain_filter = 1.0 - smoothstep(0.5, 1.6, max(length(dFdx(grain_pos)), length(dFdy(grain_pos))));
 	vec3 c;
 	if (leafv > 0.5) {
+		float far_soft = 1.0 - close_detail;
+		// Soften coarse LOD1 facet lighting beyond ~45 m without extra geometry or texture taps.
+		vec3 up_view = normalize((VIEW_MATRIX * vec4(0.0, 1.0, 0.0, 0.0)).xyz);
+		NORMAL = normalize(mix(NORMAL, up_view, far_soft * 0.24));
 		c = mix(leaf_color, leaf_color2, varv);
 		// Project on all three faces so the print never streaks along a limb.
 		vec3 weight = object_normal * object_normal;
@@ -129,7 +152,7 @@ void fragment() {
 		float edge = smoothstep(.63,.87,paint + .14*up);
 		c *= (.81 + .32*varv)*(1.0 - top_light*.63 + top_light*u);
 		c *= mix(1.0,aov,ao_strength);
-		c *= mix(1.0,.49+paint*1.10+.16*print_a.b,close_detail);
+		c *= mix(1.0,.49+paint*1.10+.16*print_a.b,mix(0.32, 1.0, close_detail));
 		c += close_detail * edge * vec3(.063,.055,.009);
 		// Only small groups of flowers take on the blossom colour up close.
 		float flowers = mix(bloom_far, smoothstep(.10,.46,print_a.g),close_detail);
@@ -148,6 +171,6 @@ void fragment() {
 		ROUGHNESS = 0.95;
 	}
 	ALBEDO = mix(c, vec3(0.9, 0.92, 0.96), weather_snow * smoothstep(0.2, 0.7, up) * 0.75);
-	SPECULAR = 0.3;
+	SPECULAR = leafv > 0.5 ? mix(0.08, 0.3, close_detail) : 0.3;
 	AO = mix(1.0, aov, 0.5);
 }

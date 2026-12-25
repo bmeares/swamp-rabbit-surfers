@@ -1,0 +1,40 @@
+{
+  "source_glb": "game/assets/v2/foliage/canopy/red_maple_medium.glb",
+  "tree_height_m": 10.899999618530273,
+  "frame_width_m": 14.228261386733504,
+  "frame_height_m": 28.456522773467007,
+  "center_height_m": 5.449999809265137,
+  "atlas_size_px": [
+    2048,
+    1024
+  ],
+  "frame_size_px": [
+    256,
+    512
+  ],
+  "columns": 8,
+  "rows": 2,
+  "azimuth_degrees": [
+    0,
+    45,
+    90,
+    135,
+    180,
+    225,
+    270,
+    315
+  ],
+  "elevation_degrees": [
+    0,
+    30
+  ],
+  "azimuth_convention": "Godot camera position (sin azimuth, elevation, -cos azimuth), zero sees front -Z; clockwise viewed from above",
+  "alpha_cutoff": 0.5,
+  "lighting": "winter bare wood grey shade / 2.2, no leaves: world/canopy.gd sets season_tint = species bark colour",
+  "generator": "assets-src/build_tree_canopy.py",
+  "quad_center_local": [
+    0,
+    5.449999809265137,
+    0
+  ]
+}

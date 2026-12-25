@@ -11,11 +11,11 @@ var lawns: Array = []          # [{l, cells, covered: {i: true}, mi, verts, idx,
 var _h := {}                   # Vector2i(local half-metres) -> turf_y there (shared by neighbouring cells)
 var roller: Node3D
 var _grass_t := 0.0
-var _grass: StandardMaterial3D
+var _grass: Material
 
 func begin():
 	if not saved.get("cov") is Dictionary: saved.cov = {}
-	_grass = StandardMaterial3D.new(); _grass.albedo_color = Color("5f9a40"); _grass.roughness = .95; _grass.cull_mode = BaseMaterial3D.CULL_DISABLED
+	_grass = district.view.grass_mat() if district.view else StandardMaterial3D.new()
 	for l in district.data.park.lawns:
 		if state.done.has(l.id): continue
 		var poly: PackedVector2Array = district.lawn_poly(l)
@@ -93,7 +93,7 @@ func tick(dt: float):
 	var dir := Vector2(v.x, v.z)
 	roller.visible = on_ground_ride()
 	if dir.length() > .5:
-		var at := here - dir.normalized() * 1.6
+		var at := here + dir.normalized() * 2.5       # pushed along ahead of the rider: behind, it filled the lens
 		roller.global_position = Vector3(at.x, turf_y(at), at.y)
 		roller.rotation.y = atan2(dir.x, dir.y)
 	if not on_ground_ride(): return
@@ -123,8 +123,8 @@ func _lawn_done(entry: Dictionary):
 	entry.mi.queue_free()
 	var n: Node3D = district.view.lawn_node(l)
 	district.view.add_child(n); district.view.items[str(l.id)] = n
-	n.scale = Vector3(1, 1, .02)
-	n.create_tween().tween_property(n, "scale", Vector3.ONE, .8).set_trans(Tween.TRANS_SINE)
+	n.position.y = -.12                             # it settles up out of the earth (its mesh lies in world meters, so never scale it)
+	n.create_tween().tween_property(n, "position:y", 0.0, .8).set_trans(Tween.TRANS_SINE)
 	if not district.view.items.has("plaza"): district.view._plaza()
 	var c: Vector3 = n.get_meta("centre")
 	pop(c + Vector3.UP * 4.0, "LAWN DOWN!", PROPS.GREEN, 1.1)
@@ -145,10 +145,10 @@ func instruction() -> String:
 
 func readout() -> String:
 	var total: int = district.data.park.lawns.size()
-	if lawns.is_empty(): return "Lawns %d/%d" % [total, total]
+	if lawns.is_empty(): return "Lawns %d of %d" % [total, total]
 	var here: Vector2 = district.to_local_uv(rider_xz())
 	var best: Dictionary = lawns[0]
 	for entry in lawns:
 		if district.lawn_centre(entry.l).distance_to(here) < district.lawn_centre(best.l).distance_to(here): best = entry
 	var share := RULES.coverage(best.cells, best.covered) / RULES.COVER_NEED
-	return "Lawn %d/%d · %d%%" % [total - lawns.size() + 1, total, mini(99, roundi(share * 100.0))]
+	return "Lawn %d of %d · %d%%" % [total - lawns.size() + 1, total, mini(99, roundi(share * 100.0))]

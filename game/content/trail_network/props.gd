@@ -4,6 +4,7 @@ extends RefCounted
 # ground lines and a few existing models. No collision: nothing here can catch
 # a rider or change the cached city.
 const RP = preload("res://content/ride_props.gd")
+const SHAPES = preload("res://content/trail_network/shapes.gd")
 const BREEDS = preload("res://crowd/breeds.gd")
 const COLORS := {"green": Color("66b76b"), "blue": Color("62a9de"), "orange": Color("e99a49"), "gold": Color("e6c65e")}
 const WOOD := Color("8a6440")
@@ -25,7 +26,7 @@ static var _material: StandardMaterial3D
 
 static func _vertex_material() -> StandardMaterial3D:
 	if _material == null:
-		_material = StandardMaterial3D.new(); _material.vertex_color_use_as_albedo = true; _material.roughness = .85
+		_material = StandardMaterial3D.new(); _material.vertex_color_use_as_albedo = true; _material.vertex_color_is_srgb = true; _material.roughness = .85
 	return _material
 
 static func _instance(key: String, build: Callable) -> MeshInstance3D:
@@ -37,24 +38,50 @@ static func _instance(key: String, build: Callable) -> MeshInstance3D:
 	node.visibility_range_end = 180.0; node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	return node
 
-# A neighbor's own spot beside the trail: a short run of picket fence with a gate and a mailbox, so they are clearly
-# standing at their place rather than out on the path.
+# A neighbor's own spot beside the trail: a short run of picket fence with a mailbox and flowers along its foot, so they
+# are clearly standing at their place rather than out on the path.
 static func gate() -> Node3D:
 	return _instance("gate", func(st: SurfaceTool):
-		for x in [-1.9, -.55, .55, 1.9]: RP._box(st, Vector3(.1, 1.0, .1), Vector3(x, .5, 0), CREAM)
-		for y in [.35, .8]:
-			RP._box(st, Vector3(1.35, .06, .05), Vector3(-1.22, y, 0), CREAM)
-			RP._box(st, Vector3(1.35, .06, .05), Vector3(1.22, y, 0), CREAM)
-		for x in [-1.7, -1.45, -1.2, -.95, -.7, .7, .95, 1.2, 1.45, 1.7]: RP._box(st, Vector3(.08, .85, .03), Vector3(x, .45, .03), CREAM)
-		RP._box(st, Vector3(.08, 1.05, .08), Vector3(2.5, .52, .35), WOOD)
-		RP._box(st, Vector3(.3, .24, .44), Vector3(2.5, 1.12, .35), Color("4f6f8f")))
+		var white := Color("ece4cf")
+		for x in [-1.9, -.55, .55, 1.9]:
+			SHAPES.slab(st, SHAPES.rounded(Vector2(.11, .11), .02, 2), 1.02, Vector3(x, .51, 0), white, Vector3(PI * .5, 0, 0))
+			SHAPES.lathe(st, [[0, 0], [.05, 0], [.075, .02], [.075, .04], [.035, .055], [.058, .085], [.058, .12], [.03, .15], [0, .155]], Vector3(x, 1.02, 0), white)
+		for side in [-1.0, 1.0]:
+			for y in [.3, .74]: SHAPES.slab(st, SHAPES.rounded(Vector2(1.3, .075), .015, 2), .035, Vector3(side * 1.225, y, -.02), white)
+			for i in 7:
+				var x: float = side * (.68 + i * .182)
+				var tall := .82 + .09 * cos((i - 3) * .52)
+				SHAPES.slab(st, SHAPES.picket(.095, tall), .024, Vector3(x, .06, .02), white)
+			_flowers(st, side)
+		# the mailbox: round on top, its door toward the path, the flag up
+		SHAPES.pipe(st, [Vector3(2.5, 0, .35), Vector3(2.5, 1.0, .35)], .045, WOOD)
+		SHAPES.pipe(st, [Vector3(2.5, .72, .3), Vector3(2.5, .92, .14)], .025, WOOD, 8)
+		var tin := Color("4f7f8f")
+		SHAPES.slab(st, SHAPES.arched(.26, .28), .46, Vector3(2.5, 1.0, .35), tin, Vector3.ZERO, .02, true)
+		SHAPES.slab(st, SHAPES.arched(.28, .295), .03, Vector3(2.5, .994, .585), tin.darkened(.18), Vector3.ZERO, .01, true)
+		SHAPES.ball(st, .018, Vector3(2.5, 1.2, .61), COLORS.gold, 1.0, 8, 4)
+		SHAPES.slab(st, SHAPES.rounded(Vector2(.02, .2), .008, 2), .02, Vector3(2.645, 1.24, .42), Color("c8503c"))
+		SHAPES.slab(st, SHAPES.rounded(Vector2(.02, .075), .008, 2), .11, Vector3(2.645, 1.32, .37), Color("c8503c")))
+
+static func _flowers(st: SurfaceTool, side: float):
+	var rng := RandomNumberGenerator.new(); rng.seed = 5 if side < 0.0 else 9
+	for i in 6:
+		var at := Vector3(side * (.66 + i * .225), 0, .17 + rng.randf() * .09)
+		var tuft := rng.randf_range(.1, .15)
+		SHAPES.ball(st, tuft, at + Vector3.UP * tuft * .6, Color("4f7d3c").lightened(rng.randf() * .12), .85, 8, 4)
+		for k in 2:
+			var turn := TAU * (k + rng.randf()) / 2.0
+			var bloom := at + Vector3(cos(turn) * tuft * .6, tuft * 1.25 + rng.randf() * .05, sin(turn) * tuft * .6)
+			SHAPES.ball(st, .036, bloom, [Color("e98a5b"), Color("f3e9d6"), Color("e6c65e")][(i + k) % 3], .7, 6, 3)
 
 # Where a wished-for link would go: a small post with an orange band and the place's name, at the end of the dots.
 static func wish_sign(text: String) -> Node3D:
 	var node := _instance("wish_sign", func(st: SurfaceTool):
-		RP._box(st, Vector3(.1, 1.6, .1), Vector3(0, .8, 0), WOOD)
-		RP._box(st, Vector3(1.5, .46, .06), Vector3(0, 1.45, 0), DARK)
-		RP._box(st, Vector3(1.5, .07, .07), Vector3(0, 1.2, 0), COLORS.orange))
+		for x in [-.5, .5]:
+			SHAPES.pipe(st, [Vector3(x, 0, -.05), Vector3(x, 1.72, -.05)], .042, WOOD)
+			SHAPES.ball(st, .058, Vector3(x, 1.75, -.05), WOOD.lightened(.15), .8, 10)
+		SHAPES.slab(st, SHAPES.rounded(Vector2(1.56, .52), .12), .05, Vector3(0, 1.45, 0), COLORS.orange, Vector3.ZERO, .012, true)
+		SHAPES.slab(st, SHAPES.rounded(Vector2(1.47, .43), .09), .064, Vector3(0, 1.45, 0), DARK, Vector3.ZERO, .008, true))
 	RP.caption(node, text, Vector3(0, 1.45, .045), 1.25)
 	return node
 
@@ -64,13 +91,16 @@ const LAMP_ON := Color("ffd98a")
 static var _lamp_glass := {}
 static func lamp() -> Node3D:
 	var node := _instance("lamp_post", func(st: SurfaceTool):
-		RP._box(st, Vector3(.13, 3.3, .13), Vector3(0, 1.65, 0), DARK)
-		RP._box(st, Vector3(.5, .26, .5), Vector3(0, .13, 0), DARK)
-		RP._box(st, Vector3(.07, .07, .62), Vector3(0, 3.22, -.3), DARK)
-		RP._box(st, Vector3(.36, .1, .36), Vector3(0, 3.26, -.62), DARK))
+		SHAPES.lathe(st, [[0, 0], [.2, 0], [.2, .07], [.15, .1], [.13, .3], [.075, .36], [.062, .42], [.048, 2.75], [.07, 2.78], [.07, 2.83], [.045, 2.86], [.04, 2.95]], Vector3.ZERO, DARK, Vector3.ZERO, 12)
+		var neck := [Vector3(0, 2.93, 0)]           # over the path in one bend, the shade at its end
+		for i in 9:
+			var a := PI * i / 8.0
+			neck.append(Vector3(0, 3.1 + sin(a) * .31, -.31 + cos(a) * .31))
+		SHAPES.pipe(st, neck, .034, DARK, 8)
+		SHAPES.lathe(st, [[0, .2], [.05, .19], [.065, .13], [.2, .03], [.235, -.03], [.235, -.045], [.21, -.04], [.05, .08], [0, .09]], Vector3(0, 3.07, -.62), DARK, Vector3.ZERO, 16))
 	var head := MeshInstance3D.new(); head.name = "Lamp"
-	var bulb := SphereMesh.new(); bulb.radius = .17; bulb.height = .26; bulb.radial_segments = 10; bulb.rings = 5
-	head.mesh = bulb; head.position = Vector3(0, 3.07, -.62); head.visibility_range_end = 220.0
+	var bulb := SphereMesh.new(); bulb.radius = .13; bulb.height = .24; bulb.radial_segments = 14; bulb.rings = 7
+	head.mesh = bulb; head.position = Vector3(0, 3.05, -.62); head.visibility_range_end = 220.0
 	head.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	node.add_child(head)
 	set_lamp(node, false)
@@ -89,36 +119,64 @@ static func set_lamp(node: Node3D, on: bool):
 static func arch(line: String, text: String, width := 5.0) -> Node3D:
 	var color: Color = COLORS.get(line, CREAM)
 	var node := _instance("arch:%s:%.1f" % [line, width], func(st: SurfaceTool):
-		for x in [-width * .5, width * .5]: RP._box(st, Vector3(.14, 2.9, .14), Vector3(x, 1.45, 0), WOOD)
-		RP._box(st, Vector3(width, .62, .06), Vector3(0, 2.6, 0), DARK)
-		RP._box(st, Vector3(width, .12, .08), Vector3(0, 2.25, 0), color))
+		for x in [-width * .5, width * .5]:
+			SHAPES.lathe(st, [[0, 0], [.17, 0], [.17, .1], [.1, .15], [.07, .22], [.062, 2.95], [.09, 2.98], [.09, 3.02], [.05, 3.05], [.085, 3.12], [.06, 3.2], [0, 3.22]], Vector3(x, 0, 0), WOOD, Vector3.ZERO, 12)
+		SHAPES.slab(st, SHAPES.rounded(Vector2(width - .2, .66), .1), .05, Vector3(0, 2.6, 0), color, Vector3.ZERO, .012, true)
+		SHAPES.slab(st, SHAPES.rounded(Vector2(width - .3, .56), .07), .066, Vector3(0, 2.6, 0), DARK, Vector3.ZERO, .008, true)
+		var flags := int(width / .36)
+		for i in flags:                                 # a string of pennants below, hanging a little in the middle
+			var x0 := (i + .5) / flags * 2.0 - 1.0
+			var y := 2.24 - .13 * (1.0 - x0 * x0)
+			var x := x0 * (width * .5 - .15)
+			RP._pennant(st, Vector3(x - .13, y, 0), Vector3(x + .13, y, 0), Vector3(x, y - .25, 0), color if i % 2 == 0 else CREAM))
 	RP.caption(node, text, Vector3(0, 2.6, .05), width * .8)
 	return node
 
 # Slow zone: a big orange A-frame sign beside the trail; cones mark the zone edges.
 static func slow_sign(text: String) -> Node3D:
 	var node := _instance("slow", func(st: SurfaceTool):
-		for x in [-.62, .62]: RP._box(st, Vector3(.07, 1.5, .6), Vector3(x, .75, 0), WOOD)
-		RP._box(st, Vector3(1.4, .8, .05), Vector3(0, 1.15, .24), COLORS.orange, Vector3(-.25, 0, 0))
-		RP._box(st, Vector3(1.4, .8, .05), Vector3(0, 1.15, -.24), COLORS.orange, Vector3(.25, 0, 0)))
+		for z in [-1.0, 1.0]:
+			SHAPES.slab(st, SHAPES.rounded(Vector2(1.4, 1.05), .13), .05, Vector3(0, 1.02, z * .23), CREAM, Vector3(-.25 * z, 0, 0), .012, true)
+			SHAPES.slab(st, SHAPES.rounded(Vector2(1.3, .95), .09), .064, Vector3(0, 1.02, z * .23), COLORS.orange, Vector3(-.25 * z, 0, 0), .008, true)
+			for x in [-.52, .52]: SHAPES.pipe(st, [Vector3(x, 0, z * .5), Vector3(x, .56, z * .355)], .032, WOOD, 8))
 	var label := Label3D.new(); label.text = "SLOW\n" + text; label.font_size = 64; label.pixel_size = .0075
-	label.modulate = DARK; label.outline_size = 0; label.position = Vector3(0, 1.17, .28); label.rotation.x = -.25
+	label.modulate = DARK; label.outline_size = 0; label.position = Vector3(0, 1.03, .272); label.rotation.x = -.25
 	label.visibility_range_end = 70.0; node.add_child(label)
 	return node
 
 static func cone() -> Node3D:
 	return _instance("cone", func(st: SurfaceTool):
-		var mesh := CylinderMesh.new(); mesh.top_radius = .04; mesh.bottom_radius = .17; mesh.height = .55; mesh.radial_segments = 10
-		RP._part(st, mesh, Vector3(0, .3, 0), COLORS.orange)
-		RP._box(st, Vector3(.4, .04, .4), Vector3(0, .02, 0), DARK))
+		SHAPES.slab(st, SHAPES.rounded(Vector2(.4, .4), .07), .04, Vector3(0, .02, 0), DARK, Vector3(PI * .5, 0, 0))
+		SHAPES.lathe(st, [[.16, .04], [.125, .2]], Vector3.ZERO, COLORS.orange)
+		SHAPES.lathe(st, [[.127, .2], [.092, .36]], Vector3.ZERO, CREAM)
+		SHAPES.lathe(st, [[.09, .36], [.048, .56], [.04, .58], [0, .582]], Vector3.ZERO, COLORS.orange))
 
 static func stroller() -> Node3D:
 	return _instance("stroller", func(st: SurfaceTool):
-		RP._box(st, Vector3(.42, .34, .6), Vector3(0, .62, 0), Color("3b5d7a"))
-		RP._box(st, Vector3(.42, .28, .3), Vector3(0, .9, -.18), Color("2c4a62"), Vector3(-.5, 0, 0))
+		var cloth := Color("3f6d8c")
+		var tub := [[0, -.3], [.14, -.29], [.22, -.22], [.255, -.05], [.27, 0], [.255, .015], [.22, 0], [.19, -.08], [0, -.1]]
+		SHAPES.lathe(st, tub, Vector3(0, .82, 0), cloth, Vector3.ZERO, 16)
+		# the hood, up over the far half
+		var ribs := []
+		for i in 6: ribs.append(PI * .5 * i / 5.0)
+		for i in 5:
+			for k in 12:
+				var v := []
+				for c in [[0, 0], [0, 1], [1, 1], [1, 0]]:
+					var a: float = ribs[i + c[0]]
+					var turn: float = PI * (k + c[1]) / 12.0
+					v.append(Vector3(cos(turn), sin(turn) * sin(a), -sin(turn) * cos(a)) * .262)
+				for out in [1.0, -1.0]:
+					SHAPES._quad(st, v.map(func(p): return Vector3(0, .82, 0) + p * (1.0 if out > 0.0 else .96)), v.map(func(p): return p.normalized() * out), cloth.darkened(.22) if i % 2 == 0 else cloth.darkened(.3))
+		SHAPES.lathe(st, [[0, 0], [.17, 0], [.19, .05], [.14, .1], [0, .12]], Vector3(0, .72, .04), CREAM)       # the blanket
 		for x in [-.2, .2]:
-			for z in [-.22, .24]: RP._tube(st, .1, .04, Vector3(x, .12, z), DARK, Vector3(0, 0, PI / 2))
-		RP._box(st, Vector3(.04, .5, .04), Vector3(0, .8, .38), DARK, Vector3(.4, 0, 0)))
+			SHAPES.pipe(st, [Vector3(x, .15, -.27), Vector3(x, .56, .05), Vector3(x, .8, .27), Vector3(x, 1.02, .46)], .014, DARK, 7)
+			SHAPES.pipe(st, [Vector3(x, .15, .27), Vector3(x, .56, -.02)], .014, DARK, 7)
+			for z in [-.27, .27]:
+				var hub := Vector3(x * 1.12, .15, z)
+				SHAPES.lathe(st, [[.115, -.02], [.14, -.022], [.15, 0], [.14, .022], [.115, .02], [.115, -.02]], hub, DARK, Vector3(0, 0, PI * .5), 16)
+				SHAPES.lathe(st, [[0, -.012], [.118, -.008], [.118, .008], [0, .012]], hub, CREAM, Vector3(0, 0, PI * .5), 16)
+		SHAPES.pipe(st, [Vector3(-.2, 1.02, .46), Vector3(.2, 1.02, .46)], .021, DARK, 8))
 
 # A Boykin spaniel, out with somebody at this pace (m/s).
 static func dog(pace: float) -> Node3D:

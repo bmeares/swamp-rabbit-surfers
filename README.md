@@ -61,10 +61,10 @@ Also worth a look: talk to residents (F), the quest log (J), a Cafe meal, a hamm
 
 ## Known gaps
 
-- The browser edition is older than the downloads and lacks what 2.66 and 2.67 added.
+- The browser edition is older than the downloads and lacks what 2.66, 2.67 and 2.68 added.
 - The Mac app is ad hoc signed and not notarized; the Windows app is unsigned. The Intel Mac build is not tested on a device.
-- Party Mode: online play at real latency and touch on a phone are not established for the games rebuilt in 2.61.0. See [the Party notes](docs/CHECKPOINT-b93-party.md).
-- Houses outside downtown and Hampton-Pinckney still use the neighborhood kit, and the Downtown Airport its first models.
+- Party Mode works on one screen with a controller each, and online: in the party's lobby press RB for a room, or type a friend's room code into Play with Friends -> Join a friend online on the title. The Greenville Cup is for one screen only.
+- Houses outside downtown and Hampton-Pinckney still use the neighborhood kit.
 - Cancer Survivors Park has one half-meter ledge where two mapped paths meet; a rider gets past it.
 - The Reedy under the Willard St crossing in Unity Park and the East Unity trail bridge beside S Hudson St sit on fill, so the ground under those bridges is grass.
 - Springer St tunnel: the trail spur to it is synthetic (no OSM or BWG way goes through). It leaves the Swamp Rabbit Trail at South Church St and ends 14 m past the north portal.
@@ -79,7 +79,7 @@ Also worth a look: talk to residents (F), the quest log (J), a Cafe meal, a hamm
 ## Multiplayer
 
 - Dedicated server (headless, port 7777): `godot --headless --path game -- --server`
-- Online Party: title -> Play with Friends -> Party Mode -> Invite online friends. The lobby prepares the session, then shows a five-character room code and Copy code. Friends use Play with Friends -> Join a friend online. Wait for the roster to fill, choose a game, and start. Online play uses one player per device; six humans/CPUs play each round.
+- Party Mode: title -> Play -> Party Mode, or `--party` on the command line. Up to twelve players, one controller each; press A in the lobby to join, RB to play online. Six short games (Big Ball, Market Rush, Lily Pad Bump, Fort Fight, After Dark, Duck Derby) and the three races of the Greenville Cup, in [game/games](game/games).
 - Online co-op: load a game, then Pause -> Friends -> Invite online friends. The room relay needs no router changes.
 - Local network: Pause -> Friends -> Invite on local network; guests use Join a friend online -> Join on local network. Direct IP connections use UDP 7777.
 - Clients own their rider position; the server owns bucks and mini-game results. Saves are local (`user://save.json`).
@@ -100,7 +100,7 @@ re-renders one sound; `tools/audio/check_audio.py` checks loudness, peaks, loop 
 **Your own recordings.** Record 1-3 minutes holding the phone still (no talking, no wind on the mic; airplane mode),
 copy the file over and run `python3 tools/audio/import_field.py <file> --as <bed>`, then
 `godot --headless --path game --import`. It drops the first and last second, trims silence, high-passes rumble,
-picks the steadiest 60 s (skipping a passing car or a voice), crossfades it into a seamless loop, normalises the
+picks the steadiest 60 s (skipping a passing car or a voice), crossfades it into a seamless loop, normalizes the
 loudness, writes the OGG, its manifest entry (so it plays at the mix level) and your credit in docs/ATTRIBUTION.md.
 Beds that fit: the falls from the Liberty Bridge or the rocks below it -> `river_falls_near`; the trail at dusk ->
 `trail_dusk` (plays at dusk away from downtown); a trolley stop on Main St -> `trolley_stop` (within 40 m of each
@@ -142,15 +142,11 @@ Several files of the same place (`import_field.py a.m4a b.m4a --as river_falls_n
 
 ## Checks
 
-`tools/check_all.sh` runs every headless check in order and stops at the first failure (about 45 minutes here):
-OSM conversion, content data, project load, export presets (static), environment, terrain, asset hash lock + import,
-world build (layers, trail features, the Springer embankment, triangle budget, memory budget on High and, with
-`-- --mobile`, on the mobile tier; docs/CHECKPOINT-memory.md), player, movement, rider, economy + mini-games,
-Fly Ball, map, activities, UI (every title and pause item), wildlife, the first five minutes (a fresh save through glide,
-swim, a game night, a Bike Taxi ride, the Cafe, a hammock and a co-op host + join with a second process), audio,
-interactivity, events, co-op (server + client, listen host + two clients, the trishaw ride passenger), weather, crowds.
-Each check can also run alone; its header comment has the command. The suite gives itself a fresh user data dir
-(`XDG_DATA_HOME`, or `SRS_DATA_HOME` to choose one) so concurrent runs never share `user://save.json`.
+The release gate is `tools/smoke/run_smoke.sh` (21 headless modules, see [docs/TEST-SUITE.md](docs/TEST-SUITE.md));
+the older `tools/check_all.sh` has been archived at `tools/archive/check_all.sh`. Individual deep checks run through
+`tools/run_check.sh <check>`. Party Mode checks are `tools/party/play_check.sh`, `tools/party/net_check.sh`, and
+`tools/check_party_door.gd`. Each run gets its own user data dir (`XDG_DATA_HOME`, or `SRS_DATA_HOME`) so concurrent
+runs never share `user://save.json`.
 
 **Frame-time gate (manual, needs the GPU box):** on the M1 Mac Mini, from the repo root, `bash tools/check_perf.sh`
 renders every `tools/render_stills.gd` pose on the High tier (the Mobile renderer since the world-content round; Ultra is
@@ -167,13 +163,14 @@ mean under 4 ms). Tiers and measurements: docs/CHECKPOINT-perf.md, docs/CHECKPOI
 or builder change gives a new hash. `-- --no-tile-cache` / `-- --no-build-cache` turn them off. A warm launch replays
 the placeholders, historic markers and mile plates within 700 m of the start and the rest over the first seconds.
 
-**Street furniture and planting** (external CC0 packs, docs/CHECKPOINT-external.md): traffic signals on downtown
-junctions of two through streets, stop signs where residential streets meet, hydrants on downtown kerbs, dumpsters
-behind the Main St storefronts, cones round construction sites; shrubs in front yards, park edges and along the trail;
-river birch in the riparian forest. The dogs are our own, six breeds with one skeleton (`assets-src/wildlife/dogs.py`).
+**Street furniture and planting:** traffic signals on downtown junctions of two through streets, stop signs where
+residential streets meet, hydrants on downtown curbs, dumpsters behind the Main St storefronts, cones around
+construction sites (rebuilt in-repo in `assets-src/december24/props/`); shrubs in front yards, park edges and along
+the trail; river birch in the riparian forest. The dogs are our own, six breeds with one skeleton
+(`assets-src/wildlife/dogs.py`).
 
-**Aerial ground colour:** `game/data/aerial_8m.png` + `aerial_2m_core.png` (SC RFA imagery, graded;
-docs/CHECKPOINT-aerial.md) tint each Terrain3D region's colour map toward the real ground hue (lawn 45 %, forest floor
+**Aerial ground color:** `game/data/aerial_8m.png` + `aerial_2m_core.png` (SC RFA imagery, graded;
+docs/CHECKPOINT-aerial.md) tint each Terrain3D region's color map toward the real ground hue (lawn 45 %, forest floor
 20 %, others 30-45 %; the layers carry a x1.6 gain) and the far field 60 %. Built on worker threads after the title is
 up: a region shows the untinted layers until its map lands (about 0.2 s). Without an imported PNG the loader reads
 the PNG directly; without the file the terrain is untinted.
@@ -217,7 +214,7 @@ portable shortcut metadata, and instructions. On Linux/Steam Deck, exit Steam an
 The engine and export templates are pinned to **Godot 4.8 stable** in `.godot-version` and checked by release tools.
 Godot 4.8 supports mip-level texture streaming.
 World foliage impostors, surface grain and clouds use streaming with a 512 MB budget; UI textures stay resident.
-The game uses the ABI-4 installer and preserves existing slots. Victory cards use independent Control transforms.
+The game uses the ABI-7 installer and preserves existing slots. Victory cards use independent Control transforms.
 
 Mary's chapter is now **Bike Valet**, beside the trail under the S Main Street bridge in Falls Park.
 Begin one full-screen shift with music. Collect tagged bikes, park them in any open rack,
@@ -237,6 +234,8 @@ Release 2.46.0 adds a saved left-stick / touch-joystick turn slider (60% by defa
 and a photo-mode **Wide angle · Gameplay view** button matching the 65° gameplay lens. Free Play starts
 without the story intro. Lake beds now sit below their shared render/swim surface; swimming has slower
 strokes and a wider bank-climb reach, and swimming reads the bound rider’s controls.
+
+Release **2.68.0 (b110)** replaces Party Mode (`game/party/` is removed) with a standalone scene in `game/games/` for up to twelve players on one screen, or online for the six short games: **Big Ball**, **Market Rush**, **Lily Pad Bump**, **Fort Fight**, **After Dark**, and **Duck Derby**, plus three **Greenville Cup** kart tracks (**Swamp Rabbit Run**, **Main Street Dash**, **Falls Park Plunge**) on one screen for the Golden Carrot. In Story and Free Play, notifications stay quiet during active tasks, World Missions are played by hand, Tina's play yard (**Room to Grow**) and errands are rebuilt, and Travelers Rest, Unity Park, the Swamp Rabbit Cafe, Heritage Green, the Downtown Airport, Hampton Station, 34 sunken houses, tree crowns and lake water are refreshed. See the [2.68.0 notes](docs/CHECKPOINT-b110-release.md).
 
 Release **2.61.0 (b93)** rebuilds Party Mode and most Story chapters around things you do. **Party Games** is now five events: Unity Park Soccer (slide tackles, diving saves, golden-goal overtime), a two-story Unity Park Foam Tag where a hit knocks the rival down, Bounce Bump with a landing stomp, Fluor Field Fort Fight with three jobs (lob exploding mortar balls from the tee, charge in and bonk rivals and their fort with the bat, or man the rapid-fire pitching machine), and the new **Reedy River Duck Derby**, the double-points finale: toss a rubber duck in at RiverPlace, steer it down the current and over Reedy River Falls. The **Greenville Cup** collects Speed, Sprint and Jump power stacks that build through the race, adds a held sprint meter and rooftop lines across storefront blocks on all three circuits, gives each of the nine rides its own style, and lets finishers ride a victory lap; its lobby and race display are new. In Story, Mike's pizza shift starts on foot and teaches Switch wheels; Mary's Bike Valet is a one-minute rush; Ty and Calin's chapters are four ridden tasks that light the Unity Park network board; Shannon's welcome tour, Tina's play yard and Knox's finale are played beat by beat; and after each chapter Reedy Rides is the default next stop. Menus gained missing symbols, consistent controller names and a store that fits phone screens; the Reedy now flows past the streets that cross it. See the [Story notes](docs/CHECKPOINT-b93-story.md) and [Party notes](docs/CHECKPOINT-b93-party.md) for validation and limits.
 

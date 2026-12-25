@@ -256,7 +256,6 @@ func _on_room_lost(why: String):
 
 # Every asynchronous continuation belongs to one Join dialog attempt. Back can
 # release it immediately, including while a relay probe or world build is waiting.
-var _join_context := {}  # capture before world preparation can normalize the guest save
 var _join_generation := 0
 var _join_pending := false
 var _join_probe: MultiplayerPeer
@@ -272,7 +271,6 @@ func _make_relay() -> RELAY:
 func cancel_join():
 	if not _join_pending: return
 	_join_generation += 1
-	_join_context.clear()
 	_join_pending = false
 	_busy = false
 	_joining_build = false
@@ -294,7 +292,6 @@ func join(c: String) -> Error:
 	var m := main()
 	if m == null or online() or _busy:
 		return ERR_UNAVAILABLE
-	_join_context = m.party_context()
 	notice = ""
 	var r := room_code(c)
 	if r != "":
@@ -336,6 +333,17 @@ func _join_room(r: String, generation: int):
 	if not _join_current(generation): return
 	_join_probe = null
 	_busy = false
+	if probe.error == "version" and probe.host_game.begins_with("party-"):     # a party's room, not a ride's
+		_join_pending = false
+		var theirs := probe.host_game.trim_prefix("party-")
+		var m := main()
+		var on_title: bool = is_instance_valid(m) and m.menus != null and m.menus.title_ui != null and m.me() == null
+		if theirs != game_version(): status = explain("version", theirs, r)
+		elif not on_title: status = "That room is a party. Leave this ride and join it from the title."
+		else:
+			status = ""
+			m.begin_party(m._pressed_with, r)
+		return
 	if probe.error != "ok":
 		_join_pending = false
 		status = explain(probe.error, probe.host_game, r)
@@ -420,8 +428,7 @@ func _on_joined():
 	var m := main()
 	status = "Joined room %s" % room if room != "" else "Joined"
 	_patient(multiplayer.multiplayer_peer, 1)
-	# Resolve the host's session before begin() can save or choose the waiting UI.
-	# Some relay connections complete transport authentication without the Party marker.
+	# The host's hour, weather and festivals come first.
 	var deadline := Time.get_ticks_msec() + 15000
 	while not _session_received and online() and Time.get_ticks_msec() < deadline:
 		await get_tree().process_frame
@@ -433,12 +440,11 @@ func _on_joined():
 	set_name_rpc.rpc_id(1, my_name)
 	if m.menus and m.menus.title_ui and m.has_method("begin") and not m.get("begin_pending"):
 		await m.begin(false, true)  # b36: title-first start-up: the client's world builds now (it never did: joining hid the title over nothing)
+		if not online(): return
 	elif m.menus:
 		m.menus.hide_title()
 	if m.env:
 		m.env.frozen = false
-	if m.party_session and m.competitive_party().state.is_empty():
-		m.competitive_party().open_menu()
 	print("NET joined as %d" % multiplayer.get_unique_id())
 
 func _why(fallback: String) -> String:  # the most specific reason a client link ended
@@ -460,24 +466,23 @@ func _on_failed():
 	print("NET join failed: %s" % status)
 	multiplayer.multiplayer_peer = OfflineMultiplayerPeer.new()
 	_mismatch = ""
-	main()._restore_party_context()
 
 func _on_host_gone():
 	if not online(): return
 	var m := main()
-	if m and m.has_method("competitive_party"):
-		m.competitive_party()._close_menu()
-		m.competitive_party().stop_round()
 	status = _why("The host left.")
 	notice = status
 	print("NET host gone: %s" % status)
 	multiplayer.multiplayer_peer = OfflineMultiplayerPeer.new()
 	_mismatch = ""
 	room = ""
+	code = ""
+	riding_with = null
+	names.clear()
 	if ev(): ev().forced = null
+	if m and m.has_method("_cancel_travel_transition"): m._cancel_travel_transition()
 	for p in m.players.get_children():
 		p.queue_free()
-	m._restore_party_context()
 	if m.menus.title_ui == null:
 		m.menus.show_title()
 
@@ -505,17 +510,14 @@ func _auth(id: int, data: PackedByteArray):
 	var s := data.get_string_from_utf8()
 	if multiplayer.is_server():
 		if s == "v:" + game_version():
-			sm.send_auth(id, ("ok:party" if bool(main().get("party_session")) else "ok").to_utf8_buffer())
+			sm.send_auth(id, "ok".to_utf8_buffer())
 			sm.complete_auth(id)
 		else:
 			print("NET refused peer %d: %s (we are %s)" % [id, s, game_version()])
 			sm.send_auth(id, ("update:" + game_version()).to_utf8_buffer())
 			get_tree().create_timer(1.5).timeout.connect(func():
 				if online() and multiplayer.is_server() and id in sm.get_authenticating_peers(): sm.disconnect_peer(id))
-	elif s in ["ok", "ok:party"]:
-		if s == "ok:party":
-			main()._enter_party_session(_join_context)
-			_join_context = {}
+	elif s == "ok":
 		sm.complete_auth(1)
 	elif s.begins_with("update:"):
 		_mismatch = s.trim_prefix("update:")
@@ -563,17 +565,13 @@ func _on_gone(id: int):
 func _state() -> Dictionary:
 	var e: Node = main().env
 	var v := ev()
-	return {"party_session":bool(main().get("party_session")),"hour": e.hour if e else 12.0, "day": e.day if e else 0, "season": e.season if e else "fall", "frozen": e.still() if e else true,
+	return {"hour": e.hour if e else 12.0, "day": e.day if e else 0, "season": e.season if e else "fall", "frozen": e.still() if e else true,
 		"epoch": v.epoch if v else {}, "active": v.active if v else [], "banner": v.banner if v else "", "weather": v.weather if v else "clear",
 		"seed": crowd_seed, "names": names, "shared": v.shared if v else {},
 		"wx": get_node("/root/Weather").snapshot() if has_node("/root/Weather") else {}}
 
 @rpc("authority", "call_remote", "reliable")
 func world_state(s: Dictionary):
-	var m := main()
-	if m and bool(s.get("party_session",false)) and not m.party_session:
-		m._enter_party_session(_join_context)
-	_join_context = {}
 	_session_received = true
 	var e: Node = main().env if main() else null
 	if e:

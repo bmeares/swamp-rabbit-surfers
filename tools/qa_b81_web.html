@@ -1,6 +1,0 @@
-<!doctype html><html><head><meta charset="utf-8"><style>html,body{margin:0;width:100%;height:100%;background:#223}canvas{width:1280px;height:800px}</style></head><body><canvas id="canvas" width="1280" height="800"></canvas><script src="index.js"></script><script>
-const full=new URLSearchParams(location.search).has('full');
-const engine=new Engine({executable:'index',canvasResizePolicy:0,emscriptenPoolSize:8,godotPoolSize:4,ensureCrossOriginIsolationHeaders:true,gdextensionLibs:[],args:['--audio-driver','Dummy','--',...(full?['--full']:[]),'--quality=Low','--no-opening']});
-window.diagEngine=engine;
-Promise.all([engine.preloadFile('qa_b81_web_node.gd','/qa_b81_web_node.gd'),engine.preloadFile('qa_b81_override.cfg','/override.cfg'),engine.preloadFile('qa_b81.tscn','/qa_b81.tscn'),engine.preloadFile('qa_b81_human.gd','/qa_b81_human.gd')]).then(()=>engine.startGame()).catch(e=>console.error('DIAG_START_ERROR',e));
-</script></body></html>

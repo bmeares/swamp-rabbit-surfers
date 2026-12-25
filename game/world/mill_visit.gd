@@ -92,6 +92,15 @@ static func build(parent):
 		if model.name=="mill_ground": model.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		site.add_child(model)
 	_join_trail(site,parent.city)
+	# December 2026: boards, door and window on the coffee bar's bare walls, a garden bed on the lawn (assets-src/december24/unity/cafe.py)
+	var corner_scene: PackedScene = load("res://assets/v3/unity/cafe_corner.glb") as PackedScene if ResourceLoader.exists("res://assets/v3/unity/cafe_corner.glb") else null
+	if corner_scene != null:
+		var corner: Node3D = corner_scene.instantiate()
+		corner.name="CafeCorner"
+		preload("res://world/unity_grounds.gd")._show(corner,64.,190.)
+		var walls := corner.get_node_or_null("bar_walls") as GeometryInstance3D
+		if walls: walls.visibility_range_end=210.
+		site.add_child(corner)
 	_nameplate(site,"SWAMP  RABBIT",Vector3(5.177,4.331,-20.61),PI*.5,.823)
 	_nameplate(site,"BAKERY",Vector3(2.053,4.875,18.23),PI*.5,.867)
 	_nameplate(site,"Coffee Bar",PLAN.foot(Vector2(39.86,30.39),3.093),PI-.044,.459,true)
@@ -101,7 +110,7 @@ static func build(parent):
 			var pos:=PLAN.foot(p+Vector2(side,0.),.586)
 			parent.seats.append([site.transform*pos,PLAN.YAW,"Café on the trail"])
 	for i in PLAN.SHADE.size():
-		var kind:PackedScene=[parent.MAPLE,parent.MYRTLE,parent.DOGWOOD][i%3]
+		var kind:PackedScene=[parent.MAPLE,parent.DOGWOOD,parent.DOGWOOD][i%3]   # (a limbed crepe myrtle is a stump with one brown clump in winter)
 		var tree:=kind.instantiate() as Node3D
 		var paint := TREES.material(kind.resource_path,TREES.season)
 		var h := TREES.limbed_height(kind.resource_path.get_file().get_basename())

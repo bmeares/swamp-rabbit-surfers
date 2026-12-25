@@ -103,8 +103,7 @@ func state() -> Dictionary:
 func save():
 	state()
 	if main.econ.has(1): main.econ[1].lifestyle = main.save.lifestyle
-	if not bool(main.get("party_session")):
-		preload("res://save_file.gd").write(main.SAVE, main.save)
+	preload("res://save_file.gd").write(main.SAVE, main.save)
 
 func _index_entry(v: Dictionary):
 	var cell := Vector2i(floori(float(v.x)/16.0),floori(float(v.z)/16.0))
@@ -263,7 +262,7 @@ func civic_target(p: Node3D) -> String:
 		if not main.content.data.quests.has(id): continue
 		if main.world_missions and main.world_missions.step_running(id): continue
 		var sp: Dictionary = main.content.step(id)
-		if sp.type not in ["service", "concert"] or main.world_missions and main.world_missions.hands.by_hand(sp): continue
+		if sp.type not in ["service", "concert"] or main.world_missions and (main.world_missions.hands.by_hand(sp) or main.world_missions.stops.stands(id)): continue
 		var dest = main.content.story_meeting("steve_eager") if sp.type == "concert" else main.content.place(sp.place)
 		if dest != null and Vector2(p.position.x - dest.x, p.position.z - dest.z).length() < 9.0 and absf(p.position.y - dest.y) < 5.0:
 			return id
@@ -870,35 +869,17 @@ func sing():
 			singer.play()
 			return
 
+# What finished chapters left standing in the city (the play yard: content/room_to_grow/mission.gd) is drawn only near by.
+# The conference district and the Reedy Rides shop stand in the city itself, with their own signs.
 func scenery_tick():
 	if not main.me() or not main.content or inside: return
-	var completed: Array = main.content.st().get("story_completed", [])
-	# b93: the Alta Vista play yard itself stands in the player's own layout (content/room_to_grow/mission.gd).
-	var projects := [["rtg_play_space", "q_tima_daycare", "PLAY SPACE · Room to Grow"], ["conference_bowater", "q_knox_district", "FALLS PARK CONFERENCE DISTRICT"], ["store", "", "REEDY RIDES"]]
-	for project in projects:
-		var at: Vector3 = Vector3(store_entry().x, 0, store_entry().z) if project[0] == "store" else main.content.place("story:" + project[0])
-		if project[0] == "store": at = main.ground(Vector2(at.x, at.z))
-		var near: bool = main.me().position.distance_squared_to(at) < 160.0 * 160.0
-		if civic_scenery.has(project[0]): civic_scenery[project[0]].visible = near; continue
-		if not near or (project[1] != "" and project[1] not in completed): continue
-		var g := Node3D.new()
-		g.position = at
-		add_child(g)
-		civic_scenery[project[0]] = g
-		var old := room
-		room = g
-		if project[1] != "":
-			box(Vector3(0, .15, 0), Vector3(6, .3, 4), Color("aab59e"))
-			for x in [-2, 2]: box(Vector3(x, .5, -1), Vector3(1.4, 1, .6), Color("be9a69"))
-		var sign := Label3D.new()
-		sign.text = project[2]
-		sign.position = Vector3(0, 2.5, 0)
-		sign.billboard = BaseMaterial3D.BILLBOARD_ENABLED
-		g.add_child(sign)
-		room = old
+	for project in civic_scenery:
+		var at = main.content.place("story:" + project)
+		if at is Vector3 and is_instance_valid(civic_scenery[project]):
+			civic_scenery[project].visible = main.me().position.distance_squared_to(at) < 160.0 * 160.0
 
 func _process(dt):
-	if preload("res://party/input_guard.gd").competition_active(main): return
+	if preload("res://ui/input_guard.gd").competition_active(main): return
 	_gear_timer -= dt
 	if _gear_timer <= 0:
 		_gear_timer = 0.5
@@ -951,9 +932,12 @@ func finish_story_concert():
 	button("Back outside", close_panel)
 
 func _input(event):
-	if not is_instance_valid(panel) or preload("res://party/input_guard.gd").competition_active(main): return
+	if not is_instance_valid(panel) or preload("res://ui/input_guard.gd").competition_active(main): return
 	if concert_phase in ["applause", "home"]:   # Start cuts the applause short, never the concert she has just played
-		if event.is_action_pressed("pause") or event.is_action_pressed("ui_cancel"): get_viewport().set_input_as_handled()
+		if event.is_action_pressed("pause") or event.is_action_pressed("ui_cancel"):
+			get_viewport().set_input_as_handled()
+			Input.action_release("pause")
+			main._pause_escape_frame = Engine.get_process_frames()   # main.gd polls Start: no pause menu over the applause
 		if concert_phase == "applause" and event.is_action_pressed("pause"): _applause_left = 0.0
 		return
 	if panel.name == "ConcertTrack" and event is InputEventJoypadButton and event.button_index in [JOY_BUTTON_A,JOY_BUTTON_B,JOY_BUTTON_X,JOY_BUTTON_Y]: return
@@ -1029,7 +1013,7 @@ func _register_trick_input():
 	InputMap.action_add_event("trick", pad)
 
 func quick_trick() -> bool:
-	if preload("res://party/input_guard.gd").competition_active(main): return false
+	if preload("res://ui/input_guard.gd").competition_active(main): return false
 	var p: Node = main.me()
 	if p == null or p.parked or inside or main.travel_pending or get_tree().paused or ControllerUI.blocks_gameplay(): return false
 	if is_instance_valid(panel) or (main.content and (main.content.talk.visible or main.content.menu.visible or main.content.photo_cam != null)): return false

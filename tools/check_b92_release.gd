@@ -15,7 +15,7 @@ func run():
  var gear=load("res://player/gear_visuals.gd")
  var start: Dictionary=player.normalize({"build":"female","skin_tone":5,"hair":"bob","gear":{"costume":"party_costume_frog","head":"party_hat_frog"}})
  var story: Control=load("res://ui/wardrobe.gd").new(null,start,{"new_game":true});root.add_child(story);await frames()
- check(not story.party_mode and not story.rows.has("costume") and not story.rows.has("head") and not story.rows.has("trailkit"),"Story has only ordinary customization")
+ check(not story.rows.has("costume") and not story.rows.has("head") and not story.rows.has("trailkit"),"Story has only ordinary customization")
  check(story.rows.outfit.box.visible and story.outfit_cards.size()==player.wardrobe().outfits.size(),"outfit closet covers the full city wardrobe")
  story.outfit_cards["rainshell"].pressed.emit()
  check(story.look.outfit=="rainshell" and story.outfit_cards["rainshell"].button_pressed,"choose a specific outfit")
@@ -28,11 +28,6 @@ func run():
  var saved: Dictionary=player.saved_look({"appearance":start})
  check(gear.equipped(saved,"costume")=="" and saved.build=="female" and saved.skin_tone==5,"loading an older Story save strips Party costumes")
  story.free()
- var party: Control=load("res://ui/wardrobe.gd").new(null,start,{"new_game":true,"party_mode":true});root.add_child(party);await frames()
- check(party.rows.has("costume") and party.rows.has("head") and gear.equipped(party.look,"costume")!="","Party keeps the costume closet")
- party.select_tab(false)
- check(party.rows.build.box.visible and party.rows.skin_tone.box.visible and party.rows.hair.box.visible,"Party also has body, skin and hair choices")
- party.free()
  var traffic=load("res://crowd/traffic.gd");var contact=load("res://player/vehicle_contact.gd");var crowd=load("res://crowd/crowd.gd")
  for model in traffic.CONTACT_BOUNDS:
   var bounds: Vector3=traffic.contact_bounds({"model":model})
@@ -75,20 +70,6 @@ func run():
  flat_content.free()
  var main: Node=load("res://../tools/b84_couch_main.gd").new();main.name="Main";root.add_child(main);current_scene=main;main.menus.show_title();await frames()
  check(main.menus.title_ui.find_child("QuickParty",true,false)==null,"start menu has no Quick Party")
- main.begin_party();await frames();var cards: RefCounted=main.competitive_party().panel.get_meta("participant_cards")
- cards.edit(0);await frames()
- for name in ["BodyChoice","SkinChoice","HairChoice","HairColorChoice"]:
-  var picker: OptionButton=cards.editor.find_child(name,true,false)
-  check(picker!=null and picker.item_count>1,"Party editor exposes "+name)
-  if picker:picker.select(1);picker.item_selected.emit(1)
- cards.close_editor()
- var seats: Node=cards.seat_controls
- seats.begin_edit(0)
- for key in ["build","skin_tone","hair","hair_colour"]:
-  var before: Dictionary=cards.cards[0].appearance.duplicate(true)
-  seats.fields[0]=seats.field_keys().find(key);seats.step(0,1)
-  check(cards.cards[0].appearance.get(key)!=before.get(key),"private controller editor changes "+key)
- seats.finish_edit(0,false)
  for path in main.BOOT_SCRIPTS:
   while ResourceLoader.load_threaded_get_status(path)==ResourceLoader.THREAD_LOAD_IN_PROGRESS:await process_frame
  main.free();await frames()

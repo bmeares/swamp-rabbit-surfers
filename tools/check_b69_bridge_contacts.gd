@@ -2,7 +2,6 @@ extends SceneTree
 # Exercise the actual contact/push paths at overlapping XZ on separate decks.
 const CONTACT = preload("res://player/vehicle_contact.gd")
 class Rider extends CharacterBody3D:
- var party_stats:={}
  var parked:=false
  var mode:="walk"
  var on_roof:=false

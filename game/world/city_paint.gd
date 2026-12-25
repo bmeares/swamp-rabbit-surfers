@@ -4,9 +4,8 @@ extends Node
 const Canopy = preload("res://world/canopy.gd")
 const PARK := preload("res://world/park_canopy.gdshader")
 const PRINT := preload("res://world/leaf_print.png")
-const LANTERN := preload("res://world/market/lantern.res")
+const TOWN := preload("res://world/town_flowers.gd")
 const LANTERN_FAR := preload("res://world/market/lantern_far.res")
-const PLANTER := preload("res://world/market/planter.res")
 const PLANTER_FAR := preload("res://world/market/planter_far.res")
 const STREET := {
 	"asphalt": "534e4b", "worn": "78736c", "gutter": "443d3a",
@@ -78,9 +77,9 @@ static func street_mesh(layer: String) -> Mesh:
 	var near := layer.begins_with("props_")
 	if near or layer.begins_with("propslod1_"):
 		if layer.contains("_lamp_post_main_st_"):
-			return LANTERN if near else LANTERN_FAR
+			return TOWN.LANTERN if near else LANTERN_FAR
 		if layer.contains("_sidewalk_planter_"):
-			return PLANTER if near else PLANTER_FAR
+			return TOWN.PLANTER if near else PLANTER_FAR
 	elif layer.begins_with("sfawning_storefront_"):
 		var narrow := layer.contains("_narrow")
 		var corner := layer.contains("_corner")

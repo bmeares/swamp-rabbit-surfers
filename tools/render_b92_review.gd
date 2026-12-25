@@ -38,10 +38,8 @@ func run():
  for angle in [0.0,PI*.5,PI,PI*1.5]:
   cam.position=Vector3(sin(angle)*2.3,2.4,cos(angle)*2.3);cam.look_at(Vector3(0,1,0));await capture("clipboard-"+str(roundi(rad_to_deg(angle))))
  world.queue_free();await frames()
- for party in [false,true]:
-  var screen: Control=load("res://ui/wardrobe.gd").new(null,{"build":"female","hair":"bob","skin_tone":3},{"new_game":true,"party_mode":party});root.add_child(screen)
-  await capture("party-wardrobe" if party else "story-wardrobe")
-  if party:screen.select_tab(false);await capture("party-face-hair")
-  screen.free()
+ var screen: Control=load("res://ui/wardrobe.gd").new(null,{"build":"female","hair":"bob","skin_tone":3},{"new_game":true});root.add_child(screen)
+ await capture("story-wardrobe")
+ screen.free()
  print("B92_REVIEW rendered")
  quit()

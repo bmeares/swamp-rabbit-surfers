@@ -39,6 +39,7 @@ var _last_real := 0
 var _kind := ""
 var _porch: Node
 var _swings: Node
+var _open_side := 1.0         # -1, 1: the side of the hammock she is seen from
 var _wall := 0.0              # -1, 1: a wall stands behind this bench, the camera is on this side in front of it
 
 func _ready():
@@ -77,7 +78,7 @@ func _is_seated() -> bool:
 	return p != null and c != null and p.parked and c.get("seat_kind") != "" and not ex.photo.active
 
 func _process(dt):
-	if preload("res://party/input_guard.gd").competition_active(ex.main):
+	if preload("res://ui/input_guard.gd").competition_active(ex.main):
 		if seated: _unsit(false)
 		return
 	if not ex.bind():
@@ -124,7 +125,7 @@ func _process(dt):
 	caption.modulate.a = move_toward(caption.modulate.a, 1.0, dt * 1.5)
 
 func _input(e: InputEvent):
-	if not seated or _grace > 0.0 or preload("res://party/input_guard.gd").competition_active(ex.main):
+	if not seated or _grace > 0.0 or preload("res://ui/input_guard.gd").competition_active(ex.main):
 		return
 	var press: bool = (e is InputEventKey and e.pressed and not e.echo) or (e is InputEventJoypadButton and e.pressed) \
 		or (e is InputEventMouseButton and e.pressed) or (e is InputEventJoypadMotion and absf(e.axis_value) > 0.6)
@@ -173,6 +174,7 @@ func _sit():
 	_porch = ex.main.get_node_or_null("Home") if _kind == "porch" else null
 	_swings = ex.main.content._meeting_places.logan if _kind=="swing" else null
 	_wall = 0.0
+	if _kind == "hammock": _open_side = _hammock_side(p)
 	if _kind == "bench" and not _clear(p, _view(p).origin): _wall = 1.0 if _clear(p, _along(p, 1.0).origin) else -1.0
 	var from := get_viewport().get_camera_3d()
 	_from = from.global_transform if from else _view(p).translated(Vector3.UP * 2.0)
@@ -228,8 +230,16 @@ func _run_clock(dt: float):
 	if int(e.hour * 4) != q:
 		e.changed.emit()  # quarter-hourly, like env.gd: NPC slots, season tint
 
+# The side of a hammock without its sign, a trunk or a wall: past the end of it a post stood in front of the lens.
+func _hammock_side(p: Node3D) -> float:
+	var side := (-p.global_basis.z).cross(Vector3.UP)
+	for q: Array in ex.main.content.access.hammocks.values():
+		var to := Vector3(q[0], p.global_position.y, q[1]) - p.global_position
+		if to.length() < 6.0 and absf(to.dot(side)) > 1.0: return -1.0 if to.dot(side) > 0.0 else 1.0
+	return 1.0 if _clear(p, p.global_position + Vector3.UP * 1.45 + side * 3.3) else -1.0
+
 # Low and wide over the shoulder: 1 m up, 2.6 m behind, 1.1 m to the side, looking 30 m out and a little up; in a
-# hammock, beside it looking up past the canopy.
+# hammock, from beside it.
 func _clear(p: Node3D, at: Vector3) -> bool:
 	var ray := PhysicsRayQueryParameters3D.create(p.global_position + Vector3.UP * 1.1, at, 1, [p.get_rid()])
 	return p.get_world_3d().direct_space_state.intersect_ray(ray).is_empty()
@@ -269,8 +279,8 @@ func _view(p: Node3D) -> Transform3D:
 		look = p.global_position - side*.26 + Vector3.UP*.90
 		at = look + Vector3.UP*.30 + fwd*2.45 + side*.62
 	if _kind == "hammock":
-		at = p.global_position + Vector3.UP * 0.9 - fwd * 3.0 + side * 0.6
-		look = p.global_position + fwd * 20.0 + Vector3.UP * 9.0
+		at = p.global_position + Vector3.UP * 1.45 + fwd * 0.7 + side * 3.3 * _open_side
+		look = p.global_position + Vector3.UP * 1.0 - fwd * 0.25
 	at.y = maxf(at.y, ex.world.terrain.height(at.x, at.z) + 0.5)
 	return Transform3D(Basis.looking_at(look - at, Vector3.UP), at)
 

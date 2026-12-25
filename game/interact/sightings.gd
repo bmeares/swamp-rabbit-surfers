@@ -24,6 +24,9 @@ func _process(dt):
 	if _t > 0.0:
 		return
 	_t = STEP
+	if ex.main.content and ex.main.content.in_a_task():   # a heron can wait: no card in the middle of a mission
+		looking.clear()
+		return
 	var p: Node3D = ex.rider()
 	var wl: Node = ex.main.wildlife
 	if p == null or wl == null or not wl.has_method("sightable"):

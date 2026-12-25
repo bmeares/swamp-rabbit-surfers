@@ -199,6 +199,7 @@ func enter(selected_frame := "") -> bool:
 				frame_i=i
 				break
 	_frame_pair(p)
+	_face_subject(p)
 	# A deliberate stamp choice takes precedence over a nearby discovery
 	# or Mary's suggestion, without changing how the portrait is composed.
 	if selected_frame != "":
@@ -307,7 +308,7 @@ func _framing_motion() -> Vector2:
 		Input.get_joy_axis(_pad_device, JOY_AXIS_TRIGGER_RIGHT), ws, sprint)
 
 func _process(_dt):
-	if preload("res://party/input_guard.gd").competition_active(ex.main):
+	if preload("res://ui/input_guard.gd").competition_active(ex.main):
 		if active: exit(true)
 		return
 	if not active:
@@ -326,14 +327,16 @@ func _process(_dt):
 		_was_parked = false
 	_apply_photo_visibility()
 	_hide_layers()  # main.gd re-shows its HUD layer every frame
-	if (Input.is_action_just_pressed("ui_cancel") or _leave_requested) and not _saving:
+	var swallowed := int(Engine.get_meta("coop_swallowed_cancel_frame", -1))
+	var cancel := Input.is_action_just_pressed("ui_cancel") and (swallowed < 0 or Engine.get_process_frames() - swallowed > 1)
+	if (cancel or _leave_requested) and not _saving:
 		Input.action_release("gear")
 		Input.action_release("jet_down")
 		Input.action_release("dive")
 		exit()
 		return
 	if _saving:
-		if Input.is_action_just_pressed("ui_cancel"): _leave_requested = true  # as soon as the card is written
+		if cancel: _leave_requested = true  # as soon as the card is written
 		return
 	var turn := Input.get_axis("move_left", "move_right")
 	var motion := _framing_motion()
@@ -362,6 +365,8 @@ func _process(_dt):
 
 func _unhandled_input(e: InputEvent):
 	if not active or _saving:
+		return
+	if e is InputEventJoypadButton and Engine.has_meta("coop_pads") and e.device in Engine.get_meta("coop_pads"):
 		return
 	if e is InputEventJoypadButton and e.pressed and e.button_index == JOY_BUTTON_RIGHT_STICK:
 		focal = MM_MIN
@@ -401,7 +406,9 @@ func _unhandled_input(e: InputEvent):
 
 # Release cleanup runs even when a finger ends over a GUI button.
 func _input(e: InputEvent):
-	if e is InputEventJoypadButton or (e is InputEventJoypadMotion and absf(e.axis_value) > 0.12):
+	if active and e.is_action_pressed("ui_cancel") and not (e is InputEventJoypadButton and Engine.has_meta("coop_pads") and e.device in Engine.get_meta("coop_pads")):
+		Engine.set_meta("coop_swallowed_cancel_frame", -1)
+	if (e is InputEventJoypadButton or (e is InputEventJoypadMotion and absf(e.axis_value) > 0.12)) and not (Engine.has_meta("coop_pads") and e.device in Engine.get_meta("coop_pads")):
 		_pad_device = e.device
 	if e is InputEventScreenTouch and not e.pressed:
 		_touches.erase(e.index)
@@ -460,6 +467,37 @@ func _frame_pair(p: Node3D):
 	for i in frames().size():
 		if frames()[i].id=="reedy_ride": frame_i = i
 
+# An errand's photo: the camera opens towards what it is about, with her beside it and not in front of it.
+func _face_subject(p: Node3D):
+	var at = _mission_subject()
+	if at == null: return
+	var way: Vector3 = at - p.global_position
+	way.y = 0.0
+	if way.length() < 2.0 or way.length() > 60.0: return
+	yaw = atan2(-way.x, -way.z) + .3
+	pitch = .1
+
+func _mission_subject():
+	var content: Node = ex.main.content if ex.main else null
+	if content == null: return null
+	for id in content.st().get("quests", {}):
+		if not content.data.quests.has(id): continue
+		var step: Dictionary = content.step(id)
+		if step.type == "photo" and not step.has("species_any"): return content.photo_subject(step)
+	return null
+
+# Is that place in the picture? A statue, or something as tall as a mill: any height of it will do.
+func in_frame(at: Vector3) -> bool:
+	if not is_instance_valid(cam): return false
+	var away := Vector2(cam.global_position.x - at.x, cam.global_position.z - at.z).length()
+	if away < 5.0: return true
+	var rect := get_viewport().get_visible_rect()
+	rect = rect.grow(-minf(rect.size.x, rect.size.y) * .04)
+	for up in [1.5, 4.0, 8.0]:
+		var point: Vector3 = at + Vector3.UP * up
+		if not cam.is_position_behind(point) and rect.has_point(cam.unproject_position(point)): return true
+	return false
+
 func _pivot(p: Node3D) -> Vector3:
 	if is_instance_valid(_companion) and not hide_player:
 		return p.global_position.lerp(_companion.global_position,.5)+Vector3.UP*.89
@@ -474,7 +512,7 @@ func _pose(p: Node3D):
 	# inside a building. Exclude the photographed player from this sweep.
 	var ray := PhysicsRayQueryParameters3D.create(piv, at, 1, [p.get_rid()])
 	var obstruction := p.get_world_3d().direct_space_state.intersect_ray(ray)
-	if not obstruction.is_empty():
+	if not obstruction.is_empty() and Vector3(obstruction.position).is_finite():   # no height where the terrain is cut open
 		at = Vector3(obstruction.position) - (at-piv).normalized() * .35
 	cam.fov = fov_for(focal)
 	cam.global_position = at
@@ -947,7 +985,9 @@ func _photo_objective() -> String:
 		var at=content.place(step.place)
 		if at==null:continue
 		var distance:float=Vector2(at.x-ex.rider().position.x,at.z-ex.rider().position.z).length()
-		return "Mission photo · "+content._name(step.place)+"\n"+("Ready · "+preload("res://ui/input_prompts.gd").action("photo_save")+" to complete this task" if distance<60 else "Move closer · "+preload("res://ui/units.gd").distance(distance)+" to the photo spot")
+		var help: String = "Move closer · " + preload("res://ui/units.gd").distance(distance)
+		if distance < 60: help = "In the picture · " + preload("res://ui/input_prompts.gd").action("photo_save") if in_frame(content.photo_subject(step)) else "Turn until it is in the picture"
+		return content._name(step.place) + "\n" + help
 	var pr: Node = _requests()  # b36: a resident's photo request
 	if pr and is_instance_valid(cam):
 		var request: String = pr.objective(cam, hide_player)

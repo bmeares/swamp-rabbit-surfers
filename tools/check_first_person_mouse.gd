@@ -14,15 +14,12 @@ class Host extends Node3D:
 	func _ready(): add_child(players)
 	func me() -> Node: return players.get_node_or_null("1")
 	func local_riders() -> Array: return players.get_children()
-class Toys extends "res://party/freeplay_toys.gd":
+class Toys extends "res://toys/freeplay_toys.gd":
 	var rider: Node
 	func _ready(): set_physics_process(false)
 	func available() -> bool: return true
 	func active_for(_r: Node) -> bool: return true
 	func _riders() -> Dictionary: return {"1":rider}
-class Party extends Node:
-	var state := {}
-	func active() -> bool: return true
 class Menus extends Node:
 	var main: Node
 	var title_ui: Control
@@ -51,7 +48,7 @@ func run():
 	host.add_child(host.menus)
 	var prefs = load("res://ui/display_prefs.gd").new()
 	host.menus.add_child(prefs)
-	var player = load("res://../tools/party_bots_fixture.gd").Human.new()
+	var player = load("res://../tools/rider_fixture.gd").Human.new()
 	player.name = "1"
 	host.players.add_child(player)
 	player.cam = Camera3D.new()
@@ -67,20 +64,17 @@ func run():
 	check(not before.is_equal_approx(player.cam.global_basis), "unbuttoned mouse movement turns first-person view")
 	check(not is_equal_approx(yaw_before,player.rotation.y) and is_zero_approx(player.cam_yaw),"stationary mouse look turns the player immediately")
 	check(absf(wrapf(player.rotation.y-yaw_before,-PI,PI))<0.08,"default mouse look uses a lower angular sensitivity")
-	var party:=Party.new()
-	party.name="Party"
-	host.add_child(party)
+	var toys:=Toys.new()
+	toys.rider=player; toys.name="FreePlayToys"
+	host.add_child(toys)
 	var click:=InputEventMouseButton.new()
 	click.button_index=MOUSE_BUTTON_LEFT
 	click.pressed=true
 	player._unhandled_input(click)
-	check(player.party_fire_pressed() and not player.party_fire_pressed(),"left click supplies one Party fire action")
+	check(player.toy_fire_pressed() and not player.toy_fire_pressed(),"left click supplies one fire action")
 	player._unhandled_input(click)
 	player._mouse_fire_tick-=2
-	check(not player.party_fire_pressed(),"an old click cannot fire after a paused or blocked tick")
-	var toys:=Toys.new()
-	toys.rider=player
-	host.add_child(toys)
+	check(not player.toy_fire_pressed(),"an old click cannot fire after a paused or blocked tick")
 	toys.inventory={"1":{"weapon":"foam"}}
 	toys.request_action("1","use")
 	check(toys.shots.size()==1 and toys.shots[0].velocity.normalized().dot(-player.cam.global_basis.z)>.999,"Free Play firing uses the first-person camera aim")
@@ -97,7 +91,7 @@ func run():
 	host.menus.pause_ui = Panel.new()
 	host.menus.add_child(host.menus.pause_ui)
 	player._unhandled_input(click)
-	check(not player.party_fire_pressed(),"pause-menu clicks cannot fire a toy")
+	check(not player.toy_fire_pressed(),"pause-menu clicks cannot fire a toy")
 	before = player.cam.global_basis
 	await move()
 	player._follow_cam(1.0/60.0)

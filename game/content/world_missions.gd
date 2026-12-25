@@ -5,35 +5,23 @@ extends Node
 const TRACKED := "tracked_world_mission"
 const ROUTE_KEY := "world_route"
 const WORK_KEY := "world_activity"
-const ACTIVITIES := ["echo", "route", "layout", "timed_route", "batting", "hop", "tricks"]  # b93: Knox's district steps became district/jobs/
-const PRACTICE_ACTIVITIES := ["echo", "layout", "timed_route", "batting", "hop", "tricks"]  # b93: Tina's grid build became content/room_to_grow/
+const ACTIVITIES := ["echo", "route", "timed_route", "batting", "hop", "tricks"]  # b93: Knox's district steps became district/jobs/
+const PHOTO_M := 14.0   # m from the spot: here the button takes the picture
+const PRACTICE_ACTIVITIES := ["timed_route", "batting", "hop", "tricks"]  # b93: Tina's grid build became content/room_to_grow/
 const BRIEFING = preload("res://content/mission_briefing.gd")
 const DIFF = preload("res://content/difficulty.gd")  # b39 story difficulty
 var main: Node
 var session: Dictionary = {}
 var session_panel: Control
-var status_label: Label
-var submit_button: Button
-var activity_buttons: Array[Button] = []
-var activity_progress: ProgressBar
-var hint_label: Label
-var need_label: Label
-var undo_button: Button
-var replay_button: Button
-var score_button: Button
-var speed_button: Button
-var score_label: Label
-var played_label: Label
-var playback_serial := 0
 var chime: AudioStreamPlayer
 var _tones: Dictionary = {}
 var _last_route := ""
 var _last_position := Vector3.INF
 const TRAVEL_JUMP_M := 40.0  # farther than this in one frame was fast travel; main.recover_stuck lifts her off a wall by up to 32 m
-var layout_game: RefCounted
 var trial_practice: Dictionary = {}
 var arena  # content/mission_arena.gd: in-world hop / tricks / build rounds
 var hands: Node3D  # content/handwork/workshop.gd: the "plan" and "stencil" steps, done by hand in the world
+var stops: Node3D  # content/stops/stops.gd: what stands at a route's stops, and what she does there
 var batting_game: Node3D
 var _observation: Node3D
 var _observation_key := ""
@@ -46,6 +34,9 @@ func _ready():
 	hands = preload("res://content/handwork/workshop.gd").new()
 	hands.wm = self
 	add_child(hands)
+	stops = preload("res://content/stops/stops.gd").new()
+	stops.wm = self
+	add_child(stops)
 	chime = AudioStreamPlayer.new()
 	chime.bus = "SFX" if AudioServer.get_bus_index("SFX") >= 0 else "Master"
 	chime.volume_db = -13.0
@@ -115,7 +106,7 @@ func tiered(sp: Dictionary) -> Dictionary:
 	var out := sp.duplicate(true)
 	if sp.has("time_limit") and sp.get("activity", "") in ["timed_route", "tricks"]: out.time_limit = time_limit(sp)
 	if sp.has("target") and sp.get("activity", "") == "tricks": out.target = DIFF.score_target(main, int(sp.target))
-	if sp.get("activity", "") == "hop" and sp.has("course") and not sp.course.is_empty():
+	if sp.get("activity", "") == "hop" and not sp.get("oak", false) and sp.has("course") and not sp.course.is_empty():
 		var origin: Array = sp.course[0]
 		var gap := DIFF.hop_spacing(main)
 		for rows in [out.course, out.get("collect", [])]:
@@ -174,6 +165,11 @@ func guidance_progress() -> Dictionary:
 	if welcome and welcome.active(): return welcome.guidance_progress()  # b93: Shannon's tour shows its one group indicator itself
 	var finale: Node = main.content.get("district_finale") if chapter else null
 	if finale and finale.active(): return finale.guidance_progress()  # b93: Knox's finale shows its one readout itself
+	var side: String = main.content.active_side_quest() if main.content and tracked.is_empty() else ""
+	if side != "" and main.content.step(side).type == "ride_mode_distance":      # skating, climbing: how far along
+		var far: float = main.content.step(side).meters
+		var gone := clampf(float(main.content.st().quests[side].n), 0.0, far)
+		return {"visible": true, "value": gone, "max": far, "label": "%s to go" % preload("res://ui/units.gd").distance(far - gone)}
 	var id := _mission_id_for_help()
 	if id.is_empty() or not step_running(id): return {"visible": false}
 	var status := route_status(id)
@@ -193,7 +189,7 @@ func open_help(id := ""):
 	_cancel_session()
 	if arena != null and arena.active():
 		var round_label: String = arena.run.spec.label
-		main.lifestyle.show_panel("Help · " + round_label, BRIEFING.activity_goal(arena.run.spec) + "\n" + arena.run.spec.get("brief", "") + "\n\nLeaving the area also ends the round. Retries are free.")
+		main.lifestyle.show_panel("Help · " + round_label, BRIEFING.arena_controls(arena.run.spec))
 		_button("End this round · no cost", func(): arena.cancel(); main.lifestyle.close_panel())
 		_focus()
 		return
@@ -205,7 +201,7 @@ func open_help(id := ""):
 		_focus()
 		return
 	var detail := BRIEFING.help(main, id)
-	if step_running(id): detail = route_status(id).instruction + "\n\n" + BRIEFING.activity_goal(tiered(_route_spec(id))) + "\n\nFollow each stop in order. Stop inside the marker and the bar fills. It starts over if you leave or move too fast. " + ("A ride change or fast travel sends you back to the previous stop." if _route_spec(id).activity == "timed_route" else "Fast travel sends you back to the previous stop.")
+	if step_running(id): detail = route_status(id).instruction + "\n\n" + BRIEFING.activity_goal(tiered(_route_spec(id))) + ("\n\nRide through the gates in order. A ride change or fast travel sends you back to the last one." if _route_spec(id).activity == "timed_route" else "\n\nThe stops can wait, and you can get there any way you like.")
 	main.lifestyle.show_panel("Help · " + q.title, detail)
 	if step_running(id):
 		var sp: Dictionary = _route_spec(id)
@@ -252,10 +248,11 @@ func tracked_marks() -> Array:
 		var qs: Dictionary = _route_state(id)
 		var sp: Dictionary = q.steps[int(qs.step)]
 		if hands.by_hand(sp): return hands.marks(id)
+		if state().quests.has(id) and stops.stands(id): return stops.marks(id)
 		if step_running(id):
 			var r: Dictionary = qs[ROUTE_KEY]
 			var stop_id: String = _route_origin(sp, r) if r.get("recovering", false) else sp.checkpoints[int(r.index)].place
-			at = _place(stop_id)
+			at = _place(stop_id) if r.get("recovering", false) else stops.spot(id, int(qs.step), int(r.index))
 			label = "Resume this leg here" if r.get("recovering", false) else sp.checkpoints[int(r.index)].label
 		elif sp.type == "talk_to": at = _npc_position(sp.npc)
 		elif sp.type == "deliver":  # b39: pickup, waypoints, drop
@@ -295,8 +292,8 @@ func open_board():
 	var finished := 0
 	for q in missions():
 		if completed(q.id): finished += 1
-	life.show_panel("World Missions", "%d of %d neighborhood stories complete. Choose a story to meet its character, follow its route, or revisit an earned keepsake. Progress saves between visits." % [finished, missions().size()])
-	if not main.content.story_complete(): _label("World Missions are Rabbit Bucks gigs: they open after your first pizza shift with Main St Mike, and you can start one whenever you're not in the middle of a story chapter. The story always comes first.")
+	life.show_panel("World Missions", "%d of %d neighborhood stories complete." % [finished, missions().size()])
+	if not main.content.story_complete(): _label("They open after your first pizza shift with Main St Mike, between two chapters of the story.")
 	for q in missions():
 		var status := "Complete" if completed(q.id) else ("In progress" if state().quests.has(q.id) else ("Available" if available(q) else (("Between chapters" if main.content.gigs_open() else "After Mike's first shift") if main.content.gig_locked(q) else "More stories to finish")))
 		if tracked_id() == q.id: status = "Tracking"
@@ -326,9 +323,8 @@ func _show_mission(id: String):
 			if float(record.get("best_seconds", 0.0)) > 0.0: _label("Personal best · %.1f s · %s" % [float(record.best_seconds), record.get("best_medal", record.get("medal", "Bronze"))])
 	if completed(id):
 		for i in q.steps.size():
-			if q.steps[i].get("activity", "") in PRACTICE_ACTIVITIES:
+			if q.steps[i].get("activity", "") in PRACTICE_ACTIVITIES and stops.TABLE.stand(id, i).is_empty():      # the ramps and the oak are always there
 				_button("Practice · " + q.steps[i].label, _open_activity.bind(id, i, true))
-		_label("Practice never awards extra currency, items or friendship.")
 	elif available(q):
 		_button("Track this mission" if state().quests.has(id) else "Track · Meet " + main.content.npc(q.giver).name, track.bind(id))
 		_button("Task instructions & checklist", open_help.bind(id))
@@ -351,7 +347,7 @@ func _show_keepsakes():
 func _show_districts():
 	_cancel_session()
 	_repair_keepsakes()
-	main.lifestyle.show_panel("District clubs", "Pick an activity to visit its workshop. Come back as often as you like." if main.free_play() else "Each finished project opens a workshop. Practice is free and you can return whenever you like.")
+	main.lifestyle.show_panel("District clubs", "Pick an activity to visit its workshop. Come back as often as you like." if main.free_play() else "Each finished project opens a workshop. Come back as often as you like.")
 	for q in main.content.data.quests.values():
 		if not q.has("district_practice"): continue
 		var district: Dictionary = q.district_practice
@@ -373,7 +369,9 @@ func district_allowed(id: String, save: Dictionary = {}) -> bool:
 func district_destination(id: String, index: int) -> Vector3:
 	var q: Dictionary = _quest_data(id)
 	if not q.has("district_practice") or index < 0 or index >= q.district_practice.activities.size(): return Vector3.INF
-	return _place(q.district_practice.place)
+	var at := _place(q.district_practice.place)
+	var beside: Array = q.district_practice.activities[index].get("arrive", [])      # m from the place: next to where it happens
+	return at if beside.is_empty() or not at.is_finite() else main.ground(Vector2(at.x + float(beside[0]), at.z + float(beside[1])))
 
 func open_district_activity(id: String, index: int):
 	if not main.content:
@@ -406,7 +404,7 @@ func _show_sources(id: String):
 func use_step(id: String) -> bool:
 	if not state().quests.has(id): return false
 	var sp: Dictionary = main.content.step(id)
-	if sp.get("activity", "") not in ACTIVITIES: return false
+	if sp.get("activity", "") not in ACTIVITIES or stops.stands(id): return false
 	if main.free_play():
 		main.msg = "World Missions use a Story save. Choose a Story slot from the title screen."
 		return true
@@ -416,10 +414,17 @@ func use_step(id: String) -> bool:
 		main.msg = "Go to the mission marker to begin this activity."
 		return true
 	var allowed: Array = sp.get("allowed_modes", [sp.get("mode", "walk")])
-	if not arena.is_kind(sp.activity) and player.mode not in allowed:
+	if not arena.is_kind(sp.activity) and sp.activity != "batting" and player.mode not in allowed:
 		main.msg = BRIEFING.change_hint(allowed)
 		return true
 	track(id, false)
+	if sp.activity == "route": return false      # nothing to begin: the stops wait where they are
+	if sp.activity == "timed_route":
+		if step_running(id): return false
+		_run_route(id)
+		stops.go()
+		main.content.commit("Go!")
+		return true
 	_open_activity(id, int(state().quests[id].step))
 	return true
 
@@ -435,29 +440,21 @@ func _open_activity(id: String, index: int, practice := false, bonus: Dictionary
 	var saved: Dictionary = {} if practice else state().quests[id].get(WORK_KEY, {})
 	if int(saved.get("version", 0)) == 1 and int(saved.get("step", -1)) == index and saved.get("type", "") == sp.activity: session.saved = saved.duplicate(true)
 	else: session.saved = {}
-	main.lifestyle.show_panel(("Practice · " if practice else "") + sp.label, BRIEFING.activity_goal(tiered(sp)) + "\n" + BRIEFING.panel_controls())
+	main.lifestyle.show_panel(sp.label, sp.get("brief", BRIEFING.activity_goal(tiered(sp))))
 	session_panel = main.lifestyle.panel
 	session_panel.tree_exiting.connect(_panel_exiting.bind(session_panel))
 	if sp.activity != "route": session_panel.close.text = "Close practice" if practice else "Save & close"
 	match sp.activity:
-		"echo": _build_echo()
-		"layout":
-			layout_game = preload("res://content/mission_layout.gd").new(self)
-			layout_game.build()
 		"batting":
 			batting_game = preload("res://content/mission_batting.gd").new(self)
 			batting_game.build()
 		"hop", "tricks":
-			_label(sp.get("brief", ""))
-			_label(BRIEFING.arena_controls(sp))
-			if practice: _label("Practice never repeats story rewards.")
 			_button(sp.get("begin", "Start"), _start_arena)
 		"route", "timed_route":
 			_label(sp.get("brief", ""))
-			_label("Follow the %d checkpoints in order. Finish within %d seconds for Bronze; Silver and Gold are optional. Retries cost nothing. The timer pauses in menus." % [sp.checkpoints.size(), int(time_limit(sp))] if sp.activity == "timed_route" and is_finite(time_limit(sp)) else "Come to a stop inside each marker and wait until the bar is full. The next stop appears automatically. Easy has no time limit; Medium and Hard have a mission timer.")
-			for i in sp.checkpoints.size(): _label("%d. %s · hold %.1f s" % [i + 1, sp.checkpoints[i].label, sp.checkpoints[i].hold_seconds])
+			_label("Ride through all %d gates." % sp.checkpoints.size())
+			for i in sp.checkpoints.size(): _label("%d. %s" % [i + 1, sp.checkpoints[i].label])
 			_button("Begin the route", _start_route)
-	if is_instance_valid(submit_button): _pin_submit()
 	_focus()
 
 func _panel_exiting(old_panel: Control):
@@ -467,25 +464,9 @@ func _cancel_session(persist := true):
 	if batting_game:
 		batting_game.cancel()
 		batting_game = null
-	if persist and not session.is_empty() and session.get("dirty", false) and _work_valid():
-		_store_work()
-		main.content.commit("")
-	playback_serial += 1
+	if persist and not session.is_empty() and session.get("dirty", false) and _work_valid(): main.content.commit("")
 	session = {}
 	session_panel = null
-	activity_buttons.clear()
-	status_label = null
-	submit_button = null
-	activity_progress = null
-	hint_label = null
-	need_label = null
-	undo_button = null
-	replay_button = null
-	score_button = null
-	speed_button = null
-	score_label = null
-	played_label = null
-	layout_game = null
 	if is_instance_valid(chime): chime.stop()
 
 func _session_valid() -> bool:
@@ -495,212 +476,6 @@ func _session_valid() -> bool:
 
 func _work_valid() -> bool:
 	return not session.is_empty() and not session.practice and is_instance_valid(main) and is_instance_valid(main.content) and state().quests.has(session.quest) and int(state().quests[session.quest].step) == int(session.step)
-
-func _store_work():
-	# Update the live save dictionary after each meaningful move. Close commits it
-	# once; normal autosave also includes it without a disk write for every press.
-	if not _work_valid() or session.spec.activity not in ["echo", "layout"]: return
-	var saved := {"version": 1, "step": int(session.step), "type": session.spec.activity}
-	var fields: Array = {"echo": ["round", "input", "written", "slow", "phase"], "layout": ["layout_positions", "layout_history"]}[session.spec.activity]
-	for key in fields:
-		if session.has(key): saved[key] = session[key].duplicate(true) if session[key] is Array or session[key] is Dictionary else session[key]
-	state().quests[session.quest][WORK_KEY] = saved
-	session.dirty = true
-
-func _pin_submit():
-	# Keep the goal state and completion action visible while supplies or the
-	# puzzle scroll. The shared panel retains its standard controller Close.
-	var outer: VBoxContainer = session_panel.get_child(0)
-	var footer := BoxContainer.new()
-	footer.name = "ActivityActions"
-	footer.add_theme_constant_override("separation", 8)
-	outer.add_child(footer)
-	submit_button.reparent(footer)
-	session_panel.close.reparent(footer)
-	submit_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	submit_button.size_flags_stretch_ratio = 2.0
-	session_panel.close.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	session_panel.resized.connect(_layout_activity_footer.bind(footer))
-	_layout_activity_footer(footer)
-
-func _layout_activity_footer(footer: BoxContainer):
-	if not is_instance_valid(footer): return
-	var view := get_viewport().get_visible_rect().size
-	footer.vertical = view.y > view.x
-
-func _activity_header():
-	status_label = Label.new()
-	status_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	status_label.modulate = Color("efc77d")
-	var outer: VBoxContainer = session_panel.get_child(0)
-	outer.add_child(status_label)
-	outer.move_child(status_label, 1)
-	activity_progress = ProgressBar.new()
-	activity_progress.show_percentage = false
-	activity_progress.custom_minimum_size.y = 9.0 * _dp()
-	activity_progress.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	outer.add_child(activity_progress)
-	outer.move_child(activity_progress, 2)
-
-static func _integer_array(values, upper: int) -> Array:
-	var out: Array = []
-	if values is Array:
-		for value in values:
-			if (value is int or value is float) and int(value) >= 0 and int(value) < upper: out.append(int(value))
-	return out
-
-func _dp() -> float:
-	return preload("res://ui/touch_scroll.gd").dp(get_viewport()) if preload("res://ui/touch_controls.gd").wanted() else 1.0
-
-func _build_echo():
-	session.round = clampi(int(session.saved.get("round", 0)), 0, session.spec.rounds.size())
-	session.input = _integer_array(session.saved.get("input", []), session.spec.notes.size())
-	session.playing = false
-	session.written = bool(session.saved.get("written", false))
-	session.slow = bool(session.saved.get("slow", false))
-	session.phase = "listen"
-	if int(session.round) == session.spec.rounds.size(): session.phase = "complete"; session.input = []
-	elif session.saved.get("phase", "") == "input":
-		var phrase: Array = session.spec.rounds[int(session.round)]
-		var valid_prefix: bool = session.input.size() < phrase.size()
-		for i in mini(session.input.size(), phrase.size()):
-			if int(session.input[i]) != int(phrase[i]): valid_prefix = false
-		if valid_prefix: session.phase = "input"
-		else: session.input = []
-	else: session.input = []
-	_activity_header()
-	_label("1. Listen and watch the lit note names.\n2. Echo the notes in order at your own pace.\n3. Save after all three phrases.")
-	replay_button = _button("Listen to the phrase", _play_echo)
-	var row := HBoxContainer.new()
-	row.add_theme_constant_override("separation", 8)
-	main.lifestyle.column.add_child(row)
-	for i in session.spec.notes.size():
-		var b := Button.new()
-		b.text = session.spec.notes[i].replace(" · ", "\n")
-		b.custom_minimum_size = Vector2(76, 74) * _dp()
-		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		b.add_theme_font_size_override("font_size", int(18 * _dp()))
-		b.pressed.connect(_echo_input.bind(i))
-		row.add_child(b)
-		activity_buttons.append(b)
-	played_label = _label("")
-	score_button = _button("Show the written score", _toggle_score)
-	score_label = _label("", Color("efc77d"))
-	speed_button = _button("Listening speed: Normal", _toggle_echo_speed)
-	submit_button = _button("Save the finished melody", _submit_echo)
-	_update_echo()
-
-func _echo_caption(prefix: String) -> String:
-	var count: int = session.spec.rounds.size()
-	if int(session.round) >= count: return "All %d phrases complete. Save the melody when you're ready." % count
-	return "Phrase %d/%d · %s" % [int(session.round) + 1, count, prefix]
-
-func _update_echo(feedback := ""):
-	var done: bool = int(session.round) >= session.spec.rounds.size()
-	var phrase: Array = [] if done else session.spec.rounds[int(session.round)]
-	var listening: bool = session.playing
-	var input_allowed: bool = session.phase == "input" and not listening and not done
-	var phase_text := "Listen first, then echo %d notes." % phrase.size()
-	if done: phase_text = "Save the melody below."
-	elif session.phase == "input": phase_text = "Your turn · Note %d/%d. No time limit." % [session.input.size() + 1, phrase.size()]
-	elif listening: phase_text = "Watch the lit notes."
-	status_label.text = _echo_caption(feedback if not feedback.is_empty() else phase_text)
-	activity_progress.max_value = session.spec.rounds.size()
-	activity_progress.value = float(session.round) + (float(session.input.size()) / phrase.size() if not phrase.is_empty() else 0.0)
-	for b in activity_buttons:
-		b.disabled = not input_allowed
-		b.modulate = Color.WHITE
-	replay_button.text = "All phrases remembered" if done else "Listening…" if listening else ("Listen again · Phrase %d" if input_allowed else "Listen · Phrase %d") % (int(session.round) + 1)
-	replay_button.disabled = listening or done
-	score_button.text = "Hide written score" if session.written else "Show written score"
-	score_button.disabled = done
-	speed_button.text = "Listening speed: " + ("Slower" if session.slow else "Normal")
-	speed_button.disabled = listening or done
-	var played: Array[String] = []
-	for note in session.input: played.append(_note_name(int(note)))
-	for i in maxi(0, phrase.size() - played.size()): played.append("—")
-	played_label.text = "Your notes: " + " → ".join(played) if not done else "Every phrase is complete."
-	var written: Array[String] = []
-	for note in phrase: written.append(_note_name(int(note)))
-	score_label.text = "Score: " + " → ".join(written)
-	score_label.visible = session.written and not done
-	submit_button.disabled = not done
-
-func _note_name(note: int) -> String:
-	return str(session.spec.notes[note]).get_slice(" · ", 1)
-
-func _toggle_score():
-	if not _session_valid(): return
-	session.written = not session.written
-	# During playback, leave the currently highlighted note and Watch caption
-	# intact while allowing the written accessibility aid to appear immediately.
-	var caption := status_label.text
-	var colors: Array = []
-	for b in activity_buttons: colors.append(b.modulate)
-	_update_echo()
-	if session.playing:
-		status_label.text = caption
-		for i in activity_buttons.size(): activity_buttons[i].modulate = colors[i]
-	_store_work()
-
-func _toggle_echo_speed():
-	if not _session_valid() or session.playing: return
-	session.slow = not session.slow
-	_update_echo()
-	_store_work()
-
-func _play_echo():
-	if not _session_valid() or session.playing or int(session.round) >= session.spec.rounds.size(): return
-	playback_serial += 1
-	var serial := playback_serial
-	session.playing = true
-	session.phase = "listen"
-	session.input = []
-	_update_echo()
-	_store_work()
-	var phrase: Array = session.spec.rounds[int(session.round)]
-	var duration := 0.95 if session.slow else 0.55
-	for i in phrase.size():
-		if not _session_valid() or serial != playback_serial: return
-		var note := int(phrase[i])
-		status_label.text = _echo_caption("WATCH · %s · %d/%d" % [session.spec.notes[note], i + 1, phrase.size()])
-		activity_buttons[note].modulate = Color("efb94f")
-		_play_tone(float(session.spec.frequencies[note]))
-		await get_tree().create_timer(duration).timeout
-		if not _session_valid() or serial != playback_serial: return
-		activity_buttons[note].modulate = Color.WHITE
-		await get_tree().create_timer(0.18).timeout
-	if not _session_valid() or serial != playback_serial: return
-	session.playing = false
-	session.phase = "input"
-	_update_echo()
-	_store_work()
-	if ControllerUI.pad_active: activity_buttons[0].grab_focus()
-
-func _echo_input(note: int):
-	if not _session_valid() or session.playing or session.phase != "input" or int(session.round) >= session.spec.rounds.size(): return
-	var phrase: Array = session.spec.rounds[int(session.round)]
-	if note < 0 or note >= session.spec.notes.size(): return
-	_play_tone(float(session.spec.frequencies[note]))
-	if note != int(phrase[session.input.size()]):
-		session.input = []
-		_update_echo("Try this phrase again. Replay or show its score for help.")
-		_store_work()
-		return
-	session.input.append(note)
-	if session.input.size() < phrase.size():
-		_update_echo()
-		_store_work()
-		return
-	session.round += 1
-	session.input = []
-	session.phase = "complete" if int(session.round) >= session.spec.rounds.size() else "listen"
-	_update_echo("Phrase remembered! Listen to the next phrase when ready.")
-	_store_work()
-	if ControllerUI.pad_active: (submit_button if session.phase == "complete" else replay_button).grab_focus()
-
-func _submit_echo():
-	if _session_valid() and int(session.round) == session.spec.rounds.size(): _finish_activity("Three chime phrases remembered. The postcard has its melody.")
 
 func _play_tone(frequency: float):
 	if not is_instance_valid(chime): return
@@ -731,14 +506,14 @@ func _finish_activity(message: String):
 	_cancel_session(false)
 	main.lifestyle.close_panel()
 	if practice:
-		main.lifestyle.show_panel("Practice complete", message + "\nYour story rewards stay unchanged.")
+		main.lifestyle.show_panel("Practice complete", message)
 		_button("Back to district club" if bonus else "Back to mission", _show_districts if bonus or not main.content.data.quests[id].get("world_mission", false) else _show_mission.bind(id))
 		_focus()
 		return
 	# A double click or stale UI callback cannot advance the following objective.
 	if state().quests.has(id) and int(state().quests[id].step) == index:
 		main.content.advance(id)
-		main.msg = message + " Next: " + BRIEFING.instruction(main, id) if state().quests.has(id) else message + " " + main.msg
+		main.msg = message  # the goal line says what comes next, the victory card what it paid
 
 func _route_state(id: String) -> Dictionary:
 	return trial_practice if trial_practice.get("id", "") == id else state().quests.get(id, {})
@@ -767,14 +542,10 @@ func _start_route():
 			main.msg = "Visit the route start on your bike before beginning practice."
 			return
 		trial_practice = {"id": id, "step": index, "n": 0.0}
-	if not step_running(id):
-		var at: Vector3 = main.me().global_position
-		_route_state(id)[ROUTE_KEY] = {"step": index, "index": 0, "distance": 0.0, "elapsed": 0.0, "dwell": 0.0, "recovering": false, "last_position": [at.x, at.y, at.z]}
+	if not step_running(id): _run_route(id)
 	_cancel_session()
 	main.lifestyle.close_panel()
-	_last_route = id + ":" + str(index)
-	_last_position = main.me().global_position
-	main.content.commit("Route started. Follow the marker and stop gently at each handoff.")
+	main.content.commit("Ride through the gates!")
 
 func _start_arena():
 	if not _session_valid(): return
@@ -785,7 +556,8 @@ func _start_arena():
 	var sp: Dictionary = session.spec
 	var player = main.me()
 	var at := _place(sp.place)
-	if not player or not at.is_finite() or Vector2(player.global_position.x - at.x, player.global_position.z - at.z).length() > 25.0:
+	var off: Array = sp.get("offset", [0, 0])
+	if not player or not at.is_finite() or Vector2(player.global_position.x - at.x - float(off[0]), player.global_position.z - at.z - float(off[1])).length() > 35.0:
 		main.msg = "Go to the activity marker to start this round."
 		return
 	_cancel_session()
@@ -804,10 +576,18 @@ func _arena_records(id: String) -> Array:
 		elif float(record.get("best_seconds", 0.0)) > 0.0: out.append("Best · %s · %.1f s" % [sp.label, float(record.best_seconds)])
 	return out
 
+# She has her hands full, or stands right beside something this mission wants done: a landmark card does not ask for the button.
+func at_work() -> bool:
+	for id in state().quests.keys() + [trial_practice.get("id", "")]:
+		if _route_state(id).has(ROUTE_KEY) and step_running(id) and _route_spec(id).activity == "timed_route": return true  # riding a relay
+	return stops.here() or hands.place != null and (hands.place.working and hands.gap(main.me()) < hands.NEAR_M or hands.place.get("who") == main.me())
+
 func arena_use(p: Node) -> bool:
 	var stand: Node = main.lifestyle.get("valet") if main.lifestyle else null  # Mary's stand: ribbons, handlebars, a dog that wants petting
 	if stand and stand.use(p): return true
+	if stops and stops.use(p): return true  # a sketch, a flag, a parcel
 	if hands and hands.use(p): return true  # a pot, a crate, the print table
+	if photo_stop(): return get_node("/root/Interact").explore.photo.enter()
 	var yard: Node = main.content.get("room_to_grow") if main.content else null  # b93: Tina's beats own Use (pieces, the cargo bike)
 	if yard and yard.use(p): return true
 	var welcome: Node = main.content.get("greenville_welcome") if main.content else null  # b93: Shannon's tour owns Use (the group photo, the e-bike)
@@ -819,6 +599,7 @@ func arena_use(p: Node) -> bool:
 func arena_prompt() -> String:
 	var stand: Node = main.lifestyle.get("valet") if main.lifestyle else null
 	var line: String = stand.prompt() if stand else ""
+	if line == "" and stops: line = stops.prompt()
 	if line == "" and hands: line = hands.prompt()
 	if line != "": return line
 	var yard: Node = main.content.get("room_to_grow") if main.content else null
@@ -827,7 +608,33 @@ func arena_prompt() -> String:
 	var welcome: Node = main.content.get("greenville_welcome") if main.content else null
 	line = welcome.prompt() if welcome else ""
 	if line != "": return line
-	return arena.prompt() if arena else ""
+	line = arena.prompt() if arena else ""
+	if line != "": return line
+	if photo_stop(): return "F to take a picture"
+	var p = main.me()
+	var cid: String = main.lifestyle.civic_target(p) if (main.lifestyle and p != null) else ""
+	if cid != "":
+		var csp: Dictionary = main.content.step(cid)
+		if csp.get("activity", "") in ["batting", "timed_route"] and csp.has("label"):
+			var lbl: String = str(csp.label)
+			return "F to " + lbl.left(1).to_lower() + lbl.substr(1)
+	return ""
+
+# She stands where a mission wants a picture: Use opens the camera (people and dogs come first).
+func photo_stop() -> bool:
+	var p = main.me()
+	if not main.content or p == null or p.mode == "plane": return false
+	for id in state().quests:
+		if not main.content.data.quests.get(id, {}).get("world_mission", false): continue
+		var sp: Dictionary = main.content.step(id)
+		if sp.get("type", "") != "photo": continue
+		var at := _place(sp.place)
+		if not at.is_finite() or absf(at.y - p.global_position.y) > 6.0 or Vector2(at.x - p.global_position.x, at.z - p.global_position.z).length() > PHOTO_M: continue
+		var crowd := get_node_or_null("/root/Crowd")
+		if main.content.npc_prompt(p) != "" or crowd != null and crowd.dogs.prompt(p) != "": return false
+		var ix := get_node_or_null("/root/Interact")
+		return ix != null and ix.get("explore") != null and ix.explore.get("photo") != null and ix.explore.photo.can_enter()
+	return false
 
 func retry_trial(id: String):
 	var practice: bool = trial_practice.get("id", "") == id
@@ -909,16 +716,13 @@ func route_status(id: String) -> Dictionary:
 	var index := int(r.index)
 	var stop: Dictionary = sp.checkpoints[index]
 	var player = main.me()
-	var dest := _place(stop.place)
-	var origin := _place(_route_origin(sp, r))
-	var hold := maxf(0.1, float(stop.hold_seconds))
 	var phase := "travel"
 	var fraction := 0.0
 	var instruction: String = "Stop %d/%d · %s" % [index + 1, sp.checkpoints.size(), stop.label]
 	var progress: String = "%d of %d stops complete" % [index, sp.checkpoints.size()]
+	if made_by_hand(id):
+		return {"phase": "stop", "index": index, "total": sp.checkpoints.size(), "fraction": fraction, "instruction": stop.label, "progress": "%d of %d" % [index, sp.checkpoints.size()]}
 	if player:
-		var here: Vector3 = player.global_position
-		var distance := Vector2(here.x - dest.x, here.z - dest.z).length()
 		if player.mode not in sp.allowed_modes:
 			phase = "mode"
 			instruction = "Stop %d/%d · %s" % [index + 1, sp.checkpoints.size(), BRIEFING.change_hint(sp.allowed_modes)]
@@ -927,26 +731,9 @@ func route_status(id: String) -> Dictionary:
 			phase = "recovery"
 			instruction = "Go back to %s. The route picks up there." % main.content._name(_route_origin(sp, r))
 			progress = "Previous stops kept · Resume at the marker"
-		elif distance < float(stop.radius) and absf(here.y - dest.y) < 4.0:
-			var needed := maxf(4.0, Vector2(origin.x - dest.x, origin.z - dest.z).length() * 0.45)
-			if float(r.distance) < needed:
-				phase = "approach"
-				instruction = "Stop %d/%d · Travel %s more, then come back here." % [index + 1, sp.checkpoints.size(), preload("res://ui/units.gd").distance(needed - float(r.distance))]
-				progress = "Travel through the park, then return to this marker"
-			elif float(r.get("speed", 0.0)) >= 2.0:
-				phase = "slow"
-				instruction = "Stop %d/%d · %s. Come to a stop." % [index + 1, sp.checkpoints.size(), stop.label]
-				progress = "Slow down · Slower than a walk"
-			else:
-				phase = "hold"
-				fraction = clampf(float(r.dwell) / hold, 0.0, 1.0)
-				instruction = "Stop %d/%d · %s. Stay inside the marker until the bar fills." % [index + 1, sp.checkpoints.size(), stop.label]
-				progress = "Hold still · %.1f / %.1f s" % [minf(float(r.dwell), hold), hold]
 		else:
-			progress = "Stop %d/%d · %s away · Then hold %.1f s" % [index + 1, sp.checkpoints.size(), preload("res://ui/units.gd").distance(distance), hold]
-	if sp.activity == "timed_route" and is_finite(time_limit(sp)):
-		instruction += " · %.1f / %d s" % [float(r.elapsed), int(time_limit(sp))]
-		progress += " · Timer %.1f s" % float(r.elapsed)
+			instruction = "%s · %d s" % [stop.label, int(r.elapsed)]
+			progress = "%d of %d" % [index, sp.checkpoints.size()]
 	return {"phase": phase, "index": index, "total": sp.checkpoints.size(), "fraction": fraction, "instruction": instruction, "progress": progress}
 
 func _process(dt: float):
@@ -956,6 +743,7 @@ func _process(dt: float):
 	if main.free_play(): return
 	_sync_photo_subject()
 	var id := _mission_id_for_help()
+	_open_route(id)
 	if id.is_empty() or not step_running(id): _last_route = ""; return
 	var player = main.me()
 	if not player: return
@@ -972,6 +760,9 @@ func _tick_route(id: String, dt: float):
 	var sp: Dictionary = _route_spec(id)
 	var key := "%s:%d" % [id, int(qs.step)]
 	var here: Vector3 = player.global_position
+	if made_by_hand(id):      # stops.gd says when a stop is done
+		r.elapsed = float(r.elapsed) + minf(dt, .5)
+		return
 	if _last_route != key or not _last_position.is_finite():
 		_last_route = key
 		var saved: Array = r.get("last_position", [here.x, here.y, here.z])
@@ -1007,12 +798,37 @@ func _tick_route(id: String, dt: float):
 	r.distance = float(r.distance) + minf(moved, 30.0 * dt)
 	var required := maxf(4.0, Vector2(origin.x - dest.x, origin.z - dest.z).length() * 0.45)
 	var near: bool = Vector2(here.x - dest.x, here.z - dest.z).length() < float(stop.radius) and absf(here.y - dest.y) < 4.0
-	var slow: bool = moved / dt < 2.0
-	if not near or not slow or float(r.distance) < required:
-		r.dwell = 0.0
+	if not near or float(r.distance) < required: return      # against the clock she rides straight through
+	stops.through(id, int(qs.step), int(r.index))
+	_stop_passed(id)
+
+# What stops.gd and the gates report: this stop is done, on to the next one, or the step is over.
+func stop_reached(id: String):
+	if step_running(id): _stop_passed(id)
+
+func made_by_hand(id: String) -> bool:
+	return step_running(id) and _route_spec(id).activity == "route"
+
+# A walk with small things to do needs no form to begin it: it is on as soon as the step before it is done.
+func _open_route(id: String):
+	if id.is_empty() or not main.content.data.quests.has(id) or not state().quests.has(id) or main.free_play(): return
+	if main.content.step(id).get("activity", "") != "route": return
+	if step_running(id):
+		state().quests[id][ROUTE_KEY].recovering = false      # a save from before the stops were done by hand
 		return
-	r.dwell = float(r.dwell) + dt
-	if float(r.dwell) < float(stop.hold_seconds): return
+	_run_route(id)
+
+func _run_route(id: String):
+	var at: Vector3 = main.me().global_position if main.me() else Vector3.ZERO
+	_route_state(id)[ROUTE_KEY] = {"step": int(_route_state(id).step), "index": 0, "distance": 0.0, "elapsed": 0.0, "dwell": 0.0, "recovering": false, "last_position": [at.x, at.y, at.z]}
+	_last_route = "%s:%d" % [id, int(_route_state(id).step)]
+	_last_position = at
+
+func _stop_passed(id: String):
+	var qs: Dictionary = _route_state(id)
+	var r: Dictionary = qs[ROUTE_KEY]
+	var sp: Dictionary = _route_spec(id)
+	var stop: Dictionary = sp.checkpoints[int(r.index)]
 	r.index = int(r.index) + 1
 	r.distance = 0.0
 	r.dwell = 0.0
@@ -1030,7 +846,7 @@ func _tick_route(id: String, dt: float):
 				main.content.commit("Practice route learned! Return to the start marker, then choose Practice on World Missions to retry for free." if practice else "Route learned! Return to the start marker and Use to retry. No money lost.")
 				return
 			stop = stop.duplicate()
-			stop.note = "%s · %.1f s · Personal best %.1f s." % [result.medal, result.seconds, result.best_seconds]
+			stop.note = "%s! %d seconds%s." % [result.medal, roundi(result.seconds), ", your best so far" if result.seconds <= result.best_seconds else ""]
 		else: records[record_key] = {"seconds": snappedf(float(r.elapsed), 0.1), "stops": sp.checkpoints.size()}
 		qs.erase(ROUTE_KEY)
 		_last_route = ""
@@ -1040,10 +856,10 @@ func _tick_route(id: String, dt: float):
 			_show_mission(id)
 			return
 		main.content.advance(id)
-		main.msg = stop.note + " " + main.msg
+		main.msg = stop.note
 	else:
 		main.content._objective_jingle()
-		main.content.commit("Stop %d/%d complete. %s Next: %s." % [r.index, sp.checkpoints.size(), stop.note, sp.checkpoints[int(r.index)].label])
+		main.content.commit(stop.note)  # the goal line counts the stops and names the next one
 
 func _exit_tree():
 	if arena: arena.clear()

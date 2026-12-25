@@ -26,7 +26,7 @@ func run():
 	locations = JSON.parse_string(FileAccess.get_file_as_string("res://data/places.json"))
 	w = load("res://world/world_builder.gd").new()
 	w.force_quality = "High"
-	w.party_boot = true
+	w.prepared_boot = true
 	root.add_child(w)
 	w._bc_late_step(1e9)
 	w.trees_near(Vector2.ZERO,1.)

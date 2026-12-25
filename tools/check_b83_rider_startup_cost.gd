@@ -8,13 +8,9 @@ func run():
  for node in root.get_children(): node.process_mode=Node.PROCESS_MODE_DISABLED
  var start:=Time.get_ticks_usec();var player: Script=load("res://player/player.gd")
  print("RIDER_STARTUP83 script_load_us=",Time.get_ticks_usec()-start)
- var costumes: Array=load("res://player/gear_visuals.gd").PARTY_ITEMS.filter(func(item):return item.slot=="costume")
  var cases: Array=[["male-first",{"build":"male"}],["male-repeat",{"build":"male"}],["female-first",{"build":"female"}],["female-repeat",{"build":"female"}]]
- for index in mini(2,costumes.size()):
-  var item: Dictionary=costumes[index]
-  cases.append(["selected-"+item.id,{"build":"male","outfit":item.outfit,"gear":{"costume":item.id,"head":item.hat}}])
  for item in cases:
   start=Time.get_ticks_usec();var actor: Node=player.new();actor.appearance=player.normalize(item[1]);actor.mode="walk";actor._build_visual()
   row(item[0],Time.get_ticks_usec()-start,player,actor);actor.free()
- print("RIDER_STARTUP83 notes=Only selected looks were instantiated; cached locomotion/water libraries do not expand per costume. No graphics/Deck conclusions.")
+ print("RIDER_STARTUP83 notes=Only selected looks were instantiated; cached locomotion/water libraries do not expand per look. No graphics/Deck conclusions.")
  quit()

@@ -65,7 +65,7 @@ static func dress(rider: Node3D, bike: Node3D, mode: String, look: Dictionary):
 		attach(frame,preload("res://player/art/peaches.res"),"MarketBasket")
 	else:
 		attach(frame,preload("res://player/art/daisies.res"),"Daisies")
-	if not rider or not rider.has_meta("kit") or Gear.equipped(look,"costume")!="": return
+	if not rider or not rider.has_meta("kit"): return
 	var body := rider.find_child("body",true,false) as MeshInstance3D
 	if not body: return
 	var kit := Gear.equipped(look,"trailkit")

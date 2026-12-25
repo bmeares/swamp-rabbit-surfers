@@ -25,9 +25,7 @@ if p.exists():
     p.unlink()  # staging may contain hard links; never overwrite one
 p.write_text(blk + "\n")
 PYCFG
-# Keep Web's streamed physical ground outside the round scenery-clipping lease.
 # Run before any Godot load, including when reusing a stage with --skip-stage.
-python3 "$ROOT/tools/patch_web_race_terrain.py" --stage "$STAGE"
 # Terrain3D is excluded from Web; its unused branch must still parse without
 # native class type annotations. This replaces only the staged hard-linked file.
 python3 "$ROOT/tools/patch_web_native_types.py" --stage "$STAGE"

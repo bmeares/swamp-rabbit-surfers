@@ -1,38 +1,34 @@
 extends "res://content/room_to_grow/beat.gd"
-# BEAT 3 · OPENING DAY. At the neighborhood play space the children come up one at a time and
-# show what they want (a bubble: ball, blocks, paint or books). Hand over the matching kit
-# with one press; matches in a row build a combo, a mix-up only earns a shake of the head.
-# The play area fills as each child runs off with a kit. Then a short celebration with
-# Tina and the chapter's star card; Continue completes the quest (reward through content).
-const PROMPTS = preload("res://ui/input_prompts.gd")
-const DIFF = preload("res://content/difficulty.gd")
-const START_M := 14.0          # the hand-out begins when the rider is this close to the daycare
-const ASK_M := 2.8             # the front child stands this far in front of the rider
-const QUEUE_GAP := 1.3
-const SPAWN_M := 9.0
-const BODIES := 5              # children built at most (the rest re-use them)
-const CELEBRATE_S := 2.6
-const CRATE_SIDE := 1.7
+# BEAT 3 · OPENING DAY. The children wait in line at the new play space. Whoever is first shows the toy they wish for in a
+# bubble over their head; one press hands it over, and off they go to play with it. A mix-up only earns a shake of the head.
+# The lens sees rider, child and wish from the side, the play area behind them. Then a short celebration with Tina and the
+# chapter's stars; Continue completes the quest (reward through content). Where everything stands: play_space.gd.
+const SPACE = preload("res://content/room_to_grow/play_space.gd")
 const CANOPY = preload("res://camera/canopy.gd")
-const VIEW_RECHECK_S := 1.0
-const VIEW_RECHECKS := 4      # the first few seconds only (it scans the planted trees)    # trees stream in around a newly reached site: the view is re-checked this often
-const TREE_CLEAR_M := 2.6      # the opening-day view keeps trunks this far off its line of sight (crowns are wide)
+const START_M := 14.0          # the hand-out begins when the rider is this close
+const BUILD_M := 150.0
+const CELEBRATE_S := 2.6
+const LISTEN_S := 3.4          # Tina's words first, then the first wish
+const RUN := 2.7               # m/s to the play area
+const TOY_HELD := Vector3(0, .60, -.30)
 var built := false
 var started := false
 var handout: Dictionary = {}
-var kids: Array = []           # [{node, state, kind, bubble}] built bodies
+var kids: Array = []           # [{node, state, kind, index, ask_t, way, toy}]: state building, waiting, walking, asking, playing, there
 var line_up: Array = []        # indices into kids, front first
-var crates := {}
 var tina: Node3D
 var site := Vector2.INF
-var play_dir := Vector2(0, 1)
-var _next_request := 0
+var space: RefCounted
+var stands: Node3D             # the play space itself
+var cam: Camera3D
+var _bike: Node3D
+var _mode := ""                # how she came
+var _starting := false
+var _t := 0.0
 var _celebrate_t := -1.0
 var _card := false
-var _cam_aim := Vector3.ZERO
-var _view_t := 0.0
-var _rechecks := 0
-var cam: Camera3D           # the hand-out view: over the rider's shoulder, the queue and the play area in frame
+var _leaving := 0.0
+var _played := {}              # kind -> how many children play with it
 
 func begin():
 	var at = mission.content.place(str(step.get("place", "story:daycare_main")))
@@ -42,141 +38,85 @@ func begin():
 
 func _build():
 	built = true
-	play_dir = _open_side()
-	var side := play_dir.orthogonal()
-	for i in RULES.KIT_TYPES.size():
-		var kind: String = RULES.KIT_TYPES[i]
-		var crate: Node3D = PROPS.kit(kind)
-		add(crate, site - play_dir * .6 + side * (CRATE_SIDE + .6 * i) - side * .0, facing_yaw(site, site + play_dir))
-		crates[kind] = crate
-	for i in 3:   # the play area: mats where the children play with their kits
-		var mat: Node3D = PROPS.piece("play") if i == 1 else PROPS.piece("garden") if i == 2 else PROPS.piece("seat")
-		add(mat, site + play_dir * 6.5 + side * (float(i) - 1.0) * 3.2, facing_yaw(site + play_dir * 6.5, site))
-	var tina_at := site - side * 2.6 + play_dir * 1.6
-	person(mission.tina_row(), ground(tina_at), facing_yaw(tina_at, site + play_dir * 3.0), _got_tina, "wave")
+	var life: Node = mission.content.main.lifestyle
+	var old = life.civic_scenery.get("rtg_play_space")
+	if is_instance_valid(old): old.queue_free()
+	life.civic_scenery.erase("rtg_play_space")
+	stands = space.stand(life)
+	handout = RULES.new_handout(RULES.kids(mission.level()), int(Time.get_ticks_usec() % 100000), mission.level())
+	person(mission.tina_row(), space.ground(SPACE.TINA), space.yaw_to(SPACE.TINA, SPACE.LINE), _got_tina, "wave")
+	for i in handout.wants.size():
+		var kid := {"node": null, "state": "building", "kind": str(handout.wants[i]), "index": i, "ask_t": 0.0, "way": []}
+		kids.append(kid); line_up.append(i)
+		var row: Dictionary = PROPS.KID_ROWS[i % PROPS.KID_ROWS.size()].duplicate(); row.id = "rtg_open_kid_%d" % i
+		var spot: Vector2 = space.in_line(i + 1)      # one step back: the first walks up when it begins
+		person(row, space.ground(spot), space.yaw_to(spot, Vector2.ZERO), _kid_built.bind(kid), "wave" if i % 3 == 1 else "idle")
 
 func _got_tina(n: Node3D):
 	tina = n
 	mission.tina = n
 
-# Over the rider's shoulder, the queue in frame: of a ring of candidate views, the one whose line of sight keeps
-# farthest from every trunk (park trees have no colliders) and that nothing solid blocks.
-func _clear_view(aim: Vector3) -> Vector3:
-	var space := root.get_world_3d().direct_space_state
-	var p := rider()
-	var best := ground(site - play_dir * 2.5) + Vector3.UP * 6.5
-	var best_score := -INF
-	for turn in [0.0, -.5, .5, -1.0, 1.0, -1.6, 1.6]:
-		var back := play_dir.rotated(turn)
-		var side := back.orthogonal()
-		for back_up in [[2.0, 5.0], [3.2, 4.0], [4.2, 3.2]]:
-			for lateral in [-.8, .8]:
-				var at: Vector3 = ground(site - back * float(back_up[0]) + side * float(lateral)) + Vector3.UP * float(back_up[1])
-				var q := PhysicsRayQueryParameters3D.create(aim, at)
-				if p: q.exclude = [p.get_rid()]
-				if not space.intersect_ray(q).is_empty(): continue
-				var score := _clearance(Vector2(at.x, at.z), Vector2(aim.x, aim.z)) - absf(float(turn)) * .4   # prefer behind the rider
-				if CANOPY.is_in_canopy(at) or CANOPY.occluded_by_canopy(at, aim): score -= 3.0
-				if score > best_score: best_score = score; best = at
-	return best
-
-# The sight line's distance to the nearest trunk (a trunk right by the camera counts double).
-func _clearance(from: Vector2, to: Vector2) -> float:
-	var clear := 99.0
-	for t in _site_trees():
-		clear = minf(clear, minf(Geometry2D.get_closest_point_to_segment(t, from, to).distance_to(t), t.distance_to(from) * .5))
-	return clear
-
-func _trees_in_view(from: Vector2, to: Vector2) -> bool:
-	for t in _site_trees():
-		if t.distance_to(from) < TREE_CLEAR_M * 2.0: return true   # a canopy round the camera
-		if Geometry2D.get_closest_point_to_segment(t, from, to).distance_to(t) < TREE_CLEAR_M: return true
-	return false
-
-# Trunks around the site: scattered trees (world.tree_spots), the lazy forest and planted trees (world.nature), once.
-var _trees: Array = []
-var _trees_ready := false
-func _site_trees() -> Array:
-	if _trees_ready: return _trees
-	_trees_ready = true
-	var w: Node = mission.content.main.get_node_or_null("World")
-	if w == null: return _trees
-	if w.has_method("trees_near"):
-		for i in w.trees_near(site, 30.0): _trees.append(w.tree_spots[i])
-	if w.has_method("forest_data"):   # the lazy park / aerial forest (no colliders, not in tree_spots)
-		var forest: Dictionary = w.forest_data(site, 30.0)
-		for id in forest:
-			for xf in forest[id]:
-				var f: Vector3 = (xf as Transform3D).origin
-				if Vector2(f.x, f.z).distance_to(site) < 30.0: _trees.append(Vector2(f.x, f.z))
-	var nature = w.get("nature")
-	if nature is Dictionary:
-		for id in nature:
-			for xf in nature[id]:
-				var o: Vector3 = (xf as Transform3D).origin
-				if Vector2(o.x, o.z).distance_to(site) < 30.0: _trees.append(Vector2(o.x, o.z))
-	return _trees
-
-func _open_side() -> Vector2:
-	var w: Node = mission.content.main.get_node_or_null("World")
-	var best := Vector2(0, 1); var best_score := -1
-	for k in 8:
-		var dir := Vector2.from_angle(TAU * k / 8.0)
-		var score := 0
-		for r in [2.0, 4.0, 6.0, 8.0, 10.0]:
-			for lateral in [-2.5, 0.0, 2.5]:
-				var q: Vector2 = site + dir * float(r) + dir.orthogonal() * float(lateral)
-				if w == null or (w._poly_at(q).is_empty() and not w._wet_at(q) and not w.in_carriageway(q, .3)): score += 1
-		if score > best_score: best_score = score; best = dir
-	return best
+func _kid_built(node: Node3D, kid: Dictionary):
+	kid.node = node; kid.state = "waiting"
 
 # --- per frame ---------------------------------------------------------------------------------
 func tick(dt: float):
 	if not site.is_finite(): return
 	var d := rider_xz().distance_to(site)
 	if not built:
-		if d < 150.0: _build()
+		if d > BUILD_M: return
+		if space == null: space = SPACE.new(mission, site)
+		if space.think(): _build()
 		return
+	if started and d > START_M * 2.0:     # the map has carried her off: the children wait for her
+		mission.hud.hide_all()
+		_unpark()
+		started = false; _starting = false; _t = 0.0
+		if not line_up.is_empty() and kids[line_up[0]].state == "asking": kids[line_up[0]].state = "waiting"
 	if not started:
-		if d < START_M: _start()
+		if d < START_M and not _starting and kids.all(func(k): return k.state != "building"):
+			_starting = true
+			rider().parked = true; rider().velocity = Vector3.ZERO
+			mission.hud.blink(_start)
 		return
 	var p := rider()
 	p.parked = true; p.velocity = Vector3.ZERO
+	if d > .5: _place(p)
+	p.rotation.y = space.yaw_to(Vector2.ZERO, SPACE.LINE)      # a journey that ends just now turns her as well
+	if not cam.current: cam.current = true
+	_t += dt
 	saved.seconds = float(saved.seconds) + dt
 	handout.seconds = float(handout.seconds) + dt
-	_fill_queue()
-	_walk_queue(dt)
-	_view_t += dt
-	if is_instance_valid(cam) and _view_t >= VIEW_RECHECK_S and _rechecks < VIEW_RECHECKS:
-		_view_t = 0.0; _rechecks += 1
-		var at := cam.global_position
-		_trees_ready = false; _trees.clear()   # trees stream in around a newly reached site
-		if _trees_in_view(Vector2(at.x, at.z), Vector2(_cam_aim.x, _cam_aim.z)) or CANOPY.occluded_by_canopy(at, _cam_aim):
-			cam.global_position = _clear_view(_cam_aim); cam.look_at(_cam_aim, Vector3.UP)
+	_walk_line(dt)
+	for kid in kids: if kid.state == "playing": _run(kid, dt)
+	romp(dt)
 	if _celebrate_t >= 0.0:
 		_celebrate_t -= dt
 		if _celebrate_t < 0.0 and not _card: _show_card()
 
 func _start():
-	started = true
-	handout = RULES.new_handout(RULES.kids(mission.level()), int(Time.get_ticks_usec() % 100000), mission.level())
+	if _over or started or not is_instance_valid(root): return
 	var p := rider()
-	p.velocity = Vector3.ZERO; p.speed = 0.0
-	p.rotation.y = facing_yaw(rider_xz(), rider_xz() + play_dir)
-	p.global_position = ground(site) + Vector3.UP * .05
-	p.parked = true
-	cam = Camera3D.new(); cam.name = "OpeningDayCam"; cam.fov = 60.0; root.add_child(cam)
-	var aim: Vector3 = ground(site + play_dir * 3.4) + Vector3.UP * 1.0
-	_cam_aim = aim
-	cam.global_position = _clear_view(aim)
-	cam.look_at(aim, Vector3.UP)
+	if not is_instance_valid(p) or mission.blocked() or rider_xz().distance_to(site) > START_M * 2.0:
+		_unpark(); _starting = false
+		return
+	started = true
+	_mode = str(p.mode)
+	p.mode = "walk"
+	_place(p)
+	p.parked = true; p.hold_clip = "idle"      # held still a hand above the lawn she would fall, knees bent, all day
+	_bike = PROPS.cargo_bike(); add(_bike, space.spot(SPACE.BIKE), space.yaw_to(SPACE.BIKE, SPACE.BIKE + Vector2(1, .35)))
+	space.look_again()
+	cam = Camera3D.new(); cam.name = "OpeningDayCam"; cam.fov = SPACE.FOV; root.add_child(cam)
+	cam.global_position = space.best_lens([p.get_rid()] as Array[RID])
+	cam.look_at(space.aim(), Vector3.UP)
 	cam.current = true
-	mission.hud.show_banner(true, "OPENING DAY", "")
-	mission.hud.show_meter(false); mission.hud.set_signals({})
-	mission.hud.show_chooser(true, "Give each child the kit they show you")
-	_update_hud()
+	cam.reset_physics_interpolation()
+	CANOPY.stage = Vector2(cam.global_position.distance_to(space.aim()), 5.0)
+	mission.hud.show_chooser(true, not space.runs_right())
+	keep_clear(true, space.spot(Vector2(1.8, 1.0)))
 	if is_instance_valid(tina): mission.clip(tina, "talk")
-	say("Here they come! Give each child the kit they ask for.", 4.4)
+	say("Give each child the kit they ask for.", LISTEN_S - .4)
 	var audio := mission.get_node_or_null("/root/Audio")
 	if audio and audio.has_method("sfx_loop"):
 		# The bed sits under the effects: its mean level is -23 dB (ffmpeg volumedetect), so -2 dB puts it near the
@@ -184,87 +124,58 @@ func _start():
 		var loop = audio.sfx_loop("playground_kids_distant", root, -2.0)
 		if loop and "bus" in loop: loop.bus = "Ambience"
 
-# Keep up to KIDS_AT_ONCE children walking up; bodies are re-used once the play area is busy.
-func _fill_queue():
-	while line_up.size() < RULES.KIDS_AT_ONCE and _next_request < handout.wants.size():
-		var kid := _free_kid()
-		if kid.is_empty(): return
-		kid.kind = str(handout.wants[_next_request]); kid.index = _next_request; kid.ask_t = 0.0; _next_request += 1
-		kid.state = "walking"
-		for c in kid.node.get_children():
-			if c.has_meta("toy"): c.queue_free()
-		var from := site + play_dir * SPAWN_M + play_dir.orthogonal() * randf_range(-2.0, 2.0)
-		kid.node.global_position = ground(from)
-		mission.clip(kid.node, "walk")
-		line_up.append(kids.find(kid))
+func _place(p: Node3D):
+	p.velocity = Vector3.ZERO; p.speed = 0.0
+	p.rotation.y = space.yaw_to(Vector2.ZERO, SPACE.LINE)
+	p.global_position = ground(site) + Vector3.UP * .02
+	p.reset_physics_interpolation()
 
-func _free_kid() -> Dictionary:
-	for kid in kids:
-		if kid.state == "idle": return kid
-	if kids.size() < BODIES:
-		var entry := {"node": null, "state": "building", "kind": "", "bubble": null}
-		kids.append(entry)
-		var row: Dictionary = PROPS.KID_ROWS[(kids.size() - 1) % PROPS.KID_ROWS.size()].duplicate()
-		row.id = "rtg_open_kid_%d" % kids.size()
-		person(row, ground(site + play_dir * SPAWN_M), 0.0, _kid_built.bind(entry), "walk")
-		return {}
-	for kid in kids:   # the busiest play area sends its first child back for another turn
-		if kid.state == "playing": return kid
-	return {}
+func keeps_quiet() -> bool:
+	return started and not _over
 
-func _kid_built(node: Node3D, entry: Dictionary):
-	playful.append(node)
-	entry.node = node
-	entry.state = "idle"
+# --- the line ------------------------------------------------------------------------------------
+# Step toward `to`; true when there.
+func _step(node: Node3D, to: Vector2, speed: float, dt: float) -> bool:
+	var at := Vector2(node.global_position.x, node.global_position.z)
+	if at.distance_to(to) < .06: return true
+	node.global_position = ground(at.move_toward(to, speed * dt))
+	node.rotation.y = lerp_angle(node.rotation.y, facing_yaw(at, to), 1.0 - exp(-12.0 * dt))
+	return false
 
-func _queue_spot(i: int) -> Vector2:
-	return rider_xz() + play_dir * (ASK_M + QUEUE_GAP * i) + play_dir.orthogonal() * (.5 * float(i % 2))
-
-func _walk_queue(dt: float):
+func _walk_line(dt: float):
+	_leaving -= dt
+	if _leaving > 0.0: return     # whoever has a toy goes first
 	for i in line_up.size():
 		var kid: Dictionary = kids[line_up[i]]
 		var node: Node3D = kid.node
 		if not is_instance_valid(node): continue
-		var to := _queue_spot(i)
-		var at := Vector2(node.global_position.x, node.global_position.z)
-		if at.distance_to(to) > .15:
-			var step_m := minf(at.distance_to(to), RULES.walk_speed(int(handout.served)) * dt)
-			var next := at + (to - at).normalized() * step_m
-			node.global_position = ground(next)
-			node.rotation.y = facing_yaw(at, to)
+		if not _step(node, space.spot(space.in_line(i)), RULES.walk_speed(int(handout.served)), dt):
 			if kid.state != "walking":
 				kid.state = "walking"
 				mission.clip(node, "walk")
-		elif i == 0 and kid.state != "asking":
-			kid.state = "asking"
-			node.rotation.y = facing_yaw(at, rider_xz())
-			mission.clip(node, "wave")
-			_show_bubble(kid)
-		elif i == 0 and kid.state == "asking":
-			kid.ask_t = float(kid.get("ask_t", 0.0)) + dt
-			var art: Node3D = kid.bubble.get_node_or_null("Icon") if is_instance_valid(kid.bubble) else null
-			if art: art.rotation.y += dt * 1.6
-			if float(kid.ask_t) >= RULES.MIND_AFTER_S:
-				var changed := RULES.change_mind(handout, int(kid.get("index", -1)))
-				if changed != "":   # "Ooh, actually...": the bubble swaps to another kit
-					kid.kind = changed
-					PROPS.pop_text(root, node.global_position + Vector3.UP * 3.0, "Wait! That one!", PROPS.GOLD, 46)
-					PROPS.hop(node, true)
-					mission.sound("party_pop", null, -4.0, 1.3)
-					_show_bubble(kid)
-		elif i > 0 and kid.state == "walking":
+			continue
+		if kid.state == "walking" or kid.state == "waiting":
+			node.rotation.y = lerp_angle(node.rotation.y, facing_yaw(space.spot(space.in_line(i)), rider_xz()), 1.0 - exp(-14.0 * dt))
+		if kid.state == "walking":
 			kid.state = "waiting"
-			node.rotation.y = facing_yaw(at, rider_xz())
 			mission.clip(node, "idle")
-
-func _show_bubble(kid: Dictionary):
-	if is_instance_valid(kid.bubble): kid.bubble.queue_free()
-	var bubble: Node3D = PROPS.bubble(kid.kind)
-	kid.node.add_child(bubble); bubble.position = Vector3(0, 2.15, 0)
-	bubble.scale = Vector3.ONE * .2
-	bubble.create_tween().tween_property(bubble, "scale", Vector3.ONE, .22).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
-	kid.bubble = bubble
-	_update_hud()
+		if i > 0: continue
+		if kid.state == "waiting":
+			if _t < LISTEN_S: continue     # Tina first
+			mission.voices.hush()
+			kid.state = "asking"; kid.ask_t = 0.0
+			mission.clip(node, "wave")
+			mission.hud.show_wish(node, kid.kind)
+			mission.sound("party_pop", null, -10.0, 1.2)
+		elif kid.state == "asking":
+			kid.ask_t = float(kid.ask_t) + dt
+			if float(kid.ask_t) < RULES.MIND_AFTER_S: continue
+			var changed := RULES.change_mind(handout, int(kid.index))
+			if changed == "": continue
+			kid.kind = changed      # oh, that one: the bubble pops up anew
+			PROPS.hop(node, true)
+			mission.sound("party_pop", null, -4.0, 1.3)
+			mission.hud.show_wish(node, changed)
 
 # --- a hand-out --------------------------------------------------------------------------------
 func _chosen(kind: String):
@@ -274,118 +185,120 @@ func _chosen(kind: String):
 	if RULES.hand(handout, kind):
 		line_up.pop_front()
 		_served(kid, kind)
-	else:
-		mission.hud.flash(kind, false)
-		mission.sound("party_bump", null, -6.0)
-		PROPS.pop_text(root, kid.node.global_position + Vector3.UP * 2.9, "Not that one!", PROPS.RED, 46)
-		PROPS.hop(kid.node, false)
-		if is_instance_valid(kid.bubble):
-			var b: Node3D = kid.bubble
-			var tween := b.create_tween()
-			for x in [.15, -.12, .08, 0.0]: tween.tween_property(b, "position:x", x, .05)
-	_update_hud()
+		return
+	mission.hud.flash(kind, false)
+	mission.hud.shake_wish()
+	mission.sound("party_bump", null, -6.0)
+	PROPS.hop(kid.node, false)
 
 func _served(kid: Dictionary, kind: String):
-	var combo := int(handout.combo)
 	mission.hud.flash(kind, true)
-	mission.sound("coin_pickup", null, -3.0, 1.0 + .07 * mini(combo, 8))
-	if is_instance_valid(kid.bubble): kid.bubble.queue_free()
-	kid.bubble = null
-	var crate: Node3D = crates.get(kind)
-	var toy: Node3D = PROPS.icon(kind, 1.2); root.add_child(toy); toy.set_meta("toy", true)
-	var from: Vector3 = (crate.global_position if is_instance_valid(crate) else rider().global_position) + Vector3.UP * .6
-	var spot := site + play_dir * randf_range(4.5, 8.0) + play_dir.orthogonal() * randf_range(-4.0, 4.0)
+	mission.hud.hide_wish()
+	mission.sound("coin_pickup", null, -3.0, 1.0 + .07 * mini(int(handout.combo), 8))
+	var node: Node3D = kid.node
+	var toy: Node3D = PROPS.toy(kind); root.add_child(toy); kid.toy = toy
+	var supply: Node3D = stands.get_node_or_null("table/" + kind)
+	var from: Vector3 = supply.global_position if supply else rider().global_position + Vector3.UP
 	toy.global_position = from
 	var tween := toy.create_tween()
-	tween.tween_method(_arc.bind(toy, from, kid.node.global_position + Vector3.UP * 1.0), 0.0, 1.0, .35)
-	tween.tween_callback(_attach.bind(toy, kid.node))
-	PROPS.pop_text(root, kid.node.global_position + Vector3.UP * 2.6, ("Yes! ×%d" % combo) if combo > 1 else "Yes!", PROPS.GREEN, 56)
-	if combo >= 3: mission.hud.popup("Combo ×%d!" % combo)
-	PROPS.hop(kid.node, true)
+	tween.tween_method(_arc.bind(toy, from, node.global_transform * TOY_HELD), 0.0, 1.0, .32)
+	tween.tween_callback(_hand_over.bind(toy, node))
 	kid.state = "playing"
-	_run_off(kid, spot)
+	var n := int(_played.get(kind, 0)); _played[kind] = n + 1
+	var places: Array = SPACE.PLAY[kind]
+	kid.way = [space.spot(SPACE.AWAY), space.spot(places[n % places.size()])]
+	if kind == "blocks": kid.way.insert(1, space.spot(SPACE.ROUND_TINA))
+	kid.wait = .5
+	_leaving = .8
 	if RULES.handout_done(handout): _celebrate()
 
-func _attach(toy: Node3D, kid: Node3D):
-	if is_instance_valid(toy) and is_instance_valid(kid):
-		toy.reparent(kid)
-		toy.position = Vector3(.25, .9, -.25)
-
 func _arc(t: float, node: Node3D, from: Vector3, to: Vector3):
-	if is_instance_valid(node): node.global_position = from.lerp(to, t) + Vector3.UP * sin(t * PI) * .9
+	if is_instance_valid(node): node.global_position = from.lerp(to, t) + Vector3.UP * sin(t * PI) * .5
 
-func _run_off(kid: Dictionary, spot: Vector2):
+func _hand_over(toy: Node3D, node: Node3D):
+	if not is_instance_valid(toy) or not is_instance_valid(node): return
+	toy.reparent(node, false)
+	toy.transform = Transform3D(Basis.IDENTITY.scaled(Vector3.ONE * .85), TOY_HELD)
+	PROPS.hop(node, true)
+
+# With the toy in their arms to the play area, and there it is set down.
+func _run(kid: Dictionary, dt: float):
 	var node: Node3D = kid.node
-	var to := ground(spot)
-	node.rotation.y = facing_yaw(Vector2(node.global_position.x, node.global_position.z), spot)
-	mission.clip(node, "walk")
-	var tween := node.create_tween()
-	tween.tween_interval(.25)
-	tween.tween_property(node, "global_position", to, maxf(.6, Vector2(node.global_position.x, node.global_position.z).distance_to(spot) / 3.2))
-	tween.tween_callback(func(): mission.clip(node, "wave"))
+	if kid.wait > 0.0:
+		kid.wait -= dt
+		if kid.wait <= 0.0: mission.clip(node, "walk")
+		return
+	if not _step(node, kid.way[0], RUN, dt): return
+	kid.way.pop_front()
+	if not kid.way.is_empty(): return
+	kid.state = "there"
+	node.rotation.y = space.front() + (.5 if int(kid.index) % 2 == 0 else -.6)
+	mission.clip(node, "idle")
+	playful.append(node)
+	var toy: Node3D = kid.toy
+	if is_instance_valid(toy):
+		toy.reparent(root)
+		var ahead := -node.global_basis.z * .6
+		toy.global_transform = Transform3D(Basis(Vector3.UP, node.rotation.y), ground(Vector2(node.global_position.x + ahead.x, node.global_position.z + ahead.z)))
 
 func _celebrate():
 	_celebrate_t = CELEBRATE_S
 	mission.hud.show_chooser(false)
-	mission.hud.popup("Opening day!")
 	mission.sound("victory_chime")   # b95: one happy chime (was a fireworks bang under the Party cup sting)
-	PROPS.confetti(root, ground(site + play_dir * 5.0) + Vector3.UP * 2.5, 90)
-	for kid in kids:
-		if is_instance_valid(kid.node): PROPS.hop(kid.node, true)
+	PROPS.confetti(root, space.ground(Vector2(2.2, 3.0)) + Vector3.UP * 2.2, 90)
 	if is_instance_valid(tina): mission.clip(tina, "wave")
-	say("Look at them go. Thank you for this.", 3.5)
+	say("Look at them go. Thank you for this.", CELEBRATE_S - .2)
 
 func _show_card():
 	_card = true
-	var rec: Dictionary = mission.record()
-	var stars: Dictionary = rec.stars.duplicate()
+	mission.voices.hush()
+	var stars: Dictionary = mission.record().stars.duplicate()
 	stars.opening = RULES.open_stars(handout)
-	var total := RULES.overall(stars)
-	var pay: int = mission.content.quest_reward(RULES.QUEST)
-	var note := DIFF.text(mission.content.main, "+%d Rabbit Bucks · Tina's cargo bike is yours to keep. Your play yard stands at the Alta Vista house: come and see it any time." % pay)
-	mission.hud.show_card([["Yard raising", int(stars.get("yard", 1))], ["Kit run", int(stars.get("kit_run", 1))], ["Opening day", int(stars.opening)]], total, note)
-	say("The yard you built is open too. The families will love it.", 5.0)
+	mission.hud.show_card("Opening day", RULES.overall(stars))
 
 func _continue():
-	if not _card: return
+	if not _card or not started: return
 	var result := {"stars": RULES.open_stars(handout), "misses": int(handout.misses), "best_combo": int(handout.best_combo),
 		"kids": handout.wants.size(), "seconds": snappedf(float(handout.seconds), .1)}
 	_unpark()
 	mission.complete(result)
 
-func _update_hud():
-	if handout.is_empty(): return
-	mission.hud.show_banner(true, "OPENING DAY", "", RULES.open_stars(handout))
-	var front: String = "" if line_up.is_empty() or kids[line_up[0]].state != "asking" else RULES.KIT_NAMES[kids[line_up[0]].kind]
-	var combo := "  ·  Combo ×%d" % int(handout.combo) if int(handout.combo) > 1 else ""
-	mission.hud.set_line(("Child %d of %d%s" % [int(handout.served) + 1, handout.wants.size(), combo]) if front != "" else "%d of %d children playing" % [int(handout.served), handout.wants.size()])
-
 func _unpark():
 	var p := rider()
 	if is_instance_valid(p):
-		p.parked = false
+		if started or _starting: p.parked = false
+		if started and p.hold_clip == "idle": p.hold_clip = ""
+		if started and _mode in p.allowed: p.mode = _mode
 		if is_instance_valid(cam) and cam.current and p.get("cam") is Camera3D: p.cam.current = true
-	if is_instance_valid(cam): cam.queue_free()
-	cam = null
+	if is_instance_valid(_bike): _bike.queue_free()
+	if is_instance_valid(cam):
+		cam.queue_free()
+		CANOPY.stage = Vector2.ZERO
+	if started: keep_clear(false)
+	cam = null; _mode = ""
 
 # --- guidance ------------------------------------------------------------------------------------
 func instruction() -> String:
-	return "Bring the kits to the play space" if not started else "Opening day: give each child their kit"
+	return "Bring the kits to the play space" if not started else "Give each child the kit they ask for"
 
 func marks() -> Array:
-	# Once the hand-out starts there is no marker: standing on one holds the full mission card open.
 	return [mark(site, "Play space", "Opening day")] if site.is_finite() and not started else []
 
-func progress() -> Dictionary:
-	return {"visible": false}   # the banner counts the children
-
-# The play space stays as it is, with the children in it, until she has gone.
+# The play space stays for good, and the children in it until she has gone.
 func bow_out():
 	end()
 	_over = true
 	_pending.clear()
+	if is_instance_valid(stands): mission.content.main.lifestyle.civic_scenery["rtg_play_space"] = stands
+	stands = null
+
+func teardown():
+	super()
+	if is_instance_valid(stands): stands.queue_free()
+	stands = null
 
 func end():
 	_unpark()
+	mission.hud.hide_wish()
 	if mission.hud.continued.is_connected(_continue): mission.hud.continued.disconnect(_continue)
 	if mission.hud.chosen.is_connected(_chosen): mission.hud.chosen.disconnect(_chosen)

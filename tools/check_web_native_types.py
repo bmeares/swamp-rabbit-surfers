@@ -22,7 +22,6 @@ spec = importlib.util.spec_from_file_location("web_native_types_patch", TOOL)
 patch = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(patch)
 SOURCE = patch.ROOT / "game" / patch.RELATIVE
-RACE_SOURCE = patch.ROOT / "game/party/race_track_lease.gd"
 
 
 class WebNativeTypesPatch(unittest.TestCase):
@@ -149,9 +148,8 @@ class WebNativeTypesPatch(unittest.TestCase):
         python.write_text('''#!/bin/bash
 case "$1" in
   */build_stage.py)
-    mkdir -p "$SRS_WEB_OUT/_stage/world" "$SRS_WEB_OUT/_stage/party"
+    mkdir -p "$SRS_WEB_OUT/_stage/world"
     cp "$SRS_TEST_NATIVE" "$SRS_WEB_OUT/_stage/world/terrain.gd"
-    cp "$SRS_TEST_RACE" "$SRS_WEB_OUT/_stage/party/race_track_lease.gd"
     exit 0;;
   */precompress.py) exit 0;;
 esac
@@ -161,7 +159,6 @@ exec "$SRS_TEST_PYTHON" "$@"
         engine.write_text('''#!/bin/bash
 set -euo pipefail
 python3 "$SRS_TEST_PATCH" --stage "$SRS_WEB_OUT/_stage" --check
-python3 "$SRS_TEST_RACE_PATCH" --stage "$SRS_WEB_OUT/_stage" --check
 printf '%s\\n' "$*" >> "$SRS_TEST_ENGINE_LOG"
 ''')
         python.chmod(0o755)
@@ -170,17 +167,13 @@ printf '%s\\n' "$*" >> "$SRS_TEST_ENGINE_LOG"
             with self.subTest(skip_stage=skip):
                 out = self.base / ("reuse" if skip else "normal")
                 if skip:
-                    for source, relative in ((self.source, patch.RELATIVE), (RACE_SOURCE, Path("party/race_track_lease.gd"))):
-                        target = out / "_stage" / relative
-                        target.parent.mkdir(parents=True)
-                        if source == self.source:
-                            os.link(source, target)
-                        else:
-                            shutil.copyfile(source, target)
+                    target = out / "_stage" / patch.RELATIVE
+                    target.parent.mkdir(parents=True)
+                    os.link(self.source, target)
                 env = dict(os.environ, PATH=str(bins) + os.pathsep + os.environ["PATH"],
                            GD=str(engine), SRS_WEB_OUT=str(out), SRS_TEST_NATIVE=str(self.source),
-                           SRS_TEST_RACE=str(RACE_SOURCE), SRS_TEST_PYTHON=sys.executable,
-                           SRS_TEST_PATCH=str(TOOL), SRS_TEST_RACE_PATCH=str(TOOL.with_name("patch_web_race_terrain.py")),
+                           SRS_TEST_PYTHON=sys.executable,
+                           SRS_TEST_PATCH=str(TOOL),
                            SRS_TEST_ENGINE_LOG=str(out / "engine.log"))
                 for key in ("TMUX", "TMUX_PANE"):
                     env.pop(key, None)

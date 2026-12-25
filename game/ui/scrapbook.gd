@@ -20,7 +20,7 @@ func _init(explore: Node, start_tab := ""):
 	ex = explore
 	main = explore.main if explore else null
 	name = "Scrapbook"
-	if main and main.free_play() and main.content and not main.get("party_session"):
+	if main and main.free_play() and main.content:
 		tabs.push_front("Neighbors")
 	if main == null or not main.has_node("Fishing"): tabs.erase("Fish")
 	tab = start_tab if start_tab in tabs else tabs[0]
@@ -90,6 +90,7 @@ func _ready():
 		for key in ["pressed","hover_pressed"]:
 			b.add_theme_stylebox_override(key,MENUS._box(P.HONEY,P.GOLD,2,14,12,6))
 			b.add_theme_color_override("font_"+key+"_color",P.INK)
+		b.add_theme_stylebox_override("focus",MENUS._box(Color.TRANSPARENT,Color.WHITE,3,14,12,6))
 		b.pressed.connect(show_tab.bind(k))
 		tabs_row.add_child(b)
 		buttons[k] = b
@@ -170,7 +171,18 @@ func show_tab(k: String):
 		if main.content.visiting != "": first = current.grid.get_node(main.content.visiting)
 		_focus_page.call_deferred(current,first)
 	elif k == "Fish": _focus_page.call_deferred(current,current.first())
-	else: _focus_page.call_deferred(current,buttons[k])
+	else:
+		var pick := _first_focus(current)
+		_focus_page.call_deferred(current, pick if pick else buttons[k])
+
+func _first_focus(node: Node) -> Control:
+	if node == null or not is_instance_valid(node) or node.is_queued_for_deletion(): return null
+	if node is CanvasItem and not node.visible: return null
+	if node is Control and node.focus_mode == Control.FOCUS_ALL and not (node is BaseButton and node.disabled): return node
+	for c in node.get_children():
+		var hit := _first_focus(c)
+		if hit: return hit
+	return null
 
 # An existing page (journal.gd / postcards.gd) inside the area: no frame of its own, no Close (the Scrapbook has one).
 func _host(path: String, k: String) -> Control:

@@ -261,6 +261,10 @@ func _ready():
 	_layout()
 	refresh()
 	ControllerUI.focus_screen(self)
+	for b in list.get_children():
+		if b is Button and not b.disabled:
+			b.grab_focus.call_deferred()
+			break
 
 # Containers may briefly grow while wrapped text is measured at its old width.
 # Reapply viewport bounds once that content/minimum-size cascade has settled.

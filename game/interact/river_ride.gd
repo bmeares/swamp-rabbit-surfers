@@ -48,7 +48,7 @@ func _init():
 	add_child(_her)
 
 static func available(main: Node) -> bool:
-	return main.free_play() and not main.party_session and main.multiplayer.multiplayer_peer is OfflineMultiplayerPeer
+	return main.free_play() and main.multiplayer.multiplayer_peer is OfflineMultiplayerPeer
 
 func prepare(games: Node) -> bool:
 	tour = games

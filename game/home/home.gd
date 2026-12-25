@@ -177,8 +177,7 @@ func commit(text := ""):
 	else:
 		main.save = s
 		if text != "": main.msg = text
-		if not bool(main.get("party_session")):
-			preload("res://save_file.gd").write(main.SAVE, main.save)
+		preload("res://save_file.gd").write(main.SAVE, main.save)
 
 func has_key() -> bool:
 	return bool(state().get("key", false))
@@ -230,7 +229,7 @@ func grant_key(from := "mike"):
 	_starter_layout(h)
 	for t in h.trophies: _auto_place(str(t))
 	commit("")
-	if from != "free_play":
+	if from != "free_play" and not (main.content and main.content.going_home()):
 		_toasts.append(["A gift from Main St Mike", "Keys to a little cottage", "On %s in %s. Find ⌂ on the map." % [STREET_SHORT, HOOD]])
 
 func _key_due() -> bool:
@@ -342,7 +341,6 @@ func _check_souvenirs():
 		grant_item(id, {"id": id, "name": str(it.name), "desc": str(it.description), "kind": "wall" if id in ON_THE_WALL else "shelf", "color": "c8a060", "souvenir": true})
 	if fresh > 0 and not state().get("souvenirs_told", false):
 		state().souvenirs_told = true
-		_toasts.append(["Your cottage", "A keepsake for your cottage" if fresh == 1 else "Keepsakes for your cottage", "What you bring back from missions finds its place there."])
 
 # --- per frame -------------------------------------------------------------------------------------------------------
 func _process(dt: float):
@@ -411,7 +409,7 @@ func _life_inside_mine() -> bool:
 	return life != null and life.inside and str(life.current.get("id", "")) == HOME_ID and is_instance_valid(room)
 
 func _slow_tick():
-	if main.get("party_session")==true or preload("res://party/input_guard.gd").competition_active(main): return
+	if preload("res://ui/input_guard.gd").competition_active(main): return
 	if main.get("world_ready") == false and main.get_node_or_null("World") == null: return
 	_restore_gifts()
 	if not has_key() and _key_due(): grant_key("free_play" if main.free_play() else "mike")
@@ -424,11 +422,14 @@ func _slow_tick():
 	if has_key(): preload("res://sunday/keepsake.gd").hang(self)
 	_check_morning()
 	_exterior_tick()
+	var c = main.get("content")
+	if c and ((is_instance_valid(c.get("mission_complete")) and c.mission_complete.has_method("active") and c.mission_complete.active()) or (c.has_method("going_home") and c.going_home())):
+		_notice_wait = maxi(_notice_wait, 75)   # keep ambient home notices out of the calm after a mission
 	_notice_wait = maxi(0, _notice_wait - 1)
 	if _notice_wait == 0 and not _toasts.is_empty() and _quiet() and not _notice_up():
 		var t: Array = _toasts.pop_front()
 		toast(t[0], t[1], t[2], 4.6)
-		_notice_wait = 7
+		_notice_wait = 45     # one piece of news from home, then a while of nothing but the ride
 		state().key_seen = true
 
 # The clock has passed six in the morning while she was out riding, or she comes from another day: what was watered blooms.
@@ -465,13 +466,16 @@ func _notice_up() -> bool:
 
 func _quiet() -> bool:
 	if nights._part != "": return false
-	if main.get("party_session")==true or preload("res://party/input_guard.gd").competition_active(main): return false
+	if preload("res://ui/input_guard.gd").competition_active(main): return false
 	if main.me() == null or main.begin_pending or main.travel_pending: return false
 	if main.menus and main.menus.title_ui != null: return false
 	if main.cutscenes and main.cutscenes.active(): return false
 	var c = main.get("content")
 	if c and is_instance_valid(c.get("mission_complete")) and c.mission_complete.has_method("active") and c.mission_complete.active(): return false
+	if c and c.has_method("in_a_task") and c.in_a_task(): return false
 	var life = main.get("lifestyle")
+	var notes = life.guide.get("lore_notes") if life and life.get("guide") else null
+	if notes and Time.get_ticks_msec() < notes._wait_until + 1500: return false   # somebody has the word (content.notes_wait)
 	if life and life.director and (is_instance_valid(life.director.panel) or not life.director.queue.is_empty()): return false
 	return not ControllerUI.blocks_gameplay() and placing == null  # b48: toasts wait until decorating is done
 
@@ -1156,11 +1160,10 @@ func _check_mail():
 		if items.has(g): h.owned[g] = int(h.owned.get(g, 0)) + 1
 		got.append(l)
 	if got.is_empty(): return
-	commit("")
-	if got.size() == 1:
+	if not state().get("mail_told", false):      # the first time in words; from then on the flag on the mailbox says it
+		state().mail_told = true
 		_toasts.append(["Mail at your cottage", "A letter from %s" % got[0].from_name, "It's waiting in the mailbox, with a little something."])
-	else:
-		_toasts.append(["Mail at your cottage", "%d letters from friends" % got.size(), "They're waiting in the mailbox, with a few little somethings."])
+	commit("")
 	_update_flag()
 	if inside: _refresh_memories()
 
@@ -1225,7 +1228,7 @@ func pin_count() -> int:
 # A pin belongs to the photograph in this save slot. The image stays local.
 # Removing it leaves the print in the album and out of the automatic rotation.
 func pin_postcard(photo: Dictionary, value: bool) -> bool:
-	if not has_key() or main.get("party_session")==true: return false
+	if not has_key(): return false
 	if value and pin_count() >= BOARD_SLOTS: return false
 	for entry in _postcards():
 		if is_same(entry,photo):
@@ -1943,9 +1946,6 @@ func _trophy_met(t: Dictionary) -> bool:
 	return false
 
 func _check_trophies():
-	if main.get("party_session")==true: return
-	var party=main.get_node_or_null("Party")
-	if party and party.engaged(): return
 	var h := state()
 	for it in data.items:
 		if not it.has("trophy") or str(it.id) in h.trophies or str(it.trophy.kind) == "home": continue
@@ -1959,9 +1959,6 @@ func _grant_trophy(id: String):
 	var where := "in your cottage storage"
 	if has_key() and _auto_place(id): where = "on display in your cottage"
 	commit("")
-	# Free Play grants every ear before the first ride. Keep the decorations quietly. The race and the mice end with a card of their own.
-	if not (main.free_play() and str(items[id].trophy.kind) == "ears") and str(items[id].trophy.kind) not in ["race", "mice"]:
-		_toasts.append(["New trophy", str(items[id].name), "%s · %s" % [str(items[id].desc), where[0].to_upper() + where.substr(1) + "."]])
 	if inside and is_instance_valid(room): rebuild_decor()
 
 # Trophies appear by themselves: the mantel first, then any free table top, then a free wall or floor spot.

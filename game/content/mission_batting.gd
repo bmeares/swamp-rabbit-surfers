@@ -1,9 +1,15 @@
 extends Node3D
-# Fictional community practice at the existing stadium. No native input-map edits.
+# Batting practice at Fluor Field: slow pitches, one button. A ring closes round the spot where the ball will be, and she
+# swings when it is shut. It is over when she has hit enough of them; until then there is always another pitch, and after
+# a few misses the ring is more forgiving. No points, no lost round. The balls along the top of the picture count the hits.
+const HUD := preload("res://ui/hud.gd")
 const TOTAL := 10
 const REQUIRED := 4  # Easy (2.17); required() is the live goal (b39 difficulty: 4 / 5 / 6)
 const DIFF = preload("res://content/difficulty.gd")
 const WINDOW := 0.24
+const ART := "res://content/stops/art/"
+const FX := preload("res://content/handwork/fx.gd")
+const SOUNDS := preload("res://content/handwork/sounds.gd")
 const HANDS = preload("res://content/handwork/body.gd")
 const TURN = preload("res://content/turn_head.gd")
 const COACH := "carlos_mendez"
@@ -16,13 +22,11 @@ var activity: Node
 func required() -> int:
 	return DIFF.batting_contacts(main if main else (activity.main if activity else null))
 
-static func _word(n: int) -> String:
-	return ["zero", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten"][clampi(n, 0, 10)]
 var main: Node
 var pitch := 0
 var contacts := 0
 var score := 0
-var phase := "intro"
+var phase := "ready"
 var elapsed := 0.0
 var swung := false
 var follow := 0.0
@@ -39,17 +43,10 @@ var _coach_hands: RefCounted
 var zone: MeshInstance3D
 var layer: CanvasLayer
 var ui: Control
-var top_panel: PanelContainer
-var bottom_panel: PanelContainer
-var title: Label
-var feedback: Label
-var timing: ProgressBar
-var timing_window: ColorRect
-var controls_label: Label
-var swing_button: Button
-var start_button: Button
-var close_button: Button
-var complete_button: Button
+var pips: Control               # one ball for every hit she needs
+var swing_button: Button        # the hint at the bottom; on a touch screen it is the button itself
+var missed := 0                 # in a row
+var ring_paint: ShaderMaterial
 var disposed := false
 var suspended := {}
 
@@ -71,13 +68,14 @@ func build():
 	var p = main.me()
 	if p:
 		return_state = {"player":p,"parked":p.parked,"physics":p.is_physics_processing(),"visible":p.visible,"velocity":p.velocity,
-			"transform":p.global_transform,"hold_clip":p.hold_clip}
+			"transform":p.global_transform,"hold_clip":p.hold_clip,"mode":p.mode}
+		if p.mode != "walk": p.mode = "walk"
 		p.parked = true
 		p.set_physics_process(false)
 		p.visible = true
 	activity.session_panel.visible = false
 	var saved: Dictionary = activity.session.get("saved", {})
-	pitch = clampi(int(saved.get("pitch", 0)), 0, TOTAL)
+	pitch = maxi(int(saved.get("pitch", 0)), 0)
 	contacts = clampi(int(saved.get("contacts", 0)), 0, pitch)
 	score = clampi(int(saved.get("score", 0)), 0, contacts * 100)
 	# The streamed terrain can overlap the flat authored diamond while it catches up.
@@ -93,22 +91,17 @@ func build():
 	for collision in stadium.find_children("*","CollisionObject3D",true,false): collision.queue_free()
 	_build_scene()
 	_build_ui()
-	if pitch == TOTAL: _results()
-	_update_ui()
+	if contacts >= required(): contacts = 0      # a round that was finished before the last button was pressed
+	begin()
 
-func _mesh(mesh: Mesh, at: Vector3, color: Color) -> MeshInstance3D:
+func _mesh(piece: String, on: Node3D = null) -> MeshInstance3D:
 	var node := MeshInstance3D.new()
-	node.mesh = mesh
-	node.position = at
-	var material := StandardMaterial3D.new()
-	material.albedo_color = color
-	material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	node.material_override = material
-	add_child(node)
+	node.mesh = load(ART + piece + ".res")
+	(on if on else self).add_child(node)
 	return node
 
 func _build_scene():
-	coach = main.content.npc_body(main.content.npc(COACH))
+	coach = main.content.npc_body(main.content.npc(COACH), false)
 	coach.position = MOUND
 	coach.rotation.y = PI
 	add_child(coach)
@@ -117,30 +110,23 @@ func _build_scene():
 	if p:
 		if is_instance_valid(p.rider_anim) and p.rider_anim.has_animation("idle"): p.rider_anim.play("idle")
 		_batter_hands = _hands_of([p.rider_skel])
-	var sphere := SphereMesh.new()
-	sphere.radius = 0.23
-	sphere.height = 0.46
-	sphere.radial_segments = 12
-	sphere.rings = 6
-	ball = _mesh(sphere, Vector3(0, 1.3, 25), Color("fff6da"))
+	ball = _mesh("baseball")
+	ball.position = Vector3(0, 1.3, 25)
 	ball.visible = false
-	var ring := TorusMesh.new()
-	ring.inner_radius = 0.58
-	ring.outer_radius = 0.66
-	zone = _mesh(ring, Vector3(0, 1.3, 42), Color("f5cf6d"))
-	zone.rotation.x = PI / 2
+	zone = MeshInstance3D.new()
+	var quad := QuadMesh.new()
+	quad.size = Vector2.ONE * 3.4
+	zone.mesh = quad
+	ring_paint = ShaderMaterial.new()
+	ring_paint.shader = preload("res://content/stops/ring.gdshader")
+	zone.material_override = ring_paint
+	zone.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	zone.position = target(0)
+	add_child(zone)
 	bat = Node3D.new()
 	bat.position = Vector3(-.8, 1.3, 42.1)
 	add_child(bat)
-	var shaft := CylinderMesh.new()
-	shaft.top_radius = 0.09
-	shaft.bottom_radius = 0.045
-	shaft.height = 1.6
-	var wood := _mesh(shaft, Vector3.ZERO, Color("dfaa70"))
-	remove_child(wood)
-	bat.add_child(wood)
-	wood.position = Vector3(.7, 0, 0)
-	wood.rotation.z = PI / 2
+	_mesh("bat", bat)
 	_pose_batter()
 	if p:
 		p.reset_physics_interpolation()
@@ -150,13 +136,6 @@ func _build_scene():
 	camera.near = .5
 	camera.far = 220
 	add_child(camera)
-	var environment := Environment.new()
-	environment.background_mode = Environment.BG_COLOR
-	environment.background_color = Color("8daab5")
-	environment.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	environment.ambient_light_color = Color("fff0d5")
-	environment.ambient_light_energy = .85
-	camera.environment = environment
 	_camera_fit()
 	camera.make_current()
 
@@ -165,25 +144,6 @@ func _camera_fit():
 	camera.position = Vector3(0, 5, 53) if portrait else Vector3(4, 4, 51)
 	camera.look_at(to_global(Vector3(0, 1.2, 33)), global_basis.y)
 
-func _label(parent: Node, value: String, size := 22) -> Label:
-	var label := Label.new()
-	label.text = value
-	label.set_meta("batting_font", size)
-	label.add_theme_font_size_override("font_size", size)
-	label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	parent.add_child(label)
-	return label
-
-func _button(parent: Node, value: String, callback: Callable) -> Button:
-	var button := Button.new()
-	button.text = value
-	button.custom_minimum_size.y = 52
-	button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	button.pressed.connect(callback)
-	parent.add_child(button)
-	return button
-
 func _build_ui():
 	layer = CanvasLayer.new()
 	layer.layer = 35
@@ -191,70 +151,50 @@ func _build_ui():
 	ui = Control.new()
 	ui.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	ui.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	ui.theme = preload("res://ui/menus.gd").make_theme()
 	layer.add_child(ui)
-	var top := PanelContainer.new()
-	top_panel = top
-	top.set_anchors_and_offsets_preset(Control.PRESET_TOP_WIDE)
-	top.offset_left = 12
-	top.offset_right = -12
-	top.offset_top = 12
-	ui.add_child(top)
-	var head := VBoxContainer.new()
-	top.add_child(head)
-	title = _label(head, "Fluor Field · Community batting", 24)
-	feedback = _label(head, "Watch the ball approach the gold ring. Swing once as it arrives.\nTen pitches · %s contacts to finish. First three pitches are slow." % _word(required()), 19)
-	var bottom := PanelContainer.new()
-	bottom_panel = bottom
-	bottom.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE)
-	bottom.offset_left = 12
-	bottom.offset_right = -12
-	bottom.grow_vertical = Control.GROW_DIRECTION_BEGIN   # it takes the height it needs, upward from the edge
-	bottom.offset_top = -12
-	bottom.offset_bottom = -12
-	ui.add_child(bottom)
-	var actions := VBoxContainer.new()
-	actions.add_theme_constant_override("separation", 5)
-	bottom.add_child(actions)
-	timing = ProgressBar.new()
-	timing.max_value = 1
-	timing.show_percentage = false
-	timing.custom_minimum_size.y = 16
-	actions.add_child(timing)
-	timing_window = ColorRect.new()
-	timing_window.color = Color(1, .78, .25, .4)
-	timing_window.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	timing_window.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	timing.add_child(timing_window)
-	controls_label = _label(actions, "", 19)
-	var row := HBoxContainer.new()   # side by side: a second row of buttons would cover the plate and her feet
-	row.add_theme_constant_override("separation", 10)
-	actions.add_child(row)
-	swing_button = _button(row, "Swing", swing)
-	start_button = _button(row, "Begin practice", begin)
-	complete_button = _button(row, "Continue mission", complete)
-	complete_button.visible = false
-	close_button = _button(row, "Save & close" if not activity.session.practice else "Close practice", _close)
+	pips = Control.new()
+	pips.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP)
+	pips.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	pips.draw.connect(_draw_pips)
+	ui.add_child(pips)
+	swing_button = Button.new()
+	swing_button.focus_mode = Control.FOCUS_NONE
+	swing_button.pressed.connect(swing)
+	swing_button.draw.connect(_draw_button)
+	ui.add_child(swing_button)
 	get_viewport().size_changed.connect(_layout_ui)
 	_layout_ui()
-	start_button.grab_focus()
+
+# White balls on a soft dark strip; the ones she has hit are gold.
+func _draw_pips():
+	var u := _unit()
+	var n := required()
+	var step := 34.0 * u
+	var wide := step * n + 14 * u
+	var strip := StyleBoxFlat.new()
+	strip.bg_color = Color(.16, .10, .07, .82)
+	strip.set_corner_radius_all(roundi(21 * u))
+	pips.draw_style_box(strip, Rect2(-wide / 2, 18 * u, wide, 42 * u))
+	for i in n:
+		var at := Vector2((i - (n - 1) * .5) * step, 39 * u)
+		var on := i < contacts
+		pips.draw_circle(at, 11 * u, Color("ffd15c") if on else Color(1, .95, .85, .22), true, -1, true)
+		if on: for s in [-1, 1]: pips.draw_arc(at + Vector2(s * 13, 0) * u, 9 * u, PI * .72 if s > 0 else -PI * .28, PI * 1.28 if s > 0 else PI * .28, 8, Color("c0503a"), 1.6 * u, true)
+
+# How early or late she may be; it grows while she misses.
+func window() -> float: return WINDOW + .04 * mini(missed, 4)
 
 func duration(index: int) -> float:
-	return [2.6, 2.6, 2.4, 2.15, 1.9, 2.3, 1.8, 2.05, 1.7, 2.2][clampi(index, 0, 9)]
+	return [2.6, 2.6, 2.4, 2.15, 1.9, 2.3, 1.8, 2.05, 1.7, 2.2][index % TOTAL] + .12 * mini(missed, 4)
 
 func target(index: int) -> Vector3:
-	return Vector3([0.0, 0.0, 0.0, -.32, .3, -.22, .35, 0.0, -.3, .2][clampi(index, 0, 9)], [1.3, 1.3, 1.3, 1.1, 1.65, 1.5, 1.15, 1.75, 1.25, 1.5][clampi(index, 0, 9)], 42)
+	return Vector3([0.0, 0.0, 0.0, -.32, .3, -.22, .35, 0.0, -.3, .2][index % TOTAL], [1.3, 1.3, 1.3, 1.1, 1.65, 1.5, 1.15, 1.75, 1.25, 1.5][index % TOTAL], 42)
 
 func begin():
 	if disposed or not activity._session_valid(): return
-	if phase == "results":
-		pitch = 0
-		contacts = 0
-		score = 0
 	phase = "ready"
 	elapsed = 0
 	swung = false
-	feedback.text = "Pitch %d · watch the windup…" % (pitch + 1)
 	_update_ui()
 
 func swing():
@@ -262,16 +202,22 @@ func swing():
 	swung = true
 	follow = .48
 	var error := elapsed - duration(pitch)
-	if absf(error) <= WINDOW:
+	if absf(error) <= window():
 		contacts += 1
-		var points := roundi(100 * (1.0 - .55 * absf(error) / WINDOW))
+		missed = 0
+		var points := roundi(100 * (1.0 - .55 * absf(error) / window()))
 		score += points
 		flight = Vector3((pitch % 3 - 1) * 8.0, 12 + points * .04, -22 - points * .12)
 		phase = "flight"
 		elapsed = 0
-		feedback.text = ("Sweet spot!" if absf(error) < .08 else "Contact!") + "  +%d · watch it fly" % points
+		SOUNDS.play(self, "click", ball.global_position, 7.0, .8)
+		SOUNDS.play(self, "press", ball.global_position, 2.0, 1.7)
+		if absf(error) < .10: FX.stars(self, ball.global_position)
+		else: FX.dust(self, ball.global_position)
+		activity._play_tone([523.25, 587.33, 659.25, 783.99, 880.0, 1046.5][mini(contacts - 1, 5)])
 	else:
-		feedback.text = "Early swing. Wait for the gold ring." if error < 0 else "Late swing. Try a little sooner."
+		missed += 1
+		SOUNDS.play(self, "flutter", to_global(BOX), -2.0, 1.5)
 	_checkpoint(true)
 	_update_ui()
 
@@ -291,14 +237,18 @@ func _process(dt: float):
 				swung = false
 				ball.visible = true
 				zone.position = target(pitch)
-				feedback.text = "Watch the ball · swing at the gold ring"
 				_update_ui()
 		"pitch":
 			ball.position = Vector3(0, 1.65, 25).lerp(target(pitch), elapsed / duration(pitch))
-			timing.value = minf(1, elapsed / (duration(pitch) + WINDOW))
-			zone.material_override.albedo_color = Color("80ffc1") if absf(elapsed - duration(pitch)) <= WINDOW else Color("f5cf6d")
-			if elapsed > duration(pitch) + WINDOW:
-				if not swung: feedback.text = "No swing. Next time, press Swing at the ring."
+			ball.rotation = Vector3(-elapsed * 9.0, 0, .4)
+			var left := duration(pitch) - elapsed
+			ring_paint.set_shader_parameter("open", clampf(left / 1.5, 0.0, 1.0))
+			ring_paint.set_shader_parameter("lit", 1.0 if absf(left) <= window() else 0.0)
+			zone.visible = left < 1.6 and not swung
+			if elapsed > duration(pitch) + window():
+				if not swung: missed += 1
+				zone.hide()
+				ball.hide()
 				phase = "rest"
 				elapsed = 0
 				_update_ui()
@@ -314,39 +264,36 @@ func _process(dt: float):
 				pitch += 1
 				_checkpoint()
 				ball.visible = false
-				if pitch >= TOTAL: _results()
+				if contacts >= required(): _results()
 				else: begin()
+		"results":
+			if elapsed > 1.7: complete()
 
 func _checkpoint(include_current := false):
 	if activity._work_valid():
-		activity.state().quests[activity.session.quest][activity.WORK_KEY] = {"version":1,"step":int(activity.session.step),"type":"batting","pitch":mini(TOTAL, pitch + (1 if include_current and (phase in ["flight", "rest"] or phase == "pitch" and swung) else 0)),"contacts":contacts,"score":score}
+		activity.state().quests[activity.session.quest][activity.WORK_KEY] = {"version":1,"step":int(activity.session.step),"type":"batting","pitch":pitch + (1 if include_current and (phase in ["flight", "rest"] or phase == "pitch" and swung) else 0),"contacts":contacts,"score":score}
 		activity.session.dirty = true
 
 func _results():
 	phase = "results"
+	elapsed = 0
 	var records: Dictionary = activity.state().get_or_add("batting_best", {})
 	var best: Dictionary = records.get(activity.session.quest, {"contacts":0,"score":0})
 	records[activity.session.quest] = {"contacts":maxi(contacts,int(best.contacts)),"score":maxi(score,int(best.score))}
 	main.content.commit("")
-	var medal := "Gold" if score >= 700 else "Silver" if score >= 450 else "Bronze" if contacts >= required() else "Practice"
-	feedback.text = "%s · %d/%d contacts · %d points\n%s" % [medal, contacts, TOTAL, score, "Community practice complete!" if contacts >= required() else "%s contacts finish the session. Try again at your pace." % _word(required()).capitalize()] + "\nPersonal best: %d points" % int(records[activity.session.quest].score)
+	var p = return_state.get("player")
+	if is_instance_valid(p) and is_instance_valid(p.rider_anim) and p.rider_anim.has_animation("cheer"): p.rider_anim.play("cheer", .2)
+	for i in 3: get_tree().create_timer(i * .13).timeout.connect(func(): if is_instance_valid(self) and is_inside_tree() and is_instance_valid(activity): activity._play_tone([659.25, 783.99, 1046.5][i]))
+	FX.stars(self, to_global(BOX + Vector3.UP * 2.3))
+	FX.hearts(self, to_global(BOX + Vector3.UP * 2.1), 7)
 	_update_ui()
-	if contacts >= required(): complete_button.grab_focus()
-	else: start_button.grab_focus()
 
 func _update_ui():
 	if not is_instance_valid(ui): return
-	title.text = "Fluor Field · %d/%d pitches · %d/%d contacts" % [pitch, TOTAL, contacts, required()]
-	swing_button.visible = phase in ["ready", "pitch", "flight", "rest"]
+	swing_button.visible = phase != "results"
 	swing_button.disabled = phase != "pitch" or swung
-	start_button.visible = phase in ["intro", "results"]
-	start_button.text = "Try again" if phase == "results" else "Resume practice" if pitch > 0 else "Begin practice"
-	complete_button.visible = phase == "results" and contacts >= required()
-	timing_window.anchor_left = (duration(pitch) - WINDOW) / (duration(pitch) + WINDOW)
-	_layout_ui()
-	controls_label.text = "Tap Swing · gold band = contact" if preload("res://ui/touch_controls.gd").wanted() else "A: Swing · gold band = contact" if preload("res://ui/input_prompts.gd").pad() else "Space / Enter: Swing · gold band = contact"
-
-
+	zone.visible = zone.visible and phase == "pitch"
+	pips.queue_redraw()
 
 func _hands_of(rigs: Array) -> RefCounted:
 	if rigs.is_empty() or not is_instance_valid(rigs[0]): return null
@@ -379,35 +326,52 @@ func _pose_coach():
 	if phase == "ready": _coach_hands.reach("R", coach.to_global(Vector3(-.08, 1.16, -.34)), coach.global_basis * Vector3(.3, .5, -.8))
 	else: _coach_hands.rest("R")
 
+func _unit() -> float:
+	var vp := get_viewport()
+	return vp.get_visible_rect().size.x / maxf(float(vp.get_window().size.x), 1)
+
+# The same cream pill as every other button hint of the game.
 func _layout_ui():
 	if not is_instance_valid(ui): return
-	var vp := get_viewport()
-	var unit: float = vp.get_visible_rect().size.x / maxf(float(vp.get_window().size.x), 1)
-	for label in ui.find_children("*", "Label", true, false):
-		label.add_theme_font_size_override("font_size", roundi(float(label.get_meta("batting_font", 19)) * unit))
-	for button in [swing_button,start_button,complete_button,close_button]:
-		button.custom_minimum_size.y = 52 * unit
-		button.add_theme_font_size_override("font_size", roundi(20 * unit))
-	for panel in [top_panel,bottom_panel]:
-		panel.offset_left = 12 * unit
-		panel.offset_right = -12 * unit
-	top_panel.offset_top = 12 * unit
-	bottom_panel.offset_top = -12 * unit
-	bottom_panel.offset_bottom = -12 * unit
-	timing.custom_minimum_size.y = 16 * unit
+	var u := _unit()
+	var touch: bool = preload("res://ui/touch_controls.gd").wanted()
+	swing_button.text = "Swing"
+	var room := 0.0 if touch else 34.0 if preload("res://ui/input_prompts.gd").pad() else 78.0      # for the button in front of the word
+	swing_button.add_theme_font_override("font", preload("res://ui/ui_fonts.gd").bold())
+	swing_button.add_theme_font_size_override("font_size", roundi(22 * u))
+	for state in ["normal", "hover", "pressed", "disabled"]:
+		var pill := StyleBoxFlat.new()
+		pill.bg_color = Color("fff3dc") if state != "disabled" else Color(1, .953, .863, .72)
+		pill.set_corner_radius_all(roundi(27 * u))
+		pill.content_margin_left = (26 + room) * u
+		pill.content_margin_right = 26 * u
+		pill.shadow_color = Color(0, 0, 0, .18)
+		pill.shadow_size = roundi(5 * u)
+		swing_button.add_theme_stylebox_override(state, pill)
+	for state in ["font_color", "font_hover_color", "font_pressed_color", "font_disabled_color"]: swing_button.add_theme_color_override(state, Color("3b2618") if state != "font_disabled_color" else Color(.23, .15, .09, .6))
+	swing_button.custom_minimum_size = Vector2(150, 54) * u
+	swing_button.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM)
+	swing_button.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	swing_button.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	swing_button.offset_bottom = -34 * u
+	swing_button.offset_top = swing_button.offset_bottom - 54 * u
+	pips.queue_redraw()
+
+func _draw_button():
+	if preload("res://ui/touch_controls.gd").wanted(): return
+	var u := _unit()
+	var pad: bool = preload("res://ui/input_prompts.gd").pad()
+	swing_button.draw_set_transform(Vector2(14, 27) * u, 0.0, Vector2.ONE * 1.1 * u)
+	HUD.key_glyph(swing_button, Vector2(15 if pad else 33, 0), "pad" if pad else "kb", "A" if pad else "Space")
 
 func _input(event: InputEvent):
 	if disposed: return
+	if (event is InputEventJoypadButton or event is InputEventJoypadMotion) and Engine.has_meta("coop_pads") and event.device in Engine.get_meta("coop_pads"):
+		if main and main.get("coop"): main.coop._reconnect_member(event)
+		get_viewport().set_input_as_handled()
+		return
 	var swing_press: bool = event is InputEventKey and event.pressed and not event.echo and event.keycode in [KEY_SPACE, KEY_ENTER]
-	swing_press = swing_press or (event is InputEventJoypadButton and event.pressed and event.button_index == JOY_BUTTON_A)
-	if swing_press and phase == "intro":
-		begin()
-		get_viewport().set_input_as_handled()
-		return
-	if swing_press and phase == "results" and get_viewport().gui_get_focus_owner() == complete_button:
-		complete()
-		get_viewport().set_input_as_handled()
-		return
+	swing_press = swing_press or (event is InputEventJoypadButton and event.pressed and event.button_index in [JOY_BUTTON_A, JOY_BUTTON_X])
 	if swing_press and phase in ["ready", "pitch", "flight", "rest"]:
 		swing()
 		get_viewport().set_input_as_handled()
@@ -419,7 +383,7 @@ func _input(event: InputEvent):
 
 func complete():
 	if disposed or phase != "results" or contacts < required() or not activity._session_valid(): return
-	var message := "Ten batting pitches finished: %d contacts, %d skill points." % [contacts, score]
+	var message := "That was fun. Mike will want to hear about it."
 	cancel()
 	activity._finish_activity(message)
 
@@ -437,9 +401,12 @@ func cancel():
 	if not return_state.is_empty() and is_instance_valid(return_state.player):
 		var p = return_state.player
 		if _batter_hands: _batter_hands.release()
+		if _coach_hands: _coach_hands.release()
 		TURN.look(p, Vector3.INF)
 		p.global_transform = return_state.transform
 		p.hold_clip = return_state.hold_clip
+		var old_mode: String = return_state.get("mode", "walk")
+		if old_mode != p.mode and old_mode in p.allowed: p.mode = old_mode
 		p.parked = return_state.parked if is_instance_valid(main.lifestyle.panel) else false
 		p.visible = return_state.visible
 		p.velocity = return_state.velocity

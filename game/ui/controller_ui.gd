@@ -78,10 +78,6 @@ func screen() -> Node:
 	var coop_join := tree.get_first_node_in_group(&"coop_join_panel")  # b48 local co-op: Add player (B: meta on_back)
 	if coop_join and not coop_join.is_queued_for_deletion(): return coop_join
 	if m == null: return null
-	var party := m.get_node_or_null(^"Party")
-	if party:
-		var replay: Node = party.get("_replay")
-		if is_instance_valid(replay) and replay.active(): return replay
 	if m.menus:
 		var wardrobe: Node = m.menus.get_node_or_null(^"Wardrobe")
 		if wardrobe and not wardrobe.is_queued_for_deletion(): return wardrobe
@@ -105,11 +101,6 @@ func screen() -> Node:
 		var ix := get_node_or_null("/root/Interact")
 		if ix and ix.explore and is_instance_valid(ix.explore.page) and not ix.explore.page.is_queued_for_deletion(): return ix.explore.page
 		return m.menus.pause_ui
-	if party and party.state.get("phase", "") == "results" and not party.state.get("vote_open", false):
-		var results = party.get(&"_results_scroll")
-		if is_instance_valid(results) and results.is_visible_in_tree():
-			results.set_meta("on_back", party.open_menu)
-			return results
 	var crowd := get_node_or_null(^"/root/Crowd")
 	if crowd and crowd.pedicab and is_instance_valid(crowd.pedicab.phone): return crowd.pedicab.phone
 	if m.map and m.map.is_visible_in_tree(): return m.map
@@ -447,6 +438,9 @@ func back() -> bool:
 	elif root.name == "Wardrobe": root.back() if root.has_method("back") else root.finish()
 	elif root.has_meta("on_back"): root.get_meta("on_back").call()  # b39 title sub-screens: one step back
 	elif m.lifestyle and root == m.lifestyle.panel:
+		if str(m.lifestyle.get("concert_phase")) in ["applause", "home"]:
+			if str(m.lifestyle.get("concert_phase")) == "applause": m.lifestyle._applause_left = 0.0
+			return true
 		m.lifestyle.end_story_concert()
 		m.lifestyle.reading = false
 		if m.me(): m.me().hold_clip = ""
@@ -541,11 +535,6 @@ func _input(e: InputEvent):
 		if is_instance_valid(lobby) and lobby.handle_input(e):
 			get_viewport().set_input_as_handled()
 			return
-	if owned_screen and owned_screen.name == "PartyGames":
-		var crew = owned_screen.get_meta("participant_cards") if owned_screen.has_meta("participant_cards") else null
-		if crew and is_instance_valid(crew.seat_controls) and crew.seat_controls.handle_input(e):
-			get_viewport().set_input_as_handled()
-			return
 	# A text-entry overlay keeps the underlying guest's exclusive controller.
 	if owned_screen and owned_screen.is_in_group("controller_keyboard"):
 		var wardrobe := get_tree().get_first_node_in_group("coop_wardrobe")
@@ -556,7 +545,7 @@ func _input(e: InputEvent):
 		get_viewport().set_input_as_handled()
 		return
 	if screen_for(e) == null and (e is InputEventJoypadButton or e is InputEventJoypadMotion) and Engine.has_meta("coop_pads") and e.device in Engine.get_meta("coop_pads"):
-		return  # During gameplay, guests keep their own actions and Party ballots.
+		return  # During gameplay, guests keep their own actions.
 	if e is InputEventJoypadButton or (e is InputEventJoypadMotion and absf(e.axis_value) > 0.35) or (e is InputEventKey and e.pressed and e.keycode in [KEY_UP, KEY_DOWN, KEY_LEFT, KEY_RIGHT, KEY_TAB]):
 		pad_active = true
 		if e is InputEventJoypadButton or e is InputEventJoypadMotion: _menu_device = e.device

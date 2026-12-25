@@ -84,9 +84,24 @@ func spot_ok(key: String, from: Vector2) -> Array:
 	if ids.is_empty() and a != b: why.append("not connected")
 	return [why.is_empty(), ", ".join(why), L]
 
-func yard_ok(key: String, offset: Array) -> Array:
+const RTG := preload("res://content/room_to_grow/rules.gd")
+# Trees in the paving of Tina's yard or where its people wait and its pieces lie (data only, nothing built).
+func yard_trees(c: Vector2) -> Array:
+	var out: Array = []
+	for batch: Dictionary in [w.forest_data(c, 14.0), w.nature]:
+		for id in batch:
+			if not batch[id] is Array: continue
+			for xf in batch[id]:
+				if not xf is Transform3D: continue
+				var d := Vector2(xf.origin.x, xf.origin.z) - c
+				var low: bool = "fern" in str(id) or "grass" in str(id) or str(id) in w.SHRUBS      # beside the fence they are welcome
+				if low: if maxf(absf(d.x), absf(d.y)) < 4.4: out.append([id, d])
+				if not low and d.x > -7.2 and d.x < 5.2 and d.y > -7.0 and d.y < 6.4: out.append([id, d])
+	return out
+
+func yard_ok(key: String, offset: Vector2) -> Array:
 	var p: Dictionary = DIFF.places().get(key, {})
-	var c := Vector2(float(p.xz[0]) + float(offset[0]), float(p.xz[1]) + float(offset[1]))
+	var c := Vector2(float(p.xz[0]) + offset.x, float(p.xz[1]) + offset.y)
 	var bad := 0
 	var lo := INF
 	var hi := -INF
@@ -186,9 +201,13 @@ func run():
 	var kit_easy := 0.0
 	for l in [0, 1, 2]:
 		var yk0 := DIFF.tier_key(host, "daycare_mchan", l)
-		var off: Array = Q.q_tima_daycare.steps[0].offset
+		var off: Vector2 = RTG.yard_offset(Q.q_tima_daycare.steps[0], yk0)
 		var y0: Dictionary = DIFF.places().get(yk0, {})
-		var yard_c := Vector2(float(y0.xz[0]) + float(off[0]), float(y0.xz[1]) + float(off[1]))
+		var yard_c := Vector2(float(y0.xz[0]), float(y0.xz[1])) + off
+		w.terrain.stream(yard_c); w.stream_focus = yard_c; w.stream([yard_c])
+		for i in 240: await process_frame      # some trees are known only once the ground there has loaded
+		var rooted := yard_trees(yard_c)
+		check(rooted.is_empty(), "%s: no tree stands in the play yard at %s %s" % [DIFF.name(l), yk0, rooted])
 		var sk := DIFF.tier_key(host, "rtg_play_space", l)
 		var kr: Array = spot_ok(sk, yard_c)
 		if l == 0: kit_easy = float(kr[2])
@@ -198,7 +217,7 @@ func run():
 		var yk := DIFF.tier_key(host, "daycare_mchan", l)
 		var pl: float = spot_ok(pk, origins.q_mike_pizza)[2]
 		check(absf(pl - easy_pizza) < 0.5, "%s: pizza %s %.0f m (Easy %.0f)" % [DIFF.name(l), pk, pl, easy_pizza])
-		var yard := yard_ok(yk, Q.q_tima_daycare.steps[0].offset)
+		var yard := yard_ok(yk, RTG.yard_offset(Q.q_tima_daycare.steps[0], yk))
 		check(yard[0], "%s: the play-yard grid at %s is open, dry and level (bad %d, rise %.2f m)" % [DIFF.name(l), yk, yard[1], yard[2]])
 
 	# ------------------------------------------------------------------ 3. rewards

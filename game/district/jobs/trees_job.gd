@@ -120,7 +120,7 @@ func _plant_the_rest():
 	for i in rest:
 		var idx: int = i
 		finale.get_tree().create_timer(.12 * k).timeout.connect(func():
-			if root != null: _grow_tree(idx))
+			if is_instance_valid(root) and is_instance_valid(district) and is_instance_valid(district.view): _grow_tree(idx))
 		state.done["tree_%d" % idx] = true
 		k += 1
 	commit()
@@ -143,4 +143,4 @@ func instruction() -> String:
 	return "Plant trees where the kids wave"
 
 func readout() -> String:
-	return "Trees %d/%d · combo x%d" % [planted, maxi(goal, planted), maxi(1, combo)]
+	return "Trees %d of %d%s" % [planted, maxi(goal, planted), " · combo x%d" % combo if combo > 1 else ""]

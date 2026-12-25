@@ -608,7 +608,7 @@ static func _build_near_ground_arrays(t: Node3D, out: Array):
 		for i in stride:
 			var x := x0 + i * step
 			verts[idx] = Vector3(x, t.height(x, z) + 0.025, z)
-			uvs[idx] = Vector2(x, z) * 0.08
+			uvs[idx] = Vector2(x, z) * 0.25
 			idx += 1
 	var inv_2s := 1.0 / (2.0 * step)
 	for j in nz + 1:

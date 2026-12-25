@@ -4,13 +4,12 @@ func _initialize(): call_deferred("run")
 func check(ok: bool, label: String):
 	print("RESERVE ", "PASS " if ok else "FAIL ", label)
 	if not ok: failures += 1
-func burn(player: Node, climbing: bool, party := false) -> float:
+func burn(player: Node, climbing: bool) -> float:
 	player.position = Vector3(0, 30, 0)
 	player.velocity = Vector3.ZERO
 	player.fuel = 1.0
 	player.free_play = false
 	player.mode = "jetpack"
-	player.party_stats = {"speed": 1.0} if party else {}
 	if climbing: Input.action_press("jump")
 	else: Input.action_press("move_forward")
 	for i in 120:
@@ -59,9 +58,6 @@ func run():
 		cruising.append(cruise)
 	check(is_equal_approx(durations[0], 6.25) and durations[1] > 9.5 and durations[2] > 12.4 and durations[3] > 15.5 and durations[4] > 20.7, "actual upward thrust lasts longer at every paid tier: " + str(durations))
 	check(is_equal_approx(cruising[0], 0.032) and is_equal_approx(cruising[1], 0.032 * 0.65) and is_equal_approx(cruising[1], cruising[4]), "legacy reserve improves level flight; new ascent tiers leave it unchanged: " + str(cruising))
-	var competitive: float = await burn(player, true, true)
-	check(is_equal_approx(competitive, 0.16), "Party upward thrust ignores exploration equipment")
-	player.party_stats = {}
 	var saved: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("user://rabbit_legs_save.json"))
 	main.save = saved
 	main.econ[1] = saved

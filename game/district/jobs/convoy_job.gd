@@ -24,7 +24,6 @@ func begin():
 		if entry.id not in saved.visited:
 			rings[entry.id] = PROPS.ring(RULES.VISIT_R * .6); root.add_child(rings[entry.id])
 			rings[entry.id].global_position = friend_at(entry.id)
-	_crew_chips()
 	if saved.visited.is_empty():
 		say("Knox", "Visit each friend where they are, then come back here.", 4.0)
 
@@ -84,7 +83,6 @@ func _visit(id: String):
 	if is_instance_valid(n): finale.content._clip(n, "wave")
 	for entry in ROUTES.VISITS:
 		if entry.id == id: say(finale.npc_name(id), str(entry.line), 3.2)
-	_crew_chips()
 	finale.content.commit("")
 
 func _arrive():
@@ -93,12 +91,6 @@ func _arrive():
 	sound("parade_crowd_cheer", null, -2.0)
 	done({"visited": saved.visited.size()})
 
-func _crew_chips():
-	finale.hud.set_crew(ROUTES.VISITS.map(func(e): return finale.npc_name(e.id)), ROUTES.VISITS.map(func(e): return e.id in saved.visited))
-
-func end():
-	finale.hud.set_crew([], [])
-
 func next_friend() -> String:
 	for entry in ROUTES.VISITS:
 		if entry.id not in saved.visited: return entry.id
@@ -106,7 +98,7 @@ func next_friend() -> String:
 
 func marks() -> Array:
 	var id := next_friend()
-	if id != "": return [{"position": friend_at(id), "label": finale.npc_name(id), "near_action": "Stop here to invite them"}]
+	if id != "": return [{"position": friend_at(id), "label": finale.npc_name(id), "near_action": "Stop here to invite them" if rider().global_position.y - friend_at(id).y < 4.0 else "On the trail under this bridge"}]
 	return [mark(ROUTES.HOME, "Knox at the site", "Ride back to Knox")]
 
 func instruction() -> String:
@@ -115,6 +107,6 @@ func instruction() -> String:
 
 func readout() -> String:
 	var n: int = saved.visited.size()
-	var text := "Crew %d/%d" % [n, ROUTES.VISITS.size()]
+	var text := "Crew %d of %d" % [n, ROUTES.VISITS.size()]
 	if _holding != "" and _hold > 0.0: text += " · inviting %s" % finale.npc_name(_holding)
 	return text

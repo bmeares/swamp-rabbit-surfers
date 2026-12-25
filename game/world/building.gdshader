@@ -38,6 +38,8 @@ void vertex() {
 	float L = max(wall_id.y, 1.0);
 	vec3 wpos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	float H = UV2.y - UV2.x;
+	float part = max(-H, 0.0);              // foot.gd: 1 plinth, 2 hedge, 3 flower bed, 4 doorstep, 5 walk
+	H = part > 0.0 ? 9.0 : H;
 	vec4 r = fract(seed * vec4(7.13, 13.37, 31.7, 53.9));
 	vec3 c = COLOR.rgb;
 	bool brick = c.r - c.g > 0.15;
@@ -131,6 +133,26 @@ void vertex() {
 		at = vec4(UV.y - start, up, UV.y - start + dot(d.xz, vec2(-fn.y, fn.x)), up + d.y);
 		wood.w = 1.0 / max(abs(dot(d.xz, fn)), 0.3);
 	}
+	if (part > 0.0) {
+		at = vec4(UV.y, wpos.y - UV2.x, wpos.x, wpos.z);
+		bool leaves = part > 1.5 && part < 3.5;
+		coat = vec4(leaves ? mix(vec3(0.085, 0.175, 0.060), vec3(0.125, 0.215, 0.065), r.z) : vec3(0.52, 0.45, 0.35), courses(1.6, 3.4));
+		coat2.w = 10.0 + part + 0.7;        // style 11 .. 15
+		tall.w = NORMAL.y;
+		if (leaves) { NORMAL = normalize(NORMAL + vec3(0.0, 0.45, 0.0)); }
+	}
+}
+
+float tuft(vec2 p) {                        // little round leaf bunches: 1 in the middle of one, 0 between them
+	vec2 i = floor(p);
+	vec2 f = fract(p);
+	float best = 0.0;
+	for (int k = 0; k < 4; k++) {
+		vec2 o = vec2(float(k % 2), float(k / 2)) - step(f, vec2(0.5)) ;
+		vec2 h = fract(sin(vec2(dot(i + o, vec2(12.99, 78.23)), dot(i + o, vec2(39.35, 11.14)))) * 43758.5);
+		best = max(best, (0.7 + 0.3 * h.y) * (1.0 - (1.15 + 0.7 * h.x) * length((o + 0.08 + 0.84 * h.yx - f) * vec2(0.85, 1.1))));
+	}
+	return best;
 }
 
 // How much of a pixel lies on the inner side of an edge: d = metres outside it, i = 1 / pixel size.
@@ -161,7 +183,39 @@ void fragment() {
 		float lap = style == 2.0 || style > 8.5 ? f.y - 0.5 : 0.0;          // boards and shingles lie over each other
 		grain = mix(grain, 1.0 + dark * ((fract(id.x * id.y) - 0.5) * 0.6 - joint + lap * 0.5), near);
 	}
-	if (style > 8.5) {
+	if (style > 10.5) {                      // the foot of a block (foot.gd)
+		bool leaves = style > 11.5 && style < 13.5;
+		vec3 c = coat.rgb;
+		if (leaves) {
+			float seen = clamp(1.6 - 9.0 * max(px.x, px.y), 0.0, 1.0);
+			vec2 p = abs(tall.w) > 0.7 ? at.zw : vec2(at.x, at.y);
+			float t = seen > 0.0 ? max(tuft(p * 4.6 + 0.35 * sin(p.yx * 3.1)), 0.8 * tuft(p.yx * 7.7 + 5.3)) : 0.4;
+			float big = sin(at.x * 1.7 + seed * 50.0) * sin(at.x * 0.63 + 2.0);
+			c *= (0.55 + 0.65 * smoothstep(0.0, 0.65, at.y)) * (1.0 + 0.12 * big) * mix(1.0, 0.70 + 0.72 * t, seen);
+			c += vec3(0.05, 0.055, 0.008) * smoothstep(0.35, 0.8, t) * seen;
+			if (style > 12.5) {
+				// flowers: warm colors that change from one stretch to the next
+				vec2 i = floor(p * 4.3);
+				float dot_ = fract(sin(dot(i, vec2(12.99, 78.23))) * 43758.5);
+				float kind = fract(floor(at.x / 6.0) * 0.618 + seed * 9.0);
+				vec3 bloom = kind < 0.35 ? vec3(0.80, 0.42, 0.07) : (kind < 0.65 ? vec3(0.74, 0.60, 0.42) : vec3(0.66, 0.13, 0.11));
+				float open = (1.0 - smoothstep(0.24, 0.34, length(fract(p * 4.3) - 0.5))) * step(0.42, dot_) * smoothstep(0.08, 0.2, at.y);
+				c = mix(c, bloom * (0.8 + 0.4 * dot_), mix(0.26, open, seen));
+			}
+		} else if (style > 14.5) {
+			// a walk of big pale slabs, a joint every 1.5 m
+			float slab = fract(floor(at.x / 1.5) * 0.618 + seed * 7.0);
+			float joint = cover(abs(fract(at.x / 1.5) - 0.5) * -1.5 + 0.75 - 0.02, ip.x);
+			c = vec3(0.56, 0.49, 0.39) * (0.93 + 0.10 * slab) * (tall.w > 0.5 ? 1.0 : 0.8);
+			c *= 1.0 + 0.05 * sin(at.z * 2.3 + sin(at.w * 1.9)) * sin(at.w * 2.7);
+			c *= 1.0 - 0.32 * joint * step(0.5, tall.w);
+		} else {
+			c *= grain * (tall.w > 0.5 ? 1.12 : 0.92);
+		}
+		ALBEDO = c;
+		ROUGHNESS = 0.95;
+		SPECULAR = 0.25;
+	} else if (style > 8.5) {
 		float cloud = sin(at.x * 0.31 + seed * 40.0) * sin(at.y * 0.23 + seed * 17.0);
 		ALBEDO = coat.rgb * grain * (1.0 + 0.10 * cloud) * (style > 9.5 ? vec3(0.42, 0.36, 0.42) : vec3(1.0));
 		ROUGHNESS = 0.95;

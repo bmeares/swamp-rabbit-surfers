@@ -167,11 +167,17 @@ func kiosk(id: String, i: int) -> Vector3:
 	if not _docks.has(nm): return Vector3.INF
 	var c: Vector2 = _docks[nm]
 	var w := main.get_node_or_null("World")
+	var sp: Dictionary = main.content.story_places if main.get("content") and main.content else {}
 	var g0: float = main.ground(c).y
 	for r in [6.0, 7.5, 9.0]:
 		for k in 8:
 			var q: Vector2 = c + Vector2.from_angle(TAU * k / 8.0 + 0.4) * r
 			if w and w.has_method("in_carriageway") and w.in_carriageway(q, 1.0): continue
+			var near_story := false
+			for row in sp.values():
+				if row is Dictionary and row.get("xz") is Array and row.xz.size() >= 2 and q.distance_to(Vector2(float(row.xz[0]), float(row.xz[1]))) < 5.5:
+					near_story = true; break
+			if near_story: continue
 			var g: Vector3 = main.ground(q)
 			if absf(g.y - g0) > 1.2: continue
 			if not _clear(g): continue
@@ -229,7 +235,7 @@ func _process(dt: float):
 	if _tick <= 0.0:
 		_tick = 0.5
 		_stream(here)
-	if preload("res://party/input_guard.gd").competition_active(main): return
+	if preload("res://ui/input_guard.gd").competition_active(main): return
 	if sec == null or not sec.can_collect(p) or p.parked: return
 	for id in order:
 		if not is_instance_valid(built.get(id)): continue
@@ -377,7 +383,7 @@ func _physics_process(dt: float):
 	if p == null:
 		ride = {}
 		return
-	if preload("res://party/input_guard.gd").competition_active(main) or main.travel_pending or main.cutscenes and main.cutscenes.active():  # map travel or a scene takes over
+	if preload("res://ui/input_guard.gd").competition_active(main) or main.travel_pending or main.cutscenes and main.cutscenes.active():  # map travel or a scene takes over
 		ride = {}
 		p.hold_clip = ""
 		p.parked = false

@@ -12,7 +12,7 @@ class Rider extends Node3D:
 class Host extends Node3D:
 	var world_ready := true
 	var begin_pending := false
-	var party_session := true
+	var free_ride := true
 	var SAVE := "user://slot_1.json"
 	var save := {"bucks": 731, "owned": [], "found": [], "appearance": {"outfit": "furman"}}
 	var econ := {}
@@ -29,7 +29,7 @@ class Host extends Node3D:
 	var _pause_escape_frame := -1
 	func me(): return rider
 	func ground(at: Vector2): return Vector3(at.x, 0, at.y)
-	func free_play(): return party_session
+	func free_play(): return free_ride
 func _initialize(): call_deferred("run")
 func frames(count := 5):
 	for i in count: await process_frame
@@ -68,7 +68,8 @@ func run():
 	FileAccess.open(host.SAVE, FileAccess.WRITE).store_string(JSON.stringify(host.save))
 	var host_file := FileAccess.get_file_as_bytes(host.SAVE)
 	var host_look: Dictionary = host.save.appearance.duplicate(true)
-	await tap(1, JOY_BUTTON_START)
+	coop.join(1, 0)
+	await frames()
 	ok(coop.members.size() == 1 and not is_instance_valid(coop.guest_wardrobe), "Start pairs the second controller without interrupting the lobby")
 	coop.edit_member_look(2)
 	await frames()
@@ -96,7 +97,7 @@ func run():
 	ok(not is_instance_valid(coop.guest_wardrobe) and coop.members[1].appearance == guest_default and not paused, "B keeps the guest's original look and resumes play")
 
 	# A selected co-op profile saves only that rider's appearance.
-	host.party_session = false
+	host.free_ride = false
 	var slot := {"bucks": 61, "owned": [], "found": [], "appearance": {"outfit": "casual"}}
 	FileAccess.open("user://slot_2.json", FileAccess.WRITE).store_string(JSON.stringify(slot))
 	var saved_member: Dictionary = coop._join_with_wardrobe(3, 2)
@@ -109,8 +110,8 @@ func run():
 	coop.leave_all()
 	await frames()
 
-	# Title joins survive a direct Party start without a scene reload.
-	host.party_session = true
+	# Title joins survive the start of a game without a scene reload.
+	host.free_ride = true
 	host.world_ready = false
 	var pending_member: Dictionary = coop._join_with_wardrobe(4, 0)
 	await frames()
@@ -118,7 +119,7 @@ func run():
 	await tap(4, JOY_BUTTON_START)
 	host.world_ready = true
 	coop.restore_pending()
-	ok(coop.members.size() == 1 and is_instance_valid(pending_member.rider) and pending_member.rider.appearance.outfit == "cycling" and not has_meta("coop_pending"), "title guest spawns once with its chosen wardrobe after direct Party start")
+	ok(coop.members.size() == 1 and is_instance_valid(pending_member.rider) and pending_member.rider.appearance.outfit == "cycling" and not has_meta("coop_pending"), "title guest spawns once with its chosen wardrobe after the start of a game")
 	coop.leave_all()
 	host.world_ready = false
 	var leaving: Dictionary = coop.join(5, 0)

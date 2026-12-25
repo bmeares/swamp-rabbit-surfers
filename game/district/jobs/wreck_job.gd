@@ -42,7 +42,7 @@ func begin():
 	if targets.is_empty():
 		return
 	_stand(true)
-	say("", "Steer the boom onto the target · %s or %s when the ball swings out" % [_key("use"), load("res://ui/input_prompts.gd").key("jump")], 5.4)
+	say("", "Aim at the target · %s when the ball swings out" % _key("use"), 5.4)
 
 func _key(action: String) -> String:
 	return load("res://ui/input_prompts.gd").action(action)
@@ -122,7 +122,7 @@ func tick(dt: float):
 	view(to3.lerp(c, .3) + Vector3.UP * 5.0, yaw, 44.0, 20.0, dt)
 	if kick > 0.0:
 		kick = maxf(0.0, kick - dt)
-		cam.global_position += Vector3(randf_range(-1, 1), randf_range(-.5, .5), randf_range(-1, 1)) * kick * 2.4
+		if not preload("res://player/feel_prefs.gd").reduce_motion(): cam.global_position += Vector3(randf_range(-1, 1), randf_range(-.5, .5), randf_range(-1, 1)) * kick * 2.4
 	var sweet: float = float(RULES.lv(level, RULES.SWEET)) + (RULES.ASSIST_SWEET if misses >= RULES.ASSIST_AFTER else 0.0)
 	finale.hud.set_gauge("swing" if cooldown <= 0.0 and moving <= 0.0 else "", sw, (1.0 - cos(PI * sweet)) * .5)
 	if moving <= 0.0 and cooldown <= 0.0 and act_pressed():
@@ -147,13 +147,13 @@ func _strike(q: String):
 			pop(at, "WIDE!", Color("e99a49"), .7)
 			finale.hud.flash_gauge(Color("e99a49"))
 			sound("party_swing", crane.global_position, -4.0)
-			if misses == RULES.ASSIST_AFTER: say("", "Line the boom up: the ring turns green when it's on target.", 3.0)
+			if misses == RULES.ASSIST_AFTER: say("", "Aim until the ring turns green.", 3.0)
 		_:
 			misses += 1; saved.misses = int(saved.misses) + 1
 			pop(at, "WHOOSH", Color("b8c4c8"), .6)
 			finale.hud.flash_gauge(Color("b8c4c8"))
 			sound("party_swing", crane.global_position, -6.0)
-			if misses == RULES.ASSIST_AFTER: say("", "Wait for the ball to swing all the way out, then press.", 3.0)
+			if misses == RULES.ASSIST_AFTER: say("", "Press when the ball is farthest out.", 3.0)
 
 func _smash(tg: Dictionary, perfect: bool):
 	var at: Vector3 = ground(_hit_xz(tg))
@@ -192,8 +192,7 @@ func _draw_arc(from: Vector2, to: Vector2):
 # Chunks of the wall break away and tumble (pooled per hit, kinematic tweens, gone in a second and a half).
 func _chunks(at: Vector3, color: Color, n := 7):
 	for i in n:
-		var box := MeshInstance3D.new(); var bm := BoxMesh.new(); bm.size = Vector3(randf_range(.8, 1.8), randf_range(.6, 1.4), randf_range(.8, 1.6))
-		box.mesh = bm; box.material_override = PROPS.unshaded(color.darkened(randf() * .3)); box.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		var box: MeshInstance3D = PROPS.chunk(i, color.darkened((i % 3) * .1)); box.scale = Vector3(randf_range(.8, 1.5), randf_range(.7, 1.3), randf_range(.8, 1.4))
 		root.add_child(box); box.global_position = at + Vector3(randf_range(-1, 1), randf_range(0, 2), randf_range(-1, 1))
 		var out := Vector3(randf_range(-1, 1), 0, randf_range(-1, 1)).normalized() * randf_range(4.0, 8.0)
 		var tw := box.create_tween().set_parallel()
@@ -203,7 +202,7 @@ func _chunks(at: Vector3, color: Color, n := 7):
 		tw.chain().tween_callback(box.queue_free)
 
 func _squash(node: Node3D, at: Vector3):
-	var heap := KIT.rubble(5.0, int(absf(at.x)), Color("8a8579"))
+	var heap := PROPS.rubble(int(absf(at.x)), Color("9a9080"))
 	root.add_child(heap); heap.global_position = at
 	heap.scale = Vector3.ONE * .1
 	heap.create_tween().tween_property(heap, "scale", Vector3.ONE, .6).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
@@ -244,4 +243,4 @@ func instruction() -> String:
 	return "Swing the wrecking ball"  # one line per job: the card stays down
 
 func readout() -> String:
-	return "Smash %d/%d · perfect %d" % [index, targets.size(), int(saved.perfects)]
+	return "Smashed %d of %d%s" % [index, targets.size(), " · %d perfect" % int(saved.perfects) if int(saved.perfects) > 0 else ""]

@@ -109,7 +109,7 @@ func _scan(dt: float) -> Array:  # once per physics frame (bus / trolley speeds 
 	return _list
 
 func is_active() -> bool:
-	if p.get("parked") or p.mode == "plane" or not p.is_multiplayer_authority() or p.party_stats.get("racing",false):
+	if p.get("parked") or p.mode == "plane" or not p.is_multiplayer_authority():
 		return false
 	var main := p.get_node_or_null("/root/Main")
 	var ct = main.get("content") if main else null
@@ -195,7 +195,7 @@ func after_move(dt: float):
 			continue
 		# Only a step long enough to jump through a car is stopped dead. Everything else is left to Crowd.push_out: with her pace
 		# taken away at every touch she could neither steer nor slide along the car, and stood there until she thought of backing up.
-		if (here.distance_squared_to(_prev_xz) > r * r or p.party_stats.get("racing",false)) and _prev_y < roof - 0.1 and overlaps_height(pos.y,v.base,v.top):
+		if here.distance_squared_to(_prev_xz) > r * r and _prev_y < roof - 0.1 and overlaps_height(pos.y,v.base,v.top):
 			var fraction := sweep_fraction(to_local(_prev_xz,v.xz,v.yaw),l,half+Vector2.ONE*r)
 			if fraction < 1.0:
 				here = _prev_xz.lerp(here,maxf(0.0,fraction-.001))

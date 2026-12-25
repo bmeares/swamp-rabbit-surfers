@@ -1,4 +1,4 @@
-# Swamp Rabbit Surfers 2.67.3 · Sunday Rides
+# Swamp Rabbit Surfers 2.68.0 · Sunday Rides
 
 **Continue** picks up your last ride. Open **Play** for Story Mode, Free Play, Party Mode, Game Slots and Play with Friends. Desktop also has a shorter Sunday Rides route. In Free Play every ride is yours from the start. Game Slots shows your six local saves.
 
@@ -7,6 +7,12 @@
 Have you ridden here before? Visit the falls and Main Street first. Both have been rebuilt. The browser edition stays as it was, so what is new here is only in the downloaded game. “Front Porch” plays on the title screen year-round.
 
 Buttons are for the Steam Deck, with the key for a keyboard behind them: **X** (F).
+
+## A party on the couch
+
+Open **Play → Party Mode**. Everyone picks up a controller and presses **A** to join, up to twelve at once. An evening is a handful of short games: Big Ball, Market Rush, Lily Pad Bump, Fort Fight, After Dark and Duck Derby. Whoever does well rides a little further along the trail to the Golden Carrot. The computer fills in when you are few.
+
+**Greenville Cup** is a race on three tracks through town, on one shared screen. Friends far away can play the six short games with you: press **RB** in the lobby for a room and send them its code.
 
 ## A first evening in Greenville
 

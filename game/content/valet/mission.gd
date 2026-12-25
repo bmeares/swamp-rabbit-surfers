@@ -81,8 +81,8 @@ func _exit_tree():
 # --- when ----------------------------------------------------------------------------------------------------------
 func _available() -> bool:
 	if content == null or not is_instance_valid(content.main) or content.get("_world_entities_ready") != true: return false
-	if content.main.me() == null or content.main.party_session or wheel_stands() == null: return false
-	if preload("res://party/input_guard.gd").competition_active(content.main): return false
+	if content.main.me() == null or wheel_stands() == null: return false
+	if preload("res://ui/input_guard.gd").competition_active(content.main): return false
 	if act == "" and content.npcs.has(MARY) and content.npcs[MARY].has_meta("on_river_ride"): return false      # she is out on the trail
 	var coop: Node = content.main.get_node_or_null("StoryCoop")
 	return not (coop and coop.guest())
@@ -94,6 +94,7 @@ func wheel_stands() -> Node3D:
 func blocked() -> bool:
 	if get_tree().paused or evening.veiled() or ControllerUI.blocks_gameplay(): return true
 	var main: Node = content.main
+	if main.get("begin_pending") == true or main.get("travel_pending") == true: return true
 	if main.get("cutscenes") and main.cutscenes.active(): return true
 	if main.get("menus") and (main.menus.title_ui != null or main.menus.get("pause_ui") != null): return true
 	if content.talk.visible or content.get("photo_cam") != null: return true
@@ -383,7 +384,7 @@ func _finish():
 	_save()
 	var shown: bool = evening.show_picture(str(today.picture))
 	await get_tree().create_timer(5.0 if shown or story else .4, false).timeout      # the photo lies where the notices come in
-	if not is_inside_tree(): return
+	if not is_inside_tree() or not _available(): return
 	if not story:
 		content.main.lifestyle.progression.toast("Everybody rode home", "A ribbon for your bike and %d Rabbit Bucks from the tip jar." % TIP)
 		return

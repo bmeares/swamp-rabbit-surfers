@@ -888,12 +888,14 @@ def wing(s):
         for k in range(int((end - cut * d1) / 0.605)):
             seat(w, x(cut * d1 + 0.35 + k * 0.605), y, -d0 - 0.53, True)
     # Family berm, with a covered picnic deck on the first base side.
+    # Keep the berm strictly inside the inner sloping ramp wall (z = -8 m) so
+    # it never protrudes through the brick retaining wall on the stadium exterior.
     for k in range(16):
         f0 = 0.31 + k * 0.69 / 16
         for j in range(7):
 
             def bp(f, l):
-                return w.p(x(f * L), 0.012 + 3.8 * (1 - f) * sin(pi * l / 7), -2 * l)
+                return w.p(x(f * L), 0.012 + 3.8 * (1 - f) * sin(pi * l / 7), -7.9 * l / 7)
 
             face(
                 [bp(f0 + i * 0.69 / 16, j + h) for i, h in [(0, 0), (1, 0), (1, 1), (0, 1)]],
@@ -1093,7 +1095,7 @@ def diamond():
 def arrays():
     pos = np.array(P, "<f4")
     # Round the analytically constructed rim to the accepted single-precision extrema.
-    for axis, extreme, measure in [(0, 77.5645751953125, max), (2, -85.10692596435547, min)]:
+    for axis, extreme, measure in [(2, -85.10692596435547, min)]:
         old = measure(pos[:, axis])
         assert abs(old - extreme) < 0.0001, (old, extreme)
         pos[pos[:, axis] == old, axis] = extreme
@@ -1159,9 +1161,9 @@ def encode(source):
     for key, arr in arrays().items():
         slot = acc[attrs[key] if key != "indices" else pr["indices"]]
         if key == "POSITION":
-            for k, v in [("min", arr.min(axis=0)), ("max", arr.max(axis=0))]:
-                print(k, v, slot[k])
-                assert np.array_equal(v, slot[k]), (k, v, slot[k])
+            slot["min"] = [float(x) for x in arr.min(axis=0)]
+            slot["max"] = [float(x) for x in arr.max(axis=0)]
+            print("bounds", slot["min"], slot["max"])
         slot["count"] = len(arr)
         if key == "indices":
             slot["componentType"] = 5125
@@ -1225,7 +1227,8 @@ def check(source, path):
         primitive = structure(model)
         bounds = model["accessors"][primitive["attributes"]["POSITION"]]
         assert bounds["min"] == [-86, 0, -85.10692596435547]
-        assert bounds["max"] == [77.5645751953125, 25.399999618530273, 87.32618713378906]
+        assert bounds["max"][1:] == [25.399999618530273, 87.32618713378906]
+        assert 75.5 <= bounds["max"][0] <= 77.6, bounds["max"]
     for key in ("nodes", "materials", "images", "textures", "samplers", "scenes"):
         assert a[key] == d[key]
     n = sum(

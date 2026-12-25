@@ -38,10 +38,6 @@ func run():
 	var text: Dictionary = P.normalize(JSON.parse_string(JSON.stringify(full)))
 	ok(text == full, "a look survives a save file and the network")
 	ok(P.saved_look({"appearance": full, "outfit": "casual"}).glasses == "halfrim", "a saved game keeps the glasses")
-	var profiles: Script = load("res://party/profiles.gd")
-	profiles.save("1", "Test", full)
-	var kept: Dictionary = profiles.read_saved().get("1", {}).get("appearance", {})
-	ok(kept.get("glasses") == "halfrim" and int(kept.get("glasses_colour", -1)) == 4, "a party profile keeps the glasses")
 	var some := 0
 	for i in 600: some += int(P.random_glasses().glasses != "none")
 	ok(some > 130 and some < 270, "chance gives glasses to about one in three (%d of 600)" % some)

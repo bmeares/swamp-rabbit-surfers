@@ -12,9 +12,9 @@ const CORAL := PALETTE.PERSIMMON
 const FRAUNCES := "res://ui/fonts/fraunces/Fraunces.ttf"          # OFL, variable: opsz wght SOFT WONK
 const SOURCE_SANS := "res://ui/fonts/sourcesans3/SourceSans3.ttf"  # OFL, variable: wght
 const TIME_PRESETS := ["Sunrise", "Noon", "Sunset", "Midnight"]
-const CONTROLS_PAD := "Move: left stick     Sprint: RT     Brake: LT     Jump: A     Dive: B\nUse: X     Map: LB     Postcard camera: RB     Save postcard: RT     Actions: D-pad right     On or off your ride: tap Y     Choose a ride: hold Y     View: D-pad left     Pause: Start\nQuest log: D-pad up     Bike Taxi: D-pad down\nRiding: release stick to coast; pull back to brake. Toys / items: B.\nTricks: hold R3 for a wheelie / board manual; tap R3 in the air for a trick. Skates: tap R3 to twirl. On foot: R3 brings the view behind you.\nPhoto camera: left stick orbit/tilt     LT + stick dolly     LB/RB zoom     D-pad grade/frame     Y grid     A hide player\nMenus: D-pad / left stick to move, A select, B back, LB / RB switch tabs, right stick scrolls.     Info card: View "
+const CONTROLS_PAD := "Move: left stick     Sprint: RT     Brake: LT     Jump: A     Dive: B\nUse: X     Map: LB     Postcard camera: RB     Save postcard: RT     Actions: D-pad right     On or off your ride: tap Y     Choose a ride: hold Y     View: D-pad left     Pause: Start\nMission card: D-pad up     Bike Taxi: D-pad down\nRiding: release stick to coast; pull back to brake. Toys / items: B.\nTricks: hold R3 for a wheelie / board manual; tap R3 in the air for a trick. Skates: tap R3 to twirl. On foot: R3 brings the view behind you.\nPhoto camera: left stick orbit/tilt     LT + stick dolly     LB/RB zoom     D-pad filter/frame     Y grid     A hide player\nMenus: D-pad / left stick to move, A select, B back, LB / RB switch tabs, right stick scrolls.     Info card: View"
 const CONTROLS_TOUCH := "Move: on-screen stick     Sprint: Sprint button     Jump: Jump button     Use: Use button\nMap, postcard camera, actions, and pause: top-right controls     Save a postcard: Save button\nRiding: release stick to coast; pull back to brake.\nOn or off your ride: tap Wheels     Choose a ride: hold Wheels     Bike Taxi: Bike Taxi button     Actions: Actions button\nPhoto camera: drag to orbit/tilt     Use the on-screen buttons to change the grade, hide the player, save, or leave."
-const CONTROLS_KEYBOARD := "Move: W A S D     Sprint: Shift (on foot and while riding)     Jump: Space     Dive: Ctrl\nUse: F     Map: M     Postcard camera: P     Save postcard: Enter     Actions: B     On or off your ride: tap Tab     Choose a ride: hold Tab     View: V\nQuest log: J     Bike Taxi: C     Hammock: H     Pause: Esc\nRiding: release W to coast; S to brake. Toys / items: G.\nTricks: hold K for a wheelie / board manual; tap K in the air for a trick. Skates: tap K to twirl. On foot: K brings the view behind you.\nPhoto camera: A/D orbit, W/S tilt, Shift + W/S dolly, Z/X zoom, V grade, N frame, H grid, O hide player."
+const CONTROLS_KEYBOARD := "Move: W A S D     Sprint: Shift (on foot and while riding)     Jump: Space     Dive: Ctrl\nUse: F     Map: M     Postcard camera: P     Save postcard: Enter     Actions: B     On or off your ride: tap Tab     Choose a ride: hold Tab     View: V\nMission card: J     Bike Taxi: C     Hammock: H     Pause: Esc\nRiding: release W to coast; S to brake. Toys / items: G.\nTricks: hold K for a wheelie / board manual; tap K in the air for a trick. Skates: tap K to twirl. On foot: K brings the view behind you.\nPhoto camera: A/D orbit, W/S tilt, Shift + W/S dolly, Z/X zoom, V filter, N frame, H grid, O hide player."
 
 func controls_text() -> String:
 	var text := CONTROLS_TOUCH if OS.has_feature("mobile") else CONTROLS_PAD if preload("res://ui/input_prompts.gd").pad() else CONTROLS_KEYBOARD
@@ -499,7 +499,6 @@ func _focus_title(button := "NewGame"):
 # Two plain choices. Hosting never happens on the title: a friend loads their own game and invites from Pause > Friends.
 func show_friends():
 	if title_ui == null or title_ui.has_node("ModeChoice"): return
-	if get_tree().has_meta("party_pending"): get_tree().remove_meta("party_pending")
 	var ui := _slot_dialog("Play with Friends", 640.0)
 	var shade: Control = ui[0]
 	var body: VBoxContainer = ui[1]
@@ -515,10 +514,10 @@ func show_friends():
 		show_play_here())
 	here.name = "PlayHere"
 	body.add_child(here)
-	var compete := _choice_button("Party Mode", "Party Games, city racing in the Greenville Cup, or Practice. Pick your name, outfit and ride, then friends press Start to join.", dp, func():
+	var compete := _choice_button("Party Mode", "Short games for everyone in the room, up to twelve players, one controller each. Press A in the lobby to join.", dp, func():
 		_close_slots(shade, false)
 		main.begin_party())
-	compete.name = "Competitive"
+	compete.name = "PartyMode"
 	body.add_child(compete)
 	var hint := _label("Want friends in your game? Load it, then Pause > Friends > Invite online friends.", "")
 	hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -1085,7 +1084,7 @@ func commit_look(a: Dictionary):
 	if main.get("econ") is Dictionary and main.econ.has(uid):
 		main.econ[uid].appearance = look
 		main.econ[uid].outfit = look.outfit
-	if not bool(main.get("party_session")) and (main.me() or FileAccess.file_exists(main.SAVE)):  # never creates a slot file from the title screen
+	if main.me() or FileAccess.file_exists(main.SAVE):  # never creates a slot file from the title screen
 		preload("res://save_file.gd").write(main.SAVE, main.save)
 	if main.me():
 		main.me().appearance = look
@@ -1452,9 +1451,7 @@ func open_pause():
 # An in-tree confirm panel, not a ConfirmationDialog: Godot's embedded dialog windows never see the pad's
 # D-pad or B, so "Save and return" was unreachable on a Steam Deck. ControllerUI treats "Confirm" as a screen.
 func confirm_title():
-	var detail := "Leave this Party session?" if bool(main.get("party_session")) else "Your progress will be saved in this game slot."
-	var action := "Return to title" if bool(main.get("party_session")) else "Save and return"
-	confirm(pause_ui, "Return to title?", detail, action, "Keep playing", func(): close_pause(); main.to_title())
+	confirm(pause_ui, "Return to title?", "Your progress will be saved in this game slot.", "Save and return", "Keep playing", func(): close_pause(); main.to_title())
 
 func confirm(host: Control, title: String, text: String, ok_text: String, cancel_text: String, on_ok: Callable) -> Control:
 	if host == null: return null
@@ -1638,7 +1635,7 @@ func _trail_button(b: Button, dp: float, primary := false):
 		b.add_theme_stylebox_override(state,style)
 		b.add_theme_color_override("font_color" if is_idle else "font_"+state+"_color",PINE)
 
-func _pause_landscape(dp: float, competing: bool, view: Image) -> Control:
+func _pause_landscape(dp: float, view: Image) -> Control:
 	var card := Panel.new()
 	card.name = "Vista"
 	card.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -1665,7 +1662,7 @@ func _pause_landscape(dp: float, competing: bool, view: Image) -> Control:
 	wash.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	wash.set_anchors_preset(Control.PRESET_FULL_RECT)
 	card.add_child(wash)
-	var label := _label("Party Mode" if competing else place,"Heading")
+	var label := _label(place,"Heading")
 	label.add_theme_font_size_override("font_size",roundi(33*dp))
 	label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	label.set_meta("nowrap",true)
@@ -1692,8 +1689,6 @@ func _pause_landscape(dp: float, competing: bool, view: Image) -> Control:
 	return card
 
 func _open_pause_touch(view: Image = null) -> void:
-	var competition: Node=main.get_node_or_null("Party")
-	var competing: bool=bool(main.get("party_session")) or (competition!=null and competition.engaged())
 	var vp := get_viewport()
 	var dp: float = TOUCH_SCROLL.dp(vp) if TOUCH.wanted() else 1.0
 	var min_h: float = ceilf(54.0 * dp)  # >= 48 dp
@@ -1714,7 +1709,6 @@ func _open_pause_touch(view: Image = null) -> void:
 		var size := vp.get_visible_rect().size
 		var max_width: float = (796. if mode.ride else 1072.)*dp
 		var max_height: float = (602. if mode.ride and not main.free_play() else 538. if mode.ride else 688.)*dp
-		if mode.ride and competing: max_height = 560.*dp
 		var free := maxf(20.*dp,size.x-max_width)
 		var lead := minf(free*.5,size.x*.061) if mode.ride else free*.5
 		var top := maxf(10.*dp,(size.y-max_height)*.5)
@@ -1735,7 +1729,7 @@ func _open_pause_touch(view: Image = null) -> void:
 	var layout := VBoxContainer.new()
 	layout.add_theme_constant_override("separation", int(8.0 * dp))
 	panel.add_child(layout)
-	var vista_card := _pause_landscape(dp,competing,view)
+	var vista_card := _pause_landscape(dp,view)
 	layout.add_child(vista_card)
 	var head := GridContainer.new()
 	head.name = "Header"
@@ -1786,8 +1780,13 @@ func _open_pause_touch(view: Image = null) -> void:
 	# Keep pause_opened hooks on the gameplay column.
 	var v: VBoxContainer = pages["Game"]
 	v.name = "GamePage"
-	if not competing and not main.free_play():
-		var mission := _label(main.content.mission_text() if main.content else "Explore Greenville", "")
+	if not main.free_play():
+		var mtext: String = str(main.content.mission_text()) if main.content else ""
+		if mtext == "" and main.content and main.content.has_method("active_mission_summary"):
+			var ms: Dictionary = main.content.active_mission_summary()
+			if not ms.is_empty(): mtext = "%s\n%s" % [str(ms.get("title", "")), str(ms.get("objective", ""))]
+		if mtext.strip_edges() == "": mtext = "Explore Greenville"
+		var mission := _label(mtext, "")
 		mission.name = "CurrentMission"
 		mission.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		mission.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -1843,38 +1842,33 @@ func _open_pause_touch(view: Image = null) -> void:
 		if tip != "": b.tooltip_text = tip
 		g.add_child(b)
 		return b
-	if not competing:
-		var story: GridContainer = section.call("Explore" if main.free_play() else "Story & exploration", "map")
-		if main.get("bakery"):
-			var stop:Button=ibutton.call(story,"Return bread bag","bag",func():
-				confirm(pause_ui,"End this bakery run?","You keep the Rabbit Bucks from every delivery you’ve made.","Return bag","Keep riding",func():
-					close_pause()
-					main.bakery_run.rpc_id(1,true)))
-			stop.name="ReturnBreadBag"
-		# b40 UX: "Show mission card" left the pause menu: J / D-pad up re-peeks the card in play (mission_guide.on_quest_log)
-		var map_b: Button = ibutton.call(story, "Map" if main.free_play() else "Mission map", "map", func(): close_pause(); main.map.visible = true)
-		if main.has_method("map_block_reason") and main.map_block_reason() != "":  # b36: greyed while a story beat blocks the map
-			map_b.disabled = true
-			map_b.tooltip_text = main.map_block_reason()
-		ibutton.call(story, "District clubs" if main.free_play() else "World Missions", "world", func(): close_pause(); main.world_missions.open_board())
-		# b40 UX: one Scrapbook (Journal, Postcards, Photo requests, Info cards, Collection) instead of four buttons
-		var explore_g := story
-		var ix := get_node_or_null("/root/Interact")
-		var ex = ix.get("explore") if ix else null
-		if ex is Node and ex.has_method("open_page"):
-			var sb_b: Button = ibutton.call(explore_g, "Scrapbook", "journal", func(): open_scrapbook(), "Meet neighbors and choose a ride" if main.free_play() else "Journal · Postcards · Photo requests · Info cards · Collection")
-			sb_b.name = "ScrapbookButton"
-		else:
-			ibutton.call(explore_g, "Collection", "collection", func(): close_pause(); main.lifestyle.open_collection(), "Gear, perks & keepsakes")
-		var style_g: GridContainer = section.call("Rides & style", "bike")
-		var shop: Button = ibutton.call(style_g,"Reedy Rides · Shop","bike",open_store)
-		shop.name = "ReedyRidesButton"
-		ibutton.call(style_g, "Wardrobe", "shirt", open_wardrobe)
-		ibutton.call(style_g, "Actions", "actions", func(): close_pause(); main.lifestyle.open_actions())
+	var story: GridContainer = section.call("Explore" if main.free_play() else "Story & exploration", "map")
+	if main.get("bakery"):
+		var stop:Button=ibutton.call(story,"Return bread bag","bag",func():
+			confirm(pause_ui,"End this bakery run?","You keep the Rabbit Bucks from every delivery you’ve made.","Return bag","Keep riding",func():
+				close_pause()
+				main.bakery_run.rpc_id(1,true)))
+		stop.name="ReturnBreadBag"
+	# b40 UX: "Show mission card" left the pause menu: J / D-pad up re-peeks the card in play (mission_guide.on_quest_log)
+	var map_b: Button = ibutton.call(story, "Map" if main.free_play() else "Mission map", "map", func(): close_pause(); main.map.visible = true)
+	if main.has_method("map_block_reason") and main.map_block_reason() != "":  # b36: greyed while a story beat blocks the map
+		map_b.disabled = true
+		map_b.tooltip_text = main.map_block_reason()
+	ibutton.call(story, "District clubs" if main.free_play() else "World Missions", "world", func(): close_pause(); main.world_missions.open_board())
+	# b40 UX: one Scrapbook (Journal, Postcards, Photo requests, Info cards, Collection) instead of four buttons
+	var explore_g := story
+	var ix := get_node_or_null("/root/Interact")
+	var ex = ix.get("explore") if ix else null
+	if ex is Node and ex.has_method("open_page"):
+		var sb_b: Button = ibutton.call(explore_g, "Scrapbook", "journal", func(): open_scrapbook(), "Meet neighbors and choose a ride" if main.free_play() else "Journal · Postcards · Photo requests · Info cards · Collection")
+		sb_b.name = "ScrapbookButton"
 	else:
-		var match_g: GridContainer=section.call("Party Mode", "gamepad")
-		var lobby_button: Button=ibutton.call(match_g,"Party lobby","gamepad",func():close_pause();competition.open_menu())
-		lobby_button.name="PartyLobby"
+		ibutton.call(explore_g, "Collection", "collection", func(): close_pause(); main.lifestyle.open_collection(), "Gear, perks & keepsakes")
+	var style_g: GridContainer = section.call("Rides & style", "bike")
+	var shop: Button = ibutton.call(style_g,"Reedy Rides · Shop","bike",open_store)
+	shop.name = "ReedyRidesButton"
+	ibutton.call(style_g, "Wardrobe", "shirt", open_wardrobe)
+	ibutton.call(style_g, "Actions", "actions", func(): close_pause(); main.lifestyle.open_actions())
 	var game_g: GridContainer = section.call("Game", "gamepad")
 	var wrap := func():
 		var available: float = (sc.size.x if sc.size.x>0. else vp.get_visible_rect().size.x)/dp
@@ -1882,36 +1876,16 @@ func _open_pause_touch(view: Image = null) -> void:
 			grid.columns = mini(maxi(1,grid.get_child_count()),4 if available>=700. and grid==game_g else 3 if available>=655. else 2 if available>=444. else 1)
 	sc.resized.connect(wrap)
 	# b51: one Friends page (players on this screen, invite online friends, leave) instead of Add player / Leave co-op
-	var fr_b: Button = ibutton.call(game_g, "Friends", "gamepad", open_friends, "Co-op · Party Mode · Invite friends")
+	var fr_b: Button = ibutton.call(game_g, "Friends", "gamepad", open_friends, "Co-op · Invite friends")
 	fr_b.name = "Friends"
 	var cottage: Node = get_tree().get_first_node_in_group("home")
-	var door: Dictionary = cottage.home_marker() if cottage and not cottage.inside and not competing else {}
+	var door: Dictionary = cottage.home_marker() if cottage and not cottage.inside else {}
 	if not door.is_empty() and main._travel_allowed(main.multiplayer.get_unique_id()):
 		ibutton.call(game_g, "Go home", "cottage", func(): close_pause(); main.map_travel.rpc_id(1, door.travel))
-	var camera_party := main.get_node_or_null("Party")
-	if camera_party and camera_party.engaged():
-		var camera_row := VBoxContainer.new()
-		camera_row.name = "PartyCameraRow"
-		camera_row.add_child(_label("Party camera", ""))
-		var camera_choice := OptionButton.new()
-		camera_choice.name = "PartyCamera"
-		camera_choice.tooltip_text = "Frames human players only. Solo follows you closely. Widely separated humans use split screen so riders stay readable."
-		camera_choice.add_item("Single shared view")
-		camera_choice.add_item("Split screen")
-		if camera_party.state.get("kind","")=="greenville_race":
-			camera_choice.set_item_disabled(0,true)
-			camera_choice.tooltip_text="City racing uses a separate follow view for each rider."
-		camera_choice.selected = 1 if camera_party.camera_view() == "split" else 0
-		camera_choice.custom_minimum_size.y = min_h
-		camera_choice.item_selected.connect(func(index): camera_party.set_camera_view("split" if index == 1 else "shared"))
-		camera_row.add_child(camera_choice)
-		v.add_child(camera_row)
-
 	ibutton.call(game_g, "Get unstuck", "unstuck", func():
 		close_pause()
 		var rider: Node = main.me()
 		if rider == null or main.travel_pending: return
-		var ix := get_node_or_null("/root/Interact")
 		var bank: Vector3 = ix.swim.last_dry if ix and ix.swim and ix.swim.swimming else Vector3.ZERO
 		main._release_travel_activities(rider)  # whatever holds her lets go first: this button always works
 		rider.parked = false
@@ -1926,7 +1900,7 @@ func _open_pause_touch(view: Image = null) -> void:
 	tools_b.icon=ICONS.texture("gamepad",icon_px,ACCENT,TEXT)
 	tools_b.name="GameToolsButton"
 	ibutton.call(game_g, "Quit to title", "quit", confirm_title)
-	if not main.free_play() and not competing:
+	if not main.free_play():
 		pages["World"].add_child(_difficulty_row(dp, min_h))
 	wrap.call()
 	_touch_sized(v, min_h)
@@ -1937,7 +1911,7 @@ func _open_pause_touch(view: Image = null) -> void:
 		settings_built.yes = true
 		_populate_settings(pages,true)
 		pages["World"].add_child(tools_b)
-		var ctl := _label(_party_controls_text(competition) if competing else controls_text().replace("     ", "\n"), "")
+		var ctl := _label(controls_text().replace("     ", "\n"), "")
 		ctl.name = "ControlsText"
 		pages["Controls"].add_child(ctl)
 		for k in TOUCH_TABS:
@@ -1998,26 +1972,6 @@ func _settings_next_picture(card: Control, tools_b: Button, build: Callable):
 	for i in 2: await get_tree().process_frame
 	if is_instance_valid(card) and card == pause_ui: build.call()
 	elif is_instance_valid(tools_b) and tools_b.get_parent() == null: tools_b.queue_free()
-
-func _party_controls_text(competition: Node) -> String:
-	var prompts=preload("res://ui/input_prompts.gd")
-	var text: String="Move: "+prompts.key("move")
-	text+="\n%s: jump / hop\n%s: pause" % [prompts.key("jump"),prompts.key("pause")]
-	var kind: String=str(competition.state.get("kind","")) if competition else ""
-	# Per-kind lines come from the game's descriptor (party/kinds/<kind>.gd): the same hint words the HUD and the touch
-	# buttons use (the module's live hints when it has them, e.g. Duck Derby's toss / race), then its "help" paragraph.
-	var kinds: Script=load("res://party/game_kinds.gd")
-	if kinds.has(kind):
-		var copy: Dictionary=kinds.of(kind)
-		var hints: Array=copy.hud
-		var module: Variant=competition._game_module() if competition.has_method("_game_module") else null
-		if module and module.has_method("hud_entries"):hints=module.hud_entries(main.me() if main and main.has_method("me") else null)
-		for entry in hints:
-			var label: String=str(entry[1]).replace("●","").replace("○","").strip_edges()
-			text+="\n%s: %s" % [prompts.key(str(entry[0])),label]
-		var help: String=str(copy.help) if str(copy.help)!="" else str(copy.stage_goal)
-		if help!="":text+="\n"+help
-	return text+"\n\nMenus: D-pad / left stick, A select, B back. Start joins another controller."
 
 # b39: three chips (Easy / Medium / Hard) and the chosen level's one-line description; applies at once and saves.
 func _difficulty_row(dp: float, min_h: float) -> VBoxContainer:
@@ -2391,11 +2345,19 @@ func open_friends() -> Control:
 	var vis := get_viewport().get_visible_rect().size
 	panel.custom_minimum_size.x = minf(vis.x - 32.0, 620.0)
 	center.add_child(panel)
+	var shell := VBoxContainer.new()
+	shell.name = "Shell"
+	shell.add_theme_constant_override("separation", 8)
+	panel.add_child(shell)
+	var head := _label("Friends", "Heading")
+	shell.add_child(head)
+	var head_rule := _rule(240)
+	shell.add_child(head_rule)
 	var sc := ScrollContainer.new()
 	sc.name = "Scroll"
 	sc.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	sc.follow_focus = true
-	panel.add_child(sc)
+	shell.add_child(sc)
 	var col := VBoxContainer.new()
 	col.name = "Column"
 	col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -2406,11 +2368,12 @@ func open_friends() -> Control:
 		var view := get_viewport().get_visible_rect().size
 		panel.custom_minimum_size.x = maxf(0.0, minf(view.x - 32.0, 620.0))
 		var style := panel.get_theme_stylebox("panel")
-		sc.custom_minimum_size.y = maxf(0.0, minf(col.get_combined_minimum_size().y, view.y - 32.0 - style.get_minimum_size().y))
+		var header_h := head.get_combined_minimum_size().y + head_rule.get_combined_minimum_size().y + 16.0
+		sc.custom_minimum_size.y = maxf(0.0, minf(col.get_combined_minimum_size().y, view.y - 32.0 - style.get_minimum_size().y - header_h))
 		var seats: GridContainer = col.get_node_or_null("Seats")
 		if seats: seats.columns = 3 if panel.custom_minimum_size.x < 480.0 else 6
 		var focused := get_viewport().gui_get_focus_owner()
-		if focused and sc.is_ancestor_of(focused): sc.ensure_control_visible.call_deferred(focused)
+		if focused and sc.is_ancestor_of(focused) and sc.scroll_vertical > 0: sc.ensure_control_visible.call_deferred(focused)
 	col.minimum_size_changed.connect(fit)
 	shade.resized.connect(fit)
 	var tick := Timer.new()
@@ -2460,19 +2423,7 @@ func refresh_friends():
 	var coop: Node = main.local_coop() if main and main.has_method("local_coop") else null
 	var online: bool = net != null and net.online()
 	var host_side: bool = online and multiplayer.is_server()
-	col.add_child(_label("Friends", "Heading"))
-	col.add_child(_rule(240))
-	var compete := _button("Party Mode", func():
-		close_friends(false)
-		main.competitive_party().open_menu(pause_ui))
-	compete.name = "Competitive"
-	compete.disabled = _inviting
-	col.add_child(compete)
-	var play_hint := _label("Party Games: five events with Blue and Gold teams, closing on a double-points Duck Derby. Greenville Cup: three city races with your chosen wheels, pickups and hops. Practice: play one event, including Foam Tag, Bounce Bump and Downtown Chase. Seasons change automatically.", "")
-	play_hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	play_hint.add_theme_font_size_override("font_size", 16)
-	col.add_child(play_hint)
-	# the party
+	# who is riding
 	var colors: Array = coop.COLORS if coop else [ACCENT, ACCENT, ACCENT, ACCENT]
 	var row_of := func(text: String, color: Color) -> HBoxContainer:
 		var row := HBoxContainer.new()
@@ -2543,19 +2494,14 @@ func refresh_friends():
 		note.call("Opening your room. Wait for the code before inviting friends." if _inviting else (why if why != "" else "Or press Start on any extra controller while riding. Up to twelve players."))
 		var recover:=_button("Regroup local players",func():main.local_coop().regroup_local_players())
 		recover.name="RegroupLocalPlayers"
-		var competition: Node=main.get_node_or_null("Party")
-		recover.disabled=not coop or not coop.active() or (competition!=null and competition.engaged())
+		recover.disabled=not coop or not coop.active()
 		col.add_child(recover)
 		first = add if not add.disabled else null
 		var cam := CheckButton.new()
 		cam.name = "SharedCamera"
 		cam.text = "Shared camera"
-		var camera_party := main.get_node_or_null("Party")
-		var party_views: bool = camera_party != null and camera_party.engaged()
-		cam.button_pressed = camera_party.camera_view() == "shared" if party_views else (coop.shared if coop else false)
-		cam.toggled.connect(func(on):
-			if party_views: camera_party.set_camera_view("shared" if on else "split")
-			elif coop: coop.set_shared(on))
+		cam.button_pressed = coop.shared if coop else false
+		cam.toggled.connect(func(on): if coop: coop.set_shared(on))
 		col.add_child(cam)
 		var stack := CheckButton.new()
 		stack.name = "Stacked"
@@ -2563,7 +2509,7 @@ func refresh_friends():
 		stack.button_pressed = coop.stacked_pref() if coop else false
 		stack.toggled.connect(func(on): if coop: coop.set_stacked_pref(on))
 		col.add_child(stack)
-		note.call("Turn off Shared camera for split screen. Turn off Split top and bottom for side-by-side views. Party camera choices apply to every game. A solo human always has a close follow view.")
+		note.call("Turn off Shared camera for split screen. Turn off Split top and bottom for side-by-side views. A solo human always has a close follow view.")
 		var sizes := VBoxContainer.new()
 		sizes.name = "HudSize"
 		sizes.add_theme_constant_override("separation", 6)
@@ -2643,7 +2589,10 @@ func refresh_friends():
 	ControllerUI.focus_screen.call_deferred(friends_ui)
 	var again: Control = col.find_child(focus_name, true, false) if focus_name != "" else null
 	if again and again.focus_mode != Control.FOCUS_NONE and not (again is BaseButton and again.disabled): again.grab_focus.call_deferred()
-	else: (first if first else back).grab_focus.call_deferred()
+	else:
+		(first if first else back).grab_focus.call_deferred()
+		var sc_top := friends_ui.find_child("Scroll", true, false) as ScrollContainer
+		if sc_top: (func(): if is_instance_valid(sc_top): sc_top.scroll_vertical = 0).call_deferred()
 
 func _keep_position():
 	var p: Node3D = main.me() if main else null

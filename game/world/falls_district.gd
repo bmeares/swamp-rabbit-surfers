@@ -970,6 +970,19 @@ class MB:
 		_face(p.call(-1, -1, 1), p.call(1, -1, 1), p.call(1, -1, -1), p.call(-1, -1, -1), Vector3.DOWN, size.x, size.z, uvs)
 	func _face(a: Vector3, b: Vector3, c: Vector3, d: Vector3, hint: Vector3, w: float, h: float, uvs: float) -> void:
 		quad(a, b, c, d, hint, Vector2(0, 0), Vector2(w * uvs, 0), Vector2(w * uvs, h * uvs), Vector2(0, h * uvs))
+	# A small round lamp: twenty faces, light from every side.
+	func bulb(center: Vector3, r: Vector3) -> void:
+		var top := center + Vector3(0, r.y, 0)
+		var low := center - Vector3(0, r.y, 0)
+		for i in 5:
+			var a := TAU * i / 5.0
+			var b := TAU * (i + 1) / 5.0
+			var u0 := center + Vector3(cos(a) * r.x * .894, r.y * .447, sin(a) * r.z * .894)
+			var u1 := center + Vector3(cos(b) * r.x * .894, r.y * .447, sin(b) * r.z * .894)
+			var d0 := center + Vector3(cos(a + PI / 5.0) * r.x * .894, -r.y * .447, sin(a + PI / 5.0) * r.z * .894)
+			var d1 := center + Vector3(cos(b + PI / 5.0) * r.x * .894, -r.y * .447, sin(b + PI / 5.0) * r.z * .894)
+			for t: Array in [[top, u0, u1], [u0, d0, u1], [u1, d0, d1], [low, d0, d1]]:
+				tri(t[0], t[1], t[2], (t[0] + t[1] + t[2]) / 3.0 - center)
 	# Square-section beam between two points.
 	func beam(a: Vector3, b: Vector3, thick_w: float, thick_h: float) -> void:
 		var d := b - a
@@ -1202,13 +1215,20 @@ func _build_benches() -> void:
 	var t0 := Time.get_ticks_msec()
 	var profs: Array = []
 	for line in plan.paths:
-		if line.id in REEDY_STAGE.PATHS or line.id in ["sidewalk_4090_falls_link", "gis_18_0"] or line.pts.size() < 2:
+		# gis_412: two blind spurs of the survey behind the houses above the
+		# Survivors Park. They lay on top of the real trail and ran into walls.
+		if line.id in REEDY_STAGE.PATHS or line.id in ["sidewalk_4090_falls_link", "gis_18_0", "gis_412_0", "gis_412_1"] or line.pts.size() < 2:
 			continue
 		var approach: Dictionary = REEDY_STAGE.path_line(_eugenia_tie(line))
 		if line.id=="gis_424_0":
 			# The first knot protrudes through trail 47 at the pavilion.
 			approach=line.duplicate()
 			approach.pts=line.pts.slice(1)
+		if line.id=="gis_408_0":
+			# Its last four metres left the bank and hung in the air, half
+			# a metre below the walk it meets. It ends at that walk now.
+			approach=line.duplicate()
+			approach.pts=line.pts.slice(0,-3)
 		if line.get("name", "") == LINKY_WALKS.PATH_NAME:
 			# Narrower footpaths leave room between the beds and the arbor.
 			approach = line.duplicate()
@@ -1232,6 +1252,13 @@ func _build_benches() -> void:
 			for i in range(3,end+1):
 				var h := lerpf(float(pf.h[2]),low,float(i-2)/float(end-2))
 				pf.h[i] = maxf(pf.env[i], h)
+	_bench_meet(profs, "gis_143_0", "gis_66_0")
+	# The walk down to the Survivors Park began on a block above the walk it
+	# leaves. Its first metres start level with that one and rise from there.
+	for pf in profs:
+		if pf.id != "gis_409_0": continue
+		for k in 8:
+			pf.h[k] = maxf(pf.env[k] + .02, lerpf(-11.77, pf.h[k], k / 8.))
 	REEDY_STAGE.connect_paths(profs)
 	bench_profiles = profs
 	var walk := {"walk": MB.new(), "stone": MB.new(), "garden": MB.new()}
@@ -1296,6 +1323,29 @@ func _eugenia_tie(line: Dictionary) -> Dictionary:
 	var l2 := line.duplicate()
 	l2.pts = out
 	return l2
+
+# A short link that leaves a trail and has to arrive at the walk above it,
+# not in the bank a metre and a half below.
+func _bench_meet(profs: Array, id: String, to: String) -> void:
+	var link: Dictionary = {}
+	var walk: Dictionary = {}
+	for pf in profs:
+		if pf.id == id: link = pf
+		elif pf.id == to: walk = pf
+	if link.is_empty() or walk.is_empty(): return
+	var last: int = link.P.size() - 1
+	var end: int = 0 if link.P[0].distance_squared_to(walk.P[0]) < link.P[last].distance_squared_to(walk.P[0]) else last
+	var node := 0
+	for k in walk.P.size():
+		if walk.P[k].distance_squared_to(link.P[end]) < walk.P[node].distance_squared_to(link.P[end]): node = k
+	# The end on the trail stays flush with it; from there the link climbs.
+	var h: PackedFloat32Array = link.h
+	var way := 1 if end == 0 else -1
+	var foot: int = end
+	while foot != last - end and not (link.has("cap") and not is_inf(link.cap[foot])): foot += way
+	for k in range(end, foot, way):
+		h[k] = maxf(h[k], lerpf(h[foot], walk.h[node], absf(k - foot) / absf(end - foot)))
+	link.h = h
 
 # The deck's end level: the walk's highest sample within 3 m of the bridge, held to the end (the envelope over a DEM mound
 # a metre or two out peaked 7 cm over the end sample, so the deck stood on a hump and then stepped down to the walk).
@@ -1884,7 +1934,7 @@ func _river_st_bridge(cfg: Dictionary) -> void:
 		if terrain.has_method("bridge_deck_top"):
 			dt = terrain.bridge_deck_top(q)  # the authored deck the city path code baked (ribbon top)
 		if is_nan(dt):
-			dt = _height(q) + 0.025 + 4.5 * clampf(minf(u, L - u) / ramp_m, 0.0, 1.0)
+			dt = _height(q) + 0.045 + 4.5 * clampf(minf(u, L - u) / ramp_m, 0.0, 1.0)
 			ok = false
 		deck_top.append(dt)
 	# trail clearance points (SRT lines through the span) so piers never stand in the trail
@@ -2095,7 +2145,7 @@ func _s_main_arch() -> void:
 	var bal := MB.new()
 	var wall := MB.new()   # collision only: the balustrade as a plain wall
 	var lats := [-W, -ARCH_ROAD_HW, ARCH_ROAD_HW, W]
-	var ups := [0.16, 0.025, 0.16]  # walk, carriageway, walk (world_builder Y.sidewalk / Y.roads): the ribbons' tops
+	var ups := [0.16, 0.045, 0.16]  # walk, carriageway, walk (world_builder Y.sidewalk / Y.roads): the ribbons' tops
 	var al := a0 - ARCH_ABUT
 	while al < a1 + ARCH_ABUT - 0.01:
 		var bl := minf(al + ARCH_STEP, a1 + ARCH_ABUT)
@@ -2115,8 +2165,8 @@ func _s_main_arch() -> void:
 		# kerbs between carriageway and walks
 		for side: float in [-1.0, 1.0]:
 			var lk := ARCH_ROAD_HW * side
-			deck.quad(_v(P.call(al, lk), ya + 0.025 - ARCH_SINK), _v(P.call(bl, lk), yb + 0.025 - ARCH_SINK), _v(P.call(bl, lk), yb + 0.16 - ARCH_SINK), _v(P.call(al, lk), ya + 0.16 - ARCH_SINK), -n3 * side)
-			deckcol.quad(_v(P.call(al, lk), ya + 0.025), _v(P.call(bl, lk), yb + 0.025), _v(P.call(bl, lk), yb + 0.16), _v(P.call(al, lk), ya + 0.16), -n3 * side)
+			deck.quad(_v(P.call(al, lk), ya + 0.045 - ARCH_SINK), _v(P.call(bl, lk), yb + 0.045 - ARCH_SINK), _v(P.call(bl, lk), yb + 0.16 - ARCH_SINK), _v(P.call(al, lk), ya + 0.16 - ARCH_SINK), -n3 * side)
+			deckcol.quad(_v(P.call(al, lk), ya + 0.045), _v(P.call(bl, lk), yb + 0.045), _v(P.call(bl, lk), yb + 0.16), _v(P.call(al, lk), ya + 0.16), -n3 * side)
 		var in_span: bool = T.s_main_arch_index((al + bl) * 0.5) >= 0
 		var sa: float = T.s_main_arch_soffit(al) if in_span else -1.0
 		var sb: float = T.s_main_arch_soffit(bl) if in_span else -1.0
@@ -2460,8 +2510,9 @@ func _build_downtown_lights():
 			var v := _v(q,h)
 			if i>0: wire.beam(previous,v,.015,.015)
 			previous=v
-			bulbs.box(v,Vector3(.10,.14,.10))
-	# Warm miniature bulbs spiral around mature Main Street trunks.
+			bulbs.bulb(v,Vector3(.05,.07,.05))
+	# Warm miniature bulbs spiral around mature Main Street trunks. One mesh per 160 m, and none beyond 300 m: nobody sees them there.
+	var trunks := {}
 	var main_segments := []
 	if terrain.get("world_json") is Dictionary:
 		for road in terrain.world_json.get("roads",[]):
@@ -2476,17 +2527,23 @@ func _build_downtown_lights():
 				near=true;break
 		if not near: continue
 		var y := _height(p)
+		var cell := Vector2i((p/160.0).floor())
+		if cell not in trunks: trunks[cell]=MB.new()
+		var around: MB = trunks[cell]
 		for i in 24:
 			var a := i*TAU/8.0
-			bulbs.box(Vector3(p.x+cos(a)*.34,y+1.0+i*.14,p.y+sin(a)*.34),Vector3(.065,.065,.065))
+			around.bulb(Vector3(p.x+cos(a)*.34,y+1.0+i*.14,p.y+sin(a)*.34),Vector3(.03,.034,.03))
 	var lit := _mat(Color("ffe7af"),.65)
 	lit.emission_enabled=true
 	lit.emission=Color("ffd49a")
 	lit.emission_energy_multiplier=2.0
 	_emit(wire,"One_City_Plaza_overhead_wires",mats.rail,false,true)
-	var lights := _emit(bulbs,"One_City_Plaza_night_lights",lit,false,true)
-	lights.add_to_group("night_only")
-	lights.visible = false
+	var lamps := [_emit(bulbs,"One_City_Plaza_night_lights",lit,false,true)]
+	for cell in trunks: lamps.append(_emit(trunks[cell],"Main_Street_trunk_lights",lit,false,true,false))
+	for lights: MeshInstance3D in lamps:
+		lights.visibility_range_end = 420.0   # from the middle of the mesh: up to 113 m to its corner
+		lights.add_to_group("night_only")
+		lights.visible = false
 
 # Sidewalk access down both banks beside the southern end of the Main Street arch.
 # The west entrance clears the abutment; the east landing has a balustrade opening.

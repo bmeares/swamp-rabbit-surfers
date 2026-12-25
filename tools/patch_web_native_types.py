@@ -43,8 +43,8 @@ def sha256(data: bytes) -> str:
 
 
 def _atomic_write(path: Path, data: bytes) -> None:
-    # Same replacement pattern as patch_web_race_terrain.py: never truncate a
-    # staged hard link, including an existing provenance file.
+    # Replace the directory entry, never truncate: the target may be a
+    # staged hard link, or an existing provenance file.
     path.parent.mkdir(parents=True, exist_ok=True)
     fd, temporary = tempfile.mkstemp(prefix=f".{path.name}.", dir=path.parent)
     try:

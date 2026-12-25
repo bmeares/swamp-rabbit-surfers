@@ -93,7 +93,7 @@ func _ready():
 	card.custom_minimum_size = Vector2(700, 0)
 	card.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	center.add_child(card)
-	preload("res://ui/ui_layout.gd").add(card, "free", -1)  # b39: first claim on the screen; other panels make way
+	preload("res://ui/ui_layout.gd").add(card, "free", -1, {"voice": "warning"})  # b39: first claim on the screen; other panels make way
 	var v := VBoxContainer.new()
 	v.add_theme_constant_override("separation", 8)
 	v.alignment = BoxContainer.ALIGNMENT_CENTER
@@ -224,6 +224,8 @@ func _next():
 	title_l.text = str(current.get("title", "Mission"))
 	kicker.text = str(current.get("kicker", "")) if str(current.get("kicker", "")) != "" else "★  Mission accomplished  ★"  # b35: final chapter / gig
 	for c in chips.get_children(): c.queue_free()
+	card.custom_minimum_size.x = 700
+	thanks.custom_minimum_size.x = 620
 	if int(current.get("bucks", 0)) > 0:  # b39: Medium / Hard name the level that paid
 		var lvl := str(current.get("difficulty", ""))
 		chips.add_child(_chip(("+%d Rabbit Bucks · %s" % [int(current.bucks), lvl]) if lvl != "" and lvl != "Easy" else "+%d Rabbit Bucks" % int(current.bucks), true))
@@ -242,7 +244,8 @@ func _next():
 	if tex: photo.custom_minimum_size = Vector2(300, 300.0 * tex.get_height() / maxf(1.0, tex.get_width()))
 	thanks.text = str(current.get("line", ""))
 	thanks.visible = thanks.text != ""
-	next_l.text = ("Next  ·  " + str(current.next)) if str(current.get("next", "")) != "" else "Mission over · free to explore"
+	next_l.text = ("Next  ·  " + str(current.next)) if str(current.get("next", "")) != "" else ""
+	next_l.visible = next_l.text != ""
 	hold = hold_for(card_text())
 	prompt_row.modulate.a = 0.35  # b40: "Continue" brightens once a press would take
 	glyph.queue_redraw()
@@ -334,13 +337,17 @@ func card_text() -> String:
 		if chip.is_queued_for_deletion(): continue
 		for l in chip.find_children("*", "Label", true, false): parts.append(l.text)
 	if thanks.visible: parts.append(thanks.text)
-	parts.append(next_l.text)
+	if next_l.visible: parts.append(next_l.text)
 	return " ".join(parts).replace("\n", " ")
 
 # b40: the card sits above centre so the rider shows below it; a tall card (a photo, a long thank-you, the Large /
 # Larger text size on a Deck) gives that lift back so its top never leaves the screen.
 func _fit():
 	var vp := root.get_viewport_rect().size if root.is_inside_tree() else Vector2(1280, 720)
+	if card.size.y > vp.y - 24.0 and card.custom_minimum_size.x < 900.0:  # many rewards in large type: a wider card, fewer rows
+		card.custom_minimum_size.x = minf(1040.0, vp.x - 60.0)
+		thanks.custom_minimum_size.x = card.custom_minimum_size.x - 80.0
+		card.reset_size.call_deferred()
 	center.offset_bottom = -clampf(vp.y - card.size.y - 32.0, 0.0, 190.0)
 
 func _input(e: InputEvent):

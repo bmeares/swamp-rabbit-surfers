@@ -5,6 +5,7 @@ extends Node3D
 # camera from the lawn. Nothing in the outdoor world is moved or replaced. Without a TD Stage it falls back to the old
 # temporary set at y = 5000.
 const HANDS = preload("res://content/handwork/body.gd")
+const SHAPES = preload("res://content/trail_network/shapes.gd")
 const CLAPS = preload("res://content/sounds/applause.ogg")   # tools/audio/build_concert_sounds.py
 const APPLAUSE_S := 4.8
 const LAWN_S := 2.5            # first the people on the lawn, then the two of them on the stage
@@ -28,7 +29,6 @@ var elapsed := 0.0
 var stage: Node3D
 var steve: Node3D
 var cam_base := Transform3D()
-var banner: Label3D  # b39: the title card fades once the song is under way (it sat behind the note highway)
 
 func player_transform() -> Transform3D:  # lifestyle puts the player here once build() ran
 	if stage == null: return player_transform_old()
@@ -50,21 +50,12 @@ func build():
 	var old_room = life.room
 	life.room = self
 	# mic stand + two monitor wedges at the front of the deck
-	life.box(Vector3(-1.3, .7, 1.5), Vector3(.04, 1.4, .04), Color("23272e"))
-	life.box(Vector3(-1.3, 1.42, 1.45), Vector3(.07, .07, .2), Color("424951"))
-	for x in [-2.2, 1.0]:
-		var wedge = life.box(Vector3(x, .17, 3.4), Vector3(.8, .34, .5), Color("17191c"))
-		wedge.rotation.x = -0.35
+	_gear()
 	life.room = old_room
-	banner = Label3D.new()
-	banner.text = "STEVE EAGER\nwith you · live at the TD Stage"
-	banner.font_size = 44
-	banner.pixel_size = 0.006
-	banner.outline_size = 8
-	banner.modulate = Color("ffe1a0")
-	banner.position = Vector3(0, 4.6, -1.0)
-	add_child(banner)
 	steve = life.main.content.npc_body(life.main.content.npc("steve_eager"))
+	if steve.has_meta("lod1"):   # seen from a few metres only: his far body would be left over, outside the tree, at exit
+		steve.get_meta("lod1").free()
+		steve.remove_meta("lod1")
 	steve.name = "SteveOnStage"
 	steve.position = Vector3(1.4, 0.02, 0.4)
 	steve.rotation.y = PI
@@ -78,6 +69,33 @@ func build():
 	# stage's south end)
 	_view("near")
 	camera.make_current()
+
+# Her microphone on its stand, and the two speakers on the edge of the deck that they hear themselves through.
+func _gear():
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var steel := Color("3a4048")
+	var black := Color("1d2024")
+	var foot := Vector3(-1.3, 0.0, 1.5)
+	SHAPES.lathe(st, [[0, 0], [.15, 0], [.16, .012], [.15, .026], [.03, .035], [.022, .06], [.014, .07], [.014, .78], [.022, .79], [.022, .88], [.01, .89], [.01, 1.36], [0, 1.365]], foot, steel, Vector3.ZERO, 16)
+	SHAPES.pipe(st, [foot + Vector3(0, 1.35, 0), foot + Vector3(0, 1.4, -.02), foot + Vector3(0, 1.42, -.05)], .014, black, 8)
+	SHAPES.lathe(st, [[0, -.12], [.013, -.118], [.019, .02], [.026, .035], [.026, .05]], foot + Vector3(0, 1.425, -.05), black, Vector3(-1.2, 0, 0), 12)
+	SHAPES.ball(st, .036, foot + Vector3(0, 1.455, -.125), Color("8b9097"), 1.1, 14)
+	var side := PackedVector2Array([Vector2(-.25, 0), Vector2(.25, 0), Vector2(.25, .1), Vector2(-.08, .36), Vector2(-.25, .36)])
+	for x in [-2.2, 1.0]:                                   # the sloping face looks up at the singer
+		SHAPES.slab(st, side, .76, Vector3(x, 0, 3.4), black, Vector3(0, PI * .5, 0), .02)
+		var tilt := atan2(.26, .33)
+		var face := Vector3(x, .23, 3.4 - .085) + Vector3(0, cos(tilt), -sin(tilt)) * .008
+		SHAPES.slab(st, SHAPES.rounded(Vector2(.68, .36), .03, 3), .014, face, steel, Vector3(PI * .5 - tilt, 0, 0), .005)
+	var gear := MeshInstance3D.new()
+	gear.name = "Gear"
+	gear.mesh = st.commit()
+	var finish := StandardMaterial3D.new()
+	finish.vertex_color_use_as_albedo = true
+	finish.vertex_color_is_srgb = true
+	finish.roughness = .6
+	gear.material_override = finish
+	add_child(gear)
 
 func _view(name_: String):
 	cam_base = _at(name_)
@@ -177,11 +195,6 @@ func _process(dt):
 		_claps += dt
 		_clap()
 		if stage and was < LAWN_S and _claps >= LAWN_S: _view("bow")
-	var song_t: float = maxf(elapsed, float(life.concert_time) if life else 0.0)
-	if banner and banner.visible and song_t > 5.0:
-		banner.modulate.a = clampf(1.0 - (song_t - 5.0) / 2.0, 0.0, 1.0)
-		banner.outline_modulate.a = banner.modulate.a
-		if banner.modulate.a <= 0.0: banner.visible = false
 	if camera and stage and _claps < 0.0:  # a slow drift so the canopy and lights move against the sky
 		if str(life.concert_phase) == "song": _glide = move_toward(_glide, 1.0 if life.concert_time < life.concert_duration - LAST_BARS else 0.0, dt / GLIDE_S)
 		var k := smoothstep(0.0, 1.0, _glide)

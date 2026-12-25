@@ -1,7 +1,7 @@
 extends Node3D
 # Room to Grow coordinator (Tina Belge's chapter, q_tima_daycare). Each quest step of
 # type "room_to_grow" names a beat (yard, kit_run, opening); this node starts it, feeds
-# it the rider, owns the HUD and keeps the finished play yard standing at the house.
+# it the rider, owns the HUD and keeps what she has built standing: the yard at the house and the play space.
 # Rules and tuning: rules.gd. content.gd, world_missions.gd and main.gd only forward hooks.
 # Online co-op: the host plays the beats; guests follow the shared objective card.
 const RULES = preload("res://content/room_to_grow/rules.gd")
@@ -13,7 +13,9 @@ const BEATS := {
 	"kit_run": preload("res://content/room_to_grow/kit_run_beat.gd"),
 	"opening": preload("res://content/room_to_grow/opening_beat.gd"),
 }
+const SPACE = preload("res://content/room_to_grow/play_space.gd")
 const YARD_SHOW_M := 170.0
+const SPACE_M := 190.0   # farther than lifestyle.gd looks (160 m)
 const SPEAK_M := 30.0   # Tina's words stand over her head this near; from farther off they come as a caption
 var content: Node
 var hud: CanvasLayer
@@ -50,13 +52,13 @@ func session() -> Node:
 
 func _available() -> bool:
 	if content == null or not is_instance_valid(content.main) or content.get("_world_entities_ready") != true: return false
-	if content.main.me() == null or content.main.party_session or content.main.free_play(): return false
-	if preload("res://party/input_guard.gd").competition_active(content.main): return false
+	if content.main.me() == null or content.main.free_play(): return false
+	if preload("res://ui/input_guard.gd").competition_active(content.main): return false
 	var coop := session()
 	return not (coop and coop.guest())
 
 func blocked() -> bool:
-	if get_tree().paused or content.main.travel_pending: return true   # nobody speaks behind the picture of a journey
+	if get_tree().paused or content.main.travel_pending or content.main.get("begin_pending") == true: return true   # nobody speaks behind the picture of a journey
 	var ui := get_node_or_null("/root/ControllerUI")
 	if ui and ui.blocks_gameplay(): return true
 	var cuts: Node = content.main.get("cutscenes")
@@ -75,6 +77,7 @@ func blocked() -> bool:
 func _physics_process(dt: float):
 	if not _available():
 		_end_beat()
+		hud.hold_stage(false)
 		if _leaving.is_empty(): return
 		for done in _leaving: done.teardown()
 		_leaving.clear()
@@ -85,9 +88,13 @@ func _physics_process(dt: float):
 		_end_beat()
 		if not cur.is_empty() and BEATS.has(cur.task): _begin_beat(cur)
 	_sync_yard()
-	if beat == null and _leaving.is_empty() and not voices.talking(): return
+	_sync_space()
+	if beat == null and _leaving.is_empty() and not voices.talking():
+		hud.hold_stage(false)
+		return
 	var now_blocked := blocked()
 	voices.held = now_blocked
+	hud.hold_stage(not voices.quiet() or (beat != null and beat.keeps_quiet()))   # while Tina speaks, nothing pops up over her
 	if not now_blocked:
 		for i in range(_leaving.size() - 1, -1, -1):
 			if _leaving[i].afterglow(dt): continue
@@ -183,6 +190,16 @@ func complete(result: Dictionary):
 		content.advance(RULES.QUEST)
 	_yard_key = ""
 
+# The goal line once more: its words have changed.
+func tell():
+	var guide = content.main.lifestyle.guide if content.main.get("lifestyle") else null
+	if guide: guide.tell()
+
+# It is done: the line that asked for it goes.
+func told():
+	var guide = content.main.lifestyle.guide if content.main.get("lifestyle") else null
+	if guide: guide.line_t = guide.LINE_S
+
 # --- guidance hooks ---------------------------------------------------------------------
 func instruction() -> String:
 	return beat.instruction() if beat else ""
@@ -233,10 +250,10 @@ func level() -> int:
 # The yard's centre (world): the tier-latched house place plus the step's offset.
 func yard_center() -> Vector3:
 	var q: Dictionary = content.data.quests.get(RULES.QUEST, {})
-	var off: Array = q.get("steps", [{}])[0].get("offset", [-30, -13])
+	var off := RULES.yard_offset(q.get("steps", [{}])[0], preload("res://content/difficulty.gd").tier_key(content.main, "daycare_mchan"))
 	var at = content.place("story:daycare_mchan")
 	if not at is Vector3: return Vector3.INF
-	return ground(Vector2(at.x + float(off[0]), at.z + float(off[1])))
+	return ground(Vector2(at.x, at.z) + off)
 
 func yard_xz(local: Vector2) -> Vector2:
 	var c := yard_center()
@@ -248,7 +265,7 @@ func yard_ground(local: Vector2) -> Vector3:
 func tina_row() -> Dictionary:
 	var row: Dictionary = content.data_npc("tima_belge").duplicate() if content.has_method("data_npc") else {}
 	if row.is_empty(): row = {"sex": "female", "age_band": "adult", "body_type": "average", "outfit_colour": "#152946", "hair": "bob"}
-	row.id = "rtg_tina"
+	row.id = "tima_belge"   # her own portrait, as in her scenes
 	return row
 
 # --- the finished yard, standing at the house ----------------------------------------------
@@ -268,29 +285,44 @@ func _sync_yard():
 	_yard = Node3D.new(); _yard.name = "BuiltPlayYard"; add_child(_yard)
 	build_yard(_yard, RULES.built_layout(s))
 
-# The yard frame and pieces (also used by the yard beat for its frame).
-func build_yard(parent: Node3D, layout: Dictionary, with_pieces := true):
+# The yard frame and pieces. While she still builds (yard_beat.gd) the side toward the pile is open: raise_side() closes it.
+func build_yard(parent: Node3D, layout: Dictionary, finished := true):
 	parent.add_child(PROPS.yard_mat(yard_ground))
-	var half := RULES.GRID * RULES.CELL_M * .5
-	for i in RULES.GRID * 2 + 1:
-		var t := -half + float(i) * RULES.CELL_M * .5
-		for edge in [Vector2(t, -half), Vector2(t, half), Vector2(half, t), Vector2(-half, t)]:
-			if edge.x == -half and absf(edge.y - RULES.cell_local(RULES.GATE_CELL).y) < RULES.CELL_M * .55: continue
-			var post: Node3D = PROPS.post()
-			parent.add_child(post); post.global_position = yard_ground(edge)
-			post.rotation.y = 0.0 if absf(edge.x) >= half - .01 else PI * .5
-	var gate: Node3D = PROPS.gate()
-	parent.add_child(gate); gate.global_position = yard_ground(RULES.gate_local() + Vector2(RULES.CELL_M * .5, 0))
-	if not with_pieces: return
+	for side: Vector2 in [Vector2.RIGHT, Vector2.DOWN, Vector2.LEFT]: PROPS.fence(parent, yard_ground, side)
+	if finished: raise_side(parent)
+	var gate: Node3D = PROPS.gate(); gate.name = "Gate"
+	parent.add_child(gate); gate.global_position = yard_ground(PROPS.gate_spot())
+	if not finished: return
 	for id in layout:
 		var node: Node3D = PROPS.piece(id)
 		parent.add_child(node)
 		place_piece(node, int(layout[id][0]), int(layout[id][1]))
 
+func raise_side(parent: Node3D):
+	PROPS.fence(parent, yard_ground, Vector2.UP)
+
 func place_piece(node: Node3D, cell: int, f: int):
-	node.global_position = yard_ground(RULES.cell_local(cell)) + Vector3.UP * .06
+	node.global_position = yard_ground(RULES.cell_local(cell)) + Vector3.UP * .05
 	var d: Vector2i = RULES.DIRS[clampi(f, 0, 3)]
 	node.rotation.y = atan2(-float(d.x), -float(d.y))
+
+# --- the finished play space, standing where opening day was ---------------------------------
+# lifestyle.gd puts something of its own at a finished project's place unless it already stands there (civic_scenery).
+var _looking: RefCounted
+func _sync_space():
+	var life = content.main.get("lifestyle")
+	if life == null or beat_name == "opening": return
+	var here = life.civic_scenery.get("rtg_play_space")
+	if is_instance_valid(here) or RULES.QUEST not in content.st().get("story_completed", []): return
+	var at = content.place("story:rtg_play_space")
+	if not at is Vector3 or rider().global_position.distance_to(at) > SPACE_M: return
+	var site := Vector2(at.x, at.z)
+	if _looking == null or _looking.site != site: _looking = SPACE.new(self, site)
+	var hurry: bool = rider().global_position.distance_to(at) < SPACE_M - 25.0      # set down close by: before lifestyle.gd comes
+	while not _looking.think():      # a chapter finished before the place was laid out: one look a tick
+		if not hurry: return
+	life.civic_scenery["rtg_play_space"] = _looking.stand(life)
+	_looking = null
 
 func _exit_tree():
 	_end_beat()

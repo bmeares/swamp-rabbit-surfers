@@ -75,23 +75,27 @@ func run():
 	await settle(1.2)
 	check(not guide.panel.visible, "free roam: mission card hidden")
 	# --- HUD card fades when idle
-	hud._card_wake = 99.0
+	hud._untell()
 	await settle(1.3)
 	check(hud.card.modulate.a < 0.05 or hud.info_l.visible, "HUD top-left card fades when nothing changes (a=%.2f)" % hud.card.modulate.a)
+	var asked := Time.get_ticks_msec()
+	while not load("res://ui/ui_layout.gd").silent() and Time.get_ticks_msec() - asked < 20000: await process_frame   # one voice at a time
 	hud.wake_card()
-	await settle(0.5)
+	asked = Time.get_ticks_msec()
+	while hud.card.modulate.a <= 0.9 and Time.get_ticks_msec() - asked < 9000: await process_frame
 	check(hud.card.modulate.a > 0.9, "HUD card returns on a change")
 	# --- info cards in free roam
 	info.dismiss()
 	var ok_free: bool = load("res://ui/info_cards.gd").free_exploration(host)
 	check(ok_free, "free roam counts as free exploration")
 	info.remember("b35:test1", "Falls Park on the Reedy", "Falls Park opened in 2004 after the Camperdown Bridge came down.", "", true)
-	await settle(0.6)
+	asked = Time.get_ticks_msec()
+	while (not info.panel.visible or info.panel.modulate.a < 0.9 or load("res://ui/ui_layout.gd").held(info.panel)) and Time.get_ticks_msec() - asked < 6000: await process_frame
 	check(info.panel.visible, "info card shows in free roam")
 	await shot("01_free_roam_info_card")
 	info.dismiss()
 	await settle(0.3)
-	hud._card_wake = 99.0
+	hud._untell()
 	await settle(1.3)
 	await shot("02_free_roam_clean_hud")
 	# --- sprint arc
@@ -112,8 +116,12 @@ func run():
 	guide.peek_t = 99.0
 	guide.objective_key = "b35-old"
 	guide.timer = 0.0
+	asked = Time.get_ticks_msec()
+	while guide.obj_panel.modulate.a < 0.9 and Time.get_ticks_msec() - asked < 9000: await process_frame
+	check(guide.obj_panel.visible and guide.obj_panel.modulate.a > 0.5 and not guide.panel.visible, "mission start: one line says the goal, without the card")
+	guide.peek()
 	await settle(1.0)
-	check(guide.panel.visible and guide.panel.modulate.a > 0.5, "mission start: card peeks in")
+	check(guide.panel.visible and guide.panel.modulate.a > 0.5, "D-pad up: the card comes in")
 	check(not load("res://ui/info_cards.gd").free_exploration(host), "mission active: not free exploration")
 	await shot("04_mission_peek")
 	info.remember("b35:test2", "Unity Park", "Unity Park opened in 2022.", "", true)

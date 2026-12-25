@@ -11,10 +11,10 @@ func setup(owner_menus: Node):
  menus=owner_menus;coop=menus.main.local_coop()
  name="CoopMiniLobby";process_mode=Node.PROCESS_MODE_ALWAYS
  cards=load("res://coop/lobby_pointer_cards.gd").new()
- cards.party.main=menus.main
+ cards.session.main=menus.main
  cards.panel=menus.title_ui.get_node("ModeChoice")
  cards.panel.set_meta("coop_lobby",self)
- hands=load("res://party/lobby_hands.gd").new();hands.setup(self);cards.panel.add_child(hands)
+ hands=load("res://coop/lobby_hands.gd").new();hands.setup(self);cards.panel.add_child(hands)
  add_theme_constant_override("separation",8)
  var note:=Label.new();note.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
  note.text="Up to 12 players. Controllers already connected to your PC are assigned here: press Start on each extra controller, choose Guest or a saved rider, then pick a wardrobe. Choose a game below when everyone is ready."

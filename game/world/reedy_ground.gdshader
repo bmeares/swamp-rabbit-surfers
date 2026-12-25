@@ -9,7 +9,7 @@ global uniform float night;
 uniform bool use_lawn = false;
 uniform sampler2D lawn_tex : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform vec3 lawn_tint = vec3(1.0);
-uniform float lawn_uv = 0.04;      // terrain_tex.json's .08, halved by Terrain3D's own control scale
+uniform float lawn_uv = 0.25;      // terrain_tex.json's .5, halved by Terrain3D's own control scale
 uniform sampler2D tint_tex : filter_linear, repeat_disable, hint_default_white;      // half the lawn's tint from the aerial picture (reedy_field.gd)
 uniform vec4 tint_box = vec4(0.);
 varying vec2 plan;

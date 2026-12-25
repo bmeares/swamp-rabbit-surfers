@@ -6,7 +6,6 @@ var fails := 0
 class Host extends Node3D:
  var world_ready := true
  var begin_pending := false
- var party_session := false
  var travel_pending := false
  var freecam := false
  var save := {}
@@ -94,43 +93,6 @@ func run():
   ok(m.cam.get_viewport()==m.view.vp and m.view.vp.get_camera_3d()==m.cam,"P%d owns current split camera"%m.index)
   ok(m.view.box.get_node("Pill/Text").text.begins_with("P%d"%m.index),"P%d HUD pill exists"%m.index)
  ok(cameras.size()==5 and coop._p1.cam not in cameras and hud.area.has_area(),"six distinct views and primary HUD area")
- var party=load("res://party/competition.gd").new()
- party.main=host
- host.add_child(party)
- party.process_mode=Node.PROCESS_MODE_DISABLED
- var roster: Dictionary={}
- for m in coop.members:
-  roster[party._id(m.rider)]={"ring":m.index,"item":"bubble","eliminated":false,"points":m.index,"weapon":"foam"}
- party.state={"kind":"race","course":"falls","phase":"playing","roster":roster,"config":{"items":true}}
- var old_hud: String=coop.hud_size()
- coop.set_hud_size("Normal")
- for bounds in [Vector2(1920,1080),Vector2(1280,800),Vector2(390,844)]:
-  var rects: Array=coop._rects(6,bounds)
-  for i in coop.members.size():
-   var m: Dictionary=coop.members[i]
-   m.view.box.position=rects[i+1].position
-   m.view.box.size=rects[i+1].size
-  coop._tick_pills()
-  await process_frame
-  coop._tick_pills()
-  var fit:=true
-  var own:=true
-  for m in coop.members:
-   var pill: Control=m.view.box.get_node("Pill")
-   fit=fit and Rect2(Vector2.ZERO,m.view.box.size).encloses(Rect2(pill.position,pill.size*pill.scale))
-   var text: String=m.view.box.get_node("Pill/Text").text
-   own=own and text=="P%d\n%s"%[m.index,party.rider_status(m.rider)] and not text.contains("Bucks") and not text.contains("Guest")
-  ok(fit,"six Party pills fit pane bounds at %s with Normal HUD"%bounds)
-  ok(own,"each guest receives own Party status at %s"%bounds)
- party.state.phase="results"
- coop._tick_pills()
- ok(coop.members.all(func(m):return not m.view.box.get_node("Pill").visible),"Party standings hide guest pills")
- party.state={}
- coop._tick_pills()
- ok(coop.members.all(func(m):return m.view.box.get_node("Pill").visible and m.view.box.get_node("Pill/Text").text.contains("Bucks")),"exploration restores guest Bucks pills")
- host.remove_child(party)
- party.queue_free()
- coop.set_hud_size(old_hud)
  coop._layout()
  var seat_row: Control=coop.pad_row()
  ok(seat_row.get_child_count()==6 and seat_row.get_children().all(func(seat): return seat.joined),"six seat glyphs filled")

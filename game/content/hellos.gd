@@ -5,7 +5,10 @@ extends Node
 # Four looks a second; between them only the card that is up follows its head. Every rider on this screen has a card.
 # A view: {rider, card, id: who speaks, left: seconds to read, quiet: seconds until the next hello, last: where the rider was,
 # busy: looks in a row with a menu or a scene up}.
+# It is the smallest voice on the screen (ui/ui_layout.gd): nobody calls out while something else is being said, and a card
+# goes when its speaker is out of the picture.
 const CARD = preload("res://ui/speech_card.gd")
+const LAYOUT = preload("res://ui/ui_layout.gd")
 const LOOK_S := 0.25
 const AHEAD_S := 2.5        # they speak this long before she reaches them
 const NEAR := 7.0           # m on foot or standing still
@@ -62,16 +65,22 @@ func _look_around(m: Node):
 			if v.busy > 1: v.left = 0.0   # not at the first look: a talk is still closing when they call after her
 			continue
 		v.quiet -= LOOK_S
-		if v.quiet <= 0.0 and not busy: _greet(v, Vector3(way.x, 0.0, way.z))
+		if v.quiet <= 0.0 and not busy and (LAYOUT.silent() or v.rider != m.me()): _greet(v, Vector3(way.x, 0.0, way.z))
 	for id in friends.content.npcs:
 		var n: Node3D = friends.content.npcs[id]
 		if n.has_meta("waved") and not _views.any(func(v): return v.rider.global_position.distance_squared_to(n.global_position) < 625.0): n.remove_meta("waved")
 
 func _busy(m: Node) -> bool:
 	var c: Node = friends.content
-	return get_tree().paused or get_node("/root/ControllerUI").blocks_gameplay() or c.sitting or c.photo_cam != null or m.get("party_session") \
+	return get_tree().paused or get_node("/root/ControllerUI").blocks_gameplay() or c.sitting or c.photo_cam != null \
 		or m.begin_pending or m.travel_pending or (m.cutscenes and m.cutscenes.active()) or (m.lifestyle and m.lifestyle.get("inside")) \
-		or preload("res://party/input_guard.gd").competition_active(m)
+		or preload("res://ui/input_guard.gd").competition_active(m) or _story_speaks(m)
+
+# A chapter has the word (content/voices.gd keeps the notes back as long as somebody speaks): two cards lay on each other.
+func _story_speaks(m: Node) -> bool:
+	var guide = m.lifestyle.get("guide") if m.get("lifestyle") else null
+	var notes = guide.get("lore_notes") if guide else null
+	return notes != null and Time.get_ticks_msec() < notes._wait_until
 
 func _greet(v: Dictionary, way: Vector3):
 	var speed := way.length()
@@ -109,6 +118,8 @@ func _speak(v: Dictionary, id: String, words: String):
 	_end(v)
 	v.id = id
 	v.left = _reading(words)
+	v.told = false
+	if v.rider == friends.main().me(): LAYOUT.hello(v.left)
 	v.card.put(friends.npc_name(id), words)
 	friends.content.npcs[id].set_meta("hailing", v.rider)
 
@@ -138,7 +149,8 @@ func stranger(rider: Node3D, node: Node3D, words: String, tall := 2.0, who := ""
 		if v.left > 0.0 or view.is_empty() or not view.cam.is_position_in_frustum(node.global_position + Vector3.UP * 1.5) or not _in_sight(view.cam, node, rider): return false
 		_end(v)
 		v.id = ""
-		v.merge({"node": node, "tall": tall, "left": _reading(words)}, true)
+		v.merge({"node": node, "tall": tall, "left": _reading(words), "told": false}, true)
+		if rider == friends.main().me(): LAYOUT.hello(v.left)
 		v.card.put(who, words)
 		return true
 	return false
@@ -146,6 +158,7 @@ func stranger(rider: Node3D, node: Node3D, words: String, tall := 2.0, who := ""
 func _end(v: Dictionary):
 	var n = friends.content.npcs.get(v.id)
 	if is_instance_valid(n) and n.has_meta("hailing"): n.remove_meta("hailing")
+	if v.left > 0.0 and v.rider == friends.main().me(): LAYOUT.hello(0.0)
 	v.left = 0.0
 	v.quiet = PAUSE
 
@@ -160,10 +173,17 @@ func call_after(id: String, words: String):
 
 # Somebody has something to say this very moment (content/mateo_race.gd), and everybody who plays on this screen sees it.
 func say(id: String, words: String):
-	for v in _views: _speak(v, id, words)
+	for v in _views:
+		_speak(v, id, words)
+		v.told = true      # part of the story: the words wait at the edge until they have been read
 
 # --- the card -------------------------------------------------------------------------------------------------------------------
 func _follow(v: Dictionary, dt: float):
+	if not is_instance_valid(v.rider):
+		v.left = 0.0
+		if is_instance_valid(v.card): v.card.modulate.a = 0.0
+		return
+	if v.left > 0.4 and not v.get("told", false) and v.rider == friends.main().me() and LAYOUT.busy(): v.left = 0.4
 	if v.left > 0.0:
 		v.left -= dt
 		if v.left <= 0.0: _end(v)
@@ -180,10 +200,14 @@ func _follow(v: Dictionary, dt: float):
 	var head: Vector3 = n.global_position + Vector3.UP * (v.tall if v.id == "" else 1.45 if n.get_meta("sit", false) else 2.0)
 	# in half a picture a card is as wide as the line of news (ui/hud.gd) and goes below it
 	var room := rect.grow_individual(-18, -86 if rect.size.x > get_viewport().get_visible_rect().size.x * .8 else -140, -18, -150)
-	if cam.is_position_behind(head):       # she has passed: the words wait at the edge until they have been read
+	var seen: Vector2 = cam.get_viewport().get_visible_rect().size
+	var behind := cam.is_position_behind(head)
+	if not v.get("told", false) and (behind or not rect.grow(30.0).has_point(rect.position + cam.unproject_position(head) * rect.size / seen)):
+		if v.left > 0.4: v.left = 0.4
+		if card.modulate.a < 0.5: return
+	if behind:       # she has passed: the words wait at the edge until they have been read
 		card.place(Vector2(room.position.x if card.position.x + card.size.x * 0.5 < rect.get_center().x else room.end.x, card.position.y + card.size.y), room, true)
 		return
-	var seen: Vector2 = cam.get_viewport().get_visible_rect().size
 	var tip := rect.position + cam.unproject_position(head) * rect.size / seen
 	card.place(tip, room, not rect.has_point(tip))
 

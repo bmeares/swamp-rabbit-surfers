@@ -58,10 +58,6 @@ func check_counter():
 	rider.global_position=main.counter()
 	main._dlv_tick(1,rider,main.clock)
 	check(main.bakery.is_empty(),"visiting the coffee window alone starts no job")
-	main.party_session=true
-	main.bakery_run.rpc_id(1,false)
-	check(main.bakery.is_empty(),"Party Mode stays separate")
-	main.party_session=false
 	main.econ[1].quests.q_mike_pizza={}
 	main.bakery_run.rpc_id(1,false)
 	check(main.bakery.is_empty(),"chapter in progress")

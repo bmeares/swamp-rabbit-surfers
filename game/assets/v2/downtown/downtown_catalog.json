@@ -29624,7 +29624,7 @@
    "lod1": "res://assets/v2/downtown/dt_m1713_m0682_lod1.glb",
    "position": [
     -1713.416,
-    24.166,
+    26.86,
     -682.492
    ],
    "tile": [
@@ -29691,8 +29691,8 @@
    ],
    "footprint_area_m2": 94.6,
    "height_m": 6.71,
-   "base_elev_m": 299.67,
-   "grade_y": 27.519,
+   "base_elev_m": 302.36,
+   "grade_y": 28.08,
    "terrain_under_footprint_y": [
     28.08,
     28.46
@@ -29721,7 +29721,8 @@
     "height_m": 5.18
    },
    "landmarks": [],
-   "textures": []
+   "textures": [],
+   "raised_m": 2.694
   },
   {
    "slug": "dt_m1713_m0755",
@@ -34198,7 +34199,7 @@
    "lod1": "res://assets/v2/downtown/dt_m1584_m0611_lod1.glb",
    "position": [
     -1584.053,
-    20.582,
+    22.89,
     -610.664
    ],
    "tile": [
@@ -34265,8 +34266,8 @@
    ],
    "footprint_area_m2": 117.5,
    "height_m": 6.71,
-   "base_elev_m": 296.08,
-   "grade_y": 23.935,
+   "base_elev_m": 298.39,
+   "grade_y": 24.49,
    "terrain_under_footprint_y": [
     24.49,
     25.27
@@ -34295,7 +34296,8 @@
     "height_m": 4.57
    },
    "landmarks": [],
-   "textures": []
+   "textures": [],
+   "raised_m": 2.308
   },
   {
    "slug": "dt_m1575_p0224",
@@ -50423,7 +50425,7 @@
    "lod1": "res://assets/v2/downtown/dt_m1111_m1205_lod1.glb",
    "position": [
     -1110.883,
-    6.533,
+    11.38,
     -1204.745
    ],
    "tile": [
@@ -50482,8 +50484,8 @@
    ],
    "footprint_area_m2": 141.9,
    "height_m": 6.71,
-   "base_elev_m": 282.03,
-   "grade_y": 9.886,
+   "base_elev_m": 286.88,
+   "grade_y": 11.68,
    "terrain_under_footprint_y": [
     11.68,
     12.23
@@ -50512,7 +50514,8 @@
     "height_m": 6.71
    },
    "landmarks": [],
-   "textures": []
+   "textures": [],
+   "raised_m": 4.847
   },
   {
    "slug": "dt_m1111_m1123",
@@ -51372,7 +51375,7 @@
    "lod1": "res://assets/v2/downtown/dt_m1103_m1190_lod1.glb",
    "position": [
     -1102.924,
-    5.987,
+    10.67,
     -1189.678
    ],
    "tile": [
@@ -51401,8 +51404,8 @@
    ],
    "footprint_area_m2": 86.9,
    "height_m": 6.71,
-   "base_elev_m": 281.49,
-   "grade_y": 9.34,
+   "base_elev_m": 286.17,
+   "grade_y": 11.06,
    "terrain_under_footprint_y": [
     11.06,
     11.55
@@ -51431,7 +51434,8 @@
     "height_m": 6.0
    },
    "landmarks": [],
-   "textures": []
+   "textures": [],
+   "raised_m": 4.683
   },
   {
    "slug": "dt_m1101_p0005",
@@ -52407,7 +52411,7 @@
    "lod1": "res://assets/v2/downtown/dt_m1090_m1188_lod1.glb",
    "position": [
     -1090.06,
-    5.422,
+    6.92,
     -1187.715
    ],
    "tile": [
@@ -52450,8 +52454,8 @@
    ],
    "footprint_area_m2": 6.7,
    "height_m": 6.71,
-   "base_elev_m": 280.92,
-   "grade_y": 8.775,
+   "base_elev_m": 282.42,
+   "grade_y": 10.275,
    "terrain_under_footprint_y": [
     10.99,
     11.03
@@ -52474,7 +52478,8 @@
    "elevated_underside_share": 0.0,
    "county_match": null,
    "landmarks": [],
-   "textures": []
+   "textures": [],
+   "raised_m": 1.498
   },
   {
    "slug": "dt_m1089_p0056",
@@ -56209,7 +56214,7 @@
    "lod1": "res://assets/v2/downtown/dt_m1028_m1208_lod1.glb",
    "position": [
     -1027.556,
-    2.19,
+    6.26,
     -1207.874
    ],
    "tile": [
@@ -56238,8 +56243,8 @@
    ],
    "footprint_area_m2": 119.3,
    "height_m": 6.71,
-   "base_elev_m": 277.69,
-   "grade_y": 5.542,
+   "base_elev_m": 281.76,
+   "grade_y": 8.02,
    "terrain_under_footprint_y": [
     8.02,
     8.93
@@ -56268,7 +56273,8 @@
     "height_m": 4.79
    },
    "landmarks": [],
-   "textures": []
+   "textures": [],
+   "raised_m": 4.07
   },
   {
    "slug": "dt_m1027_p0125",
@@ -56773,7 +56779,7 @@
    "lod1": "res://assets/v2/downtown/dt_m1019_m1154_lod1.glb",
    "position": [
     -1019.467,
-    3.896,
+    4.96,
     -1153.744
    ],
    "tile": [
@@ -56802,8 +56808,8 @@
    ],
    "footprint_area_m2": 24.5,
    "height_m": 6.71,
-   "base_elev_m": 279.4,
-   "grade_y": 7.249,
+   "base_elev_m": 280.46,
+   "grade_y": 8.315,
    "terrain_under_footprint_y": [
     8.79,
     9.07
@@ -56826,7 +56832,8 @@
    "elevated_underside_share": 0.0,
    "county_match": null,
    "landmarks": [],
-   "textures": []
+   "textures": [],
+   "raised_m": 1.064
   },
   {
    "slug": "dt_m1018_p0304",
@@ -56901,7 +56908,7 @@
    "lod1": "res://assets/v2/downtown/dt_m1016_m1400_lod1.glb",
    "position": [
     -1015.956,
-    10.988,
+    13.63,
     -1399.545
    ],
    "tile": [
@@ -56930,8 +56937,8 @@
    ],
    "footprint_area_m2": 56.6,
    "height_m": 6.71,
-   "base_elev_m": 286.49,
-   "grade_y": 14.341,
+   "base_elev_m": 289.13,
+   "grade_y": 16.4,
    "terrain_under_footprint_y": [
     16.4,
     16.68
@@ -56960,7 +56967,8 @@
     "height_m": 3.9
    },
    "landmarks": [],
-   "textures": []
+   "textures": [],
+   "raised_m": 2.642
   },
   {
    "slug": "dt_m1015_m1133",
@@ -57358,7 +57366,7 @@
    "lod1": "res://assets/v2/downtown/dt_m1004_m1414_lod1.glb",
    "position": [
     -1004.124,
-    10.953,
+    16.17,
     -1414.003
    ],
    "tile": [
@@ -57411,8 +57419,8 @@
    ],
    "footprint_area_m2": 199.7,
    "height_m": 6.71,
-   "base_elev_m": 286.45,
-   "grade_y": 14.306,
+   "base_elev_m": 291.67,
+   "grade_y": 16.47,
    "terrain_under_footprint_y": [
     16.47,
     17.14
@@ -57441,7 +57449,8 @@
     "height_m": 7.01
    },
    "landmarks": [],
-   "textures": []
+   "textures": [],
+   "raised_m": 5.217
   },
   {
    "slug": "dt_m1004_m0018",
@@ -58150,7 +58159,7 @@
    "lod1": "res://assets/v2/downtown/dt_m0995_m1405_lod1.glb",
    "position": [
     -994.927,
-    10.757,
+    12.27,
     -1404.955
    ],
    "tile": [
@@ -58193,8 +58202,8 @@
    ],
    "footprint_area_m2": 13.4,
    "height_m": 6.71,
-   "base_elev_m": 286.26,
-   "grade_y": 14.11,
+   "base_elev_m": 287.77,
+   "grade_y": 15.625,
    "terrain_under_footprint_y": [
     16.19,
     16.38
@@ -58217,7 +58226,8 @@
    "elevated_underside_share": 0.0,
    "county_match": null,
    "landmarks": [],
-   "textures": []
+   "textures": [],
+   "raised_m": 1.513
   },
   {
    "slug": "dt_m0992_m1421",
@@ -58225,7 +58235,7 @@
    "lod1": "res://assets/v2/downtown/dt_m0992_m1421_lod1.glb",
    "position": [
     -992.231,
-    10.906,
+    16.2,
     -1421.354
    ],
    "tile": [
@@ -58278,8 +58288,8 @@
    ],
    "footprint_area_m2": 192.4,
    "height_m": 6.71,
-   "base_elev_m": 286.41,
-   "grade_y": 14.259,
+   "base_elev_m": 291.7,
+   "grade_y": 16.5,
    "terrain_under_footprint_y": [
     16.5,
     17.16
@@ -58308,7 +58318,8 @@
     "height_m": 6.95
    },
    "landmarks": [],
-   "textures": []
+   "textures": [],
+   "raised_m": 5.294
   },
   {
    "slug": "dt_m0988_m1081",
@@ -59010,7 +59021,7 @@
    "lod1": "res://assets/v2/downtown/dt_m0975_m1357_lod1.glb",
    "position": [
     -974.517,
-    8.509,
+    10.23,
     -1357.11
    ],
    "tile": [
@@ -59053,8 +59064,8 @@
    ],
    "footprint_area_m2": 5.7,
    "height_m": 6.71,
-   "base_elev_m": 284.01,
-   "grade_y": 11.862,
+   "base_elev_m": 285.73,
+   "grade_y": 13.585,
    "terrain_under_footprint_y": [
     14.25,
     14.34
@@ -59077,7 +59088,8 @@
    "elevated_underside_share": 0.0,
    "county_match": null,
    "landmarks": [],
-   "textures": []
+   "textures": [],
+   "raised_m": 1.721
   },
   {
    "slug": "dt_m0974_m0160",
@@ -60295,7 +60307,7 @@
    "lod1": "res://assets/v2/downtown/dt_m0961_m1288_lod1.glb",
    "position": [
     -960.96,
-    7.562,
+    9.34,
     -1288.174
    ],
    "tile": [
@@ -60338,8 +60350,8 @@
    ],
    "footprint_area_m2": 5.2,
    "height_m": 6.71,
-   "base_elev_m": 283.06,
-   "grade_y": 10.915,
+   "base_elev_m": 284.84,
+   "grade_y": 12.695,
    "terrain_under_footprint_y": [
     13.45,
     13.45
@@ -60362,7 +60374,8 @@
    "elevated_underside_share": 0.0,
    "county_match": null,
    "landmarks": [],
-   "textures": []
+   "textures": [],
+   "raised_m": 1.778
   },
   {
    "slug": "dt_m0960_p0202",
@@ -61181,7 +61194,7 @@
    "lod1": "res://assets/v2/downtown/dt_m0949_m1276_lod1.glb",
    "position": [
     -949.469,
-    7.924,
+    9.34,
     -1275.707
    ],
    "tile": [
@@ -61224,8 +61237,8 @@
    ],
    "footprint_area_m2": 11.0,
    "height_m": 6.71,
-   "base_elev_m": 283.42,
-   "grade_y": 11.277,
+   "base_elev_m": 284.84,
+   "grade_y": 12.695,
    "terrain_under_footprint_y": [
     13.45,
     13.45
@@ -61248,7 +61261,8 @@
    "elevated_underside_share": 0.0,
    "county_match": null,
    "landmarks": [],
-   "textures": []
+   "textures": [],
+   "raised_m": 1.416
   },
   {
    "slug": "dt_m0948_p0432",
@@ -62024,7 +62038,7 @@
    "lod1": "res://assets/v2/downtown/dt_m0941_p0095_lod1.glb",
    "position": [
     -940.839,
-    22.49,
+    24.34,
     94.678
    ],
    "tile": [
@@ -62053,8 +62067,8 @@
    ],
    "footprint_area_m2": 12.4,
    "height_m": 6.71,
-   "base_elev_m": 297.99,
-   "grade_y": 25.843,
+   "base_elev_m": 299.84,
+   "grade_y": 27.695,
    "terrain_under_footprint_y": [
     28.26,
     28.45
@@ -62077,7 +62091,8 @@
    "elevated_underside_share": 0.0,
    "county_match": null,
    "landmarks": [],
-   "textures": []
+   "textures": [],
+   "raised_m": 1.85
   },
   {
    "slug": "dt_m0940_m1387",
@@ -62085,7 +62100,7 @@
    "lod1": "res://assets/v2/downtown/dt_m0940_m1387_lod1.glb",
    "position": [
     -939.826,
-    9.026,
+    10.52,
     -1386.986
    ],
    "tile": [
@@ -62114,8 +62129,8 @@
    ],
    "footprint_area_m2": 6.7,
    "height_m": 6.71,
-   "base_elev_m": 284.53,
-   "grade_y": 12.379,
+   "base_elev_m": 286.02,
+   "grade_y": 13.875,
    "terrain_under_footprint_y": [
     14.56,
     14.63
@@ -62138,7 +62153,8 @@
    "elevated_underside_share": 0.0,
    "county_match": null,
    "landmarks": [],
-   "textures": []
+   "textures": [],
+   "raised_m": 1.494
   },
   {
    "slug": "dt_m0940_m1129",
@@ -62797,7 +62813,7 @@
    "lod1": "res://assets/v2/downtown/dt_m0928_m1393_lod1.glb",
    "position": [
     -928.249,
-    8.907,
+    10.42,
     -1393.281
    ],
    "tile": [
@@ -62826,8 +62842,8 @@
    ],
    "footprint_area_m2": 8.9,
    "height_m": 6.71,
-   "base_elev_m": 284.41,
-   "grade_y": 12.259,
+   "base_elev_m": 285.92,
+   "grade_y": 13.775,
    "terrain_under_footprint_y": [
     14.44,
     14.53
@@ -62850,7 +62866,8 @@
    "elevated_underside_share": 0.0,
    "county_match": null,
    "landmarks": [],
-   "textures": []
+   "textures": [],
+   "raised_m": 1.513
   },
   {
    "slug": "dt_m0928_m1333",
@@ -63581,7 +63598,7 @@
    "lod1": "res://assets/v2/downtown/dt_m0924_m1100_lod1.glb",
    "position": [
     -923.833,
-    5.714,
+    6.95,
     -1100.22
    ],
    "tile": [
@@ -63624,8 +63641,8 @@
    ],
    "footprint_area_m2": 13.3,
    "height_m": 6.71,
-   "base_elev_m": 281.21,
-   "grade_y": 9.067,
+   "base_elev_m": 282.45,
+   "grade_y": 10.305,
    "terrain_under_footprint_y": [
     11.01,
     11.06
@@ -63648,7 +63665,8 @@
    "elevated_underside_share": 0.0,
    "county_match": null,
    "landmarks": [],
-   "textures": []
+   "textures": [],
+   "raised_m": 1.236
   },
   {
    "slug": "dt_m0923_m1385",
@@ -65195,7 +65213,7 @@
    "lod1": "res://assets/v2/downtown/dt_m0909_m1089_lod1.glb",
    "position": [
     -909.043,
-    6.041,
+    10.4,
     -1089.246
    ],
    "tile": [
@@ -65224,8 +65242,8 @@
    ],
    "footprint_area_m2": 161.4,
    "height_m": 6.71,
-   "base_elev_m": 281.54,
-   "grade_y": 9.394,
+   "base_elev_m": 285.9,
+   "grade_y": 11.28,
    "terrain_under_footprint_y": [
     11.28,
     12.3
@@ -65254,7 +65272,8 @@
     "height_m": 5.49
    },
    "landmarks": [],
-   "textures": []
+   "textures": [],
+   "raised_m": 4.359
   },
   {
    "slug": "dt_m0909_p0132",
@@ -65683,7 +65702,7 @@
    "lod1": "res://assets/v2/downtown/dt_m0902_p0162_lod1.glb",
    "position": [
     -901.816,
-    23.15,
+    24.93,
     161.814
    ],
    "tile": [
@@ -65712,8 +65731,8 @@
    ],
    "footprint_area_m2": 10.3,
    "height_m": 6.71,
-   "base_elev_m": 298.65,
-   "grade_y": 26.503,
+   "base_elev_m": 300.43,
+   "grade_y": 28.285,
    "terrain_under_footprint_y": [
     28.9,
     29.04
@@ -65736,7 +65755,8 @@
    "elevated_underside_share": 0.0,
    "county_match": null,
    "landmarks": [],
-   "textures": []
+   "textures": [],
+   "raised_m": 1.78
   },
   {
    "slug": "dt_m0900_p0437",
@@ -69703,7 +69723,7 @@
    "lod1": "res://assets/v2/downtown/dt_m0846_m1230_lod1.glb",
    "position": [
     -846.477,
-    12.567,
+    15.97,
     -1229.685
    ],
    "tile": [
@@ -69760,8 +69780,8 @@
    ],
    "footprint_area_m2": 50.1,
    "height_m": 6.71,
-   "base_elev_m": 288.07,
-   "grade_y": 15.92,
+   "base_elev_m": 291.47,
+   "grade_y": 17.36,
    "terrain_under_footprint_y": [
     17.36,
     17.81
@@ -69790,7 +69810,8 @@
     "height_m": 4.69
    },
    "landmarks": [],
-   "textures": []
+   "textures": [],
+   "raised_m": 3.403
   },
   {
    "slug": "dt_m0845_m1049",
@@ -144748,7 +144769,7 @@
    "lod1": "res://assets/v2/downtown/dt_p0259_m1432_lod1.glb",
    "position": [
     258.79,
-    -2.792,
+    0.86,
     -1431.935
    ],
    "tile": [
@@ -144799,8 +144820,8 @@
    ],
    "footprint_area_m2": 85.2,
    "height_m": 6.71,
-   "base_elev_m": 272.71,
-   "grade_y": 0.561,
+   "base_elev_m": 276.36,
+   "grade_y": 1.76,
    "terrain_under_footprint_y": [
     1.76,
     2.57
@@ -144829,7 +144850,8 @@
     "height_m": 5.7
    },
    "landmarks": [],
-   "textures": []
+   "textures": [],
+   "raised_m": 3.652
   },
   {
    "slug": "dt_p0259_m1453",
@@ -147389,7 +147411,7 @@
    "lod1": "res://assets/v2/downtown/dt_p0280_m1449_lod1.glb",
    "position": [
     279.51,
-    -1.508,
+    2.29,
     -1448.837
    ],
    "tile": [
@@ -147434,8 +147456,8 @@
    ],
    "footprint_area_m2": 234.2,
    "height_m": 6.71,
-   "base_elev_m": 273.99,
-   "grade_y": 1.845,
+   "base_elev_m": 277.79,
+   "grade_y": 2.59,
    "terrain_under_footprint_y": [
     2.59,
     4.23
@@ -147464,7 +147486,8 @@
     "height_m": 9.63
    },
    "landmarks": [],
-   "textures": []
+   "textures": [],
+   "raised_m": 3.798
   },
   {
    "slug": "south_spring_st_garage",
@@ -148386,7 +148409,7 @@
    "lod1": "res://assets/v2/downtown/dt_p0299_m1445_lod1.glb",
    "position": [
     299.158,
-    -1.561,
+    2.38,
     -1445.357
    ],
    "tile": [
@@ -148459,8 +148482,8 @@
    ],
    "footprint_area_m2": 199.8,
    "height_m": 6.71,
-   "base_elev_m": 273.94,
-   "grade_y": 1.792,
+   "base_elev_m": 277.88,
+   "grade_y": 2.68,
    "terrain_under_footprint_y": [
     2.68,
     4.18
@@ -148489,7 +148512,8 @@
     "height_m": 10.18
    },
    "landmarks": [],
-   "textures": []
+   "textures": [],
+   "raised_m": 3.941
   },
   {
    "slug": "dt_p0301_m1392",
@@ -149717,7 +149741,7 @@
    "lod1": "res://assets/v2/downtown/dt_p0315_m1438_lod1.glb",
    "position": [
     314.836,
-    -1.447,
+    2.26,
     -1438.104
    ],
    "tile": [
@@ -149746,8 +149770,8 @@
    ],
    "footprint_area_m2": 171.5,
    "height_m": 6.71,
-   "base_elev_m": 274.05,
-   "grade_y": 1.906,
+   "base_elev_m": 277.76,
+   "grade_y": 2.56,
    "terrain_under_footprint_y": [
     2.56,
     4.02
@@ -149776,7 +149800,8 @@
     "height_m": 11.61
    },
    "landmarks": [],
-   "textures": []
+   "textures": [],
+   "raised_m": 3.707
   },
   {
    "slug": "dt_p0316_m0573",
@@ -165855,7 +165880,7 @@
    "lod1": "res://assets/v2/downtown/dt_p0701_m1307_lod1.glb",
    "position": [
     701.315,
-    -8.905,
+    -4.81,
     -1307.194
    ],
    "tile": [
@@ -165884,8 +165909,8 @@
    ],
    "footprint_area_m2": 151.1,
    "height_m": 6.71,
-   "base_elev_m": 266.6,
-   "grade_y": -5.552,
+   "base_elev_m": 270.7,
+   "grade_y": -4.51,
    "terrain_under_footprint_y": [
     -4.51,
     -3.4
@@ -165914,7 +165939,8 @@
     "height_m": 8.78
    },
    "landmarks": [],
-   "textures": []
+   "textures": [],
+   "raised_m": 4.095
   },
   {
    "slug": "dt_p0703_m1274",
@@ -165922,7 +165948,7 @@
    "lod1": "res://assets/v2/downtown/dt_p0703_m1274_lod1.glb",
    "position": [
     703.076,
-    -9.562,
+    -5.51,
     -1273.641
    ],
    "tile": [
@@ -166049,8 +166075,8 @@
    ],
    "footprint_area_m2": 175.2,
    "height_m": 6.71,
-   "base_elev_m": 265.94,
-   "grade_y": -6.21,
+   "base_elev_m": 269.99,
+   "grade_y": -5.21,
    "terrain_under_footprint_y": [
     -5.21,
     -3.65
@@ -166079,7 +166105,8 @@
     "height_m": 13.66
    },
    "landmarks": [],
-   "textures": []
+   "textures": [],
+   "raised_m": 4.052
   },
   {
    "slug": "dt_p0715_m0233",
@@ -167160,7 +167187,7 @@
    "lod1": "res://assets/v2/downtown/dt_p0729_m1293_lod1.glb",
    "position": [
     729.292,
-    -7.321,
+    -3.08,
     -1292.506
    ],
    "tile": [
@@ -167241,8 +167268,8 @@
    ],
    "footprint_area_m2": 151.5,
    "height_m": 6.71,
-   "base_elev_m": 268.18,
-   "grade_y": -3.968,
+   "base_elev_m": 272.42,
+   "grade_y": -2.78,
    "terrain_under_footprint_y": [
     -2.78,
     -1.43
@@ -167271,7 +167298,8 @@
     "height_m": 14.48
    },
    "landmarks": [],
-   "textures": []
+   "textures": [],
+   "raised_m": 4.241
   },
   {
    "slug": "dt_p0735_m0047",
@@ -167370,7 +167398,7 @@
    "lod1": "res://assets/v2/downtown/dt_p0736_m1304_lod1.glb",
    "position": [
     736.13,
-    -6.21,
+    -2.23,
     -1303.954
    ],
    "tile": [
@@ -167437,8 +167465,8 @@
    ],
    "footprint_area_m2": 169.3,
    "height_m": 6.71,
-   "base_elev_m": 269.29,
-   "grade_y": -2.857,
+   "base_elev_m": 273.27,
+   "grade_y": -1.93,
    "terrain_under_footprint_y": [
     -1.93,
     0.04
@@ -167467,7 +167495,8 @@
     "height_m": 15.39
    },
    "landmarks": [],
-   "textures": []
+   "textures": [],
+   "raised_m": 3.98
   },
   {
    "slug": "dt_p0737_m1259",
@@ -167620,7 +167649,7 @@
    "lod1": "res://assets/v2/downtown/dt_p0740_m1330_lod1.glb",
    "position": [
     740.444,
-    -4.231,
+    -0.15,
     -1330.115
    ],
    "tile": [
@@ -167709,8 +167738,8 @@
    ],
    "footprint_area_m2": 185.2,
    "height_m": 6.71,
-   "base_elev_m": 271.27,
-   "grade_y": -0.879,
+   "base_elev_m": 275.35,
+   "grade_y": 0.15,
    "terrain_under_footprint_y": [
     0.15,
     1.82
@@ -167739,7 +167768,8 @@
     "height_m": 15.15
    },
    "landmarks": [],
-   "textures": []
+   "textures": [],
+   "raised_m": 4.081
   },
   {
    "slug": "dt_p0742_m1101",
@@ -168034,7 +168064,7 @@
    "lod1": "res://assets/v2/downtown/dt_p0752_m1324_lod1.glb",
    "position": [
     751.521,
-    -3.652,
+    0.06,
     -1323.991
    ],
    "tile": [
@@ -168071,8 +168101,8 @@
    ],
    "footprint_area_m2": 159.3,
    "height_m": 6.71,
-   "base_elev_m": 271.85,
-   "grade_y": -0.299,
+   "base_elev_m": 275.56,
+   "grade_y": 0.36,
    "terrain_under_footprint_y": [
     0.36,
     2.13
@@ -168101,7 +168131,8 @@
     "height_m": 14.78
    },
    "landmarks": [],
-   "textures": []
+   "textures": [],
+   "raised_m": 3.712
   },
   {
    "slug": "dt_p0756_m0698",
@@ -171092,7 +171123,7 @@
    "lod1": "res://assets/v2/downtown/dt_p0867_m1245_lod1.glb",
    "position": [
     866.667,
-    -8.056,
+    -4.3,
     -1244.597
    ],
    "tile": [
@@ -171121,8 +171152,8 @@
    ],
    "footprint_area_m2": 54.6,
    "height_m": 6.71,
-   "base_elev_m": 267.44,
-   "grade_y": -4.704,
+   "base_elev_m": 271.2,
+   "grade_y": -3.49,
    "terrain_under_footprint_y": [
     -3.49,
     -2.03
@@ -171151,7 +171182,8 @@
     "height_m": 5.97
    },
    "landmarks": [],
-   "textures": []
+   "textures": [],
+   "raised_m": 3.756
   },
   {
    "slug": "dt_p0868_m0246",
@@ -172504,7 +172536,7 @@
    "lod1": "res://assets/v2/downtown/dt_p0900_m1248_lod1.glb",
    "position": [
     899.958,
-    -6.882,
+    -2.59,
     -1248.049
    ],
    "tile": [
@@ -172549,8 +172581,8 @@
    ],
    "footprint_area_m2": 225.5,
    "height_m": 6.71,
-   "base_elev_m": 268.62,
-   "grade_y": -3.529,
+   "base_elev_m": 272.91,
+   "grade_y": -2.29,
    "terrain_under_footprint_y": [
     -2.29,
     0.16
@@ -172579,7 +172611,8 @@
     "height_m": 12.53
    },
    "landmarks": [],
-   "textures": []
+   "textures": [],
+   "raised_m": 4.292
   },
   {
    "slug": "dt_p0905_m0673",
@@ -172729,7 +172762,7 @@
    "lod1": "res://assets/v2/downtown/dt_p0920_m1241_lod1.glb",
    "position": [
     920.158,
-    -8.023,
+    -3.23,
     -1240.572
    ],
    "tile": [
@@ -172824,8 +172857,8 @@
    ],
    "footprint_area_m2": 170.9,
    "height_m": 6.71,
-   "base_elev_m": 267.48,
-   "grade_y": -4.671,
+   "base_elev_m": 272.27,
+   "grade_y": -2.93,
    "terrain_under_footprint_y": [
     -2.93,
     -0.21
@@ -172854,7 +172887,8 @@
     "height_m": 9.42
    },
    "landmarks": [],
-   "textures": []
+   "textures": [],
+   "raised_m": 4.793
   },
   {
    "slug": "dt_p0921_m0235",

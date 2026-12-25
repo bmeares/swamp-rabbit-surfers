@@ -58,7 +58,6 @@ class Main extends Node3D:
  var travel=null
  var menu=null
  var shop=null
- var party_session:=false
  var msg:=""
  var check_owner
  var finish_ride_on_disconnect:=false

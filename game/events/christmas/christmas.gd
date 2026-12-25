@@ -68,7 +68,7 @@ func look():
 	_guests.clear()
 	var main: Node = ev.main()
 	var place: Node = main.get_node_or_null("Home") if main else null
-	if place == null or main.me() == null or main.begin_pending or main.env == null or main.get("party_session") == true:
+	if place == null or main.me() == null or main.begin_pending or main.env == null:
 		_waiting = []
 		_fresh = 0.0
 		_send_home()

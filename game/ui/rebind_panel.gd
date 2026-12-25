@@ -108,7 +108,7 @@ func _refresh():
 func _listen(action: String, kind: String, b: Button):
 	listening = {"action": action, "kind": kind, "button": b}
 	b.text = "Press a key…" if kind == "key" else "Press a button…"
-	note.text = "Esc or B cancels." if kind == "key" else "Esc or Menu cancels."
+	note.text = "Esc or B cancels." if kind == "key" else "Esc or Start cancels."
 
 func _input(e: InputEvent):
 	if listening.is_empty() or not e.is_pressed() or e.is_echo(): return

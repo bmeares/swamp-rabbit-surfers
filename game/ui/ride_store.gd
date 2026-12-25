@@ -320,7 +320,7 @@ func in_category(it: Dictionary) -> bool:
 # Hers already, and she stands outside on something else: the shop hands it over.
 func _can_ride(id: String) -> bool:
 	var p: Node3D = life.main.me()
-	return p != null and p.mode not in [id, "plane"] and id in p.allowed and not p.indoors and p.party_stats.is_empty()
+	return p != null and p.mode not in [id, "plane"] and id in p.allowed and not p.indoors
 func worn(it: Dictionary) -> bool:
 	return it.kind == "accessory" and GEAR.equipped(life.main.PLAYER.saved_look(life.main.save), str(it.slot)) == it.id
 # b35 integration: EXPLORE's Swamp Rabbit ears are sold here too, beside the Ear Keeper's Cart on the sidewalk (same
@@ -333,7 +333,7 @@ func _ear_item() -> Dictionary:
 	var price: int = e.next_price()
 	return {"id": "rabbit_ear", "kind": "ear", "name": "Swamp Rabbit ear", "price": maxi(price, 0), "sold_out": price < 0,
 		"owned_n": int(e.count()) if e.has_method("count") else 0,
-		"description": "Each ear adds one midair hop on foot. Collect all %d to jump %d times in a row. The cart outside shares these three ears." % [e.TOTAL, e.TOTAL + 1]}
+		"description": "Each ear adds one midair hop on foot. The cart outside shares these three ears."}
 func _tail_item() -> Dictionary:
 	var t := get_tree().get_first_node_in_group("rabbit_tails") if is_inside_tree() else null
 	if t == null: return {}
@@ -345,7 +345,7 @@ func _leg_item() -> Dictionary:
 	var legs := get_tree().get_first_node_in_group("rabbit_legs") if is_inside_tree() else null
 	if legs == null: return {}
 	var price: int = legs.next_price()
-	return {"id":"rabbit_legs", "kind":"legs", "name":"Swamp Rabbit Legs", "price":maxi(price,0), "sold_out":price<0,
+	return {"id":"rabbit_legs", "kind":"legs", "name":"Swamp Rabbit legs", "price":maxi(price,0), "sold_out":price<0,
 		"owned_n":legs.count(), "description":"+5% sprint speed per pair, on foot or on wheels. Earn pairs from missions or find them around Greenville."}
 
 # Cottage decor is sold in the Interior Design department, linked from the Cottage Catalog. One

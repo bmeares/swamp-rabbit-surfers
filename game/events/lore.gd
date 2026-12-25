@@ -57,13 +57,17 @@ func _resolve(m: Node):
 	var by := {}
 	for c in cards:
 		var q = null
+		var y := INF
 		match c.kind:
 			"landmark":
-				if m.lm.has(c.key): q = AT.get(c.key, Vector2(m.lm[c.key].x, m.lm[c.key].z))
+				if m.lm.has(c.key):
+					q = AT.get(c.key, Vector2(m.lm[c.key].x, m.lm[c.key].z))
+					y = m.ground(q).y if AT.has(c.key) else float(m.lm[c.key].y)
 				if c.key=="fluor_field" and m.lmx.has(c.key):
 					var post: Vector2 = preload("res://world/world_builder.gd").FIELD_HISTORY
 					var at: Vector3 = m.lmx[c.key] * Vector3(post.x,0.,post.y)
 					q = Vector2(at.x,at.z)
+					y = at.y
 			"neighborhood":
 				for np in (m.content.places.get("neighborhoods", []) if m.content else []):
 					if np.key == c.key: q = Vector2(np.entry[0], np.entry[1]) if np.has("entry") else Vector2(np.c[0], np.c[1])
@@ -71,7 +75,7 @@ func _resolve(m: Node):
 				var p3 = m.content.place("park:" + c.key) if m.content else null
 				if p3 != null: q = Vector2(p3.x, p3.z)
 		if q != null:
-			by.get_or_add(c.kind + ":" + c.key, [q, R.get(c.kind, 25.0), []])[2].append(c)
+			by.get_or_add(c.kind + ":" + c.key, [q, R.get(c.kind, 25.0), [], y])[2].append(c)
 	spots = by.values()
 
 func _process(_dt):
@@ -101,6 +105,8 @@ func _process(_dt):
 	near = null
 	for i in spots.size():
 		if here.distance_to(spots[i][0]) < spots[i][1]:
+			var sy: float = float(spots[i][3]) if spots[i].size() > 3 else INF
+			if is_finite(sy) and p.global_position.y < sy - 4.0: continue
 			near = i
 			break
 	if near == null:
@@ -109,8 +115,10 @@ func _process(_dt):
 		return
 	# A ride has one Use prompt. At a window or seat, history remains
 	# available a few paces away, outside the interaction radius.
+	var hud: Node = m.get_node_or_null("HUD")
 	if p.get("parked") or (m.content and (m.content.menu.visible or m.content.talk.visible)) \
-			or preload("res://ui/hud.gd").is_prompt(str(m.get("hud_prompt"))):
+			or preload("res://ui/hud.gd").is_prompt(str(m.get("hud_prompt"))) \
+			or (hud and hud.get("toast") and hud.toast.visible and hud.toast.modulate.a > 0.05):
 		prompt.text = ""
 		return
 	if explore_busy():  # b35: EXPLORE's overlook / cart / race prompt (or its view pan) owns F here
@@ -119,7 +127,7 @@ func _process(_dt):
 	var cs: Array = spots[near][2]
 	var c: Dictionary = cs[_next.get(near, 0) % cs.size()]
 	var known: bool = "lore:" + str(c.id) in m.save.get("found", [])
-	if known and WAYSIDE.passing(p):  # riding past something she has read: Use stays the bell
+	if WAYSIDE.passing(p) or (m.content and m.content.has_method("in_a_task") and m.content.in_a_task()):
 		prompt.text = ""
 		return
 	prompt.text = "F: read about %s%s" % [c.title, "" if known or c.get("solemn", false) else "  (+%d)" % BUCKS]
@@ -149,7 +157,7 @@ func story_quiet(m: Node, p: Node3D) -> bool:
 	var life = m.get("lifestyle")
 	if life == null or (life.director and is_instance_valid(life.director.panel)) or not life.concert_return.is_empty(): return false
 	var wm = m.get("world_missions")
-	if wm and wm.arena and wm.arena.active(): return false
+	if wm and wm.arena and (wm.arena.active() or wm.at_work()): return false
 	var guide = life.guide
 	if guide and guide.target.is_finite() and Vector2(p.global_position.x - guide.target.x, p.global_position.z - guide.target.z).length() < 40.0: return false
 	return true

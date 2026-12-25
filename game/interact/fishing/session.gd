@@ -646,33 +646,114 @@ func _look_over_shoulder(fov: float):
 	if shot == null: return
 	var dir: Vector3 = spot.dir
 	var side := dir.cross(Vector3.UP).normalized()
-	shot.aim(_seat.from, (p.global_position + side * .30 + Vector3.UP * 1.15).lerp(spot.at, .66), fov)
+	var k: float = float(_seat.get("side", 1.0))
+	var mix := .58 if float(_seat.from.y - p.global_position.y) > 3.2 else .66
+	shot.aim(_seat.from, (p.global_position + side * .30 * k + Vector3.UP * 1.15).lerp(spot.at, mix), fov)
 
-# Beside her and a little higher, on the side from which nothing hides the float: neither the bank nor a tree nor she.
+# Beside her and a little higher, on the side from which nothing hides her or the float: neither the bank nor a tree nor tall bank plants.
 func _find_seat() -> Dictionary:
 	var dir: Vector3 = spot.dir
 	var side := dir.cross(Vector3.UP).normalized()
 	var space := p.get_world_3d().direct_space_state
+	var plants := _bank_plants()
+	var aims: Array[Vector3] = [p.global_position + Vector3.UP * 1.15, spot.at + Vector3.UP * .2]
+	var candidates := []
 	for up in [2.9, 3.5, 4.2]:
 		for k in [1.0, -1.0]:
-			var from: Vector3 = p.global_position - dir * 2.0 + side * 1.55 * k + Vector3.UP * up
-			var clear := true
-			for way in [[p.global_position + Vector3.UP * 1.5, from], [from, spot.at + Vector3.UP * .2]]:
-				var ray := PhysicsRayQueryParameters3D.create(way[0], way[1])
-				ray.exclude = [p.get_rid()]
-				if not space.intersect_ray(ray).is_empty(): clear = false; break
-			if clear: return {"from": from, "side": k}
-	return {"from": p.global_position - dir * 2.0 + side * 1.55 + Vector3.UP * 2.9, "side": 1.0}
+			candidates.append({"from": p.global_position - dir * 2.0 + side * 1.55 * k + Vector3.UP * up, "side": k})
+	# If tall bank reeds crowd the default seats, step slightly farther back/wider or higher so both rider and float stay clear.
+	for cfg in [[2.4, 2.25, 3.4], [2.4, 2.25, 4.2], [1.5, 2.35, 3.6], [2.2, 1.25, 4.6], [2.8, 2.4, 4.8]]:
+		for k in [1.0, -1.0]:
+			candidates.append({"from": p.global_position - dir * float(cfg[0]) + side * float(cfg[1]) * k + Vector3.UP * float(cfg[2]), "side": k})
+	var best := {}
+	var best_cost := INF
+	for c: Dictionary in candidates:
+		var from: Vector3 = c.from
+		var clear := true
+		for way in [[p.global_position + Vector3.UP * 1.5, from], [from, spot.at + Vector3.UP * .2]]:
+			var ray := PhysicsRayQueryParameters3D.create(way[0], way[1])
+			ray.exclude = [p.get_rid()]
+			if not space.intersect_ray(ray).is_empty(): clear = false; break
+		if not clear: continue
+		var cost := _foliage_cost(from, aims, plants)
+		if cost <= 0.0: return c
+		if cost < best_cost:
+			best_cost = cost
+			best = c
+	return best if not best.is_empty() else {"from": p.global_position - dir * 2.0 + side * 1.55 + Vector3.UP * 2.9, "side": 1.0}
+
+# Tall bank plants and shrubs (MultiMeshInstance3D without physics bodies) near the rider.
+func _bank_plants() -> Array:
+	var out := []
+	var world: Node = host.main.get_node_or_null("World") if host and host.main else null
+	if world == null: return out
+	var origin := p.global_position
+	var near_box := AABB(origin - Vector3(11.0, 6.0, 11.0), Vector3(22.0, 14.0, 22.0))
+	for node in world.find_children("nature_*", "MultiMeshInstance3D", true, false):
+		var mmi := node as MultiMeshInstance3D
+		if mmi == null or not mmi.visible or mmi.multimesh == null or mmi.multimesh.mesh == null: continue
+		var nm := String(mmi.name)
+		if not (nm.contains("river_cane") or nm.contains("switchgrass") or nm.contains("winterberry") or nm.contains("shrub_")): continue
+		var gaabb := mmi.global_transform * mmi.get_aabb()
+		if not gaabb.intersects(near_box): continue
+		var maabb := mmi.multimesh.mesh.get_aabb()
+		var base_r := maxf(maabb.size.x, maabb.size.z) * 0.5
+		var mm := mmi.multimesh
+		var count := mm.visible_instance_count if mm.visible_instance_count >= 0 else mm.instance_count
+		var gxf := mmi.global_transform
+		for i in count:
+			var xf := gxf * mm.get_instance_transform(i)
+			if xf.origin.distance_squared_to(origin) > 100.0: continue
+			var sx := maxf(xf.basis.x.length(), xf.basis.z.length())
+			var sy := xf.basis.y.length()
+			var h := maabb.size.y * sy
+			if h < 0.45: continue
+			var y0 := xf.origin.y + maabb.position.y * sy
+			out.append([xf.origin, maxf(0.55, base_r * sx), y0, y0 + h])
+	return out
+
+static func _foliage_cost(from: Vector3, aims: Array[Vector3], plants: Array) -> float:
+	var cost := 0.0
+	for pl: Array in plants:
+		var c: Vector3 = pl[0]
+		var r: float = pl[1]
+		var y0: float = pl[2]
+		var y1: float = pl[3]
+		var dxz := Vector2(from.x - c.x, from.z - c.z).length()
+		if dxz < r + 1.05 and from.y >= y0 - 0.35 and from.y <= y1 + 0.75:
+			cost += 12.0 * (1.0 - dxz / (r + 1.1)) + 2.5
+		for aim: Vector3 in aims:
+			var seg := aim - from
+			var l2 := seg.length_squared()
+			if l2 < 0.01: continue
+			var u := clampf((c - from).dot(seg) / l2, 0.0, 0.96)
+			var q := from + seg * u
+			if q.y < y0 - 0.2 or q.y > y1 + 0.35: continue
+			var d := Vector2(q.x - c.x, q.z - c.z).length()
+			if d < r + 0.55:
+				cost += (6.5 if u < 0.55 else 4.0) * (1.0 - d / (r + 0.6))
+	return cost
 
 func _look_at_her():
 	var dir: Vector3 = spot.dir
 	var side := dir.cross(Vector3.UP).normalized()
 	var big := maxf(0.0, _show_size() - .4)
+	var plants := _bank_plants()
 	if narrow:          # she stands in the middle and the card under her
 		shot.aim(p.global_position - dir * (3.1 + big * 1.7) + side * .28 + Vector3.UP * 1.46, p.global_position + Vector3.UP * (1.04 - big * .14), 40.0)
 		return
-	var from := p.global_position - dir * (2.6 + big * 1.2) + side * .28 + Vector3.UP * 1.46
-	shot.aim(from, p.global_position + Vector3.UP * (1.20 - big * .12) + side * (.46 + big * .24), 40.0)
+	var target := p.global_position + Vector3.UP * (1.20 - big * .12) + side * (.46 + big * .24)
+	var aims: Array[Vector3] = [p.global_position + Vector3.UP * 1.25]
+	var best_from := p.global_position - dir * (2.6 + big * 1.2) + side * .28 + Vector3.UP * 1.46
+	var best_cost := INF
+	for s_off in [.28, -.28, .95, -.95]:
+		var cand := p.global_position - dir * (2.6 + big * 1.2) + side * float(s_off) + Vector3.UP * 1.46
+		var c := _foliage_cost(cand, aims, plants)
+		if c < best_cost:
+			best_cost = c
+			best_from = cand
+			if c <= 0.0: break
+	shot.aim(best_from, target, 40.0)
 
 # --- away with it -------------------------------------------------------------------------------------------------------------------------------
 func _leave_now():
@@ -714,7 +795,7 @@ func free_her():
 	if _mode != "walk" and p.mode == "walk": p.mode = _mode
 	_mode = "walk"
 
-# Somebody else needs her this very moment (a scene, a trip, a party): everything is put down where it is.
+# Somebody else needs her this very moment (a scene, a trip): everything is put down where it is.
 func drop():
 	card = {}
 	bubble = Vector3.INF
@@ -726,7 +807,7 @@ func drop():
 		FACE.wear(p, "")
 		if p.hold_clip == "idle": p.hold_clip = ""
 		if is_instance_valid(_marker): _marker.queue_free()
-		if p.mode == "walk" and not p.party_locked and not p.indoors: p.mode = _mode
+		if p.mode == "walk" and not p.indoors: p.mode = _mode
 	hands.release()
 	tackle.away()
 	over = true

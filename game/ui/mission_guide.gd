@@ -2,6 +2,8 @@ extends CanvasLayer
 const ART = preload("res://ui/hud_art.gd")
 const PROMPTS = preload("res://ui/input_prompts.gd")
 const DIFF = preload("res://content/difficulty.gd")
+const LAYOUT = preload("res://ui/ui_layout.gd")
+const WORDS = preload("res://ui/hud_words.gd")
 # One readable objective, one world beacon and a smooth camera-relative arrow.
 var main: Node
 var card: Label
@@ -10,7 +12,8 @@ var navigation: Label
 var task_progress: ProgressBar
 var progress_label: Label
 var panel: PanelContainer
-# b35: the card peeks (fades in, holds PEEK_S, fades out) on a new mission / step; peek() shows it again on demand.
+# The goal is one short line (obj_panel) that comes with a new goal or progress and when she stops for a moment, and goes
+# again: tell(). The whole card comes only when she asks for it, with D-pad up or Pause -> Show mission: peek().
 const PEEK_S := 6.0
 const PEEK_FADE := 0.8
 var peek_t := 99.0            # seconds since the last peek
@@ -52,15 +55,20 @@ var route_map: Control
 var map_timer := 0.0
 var onboarding: CanvasLayer
 var lore_notes: CanvasLayer
-# b40 UX (Bennett: yes to a persistent objective): once the peek card has faded, one quiet line stays at the top centre
-# ("Ride to Mellow Mushroom · 0.3 mi"). Hidden with the card's own rules (menus, talk, the map, concerts, free play) and
-# also in cutscenes and photo mode; placed by the b39 overlap arbiter like every other transient panel.
+const LINE_S := 3.8           # s the line stays
+const STOP_S := 6.0           # s she stands still before it comes back, at most once per STOP_COOLDOWN
+const STOP_COOLDOWN := 45.0   # s between automatic stand-still reminders for the same objective
+var line_t := 99.0            # s the line has been read
+var _still := 0.0
+var _still_cd := 0.0
+var _was_near := false
+var _there := false
+var _worked := ""             # the goal whose bar was looked at last
 var obj_panel: PanelContainer
 var obj_line: Label
 var _obj_fade := 0.0
 var _obj_dist := ""
 var _line_text := ""          # what the quiet line was last laid out for: words, distance, screen
-var _line_far := ""
 var _line_view := Vector2.ZERO
 const ROUTE_S := 0.1          # the route is followed ten times a second; the arrows glide in between
 var _road_t := 0.0
@@ -126,7 +134,7 @@ func _ready():
 	_build_objective_line()
 	get_viewport().size_changed.connect(_layout)
 	_layout()
-	preload("res://ui/ui_layout.gd").add(panel, "tc", 2, {"coop": true})  # b39: placed by the overlap arbiter
+	LAYOUT.add(panel, "tc", 2, {"coop": true, "voice": "reply"})  # b39: placed by the overlap arbiter
 	# b32: the first-steps walkthrough (and last-used input device) and the Greenville notes ride along.
 	onboarding = preload("res://ui/onboarding.gd").new()
 	onboarding.main = main
@@ -154,7 +162,7 @@ func _build_objective_line():
 	obj_panel.modulate.a = 0.0
 	obj_panel.visible = false
 	add_child(obj_panel)
-	preload("res://ui/ui_layout.gd").add(obj_panel, "tc", 3)
+	LAYOUT.add(obj_panel, "tc", 3, {"voice": "goal"})
 
 # Whether something full-screen owns the view: a cutscene / story scene or photo mode (the HUD rules cover the rest).
 func _cinematic() -> bool:
@@ -167,21 +175,42 @@ func _cinematic() -> bool:
 
 func objective_text() -> String:
 	if card == null or card.text == "": return ""
-	return card.text + ((" · " + _obj_dist) if _obj_dist != "" else "")
+	var words: String = progress_label.text if _work_t > 0.0 and progress_label.text != "" else WORDS.goal(card.text)
+	var left := _seconds_left()
+	return words + ((" · " + _obj_dist) if _obj_dist != "" else "") + (" · %d s" % ceili(left) if left <= LAST_S else "")
+
+# Show the goal line for a moment.
+func tell():
+	line_t = 0.0
 
 func _tick_objective(dt: float, showing: bool):
 	if obj_panel == null: return
-	var want := 1.0 if showing and _fade < 0.02 and peek_t >= PEEK_S and card.text != "" and not _cinematic() else 0.0
-	_obj_fade = move_toward(_obj_fade, want, dt / 0.5)
+	var p: Node3D = main.me()
+	var moving: bool = p != null and p.get("velocity") != null and Vector2(p.velocity.x, p.velocity.z).length() > 0.4
+	if _still_cd > 0.0: _still_cd = maxf(0.0, _still_cd - dt)
+	var was := _still
+	_still = 0.0 if moving or not showing else _still + dt
+	if was < STOP_S and _still >= STOP_S and _still_cd <= 0.0 and line_t >= LINE_S and _fade <= 0.02:
+		_still_cd = STOP_COOLDOWN
+		tell()
+	var held: bool = not LAYOUT.may(obj_panel) or main.get("begin_pending") == true     # nobody reads it under the loading picture
+	_work_t -= dt
+	var played: bool = _live()
+	if showing and not held and _fade <= 0.02: line_t += dt
+	var on: bool = showing and card.text != "" and not _there and not _cinematic() and _fade < 0.02 and peek_t >= PEEK_S
+	var want := 1.0 if on and (played or (line_t < LINE_S and not LAYOUT.yielding(obj_panel))) else 0.0
+	_obj_fade = move_toward(_obj_fade, want, dt / 0.25)
+	if held: _obj_fade = minf(_obj_fade, LAYOUT.ASKING)
 	obj_panel.modulate.a = _obj_fade
 	obj_panel.visible = _obj_fade > 0.01
+	LAYOUT.set_voice(obj_panel, "" if played else "goal")
 	if not obj_panel.visible: return
 	var size := get_viewport().get_visible_rect().size
-	if _line_text == card.text and _line_far == _obj_dist and _line_view == size: return
-	_line_text = card.text
-	_line_far = _obj_dist
+	var words := objective_text()
+	if _line_text == words and _line_view == size: return
+	_line_text = words
 	_line_view = size
-	obj_line.text = objective_text()
+	obj_line.text = words
 	var fs := obj_line.get_theme_font_size("font_size")
 	var text_w: float = obj_line.get_theme_font("font").get_string_size(obj_line.text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
 	var w := minf(text_w + obj_panel.get_theme_stylebox("panel").get_minimum_size().x + 2.0, size.x * 0.6)
@@ -189,6 +218,21 @@ func _tick_objective(dt: float, showing: bool):
 	obj_panel.reset_size()
 	obj_panel.size.x = w
 	obj_panel.position.x = (size.x - w) * 0.5
+
+# Something runs that she has to see all the time: warm bread against the clock, the work at this very spot, or the last
+# minute of a mission with a time limit.
+const LAST_S := 60.0
+var _work_t := 0.0
+func _live() -> bool:
+	return (main.get("bakery") and main.bakery.timed) or _work_t > 0.0 or _seconds_left() <= LAST_S
+
+func _seconds_left() -> float:
+	if main.content == null or main.free_play() or _diff_level() == DIFF.EASY: return INF
+	var id := objective_key.get_slice(":", 0)
+	var run: Dictionary = main.content.st().get("quests", {}).get(id, {})
+	var q: Dictionary = main.content.data.quests.get(id, {})
+	if run.is_empty() or q.is_empty() or q.get("untimed", false): return INF
+	return maxf(0.0, DIFF.mission_seconds(main, q) - float(run.get("elapsed", 0.0)))
 
 func _layout():
 	var touch: bool = preload("res://ui/touch_controls.gd").wanted()
@@ -313,7 +357,7 @@ func _process(dt):
 	var showing: bool = p != null and (following_host or personal or not main.free_play()) and (personal or not main.save.get("mission_guidance_hidden",false)) \
 		and main.menus.title_ui == null and not get_tree().paused and not main.lifestyle.inside and main.lifestyle.concert_return.is_empty() \
 		and not (arena and arena.active()) and not (onboarding and onboarding.stage == "welcome") \
-		and not preload("res://party/input_guard.gd").competition_active(main) and not ControllerUI.blocks_gameplay()
+		and not preload("res://ui/input_guard.gd").competition_active(main) and not ControllerUI.blocks_gameplay()
 	if showing and main.content and main.content.get("seat_kind") not in ["",null]: showing = false
 	if not showing and _resting: return
 	_tick_peek(dt, showing)
@@ -350,12 +394,7 @@ func _process(dt):
 			var id: String = main.content.visiting
 			next_summary = main.content.NEIGHBORS.STOPS[id].place + "\nVisit " + main.content.npc(id).name
 			next_key = "visit:" + id
-		if next_key!=objective_key:
-			# A companion is already narrating the stop. Keep the small
-			# distance ribbon and leave the large card available on demand.
-			if not baking and personal and (outing.has("trail") or
-					(outing.get("id","")==preload("res://interact/green_pass.gd").ID and outing.step>0)): peek_t = PEEK_S
-			else: peek()
+		if next_key!=objective_key: tell()
 		objective_key = next_key
 		summary = next_summary
 		var lines := summary.split("\n", true, 1)
@@ -418,14 +457,19 @@ func _process(dt):
 	var delta: Vector3 = aim - p.global_position
 	var distance := at.distance_to(Vector2(target.x,target.z))
 	if beacon.global_position != target: beacon.global_position = target
-	beacon.visible = (baking or outing.is_empty()) and distance > 3.5
+	beacon.visible = (baking or outing.is_empty()) and distance > 3.5 and not (main.content and main.content.flight.flying())   # in the air the gold ring is the mark
 	parcel.visible=baking
 	# never from the inside: with the camera in the beam the whole picture turns to light
 	beam.visible=(not baking or distance>34.) and (p.cam==null or Vector2(p.cam.global_position.x-target.x,p.cam.global_position.z-target.z).length()>2.2)
+	# near by, the light gives way to whoever stands in it; the ring stays
+	if beam.visible: (beam.material_override as StandardMaterial3D).albedo_color.a = .28 * smoothstep(9.0, 26.0, distance)
 	if baking:
 		parcel.rotation.y=atan2(-delta.x,-delta.z)
 		parcel.position.y=1.11+.094*sin(main.clock*2.4)
-	if distance < 6.0 and not following_rider: peek_t = minf(peek_t, PEEK_S * 0.5)  # arriving: the card holds "Meet here" while you are there
+	var near: bool = distance < _near_m and not following_rider
+	_there = near and near_action in ["Meet here", "Say hello"]      # a person needs no words, the button says it
+	if near and not _was_near and not _there: tell()
+	_was_near = near
 	var local: Vector3 = (p.cam.global_basis if p.cam else p.global_basis).inverse() * delta
 	if look_again:
 		var direction := "Ahead" if absf(local.z) >= absf(local.x) and local.z < 0 else "Turn around" if absf(local.z) >= absf(local.x) else "To your right" if local.x > 0 else "To your left"
@@ -451,7 +495,7 @@ func _process(dt):
 		if ucam.is_position_behind(aim): point = off + Vector2(0 if local.x < 0 else size.x, size.y * .55)
 		var top: float = maxf((panel.position.y+panel.size.y if panel.visible else 0.0) + 24 * dp, 100 * dp)
 		var wp := Vector2(clampf(point.x, off.x + 24 * dp, off.x + size.x - 24 * dp), clampf(point.y, top, size.y - 120 * dp))
-		wp = preload("res://ui/ui_layout.gd").beside(wp, 24 * dp, size.y - 120 * dp)  # below a card or the clock, never on it
+		wp = LAYOUT.beside(wp, 24 * dp, size.y - 120 * dp)  # below a card or the clock, never on it
 		var wr := Vector2(local.x, local.z).angle() + PI / 2
 		var k := 1.0 - exp(-10.0 * dt)  # b33: eased, not snapped (the camera's own jitter no longer shakes it)
 		waypoint.position = wp if not _wp_init else waypoint.position.lerp(wp, k)
@@ -462,14 +506,23 @@ func _process(dt):
 		var ix := get_node_or_null("/root/Interact")
 		var toast: Control = ix.explore.toast if ix and ix.explore else null
 		pointing = not (is_instance_valid(toast) and toast.is_visible_in_tree() and toast.get_global_rect().grow(20. * dp).has_point(waypoint.position))
-	waypoint.visible = pointing
+	# With the small map and the blue line on the road the arrow only helps when she has lost them, or asks.
+	var hud: Node = main.get_node_or_null("HUD")
+	var mapped: bool = hud != null and hud.minimap != null and hud.minimap.is_visible_in_tree()
+	var lost: bool = own_route or not mapped or (road.ready and road.off_route > 25.0)
+	waypoint.visible = pointing and (lost or _obj_fade > 0.5 or _fade > 0.5)
 
 # How far along the errand is, looked up ten times a second.
 func _show_progress(shared: Dictionary, following_host: bool):
 	var progress:Dictionary={"visible":float(shared.get("progress",-1))>=0,"max":1.0,"value":float(shared.get("progress",0)),"label":str(shared.get("progress_label",""))} if following_host else main.world_missions.guidance_progress() if main.world_missions and main.world_missions.has_method("guidance_progress") else {}
 	task_progress.visible=progress.get("visible",false);progress_label.visible=task_progress.visible
 	if task_progress.visible:
-		task_progress.max_value=maxf(1,progress.get("max",1));task_progress.value=progress.get("value",0);progress_label.text=progress.get("label","")
+		var value := float(progress.get("value",0))
+		# A route whose stops fill while she waits in them: its bar has to be seen while it fills, not on the way there.
+		if value>task_progress.value and _worked==objective_key and main.world_missions and main.world_missions.step_running(objective_key.get_slice(":",0)): _work_t=2.0
+		elif _worked==objective_key and value<task_progress.max_value and int(4.0*value/task_progress.max_value)>int(4.0*task_progress.value/task_progress.max_value) and main.content and main.content.active_side_quest()!="": tell()   # skating, climbing: every quarter of the way
+		_worked=objective_key
+		task_progress.max_value=maxf(1,progress.get("max",1));task_progress.value=value;progress_label.text=progress.get("label","")
 
 # b40 UX: J / D-pad up ("quest_log") re-peeks the mission card instead of the legacy quest-log text panel, so "what's
 # next" lives in one place. content.gd calls this first; false (free play, no card) keeps the old log toggle there.
@@ -479,6 +532,7 @@ func on_quest_log() -> bool:
 	if visiting():
 		peek()
 		return true
+	LAYOUT.ask()     # the clock, the balance and the place, in Free Play too
 	if main == null or main.free_play() or main.content == null: return false
 	if main.save.get("mission_guidance_hidden", false):
 		main.save["mission_guidance_hidden"] = false
@@ -487,12 +541,14 @@ func on_quest_log() -> bool:
 	peek()
 	return true
 
-# Show the card again for PEEK_S seconds (a new mission or step, guidance switched back on, Pause -> "Show mission").
+# Show the whole card for PEEK_S seconds, with the clock, the balance and the place (D-pad up, Pause -> "Show mission").
 func peek():
 	peek_t = 0.0
+	line_t = LINE_S
+	if LAYOUT.asked_until < Time.get_ticks_msec() + 1000: LAYOUT.ask(int((PEEK_S + PEEK_FADE) * 1000.0))
 
 func _tick_peek(dt: float, showing: bool):
-	if showing and not preload("res://ui/ui_layout.gd").held(panel): peek_t += dt  # b39: a held card keeps its peek
+	if showing and not LAYOUT.held(panel): peek_t += dt  # b39: a held card keeps its peek
 	# b47 (Bennett): no card without an objective. With no target and no objective text the card was blank except the
 	# "Explore, revisit friends" line, so it stays down.
 	var has_card: bool = target.is_finite() or (card.text.strip_edges() != "" and heading.text.strip_edges() != "")
@@ -764,6 +820,7 @@ func _objective_key(fallback:String) -> String:
 		selected=""
 		for id in quests:
 			if main.content.data.quests.get(id,{}).get("story",false):selected=id;break
+	if selected=="":selected=main.content.active_side_quest()
 	if selected=="":return fallback
 	var state:Dictionary=quests[selected]
 	return "%s:%d:%d:%d"%[selected,int(state.get("step",0)),int(state.get("world_route",{}).get("index",-1)),int(state.get("n",0)) if main.content.step(selected).type=="deliver" else 0]

@@ -364,7 +364,7 @@ func route_stop(id:String) -> Dictionary:
 	return ROUTE.next(self,id)
 
 func guide():
-	if not ex or not ex.main or not ex.main.free_play() or ex.main.get("party_session"): return null
+	if not ex or not ex.main or not ex.main.free_play(): return null
 	var life = ex.main.lifestyle
 	return life.guide if life else null
 

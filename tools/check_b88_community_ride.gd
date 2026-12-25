@@ -31,7 +31,6 @@ class Main extends Node3D:
 	var coop := Crew.new()
 	var content: Node
 	var msg := ""
-	var party_session := false
 	func me(): return players.get_child(0) if players.get_child_count() else null
 	func free_play(): return false
 

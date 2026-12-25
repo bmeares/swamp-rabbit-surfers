@@ -1,4 +1,5 @@
-# Ride HUD. The place and balance sign fades after CARD_HOLD unless it has live status rows.
+# Ride HUD. While she rides only the small map is up. Everything that speaks asks ui/ui_layout.gd for the floor, one at a
+# time; the balance, the place and the clock are told when they change (tell()) and all together on D-pad up.
 #   top centre the compass strip on touch devices, only while a delivery target exists (b35)
 #              and the place banner: the park / neighbourhood name, faded in on change
 #   centre     stamina / jetpack fuel as a thin gold arc beside the rider, only while it is not full
@@ -23,6 +24,7 @@ const TEXT := ART.PAPER
 const ACCENT := ART.HONEY
 const GOLD := ART.HONEY
 const IDLE_HIDE := 4.0
+const WORDS = preload("res://ui/hud_words.gd")
 const MODE_NAME := {"walk": "On foot", "bike": "Bike", "ebike": "E-bike", "skates": "Skates", "trishaw": "Trishaw", "jetpack": "Jetpack", "plane": "Plane"}
 
 var main: Node
@@ -181,19 +183,22 @@ func _ready():
 		touch = TOUCH.new()
 		add_child(touch)
 		device = "touch"
+	elif PROMPTS.device() == "pad" or preload("res://world/env.gd").steam_deck():
+		if PROMPTS.last_device == "": PROMPTS.last_device = "pad"
+		device = "pad"       # the first button she reads is the right one, before she has pressed any
 	_layout()
 	get_viewport().size_changed.connect(_layout)
 	_legacy()
 	# b39: one arbiter places every transient panel so none draws over another (ui/ui_layout.gd)
 	add_child(LAYOUT.new(main, self))
-	LAYOUT.add(card, "tl", 0, {"reserve": true})
+	LAYOUT.add(card, "tl", 0, {"reserve": true, "voice": "glance", "patience": 9.0, "drop": _untell})
 	LAYOUT.add(minimap, "tr", 0, {"reserve": true})
-	LAYOUT.add(clock, "tr", 1, {"reserve": true})
-	LAYOUT.add(boundary_card, "tc", 0)
+	LAYOUT.add(clock, "tr", 1, {"reserve": true, "voice": "glance"})
+	LAYOUT.add(boundary_card, "tc", 0, {"voice": "warning"})
 	LAYOUT.add(prompt, "bc", 0)
-	LAYOUT.add(toast, "bc", 1)
+	LAYOUT.add(toast, "bc", 1, {"voice": "speech", "drop": func(): _msg_t = 99.0})
 	LAYOUT.add(hops, "bc", 2)  # b40 MOVE: the ear-hop icons, above the prompt and the toast
-	LAYOUT.add(tcard, "tc", 3)
+	LAYOUT.add(tcard, "tc", 3, {"voice": "notice"})
 	# b39 per-slot looks: a save from before them adopts the old global look once, so later changes stay in their slot
 	if main and main.get("save") is Dictionary and not (main.save.get("appearance") is Dictionary):
 		main.save["appearance"] = load("res://player/player.gd").saved_look(main.save)
@@ -206,6 +211,7 @@ func _label(font: Font, px: int, col: Color) -> Label:
 	return l
 
 var ride_icon: Control
+var divider: ColorRect
 
 func _build_card():
 	card = PanelContainer.new()
@@ -229,7 +235,7 @@ func _build_card():
 	bucks_l = _label(ART.bold(), 19, ART.INK)
 	bucks_l.name = "Bucks"
 	row.add_child(bucks_l)
-	var divider := ColorRect.new()
+	divider = ColorRect.new()
 	divider.custom_minimum_size = Vector2(1, 16)
 	divider.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	divider.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -411,14 +417,39 @@ static func clock_text(h: float) -> String:
 	var hh := (m / 60) % 24
 	return "%d:%02d %s" % [12 if hh % 12 == 0 else hh % 12, m % 60, "am" if hh < 12 else "pm"]
 
+# The time is there when she asks (D-pad up), at dusk and dawn, and after she has stopped to look around with nothing on
+# her list. On a shared television it stays: nobody has to hand over a controller to see it.
+const CLOCK_S := 5.0
+const STOP_S := 4.0
+var _clock_t := 0.0
+var _clock_a := 0.0
+var _still := 0.0             # s since she last moved
+
+func _tick_glances(dt: float, p: Node3D):
+	var split := area.has_area()
+	var was := _still
+	var moving: bool = Vector2(p.velocity.x, p.velocity.z).length() > 0.4 if p.get("velocity") != null else false
+	_still = 0.0 if moving else _still + dt
+	if was < STOP_S and _still >= STOP_S and not mission_priority() and not prompt.visible: _clock_t = CLOCK_S
+	if _still <= 0.0 and _clock_t > 0.0 and _clock_t < CLOCK_S - 1.5: _clock_t = minf(_clock_t, 0.6)
+	var held: bool = not LAYOUT.may(clock)
+	if _clock_t > 0.0 and not held: _clock_t -= dt
+	var want := 1.0 if split or LAYOUT.asked() or (_clock_t > 0.0 and not LAYOUT.yielding(clock)) else 0.0
+	_clock_a = move_toward(_clock_a, want, dt / 0.35)
+	if held: _clock_a = minf(_clock_a, LAYOUT.ASKING)
+	clock.modulate.a = _clock_a
+
 func _tick_clock():
 	var t := clock_text(float(main.hour)) if main.get("hour") != null else ""
 	clock.visible = t != ""
 	if clock_l.text != t:
+		var first := clock_l.text == ""
 		clock_l.text = t
 		# A moon as soon as it is dark outside: half past five in December, nine in June.
 		var sky: Node = main.get("env")
+		var was := _night
 		_night = sky.sun_elevation() < -2.0 if sky != null and sky.has_method("sun_elevation") else (float(main.hour) < 6.0 or float(main.hour) >= 19.0)
+		if not first and was != _night: _clock_t = CLOCK_S      # the lamps come on, or the morning is there
 		clock_l.get_parent().queue_redraw()
 		_sync_clock()
 
@@ -464,6 +495,7 @@ func _layout():
 		LAYOUT.set_region(minimap, "free" if split else "tr")
 	if clock:
 		LAYOUT.set_region(clock, "free" if split else "tr")
+		LAYOUT.set_voice(clock, "" if split else "glance")
 		_sync_clock()
 	card.position = Vector2(ins[0] + 18, ins[1] + 16)
 	var top: float = ins[1] + (58.0 if touch else 22.0)
@@ -571,6 +603,7 @@ var _radar_text := ""
 var _guide_was_visible := false
 var buffs_l: Label
 var _buff_t := 0.0
+var _buff_names := ""
 
 func _update_buffs(dt: float):
 	_buff_t -= dt
@@ -584,9 +617,10 @@ func _update_buffs(dt: float):
 	var t := "\n".join(lines)
 	if t != buffs_l.text:
 		buffs_l.text = t
-		buffs_l.visible = t != ""
-		_resize_card()
-		_card_wake = 0.0
+		var names := ",".join(rows.map(func(r): return str(r.name)))
+		if names != _buff_names and names.length() > _buff_names.length(): tell("buffs")   # a new one, not every second of it
+		_buff_names = names
+		_rows()
 
 func _process(dt: float):
 	var _pt := Time.get_ticks_usec()
@@ -605,18 +639,16 @@ func _process_body(dt: float):
 	if not visible:
 		return
 	_tick_clock()
-	var party := main.get_node_or_null("Party")
-	var competing: bool = party != null and party.engaged()
-	root.visible = not modal and not competing and (not main.lifestyle or main.lifestyle.concert_return.is_empty())
+	_tick_glances(dt, p)
+	root.visible = not modal and (not main.lifestyle or main.lifestyle.concert_return.is_empty())
 	if touch:
 		touch.visible = not modal
-	if competing:
-		return
 	# resting: fade out after 4 s without input; any input brings it back
 	var resting: bool = p.get("parked") == true or (ex != null and ex.sit != null and ex.sit.get("seated") == true) \
 		or (main.content != null and (main.content.get("sitting") == true or not main.content.get("hammock").is_empty()))
 	_idle += dt
-	var want := 0.0 if resting and _idle > IDLE_HIDE and main.boundary_notice_alpha < 0.01 else 1.0
+	var victory: bool = main.content != null and is_instance_valid(main.content.mission_complete) and main.content.mission_complete.active()
+	var want := 0.0 if victory or (resting and _idle > IDLE_HIDE and main.boundary_notice_alpha < 0.01) else 1.0   # the card of a finished mission has the screen to itself
 	if _fade != want:
 		_fade = move_toward(_fade, want, dt * (1.2 if want < _fade else 4.0))
 		root.modulate.a = _fade
@@ -639,10 +671,16 @@ func _process_body(dt: float):
 			_gain = b - _bucks
 			_gain_s = "+%d" % _gain
 			_gain_t = 0.0
+		if _bucks >= 0: _money_due = 0.4
 		_bucks = b
 		bucks_l.text = str(b)
-		_card_wake = 0.0
-	if _gain_t < 1.7:
+		_resize_card()
+	if _money_due > 0.0:
+		_money_due -= dt
+		# A line or the card of the finished mission that already names the sum is enough.
+		if _money_due <= 0.0 and not ("+%d" % _gain in str(main.msg)) and not victory:
+			tell("money")
+	if _gain_t < 1.7 and (_money_due <= 0.0 or (_card_a > 0.3 and not LAYOUT.held(card))):
 		_gain_t += dt
 		coin.queue_redraw()
 		gauges.queue_redraw()
@@ -652,7 +690,6 @@ func _process_body(dt: float):
 		mode_l.text = MODE_NAME.get(rides, rides.capitalize())
 		ride_icon.queue_redraw()
 		_resize_card()
-		_card_wake = 0.0
 	# place: checked twice a second; the banner fades in on a change
 	_place_t -= dt
 	if _place_t <= 0.0:
@@ -671,9 +708,15 @@ func _process_body(dt: float):
 			# content.zones supplies the actual neighborhood story. The place
 			# label alone covers boundaries without a new story to share.
 			place = np
+			_place_in = 0.0
 			place_l.text = place if place else "Greenville"
 			_resize_card()
-			_card_wake = 0.0
+	if _place_in < PLACE_S:       # not for a street corner of it in passing
+		_place_in += dt
+		var now := Time.get_ticks_msec()
+		if _place_in >= PLACE_S and place != "" and not (main.content and main.content.in_a_task()) and now - int(_named.get(place, -PLACE_AGAIN_MS)) >= PLACE_AGAIN_MS:
+			_named[place] = now
+			if not place in str(main.msg): tell("place")
 	if _banner_t < 6.0:
 		_banner_t += dt
 		banner.modulate.a = clampf(_banner_t / 0.7, 0.0, 1.0) * clampf((5.0 - _banner_t) / 1.2, 0.0, 1.0)
@@ -689,18 +732,13 @@ func _process_body(dt: float):
 		tcard.modulate.a = 0
 		banner.modulate.a = 0
 		_yield_column(1.0)
-	# Don't label the same place twice while its discovery ticket is up.
-	var notes := main.get_node_or_null("InfoCards")
-	var show_place: bool = not (notes and notes.has_method("featured") and notes.featured(place_l.text))
-	if place_l.visible != show_place:
-		place_l.visible = show_place
-		_resize_card()
 	# message toast: put into this device's words only when the message or the device changes
 	var said_on: String = PROMPTS.device()
 	if main.msg != _said or said_on != _said_on:
 		_said = main.msg
 		_said_on = said_on
 		_said_here = PROMPTS.adapt(_said)
+		_said_here = WORDS.message(_said_here)
 		if said_on == "pad": _said_here = _said_here.replace("F to", "X to").replace("F for", "X for").replace("F:", "X:").replace("(J", "(D-pad up").replace("(P)", "(RB)")
 	var m := "" if _park_folded and _said_here == _park_key else _said_here
 	if m != _msg:
@@ -714,9 +752,12 @@ func _process_body(dt: float):
 			toast.visible = false
 			toast.modulate.a = 0.0
 		_place_bottom()
-	if _msg_t < 7.0:
-		_msg_t += dt
-		toast.modulate.a = clampf(_msg_t / 0.35, 0.0, 1.0) * clampf((6.0 - _msg_t) / 1.0, 0.0, 1.0)
+		_msg_s = WORDS.seconds(m)
+	if _msg_t < 90.0:
+		var kept: bool = not LAYOUT.may(toast)
+		if not kept: _msg_t += dt
+		toast.modulate.a = LAYOUT.ASKING if kept else clampf(_msg_t / 0.25, LAYOUT.ASKING, 1.0) * clampf((_msg_s - _msg_t) / 0.5, 0.0, 1.0)
+		if _msg_t >= _msg_s: _msg_t = 99.0
 		var tv := toast.modulate.a > 0.01 and _msg != ""
 		if tv != toast.visible:
 			toast.visible = tv
@@ -755,13 +796,14 @@ func _process_body(dt: float):
 		if it != info_l.text:
 			info_l.text = it
 			info_l.visible = it != ""
-			_resize_card()
-		if pr != _prompt_text:
-			_prompt_text = pr
-			prompt_l.text = pr
-			prompt.visible = pr != ""
-			glyph.queue_redraw()
-			_place_bottom()
+			LAYOUT.set_voice(card, "" if it != "" else "glance")
+			_rows()
+		_prompt_next = pr
+		if pr == "" or prompt.visible: _put_prompt(pr)
+		_prompt_wait = 0.0
+	if _prompt_next != _prompt_text:     # riding past a bench is no question whether she wants to sit down
+		_prompt_wait += dt
+		if _prompt_wait >= (0.7 if p.get("speed") != null and absf(p.speed) > 4.0 else 0.1): _put_prompt(_prompt_next)
 	if device != _glyph_dev:
 		_update_binding()
 	var guide_visible: bool = main.lifestyle != null and main.lifestyle.guide != null and main.lifestyle.guide.panel.visible
@@ -789,21 +831,80 @@ func _process_body(dt: float):
 				gauges.queue_redraw()
 
 var _gain_s := ""
-# b35 (A Short Hike HUD): the top-left card (bucks, ride, place, buffs) shows for CARD_HOLD s after any of them changes,
-# then fades away; it stays while it carries live status rows (plane gauges, a delivery's distance / time).
-const CARD_HOLD := 6.0
-var _card_wake := 0.0
-var _card_a := 1.0
+var _msg_s := 0.0             # s the message on screen needs
+var _money_due := 0.0
+var _place_in := 99.0         # s she has been in this place
+var _named := {}              # place -> when its name was last shown (ms)
+const PLACE_S := 1.5
+const PLACE_AGAIN_MS := 300000
+var _prompt_next := ""
+var _prompt_wait := 0.0
+
+func _put_prompt(words: String):
+	_prompt_text = words
+	prompt_l.text = WORDS.action(words)
+	prompt.visible = words != ""
+	glyph.queue_redraw()
+	_place_bottom()
+
+# The sign at the top left: only the row that has changed (the balance, the place, a treat that works), for as long as it
+# takes to read it. D-pad up shows all of them. Live rows (a plane's gauges, a delivery's clock) stay while they are there.
+const CARD_HOLD := 3.2
+var _told := {}               # row -> s it still shows
+var _card_a := 0.0
+
+func tell(row: String):
+	_told[row] = CARD_HOLD
+	_rows()
+
+func _untell():
+	_told.clear()
+
+# The discovery ticket or InfoCard of this place is up and says its name.
+func _on_ticket() -> bool:
+	var notes := main.get_node_or_null("InfoCards")
+	if notes == null: return false
+	if notes.has_method("featured") and notes.featured(place_l.text): return true
+	var cur = notes.get("current")
+	return cur is Dictionary and not cur.is_empty() and str(cur.get("title", "")) == place_l.text
+
+func _rows():
+	var all: bool = LAYOUT.asked() or _told.has("all")
+	if _on_ticket() or (main.content and main.content.in_a_task()): _told.erase("place")
+	if buffs_l.text == "": _told.erase("buffs")
+	if not all and _told.is_empty() and not info_l.visible: return    # it fades out as it was
+	for c in [coin, bucks_l]: c.visible = all or _told.has("money")
+	for c in [divider, ride_icon, mode_l]: c.visible = all
+	coin.get_parent().visible = coin.visible
+	place_l.visible = all or _told.has("place")
+	buffs_l.visible = buffs_l.text != "" and (all or _told.has("buffs"))
+	_resize_card()
+
+var _was_asked := false
 func _tick_card(dt: float):
-	_card_wake += dt
-	var want := 1.0 if _card_wake < CARD_HOLD or info_l.visible else 0.0
+	var kept: bool = not LAYOUT.may(card) or main.get("begin_pending") == true
+	var asked: bool = LAYOUT.asked()
+	if asked != _was_asked:
+		_was_asked = asked
+		if asked: _told.clear()
+		_rows()
+	if _told.has("place") and (_on_ticket() or (main.content and main.content.in_a_task())):     # it came up after the name was called
+		_told.erase("place")
+		_rows()
+	if not kept:
+		for row in _told.keys():
+			_told[row] -= dt
+			if _told[row] <= 0.0: _told.erase(row)
+	var want := 1.0 if asked or info_l.visible or (not _told.is_empty() and not LAYOUT.yielding(card)) else 0.0
 	if _card_a != want:
-		_card_a = move_toward(_card_a, want, dt / (0.3 if want > _card_a else 0.9))
-		card.modulate.a = _card_a
+		_card_a = move_toward(_card_a, want, dt / 0.3)
+	if kept: _card_a = minf(_card_a, LAYOUT.ASKING)
+	card.modulate.a = _card_a
+	if _card_a <= 0.0 and _told.is_empty(): place_l.visible = false    # nothing left behind an unseen sign
 
 # Other systems can bring the card back for a moment (e.g. after a purchase or on opening the pause menu).
 func wake_card():
-	_card_wake = 0.0
+	tell("all")
 var _raw_lore := ""
 # Title card ("Now entering ...", a park discovery, an event announcement): a Fraunces title over a small-caps line on
 # a soft scrim, top centre, CARD_S seconds; the place banner stays down while it shows.
@@ -814,7 +915,7 @@ var tcard_line: Label
 var _card_t := 99.0
 
 func mission_priority() -> bool:
-	return main.content != null and (not main.free_play() or not main.save.get("quests", {}).is_empty())
+	return main.content != null and (not main.free_play() or not main.save.get("quests", {}).is_empty() or main.content.in_a_task())
 
 func show_card(title: String, line := ""):
 	if main.has_node("InfoCards"):
@@ -1063,8 +1164,8 @@ func _draw_gauges():
 	var s := gauges.size
 	if _caps_font == null:
 		_caps_font = ART.bold()
-	# "+N" drifting up from the bucks
-	if _gain_t < 1.6:
+	# "+N" drifting up from the bucks (only while the bucks card is actually on screen)
+	if _gain_t < 1.6 and card.visible and _card_a > 0.3 and not LAYOUT.held(card):
 		var a := clampf(1.6 - _gain_t, 0.0, 1.0)
 		var at := card.position + Vector2(card.size.x + 6, 30 - _gain_t * 16)
 		gauges.draw_string_outline(_caps_font, at, _gain_s, HORIZONTAL_ALIGNMENT_LEFT, -1, 18, 5, Color(INK, 0.5 * a))

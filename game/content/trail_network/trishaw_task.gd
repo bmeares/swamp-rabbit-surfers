@@ -169,7 +169,6 @@ func _zones():
 func _discomfort(kind: String, charged: bool):
 	if not charged: return
 	mission.sound("party_bump", null, -8.0)
-	PROPS.pop_text(root, passenger.global_position + Vector3.UP * 1.7, "-comfort", Color("e0604a"), 40)
 	if _remark_t <= 0.0 and not mission.talking():
 		_remark_t = REMARK_COOLDOWN
 		_speak(REMARKS[kind], 3.4)
@@ -259,7 +258,6 @@ func _arrive():
 	var comfort := float(saved.comfort.comfort)
 	var stars: int = RULES.stars(comfort)
 	mission.sound("party_cup")
-	PROPS.pop_text(root, passenger.global_position + Vector3.UP * 2.3, "%d / 3 stars" % stars, PROPS.COLORS.gold, 72)
 	var result := {"comfort": roundi(comfort), "stars": stars, "jolts": int(saved.comfort.jolts), "swerves": int(saved.comfort.swerves), "hops": int(saved.comfort.hops),
 		"slow_misses": int(saved.comfort.slow_misses), "rude": int(saved.comfort.rude), "seconds": float(saved.seconds)}
 	mission.complete(result)

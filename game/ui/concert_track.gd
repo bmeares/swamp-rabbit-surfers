@@ -361,8 +361,9 @@ func _process(_dt):
 	if not life or life.concert_time < 0: return
 	queue_redraw()
 	if not over.is_empty(): return
-	encore.visible = prelude == null or prelude.over()
-	if not encore.visible:
+	var begun: bool = prelude == null or prelude.over()
+	encore.visible = begun and energy >= 100
+	if not begun:
 		prelude.tick(_dt)
 		_fade_sparks()
 		return
@@ -374,8 +375,7 @@ func _process(_dt):
 			feedback="Phrase complete · %d %s!" % [phrase_hits,"note" if phrase_hits==1 else "notes"];feedback_until=clock()+2
 		if phrase_hits>=8:energy=mini(100,energy+15);points+=500
 		phrase_hits=0;phrase=new_phrase
-	encore.disabled=energy<100
-	encore.text=("Encore charging %d%%" % energy) if energy<100 else "Encore ready!"+( "" if preload("res://ui/touch_controls.gd").wanted() else " · "+shoulder_label() if preload("res://ui/input_prompts.gd").pad() else " · Space")
+	encore.text="Encore"+( "" if preload("res://ui/touch_controls.gd").wanted() else " · "+shoulder_label() if preload("res://ui/input_prompts.gd").pad() else " · Space")
 	while next_miss < notes.size() and float(notes[next_miss].t) < clock()-HIT_WINDOW:
 		if not judged.has(next_miss):
 			judged[next_miss] = false
@@ -424,7 +424,7 @@ func _input(e):
 # --- the highway ------------------------------------------------------------------------------------------------
 # Perspective: depth t (0 at the ring, 1 at the far end) shrinks the lane toward a vanishing point above the ring.
 func _geom() -> Dictionary:
-	var row_top := size.y - 66.0 * dp
+	var row_top := size.y - (66.0 if row.visible else 34.0) * dp
 	var g := {}
 	g.hit_y = row_top - 52.0 * dp  # b39: room between the rings' glow and the lane buttons
 	g.h = clampf(size.y * .52, 190.0 * dp, 470.0 * dp)
@@ -476,10 +476,10 @@ func _draw():
 	var font := get_theme_font("font", "Label")
 	var heading := get_theme_font("font", "Heading")
 	# warm vignette at the foot of the screen so the highway reads over any sky
-	draw_polygon(PackedVector2Array([Vector2(0, size.y - g.h - 140 * dp), Vector2(size.x, size.y - g.h - 140 * dp), Vector2(size.x, size.y), Vector2(0, size.y)]),
-		PackedColorArray([Color(INK, 0), Color(INK, 0), Color(INK, .78), Color(INK, .78)]))
+	draw_polygon(PackedVector2Array([Vector2(0, g.hit_y - g.h * .42), Vector2(size.x, g.hit_y - g.h * .42), Vector2(size.x, size.y), Vector2(0, size.y)]),
+		PackedColorArray([Color(INK, 0), Color(INK, 0), Color(INK, .7), Color(INK, .7)]))
 	# the road: dark warm glass fading into the distance, a lit lane tint each side
-	_quad(g, 0.0, 1.05, -.5, .5, Color(.09, .05, .03, .66), Color(.09, .05, .03, 0.0))
+	_quad(g, 0.0, 1.05, -.5, .5, Color(.09, .05, .03, .58), Color(.09, .05, .03, 0.0))
 	var inv := 1.0 / lanes
 	for slot in lanes:
 		var x0 := -.5 + inv * slot
@@ -503,15 +503,6 @@ func _draw():
 			var bp := _p(g, t, x * 1.04)
 			var bs := _sc(t)
 			_glow(bp + Vector2(0, -6.0 * dp * bs), 7.0 * dp * bs, Color(GLOW, (1.0 - t) * (.6 + .4 * sin(now * 3.0 + i))), 3)
-	# the TD Stage canopy: ribs fanning from the far end of the highway, a bright shell edge over the lanes
-	var far := _p(g, 1.0, 0.0)
-	var span: float = g.near_w * _sc(1.0) * 1.9
-	for i in 7:
-		var k := float(i) / 6.0 - .5
-		var tip := Vector2(g.cx + k * span * 1.5, far.y - 40.0 * dp - (1.0 - absf(k) * 1.4) * 60.0 * dp)
-		draw_line(Vector2(g.cx + k * span * .5, far.y + 6.0 * dp), tip, Color(CREAM, .20), 2.0 * dp, true)
-	draw_arc(Vector2(g.cx, far.y + 120.0 * dp), span * 1.05, PI * 1.12, PI * 1.88, 28, Color(CREAM, .28), 3.0 * dp, true)
-	draw_arc(Vector2(g.cx, far.y + 120.0 * dp), span * .82, PI * 1.16, PI * 1.84, 24, Color(GLOW, .22), 2.0 * dp, true)
 	# combo glow: the ring's pool of warm light grows with the streak
 	if heat > 0.0:
 		var pulse := 1.0 + .08 * sin(beat_phase * TAU)
@@ -590,7 +581,7 @@ func _draw():
 		draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 		draw_arc(head_c, 9.0 * h_s * dp, PI * 1.15, PI * 1.85, 8, Color(GLOW, .35 * float(m.s) * .6), 1.5 * dp, true)
 	# score plate, top left: a small canopy-shaped card
-	var plate := Rect2(Vector2(14.0 * dp, 10.0 * dp), Vector2(minf(size.x * .62, 330.0 * dp), 50.0 * dp))
+	var plate := Rect2(Vector2(14.0 * dp, 10.0 * dp), Vector2(minf(size.x * .5, 210.0 * dp), 50.0 * dp))
 	var sb := StyleBoxFlat.new()
 	sb.bg_color = Color(INK, .72)
 	sb.border_color = Color(GLOW, .8)
@@ -601,10 +592,8 @@ func _draw():
 	sb.shadow_color = Color(GLOW, .18)
 	sb.shadow_size = int(10 * dp)
 	draw_style_box(sb, plate)
-	draw_string(heading, plate.position + Vector2(16.0 * dp, 21.0 * dp), "STEVE LIVE", HORIZONTAL_ALIGNMENT_LEFT, plate.size.x * .5, int(15 * dp), Color(GLOW, .95))
-	draw_string(heading, plate.position + Vector2(16.0 * dp, 42.0 * dp), "%d" % points, HORIZONTAL_ALIGNMENT_LEFT, plate.size.x * .5, int(22 * dp), CREAM)
-	var cstr := "%dx" % combo
-	draw_string(heading, plate.position + Vector2(plate.size.x - 16.0 * dp - 90.0 * dp, 38.0 * dp), cstr, HORIZONTAL_ALIGNMENT_RIGHT, 90.0 * dp, int((22 + 6 * heat) * dp), Color(CREAM).lerp(GLOW, heat))
+	draw_string(heading, plate.position + Vector2(18.0 * dp, 34.0 * dp), "%d / %d" % [life.hits.size(), ceili(notes.size() * pass_ratio)], HORIZONTAL_ALIGNMENT_LEFT, plate.size.x * .6, int(25 * dp), CREAM)
+	if combo > 1: draw_string(heading, plate.position + Vector2(plate.size.x - 108.0 * dp, 34.0 * dp), "%dx" % combo, HORIZONTAL_ALIGNMENT_RIGHT, 90.0 * dp, int((22 + 6 * heat) * dp), Color(CREAM).lerp(GLOW, heat))
 	# the encore meter under the plate
 	var meter := Rect2(Vector2(plate.position.x + 6.0 * dp, plate.end.y + 6.0 * dp), Vector2(plate.size.x - 12.0 * dp, 7.0 * dp))
 	draw_rect(meter, Color(INK, .7))
@@ -612,12 +601,12 @@ func _draw():
 	# the line of feedback above the ring, and how it is played until that is clear
 	var begun: bool = prelude == null or prelude.over()
 	var big := not begun or clock() < feedback_until
-	var line: String = feedback if big else "%d / %d notes · Goal %d" % [life.hits.size(), notes.size(), ceili(notes.size() * pass_ratio)]
+	var line: String = feedback if big else ""
 	if not begun: line = prelude.line()
 	var ty: float = g.hit_y - g.h - 26.0 * dp
 	ty = maxf(ty, plate.end.y + 56.0 * dp)
 	_line(heading, ty, line, int((24 if big else 17) * dp))
-	if life.hits.size() < HINT_NOTES and (begun or prelude.phase == "try"): _line(heading, ty + 28.0 * dp, _hint(), int(18 * dp))
+	if life.hits.size() < HINT_NOTES and begun: _line(heading, ty + 28.0 * dp, _hint(), int(18 * dp))
 	if not begun: prelude.draw(heading, dp)
 
 func _line(font: Font, y: float, words: String, px: int):
@@ -660,6 +649,7 @@ func layout():
 	encore.position=Vector2(18*dp,82*dp)
 	encore.size=Vector2(180,40)*dp
 	row.offset_top = -58*dp
+	row.visible = touch      # with a pad or keys the rings themselves say which
 	back.set_anchors_preset(Control.PRESET_TOP_LEFT)
 	back.text = "Exit" if touch else "Exit · Start" if preload("res://ui/input_prompts.gd").pad() else "Exit · Esc"
 	back.size = Vector2(maxf(140*dp, back.get_combined_minimum_size().x), 44*dp)

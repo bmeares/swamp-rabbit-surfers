@@ -1,9 +1,8 @@
 extends CanvasLayer
 # A Greenville Welcome HUD: the one group indicator (a small top banner: how close the delegation is),
-# short captions (the delegates, Shannon), a pop line, the switch-wheels card for Shannon's e-bike and the
-# closing star card. Everything registers with the shared overlap arbiter (ui/ui_layout.gd) and works with
+# short captions (the delegates, Shannon), a pop line, the switch-wheels card for Shannon's e-bike.
+# Everything registers with the shared overlap arbiter (ui/ui_layout.gd) and works with
 # keyboard, gamepad and touch.
-signal continued
 const LAYOUT = preload("res://ui/ui_layout.gd")
 const PROMPTS = preload("res://ui/input_prompts.gd")
 const RULES = preload("res://content/greenville_welcome/rules.gd")
@@ -11,7 +10,6 @@ const PROPS = preload("res://content/greenville_welcome/props.gd")
 const CAPTION_SECONDS := 4.0
 const POP_SECONDS := 1.6
 const NEAR_SECONDS := 5.0    # with everybody around you the banner goes: you see them yourself
-const CARD_EDGE := 16.0      # px free on both sides of the star card
 const INK := Color("1f2a2b")
 const TEXT := Color("f4e6bd")
 const NEAR := Color("5fc46a")
@@ -28,16 +26,11 @@ var lesson: PanelContainer
 var lesson_kicker: Label
 var lesson_title: Label
 var lesson_body: Label
-var card: CenterContainer
-var card_panel: PanelContainer
-var card_rows: VBoxContainer
-var card_button: Button
-var card_aside := false     # the star card stands in the left half, the friends it is about beside it
 var meter_value := 1.0
 var _queue: Array = []
 var _caption_t := 0.0
 var _pop_t := 0.0
-var _near_t := NEAR_SECONDS
+var _near_t := 0.0
 
 func _init(owner_main: Node):
 	main = owner_main
@@ -62,7 +55,6 @@ func _ready():
 	pop.mouse_filter = Control.MOUSE_FILTER_IGNORE; pop.modulate.a = 0.0
 	root.add_child(pop)
 	_build_lesson()
-	_build_card()
 
 func _exit_tree():
 	for c in [caption, banner, lesson]: LAYOUT.remove(c)
@@ -94,7 +86,9 @@ func _build_banner():
 
 # closeness 0..1 (RULES.closeness); words from RULES.indicator_words.
 func show_group(on: bool, closeness := 1.0, words := ""):
-	_near_t = _near_t - get_physics_process_delta_time() if on and closeness >= .999 else NEAR_SECONDS
+	if not on: _near_t = 0.0
+	elif closeness < .999: _near_t = 2.5
+	elif _near_t > 0.0: _near_t -= get_physics_process_delta_time()
 	banner.visible = on and _near_t > 0.0
 	if not banner.visible: return
 	line.text = words
@@ -117,6 +111,7 @@ func _next_caption():
 	if _queue.is_empty():
 		caption.visible = false; return
 	var entry: Array = _queue.pop_front()
+	caption.size = Vector2.ZERO   # the last line may have been a taller one
 	caption.text = ("%s · %s" % [entry[0], entry[1]]) if str(entry[0]) != "" else str(entry[1])
 	_caption_t = float(entry[2]); caption.visible = true
 
@@ -155,85 +150,5 @@ func flash():
 	root.add_child(f)
 	var t := f.create_tween(); t.tween_property(f, "color:a", 0.0, .4); t.tween_callback(f.queue_free)
 
-# --- the closing star card ----------------------------------------------------------------------
-func _build_card():
-	card = CenterContainer.new(); card.visible = false; card.set_anchors_preset(Control.PRESET_FULL_RECT)
-	card.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	root.add_child(card)
-	card_panel = PanelContainer.new()
-	var sb := _panel(Color(INK, .94), Color(PROPS.GOLD, .9)); sb.content_margin_left = 34; sb.content_margin_right = 34; sb.content_margin_top = 18; sb.content_margin_bottom = 20
-	card_panel.add_theme_stylebox_override("panel", sb)
-	card.add_child(card_panel)
-	card_rows = VBoxContainer.new(); card_rows.add_theme_constant_override("separation", 8); card_panel.add_child(card_rows)
-	card_button = Button.new(); card_button.focus_mode = Control.FOCUS_NONE
-	card_button.add_theme_font_size_override("font_size", 20)
-	card_button.pressed.connect(_continue)
-	# The hidden card owns its button even when the player skips this chapter.
-	card_rows.add_child(card_button)
-
-func stars_row(filled: int, size: float, count := 3) -> Control:
-	var row := Control.new(); row.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	row.custom_minimum_size = Vector2(size * count + 4.0 * (count - 1), size)
-	row.draw.connect(func():
-		for i in count:
-			var c := Vector2(size * .5 + i * (size + 4.0), row.size.y * .5)
-			var pts := PackedVector2Array()
-			for k in 10:
-				pts.append(c + Vector2.from_angle(-PI * .5 + k * PI / 5.0) * size * (.5 if k % 2 == 0 else .21))
-			row.draw_colored_polygon(pts, PROPS.GOLD if i < filled else Color(TEXT, .14))
-			pts.append(pts[0]); row.draw_polyline(pts, Color(PROPS.GOLD, .9) if i < filled else Color(TEXT, .45), 1.5, true))
-	return row
-
-# rows: [[label, detail, earned]] (one star each), the total, a short note, an optional photo.
-func show_card(rows: Array, total: int, note: String, photo: Texture2D = null):
-	if card_button.get_parent(): card_button.get_parent().remove_child(card_button)
-	for c in card_rows.get_children(): c.queue_free()
-	_label(card_rows, 15, PROPS.GOLD, true).text = "A GREENVILLE WELCOME · TOUR COMPLETE"
-	var big_row := CenterContainer.new(); card_rows.add_child(big_row)
-	big_row.add_child(stars_row(total, 50.0))
-	if photo:
-		var pic := TextureRect.new(); pic.texture = photo; pic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-		pic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED; pic.custom_minimum_size = Vector2(300, 150)
-		card_rows.add_child(pic)
-	for row in rows:
-		var h := HBoxContainer.new(); h.add_theme_constant_override("separation", 14); card_rows.add_child(h)
-		h.add_child(stars_row(1 if bool(row[2]) else 0, 22.0, 1))
-		var name_label := Label.new(); name_label.text = str(row[0]); name_label.custom_minimum_size = Vector2(250, 0)
-		name_label.add_theme_font_size_override("font_size", 20); name_label.add_theme_color_override("font_color", TEXT); h.add_child(name_label)
-		var detail := Label.new(); detail.text = str(row[1]); detail.add_theme_font_size_override("font_size", 18)
-		detail.add_theme_color_override("font_color", Color(TEXT, .75)); h.add_child(detail)
-	var foot := _label(card_rows, 17, Color(TEXT, .9)); foot.text = note
-	foot.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; foot.custom_minimum_size = Vector2(400, 0)
-	card_button.text = "Continue" + ("" if PROMPTS.device() == "touch" else "  ·  " + ("A" if PROMPTS.device() == "pad" else "Enter"))
-	card_rows.add_child(card_button)
-	_place_card()
-	card.visible = true
-	clear_captions()
-	banner.visible = false; lesson.visible = false
-	card_panel.modulate.a = 0.0
-	card_panel.create_tween().tween_property(card_panel, "modulate:a", 1.0, .25)
-
-# Beside the picture where half the screen has room for the card; in the middle with large text and with two views.
-func _place_card():
-	var coop: Node = main.get("coop") if main else null
-	var two_views: bool = is_instance_valid(coop) and coop.has_method("split_active") and coop.split_active()
-	card_aside = not two_views and card_panel.get_combined_minimum_size().x + 2.0 * CARD_EDGE <= root.size.x * .5
-	card.anchor_right = .5 if card_aside else 1.0
-
-func card_showing() -> bool:
-	return card.visible
-
-func _continue():
-	if not card.visible: return
-	card.visible = false
-	continued.emit()
-
-func _input(e: InputEvent):
-	if not card.visible: return
-	if (e is InputEventKey and e.pressed and not e.echo and e.physical_keycode in [KEY_ENTER, KEY_KP_ENTER, KEY_SPACE, KEY_F]) \
-			or (e is InputEventJoypadButton and e.pressed and e.button_index in [JOY_BUTTON_A, JOY_BUTTON_X]):
-		get_viewport().set_input_as_handled()
-		_continue()
-
 func hide_all():
-	clear_captions(); show_group(false); show_lesson(false); card.visible = false
+	clear_captions(); show_group(false); show_lesson(false)

@@ -47,9 +47,6 @@ static func _ground_sample(host: Node, rider: Node3D) -> Dictionary:
 
 func run(s) -> void:
 	check_handoff(s)
-	var lobby_preload = load("res://party/lobby_preload.gd")
-	var lobby_paths: Array = lobby_preload.landmark_paths(JSON.parse_string(FileAccess.get_file_as_string("res://data/landmarks.json")), lobby_preload.ROUTES.start_xz("unity"))
-	s.check("res://assets/v3/falls_core.glb" in lobby_paths and "res://assets/v2/landmarks/unity_park_playground.glb" in lobby_paths, "Party lobby preloads the authored landmark scenes without creating a World")
 	var host: Node = s.host
 	var w: Node = s.w
 	var textures = w.terrain.t3d.assets if w.terrain.t3d else null
@@ -58,7 +55,7 @@ func run(s) -> void:
 	var ordinary := maxf(3.0 if Engine.max_fps <= 60 else 2.0, 4.0 if w._hurry_left > 0 else 0.0)
 	if w.pump_budget_ms > w.STREAM_BUDGET_MS * 2.0: ordinary = w.pump_budget_ms
 	w.QUIET.off = true  # the plain allowance, not the share of this one picture
-	s.check(is_equal_approx(w._stream_frame_budget(0),ordinary) and not w._party_stream_ready,"Story keeps its full streaming allowance after Party policy checks")
+	s.check(is_equal_approx(w._stream_frame_budget(),ordinary),"streaming keeps its full allowance")
 	w.QUIET.off = false
 	var street_layer = w.main_st_layer
 	s.check(street_layer != null and not street_layer._segs.is_empty(), "Main St has persistent surface coverage while detailed tiles load")

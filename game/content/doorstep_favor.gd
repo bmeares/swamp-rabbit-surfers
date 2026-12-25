@@ -129,7 +129,7 @@ func _physics_process(dt: float):
 		host.sound("paper", _job.at)
 		r.rumble.give("find")
 		host.tell(r, "You have the paper. Back to the door.")
-	if least > FAR or main.party_session: end()
+	if least > FAR: end()
 	else: _float(near)
 
 # Bobbing, with its front to whoever is nearest.

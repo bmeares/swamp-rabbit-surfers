@@ -44,7 +44,7 @@ func tick(dt: float):
 	var purse: int = int(bag.get("bucks", 0)) + bag.get("rabbit_ears", []).size() if bag is Dictionary else -1
 	if purse > _purse and _purse >= 0:
 		give("find")
-		if main.coop:  # one purse for everybody on the couch
+		if main.get("coop"):  # one purse for everybody on the couch
 			for member: Dictionary in main.coop.members:
 				if is_instance_valid(member.rider): member.rider.rumble.give("find")
 	elif wet and not _wet:
@@ -55,7 +55,7 @@ func tick(dt: float):
 	_wet = wet
 	_purse = purse
 
-# The pad in this rider's hands; -1 for the keyboard, the screen, other houses and party bots.
+# The pad in this rider's hands; -1 for the keyboard, the screen and other houses.
 func _pad() -> int:
 	var main := rider.get_node_or_null("/root/Main")
 	if main == null: return -1

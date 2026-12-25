@@ -33,7 +33,7 @@ const PALETTE := {
 	"summer": {"crepe_myrtle": ["#557F38", "#729A44", "#D8608C", 0.55], "shrub_flowering": ["#3E6630", "#527A38", "#F0EEE4", 0.15]},
 	"fall": {"willow_oak": ["#A8692C", "#C49038"], "red_maple": ["#C0301E", "#DE5E26"], "dogwood": ["#8E2630", "#B4403A"],
 		"crepe_myrtle": ["#D0602A", "#E6922E"], "river_birch": ["#D2AC36", "#E6C64C"],
-		"loblolly_pine": ["#34553A", "#456840"], "southern_magnolia": ["#2C4A2C", "#3E5E36"], "shrub_flowering": ["#6E5A2E", "#8A6A34"]},
+		"loblolly_pine": ["#34553A", "#456840"], "southern_magnolia": ["#2C4A2C", "#3E5E36"], "shrub_flowering": ["#5B4D28", "#8A3E2A"]},
 	"winter": {"willow_oak": ["#6E5D4C", "#837060", "", 0.0, 0.55, 0.3], "red_maple": ["#6A5A50", "#806C62", "", 0.0, 0.6, 0.3],
 		"dogwood": ["#625248", "#76645A", "", 0.0, 0.6, 0.3], "crepe_myrtle": ["#7A6656", "#90786A", "", 0.0, 0.65, 0.35],
 		"river_birch": ["#7A6E62", "#908478", "", 0.0, 0.6, 0.3],
@@ -124,11 +124,17 @@ static func src(path: String) -> String:
 		_exists[cp] = ResourceLoader.exists(cp)
 	return cp if _exists[cp] else path
 
-static func imp_json(id: String) -> String:
+const DECIDUOUS_SP := ["willow_oak", "red_maple", "dogwood", "crepe_myrtle", "river_birch"]
+
+static func imp_json(id: String, s := "") -> String:
 	if not on() and is_limbed(id):  # b41: the base tree's sprite when the canopy is off
 		return "res://assets/v2/foliage/ps2/%s_impostor.json" % id.replace(LIMB, "")
 	if not on() or _id(id + ".x") == "":
 		return ""
+	if s == "winter" and _base(_sp(id)) in DECIDUOUS_SP:
+		var wjs := DIR + id + "_winter_impostor.json"
+		if FileAccess.file_exists(wjs) and ResourceLoader.exists(DIR + id + "_winter_impostor.png"):
+			return wjs
 	var js := DIR + id + "_impostor.json"
 	return js if FileAccess.file_exists(js) else ""
 
@@ -176,10 +182,14 @@ static func apply_season(s: String):
 static func season_imp(m: ShaderMaterial, key: String, s: String):
 	if not on() or not key.begins_with("impostor:") or not str(m.get_meta("atlas", "")).begins_with(DIR):
 		return
-	var r := _row(_sp(key.trim_prefix("impostor:")), s)
-	var a := Color(r[0])
-	var b := Color(r[1])
-	m.set_shader_parameter("season_tint", a.lerp(b, 0.5))
+	var sp := _sp(key.trim_prefix("impostor:"))
+	if s == "winter" and str(m.get_meta("atlas", "")).ends_with("_winter_impostor.png"):
+		m.set_shader_parameter("season_tint", Color(BARK.get(_base(sp), "#4F4238")))
+	else:
+		var r := _row(sp, s)
+		var a := Color(r[0])
+		var b := Color(r[1])
+		m.set_shader_parameter("season_tint", a.lerp(b, 0.5))
 	m.set_shader_parameter("tint_mix", 1.0)
 	m.set_shader_parameter("desat", 0.0)
 	m.set_shader_parameter("variety", 0.12)  # = canopy.gdshader: per-tree size spread, matched across the tiers

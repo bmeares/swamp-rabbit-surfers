@@ -14,7 +14,6 @@ class Menus extends Node:
 class Main extends Node3D:
 	var world_ready := false
 	var begin_pending := false
-	var party_session := true
 	var SAVE := "user://slot_1.json"
 	var save := {}
 	var msg := ""

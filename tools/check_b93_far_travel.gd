@@ -57,7 +57,7 @@ func run():
 			check(not focus.is_empty() and focus[0] == rider and Vector2(terrain.cam.global_position.x, terrain.cam.global_position.z).distance_to(xz) < 70.0, p[0] + ": terrain streams round the rider (the streaming focus travelled too)")
 		for i in 45: await physics_frame
 		var after: Vector3 = rider.global_position
-		var query := PhysicsRayQueryParameters3D.create(after + Vector3.UP * 30.0, after + Vector3.DOWN * 60.0)
+		var query := PhysicsRayQueryParameters3D.create(after + Vector3.UP * 2.2, after + Vector3.DOWN * 60.0)
 		if rider is CollisionObject3D: query.exclude = [rider.get_rid()]
 		var hit := rider.get_world_3d().direct_space_state.intersect_ray(query)
 		check(not hit.is_empty() and after.y > float(hit.position.y) - 0.3 and after.y < float(hit.position.y) + 3.0 and after.y > terrain.height(after.x, after.z) - 1.0, p[0] + ": solid ground under the rider after 1.5 s of play (no fall)", [snappedf(after.y, .01), snappedf(float(hit.position.y), .01) if hit else "no hit"])

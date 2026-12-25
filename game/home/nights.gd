@@ -69,11 +69,10 @@ func _go(part: String):
 	_part = part
 	_t = 0.0
 
-# Nobody else in the world, no chapter, no errand and no party: then a new real day may begin in her bed.
+# Nobody else in the world, no chapter, no errand: then a new real day may begin in her bed.
 func _may_begin_at_home() -> bool:
 	var main: Node = home.main
 	if not home.has_key() or home.owned_n("bed") == 0 or home.placed_n("bed") == 0: return false
-	if main.get("party_session") == true or get_tree().has_meta("party_pending"): return false
 	if not main.multiplayer.multiplayer_peer is OfflineMultiplayerPeer: return false
 	if main.cutscenes and main.cutscenes.active(): return false
 	if main.lifestyle == null or main.lifestyle.inside or main.content == null or main.world_missions == null: return false

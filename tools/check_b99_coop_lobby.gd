@@ -24,7 +24,7 @@ func run():
    for child in nodes:child.process_mode=Node.PROCESS_MODE_DISABLED;child.set_process(false);child.set_physics_process(false)
  var ui:=root.get_node("ControllerUI");ui.set_process(false)
  var main: Node=load("res://../tools/b84_couch_main.gd").new();main.name="Main";root.add_child(main);current_scene=main
- main.party_session=false;main.world_ready=false
+ main.world_ready=false
  var coop: Node=load("res://../tools/b99_coop_lobby_fixture.gd").Crew.new();coop.main=main;main.coop=coop;main.add_child(coop);coop._claim_host(3)
  var menus: Node=main.menus
  var title:=Control.new();title.name="Title";menus.add_child(title);menus.title_ui=title
@@ -77,20 +77,23 @@ func run():
  var cards: Node=load("res://ui/info_cards.gd").new();cards.main=main;main.add_child(cards);cards.set_process(false)
  hud.show_card("Now entering North Main","Found during shared-camera play.")
  cards._process(0.1)
- check(cards.panel.visible,"Now entering card appears while sharing one view")
+ check(not cards.panel.visible,"a place that only says its name opens no card (it is on the small sign of the HUD)")
+ hud.show_card("Mice on Main","Found during shared-camera play.")
+ cards._process(0.1)
+ check(cards.panel.visible,"a discovery card appears while sharing one view")
  coop._set_split(true)
  coop.members[0].view=coop._new_view(2)
  coop._layout()
  cards._process(0.1)
- check(not cards.panel.visible,"an open Now entering card clears when split screen begins")
- hud.show_card("Now entering Southernside","Found while the split-screen views are active.")
+ check(not cards.panel.visible,"an open discovery card clears when split screen begins")
+ hud.show_card("Shoeless Joe Jackson","Found while the split-screen views are active.")
  cards._process(0.1)
- check(not cards.panel.visible,"Now entering card stays off split-screen views")
- check(cards.state().history.any(func(entry):return entry.title=="Now entering Southernside"),"split-screen discovery is saved to the Scrapbook")
+ check(not cards.panel.visible,"a discovery card stays off split-screen views")
+ check(cards.state().history.any(func(entry):return entry.title=="Shoeless Joe Jackson"),"split-screen discovery is saved to the Scrapbook")
  coop._set_split(false)
  cards._process(0.1)
  check(not cards.panel.visible,"a split-screen discovery does not pop up after leaving split screen")
- hud.show_card("Now entering West End")
+ hud.show_card("The Reedy River falls","Found after leaving split screen.")
  cards._process(0.1)
  check(cards.panel.visible,"new discoveries can pop up again after leaving split screen")
  for key in ["coop_host_look","coop_pending"]:

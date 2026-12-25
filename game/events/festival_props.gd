@@ -2,9 +2,12 @@
 # Shapes and palette are drawn from the Greenville festival references; no photo pixels are shipped.
 extends RefCounted
 
+const GREEN := preload("res://events/evergreen.gd")
+
 static var meshes := {}
 static var paint: StandardMaterial3D
 static var light_paint: StandardMaterial3D
+static var lamp_paint: StandardMaterial3D
 
 static func _material(glowing := false) -> StandardMaterial3D:
 	if glowing:
@@ -20,6 +23,13 @@ static func _material(glowing := false) -> StandardMaterial3D:
 		paint.roughness = 0.78
 		paint.cull_mode = BaseMaterial3D.CULL_DISABLED
 	return paint
+
+static func _lamp() -> StandardMaterial3D:
+	if lamp_paint == null:
+		lamp_paint = StandardMaterial3D.new()
+		lamp_paint.vertex_color_use_as_albedo = true
+		lamp_paint.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	return lamp_paint
 
 static func _tri(st: SurfaceTool, a: Vector3, b: Vector3, c: Vector3, color: Color):
 	for p in [a, b, c]:
@@ -173,22 +183,13 @@ static func _float(st: SurfaceTool):
 		_box(st, Vector3(0,2.3+i*0.45,0.2), Vector3(r*2,0.43,r*2), Color("#33634C"))
 	_box(st, Vector3(0,3.7,0.2), Vector3(0.25,0.25,0.25), gold)
 
-static func _string(st: SurfaceTool, size: Vector3):
-	if size.y > 1.0:  # tree wrap: vertical ribbons with warm bulbs
-		for i in 6:
-			var a := TAU*i/6.0
-			var x := cos(a)*0.65
-			var z := sin(a)*0.65
-			_box(st, Vector3(x,1.5,z), Vector3(0.045,2.8,0.045), Color("#D3A36D"))
-			for y in [0.4,1.0,1.6,2.2,2.8]:
-				_box(st, Vector3(x,y,z), Vector3(0.12,0.12,0.12), Color("#FFE4A3"))
+static func _string(st: SurfaceTool, lit: SurfaceTool, size: Vector3):
+	if size.y > 1.0:  # wound around a tree trunk; its middle hangs 2 m up
+		GREEN.wound(st, lit, 0.37, -1.15, 1.9, 5.0, 38)
 	else:
 		var length := maxf(1.0,maxf(size.x,size.z))
-		var along_z := size.z > size.x
-		_box(st, Vector3.ZERO, Vector3(0.035,0.035,length) if along_z else Vector3(length,0.035,0.035), Color("#53483C"))
-		for i in clampi(int(length/0.55),2,40):
-			var t := (i+0.5)/clampi(int(length/0.55),2,40)-0.5
-			_box(st, Vector3(0,-0.09,t*length) if along_z else Vector3(t*length,-0.09,0), Vector3(0.1,0.15,0.1), Color("#FFE3A3"))
+		var end := Vector3(0,0,length*0.5) if size.z > size.x else Vector3(length*0.5,0,0)
+		GREEN.hung(st, lit, -end, end, minf(0.16,length*0.03), clampi(int(length/0.45),2,40))
 
 static func build(kind: String, size: Vector3) -> Node3D:
 	if kind == "fireworks":
@@ -197,6 +198,8 @@ static func build(kind: String, size: Vector3) -> Node3D:
 	if not meshes.has(key):
 		var st := SurfaceTool.new()
 		st.begin(Mesh.PRIMITIVE_TRIANGLES)
+		var lit := SurfaceTool.new()   # lamps: they glow by themselves
+		lit.begin(Mesh.PRIMITIVE_TRIANGLES)
 		match kind:
 			"food_tent", "booth_tent", "produce_stall": _tent(st,kind)
 			"stage": _stage(st)
@@ -231,12 +234,8 @@ static func build(kind: String, size: Vector3) -> Node3D:
 				for x in [-15.0,15.0]: _box(st,Vector3(x,0.76,0),Vector3(0.13,0.13,15),Color("#547985"))
 			"parade_float": _float(st)
 			"marcher": _marcher(st)
-			"string_lights": _string(st,size)
-			"wreath":
-				for i in 12:
-					var a := TAU*i/12.0
-					_box(st,Vector3(cos(a)*0.34,sin(a)*0.34,0),Vector3(0.18,0.18,0.12),Color("#2E6848"))
-				_box(st,Vector3(0,-0.31,-0.12),Vector3(0.28,0.27,0.1),Color("#B7473A"))
+			"string_lights": _string(st,lit,size)
+			"wreath": GREEN.wreath(st,lit)
 			"stadium_lights":
 				_box(st,Vector3(0,14,0),Vector3(0.6,28,0.6),Color("#8D9699"))
 				_box(st,Vector3(0,28.5,0),Vector3(5.0,0.5,0.5),Color("#C9CBC6"))
@@ -244,13 +243,16 @@ static func build(kind: String, size: Vector3) -> Node3D:
 			_: return null
 		st.generate_normals()
 		var mesh := st.commit()
-		mesh.surface_set_material(0,_material(kind in ["string_lights", "wreath", "stadium_lights"]))
+		mesh.surface_set_material(0,_material(kind == "stadium_lights"))
+		if kind in ["string_lights", "wreath"]:
+			lit.commit(mesh)
+			mesh.surface_set_material(1,_lamp())
 		meshes[key] = mesh
 	var root := Node3D.new()
 	root.name = "FestivalArt"
 	var mi := MeshInstance3D.new()
 	mi.name = "FestivalMesh"
 	mi.mesh = meshes[key]
-	mi.visibility_range_end = 900.0
+	mi.visibility_range_end = {"wreath": 220.0, "string_lights": 420.0}.get(kind, 900.0)
 	root.add_child(mi)
 	return root

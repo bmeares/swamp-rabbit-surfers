@@ -334,6 +334,13 @@ func _whole_line():
 	for c in get_children():
 		if c is Button: ready_.tween_property(c, "modulate:a", 1.0, 0.14)
 
+# Another sentence in the same place, there at once: she is looking through the replies.
+func about(words: String):
+	if not is_instance_valid(_line) or _line.text.ends_with(words): return
+	if speaking(): _whole_line()
+	_line.text = words
+	_line.visible_characters = -1
+
 # ui/controller_ui.gd shows every event to the open screen first. True: it was meant for the sentence, not for a reply.
 func pad_input(e: InputEvent) -> bool:
 	var press: bool = e.is_action_pressed("ui_accept") or e.is_action_pressed("use") or e is InputEventScreenTouch and e.pressed \

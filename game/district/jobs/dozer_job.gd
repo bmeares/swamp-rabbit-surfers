@@ -32,7 +32,7 @@ func begin():
 	blade = dozer.get_node("blade")
 	if groups.is_empty(): return
 	_start_group(true)
-	say("", "Drive with the movement keys or stick · push the slabs into the truck", 5.0)
+	say("", "Push the slabs into the truck", 4.0)
 	_loop = finale.get_node_or_null("/root/Audio").sfx_loop("demo_bulldozer_loop", dozer, -8.0) if finale.get_node_or_null("/root/Audio") and finale.get_node("/root/Audio").has_method("sfx_loop") else null
 
 func _centre() -> Vector2:
@@ -93,7 +93,7 @@ func _start_group(first := false):
 		heading = (c - pos).normalized() if c.distance_to(pos) > 1.0 else Vector2(0, -1)
 	_since_load = 0.0
 	finale.crew_watch(_inside(truck_xz + truck_dir.orthogonal() * 12.0), c)
-	if gi > 0: say("", "Next zone uphill is lit: the low end went first.", 3.6)
+	if gi > 0: say("", "Now the next zone uphill.", 3.6)
 
 # Keep a point on the lot (a few meters inside the site ring).
 func _inside(xz: Vector2) -> Vector2:
@@ -219,4 +219,4 @@ func instruction() -> String:
 func readout() -> String:
 	var left := 0
 	for s in slabs: left += int(not s.loaded)
-	return "Zone %d/%d (low end first) · %d slab%s to go" % [mini(gi + 1, groups.size()), groups.size(), left, "" if left == 1 else "s"]
+	return "Zone %d of %d · %d slab%s left" % [mini(gi + 1, groups.size()), groups.size(), left, "" if left == 1 else "s"]

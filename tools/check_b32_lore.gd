@@ -155,7 +155,7 @@ func run():
 	check(not notes.current.is_empty() or not notes.queue.is_empty(), "the note is queued for display")
 	check(lore.read_ids().size() > found_before or mill.steps[0].lore.get("cards", []).is_empty(), "the step's lore cards join the Lore Log")
 	for i in 20: await process_frame
-	check(notes.panel.visible and notes.body.text == mill.steps[0].lore.text, "the Greenville note appears beside the action")
+	check(notes.panel.visible and notes.body.text.length() > 20 and notes.body.text.length() <= 111 and str(mill.steps[0].lore.text).begins_with(notes.body.text.trim_suffix("…")), "the Greenville note appears beside the action, its first sentence (%s)" % notes.body.text)
 	check(notes.footer.text.contains("Journal"), "the note says where it is kept")
 	var bucks_before: int = int(host.save.bucks)
 	content.advance("q_reedy_birds")

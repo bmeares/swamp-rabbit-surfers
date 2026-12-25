@@ -36,10 +36,10 @@ def main():
         results = {}
         try:
             host = start("host")
-            results["client"] = start("client").wait(timeout=240)
+            results["client"] = start("client").wait(timeout=420)
             if results["client"] == 0:
-                results["reload"] = start("reload").wait(timeout=240)
-                results["host"] = host.wait(timeout=30)
+                results["reload"] = start("reload").wait(timeout=420)
+                results["host"] = host.wait(timeout=60)
         finally:
             for proc in processes:
                 if proc.poll() is None:

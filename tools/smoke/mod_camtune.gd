@@ -76,20 +76,6 @@ func run(s) -> void:
 	ob.fresh = true
 	for i in 3: ob.tick(0.5)
 	s.check(ob.stage == "tips", "tutorial: a new story slot starts the four tips even after an earlier device run (%s)" % ob.stage)
-	var prior_party: bool=host.party_session
-	var prior_index: int=ob.index
-	ob.panel.show()
-	host.party_session=true
-	ob.tick(2.0)
-	s.check(not ob.panel.visible and not ob.wanted() and ob.stage=="tips" and ob.index==prior_index and not host.save.has("first_steps"),"Party hides tutorial cards and freezes Story tutorial progress without marking it skipped")
-	s.check(not load("res://ui/info_cards.gd").free_exploration(host),"Party session suppresses exploration cards between rounds too")
-	host.party_session=prior_party
-	var competition: Node=host.competitive_party()
-	var old_round: Dictionary=competition.state
-	competition.state={"phase":"playing"}
-	ob.panel.show();ob.tick(2.0)
-	s.check(not ob.panel.visible and not ob.wanted(),"embedded Party rounds also suppress tutorial cards")
-	competition.state=old_round
 	ob.stage = "done" if old_stage == "" else old_stage
 	ob.panel.hide()
 	ob.auto_check = true

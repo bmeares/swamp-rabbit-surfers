@@ -9,6 +9,9 @@ const STAGE_PAD := Rect2(4.,-36.2,16.,7.2)
 const STAGE := Vector2(12.,-36.)
 const AUDIENCE := Vector2(11.,-48.8)
 const BASE := "res://world/market/"
+const PLANTED := "res://assets/v3/town/"      # the baked troughs with new plants in them (tools/replant_beds.gd)
+const PEACE_SOIL := {-29.:.898,29.:3.020}     # the beds along Main Street before the Peace Center: x and height of the soil
+const YOUNG_MAPLE := preload("res://assets/v2/foliage/canopy/red_maple_limbed_young.glb")
 const STOPS := {"lanneau":"lanneau_norwood_funderburk_house","sirrine":"sirrine_stadium","noma":"hyatt_regency"}
 const SIRRINE := Vector2(316.7,808.4)
 const LANNEAU := Vector2(766.6,1366.6)
@@ -37,13 +40,14 @@ static func lift(at:Vector2)->float:
 
 static func build(places):
 	var city:Node=places.city
+	if city.lmx.has("peace_center"): _peace(places,city.lmx.peace_center)
 	for key in STOPS:
 		if not city.lmx.has(STOPS[key]): continue
 		var frame:Transform3D=city.lmx[STOPS[key]]
 		for suffix in ["_walk","_beds"]:
 			var item:=MeshInstance3D.new()
 			item.name=key+suffix
-			item.mesh=load(BASE+str(item.name)+".res")
+			item.mesh=load((PLANTED if suffix=="_beds" else BASE)+str(item.name)+".res")
 			item.transform=frame
 			item.visibility_range_end=225. if suffix=="_walk" else 112.
 			item.visibility_range_end_margin=8.
@@ -51,8 +55,24 @@ static func build(places):
 			places.add_child(item)
 		if key=="noma":
 			_noma(places)
+			_forecourt(places,frame)
 		elif key=="sirrine":
 			_sirrine(places,frame)
+
+# The hall's model has the stone beds; their plants stand here (assets-src/december24/town/plaza_beds.py).
+static func _peace(places,frame:Transform3D):
+	var kit:Node=load(PLANTED+"peace_beds.glb").instantiate()
+	for x:float in PEACE_SOIL:
+		for near:bool in [true,false]:
+			var plants:=MeshInstance3D.new()
+			plants.name="PeaceBed"
+			plants.mesh=(kit.find_child("peace_bed" if near else "peace_bed_far",true,false) as MeshInstance3D).mesh
+			plants.material_override=preload("res://world/honor_plaza.gd").paint()
+			plants.transform=frame*Transform3D(Basis(),Vector3(x,PEACE_SOIL[x],-23.5))
+			plants.visibility_range_begin=0. if near else 48.
+			plants.visibility_range_end=48. if near else 240.
+			places.add_child(plants)
+	kit.free()
 
 static func _noma(places):
 	# All-season seating on the edges, leaving the middle for the crowd.
@@ -71,6 +91,33 @@ static func _noma(places):
 	places._bench("NOMA Square",noma_point(Vector2(-5.56,-45.17)),NOMA_YAW+PI/2.)
 	places._bench("NOMA Square",noma_point(Vector2(29.84,-33.743)),NOMA_YAW+PI)
 	places._bench("NOMA Square",noma_point(Vector2(-3.86,-59.793)),NOMA_YAW+PI/2.)
+
+# The three beds along the hotel's own terrace (assets-src/december24/town/hyatt_beds.py). Their walls are the "planter_*" colliders of
+# the landmark; here come the stone, the flowers and, at both ends, a young maple.
+static func _forecourt(places,frame:Transform3D):
+	var kit:Node=load("res://assets/v3/town/hyatt_beds.glb").instantiate()
+	var paint:=preload("res://world/honor_plaza.gd").paint()
+	for x:float in [-27.,-20.,27.]:
+		var tree:=x!=-20.
+		for near:bool in [true,false]:
+			var bed:=MeshInstance3D.new()
+			bed.name="HyattBed"
+			bed.mesh=(kit.find_child(("bed_tree" if tree else "bed") if near else "bed_far",true,false) as MeshInstance3D).mesh
+			bed.material_override=paint
+			bed.transform=frame*Transform3D(Basis(),Vector3(x,0.,-28.))
+			bed.visibility_range_begin=0. if near else 48.
+			bed.visibility_range_end=48. if near else 240.
+			places.add_child(bed)
+		if not tree: continue
+		var maple:=YOUNG_MAPLE.instantiate() as Node3D
+		var leaves:ShaderMaterial=places.Canopy.material(YOUNG_MAPLE.resource_path,places.Canopy.season)
+		for part:MeshInstance3D in maple.find_children("*","MeshInstance3D",true,false):
+			part.material_override=leaves
+			part.visibility_range_end=240.
+		var size:float=6.6/maxf(1.,places.Canopy.limbed_height("red_maple_limbed_young"))
+		maple.transform=frame*Transform3D(Basis(Vector3.UP,x).scaled(Vector3.ONE*size),Vector3(x,.72,-28.))
+		places.add_child(maple)
+	kit.free()
 
 static func _sirrine(places,frame:Transform3D):
 	for side:float in [-1.,1.]:

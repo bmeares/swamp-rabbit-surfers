@@ -92,7 +92,7 @@ func run():
   ok(r.trick_kind=="","unsupported mode ignores trick: "+mode)
   release()
  r.mode="bike"
- for guard in ["parked","indoors","party_locked"]:
+ for guard in ["parked","indoors"]:
   r.set(guard,true)
   press()
   tick(r)

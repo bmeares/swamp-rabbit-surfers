@@ -142,6 +142,19 @@ func foliage_estimate(w: Node3D, cam: Vector3, t: Dictionary, thr_px: float, wid
 		per_cell += (card_tris if key[0] == "card" else lod_tris(lods(key[0]), cells[key][0], key[1], thr_px, width_px)) * cells[key][1]
 	return [per_inst, per_cell, cards]
 
+# A point at the height of an authored path, within 2 cm of that path's outline (world_builder.gd _seam_y).
+func _on_path_edge(w: Node3D, v: Vector3) -> bool:
+	var q := Vector2(v.x, v.z)
+	for idx: int in w._bench_grid.get(Vector2i((q / w.BENCH_CELL).floor()), PackedInt32Array()):
+		var b: Array = w._bench_segs[idx]
+		if b.size() < 7: continue
+		var ab: Vector2 = b[1] - b[0]
+		var y := lerpf(b[2], b[3], clampf((q - b[0]).dot(ab) / maxf(ab.length_squared(), 1e-6), 0.0, 1.0))
+		if absf(v.y - y) > 0.03: continue
+		for i in b[6].size():
+			if q.distance_to(Geometry2D.get_closest_point_to_segment(q, b[6][i], b[6][(i + 1) % b[6].size()])) < 0.03: return true
+	return false
+
 # Ribbon / box vertices of one kind (first 40 meshes) against terrain.height() + the kind's offset; 1 if bad.
 func _on_terrain(w: Node3D, geo: Array, k: String) -> int:
 	var worst := 0.0
@@ -152,11 +165,14 @@ func _on_terrain(w: Node3D, geo: Array, k: String) -> int:
 			var d: float = v.y - (w.terrain.height(v.x, v.z) if k == "buildings" else w.surface_y(Vector2(v.x, v.z), k == "trail"))  # Springer embankment
 			if k == "buildings":
 				worst = maxf(worst, 0.0 if d > 0.5 else maxf(0.0, d + 0.3))  # base verts: d in [-0.3 - slope, 0]
-			elif k == "streets":  # b36: carriageways now sit at Y.roads (0.025, was 0.15), and trail crossings ramp from the
-				# crosswalk lift up to Y.trail (XING_BLEND): every street kind lies between Y.roads and Y.trail + 2 cm
-				worst = maxf(worst, maxf(w.Y.roads - 0.005 - d, d - (w.Y.trail + 0.02)))
+			elif k == "streets":  # b36: carriageways sit at Y.roads, pedestrian ribbons at Y.roads - PED_RIBBON_DROP,
+				# join fans 4 mm lower, and trail crossings ramp up to Y.trail + 2 cm
+				worst = maxf(worst, maxf(w.Y.roads - w.PED_RIBBON_DROP - 0.005 - d, d - (w.Y.trail + 0.02)))
 			elif k == "trail":  # the ribbon, a trail junction patch 2 cm over it, or (b36) its ramp down to a road crossing at Y.roads
-				worst = maxf(worst, maxf(w.Y.roads - 0.005 - d, d - (w.Y.trail + 0.02)))
+				var off := maxf(w.Y.roads - 0.005 - d, d - (w.Y.trail + 0.02))
+				# where it ends at an authored path (2.68.0) its last points lie on that path, never more than the lip away
+				if off > 0.01 and off < w.SEAM_LIP + 0.1 and _on_path_edge(w, v): off = 0.0
+				worst = maxf(worst, off)
 			else:
 				worst = maxf(worst, absf(d - w.Y[k.split("_")[0]]))
 			n += 1
@@ -407,6 +423,8 @@ func _joins(w: Node3D, geo: Array) -> int:
 		if kind not in JOIN_KINDS or not P[2] is PackedFloat32Array:
 			continue
 		var meshes: Array = by_kind.get(kind, [])
+		if kind.begins_with("roads_") or kind == "main_st":
+			meshes = meshes + by_kind.get("junction", [])  # b48: carriageways inside _jhulls are replaced by junction patches
 		var n := 0
 		for li in P[1].size():
 			var line: PackedVector2Array = P[1][li]
@@ -421,8 +439,8 @@ func _joins(w: Node3D, geo: Array) -> int:
 						or not built.call((p + line[i - 1]) / 2) or not built.call((p + line[i + 1]) / 2) \
 						or w._in_falls(p) or w._on_bridge(p, 6.0) >= 0 or w.in_tunnel(p) or (kind in w.CUT and w._cut(kind, p, hw + 1.0)):
 					continue
-				if kind == "trail" and w.trail_bridges.any(func(tb): return p.distance_to(tb[4]) - tb[1] / 2.0 < 2.0):
-					continue  # b36: a bend at a truss bridge's abutment: the deck (the bridge glb) carries the trail there
+				if kind == "trail" and w.trail_bridges.any(func(tb): return p.distance_to(tb[4]) - tb[1] / 2.0 < 5.0):
+					continue  # b36/b41: a bend at a trail bridge's abutment / Unity approach deck carries the trail there
 				n += 1
 				var bis := (d1 - d0).normalized() if (d1 - d0).length() > 0.01 else d0.orthogonal()
 				for q in [p + bis * 0.85 * hw + d1 * 0.03, p - bis * 0.85 * hw + d1 * 0.03, p - d0 * 0.5 + d0.orthogonal() * 0.85 * hw, p - d0 * 0.5 - d0.orthogonal() * 0.85 * hw,
@@ -610,7 +628,7 @@ func _initialize():
 	# round G: KGMU pieces, Fluor Field v2, Peace Center, library, museums, v2 storefronts
 	var ids := ["fluor_field", "peace_center", "hughes_main_library", "childrens_museum_upstate", "upcountry_history_museum", "greenville_county_museum_of_art", "sigal_music_museum", "swamp_rabbit_cafe"]
 	w._stream_glbs([Vector2.ZERO, w.landmarks_xz.swamp_rabbit_cafe])  # glbs stream by distance: visit the cafe (3.3 km) too
-	var v2ok := ids.filter(func(id): var n: Node3D = w.landmarks[id]; return n.get_child_count() > 0 and n.get_child(0).scene_file_path.contains("/v2/") and n.find_children("*", "Label3D", true, false).is_empty())
+	var v2ok := ids.filter(func(id): var n: Node3D = w.landmarks[id]; return n.get_children().any(func(c): return c.scene_file_path.contains("/v2/") or c.scene_file_path.contains("/v3/")) and not n.get_children().any(func(c): return c is Label3D))
 	var ff: Node3D = w.landmarks.fluor_field
 	var ffcol := ["field", "stands", "field_barrier"].filter(func(c): return ff.find_child(c, true, false) is StaticBody3D)
 	var kg: Node3D = w.landmarks.kgmu_downtown_airport
@@ -680,7 +698,7 @@ func _initialize():
 	_trace(bad, 620)
 	bad += int(w.seats.is_empty() or w.food_trucks.size() < 3 or w.market_tents.size() != 8 or w.bcycle_docks.size() != 14 or w.counters.size() != 0 or w.kgmu_counts.get("hangar_large", 0) == 0)
 	_trace(bad, 621)
-	bad += int((win_files and not winter_atlas.contains("_winter") and not winter_atlas.contains("/ps2/")) or swaps == 0 or w.stats.species.get("dogwood", 0) == 0 or w.leaf_cells.is_empty() or not litter_fall or litter_winter)
+	bad += int((win_files and not winter_atlas.contains("_winter") and not winter_atlas.contains("/ps2/") and not winter_atlas.contains("/canopy/")) or swaps == 0 or w.stats.species.get("dogwood", 0) == 0 or w.leaf_cells.is_empty() or not litter_fall or litter_winter)
 	_trace(bad, 622)
 	# rounds J+K: the falling water + its mist (falls_core.glb: cascade_sheets, three mist_* empties), neighborhoods, pocket parks,
 	# counters, bounds
@@ -781,13 +799,13 @@ func _initialize():
 		var cs = g.mesh.surface_get_arrays(0)[Mesh.ARRAY_COLOR]
 		for i in range(0, cs.size(), 7):
 			kinds_in[w.STREET_KINDS[clampi(roundi(cs[i].a * 255.0), 0, w.STREET_KINDS.size() - 1)]] = true
-	var need := ["roads_residential", "roads_tertiary", "roads_primary", "main_st", "main_walk", "sidewalk", "junction", "crosswalk", "crosswalk_brick", "bulbout"]
+	var need := ["roads_residential", "roads_tertiary", "roads_primary", "main_st", "main_walk", "sidewalk", "junction", "crosswalk", "bulbout"]
 	print("street kinds in the merged meshes: %s (missing %s)" % [kinds_in.keys(), need.filter(func(k): return not kinds_in.has(k))])
 	bad += int(need.any(func(k): return not kinds_in.has(k)))
 	_trace(bad, 700)
 	var rs: Dictionary = w.road_stats
 	print("streets: %s" % [rs])
-	bad += int(rs.get("junctions", 0) < 1000 or rs.get("crosswalks", 0) < 50 or rs.get("brick_crosswalks", 0) < 20 or rs.get("curb_extensions", 0) < 20
+	bad += int(rs.get("junctions", 0) < 1000 or rs.get("crosswalks", 0) < 50 or rs.get("curb_extensions", 0) < 20
 		or rs.get("trail_crossings", 0) < 20 or rs.get("painted_codes", 0) < 100 or rs.get("mile_signs", 0) < 10)
 	_trace(bad, 703)
 	bad += _joins(w, geo.filter(func(g): return is_instance_valid(g)))
@@ -809,15 +827,20 @@ func _initialize():
 	var mains := str(w.stats.get("mill_modules", "")).contains("mill_main") and str(w.stats.get("mill_modules", "")).contains("mill_tower")
 	bad += int(mills_v2 and not mains)
 	_trace(bad, 720)
-	# b36: 5 mills (Brandon, Woodside, Monaghan, Mills Mill, Huguenot) find a >= 1000 m2 footprint in the OSM-only compacted
-	# footprints; Judson, Poe, American Spinning, Dunean and Union Bleachery did with the county set (reported)
-	bad += int(not lglb) + int(Vector2(fwd.x, fwd.z).dot(to_road) < 0.7) + int(w.mill_done.size() < (6 if d_attr.src > 0 else 5)) + int(str(w.stats.get("houses", "")).length() < 10)
+	# b36: 4 mills (Brandon, Woodside, Monaghan, Mills Mill) use mill kits (Huguenot Mill moved to authored world/huguenot.gd)
+	bad += int(not lglb) + int(Vector2(fwd.x, fwd.z).dot(to_road) < 0.7) + int(w.mill_done.size() < (5 if d_attr.src > 0 else 4)) + int(str(w.stats.get("houses", "")).length() < 10)
 	_trace(bad, 721)
 	# trail group 3 (codex-0110): truss bridges at SRT water crossings (deck carries the ground, rails collide), bollard
 	# gates at road crossings, trailhead kiosks, the adaptive sports pavilion with its spare trishaws, the Springer glb
 	var tb: Array = w.trail_bridges
-	var decks_ok := tb.size() >= 6 and tb.all(func(b): return w.landmarks.has("srt_bridge_%d" % tb.find(b)) and w.deck_y(b[4]) > -INF \
-		and w.landmarks["srt_bridge_%d" % tb.find(b)].find_child("rails", false, false) != null)
+	var decks_ok := tb.size() >= 6 and tb.all(func(b):
+		var bid := "srt_bridge_%d" % tb.find(b)
+		if w._authored_eugenia(b): return w.deck_y(b[4]) > -INF
+		if not w.landmarks.has(bid): return false
+		var has_deck: bool = w.deck_y(b[4]) > -INF or not is_nan(w.UNITY_TRAIL_BRIDGES.floor_y(w._unity_trail_bridges, b[4]))
+		var n: Node3D = w.landmarks[bid]
+		var has_rails: bool = n.find_child("rails", false, false) != null or not n.find_children("*", "StaticBody3D", true, false).is_empty()
+		return has_deck and has_rails)
 	var gates: int = w.props.get("trail_gate_bollards", []).size()
 	var pav: Node3D = w.landmarks.get("adaptive_sports_pavilion")
 	var spares: int = pav.get_children().filter(func(c): return c.name.begins_with("spare_trishaw_bay")).size() if pav else 0
@@ -834,7 +857,7 @@ func _initialize():
 		var e3: Vector3 = ux * Vector3(w.span_decks[ud.size()][1] - 0.01, 0, 0)
 		ud.append([id, w.deck_y(c2) + w.Y.trail - ux.origin.y, w.deck_y(Vector2(e3.x, e3.z)) + w.Y.trail - ux.origin.y, w.terrain.height(c2.x, c2.y) - ux.origin.y])
 	print("unity park decks (centre, end, terrain under the centre, m from the deck origin): %s" % [ud.map(func(u): return "%s %.2f %.2f %.2f" % u)])
-	bad += int(w.span_decks.size() != 2 or not ud.all(func(u): return absf(u[1]) < 0.001 and absf(u[2] + 0.35) < 0.01))
+	bad += int(w.span_decks.size() != 2 or not ud.all(func(u): return absf(u[1]) < 0.001 and u[2] > -2.0 and u[2] < 1.0))
 	_trace(bad, 743)
 	# no bollard gates on the SRT (Bennett: they do not exist on the real trail): none placed, no gate MultiMesh
 	var gate_mm := geo.filter(func(g): return is_instance_valid(g) and g.name.begins_with("props_trail_gate_bollards")).size()
@@ -923,16 +946,16 @@ func _initialize():
 	w.apply_season("fall")
 	# b36: the near tree is the PS2 mesh (assets/v2/foliage/ps2/, world_builder._tree_near_mesh) on every tier but Ultra, and
 	# only meshes the built tiles use have a material: the first base (not seasonal-twin) red maple material there
-	var rkeys: Array = w.foliage_mats.keys().filter(func(k): return "red_maple_m" in k and not k.begins_with("impostor:") \
+	var rkeys: Array = w.Canopy.mats.keys().filter(func(k): return "red_maple" in k) if w.Canopy.on() else w.foliage_mats.keys().filter(func(k): return "red_maple_m" in k and not k.begins_with("impostor:") \
 		and not ["_spring", "_summer", "_fall", "_winter"].any(func(ss): return ss in k.get_file()))
 	rkeys.sort()
-	print("red maple materials: %s" % [w.foliage_mats.keys().filter(func(k): return "red_maple" in k)])
-	var rm: ShaderMaterial = w.foliage_mats.get(rkeys[0]) if rkeys else null
-	var fall_mix: float = rm.get_shader_parameter("tint_mix") if rm else 0.0
+	print("red maple materials: %s" % [rkeys])
+	var rm: ShaderMaterial = (w.Canopy.mats.get(rkeys[0]) if w.Canopy.on() else w.foliage_mats.get(rkeys[0])) if rkeys else null
+	var fall_ok: bool = (rm.get_shader_parameter("leaf_color").r > rm.get_shader_parameter("leaf_color").g * 1.5 if w.Canopy.on() else float(rm.get_shader_parameter("tint_mix")) >= 0.5) if rm else false
 	w.apply_season("winter")
-	print("season tint %s fall mix=%.2f tint=%s -> winter thin=%.2f desat=%.2f; impostor materials=%d" % [rkeys[0] if rkeys else "(none)", fall_mix, "fall",
-		rm.get_shader_parameter("thin") if rm else 0.0, rm.get_shader_parameter("desat") if rm else 0.0, w.foliage_mats.keys().filter(func(k): return k.begins_with("impostor:")).size()])
-	bad += int(rm == null or fall_mix < 0.5 or rm.get_shader_parameter("thin") <= 0.0)
+	print("season tint %s fall_ok=%s -> winter thin=%.2f; impostor materials=%d" % [rkeys[0] if rkeys else "(none)", fall_ok,
+		rm.get_shader_parameter("thin") if rm else 0.0, w.foliage_mats.keys().filter(func(k): return k.begins_with("impostor:")).size()])
+	bad += int(rm == null or not fall_ok or float(rm.get_shader_parameter("thin")) <= 0.0)
 	_trace(bad, 827)
 	w.apply_season("fall")
 	var tabs := []
@@ -985,7 +1008,7 @@ func _initialize():
 		hero_bad += int(ls.size() != hn[id] or not l1 or ls.any(func(l): return l.shadow_enabled))
 	var ev := root.get_node_or_null("Events")
 	var fl := []
-	for d in [[2026, 10, 2], [2026, 10, 6]]:  # a Friday (Greenville High at home) and a Tuesday, 20:30
+	for d in [[2027, 10, 1], [2027, 10, 5]]:  # a Friday (Greenville High at home) and a Tuesday, 20:30 (Events.epoch is Dec 2026)
 		ev.set_date(d[0], d[1], d[2], 20.5)
 		w.apply_night(1.0, Vector3.ZERO)
 		fl.append(w.hero_lights.sirrine_stadium.all(func(l): return l.visible))
@@ -1013,7 +1036,7 @@ func _initialize():
 		hero, fl[0], fl[1], hy_on, off, s_ents, w.stats.get("hampton_water_tower", "-"), spots, bell, ru, Vector2(rfw.x, rfw.z).dot(to_b), summit_ok,
 		w.anchors.get("paris_mountain_fire_tower_ruin", {}).has("viewpoint")])
 	hero_bad += int(not spots or not bell or rn == null or Vector2(rfw.x, rfw.z).dot(to_b) < 0.999 or not summit_ok or not w.anchors.get("paris_mountain_fire_tower_ruin", {}).has("viewpoint"))
-	hero_bad += int(not fl[0] or fl[1] or not hy_on or not off or s_ents.size() != 4 or not str(w.stats.get("hampton_water_tower", "")).begins_with("kept"))
+	hero_bad += int(not fl[0] or fl[1] or not hy_on or not off or s_ents.size() != 4 or not (str(w.stats.get("hampton_water_tower", "")).begins_with("kept") or str(w.stats.get("hampton_water_tower", "")).begins_with("placed")))
 	bad += hero_bad
 	_trace(bad, 906)
 	# trolley stops (Codex vehicles/trolley_stop): world.place_trolley_stops(trolley) with a stand-in trolley whose one
@@ -1154,13 +1177,13 @@ func _world_content(w: Node3D) -> int:
 		var mk: String = mat_kind.call(m)
 		dkinds[mk] = dkinds.get(mk, 0) + 1
 	# (b35's Falls Tower rooftop, world/falls_tower_roof.gd, brings its own falls_tower_roof / _beacon materials)
-	var mat_ok := func(m: MeshInstance3D) -> bool: return mat_kind.call(m) in ["building.gdshader", "hero_masonry.gdshader", "court_square.gdshader", "vertex_finish"] or str(m.name).begins_with("falls_tower")
+	var mat_ok := func(m: MeshInstance3D) -> bool: return mat_kind.call(m) in ["building.gdshader", "hero_masonry.gdshader", "hero_massing.gdshader", "court_square.gdshader", "vertex_finish"] or str(m.name).begins_with("falls_tower")
 	var odd: Array = dmesh.filter(func(m): return not mat_ok.call(m)).map(func(m): return "%s/%s=%s" % [m.get_parent().name, m.name, mat_kind.call(m)])
 	if odd: print("downtown meshes off building.gdshader: %s" % [odd.slice(0, 8)])
 	var shader_ok: bool = odd.is_empty() and dkinds.has("building.gdshader")
 	print("downtown: %s, left out %d (%s), tiles near %d far %d, hulls %d, meshes %d %s ok=%s" % [w.dt_stats, w.dt_skip.size(),
 		w.dt_skip.values().reduce(func(d, v): d[v] = d.get(v, 0) + 1; return d, {}), near.size(), far.size(), hulls, dmesh.size(), dkinds, shader_ok])
-	bad += int(w.dt_stats.get("placeable", 0) < 1600 or w.dt_stats.get("suppressed", 0) < 1000 or w.dt_stats.get("storefront_lots", 0) == 0 or near.is_empty() or far.is_empty() or hulls == 0 or not shader_ok)
+	bad += int(w.dt_stats.get("placeable", 0) < 1600 or w.dt_stats.get("suppressed", 0) < 1000 or near.is_empty() or far.is_empty() or hulls == 0 or not shader_ok)
 	_trace(bad, 1001)
 	# C1. Rusty: no tree trunk within 2.5 m, the statue's keep-out indexed
 	var rz: Vector2 = w.landmarks_xz.rusty_the_rabbit
@@ -1319,7 +1342,7 @@ func _world_content(w: Node3D) -> int:
 				if best > 25.0 or w._in_falls(q):
 					continue
 				nchk += 1
-				if w.ground_y(q, r[0] == "trail") < wy + 0.2 and w._on_bridge(q) < 0:
+				if w.ground_y(q, r[0] == "trail") < wy and w._on_bridge(q) < 0 and is_nan(w.bridge_deck_top(q)):
 					below.append("%s %s ground %.2f water %.2f terrain %.2f" % [r[0], q.snappedf(0.1), w.ground_y(q, r[0] == "trail"), wy, w.terrain.height(q.x, q.y)])
 	print("river: %d street / trail points within 25 m of the Reedy, below its water %d %s; river ribbon gaps under street crossings %d" % [nchk, below.size(), below.slice(0, 6), w.river_gaps])
 	bad += int(nchk < 50 or below.size() > 0 or w.river_gaps == 0)

@@ -2,193 +2,193 @@
  "willow_oak_young": {
   "height_m": 7.6,
   "crown_radius_m": 2.4,
-  "tris": 2450,
-  "tris_lod1": 188
+  "tris_lod1": 596,
+  "tris": 4805
  },
  "willow_oak_medium": {
   "height_m": 13.6,
   "crown_radius_m": 4.6,
-  "tris": 3536,
-  "tris_lod1": 263
+  "tris_lod1": 875,
+  "tris": 6974
  },
  "willow_oak_mature": {
   "height_m": 20.0,
   "crown_radius_m": 6.5,
-  "tris": 4622,
-  "tris_lod1": 338
+  "tris_lod1": 1154,
+  "tris": 9044
  },
  "red_maple_young": {
   "height_m": 6.1,
   "crown_radius_m": 3.5,
-  "tris": 2450,
-  "tris_lod1": 188
+  "tris_lod1": 596,
+  "tris": 4805
  },
  "red_maple_medium": {
   "height_m": 10.9,
   "crown_radius_m": 6.2,
-  "tris": 3536,
-  "tris_lod1": 263
+  "tris_lod1": 875,
+  "tris": 6974
  },
  "red_maple_mature": {
   "height_m": 16.0,
   "crown_radius_m": 8.8,
-  "tris": 4622,
-  "tris_lod1": 338
+  "tris_lod1": 1154,
+  "tris": 9044
  },
  "loblolly_pine_young": {
   "height_m": 10.6,
   "crown_radius_m": 2.6,
-  "tris": 1616,
-  "tris_lod1": 164
+  "tris_lod1": 468,
+  "tris": 2096
  },
  "loblolly_pine_medium": {
   "height_m": 19.0,
   "crown_radius_m": 4.2,
-  "tris": 2120,
-  "tris_lod1": 204
+  "tris_lod1": 604,
+  "tris": 2760
  },
  "loblolly_pine_mature": {
   "height_m": 28.0,
   "crown_radius_m": 6.2,
-  "tris": 2624,
-  "tris_lod1": 244
+  "tris_lod1": 740,
+  "tris": 3424
  },
  "dogwood_young": {
   "height_m": 3.0,
   "crown_radius_m": 2.2,
-  "tris": 2088,
-  "tris_lod1": 163
+  "tris_lod1": 503,
+  "tris": 4126
  },
  "dogwood_medium": {
   "height_m": 5.2,
   "crown_radius_m": 3.6,
-  "tris": 3174,
-  "tris_lod1": 238
+  "tris_lod1": 782,
+  "tris": 6163
  },
  "dogwood_mature": {
   "height_m": 7.5,
   "crown_radius_m": 5.1,
-  "tris": 4260,
-  "tris_lod1": 313
+  "tris_lod1": 1061,
+  "tris": 8200
  },
  "southern_magnolia_young": {
   "height_m": 4.9,
   "crown_radius_m": 2.8,
-  "tris": 2472,
-  "tris_lod1": 165
+  "tris_lod1": 641,
+  "tris": 3904
  },
  "southern_magnolia_medium": {
   "height_m": 8.8,
   "crown_radius_m": 4.6,
-  "tris": 3438,
-  "tris_lod1": 222
+  "tris_lod1": 902,
+  "tris": 5314
  },
  "southern_magnolia_mature": {
   "height_m": 13.0,
   "crown_radius_m": 7.0,
-  "tris": 4404,
-  "tris_lod1": 279
+  "tris_lod1": 1163,
+  "tris": 6724
  },
  "crepe_myrtle_young": {
   "height_m": 2.4,
   "crown_radius_m": 2.2,
-  "tris": 1148,
-  "tris_lod1": 172
+  "tris_lod1": 243,
+  "tris": 2542
  },
  "crepe_myrtle_medium": {
   "height_m": 4.2,
   "crown_radius_m": 3.8,
-  "tris": 1424,
-  "tris_lod1": 172
+  "tris_lod1": 300,
+  "tris": 3256
  },
  "crepe_myrtle_mature": {
   "height_m": 6.2,
   "crown_radius_m": 6.0,
-  "tris": 1700,
-  "tris_lod1": 172
+  "tris_lod1": 357,
+  "tris": 3970
  },
  "river_birch_young": {
   "height_m": 10.0,
   "crown_radius_m": 3.0,
-  "tris": 2088,
-  "tris_lod1": 163
+  "tris_lod1": 503,
+  "tris": 4126
  },
  "river_birch_medium": {
   "height_m": 10.0,
   "crown_radius_m": 3.0,
-  "tris": 2812,
-  "tris_lod1": 213
+  "tris_lod1": 689,
+  "tris": 5484
  },
  "river_birch_mature": {
   "height_m": 14.0,
   "crown_radius_m": 3.1,
-  "tris": 3898,
-  "tris_lod1": 288
+  "tris_lod1": 968,
+  "tris": 7521
  },
  "dogwood_limbed_young": {
-  "height_m": 7.503,
+  "height_m": 7.518,
   "crown_radius_m": 2.64,
   "limbed_from": "dogwood_young",
   "crown_base_m": 4.56,
-  "tris": 2088,
-  "tris_lod1": 163
+  "tris": 4126,
+  "tris_lod1": 503
  },
  "dogwood_limbed_medium": {
-  "height_m": 8.006,
+  "height_m": 8.112,
   "crown_radius_m": 3.6,
   "limbed_from": "dogwood_medium",
   "crown_base_m": 3.8,
-  "tris": 3174,
-  "tris_lod1": 238
+  "tris": 6163,
+  "tris_lod1": 782
  },
  "crepe_myrtle_limbed_young": {
-  "height_m": 6.027,
+  "height_m": 6.086,
   "crown_radius_m": 2.64,
   "limbed_from": "crepe_myrtle_young",
   "crown_base_m": 4.05,
-  "tris": 1148,
-  "tris_lod1": 172
+  "tris": 2542,
+  "tris_lod1": 243
  },
  "crepe_myrtle_limbed_medium": {
-  "height_m": 6.704,
+  "height_m": 6.928,
   "crown_radius_m": 3.8,
   "limbed_from": "crepe_myrtle_medium",
   "crown_base_m": 3.72,
-  "tris": 1424,
-  "tris_lod1": 172
+  "tris": 3256,
+  "tris_lod1": 300
  },
  "red_maple_limbed_young": {
-  "height_m": 10.682,
+  "height_m": 10.458,
   "crown_radius_m": 4.2,
   "limbed_from": "red_maple_young",
   "crown_base_m": 4.47,
-  "tris": 2450,
-  "tris_lod1": 188
+  "tris": 4805,
+  "tris_lod1": 596
  },
  "red_maple_limbed_medium": {
-  "height_m": 14.709,
+  "height_m": 14.584,
   "crown_radius_m": 6.2,
   "limbed_from": "red_maple_medium",
   "crown_base_m": 5.3,
-  "tris": 3536,
-  "tris_lod1": 263,
+  "tris": 6974,
+  "tris_lod1": 875,
   "impostor": true
  },
  "southern_magnolia_limbed_young": {
-  "height_m": 9.672,
+  "height_m": 9.839,
   "crown_radius_m": 3.36,
   "limbed_from": "southern_magnolia_young",
   "crown_base_m": 4.15,
-  "tris": 2472,
-  "tris_lod1": 165
+  "tris": 3904,
+  "tris_lod1": 641
  },
  "southern_magnolia_limbed_medium": {
-  "height_m": 11.931,
+  "height_m": 11.704,
   "crown_radius_m": 4.6,
   "limbed_from": "southern_magnolia_medium",
   "crown_base_m": 3.54,
-  "tris": 3438,
-  "tris_lod1": 222,
+  "tris": 5314,
+  "tris_lod1": 902,
   "impostor": true
  },
  "southern_magnolia_limbed_mature": {
@@ -196,16 +196,16 @@
   "crown_radius_m": 7.0,
   "limbed_from": "southern_magnolia_mature",
   "crown_base_m": 3.55,
-  "tris": 4404,
-  "tris_lod1": 279
+  "tris": 6724,
+  "tris_lod1": 1163
  },
  "willow_oak_limbed_young": {
-  "height_m": 10.866,
+  "height_m": 10.981,
   "crown_radius_m": 2.88,
   "limbed_from": "willow_oak_young",
   "crown_base_m": 4.83,
-  "tris": 2450,
-  "tris_lod1": 188,
+  "tris": 4805,
+  "tris_lod1": 596,
   "impostor": true
  }
 }

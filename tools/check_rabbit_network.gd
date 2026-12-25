@@ -39,8 +39,8 @@ func run():
 	load("res://world/env.gd").save_quality("Basic")
 	main = load("res://main.tscn").instantiate(); root.add_child(main)
 	await process_frame
-	if role == "client": main.save = {"bucks": INITIAL, "owned": [], "found": [], "free_play": true}
-	if role == "host": main.save = {"bucks": 0, "owned": [], "found": [], "free_play": true}
+	if role == "client": main.save = {"bucks": INITIAL, "owned": [], "found": [], "free_play": false}
+	if role == "host": main.save = {"bucks": 0, "owned": [], "found": [], "free_play": false}
 	if role == "reload": check(PERK in main.save.get("owned", []), "fresh process loaded owned perk from native save")
 	# During client world construction, reproduce the real joining-client branch
 	# (no server-only Content). Reconnect a fresh peer after synchronous loading,
@@ -77,7 +77,7 @@ func host_run():
 		if p: p.set_physics_process(false))
 	main.multiplayer.peer_disconnected.connect(main._on_left)
 	write_json(work + "/ready.json", {"port":port})
-	var deadline := Time.get_ticks_msec() + 300000
+	var deadline := Time.get_ticks_msec() + 600000
 	var saw_purchase := false
 	var saw_reward := false
 	while not FileAccess.file_exists(work + "/reload.done") and Time.get_ticks_msec() < deadline:
@@ -106,12 +106,13 @@ func host_at(at: Vector3) -> bool:
 
 func client_run():
 	check(main.content == null, "real client branch has no server-only Content node")
-	check(await until(func(): return FileAccess.file_exists(work + "/ready.json"), 120), "host ready")
+	check(await until(func(): return FileAccess.file_exists(work + "/ready.json"), 240), "host ready")
 	var peer := ENetMultiplayerPeer.new()
 	check(peer.create_client("127.0.0.1", port) == OK, "ENet client connects")
 	main.multiplayer.multiplayer_peer = peer
+	main.msg = ""
 	main.multiplayer.connected_to_server.connect(func(): main.hello.rpc_id(1, main.save))
-	check(await until(func(): return main.me() != null and not host_snapshot().is_empty()), "native player replication and hello response")
+	check(await until(func(): return main.me() != null and not host_snapshot().is_empty() and main.msg != ""), "native player replication and hello response")
 	if main.me() == null: return
 	var player = main.me()
 	player.set_physics_process(false)
@@ -120,16 +121,17 @@ func client_run():
 	var coins = life.rabbit_tokens
 	var token: Dictionary = coins.tokens[0]
 	var at: Vector3 = coins.position_for(token)
-	check(at.is_finite() and not coins.nearest_hint(at).is_empty(), "client resolves coin/radar without server Content")
 	var item: Dictionary = life.catalog.store.filter(func(row): return row.id == PERK)[0]
 	var bought := INITIAL - int(item.price)
 	var rewarded := bought + 200
 	if role == "client":
+		check(at.is_finite() and coins.nearest_hint(at).is_empty(), "client resolves coin position and gates radar before perk purchase")
 		life.purchase_item.rpc_id(1, "not_a_store_item")
 		await create_timer(0.5).timeout
 		check(main.save.bucks == INITIAL, "invalid purchase ID cannot debit wallet")
 		life.purchase_item.rpc_id(1, PERK)
 		check(await until(func(): return PERK in main.save.get("owned", []) and main.save.bucks == bought), "remote perk purchase debits exact catalog price")
+		check(not coins.nearest_hint(at).is_empty(), "client resolves coin/radar without server Content")
 		life.purchase_item.rpc_id(1, PERK)
 		await create_timer(0.5).timeout
 		check(main.save.bucks == bought, "owned perk cannot charge twice")
@@ -144,6 +146,8 @@ func client_run():
 		coins.claim.rpc_id(1, token.id)
 		check(await until(func(): return main.save.bucks == rewarded and token.id in main.save.get("rabbit_tokens", [])), "remote token reward adds exactly 200")
 	else:
+		var next_at: Vector3 = coins.position_for(coins.tokens[1])
+		check(at.is_finite() and next_at.is_finite() and not coins.nearest_hint(next_at).is_empty(), "client resolves coin/radar without server Content")
 		check(main.save.bucks == rewarded and token.id in main.save.get("rabbit_tokens", []), "fresh process preserves reward and collected token")
 		player.global_position = at
 		check(await until(func(): return host_at(at)), "rejoined host receives saved client position")

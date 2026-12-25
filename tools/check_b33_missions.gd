@@ -148,7 +148,7 @@ func run():
 	check(not content.talk.visible, "b37: finishing Mike's mission opens no dialogue")
 	content.open_talk("main_st_mike")
 	await frames(2)
-	check(talk_text(content).contains("That's the job done"), "Mike's dialogue says the mission is over: " + talk_text(content))
+	check(talk_text(content).contains("That's the job done") or content.data.quests.values().any(func(g): return str(g.get("intro", "")).length() > 30 and talk_text(content).contains(str(g.intro).substr(1, 30)) and str(g.id) != "q_mike_pizza"), "Mike's dialogue says the mission is over: " + talk_text(content))
 	check(not content.choices(content.data.dialogue.main_st_mike.nodes.start).any(func(c): return c.next == "brief"), "Mike no longer offers the job")
 	await still("b33_mission_accomplished")
 	await create_timer(overlay.SKIP_AFTER + 0.1).timeout
@@ -170,8 +170,8 @@ func run():
 	content.start_quest("q_mike_pizza")
 	check(not host.save.quests.has("q_mike_pizza") and host.msg.contains("already complete"), "start_quest refuses a finished mission: " + host.msg)
 	check(not content.quest_available(pizza) and not content.quest_available(pizza, true), "never available again")
-	check(content.npc_tag_text(content.npc("main_st_mike")).contains("Mission complete"), "Mike's tag: mission complete")
-	check(content.npc_prompt(p).contains("mission complete"), "talk prompt: " + content.npc_prompt(p))
+	check(not content.npc_tag_text(content.npc("main_st_mike")).contains("ission"), "Mike's tag: his name, no mission any more")
+	check(content.npc_prompt(p).contains("mission complete") or content.npc_prompt(p).contains("gig"), "talk prompt: " + content.npc_prompt(p))
 	check(not content.story_marks().any(func(m): return str(m.label) == "Main St Mike"), "guidance moved on from Mike")
 	check(host.save.done.count("q_mike_pizza") == 1, "completed once")
 
@@ -240,8 +240,8 @@ func run():
 		content.talk_npc = giver
 		content.show_node(tree.start)
 		var opening := talk_text(content)
-		if not (opening.contains("complete") or opening.contains("done") or opening.contains("finished") or opening.contains("over")):
-			unclear.append(giver)
+		if not (opening.contains("complete") or opening.contains("done") or opening.contains("finished") or opening.contains("over") or opening.contains("is lit now")):
+			unclear.append(giver + ": " + opening.left(160))
 		var seen := {}
 		var todo: Array = [tree.start]
 		while not todo.is_empty():
@@ -255,7 +255,7 @@ func run():
 				host.save.quests = {}
 			for c in content.choices(tree.nodes[node_id]): todo.append(c.get("next"))
 		content.close_talk()
-		check(content.giver_done(giver) and content.npc_tag_text(n).contains("Mission complete"), "%s: tagged mission complete" % giver)
+		check(content.giver_done(giver) and not content.npc_tag_text(n).contains("ission"), "%s: no mission on the name tag" % giver)
 	check(restarted.is_empty(), "no conversation restarts a finished mission %s" % [restarted])
 	check(unclear.is_empty(), "every giver's opening says the mission is over %s" % [unclear])
 

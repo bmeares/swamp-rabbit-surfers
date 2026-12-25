@@ -61,7 +61,7 @@ func run():
 		check(ob._current() == want and ob.panel.visible, "tip '%s' is up (current '%s', visible %s)" % [want, ob._current(), ob.panel.visible])
 		if ob._current() != want: break
 		order.append(want)
-		_verify_card(host, ob, want)
+		await _verify_card(host, ob, want)
 		await _do(host, ob, want)
 		var t3 := Time.get_ticks_msec()
 		while Time.get_ticks_msec() - t3 < 6000 and ob._current() == want and ob._done_t <= 0.0:
@@ -84,6 +84,9 @@ func finish():
 func _verify_card(host: Node, ob: Node, id: String):
 	await process_frame
 	var vp: Rect2 = root.get_viewport().get_visible_rect()
+	# one voice at a time: a message or the new goal may finish first, then the tip has the floor
+	var until := Time.get_ticks_msec() + 25000
+	while load("res://ui/ui_layout.gd").held(ob.panel) and Time.get_ticks_msec() < until: await process_frame
 	var r: Rect2 = ob.panel.get_global_rect()
 	check(vp.encloses(r) and r.size.x > 200.0, "tip '%s' card on screen %s" % [id, r])
 	check(ob.title.text != "" and ob.body.text.length() > 10, "tip '%s' reads '%s: %s'" % [id, ob.title.text, ob.body.text])

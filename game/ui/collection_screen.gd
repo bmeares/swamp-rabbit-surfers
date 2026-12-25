@@ -288,7 +288,7 @@ func _rebuild_tabs():
 	if is_inside_tree() and body != null: layout()  # the new set of tabs may wrap differently
 
 static func _tab_label(k: String) -> String:
-	var short := k.get_slice(" · ", 0).strip_edges()
+	var short := k.get_slice(" · ", 0).get_slice("  ", 0).strip_edges()
 	return short if short != "" else k.strip_edges()
 
 static func _tab_node_name(k: String) -> String:
@@ -443,9 +443,9 @@ func _secret_entries() -> Array:
 	var x: Dictionary = sec.extras() if sec.has_method("extras") else {}
 	var n := int(x.get("ears", ears.count()))
 	var tot := int(x.get("ears_total", 14))
-	out.append({"key": "ears", "name": "Swamp Rabbit ears", "owned": n >= tot, "locked": n == 0, "status": "%d / %d · %d hops in a row" % [n, tot, int(x.get("max_hops", n + 1))],
+	out.append({"key": "ears", "name": "Swamp Rabbit ears", "owned": n >= tot, "locked": n == 0, "status": "%d / %d found" % [n, tot],
 		"fill": float(n) / float(maxi(1, tot)), "kind": "ears",
-		"text": "Each ear adds one more midair hop on foot: press Jump again in the air. Six come from the story chapters, %d are hidden around Greenville and three are sold at the Ear Keeper's Cart (or in Reedy Rides)." % [tot - 9]})
+		"text": "Each ear adds one more midair hop on foot: press Jump again in the air. Six come from the story chapters, %s are hidden around Greenville, and three are sold at the Ear Keeper's Cart (or in Reedy Rides)." % ["five" if tot - 9 == 5 else str(tot - 9)]})
 	for e in ears.entries():
 		if e.source == "hidden": continue  # listed below with the other secrets, hidden until revealed
 		var got: bool = e.found
@@ -458,12 +458,12 @@ func _secret_entries() -> Array:
 	var hood := {}
 	var legs := get_tree().get_first_node_in_group("rabbit_legs")
 	if legs:
-		out.append({"key":"legs", "name":"Swamp Rabbit Legs", "owned":legs.count()>0, "locked":false,
+		out.append({"key":"legs", "name":"Swamp Rabbit legs", "owned":legs.count()>0, "locked":false,
 			"status":"%d pairs · +%d%% sprint speed" % [legs.count(), legs.count()*5], "kind":"legs",
 			"text":"Each pair adds 5% sprint speed on foot or on wheels. Find pairs in Greenville, earn them from missions, or shop at Reedy Rides."})
 	if sec.has_method("neighborhood_progress"): hood = sec.neighborhood_progress()
 	for r in sec.collection():
-		var kind := "Swamp Rabbit Legs" if r.kind == "legs" else ("Swamp Rabbit tail" if r.kind == "tail" else ("Swamp Rabbit ear" if r.kind == "ear" else ("Golden cache" if r.kind == "cache" else "Stash")))
+		var kind := "Swamp Rabbit legs" if r.kind == "legs" else ("Swamp Rabbit tail" if r.kind == "tail" else ("Swamp Rabbit ear" if r.kind == "ear" else ("Golden cache" if r.kind == "cache" else "Stash")))
 		var got: bool = r.found
 		var hp: Array = hood.get(r.neighborhood, [0, 0])
 		var st := ("Found" if got else ("Revealed · " if r.revealed else "Hidden · ") + _needs_text(str(r.needs))) + " · " + str(r.neighborhood)
@@ -499,12 +499,12 @@ func counts() -> String:
 			if not q.has("souvenir"): continue
 			keep_all += 1
 			if m.world_missions.completed(q.id): keep += 1
-	var line := "%d Rabbit Bucks  ·  gear %d / %d  ·  perks %d / %d  ·  keepsakes %d / %d" % [int(_save().get("bucks", 0)), gear, gear_all, perks, perks_all, keep, keep_all]
+	var line := "%d\u00a0Rabbit\u00a0Bucks  ·  gear\u00a0%d\u00a0/\u00a0%d  ·  perks\u00a0%d\u00a0/\u00a0%d  ·  keepsakes\u00a0%d\u00a0/\u00a0%d" % [int(_save().get("bucks", 0)), gear, gear_all, perks, perks_all, keep, keep_all]
 	var ears: Node = get_tree().get_first_node_in_group("rabbit_ears") if is_inside_tree() else null
 	var sec: Node = get_tree().get_first_node_in_group("secrets") if is_inside_tree() else null
 	if ears and sec:
 		var rows: Array = sec.collection()
-		line += "  ·  ears %d / %d  ·  secrets %d / %d" % [ears.count(), ears.TOTAL, rows.filter(func(r): return r.found).size(), rows.size()]
+		line += "  ·  ears\u00a0%d\u00a0/\u00a0%d  ·  secrets\u00a0%d\u00a0/\u00a0%d" % [ears.count(), ears.TOTAL, rows.filter(func(r): return r.found).size(), rows.size()]
 	return line
 
 func refresh():

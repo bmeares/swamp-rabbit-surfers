@@ -399,7 +399,7 @@ func _menu_tick(_control: Control):
 			play_event("ui_click", null, -9.0, 1.3)
 			return
 
-# A hop and its landing, soft enough to stay behind the wind. Party games bring their own.
+# A hop and its landing, soft enough to stay behind the wind.
 func _hop(rider: Node):
 	if _hears(rider): play_event("party_spring", null, -9.0, randf_range(0.96, 1.05))
 
@@ -408,8 +408,7 @@ func _landing(impact: float, rider: Node):
 		play_event("party_race_landing", null, clampf(impact - 14.0, -11.0, -6.0), randf_range(0.94, 1.04))
 
 func _hears(rider: Node) -> bool:
-	if not rider.is_inside_tree() or not rider.is_multiplayer_authority() or get_tree().paused: return false
-	return not rider.get("party_locked") and rider.get("party_stats").is_empty()
+	return rider.is_inside_tree() and rider.is_multiplayer_authority() and not get_tree().paused
 
 # The player's bell (player.gd, the "bell" action: B, gamepad X/Square; a touch button calls it too): on
 # wheels only, pitch 1.0, 0.4 s cooldown (COOLDOWN). It leaves the ways of the people unchanged, but somebody

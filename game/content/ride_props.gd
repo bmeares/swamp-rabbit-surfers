@@ -20,9 +20,57 @@ static func _part(st: SurfaceTool, mesh: PrimitiveMesh, at: Vector3, color: Colo
 		st.set_normal(basis * normals[i])
 		st.add_vertex(at + basis * vertices[i])
 
+# Worn, hand-planed edges: a flat face on every side, and between them a band whose normals run from one face to the next.
+const EDGE_M := .05
+static var _planed: Array = []       # [corner signs, normals], three to a triangle, the same for every box
 static func _box(st: SurfaceTool, size: Vector3, at: Vector3, color: Color, rotation := Vector3.ZERO):
-	var mesh := BoxMesh.new(); mesh.size = size
-	_part(st, mesh, at, color, rotation)
+	var half := size * .5
+	var edge := minf(EDGE_M, minf(half.x, minf(half.y, half.z)) * .55)
+	if edge < .006:
+		var mesh := BoxMesh.new(); mesh.size = size
+		_part(st, mesh, at, color, rotation)
+		return
+	if _planed.is_empty(): _planed = _plane()
+	var basis := Basis.from_euler(rotation)
+	var core := half - Vector3.ONE * edge
+	var corners: PackedVector3Array = _planed[0]
+	var normals: PackedVector3Array = _planed[1]
+	st.set_color(color)
+	for i in corners.size():
+		st.set_normal(basis * normals[i])
+		st.add_vertex(at + basis * (core * corners[i] + normals[i] * edge))
+
+static func _plane() -> Array:
+	var corners := PackedVector3Array()
+	var normals := PackedVector3Array()
+	var out := func(s: Vector3, axis: int) -> Vector3:
+		var n := Vector3.ZERO; n[axis] = s[axis]
+		return n
+	var face := func(three: Array):      # each: [corner, the axis of the side it belongs to]
+		var n := three.map(func(c): return out.call(c[0], c[1]))
+		var v := range(3).map(func(i): return three[i][0] + n[i] * .5)
+		var flip: bool = (v[1] - v[0]).cross(v[2] - v[0]).dot(n[0] + n[1] + n[2]) > 0.0
+		for i in ([0, 2, 1] if flip else [0, 1, 2]):
+			corners.append(three[i][0]); normals.append(n[i])
+	for axis in 3:
+		var u := (axis + 1) % 3
+		var v := (axis + 2) % 3
+		for a in [-1.0, 1.0]:
+			var q := []
+			for uv in [[-1.0, -1.0], [1.0, -1.0], [1.0, 1.0], [-1.0, 1.0]]:
+				var s := Vector3.ZERO; s[axis] = a; s[u] = uv[0]; s[v] = uv[1]
+				q.append([s, axis])
+			face.call([q[0], q[1], q[2]]); face.call([q[0], q[2], q[3]])
+			for b in [-1.0, 1.0]:                    # the edge between the sides across `axis` and across `u`
+				var s0 := Vector3.ZERO; s0[axis] = a; s0[u] = b; s0[v] = -1.0
+				var s1 := s0; s1[v] = 1.0
+				face.call([[s0, axis], [s1, axis], [s1, u]]); face.call([[s0, axis], [s1, u], [s0, u]])
+	for x in [-1.0, 1.0]:
+		for y in [-1.0, 1.0]:
+			for z in [-1.0, 1.0]:
+				var s := Vector3(x, y, z)
+				face.call([[s, 0], [s, 1], [s, 2]])
+	return [corners, normals]
 
 static func _tube(st: SurfaceTool, radius: float, length: float, at: Vector3, color: Color, rotation := Vector3.ZERO):
 	var mesh := CylinderMesh.new(); mesh.top_radius = radius; mesh.bottom_radius = radius
@@ -31,7 +79,7 @@ static func _tube(st: SurfaceTool, radius: float, length: float, at: Vector3, co
 
 static func _pennant(st: SurfaceTool, a: Vector3, b: Vector3, c: Vector3, color: Color):
 	for points in [[a, b, c], [c, b, a]]:
-		var normal: Vector3 = (points[1] - points[0]).cross(points[2] - points[0]).normalized()
+		var normal: Vector3 = (points[2] - points[0]).cross(points[1] - points[0]).normalized()   # clockwise is the front
 		for point in points:
 			st.set_color(color); st.set_normal(normal); st.add_vertex(point)
 

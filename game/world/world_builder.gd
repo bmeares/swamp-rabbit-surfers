@@ -22,23 +22,24 @@ const CityPaint = preload("res://world/city_paint.gd")
 const Canopy = preload("res://world/canopy.gd")  # b40: stylised opaque trees behind a flag (canopy.gd)
 const PAPERCLIP = preload("res://world/paperclip.gd")  # b41 TRAIL3: the SRT's Paperclip switchback ramp as a built structure
 const UNITY_TRAIL_BRIDGES = preload("res://world/unity_trail_bridges.gd")
+const HONOR = preload("res://world/honor_plaza.gd")
 const STATIC_DETAIL = preload("res://world/static_detail_cache.gd")
 var paperclip = null  # PAPERCLIP instance (its deck bed is surface_y there), made before Terrain3D loads
-var party_boot := false  # Main opts in before build; Story keeps its original procedural path.
+var prepared_boot := false  # main.gd opts in before build: the ground prepared on the title and the prepared raster
 var detail_cook_dir := ""  # Explicit baker destination; normal launches never write cooked assets.
 var _static_detail: RefCounted
 
-# A Party lobby can prepare the exact CPU terrain sampler before Play. The
+# The title prepares the exact CPU terrain sampler before Play. The
 # worker owns an unattached builder, its input data and its Image; it never
 # creates Terrain3D, touches a save or adds a Node to the SceneTree. Adoption
-# transfers ownership once, and a canceled lobby drains the worker safely.
-class PartyGroundPreparation extends RefCounted:
+# transfers ownership once, and a title that is left drains the worker safely.
+class GroundPreparation extends RefCounted:
 	var _task := -1
 	var _result: Dictionary = {}
 	var _source: Script
 	func start(source: Script, terrain_source: Script):
 		_source = source
-		_task = WorkerThreadPool.add_task(_build.bind(source, terrain_source, _result), false, "Party ground preparation")
+		_task = WorkerThreadPool.add_task(_build.bind(source, terrain_source, _result), false, "Ground preparation")
 	static func _build(source: Script, terrain_source: Script, out: Dictionary):
 		var began := Time.get_ticks_usec()
 		var builder: Node3D = source.new()
@@ -46,7 +47,7 @@ class PartyGroundPreparation extends RefCounted:
 		load("res://world/deck_clean.gd").clean(builder.world_json)
 		builder.terrain = terrain_source.new(true)
 		builder.prepare_ground_raster(false)
-		# Hash the actual immutable source files while the lobby is already
+		# Hash the actual immutable source files while the title is already
 		# preparing this World. Only the data suffix travels with the ground;
 		# version, quality and density are still selected by build() at launch.
 		var hash_began := Time.get_ticks_usec()
@@ -77,29 +78,29 @@ class PartyGroundPreparation extends RefCounted:
 			if _task >= 0: WorkerThreadPool.wait_for_task_completion(_task)
 			if is_instance_valid(_result.get("terrain")): _result.terrain.free()
 
-static func start_party_ground_preparation(source: Script, terrain_source: Script) -> RefCounted:
-	var preparation := PartyGroundPreparation.new()
+static func start_ground_preparation(source: Script, terrain_source: Script) -> RefCounted:
+	var preparation := GroundPreparation.new()
 	preparation.start(source, terrain_source)
 	return preparation
 
-var _prepared_party_ground: Dictionary = {}
-func adopt_party_ground(preparation: RefCounted) -> bool:
-	if not party_boot or server or not _prepared_party_ground.is_empty(): return false
+var _prepared_ground: Dictionary = {}
+func adopt_ground(preparation: RefCounted) -> bool:
+	if not prepared_boot or server or not _prepared_ground.is_empty(): return false
 	var data: Dictionary = preparation.take(get_script())
 	if data.is_empty(): return false
-	_prepared_party_ground = data
+	_prepared_ground = data
 	return true
 
-func consume_party_ground() -> bool:
-	if _prepared_party_ground.is_empty(): return false
-	terrain = _prepared_party_ground.terrain
-	_pg = _prepared_party_ground.path_grade
+func consume_ground() -> bool:
+	if _prepared_ground.is_empty(): return false
+	terrain = _prepared_ground.terrain
+	_pg = _prepared_ground.path_grade
 	_pg_bridge_idx.clear()
-	xing_grade_stats = _prepared_party_ground.crossings
-	paperclip = _prepared_party_ground.paperclip
-	stats.merge(_prepared_party_ground.stats, true)
-	print("PARTY_GROUND_HANDOFF worker_ms=", _prepared_party_ground.elapsed_ms)
-	_prepared_party_ground.clear()
+	xing_grade_stats = _prepared_ground.crossings
+	paperclip = _prepared_ground.paperclip
+	stats.merge(_prepared_ground.stats, true)
+	print("GROUND_HANDOFF worker_ms=", _prepared_ground.elapsed_ms)
+	_prepared_ground.clear()
 	return true
 
 func prepare_ground_raster(notify := true):
@@ -242,7 +243,7 @@ const TREE_NEAR_CELL := 64.0  # smaller range-check AABBs for LOD0/LOD1; far imp
 # High distances (80 / 190).
 const TIERS = {"High": {"full": 30.0, "young": 110.0, "fade": 380.0, "margin": 80.0, "ground": 90.0, "gmargin": 25.0,
 		"stream": 1200.0, "hyst": 200.0, "terrain": 4000.0},
-	"Ultra": {"full": 80.0, "young": 190.0, "fade": 450.0, "margin": 100.0, "ground": 100.0, "gmargin": 30.0,
+	"Ultra": {"full": 48.0, "young": 190.0, "fade": 450.0, "margin": 100.0, "ground": 100.0, "gmargin": 30.0,
 		"stream": 1200.0, "hyst": 200.0, "terrain": 4000.0},
 	"Low": {"full": 35.0, "young": 90.0, "fade": 250.0, "margin": 50.0, "ground": 50.0, "gmargin": 15.0,
 		"stream": 600.0, "hyst": 150.0, "terrain": 1600.0},
@@ -383,7 +384,7 @@ var _tree_indexed := 0
 var tree_species := PackedStringArray() # parallel: <species>_<age>
 var forest_stands := {} # tree_spots index of a streamed tree -> Vector3(foot, size, turn), for the birds in it (wildlife.gd); the city's trees: camera/canopy.gd planted()
 var terrain: Node3D  # world/terrain.gd; height() is the ground everything below sits on
-const Y = {"sidewalk": 0.16, "shoulder": 0.12, "main_walk": 0.17, "riverbank": 0.11, "roads": 0.025, "runway": 0.18, "trail": 0.2, "river": 0.1, "parks": 0.08, "water": 0.12, "aprons": 0.14}
+const Y = {"sidewalk": 0.16, "shoulder": 0.12, "main_walk": 0.17, "riverbank": 0.11, "roads": 0.045, "runway": 0.18, "trail": 0.2, "river": 0.1, "parks": 0.08, "water": 0.12, "aprons": 0.14}
 const RIVER_ROCK := "res://assets/v2/roads/river_rock_albedo.png"
 const UNITY_GARDEN := Rect2(-1260, -904, 539, 497)
 const DRAPE = 12.0   # max edge, m, of ribbon pieces and draped polygon triangles (terrain pixel is 4 m)
@@ -418,7 +419,7 @@ func build():
 		far_field.free()
 	far_field = null
 	_far_off = false
-	_later.clear(); _built.clear(); _passes.clear(); _specs.clear(); _mms.clear(); _detail_mm_calls.clear(); _detail_mm_live.clear(); _mm_src.clear(); _mm_use.clear(); _bspecs.clear(); _bcol.clear(); _cols.clear(); _em_rules.clear(); _em_mats.clear(); _seasoned.clear()
+	_later.clear(); _built.clear(); _passes.clear(); _specs.clear(); _mms.clear(); _detail_mm_calls.clear(); _detail_mm_live.clear(); _mm_src.clear(); _mm_use.clear(); _bspecs.clear(); _foot_kits.clear(); _foot_bases.clear(); _bcol.clear(); _cols.clear(); _em_rules.clear(); _em_mats.clear(); _seasoned.clear()
 	var q: String = force_quality if force_quality != "" else load("res://world/env.gd").load_quality()
 	fx_quality = q
 	# the Low / mobile world: the Low tier (desktop Low runs the Mobile renderer too) or a phone; perf round: no longer the
@@ -435,7 +436,7 @@ func build():
 	_bc_start(q)  # the build cache's signature (md5 of the data) and its read + unpack, on a worker from here
 	if _static_detail: _static_detail.finish_read()
 	_static_detail=STATIC_DETAIL.new()
-	_static_detail.begin(q,density,party_boot and not server,detail_cook_dir,{"tier":tier.duplicate(true),"canopy":Canopy.on()})
+	_static_detail.begin(q,density,prepared_boot and not server,detail_cook_dir,{"tier":tier.duplicate(true),"canopy":Canopy.on()})
 	tree_spots.clear()
 	tree_species.clear()
 	forest_stands.clear()
@@ -445,8 +446,8 @@ func build():
 	stats.mem = {}  # stage -> [static MB, resident MB (Linux /proc; -1 elsewhere)] after it (check_world memory budget)
 	var lap := func(k): stats.ms[k] = Time.get_ticks_msec() - stats.ms._t; stats.ms._t = Time.get_ticks_msec(); stats.mem[k] = [OS.get_static_memory_usage() / 1000000, rss_mb()]; loading_tick(STAGE_DONE.get(k, load_progress))
 	load_progress = 0.0
-	var prepared_ground := consume_party_ground()
-	if not prepared_ground: terrain = load("res://world/terrain.gd").new(party_boot)
+	var prepared_ground := consume_ground()
+	if not prepared_ground: terrain = load("res://world/terrain.gd").new(prepared_boot)
 	terrain.server = server
 	terrain.radius = tier.terrain
 	terrain.focus0 = stream_focus
@@ -504,7 +505,9 @@ func build():
 						lm_rects.append([site,lot])
 						_lm_keep_add(site,lot)
 			if r.has_area() and lm.id not in FALLS_IDS:  # world-content round: no tree or prop on any landmark (Rusty, statues)
-				_lm_keep_add(_lm_xf(lm), r.grow(1.5 if r.get_area() > 100 else 2.0))
+				if lm.id=="fluor_field":  # the park's real outline: the square round it swallowed the City's oaks along Main Street
+					for band: Rect2 in _ballpark_bands(): _lm_keep_add(_lm_xf(lm), band)
+				else: _lm_keep_add(_lm_xf(lm), r.grow(1.5 if r.get_area() > 100 else 2.0))
 			for kr: Rect2 in load("res://world/landmark_skirts.gd").keep_rects(str(lm.id)):  # b36: landmark_skirts' flights (Peace Center steps) stay clear of trees
 				_lm_keep_add(_lm_xf(lm), kr)
 			if str(lm.id) == "peace_center":  # b37: sidewalk ribbons draped across the plaza read as a grey ledge through the monument lettering from the street
@@ -562,6 +565,9 @@ func build():
 	lm_keep.append(wt_ring)
 	# Playing surfaces and the trailside garden own their planting clearances.
 	lm_keep.append_array(preload("res://world/unity_destination_layout.gd").clearings())
+	if HONOR_PLAZA: lm_keep.append(preload("res://world/honor_plaza.gd").keep_ring())
+	lm_keep.append_array(preload("res://world/unity_grounds.gd").keep_rings())
+	lm_keep.append_array(preload("res://world/north_town.gd").keep_rings())
 	_story_clear_index()
 	TOWER.reserve(self)
 	VILLAGE.reserve(self)
@@ -855,8 +861,10 @@ func _cached_span(w: Dictionary, lms: Array, parks: Array, lap: Callable):
 		_index_poly(fp)
 		bld_spots.append(fp[0] + (fp[0] - c).normalized() * 2.0)
 	for e in dt_polys:  # scatter, lamps and props keep out of the downtown buildings as they do of the boxes
-		if not dt_skip.has(dt_list[e[2]].slug):
+		var slug: String = dt_list[e[2]].slug
+		if not dt_skip.has(slug):
 			_index_poly(e[0])
+			if not dt_whole.has(slug) and not dt_hero_skins.has(slug) and _area(e[0]) > FOOT.MIN_AREA: _foot_ring(e[0])
 	lap.call("b_filter_index")
 	LOGAN.reserve(self)
 	_nb_extras()  # Haynie-Sirrine / Alta Vista homes the footprint file lacks (nb-homes)
@@ -915,15 +923,14 @@ const BC_SKIP := ["terrain", "landmarks", "_glbs", "anchors", "bells", "_emissiv
 	"hero_lights", "trolley_stops", "mice", "_lobby_pool", "_lobby_meshes", "_lobby_mat", "_lobby_t", "_cache_dir", "_cache_man",
 	"_cache_new", "_save_q", "_save_job", "cache_stats", "_glb_req", "_glb_ready", "_queue", "_cur", "_built", "stream_focus", "server",
 	"async_boot", "_boot_complete", "_lt_us", "_stream_focus_key", "_stream_plan_radius", "_stream_plan_later_size", "stream_plan_metrics",
-	"_party_stream_poll", "_party_stream_ready", "_party_stream_key", "_party_stream_samples", "party_stream_metrics",
 	"dt_detail_shown", "detail_bubble_center", "detail_bubble_radius", "detail_bubble_active", "_detail_mm_calls", "_detail_mm_live",
 	"_detail_mm_prog", "_cache_pf", "_free_data", "_hurry_left", "_walk_q", "_walk_defer", "_walk_split", "_walk_split_rows", "_mm_pf", "_in_pump", "_ring_built", "_pump_spent", "_zombies", "_cm_jobs", "_cm_orphans", "_cm_seq", "_cm_wait", "_cm_sync", "_cm_rot", "_glb_defer",
 	"force_quality", "density", "tier", "fx_quality", "_mrd", "_drape_v", "rng", "_fb", "_litter_quad", "_litter_mats",
 	"_head_mat", "_win_mat", "_sf_mats", "_sf_business_mats", "_reloading", "_stream_t", "_collide_t", "_lamp_t", "_jet_t", "_wet_t", "_wet_last",
-	"_prepared_party_ground", "_snow_last", "load_progress", "slow_steps", "_bc_rec", "_bc_journal", "_bc_path", "bc_stats", "season", "night_on",
+	"_prepared_ground", "_snow_last", "load_progress", "slow_steps", "_bc_rec", "_bc_journal", "_bc_path", "bc_stats", "season", "night_on",
 	"_seasoned", "_falls_inv", "_bench_segs", "_bench_grid", "_bench_rect", "_kind_re", "pump_budget_ms", "_forest_trunk", "_tdup", "_dt_ready_c",
 	"_bc_objs", "_bc_oid", "_bc_fail", "_bc_dec_objs", "_bc_io", "_bc_tasks", "_sig_grid", "_trail_segs", "world_json", "dt_decks", "_dt_fill_q", "_river_x", "_river_tree_grid", "_ways", "_bc_late", "far_field", "srt_layer", "_mv_pos", "_mv_vel", "_glb_warm", "_lod_pairs", "_far_off", "_pre_inst", "b32_off", "_dt_held", "_poly_tris", "_free_tasks", "_glb_scan_at", "_glb_scan_skip", "_glb_scan_due", "_glb_inst_seen",
-	"_river_seg", "_falls_mats", "_falls_near", "_falls_plant", "_string_lights", "paperclip", "party_boot", "detail_cook_dir", "_static_detail", "_hero_shrunk", "_hero_cull", "main_st_layer", "_surface_memo", "_surface_memo_active", "_plain", "_plain_rects", "_plain_from", "_walk_cell_memo", "_district_cut"]
+	"_river_seg", "_falls_mats", "_falls_near", "_falls_plant", "_string_lights", "paperclip", "prepared_boot", "detail_cook_dir", "_static_detail", "_hero_shrunk", "_hero_cull", "main_st_layer", "_surface_memo", "_surface_memo_active", "_plain", "_plain_rects", "_plain_from", "_walk_cell_memo", "_district_cut"]
 var _bc_path := ""
 var _bc_rec := false
 var _bc_journal := []   # [method, args, node] node-making calls made during the cached span
@@ -1812,6 +1819,19 @@ func _finish_tile(k: Vector2i):
 	_cache_queue(k)
 	_slow("commit", Time.get_ticks_usec() - t0)
 	var t: Node3D = tiles.get(k)
+	if t != null and _trail_shelf_tris.has(k):
+		var shelf_faces: PackedVector3Array = _trail_shelf_tris[k]
+		_trail_shelf_tris.erase(k)
+		if not shelf_faces.is_empty():
+			var sb := StaticBody3D.new()
+			sb.name = "trail_bank_shelf"
+			var cs := CollisionShape3D.new()
+			var sh := ConcavePolygonShape3D.new()
+			sh.set_faces(shelf_faces)
+			sh.backface_collision = true
+			cs.shape = sh
+			sb.add_child(cs)
+			t.add_child(sb)
 	if t == null or server:
 		return
 	if not _district_rings.is_empty(): _district_apply_tile(k)
@@ -2026,7 +2046,7 @@ func _focus() -> Array:
 # colour (r mode, g centre line, b lanes + 4 x edge lines, a the kind's index in STREET_KINDS; 8-bit exact).
 const STREET_KINDS = ["roads_motorway", "roads_trunk", "roads_primary", "roads_secondary", "roads_tertiary", "roads_residential",
 	"roads_unclassified", "roads_living_street", "roads_pedestrian", "roads_cycleway", "main_st", "main_walk", "sidewalk",
-	"junction", "crosswalk", "crosswalk_brick", "bulbout", "plaza", "court_brick", "parking"]
+	"junction", "crosswalk", "crosswalk_brick", "bulbout", "plaza", "court_brick", "parking", "lot_curb"]
 
 func _street_col(kind: String) -> Color:
 	var look: Array = ROAD_LOOK.get(kind.trim_prefix("roads_"), [0, 1, false])
@@ -2140,7 +2160,7 @@ func _cm_work(st: SurfaceTool, out: Array, streets: bool, with_mesh := false, so
 	out.append(need)
 	if with_mesh and need.is_empty():
 		var mesh := _cm_mesh(arrays)
-		if solid and mesh.get_surface_count() > 0: mesh.set_meta(SOLID_FACES, faces_of(arrays))
+		if solid and mesh.get_surface_count() > 0: mesh.set_meta(SOLID_FACES, solid_faces(arrays))
 		out.append(mesh)
 
 func _cm_conform_work(arrays: Array, key: String, hc: Dictionary, out: Array, raised := false, profile: Array = [], with_mesh := false):
@@ -2192,7 +2212,7 @@ func _cm_fill():
 				n += 1
 
 func _cm_start(j: Dictionary):
-	j.task = WorkerThreadPool.add_task(_cm_work.bind(j.e[0], j.out, j.streets, _resource_threads(), String(j.e[3]).begins_with("buildings")), false, "tile mesh")
+	j.task = WorkerThreadPool.add_task(_cm_work.bind(j.e[0], j.out, j.streets, _resource_threads(), _is_solid(j.e[3])), false, "tile mesh")
 
 func _cm_new(key: String) -> int:
 	var e: Array = sts[key]
@@ -2940,6 +2960,8 @@ func _walk_write_triangle(vs: PackedVector3Array, ns: PackedVector3Array, cs: Pa
 		u2s[start+i] = rec[4]
 
 static var _kind_re: RegEx
+static func _is_solid(kind_sub: String) -> bool:   # these meshes carry their collider
+	return kind_sub.begins_with("buildings") or kind_sub.begins_with("foot")
 static func kind_of(n: String) -> String:  # a tile mesh's kind from its node name ("streets_s3x-8_0_-1" -> "streets")
 	if _kind_re == null:
 		_kind_re = RegEx.create_from_string("_s-?\\d+x-?\\d+$")
@@ -2951,8 +2973,8 @@ func _mesh_node(kind_sub: String, k: Vector2i, mesh: Mesh, col: Color, vcol: boo
 	m.name = "%s_%d_%d" % [kind, k.x, k.y] if kind == kind_sub else "%s_s%sx%s_%d_%d" % [kind, kind_sub.get_slice("+", 1), kind_sub.get_slice("+", 2), k.x, k.y]
 	m.mesh = mesh
 	var sm := _surf(kind)
-	m.material_override = sm if sm else (_water_mat() if kind in ["water", "river"] else (_bld_mat() if kind == "buildings" else _mat(col, vcol)))
-	m.visibility_range_end = RANGE.buildings if kind == "buildings" else RANGE.roads
+	m.material_override = sm if sm else (_water_mat() if kind in ["water", "river"] else (_bld_mat() if _is_solid(kind) else _mat(col, vcol)))
+	m.visibility_range_end = RANGE.buildings if kind == "buildings" else (260.0 if kind == "foot" else RANGE.roads)
 	if kind != "buildings":  # flat ground ribbons and patches: no shadow-map passes (they only receive)
 		m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	var _pt := Time.get_ticks_usec()
@@ -2966,15 +2988,18 @@ func _mesh_node(kind_sub: String, k: Vector2i, mesh: Mesh, col: Color, vcol: boo
 		_pt = Time.get_ticks_usec()
 		RAISED_ROADS.install(m, self)
 		if pump_prof: PerfTelemetry.add(&"pc_raised", Time.get_ticks_usec() - _pt)
-	if kind == "buildings":  # the trimesh collider is made when the tile's body joins the tree (update_colliders)
+	if _is_solid(kind):  # the trimesh collider is made when the tile's body joins the tree (update_colliders)
 		var cs := CollisionShape3D.new()
 		cs.set_meta("trimesh", m.mesh)
 		if mesh.has_meta(SOLID_FACES):
 			cs.set_meta("faces", mesh.get_meta(SOLID_FACES))
 			mesh.remove_meta(SOLID_FACES)
 		elif mesh.has_meta(SRS_ARRAYS):
-			cs.set_meta("faces", faces_of(mesh.get_meta(SRS_ARRAYS)))
-		_body(Vector3((k.x + 0.5) * TILE, 0, (k.y + 0.5) * TILE)).add_child(cs)
+			cs.set_meta("faces", solid_faces(mesh.get_meta(SRS_ARRAYS)))
+		elif kind == "foot": cs.set_meta("faces", solid_faces(mesh.surface_get_arrays(0)))
+		var solid := _body(Vector3((k.x + 0.5) * TILE, 0, (k.y + 0.5) * TILE))
+		solid.add_child(cs)
+		if solid.get_parent() != null: solid.set_meta("late", true)  # after a jump the tile's boxes are there first: update_colliders makes this one too
 	return scan
 
 # Sidewalk and Main walk tops are real raised kerbs. Street ribbons stay in one
@@ -3048,7 +3073,7 @@ func _sidewalk_collect(street: MeshInstance3D, k: Vector2i, scan = 0):  # scan: 
 		tile.add_child(body)
 		var side_mesh := MeshInstance3D.new()
 		side_mesh.name = "kerb_faces"
-		var side_mat := _mat(Color("99978c"))
+		var side_mat := _mat(Color("b3a78f"))
 		side_mat.cull_mode = BaseMaterial3D.CULL_DISABLED
 		side_mesh.material_override = side_mat
 		side_mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -3227,8 +3252,10 @@ func _falls_sidewalk_park_end(a: Vector3, b: Vector3) -> bool:
 # deleted. Off on servers, headless (the dummy renderer has no mesh data) and with -- --no-tile-cache.
 const CACHE_VER := "world2"  # b40 ROBUST: world2 = the arrays format below (world1 .res meshes are deleted with the old sets)
 const RAISED_ROADS := preload("res://world/raised_roads.gd")
-const CACHED_EMIT := ["_ribbon_emit", "_polys_emit", "_boxes_emit", "_water_emit", "_marks_emit"]
+const FOOT := preload("res://world/foot.gd")
+const CACHED_EMIT := ["_ribbon_emit", "_polys_emit", "_boxes_emit", "_foot_emit", "_water_emit", "_marks_emit"]
 const CACHE_DATA := [
+	"res://world/foot.gd",
 	"res://world/passerelle.gd", "res://world/market/passerelle.gdshader", "res://world/market/passerelle.res", "res://world/market/passerelle_far.res", "res://world/market/passerelle_solid.res", "res://world/falls_cottage.gd", "res://world/market/falls_cottage.gdshader", "res://world/market/falls_cottage.res", "res://world/market/falls_cottage_far.res", "res://world/market/falls_cottage_solid.res",
 	
 	"res://world/survivors_park.gd", "res://world/market/survivors_pavilion.res", "res://world/market/survivors_pavilion_far.res", "res://world/market/survivors_park.gdshader",
@@ -3238,11 +3265,11 @@ const CACHE_DATA := [
 	"res://world/huguenot.gd", "res://world/market/huguenot.res", "res://world/market/huguenot_far.res", "res://world/market/huguenot_solid.res", "res://world/market/huguenot_walk.res", "res://world/market/huguenot.gdshader",
 	
 	"res://world/reedy_stage.gd", "res://world/market/reedy_circle.res", "res://world/market/reedy_circle_collision.res", "res://world/market/ironwork.gdshader",
-	"res://world/heritage_green.gd","res://world/trail_landings.gd","res://world/market/bike_bay.res","res://world/civic_walks.gd","res://data/content/community_sites.json","res://world/meeting_halls.gd","res://world/tower_drive.gd","res://world/market/civic_flag.res","res://world/market/civic_beds.res","res://world/market/porch_path.res","res://world/market/porch_garden.res","res://world/mill_village.gd", "res://data/content/mill_village.json", "res://world/landmark_skirts.gd", "res://world/logan_park.gd", "res://world/academy_bridge.gd", "res://world/church_bridge.gd", "res://world/welborn.gd", "res://world/camperdown_plaza.gd", "res://world/camperdown_pavers.gdshader", "res://world/camperdown_totems.gdshader", "res://world/west_end.gd", "res://world/west_end_pavers.gdshader", "res://district/district_site.json", "res://world/falls_district.gd", "res://world/linky_walks.gd", "res://world/market/garden_pavers.gdshader", "res://world/market/river_lodge.res", "res://world/market/river_lodge_far.res", "res://world/market/lodge.gdshader", "res://world/market/riverwalk.gdshader","res://world/raised_roads.gd","res://data/unity_landscape.json","res://data/falls_landscape.json","res://data/falls_district.json", "res://data/world.json", "res://data/buildings.bin", "res://data/landmarks.json", "res://data/places.json", "res://data/zoo_boundary.json",
+	"res://world/heritage_green.gd","res://world/trail_landings.gd","res://world/market/bike_bay.res","res://world/civic_walks.gd","res://data/content/community_sites.json","res://world/meeting_halls.gd","res://world/tower_drive.gd","res://world/market/civic_flag.res","res://assets/v3/town/civic_beds.res","res://world/market/porch_path.res","res://world/market/porch_garden.res","res://world/mill_village.gd", "res://data/content/mill_village.json", "res://world/landmark_skirts.gd", "res://world/logan_park.gd", "res://world/academy_bridge.gd", "res://world/church_bridge.gd", "res://world/welborn.gd", "res://world/camperdown_plaza.gd", "res://world/camperdown_pavers.gdshader", "res://world/camperdown_totems.gdshader", "res://world/west_end.gd", "res://world/west_end_pavers.gdshader", "res://district/district_site.json", "res://world/falls_district.gd", "res://world/linky_walks.gd", "res://world/market/garden_pavers.gdshader", "res://world/market/river_lodge.res", "res://world/market/river_lodge_far.res", "res://world/market/lodge.gdshader", "res://world/market/riverwalk.gdshader","res://world/raised_roads.gd","res://data/unity_landscape.json","res://data/falls_landscape.json","res://data/falls_district.json", "res://data/world.json", "res://data/buildings.bin", "res://data/landmarks.json", "res://data/places.json", "res://data/zoo_boundary.json",
 	"res://data/heightmap_4m.bin", "res://data/heightmap_4m.rgba.bin", "res://data/control_4m_regions.webp.bin", "res://data/trees_inventory.bin", "res://data/content/profiles.json", "res://data/content/nb_footprints.json",
 	"res://data/path_grade.json", "res://data/walk_twins.json", "res://data/parking_lots.json", "res://data/trees_aerial.bin",
 	"res://assets/v2/landmarks/hampton_station.glb", "res://assets/v2/landmarks/hampton_station_lod1.glb", "res://assets/v3/heroes/westin_poinsett.glb", "res://assets/v3/heroes/chamber_commerce.glb", "res://assets/v3/heroes/m_judson.glb",
-	"res://assets/v3/heroes/courthouse_tower.glb", "res://assets/v3/heroes/city_hall.glb", "res://assets/v3/heroes/main_st_block.glb", "res://world/court_square.gdshader", "res://assets/v3/heroes/poinsett_plaza.glb", "res://data/v3_hero_facades.json", "res://data/december_buildings.json", "res://data/downtown_far.json", "res://data/prepared_city.json", "res://world/far_field.gd", "res://world/hero_massing.gdshader", "res://world/hero_masonry.gdshader", "res://world/downtown_plaza_details.gd", "res://world/road.gdshader", "res://world/world_builder.gd", "res://world/terrain.gd", "res://assets/v3/business_signs/business_signs.json", "res://world/paperclip.gd", "res://world/static_detail_cache.gd", "res://world/canopy.gd", "res://world/canopy.gdshader", "res://world/reedy_field.gd", "res://data/falls_field.bin", "res://world/liberty.gd", "res://world/falls_cascade.gdshader", "res://world/tex_alias.gd", "res://data/terrain_tex.bin", "res://assets/v2/foliage/canopy/shrub_round.glb", "res://assets/v3/falls_core.glb", "res://assets/v2/downtown/downtown_catalog.json", "res://data/railbed.json", "res://data/landmark_bounds.json", "res://data/texture_alias.json", "res://world/deck_clean.gd", "res://world/focus.gd", "res://world/bridge_timber.gdshader", "res://world/unity_trail_bridges.gd", "res://world/falls_brick.gdshader", "res://world/landmark_skirts.gd", "res://world/landmark_signs.gd", "res://world/honor_plaza.gd", "res://world/unity_destination_layout.gd"]
+	"res://assets/v3/heroes/courthouse_tower.glb", "res://assets/v3/heroes/city_hall.glb", "res://assets/v3/heroes/main_st_block.glb", "res://world/court_square.gdshader", "res://assets/v3/heroes/poinsett_plaza.glb", "res://data/v3_hero_facades.json", "res://data/december_buildings.json", "res://data/downtown_far.json", "res://data/prepared_city.json", "res://world/far_field.gd", "res://world/hero_massing.gdshader", "res://world/hero_masonry.gdshader", "res://world/downtown_plaza_details.gd", "res://world/road.gdshader", "res://world/world_builder.gd", "res://world/terrain.gd", "res://assets/v3/business_signs/business_signs.json", "res://world/paperclip.gd", "res://world/static_detail_cache.gd", "res://world/canopy.gd", "res://world/canopy.gdshader", "res://world/reedy_field.gd", "res://data/falls_field.bin", "res://world/liberty.gd", "res://world/falls_cascade.gdshader", "res://world/tex_alias.gd", "res://data/terrain_tex.bin", "res://assets/v2/foliage/canopy/shrub_round.glb", "res://assets/v3/falls_core.glb", "res://assets/v2/downtown/downtown_catalog.json", "res://data/railbed.json", "res://data/landmark_bounds.json", "res://data/texture_alias.json", "res://world/deck_clean.gd", "res://world/focus.gd", "res://world/bridge_timber.gdshader", "res://world/unity_trail_bridges.gd", "res://world/falls_brick.gdshader", "res://world/landmark_skirts.gd", "res://world/landmark_signs.gd", "res://world/honor_plaza.gd", "res://world/unity_grounds.gd", "res://assets/v3/unity/honor_plaza.json", "res://assets/v3/unity/unity_grounds.json", "res://world/north_town.gd", "res://assets/v3/north/north_shops.json", "res://world/unity_destination_layout.gd"]
 const TIER_FILE := "tier.cfg"  # b40 HITCH2: the set's quality tier (sets of other tiers are kept)
 static var hitch2_off := "--hitch2-off" in OS.get_cmdline_user_args()  # b40 HITCH2 A/B: the b40 DECKCPU behaviour
 var _cache_dir := ""   # "" = off
@@ -3262,14 +3289,14 @@ func _cache_open(q: String):
 	# This handle can only be adopted from this World script's completed
 	# preparation. Cancellation discards it; Story and ordinary builds hash
 	# normally. The ground consumes the handle later in this same build().
-	var suffix: String = _prepared_party_ground.get("tile_cache_signature_suffix", "") if party_boot else ""
+	var suffix: String = _prepared_ground.get("tile_cache_signature_suffix", "") if prepared_boot else ""
 	var prepared_hash := not suffix.is_empty()
 	if not prepared_hash: suffix = _tile_cache_data_suffix()
 	sig += suffix
 	data_sig += suffix
 	cache_stats.signature = {"prepared": prepared_hash, "files": CACHE_DATA.size(),
 		"hash_ms": (Time.get_ticks_usec() - hash_began) / 1000.0,
-		"worker_hash_ms": _prepared_party_ground.get("tile_cache_hash_ms", 0.0) if prepared_hash else 0.0}
+		"worker_hash_ms": _prepared_ground.get("tile_cache_hash_ms", 0.0) if prepared_hash else 0.0}
 	var mark := "%s\n%s" % [q, data_sig.md5_text()]
 	var root := "user://cache/tiles"
 	var dir := root.path_join(sig.md5_text())
@@ -3338,6 +3365,26 @@ static func faces_of(arrays: Array) -> PackedVector3Array:  # any thread
 	out.resize(order.size())
 	for i in order.size(): out[i] = points[order[i]]
 	return out
+
+# The same without the hedges and flower beds along the blocks (foot.gd): one rides through leaves, and nobody is caught behind them.
+static func solid_faces(arrays: Array) -> PackedVector3Array:  # any thread
+	var faces := faces_of(arrays)
+	var part = arrays[Mesh.ARRAY_TEX_UV2]
+	if not part is PackedVector2Array or part.is_empty(): return faces
+	var order = arrays[Mesh.ARRAY_INDEX]
+	var straight: bool = not order is PackedInt32Array or order.is_empty()
+	var out := PackedVector3Array()
+	out.resize(faces.size())
+	var n := 0
+	for i in range(0, faces.size() - 2, 3):
+		var look: Vector2 = part[i if straight else order[i]]
+		var kind := look.x - look.y
+		if kind > 1.5 and kind < 3.5: continue
+		out[n] = faces[i]; out[n + 1] = faces[i + 1]; out[n + 2] = faces[i + 2]
+		n += 3
+	out.resize(n)
+	return out
+
 func _resource_threads() -> bool:
 	return not OS.has_feature("web") and DisplayServer.get_name() != "headless"
 
@@ -3355,8 +3402,8 @@ static func _cache_read(path: String, keep := false) -> Mesh:  # any thread; kee
 	var mesh := ArrayMesh.new()
 	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, d.arrays)
 	if keep: mesh.set_meta(DISTRICT_ARRAYS, d.arrays)
-	if path.ends_with("_buildings.arr"):
-		mesh.set_meta(SOLID_FACES, faces_of(d.arrays))
+	if path.ends_with("_buildings.arr") or path.contains("_foot+"):
+		mesh.set_meta(SOLID_FACES, solid_faces(d.arrays))
 	if d.has("walk_tris"):
 		mesh.set_meta("walk_tris", d.walk_tris)
 	if d.get("raised") is PackedVector3Array:
@@ -3598,13 +3645,15 @@ func update_colliders(focus: Array, spread := false):
 			var p := Vector2(f.x, f.z)
 			near = near or p.distance_to(p.clamp(r.position, r.end)) < COLLIDE_RANGE
 		var b: StaticBody3D = tile_bodies[k]
-		if near and b.get_parent() == null:
+		if near and (b.get_parent() == null or b.has_meta("late")):
+			b.remove_meta("late")
 			var need := false
 			for cs in b.get_children():
 				need = need or (cs.has_meta("trimesh") and cs.shape == null)
 			if need and spread:
 				if built_trimesh:
 					_collide_more = true
+					if b.get_parent() != null: b.set_meta("late", true)
 					on += 1
 					continue
 				built_trimesh = true
@@ -3618,7 +3667,7 @@ func update_colliders(focus: Array, spread := false):
 					else: cs.shape = cs.get_meta("trimesh").create_trimesh_shape()
 			if need:
 				PerfTelemetry.add(&"trimesh", Time.get_ticks_usec() - tt)
-			_tile(k).add_child(b)
+			if b.get_parent() == null: _tile(k).add_child(b)
 		elif not near and b.get_parent() != null:
 			b.get_parent().remove_child(b)
 			for cs in b.get_children():
@@ -3933,6 +3982,7 @@ func _mill_lot(pts: PackedVector2Array, wings_only := false, add_water_tower := 
 		u0 = minf(u0, (p - c).dot(e)); u1 = maxf(u1, (p - c).dot(e))
 		v0 = minf(v0, (p - c).dot(n)); v1 = maxf(v1, (p - c).dot(n))
 	var wings := 0
+	var foot := []
 	var v := v1 - 6.0
 	if not wings_only and _has(_bld("mill_main_3f")) and v1 - v0 >= 16.0:
 		# road-side row: a chain of 24 m mains along the long axis, the tower at the front corner; wings behind
@@ -3944,6 +3994,7 @@ func _mill_lot(pts: PackedVector2Array, wings_only := false, add_water_tower := 
 			var at := c + e * (u + 12.0) + n * (v1 - 8.0)
 			if Geometry2D.is_point_in_polygon(at, pts):
 				_kit(id, _front_xf(at, n), MILL[id])
+				foot.append([at, e, Vector2(MILL[id].x, MILL[id].z) * .5, _front_xf(at, n).origin.y])
 				wings += 1
 			u += 24.0
 			k += 1
@@ -3958,9 +4009,11 @@ func _mill_lot(pts: PackedVector2Array, wings_only := false, add_water_tower := 
 			var at := c + e * (u + half) + n * v
 			if Geometry2D.is_point_in_polygon(at, pts):
 				_kit(id, _front_xf(at, n), MILL[id])
+				foot.append([at, e, Vector2(MILL[id].x, MILL[id].z) * .5, _front_xf(at, n).origin.y])
 				wings += 1
 			u += MILL[id].x
 		v -= 12.0
+	_foot_kit(foot)
 	if wings_only:
 		return wings
 	if add_stack:
@@ -4965,12 +5018,31 @@ const PLAIN_CELL := 32.0
 var _plain := {}          # Vector2i cell -> only terrain here
 var _plain_rects := []    # everything surface_y reads besides the terrain
 var _plain_from := []     # what they were made from
+const CLEVELAND_BANK_RECT := Rect2(1042.0, 170.0, 74.0, 54.0)
+const CLEVELAND_BANK_PTS := [Vector2(1049.9, 215.9), Vector2(1066.9, 202.6), Vector2(1107.0, 177.4)]
+
+func _cleveland_bank_y(p: Vector2, t: float) -> float:
+	var best_c := p
+	var best_d := INF
+	for i in CLEVELAND_BANK_PTS.size() - 1:
+		var q := Geometry2D.get_closest_point_to_segment(p, CLEVELAND_BANK_PTS[i], CLEVELAND_BANK_PTS[i + 1])
+		var d := p.distance_to(q)
+		if d < best_d:
+			best_d = d
+			best_c = q
+	if best_d <= 0.25 or best_d >= 2.75:
+		return t
+	var hc: float = terrain.height(best_c.x, best_c.y)
+	if best_d <= 2.02:
+		return maxf(t, hc - 0.14 * best_d)
+	return lerpf(maxf(t, hc - 0.14 * 2.02), t, (best_d - 2.02) / 0.73)
+
 func _plain_check():
 	var now := [dt_decks.size(), _unity_trail_bridges.size(), paperclip != null, falls, _bench_rect, _berm_rect]
 	if now == _plain_from: return
 	_plain_from = now
 	_plain.clear()
-	_plain_rects = [Rect2(29, -203, 104, 98), Rect2(-107, -153, 169, 208), _bench_rect, _berm_rect]
+	_plain_rects = [Rect2(29, -203, 104, 98), Rect2(-107, -153, 169, 208), CLEVELAND_BANK_RECT, _bench_rect, _berm_rect]
 	for d in dt_decks: _plain_rects.append(d[1])
 	for rec: Dictionary in _unity_trail_bridges: _plain_rects.append(rec.bounds)
 	if paperclip != null: _plain_rects.append(paperclip.rect)
@@ -5030,6 +5102,8 @@ func _surface_y_ungraded(p: Vector2, under := false) -> float:
 		var lz: Vector3 = berm.inv * Vector3(p.x, 0.0, p.y)
 		return berm.xf.origin.y + berm.slope * lz.z + TUNNEL_FLOOR_TOP
 	var t: float = terrain.height(p.x, p.y)
+	if under and CLEVELAND_BANK_RECT.has_point(p):
+		t = _cleveland_bank_y(p, t)
 	return maxf(t, berm_y(p, under)) if _berm_rect.has_point(p) else t
 
 # --- the walkable surface (world-content round: "bike wheels sink into the ground") ----------------------------------
@@ -5060,6 +5134,9 @@ func ground_y(xz: Vector2, under := false, lift := true, near_y := NAN) -> float
 func _ground_y_at(xz: Vector2, under: bool, lift: bool, near_y: float) -> float:
 	var unity_floor: float=UNITY_TRAIL_BRIDGES.floor_y(_unity_trail_bridges,xz)
 	if not is_nan(unity_floor): return unity_floor if lift else unity_floor-Y.trail
+	if HONOR_PLAZA and lift:  # the paving round Honor Tower stands a little over the lawn it was laid on
+		var paved := HONOR.floor_y(xz)
+		if not is_nan(paved): return paved
 	if not is_nan(_rink_y) and not under and _rink_rect.has_point(xz) and is_instance_valid(_rink_node) and _rink_node.is_visible_in_tree():
 		return _rink_y
 	if under and _berm_rect.has_point(xz) and in_tunnel(xz):
@@ -5282,18 +5359,22 @@ func _bridge_box_add(st: SurfaceTool, centre: Vector3, direction: Vector3, size:
 		for vi in [tri[0],tri[2],tri[1]]:
 			st.add_vertex(xf * v[vi])
 
-# Walk tops share exact profile endpoints. Tilted overlapping boxes expose
-# their end caps across the path at every 4 m chord (dark transverse seams).
-func _bridge_walk_strip_add(st: SurfaceTool, p0: Vector2, p1: Vector2, side: Vector2, lateral: float, width: float, y0: float, y1: float):
+# Walk tops, bridge slabs and parapets share exact profile endpoints. Tilted
+# overlapping boxes expose their end caps and cast diagonal creases at every
+# 4 m chord.
+func _bridge_strip_add(st: SurfaceTool, p0: Vector2, p1: Vector2, side: Vector2, lateral: float, width: float, y0_lo: float, y0_hi: float, y1_lo: float, y1_hi: float, cap0 := true, cap1 := true):
 	st.set_smooth_group(-1)
 	var points := []
-	for end in [[p0, y0], [p1, y1]]:
-		for height in [-0.25, 0.10]:
+	for end in [[p0, y0_lo, y0_hi], [p1, y1_lo, y1_hi]]:
+		for height in [float(end[1]), float(end[2])]:
 			for offset in [-width * 0.5, width * 0.5]:
 				var q: Vector2 = end[0] + side * (lateral + offset)
-				points.append(Vector3(q.x, float(end[1]) + height, q.y))
+				points.append(Vector3(q.x, height, q.y))
 	var centre: Vector3 = (points[0] + points[7]) * 0.5
-	for face in [[0,1,5,4], [2,6,7,3], [0,2,3,1], [4,5,7,6], [0,4,6,2], [1,3,7,5]]:
+	var faces := [[0,1,5,4], [2,6,7,3], [0,4,6,2], [1,3,7,5]]
+	if cap0: faces.append([0,2,3,1])
+	if cap1: faces.append([4,5,7,6])
+	for face in faces:
 		var a: Vector3 = points[face[0]]
 		var b: Vector3 = points[face[1]]
 		var c: Vector3 = points[face[2]]
@@ -5302,6 +5383,9 @@ func _bridge_walk_strip_add(st: SurfaceTool, p0: Vector2, p1: Vector2, side: Vec
 			face.reverse()
 		for index in [face[0],face[1],face[2],face[0],face[2],face[3]]:
 			st.add_vertex(points[index])
+
+func _bridge_walk_strip_add(st: SurfaceTool, p0: Vector2, p1: Vector2, side: Vector2, lateral: float, width: float, y0: float, y1: float):
+	_bridge_strip_add(st, p0, p1, side, lateral, width, y0 - 0.25, y0 + 0.10, y1 - 0.25, y1 + 0.10)
 
 # South Main's Reedy crossing has broad sidewalks; keep its restrained white
 # bridge rails at the outside edge so the pedestrian route remains unobstructed.
@@ -5460,7 +5544,7 @@ func _bridge_structure_add(rec: Array, academy := false):
 			st.set_color(Color("af9e85").srgb_to_linear() if academy else (CHURCH.WARM.srgb_to_linear() if church else Color(.52,.52,.49)))
 			var off := (w_pos - w_neg) * 0.5
 			var centre := Vector3(mid.x+side2.x*off, mid.y-0.02-thick*0.5, mid.z+side2.y*off)
-			_bridge_box_add(st,centre,direction,Vector3(w_pos+w_neg,thick,dl+.12))
+			_bridge_strip_add(st, p0, p1, side2, off, w_pos + w_neg, y0 - 0.02 - thick, y0 - 0.02, y1 - 0.02 - thick, y1 - 0.02, j == 0, j == count - 1)
 			if academy: ACADEMY.beams(self,st,centre,direction,side2,w_pos+w_neg,thick,dl)
 			elif church: CHURCH.beams(self,st,centre,direction,side2,w_pos+w_neg,thick,dl)
 			var deck := BoxShape3D.new()
@@ -5471,12 +5555,12 @@ func _bridge_structure_add(rec: Array, academy := false):
 			for sd: float in [1.0,-1.0]:
 				var e: float = ext.x if sd > 0.0 else ext.y
 				var edge := half_width + e
-				var walk_top := mid.y
+				var walk_off := 0.10 if e > 0.01 else 0.0
+				var walk_top := mid.y + walk_off
 				if e > 0.01:
 					var ww := e - 0.25
 					var lat: float = half_width + ww * 0.5
 					var wp := Vector2(mid.x,mid.z) + side2 * (lat * sd)
-					walk_top = mid.y + 0.10
 					_bridge_walk_strip_add(st,p0,p1,side2,lat*sd,ww,y0,y1)
 					var walk := BoxShape3D.new();walk.size=Vector3(ww,.35,dl+.12)
 					_collide(walk,Transform3D(basis,Vector3(wp.x,mid.y-.075,wp.y)))
@@ -5489,7 +5573,7 @@ func _bridge_structure_add(rec: Array, academy := false):
 				if church:
 					CHURCH.parapet(self,st,Vector3(pos.x,cy,pos.y),direction,pw,ph,dl)
 				else:
-					_bridge_box_add(st,Vector3(pos.x,cy,pos.y),direction,Vector3(pw,ph,dl+.12))
+					_bridge_strip_add(st, p0, p1, side2, (edge - pw * 0.5) * sd, pw, y0 + walk_off, y0 + walk_off + ph, y1 + walk_off, y1 + walk_off + ph)
 				var rail := BoxShape3D.new();rail.size=Vector3(pw,ph,dl+.12)
 				_collide(rail,Transform3D(basis,Vector3(pos.x,cy,pos.y)))
 		if not has_prof and float(cumulative[i+1]) >= supports_until and i > 0:  # legacy piers (no baked profile)
@@ -6169,6 +6253,7 @@ const ZOO_CLEAR: Array[Rect2] = [
 	Rect2(1118, -181.5, 14, 11), Rect2(1189.5, -197.5, 21, 15.5)]  # farmyard barn, aviary
 
 func _story_clear(p: Vector2) -> bool:
+	if preload("res://world/north_town.gd").open_view(p): return true  # the shore of Lake Placid
 	if ZOO_GROUNDS.has_point(p):
 		for spot in ZOO_CLEAR:
 			if spot.has_point(p):
@@ -6253,7 +6338,13 @@ func _tree_tables():
 		return
 	_tt_ready = true
 	_birch_ok = int(_has(FOLIAGE % "river_birch_mature"))
-	for id in FOREST_IDS:
+	var table_ids := FOREST_IDS.duplicate()
+	if Canopy.on():
+		for id in FOREST_IDS:
+			var lid := Canopy.limbed_id(id)
+			if lid != "" and not table_ids.has(lid):
+				table_ids.append(lid)
+	for id in table_ids:
 		var sp: String = id.substr(0, id.rfind("_"))
 		_tt_h[id] = _height_c(FOLIAGE % id)
 		_tt_imp[id] = _imp_height(id)
@@ -6616,8 +6707,8 @@ func _scatter(parks: Array, w: Dictionary):
 # so the silhouettes keep their size; at 95-650 m the ages' shapes are indistinguishable.
 var _imp_h := {}  # impostor id -> frame height m (from its JSON; -1 = no impostor)
 # The ps2 sprites (rendered from the ps2 meshes: assets-src/render_tree_ps2_impostors.py) when they exist, else the v2 ones.
-func _imp_json(id: String) -> String:
-	var cj := Canopy.imp_json(id)
+func _imp_json(id: String, s := "") -> String:
+	var cj := Canopy.imp_json(id, s)
 	if cj != "":
 		return cj
 	var ps := "res://assets/v2/foliage/ps2/%s_impostor.json" % id
@@ -7336,6 +7427,11 @@ func _aerial_gen(k: Vector2i) -> Array:
 		if sp == "crepe_myrtle" or sp == "dogwood":
 			ai = mini(ai, 1)
 		var id: String = sp + "_" + AGE_NAMES[ai]
+		# Falls Park lawn (by Passerelle Bistro & the hammock spot): limb up low evergreen magnolias so their skirt does not fill the rider's camera.
+		if sp == "southern_magnolia" and p.distance_squared_to(Vector2(-97.9, 83.2)) < 22.0 * 22.0:
+			var lid := Canopy.limbed_id(id)
+			if lid != "":
+				id = lid
 		if not _late_segs.is_empty() and _on_late_way(p, LATE_CROWN[ai] * (0.85 + float(var3) / 7.0 * 0.4), ai == 0 or sp == "crepe_myrtle" or sp == "dogwood"):
 			continue
 		if _crown_over_walk(p, id, 0.85 + float(var3) / 7.0 * 0.4, false) != Vector2.ZERO:
@@ -8082,6 +8178,7 @@ func _truck_pose(site: Array) -> Transform3D:
 	var y := (wheels[0].y+wheels[1].y+wheels[2].y+wheels[3].y)*.25 - .012
 	return Transform3D(Basis(right,back.cross(right),back).orthonormalized(),Vector3(center.x,y,center.y))
 
+const RAMP_LAWN := Vector2(-1161.6, -659.9)  # world mission "Welcome": stops/table.gd, step 4
 func _street_props(w: Dictionary):
 	if not _has("res://assets/v2/props/bench.glb"):
 		return
@@ -8102,8 +8199,13 @@ func _street_props(w: Dictionary):
 			tries += 1
 			var q := r.position + Vector2(rng.randf(), rng.randf()) * r.size
 			if Geometry2D.is_point_in_polygon(q, pts) and _free_spot(q) and not _tree_on_walk(q) and not _near_kitchen(q,6.):
-				_prop("picnic_table", _yaw(q), Vector3(2.25, 0.83, 1.73))
 				n -= 1
+				# The four ramps of the welcome day stand on this lawn: a
+				# table there is where a rider lands. Move it to the edge.
+				if q.distance_squared_to(RAMP_LAWN) < 23.0 * 23.0:
+					q = RAMP_LAWN + (q - RAMP_LAWN).normalized() * 25.0
+					if not Geometry2D.is_point_in_polygon(q, pts) or not _free_spot(q) or _tree_on_walk(q): continue
+				_prop("picnic_table", _yaw(q), Vector3(2.25, 0.83, 1.73))
 	for id in SEAT_MARKS:
 		for xf: Transform3D in props.get(id, []):
 			for m in SEAT_MARKS[id]:
@@ -8249,10 +8351,12 @@ func _pocket_parks():
 			for k in 14:
 				_ground(FLOWERS[k % 2], c + Vector2.from_angle(rng.randf() * TAU) * rng.randf_range(2, 9))
 		else:
-			put.call("park_swing_set", "park_swing_set", c + Vector2(10, 4), 12.0, Vector3(3.2, 2.4, 1.6))
+			if pk.name != "Linky Stone Park":   # the children's garden has beds and trees there (linky_stone.gd)
+				put.call("park_swing_set", "park_swing_set", c + Vector2(10, 4), 12.0, Vector3(3.2, 2.4, 1.6))
 			var sh := _park_spot(pk, c + Vector2(-12, -6), 16.0)
 			if sh != Vector2.INF and not server:
-				_placeholder("picnic_shelter", _facing_xf(sh, c - sh), Vector3(6, 3, 10), Color.WHITE, "")
+				if not preload("res://world/unity_grounds.gd").PARK.has_point(sh):  # it has its own (unity_grounds.gd)
+					_placeholder("picnic_shelter", _facing_xf(sh, c - sh), Vector3(6, 3, 10), Color.WHITE, "")
 				park_counts.picnic_shelter = park_counts.get("picnic_shelter", 0) + 1
 		if cls in ["community", "regional"]:
 			var gz := _park_spot(pk, c + Vector2(18, -10), 20.0)
@@ -8261,7 +8365,8 @@ func _pocket_parks():
 				park_counts.gazebo = park_counts.get("gazebo", 0) + 1
 			var sh2 := _park_spot(pk, c + Vector2(-20, 14), 20.0)
 			if sh2 != Vector2.INF and not server:
-				_placeholder("picnic_shelter", _facing_xf(sh2, c - sh2), Vector3(6, 3, 10), Color.WHITE, "")
+				if not preload("res://world/unity_grounds.gd").PARK.has_point(sh2):  # it has its own (unity_grounds.gd)
+					_placeholder("picnic_shelter", _facing_xf(sh2, c - sh2), Vector3(6, 3, 10), Color.WHITE, "")
 				park_counts.picnic_shelter = park_counts.get("picnic_shelter", 0) + 1
 			for k in 2:
 				put.call("drinking_fountain", "drinking_fountain", c + Vector2.from_angle(k * PI) * 9.0, 6.0, Vector3(0.6, 1.1, 0.6))
@@ -8490,7 +8595,7 @@ func _mm_source(path: String, pick: String, card: Mesh) -> Array:
 			meadow.set_shader_parameter("sway_m", 0.0 if rock else (0.034 if path.ends_with("/winterberry.res") else 0.066))
 			foliage_mats[path] = meadow
 			if season != "": _season_key(path, season)
-		_mm_src[key] = [MEADOW[path], Transform3D.IDENTITY, foliage_mats[path]]
+		_mm_src[key] = [preload("res://world/town_flowers.gd").SHRUB if path.ends_with("/winterberry.res") else MEADOW[path], Transform3D.IDENTITY, foliage_mats[path]]
 		return _mm_src[key]
 	var cp := Canopy.src(path)  # b40: the canopy twin of a tree glb (== path when off)
 	var src: Node3D = load(cp).instantiate()
@@ -9182,7 +9287,7 @@ func _season_key(key: String, s: String):
 		if _imp_json(iid).contains("/ps2/") or _imp_json(iid).begins_with(Canopy.DIR):
 			seas = false  # the ps2 sprite is one set for every season (tinted below), like the ps2 meshes
 		if not seas:
-			js = _imp_json(iid)
+			js = _imp_json(iid, s)
 		_bind_impostor(m, js)
 		_mob_mat(m, MOB_SMALL)
 		m.set_meta("seasonal", seas)
@@ -9429,6 +9534,64 @@ func _clean(l) -> PackedVector2Array:
 			out.append(v)
 	return out
 
+# December 2026: the surveys draw a bend as a corner and wobble by a hand on a straight, so every walk had a broken, wavy edge.
+# Points that lie within WALK_WOBBLE of the straight line go, and each bend that is left becomes a short curve. Points where
+# another walk ends, a line's own ends and the authored Falls joint stay.
+const WALK_WOBBLE := 0.14
+const WALK_CURVE := 2.6   # m along each arm
+func _round_walks(lines: Array) -> Array:
+	var keep := {}
+	var key := func(p: Vector2) -> Vector2i: return Vector2i((p * 5.0).round())
+	for l in lines:
+		for e in [_v2(l[0]), _v2(l[-1])]:
+			for dx in [-1, 0, 1]:
+				for dz in [-1, 0, 1]: keep[key.call(e) + Vector2i(dx, dz)] = true
+	var out := []
+	for l in lines:
+		var pts := _clean(l)
+		if pts.size() < 3 or Array(pts).any(func(p): return p.distance_to(FALLS_SIDEWALK_IN) < 30.0 or p.distance_to(FALLS_SIDEWALK_OUT) < 30.0):
+			out.append(l)
+			continue
+		var fixed := PackedByteArray()
+		for p in pts: fixed.append(1 if keep.has(key.call(p)) else 0)
+		out.append(Array(_rounded(pts, false, fixed)).map(func(p): return [p.x, p.y]))
+	return out
+
+func _rounded(pts: PackedVector2Array, closed: bool, fixed := PackedByteArray()) -> PackedVector2Array:
+	var line := PackedVector2Array()
+	var held := PackedByteArray()
+	var m := pts.size()
+	for i in m:
+		var stay := (not closed and (i == 0 or i == m - 1)) or (not fixed.is_empty() and fixed[i] == 1)
+		if not stay and not line.is_empty():
+			var nxt := pts[(i + 1) % m]
+			if pts[i].distance_to(Geometry2D.get_closest_point_to_segment(pts[i], line[-1], nxt)) < (0.10 if closed else WALK_WOBBLE): continue
+		line.append(pts[i])
+		held.append(1 if not closed and stay else 0)
+	var n := line.size()
+	if n < 3: return line
+	var out := PackedVector2Array()
+	var min_turn := 0.35 if closed else 0.25
+	for i in n:
+		var p := line[i]
+		if held[i] == 1:
+			out.append(p)
+			continue
+		var a := line[(i - 1 + n) % n]
+		var b := line[(i + 1) % n]
+		var turn := absf((p - a).angle_to(b - p))
+		var r := minf(WALK_CURVE if not closed else 1.2, .48 * minf(p.distance_to(a), p.distance_to(b)))
+		if turn < min_turn or turn > 2.6 or r < .12:
+			out.append(p)
+			continue
+		var s := p + (a - p).normalized() * r
+		var e := p + (b - p).normalized() * r
+		var steps := 1 if closed else clampi(ceili(turn / .55), 2, 3)
+		for j in steps + 1:
+			var t := float(j) / steps
+			out.append(s.lerp(p, t).lerp(p.lerp(e, t), t))
+	return out
+
 # The polyline moved sideways by s m (+ = left of its direction), mitred at the vertices (mitre length capped at 3x).
 func _offset(pts: PackedVector2Array, s: float) -> PackedVector2Array:
 	var out := PackedVector2Array()
@@ -9618,11 +9781,18 @@ func river_level(c: Vector2, dir: Vector2) -> float:
 const RIVER_UNCARVED := 0.35
 const RIVER_OVER_GRASS := 0.06
 
-func _rv(st: SurfaceTool, q: Vector2, u: float, v: float, code: float, wd: float, up: float, under: bool):
+var _trail_shelf_tris := {}    # Vector2i tile -> PackedVector3Array of banked trail triangles needing wheel support
+
+func _rv(st: SurfaceTool, q: Vector2, u: float, v: float, code: float, wd: float, up: float, under: bool) -> Vector3:
 	st.set_uv(Vector2(u, v))
 	st.set_uv2(Vector2(code, wd))
 	var vertex_up := _falls_sidewalk_lift(q) if not under and absf(up-Y.sidewalk) < 0.0001 else up
-	var vertex := Vector3(q.x,_surface_sample(q,under)+vertex_up,q.y)
+	var raw_h := _surface_sample(q,under)
+	var vertex := Vector3(q.x,raw_h+vertex_up,q.y)
+	if under and not _seams.is_empty():
+		var seam := _seam_y(q)
+		# A path that stands on its own wall there is no path to run flush into.
+		if not is_nan(seam) and absf(seam-vertex.y) < SEAM_LIP: vertex.y = seam
 	if st.get_meta("water_ribbon",false):
 		# A river follows its bed, never a pedestrian deck or stair registered
 		# above it. _surface_sample() selects those walkable surfaces for characters.
@@ -9657,11 +9827,11 @@ func _rv(st: SurfaceTool, q: Vector2, u: float, v: float, code: float, wd: float
 		var off := up - Y.trail
 		var dl := _deck_end_lift(q) if not _span_geo.is_empty() else -1.0
 		if dl >= 0.0:  # within DECK_BLEND of a landmark deck's end: meets its top flush, easing to the usual lift
-			vertex.y = _surface_sample(q,under) + maxf(dl, DECK_WEAR) + off
+			vertex.y = raw_h + maxf(dl, DECK_WEAR) + off
 		elif not _trail_x.is_empty():
 			var xl := _trail_x_lift(q)
 			if xl >= 0.0:  # over / into a street crossing: eased to the road
-				vertex.y = _surface_sample(q,under) + xl + off
+				vertex.y = raw_h + xl + off
 	elif not under and _drape_v >= 0.0 and absf(up-(Y.trail+0.02)) < 0.0001:  # a trail junction patch: 2 cm over the ribbon
 		# b36: patch and ribbon both on the terrain triangles there (_drape, _tj_near), so the 2 cm is real
 		var base := Y.trail
@@ -9672,20 +9842,21 @@ func _rv(st: SurfaceTool, q: Vector2, u: float, v: float, code: float, wd: float
 			var xl2 := _trail_x_lift(q)
 			if xl2 >= 0.0:
 				base = xl2
-		vertex.y = _surface_sample(q) + base + 0.02
+		vertex.y = raw_h + base + 0.02
 	elif under and absf(up-Y.shoulder) < 0.006:
 		var landing := _deck_end_lift(q) if not _span_geo.is_empty() else -1.0
 		if landing >= 0.0:
-			vertex.y = _surface_sample(q,under) + minf(up, maxf(landing, DECK_WEAR) - .026)
+			vertex.y = raw_h + minf(up, maxf(landing, DECK_WEAR) - .026)
 		elif not _trail_x.is_empty():
 			var xs := _trail_x_lift(q)  # b36: beside a crossing's ramp the crushed stone stays under the trail's edge
 			if xs >= 0.0:
-				vertex.y = _surface_sample(q,under) + minf(up, xs - 0.045)
+				vertex.y = raw_h + minf(up, xs - 0.045)
 	# A ribbon corner at a curved tunnel mouth can lie slightly inside
 	# the bore. The imported slab is already at its finished height.
 	if under and _berm_rect.has_point(q) and in_tunnel(q):
 		vertex.y = surface_y(q,true)+minf(0.,up-Y.trail)-.004
 	st.add_vertex(vertex)
+	return vertex
 
 func _bridge8_trail_vertex_y(q: Vector2, ordinary_y: float) -> float:
 	if trail_bridges.size() <= 8:
@@ -9733,9 +9904,15 @@ func _tri_xz(st: SurfaceTool, a: Vector2, b: Vector2, c: Vector2, ua: Vector2, u
 		ub = uc
 		uc = swap
 	if under or _bridge_ribbon_active or _drape_v >= 0.0 or st.get_meta("water_ribbon",false):
-		_rv(st, a, ua.x, ua.y, look.x, look.y, up, under)
-		_rv(st, b, ub.x, ub.y, look.x, look.y, up, under)
-		_rv(st, c, uc.x, uc.y, look.x, look.y, up, under)
+		var va := _rv(st, a, ua.x, ua.y, look.x, look.y, up, under)
+		var vb := _rv(st, b, ub.x, ub.y, look.x, look.y, up, under)
+		var vc := _rv(st, c, uc.x, uc.y, look.x, look.y, up, under)
+		if under and absf(up - Y.trail) < 0.006 and CLEVELAND_BANK_RECT.has_point(a):
+			if va.y > terrain.height(a.x, a.y) + Y.trail + 0.04 or vb.y > terrain.height(b.x, b.y) + Y.trail + 0.04 or vc.y > terrain.height(c.x, c.y) + Y.trail + 0.04:
+				var tk := _tkey((a + b + c) / 3.0)
+				var shelf: PackedVector3Array = _trail_shelf_tris.get(tk, PackedVector3Array())
+				shelf.append(va); shelf.append(vb); shelf.append(vc)
+				_trail_shelf_tris[tk] = shelf
 		return true
 	# streets, parking and walks: _rv without its trail, bridge and river cases
 	var walk := up >= Y.sidewalk-0.005 and up <= Y.main_walk+0.01
@@ -9788,6 +9965,8 @@ func _tri_terrain_grid(st: SurfaceTool, a: Array, b: Array, c: Array, up: float,
 	# terrain triangles; a separately approximated road poked through at Park Ave.
 	if not under and up >= Y.sidewalk - 0.005 and up <= Y.main_walk + 0.01:
 		exact = true  # raised strips and their 4 mm lower join fans share a surface
+	if not under and not exact and st.get_meta("road_owner_kind", "") in ["crosswalk", "crosswalk_brick"]:
+		exact = true  # crosswalks must match the terrain grid of the road below them (no chord clipping on slopes)
 	if not under and not exact and (_walk_junction_clips.has(_gcell(p0)) or _walk_junction_clips.has(_gcell(b[0])) or _walk_junction_clips.has(_gcell(c[0]))):
 		exact = true
 	var p1: Vector2 = b[0]
@@ -9999,6 +10178,7 @@ func _trail_clip_bench_tri(st: SurfaceTool, a: Array, b: Array, c: Array, up: fl
 		return
 	var pieces := [PackedVector2Array([a[0],b[0],c[0]])]
 	var seen := {}
+	_seams.clear()
 	for x in range(floori(bounds.position.x/BENCH_CELL),floori(bounds.end.x/BENCH_CELL)+1):
 		for z in range(floori(bounds.position.y/BENCH_CELL),floori(bounds.end.y/BENCH_CELL)+1):
 			for idx: int in _bench_grid.get(Vector2i(x,z),PackedInt32Array()):
@@ -10010,13 +10190,30 @@ func _trail_clip_bench_tri(st: SurfaceTool, a: Array, b: Array, c: Array, up: fl
 				var next := []
 				for piece in pieces:
 					next.append_array(_subtract_walk_quad(piece,clip))
+				if next.size()!=pieces.size() or next[0]!=pieces[0]: _seams.append(bench)
 				pieces=next
-				if pieces.is_empty(): return
+				if pieces.is_empty():
+					_seams.clear()
+					return
 	for piece in pieces:
 		var indices := Geometry2D.triangulate_polygon(piece)
 		for i in range(0,indices.size(),3):
 			_tri_terrain_grid(st,_walk_tri_at(a,b,c,piece[indices[i]]),
 				_walk_tri_at(a,b,c,piece[indices[i+1]]),_walk_tri_at(a,b,c,piece[indices[i+2]]),up,under)
+	_seams.clear()
+
+# Where the trail ends at an authored path it meets that path's own surface. It used to end 20 cm above it: a lip with the
+# grass showing under it (Cancer Survivors Park).
+const SEAM_LIP := .36
+var _seams: Array = []   # the benches that cut the triangle at hand
+func _seam_y(q: Vector2) -> float:
+	for bench: Array in _seams:
+		var ring: PackedVector2Array = bench[6]
+		for i in ring.size():
+			if q.distance_squared_to(Geometry2D.get_closest_point_to_segment(q,ring[i],ring[(i+1)%ring.size()]))<.0004:
+				var ab: Vector2 = bench[1]-bench[0]
+				return lerpf(bench[2],bench[3],clampf((q-bench[0]).dot(ab)/maxf(ab.length_squared(),1e-6),0.,1.))+.006
+	return NAN
 
 # Convex subtraction returns separate convex pieces, never an outer polygon
 # plus a hole that triangulate_polygon would accidentally fill back in.
@@ -10194,6 +10391,8 @@ func _walk_clip_tri(st: SurfaceTool, a: Array, b: Array, c: Array, up: float, un
 			var core := _surface_clip_parts(_falls_sidewalk_clip)
 			pieces = _walk_subtract(pieces,core,core.map(_surface_bounds),bounds)
 	for piece: PackedVector2Array in pieces:
+		if piece != whole and _area(piece) < 0.04:
+			continue  # drop razor-thin clipped slivers so grazing overlaps never emit jagged triangles or kerb faces
 		var idx := Geometry2D.triangulate_polygon(piece)
 		if piece == whole and idx.size() == 3:
 			var ends := [a,b,c]
@@ -10214,7 +10413,7 @@ func _walk_subtract(pieces: Array, parts: Array, part_bounds: Array, bounds: Rec
 
 # Kinds whose pieces on a carriageway are left out (sidewalks crossing a street, the trail shoulders at a road);
 # kinds that end square (no round cap at the line ends).
-const CUT = ["sidewalk", "shoulder", "main_walk"]
+const CUT = ["sidewalk", "shoulder", "main_walk", "lot_curb"]
 # Peace Center: the two mapped cycle lanes overlap Broad Street and one another.
 # Carriageways own their paving; outside them, one stable cycleway source owns each patch.
 const PEACE_ROAD_SCOPE := Rect2(Vector2(-140,-340),Vector2(280,190))
@@ -10365,7 +10564,7 @@ func _chain_ways(ways: Array, walk := false) -> Array:
 		out.append([pts, e[1], e[2], e[3], e[4], e[5]])
 	road_stats["walks_chained" if walk else "ways_chained"] = joined
 	return out
-const NOCAP = ["crosswalk", "crosswalk_brick", "runway", "taxiway", "taxiway_paint"]
+const NOCAP = ["crosswalk", "crosswalk_brick", "runway", "taxiway", "taxiway_paint", "lot_curb"]
 
 # One tile's pieces of a ribbon pass; u (metres along) summed from the start of each line as before.
 # Returns the rest as a follow-up item once ITEM_US is spent (the streaming pump's per-frame budget: a tile's street
@@ -10435,7 +10634,7 @@ func _ribbon_emit_run(pi: int, recs: PackedInt32Array, resume: int) -> Array:
 			var jb := _join(line, i + 1, hw)
 			var shared_outline: PackedVector2Array = outlines[li][i] if outlines[li].size() > i and outlines[li][i] is PackedVector2Array else PackedVector2Array()
 			# wide streets and the trail (its switchbacks on steep ground, the Paperclip): 4 m pieces, one terrain pixel
-			var step: float = 4.0 if wd > 7.0 or kind=="taxiway_paint" or under or deck_line else DRAPE
+			var step: float = 16.0 if kind == "lot_curb" else (4.0 if wd > 7.0 or kind=="taxiway_paint" or under or deck_line else DRAPE)
 			var landing_detail := under and preload("res://world/trail_landings.gd").finer(a,b)
 			if landing_detail: step=.5
 			if kind in ["taxiway","taxiway_paint"]: step=2.
@@ -10534,7 +10733,7 @@ func _ribbon_emit_run(pi: int, recs: PackedInt32Array, resume: int) -> Array:
 					var r1: Array = [e1.lerp(f1, v0), u1, v0, code, wd]
 					var l0: Array = [e0.lerp(f0, v1), u0, v1, code, wd]
 					var l1: Array = [e1.lerp(f1, v1), u1, v1, code, wd]
-					_quad(st, r0, r1, l1, l0, up, under, 0 if walkable or deck_line else 2, walkable and not deck_line, raised)
+					_quad(st, r0, r1, l1, l0, up, under, 1 if kind == "lot_curb" else (0 if walkable or deck_line else 2), walkable and not deck_line, raised)
 			if ja[4] and (i > 0 or caps) and not (i == 0 and _butt(kind, a)) and not (cut and _cut(kind, a, 0.0)) and not (clip and (_on_bridge(a) >= 0 or _on_span(a, 3.5, b - a)) or under and in_tunnel(a)) \
 					and not (kind == "trail" and not _trail_x.is_empty() and _trail_x_core(a, hw)) and not (kind == "shoulder" and _no_shoulder(a)):
 				_fan(st, a, (b - a) / L, hw, u, wd, up - (_cap_drop(kind, a) if i == 0 else 0.004), under, walkable and not deck_line, raised, _fan_arc(line, i))
@@ -10744,14 +10943,7 @@ func _polys_emit_run(pi: int, idxs: Array, from: int, tfrom: int, parking_pendin
 		elif P[0] == "parking":
 			surface_clips = _walk_clips_for(_surface_bounds(pts))
 			for hole in P[6][i]: surface_clips.append_array(_surface_clip_parts(hole))
-			var building_seen := {}
-			var building_bounds := _surface_bounds(pts)
-			for x in range(_gcell(building_bounds.position).x, _gcell(building_bounds.end).x+1):
-				for z in range(_gcell(building_bounds.position).y, _gcell(building_bounds.end).y+1):
-					for footprint: PackedVector2Array in bld_grid.get(Vector2i(x,z), []):
-						if footprint == _district_keep or building_seen.has(hash(footprint)): continue
-						building_seen[hash(footprint)] = true
-						surface_clips.append_array(_surface_clip_parts(footprint))
+			for footprint: PackedVector2Array in _lot_blocks(_surface_bounds(pts)): surface_clips.append_array(_surface_clip_parts(footprint))
 			var seen := {}
 			var bounds := _surface_bounds(pts)
 			for x in range(_gcell(bounds.position).x, _gcell(bounds.end).x+1):
@@ -11073,7 +11265,7 @@ func _road_net(w: Dictionary):
 	var sw_w := []
 	sw_w.resize(sw_lines.size())
 	sw_w.fill(1.5)
-	var sw_runs := _off_trail(sw_lines, w.trail, 3.4, sw_w)
+	var sw_runs := _off_main_walk(_off_trail(_round_walks(sw_lines), w.trail, 3.4, sw_w))
 	_ribbons("sidewalk", sw_runs, _off_trail_w, Y.sidewalk, COL.road, true)
 	_junctions(ways)
 	_ways = ways  # _kerb_props (after the footprints are indexed), then cleared
@@ -11759,7 +11951,7 @@ func _district_filter_mesh(mesh: Mesh, xf: Transform3D, part := "buildings", lot
 	var dropped := 0
 	for si in mesh.get_surface_count():
 		var a: Array = (known as Array).duplicate() if one and known is Array else mesh.surface_get_arrays(si)
-		var corners: PackedVector3Array = mesh.get_meta(SOLID_FACES) if one and mesh.has_meta(SOLID_FACES) else faces_of(a)
+		var corners: PackedVector3Array = mesh.get_meta(SOLID_FACES) if one and mesh.has_meta(SOLID_FACES) and mesh.get_meta(SOLID_FACES).size() == mesh.surface_get_array_index_len(0) else faces_of(a)  # (a collider without the hedges has fewer faces)
 		var gone := _district_gone(xf * corners, part)
 		if lots and a[Mesh.ARRAY_COLOR] is PackedColorArray:
 			var kinds: PackedColorArray = a[Mesh.ARRAY_COLOR]
@@ -11864,8 +12056,12 @@ func _parked_emit(k: Vector2i):
 				ni.multimesh = nm
 				ni.material_override = src[1]
 				ni.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-				ni.visibility_range_end = _parked_near_m()
-				mi.visibility_range_begin = _parked_near_m()
+				# The engine measures to the middle of the batch, the rider stands beside one of its cars: add the batch's reach.
+				var box := AABB(g[0][0].origin, Vector3.ZERO)
+				for xf: Transform3D in g[0]: box = box.expand(xf.origin)
+				var reach := box.size.length() * .5 + 3.0
+				ni.visibility_range_end = _parked_near_m() + reach
+				mi.visibility_range_begin = _parked_near_m() + reach
 				mi.add_child(ni)
 
 # b39 (main: "parked cars render as untextured pastel blobs" on Main St): parked cars nearer than _parked_near_m() draw
@@ -12132,7 +12328,7 @@ func _kerb_props():
 				for sd in [-1.0, 1.0]:
 					for back in [22.0, 28.0, 34.0, 40.0]:
 						var dq: Vector2 = q + n * sd * (hw + 7.5 + back)
-						if not REEDY_STAGE.REGION.has_point(dq) and ok.call(dq) and _free_spot(dq):
+						if not REEDY_STAGE.REGION.has_point(dq) and ok.call(dq) and _free_spot(dq) and not landmarks_xz.keys().any(func(id): return "statue" in str(id) and landmarks_xz[id].distance_to(dq) < 30.0):  # not in the picture of a statue
 							_prop("dumpster", _facing_xf(dq, -n * sd), Vector3(1.9, 1.1, 1.2))
 							street_props.dumpster = street_props.get("dumpster", 0) + 1
 							break)
@@ -12236,6 +12432,50 @@ func _off_trail(lines: Array, trail: Array, clear: float, widths := []) -> Array
 				run.append(l[i])
 		emit.call(run, cut_start, false)
 	road_stats.sidewalk_pts_on_trail = road_stats.get("sidewalk_pts_on_trail", 0) + dropped
+	return out
+
+# Drop OSM sidewalk segments running parallel along a Main St main_walk's outer edge (e.g. Travelers Rest S Main St in
+# front of Pink Mama's), where clipping against main_walk left jagged triangular slivers and stray kerb faces. Cross-street
+# sidewalks meeting main_walk at an angle stay intact.
+func _off_main_walk(lines: Array) -> Array:
+	var out := []
+	var out_w := []
+	for li in lines.size():
+		var l: Array = lines[li]
+		var lw: float = float(_off_trail_w[li]) if li < _off_trail_w.size() else 1.5
+		if l.size() < 2:
+			continue
+		var run := []
+		for i in l.size() - 1:
+			var a := _v2(l[i])
+			var b := _v2(l[i + 1])
+			var dir := (b - a).normalized()
+			var mid := (a + b) * 0.5
+			var parallel_dup := false
+			if dir.length_squared() > 0.5:
+				for e in _cws(_gcell(mid)):
+					if e[3] != "zone":
+						continue
+					var zd: Vector2 = (e[1] - e[0]).normalized()
+					if absf(dir.dot(zd)) <= 0.72:
+						continue
+					var cp := Geometry2D.get_closest_point_to_segment(mid, e[0], e[1])
+					if mid.distance_to(cp) < float(e[2]) + 1.0:
+						parallel_dup = true
+						break
+			if parallel_dup:
+				if run.size() >= 2:
+					out.append(run)
+					out_w.append(lw)
+				run = []
+			else:
+				if run.is_empty():
+					run.append(l[i])
+				run.append(l[i + 1])
+		if run.size() >= 2:
+			out.append(run)
+			out_w.append(lw)
+	_off_trail_w = out_w
 	return out
 
 var _tdup := {}  # 32 m cell -> trail segments (the path-duplicate test)
@@ -12397,6 +12637,29 @@ func _parking_tree_spot(p: Vector2) -> Vector2:
 					best=q
 	return best
 
+# What stands on the ground within these bounds: the asphalt of a lot stops there. Fluor Field's footprint is a square round the
+# whole park, which cut a corner out of the lot on Main Street; its real outline and stands count here.
+func _lot_blocks(bounds: Rect2) -> Array:
+	var out := []
+	var seen := {}
+	var park: Vector2 = landmarks_xz.get("fluor_field", Vector2.INF)
+	for x in range(_gcell(bounds.position).x, _gcell(bounds.end).x+1):
+		for z in range(_gcell(bounds.position).y, _gcell(bounds.end).y+1):
+			for footprint: PackedVector2Array in bld_grid.get(Vector2i(x,z), []):
+				if footprint == _district_keep or seen.has(hash(footprint)): continue
+				seen[hash(footprint)] = true
+				if footprint.size() == 4 and park.is_finite() and footprint[0].distance_to(footprint[1]) > 150.0 and Geometry2D.is_point_in_polygon(park, footprint):
+					if seen.has("park"): continue
+					seen["park"] = true
+					var stands := PackedVector2Array()
+					for i in 24: stands.append(park + (Vector2(0, 43) + Vector2.from_angle(TAU * i / 24.0) * 44.0).rotated(PI * .25))
+					var field := PackedVector2Array()
+					for q in _ballpark_outline(): field.append(park + q.rotated(PI * .25))
+					out.append_array([stands, field, PackedVector2Array([Vector2(-86, -44), Vector2(-70, -44), Vector2(-70, -6), Vector2(-86, -6)].map(func(q): return park + q.rotated(PI * .25)))])
+					continue
+				if _surface_bounds(footprint).intersects(bounds): out.append(footprint)
+	return out
+
 func _parking_surfaces():
 	_parking_fit_worst=0.0
 	_parking_fit_saved=0
@@ -12408,26 +12671,50 @@ func _parking_surfaces():
 	if not lots is Array: return
 	var polys := []
 	var islands := []
+	var bank := _berm_foot()
 	for lot: Dictionary in lots:
 		if lot.get("k", "") != "lot": continue  # garages/unknown parcels are not ground asphalt
 		var ring := _clean(lot.get("ring", []))
 		if ring.size()>1 and ring[0].distance_squared_to(ring[-1])<0.0025: ring.remove_at(ring.size()-1)
 		if ring.size()<3 or Geometry2D.triangulate_polygon(ring).is_empty(): continue
-		polys.append(ring)
-		var holes := []
+		var inner := []
 		for raw in lot.get("holes", []):
 			var hole := _clean(raw)
 			if hole.size()>1 and hole[0]==hole[-1]: hole.remove_at(hole.size()-1)
-			if hole.size()>=3: holes.append(hole)
-		_parking_holes[hash(ring)] = holes
-		islands.append(holes)
-		var bounds := _surface_bounds(ring)
-		var lo := _gcell(bounds.position)
-		var hi := _gcell(bounds.end)
-		for x in range(lo.x,hi.x+1):
-			for z in range(lo.y,hi.y+1): _parking_grid.get_or_add(Vector2i(x,z), []).append(ring)
+			if hole.size()>=3: inner.append(hole)
+		var parts: Array = [ring]
+		if not bank.is_empty() and _surface_bounds(ring).intersects(_berm_rect):  # no asphalt up the Springer St embankment
+			parts = Geometry2D.clip_polygons(ring, bank).filter(func(q): return not Geometry2D.is_polygon_clockwise(q) and _area(q) > 20.0)
+		for part: PackedVector2Array in parts:
+			ring = _rounded(part, true)  # the same soft corners as the curb round it
+			if ring.size()<3 or Geometry2D.triangulate_polygon(ring).is_empty(): ring = part
+			if Geometry2D.triangulate_polygon(ring).is_empty(): continue
+			polys.append(ring)
+			var holes := inner.filter(func(h): return Geometry2D.is_point_in_polygon(h[0], ring))
+			_parking_holes[hash(ring)] = holes
+			islands.append(holes)
+			var bounds := _surface_bounds(ring)
+			var lo := _gcell(bounds.position)
+			var hi := _gcell(bounds.end)
+			for x in range(lo.x,hi.x+1):
+				for z in range(lo.y,hi.y+1): _parking_grid.get_or_add(Vector2i(x,z), []).append(ring)
 	_polys("parking",polys,PARKING_LIFT,COL.road)
 	_passes[-1].append(islands)
+	# December 2026: planted islands and the bays at a lot's edge were bare green shapes on the asphalt. A pale curb runs round
+	# them and along the lot's outline (left out where the outline crosses a street: CUT). With lot_curb out of `walkable`
+	# (straight runs unsubdivided) and beveled corners, keeping curbs on every lot + island stays light in triangles.
+	var curbs := []
+	for i in polys.size():
+		for ring: PackedVector2Array in [polys[i]] + islands[i]:
+			var loop := ring.duplicate() if ring == polys[i] else _rounded(ring, true)
+			loop.append(loop[0])
+			var runs: Array = [loop]
+			for block: PackedVector2Array in _lot_blocks(_surface_bounds(ring)):  # no asphalt inside a building: no curb either
+				var left := []
+				for run: PackedVector2Array in runs: left.append_array(Geometry2D.clip_polyline_with_polygon(run, block))
+				runs = left
+			curbs.append_array(runs.filter(func(run): return run.size() > 1 and run[0].distance_to(run[run.size() / 2]) + run[-1].distance_to(run[run.size() / 2]) > .8))
+	_ribbons("lot_curb", curbs, .2, PARKING_LIFT + .03, COL.road)
 	road_stats.parking_surfaces = polys.size()
 
 var _jhulls := []      # junction patch hulls (PackedVector2Array)
@@ -12455,6 +12742,7 @@ func _junctions(ways: Array):
 	var mst: Vector2 = landmarks_xz.get("main_street", Vector2.ZERO)
 	var patches := []
 	var cws := {"crosswalk": [[], []], "crosswalk_brick": [[], []]}
+	var cw_placed: Array[Vector2] = []
 	var bulbs := []
 	var n_bulb := 0
 	main_junctions.clear()
@@ -12508,15 +12796,29 @@ func _junctions(ways: Array):
 		_junction_props(p, arms, ways, p.distance_to(mst) < DOWNTOWN_R)
 		if p.distance_to(mst) > DOWNTOWN_R:
 			continue
-		var main := arms.any(func(a): return a[5] == "main_st")
+		# Only real street intersections (>= 3 drivable road arms) get downtown
+		# crosswalks and curb extensions; cycleway/footpath spurs on a straight
+		# street (e.g. W Broad St) otherwise emit a second overlapping crosswalk.
+		var drive_arms := arms.filter(func(a): return not a[5] in ["roads_pedestrian", "roads_cycleway"])
+		if drive_arms.size() < 3:
+			continue
+		var main := drive_arms.any(func(a): return a[5] == "main_st")
 		if main:
 			main_junctions.append(p)
-		for a in arms:
+		for a in drive_arms:
 			if a[5] in ["roads_pedestrian", "roads_cycleway", "roads_unclassified"] or ways[a[0]][0].size() < 2:
 				continue
 			var at: Array = _walk_pts(ways[a[0]][0], a[1], a[2], a[7] + CROSSWALK_W / 2.0)
 			if at[0].distance_to(p) < a[7]:
 				continue  # a stub shorter than the patch
+			var overlap := false
+			for prev_cw: Vector2 in cw_placed:
+				if prev_cw.distance_squared_to(at[0]) < (CROSSWALK_W * 0.95) * (CROSSWALK_W * 0.95):
+					overlap = true
+					break
+			if overlap:
+				continue
+			cw_placed.append(at[0])
 			var nrm: Vector2 = at[1].orthogonal()
 			var half: float = a[4] - 0.2
 			if a[5] == "main_st":
@@ -13000,6 +13302,23 @@ func _ballpark_outline() -> PackedVector2Array:
 	field.append(Vector2(40.8,26.52))
 	return field
 
+# The same ground as strips across the park (its field, stands and ticket plaza), for what only knows rectangles.
+func _ballpark_bands() -> Array:
+	var field := _ballpark_outline()
+	var out := []
+	for i in range(-12, 10):
+		var z := i * 10.0
+		var lo := INF
+		var hi := -INF
+		for x in range(-90, 91, 3):
+			for dz in [0.0, 5.0, 10.0]:
+				var q := Vector2(x, z + dz)
+				if _ballpark_edge(q, field) > 3.0 and not Rect2(-87., -45., 18., 40.).has_point(q): continue
+				lo = minf(lo, x - 1.5)
+				hi = maxf(hi, x + 1.5)
+		if hi > lo: out.append(Rect2(lo, z, hi - lo, 10.0))
+	return out
+
 func _ballpark_edge(q: Vector2, outline: PackedVector2Array) -> float:
 	if Geometry2D.is_point_in_polygon(q,outline): return 0.
 	var d := maxf(0.,q.distance_to(Vector2(0,43))-44.)
@@ -13451,7 +13770,7 @@ var _surfs := {}
 const ROAD_LOOK = {"motorway": [0, 2, true], "trunk": [2, 2, true], "primary": [2, 1, true], "secondary": [2, 1, false],
 	"tertiary": [1, 1, false], "residential": [0, 1, false], "unclassified": [0, 1, false], "living_street": [0, 1, false],
 	"cycleway": [0, 1, false]}
-const ROAD_MODE = {"main_st": 4, "crosswalk": 1, "crosswalk_brick": 2, "sidewalk": 3, "main_walk": 3, "bulbout": 3, "plaza": 5, "court_brick": 6,
+const ROAD_MODE = {"main_st": 4, "crosswalk": 1, "crosswalk_brick": 2, "sidewalk": 3, "main_walk": 3, "bulbout": 3, "plaza": 5, "court_brick": 6, "lot_curb": 7,
 	"roads_pedestrian": 3, "junction": 0}
 func _surf(kind: String) -> Material:
 	if _surfs.has(kind):
@@ -13842,11 +14161,72 @@ func _boxes_emit(k: Vector2i, from := 0) -> Array:
 			_box(st, b.pts.slice(off[i], off[i + 1]), b.h[i], b.seed[i])
 			if i + 2 < off.size() and Time.get_ticks_usec() - t_start > ITEM_US:
 				return [_boxes_emit.bind(k, i + 1)]
-		return []
+		return [_foot_emit.bind(k)]
 	for e in b:
 		st.set_color(e[2])
 		_box(st, e[0], e[1], e[3])
+	return [_foot_emit.bind(k)]
+
+# The plinths, beds and walks round the tile's plain blocks and mills (foot.gd), wall by wall.
+var _foot_kits := {}  # Vector2i -> [outline of a mill's joined wings or of a block of the City's massing]
+var _foot_bases := {} # Vector2i -> [[outline of one wing, height of its floor]]: on a slope its low side hung in the air
+func _foot_st(k: Vector2i, p: Vector2) -> SurfaceTool:   # the piece of tile k's "foot" mesh for a wall at p (which may lie just over the edge)
+	var i := Vector2i(((p - Vector2(k) * TILE) / (TILE * .5)).floor()).clamp(Vector2i.ZERO, Vector2i.ONE)
+	var key := "foot+%d+%d|%d|%d" % [i.x, i.y, k.x, k.y]
+	if not sts.has(key):
+		var st := SurfaceTool.new()
+		st.begin(Mesh.PRIMITIVE_TRIANGLES)
+		st.set_color(Color.WHITE)
+		sts[key] = [st, Color.WHITE, true, "foot+%d+%d" % [i.x, i.y], k]
+	return sts[key][0]
+func _foot_emit(k: Vector2i, from := 0, jobs: Array = []) -> Array:
+	var t_start := Time.get_ticks_usec()
+	var b = _bspecs.get(k, [])
+	var own: Array = _foot_kits.get(k, [])
+	var bases: Array = _foot_bases.get(k, [])
+	var packed: bool = b is Dictionary
+	var blocks: int = b.off.size() - 1 if packed else b.size()
+	var i := from
+	while true:
+		while not jobs.is_empty():
+			FOOT.run(self, k, jobs.pop_back())
+			if Time.get_ticks_usec() - t_start > ITEM_US: return [_foot_emit.bind(k, i, jobs)]
+		if i >= blocks + own.size() + bases.size(): return []
+		if i >= blocks + own.size(): jobs = FOOT.under(bases[i - blocks - own.size()])
+		elif i >= blocks: jobs = FOOT.plan(self, own[i - blocks], 8.0, Color.WHITE, .5, true)
+		elif packed: jobs = FOOT.plan(self, b.pts.slice(b.off[i], b.off[i + 1]), b.h[i], b.col[i], b.seed[i], false)
+		else: jobs = FOOT.plan(self, b[i][0], b[i][1], b[i][2], b[i][3], false)
+		i += 1
+		if Time.get_ticks_usec() - t_start > ITEM_US: return [_foot_emit.bind(k, i, jobs)]
 	return []
+
+func _foot_kit(rects: Array):  # a mill's wings and mains, [centre, along, half size], joined where they touch
+	var rings := []
+	for r in rects:
+		var x: Vector2 = r[1] * (r[2].x + .06)
+		var y: Vector2 = r[1].orthogonal() * (r[2].y + .06)
+		var ring := PackedVector2Array([r[0] - x - y, r[0] + x - y, r[0] + x + y, r[0] - x + y])
+		_foot_bases.get_or_add(_tkey(r[0]), []).append([ring, r[3]])
+		if not _bspecs.has(_tkey(r[0])):
+			_bspecs[_tkey(r[0])] = []
+			_defer(_tkey(r[0]), _boxes_emit.bind(_tkey(r[0])))
+		var i := 0
+		while i < rings.size():
+			var m := _outer_rings(Geometry2D.merge_polygons(rings[i], ring))
+			if m.size() == 1:
+				ring = m[0]
+				rings.remove_at(i)
+				i = 0
+			else: i += 1
+		rings.append(ring)
+	for ring: PackedVector2Array in rings: _foot_ring(ring)
+
+func _foot_ring(ring: PackedVector2Array):
+	var k := _tkey(_centroid(Array(ring)))
+	if not _bspecs.has(k):  # as _extrude does: one emitter per tile, whichever comes first
+		_bspecs[k] = []
+		_defer(k, _boxes_emit.bind(k))
+	_foot_kits.get_or_add(k, []).append(ring)
 
 # Memory: a tile's box specs as packed arrays once the build is done (they wait for the tile to stream in).
 func _pack_boxes():
@@ -14292,6 +14672,8 @@ func _landmarks():
 			if signs: signs.add(lm, node, self)
 			if lm.id == "unity_park_observation_tower":  # b40: the plaza's mulch bed and spiral paths
 				load("res://world/honor_plaza.gd").add(self, lm, node)
+				load("res://world/unity_grounds.gd").add(self)
+			if lm.id == "travelers_rest_depot": load("res://world/north_town.gd").add(self)  # the shops up the street
 			if Vector2(lm.x,lm.z).distance_to(stream_focus) > RANGE.landmarks*(_lm_low() if density < 1.0 else 1.0) + tier.hyst and not lm.has("span_m") and lm.id not in ["unity_park_playground","unity_park_observation_tower"]:
 				_glbs.append([node, [], _lm_load.bind(lm,node), RANGE.landmarks*(_lm_low() if density < 1.0 else 1.0)+tier.hyst, lm.model])
 				node.set_meta("undressed", true)  # b36: its first stream-in dresses it fully (anchors, furniture colliders, lights)
@@ -14434,6 +14816,7 @@ func _lm_lod1(node: Node3D, inst: Node3D, path: String) -> Array:
 		b.free()
 	node.add_child(i1)
 	node.move_child(i1, 1)
+	_kit_paint(i1)
 	for n in _dropped.get(node.name, []):
 		var d: Node = i1.find_child(n, true, false)
 		if d:
@@ -15025,6 +15408,16 @@ func _december_meshes(n: Node, name: String, begin: float, end: float):
 		m.visibility_range_begin = begin
 		m.visibility_range_end = end
 
+# Landmarks redrawn with the downtown kit (assets-src/december24) name their material "court_square" in the glb.
+func _kit_paint(n: Node):
+	for m: MeshInstance3D in n.find_children("*", "MeshInstance3D", true, false):
+		var own: Material = m.mesh.surface_get_material(0) if m.mesh != null and m.mesh.get_surface_count() > 0 else null
+		if own == null or own.resource_name != "court_square": continue
+		if _december_mat == null:
+			_december_mat = ShaderMaterial.new()
+			_december_mat.shader = load("res://world/court_square.gdshader")
+		m.material_override = _december_mat
+
 func _dt_meshes(n: Node, name: String, begin: float, end: float):
 	if dt_whole.has(name.trim_suffix("_lod1")):
 		_december_meshes(n, name, begin, end)
@@ -15508,6 +15901,7 @@ func _dress(id: String, xf: Transform3D, inst: Node3D, path: String, em := ""):
 	for m: MeshInstance3D in inst.find_children("*", "MeshInstance3D", true, false):
 		# hero landmarks: 1.5 km (675 m on Low; the title vista is ~0.1 km); props placed as nodes: 250 m (150 m on Low)
 		m.visibility_range_end = (RANGE.props if path.contains("/props/") else RANGE.landmarks) * (_lm_low() if density < 1.0 else 1.0)
+	_kit_paint(inst)
 	_night_map(inst, em if em != "" else path.get_basename() + "_emissive.png")
 	if id == "swamp_rabbit_cafe":
 		preload("res://world/coffee_patio.gd").furnish(inst)
@@ -15894,13 +16288,13 @@ func _kgmu(w: Dictionary):
 		var pp: Node3D = inst.find_child("plane_parking", true, false)
 		if pp:
 			hangar_parking.append(node.transform * Transform3D(Basis(), pp.position))
-		_glb_track(node, [inst], func():
+		_glb_track(node, [inst] + _lm_lod1(node, inst, path), func():
 			var i2: Node3D = load(path).instantiate()
 			node.add_child(i2)
 			_dress(node.name, node.transform, i2, path)
 			if kind == "windsock":
 				windsocks.append(i2)
-			return [i2])
+			return [i2] + _lm_lod1(node, i2, path))
 	if aprons:  # nearest hangar to the apron first (the spare plane goes there)
 		var ac2 := _centroid(aprons[0])
 		hangar_parking.sort_custom(func(x, y): return Vector2(x.origin.x, x.origin.z).distance_to(ac2) < Vector2(y.origin.x, y.origin.z).distance_to(ac2))
@@ -16078,89 +16472,11 @@ func _far_step(dt: float):
 
 var _stream_lane := 0
 var stream_frame_metrics := {"frames":0,"max_us":0,"overruns":0}
-const PARTY_BACKGROUND_BUDGET_MS := 1.0
-const PARTY_READY_RADIUS := 160.0
-const PARTY_READY_INTERVAL := 0.25
-const PARTY_COLLISION_STAGES := ["greenville_race", "platform_climb", "soccer", "baseball"]
-var _party_stream_poll := 0.0
-var _party_stream_ready := false
-var _party_stream_key := ""
-var _party_stream_samples := {}
-var party_stream_metrics := {"checks":0,"rings":0,"check_max_us":0,"limited_frames":0,"normal_frames":0,"local_views":0,"reason":"inactive"}
-
-func _party_stream_reset(reason: String) -> bool:
-	_party_stream_poll = 0.0
-	_party_stream_ready = false
-	_party_stream_key = ""
-	_party_stream_samples.clear()
-	party_stream_metrics.reason = reason
-	return false
-
-func _party_stream_limited(dt: float) -> bool:
-	# The Deck's recommended Party profile has complete round-owned collision
-	# in these four events. Distant city work can use a smaller allowance only
-	# after the scenery around every local human and their next position is ready.
-	# Eligibility is checked every frame; only the spatial queries are cached.
-	if server or not is_inside_tree(): return _party_stream_reset("inactive")
-	var host := get_parent()
-	if host == null or host.get("party_session") != true or host.get("begin_pending") == true or host.get("travel_pending") == true:
-		return _party_stream_reset("session")
-	var environment: Node = host.get("env")
-	if environment == null or not environment.has_method("party_auto_profile") or not environment.party_auto_profile():
-		return _party_stream_reset("profile")
-	var party := host.get_node_or_null("Party")
-	if party == null or party.preparing_round() or party.state.get("phase", "") != "playing" or party.state.get("kind", "") not in PARTY_COLLISION_STAGES:
-		return _party_stream_reset("event")
-	if pump_budget_ms > STREAM_BUDGET_MS * 2.0:
-		return _party_stream_reset("loading")
-	var riders: Array = host.local_riders().filter(func(rider): return is_instance_valid(rider) and rider is CharacterBody3D and not rider.get_meta("party_bot", false))
-	if riders.is_empty(): return _party_stream_reset("no views")
-	var key := "%s:%d" % [party.state.kind, int(party.state.get("round", 0))]
-	var changed := key != _party_stream_key or riders.size() != _party_stream_samples.size()
-	for rider: CharacterBody3D in riders:
-		var here := Vector2(rider.global_position.x, rider.global_position.z)
-		var previous: Vector2 = _party_stream_samples.get(rider.get_instance_id(), Vector2.INF)
-		# A recovery or newly joined view must never borrow another view's result.
-		if not previous.is_finite() or previous.distance_squared_to(here) > 24.0 * 24.0: changed = true
-	_party_stream_poll -= maxf(0.0, dt)
-	if not changed and _party_stream_poll > 0.0: return _party_stream_ready
-	var began := Time.get_ticks_usec()
-	_party_stream_poll = PARTY_READY_INTERVAL
-	_party_stream_key = key
-	_party_stream_samples.clear()
-	_party_stream_ready = true
-	party_stream_metrics.checks += 1
-	party_stream_metrics.local_views = riders.size()
-	for rider: CharacterBody3D in riders:
-		var here := Vector2(rider.global_position.x, rider.global_position.z)
-		_party_stream_samples[rider.get_instance_id()] = here
-		var velocity := Vector2(rider.velocity.x, rider.velocity.z)
-		var points := [here]
-		if velocity.length_squared() > 1.0: points.append(here + (velocity * 0.75).limit_length(36.0))
-		for at: Vector2 in points:
-			party_stream_metrics.rings += 1
-			# glbs=true includes all tile work plus nearby authored landmarks and
-			# the Falls Park ground replacement. Nothing is hidden or discarded.
-			if ring_progress(at, PARTY_READY_RADIUS, true) < 0.999: _party_stream_ready = false
-			# A built terrain tile may still be finishing sidewalk collision or
-			# replacing a downtown silhouette. Keep those nearby jobs urgent.
-			for job: Dictionary in _walk_q:
-				if _tile_dist(job.k, [at]) < PARTY_READY_RADIUS: _party_stream_ready = false
-			for job: Array in _dt_fill_q:
-				if _tile_dist(job[0], [at]) < PARTY_READY_RADIUS: _party_stream_ready = false
-	party_stream_metrics.check_max_us = maxi(party_stream_metrics.check_max_us, Time.get_ticks_usec() - began)
-	party_stream_metrics.reason = "ready" if _party_stream_ready else "nearby scenery"
-	return _party_stream_ready
-
-func _stream_frame_budget(dt: float) -> float:
+func _stream_frame_budget() -> float:
 	var allowance := 3.0 if Engine.max_fps <= 60 else 2.0
 	if _hurry_left > 0: allowance = maxf(allowance, HURRY_MS)
 	if pump_budget_ms > STREAM_BUDGET_MS * 2.0: allowance = pump_budget_ms
 	else: allowance *= QUIET.share()  # most of it in the pictures that carry no step of the world (world/quiet.gd)
-	if _party_stream_limited(dt):
-		party_stream_metrics.limited_frames += 1
-		return PARTY_BACKGROUND_BUDGET_MS
-	party_stream_metrics.normal_frames += 1
 	return allowance
 
 func _tile_pump_allowance(remaining: float) -> float:
@@ -16176,7 +16492,7 @@ func _process(dt):
 	if Engine.is_editor_hint():
 		return
 	var stream_start:=Time.get_ticks_usec()
-	var frame_budget := _stream_frame_budget(dt)
+	var frame_budget := _stream_frame_budget()
 	_stream_t -= dt
 	if QUIET.due(_stream_t):
 		_stream_t = 0.25
@@ -16201,7 +16517,7 @@ func _process(dt):
 	elif float(Time.get_ticks_usec()-stream_start)/1000.0 < frame_budget-.15:
 		# A downtown building must not wait six frames for each fill step.
 		if not _dt_fill_q.is_empty(): _dt_fill(.5)
-		var maintenance_budget := maxf(0.0, frame_budget - float(Time.get_ticks_usec() - stream_start) / 1000.0) if frame_budget == PARTY_BACKGROUND_BUDGET_MS else frame_budget
+		var maintenance_budget := frame_budget
 		_stream_lane=(_stream_lane+1)%6
 		match _stream_lane:
 			0: if maintenance_budget > .15: _walk_step(minf(1.0,maintenance_budget))
@@ -16456,7 +16772,7 @@ func _edge_lawn(m: ShaderMaterial):
 	var turf: Terrain3DTextureAsset = terrain.t3d.assets.get_texture(0)
 	if turf and turf.albedo_texture:
 		m.set_shader_parameter("lawn_tex", turf.albedo_texture)
-		m.set_shader_parameter("lawn_uv", turf.uv_scale)
+		m.set_shader_parameter("lawn_uv", turf.uv_scale * 0.5)  # Terrain3D's control map halves it
 		m.set_shader_parameter("use_lawn", true)
 		var color: Color = terrain.tint(0, season if season != "" else "summer")
 		m.set_shader_parameter("lawn_tint", Vector3(color.r, color.g, color.b))
@@ -16548,7 +16864,7 @@ func _tunnel(node: Node3D):
 #   strip. Surface = max(terrain, berm): roads, sidewalks, lamps and grass drape on it (_at); the tunnel floor is
 #   `under` it (trail ribbons, crowd trail walkers). Mesh + trimesh collider in the tunnel's tile; grass clusters on the slopes.
 const TUNNEL_FLOOR_TOP := 0.16  # springer_street_tunnel.glb floor slab top (entrance nodes at y 0.16)
-const BERM = {"zt": 15.2, "roof": 3.76, "cover": 0.45, "xf": 12.0, "grade": 0.06, "k": 1.0, "band": 6.45, "wing": 9.0, "portal": 20.2, "zmax": 30.0, "xmax": 90.0}
+const BERM = {"zt": 16.6, "roof": 3.76, "cover": 0.45, "xf": 12.0, "grade": 0.06, "k": 1.0, "band": 6.45, "wing": 9.0, "portal": 20.2, "zmax": 30.0, "xmax": 90.0}
 var berm := {}           # "xf" tunnel yaw frame (origin mid-floor), "inv", "slope" floor rise per m of +z, "top" crest y
 var _berm_rect := Rect2()  # world AABB of the berm frame (fast reject for _at)
 var _berm_mat: StandardMaterial3D
@@ -16573,10 +16889,36 @@ func in_tunnel(p: Vector2) -> bool:
 func _berm_s(x: float, z: float) -> float:
 	var ax := absf(x)
 	var az := absf(z)
-	var side: float = berm.top - BERM.grade * maxf(0.0, ax - BERM.xf) - BERM.k * maxf(0.0, az - BERM.zt)
+	var over := ax - float(BERM.xf)  # the crest bends down over 8 m: at a sharp crease its grass came through the street
+	var fall := maxf(0.0, over) if absf(over) >= 4.0 else (over + 4.0) * (over + 4.0) / 16.0
+	var side: float = berm.top - BERM.grade * fall - BERM.k * maxf(0.0, az - BERM.zt)
 	if az > BERM.portal:
 		return side
 	return maxf(side, berm.xf.origin.y + berm.slope * z + BERM.roof + 0.04 - BERM.k * maxf(0.0, ax - BERM.band))
+
+# The ground the embankment covers (world outline, a little wider than its foot): parking lots end there.
+func _berm_foot() -> PackedVector2Array:
+	var out := PackedVector2Array()
+	if berm.is_empty(): return out
+	var sides := [PackedVector2Array(), PackedVector2Array()]
+	for i in range(-30, 31):
+		var x := i * 2.0
+		for s in 2:
+			var z := 0.0
+			var way := 1.0 if s == 0 else -1.0
+			while z < BERM.zmax:
+				var w3: Vector3 = berm.xf * Vector3(x, 0, way * z)
+				if _berm_s(x, way * z) < terrain.height(w3.x, w3.z) + .05: break
+				z += .5
+			if absf(x) <= BERM.wing + 2.0: z = maxf(z, BERM.portal + 1.0)
+			if z <= 0.0: continue
+			var foot: Vector3 = berm.xf * Vector3(x, 0, way * (z + .6))
+			sides[s].append(Vector2(foot.x, foot.z))
+	var back: PackedVector2Array = sides[1]
+	back.reverse()
+	out.append_array(sides[0])
+	out.append_array(back)
+	return out if out.size() > 3 else PackedVector2Array()
 
 func _berm(lm: Dictionary):
 	var xf := _lm_xf(lm)
@@ -16703,7 +17045,7 @@ func _berm(lm: Dictionary):
 		if mesh.get_surface_count() > 0:  # plain arrays + a bound method: the build cache stores neither lambdas nor meshes
 			_defer(_tkey(Vector2(o.x, o.z)), _berm_emit.bind(e[2], mesh.surface_get_arrays(0), e[1] != null, o))
 
-# The embankment's grass: the terrain's lawn look, world triplanar like Terrain3D's uv_scale 0.1 (made on first use: a
+# The embankment's grass: the terrain's lawn look, world triplanar at the terrain's 4 m a tile (made on first use: a
 # warm build-cache load has no _berm_mat, which the cache skips, and apply_season tints it).
 func _berm_grass_mat() -> StandardMaterial3D:
 	if _berm_mat == null:
@@ -16714,7 +17056,7 @@ func _berm_grass_mat() -> StandardMaterial3D:
 		grass.normal_texture = gt[1]
 		grass.uv1_triplanar = true
 		grass.uv1_world_triplanar = true
-		grass.uv1_scale = Vector3.ONE * 0.1
+		grass.uv1_scale = Vector3.ONE * 0.25
 		grass.roughness = 0.95
 		grass.cull_mode = BaseMaterial3D.CULL_DISABLED
 		grass.albedo_color = terrain.tint(0, season if season != "" else "fall")

@@ -6,7 +6,7 @@ const CAP := 10
 const MISSION_GIFTS := ["q_mike_pizza", "q_shannon_tour", "q_tima_daycare", "q_knox_district"]
 const PRICES := [350, 700, 1050]
 const CONFIG := {"node": "RabbitTails", "group": "rabbit_tails", "key": "rabbit_tails", "prefix": "tail",
-	"name": "Swamp Rabbit Tail", "effect": "+1 sprint ring", "detail": "Sprint farther. Your energy perks work on every ring.",
+	"name": "Swamp Rabbit tail", "effect": "+1 sprint ring", "detail": "Sprint farther. Your energy perks work on every ring.",
 	"prices": PRICES, "gifts": MISSION_GIFTS}
 var sec: Node
 var main: Node
@@ -48,8 +48,8 @@ func grant(source_id: String) -> bool:
 	list.append(source_id)
 	s[config().key] = list
 	_apply_capacity(true)
-	sec.commit(s, "%s! %s." % [config().name, config().effect])
-	sec.toast(config().name, config().effect, config().detail)
+	sec.commit(s, "")   # the card says it
+	if "_mission_" not in source_id: sec.toast(config().name, config().effect, config().detail)   # a mission's card names it already
 	return true
 
 func buy() -> bool:
@@ -76,8 +76,6 @@ func _apply_capacity(fill_new := false):
 	var host_count := count()
 	for p in PARTY.riders(main):
 		if not is_instance_valid(p) or p.get("stamina_rings") == null: continue
-		var round_stats: Variant = p.get("party_stats")
-		if round_stats is Dictionary and not round_stats.is_empty(): continue
 		var total: int = coop.powerup_count(p, "rabbit_tails", host_count) if coop else host_count
 		var rings := 1 + clampi(total, 0, CAP)
 		if p.stamina_rings != rings:

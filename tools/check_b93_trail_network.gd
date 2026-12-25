@@ -381,7 +381,7 @@ func play(label: String, strong: bool):
 	var celebrated := false
 	pair = false
 	var buttons: Array = []
-	var labels: Array = []
+	var quiet := 0
 	var card: Dictionary = {}
 	for i in 3000:
 		victory = content.get("mission_complete")
@@ -392,16 +392,14 @@ func play(label: String, strong: bool):
 			pair = pair or (host.cutscenes.actors.has("ty_houck") and host.cutscenes.actors.has("calin_owens"))
 			celebrated = celebrated or board()._celebrate_t > 0.0
 			if i % 240 == 239: host.cutscenes._skip = true
-		var panel = host.lifestyle.panel
-		if is_instance_valid(panel) and panel.find_child("ReedyRidesButton", true, false):
-			buttons = texts(panel, "Button"); labels = texts(panel, "Label")
-			break
+		if is_instance_valid(host.lifestyle.panel): buttons = texts(host.lifestyle.panel, "Button"); break
+		if pair and not host.cutscenes.active() and i % 60 == 0:
+			quiet += 1
+			if quiet > 3: break
 		if not host.cutscenes.active() and host.lifestyle.director and is_instance_valid(host.lifestyle.director.panel) and not host.lifestyle.director.get("borrowed") and i % 120 == 60: host.lifestyle.director.finish()
 		await physics(1)
 	check(pair and celebrated, label + ": the finale keeps both collaborators in frame while the network lights up", [pair, celebrated])
-	var panel_text := " ".join(labels)
-	check(buttons.filter(func(b): return b != "Ride on") == ["Open Reedy Rides"] and panel_text.contains("Chapter complete!") and panel_text.contains("+%d Rabbit Bucks" % REWARD) and panel_text.contains("Ty Houck and Calin Owens") and panel_text.contains("Longboard unlocked"),
-		label + ": the standard chapter reward panel: one Open Reedy Rides, the pay, both friendships and the ride", [buttons, panel_text.left(260)])
+	check(buttons.is_empty() and not is_instance_valid(host.lifestyle.panel), label + ": after the card and the scene no second panel repeats the rewards", buttons)
 	check(int(card.get("bucks", -1)) == REWARD and Array(card.get("rewards", [])).has("Longboard unlocked") and Array(card.get("rewards", [])).has("Swamp Rabbit ear · +1 midair hop"), label + ": the star card lists the pay, the longboard and the ear", card.get("rewards", card))
 	await settle_ui()
 	timings[label].total = game_seconds() - t0
@@ -413,7 +411,7 @@ func play(label: String, strong: bool):
 	check(paid == REWARD and host.save.done.count(Q) == 1 and OLD not in host.save.done and host.save.owned.count("souvenir_community_ride") == 1 and host.save.owned.count("longboard") == 1,
 		label + ": the chapter pays once (%d), keeps the pennant and grants the longboard" % REWARD, [paid, host.save.owned])
 	check(ears.count(Q) == 1 and OLD not in ears and int(hearts.get("ty_houck", 0)) == 1 and int(hearts.get("calin_owens", 0)) == 1, label + ": one ear for the chapter; Ty's and Calin's friendships both grow", [ears, hearts])
-	check(tag("ty_houck").ends_with("✓ Mission complete") and tag("calin_owens").ends_with("✓ Mission complete"), label + ": both name tags show the chapter complete", [tag("ty_houck"), tag("calin_owens")])
+	check(not tag("ty_houck").contains("ission") and not tag("calin_owens").contains("ission"), label + ": no mission on the two name tags any more", [tag("ty_houck"), tag("calin_owens")])
 	await talk("ty_houck")
 	var line: String = ""
 	for c in content.talk.get_children(): if c is Label: line = c.text

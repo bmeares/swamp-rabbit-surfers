@@ -2701,7 +2701,7 @@
     "start": "start",
     "nodes": {
       "start": {
-        "text": "Hey, friend. Oven’s hot, vibes are mellow. Want to earn a bike and some Rabbit Bucks delivering a pizza? The neighbors are getting ready for Fall for Greenville. Deliver dinner and you will meet the people who make this city feel like home.",
+        "text": "Hey, friend. Oven’s hot, vibes are mellow. Want to earn a bike and some Rabbit Bucks delivering a pizza?",
         "choices": [
           {
             "text": "Let's work on the project.",
@@ -2792,7 +2792,7 @@
         ]
       },
       "accept": {
-        "text": "Your task is on the mission card. Help explains the controls and what counts. Bring me back the good news when it's delivered.",
+        "text": "Your task is on the mission card. Bring me back the good news when it's delivered.",
         "choices": [],
         "effects": [
           "give_quest:q_mike_pizza"
@@ -2947,7 +2947,7 @@
         "effects": []
       },
       "accept": {
-        "text": "Your task is on the mission card. Help explains the controls and what counts. Come back whenever you want to talk.",
+        "text": "Your task is on the mission card. Come back whenever you want to talk.",
         "choices": [],
         "effects": [
           "give_quest:q_steve_concert"
@@ -3102,7 +3102,7 @@
         "effects": []
       },
       "accept": {
-        "text": "Your task is on the mission card. Help explains the controls and what counts. Come back whenever you want to talk.",
+        "text": "Your task is on the mission card. Come back whenever you want to talk.",
         "choices": [],
         "effects": [
           "give_quest:q_shannon_tour"
@@ -3257,7 +3257,7 @@
         "effects": []
       },
       "accept": {
-        "text": "Your task is on the mission card. Help explains the controls and what counts. Come back whenever you want to talk.",
+        "text": "Your task is on the mission card. Come back whenever you want to talk.",
         "choices": [],
         "effects": [
           "give_quest:q_tima_daycare"
@@ -3567,7 +3567,7 @@
         "effects": []
       },
       "accept": {
-        "text": "Your task is on the mission card. Help explains the controls and what counts. Come back whenever you want to talk.",
+        "text": "Your task is on the mission card. Come back whenever you want to talk.",
         "choices": [],
         "effects": [
           "give_quest:q_knox_district"
@@ -3898,7 +3898,7 @@
         "effects": []
       },
       "accept": {
-        "text": "Your task is on the mission card. Help explains the controls and what counts. Come back whenever you want to talk.",
+        "text": "Your task is on the mission card. Come back whenever you want to talk.",
         "choices": [],
         "effects": [
           "give_quest:q_ty_trail_connections"
@@ -4079,7 +4079,7 @@
         "effects": []
       },
       "accept": {
-        "text": "Your task is on the mission card. Help explains the controls and what counts. Come back whenever you want to talk.",
+        "text": "Your task is on the mission card. Come back whenever you want to talk.",
         "choices": [],
         "effects": [
           "give_quest:q_ty_trail_connections"

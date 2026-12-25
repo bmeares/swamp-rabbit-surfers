@@ -6,10 +6,10 @@ extends RefCounted
 # still; one of them says one line, another photographs it, and the stop's lore card is filed (content.advance at the end
 # of each quest step). Main Street: stand on the photographer's spot, see the six of them pose, and press Use once; the
 # picture is held up for a moment. Then Shannon's e-bike (the switch-wheels card) and the same gold line past City Hall's
-# welcome bags to the delegation's trolley, and one star card.
+# welcome bags to the delegation's trolley.
 # Phases: wait (the group stands at stop `at`, you are elsewhere), lead (on foot to stop at + 1), stop (the
 # group's moment at a stop), press (the photo), admire (the picture in your hand), mount (the e-bike), ride (on wheels to
-# stop at + 1), card.
+# stop at + 1), over.
 const RULES = preload("res://content/greenville_welcome/rules.gd")
 const PROPS = preload("res://content/greenville_welcome/props.gd")
 const GOLD_LINE = preload("res://content/greenville_welcome/gold_line.gd")
@@ -42,7 +42,6 @@ const LOST_M := 14.0                 # a delegate this far from their place (hel
 const LEVEL_M := 4.0                 # farther above or below than this is another level: the Main Street bridge runs 8 m over the trail
 const RACK := Vector3(0, 1.0, .78)   # the bags ride on the e-bike's rear rack
 const WAVE_M := 28.0                 # so near they see you coming
-const CARD_TURN := .30               # rad: beside the star card the six stand in the free half of the picture
 const BIKE_USE_M := 3.0
 var mission: Node3D
 var root: Node3D
@@ -81,7 +80,9 @@ func setup(owner: Node3D):
 	for i in group.size(): group[i].global_position = footing(_gather_spot(at, i))
 	_trolley = RULES.trolley_spot()
 	if at > RULES.PHOTO or (at == RULES.PHOTO and bool(gw.done)): _wheels_props()
-	if at >= RULES.LAST and bool(gw.done): _show_card()
+	if at >= RULES.LAST and bool(gw.done):
+		phase = "stop"
+		_hold = 1.0
 	elif at == RULES.LAST - 1 and bool(gw.done): _start_ride(RULES.LAST)
 	elif at == RULES.PHOTO and bool(gw.done): _start_mount()
 	else: phase = "wait"
@@ -123,8 +124,7 @@ func tick(dt: float):
 			if _hold <= 0.0: _start_mount()
 		"mount": _mount_tick(dt)
 		"ride": _ride(dt)
-		"card": if flat_speed() < STANDING: _look_there(dt, CARD_TURN if mission.hud.card_aside else 0.0)
-	if phase in ["mount", "ride", "card"] or (phase == "stop" and int(gw.at) > RULES.PHOTO): _queue_at_trolley(dt)
+	if phase in ["mount", "ride"] or (phase == "stop" and int(gw.at) > RULES.PHOTO): _queue_at_trolley(dt)
 	if is_instance_valid(spot_ring): spot_ring.rotation.y += dt * .6
 
 func _count(dt: float):
@@ -254,12 +254,11 @@ func _stop_moment(dt: float):
 	_hold -= dt
 	if _hold > 0.0: return
 	_put_phone_away()
-	if int(gw.at) >= RULES.LAST: _show_card()
+	if int(gw.at) >= RULES.LAST: _farewell()
 	else: _start_lead()
 
-# What the stop is about comes into the picture: the landmark, or the six of them at their trolley. `left`: the view
-# turns this much farther, so that it stands right of the middle.
-func _look_there(dt: float, left := 0.0):
+# What the stop is about comes into the picture: the landmark, or the six of them at their trolley.
+func _look_there(dt: float):
 	var p := rider()
 	var there: Vector3 = ground(_stop(int(gw.at)).look)
 	if int(gw.at) >= RULES.LAST:
@@ -267,7 +266,7 @@ func _look_there(dt: float, left := 0.0):
 		there = Vector3(c.x, p.global_position.y, c.y)
 	var far := Vector2(there.x - p.global_position.x, there.z - p.global_position.z).length()
 	if far < 1.5: return
-	GAZE.toward(p, GAZE.yaw_to(p.global_position, there) + left, clampf(atan2(p.global_position.y + 1.2 - there.y, far), .10, .36), dt, 1.6)
+	GAZE.toward(p, GAZE.yaw_to(p.global_position, there), clampf(atan2(p.global_position.y + 1.2 - there.y, far), .10, .36), dt, 1.6)
 
 # One delegate photographs the landmark while another speaks (talk), the rest stand and look.
 func _photograph_landmark(k: int):
@@ -325,11 +324,13 @@ func _aim(dt: float):
 	var yaw := GAZE.yaw_to(p.global_position, ground(RULES.PHOTO_LINE))
 	if absf(wrapf(yaw - p.rotation.y, -PI, PI)) > .02: p._face(rotate_toward(p.rotation.y, yaw, 4.0 * dt))
 	GAZE.toward(p, yaw + POSE_LEAN, POSE_PITCH, dt, 2.6, POSE_DIST)
-	if _hands == null and is_instance_valid(p.get("rider_skel")):
+	if (_hands == null or _hands.rig() != p.rider_skel) and is_instance_valid(p.get("rider_skel")):
+		if _hands: _hands.release()
 		_hands = HANDS.new()
 		_hands.attach(p.rider_skel)
-		_my_phone = PROPS.phone()
-		root.add_child(_my_phone)
+		if not is_instance_valid(_my_phone):
+			_my_phone = PROPS.phone()
+			root.add_child(_my_phone)
 	if _hands == null: return
 	var at: Vector3 = p.global_transform * HOLD_UP
 	_my_phone.global_transform = Transform3D(p.global_basis.orthonormalized() * Basis(Vector3.BACK, PI * .5), at)
@@ -359,7 +360,7 @@ func snap():
 	var meta: Dictionary = await PICTURE.take(mission, from, middle + Vector3.UP * 1.15, rad_to_deg(2.0 * atan(tan(half) / 1.6)), RULES.CAPTION,
 		{"group_photo": RULES.QUEST, "ready": group.size(), "of": group.size()}, kept)
 	_capturing = false
-	if root == null: return   # the tour ended while the picture was being made
+	if not is_instance_valid(root) or not is_instance_valid(mission) or not mission.is_inside_tree(): return   # the tour ended while the picture was being made
 	_lower_phone()
 	mission.record().photo = {"file": meta.file, "thumb": meta.thumb, "of": group.size()}
 	mission.file_lore(int(RULES.STOPS[RULES.PHOTO].lore))
@@ -469,41 +470,13 @@ func _queue_at_trolley(dt: float):
 			var speaks: bool = i == _speaker_i and mission.voices.speaking(group[i])
 			clip(group[i], "talk" if speaks else ("wave" if far < WAVE_M - i * 1.5 else "idle"))
 
-# --- the star card and the end of the chapter -----------------------------------------------------
-func _show_card():
-	phase = "card"
-	mission.voices.hush()
-	mission.hud.show_group(false)
-	var level: int = mission.level()
-	var total := RULES.stars(gw, level)
-	var avg := RULES.together_avg(gw)
-	var secs := float(gw.get("seconds", 0.0))
-	var rows := [
-		["Tour finished", "%d stops" % (RULES.LAST + 1), true],
-		["Kept the group together", "%d%%  (goal %d%%)" % [roundi(avg * 100.0), roundi(RULES.together_target(level) * 100.)], avg >= RULES.together_target(level)],
-		["Time", "%s  (par %s)" % [RULES.clock_text(secs), RULES.clock_text(RULES.par_s(level))], secs <= RULES.par_s(level)],
-	]
-	var pay: int = mission.content.quest_reward(RULES.QUEST)
-	var note := "Shannon's e-bike is yours to keep.  +%d Rabbit Bucks" % pay
-	var pic: Texture2D = null
-	var photo: Dictionary = mission.record().get("photo", {}) if mission.record().get("photo") is Dictionary else {}
-	for key in ["thumb", "file"]:
-		var path := str(photo.get(key, ""))
-		if path != "" and FileAccess.file_exists(path):
-			var img := Image.load_from_file(path)
-			if img and not img.is_empty(): pic = ImageTexture.create_from_image(img); break
-	mission.hud.show_card(rows, total, note, pic)
-	if not mission.hud.continued.is_connected(_continued): mission.hud.continued.connect(_continued, CONNECT_ONE_SHOT)
-	mission.sound("quest_complete")
-
-func _continued():
+# --- the end of the chapter: they wave, and the one finish card is the chapter's (ui/mission_complete.gd) -----------
+func _farewell():
 	var level: int = mission.level()
 	mission.record().tour = {"stars": RULES.stars(gw, level), "together": snappedf(RULES.together_avg(gw), .01),
 		"seconds": snappedf(float(gw.get("seconds", 0.0)), .1), "level": level}
+	phase = "over"
 	mission.finish()
-
-func card_open() -> bool:
-	return phase == "card"
 
 # --- input and guidance ---------------------------------------------------------------------------------
 func use(p: Node3D) -> bool:
@@ -519,15 +492,14 @@ func use(p: Node3D) -> bool:
 	return false
 
 func prompt() -> String:
-	if phase == "press" and on_spot(): return "%s: take the delegation's photo" % PROMPTS.key("use")
-	if phase == "mount" and rider_xz().distance_to(_bike_xz()) <= BIKE_USE_M: return "%s: ride Shannon's e-bike" % PROMPTS.key("use")
+	if phase == "press" and on_spot(): return "F: take the delegation's photo"   # F: ui/hud.gd turns it into the button she has
+	if phase == "mount" and rider_xz().distance_to(_bike_xz()) <= BIKE_USE_M: return "F: ride Shannon's e-bike"
 	return ""
 
 func instruction() -> String:
 	match phase:
 		"ride": return RULES.objective(int(gw.at), "lead")
 		"admire": return RULES.MOUNT_LINE
-		"card": return RULES.FAREWELL
 	return RULES.objective(int(gw.at), phase)
 
 func marks() -> Array:
@@ -535,7 +507,7 @@ func marks() -> Array:
 		"wait": return [mark(_stop(int(gw.at)).xz, "The delegation", "Rejoin the group")]
 		"lead", "ride": return [mark(_stop(int(gw.at) + 1).xz, str(_stop(int(gw.at) + 1).name), "Gather here", true)]
 		"stop": return [] if int(gw.at) >= RULES.LAST else [mark(_stop(int(gw.at) + 1).xz, str(_stop(int(gw.at) + 1).name), "Next stop", true)]
-		"press": return [mark(RULES.STOPS[RULES.PHOTO].xz, "Photographer's spot", "%s: photo" % PROMPTS.key("use"))]
+		"press": return [mark(RULES.STOPS[RULES.PHOTO].xz, "Photographer's spot", "")]
 		"mount": return [mark(_bike_xz(), "Shannon's e-bike", "Switch to the e-bike")]
 	return []
 

@@ -164,7 +164,7 @@ func pedal(host: Node, rider: CharacterBody3D, pedal_input: float, steer: float,
 	if _rest>0. or not FEEL.trail_steering() or not host or rider.speed<-.01 or (pedal_input<.05 and not _tracking):
 		reset()
 		return manual
-	if host.party_session or not host.content:
+	if not host.content:
 		reset()
 		return manual
 	if not rider.is_on_floor(): return manual

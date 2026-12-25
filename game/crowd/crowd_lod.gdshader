@@ -33,6 +33,7 @@ const vec3 DOG[36] = vec3[36](
 	vec3(0.445, 0.133, 0.036), vec3(0.557, 0.181, 0.049), vec3(0.786, 0.578, 0.409), vec3(0.677, 0.453, 0.303), vec3(0.468, 0.181, 0.078), vec3(0.864, 0.663, 0.480));  // shiba
 
 varying vec3 col;
+varying vec3 look_at_me;   // from the middle of the head, in head radii; z is 1 for everything that has no face
 
 void vertex() {
 	float reg = UV.x;
@@ -53,12 +54,15 @@ void vertex() {
 	}
 	else if (reg < 12.5) c = TRIM[clamp(int(reg) - 8, 0, 4)];
 	else c = DOG[clamp(int(look), 0, 5) * 6 + clamp(int(reg) - 13, 0, 5)];
+	if (reg < 3.5) c = pow(c, vec3(2.2));   // coats, pants, skin and hair are written in sRGB; used as they are they looked bleached
 	// cheap baked AO: darker toward the ground
 	col = c * (reg > 12.5 ? 0.88 + 0.12 * clamp(VERTEX.y / 0.4, 0.0, 1.0) : 0.72 + 0.28 * clamp(VERTEX.y / 1.4, 0.0, 1.0));
 	float spd = INSTANCE_CUSTOM.w;
 	float moving = smoothstep(0.15, 0.6, spd);
 	float ph = (fixed_rate > 0.0 ? now * fixed_rate : now * spd * rate) + INSTANCE_CUSTOM.x;
 	vec3 p = VERTEX;
+	vec3 head = fixed_rate > 0.0 ? vec3(0.0, 1.69, -0.13) : vec3(0.0, 1.653, -0.008);   // rider() and person() in crowd_lod.gd
+	look_at_me = reg > 1.5 && reg < 3.5 && UV2.x == 0.0 && p.y > 1.3 ? (p - head) / vec3(0.28, 0.302, 0.274) : vec3(0.0, 0.0, 1.0);
 	float limb = UV2.x;
 	if (limb != 0.0) {
 		float amp = abs(limb) > 1.5 ? arm_amp : leg_amp;
@@ -81,7 +85,19 @@ void vertex() {
 }
 
 void fragment() {
-	ALBEDO = col;
+	vec3 paint = col;
+	if (look_at_me.z < -0.3) {
+		// Two eyes, warm cheeks and a smile, as the neighbors up close have them.
+		vec2 f = vec2(abs(look_at_me.x), look_at_me.y);
+		float soft = max(fwidth(look_at_me.x), 0.02);
+		float cheek = 1.0 - smoothstep(0.08, 0.2, length((f - vec2(0.52, -0.24)) * vec2(1.0, 1.3)));
+		paint = mix(paint, paint * vec3(1.0, 0.72, 0.66), cheek * 0.55);
+		float eye = 1.0 - smoothstep(1.0 - soft * 7.0, 1.0 + soft * 7.0, length((f - vec2(0.33, -0.03)) / vec2(0.085, 0.135)));
+		float curve = abs(f.y + 0.40 - f.x * f.x * 1.6);
+		float smile = (1.0 - smoothstep(0.018, 0.03 + soft, curve)) * (1.0 - smoothstep(0.17, 0.2 + soft, f.x));
+		paint = mix(paint, vec3(0.05, 0.035, 0.03), max(eye, smile * 0.75));
+	}
+	ALBEDO = paint;
 	ROUGHNESS = 1.0;
 	METALLIC = 0.0;
 }

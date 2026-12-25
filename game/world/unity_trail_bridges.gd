@@ -2,7 +2,7 @@ extends RefCounted
 # The two short Reedy crossings meet turning trail junctions. A generic 30 m
 # truss ran past those banks and fenced the main SRT off at its side. Fit the
 # crossing to its real bank vertices, then carry every connecting trail onto
-# its deck through an open, supported mouth. Shared by Story and Party.
+# its deck through an open, supported mouth.
 const CROSSINGS := [
 	[Vector2(-1389.7754,-1004.8803),Vector2(-1379.3,-1014.0),Vector2(-1396.3,-999.2)],
 	[Vector2(-837.7855,-485.8261),Vector2(-843.8,-475.0),Vector2(-830.3,-499.3)]]

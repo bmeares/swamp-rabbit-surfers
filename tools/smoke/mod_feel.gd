@@ -1,8 +1,4 @@
 extends RefCounted
-class ShootoutHost extends Node:
-	var state: Dictionary={"round":1}
-	func _ground(at: Vector2) -> Vector3:return Vector3(at.x,0,at.y)
-	func _authority() -> bool:return false
 # b40 FEEL (docs/CHECKPOINT-b40-feel.md), pure data, no world: the calm caps on lean / FOV kick / squash, brick footsteps
 # wired and present, the settings defaults (hold sprint, motion on), and the falls roar reaching further than the river.
 # The movement itself (coyote, buffer, lean, squash, FOV, toggle sprint) is game/player/tests/check_b40_feel.gd (4 s).
@@ -22,44 +18,15 @@ func run(s) -> void:
 	var PL = load("res://player/player.gd")
 	var movement_probe: Node=PL.new()
 	var movement_sync: SceneReplicationConfig=movement_probe.get_node("Sync").replication_config
-	s.check(movement_sync.has_property(NodePath(".:motion_hint")) and movement_sync.has_property(NodePath(".:_dive_t")) and movement_sync.has_property(NodePath(".:_dive_floor_time")) and PL.DIVE_SLIDE<=.6, "co-op movement carries grounded/contact phases and dive slide recovery stays brief")
+	s.check(movement_sync.has_property(NodePath(".:motion_hint")), "co-op movement carries grounded/contact phases")
 	movement_probe.free()
-	# Structural release guard; the focused ragdoll check exercises real solver
-	# contacts, falls, recovery, network timing and six simultaneous characters.
 	var physical_character: Node3D=PL.new()
 	s.root.add_child(physical_character)
 	physical_character.set_physics_process(false)
-	physical_character.party_stats={"hops":1}
-	var ragdoll=load("res://party/physical_ragdoll.gd")
-	ragdoll.sync(physical_character)
-	var body: Node=ragdoll.find_pose(physical_character)
-	var body_ids: Array=body.bodies.map(func(part):return part.get_instance_id()) if body else []
-	var physical_ok: bool=body!=null and body.bodies.size()==11 and body.joints.size()==10 and body.contacts_valid() and body.bodies.all(func(part):return part is RigidBody3D and not part.freeze and part.collision_layer==0)
-	if body:body.activate("dive",Vector2(0,-8),.6)
-	s.check(physical_ok and body.state=="dive" and body.bodies.map(func(part):return part.get_instance_id())==body_ids and not physical_character.visual.visible, "Party characters retain eleven active physical segments and ten joints through a dive")
-	physical_character.party_stats={}
-	ragdoll.sync(physical_character)
-	s.check(ragdoll.find_pose(physical_character)==null and physical_character.visual.visible, "leaving Party removes the physical rig and restores the normal character")
-	var preparation_host:=ShootoutHost.new()
-	var shootout=load("res://party/ground_shootout.gd").new(preparation_host)
-	shootout.prepare_rider(physical_character,{})
-	ragdoll.sync(physical_character)
-	var stable_visual: Node=physical_character.visual
-	var stable_skeleton: Node=physical_character.rider_skel
-	var stable_body: Node=ragdoll.find_pose(physical_character)
-	var stable_tool: Node=physical_character.get_node("PartyToy")
-	for tick in 12:
-		shootout.prepare_rider(physical_character,{})
-		ragdoll.sync(physical_character)
-	s.check(is_instance_valid(stable_visual) and physical_character.visual==stable_visual and physical_character.rider_skel==stable_skeleton and ragdoll.find_pose(physical_character)==stable_body and physical_character.get_node("PartyToy")==stable_tool, "shootout preparation retains live visuals, skeleton, tool and physical rig across physics ticks")
-	physical_character.party_stats={};ragdoll.sync(physical_character)
-	stable_tool.free();preparation_host.free()
 	physical_character.mode="bike"
 	physical_character._post_visual(0)
 	physical_character.knock(Vector2(3,0))
-	var story_contact: Node=physical_character.get_node("RideContact")
-	story_contact._process(0)
-	s.check(physical_character.knock_t>0 and ragdoll.find_pose(physical_character).get_script()==load("res://party/bonk_pose.gd"), "Story bike impacts retain their temporary tumble without invoking the Party crank solver")
+	s.check(physical_character.knock_t>0 and physical_character.get_node_or_null("BonkPose")!=null, "a hard bike impact starts the comic tumble")
 	physical_character.free()
 	var scooter: Node3D=PL.new()
 	scooter.mode="scooter";s.root.add_child(scooter);scooter.set_physics_process(false)

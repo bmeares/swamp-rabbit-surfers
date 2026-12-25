@@ -41,7 +41,7 @@ func _ready():
 	offset_top = 36
 	offset_bottom = -36
 	var j: Dictionary = ex.journal()
-	if not ex._party_playing(): home = ex.main.get_node_or_null("Home")
+	home = ex.main.get_node_or_null("Home")
 	all_cards = j.postcards.duplicate()
 	all_cards.reverse()
 	sc = preload("res://ui/touch_scroll.gd").new() if preload("res://ui/touch_controls.gd").wanted() else ScrollContainer.new()
@@ -113,10 +113,9 @@ func _ready():
 	if not book and close.is_inside_tree(): close.grab_focus()
 
 # An unlocked stamp doubles as a shortcut to shoot with that frame.
-# In Party Mode the collection is still available to browse.
 func _frame_shelf() -> Control:
 	var frames: Array = ex.photo.frames()
-	var can_use: bool = book and ex.has_method("camera_from_book") and not ex._party_playing()
+	var can_use: bool = book and ex.has_method("camera_from_book")
 	var shelf := VBoxContainer.new()
 	shelf.name = "Frames"
 	var heading := HBoxContainer.new()
@@ -232,7 +231,7 @@ func _first_postcard() -> BoxContainer:
 	var hint := _label("Find a view you love. %s to open the camera. %s to save a postcard here." % [PROMPTS.action("photo"), PROMPTS.action("photo_save")], ART.body(), 19, P.OAT)
 	hint.name = "Empty"
 	text.add_child(hint)
-	if book and ex.has_method("camera_from_book") and not ex._party_playing():
+	if book and ex.has_method("camera_from_book"):
 		var shoot := Button.new()
 		shoot.name = "OpenCamera"
 		shoot.text = "Open camera"

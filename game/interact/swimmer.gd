@@ -41,6 +41,7 @@ var _drips: GPUParticles3D
 var _tag: Label3D
 var _tag_mode := ""
 var _drip_t := 0.0
+var _wade_t := 0.0
 
 func _init(of: Node, rider: CharacterBody3D):
 	water = of
@@ -77,14 +78,14 @@ func prepare():
 # The body she swims in, built while the loading picture still covers the game: she arrives on wheels, so there is none yet.
 func prepare_body():
 	var ride: String = p.mode
-	if ride in ["walk", "plane"] or not p.party_stats.is_empty(): return
+	if ride in ["walk", "plane"]: return
 	SPARE.change(p, "walk", _spares)
 	SPARE.change(p, ride, _spares)
 
 # The rider or the world has gone.
 func forget():
 	for mode: String in _spares.keys(): SPARE.drop(_spares, mode)
-	for n: Node in [_splash, _ring, _drips, marker]:
+	for n in [_splash, _ring, _drips, marker]:
 		if is_instance_valid(n): n.queue_free()
 	_splash = null
 	_drips = null
@@ -103,9 +104,7 @@ func tick(dt: float):
 	if _drip_t > 0.0:
 		_drip_t -= dt
 		if _drip_t <= 0.0 and is_instance_valid(_drips): _drips.emitting = false
-	if p.party_stats.get("duck_derby", false):  # Duck Derby: the rider's body is a floating duck, never a swimmer (no lip push-back)
-		if swimming: leave(p.global_position, false)
-		return
+	_wade_t = maxf(0.0, _wade_t - dt)
 	if clip_t > 0.0:  # climbing out: the clip lifts the pelvis to the ledge, then the root steps onto it
 		clip_t -= dt
 		if clip_t <= 0.0:
@@ -120,8 +119,13 @@ func tick(dt: float):
 		var q: Dictionary = water.water_at(Vector2(p.global_position.x, p.global_position.z))
 		if q.depth > SWIM_DEPTH and p.global_position.y < q.surface + 0.4:
 			enter(q)
-		elif p.is_on_floor() and (q.depth < 0.3 or p.global_position.y > q.surface + 0.4):  # the bank or a bridge, not the river bed
-			last_dry = p.global_position
+		elif p.is_on_floor():
+			if q.depth < 0.3 or p.global_position.y > q.surface + 0.4: last_dry = p.global_position  # the bank or a bridge, not the river bed
+			if _wade_t <= 0.0 and q.kind in ["pool", "river", "lake"] and q.depth > 0.05 and p.global_position.y < q.surface + 0.08 \
+					and Vector2(p.velocity.x, p.velocity.z).length() > 0.25:
+				_wade_t = 0.9   # longer than a ring lives
+				prepare()
+				_wade_ripple(Vector3(p.global_position.x, q.surface + 0.02, p.global_position.z))
 		return
 	if _step > 0: _settle()
 	var here := Vector2(p.global_position.x, p.global_position.z)
@@ -325,6 +329,24 @@ func _ripple(at: Vector3):
 	tw.tween_property(_ring, "size", Vector3(5.0, 1.0, 5.0), 1.6)
 	tw.tween_property(_ring, "modulate:a", 0.0, 1.6)
 	tw.chain().tween_callback(_ring.hide)
+
+# Gentle wading ripple + droplets when stepping through ankle- or knee-deep water.
+func _wade_ripple(at: Vector3):
+	if is_instance_valid(_ring):
+		_ring.global_position = at
+		_ring.size = Vector3(0.6, 1.0, 0.6)
+		_ring.modulate = Color(1, 1, 1, 0.55)
+		_ring.visible = true
+		var tw := _ring.create_tween().set_parallel()
+		tw.tween_property(_ring, "size", Vector3(2.4, 1.0, 2.4), 0.85)
+		tw.tween_property(_ring, "modulate:a", 0.0, 0.85)
+		tw.chain().tween_callback(_ring.hide)
+	if is_instance_valid(_drips):
+		_drips.emitting = true
+		_drip_t = maxf(_drip_t, 0.65)
+	var audio := water.get_node_or_null("/root/Audio")
+	if audio and audio.has_method("play_event"):
+		audio.play_event("splash", at, -11.0, randf_range(1.25, 1.45))
 
 static var _ring_image: ImageTexture
 static func _ring_tex() -> ImageTexture:

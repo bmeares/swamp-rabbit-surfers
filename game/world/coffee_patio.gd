@@ -83,6 +83,8 @@ static func furnish(parent: Node3D):
 		block(body,Vector3(x,.571,-10.7),Vector3(.766,.903,.066))
 	# Keep the orbit below the timber rafters. The approach stays open.
 	block(body,Vector3(0.,3.515,-5.45),Vector3(9.39,.502,6.67))
+	# The same under the two sails and their crossbars: a timber filled the picture when she got up from an outer table.
+	for x: float in [-7.32,7.32]: block(body,Vector3(x,3.51,-5.41),Vector3(5.26,.56,6.63))
 	block(body,Vector3(-3.3,.59,-2.61),Vector3(4.14,.94,1.115))
 	block(body,Vector3(-3.3,2.604,-3.15),Vector3(2.114,.47,.065))
 

@@ -1,5 +1,5 @@
 extends SceneTree
-const HELD=preload("res://party/held_blaster_pose.gd")
+const HELD=preload("res://toys/held_blaster_pose.gd")
 var rider: Node3D
 var toy: Node3D
 var checks:=0
@@ -38,7 +38,7 @@ func run():
  preload("res://player/feel_prefs.gd").set_reduce_motion(false)
  for build_name in ["male","female"]:
   rider=load("res://player/player.gd").new();rider.name="1";rider.appearance=rider.normalize({"build":build_name,"outfit":"casual"});root.add_child(rider);rider.set_physics_process(false)
-  toy=preload("res://party/toy_visuals.gd").weapon("foam");toy.name="PartyToy";toy.set_meta("weapon","foam");rider.add_child(toy);toy.set_process(false)
+  toy=preload("res://toys/toy_visuals.gd").weapon("foam");toy.name="HeldToy";toy.set_meta("weapon","foam");rider.add_child(toy);toy.set_process(false)
   check(toy.modifiers.size()==2,build_name+" original main and LOD rigs own one held-arm modifier each")
   sample(Vector3.FORWARD);physical_checks(build_name+" idle")
   if negative:rider.free();await process_frame;print("HELD88_NEGATIVE failures=",failures);quit(int(failures>0));return
@@ -63,11 +63,6 @@ func run():
   var layer:=preload("res://player/first_person_visual.gd").head_layer(rider)
   check(toy.pieces.all(func(piece):return piece.layers==layer),build_name+" own first-person camera masks the weapon with the full local rig")
   rider.visual.set_meta("first_person_active",false);sample(Vector3.FORWARD)
-  rider.dive(Vector2(0,-8));var dive: Node=rider.get_node("PartyDivePose");dive.set_process(false);dive._process(.2);toy._process(.016)
-  var sk: Skeleton3D=dive.skeletons[0];var wrist: Vector3=(sk.global_transform*sk.get_bone_global_pose(sk.find_bone("hand.R"))).origin
-  check(not toy.pose_enabled and toy.visible and toy.to_global(HELD.RIGHT_GRIP).distance_to(wrist)<.001,build_name+" dive hands retain the tool without overriding the active puppet")
-  rider.reset_party_bounce();sample(Vector3.FORWARD)
-  check(toy.pose_enabled and toy.visible and toy.modifiers.size()==2,build_name+" recovery restores the original grip once")
   var old_rig: Skeleton3D=rider.rider_skel;rider._build_visual();toy._process(.016);sample(Vector3.FORWARD)
   check(toy.modifiers.size()==2 and not is_instance_valid(old_rig) and toy.modifiers[0].get_skeleton()==rider.rider_skel,build_name+" costume rebuild replaces arm leases without stale skeleton references")
   var rig: Skeleton3D=rider.rider_skel;rider.remove_child(toy);toy.free()

@@ -1,10 +1,9 @@
 extends RefCounted
 # Minimal world and spatial stubs for the focused power-up regression.
-class Main extends "res://../tools/party_bots_fixture.gd".World:
+class Main extends "res://../tools/rider_fixture.gd".World:
 	var econ := {}
 	var coop: Node
 	var SAVE := "user://slot_1.json"
-	var party_session := false
 	func free_play() -> bool: return bool(save.get("free_play", false))
 	@rpc("authority", "call_local", "reliable")
 	func set_save(account: Dictionary, text: String):

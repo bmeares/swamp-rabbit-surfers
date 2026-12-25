@@ -42,8 +42,8 @@ func today() -> int:
 func _available() -> bool:
 	var m := main()
 	if not is_instance_valid(m) or m.get("content") == null or m.get("lifestyle") == null or m.content.get("_world_entities_ready") != true: return false
-	if rider() == null or m.party_session or m.travel_pending: return false
-	if m.lifestyle.inside or preload("res://party/input_guard.gd").competition_active(m): return false
+	if rider() == null or m.travel_pending: return false
+	if m.lifestyle.inside or preload("res://ui/input_guard.gd").competition_active(m): return false
 	var coop: Node = m.get_node_or_null("StoryCoop")
 	return not (coop and coop.guest())
 
@@ -105,7 +105,7 @@ func spot(id: String) -> Vector3:
 	return _spots[id]
 
 func gap(p: Node3D) -> float:
-	if place == null: return INF
+	if place == null or p == null: return INF
 	return Vector2(p.global_position.x - place.global_position.x, p.global_position.z - place.global_position.z).length()
 
 func height(q: Vector2) -> float:

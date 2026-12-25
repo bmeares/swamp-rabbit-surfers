@@ -10,7 +10,6 @@ extends Node3D
 #             Reedy overlook. Colliders for the buildings, skybridge, overlook and hoarding.
 # items[id] -> Node3D for every task-bearing piece, so the jobs can animate it.
 const KIT = preload("res://district/district_kit.gd")
-const DIRT := Color("8a6f52")
 const ASPHALT := Color("4b4d50")
 const STRIPE := Color("d9d6cc")
 const PAVING := Color("b9876d")  # warm brick pavers (FPCC concept drawings)
@@ -20,8 +19,15 @@ const DECK := Color("9d9a94")
 # December round: the city's own trees and shrubs (world/canopy.gd), as in Falls Park next door, instead of the kit's
 # faceted ones. main.world's apply_season repaints them with every other tree.
 const Canopy = preload("res://world/canopy.gd")
-const PARK_TREES := ["willow_oak_young", "red_maple_medium", "willow_oak_young", "dogwood_mature", "red_maple_medium"]
-const LAWN_TREES := ["red_maple_young", "willow_oak_young", "willow_oak_young", "dogwood_mature"]
+const SHAPES = preload("res://content/trail_network/shapes.gd")
+# The finished park has the city's own lamps, benches and planters (the greenway's and Main Street's).
+const LAMP = preload("res://world/market/greenway_lamp.res")
+const BENCH = preload("res://world/market/reading_bench.res")
+const TOWN = preload("res://world/town_flowers.gd")
+const BISTRO = preload("res://world/market/bistro.res")
+# She has just planted them, and rides right past: the trimmed ("limbed") ones, whose lowest branch hangs over her head.
+const PARK_TREES := ["willow_oak_limbed_young", "red_maple_limbed_young", "willow_oak_limbed_young", "dogwood_limbed_medium", "red_maple_limbed_young"]
+const LAWN_TREES := ["red_maple_limbed_young", "willow_oak_limbed_young", "willow_oak_limbed_young", "dogwood_limbed_medium"]
 const TREE_END := 700.0    # the far tree's last metre
 const SHRUB_NEAR := 70.0   # the full shrub to here, its light twin beyond
 
@@ -257,8 +263,10 @@ func _lot_remains(d: Dictionary):
 		for poly: PackedVector2Array in blocks_local():
 			var w := PackedVector2Array()
 			for q in poly: w.append(district.to_world_uv(q))
-			KIT.drape_poly(st, w, Callable(self, "gy"), _ground_lift + 0.1, DIRT, 3.0)  # finer and a little higher: no grass through it
-		_index_site(_add(KIT.mesh_node(st, KIT.vc_mat(0.95), "site_dirt", false), "", 1200.0))
+			KIT.drape_poly(st, w, Callable(self, "gy"), _ground_lift + 0.1, Color.WHITE, 3.0)  # finer and a little higher: no grass through it
+		var dirt := KIT.mesh_node(st, earth_mat(), "site_dirt", false)
+		dirt.mesh = _patchy(dirt.mesh)
+		_index_site(_add(dirt, "", 1200.0))
 		_site_dressing()
 	else:
 		for pa in district.patches:
@@ -277,7 +285,7 @@ func _lot_remains(d: Dictionary):
 # A working site, not an empty tray: soil mounds, tyre-track bands, stacked rebar and formwork, a site office, all
 # inside the hoarding and off the planned pads (deterministic, one mesh).
 func _site_dressing():
-	var st := KIT.begin()
+	var set_down := {"heap": [], "stack": [], "office": []}   # kind -> where each one stands
 	var pads := []
 	for b in district.data.buildings:
 		var pad := Vector2(float(b.pad.u), float(b.pad.v))
@@ -311,18 +319,11 @@ func _site_dressing():
 		var w: Vector2 = district.to_world_uv(q)
 		var y := gy(w) + _ground_lift + 0.1
 		match placed % 4:
-			0, 1:  # soil mounds
-				KIT.blob(st, Vector3(w.x, y + 0.6, w.y), Vector3(3.2, 1.6, 2.6), DIRT.darkened(0.12))
-				KIT.blob(st, Vector3(w.x + 1.8, y + 0.4, w.y + 1.0), Vector3(2.0, 1.0, 1.8), DIRT.darkened(0.05))
-			2:  # stacked rebar and formwork on timber skids
-				var bas := Basis(Vector3.UP, float(h % 314) * 0.01)
-				for l in 3:
-					KIT.box(st, Vector3(w.x, y + 0.2 + l * 0.32, w.y), Vector3(6.0, 0.28, 2.0 - l * 0.3), Color("7a5c3e") if l == 0 else (Color("8a4b32") if l == 1 else Color("c9b48a")), bas)
-			3:  # a site office trailer
-				var bas2: Basis = district.frame.basis
-				KIT.box(st, Vector3(w.x, y + 1.5, w.y), Vector3(7.5, 2.6, 2.6), Color("e9e4d8"), bas2)
-				KIT.box(st, Vector3(w.x, y + 2.9, w.y), Vector3(7.7, 0.15, 2.8), Color("3e5a50"), bas2)
-				KIT.box(st, Vector3(w.x, y + 0.15, w.y), Vector3(7.0, 0.3, 2.2), Color("3a3a3a"), bas2)
+			0, 1:
+				set_down.heap.append(Transform3D(Basis(Vector3.UP, h * 0.1).scaled(Vector3(3.4, 1.7, 2.9)), Vector3(w.x, y - 0.12, w.y)))
+				set_down.heap.append(Transform3D(Basis(Vector3.UP, h * 0.2).scaled(Vector3(2.1, 1.0, 1.9)), Vector3(w.x + 2.6, y - 0.12, w.y + 1.6)))
+			2: set_down.stack.append(Transform3D(Basis(Vector3.UP, float(h % 314) * 0.01), Vector3(w.x, y, w.y)))
+			3: set_down.office.append(Transform3D(district.frame.basis, Vector3(w.x, y, w.y)))
 		placed += 1
 	# tyre-track bands across the dirt
 	var tr := KIT.begin()
@@ -335,18 +336,137 @@ func _site_dressing():
 			elif not runs[-1].is_empty(): runs.append([])
 			u0 += 6.0
 		for part in runs:
-			if part.size() >= 2: KIT.ribbon(tr, part, 2.6, Callable(self, "gy"), _ground_lift + 0.13, DIRT.darkened(0.18), 3.0)
-	_add(KIT.mesh_node(st, KIT.vc_mat(0.9), "site_dressing"), "", 700.0)
-	var trm := KIT.mesh_node(tr, KIT.vc_mat(0.95), "site_tracks", false)
+			if part.size() >= 2: KIT.ribbon(tr, part, 2.6, Callable(self, "gy"), _ground_lift + 0.13, Color.WHITE.darkened(0.2), 3.0)
+	for kind: String in set_down:
+		_set_out(_site_thing(kind), set_down[kind], "site_" + kind, 700.0, earth_mat() if kind == "heap" else KIT.vc_mat(0.9))
+	var trm := KIT.mesh_node(tr, earth_mat(), "site_tracks", false)
 	_add(trm, "", 700.0)
 	_index_site(trm)
+
+# The same thing set down in many places: one draw call.
+func _set_out(mesh: Mesh, spots: Array, label: String, end: float, mat: Material = null):
+	if spots.is_empty(): return
+	var many := MultiMesh.new()
+	many.transform_format = MultiMesh.TRANSFORM_3D
+	many.mesh = mesh
+	many.instance_count = spots.size()
+	for i in spots.size(): many.set_instance_transform(i, spots[i])
+	var things := MultiMeshInstance3D.new()
+	things.name = label
+	things.multimesh = many
+	things.material_override = mat
+	things.visibility_range_end = end
+	_add(things)
+
+# Damp and dry places, some 20 m across: the same grain everywhere showed its rows from the crane.
+static func _patchy(mesh: Mesh) -> Mesh:
+	var arrays := mesh.surface_get_arrays(0)
+	var points: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+	var shades := PackedColorArray()
+	shades.resize(points.size())
+	var noise := FastNoiseLite.new()
+	noise.seed = 7
+	noise.frequency = 0.045
+	for i in points.size():
+		shades[i] = Color.WHITE.darkened(clampf(0.13 - 0.3 * noise.get_noise_2d(points[i].x, points[i].z), 0.0, 0.3))
+	arrays[Mesh.ARRAY_COLOR] = shades
+	var out := ArrayMesh.new()
+	out.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+	return out
+
+# The bare earth of the site: the ground's own dirt, so it has a grain; the vertex colors only shade it.
+static var _earth: StandardMaterial3D
+func earth_mat() -> Material:
+	var world: Node = district.main.get_node_or_null("World") if district.main else null
+	if _earth == null and world and world.terrain:
+		_earth = world._berm_grass_mat().duplicate()
+		var tex: Array = world.terrain._noise_tex(world.terrain.MATS[2][0], world.terrain.MATS[2][1], world.terrain.MATS[2][2], 2)
+		_earth.albedo_texture = tex[0]
+		_earth.normal_texture = tex[1]
+		_earth.albedo_color = Color(1.12, 1.1, 1.06)
+		_earth.vertex_color_use_as_albedo = true
+		_earth.uv1_scale = Vector3.ONE * 0.11   # wide: from the crane and the digger a small grain repeats in rows
+	return _earth if _earth else KIT.vc_mat(0.95)
+
+# What stands about on the site, each modeled once: a heap of soil (1 m each way, scaled), lumber and rebar on skids, an
+# office trailer.
+static var _site_things := {}
+static func _site_thing(kind: String) -> Mesh:
+	if _site_things.has(kind): return _site_things[kind]
+	var st := KIT.begin()
+	match kind:
+		"boulder":
+			var lump := func(around: float, up: float) -> Vector3:
+				var out := Vector3(cos(around) * cos(up), sin(up), sin(around) * cos(up))
+				return out * (1.0 + 0.13 * sin(out.x * 3.1 + 1.0) * cos(out.z * 2.7) + 0.08 * sin(out.y * 5.0 + out.x * 4.0) + 0.05 * cos(out.z * 7.0 + out.y * 3.0))
+			for i in 9:
+				for k in 18:
+					var points := []
+					var normals := []
+					for c in [[0, 0], [0, 1], [1, 1], [1, 0]]:
+						var around: float = TAU * (k + c[1]) / 18.0
+						var up: float = lerpf(-0.6, PI * 0.5, (i + c[0]) / 9.0)
+						points.append(lump.call(around, up))
+						var low: float = minf(up, PI * 0.5 - 0.05)
+						normals.append((lump.call(around, low + 0.05) - lump.call(around, low - 0.05)).cross(lump.call(around + 0.05, low) - lump.call(around - 0.05, low)).normalized())
+					SHAPES._quad(st, points, normals, Color("8f8677").lerp(Color("bdb3a0"), i / 9.0))
+		"heap": heap(st, Vector3.ZERO, Vector3.ONE, 3, Color.WHITE.darkened(0.1))
+		"stack":
+			for x in [-2.2, 0.0, 2.2]: KIT.box(st, Vector3(x, 0.09, 0), Vector3(0.2, 0.18, 2.1), Color("5f4630"))
+			for layer in 3:
+				for k in 6 - layer:
+					var board: Color = [Color("c99f63"), Color("d8b377"), Color("bb8d52")][(k * 2 + layer) % 3]
+					KIT.box(st, Vector3(0.06 * ((k + layer) % 3 - 1), 0.29 + layer * 0.21, -0.85 + k * 0.23), Vector3(5.6, 0.19, 0.21), board)
+			for k in 7: SHAPES.bar(st, Vector3(-2.9, 0.25 + (k % 3) * 0.075, 0.62 + k * 0.05), Vector3(2.9, 0.25 + (k % 3) * 0.075, 0.62 + k * 0.05), 0.035, Color("8a4b32"), 6)
+		"office":
+			var wall := Color("ece6d8")
+			var trim := Color("3e5a50")
+			SHAPES.brick(st, Vector3(7.5, 2.5, 2.6), Vector3(0, 1.75, 0), wall, Vector3.ZERO, 0.08)
+			SHAPES.brick(st, Vector3(7.8, 0.2, 2.9), Vector3(0, 3.06, 0), trim, Vector3.ZERO, 0.09)
+			for x in [-3.0, 0.0, 3.0]:
+				for z in [-0.9, 0.9]: KIT.box(st, Vector3(x, 0.26, z), Vector3(0.4, 0.52, 0.4), Color("8f8a80"))  # on blocks
+			for z in [-1.0, 1.0]:
+				KIT.box(st, Vector3(0, 0.62, z * 1.31), Vector3(7.4, 0.16, 0.04), trim)
+				for x in [-2.6, 0.4, 2.7]:
+					KIT.box(st, Vector3(x, 1.95, z * 1.31), Vector3(1.25, 0.95, 0.05), Color("fbf8ee"))
+					KIT.box(st, Vector3(x, 1.95, z * 1.335), Vector3(1.09, 0.79, 0.03), Color("48606c"))
+					KIT.box(st, Vector3(x, 1.95, z * 1.35), Vector3(0.05, 0.79, 0.03), Color("fbf8ee"))
+				KIT.box(st, Vector3(-1.1, 1.6, z * 1.32), Vector3(0.95, 2.05, 0.06), trim)
+				SHAPES.ball(st, 0.05, Vector3(-0.75, 1.55, z * 1.38), Color("d9b64a"))
+				for step in 3: KIT.box(st, Vector3(-1.1, 0.10 + step * 0.17, z * (2.15 - step * 0.28)), Vector3(1.2, 0.2, 0.3 + step * 0.02), Color("9a7a52"))
+	_site_things[kind] = st.commit()
+	return _site_things[kind]
+
+# Soil as it lies when a loader tips it: a round top, a flat skirt, a little uneven.
+static func heap(st: SurfaceTool, at: Vector3, size: Vector3, seed: int, shade: Color):
+	const RINGS := 8
+	const SIDES := 22
+	var spot := func(ring: float, side: float) -> Vector3:
+		var t: float = ring / RINGS
+		var a: float = TAU * side / SIDES
+		var wide: float = t * (1.0 + 0.10 * sin(a * 2.0 + seed) + 0.06 * sin(a * 5.0 + seed * 2.0))
+		var high: float = pow(0.5 + 0.5 * cos(PI * t), 0.85) * (1.0 + 0.10 * sin(a * 3.0 + seed + t * 4.0) * t)
+		return at + Vector3(cos(a) * wide, high, sin(a) * wide) * size
+	for ring in RINGS:
+		for side in SIDES:
+			var points := []
+			var normals := []
+			for c in [[0, 0], [0, 1], [1, 1], [1, 0]]:
+				var rr: float = ring + c[0]
+				var ss: float = side + c[1]
+				points.append(spot.call(rr, ss))
+				var out: Vector3 = spot.call(minf(rr + 0.5, RINGS), ss) - spot.call(maxf(rr - 0.5, 0.0), ss)
+				var around: Vector3 = spot.call(maxf(rr, 0.3), ss + 0.5) - spot.call(maxf(rr, 0.3), ss - 0.5)
+				normals.append(around.cross(out).normalized() if rr > 0.0 else Vector3.UP)
+			SHAPES._quad(st, points, normals, shade.darkened(0.10 * ring / RINGS))
 
 func _patch(pa: Dictionary, torn: bool) -> Node3D:
 	var st := KIT.begin()
 	var xf: Transform3D = district.frame
 	var r: Array = pa.rect
-	KIT.drape_rect(st, xf, r, Callable(self, "gy"), _ground_lift, DIRT if torn else ASPHALT, 5.5)
-	var mi := KIT.mesh_node(st, KIT.vc_mat(0.95), "patch", false)
+	# torn up: clear over the lot's own asphalt and lawns, and fine enough to follow them (it only showed through in shards)
+	KIT.drape_rect(st, xf, r, Callable(self, "gy"), _ground_lift + (0.1 if torn else 0.0), Color.WHITE if torn else ASPHALT, 2.0 if torn else 5.5)
+	var mi := KIT.mesh_node(st, earth_mat() if torn else KIT.vc_mat(0.95), "patch", false)
 	var n := Node3D.new()
 	n.name = pa.id
 	n.add_child(mi)
@@ -365,7 +485,7 @@ func _patch(pa: Dictionary, torn: bool) -> Node3D:
 		var s3 := KIT.begin()  # a few chunks of broken asphalt
 		for k in 3:
 			var c: Vector2 = district.to_world_uv(Vector2(lerpf(r[0], r[2], 0.25 + 0.25 * k), lerpf(r[1], r[3], 0.3 + 0.2 * k)))
-			KIT.box(s3, Vector3(c.x, gy(c) + 0.15, c.y), Vector3(1.6, 0.3, 1.1), ASPHALT.darkened(0.1), Basis(Vector3.UP, k * 0.9))
+			SHAPES.brick(s3, Vector3(1.5 - k * 0.3, 0.26, 1.1), Vector3(c.x, gy(c) + 0.12, c.y), ASPHALT.darkened(0.1), Vector3(0.12 * (k - 1), k * 0.9, 0.1), 0.05)
 		n.add_child(KIT.mesh_node(s3, KIT.vc_mat(), "chunks", false))
 	return n
 
@@ -469,12 +589,12 @@ func dig_node(g: Dictionary, f: float) -> Node3D:
 			for part in _inside_fence(rr if k > 0 else r):  # over the site's dirt (_lot_remains), or nobody sees the digging
 				var w := PackedVector2Array()
 				for q in part: w.append(district.to_world_uv(q))
-				KIT.drape_poly(st, w, Callable(self, "gy"), _ground_lift + 0.14 + 0.02 * k, DIRT.darkened(0.12 + 0.12 * k), 3.0)
+				KIT.drape_poly(st, w, Callable(self, "gy"), _ground_lift + 0.14 + 0.02 * k, Color.WHITE.darkened(0.12 + 0.12 * k), 3.0)
 		# the spoil heap beside the bay grows as it is dug
 		if f > 0.0:
 			var c: Vector2 = district.to_world_uv(Vector2(r[2] - 4.0, r[1] + 3.0))
-			KIT.blob(st, Vector3(c.x, gy(c) + 0.2, c.y), Vector3(4.0, 2.4 * f + 0.4, 3.2), DIRT.lightened(0.05))
-	n.add_child(KIT.mesh_node(st, KIT.vc_mat(0.95), "bay", false))
+			heap(st, Vector3(c.x, gy(c) + 0.05, c.y), Vector3(4.4, 2.6 * f + 0.4, 3.6), 5, Color.WHITE)
+	n.add_child(KIT.mesh_node(st, earth_mat() if f < 1.0 else KIT.vc_mat(0.95), "bay", false))
 	n.set_meta("f", f)
 	return n
 
@@ -655,6 +775,11 @@ func park_drape(lift: float) -> Callable:
 		if not seen.has(xz): seen[xz] = park_ground(xz, lift)
 		return seen[xz]
 
+# The lawn grass every other lawn in town has (its colour follows the season); the plain green only where no world is built.
+func grass_mat() -> Material:
+	var world: Node = district.main.get_node_or_null("World") if district.main else null
+	return world._berm_grass_mat() if world and world.terrain else KIT.vc_mat(0.95)
+
 func lawn_node(l: Dictionary) -> Node3D:
 	var w := lawn_world(l)
 	var st := KIT.begin()
@@ -666,7 +791,7 @@ func lawn_node(l: Dictionary) -> Node3D:
 	KIT.ribbon(s2, loop, 0.6, park_drape(_ground_lift + 0.06), 0.0, PAVING.darkened(0.08), LAWN_SEG)
 	var n := Node3D.new()
 	n.name = str(l.id)
-	n.add_child(KIT.mesh_node(st, KIT.vc_mat(0.95), "grass", false))
+	n.add_child(KIT.mesh_node(st, grass_mat(), "grass", false))
 	n.add_child(KIT.mesh_node(s2, KIT.vc_mat(0.9), "border", false))
 	var cc := Vector2.ZERO
 	for q in w: cc += q
@@ -686,7 +811,7 @@ static func KIT_v2(a) -> Vector2:
 
 func tree_node(i: int) -> Node3D:
 	var q: Vector2 = district.to_world_uv(KIT_v2(district.data.park.trees[i]))
-	var n := city_tree(PARK_TREES[i % PARK_TREES.size()], 7.0 + fposmod(i * 0.37, 1.0) * 2.5)
+	var n := city_tree(PARK_TREES[i % PARK_TREES.size()], 4.8 + fposmod(i * 0.37, 1.0) * 1.8)
 	n.position = Vector3(q.x, gy(q), q.y)
 	n.rotation.y = i * 1.3
 	n.name = "tree_%d" % i
@@ -823,25 +948,19 @@ func _finished_extras(d: Dictionary):
 			for i in n:
 				var t := (i + 0.5) / n
 				var side := Vector2(-(b - a).y, (b - a).x).normalized() * 2.4 * (1.0 if i % 2 == 0 else -1.0)
-				lamps.append([a.lerp(b, t) + side, (b - a).normalized(), i % 2 == 0])
-	var post := KIT.begin()
-	var glow := KIT.begin()
-	var benches := KIT.begin()
+				lamps.append([a.lerp(b, t) + side, (b - a).normalized(), i % 2 == 0, -side.normalized()])
+	var posts := []
+	var benches := []
 	for l in lamps:
 		var q: Vector2 = l[0]
-		var y := gy(q)
-		KIT.prism(post, Vector3(q.x, y, q.y), 0.1, 3.6, Color("23302c"), 6, 0.07)
-		KIT.box(post, Vector3(q.x, y + 4.05, q.y), Vector3(0.5, 0.12, 0.5), Color("23302c"))
-		KIT.box(glow, Vector3(q.x, y + 3.8, q.y), Vector3(0.36, 0.42, 0.36), Color(1, 0.95, 0.85, 1))
-		if l[2]:
-			var dir: Vector2 = l[1]
-			var bq: Vector2 = q + dir * 3.0
-			var bas := Basis(Vector3.UP, atan2(-dir.y, dir.x))
-			KIT.box(benches, Vector3(bq.x, gy(bq) + 0.45, bq.y), Vector3(1.8, 0.08, 0.5), Color("8a6544"), bas)
-			KIT.box(benches, Vector3(bq.x, gy(bq) + 0.22, bq.y), Vector3(1.6, 0.44, 0.3), Color("2f3436"), bas)
-	_add(KIT.mesh_node(post, KIT.vc_mat(0.5), "park_lamp_posts"), "", 500.0)
-	_add(KIT.mesh_node(glow, KIT.glow_mat(Color(1.0, 0.75, 0.45), 2.6), "park_lamp_glow", false), "", 900.0)
-	_add(KIT.mesh_node(benches, KIT.vc_mat(), "benches", false), "", 250.0)
+		posts.append(Transform3D(Basis.IDENTITY, Vector3(q.x, gy(q), q.y)))
+		if l[2]:  # a bench beside it, looking at the path, its flower pots at both ends
+			var bq: Vector2 = q + l[1] * 3.6 - l[3] * 0.5
+			var seat := Transform3D(Basis(Vector3.UP, atan2(l[3].x, l[3].y)), Vector3(bq.x, gy(bq), bq.y))
+			benches.append(seat)
+			_box_collider(seat * Transform3D(Basis.IDENTITY, Vector3(0, 0.45, 0)), Vector3(3.6, 0.9, 0.8), "park_bench")
+	_set_out(LAMP, posts, "park_lamps", 500.0)
+	_set_out(BENCH, benches, "benches", 250.0)
 	# the park pavilion (the plan's park-side Tenant), boulders and cafe tables on the park side (FPCC drawing 3)
 	var pv: Dictionary = data.park.get("pavilion", {})
 	if not pv.is_empty():
@@ -866,13 +985,20 @@ func _finished_extras(d: Dictionary):
 		pn.add_child(KIT.mesh_node(pglo, KIT.glow_mat(Color(1.0, 0.78, 0.5), 0.5), "pavilion_glow", false))
 		_add(pn, "pavilion", 600.0)
 		_box_collider(Transform3D(district.frame.basis, Vector3(pw.x, y0 + sz.y * 0.5, pw.y)), sz, "pavilion")
-	var bst := KIT.begin()
+	var rocks := []
+	var tables := []
 	for b in data.park.get("boulders", []):
 		var q: Vector2 = district.to_world_uv(KIT_v2(b))
-		var y := gy(q)
-		KIT.blob(bst, Vector3(q.x, y + 0.5, q.y), Vector3(2.0, 1.1, 1.5), Color("9c968a"))
-		KIT.blob(bst, Vector3(q.x + 1.6, y + 0.35, q.y + 0.8), Vector3(1.2, 0.7, 1.0), Color("8e887c"))
-	_add(KIT.mesh_node(bst, KIT.vc_mat(0.95), "boulders"), "", 400.0)
+		var turn: float = q.x * 1.7
+		rocks.append(Transform3D(Basis(Vector3.UP, turn).scaled(Vector3(1.5, 1.05, 1.2)), Vector3(q.x, gy(q) + 0.25, q.y)))
+		rocks.append(Transform3D(Basis(Vector3.UP, turn + 2.0).scaled(Vector3(0.8, 0.6, 0.7)), Vector3(q.x + 1.7, gy(q + Vector2(1.7, 0.9)) + 0.12, q.y + 0.9)))
+	if not pv.is_empty():  # cafe tables before the pavilion
+		var pr: Array = pv.rect
+		for k in 3:
+			var tq: Vector2 = district.to_world_uv(Vector2(lerpf(pr[0], pr[2], 0.2 + 0.3 * k), pr[3] + 3.0))
+			tables.append(Transform3D(Basis(Vector3.UP, k * 0.9), Vector3(tq.x, gy(tq) + _ground_lift, tq.y)))
+	_set_out(_site_thing("boulder"), rocks, "boulders", 400.0, KIT.vc_mat(0.95))
+	_set_out(BISTRO, tables, "cafe_tables", 160.0)
 	# a district plaque where the "Future home" sign stood
 	var q: Vector2 = district.sign_xz()
 	var s: Dictionary = data.before.sign
@@ -882,15 +1008,12 @@ func _finished_extras(d: Dictionary):
 	n.rotation.y = atan2(f.x, f.y)
 	_add(n, "plaque", 300.0)
 	# planters along Webster St between the blocks
-	var pl := KIT.begin()
-	var hedge := []
+	var planters := []
 	for u in [24.0, 64.0, 104.0, 128.0]:
 		for v in [-10.0, 10.0]:
 			var c: Vector2 = district.to_world_uv(Vector2(u, v))
-			KIT.box(pl, Vector3(c.x, gy(c) + 0.35, c.y), Vector3(2.4, 0.7, 1.2), Color("9a8d7a"), district.frame.basis)
-			hedge.append(Transform3D(district.frame.basis.scaled_local(Vector3(0.86, 0.62, 0.95)), Vector3(c.x, gy(c) + 0.66, c.y)))
-	_add(KIT.mesh_node(pl, KIT.vc_mat(), "planters", false), "", 350.0)
-	_shrubs("shrub_hedge", hedge, "planter_shrubs")
+			planters.append(Transform3D(district.frame.basis, Vector3(c.x, gy(c), c.y)))
+	_set_out(TOWN.PLANTER, planters, "planters", 350.0)
 	_lawn_planting(d)
 
 # b36 resume (Bennett: never sparse): the finished Open Park gets the planting of the FPCC drawings: shade trees through
@@ -971,12 +1094,16 @@ func _lawn_planting(d: Dictionary):
 				for part in Geometry2D.intersect_polygons(poly, rect):
 					var wp := PackedVector2Array()
 					for q in part: wp.append(district.to_world_uv(q))
-					KIT.drape_poly(stripes, wp, Callable(self, "gy"), _ground_lift + 0.05, LAWN.lightened(0.07), 4.0)
+					KIT.drape_poly(stripes, wp, Callable(self, "gy"), _ground_lift + 0.05, Color.WHITE, 4.0)
 			su += 4.0
 			band += 1
 	lawn_trees = n_tree
 	_add(KIT.mesh_node(beds, KIT.vc_mat(0.9), "lawn_beds", false), "", 450.0)
-	_add(KIT.mesh_node(stripes, KIT.vc_mat(0.95), "lawn_stripes", false), "", 700.0)
+	var pale := StandardMaterial3D.new()  # a breath of light over the grass, so the blades still show in the bands
+	pale.albedo_color = Color(1.0, 1.0, 0.8, 0.07)
+	pale.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	pale.roughness = 0.95
+	_add(KIT.mesh_node(stripes, pale, "lawn_stripes", false), "", 700.0)
 
 static func _edge_dist(q: Vector2, poly: PackedVector2Array) -> float:
 	var best := INF

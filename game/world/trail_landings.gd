@@ -39,6 +39,11 @@ static func _join(line:Array,a:Vector2,b:Vector2,via:Array):
 			return
 
 static func align(w:Dictionary):
+	# Springer Street's own line ran past the tunnel's wing wall and up the
+	# embankment beside the portal. The street ends where the trail takes over.
+	for road:Dictionary in w.get("roads",[]):
+		if road.get("name","")!="Springer Street" or road.pts.size()<3: continue
+		if Vector2(road.pts[0][0],road.pts[0][1]).distance_to(Vector2(25.9,822.1))<.5: road.pts.remove_at(0)
 	var trails:Array=w.get("trail",[])
 	for id in w.get("srt",[]):
 		if int(id)<0 or int(id)>=trails.size(): continue

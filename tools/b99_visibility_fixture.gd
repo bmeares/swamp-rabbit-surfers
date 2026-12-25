@@ -5,7 +5,6 @@ class Host extends Node3D:
  var world_ready:=true
  var begin_pending:=false
  var travel_pending:=false
- var party_session:=false
  var save: Dictionary={"free_play":true}
  var SAVE:="user://slot_1.json"
  var msg:=""

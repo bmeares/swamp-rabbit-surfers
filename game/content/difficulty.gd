@@ -42,7 +42,7 @@ static func set_level(main, l: int) -> void:
 	var s := _save(main)  # the host econ copy when the world runs (set_save copies it back into main.save)
 	s["difficulty"] = l
 	main.save["difficulty"] = l
-	if not bool(main.get("party_session")) and "SAVE" in main and main.SAVE != "" and FileAccess.file_exists(main.SAVE):
+	if "SAVE" in main and main.SAVE != "" and FileAccess.file_exists(main.SAVE):
 		preload("res://save_file.gd").write(main.SAVE, s)
 
 # --- the knobs -------------------------------------------------------------------------------------------------------

@@ -118,36 +118,6 @@ var _inst_us0 := 0
 var _tick := 0
 var stats := {"logic_us": [], "inst_us": 0, "built": 0, "bells": 0, "waves": 0, "bell_waves": 0, "chats": 0}
 var fixed := {}              # checks: {"hour", "day", "season"} override the clock
-var _party_ambient := false
-var _party_ambient_disabled := false # attribution probe only; normal runtime never changes this
-var _party_area := Rect2()
-var _party_area_t := 0.0
-
-func _refresh_party_ambient(dt: float):
-	_party_area_t -= dt
-	if _party_area_t > 0.0: return
-	_party_area_t = 0.25
-	_party_ambient = false
-	if _party_ambient_disabled or not is_instance_valid(main) or main.get("party_session") != true or main.env == null or main.env.render_resolution != "Auto" or main.local_riders().size() < 3: return
-	if main.get("coop") != null and main.coop.effective_shared(): return
-	var competition := main.get_node_or_null("Party")
-	if competition == null or not competition.engaged(): return
-	var first := true
-	for rider: Node3D in competition._riders().values():
-		if not is_instance_valid(rider) or not rider.global_position.is_finite(): continue
-		var at := Vector2(rider.global_position.x, rider.global_position.z)
-		if first: _party_area = Rect2(at, Vector2.ZERO); first = false
-		else: _party_area = _party_area.expand(at)
-	if first: return
-	# Conservatively keep everything between contestants at full detail too.
-	# Padding covers their travel before the next refresh, including race boosts.
-	_party_area = _party_area.grow(12.0)
-	_party_ambient = true
-
-func ambient_party_distance_squared(at: Vector2) -> float:
-	if not _party_ambient: return -1.0
-	return at.distance_squared_to(at.clamp(_party_area.position, _party_area.end))
-
 var _load_done := false
 var _boot_stage := 0
 var _boot_task := -1
@@ -256,8 +226,6 @@ func _reset_boot_state():
 	_doors_t = 0.
 	_census_t = 0.
 	_classify_t = 0.
-	_party_ambient = false
-	_party_area_t = 0.
 	_nodes = 0
 	for spatial in [crossings,furniture_grid,door_grid,_hot_cache,_hood_cache,_spawn_memo,_zones]:
 		spatial.clear()
@@ -804,7 +772,6 @@ func _physics_process(dt: float):
 	if player == null:
 		return
 	_look_for_riders(_classify_t <= dt)      # right before the next look at everybody
-	_refresh_party_ambient(dt)
 	var t0 := Time.get_ticks_usec()
 	var inst0: int = stats.inst_us
 	var covered: bool = main.get("travel_pending") == true or main.get("begin_pending") == true
@@ -835,11 +802,9 @@ func _physics_process(dt: float):
 	for a in near_list:
 		if not a.dead and a.dp <= NPC_RENDER_RADIUS:
 			ctx[2] = _spots[a.who]
-			var party_far := ambient_party_distance_squared(a.xz) > 32.0 * 32.0
-			var every := maxi(1, roundi(float(Engine.physics_ticks_per_second) / 10.0)) if party_far else 2
-			if party_far or halve and a.dp > MID_R:
+			if halve and a.dp > MID_R:
 				var sdt: float = a.get("mdt", 0.0) + dt
-				if (_tick + int(a.id)) % every != 0:
+				if (_tick + int(a.id)) % 2 != 0:
 					a.mdt = sdt
 					continue
 				a.mdt = 0.0
@@ -915,9 +880,6 @@ func _step(a: Dictionary, sdt: float, dt: float, ctx: Array, far_a: bool):
 	if a.node != null:
 		a.node.visible = d <= NPC_RENDER_RADIUS
 	var fine_radius: float = ctx[0]
-	var party_radius := 42.0 if a.node != null else 32.0
-	if ambient_party_distance_squared(a.xz) > party_radius * party_radius:
-		fine_radius = 0.0 # reuse the existing animated crowd cards outside the contest bubble
 	if d < fine_radius and a.node == null and (ctx[1] > 0 or not pool.get(_shelf(a), []).is_empty()) and (_nodes < roundi(NODE_CAP[quality] * MOBILE_SCALE) or d < 18.0):
 		if pool.get(_shelf(a), []).is_empty():
 			ctx[1] -= 1
@@ -1504,10 +1466,14 @@ func _move_line(a: Dictionary, mates: Array, dt: float, ppos: Vector2, far := fa
 				bell.emit(a)
 			if a.kind != "trail" and ahead < 2.5:
 				target = minf(target, b.v)  # sidewalks, bike lanes: no room to pass, follow
-	# Pedestrians keep their own route and pace when a player passes.
-	# Only other NPCs influence overtaking; player collision moves the player.
-	a.aside = 0.0
-	a.aside_dir = 0
+	# Sidewalk/bike-lane pedestrians keep their own route and pace around players (check_b52_crowd_avoid).
+	# Trail users on the 4 m Swamp Rabbit Trail smoothly step toward the edge or slow early when a rider
+	# approaches, so joggers and walkers neither clip through a bike nor jump abruptly.
+	if a.kind == "trail" and not far:
+		target = _trail_yield(a, l, f, dt, ppos, target)
+	else:
+		a.aside = 0.0
+		a.aside_dir = 0
 	a.shift = move_toward(a.shift, pass_, dt * 1.2)
 	if a.pause > 0.0:
 		a.pause -= dt
@@ -1541,7 +1507,7 @@ func _move_line(a: Dictionary, mates: Array, dt: float, ppos: Vector2, far := fa
 			a.rang.clear()
 	f = GEO.tangent(l, a.s) * a.dir
 	var at: Vector2 = GEO.at(l, a.s)
-	var off: float = a.lane + a.shift
+	var off: float = a.lane + a.shift + float(a.aside)
 	if a.kind == "trail" and _world and "trail_gates" in _world and not _world.trail_gates.is_empty():
 		off *= clampf((_world.gate_dist(at) - 1.0) / 5.0, 0.0, 1.0)  # bollard gates at road crossings: single file through the passage
 	if a.kind == "sidewalk" and not far:
@@ -1557,6 +1523,49 @@ func _move_line(a: Dictionary, mates: Array, dt: float, ppos: Vector2, far := fa
 	if a.t < 0.0:  # cyclists alternate pedaling and coasting
 		a.t = rng.randf_range(2, 6)
 		a.coast = rng.randf() < 0.35
+
+func _trail_yield(a: Dictionary, l: Dictionary, f: Vector2, dt: float, ppos: Vector2, target: float) -> float:
+	var axz: Vector2 = a.xz
+	var best_xz := ppos
+	var best_v := Vector2.ZERO
+	var best_d2: float = axz.distance_squared_to(ppos)
+	for rider in _riders:
+		if not is_instance_valid(rider): continue
+		var rxz := Vector2(rider.global_position.x, rider.global_position.z)
+		var d2: float = axz.distance_squared_to(rxz)
+		if d2 <= best_d2 + 0.01:
+			best_d2 = d2
+			best_xz = rxz
+			var vel = rider.get("velocity")
+			best_v = Vector2(vel.x, vel.z) if vel is Vector3 else Vector2.ZERO
+	if best_d2 > 169.0:  # > 13 m away: smoothly return to lane
+		a.aside = move_toward(float(a.aside), 0.0, dt * 1.1)
+		if absf(float(a.aside)) < 0.05: a.aside_dir = 0
+		return target
+	var right: Vector2 = GEO.right(f)
+	var rel: Vector2 = best_xz - axz
+	var along: float = rel.dot(f)
+	var lat: float = rel.dot(right)
+	var closing: float = maxf(0.0, float(a.v) - best_v.dot(f))
+	var look: float = clampf(4.8 + closing * 0.7, 5.2, 11.5)
+	var at: Vector2 = GEO.at(l, a.s)
+	var base_off: float = float(a.lane) + float(a.shift)
+	var rider_off: float = (best_xz - at).dot(right)
+	if along > -1.3 and along < look and (absf(rider_off - base_off) < 1.45 or absf(lat) < 1.35):
+		var side_dir: int = int(a.aside_dir)
+		if side_dir == 0:
+			# Step toward the outer edge away from the rider, latching the side so they never wobble.
+			side_dir = 1 if rider_off <= base_off + 0.2 else -1
+			a.aside_dir = side_dir
+		var clear_off: float = clampf(rider_off + float(side_dir) * 1.5, -1.85, 1.85)
+		var want_aside: float = clampf(clear_off - base_off, -1.85 - base_off, 1.85 - base_off)
+		a.aside = move_toward(float(a.aside), want_aside, dt * 2.2)
+		if along > 0.15 and along < 3.6 and absf(lat) < 1.15:
+			target = minf(target, clampf((along - 1.35) * 0.85, 0.0, target))
+	else:
+		a.aside = move_toward(float(a.aside), 0.0, dt * 1.1)
+		if absf(float(a.aside)) < 0.05: a.aside_dir = 0
+	return target
 
 func _move_free(a: Dictionary, dt: float):
 	if a.type in ["diner", "table", "browser"]:
@@ -1680,7 +1689,7 @@ func _shop_exit(a: Dictionary):  # steps back out of the door, then walks to its
 	stats.shop_visits = stats.get("shop_visits", 0) + 1
 
 func _unhandled_input(e: InputEvent):
-	if preload("res://party/input_guard.gd").competition_active(main): return
+	if preload("res://ui/input_guard.gd").competition_active(main): return
 	if e.is_action_pressed("call_taxi") and not e.is_echo() and player and pedicab:  # C / D-pad down (T is co-op chat)
 		pedicab.toggle_phone()
 

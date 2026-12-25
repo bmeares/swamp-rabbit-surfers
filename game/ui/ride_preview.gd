@@ -16,7 +16,7 @@ const PHOTOS := {
 const CAPTIONS := {
 	"NewGame": "Deliver a pizza for Mike and meet your new neighbors in Greenville.",
 	"FreePlay": "Ride out from Unity Park at your own pace. Find outings in your Journal.",
-	"PartyMode": "Race, play minigames or win a cup. Bring friends or race the computer.",
+	"PartyMode": "Short games for the couch or online. Up to twelve players, one Golden Carrot.",
 	"Sunday": "Take a short spin through miniature Greenville, with its own ride book.",
 	"GameSlots": "Pick up a saved ride or make room for a new one.",
 	"Friends": "Join an online ride or play side by side on this screen.",

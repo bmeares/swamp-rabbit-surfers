@@ -83,6 +83,8 @@ func _tell(i: int):
 	var person: Dictionary = people[i]
 	person.said = true
 	_wave(person)
+	for other in people:      # one at a time: whoever she has left behind has said it
+		if other != person: mission.voices.hurry(other.node, .2)
 	mission.voices.say(person.node, NEIGHBORS[i].name, NEIGHBORS[i].line, STAY_S)
 
 func _wave(person: Dictionary):
@@ -131,7 +133,6 @@ func _show_link(i: int, fresh: bool):
 	var sign: Node3D = add(PROPS.wish_sign(NEIGHBORS[i].wish), to + dir * .8, atan2(-dir.x, -dir.y) + PI)
 	sign.name = "WishSign%d" % i
 	if fresh:
-		PROPS.pop_text(root, ground(person.at) + Vector3.UP * 2.5, NEIGHBORS[i].wish, PROPS.COLORS.orange, 64)
 		sign.scale = Vector3.ONE * .05
 		sign.create_tween().tween_property(sign, "scale", Vector3.ONE, .5).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 

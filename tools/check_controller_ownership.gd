@@ -15,7 +15,6 @@ class MenuStub extends Node:
 class Host extends Node3D:
 	var world_ready := false
 	var begin_pending := false
-	var party_session := false
 	var SAVE := "user://slot_1.json"
 	var save := {}
 	var msg := ""
@@ -120,44 +119,19 @@ func run():
 	check(coop._choosers.has(5),"explicit Start starts regular co-op slot chooser")
 	coop._input(button(5,JOY_BUTTON_B))
 	check(coop._choosers.is_empty(),"only chooser owner cancels its slot chooser")
-	main.party_session = true
 	coop._input(button(7,JOY_BUTTON_START))
-	check(coop.members.size()==2 and coop.members[1].device==7 and coop.members[1].slot==0 and coop._choosers.is_empty(),"Party Start joins a guest immediately without a slot chooser")
+	coop._input(button(7,JOY_BUTTON_START,false))
+	coop._input(button(7,JOY_BUTTON_A))
+	check(coop.members.size()==2 and coop.members[1].device==7 and coop.members[1].slot==0 and coop._choosers.is_empty(),"Start and A seat a second guest")
 	await process_frame
 	await process_frame
-	check(not is_instance_valid(coop.guest_wardrobe),"Party guest enters the shared crew without a forced wardrobe")
-	# The optional guest-owned editor remains available separately from pairing.
-	coop._wardrobe_queue.append(int(coop.members[1].index))
-	coop._open_next_wardrobe()
-	await process_frame
-	check(is_instance_valid(coop.guest_wardrobe) and coop.guest_wardrobe.pad_device==7,"explicit optional wardrobe belongs to its guest controller")
+	check(is_instance_valid(coop.guest_wardrobe) and coop.guest_wardrobe.pad_device==7,"the wardrobe that opens belongs to its guest's controller")
 	await tap(7,JOY_BUTTON_B)
 	check(not is_instance_valid(coop.guest_wardrobe),"guest keeps the default look before returning to shared menus")
 	var host_rider := Rider.new()
 	host_rider.name = "1"
 	main.add_child(host_rider)
 	main.rider = host_rider
-	var party = fixture.PartyProbe.new()
-	party.main = main
-	party.name = "Party"
-	main.add_child(party)
-	party.state={"phase":"results","roster":{"1":{}}}
-	party._results_scroll = ScrollContainer.new()
-	party._results_scroll.position = Vector2(20,20)
-	party._results_scroll.size = Vector2(400,200)
-	party.add_child(party._results_scroll)
-	var result_column := VBoxContainer.new()
-	party._results_scroll.add_child(result_column)
-	var result_button := Button.new()
-	result_button.text = "Next stage"
-	result_button.pressed.connect(func(): pressed += 1)
-	result_column.add_child(result_button)
-	await process_frame
-	result_button.grab_focus()
-	await tap(0,JOY_BUTTON_A)
-	check(ui.screen()==party._results_scroll and pressed==4,"guest accepts Party result actions")
-	check(not Input.is_action_pressed("p2_jump"),"Party results release guest gameplay alias")
-	party.free()
 	coop._joy_connection_changed(3,false)
 	check(COOP.host_device()==-1,"host disconnection clears stale controller ownership")
 	coop._input(motion(0,-1.0))

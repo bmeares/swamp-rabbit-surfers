@@ -23,7 +23,6 @@ func run():
 				child.set_process(false);child.set_physics_process(false)
 	var ui:=root.get_node("ControllerUI");ui.set_process(false)
 	var main: Node=load("res://../tools/b84_couch_main.gd").new();main.name="Main";root.add_child(main);current_scene=main
-	main.party_session=true
 	await main._start()
 	var feel: Script=load("res://player/feel_prefs.gd")
 	main.menus._open_pause_touch();await frames()
@@ -67,7 +66,6 @@ func run():
 	check(prompts.adapt(line)!="Press X to cut the ribbon" and prompts.adapt(line).ends_with(" to cut the ribbon"),"and the new one after Use was moved (%s)" % prompts.adapt(line))
 	bindings.reset_bindings()
 	prompts.note_event(key(KEY_W))
-	main.party_session=false;main._party_lobby_frame()
 	for path in main.BOOT_SCRIPTS:
 		while ResourceLoader.load_threaded_get_status(path)==ResourceLoader.THREAD_LOAD_IN_PROGRESS:await process_frame
 	main.free();await frames()

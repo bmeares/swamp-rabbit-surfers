@@ -31,7 +31,6 @@ func free_play_boost() -> bool:
 	return free_play
 const STAMINA_DRAIN = 1.0 / 6.0   # per s sprinting (6 s from full)
 const STAMINA_REGEN = 0.25
-const RACE_HANDLING = preload("res://party/racing_handling.gd")
 const JUMP_H = 1.9          # m on foot (b38: one hop clears a ~1.55 m car roof and lands on it); wheels get a bunny hop
 const HOP_H = 1.8           # b38: the ground bunny hop on every vehicle also clears a car roof (was 0.5, a sidewalk edge)
 const JET_ACCEL = 15.0      # m/s^2 up while thrusting (gravity 9.8), plus forward push
@@ -45,7 +44,7 @@ const JET_REFUEL = 0.5
 # Arcade plane: throttle 0..1 -> airspeed up to MODES.plane.speed; lift proportional to speed reaches
 # gravity at LIFT_V (no stall: slow = sink, never spin). Touchdown faster than LAND_VY down = crash.
 const LIFT_V = 30.0
-const LAND_VY = 3.0
+const LAND_VY = 5.0   # a landing on the first try, not a flying school
 const CURB_STEP := 0.24 # streets/sidewalks in compact Greenville are 0.12-0.18 m above the road
 const STEP_FOOT := 0.35     # on foot / jetpack skimming the ground: legs step over low edges
 const STEP_WHEEL := 0.25    # skates, board, scooter, bikes, trishaw
@@ -80,25 +79,7 @@ var _knock_vel := Vector2.ZERO
 var _knock_side := 1.0
 var _knock_duration := KNOCK_DUR
 var _contact_push := Vector2.ZERO
-var _dive_t := 0.0
-var _dive_push := Vector2.ZERO
-var _dive_floor_time := -1.0
-var _dive_elapsed := 0.0
-var _dive_jump_buffer := 0.0
-const DIVE_DURATION := 1.65
-const DIVE_SLIDE := .48
-var _bounce_press_age := 99.0
-var _bounce_window := 0.0
-var _bounce_base_speed := 0.0
-var _bounce_air_control := false
-var _bounce_horizontal := Vector2.ZERO
-var bounce_pump_serial := 0
-signal trampoline_launched(pumped: bool)
 var motion_hint := Vector2.ZERO # replicated vertical speed / grounded state for co-op posing
-var toybox_holder := ""
-var _toybox_throw_t := 0.0
-var _toybox_impulse := Vector3.ZERO
-var _toybox_saved_clip := ""
 var _hop_pulse := 0.0
 func grounded() -> bool:
 	return is_on_floor() or on_roof
@@ -314,7 +295,7 @@ static func story_look(source: Dictionary) -> Dictionary:
 	var look := normalize(source)
 	look.gear = look.get("gear", {}).duplicate()
 	for slot in look.gear.keys():
-		if str(look.gear[slot]).begins_with("party_") or str(look.gear[slot]) == "trailkit_firefly_wings": look.gear.erase(slot)
+		if str(look.gear[slot]) == "trailkit_firefly_wings": look.gear.erase(slot)
 	return look
 
 static func saved_look(save: Dictionary) -> Dictionary:
@@ -333,13 +314,6 @@ const CLIPS = ["idle", "walk", "run", "sprint", "jump", "pedal", "coast", "skate
 const JETPACK_ROOT = Vector3(0, 1.12, 0.26)  # Codex: jetpack root in rider rest space, behind the torso (b36: +6 cm back so the ponytail shows under the helmet)
 const WHEEL_R = {"wheel_front": 0.34, "wheel_rear": 0.34, "wheel_L": 0.30, "wheel_R": 0.30}  # radius m (Codex)
 const GRAVITY = 9.8
-func gravity_acceleration() -> float:
-	if not party_stats.is_empty():
-		var party_main := get_node_or_null("/root/Main")
-		var party := party_main.get_node_or_null("Party") if party_main else null
-		if party and party.active() and party.has_method("venue_gravity"):
-			return GRAVITY * clampf(float(party.venue_gravity()), .3, 1.0)
-	return GRAVITY
 const SEAT_HIP = 0.58       # rider sit clip: pelvis above the rider root (Codex, as the plane seat)
 # Third-person rider camera (all tiers): pivot at hip height + 1.4 m, orbit distance by mode, pitch -25..+55 deg
 # (default +12, looking slightly down), FOV 65, a slight lead in the move direction, one spring-arm ray per physics
@@ -422,12 +396,6 @@ var appearance := {}:  # the wardrobe look (normalize()); replicated ON_CHANGE, 
 				_build_visual()
 var chute_phase := -1.     # Unity Park only, actual travel and then stand-up progress
 var hold_clip := ""          # activity pose (sit / lie) overriding locomotion; "" = none
-var party_stats := {} # session-only balanced competitive loadout
-var party_locked := false
-var race_kart: RefCounted = null # Greenville Cup only: owner-side kart state (party/racing_kart.gd)
-var race_sprint := 1.0       # Cup HUD contract: sprint meter 0..1 (owner side; remote riders keep 1.0)
-var race_power := {"speed":0,"sprint":0,"jump":0} # Cup HUD contract: power stacks 0..3 each (from the host roster)
-const RACE_KART_RIDER = preload("res://party/racing_kart_rider.gd")
 var speed_mult := 1.0        # restaurant speed buff
 var gear_regen := 1.0
 var gear_endurance := 1.0
@@ -485,8 +453,6 @@ var indoors := false
 var house_view: Node = null   # home/house_view.gd while her cottage is seen from above: it owns the camera and says where the stick points
 var _mouse_fire_pending := false
 var _mouse_fire_tick := 0
-var _mouse_fire_release_pending := false
-var _mouse_fire_release_tick := 0
 var _first_person_was := false
 var _first_person_mounted_was := false
 var stamina_rings := 1
@@ -510,8 +476,8 @@ var _squash_t := 0.0
 var _fall_vy := 0.0          # b40: the last airborne vertical speed (landing impact)
 var _was_floor := true
 var _coyote := 0.0
-var _party_jump_hold := 0.0
-var _party_jump_takeoff := 0.0
+var _jump_hold := 0.0
+var _jump_takeoff := 0.0
 var _jump_buf := 0.0
 var _jumped := false         # took off with a jump (no coyote jump on the way down)
 var _sprint_latch := false   # b40 toggle sprint
@@ -532,7 +498,7 @@ func _init():
 	var sync := MultiplayerSynchronizer.new()
 	sync.name = "Sync"
 	var cfg := SceneReplicationConfig.new()
-	for p in [".:position", ".:rotation", ".:mode", ".:speed", ".:throttle", ".:appearance", ".:hold_clip", ".:jet_fire", ".:trick_kind", ".:trick_time", ".:trick_duration", ".:trick_controlled", ".:trick_balance", ".:_dive_t", ".:_dive_floor_time", ".:motion_hint", ".:chute_phase"]:  # the look carries the outfit
+	for p in [".:position", ".:rotation", ".:mode", ".:speed", ".:throttle", ".:appearance", ".:hold_clip", ".:jet_fire", ".:trick_kind", ".:trick_time", ".:trick_duration", ".:trick_controlled", ".:trick_balance", ".:motion_hint", ".:chute_phase"]:  # the look carries the outfit
 		cfg.add_property(p)
 		cfg.property_set_replication_mode(p, SceneReplicationConfig.REPLICATION_MODE_ON_CHANGE if p in [".:mode", ".:outfit", ".:appearance", ".:trick_kind", ".:trick_controlled", ".:chute_phase"] else SceneReplicationConfig.REPLICATION_MODE_ALWAYS)
 	sync.replication_config = cfg
@@ -552,21 +518,13 @@ func _ip(a: String) -> bool:
 	return InputMap.has_action(_act(a)) and Input.is_action_pressed(_act(a))
 func _ijp(a: String) -> bool:
 	return InputMap.has_action(_act(a)) and Input.is_action_just_pressed(_act(a))
-func party_fire_pressed() -> bool:
+func toy_fire_pressed() -> bool:
 	if parked or get_tree().paused or ControllerUI.blocks_gameplay():
 		_mouse_fire_pending = false
-		_mouse_fire_release_pending = false
 		return false
 	var clicked := _mouse_fire_pending and Engine.get_physics_frames()<=_mouse_fire_tick+1
 	_mouse_fire_pending = false
 	return _ijp("gear") or clicked
-func party_fire_released() -> bool:
-	if parked or party_locked or get_tree().paused or ControllerUI.blocks_gameplay():
-		_mouse_fire_release_pending = false
-		return false
-	var clicked := _mouse_fire_release_pending and Engine.get_physics_frames() <= _mouse_fire_release_tick + 1
-	_mouse_fire_release_pending = false
-	return _ijr("gear") or clicked
 func _ijr(a: String) -> bool:
 	return InputMap.has_action(_act(a)) and Input.is_action_just_released(_act(a))
 func _iax(neg: String, pos: String) -> float:
@@ -643,8 +601,6 @@ func show_bread_bag(loaves:int):
 func _build_visual():
 	if has_meta(&"put_on") and preload("res://interact/spare_body.gd").put_on(self): return   # out of the river: the body that waited at the bank
 	stop_trick()
-	var physical:=preload("res://party/physical_ragdoll.gd").find_pose(self)
-	if physical and physical.has_method("activate"):physical.finish()
 	if visual:
 		visual.free()
 	visual = Node3D.new()
@@ -788,7 +744,7 @@ func _cache_vehicle_bones():
 		_veh_bones.append({"skel": vs, "wheels": wheels, "crank_i": c, "crank_q": cq, "bar_i": bar_i, "bar_q": bar_q})
 
 func _keep_local_detail():
-	if not is_inside_tree() or visual==null or get_meta("party_bot",false):return
+	if not is_inside_tree() or visual==null:return
 	var main:=get_parent().get_parent() if get_parent() else null
 	var coop: Node=main.get("coop") if main else null
 	if coop_index<=0 and (coop==null or not coop.active()):return
@@ -1033,10 +989,8 @@ func _physics_process(dt):
 
 func _physics_process_body(dt):
 	if is_multiplayer_authority():
-		_movement_intent_tick(dt)
-		if not party_stats.is_empty(): air_hops_max = int(party_stats.get("hops", 2))
 		jet_fire = 0.0  # b52 JETFX: the jetpack branch of _drive relights it; parked / menus / knocked = no flame
-		if party_stats.is_empty(): CARRY.tick(self, dt)  # b52 CARRY: Interact by a friend's trishaw / jetpack rides along (parks this rider)
+		CARRY.tick(self, dt)  # b52 CARRY: Interact by a friend's trishaw / jetpack rides along (parks this rider)
 		if parked:
 			_blocked_move_s = 0.0
 			_mode_input(dt)  # closes a held picker when a seat, bus or glide takes control
@@ -1046,10 +1000,8 @@ func _physics_process_body(dt):
 			_drive(dt)
 		_trick_input(dt)
 		_feel_tick(dt)
-		if rumble: rumble.tick(dt)  # the computer riders of a party have none
-		motion_hint=Vector2(velocity.y,(1.0 if grounded() else 0.0)+(RACE_KART_RIDER.hint(self) if party_stats.get("racing",false) else 0.0))
-	else:
-		if not party_locked and not get_meta("party_physics_hold",false):_dive_t = maxf(0.0, _dive_t - dt)
+		if rumble: rumble.tick(dt)
+		motion_hint=Vector2(velocity.y,1.0 if grounded() else 0.0)
 	_animate(dt)
 	_post_visual(dt)
 
@@ -1057,18 +1009,14 @@ func _physics_process_body(dt):
 func knock(push: Vector2, side := 1.0):
 	if knock_t > 0.0 or mode == "plane" or parked:
 		return
-	var response: Dictionary=preload("res://party/vehicle_rules.gd").contact(self,push)
+	var response: Dictionary=preload("res://player/bump_rules.gd").contact(self,push)
 	if not response.topple:
 		contact_shove(response.push)
 		return
-	_party_jump_hold=0.0;_party_jump_takeoff=0.0
+	_jump_hold=0.0;_jump_takeoff=0.0
 	stop_trick()
-	var dive_pose:=get_node_or_null("PartyDivePose")
-	if dive_pose and not dive_pose.has_method("activate"): dive_pose.finish()
 	_knock_duration=float(response.duration)
-	preload("res://party/bonks.gd").flop(self, push, _knock_duration)
-	_dive_t = 0.0
-	_dive_floor_time = -1.0
+	preload("res://player/bonks.gd").flop(self, push, _knock_duration)
 	knock_t = _knock_duration
 	_knock_vel = response.push
 	_knock_side = side
@@ -1082,187 +1030,8 @@ func knock(push: Vector2, side := 1.0):
 func contact_shove(push: Vector2):
 	# The heavy trishaw yields a little without overturning or losing its rider.
 	_contact_push=(_contact_push+push).limit_length(8.0)
-	var physical:=preload("res://party/physical_ragdoll.gd").find_pose(self)
-	if physical and physical.has_method("react"):physical.react(Vector3(push.x,0,push.y),.24)
 	var au:=get_node_or_null("/root/Audio")
 	if au and au.has_method("play_event"): au.play_event("party_bump",null,-5.0)
-
-func party_bump(push: Vector2, lift: float):
-	# Inflatable contacts change momentum without taking steering away. This is
-	# separate from vehicle knockdowns and cannot affect Story or other rounds.
-	if not party_stats.get("bounce_bump",false) or parked or party_locked or not push.is_finite() or not is_finite(lift): return
-	var motion:=get_node_or_null("BodyMotion")
-	if motion: motion._compression_speed=maxf(motion._compression_speed,3.5)
-	var physical:=preload("res://party/physical_ragdoll.gd").find_pose(self)
-	if physical and physical.has_method("react"):physical.react(Vector3(push.x,clampf(lift,0,4),push.y),.36)
-	if not is_multiplayer_authority(): return
-	_party_jump_hold=0.0;_party_jump_takeoff=0.0
-	push=push.limit_length(12.0)
-	_contact_push=(_contact_push+push).limit_length(14.0)
-	var horizontal: Vector2=(Vector2(velocity.x,velocity.z)+push).limit_length(24.0)
-	_bounce_horizontal=horizontal
-	_bounce_air_control=true
-	velocity=Vector3(horizontal.x,maxf(velocity.y,clampf(lift,0,8)),horizontal.y)
-	if _dive_t>0: _dive_push=(_dive_push+push).limit_length(20.0)
-
-func reset_party_bounce():
-	_party_jump_hold = 0.0
-	_party_jump_takeoff = 0.0
-	_contact_push=Vector2.ZERO;_bounce_horizontal=Vector2.ZERO;_bounce_air_control=false
-	_bounce_window=0;_bounce_press_age=99
-	_dive_t=0;_dive_floor_time=-1;_dive_jump_buffer=0;_dive_push=Vector2.ZERO
-	var pose:=preload("res://party/physical_ragdoll.gd").find_pose(self)
-	if pose:
-		if pose.has_method("reset_at_owner"):pose.reset_at_owner()
-		else:pose.finish()
-
-func dive(push: Vector2):
-	if mode != "walk" or parked or knock_t > 0.0 or party_locked or _dive_t > 0.0 or not push.is_finite(): return
-	_party_jump_hold=0.0;_party_jump_takeoff=0.0
-	stop_trick()
-	_dive_t = DIVE_DURATION
-	_dive_floor_time = -1.0
-	_dive_elapsed = 0.0
-	_dive_jump_buffer = 0.0
-	_bounce_air_control = false
-	_dive_push = (push+Vector2(velocity.x,velocity.z)*.3).limit_length(13.0)
-	var old_pose := get_node_or_null("PartyDivePose")
-	if old_pose and not old_pose.has_method("activate"): old_pose.finish()
-	if is_instance_valid(visual):
-		if not party_stats.is_empty():
-			preload("res://party/physical_ragdoll.gd").sync(self)
-			var pose:=preload("res://party/physical_ragdoll.gd").find_pose(self)
-			if pose and pose.has_method("activate"):pose.activate("dive",_dive_push,DIVE_DURATION)
-		else:
-			var pose := preload("res://party/dive_pose.gd").new()
-			pose.name="PartyDivePose"; add_child(pose); pose.begin(visual,_dive_push,DIVE_DURATION)
-	if is_multiplayer_authority(): velocity=Vector3(_dive_push.x,maxf(velocity.y,4.2),_dive_push.y)
-
-func _dive_steer(dt: float):
-	var axes := Vector2(_iax("move_left", "move_right"), _iax("move_forward", "move_back"))
-	var main := get_node_or_null("/root/Main")
-	var party := main.get_node_or_null("Party") if main else null
-	var has_arena: bool=party and is_instance_valid(party.get("_arena_camera"))
-	var overview: bool = has_arena and party._arena_camera.enabled()
-	var fps: bool=(indoors or FEEL.first_person()) and not overview
-	var arena_scheme:=false
-	if has_arena and not fps:
-		arena_scheme=overview if get_meta("party_bot",false) else _arena_walk_controls(overview,axes)
-	else:
-		_arena_walk_held=false;_arena_walk_scheme=false
-	if axes.length_squared() < .01 or _dive_push.length_squared() < .01: return
-	var target := _dive_push
-	if arena_scheme:
-		var direction: Vector3 = party._arena_camera.walk_direction(axes) if party else Vector3(axes.x,0,axes.y)
-		target = Vector2(direction.x,direction.z)
-	elif fps:
-		var direction := Basis(Vector3.UP,rotation.y)*Vector3(axes.x,0,axes.y)
-		target = Vector2(direction.x,direction.z)
-	else:
-		# Chase-view steering stays consistent with normal walking. It bends the
-		# existing trajectory; holding forward cannot manufacture dive speed.
-		target = _dive_push.rotated(axes.x*1.45*dt)
-	var angle := clampf(_dive_push.angle_to(target),-1.45*dt,1.45*dt)
-	_dive_push = _dive_push.rotated(angle)
-	rotation.y = lerp_angle(rotation.y,atan2(-_dive_push.x,-_dive_push.y),1.0-exp(-12.0*dt))
-
-func _finish_dive(hop := false):
-	_party_jump_hold=0.0;_party_jump_takeoff=0.0
-	_dive_t = 0.0
-	_dive_jump_buffer = 0.0
-	speed = maxf(0.0,-global_basis.z.dot(Vector3(_dive_push.x,0,_dive_push.y)))
-	var pose := get_node_or_null("PartyDivePose")
-	if pose: pose.recover(.16)
-	if hop:
-		velocity.y = sqrt(2.0*GRAVITY*JUMP_H*.72)
-		_jump_buf = 0.0; _coyote = 0.0; _jumped = true
-		jump_started.emit()
-
-func _dive_drive(dt: float):
-	_dive_t=maxf(0,_dive_t-dt)
-	_dive_elapsed += dt
-	_dive_jump_buffer=maxf(0.0,_dive_jump_buffer-dt)
-	if _ijp("jump"):_dive_jump_buffer=.16
-	throttle=0; sprinting=false
-	_dive_steer(dt)
-	var landing := grounded() and velocity.y <= 0.0
-	_dive_push=_dive_push.move_toward(Vector2.ZERO,dt*(13.5 if landing else .9))
-	var impact_speed := maxf(0.0,-velocity.y)
-	velocity=Vector3(_dive_push.x,velocity.y-gravity_acceleration()*dt,_dive_push.y)
-	_falls_hole_collision_exception(dt)
-	move_and_slide()
-	for i in get_slide_collision_count():
-		var normal:=get_slide_collision(i).get_normal()
-		if normal.y<.55:
-			var side:=Vector2(normal.x,normal.z).normalized()
-			if _dive_push.dot(side)<0:
-				var wall_speed := -_dive_push.dot(side)
-				_dive_push=_dive_push.bounce(side)*.45
-				var pose:=get_node_or_null("PartyDivePose")
-				if pose: pose.impact(normal,wall_speed)
-	if grounded() and velocity.y <= 0.0:
-		if _dive_floor_time < 0.0:
-			_dive_floor_time = 0.0
-			_dive_t = minf(_dive_t,DIVE_SLIDE)
-			var pose := get_node_or_null("PartyDivePose")
-			if pose: pose.impact(Vector3.UP,impact_speed)
-			if air_hops_used > 0: air_hops_used = 0; hops_refreshed.emit()
-		_dive_floor_time += dt
-		velocity.y = 0.0
-	speed=0
-	if _dive_floor_time >= .10 and grounded() and _dive_jump_buffer>0.0:
-		_finish_dive(true)
-	elif _dive_t<=0:
-		_finish_dive()
-	_ride_height(dt)
-	_follow_cam(dt)
-
-# Trampoline intent is sampled on the rider's owning device. A press is consumed
-# at most once, and the ordinary launch works without pressing anything.
-func _movement_intent_tick(dt: float):
-	_bounce_press_age = minf(99.0,_bounce_press_age+maxf(0,dt))
-	_bounce_window = maxf(0.0,_bounce_window-dt)
-	if parked or party_locked or not _trampoline_controls_enabled():
-		_bounce_press_age=99.0;_bounce_window=0.0;_bounce_air_control=false
-		return
-	if _ijp("jump") and not ControllerUI.blocks_gameplay(): _bounce_press_age=0.0
-
-func _trampoline_controls_enabled() -> bool:
-	return mode in HOP_MODES and (party_stats.is_empty() or party_stats.get("bounce",false))
-
-func party_bounce_intent() -> bool:
-	return is_multiplayer_authority() and _trampoline_controls_enabled() and _bounce_press_age <= .18 and not parked and not party_locked and not ControllerUI.blocks_gameplay()
-
-func _reserve_trampoline_jump() -> bool:
-	if not _trampoline_controls_enabled() or velocity.y >= -.1 or not is_inside_tree(): return false
-	var depth := clampf(-velocity.y*.18+.18,.35,4.5)
-	var query := PhysicsRayQueryParameters3D.create(global_position+Vector3.UP*.10,global_position-Vector3.UP*depth,collision_mask,[get_rid()])
-	var hit := get_world_3d().direct_space_state.intersect_ray(query)
-	return not hit.is_empty() and hit.collider.get_meta("party_trampoline",false) and hit.normal.y > .65
-
-func trampoline_bounce(base_speed: float) -> bool:
-	if not is_multiplayer_authority() or parked or party_locked or mode not in HOP_MODES or not is_finite(base_speed) or base_speed<=0.0: return false
-	var pumped := party_bounce_intent()
-	_bounce_base_speed = clampf(base_speed,0.0,32.0)
-	velocity.y = minf(32.0,_bounce_base_speed*(1.13 if pumped else 1.0))
-	_bounce_window = 0.0 if pumped else .12
-	_bounce_press_age = 99.0
-	_bounce_air_control = true
-	_bounce_horizontal = Vector2(velocity.x,velocity.z)
-	air_hops_used=0;_jump_buf=0.0;_jumped=true;_coyote=0.0;_party_jump_hold=0.0
-	if _dive_t > 0: _finish_dive()
-	if pumped: bounce_pump_serial+=1
-	jump_started.emit();hops_refreshed.emit();trampoline_launched.emit(pumped)
-	return pumped
-
-func _pump_trampoline_jump() -> bool:
-	if _bounce_window <= 0.0 or not party_bounce_intent(): return false
-	# Add just the missing energy, without undoing gravity elapsed since contact.
-	var added_energy := pow(_bounce_base_speed*1.13,2)-pow(_bounce_base_speed,2)
-	velocity.y=minf(32.0,sqrt(maxf(0,velocity.y*velocity.y+added_energy)))
-	_bounce_window=0.0;_bounce_press_age=99.0;bounce_pump_serial+=1
-	trampoline_launched.emit(true)
-	return true
 
 func _knocked_drive(dt: float):
 	knock_t = maxf(0.0, knock_t - dt)
@@ -1270,7 +1039,7 @@ func _knocked_drive(dt: float):
 	throttle = 0.0
 	_knock_vel = _knock_vel.lerp(Vector2.ZERO, 1.0 - exp(-3.5 * dt))
 	var fl := grounded()
-	var vy: float = 0.0 if fl else velocity.y - gravity_acceleration() * dt
+	var vy: float = 0.0 if fl else velocity.y - GRAVITY * dt
 	velocity = Vector3(_knock_vel.x, vy, _knock_vel.y)
 	contact.carry(dt)
 	_move_with_curb_step(dt, fl)
@@ -1282,59 +1051,6 @@ func _knocked_drive(dt: float):
 		_bus_push()
 	_ride_height(dt)
 	_follow_cam(dt)
-
-# A Party grab is an effect, never a transfer of movement authority. Only this rider's
-# owner moves its CharacterBody; throws keep their ballistic momentum across frames.
-func toybox_effect(holder: String, impulse: Vector3, duration: float):
-	var had_effect := toybox_holder != "" or _toybox_throw_t > 0
-	if toybox_holder == "" and holder != "": _toybox_saved_clip = hold_clip
-	if holder == "" and toybox_holder != "": hold_clip = _toybox_saved_clip
-	toybox_holder = holder
-	_toybox_throw_t = clampf(duration, 0, 1.2)
-	_toybox_impulse = impulse.limit_length(20) if impulse.is_finite() else Vector3.ZERO
-	if holder != "" or _toybox_throw_t > 0 or had_effect:
-		stop_trick()
-		for pose_name in ["PartyDivePose", "PartyBonkPose", "PartyBodyPhysics"]:
-			var pose := get_node_or_null(pose_name)
-			if pose: pose.finish()
-		_dive_t = 0; knock_t = 0; speed = 0; throttle = 0
-	if holder != "":
-		hold_clip = "fly"
-		if is_multiplayer_authority(): velocity = Vector3.ZERO
-	elif _toybox_throw_t > 0:
-		preload("res://party/bonks.gd").flop(self, Vector2(impulse.x, impulse.z), _toybox_throw_t)
-		if is_multiplayer_authority(): velocity = _toybox_impulse
-
-func _toybox_drive(dt: float) -> bool:
-	if toybox_holder == "" and _toybox_throw_t <= 0: return false
-	var party_main := get_node_or_null("/root/Main")
-	var party := party_main.get_node_or_null("Party") if party_main else null
-	if not party or not party.active() or not party.has_method("toybox"):
-		toybox_effect("", Vector3.ZERO, 0)
-		return false
-	if get_tree().paused or party.state.get("circuit_paused", false): return true
-	if toybox_holder != "":
-		var helper: Node = party.toybox()
-		if _ijp("jump"): helper.request_action(self, "escape")
-		var at: Vector3 = helper.holder_anchor(toybox_holder, str(party._id(self)))
-		if at.is_finite():
-			# Sweeping the real capsule prevents a carried rider from passing through walls.
-			var holder: Node = party._riders().get(toybox_holder)
-			if is_instance_valid(holder): add_collision_exception_with(holder)
-			move_and_collide((at - global_position).limit_length(24 * dt))
-			if is_instance_valid(holder): remove_collision_exception_with(holder)
-		velocity = Vector3.ZERO; speed = 0; throttle = 0
-	else:
-		_toybox_throw_t = maxf(0, _toybox_throw_t - dt)
-		var horizontal := Vector2(velocity.x, velocity.z).move_toward(Vector2.ZERO, dt * (7.0 if is_on_floor() else .8))
-		velocity = Vector3(horizontal.x, maxf(-30, velocity.y - gravity_acceleration() * dt), horizontal.y)
-		move_and_slide()
-		for index in get_slide_collision_count():
-			var normal := get_slide_collision(index).get_normal()
-			if normal.y < .55 and velocity.dot(normal) < 0: velocity = velocity.bounce(normal) * .55
-		speed = 0; throttle = 0
-	_follow_cam(dt)
-	return true
 
 # 0 = standing, 1 = lying: fall, stay down, get up
 func knock_lie() -> float:
@@ -1352,11 +1068,7 @@ func _post_visual(dt: float):
 	if ride_contact==null and mode in ["bike","ebike","cargo_bike","trishaw","bmx","scooter"]:
 		ride_contact=preload("res://player/ride_contact.gd").new();ride_contact.name="RideContact";add_child(ride_contact);ride_contact.setup(self)
 	if ride_contact:ride_contact.sync()
-	preload("res://party/physical_ragdoll.gd").sync(self)
-	if knock_t > 0.0 and get_node_or_null("PartyBonkPose"):
-		_squash_step(dt)
-		return
-	if _dive_t > 0.0 and get_node_or_null("PartyDivePose"):
+	if knock_t > 0.0 and get_node_or_null("BonkPose"):
 		_squash_step(dt)
 		return
 	if knock_t > 0.0 or _hop_pulse > 0.0:
@@ -1377,7 +1089,6 @@ func _post_visual(dt: float):
 # --- b40 FEEL -------------------------------------------------------------------------------------------------------
 const PUFF = preload("res://player/hop_puff.gd")
 const CARRY = preload("res://player/carry.gd")  # b52 CARRY
-const DUCK_DERBY = preload("res://party/duck_derby.gd")
 
 # Lean into a turn on wheels: the roll a real rider needs for this speed and yaw rate (atan(v w / g)), capped per vehicle
 # and eased, from the synced rotation so remote riders lean too. Upright when parked, knocked down or doing air tricks.
@@ -1386,7 +1097,7 @@ func _lean_step(dt: float) -> float:
 	_lean_yaw_last = rotation.y
 	var want := 0.0
 	if FEEL_ON and LEAN_MAX.has(mode) and not parked and knock_t <= 0.0 and not air_tricks:
-		var cap := deg_to_rad(float(LEAN_MAX[mode]) * (1.5 if party_stats.get("racing",false) and not FEEL.reduce_motion() else 1.0))
+		var cap := deg_to_rad(float(LEAN_MAX[mode]))
 		want = clampf(atan(speed * clampf(yaw_rate, -4.0, 4.0) / GRAVITY), -cap, cap)
 	lean = lerpf(lean, want, 1.0 - exp(-LEAN_RATE * dt))
 	return lean
@@ -1417,11 +1128,6 @@ func _feel_tick(dt: float):
 
 # Squash on landing, springing back through a small stretch (about the feet: the visual's origin).
 func _squash_step(dt: float):
-	var physical := preload("res://party/physical_ragdoll.gd").find_pose(self)
-	# The jointed body already absorbs a landing. Scaling its muscle targets
-	# would change bone lengths and physical bat contacts with motion settings.
-	if physical and physical.has_method("bone_world_transform"):
-		_squash_t = 0.0
 	if _squash_t <= 0.0:
 		if visual.scale != Vector3.ONE:
 			visual.scale = Vector3.ONE
@@ -1432,8 +1138,7 @@ func _squash_step(dt: float):
 	visual.scale = Vector3(1.0 + amt * 0.5, 1.0 - amt, 1.0 + amt * 0.5)
 
 func can_select_vehicle() -> bool:
-	if party_locked or knock_t > 0.0 or _dive_t > 0.0: return false
-	if not party_stats.is_empty() and not party_stats.get("vehicles",false): return false
+	if knock_t > 0.0: return false
 	if parked or mode == "plane" or house_view:   # no bicycles in her living room, for a guest either
 		return false
 	var m := get_node_or_null("/root/Main")
@@ -1455,21 +1160,19 @@ func can_select_vehicle() -> bool:
 func vehicle_choices() -> Array:
 	var result := []
 	for id in ["walk", "bike", "ebike", "cargo_bike", "scooter", "skates", "longboard", "bmx", "trishaw", "jetpack", "plane"]:
-		var available: bool=id in allowed or (id=="plane" and free_play and party_stats.is_empty())
-		if party_stats.has("selected_vehicle"): available=bool(party_stats.get("vehicles",false)) and id in ["walk",party_stats.selected_vehicle]
+		var available: bool=id in allowed or (id=="plane" and free_play)
 		result.append({"id": id, "available": available, "current": id == mode})
 	return result
 
 func select_vehicle(id: String) -> bool:
 	if not can_select_vehicle() or not MODES.has(id):
 		return false
-	if party_stats.has("selected_vehicle") and id not in ["walk",party_stats.selected_vehicle]: return false
 	if id == "plane":
-		if not free_play or not party_stats.is_empty():
+		if not free_play:
 			return false
 		plane_requested.emit()
 		return true
-	if id not in allowed and (not party_stats.is_empty() or not OS.is_debug_build()):
+	if id not in allowed and not OS.is_debug_build():
 		return false
 	if mode == "walk" and _points():  # on foot she may face anywhere. The ride stands the way the picture looks, so "forward" stays forward.
 		_face(_view_heading())
@@ -1490,22 +1193,12 @@ func _tapped_ride() -> String:
 	if rides.is_empty() or (mode != "walk" and _taps == 1): return "walk"
 	if mode == "walk" and _taps <= 2:
 		var main := get_node_or_null("/root/Main")
-		if not free_play and party_stats.is_empty() and main and main.get("save") is Dictionary and allowed.back() in rides and allowed.back() not in main.save.get("owned", []):
+		if not free_play and main and main.get("save") is Dictionary and allowed.back() in rides and allowed.back() not in main.save.get("owned", []):
 			return allowed.back()  # lent rides stand at the end (main.gd _apply_play)
 		return _last_ride if _last_ride in rides else rides[0]
 	return (["walk"] + rides)[(rides.find(mode) + 2) % (rides.size() + 1)]
 
 func _mode_input(dt: float):
-	var party_main := get_node_or_null("/root/Main")
-	var party := party_main.get_node_or_null("Party") if party_main else null
-	if mode == "walk" and not party_stats.is_empty() and party and party.active():
-		_mode_armed = false
-		_mode_hold = 0
-		if selector: selector.hide_selector()
-		# Y already maps to cycle_mode on every bound pad, including local seats.
-		if not parked and not party_locked and knock_t <= 0 and toybox_holder == "" and _toybox_throw_t <= 0 and not get_tree().paused and not ControllerUI.blocks_gameplay() and _ijp("cycle_mode"):
-			party.rider_action(self, "dive")
-		return
 	if not can_select_vehicle():
 		_mode_armed = false
 		_mode_hold = 0.0
@@ -1526,22 +1219,9 @@ func _mode_input(dt: float):
 
 const ROLLING = preload("res://player/rolling.gd")
 var _board_push_phase := 0.0
-var _arena_walk_held := false
-var _arena_walk_scheme := false
-
-func _arena_walk_controls(overview: bool, stick: Vector2) -> bool:
-	# An automatic camera fallback must not reinterpret a held movement gesture.
-	# Choose the new view's controls when the player next releases the stick.
-	if stick.length_squared() < .01:
-		_arena_walk_held = false
-		_arena_walk_scheme = overview
-	elif not _arena_walk_held:
-		_arena_walk_held = true
-		_arena_walk_scheme = overview
-	return _arena_walk_scheme
 
 # On foot she walks where the thumb points in the picture (Settings > Comfort > "Walk where I point"; off: the stick turns and
-# pushes her, as on wheels). Parties keep their own controls, and in first person there is nobody to turn.
+# pushes her, as on wheels). In first person there is nobody to turn.
 const COMFORT = preload("res://ui/comfort_prefs.gd")
 const FOOT_TURN := 10.0   # rad/s at most, about a third of a second to face about
 var _behind_t := 0.0      # s: the click of the right stick brings the view round behind her
@@ -1549,7 +1229,7 @@ var afloat := false       # interact/swim.gd moves her, by the same stick
 var _thumb := Vector2.ZERO  # the way the left stick points on foot, length 1
 
 func _points() -> bool:
-	return mode == "walk" and party_stats.is_empty() and not indoors and not FEEL.first_person() and COMFORT.on("walk_point")
+	return mode == "walk" and not indoors and not FEEL.first_person() and COMFORT.on("walk_point")
 
 # Heading of the picture she is seen in: her own view, or player 1's while everybody shares one.
 func _view_heading() -> float:
@@ -1591,62 +1271,32 @@ static func drive_acceleration(id: String, accel: float, input: float, current: 
 	return accel * (2.0 if absf(target) < absf(current) else 1.0)
 
 func _drive(dt):
-	# Eliminated riders keep one harmless mischief action even while normal movement is locked.
-	if party_locked and (_ijp("gear") or _ijp("bell") or _ijp("use") or _ijp("interact")):
-		var ghost_main := get_node_or_null("/root/Main")
-		var ghost_party := ghost_main.get_node_or_null("Party") if ghost_main else null
-		if ghost_party and ghost_party.active() and ghost_party.has_method("toybox"):
-			ghost_party.toybox().request_action(self, "ghost", -global_basis.z)
-	if party_locked:
-		_mouse_fire_pending = false
-		_mouse_fire_release_pending = false
-		_bounce_press_age=99.0;_bounce_window=0.0;_bounce_air_control=false
-		velocity = Vector3.ZERO
-		speed = 0.0
-		if party_stats.get("racing",false): RACE_KART_RIDER.locked(self,dt) # Cup start: throttle timing into GO
-		_follow_cam(dt)
-		return
-	if party_stats.get("duck_derby",false) and DUCK_DERBY.drive(self,dt): return # Duck Derby: this body is the duck (party/duck_derby.gd)
 	if ControllerUI.blocks_gameplay():
 		_mouse_fire_pending = false
-		_mouse_fire_release_pending = false
-		_bounce_press_age=99.0;_bounce_window=0.0;_bounce_air_control=false
 		velocity = Vector3.ZERO
 		speed = 0.0
 		return
-	if _toybox_drive(dt): return
 	_mode_input(dt)
 	if selector and selector.is_open:
 		velocity = Vector3.ZERO
 		speed = 0.0
 		return
 	var m: Dictionary = MODES[mode]
-	var party_main := get_node_or_null("/root/Main")
-	var party := party_main.get_node_or_null("Party") if party_main else null
-	if party and party.active() and not party_stats.is_empty():
-		m = party.drive_config(self, m)
-		if _ijp("bell"): party.rider_action(self, "dive" if mode == "walk" else "use")
-		if _ijp("use") or _ijp("interact"): party.rider_action(self, "interact")
-		if party_fire_pressed(): party.rider_action(self, "use")
-		if party.state.get("kind","") == "soccer" and party_fire_released(): party.rider_action(self,"use_release")
-		elif party.state.get("kind","") != "soccer": _mouse_fire_release_pending = false
+	var main := get_node_or_null("/root/Main")
 	if mode == "plane":
 		_fly(dt)
 		return
-	var toys := party_main.get_node_or_null("FreePlayToys") if party_main else null
+	var toys := main.get_node_or_null("FreePlayToys") if main else null
 	if toys and toys.active_for(self): m = toys.drive_config(self,m)
 	if knock_t > 0.0:
 		_knocked_drive(dt)
-		return
-	if _dive_t > 0.0:
-		_dive_drive(dt)
 		return
 	if _ijp("bell") and mode in ["bike", "ebike", "trishaw", "skates", "bmx", "longboard"]:  # Audio.ring_bell: 0.4 s cooldown, NPCs make way
 		var au := get_node_or_null("/root/Audio")
 		if au and au.has_method("ring_bell") and au.ring_bell(self) and rumble: rumble.give("bell")
 	throttle = _iax("move_back", "move_forward")
 	var steer := _iax("move_right", "move_left")
-	var fps_walk: bool = mode == "walk" and house_view == null and not get_meta("party_bot",false) and (indoors or FEEL.first_person()) and not (party and party.get("_arena_camera") and party._arena_camera.enabled())
+	var fps_walk: bool = mode == "walk" and house_view == null and (indoors or FEEL.first_person())
 	var fps_direction := Vector3.ZERO
 	if fps_walk:
 		var axes := Vector2(_iax("move_left","move_right"),-throttle).limit_length()
@@ -1658,24 +1308,16 @@ func _drive(dt):
 		throttle = way.length()
 		steer = 0.0
 		if throttle > .05: rotation.y = rotate_toward(rotation.y,atan2(-way.x,-way.z),12.0*dt)
-	var arena_walk := false
-	if not fps_walk and mode == "walk" and not party_stats.is_empty() and not party_stats.get("stationary", false) and party and is_instance_valid(party.get("_arena_camera")):  # b95: a seated turret gunner's W/A/S/D aim (party/fort_turret.gd steer_local), never a facing snap
-		var overview: bool = party._arena_camera.enabled()
-		# Bot steering already resolves the active view afresh at each AI tick.
-		arena_walk = overview if get_meta("party_bot", false) else _arena_walk_controls(overview, Vector2(steer, -throttle))
-	else:
-		_arena_walk_held = false
-		_arena_walk_scheme = false
-	var pointing := not fps_walk and not arena_walk and _points()
+	var pointing := not fps_walk and _points()
 	var turned := 1.0
 	if pointing:
 		var stick := _walk_stick()
 		throttle = stick.length()
 		steer = 0.0
 		turned = _walk_turn(stick, dt)
-	# Out and about (parties have their own physics): LT is the brake even while the stick still says forward, a push to the side
+	# LT is the brake even while the stick still says forward, a push to the side
 	# rolls her round from a standstill, and after braking she stands for a moment before she rolls backwards.
-	var wheels: bool = mode in ROLLING.MODES and party_stats.is_empty()
+	var wheels: bool = mode in ROLLING.MODES
 	if wheels:
 		if _ip("trigger_left"): throttle = -Input.get_action_strength(_act("trigger_left")) if speed > .05 or not _ip("stick_up") else 0.0
 		elif absf(throttle) < .15 and absf(speed) < 2.2 and absf(steer) > .5: throttle = .18
@@ -1684,18 +1326,11 @@ func _drive(dt):
 		elif _stand_t > 0.0:
 			_stand_t -= dt
 			throttle = 0.0
-	if arena_walk:
-		var direction: Vector3 = party._arena_camera.walk_direction(Vector2(_iax("move_left", "move_right"), -throttle))
-		throttle = direction.length()
-		steer = 0.0
-		if throttle > 0.01:
-			rotation.y = atan2(-direction.x, -direction.z)
 	if CAMTUNE_ON:  # b40 CAMTUNE: a curve for the stick (small tilts steer gently); wheels also ease the input
-		steer = RACE_HANDLING.stick(steer) if party_stats.get("racing",false) else stick_curve(steer)
+		steer = stick_curve(steer)
 		if coop_index > 0 or (not Input.is_physical_key_pressed(KEY_A) and not Input.is_physical_key_pressed(KEY_D) and not Input.is_physical_key_pressed(KEY_LEFT) and not Input.is_physical_key_pressed(KEY_RIGHT)):
-			if party_stats.get("racing",false): steer = RACE_HANDLING.sensitivity(steer, 1.0 if get_meta("party_bot",false) else FEEL.turn_sensitivity()) # Cup: shapes the stick, keeps full lock
-			else: steer *= FEEL.turn_sensitivity()
-		if mode != "walk" and mode != "jetpack" and not party_stats.get("racing",false): # Cup: the kart owns its steer ramp
+			steer *= FEEL.turn_sensitivity()
+		if mode != "walk" and mode != "jetpack":
 			_steer_s = move_toward(_steer_s, steer, STEER_EASE * dt)
 			steer = _steer_s
 	if river_ride and mode in ROLLING.CYCLES:
@@ -1703,73 +1338,45 @@ func _drive(dt):
 		throttle = pace.x
 		steer = pace.y
 		_trail_steering.reset()
-	elif free_play and mode in ROLLING.CYCLES and not indoors and party_stats.is_empty() and multiplayer.multiplayer_peer is OfflineMultiplayerPeer:
-		var trail := _trail_steering.pedal(party_main,self,throttle,steer,dt)
+	elif free_play and mode in ROLLING.CYCLES and not indoors and multiplayer.multiplayer_peer is OfflineMultiplayerPeer:
+		var trail := _trail_steering.pedal(main,self,throttle,steer,dt)
 		throttle = trail.x
 		steer = trail.y
 	else:
 		_trail_steering.reset()
-	var race_guided := false
-	if party_stats.get("racing",false):
-		var assist := get_node_or_null("PartyRaceJetpack")
-		if assist:
-			var guided: Dictionary = assist.controls(m,throttle,steer,dt)
-			if not guided.is_empty():
-				m=guided.drive; throttle=guided.throttle; steer=guided.steer
-				race_guided=bool(guided.get("guided",false))
-		var victory: Dictionary = preload("res://party/racing_finish.gd").autopilot(self,m,throttle,steer,dt) # Cup finishers cruise a victory lap
-		if not victory.is_empty():
-			m=victory.drive; throttle=victory.throttle; steer=victory.steer; race_guided=true
 	# world-content round (Bennett: "Shift = sprint on the bike too"): on foot and on wheels (bike, ebike, skates,
 	# trishaw) Shift / L3 gives extra speed while stamina lasts; wheels drain it a little slower
 	var ready := sprint_ready()
 	var sprint_input := _sprint_input(dt)  # update the toggle latch even while exhaustion blocks sprinting
 	sprinting = ready and mode in SPRINT_MODES and sprint_input and throttle > 0.1 and (stamina > 0.0 or free_play_boost())
-	var match_loadout := not party_stats.is_empty()
-	var endurance: float = (1.0 if match_loadout else gear_walk_endurance) if mode == "walk" else .75 * (1.0 if match_loadout else gear_endurance)
-	var recovery: float = 1.0 if match_loadout else regen_mult * gear_regen
-	var capacity: int = 1 if match_loadout else maxi(1,stamina_rings)
-	var drain: float = STAMINA_DRAIN * endurance * (0.0 if free_play_boost() or party_stats.get("racing",false) else 1.0) # Cup: the kart has its own sprint meter
+	var endurance: float = gear_walk_endurance if mode == "walk" else .75 * gear_endurance
+	var recovery: float = regen_mult * gear_regen
+	var capacity: int = maxi(1,stamina_rings)
+	var drain: float = STAMINA_DRAIN * endurance * (0.0 if free_play_boost() else 1.0)
 	stamina = clampf(stamina + (-drain if sprinting else STAMINA_REGEN * recovery) * dt / capacity, 0.0, 1.0)
-	# Party supplies balanced ride stats, but sprint is still a real input ability.
-	# Exploration equipment bonuses stay outside matches; rocket sweeps stay bounded.
-	var top: float = m.speed * (1.0 if party_stats.get("racing",false) else sprint_mult(mode, sprinting)) * (1.0 if not party_stats.is_empty() else speed_mult * gear_speed)
-	if sprinting and party_stats.is_empty(): top *= rabbit_sprint_speed
-	if not party_stats.is_empty(): top = minf(top, 38.0)
+	var top: float = m.speed * sprint_mult(mode, sprinting) * speed_mult * gear_speed
+	if sprinting: top *= rabbit_sprint_speed
 	var target: float = throttle * top * (1.0 if throttle >= 0 else 0.3) * turned
 	var floor := grounded()
 	# Airborne riders carry launch momentum through sprint release or exhausted stamina.
-	if party_stats.get("racing",false): # Cup ride: slip, sprint meter, start turbo; turns rotation.y itself
-		RACE_KART_RIDER.drive(self, throttle, steer, top, m.accel, floor, sprint_input and not race_guided, dt)
-	elif wheels and mode in ROLLING.WEIGHT and not air_tricks:  # the trick park's ramps were built for the quick start of step()
+	if wheels and mode in ROLLING.WEIGHT and not air_tricks:  # the trick park's ramps were built for the quick start of step()
 		speed = ROLLING.ride(speed, throttle, top * _trail_steering.draft, float(m.accel) / float(MODES[mode].accel) * (1.4 if sprinting else 1.0), get_floor_normal() if is_on_floor() else Vector3.UP, -global_basis.z, dt, mode, floor)
 	elif floor and mode in ROLLING.MODES:
 		if wheels and absf(throttle) < .05 and absf(speed) < .05: speed = 0.0  # a foot on the ground, on any hill
 		else: speed = ROLLING.step(speed, throttle, top, m.accel, get_floor_normal() if is_on_floor() else Vector3.UP, -global_basis.z, dt, mode)
-	elif floor or mode == "jetpack" or absf(target) > absf(speed) or bool(party_stats.get("bounce_bump", false)):
+	elif floor or mode == "jetpack" or absf(target) > absf(speed):
 		speed = move_toward(speed, target, drive_acceleration(mode, m.accel, throttle, speed, target) * dt)
 	elif pointing and (throttle < .3 or turned < .3):  # in the air on foot: letting go, or pulling back, shortens the jump
 		speed = move_toward(speed, target, 9.0 * dt)
-	if air_tricks and not floor and not arena_walk:  # trick park (content/mission_arena.gd): steering in the air spins the rider, not the line
+	if air_tricks and not floor:  # trick park (content/mission_arena.gd): steering in the air spins the rider, not the line
 		air_spin += deg_to_rad(AIR_SPIN_RATE) * steer * dt
 	else:
-		if party_stats.get("racing",false):
-			pass # the Cup kart step above already turned the heading
-		else:
-			rotation.y += deg_to_rad(m.turn) * steer * dt * (1.0 if mode == "walk" else (0.7 if mode == "jetpack" else clampf(absf(speed) / 2.0, 0.0, 1.0) * steer_speed_k(speed)))
-	var vy: float = velocity.y - gravity_acceleration() * dt
+		rotation.y += deg_to_rad(m.turn) * steer * dt * (1.0 if mode == "walk" else (0.7 if mode == "jetpack" else clampf(absf(speed) / 2.0, 0.0, 1.0) * steer_speed_k(speed)))
+	var vy: float = velocity.y - GRAVITY * dt
 	# b40: coyote time (Jump just after running off an edge is still a ground jump) and a jump buffer (Jump pressed just
 	# before touchdown, with no ear hop left, jumps on landing). Not on the jetpack, where Space is the thruster.
-	var jump_pressed := _ijp("jump") and not indoors and not bool(party_stats.get("stationary",false)) and not race_guided
-	if jump_pressed and _pump_trampoline_jump():
-		vy = velocity.y-gravity_acceleration()*dt
-		jump_pressed = false
-	elif jump_pressed and _reserve_trampoline_jump():
-		# Landing on the marked membrane owns this press. On other surfaces the
-		# normal air hop/coyote/buffer path below is unchanged.
-		jump_pressed = false
-		_jump_buf = 0.0
-	if indoors or race_guided or bool(party_stats.get("stationary",false)): _jump_buf = 0.0
+	var jump_pressed := _ijp("jump") and not indoors
+	if indoors: _jump_buf = 0.0
 	var feel_jump: bool = FEEL_ON and mode != "jetpack"
 	if floor:
 		_coyote = COYOTE
@@ -1781,13 +1388,13 @@ func _drive(dt):
 	if jump_pressed or (floor and _jump_buf > 0.0 and feel_jump):
 		ground_jump = floor or (feel_jump and _coyote > 0.0 and not _jumped and velocity.y <= 0.5)
 	if ground_jump:
-		vy = sqrt(2.0 * GRAVITY * (JUMP_H if mode in ["walk", "jetpack"] else HOP_H) * (clampf(float(party_stats.get("hop_scale",1.0)),.5,2.5) if not party_stats.is_empty() else gear_jump))
+		vy = sqrt(2.0 * GRAVITY * (JUMP_H if mode in ["walk", "jetpack"] else HOP_H) * gear_jump)
 		_jumped = true
 		_coyote = 0.0
 		_jump_buf = 0.0
 		if mode != "jetpack":
-			_party_jump_hold = .30
-			_party_jump_takeoff = vy
+			_jump_hold = .30
+			_jump_takeoff = vy
 		jump_started.emit()
 	if floor:
 		if air_hops_used > 0:
@@ -1799,7 +1406,7 @@ func _drive(dt):
 		_jump_buf = JUMP_BUFFER
 	elif mode in HOP_MODES and air_hops_used < air_hops_max and jump_pressed:
 		air_hops_used += 1
-		var v_hop := sqrt(2.0 * GRAVITY * hop_height(air_hops_used, clampf(float(party_stats.get("hop_scale",1.0)),.5,2.5) if not party_stats.is_empty() else gear_jump, JUMP_H if mode == "walk" else WHEEL_HOP_H))
+		var v_hop := sqrt(2.0 * GRAVITY * hop_height(air_hops_used, gear_jump, JUMP_H if mode == "walk" else WHEEL_HOP_H))
 		vy = sqrt(vy * vy + v_hop * v_hop) if vy > 0.0 else v_hop
 		if mode == "walk":
 			if rider_anim and rider_anim.has_animation("jump"):  # every hop kicks off again
@@ -1809,21 +1416,20 @@ func _drive(dt):
 			_hop_pulse = 0.35  # a little nose-up pop on the wheels (_post_visual)
 		if FEEL_ON: PUFF.spawn(self, global_position + Vector3.UP * 0.15, 1.0 - 0.04 * air_hops_used)
 		if mode != "jetpack":
-			_party_jump_hold = .30
-			_party_jump_takeoff = vy
+			_jump_hold = .30
+			_jump_takeoff = vy
 		air_hopped.emit(air_hops_used)
 		jump_started.emit()
-	# Only an intentional ground/air jump owns hold control. Automatic trampoline
-	# launches and ragdoll recovery retain their full physical impulse.
-	if _party_jump_hold > 0.0:
+	# Only a jump she asked for is cut short by letting go of the button.
+	if _jump_hold > 0.0:
 		if mode == "jetpack" or vy <= 0.0:
-			_party_jump_hold = 0.0
+			_jump_hold = 0.0
 		elif not _ip("jump"):
-			var held := .30 - _party_jump_hold
-			vy = minf(vy, _party_jump_takeoff * lerpf(.38, 1.0, clampf(held/.30,0.0,1.0)))
-			_party_jump_hold = 0.0
+			var held := .30 - _jump_hold
+			vy = minf(vy, _jump_takeoff * lerpf(.38, 1.0, clampf(held/.30,0.0,1.0)))
+			_jump_hold = 0.0
 		else:
-			_party_jump_hold = maxf(0.0,_party_jump_hold-dt)
+			_jump_hold = maxf(0.0,_jump_hold-dt)
 	var push := Vector3.ZERO
 	if mode == "jetpack":
 		jet_strafe = lerpf(jet_strafe, -steer * m.speed, 1.0 - exp(-5.0 * dt))
@@ -1840,8 +1446,8 @@ func _drive(dt):
 		if thrusting:
 			vy = move_toward(velocity.y, JET_CLIMB * (0.75 if is_instance_valid(carrying) else 1.0), JET_ACCEL * dt)  # b52 CARRY: a passenger slows the climb
 			if not free_play:
-				var burn := gear_fuel if party_stats.is_empty() else 1.0
-				if vy > 0.0 and party_stats.is_empty(): burn *= gear_climb_fuel
+				var burn := gear_fuel
+				if vy > 0.0: burn *= gear_climb_fuel
 				fuel = maxf(0.0, fuel - JET_BURN * burn * dt)
 		elif floor:
 			fuel = minf(1.0, fuel + JET_REFUEL * dt)
@@ -1850,31 +1456,16 @@ func _drive(dt):
 		elif forward_input:
 			vy = move_toward(velocity.y, 0.0, JET_ACCEL * dt)  # level flight while moving forward
 			if not free_play:
-				fuel = maxf(0.0, fuel - JET_HOVER_BURN * (gear_fuel if party_stats.is_empty() else 1.0) * dt)
-		if party_stats.get("flight_float",false) and not thrusting and not descend:
-			vy=move_toward(velocity.y,0.0,JET_ACCEL*dt)
+				fuel = maxf(0.0, fuel - JET_HOVER_BURN * gear_fuel * dt)
 		jet_fire = 1.0 if thrusting else (0.0 if floor else (0.4 if forward_input else (0.22 if descend and can_fly else (0.12 if can_fly else 0.0))))  # b52 JETFX
 		push = transform.basis.x * jet_strafe - transform.basis.z * _jet_push
 	else:
 		jet_strafe = 0.0
 		_jet_push = 0.0
 	var move_from: Vector3 = global_position
-	if _dive_t > 0.0:
-		_dive_t = maxf(0.0, _dive_t - dt)
-		push += Vector3(_dive_push.x, 0, _dive_push.y) * smoothstep(0.0, .18, _dive_t)
-	_contact_push=_contact_push.lerp(Vector2.ZERO,1.0-exp(-(3.0 if party_stats.get("bounce_bump",false) else 5.0)*dt))
+	_contact_push=_contact_push.lerp(Vector2.ZERO,1.0-exp(-5.0*dt))
 	push+=Vector3(_contact_push.x,0,_contact_push.y)
 	velocity = (fps_direction.normalized()*speed if fps_walk else -transform.basis.z*speed) + push + Vector3.UP * vy
-	var race_planar := Vector2.INF
-	if race_kart != null and party_stats.get("racing",false): # Cup: heading and velocity are separate (slip)
-		race_planar = race_kart.planar
-		velocity = Vector3(race_planar.x, 0.0, race_planar.y) + push + Vector3.UP * vy
-	if _bounce_air_control and _trampoline_controls_enabled():
-		if floor and vy <= .0:
-			_bounce_air_control=false
-		else:
-			_bounce_horizontal=_bounce_horizontal.move_toward(Vector2(velocity.x,velocity.z),dt*clampf(float(party_stats.get("bounce_steer_accel",17.0)),17.0,30.0))
-			velocity.x=_bounce_horizontal.x;velocity.z=_bounce_horizontal.y
 	_falls_hole_collision_exception(dt)
 	contact.carry(dt)
 	var before := Vector2(global_position.x, global_position.z)
@@ -1882,7 +1473,6 @@ func _drive(dt):
 	if wheels: _wall_bump(before.distance_to(Vector2(global_position.x, global_position.z)) / maxf(dt, .001), dt)
 	if is_on_floor() and velocity.y < 0:
 		velocity.y = 0
-	if race_planar.is_finite(): RACE_KART_RIDER.after_move(self, race_planar, Vector2(push.x, push.z)) # Cup fence scrape
 	contact.after_move(dt)
 	if not contact.over_top:
 		_push_out()
@@ -1894,25 +1484,24 @@ func _drive(dt):
 	# Recover only a rider who keeps asking to move but makes almost no ground
 	# progress. Standing still, waiting at a stop, or pausing never arms it.
 	var moved_mps: float = Vector2(global_position.x - move_from.x, global_position.z - move_from.z).length() / maxf(dt, 0.001)
-	if not party_stats.get("racing",false) and not indoors and mode != "jetpack" and absf(throttle) > 0.35 and absf(speed) > 0.5 and grounded() and moved_mps < maxf(0.15, absf(speed) * 0.08):
+	if not indoors and mode != "jetpack" and absf(throttle) > 0.35 and absf(speed) > 0.5 and grounded() and moved_mps < maxf(0.15, absf(speed) * 0.08):
 		_blocked_move_s += dt
 	else:
 		_blocked_move_s = 0.0
 	# b47 GEOMETRY: a rider wedged between colliders off the ground (hung on a ledge, a gap between two buildings): not on
 	# a floor, not jetting or flying, not swimming or gliding, and neither falling nor moving for 1.5 s.
-	if not party_stats.get("racing",false) and not indoors and mode not in ["jetpack", "plane"] and not grounded() and absf(global_position.y - move_from.y) < 0.002 \
+	if not indoors and mode not in ["jetpack", "plane"] and not grounded() and absf(global_position.y - move_from.y) < 0.002 \
 			and Vector2(global_position.x - move_from.x, global_position.z - move_from.z).length() < 0.004 and not _ix_air_mode():
 		_hung_s += dt
 	else:
 		_hung_s = 0.0
 	# Falling below the ground (inside a house or between two things there may be no floor): set her down beside it.
-	if not party_stats.get("racing",false) and not indoors and mode != "plane" and velocity.y < -6.0 and not grounded() and not _ix_air_mode() and _sunk():
+	if not indoors and mode != "plane" and velocity.y < -6.0 and not grounded() and not _ix_air_mode() and _sunk():
 		_hung_s = 9.0
-	if not party_stats.get("racing",false) and (_blocked_move_s >= (5.0 if mode == "walk" else 2.0) or _hung_s >= 1.5):  # leaning on a tree or a fence is no emergency
+	if _blocked_move_s >= (5.0 if mode == "walk" else 2.0) or _hung_s >= 1.5:  # leaning on a tree or a fence is no emergency
 		var hung := _hung_s >= 1.5
 		_blocked_move_s = 0.0
 		_hung_s = 0.0
-		var main := get_node_or_null("/root/Main")
 		if main and main.has_method("recover_stuck"):
 			if not (main.recover_stuck(self) if coop_index > 0 else main.recover_stuck()) and hung:
 				_hung_s = -8.0  # nowhere clear to go yet (the ground still streaming in): try again later, quietly
@@ -2002,7 +1591,7 @@ func _move_with_curb_step(dt: float, was_on_floor: bool) -> void:
 # a parked car stops you at its surface, a moving car shoves you aside; speed into the obstacle is cut.
 func _push_out():
 	var cr := get_node_or_null("/root/Crowd")
-	if cr == null or not cr.has_method("push_out") or mode == "plane" or party_stats.get("racing",false):
+	if cr == null or not cr.has_method("push_out") or mode == "plane":
 		return
 	# Each obstacle checks its actual world height, including over/underpasses.
 	var r: float = 0.35 if mode in ["walk", "jetpack"] else (0.8 if mode == "trishaw" else 0.5)
@@ -2019,7 +1608,7 @@ func _push_out():
 # What is left of her pace while she presses against somebody. On wheels she rolls on past at walking pace, she does not stand
 # there until they have gone.
 func _pressed_pace() -> float:
-	if mode in ROLLING.MODES and party_stats.is_empty(): return minf(speed, lerpf(speed, 2.5, .2))
+	if mode in ROLLING.MODES: return minf(speed, lerpf(speed, 2.5, .2))
 	return minf(speed, 0.6)
 
 # Build 3 (Bennett: "add collision from player to bus"): the Greenlink buses are content.gd visuals with no body, so like
@@ -2041,7 +1630,7 @@ static func _bus_box_out(p: Vector2, r: float, c: Vector2, yaw: float, half: Vec
 	return rt * signf(l.x if l.x != 0.0 else 1.0) * px if px < py else fw * signf(l.y if l.y != 0.0 else 1.0) * py
 
 func _bus_push():
-	if mode == "plane" or party_stats.get("racing",false):
+	if mode == "plane":
 		return
 	var m := get_node_or_null("/root/Main")
 	var ct = m.get("content") if m else null
@@ -2103,15 +1692,11 @@ func _unhandled_input(e: InputEvent):
 	if parked or get_tree().paused or ControllerUI.blocks_gameplay(): return
 	if e is InputEventMouseButton and e.button_index==MOUSE_BUTTON_LEFT and e.device!=InputEvent.DEVICE_ID_EMULATION:
 		var main := get_node_or_null("/root/Main")
-		var party := main.get_node_or_null("Party") if main else null
 		var toys := main.get_node_or_null("FreePlayToys") if main else null
-		if (party and party.active()) or (toys and toys.active_for(self)):
+		if toys and toys.active_for(self):
 			if e.pressed:
 				_mouse_fire_pending = true
 				_mouse_fire_tick = Engine.get_physics_frames()
-			else:
-				_mouse_fire_release_pending = true
-				_mouse_fire_release_tick = Engine.get_physics_frames()
 			get_viewport().set_input_as_handled()
 	# First person follows the mouse continuously. Third person retains right-drag.
 	# Touch look has its own path; ignoring emulated mouse avoids applying it twice.
@@ -2240,8 +1825,6 @@ func _canopy_arm_calm(pivot: Vector3, dir: Vector3, arm: float, dt: float) -> fl
 func _view_ray(from: Vector3, to: Vector3) -> Dictionary:
 	if not is_inside_tree() or not from.is_finite() or not to.is_finite(): return {}  # b36: a non-finite ground under a carrier must not spam ray warnings
 	var q := PhysicsRayQueryParameters3D.create(from, to)
-	q.collision_mask &= ~1024 # Ball-only arena nets do not obstruct player cameras.
-	if party_stats.get("racing",false): q.collision_mask &= ~16384 # Track safety rails must not shorten the chase camera.
 	q.exclude = [get_rid()]
 	var hole_rid: RID = _passive.hole_terrain_rid(_terrain, from, to) if _passive else RID()
 	if not hole_rid.is_valid() and _falls_hole_terrain_rid.is_valid(): hole_rid = _falls_hole_terrain_rid  # b40 MOVE: the rider's near-hole exception covers the arm too
@@ -2260,7 +1843,7 @@ func _sight(pivot: Vector3, dir: Vector3, dist: float) -> Vector2:
 		var hit := _view_ray(from, end)
 		if hit.is_empty(): return Vector2(dist, slim)
 		var far := pivot.distance_to(hit.position)
-		if i == 2 or not party_stats.is_empty() or not (_passes_by(hit.position, dir, SLIM[0], hit) or _passes_by(hit.position, dir, SLIM[1], hit)):
+		if i == 2 or not (_passes_by(hit.position, dir, SLIM[0], hit) or _passes_by(hit.position, dir, SLIM[1], hit)):
 			return Vector2(maxf(0.5, far - 0.3), slim)
 		slim = minf(slim, far)
 		from = hit.position + dir * .65
@@ -2378,7 +1961,7 @@ var _aside_t := 0.0
 var _aside_looks := 0  # in a row with something in the way (up to 3), or without (down to -8)
 var _veiled := false   # no small step helps
 func _step_aside(pitch: float, set_down: bool, dt: float):
-	if mode == "plane" or not party_stats.is_empty():
+	if mode == "plane":
 		_aside = 0.0
 		_veiled = false
 		return
@@ -2442,7 +2025,7 @@ func _close_step(dt: float) -> float:
 	if _close_t <= 0.0:
 		_close_t = .125
 		_close_want = 0.0
-		if (_cam_arm < 3.0 or _close > 0.0) and party_stats.is_empty() and mode != "plane":
+		if (_cam_arm < 3.0 or _close > 0.0) and mode != "plane":
 			var over := global_position + Vector3.UP * (CAM_HIP + CAM_LIFT)
 			var look := Basis(Vector3.UP, _cam_heading) * Vector3(0.0, sin(cam_pitch), cos(cam_pitch))
 			_close_want = .75 * (1.0 - smoothstep(1.2, 3.0, _sight(over, look, _cam_dist).x))
@@ -2518,10 +2101,7 @@ func _follow_cam(dt: float, off := Vector3.ZERO):
 		preload("res://player/first_person_visual.gd").apply(self,false)
 		_cam_fresh = true
 		return
-	if preload("res://party/spectator_view.gd").apply(self): return
-	if preload("res://party/racing_finish.gd").apply_camera(self,dt): return
-	if preload("res://party/launch_camera.gd").apply(self,dt): return
-	var first_person: bool = not get_meta("party_bot",false) and (indoors or (FEEL.first_person() and mode != "plane" and not party_stats.get("duck_derby",false)))  # Duck Derby: always the chase view; the saved preference is untouched
+	var first_person: bool = indoors or (FEEL.first_person() and mode != "plane")
 	var mounted := not indoors and mode in preload("res://player/first_person_visual.gd").MOUNTED
 	if first_person != _first_person_was or (first_person and mounted != _first_person_mounted_was):
 		cam_pitch = (FIRST_PERSON_PITCH if mounted else 0.0) if first_person else deg_to_rad(CAM_PITCH0)
@@ -2529,10 +2109,10 @@ func _follow_cam(dt: float, off := Vector3.ZERO):
 		_cam_fresh = true
 		_first_person_was = first_person
 	_first_person_mounted_was = mounted
-	if visual: visual.visible = get_node_or_null("PartyBonkPose") == null and not visual.has_meta("party_pose_hidden")
+	if visual: visual.visible = get_node_or_null("BonkPose") == null and not visual.has_meta("pose_hidden")
 	# In the tightest corner the lens ends up in her hair. Then it looks past her, as if through her own eyes.
 	var in_hair := cam_xf.origin.distance_to(global_position + Vector3.UP * 1.45)
-	_in_hair = party_stats.is_empty() and not _cam_fresh and in_hair < (1.15 if _in_hair else .95)
+	_in_hair = not _cam_fresh and in_hair < (1.15 if _in_hair else .95)
 	preload("res://player/first_person_visual.gd").apply(self, first_person or _in_hair)
 	var dist: float = CAM_DIST.get(mode, 4.5) if off == Vector3.ZERO else clampf(off.length() * 0.75, 3.5, 12.0)
 	if _passive and _passive.handoff:  # b36: a passive state just ended (off the bus, up from the bench): go on from its view
@@ -2546,7 +2126,7 @@ func _follow_cam(dt: float, off := Vector3.ZERO):
 			_cam_fresh = false
 	var pointing: bool = not first_person and _points() and (not parked or afloat)
 	if pointing and _cam_fresh: cam_yaw = 0.0  # set down somewhere new: look from behind her, wherever the thumb had turned her
-	var separate: bool = FEEL.separate_camera() and mode != "plane" and not get_meta("party_bot",false)
+	var separate: bool = FEEL.separate_camera() and mode != "plane"
 	# Keep the world-space view heading as the left stick turns the rider. The
 	# right stick/mouse/touch remains the only source of look rotation.
 	if separate and not _cam_fresh and (not first_person or mounted):
@@ -2603,7 +2183,7 @@ func _follow_cam(dt: float, off := Vector3.ZERO):
 	var hv := Vector3(velocity.x, 0.0, velocity.z)
 	# A little ahead of her, by the way she really makes: at the lip of a bridge her speed reads zero for one tick, and in front of
 	# a wall it reads full while she stands, and then the point the lens looks at would slip into the bricks.
-	if _cam_fresh or not party_stats.is_empty():
+	if _cam_fresh:
 		_cam_lead = hv.limit_length(12.0) * 0.1
 	else:
 		var way := (global_position - _cam_was) / maxf(dt, .001)
@@ -2641,7 +2221,7 @@ func _follow_cam(dt: float, off := Vector3.ZERO):
 	_cam_heading = lerp_angle(_cam_heading, rotation.y + cam_yaw + side, clampf(dt * follow, 0.0, 1.0))
 	_cam_dist = lerpf(_cam_dist, dist, clampf(dt * 3.0, 0.0, 1.0))
 	var view_pitch := cam_pitch - _canopy_dip_step(cam_pivot, _cam_heading, cam_pitch, dt)
-	if mode!="plane" and not indoors and not party_stats.get("racing",false):
+	if mode!="plane" and not indoors:
 		view_pitch = _overpass.pitch(_world_node(),cam_pivot,_cam_heading,_cam_dist,view_pitch,dt)
 		view_pitch = _roof_pitch(view_pitch, dt)
 	_step_aside(view_pitch, set_down, dt)
@@ -2656,7 +2236,7 @@ func _follow_cam(dt: float, off := Vector3.ZERO):
 		_cam_arm = arm if set_down else lerpf(minf(_cam_arm, sight.x), arm, clampf(dt * 9.0, 0.0, 1.0))  # at once before a wall, gently round a trunk or a lamp
 	else:
 		var out := lerpf(_cam_arm, arm, clampf(dt * (5.0 if arm < _cam_arm else 4.0), 0.0, 1.0))
-		_cam_arm = minf(out, _cam_arm + 6.0 * dt) if party_stats.is_empty() else out  # away from a wall without a rush
+		_cam_arm = minf(out, _cam_arm + 6.0 * dt)  # away from a wall without a rush
 	var at := cam_pivot + dir * _cam_arm
 	if _terrain == null and get_parent() and get_parent().get_parent():
 		var w := get_parent().get_parent().get_node_or_null("World")
@@ -2758,7 +2338,7 @@ func _fly(dt):
 var floor_y := 0.0  # plane: height of the last ground contact, for the "airborne" test
 
 func sprint_ready() -> bool:
-	var capacity: int = 1 if not party_stats.is_empty() else maxi(1,stamina_rings)
+	var capacity: int = maxi(1,stamina_rings)
 	if stamina * capacity <= 0.001: sprint_exhausted = true
 	if stamina * capacity >= 0.5: sprint_exhausted = false
 	return not sprint_exhausted or free_play_boost()
@@ -2773,7 +2353,7 @@ func _sprint_input(dt: float) -> bool:
 		_sprint_latch = not _sprint_latch
 		_sprint_idle = 0.0
 	_sprint_idle = _sprint_idle + dt if throttle <= 0.1 else 0.0
-	if _sprint_idle > TOGGLE_SPRINT_IDLE or (sprint_exhausted and not party_stats.get("racing",false)): # Cup: Story stamina never ends a toggled sprint
+	if _sprint_idle > TOGGLE_SPRINT_IDLE or sprint_exhausted:
 		_sprint_latch = false
 	return _sprint_latch
 
@@ -2794,7 +2374,7 @@ var _trick_air_choice := 0
 
 func can_ride_trick() -> bool:
 	if mode not in ["bike", "ebike", "cargo_bike", "bmx", "scooter", "skates", "longboard"]: return false
-	if parked or indoors or knock_t > 0.0 or party_locked or hold_clip != "" or is_instance_valid(carried_by): return false
+	if parked or indoors or knock_t > 0.0 or hold_clip != "" or is_instance_valid(carried_by): return false
 	if get_tree().paused or ControllerUI.blocks_gameplay() or _ix_air_mode(): return false
 	if selector and selector.is_open: return false
 	var main := get_node_or_null("/root/Main")
@@ -2910,9 +2490,6 @@ func _animate(dt):
 		var bank := -clampf(jet_strafe / 7.0, -1.0, 1.0) * 0.22 if mode == "jetpack" else _lean_step(dt)
 		# visual's -Z is forward; negative local X pitches the rider's head/chest into flight.
 		var pitch := -clampf(_jet_push / JET_FWD, 0.0, 1.0) * deg_to_rad(78.0) if mode == "jetpack" else 0.0
-		if party_stats.get("racing",false) and not FEEL.reduce_motion():
-			# Anticipate takeoff and settle nose-first before the existing landing spring.
-			pitch=-clampf(animation_vy*.026,-.20,.22) if not animation_grounded else -clampf(absf(speed)-14,0,8)*.009
 		visual.rotation.z = lerpf(visual.rotation.z, bank, clampf(dt * 5.0, 0.0, 1.0))
 		visual.rotation.x = lerpf(visual.rotation.x, pitch, clampf(dt * 5.0, 0.0, 1.0))
 	var actual := get_real_velocity()

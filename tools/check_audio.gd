@@ -203,9 +203,9 @@ func _checks():  # on the first frame: the autoloads are in the tree and ready
 		chime.stop()
 	var bangs := []
 	for f in ["res://content/content.gd", "res://ui/mission_complete.gd", "res://content/trail_network_mission.gd", "res://content/room_to_grow/opening_beat.gd",
-			"res://district/jobs/lap_job.gd", "res://district/jobs/finale.gd", "res://party/audio.gd", "res://party/victory_feedback.gd"]:
+			"res://district/jobs/lap_job.gd", "res://district/jobs/finale.gd"]:
 		if FileAccess.get_file_as_string(f).contains("fireworks_burst"): bangs.append(f.get_file())
-	ok(bangs.is_empty() and FileAccess.get_file_as_string("res://content/content.gd").contains("\"victory_chime\" if won"), "mission victories chime, no fireworks bang (content victory card, trail network opening, opening day, district lap and medal, Party results): %s" % [bangs])
+	ok(bangs.is_empty() and FileAccess.get_file_as_string("res://content/content.gd").contains("\"victory_chime\" if won"), "mission victories chime, no fireworks bang (content victory card, trail network opening, opening day, district lap and medal): %s" % [bangs])
 	var th: Node = A.play_event("thunder_distant")
 	ok(th is AudioStreamPlayer and th.stream.resource_path.get_file().begins_with("thunder_distant_") and th.stream.get_length() >= 4.0, "thunder_distant (non-positional) -> %s, %.1f s" % [th.stream.resource_path.get_file() if th else "-", th.stream.get_length() if th else 0.0])
 	if th:

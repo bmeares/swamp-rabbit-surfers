@@ -67,11 +67,11 @@ func run():
  var debug_hit: Dictionary=root.world_3d.direct_space_state.intersect_ray(debug_query)
  print("FREEPLAY_TOYS_WORLD shot_trace from=",debug_from," target=",debug_target," wall=",debug_hit.get("collider")," hit_at=",debug_hit.get("position")," shield=",service.shields.get(id_b,0)," clock=",service.clock)
  service._tick_shots(.17,service._riders())
- check(b.knock_t>0 and b.get_node_or_null("PartyBonkPose")!=null,"real projectile knocks player and animates actual floppy rig")
+ check(b.knock_t>0 and b.get_node_or_null("BonkPose")!=null,"real projectile knocks player and animates actual floppy rig")
  var impulse: Vector2=b._knock_vel
  service._hit(id_b,Vector2.LEFT*20)
  check(b._knock_vel==impulse,"post-bonk shield protects actual player from repeated impacts")
- var pose: Node=b.get_node_or_null("PartyBonkPose")
+ var pose: Node=b.get_node_or_null("BonkPose")
  if pose: pose.finish()
  b.knock_t=0
  service.clock=5.0

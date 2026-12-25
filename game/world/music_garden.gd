@@ -132,7 +132,7 @@ func _track(rider: Node3D):
 	_heads[id]=p
 
 func _physics_process(dt):
-	if not main or main.get("party_session") or not main.get("world_ready"):
+	if not main or not main.get("world_ready"):
 		_heads.clear()
 		return
 	_track(main.me())

@@ -1,8 +1,8 @@
 extends RefCounted
-# Adapt the co-op roster to the same per-controller hand navigation as Party.
+# What lobby_hands.gd needs to know about the co-op roster: one card and button per seat.
 class Session extends RefCounted:
  var main: Node
-var party:=Session.new()
+var session:=Session.new()
 var panel: Control
 var buttons: Array[Button]=[]
 var cards: Array=[]

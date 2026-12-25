@@ -103,12 +103,40 @@ FAR_LOBE = puff_rings(4,2)
 INNER_CORE = puff_rings(4,1)
 
 
+def geodesic(f):
+    """A sphere of 20 * f * f even triangles, corners shared."""
+    v0, tri = ICO0
+    key, v, out = {}, [], []
+
+    def at(p):
+        p = p / np.linalg.norm(p)
+        k = tuple(np.round(p, 5))
+        if k not in key:
+            key[k] = len(v)
+            v.append(p)
+        return key[k]
+    for a, b, c in tri:
+        A, B, C = v0[a], v0[b], v0[c]
+        g = {(i, j): at(A * (f - i - j) + B * i + C * j) for i in range(f + 1) for j in range(f + 1 - i)}
+        for i in range(f):
+            for j in range(f - i):
+                out.append((g[i, j], g[i + 1, j], g[i, j + 1]))
+                if i + j < f - 1:
+                    out.append((g[i + 1, j], g[i + 1, j + 1], g[i, j + 1]))
+    return np.array(v), out
+
+
+GEO = {f: geodesic(f) for f in (3, 4, 5, 6, 7, 8)}
+
+
 class Mesh:
     """Z-up build space (x, y horizontal, z up); exported Y-up."""
     def __init__(self):
         self.p, self.n, self.c, self.bc, self.i = [], [], [], [], []
         self.sprays = {}  # leaf vertex -> supporting fork index, zero on ungrouped trees
         self.blobs = []   # (centre, rx, rz) of every leaf blob, for the AO pass
+        self.crease = {}  # leaf vertex -> light left in the fold between two leaf bundles
+        self.roots = set()  # wood vertices belonging to root buttresses (never vertically stretched in limb_up)
 
     def v(self, p, n, col, bc):
         self.p.append(np.asarray(p, float)); self.n.append(np.asarray(n, float)); self.c.append(list(col)); self.bc.append(np.asarray(bc, float))
@@ -118,8 +146,10 @@ class Mesh:
         self.i += [a, b, c]
 
 
-def prism(m, a, b, ra, rb, sides, w0=0.0, w1=0.0, var=0.5):
+def prism(m, a, b, ra, rb, sides, w0=0.0, w1=0.0, var=0.5, axis_a=None, axis_b=None):
     a, b = np.array(a, float), np.array(b, float)
+    ca = a if axis_a is None else np.array(axis_a, float)
+    cb = b if axis_b is None else np.array(axis_b, float)
     d = b - a
     L = np.linalg.norm(d)
     d /= L
@@ -131,13 +161,13 @@ def prism(m, a, b, ra, rb, sides, w0=0.0, w1=0.0, var=0.5):
         ang = k * math.tau / sides
         dv = t * math.cos(ang) + s * math.sin(ang)
         pa, pb = a + dv * ra, b + dv * rb
-        ra_.append(m.v(pa, dv, [w0, 0.8, 0.0, var], pa))
-        rb_.append(m.v(pb, dv, [w1, 0.8, 0.0, var], pb))
+        ra_.append(m.v(pa, dv, [w0, 0.8, 0.0, var], ca))   # wood carries the axis of its limb: near the lens the shader thins it to that line
+        rb_.append(m.v(pb, dv, [w1, 0.8, 0.0, var], cb))
     for k in range(sides):
         k1 = (k + 1) % sides
         m.tri(ra_[k], ra_[k1], rb_[k1]); m.tri(ra_[k], rb_[k1], rb_[k])
     # top cap (limb ends poke out of crowns now and then)
-    cc = m.v(b + d * rb * 0.3, d, [w1, 0.8, 0.0, var], b)
+    cc = m.v(b + d * rb * 0.3, d, [w1, 0.8, 0.0, var], cb)
     for k in range(sides):
         m.tri(rb_[k], rb_[(k + 1) % sides], cc)
 
@@ -169,15 +199,108 @@ def blob(m, rng, c, rx, rz, crown, var, lod_hi, yaw=0.0, jitter=0.05, local=0.2,
     m.blobs.append((c, rx, rz))
 
 
+def leaf_mass(m, rng, lumps, crown, freq, bundles, puff=.17, local=.62, pivot=None, drop=.04):
+    """December 2026: the near tier's foliage. One closed skin round several overlapping lumps [(centre, rx, rz, tint)], so no
+    face is spent inside a neighbour, with rounded bundles of leaves standing out of it and soft folds between them: the edge
+    against the sky is a row of small curves, not the corners of a ball. The underside hangs a little ragged (drop)."""
+    dirs, faces = GEO[freq]
+    big = lumps[0]
+    c = np.asarray(big[0], float) if pivot is None else np.asarray(pivot, float)
+    ext = np.zeros(len(dirs))
+    tint = np.zeros(len(dirs)); share = np.zeros(len(dirs))
+    for q, rx, rz, t in lumps:   # the way out through each lump; the farthest counts, softly blended with the next
+        s = np.array([rx, rx, rz])
+        o, d = (c - np.asarray(q, float)) / s, dirs / s
+        a, b, k = (d * d).sum(1), (d * o).sum(1), (o * o).sum() - 1.
+        disc = b * b - a * k
+        out = np.where(disc > 0, (-b + np.sqrt(np.maximum(disc, 0))) / a, 0.)
+        out = np.maximum(out, 0.)
+        ext += out ** 9
+        w = out ** 12
+        tint += w * t; share += w
+    ext = np.maximum(ext, 1e-9) ** (1 / 9.)
+    tint /= np.maximum(share, 1e-12)
+    # bundles: evenly spread, jittered, unequal caps
+    seeds = np.array(fib(bundles)) + rng.normal(0, .42 / math.sqrt(bundles), (bundles, 3)) * 2.
+    seeds /= np.linalg.norm(seeds, axis=1, keepdims=True)
+    size = 2.35 / math.sqrt(bundles) * rng.uniform(.82, 1.22, bundles)
+    ang = np.arccos(np.clip(dirs @ seeds.T, -1, 1)) / size[None]
+    cap = np.sqrt(np.maximum(1. - ang * ang, 0.)) * (.80 + .20 * rng.uniform(0, 1, bundles))[None]
+    pick = cap.argmax(1)
+    cap = cap.max(1)
+    tint += (rng.uniform(-.17, .17, bundles))[pick] * np.clip(cap * 1.5, 0, 1)
+    reach = np.sqrt((ext * ext).mean())
+    rad = ext * (1. - puff * .62) + reach * puff * (cap * 1.25 - .28)
+    rad *= 1. + rng.uniform(-.022, .022, len(dirs))
+    P = c + dirs * rad[:, None]
+    P[:, 2] -= reach * drop * np.clip(-dirs[:, 2], 0, 1) * cap
+    # the skin's own rounded normals, blended with the crown's
+    F = np.array(faces)
+    fn = np.cross(P[F[:, 1]] - P[F[:, 0]], P[F[:, 2]] - P[F[:, 0]])
+    N = np.zeros_like(P)
+    for i in range(3):
+        np.add.at(N, F[:, i], fn)
+    N /= np.linalg.norm(N, axis=1, keepdims=True) + 1e-12
+    cc, crx, crz = crown
+    Q = (P - cc) / np.array([crx * crx, crx * crx, crz * crz])
+    Q /= np.linalg.norm(Q, axis=1, keepdims=True) + 1e-9
+    N = N * local + Q * (1. - local)
+    N /= np.linalg.norm(N, axis=1, keepdims=True) + 1e-12
+    base = len(m.p)
+    for i in range(len(P)):
+        k = m.v(P[i], N[i], [0., 1., 1., float(np.clip(tint[i], .02, .98))], c)
+        m.crease[k] = .50 + .50 * min(1., cap[i] * 1.4)
+    for a, b, d in faces:
+        m.tri(base + a, base + b, base + d)
+    for q, rx, rz, t in lumps:
+        m.blobs.append((np.asarray(q, float), rx * .97, rz * .97))
+
+
+def curve(points, widths, wind, steps):
+    """A limb grows in a bow: Catmull-Rom through the given joints."""
+    P = [np.asarray(p, float) for p in points]
+    P = [2 * P[0] - P[1]] + P + [2 * P[-1] - P[-2]]
+    out, w, a = [], [], []
+    for i in range(1, len(P) - 2):
+        n = steps if isinstance(steps, int) else steps[i - 1]
+        for j in range(n + (1 if i == len(P) - 3 else 0)):
+            t = j / n
+            out.append(.5 * (2 * P[i] + (P[i + 1] - P[i - 1]) * t + (2 * P[i - 1] - 5 * P[i] + 4 * P[i + 1] - P[i + 2]) * t * t
+                             + (3 * P[i] - P[i - 1] - 3 * P[i + 1] + P[i + 2]) * t ** 3))
+            k = min(i, len(widths) - 1)
+            w.append(widths[i - 1] + (widths[k] - widths[i - 1]) * t)
+            a.append(wind[i - 1] + (wind[k] - wind[i - 1]) * t)
+    return out, w, a
+
+
 def cluster(m, rng, q, r, crown, lod, sats=3, flat=1.0, sat_k=0.64):
     """A puff cluster: a main puff and `sats` smaller ones on its outward side (LOD1: the same in few faces; without `sats`
     the main puff only, a bit bigger)."""
     var = rng.uniform(0, 1)
     q = np.asarray(q, float)
     if lod and not sats:
-        blob(m, rng, q, r * 1.14, r * 1.0 * flat, crown, var, False, yaw=rng.uniform(0, 6.28), shape=MID_LOBE)
+        blob(m, rng, q, r * 1.14, r * 1.0 * flat, crown, var, False, yaw=rng.uniform(0, 6.28), jitter=0.02, local=0.12, shape=MID_LOBE)
         return
-    few = {'shape': MID_LOBE, 'like': ICO1} if lod else {}
+    if not lod:
+        # the same draws of chance as the far tier below, so both stand in the same place
+        rng.uniform(0, 6.28); rng.uniform(-1, 1, len(ICO1[0]))
+        lumps = [(q, r * 1.04, r * .9 * flat, var)]
+        out = q - crown[0]
+        out[2] *= .6
+        out = out / (np.linalg.norm(out) + 1e-9)
+        for s in range(min(sats, 2)):
+            d = out + rng.normal(0, .55, 3)
+            d[2] = abs(d[2]) * .8 + .15
+            d /= np.linalg.norm(d)
+            rr = r * sat_k * rng.uniform(.8, 1.1)
+            rng.uniform(-.18, .18); rng.uniform(-1, 1, len(ICO1[0]))
+            lumps.append((q + d * r * .72, rr, rr * .88 * flat, var))
+        first = len(m.p)
+        leaf_mass(m, np.random.default_rng(int(abs(q[0] * 977 + q[1] * 613 + q[2] * 91) * 10) + 5), lumps, crown, 4, 26, puff=.24)
+        for i in range(first, len(m.p)):
+            m.c[i][3] = var       # one shade per bunch: blossom and thinning go by it
+        return
+    few = {'shape': MID_LOBE, 'like': ICO1, 'jitter': 0.02, 'local': 0.12} if lod else {}
     blob(m, rng, q, r * 1.04, r * 0.9 * flat, crown, var, True, yaw=rng.uniform(0, 6.28), **few)
     out = q - crown[0]
     out[2] *= 0.6
@@ -187,7 +310,7 @@ def cluster(m, rng, q, r, crown, lod, sats=3, flat=1.0, sat_k=0.64):
         d[2] = abs(d[2]) * 0.8 + 0.15
         d /= np.linalg.norm(d)
         rr = r * sat_k * rng.uniform(0.8, 1.1)
-        few = {'shape': FAR_LOBE, 'like': ICO1} if lod else {}
+        few = {'shape': FAR_LOBE, 'like': ICO1, 'jitter': 0.02, 'local': 0.12} if lod else {}
         blob(m, rng, q + d * r * 0.72, rr, rr * 0.88 * flat, crown, (var + rng.uniform(-0.18, 0.18)) % 1.0, True, **few)
 
 
@@ -202,50 +325,105 @@ def fib(n, z_lo=-1.0, z_hi=1.0):
     return out
 
 
-def branch_tip(m, start, tip, width, weight):
-    """Closed by the trunk at the thick end. Three tapered faces suffice
-    for the distant limb and for the last twig at the crown edge."""
-    axis = np.asarray(tip)-np.asarray(start)
-    axis = axis / np.linalg.norm(axis)
-    u = np.cross(axis,[1.,0.,0.] if abs(axis[0]) < .93 else [0.,1.,0.])
-    u /= np.linalg.norm(u)
-    v = np.cross(axis,u)
-    ring = []
-    for j in range(3):
-        a = math.tau*j/3
-        n = u*math.cos(a)+v*math.sin(a)
-        at = start + n*width
-        ring.append(m.v(at,n,[weight,.8,0.,.4],at))
-    end = m.v(tip,axis,[.5,.8,0.,.4],tip)
-    for j in range(3):
-        m.tri(ring[j],ring[(j+1)%3],end)
+def _embed_root(root, child_dir, parent_r, parent_dir=None, at_end=False):
+    """Keep a child fork root strictly on/inside its parent limb centerline so no blunt butt end ever hangs out."""
+    r = np.asarray(root, float)
+    pr = float(parent_r)
+    if at_end and parent_dir is not None:
+        pd = np.asarray(parent_dir, float)
+        pn = np.linalg.norm(pd)
+        if pn > 1e-6:
+            r = r - (pd / pn) * max(pr * 1.4, 0.035)
+    return r
 
 
-def bough(m, path, widths, wind, sides, shade):
-    """Build one tapered branch with continuous bark across each joint."""
+def _curve_at(pts, widths, f):
+    """Interpolated position, radius and unit tangent along a polyline at fraction f in [0, 1]."""
+    k = max(0.0, min(1.0, float(f))) * (len(pts) - 1)
+    i0 = int(k)
+    i1 = min(i0 + 1, len(pts) - 1)
+    t = k - i0
+    p = pts[i0] * (1.0 - t) + pts[i1] * t
+    w = widths[i0] * (1.0 - t) + widths[i1] * t
+    tang = pts[i1] - pts[max(0, i0 - (1 if i0 == i1 else 0))]
+    tn = np.linalg.norm(tang)
+    return p, float(w), (tang / tn if tn > 1e-6 else np.array([0., 0., 1.]))
+
+
+def branch_tip(m, start, tip, width, weight, sides=3, bow=0.06, curved=False, blunt=False, parent_r=None):
+    """Closed by the trunk at the thick end. When blunt=True (small winter species & young ages), tapers smoothly
+    to roughly a third of its thickness with a small rounded tip, and embeds its start inside its parent limb."""
+    s = np.asarray(start, float)
+    e = np.asarray(tip, float)
+    d = e - s
+    ln = np.linalg.norm(d)
+    if ln < 1e-4:
+        return (s + e) * 0.5, float(width)
+    if not blunt:
+        axis = d / ln
+        u = np.cross(axis, [1., 0., 0.] if abs(axis[0]) < .93 else [0., 1., 0.])
+        u /= np.linalg.norm(u)
+        v = np.cross(axis, u)
+        ring = []
+        for j in range(3):
+            a = math.tau * j / 3
+            n = u * math.cos(a) + v * math.sin(a)
+            ring.append(m.v(s + n * width, n, [weight, .8, 0., .4], s))
+        end = m.v(e, axis, [.5, .8, 0., .4], e)
+        for j in range(3):
+            m.tri(ring[j], ring[(j + 1) % 3], end)
+        return (s + e) * 0.5, float(width) * 0.5
+    r0 = max(float(width), 0.012)
+    if parent_r is not None:
+        r0 = min(r0, max(float(parent_r) * 0.56, 0.008))
+        s = _embed_root(s, d, parent_r)
+    r1 = max(r0 * 0.35, 0.008)
+    if curved and ln > 0.45:
+        axis = d / ln
+        up = np.array([0., 0., 1.])
+        side = np.cross(axis, up)
+        sn = np.linalg.norm(side)
+        lift = up - axis * np.dot(up, axis) if sn > 0.1 else np.array([1., 0., 0.])
+        lift /= np.linalg.norm(lift) + 1e-9
+        mid = (s + e) * 0.5 + lift * (ln * bow)
+        rm = (r0 + r1) * 0.52
+        bough(m, [s, mid, e], [r0, rm, r1], [weight, min(0.5, weight + 0.03), min(0.5, weight + 0.05)], sides, 0.45, cap=True)
+        return mid, rm
+    bough(m, [s, e], [r0, r1], [weight, min(0.5, weight + 0.04)], sides, 0.45, cap=True)
+    return (s + e) * 0.5, (r0 + r1) * 0.5
+
+
+def bough(m, path, widths, wind, sides, shade, cap=False):
+    """Build one tapered branch with continuous bark across each joint, optionally capped with a small rounded tip."""
     along = None
     last = []
     for i, pos in enumerate(path):
         axis = path[min(i+1,len(path)-1)] - path[max(0,i-1)]
-        axis /= np.linalg.norm(axis)
+        axis /= np.linalg.norm(axis) + 1e-9
         if along is None:
             along = np.cross(axis,[1.,0.,0.] if abs(axis[0]) < .93 else [0.,1.,0.])
         else:
             along -= axis * np.dot(along,axis)
-        along /= np.linalg.norm(along)
+        along /= np.linalg.norm(along) + 1e-9
         across = np.cross(axis,along)
         ring = []
         for j in range(sides):
             a = math.tau*j/sides
             normal = along*math.cos(a)+across*math.sin(a)
             vertex = pos + widths[i]*normal
-            ring.append(m.v(vertex,normal,[wind[i],.8,0.,shade],vertex))
+            ring.append(m.v(vertex,normal,[wind[i],.8,0.,shade],pos))
         if last:
             for j in range(sides):
                 k = (j+1)%sides
                 m.tri(last[j],last[k],ring[k])
                 m.tri(last[j],ring[k],ring[j])
         last = ring
+    if cap and last and len(path) >= 2:
+        axis = path[-1] - path[-2]
+        axis /= np.linalg.norm(axis) + 1e-9
+        tip_v = m.v(path[-1] + axis * max(widths[-1] * 1.35, 0.012), axis, [wind[-1], .8, 0., shade], path[-1])
+        for j in range(sides):
+            m.tri(last[j], last[(j + 1) % sides], tip_v)
 
 
 def leaf_sprays(m, rng, center, rx, rz, yaw, tint, count):
@@ -273,27 +451,78 @@ def leaf_sprays(m, rng, center, rx, rz, yaw, tint, count):
             m.tri(ids[a],ids[(a+1)%7],ids[7])
 
 
-def outer_fork(m, rng, root, rise, outward, side, width, wind, reduced=False):
-    """Fans of fine lateral growth
-    follow the rising branch at each tip, with unequal forks at the nodes.
-    Three narrow faces keep each final twig visible from any side."""
-    up = np.array([0.,0.,1.])
+def outer_fork(m, rng, root, rise, outward, side, width, wind, reduced=False, small=False, parent_r=None, parent_dir=None, at_end=False):
+    """Fans of curved lateral growth follow the rising branch at each tip.
+    Small winter species & young ages (small=True) taper cleanly to ~1/3 thickness with small rounded tips and embed
+    every fork root inside its parent limb so no butt end shows."""
+    up = np.array([0., 0., 1.])
     length = np.linalg.norm(outward)
-    axis = outward + side*rng.uniform(-.13,.14) + up*rise
-    base = root + axis*.54
-    tip = root + axis + up*(.24*rise) + side*rng.uniform(-.28,.28)
-    if reduced:
-        branch_tip(m,root,tip,width*1.14,wind)
+    if not small:
+        axis = outward + side * rng.uniform(-.13, .14) + up * rise
+        base = root + axis * .54
+        tip = root + axis + up * (.24 * rise) + side * rng.uniform(-.28, .28)
+        if reduced:
+            branch_tip(m, root, tip, width * 1.14, wind)
+            return
+        turn = rng.choice([-1., 1.])
+        line = [root, base + side * .05 * turn, tip - axis * .12, tip + up * length * .10 + side * .05 * turn]
+        pts, w, a = curve(line, [width, width * .66, width * .38, max(width * .20, 0.009)], [wind, .44, .48, .5], (2, 2, 1))
+        bough(m, pts, w, a, 3, .56)
+
+        def twig_big(p, q, thick, sag, power=.47):
+            mid = (p + q) * .5 + up * sag
+            d = (q - p)
+            bough(m, [p, mid], [max(thick, 0.011), max(thick * .66, 0.008)], [power - .02, power], 3, .5)
+            branch_tip(m, mid - d * .02, q, max(thick * .68, 0.008), power)
+        for j, f in enumerate((.30, .56, .80)):
+            k = f * (len(pts) - 1)
+            p = pts[int(k)] + (pts[min(int(k) + 1, len(pts) - 1)] - pts[int(k)]) * (k % 1.)
+            out = turn * (-1 if j % 2 else 1)
+            end = p + axis * rng.uniform(.30, .50) + side * (out * rng.uniform(.30, .60) * (1.1 - .3 * f)) + up * length * rng.uniform(.10, .36)
+            twig_big(p, end, width * (.52 - .10 * j), -.07 * length)
+            mid = p * .42 + end * .58 - up * .04 * length
+            branch_tip(m, mid, mid + (end - p) * .42 - side * out * .20 + up * length * .22, width * .24, .48)
+        twig_big(base, base + up * (length * .34 + rise * .34) - side * turn * .18 + axis * .1, width * .44, .02 * length)
         return
-    bough(m,[root,base,tip-axis*.15],[width,width*.62,width*.19],[wind,.46,.49],3,.56)
-    branch_tip(m,tip-axis*.15,tip+up*length*.16,width*.21,.49)
-    turn = rng.choice([-1.,1.])
-    for j, p in enumerate([root*.35+base*.65,base*.57+(tip-axis*.15)*.43]):
-        shift = turn*(-1 if j else 1)
-        end = p + axis*rng.uniform(.25,.45) + side*(shift*rng.uniform(.23,.56)) + up*length*rng.uniform(.16,.49)
-        branch_tip(m,p,end,width*(.57-j*.14),.46)
-        branch_tip(m,.46*p+.54*end,end+outward*.26-up*.13*length,width*.25,.48)
-    branch_tip(m,base,base+up*(length*.46+rise*.45)-side*turn*.13,width*.45,.46)
+    width = max(float(width), 0.012)
+    eff_rise = max(float(rise), length * 0.36)
+    axis = outward * 0.84 + side * rng.uniform(-.13, .14) + up * eff_rise
+    turn = rng.choice([-1., 1.])
+    tip_dir = axis + up * (.26 * eff_rise)
+    if parent_r is not None:
+        # 3-sided parent prisms have inradius 0.50*r; stay strictly inside so no corner pokes out the flat face.
+        cap_k = 0.46 if reduced else 0.56
+        width = min(width, max(float(parent_r) * cap_k, 0.006))
+        root = _embed_root(root, tip_dir, parent_r, parent_dir=parent_dir, at_end=at_end)
+    base = root + axis * .52
+    tip = root + axis + up * (.26 * eff_rise) + side * rng.uniform(-.22, .22)
+    if reduced:
+        w0 = width
+        w1 = max(w0 * 0.33, 0.004)
+        mid = base + side * (length * 0.08 * turn) + up * (length * 0.12)
+        bough(m, [root, mid, tip], [w0, w0 * 0.64, w1], [wind, .47, .5], 3, .52, cap=True)
+        return
+    line = [root, base + side * .07 * turn + up * length * .07, tip - axis * .08, tip + up * length * .18 + side * .06 * turn]
+    w_tip = max(width * 0.34, 0.009)
+    pts, w, a = curve(line, [width, width * 0.72, width * 0.52, w_tip], [wind, .44, .48, .5], (1, 1, 1))
+    bough(m, pts, w, a, 3, .56, cap=True)
+
+    def twig(p, q, thick, lift_k, par_r, power=.47):
+        t0 = min(max(float(thick), 0.011), max(float(par_r) * 0.52, 0.009))
+        p_in = _embed_root(p, q - p, par_r)
+        mid = (p_in + q) * .5 + up * lift_k
+        t1 = max(t0 * 0.66, 0.009)
+        t2 = max(t0 * 0.36, 0.008)
+        bough(m, [p_in, mid, q], [t0, t1, t2], [power - .02, power, min(0.5, power + .02)], 3, .5, cap=True)
+        return mid, t1
+
+    for j, f in enumerate((.32, .62, .84)):
+        p, pw_here, _ = _curve_at(pts, w, f)
+        out = turn * (-1 if j % 2 else 1)
+        end = p + axis * rng.uniform(.28, .42) + side * (out * rng.uniform(.24, .44) * (1.05 - .25 * f)) + up * length * rng.uniform(.18, .38)
+        twig(p, end, width * (.56 - .10 * j), .06 * length, pw_here)
+    pb, pwb, _ = _curve_at(pts, w, 0.48)
+    twig(pb, pb + up * (length * .36 + eff_rise * .34) - side * turn * .18 + axis * .12, width * .48, .05 * length, pwb)
 
 
 def forked_tree(species, age_i, lod, H, R, trunk_r):
@@ -313,11 +542,16 @@ def forked_tree(species, age_i, lod, H, R, trunk_r):
     crown_start = .37 if oak else (.21 if magnolia else .27 if dogwood else .31)
     top = np.array([0,0,H*(.99+crown_start)*.5])
     crown = (top, R*.95, H*(1.-crown_start)*.5)
+    # small: the slimmer young / small-species layout (both tiers, so LOD0 and LOD1 stand alike); fine: its tapered,
+    # capped near-tier wood. LOD1 keeps the old 3-sided wood (its triangle budget); magnolias keep theirs (evergreen).
+    small = (dogwood or birch or age_i == 0) and not magnolia
+    fine = small and not lod
     n = (6,9,12)[age_i] - (2 if birch else 1 if dogwood else 0)
     n = max(n,5) + int(magnolia)
-    r = trunk_r*(.657 if magnolia else .78)
+    r = trunk_r*(.80 if magnolia else .86 if small else .78)
     z0 = min((2.7,3.83,4.27)[age_i],H*(.194 if oak else .167))
-    lean = np.array([branch.uniform(-.112,.112),branch.uniform(-.082,.082),0.])*R
+    lean_k = 1.45 if small else 1.0
+    lean = np.array([branch.uniform(-.112,.112),branch.uniform(-.082,.082),0.])*R*lean_k
     lean[2] = z0
     # An uninterrupted shaft at cycling height. Its foot stays on the
     # surveyed trunk centre even when the crown leans over the pavement.
@@ -327,35 +561,42 @@ def forked_tree(species, age_i, lod, H, R, trunk_r):
     middle = (foot+lean)*.49
     middle[1] -= .26*r
     leader = np.array([-.48*lean[0],.02*R,H*.493])
-    shoulder = np.array([.085*R,.105*R,H*.687])
+    shoulder = np.array([.085*R*lean_k,.105*R*lean_k,H*.687])
     peak = np.array([.02*R,.05*R,H*.87])
+    # Magnolias: a stout leader all the way into the evergreen crown (it read as a spike with a thread above it).
+    up_w = (.56, .34, .17) if magnolia else (.46, .24, None) if small else (.435, .213, .095)
     if not lod:
-        bough(m,[origin,foot,middle,lean,leader,shoulder,peak],
-              [1.62*r,1.07*r,.973*r,.878*r,.435*r,.213*r,.095*r],
-              [0.,0.,.012,.033,.13,.317,.47],8,.44)
+        t_pts, t_w, t_a = curve([origin,foot,middle,lean,leader,shoulder,peak],
+              [1.62*r,1.07*r,.973*r,.878*r,up_w[0]*r,up_w[1]*r,max(.13*r, .012) if up_w[2] is None else up_w[2]*r],
+              [0.,0.,.012,.033,.13,.317,.47],(2,1,2,3,3,2))
+        bough(m,t_pts,t_w,t_a,7 if small else 9,.44,cap=small)
         for j in range(5):
             t = j*math.tau/5
             wedge = np.array([2.09*math.cos(t),2.09*math.sin(t),.13])*r
-            prism(m,wedge,foot*.63,.13*r,.68*r,4,0.,0.,.19+.15*j)
+            r_start_v = len(m.p)
+            prism(m,wedge,foot*.63,.13*r,.68*r,4,0.,0.,.19+.15*j,axis_a=(0.,0.,wedge[2]),axis_b=foot*.63)
+            m.roots.update(range(r_start_v, len(m.p)))
     else:
-        bough(m,[origin,lean,leader,shoulder,peak],
-              [1.19*r,.878*r,.44*r,.225*r,.109*r],[0.,.033,.13,.317,.47],3,.44)
+        t_pts, t_w = [origin,lean,leader,shoulder,peak], [1.19*r,.9*r,.56*r,.34*r,.17*r] if magnolia else [1.19*r,.878*r,.44*r,.225*r,.109*r]
+        bough(m,t_pts,t_w,[0.,.033,.13,.317,.47],3,.44)
+    peak_dir = t_pts[-1] - t_pts[-2]
     birth = branch.uniform(0.,math.tau)
     if not magnolia:
         # Split the top leader out to the two shoulders instead of leaving
         # a flat stub above the last pair of lateral branches.
         for side in [-1.,1.]:
-            outer_fork(m,tips,peak,H*.085,
-                       np.array([.172*R*side,.037*R,0.]),np.array([0.,R*.29,0.]),.11*r,.47,lod)
+            outer_fork(m,tips,peak,H*(.095 if small else .085),
+                       np.array([.172*R*side,.037*R,0.]),np.array([0.,R*.29,0.]),.14*r if small else .11*r,.47,lod,fine,
+                       parent_r=t_w[-1] if fine else None, parent_dir=peak_dir if fine else None, at_end=fine)
     for k in range(n):
         t = (k+.35)/n
         phi = birth+2.399963*k+branch.uniform(-.21,.21)
         length = (.596 if oak else .574)*R*math.sqrt(1.-t**2*.92)
-        if magnolia: length *= 1.13-.55*t
+        if magnolia: length *= 0.98-.44*t
         direction = np.array([math.cos(phi),math.sin(phi),0.])
         lateral = np.array([-math.sin(phi),math.cos(phi),0.])
         width = R*branch.uniform(.327,.412) * (.926 if age_i==2 else .994)
-        if magnolia: width *= 1.19-.39*t
+        if magnolia: width *= 1.15-.35*t
         z = H*(crown_start + (.825-crown_start)*t) + (.31 if oak else .21)*width
         target = direction*length*branch.uniform(.91,1.08)
         target[2] = z
@@ -367,75 +608,117 @@ def forked_tree(species, age_i, lod, H, R, trunk_r):
         stem_wind = .033 + .096*min(tier,1.) + .187*max(tier-1.,0.)
         # The curve rises out of the fork, flattens toward the drip line
         # and lifts again. Keep some negative space between lower boughs.
-        bend = start+(target-start)*(.416+.061*(k%2))+lateral*branch.uniform(-.454,.454)*width
-        bend[2] += width*(.169 if k%2==0 else -.186)
+        bend_lat = branch.uniform(-.454,.454)
+        bend = start+(target-start)*(.44+.05*(k%2))+lateral*bend_lat*width
+        bend[2] += width*(.12 if small else (.18 if k%2==0 else -.186))
         fork = bend*.58+target*.42
-        end = target*.92+lateral*width*.69
-        end[2] = target[2]-.22*width
-        rad = (.542-.332*t)*r
+        end = target*(.82 if magnolia else .88)+lateral*width*(.44 if magnolia else .55 if small else .69)
+        end[2] = target[2]+(.04 if magnolia else .14 if small else -.22)*width
+        rad = max((.542-.332*t)*r, 0.022 if small else 0.026)
         if not lod:
             elbow = start*.53+bend*.47+lateral*(.096 if k%2 else -.117)*width
-            elbow[2] += width*(.094 if k%3 else -.048)
+            elbow[2] += width*(.11 if k%3 else -.03) if small else width*(.094 if k%3 else -.048)
             elbow += direction*width*(.094 if k%3 else -.087)
-            bough(m,[start,elbow,bend,target],[rad*1.19,rad*.903,rad*.709,rad*.226],
-                  [stem_wind,stem_wind+.04,stem_wind+.12,.44],5,.27+.03*k)
-            bough(m,[fork,fork*.5+end*.5+direction*width*.091,end],
-                  [rad*.529,rad*.332,rad*.131],[.25,.31,.41],4,.29)
-            if magnolia:
-                twig = target+.533*width*direction+.227*width*lateral
-                twig[2] += .231*width
-                branch_tip(m,target,twig,.284*rad,.44)
+            r_start = rad*1.12 if small else rad*1.19
+            pts, w, a = curve([start,elbow,bend,target],[r_start,rad*.86 if small else rad*.903,rad*.64 if small else rad*.709,max(r_start*.33, 0.008) if small else rad*.226],
+                  [stem_wind,stem_wind+.04,stem_wind+.12,.44],(1,2,2) if small else (2,3,3))
+            bough(m,pts,w,a,5 if small else 6,.27+.03*k,cap=small or magnolia)
+            fi = min(3 if small else 6, len(pts)-1)
+            fork = pts[fi]      # the side limb leaves the bowed one where that really is
+            if small:
+                sf_r0 = min(rad*.52, w[fi]*.60)
+                sf_start = _embed_root(fork, end - fork, w[fi])
+                pts2, w2, a2 = curve([sf_start,sf_start*.5+end*.5+direction*width*.091+np.array([0.,0.,.08*width]),end],
+                      [sf_r0, sf_r0*.64, max(sf_r0*.33, 0.005)],[.25,.31,.41],(1,2))
+                bough(m,pts2,w2,a2,4,.29,cap=True)
             else:
-                outer_fork(m,tips,target,width*(.36+.24*t),direction*width*.71,lateral*width,.318*rad,.44)
-                outer_fork(m,tips,end,width*.34,(direction*.19+lateral*.44)*width,direction*width,.202*rad,.41)
-                outer_fork(m,tips,bend,width*.86,(direction*.56-lateral*.44)*width,lateral*width,.456*rad,stem_wind+.12)
-                branch_tip(m,fork,fork+np.array([0.,0.,.57])*width+.31*width*lateral,.198*rad,.25)
-                offshoot = elbow + (.341*direction - .37*lateral)*width
+                pts2, w2, a2 = curve([fork,fork*.5+end*.5+direction*width*.091,end],
+                      [rad*.529,rad*.332,rad*.131],[.25,.31,.41],(2,2))
+                bough(m,pts2,w2,a2,5,.29,cap=magnolia)  # magnolias: closed ends, never an open tube under the crown
+            if magnolia:
+                twig = target+.28*width*direction+.14*width*lateral
+                twig[2] += .26*width
+                branch_tip(m,target,twig,.24*rad,.44)
+            else:
+                p_end_dir = pts[-1] - pts[-2]
+                p2_end_dir = pts2[-1] - pts2[-2]
+                p_bend, w_bend, _ = _curve_at(pts, w, 0.60) if small else (bend, rad*.709, None)
+                p_elbow, w_elbow, _ = _curve_at(pts, w, 0.22) if small else (elbow, rad*.903, None)
+                outer_fork(m,tips,pts[-1] if small else target,width*(.38+.24*t),direction*width*.71,lateral*width,.36*rad if small else .318*rad,.44,False,small,
+                           parent_r=w[-1] if small else None, parent_dir=p_end_dir if small else None, at_end=small)
+                outer_fork(m,tips,pts2[-1] if small else end,width*.36,(direction*.19+lateral*.44)*width,direction*width,.26*rad if small else .202*rad,.41,False,small,
+                           parent_r=w2[-1] if small else None, parent_dir=p2_end_dir if small else None, at_end=small)
+                outer_fork(m,tips,p_bend,width*.86,(direction*.56-lateral*.44)*width,lateral*width,.48*rad if small else .456*rad,stem_wind+.12,False,small,
+                           parent_r=w_bend if small else None)
+                branch_tip(m,fork,fork+np.array([0.,0.,.57])*width+.31*width*lateral,.26*rad if small else .198*rad,.25,sides=3,blunt=small,parent_r=w[fi] if small else None)
+                offshoot = p_elbow + (.341*direction - .37*lateral)*width
                 offshoot[2] += width*.86
-                branch_tip(m,elbow,offshoot,.359*rad,stem_wind+.04)
-                branch_tip(m,.5*(elbow+offshoot),offshoot+lateral*.46*width,.196*rad,.28)
+                off_mid, off_r = branch_tip(m,p_elbow,offshoot,.38*rad if small else .359*rad,stem_wind+.04,sides=3,curved=small,blunt=small,parent_r=w_elbow if small else None)
+                branch_tip(m,off_mid if small else .5*(elbow+offshoot),offshoot+lateral*.46*width,.24*rad if small else .196*rad,.28,sides=3,blunt=small,parent_r=off_r if small else None)
         else:
-            branch_tip(m,start,target,(.62-.36*t)*r,stem_wind)
-            if not magnolia:
-                outer_fork(m,tips,target,width*(.40+.23*t),direction*width*.71,lateral*width,.31*rad,.5,True)
-                join = start*.38+target*.62
-                branch_tip(m,join,end+(.24*direction+.19*lateral)*width,.38*rad,.33)
+            # LOD1 keeps its original 3-face cones on every species: same triangle count as before (tapering to a point, they
+            # never read as sawn-off ends at the middle distance).
+            if fine:
+                r_start = max(rad * 1.05, 0.020)
+                r_end = max(r_start * 0.33, 0.007)
+                pts, w, a = curve([start, bend, target], [r_start, r_start * 0.65, r_end], [stem_wind, stem_wind + .10, .44], (1, 1))
+                bough(m, pts, w, a, 3, .30, cap=True)
+                if not magnolia:
+                    outer_fork(m, tips, pts[-1], width * (.46 + .23 * t), direction * width * .62, lateral * width, r_end * 0.46, .46, True, True,
+                               parent_r=w[-1], parent_dir=pts[-1] - pts[-2], at_end=True)
+                    join, jw = pts[1], w[1]
+                    tip2 = end + (.18 * direction + .16 * lateral) * width + np.array([0., 0., width * 0.22])
+                    j_in = _embed_root(join, tip2 - join, jw)
+                    mid2 = (j_in + tip2) * 0.5 + np.array([0., 0., width * 0.14])
+                    j_r0 = min(rad * 0.44, jw * 0.46)
+                    bough(m, [j_in, mid2, tip2], [j_r0, j_r0 * 0.64, max(j_r0 * 0.33, 0.004)], [.30, .38, .44], 3, .32, cap=True)
+            else:
+                branch_tip(m,start,target,(.62-.36*t)*r,stem_wind)
+                if not magnolia:
+                    outer_fork(m,tips,target,width*(.40+.23*t),direction*width*.71,lateral*width,.31*rad,.5,True,False)
+                    join = start*.38+target*.62
+                    branch_tip(m,join,end+(.24*direction+.19*lateral)*width,.38*rad,.33)
         first = len(m.p)
         tinge = branch.uniform(.08,.87)
-        high = min(width*(.697 if oak else .56 if dogwood else .925 if magnolia else .832),H*.192)
+        high = min(width*(.697 if oak else .56 if dogwood else .95 if magnolia else .832),H*(.25 if magnolia else .192))
         if lod:
-            blob(m,leaf,target,width*1.08,high*1.05,crown,tinge,False,phi,.061,.42,MID_LOBE)
-            blob(m,leaf,end,width*.80,high*.78,crown,tinge+.12,False,phi,.061,.44,FAR_LOBE)
+            blob(m,leaf,target,width*1.08,high*1.05,crown,tinge,False,phi,.02,.14,MID_LOBE)
+            blob(m,leaf,end,width*.80,high*.78,crown,tinge+.12,False,phi,.02,.12,FAR_LOBE)
             for j in (0,1):
                 q = target + ((.814 if j==1 else .553)*direction+.61*lateral*(j-1))*width
-                q[2] += (-.399 if j else .268)*high
-                blob(m,leaf,q,width*.60,high*.53,crown,tinge+.09*(1-j),False,phi,.061,.46,FAR_LOBE)
+                q[2] += ((-.22 if magnolia else -.399) if j else .268)*high
+                blob(m,leaf,q,width*.60,high*.53,crown,tinge+.09*(1-j),False,phi,.02,.12,FAR_LOBE)
             for i in range(first,len(m.p)):
                 m.sprays[i] = k+1
                 m.bc[i] = target
             continue
-        blob(m,leaf,target,width,high,crown,tinge,True,phi,.133,.48)
-        blob(m,leaf,end,width*.749,high*.728,crown,tinge+.12,True,phi,.129,.48,INNER_LOBE)
-        # Short lobes on the outside of each mass break up its edge against
-        # the sky. Only the large masses use the subdivided icosphere.
+        lumps = [(target,width,high,tinge),(end,width*.749,high*.728,tinge+.12)]
+        mag_dz = (.26, -.12, -.30)
         for j in range(3):
             q = target + ((.814 if j==1 else .553)*direction+.61*lateral*(j-1))*width
-            q[2] += (-.399 if j else .268)*high
-            blob(m,leaf,q,width*.534,high*.466,crown,tinge+.09*(1-j),False,phi,.113,.52)
-            leaf_sprays(m,sprays,q,width*.505,high*.54,phi,tinge+.09*(1-j),2 if magnolia else 1)
-        leaf_sprays(m,sprays,target,width,high,phi,tinge,3 if magnolia else 1)
-        leaf_sprays(m,sprays,end,width*.749,high*.728,phi+1.02,tinge+.093,4 if magnolia else 1)
+            q[2] += (mag_dz[j] if magnolia else (-.399 if j else .268))*high
+            lumps.append((q,width*.534,high*(.52 if magnolia else .466),tinge+.09*(1-j)))
+        leaf_mass(m,sprays,lumps,crown,4,(24,30,32)[age_i],pivot=target*.68+end*.32,
+                  puff=.18 if magnolia else .23, drop=.06 if magnolia else .04)
         # Wind and winter thinning act on the group, never leaving an
         # individual outer lobe hanging in the air without a twig.
         for i in range(first,len(m.p)):
             m.sprays[i] = k+1
             m.bc[i] = target
-    # Rounded cap and an occluded core bind the upper canopy. The lower
-    # third remains open so the forks are visible in the riding camera.
+    # Rounded cap and an occluded core bind the upper canopy. Magnolias keep a full lower core so their
+    # dense evergreen skirt never reads hollow or flat-cut underneath; broadleafs stay open below for forks.
     first = len(m.p)
-    blob(m,leaf,np.array([0,0,H*.694]),R*.565,H*.231,crown,.45,False,birth,.093,.29,INNER_CORE if lod else None)
-    if not lod:
-        blob(m,leaf,np.array([.084*R,-.07*R,H*.866]),R*.45,H*.125,crown,.587,True,birth,.126,.37,INNER_LOBE)
+    if lod:
+        if magnolia:
+            blob(m,leaf,np.array([0,0,H*.54]),R*.60,H*.31,crown,.45,False,birth,.02,.10,INNER_CORE)
+        else:
+            blob(m,leaf,np.array([0,0,H*.694]),R*.565,H*.231,crown,.45,False,birth,.025,.10,INNER_CORE)
+    else:
+        core_lumps = [(np.array([0,0,H*.694]),R*.53,H*.225,.45),(np.array([.084*R,-.07*R,H*.866]),R*.44,H*.12,.587)]
+        if magnolia:
+            core_lumps.append((np.array([-.04*R,.04*R,H*.43]),R*.56,H*.24,.40))
+        leaf_mass(m,sprays,core_lumps,
+                  crown,4,30,puff=.22,pivot=np.array([0,0,H*(.62 if magnolia else .76)]))
     for i in range(first,len(m.p)):
         m.sprays[i] = 29
         m.bc[i] = np.array([0.,0.,H*.796])
@@ -481,19 +764,65 @@ def build_tree(species, age_i, lod, trunk_k=1.0):
             cluster(m, rng, p, r, crown, lod, sats=3, flat=0.55, sat_k=0.6)
         return m, crown
     if species == 'crepe_myrtle':                      # several smooth stems in a vase, a mop of puffs on each
-        stems = 3 if lod else (3 if age_i == 0 else (4 if age_i == 1 else 5))
         zc = H * 0.74
         crown = (np.array([0, 0, zc]), R * 0.9, H * 0.28)
+        # The far tier stands on the near tier's stems (it used to have three of its own, elsewhere).
+        placed = build_tree(species, age_i, 0, trunk_k)[0].stems if lod else []
+        m.stems = []
+        wood = np.random.default_rng(611 + age_i)
+
+        def bunch(first, group, pivot):     # leaves of one stem live, thin out and fall together (UV2.y, as on the forked trees)
+            for i in range(first, len(m.p)):
+                m.sprays[i] = group
+                m.bc[i] = np.asarray(pivot, float)
+
+        first = len(m.p)
         blob(m, rng, np.array([0, 0, zc]), R * 0.55, H * 0.2, crown, rng.uniform(0, 1), not lod, shape=MID_LOBE if lod else None)
-        for s in range(stems):
-            a = s * math.tau / stems + rng.uniform(-0.25, 0.25)
+        bunch(first, 29, (0, 0, zc))
+        for s in range(len(placed) or (3, 4, 5)[age_i]):
+            a, size = placed[s] if lod else (s * math.tau / (3, 4, 5)[age_i] + rng.uniform(-0.25, 0.25), 0.)
             d = np.array([math.cos(a), math.sin(a), 0.0])
+            side = np.array([-d[1], d[0], 0.])
             top = d * R * 0.45 + np.array([0, 0, H * 0.74])
             mid = d * R * 0.12 + np.array([0, 0, H * 0.32])
-            prism(m, (0, 0, 0), tuple(mid), trunk_r * 1.2, trunk_r * 0.95, sides, 0.0, 0.05)
-            prism(m, tuple(mid), tuple(top), trunk_r * 0.95, trunk_r * 0.5, sides, 0.05, 0.2)
-            cluster(m, rng, top, R * 0.46 * rng.uniform(0.9, 1.1), crown, lod, sats=0 if lod else 3)
+            # December 2026: the stem grows on through its leaves and forks, so a bare tree in winter is a vase of fine twigs, not
+            # a handful of stubs (with a clump or two left floating).
+            low = d * R * .06 + np.array([0, 0, H * .14]) + side * trunk_r * .45
+            head = top * .94 + side * wood.uniform(-.06, .06) * R
+            upper = mid * .42 + head * .58 - d * R * .05 + side * wood.uniform(-.06, .06) * R
+            if lod:  # LOD1: the old two-piece stem (its triangle budget)
+                prism(m, d * trunk_r * .3, tuple(mid), trunk_r * 1.1, trunk_r * .8, 3, 0.0, 0.05)
+                branch_tip(m, mid, head, trunk_r * .8, .05)
+            else:
+                pts, w, wa = curve([d * trunk_r * .3, low, mid, upper, head],
+                                   [trunk_r * 1.22, trunk_r * .96, trunk_r * .74, trunk_r * .52, max(trunk_r * .34, 0.008)], [0., .01, .05, .12, .24], (1, 1, 2, 1))
+                bough(m, pts, w, wa, 5, .5, cap=True)
+                # Graceful upper V-fork embedded inside the stem, tapering to ~1/3 thickness.
+                fi = len(pts) // 2 + 1
+                fork_p, fork_pw = pts[fi], w[fi]
+                fork_dir = d * .7 + side * (1.0 if s % 2 == 0 else -1.0) * .55
+                fork_dir /= np.linalg.norm(fork_dir) + 1e-9
+                fork_end = fork_p + fork_dir * R * .34 + np.array([0., 0., H * .22])
+                fp_in = _embed_root(fork_p, fork_end - fork_p, fork_pw)
+                fr0 = min(trunk_r * .52, fork_pw * .76)
+                bough(m, [fp_in, (fp_in + fork_end) * .5 + np.array([0., 0., H * .05]), fork_end],
+                      [fr0, fr0 * .64, max(fr0 * .33, 0.005)], [.12, .18, .26], 3, .52, cap=True)
+            for t, turn, far, rise in ((.42, -.90, .38, .19), (.58, .82, .40, .18), (.80, -.18, .32, .17)) + (() if lod else ((.70, 2.2, .28, .16),)):
+                root, rw_here, _ = _curve_at(pts, w, t) if not lod else (mid + (head - mid) * t, None, None)
+                turn += wood.uniform(-.2, .2)
+                way = d * math.cos(turn) + side * math.sin(turn)
+                outer_fork(m, wood, root, H * rise, way * R * far, np.cross([0., 0., 1.], way), trunk_r * (.52 - .20 * t), .16, bool(lod), not lod, parent_r=rw_here)
+            first = len(m.p)
+            if lod:
+                blob(m, rng, top, size * 1.14, size, crown, rng.uniform(0, 1), False, yaw=rng.uniform(0, 6.28), shape=MID_LOBE)
+            else:
+                size = R * 0.46 * rng.uniform(0.9, 1.1)
+                cluster(m, rng, top, size, crown, lod, sats=3)
+            m.stems.append((a, size))
+            bunch(first, s + 1, top)
+        first = len(m.p)
         cluster(m, rng, np.array([0, 0, H * 0.86]), R * 0.4, crown, lod, sats=0 if lod else 2)
+        bunch(first, 28, (0, 0, H * .86))
         return m, crown
     raise ValueError(species)
 
@@ -533,8 +862,9 @@ LIMBED = {'dogwood_young': 4.56, 'dogwood_medium': 3.80, 'crepe_myrtle_young': 4
 LIMB_GROW = {'young': 1.2, 'medium': 1.0, 'mature': 1.0}
 
 
-def limb_trunk(lb, L_t):  # trunk radius factor for a clear trunk stretched from lb to L_t
-    return min(1.8, max(1.0, (L_t / lb) ** 0.35))
+def limb_trunk(lb, L_t, sp=''):  # trunk radius factor for a clear trunk stretched from lb to L_t
+    cap = 1.28 if sp == 'crepe_myrtle' else 1.55
+    return min(cap, max(1.0, (L_t / lb) ** 0.30))
 LIMB_SQUASH = 0.7
 # = world_builder CARD_FAMILY: far cards are shared per family, so only the families' card ids get an impostor
 LIMB_CARD_FAMILY = {'dogwood': 'red_maple', 'crepe_myrtle': 'red_maple'}
@@ -555,16 +885,35 @@ def limb_up(meshes, crown, H, L_t, g=1.0):
         Tn = T * g
     k = Tn / T
     s2 = L_t / lb
+    z_lo = min(0.35, lb * 0.45)
 
     def zmap(z):
         return np.where(z >= lb - 1e-6, L_t + (z - lb) * k, z * s2)
+
+    def sxy_smooth(z):
+        if abs(g - 1.0) < 1e-6:
+            return np.ones_like(z)
+        u = np.clip((z - z_lo) / max(lb - z_lo, 1e-4), 0.0, 1.0)
+        return 1.0 + (g - 1.0) * (u * u * (3.0 - 2.0 * u))
+
     for m in meshes:
-        P = np.array(m.p); B = np.array(m.bc); N = np.array(m.n)
+        P = np.array(m.p); B = np.array(m.bc); N = np.array(m.n); C = np.array(m.c)
+        wood = C[:, 2] < 0.5
+        root_mask = np.zeros(len(P), dtype=bool)
+        if m.roots:
+            root_mask[list(m.roots)] = True
         up = P[:, 2] >= lb - 1e-6
-        N[:, 2] /= np.where(up, k, s2)  # inverse-transpose of the scale
-        N[:, :2] /= np.where(up, g, 1.0)[:, None]
-        P[:, 2] = zmap(P[:, 2]); B[:, 2] = zmap(B[:, 2])
-        P[up, :2] *= g; B[up, :2] *= g
+        B_old_z = B[:, 2].copy()
+        s_xy = np.where(wood, sxy_smooth(B_old_z), np.where(up, g, 1.0))
+        s_xy = np.where(root_mask, 1.0, s_xy)
+        N[:, 2] /= np.where(root_mask, 1.0, np.where(up | wood, k, s2))
+        N[:, :2] /= s_xy[:, None]
+        B_new_z = np.where(root_mask, B_old_z, zmap(B_old_z))
+        # Map wood vertices relative to their centerline so no limb ring tears vertically, and keep root buttresses grounded.
+        P[:, 2] = np.where(root_mask, P[:, 2], np.where(wood, B_new_z + (P[:, 2] - B_old_z) * k, zmap(P[:, 2])))
+        B[:, 2] = B_new_z
+        P[:, :2] *= s_xy[:, None]
+        B[:, :2] *= s_xy[:, None]
         m.p = list(P); m.bc = list(B)
         m.n = list(N / np.linalg.norm(N, axis=1, keepdims=True))
         m.blobs = [(np.array([c[0] * g, c[1] * g, float(zmap(np.array(c[2])))]), rx * g, rz * k) for c, rx, rz in m.blobs]
@@ -580,7 +929,7 @@ def build_limbed_meshes(sp, ai, L_t):
         m, c = build_tree(sp, ai, lod)
         fit(m, c, H, R)
         probe.append(m)
-    tk = limb_trunk(lowest_leaf(probe), L_t)
+    tk = limb_trunk(lowest_leaf(probe), L_t, sp)
     ms, crown = [], None
     for lod in (0, 1):
         m, c = build_tree(sp, ai, lod, tk)
@@ -590,7 +939,7 @@ def build_limbed_meshes(sp, ai, L_t):
     return ms, crown
 
 
-def build_limbed(write):
+def build_limbed(write, cards=True):
     meta = json.load(open(OUT / 'canopy_meta.json')) if (OUT / 'canopy_meta.json').exists() else {}
     for tid, L_t in LIMBED.items():
         sp, age = tid.rsplit('_', 1)
@@ -619,7 +968,7 @@ def build_limbed(write):
                        'lighting': 'grey shade (AO x top light x variation) / 2.2, no colour: world/canopy.gd sets season_tint = the '
                                    'species leaf colour at tint_mix 1 (world/impostor.gdshader: tint * lum * 2.2); tree-local normals'})
             e['impostor'] = True
-            if write:
+            if write and cards:
                 a, n = render_impostor(ms[0], fj, lid)
                 for img, suf in ((a, ''), (n, '_normal')):
                     png = OUT / f'{lid}_impostor{suf}.png'
@@ -662,7 +1011,10 @@ def bake_vertex(m, crown, H):
     e = np.sqrt((((P - cc) / np.array([crx, crx, crz])) ** 2).sum(1))          # 0 centre .. 1 crown surface
     inner = np.clip((e - 0.3) / 0.75, 0, 1)
     under = 0.5 + 0.5 * N[:, 2]
-    ao_leaf = (1.0 - 0.55 * occ) * (0.5 + 0.5 * inner) * (0.78 + 0.22 * under)
+    fold = np.ones(len(P))
+    for i, k in m.crease.items():
+        fold[i] = k
+    ao_leaf = fold * (1.0 - 0.55 * occ) * (0.5 + 0.5 * inner) * (0.78 + 0.22 * under)
     # bark: dark inside / under the crown, a little at the root
     zrel = P[:, 2] / H
     in_crown = e < 1.05
@@ -726,27 +1078,97 @@ def write_glb(path, m, name):
 SS = 2  # supersampling
 
 
-def shade_of(m):
-    """The grey the canopy shader's albedo would have before the species colour: variation x AO x top light (leaves)."""
+DECIDUOUS = {'willow_oak', 'red_maple', 'dogwood', 'crepe_myrtle', 'river_birch'}
+
+
+def _winter_twig_mesh(m, frame):
+    """Build a bare-wood-only copy of near mesh m for winter impostor cards: drops all leaves, ensures fine limbs
+    and outer twigs stay >= ~1.4 imported texels wide so alpha_cut=0.5 keeps an airy, legible branch crown at 190-700 m."""
+    P = np.array(m.p, float)
+    N = np.array(m.n, float)
+    C = np.array(m.c, float)
+    B = np.array(m.bc, float)
+    I = np.array(m.i, int).reshape(-1, 3)
+    wood_v = C[:, 2] < 0.5
+    wood_tri = wood_v[I].all(axis=1)
+    I_w = I[wood_tri]
+    fw = float(frame['frame_width_m'])
+    # Imported atlas is 1024x512 (128x256 per frame); floor radius at ~0.78 imported texel so outer twigs survive mip 1-2.
+    min_r = fw / 128.0 * 0.78
+    P_out = P.copy()
+    rad_vec = P - B
+    rad_len = np.linalg.norm(rad_vec, axis=1)
+    thin_mask = wood_v & (rad_len > 1e-5) & (rad_len < min_r)
+    scale = np.ones(len(P))
+    scale[thin_mask] = min_r / rad_len[thin_mask]
+    # Also gently thicken mid-limbs slightly so forks read continuously across distance.
+    mid_mask = wood_v & (rad_len >= min_r) & (rad_len < min_r * 2.2)
+    scale[mid_mask] = 1.20
+    P_out[wood_v] = B[wood_v] + rad_vec[wood_v] * scale[wood_v, None]
+    out = Mesh()
+    out.p = list(P_out)
+    out.n = list(N)
+    out.c = [list(c) for c in C]
+    out.bc = list(B)
+    out.i = list(I_w.reshape(-1))
+    # Add short connected bare twig forks directly at outer wood tips (never detached from limbs).
+    wood_centers = B[wood_v]
+    z_hi = float(wood_centers[:, 2].max()) if len(wood_centers) else 1.0
+    rng = np.random.default_rng(int(fw * 1000) + len(I_w))
+    twig_r = min_r * 0.80
+    seen_c = []
+    # Prefer outermost upper wood vertices as connected twig roots
+    order = np.argsort(-(wood_centers[:, 0] ** 2 + wood_centers[:, 1] ** 2 + (wood_centers[:, 2] * 0.6) ** 2))
+    for idx_w in order:
+        c = wood_centers[idx_w]
+        if c[2] < z_hi * 0.36:
+            continue
+        if any(np.linalg.norm(c - prev) < max(fw * 0.08, 0.45) for prev in seen_c):
+            continue
+        seen_c.append(c)
+        if len(seen_c) > 36:
+            break
+        out_dir = np.array([c[0], c[1], 0.0])
+        on = np.linalg.norm(out_dir)
+        out_dir = out_dir / on if on > 0.1 else np.array([1.0, 0.0, 0.0])
+        side = np.array([-out_dir[1], out_dir[0], 0.0])
+        for j in (-1, 1):
+            ang = j * 0.52 + rng.uniform(-0.18, 0.18)
+            d = out_dir * math.cos(ang) + side * math.sin(ang) + np.array([0.0, 0.0, rng.uniform(0.45, 0.95)])
+            d /= np.linalg.norm(d) + 1e-9
+            L = max(fw * rng.uniform(0.06, 0.10), min_r * 4.5)
+            p1 = c + d * L
+            pm = (c + p1) * 0.5 + np.array([0.0, 0.0, L * 0.10])
+            bough(out, [c, pm, p1], [twig_r, twig_r * 0.82, twig_r * 0.60], [0.4, 0.45, 0.5], 3, 0.45, cap=True)
+    return out
+
+
+def shade_of(m, winter_wood=False):
+    """The grey the canopy shader's albedo would have before the species colour: variation x AO x top light (leaves),
+    or bark shading scaled to 1.0 range for winter bare-wood impostors (tinted by BARK[sp] in canopy.gd)."""
     C = np.array(m.c)
     N = to_yup(np.array(m.n))
     up = N[:, 1]
     leaf = C[:, 2] > 0.5
     ao = C[:, 1]
     var = C[:, 3]
+    if winter_wood:
+        return (0.72 + 0.28 * ao) * (0.86 + 0.28 * (up * 0.5 + 0.5))
     s_leaf = (0.9 + 0.2 * var) * (1.0 + 0.35 * (up * 0.5 + 0.5) - 0.175) * (1.0 - 0.75 * (1.0 - ao))  # = canopy.gdshader
     s_bark = 0.3 * (0.6 + 0.4 * ao)
     return np.where(leaf, s_leaf, s_bark)
 
 
-def render_impostor(m, frame, tid):
+def render_impostor(m, frame, tid, winter_wood=False):
     """Rasterise 8 x 2 orthographic frames exactly as world/impostor.gdshader displays them: column u along the billboard's
     right = (-d.z, 0, d.x) (d = flat direction to the camera, az 0 = camera on -Z), rows top = center_h + frame_h / 2."""
+    if winter_wood:
+        m = _winter_twig_mesh(m, frame)
     fw, fh, ch = frame['frame_width_m'], frame['frame_height_m'], frame['center_height_m']
     W, Hh = 256 * SS, 512 * SS
     P = to_yup(np.array(m.p))
     N = to_yup(np.array(m.n))
-    S = shade_of(m)
+    S = shade_of(m, winter_wood=winter_wood)
     I = np.array(m.i).reshape(-1, 3)
     alb = np.zeros((1024, 2048, 4), np.uint8)
     nrm = np.zeros((1024, 2048, 4), np.uint8)
@@ -804,10 +1226,63 @@ def render_impostor(m, frame, tid):
             alb[ys:ys + 512, xs:xs + 256, 0] = g
             alb[ys:ys + 512, xs:xs + 256, 1] = g
             alb[ys:ys + 512, xs:xs + 256, 2] = g
-            alb[ys:ys + 512, xs:xs + 256, 3] = (cov * 255 + 0.5).astype(np.uint8)
+            cov_out = np.clip(cov * 1.35, 0.0, 1.0) if winter_wood else cov
+            alb[ys:ys + 512, xs:xs + 256, 3] = (cov_out * 255 + 0.5).astype(np.uint8)
             nrm[ys:ys + 512, xs:xs + 256, :3] = np.clip((ns * 0.5 + 0.5) * 255 + 0.5, 0, 255).astype(np.uint8)
             nrm[ys:ys + 512, xs:xs + 256, 3] = alb[ys:ys + 512, xs:xs + 256, 3]
     return Image.fromarray(alb, 'RGBA'), Image.fromarray(nrm, 'RGBA')
+
+
+def write_winter_cards():
+    """Render bare-crown winter impostor atlases (same 8x2 layout & framing) for deciduous canopy cards only."""
+    for sp in DECIDUOUS:
+        for ai, age in enumerate(AGES):
+            tid = f'{sp}_{age}'
+            base_js = OUT / f'{tid}_impostor.json'
+            if not base_js.exists():
+                continue
+            fj = json.load(open(base_js))
+            m, crown = build_tree(sp, ai, 0)
+            crown = fit(m, crown, DIMS[sp][0][ai], DIMS[sp][1][ai])
+            bake_vertex(m, crown, DIMS[sp][0][ai])
+            a, n = render_impostor(m, fj, tid, winter_wood=True)
+            for img, suf in ((a, ''), (n, '_normal')):
+                png = OUT / f'{tid}_winter_impostor{suf}.png'
+                img.save(png, optimize=True)
+                imp = Path(str(png) + '.import')
+                if not imp.exists() and (OUT / f'{tid}_impostor{suf}.png.import').exists():
+                    base = (OUT / f'{tid}_impostor{suf}.png.import').read_text()
+                    imp.write_text('[remap]\n\nimporter="texture"\ntype="CompressedTexture2D"\n\n' + base[base.index('[params]'):])
+            wfj = dict(fj)
+            wfj['lighting'] = 'winter bare wood grey shade / 2.2, no leaves: world/canopy.gd sets season_tint = species bark colour'
+            (OUT / f'{tid}_winter_impostor.json').write_text(json.dumps(wfj, indent=2) + '\n')
+            print('winter_card', tid, flush=True)
+    for tid, L_t in LIMBED.items():
+        sp, age = tid.rsplit('_', 1)
+        if sp not in DECIDUOUS:
+            continue
+        lid = f'{sp}_limbed_{age}'
+        base_js = OUT / f'{lid}_impostor.json'
+        if not base_js.exists():
+            continue
+        ai = AGES.index(age)
+        H, R = DIMS[sp][0][ai], DIMS[sp][1][ai]
+        ms, crown = build_limbed_meshes(sp, ai, L_t)
+        crown, Hn, _, _ = limb_up(ms, crown, H, L_t, LIMB_GROW[age])
+        bake_vertex(ms[0], crown, Hn)
+        fj = json.load(open(base_js))
+        a, n = render_impostor(ms[0], fj, lid, winter_wood=True)
+        for img, suf in ((a, ''), (n, '_normal')):
+            png = OUT / f'{lid}_winter_impostor{suf}.png'
+            img.save(png, optimize=True)
+            imp = Path(str(png) + '.import')
+            if not imp.exists() and (OUT / f'{lid}_impostor{suf}.png.import').exists():
+                base = (OUT / f'{lid}_impostor{suf}.png.import').read_text()
+                imp.write_text('[remap]\n\nimporter="texture"\ntype="CompressedTexture2D"\n\n' + base[base.index('[params]'):])
+        wfj = dict(fj)
+        wfj['lighting'] = 'winter bare wood grey shade / 2.2, no leaves: world/canopy.gd sets season_tint = species bark colour'
+        (OUT / f'{lid}_winter_impostor.json').write_text(json.dumps(wfj, indent=2) + '\n')
+        print('winter_card', lid, flush=True)
 
 
 def _dilate(a, cov, it=6):
@@ -875,6 +1350,9 @@ def build_shrubs(write):
             m, crown = build_shrub(kind, lod)
             crown = fit_box(m, crown, sx, sy, H)
             bake_vertex(m, crown, H)
+            # Sink the rounded underside into the turf so shrubs never read as floating balloons on slopes.
+            m.p = [[p[0], p[1], p[2] - 0.22] for p in m.p]
+            m.bc = [[b[0], b[1], b[2] - 0.22] for b in m.bc]
             C = np.array(m.c); C[:, 0] *= 0.5; m.c = [list(x) for x in C]   # shrubs sway half as much
             nm = kind + ('_lod1' if lod else '')
             if write:
@@ -947,7 +1425,13 @@ def preview(path, season='summer', ages=(1, 2)):
 
 
 def main():
+    global OUT
     write = '--write' in sys.argv
+    near_only = '--near' in sys.argv       # leaves the cards and the middle tier of the full trees as they are
+    lod1_only = '--lod1' in sys.argv       # rebuilds only the middle-tier _lod1.glb files (normal / shading updates)
+    for a in sys.argv:
+        if a.startswith('--out='):
+            OUT = Path(a.split('=', 1)[1])
     for a in sys.argv:
         if a.startswith('--preview='):
             for season in ('summer', 'fall'):
@@ -956,10 +1440,13 @@ def main():
     only = [a for a in sys.argv[1:] if not a.startswith('--')]
     if write:
         OUT.mkdir(parents=True, exist_ok=True)
-    if only == ['limbed']:  # b41 TREES2: the limbed-up street-tree variants only (python3 ... --write limbed)
-        build_limbed(write)
+    if '--winter-cards' in sys.argv:
+        write_winter_cards()
         return
-    if not only or 'shrubs' in only:
+    if only == ['limbed']:  # b41 TREES2: the limbed-up street-tree variants only (python3 ... --write limbed)
+        build_limbed(write, not near_only and not lod1_only)
+        return
+    if (not only or 'shrubs' in only) and not lod1_only:
         build_shrubs(write)
     meta = json.load(open(OUT / 'canopy_meta.json')) if (OUT / 'canopy_meta.json').exists() else {}
     for sp in DIMS:
@@ -967,9 +1454,12 @@ def main():
             tid = f'{sp}_{age}'
             if only and tid not in only or only == ['shrubs']:
                 continue
-            e = {'height_m': DIMS[sp][0][ai], 'crown_radius_m': DIMS[sp][1][ai]}
+            e = dict(meta.get(tid, {}))
+            e.update({'height_m': DIMS[sp][0][ai], 'crown_radius_m': DIMS[sp][1][ai]})
             near = None
-            for lod in (0, 1):
+            if near_only and tid in meta:
+                e['tris_lod1'] = meta[tid]['tris_lod1']
+            for lod in ((0,) if near_only else (1,) if lod1_only else (0, 1)):
                 m, crown = build_tree(sp, ai, lod)
                 crown = fit(m, crown, DIMS[sp][0][ai], DIMS[sp][1][ai])
                 bake_vertex(m, crown, DIMS[sp][0][ai])
@@ -980,7 +1470,7 @@ def main():
                 if lod == 0:
                     near = m
             frame = json.load(open(PS2 / f'{tid}_impostor.json'))
-            if write:
+            if write and not near_only and not lod1_only:
                 a, n = render_impostor(near, frame, tid)
                 a.save(OUT / f'{tid}_impostor.png', optimize=True)
                 n.save(OUT / f'{tid}_impostor_normal.png', optimize=True)
@@ -994,7 +1484,7 @@ def main():
     if write:
         json.dump(meta, open(OUT / 'canopy_meta.json', 'w'), indent=1)
     if not only:
-        build_limbed(write)
+        build_limbed(write, not near_only and not lod1_only)
 
 
 if __name__ == '__main__':

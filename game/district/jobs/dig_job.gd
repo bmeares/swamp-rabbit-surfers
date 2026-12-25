@@ -30,10 +30,10 @@ func begin():
 	PROPS.tag(truck, "%s's truck" % finale.npc_name("calin_owens"), 5.6)
 	if order.is_empty(): return
 	_place()
-	say("", "%s scoop · %s dump · press on the beat" % [_key("use"), _key("jump")], 4.5)
+	say("", "%s scoops, %s dumps · on the beat" % [_key("use"), _key("jump")], 4.5)
 
 func _key(action: String) -> String:
-	return load("res://ui/input_prompts.gd").action(action)
+	return load("res://ui/input_prompts.gd").key(action)
 
 func _section(id: String) -> Dictionary:
 	for s in district.data.garage.sections:
@@ -165,4 +165,4 @@ func instruction() -> String:
 
 func readout() -> String:
 	if bi >= order.size(): return "Garage dug · 1,250 spaces"
-	return "Bay %d/%d · %d%% · on beat %d" % [district.data.garage.sections.size() - order.size() + bi + 1, district.data.garage.sections.size(), roundi(float(state.dig.get(order[bi], 0.0)) * 100.0), int(saved.on_beat)]
+	return "Bay %d of %d · %d%%" % [district.data.garage.sections.size() - order.size() + bi + 1, district.data.garage.sections.size(), roundi(float(state.dig.get(order[bi], 0.0)) * 100.0)]

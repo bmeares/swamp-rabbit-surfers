@@ -24,14 +24,14 @@ with tempfile.TemporaryDirectory(prefix='srs-b99-online-') as work:
             process=subprocess.Popen(command,cwd=root,env=env,stdout=handle,stderr=subprocess.STDOUT)
             processes.append((role,process,handle))
             if role=='host':
-                end=time.monotonic()+10
+                end=time.monotonic()+45  # a busy computer needs 10-20 s to start the host
                 while time.monotonic()<end and not (Path(work)/'host-ready').exists():
                     if process.poll() is not None:raise RuntimeError('host exited before listening')
                     time.sleep(.05)
                 assert (Path(work)/'host-ready').exists(),'host failed to listen'
         failed=False
         for role,process,handle in processes:
-            code=process.wait(timeout=35);handle.close()
+            code=process.wait(timeout=60);handle.close()
             log=(out/f'{role}.log').read_text()
             print(log)
             failed |= code!=0 or ' FAIL ' in log or 'SCRIPT ERROR' in log or 'ERROR:' in log

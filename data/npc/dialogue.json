@@ -3,15 +3,29 @@
     "start": "start",
     "nodes": {
       "start": {
-        "text": "You're new on the trail, huh? Rule one: call out 'on your left' when you pass.",
+        "text": "Six miles down and I still feel chatty. Go on, ask me something.",
         "choices": [
           {
-            "text": "Got it. What's rule two?",
-            "next": "rule2"
+            "text": "Any rules on the trail?",
+            "next": "rules"
           },
           {
             "text": "Where's a good run?",
             "next": "route"
+          },
+          {
+            "text": "What do you eat after a run?",
+            "next": "fuel"
+          }
+        ],
+        "effects": []
+      },
+      "rules": {
+        "text": "Rule one: call out 'on your left' when you pass.",
+        "choices": [
+          {
+            "text": "What's rule two?",
+            "next": "rule2"
           }
         ],
         "effects": [
@@ -20,12 +34,7 @@
       },
       "rule2": {
         "text": "Rule two: the Cafe's biscuits are fuel. Rule three: don't stop in the middle of the Liberty Bridge for selfies at rush hour.",
-        "choices": [
-          {
-            "text": "Fair.",
-            "next": "end"
-          }
-        ],
+        "choices": [],
         "effects": []
       },
       "route": {
@@ -34,25 +43,19 @@
           {
             "text": "Who's Rusty?",
             "next": "rusty"
-          },
-          {
-            "text": "Thanks!",
-            "next": "end"
           }
         ],
         "effects": []
       },
       "rusty": {
         "text": "The big rabbit statue by the trail. Touch his ear for luck. Everybody does.",
-        "choices": [
-          {
-            "text": "I'll find him.",
-            "next": "end"
-          }
-        ],
-        "effects": [
-          "set_flag:heard_of_rusty"
-        ]
+        "choices": [],
+        "effects": []
+      },
+      "fuel": {
+        "text": "Peaches, if it's July. The rest of the year, bubble tea. You chew it, so it counts.",
+        "choices": [],
+        "effects": []
       },
       "end": {
         "text": "See you out there. Hydrate!",
@@ -65,19 +68,19 @@
     "start": "start",
     "nodes": {
       "start": {
-        "text": "Judson Mill. My daddy ran a loom right in there. Whole village lived by that whistle.",
+        "text": "My daddy worked the spinning room at Judson Mill. Whole village lived by that whistle.",
         "choices": [
           {
-            "text": "What was it like?",
+            "text": "What was it like here?",
             "next": "life"
           },
           {
-            "text": "Was Judson always called Judson?",
+            "text": "Was Judson Mill always called that?",
             "next": "history"
           },
           {
-            "text": "I should go.",
-            "next": "bye"
+            "text": "What do you miss?",
+            "next": "miss"
           }
         ],
         "effects": []
@@ -86,7 +89,7 @@
         "text": "Hot, loud, and you knew every neighbor. Mill had its own ball team. Folks came out on Saturdays like it was the big leagues.",
         "choices": [
           {
-            "text": "Tell me more.",
+            "text": "Who was the best player?",
             "next": "ball"
           }
         ],
@@ -94,29 +97,22 @@
       },
       "ball": {
         "text": "Shoeless Joe came up out of the Brandon mill village, you know. They put a statue of him out by the ballpark.",
-        "choices": [
-          {
-            "text": "I'll go see it.",
-            "next": null
-          }
-        ],
-        "effects": [
-          "set_flag:heard_shoeless"
-        ]
-      },
-      "bye": {
-        "text": "Go on, then. Mind the traffic on Pendleton.",
         "choices": [],
         "effects": []
       },
       "history": {
         "text": "Started out as Westervelt Mill, 1912. New president renamed it for Charles Judson, his old Furman math professor. And Judson was the first village around here to sell the houses to the folks living in them.",
-        "choices": [
-          {
-            "text": "Thanks for telling me.",
-            "next": "start"
-          }
-        ],
+        "choices": [],
+        "effects": []
+      },
+      "miss": {
+        "text": "The bread. Every kitchen on the row, the same afternoon. You could walk home with your eyes shut.",
+        "choices": [],
+        "effects": []
+      },
+      "bye": {
+        "text": "Go on, then. Mind the traffic on Pendleton.",
+        "choices": [],
         "effects": []
       }
     }
@@ -125,19 +121,19 @@
     "start": "start",
     "nodes": {
       "start": {
-        "text": "Oh good, a human. Can you hold this sample jar? The Reedy's clearer than it's been in decades, and I'm proving it.",
+        "text": "I think the Reedy's getting clearer, and I'm going to prove it. One jar at a time.",
         "choices": [
-          {
-            "text": "Sure.",
-            "next": "help"
-          },
-          {
-            "text": "What's the exam about?",
-            "next": "history"
-          },
           {
             "text": "What are you studying?",
             "next": "study"
+          },
+          {
+            "text": "How's Furman?",
+            "next": "history"
+          },
+          {
+            "text": "What makes a good day?",
+            "next": "good"
           }
         ],
         "effects": []
@@ -146,35 +142,35 @@
         "text": "Watersheds. Everything that rains on Paris Mountain ends up somewhere. The river tells you where.",
         "choices": [
           {
-            "text": "Cool.",
+            "text": "Can I help?",
             "next": "help"
           }
         ],
         "effects": []
       },
       "help": {
-        "text": "Thanks! I've got a history exam, so it's flashcards and the bell tower for me today.",
+        "text": "You can hold a jar. That's the whole job. It's also the whole degree, so far.",
+        "choices": [],
+        "effects": []
+      },
+      "history": {
+        "text": "Did you know Furman started in Edgefield in 1826 and only came to Greenville in 1851? It was on a history exam. I wrote four pages about the river instead.",
         "choices": [
           {
-            "text": "Good luck!",
-            "next": null
+            "text": "Where do you like to study?",
+            "next": "no"
           }
         ],
         "effects": []
       },
       "no": {
-        "text": "No worries. The bell tower's pretty at sunset if you're around.",
+        "text": "By the bell tower. It's pretty at sunset, if you're ever around.",
         "choices": [],
         "effects": []
       },
-      "history": {
-        "text": "Local history! Did you know Furman started in Edgefield in 1826 and only came to Greenville in 1851? Second question's about the trolley. I'm doomed.",
-        "choices": [
-          {
-            "text": "Thanks for telling me.",
-            "next": "start"
-          }
-        ],
+      "good": {
+        "text": "Mud, a clean label, and a stone I haven't met. Then bubble tea, with my boots off.",
+        "choices": [],
         "effects": []
       }
     }
@@ -183,51 +179,67 @@
     "start": "start",
     "nodes": {
       "start": {
-        "text": "Welcome to the Swamp Rabbit Cafe! You on foot? Oof. The trail's long for walkers.",
+        "text": "Welcome to the Swamp Rabbit Cafe! The trail runs right past the door, and so does everybody else.",
         "choices": [
           {
             "text": "How long has the cafe been here?",
-            "next": "history"
+            "next": "history",
+            "at": "swamp_rabbit_cafe"
           },
           {
-            "text": "Just a coffee.",
-            "next": "coffee"
+            "text": "Just a coffee, please.",
+            "next": "coffee",
+            "at": "swamp_rabbit_cafe",
+            "once": true
+          },
+          {
+            "text": "What do you put on a biscuit?",
+            "next": "honey"
           }
         ],
+        "effects": [],
+        "at": "swamp_rabbit_cafe"
+      },
+      "history": {
+        "text": "Since 2011. Mary and Jac started it to sell food from Upstate farms right on the trail.",
+        "choices": [],
         "effects": []
       },
       "coffee": {
-        "text": "Here, on the house for a first-timer.",
-        "choices": [
-          {
-            "text": "Thanks!",
-            "next": null
-          }
-        ],
+        "text": "First one's on the house. Put your ten bucks toward a biscuit.",
+        "choices": [],
         "effects": [
           "give_bucks:10"
         ]
       },
-      "accept": {
-        "text": "Tell Bev June sent you. She'll pretend to be grumpy. She's not.",
+      "honey": {
+        "text": "Honey. Always honey. And flowers on the counter, when somebody remembers.",
+        "choices": [
+          {
+            "text": "How's June's Bakery coming?",
+            "next": "bakery",
+            "lvl": 4
+          },
+          {
+            "text": "Who fixes bikes around here?",
+            "next": "accept"
+          }
+        ],
+        "effects": []
+      },
+      "bakery": {
+        "text": "I've picked out the sign. That's all I've picked out. It's a very good sign.",
         "choices": [],
-        "effects": [
-          "set_flag:met_june"
-        ]
+        "effects": []
+      },
+      "accept": {
+        "text": "Bev, up in Travelers Rest. Tell her June sent you. She'll pretend to be grumpy. She's not.",
+        "choices": [],
+        "effects": []
       },
       "bye": {
         "text": "Come back hungry!",
         "choices": [],
-        "effects": []
-      },
-      "history": {
-        "text": "Since 2011. Mary and Jac started it to sell food from Upstate farms right on the trail.",
-        "choices": [
-          {
-            "text": "Thanks for telling me.",
-            "next": "start"
-          }
-        ],
         "effects": []
       }
     }
@@ -236,18 +248,18 @@
     "start": "start",
     "nodes": {
       "start": {
-        "text": "PEANUTS! Oh, hey friend. You ever been to a Drive game at Fluor Field?",
+        "text": "PEANUTS! Oh, hey, friend. I was only clearing my throat.",
         "choices": [
           {
-            "text": "Not yet.",
+            "text": "What's a Drive game like?",
             "next": "pitch"
           },
           {
-            "text": "Why's that wall so big?",
+            "text": "Why's the left field wall so big?",
             "next": "history"
           },
           {
-            "text": "Can I help sell?",
+            "text": "What makes a good ballgame?",
             "next": "job"
           }
         ],
@@ -257,22 +269,33 @@
         "text": "Left field's got a big green wall, just like Fenway's. Kids line up to catch foul balls. Bring a glove.",
         "choices": [
           {
-            "text": "Sounds fun.",
-            "next": "job"
+            "text": "Did you ever play?",
+            "next": "play",
+            "lvl": 1
           }
         ],
         "effects": [
           "teach:tip_green_monster"
         ]
       },
+      "play": {
+        "text": "Right field, one summer. The ball came to me twice. I still tell people about the second one.",
+        "choices": [],
+        "effects": []
+      },
       "job": {
-        "text": "Gates open soon. Peanuts, a program and a seat in the sun: that's a ballgame.",
+        "text": "Peanuts, a program and a seat in the sun: that's a ballgame. The score's extra.",
         "choices": [
           {
-            "text": "Enjoy the game!",
-            "next": null
+            "text": "Do you ever eat the peanuts?",
+            "next": "eat"
           }
         ],
+        "effects": []
+      },
+      "eat": {
+        "text": "Not since I was seventeen. I eat barbecue, like a grown man.",
+        "choices": [],
         "effects": []
       },
       "bye": {
@@ -282,12 +305,7 @@
       },
       "history": {
         "text": "The ballpark copies Fenway! Thirty-foot wall in left, a hand-turned scoreboard and even a Pesky's Pole.",
-        "choices": [
-          {
-            "text": "Thanks for telling me.",
-            "next": "start"
-          }
-        ],
+        "choices": [],
         "effects": []
       }
     }
@@ -296,45 +314,48 @@
     "start": "start",
     "nodes": {
       "start": {
-        "text": "Welcome to KGMU, the downtown airport. You want to fly? Everybody wants to fly.",
+        "text": "Welcome. You want to fly? Everybody wants to fly.",
         "choices": [
           {
-            "text": "I want the jetpack license.",
-            "next": "jet"
+            "text": "How do I get a license?",
+            "next": "jet",
+            "at": "kgmu_downtown_airport"
           },
           {
             "text": "Was this always a small airport?",
-            "next": "history"
+            "next": "history",
+            "at": "kgmu_downtown_airport"
           },
           {
-            "text": "What about a plane?",
-            "next": "plane"
+            "text": "What do you like about flying?",
+            "next": "why"
           }
         ],
         "effects": []
       },
       "jet": {
         "text": "Jetpack first, then planes. Those licenses go through Knox White now, once Fall for Greenville wraps up. You'll find him at the Falls Park Conference District site.",
+        "choices": [],
+        "effects": [],
+        "text_if": [
+          {
+            "condition": "free",
+            "text": "You've got the jetpack, and the plane's right over there. What you need now is a list, and the habit of reading it."
+          }
+        ]
+      },
+      "why": {
+        "text": "The first minute. Everything that was in your way gets small and stays down there.",
         "choices": [
           {
-            "text": "Thanks!",
-            "next": null
+            "text": "And the second minute?",
+            "next": "second"
           }
         ],
         "effects": []
       },
-      "plane": {
-        "text": "Planes come after the jetpack. Ask Knox White about the licenses once Fall for Greenville wraps up.",
-        "choices": [
-          {
-            "text": "Will do.",
-            "next": null
-          }
-        ],
-        "effects": []
-      },
-      "bye": {
-        "text": "Blue skies.",
+      "second": {
+        "text": "The second minute is work. I like that one, too.",
         "choices": [],
         "effects": []
       },
@@ -342,10 +363,20 @@
         "text": "It was Greenville's main airport until 1962. Gliders trained here in the war. Now we're the busiest general aviation field in the state.",
         "choices": [
           {
-            "text": "Thanks for telling me.",
-            "next": "start"
+            "text": "What gets you up in the morning?",
+            "next": "five"
           }
         ],
+        "effects": []
+      },
+      "five": {
+        "text": "Coffee. Weighed, not guessed. And something with a crust, if my student remembers who taught him to land.",
+        "choices": [],
+        "effects": []
+      },
+      "bye": {
+        "text": "Blue skies.",
+        "choices": [],
         "effects": []
       }
     }
@@ -354,18 +385,18 @@
     "start": "start",
     "nodes": {
       "start": {
-        "text": "Morning! Volunteers donated a Cycling Without Age trishaw to the Roger C. Peace Adaptive Sports Center in 2025, and I pilot it. Folks who can't ride anymore still deserve the breeze.",
+        "text": "I pilot a trishaw. Folks who can't ride anymore still deserve the breeze.",
         "choices": [
           {
-            "text": "That's wonderful.",
+            "text": "Why do you drive a trishaw?",
             "next": "why"
           },
           {
-            "text": "What was here before the park?",
+            "text": "What came before Unity Park?",
             "next": "history"
           },
           {
-            "text": "Can I try?",
+            "text": "Any advice for a rider?",
             "next": "try"
           }
         ],
@@ -375,35 +406,41 @@
         "text": "Took my mother out on the trail before she passed. She laughed the whole way to Falls Park. That's why.",
         "choices": [
           {
-            "text": "Can I help?",
-            "next": "try"
+            "text": "What did she like best?",
+            "next": "mother",
+            "lvl": 2
           }
         ],
+        "effects": []
+      },
+      "mother": {
+        "text": "The bell. She rang it at everybody. She rang it at a tree.",
+        "choices": [],
+        "effects": []
+      },
+      "history": {
+        "text": "Mayberry Park, from 1925, for Black children. In 1938 the city leased half of it for a whites-only ballpark. Unity Park finally put it back together.",
+        "choices": [],
         "effects": []
       },
       "try": {
         "text": "Unity Park is best seen slowly. Slow on the bridges, smooth on the turns. Passengers first, always.",
         "choices": [
           {
-            "text": "Good advice.",
-            "next": null
+            "text": "What goes in the basket?",
+            "next": "basket"
           }
         ],
+        "effects": []
+      },
+      "basket": {
+        "text": "Whatever people bring. Wildflowers, mostly, when they're out. A box of pastries once. That was a good day.",
+        "choices": [],
         "effects": []
       },
       "bye": {
         "text": "Wave when you pass!",
         "choices": [],
-        "effects": []
-      },
-      "history": {
-        "text": "Mayberry Park, from 1925, for Black children. In 1938 the city leased half of it for a whites-only ballpark. Unity Park finally put it back together.",
-        "choices": [
-          {
-            "text": "Thanks for telling me.",
-            "next": "start"
-          }
-        ],
         "effects": []
       }
     }
@@ -412,10 +449,10 @@
     "start": "start",
     "nodes": {
       "start": {
-        "text": "Greenlink, downtown bound. Where you headed, hon?",
+        "text": "Greenlink, hon. Learn the colors, learn the city.",
         "choices": [
           {
-            "text": "Where does this go?",
+            "text": "Where do the buses go?",
             "next": "routes"
           },
           {
@@ -423,47 +460,42 @@
             "next": "history"
           },
           {
-            "text": "Can I ride along?",
+            "text": "Which ride do you like best?",
             "next": "ride"
           }
         ],
         "effects": []
       },
       "routes": {
-        "text": "Routes fan out from the downtown transit center. Every route has its own color on the map. Learn the colors, learn the city.",
-        "choices": [
-          {
-            "text": "Neat.",
-            "next": "ride"
-          }
-        ],
+        "text": "Routes fan out from the downtown transit center. Every route has its own color on the map.",
+        "choices": [],
         "effects": [
           "teach:tip_greenlink"
         ]
+      },
+      "history": {
+        "text": "Electric trolleys ran from Main and Washington out to Poe Mill starting in 1901. Buses came in the 1920s, and we've been Greenlink since 2007.",
+        "choices": [],
+        "effects": []
       },
       "ride": {
         "text": "Library to the Hyatt is my favorite loop. Watch where the regulars get off: they know the city.",
         "choices": [
           {
-            "text": "I'll ride it sometime.",
-            "next": null
+            "text": "What's in the thermos?",
+            "next": "thermos"
           }
         ],
+        "effects": []
+      },
+      "thermos": {
+        "text": "Nothing, since about the third stop. That's the sad part of the route. Whoever fills that up gets a seat for life.",
+        "choices": [],
         "effects": []
       },
       "bye": {
         "text": "Watch the curb.",
         "choices": [],
-        "effects": []
-      },
-      "history": {
-        "text": "Electric trolleys ran from Main and Washington out to Poe Mill starting in 1901. Buses came in the 1920s, and we've been Greenlink since 2007.",
-        "choices": [
-          {
-            "text": "Thanks for telling me.",
-            "next": "start"
-          }
-        ],
         "effects": []
       }
     }
@@ -475,7 +507,7 @@
         "text": "Quiet steps, please. There's a great blue heron fishing below the falls.",
         "choices": [
           {
-            "text": "Where?",
+            "text": "Where do you see the most birds?",
             "next": "heron"
           },
           {
@@ -483,34 +515,38 @@
             "next": "history"
           },
           {
-            "text": "Sorry!",
-            "next": "sorry"
+            "text": "What do you write in the notebook?",
+            "next": "book"
+          }
+        ],
+        "effects": [],
+        "at": "falls_park"
+      },
+      "heron": {
+        "text": "Kingfishers under the Liberty Bridge. Herons at the falls. I keep a photo log of them.",
+        "choices": [
+          {
+            "text": "Any tips for a beginner?",
+            "next": "no"
+          },
+          {
+            "text": "Did I scare anybody off?",
+            "next": "sorry",
+            "at": [
+              "falls_park",
+              "unity_park"
+            ]
           }
         ],
         "effects": []
       },
       "sorry": {
         "text": "It's fine. Herons are patient. More patient than me.",
-        "choices": [
-          {
-            "text": "What else lives here?",
-            "next": "heron"
-          }
-        ],
-        "effects": []
-      },
-      "heron": {
-        "text": "Kingfishers under the Liberty Bridge. Herons at the falls. I keep a photo log of them.",
-        "choices": [
-          {
-            "text": "Any tips?",
-            "next": "no"
-          }
-        ],
+        "choices": [],
         "effects": []
       },
       "no": {
-        "text": "Everybody is, with patience. Here, a tip: early morning, sun behind you.",
+        "text": "Everybody's a beginner until something lands next to them. Come early, with the sun behind you. The rest is waiting.",
         "choices": [],
         "effects": [
           "teach:tip_reedy_name"
@@ -518,12 +554,22 @@
       },
       "history": {
         "text": "Not always. In 1996 a pipeline spill put diesel in the Reedy downstream and killed about 35,000 fish. It came back. That's why every heron feels like good news.",
+        "choices": [],
+        "effects": []
+      },
+      "book": {
+        "text": "The bird, the hour, and what it was up to. My first page says \"sparrow, I think.\" I was very proud of that page.",
         "choices": [
           {
-            "text": "Thanks for telling me.",
-            "next": "start"
+            "text": "Do you ever take anything home?",
+            "next": "home"
           }
         ],
+        "effects": []
+      },
+      "home": {
+        "text": "A good stone, if the river's been at it for a while. The windowsill's getting crowded, and I don't mind one bit.",
+        "choices": [],
         "effects": []
       }
     }
@@ -532,19 +578,19 @@
     "start": "start",
     "nodes": {
       "start": {
-        "text": "You like murals? Greenville's old mill walls are the best canvases in the state.",
+        "text": "Greenville's old mill walls are the best canvases in the state.",
         "choices": [
           {
-            "text": "Show me.",
-            "next": "hunt"
+            "text": "Why paint on old mills?",
+            "next": "why"
           },
           {
-            "text": "What's special about these walls?",
+            "text": "Is there a story in the bricks?",
             "next": "history"
           },
           {
-            "text": "Why mills?",
-            "next": "why"
+            "text": "What are you painting next?",
+            "next": "hunt"
           }
         ],
         "effects": []
@@ -553,35 +599,30 @@
         "text": "Brick that's a hundred years old has a texture you can't fake. Paint holds on like it's grateful.",
         "choices": [
           {
-            "text": "Show me some.",
-            "next": "hunt"
+            "text": "What do you look at for ideas?",
+            "next": "ideas"
           }
         ],
         "effects": []
       },
-      "hunt": {
-        "text": "Brandon Mill, Union Bleachery, American Spinning. I'm always scouting walls. The sky is half the mural.",
-        "choices": [
-          {
-            "text": "Good luck with the next one.",
-            "next": null
-          }
-        ],
-        "effects": []
-      },
-      "bye": {
-        "text": "Keep your eyes on the bricks.",
+      "ideas": {
+        "text": "Postcards. I'm serious. Somebody stood there and thought, this one. That's half a mural already.",
         "choices": [],
         "effects": []
       },
       "history": {
         "text": "Fluor Field's walls used half a million bricks saved from local mills. I like to think every one of them heard a loom.",
-        "choices": [
-          {
-            "text": "Thanks for telling me.",
-            "next": "start"
-          }
-        ],
+        "choices": [],
+        "effects": []
+      },
+      "hunt": {
+        "text": "Brandon Mill, Union Bleachery, American Spinning. I'm always scouting walls. The sky is half the mural.",
+        "choices": [],
+        "effects": []
+      },
+      "bye": {
+        "text": "Keep your eyes on the bricks.",
+        "choices": [],
         "effects": []
       }
     }
@@ -590,71 +631,63 @@
     "start": "start",
     "nodes": {
       "start": {
-        "text": "June sent you? Figures. Let me guess, you walked here.",
+        "text": "You can look at the bikes. You can't pet them.",
         "choices": [
           {
-            "text": "I did.",
-            "next": "bike"
-          },
-          {
-            "text": "Why 'Travelers Rest'?",
+            "text": "Why is it called Travelers Rest?",
             "next": "history"
           },
           {
-            "text": "I want an e-bike.",
+            "text": "Are e-bikes any good?",
             "next": "ebike"
+          },
+          {
+            "text": "Any advice for the road?",
+            "next": "tip"
           }
         ],
         "effects": []
       },
-      "bike": {
-        "text": "Then you earned this. Nothing fancy, but she's true and the brakes bite. Welcome to wheels.",
+      "history": {
+        "text": "Drovers on the Buncombe Road stopped here every fall on the way down from the mountains. When the railroad came, the two ends of town fought over the depot, so we got two.",
+        "choices": [],
+        "effects": []
+      },
+      "ebike": {
+        "text": "E-bikes? Put some miles on a regular one first. Legs before motors.",
         "choices": [
           {
-            "text": "Thank you!",
-            "next": "tip"
+            "text": "What do you ride?",
+            "next": "own"
           }
         ],
-        "effects": [
-          "unlock:bike",
-          "set_flag:has_bike"
-        ]
+        "effects": []
+      },
+      "own": {
+        "text": "Same steel frame since I was twenty-two. Everything on it's been replaced, and it's still the same bike. Don't start with me.",
+        "choices": [],
+        "effects": []
       },
       "tip": {
-        "text": "Tip: stop at the trail stop signs at road crossings. Drivers in TR are nice, but they're not psychic.",
+        "text": "Stop at the trail stop signs at road crossings. Drivers in TR are nice, but they're not psychic.",
         "choices": [
           {
-            "text": "Understood.",
-            "next": "end"
+            "text": "What's for lunch?",
+            "next": "lunch"
           }
         ],
         "effects": [
           "teach:tip_srt_rail"
         ]
       },
-      "ebike": {
-        "text": "E-bikes? Put some miles on that bike first. Legs before motors.",
-        "choices": [
-          {
-            "text": "Fair.",
-            "next": "end"
-          }
-        ],
+      "lunch": {
+        "text": "Whatever I can hold with two clean fingers. Pickles, on a good day. You didn't hear that from me.",
+        "choices": [],
         "effects": []
       },
       "end": {
         "text": "Go ride. Shop's open till six.",
         "choices": [],
-        "effects": []
-      },
-      "history": {
-        "text": "Drovers on the Buncombe Road stopped here every fall on the way to the mountains. When the railroad came, the two ends of town fought over the depot, so we got two.",
-        "choices": [
-          {
-            "text": "Thanks for telling me.",
-            "next": "start"
-          }
-        ],
         "effects": []
       }
     }
@@ -663,35 +696,22 @@
     "start": "start",
     "nodes": {
       "start": {
-        "text": "Ah, a traveler. Fitting, in Travelers Rest. Folks have been stopping here on the way to the mountains for a long time.",
+        "text": "Fitting, that you'd stop in Travelers Rest. Folks have been stopping here on the way to the mountains for a long time.",
         "choices": [
           {
-            "text": "I have a book from Priya.",
-            "next": "book"
+            "text": "What do you recommend?",
+            "next": "rec"
           },
           {
-            "text": "Anything about the bell tower?",
+            "text": "Do you know anything about the bell tower?",
             "next": "history"
           },
           {
-            "text": "Recommend something?",
-            "next": "rec"
+            "text": "What are you writing?",
+            "next": "novel"
           }
         ],
         "effects": []
-      },
-      "book": {
-        "text": "Finally! She's had it all semester. Here's a little something for the trouble.",
-        "choices": [
-          {
-            "text": "Thanks.",
-            "next": "rec"
-          }
-        ],
-        "effects": [
-          "give_bucks:25",
-          "set_flag:returned_priya_book"
-        ]
       },
       "rec": {
         "text": "Local history shelf, third from the left. Read about the old Swamp Rabbit rail line you're riding on.",
@@ -699,39 +719,40 @@
           {
             "text": "What rail line?",
             "next": "rail"
-          },
-          {
-            "text": "Maybe later.",
-            "next": "end"
           }
         ],
         "effects": []
       },
       "rail": {
         "text": "The trail follows an old railroad bed. The train got nicknamed the Swamp Rabbit. Trail kept the name.",
-        "choices": [
-          {
-            "text": "Neat.",
-            "next": "end"
-          }
-        ],
+        "choices": [],
         "effects": [
           "teach:tip_srt_rail"
         ]
       },
-      "end": {
-        "text": "Stay as long as you like. Chairs are comfy.",
+      "history": {
+        "text": "Furman's tower is a copy of the 1854 one on Old Main downtown. Old College, their first building here, stands right behind it.",
         "choices": [],
         "effects": []
       },
-      "history": {
-        "text": "Furman's tower is a copy of the 1854 one on Old Main downtown. Old College, their first building here, stands right behind it.",
+      "novel": {
+        "text": "A man opens a bookshop and can't finish a book. It's entirely made up.",
         "choices": [
           {
-            "text": "Thanks for telling me.",
-            "next": "start"
+            "text": "What do you use for a bookmark?",
+            "next": "mark"
           }
         ],
+        "effects": []
+      },
+      "mark": {
+        "text": "Postcards, when I'm lucky. A receipt, when I'm not. One long winter, it was a parking ticket.",
+        "choices": [],
+        "effects": []
+      },
+      "end": {
+        "text": "Stay as long as you like. Chairs are comfy.",
+        "choices": [],
         "effects": []
       }
     }
@@ -740,60 +761,57 @@
     "start": "start",
     "nodes": {
       "start": {
-        "text": "Welcome to Paris Mountain State Park. The stone shelters here were built by the Civilian Conservation Corps in the 1930s.",
+        "text": "Welcome to Paris Mountain State Park. Breathe in. That's pine. That part you're allowed to take home.",
         "choices": [
           {
-            "text": "Wow.",
-            "next": "ccc"
+            "text": "Who built the stone shelters?",
+            "next": "ccc",
+            "at": "paris_mountain_state_park"
           },
           {
             "text": "Why are there lakes up here?",
-            "next": "history"
+            "next": "history",
+            "at": "paris_mountain_state_park"
           },
           {
-            "text": "Any work for me?",
-            "next": "job"
-          }
-        ],
-        "effects": [
-          "teach:tip_paris_ccc"
-        ]
-      },
-      "ccc": {
-        "text": "Young men hauled that stone by hand. Treat it kindly.",
-        "choices": [
-          {
-            "text": "Any work for me?",
+            "text": "Can I hang a hammock?",
             "next": "job"
           }
         ],
         "effects": []
       },
+      "ccc": {
+        "text": "The Civilian Conservation Corps, in the 1930s. Young men hauled that stone by hand. Treat it kindly.",
+        "choices": [],
+        "effects": [
+          "teach:tip_paris_ccc"
+        ]
+      },
+      "history": {
+        "text": "They were the city's water supply. The Paris Mountain Water Company piped the first water down to Greenville in 1888. Lake Placid started life as Reservoir Number 2.",
+        "choices": [],
+        "effects": []
+      },
       "job": {
-        "text": "Up by Lake Placid, wide straps only if you hang a hammock. No bark damage. Trees are neighbors.",
+        "text": "Up by Lake Placid, wide straps only. No bark damage. Trees are neighbors.",
         "choices": [
           {
-            "text": "Got it.",
-            "next": null
+            "text": "May I bring you something?",
+            "next": "bring"
           }
         ],
         "effects": [
           "teach:tip_hammock_straps"
         ]
       },
-      "bye": {
-        "text": "Pack it in, pack it out.",
+      "bring": {
+        "text": "Nothing in a box. If a pinecone's already on the ground, though, I wouldn't write you up for it.",
         "choices": [],
         "effects": []
       },
-      "history": {
-        "text": "They were the city's water supply. The Paris Mountain Water Company piped the first water down to Greenville in 1888. Lake Placid started life as Reservoir Number 2.",
-        "choices": [
-          {
-            "text": "Thanks for telling me.",
-            "next": "start"
-          }
-        ],
+      "bye": {
+        "text": "Pack it in, pack it out.",
+        "choices": [],
         "effects": []
       }
     }
@@ -805,8 +823,32 @@
         "text": "Are you gonna race me to Honor Tower? I'm really fast.",
         "choices": [
           {
-            "text": "You're on.",
-            "next": "race"
+            "text": "Race you to Honor Tower!",
+            "next": "race",
+            "at": "unity_park",
+            "cond": [
+              "race"
+            ],
+            "always": true
+          },
+          {
+            "text": "Where's Ivy?",
+            "next": "ivy"
+          },
+          {
+            "text": "What do you want to be when you grow up?",
+            "next": "grow"
+          }
+        ],
+        "effects": []
+      },
+      "race": {
+        "text": "Okay. Feet only. First one to touch the tower wins. No pushing. No bikes. Are you ready?",
+        "choices": [
+          {
+            "text": "Ready!",
+            "next": null,
+            "starts": "race"
           },
           {
             "text": "Maybe later.",
@@ -815,40 +857,44 @@
         ],
         "effects": []
       },
-      "race": {
-        "text": "Okay, but first you have to find Ivy. Mom says we can't race without Ivy.",
-        "choices": [
-          {
-            "text": "Where is she?",
-            "next": "ivy"
-          }
-        ],
+      "later": {
+        "text": "Later means never. That's what Mom says.",
+        "choices": [],
         "effects": []
       },
       "ivy": {
         "text": "Probably at the bridge catching bugs. She's always catching bugs.",
         "choices": [
           {
-            "text": "I'll find her.",
-            "next": "end"
+            "text": "What's the fastest thing you ever saw?",
+            "next": "fastest"
           }
         ],
-        "effects": [
-          "set_flag:mateo_race"
+        "effects": [],
+        "text_if": [
+          {
+            "condition": "season:winter",
+            "text": "Probably at the bridge, looking at a stick. She's always looking at a stick."
+          }
         ]
       },
-      "later": {
-        "text": "Later means never. That's what Mom says.",
+      "grow": {
+        "text": "A race car. Not the driver. The car.",
         "choices": [
           {
-            "text": "Okay, okay, let's race.",
-            "next": "race"
+            "text": "What do you want right now?",
+            "next": "hungry"
           }
         ],
         "effects": []
       },
-      "end": {
-        "text": "Hurry!",
+      "fastest": {
+        "text": "A dog with a sandwich. It wasn't his sandwich.",
+        "choices": [],
+        "effects": []
+      },
+      "hungry": {
+        "text": "Ice cream. I don't mean right now. I mean always.",
         "choices": [],
         "effects": []
       }
@@ -861,40 +907,52 @@
         "text": "Look! A leaf as big as my face. It's a sycamore. They have bark like a puzzle.",
         "choices": [
           {
-            "text": "Cool!",
-            "next": "facts"
+            "text": "What's in your leaf book?",
+            "next": "book"
           },
           {
-            "text": "Mateo's looking for you.",
-            "next": "mateo"
+            "text": "What's the net for?",
+            "next": "net"
+          },
+          {
+            "text": "What do you like best?",
+            "next": "best"
+          }
+        ],
+        "effects": []
+      },
+      "book": {
+        "text": "Leaves. One feather. A bus ticket, because it was flat and lonely.",
+        "choices": [
+          {
+            "text": "Which leaf is the biggest?",
+            "next": "facts"
           }
         ],
         "effects": []
       },
       "facts": {
-        "text": "Sycamores like rivers. The Reedy has LOTS of them.",
+        "text": "Sycamore. Sycamores like rivers. The Reedy has LOTS of them.",
+        "choices": [],
+        "effects": []
+      },
+      "net": {
+        "text": "For looking closer. I always let them go. Then they tell the others I'm nice.",
         "choices": [
           {
-            "text": "Mateo wants to race.",
+            "text": "Do you race Mateo, too?",
             "next": "mateo"
           }
         ],
         "effects": []
       },
       "mateo": {
-        "text": "He always loses. Okay, I'll come. But you carry my net.",
-        "choices": [
-          {
-            "text": "Deal.",
-            "next": "end"
-          }
-        ],
-        "effects": [
-          "set_flag:ivy_found"
-        ]
+        "text": "He always loses. He thinks it was close. I let him think.",
+        "choices": [],
+        "effects": []
       },
-      "end": {
-        "text": "Race you both!",
+      "best": {
+        "text": "Leaves. Red ones. Then flowers nobody planted. Then Mom.",
         "choices": [],
         "effects": []
       }
@@ -905,18 +963,36 @@
     "nodes": {
       "start": {
         "text": "Oh thank goodness, a grown-up. My two are somewhere between the splash pad and the tower.",
+        "when": [
+          "morning",
+          "midday",
+          "afternoon"
+        ],
         "choices": [
           {
-            "text": "I'll help.",
-            "next": "help"
-          },
-          {
-            "text": "Is the tower new?",
+            "text": "Is Honor Tower new?",
             "next": "history"
           },
           {
-            "text": "What's there to do here?",
+            "text": "What's there to do at Unity Park?",
             "next": "park"
+          },
+          {
+            "text": "Do the kids ever sit still?",
+            "next": "still"
+          }
+        ],
+        "effects": [],
+        "at": "unity_park"
+      },
+      "history": {
+        "text": "Pretty new. Honor Tower opened in November 2025. Hundred twenty-five feet. The kids took the 176 steps; I took the elevator.",
+        "choices": [
+          {
+            "text": "Are they up there now?",
+            "next": "help",
+            "at": "unity_park",
+            "when": ["morning", "midday", "afternoon"]
           }
         ],
         "effects": []
@@ -925,8 +1001,10 @@
         "text": "Unity Park has it all: the tower, the bridges, the playground. It joined old Mayberry Park, built in 1925 for Black children, with the land of the old Meadowbrook ballpark.",
         "choices": [
           {
-            "text": "I'll help find them.",
-            "next": "help"
+            "text": "Where are the kids?",
+            "next": "help",
+            "at": "unity_park",
+            "when": ["morning", "midday", "afternoon"]
           }
         ],
         "effects": [
@@ -934,28 +1012,39 @@
         ]
       },
       "help": {
-        "text": "Mateo and Ivy have been up and down Honor Tower all morning. I'm just here for the shade.",
+        "text": "They've been up and down that tower all day. I'm just here to sit down.",
+        "choices": [],
+        "effects": []
+      },
+      "still": {
+        "text": "Once. In 2023. I have a picture.",
         "choices": [
           {
-            "text": "Enjoy the park!",
-            "next": null
+            "text": "What keeps you going?",
+            "next": "coffee"
           }
         ],
+        "effects": []
+      },
+      "coffee": {
+        "text": "Coffee, mostly. And the hour after they fall asleep, when the house is so quiet I can hear the refrigerator.",
+        "choices": [
+          {
+            "text": "What's a night shift like?",
+            "next": "nights",
+            "lvl": 2
+          }
+        ],
+        "effects": []
+      },
+      "nights": {
+        "text": "Quiet, then not, then quiet. Around four in the morning, everybody tells you the truth. Then the sun comes up, and I'm the only one going to bed.",
+        "choices": [],
         "effects": []
       },
       "bye": {
         "text": "Wish me luck.",
         "choices": [],
-        "effects": []
-      },
-      "history": {
-        "text": "Brand new. Honor Tower opened in November 2025. Hundred twenty-five feet. The kids took the 176 steps; I took the elevator.",
-        "choices": [
-          {
-            "text": "Thanks for telling me.",
-            "next": "start"
-          }
-        ],
         "effects": []
       }
     }
@@ -964,10 +1053,10 @@
     "start": "start",
     "nodes": {
       "start": {
-        "text": "Yo, you ever skate? The Unity Park paths are butter.",
+        "text": "The Unity Park paths are butter, bro. Just putting it out there.",
         "choices": [
           {
-            "text": "Teach me.",
+            "text": "Teach me something!",
             "next": "teach"
           },
           {
@@ -975,18 +1064,8 @@
             "next": "history"
           },
           {
-            "text": "I bike.",
+            "text": "Skates or bikes?",
             "next": "bike"
-          }
-        ],
-        "effects": []
-      },
-      "bike": {
-        "text": "Bikes are cool. Skates are cooler. No offense.",
-        "choices": [
-          {
-            "text": "Fine, teach me.",
-            "next": "teach"
           }
         ],
         "effects": []
@@ -995,25 +1074,40 @@
         "text": "Knees soft, weight forward, don't look at your feet. That's the whole secret.",
         "choices": [
           {
-            "text": "I'll remember.",
-            "next": null
+            "text": "What if I fall?",
+            "next": "fall"
           }
         ],
         "effects": []
       },
-      "bye": {
-        "text": "Your loss, dude.",
+      "fall": {
+        "text": "Then you're a skater. That's the test, dude.",
         "choices": [],
         "effects": []
       },
       "history": {
         "text": "Almost all of Unity Park is floodplain. They terraced the banks so the river can spread out. The paths? Butter.",
+        "choices": [],
+        "effects": []
+      },
+      "bike": {
+        "text": "Bikes are cool. Skates are cooler. No offense.",
         "choices": [
           {
-            "text": "Thanks for telling me.",
-            "next": "start"
+            "text": "What does a skater eat?",
+            "next": "diner"
           }
         ],
+        "effects": []
+      },
+      "diner": {
+        "text": "Everything. My folks run a diner. That's the problem. I just want one pizza I didn't have to carry to a table first.",
+        "choices": [],
+        "effects": []
+      },
+      "bye": {
+        "text": "Your loss, dude.",
+        "choices": [],
         "effects": []
       }
     }
@@ -1022,58 +1116,67 @@
     "start": "start",
     "nodes": {
       "start": {
-        "text": "Mornin'! Saturday Market's the best morning of the week. Tomatoes, peaches, the works.",
+        "text": "Saturday Market's the best morning of the week. Tomatoes, peaches, the works. May to October, sugar.",
         "choices": [
           {
-            "text": "Can I help?",
-            "next": "help"
+            "text": "What's good right now?",
+            "next": "good",
+            "once": true,
+            "cond": [
+              "season:summer"
+            ]
           },
           {
-            "text": "How long has the market been here?",
+            "text": "How long has the market been around?",
             "next": "history"
           },
           {
-            "text": "What's good today?",
-            "next": "good"
+            "text": "What do you do in the winter?",
+            "next": "winter"
           }
         ],
         "effects": []
       },
       "good": {
         "text": "Everything. But the Cherokee Purples are special. Here, try a slice.",
-        "choices": [
-          {
-            "text": "Delicious.",
-            "next": "help"
-          }
-        ],
+        "choices": [],
         "effects": [
           "give_bucks:5"
         ]
-      },
-      "help": {
-        "text": "My nephew didn't show, but the market always sorts itself out. Grab yourself breakfast on Main.",
-        "choices": [
-          {
-            "text": "Will do.",
-            "next": null
-          }
-        ],
-        "effects": []
-      },
-      "bye": {
-        "text": "Come early next week!",
-        "choices": [],
-        "effects": []
       },
       "history": {
         "text": "Since April 2003, over on Court Street. We moved right onto Main in 2007, and Saturdays haven't been the same since.",
         "choices": [
           {
-            "text": "Thanks for telling me.",
-            "next": "start"
+            "text": "Who helps you with all that?",
+            "next": "help"
           }
         ],
+        "effects": []
+      },
+      "help": {
+        "text": "My nephew, when he shows. My daughter, when I let her. The market always sorts itself out.",
+        "choices": [],
+        "effects": []
+      },
+      "winter": {
+        "text": "Fix things. Order seeds. Sit down, once, in January.",
+        "choices": [
+          {
+            "text": "What do people bring a farmer?",
+            "next": "bring"
+          }
+        ],
+        "effects": []
+      },
+      "bring": {
+        "text": "Zucchini, sugar. Everybody brings me zucchini. I'd trade the whole pile for one bunch of flowers.",
+        "choices": [],
+        "effects": []
+      },
+      "bye": {
+        "text": "Come early next week!",
+        "choices": [],
         "effects": []
       }
     }
@@ -1082,56 +1185,62 @@
     "start": "start",
     "nodes": {
       "start": {
-        "text": "Shh. Old Bartholomew's down there. Biggest bass in Furman Lake.",
+        "text": "Shh. The Professor's down there. Biggest catfish in Furman Lake.",
         "choices": [
           {
-            "text": "Is that real?",
+            "text": "Is there really a giant catfish?",
             "next": "real"
           },
           {
-            "text": "Has this lake always been here?",
+            "text": "Is Furman Lake a natural lake?",
             "next": "history"
           },
           {
-            "text": "Can I fish?",
+            "text": "Could I catch something?",
             "next": "fish"
           }
         ],
-        "effects": []
+        "effects": [],
+        "at": "furman_lake"
       },
       "real": {
         "text": "As real as anything I've told you. Which is to say, mostly.",
         "choices": [
           {
-            "text": "Can I fish?",
-            "next": "fish"
+            "text": "What did you do before fishing?",
+            "next": "work"
           }
         ],
+        "effects": []
+      },
+      "work": {
+        "text": "Engines. I've got one good ear left, and I'm saving it for the bobber.",
+        "choices": [],
+        "effects": []
+      },
+      "history": {
+        "text": "Nope. They dammed a creek in the mid-1950s for the new campus. Twenty-eight acres. The Professor acts like he was here first.",
+        "choices": [],
         "effects": []
       },
       "fish": {
         "text": "Cast from the bank by the bell tower. If nothing's biting, hang a hammock and wait. Fish come to the patient.",
         "choices": [
           {
-            "text": "I'll try it sometime.",
-            "next": null
+            "text": "What do you bring for lunch?",
+            "next": "lunch"
           }
         ],
+        "effects": []
+      },
+      "lunch": {
+        "text": "Hope. And if somebody's kind, a sandwich.",
+        "choices": [],
         "effects": []
       },
       "bye": {
         "text": "Suit yourself.",
         "choices": [],
-        "effects": []
-      },
-      "history": {
-        "text": "Nope. They dug it in the mid-1950s for the new campus. Twenty-eight acres. Bartholomew's had it to himself ever since.",
-        "choices": [
-          {
-            "text": "Thanks for telling me.",
-            "next": "start"
-          }
-        ],
         "effects": []
       }
     }
@@ -1143,37 +1252,46 @@
         "text": "I ride Travelers Rest to downtown every day. The e-bike makes the hills disappear.",
         "choices": [
           {
-            "text": "How'd you get one?",
+            "text": "How did you get the e-bike?",
             "next": "how"
           },
           {
             "text": "Any commute tips?",
             "next": "tips"
+          },
+          {
+            "text": "Don't you miss your car?",
+            "next": "car"
           }
         ],
         "effects": []
       },
       "how": {
-        "text": "Bev in TR. She makes you earn it, though. Six miles on a regular bike first.",
-        "choices": [
-          {
-            "text": "Figures.",
-            "next": "tips"
-          }
-        ],
+        "text": "Bev in TR. She made me ride a regular one for a month first. She was right, and I told her so.",
+        "choices": [],
         "effects": []
       },
       "tips": {
         "text": "Lights on after dusk, bell on the Furman stretch, and never trust a squirrel.",
         "choices": [
           {
-            "text": "Ha. Noted.",
-            "next": "end"
+            "text": "What's in the pannier?",
+            "next": "pannier"
           }
         ],
         "effects": [
           "teach:tip_srt_length"
         ]
+      },
+      "pannier": {
+        "text": "Laptop, spare gloves, and the emergency coffee. The coffee's empty. That was the emergency.",
+        "choices": [],
+        "effects": []
+      },
+      "car": {
+        "text": "The radio, a little. I sing instead. The herons have been very decent about it.",
+        "choices": [],
+        "effects": []
       },
       "end": {
         "text": "See you on the trail!",
@@ -1189,7 +1307,7 @@
         "text": "Did you know the trail has its mileage painted right on the asphalt? G for the Green Line, then the miles times ten.",
         "choices": [
           {
-            "text": "Where are they?",
+            "text": "Where do you count?",
             "next": "where"
           },
           {
@@ -1197,18 +1315,8 @@
             "next": "history"
           },
           {
-            "text": "Why count?",
+            "text": "Why do you count?",
             "next": "why"
-          }
-        ],
-        "effects": []
-      },
-      "why": {
-        "text": "Numbers get trails funded. More riders, more trail. Simple.",
-        "choices": [
-          {
-            "text": "Where are they?",
-            "next": "where"
           }
         ],
         "effects": []
@@ -1217,29 +1325,44 @@
         "text": "I check the painted mile codes: Travelers Rest, Furman, the Cafe, Unity Park. Every one's a data point.",
         "choices": [
           {
-            "text": "Neat.",
-            "next": null
+            "text": "What was your best day?",
+            "next": "best"
           },
           {
-            "text": "Sounds tedious.",
+            "text": "Isn't that a little tedious?",
             "next": "no"
           }
         ],
         "effects": []
       },
-      "no": {
-        "text": "Data is never tedious. But okay.",
+      "best": {
+        "text": "A Saturday. I ran out of page. I finished it on my sleeve, and my wife still has the shirt.",
+        "choices": [],
+        "effects": []
+      },
+      "why": {
+        "text": "Numbers get trails funded. More riders, more trail. Simple.",
+        "choices": [
+          {
+            "text": "What keeps you awake out here?",
+            "next": "awake"
+          }
+        ],
+        "effects": []
+      },
+      "awake": {
+        "text": "A thermos and a pastry. The pastry's for half past ten. It has never once lasted until half past ten.",
         "choices": [],
         "effects": []
       },
       "history": {
         "text": "The county bought fifteen miles of the old rail line in 1999 for $1.3 million. Best money Greenville ever spent, if you ask me.",
-        "choices": [
-          {
-            "text": "Thanks for telling me.",
-            "next": "start"
-          }
-        ],
+        "choices": [],
+        "effects": []
+      },
+      "no": {
+        "text": "Data is never tedious. But okay.",
+        "choices": [],
         "effects": []
       }
     }
@@ -1255,43 +1378,53 @@
             "next": "long"
           },
           {
-            "text": "Any shows tonight?",
+            "text": "Is there a show tonight?",
             "next": "show"
+          },
+          {
+            "text": "What do people leave under the seats?",
+            "next": "lost"
           }
         ],
-        "effects": []
+        "effects": [],
+        "at": "peace_center"
       },
       "long": {
         "text": "Long enough to know which seats creak. Don't tell management.",
-        "choices": [
-          {
-            "text": "Any shows tonight?",
-            "next": "show"
-          }
-        ],
+        "choices": [],
         "effects": []
       },
       "show": {
         "text": "There's always something. Stand on the lawn at dusk and just listen.",
         "choices": [
           {
-            "text": "I will.",
+            "text": "And after the show?",
             "next": "tip"
           }
         ],
         "effects": []
       },
       "tip": {
-        "text": "And walk across the Liberty Bridge after. It's held from one side only. Makes you feel like you're floating.",
-        "choices": [
-          {
-            "text": "Thank you.",
-            "next": "end"
-          }
-        ],
+        "text": "Walk across the Liberty Bridge. It's held from one side only. Makes you feel like you're floating.",
+        "choices": [],
         "effects": [
           "teach:tip_liberty_bridge"
         ]
+      },
+      "lost": {
+        "text": "Umbrellas, mostly. One tooth. A love letter, and I read it, and I'm not sorry.",
+        "choices": [
+          {
+            "text": "Does anybody bring the ushers flowers?",
+            "next": "flowers"
+          }
+        ],
+        "effects": []
+      },
+      "flowers": {
+        "text": "The stars get the flowers, darling. We get the stems to sweep up. I've always thought somebody might turn around, just once.",
+        "choices": [],
+        "effects": []
       },
       "end": {
         "text": "Enjoy the evening.",
@@ -1304,42 +1437,51 @@
     "start": "start",
     "nodes": {
       "start": {
-        "text": "Package! Oh, hey. You look like you've got legs. Want to courier?",
+        "text": "Package! Oh, hey. No, it's not for you. I say it to everybody. It makes them happy for a second.",
         "choices": [
           {
-            "text": "Fastest way across downtown?",
+            "text": "What's the fastest way across downtown?",
             "next": "history"
           },
           {
-            "text": "What's it pay?",
+            "text": "What does it pay?",
             "next": "pay"
-          }
-        ],
-        "effects": []
-      },
-      "pay": {
-        "text": "Courier work's all spoken for today. Fastest way across downtown is the river paths, though.",
-        "choices": [
+          },
           {
-            "text": "Thanks!",
-            "next": null
+            "text": "What do couriers eat?",
+            "next": "eat"
           }
         ],
-        "effects": []
-      },
-      "bye": {
-        "text": "Suit yourself. Gotta go!",
-        "choices": [],
         "effects": []
       },
       "history": {
         "text": "Main Street, ever since they cut it to two lanes in 1979 and planted all those trees. Slow cars, wide sidewalks, happy couriers.",
+        "choices": [],
+        "effects": []
+      },
+      "pay": {
+        "text": "Enough for noodles and new brake pads. Some months I pick one.",
         "choices": [
           {
-            "text": "Thanks for telling me.",
-            "next": "start"
+            "text": "What's in the bag today?",
+            "next": "bag"
           }
         ],
+        "effects": []
+      },
+      "bag": {
+        "text": "A cake, a contract and somebody's left shoe. I don't look. The shoe was on top.",
+        "choices": [],
+        "effects": []
+      },
+      "eat": {
+        "text": "Anything that comes in a box, standing up. And bubble tea, if the day's been kind.",
+        "choices": [],
+        "effects": []
+      },
+      "bye": {
+        "text": "Gotta go!",
+        "choices": [],
         "effects": []
       }
     }
@@ -1348,10 +1490,10 @@
     "start": "start",
     "nodes": {
       "start": {
-        "text": "Hello! Every statue downtown has a story. Want to hear some?",
+        "text": "Hello! Every statue downtown has a story. I'm only sorry there aren't more statues.",
         "choices": [
           {
-            "text": "Tell me.",
+            "text": "Tell me about the statues.",
             "next": "story"
           },
           {
@@ -1359,8 +1501,8 @@
             "next": "history"
           },
           {
-            "text": "Got a task?",
-            "next": "task"
+            "text": "What's on your desk?",
+            "next": "desk"
           }
         ],
         "effects": []
@@ -1369,7 +1511,7 @@
         "text": "Joel Poinsett gave his name to the poinsettia. Charles Townes grew up here and won a Nobel for the maser and laser.",
         "choices": [
           {
-            "text": "Wow.",
+            "text": "What are you working on?",
             "next": "task"
           }
         ],
@@ -1379,27 +1521,32 @@
       },
       "task": {
         "text": "We're putting downtown's statues on our photo wall: Max Heller, Poinsett, Townes and the Sterling High memorial.",
-        "choices": [
-          {
-            "text": "Sounds lovely.",
-            "next": null
-          }
-        ],
-        "effects": []
-      },
-      "bye": {
-        "text": "The stories aren't going anywhere.",
         "choices": [],
         "effects": []
       },
       "history": {
         "text": "July 16, 1960. Eight young Black people, Jesse Jackson among them, sat in at the whites-only main library and were arrested. That September the libraries reopened to everyone. I never shelve a book without remembering it.",
+        "choices": [],
+        "effects": []
+      },
+      "desk": {
+        "text": "A lamp, a stapler nobody may touch, and postcards. People send the library postcards. I answer all of them.",
         "choices": [
           {
-            "text": "Thanks for telling me.",
-            "next": "start"
+            "text": "What should I read next?",
+            "next": "read"
           }
         ],
+        "effects": []
+      },
+      "read": {
+        "text": "What did you love when you were ten? Start there. Nobody outgrows being ten. They just stop asking for it at the desk.",
+        "choices": [],
+        "effects": []
+      },
+      "bye": {
+        "text": "The stories aren't going anywhere.",
+        "choices": [],
         "effects": []
       }
     }
@@ -1415,11 +1562,11 @@
             "next": "pain"
           },
           {
-            "text": "What's this mountain, really?",
+            "text": "What is Paris Mountain, really?",
             "next": "history"
           },
           {
-            "text": "Can I ride it?",
+            "text": "Can I ride the Paperclip?",
             "next": "ride"
           }
         ],
@@ -1429,35 +1576,40 @@
         "text": "Pain is weakness leaving the body. Also lactic acid.",
         "choices": [
           {
-            "text": "Can I ride it?",
-            "next": "ride"
+            "text": "What do you think about up there?",
+            "next": "think"
           }
         ],
         "effects": []
       },
-      "ride": {
-        "text": "Top of the Paperclip, then keep climbing. Low gear, steady cadence.",
-        "choices": [
-          {
-            "text": "Maybe someday.",
-            "next": null
-          }
-        ],
-        "effects": []
-      },
-      "bye": {
-        "text": "The hill will wait.",
+      "think": {
+        "text": "The turn I'm on. Then the next one. It's the only hour all day I'm not somewhere else.",
         "choices": [],
         "effects": []
       },
       "history": {
         "text": "A monadnock. One lone mountain standing up out of flat Piedmont. Makes for honest climbing.",
+        "choices": [],
+        "effects": []
+      },
+      "ride": {
+        "text": "Low gear, steady cadence. At the top, turn around and do it again.",
         "choices": [
           {
-            "text": "Thanks for telling me.",
-            "next": "start"
+            "text": "What's waiting at the bottom?",
+            "next": "bottom"
           }
         ],
+        "effects": []
+      },
+      "bottom": {
+        "text": "Barbecue, in my head. A banana, in real life.",
+        "choices": [],
+        "effects": []
+      },
+      "bye": {
+        "text": "The hill will wait.",
+        "choices": [],
         "effects": []
       }
     }
@@ -1469,7 +1621,7 @@
         "text": "You look tired. When did you last rest? Truly rest?",
         "choices": [
           {
-            "text": "I can't remember.",
+            "text": "How do I hang a hammock?",
             "next": "hammock"
           },
           {
@@ -1477,18 +1629,8 @@
             "next": "history"
           },
           {
-            "text": "I'm fine.",
-            "next": "fine"
-          }
-        ],
-        "effects": []
-      },
-      "fine": {
-        "text": "That's what everybody says right before they bonk on the trail.",
-        "choices": [
-          {
-            "text": "Okay, teach me.",
-            "next": "hammock"
+            "text": "What did you do before this?",
+            "next": "before"
           }
         ],
         "effects": []
@@ -1497,7 +1639,7 @@
         "text": "Find two trees, ten to twenty feet apart. Straps at about head height, a gentle sag. Lie on the diagonal.",
         "choices": [
           {
-            "text": "Where's good?",
+            "text": "Where should I try it?",
             "next": "spots"
           }
         ],
@@ -1509,25 +1651,44 @@
         "text": "Falls Park lawn, Unity Park, Cleveland Park. Hang in all three and you'll understand this city.",
         "choices": [
           {
-            "text": "I'll try.",
+            "text": "I don't really need a rest.",
+            "next": "fine"
+          },
+          {
+            "text": "Isn't that lazy?",
             "next": "end"
           }
         ],
         "effects": []
       },
-      "end": {
-        "text": "Rest is part of the ride.",
+      "before": {
+        "text": "Spreadsheets. I had one for my groceries. I had one for my friends.",
+        "choices": [
+          {
+            "text": "And now?",
+            "next": "now"
+          }
+        ],
+        "effects": []
+      },
+      "now": {
+        "text": "Now I've got a jar of honey, two trees, and nowhere to be. The jar's nearly empty. That's my whole spreadsheet.",
         "choices": [],
         "effects": []
       },
       "history": {
         "text": "Falls Park. The Garden Club started cleaning up that riverbank in 1967, long before anyone called it a park. Rest there and thank them.",
-        "choices": [
-          {
-            "text": "Thanks for telling me.",
-            "next": "start"
-          }
-        ],
+        "choices": [],
+        "effects": []
+      },
+      "fine": {
+        "text": "That's what everybody says right before they bonk on the trail.",
+        "choices": [],
+        "effects": []
+      },
+      "end": {
+        "text": "Rest is part of the ride.",
+        "choices": [],
         "effects": []
       }
     }
@@ -1536,27 +1697,26 @@
     "start": "start",
     "nodes": {
       "start": {
-        "text": "I went to Sterling High. That statue up the way is for us.",
+        "text": "I went to Sterling High. That memorial downtown is for us.",
         "choices": [
           {
-            "text": "Tell me about Sterling.",
+            "text": "Tell me about Sterling High.",
             "next": "sterling"
           },
           {
             "text": "What's the museum about?",
             "next": "museum"
+          },
+          {
+            "text": "What should people remember?",
+            "next": "keep"
           }
         ],
         "effects": []
       },
       "sterling": {
         "text": "It was a school for Black students. The building burned in 1967. The memory didn't.",
-        "choices": [
-          {
-            "text": "Thank you for telling me.",
-            "next": "end"
-          }
-        ],
+        "choices": [],
         "effects": [
           "teach:tip_sterling"
         ]
@@ -1565,7 +1725,7 @@
         "text": "The Upcountry History Museum tells the whole story: textiles, the railroad, the river. Plainly, as it happened.",
         "choices": [
           {
-            "text": "I'll visit.",
+            "text": "Where should I start?",
             "next": "mill"
           }
         ],
@@ -1575,8 +1735,9 @@
         "text": "Start with the mills. Textile Hall made Greenville the Textile Center of the South, and by 1946 the city called itself the Textile Capital of the World.",
         "choices": [
           {
-            "text": "Really?",
-            "next": "end"
+            "text": "I'll go and see it.",
+            "next": "end",
+            "once": true
           }
         ],
         "effects": [
@@ -1584,11 +1745,26 @@
         ]
       },
       "end": {
-        "text": "Go on and learn something. Then come tell me.",
+        "text": "Go on and learn something. Then come tell me. Here, that's for the ticket.",
         "choices": [],
         "effects": [
           "give_bucks:15"
         ]
+      },
+      "keep": {
+        "text": "The names. Folks remember the date and forget the names. I say them out loud when I walk by.",
+        "choices": [
+          {
+            "text": "Do you write to people?",
+            "next": "write"
+          }
+        ],
+        "effects": []
+      },
+      "write": {
+        "text": "Every week. A picture postcard, if I can find one. A letter says a lot. A postcard says you were standing somewhere and thought of me.",
+        "choices": [],
+        "effects": []
       }
     }
   },
@@ -1604,7 +1780,12 @@
           },
           {
             "text": "What's nearby?",
-            "next": "near"
+            "next": "near",
+            "at": "hampton_station"
+          },
+          {
+            "text": "What's a route setter afraid of?",
+            "next": "afraid"
           }
         ],
         "effects": []
@@ -1613,28 +1794,41 @@
         "text": "Three points of contact. Trust your feet more than your arms. Arms are liars.",
         "choices": [
           {
-            "text": "Got it.",
-            "next": "end"
+            "text": "What if my arms give up?",
+            "next": "pump"
           }
         ],
         "effects": []
       },
+      "pump": {
+        "text": "They will. Shake them out, breathe, say something rude about me. That's what everybody else does.",
+        "choices": [],
+        "effects": []
+      },
       "near": {
         "text": "The trail runs right by. The Cafe's just up the way. Perfect after-climb biscuit run.",
+        "choices": [],
+        "effects": []
+      },
+      "afraid": {
+        "text": "Ladders. I know. But nobody gives you a rope on a ladder.",
         "choices": [
           {
-            "text": "Nice.",
-            "next": "end"
+            "text": "What do you do after work?",
+            "next": "after"
           }
         ],
+        "effects": []
+      },
+      "after": {
+        "text": "Sit on the mat and drink something cold through a big straw. My hands can still manage a straw.",
+        "choices": [],
         "effects": []
       },
       "end": {
         "text": "Chalk up and come back.",
         "choices": [],
-        "effects": [
-          "set_flag:met_kim"
-        ]
+        "effects": []
       }
     }
   },
@@ -1643,14 +1837,19 @@
     "nodes": {
       "start": {
         "text": "Golden hour over the Liberty Bridge. You couldn't pay for this light.",
+        "at": "liberty_bridge",
         "choices": [
           {
-            "text": "Tips for photos?",
+            "text": "Any tips for photos?",
             "next": "tips"
           },
           {
-            "text": "Where's the best shot?",
+            "text": "Where's the best shot in town?",
             "next": "best"
+          },
+          {
+            "text": "Do you ever put the camera down?",
+            "next": "down"
           }
         ],
         "effects": []
@@ -1659,23 +1858,36 @@
         "text": "Shoot the curve of the bridge from below, in the park. Lead the eye along the deck.",
         "choices": [
           {
-            "text": "Where else?",
-            "next": "best"
+            "text": "What about people?",
+            "next": "folks"
           }
         ],
         "effects": []
       },
+      "folks": {
+        "text": "Wait until they forget you. That's when their faces come home.",
+        "choices": [],
+        "effects": []
+      },
       "best": {
         "text": "Honestly? Stand at the falls, face upriver, wait for a cyclist to cross. That's the shot.",
+        "choices": [],
+        "effects": []
+      },
+      "down": {
+        "text": "For supper. My mother has a rule. Then she says something funny, and I haven't got the camera.",
         "choices": [
           {
-            "text": "I'll try it.",
-            "next": "end"
+            "text": "What's on your wall?",
+            "next": "wall"
           }
         ],
-        "effects": [
-          "give_bucks:10"
-        ]
+        "effects": []
+      },
+      "wall": {
+        "text": "Other people's postcards. I already know what mine look like.",
+        "choices": [],
+        "effects": []
       },
       "end": {
         "text": "Tag me. Kidding. Just enjoy it.",
@@ -1689,44 +1901,71 @@
     "nodes": {
       "start": {
         "text": "This is Poe Mill village. My people worked the mill. Houses all built alike, but every garden's different.",
+        "at": "poe_mill",
         "choices": [
           {
-            "text": "What's growing?",
-            "next": "garden"
+            "text": "What are you growing?",
+            "next": "garden",
+            "once": true
           },
           {
             "text": "Tell me about the mill.",
             "next": "mill"
+          },
+          {
+            "text": "What makes your garden grow?",
+            "next": "secret"
           }
         ],
         "effects": []
       },
       "garden": {
-        "text": "Okra, tomatoes, a fig that's older than me. Take a few figs.",
-        "choices": [
-          {
-            "text": "Thank you.",
-            "next": "end"
-          }
-        ],
+        "text": "Okra, tomatoes, and a fig as old as I am. Would you carry that can to the end of the row for me? There. That's worth ten bucks to my back.",
+        "choices": [],
         "effects": [
           "give_bucks:10"
+        ],
+        "text_if": [
+          {
+            "condition": "season:winter",
+            "text": "Collards, and a fig as old as I am. Would you carry that can to the end of the row for me? There. That's worth ten bucks to my back."
+          }
         ]
       },
       "mill": {
         "text": "The whistle ran the day. Shift change, you'd see the whole village on the street. Everybody knew your business.",
         "choices": [
           {
-            "text": "Sounds close-knit.",
-            "next": "end"
+            "text": "Was that good or bad?",
+            "next": "both"
           }
         ],
         "effects": [
           "teach:tip_textile_center"
         ]
       },
+      "both": {
+        "text": "Both, child. You couldn't get away with a thing, and you were never once hungry.",
+        "choices": [],
+        "effects": []
+      },
+      "secret": {
+        "text": "I talk to it. The fig gets the news. The beans get the weather. I don't tell the peppers anything.",
+        "choices": [
+          {
+            "text": "No flowers?",
+            "next": "flowers"
+          }
+        ],
+        "effects": []
+      },
+      "flowers": {
+        "text": "I grow what goes in a pot. My husband brought the flowers. He said a table needs one thing on it you can't eat.",
+        "choices": [],
+        "effects": []
+      },
       "end": {
-        "text": "Come back when the figs are in. Well, they're in. Come back anyway.",
+        "text": "Come back when the figs are in. Come back before that, too.",
         "choices": [],
         "effects": []
       }
@@ -1737,38 +1976,48 @@
     "nodes": {
       "start": {
         "text": "Sirrine Stadium! Furman used to play football right here, back before they moved out to their own place.",
+        "at": "sirrine_stadium",
         "choices": [
           {
-            "text": "Really?",
+            "text": "Is Sirrine Stadium still in use?",
             "next": "history"
           },
           {
-            "text": "Got drills for me?",
+            "text": "Got a drill for me?",
             "next": "drill"
-          }
-        ],
-        "effects": [
-          "teach:tip_sirrine"
-        ]
-      },
-      "history": {
-        "text": "Old stadium, good bones. Friday nights still fill it.",
-        "choices": [
+          },
           {
-            "text": "Got drills for me?",
-            "next": "drill"
+            "text": "How do you keep them all together?",
+            "next": "team"
           }
         ],
         "effects": []
       },
+      "history": {
+        "text": "Old stadium, good bones. Friday nights still fill it.",
+        "choices": [],
+        "effects": [
+          "teach:tip_sirrine"
+        ]
+      },
       "drill": {
-        "text": "Sprint the length of the field twice. No? Fine. Go find Sofia by the tunnel. She's got something to show you.",
+        "text": "Sprint the length of the field twice. No? Fine. Go find Sofia before she draws you. That's a drill. It's called awareness.",
         "choices": [
           {
-            "text": "Okay, coach.",
-            "next": "end"
+            "text": "What's for dinner, Coach?",
+            "next": "dinner"
           }
         ],
+        "effects": []
+      },
+      "dinner": {
+        "text": "On a game day? Whatever's in the box. I've had takeout on every bench in this county.",
+        "choices": [],
+        "effects": []
+      },
+      "team": {
+        "text": "I learn the names of their little brothers. After that they'd run through a wall.",
+        "choices": [],
         "effects": []
       },
       "end": {
@@ -1789,38 +2038,54 @@
             "next": "make"
           },
           {
-            "text": "Why here?",
+            "text": "Why work in an old mill?",
             "next": "why"
+          },
+          {
+            "text": "Where do the colors come from?",
+            "next": "colors"
           }
         ],
-        "effects": []
+        "effects": [],
+        "at": "union_bleachery"
       },
       "make": {
         "text": "Mugs, bowls. Glazes named for creeks. That one's Reedy Green.",
         "choices": [
           {
-            "text": "Beautiful.",
-            "next": "end"
-          }
-        ],
-        "effects": []
-      },
-      "why": {
-        "text": "Mills were built for light and air. Perfect for art, a hundred years later.",
-        "choices": [
-          {
-            "text": "Makes sense.",
-            "next": "end"
+            "text": "It's beautiful.",
+            "next": "end",
+            "once": true
           }
         ],
         "effects": []
       },
       "end": {
-        "text": "Take a mug. Seconds, but they hold coffee.",
+        "text": "Then take a mug. It came out a little crooked, but it holds coffee.",
         "choices": [],
         "effects": [
           "unlock:item_reedy_green_mug"
         ]
+      },
+      "why": {
+        "text": "Mills were built for light and air. Perfect for art, a hundred years later.",
+        "choices": [],
+        "effects": []
+      },
+      "colors": {
+        "text": "The ground, mostly. I pick up a stone, I wet it, and I spend a month being wrong about it.",
+        "choices": [
+          {
+            "text": "Which color's the hardest?",
+            "next": "hard"
+          }
+        ],
+        "effects": []
+      },
+      "hard": {
+        "text": "Red. Everybody thinks it's blue. Blue just wants you to think that.",
+        "choices": [],
+        "effects": []
       }
     }
   },
@@ -1828,15 +2093,23 @@
     "start": "start",
     "nodes": {
       "start": {
-        "text": "You renting? BCycle docks are all over downtown. Grab one, ride, dock it back.",
+        "text": "BCycle docks are all over downtown. Grab a bike, ride it, dock it. That's the whole idea, and I love it.",
         "choices": [
           {
-            "text": "How does it work?",
+            "text": "How does the bike share work?",
             "next": "how"
           },
           {
-            "text": "I have my own bike.",
-            "next": "own"
+            "text": "Is my bike all right?",
+            "next": "own",
+            "once": true,
+            "cond": [
+              "on:bike"
+            ]
+          },
+          {
+            "text": "Why bikes?",
+            "next": "why"
           }
         ],
         "effects": []
@@ -1845,25 +2118,40 @@
         "text": "Unlock at the dock, ride, dock at any station. Check the tires first. Always check the tires.",
         "choices": [
           {
-            "text": "Thanks!",
-            "next": "end"
+            "text": "What breaks the most?",
+            "next": "breaks"
           }
         ],
         "effects": [
           "teach:tip_bcycle"
         ]
       },
+      "breaks": {
+        "text": "Bells. People ring them too hard, because they're happy. I'm not even upset about it.",
+        "choices": [],
+        "effects": []
+      },
       "own": {
-        "text": "Then check YOUR tires. Here's a spare tube.",
-        "choices": [
-          {
-            "text": "Thanks.",
-            "next": "end"
-          }
-        ],
+        "text": "Check YOUR tires. Go on, squeeze. See? A little soft. Here, ten bucks. Get yourself a spare tube.",
+        "choices": [],
         "effects": [
           "give_bucks:10"
         ]
+      },
+      "why": {
+        "text": "You can see how one works by looking at it. There aren't many things left like that.",
+        "choices": [
+          {
+            "text": "What's in your toolbox?",
+            "next": "lunch"
+          }
+        ],
+        "effects": []
+      },
+      "lunch": {
+        "text": "Wrenches, spare tubes and room for a sandwich. I keep forgetting the sandwich.",
+        "choices": [],
+        "effects": []
       },
       "end": {
         "text": "Ride safe!",
@@ -1879,11 +2167,11 @@
         "text": "Biscuit! Leave that rabbit alone. Sorry, dear. Cleveland Park is doggie heaven.",
         "choices": [
           {
-            "text": "They're cute.",
+            "text": "Who's who?",
             "next": "dogs"
           },
           {
-            "text": "What's around here?",
+            "text": "What's around Cleveland Park?",
             "next": "park"
           },
           {
@@ -1891,57 +2179,58 @@
             "next": "pockets"
           }
         ],
-        "effects": []
+        "effects": [],
+        "at": "cleveland_park_lawn"
       },
       "dogs": {
         "text": "Biscuit, Pepper, and Duke. Duke is the brains of the outfit. Biscuit is the stomach.",
         "choices": [
           {
-            "text": "Ha!",
-            "next": "park"
+            "text": "And Pepper?",
+            "next": "pepper"
           },
           {
-            "text": "Who was the park named for?",
-            "next": "history"
+            "text": "What's in the pouch?",
+            "next": "pouch"
           }
         ],
+        "effects": []
+      },
+      "pepper": {
+        "text": "Pepper's the one who lets me hold the leash.",
+        "choices": [],
+        "effects": []
+      },
+      "pouch": {
+        "text": "Treats for them. There used to be a sandwich for me in there. Biscuit says he knows nothing about it.",
+        "choices": [],
         "effects": []
       },
       "park": {
-        "text": "The zoo's right here in the park, and the trail runs alongside. You'll hear the zoo animals some mornings.",
-        "choices": [
-          {
-            "text": "That's wild.",
-            "next": "end"
-          }
-        ],
+        "text": "The zoo's right in the park, and the trail runs alongside. You'll hear the zoo animals some mornings.",
+        "choices": [],
         "effects": [
           "teach:tip_zoo"
         ]
-      },
-      "end": {
-        "text": "Bring a treat next time. They'll remember.",
-        "choices": [],
-        "effects": []
       },
       "pockets": {
         "text": "Oh, the pocket parks! Ella Mae Logan, West Washington, Railroad Mini-Park. The dogs and I visit them all.",
         "choices": [
           {
-            "text": "I'll look for them.",
-            "next": "end"
+            "text": "What's the story of Ella Mae Logan Park?",
+            "next": "history"
           }
         ],
         "effects": []
       },
       "history": {
         "text": "Ella Mae Logan Park sits in Haynie-Sirrine, one of our oldest Black neighborhoods; families started buying lots there in 1887. Jesse Jackson grew up just over on Haynie Street.",
-        "choices": [
-          {
-            "text": "Thanks for telling me.",
-            "next": "start"
-          }
-        ],
+        "choices": [],
+        "effects": []
+      },
+      "end": {
+        "text": "Bring a treat next time. They'll remember.",
+        "choices": [],
         "effects": []
       }
     }
@@ -1953,11 +2242,15 @@
         "text": "Roger C. Peace Adaptive Sports Center. Handcycles, wheelchair basketball, everybody gets to play.",
         "choices": [
           {
-            "text": "Can anyone come?",
+            "text": "Can anyone join your team?",
             "next": "anyone"
           },
           {
-            "text": "Race me?",
+            "text": "Is a handcycle hard?",
+            "next": "hand"
+          },
+          {
+            "text": "Would you really beat me?",
             "next": "race"
           }
         ],
@@ -1967,23 +2260,36 @@
         "text": "That's the point. Trails, parks, courts: they're for all of us.",
         "choices": [
           {
-            "text": "Love that.",
-            "next": "end"
+            "text": "What do beginners get wrong?",
+            "next": "wrong"
           }
         ],
         "effects": []
       },
-      "race": {
-        "text": "On a handcycle? You're brave. Loop the park and I'll wait at the Spinks Bridge.",
+      "wrong": {
+        "text": "They say sorry. All day long. I charge a nickel for every sorry. We bought a new net with it.",
+        "choices": [],
+        "effects": []
+      },
+      "hand": {
+        "text": "Try opening a jar for five miles. Then somebody passes you, smiling, and you remember you've got a gear left.",
         "choices": [
           {
-            "text": "Let's go!",
-            "next": "end"
+            "text": "What's your reward?",
+            "next": "reward"
           }
         ],
-        "effects": [
-          "set_flag:jo_race"
-        ]
+        "effects": []
+      },
+      "reward": {
+        "text": "Bubble tea. With the big pearls. I like a drink that fights back.",
+        "choices": [],
+        "effects": []
+      },
+      "race": {
+        "text": "Up a hill, you've got a chance. On the flat, bring me a book. I'll be at the finish line a while.",
+        "choices": [],
+        "effects": []
       },
       "end": {
         "text": "See you out there.",
@@ -1996,10 +2302,10 @@
     "start": "start",
     "nodes": {
       "start": {
-        "text": "Hungry? Village of West Greenville's got the best food and the best murals in the city.",
+        "text": "Village of West Greenville's got the best food and the best murals in the city.",
         "choices": [
           {
-            "text": "What's good?",
+            "text": "What's good around here?",
             "next": "good"
           },
           {
@@ -2007,7 +2313,7 @@
             "next": "history"
           },
           {
-            "text": "Food tour?",
+            "text": "Where should I eat next?",
             "next": "tour"
           }
         ],
@@ -2017,35 +2323,40 @@
         "text": "Everything on Pendleton. But you want to eat like a local? Do a crawl.",
         "choices": [
           {
-            "text": "Show me.",
-            "next": "tour"
+            "text": "What makes a taco good?",
+            "next": "taco"
           }
         ],
+        "effects": []
+      },
+      "taco": {
+        "text": "The greens. Everybody looks at the meat. The meat knows it's good. The greens have to be fresh, or I send everybody home.",
+        "choices": [],
+        "effects": []
+      },
+      "history": {
+        "text": "Because it was its own town! West Greenville, 1914 to 1948. They almost called it Branwood, since it sat between Brandon and Woodside mills.",
+        "choices": [],
         "effects": []
       },
       "tour": {
         "text": "West side, Augusta Road, Main: Greenville eats well everywhere. Loosen your belt.",
         "choices": [
           {
-            "text": "Ha!",
-            "next": null
+            "text": "Do you ever get tired of cooking?",
+            "next": "tired"
           }
         ],
+        "effects": []
+      },
+      "tired": {
+        "text": "Of cooking, never. Of dishes, since about 2011.",
+        "choices": [],
         "effects": []
       },
       "bye": {
         "text": "More for me.",
         "choices": [],
-        "effects": []
-      },
-      "history": {
-        "text": "Because it was its own town! West Greenville, 1914 to 1948. They almost called it Branwood, since it sat between Brandon and Woodside mills.",
-        "choices": [
-          {
-            "text": "Thanks for telling me.",
-            "next": "start"
-          }
-        ],
         "effects": []
       }
     }
@@ -2058,23 +2369,23 @@
         "choices": [
           {
             "text": "Peach, please.",
-            "next": "peach"
+            "next": "peach",
+            "once": true
           },
           {
             "text": "What's popular?",
             "next": "pop"
+          },
+          {
+            "text": "How do you invent a flavor?",
+            "next": "new"
           }
         ],
         "effects": []
       },
       "peach": {
-        "text": "Good call. South Carolina peaches are a whole thing up here in summer.",
-        "choices": [
-          {
-            "text": "So good.",
-            "next": "end"
-          }
-        ],
+        "text": "Good call. South Carolina peaches are a whole thing up here in summer. And here's a little something toward your next cone.",
+        "choices": [],
         "effects": [
           "give_bucks:5"
         ]
@@ -2083,10 +2394,20 @@
         "text": "Anything cold after the ride up from Furman. That last stretch sneaks up on you.",
         "choices": [
           {
-            "text": "Peach, then.",
-            "next": "peach"
+            "text": "What was your worst flavor?",
+            "next": "worst"
           }
         ],
+        "effects": []
+      },
+      "worst": {
+        "text": "Dill pickle. Bev finished the whole tub. We don't put her on the tasting panel anymore.",
+        "choices": [],
+        "effects": []
+      },
+      "new": {
+        "text": "I taste something nice and I can't let it be. Good peaches do it. Good honey does it. I haven't had a normal lunch since May.",
+        "choices": [],
         "effects": []
       },
       "end": {
@@ -2100,43 +2421,48 @@
     "start": "start",
     "nodes": {
       "start": {
-        "text": "Lap nine! Furman Lake loop is the best loop. The bell tower's a replica of the one from the old downtown campus, did you know?",
+        "text": "The Furman Lake loop is the best loop there is. I've checked. I've checked nine times today.",
         "choices": [
           {
-            "text": "I didn't.",
+            "text": "What's the story of the bell tower?",
             "next": "tower"
           },
           {
-            "text": "Want to run?",
+            "text": "How do I get faster?",
             "next": "run"
-          }
-        ],
-        "effects": [
-          "teach:tip_furman_tower"
-        ]
-      },
-      "tower": {
-        "text": "Furman used to be downtown. When they moved out here, they brought the look with them.",
-        "choices": [
+          },
           {
-            "text": "Neat.",
-            "next": "run"
+            "text": "What do you eat before a race?",
+            "next": "eat"
           }
         ],
         "effects": []
       },
+      "tower": {
+        "text": "It's a replica of the one from the old downtown campus. Furman used to be downtown. When they moved out here, they brought the look with them.",
+        "choices": [],
+        "effects": [
+          "teach:tip_furman_tower"
+        ]
+      },
       "run": {
-        "text": "Next lap starts now. Keep up and I'll show you the shortcut to the trail.",
+        "text": "Run slow on the slow days. I'm terrible at it. My slow days keep passing people.",
         "choices": [
           {
-            "text": "Let's go.",
-            "next": "end"
-          },
-          {
-            "text": "I'll walk.",
-            "next": "end"
+            "text": "How many laps do you run?",
+            "next": "nine"
           }
         ],
+        "effects": []
+      },
+      "nine": {
+        "text": "Nine. Ten's a nice round number. If I stop at nine, I'm mad enough to come back tomorrow.",
+        "choices": [],
+        "effects": []
+      },
+      "eat": {
+        "text": "Noodles the night before. Then a peach, if there are any. Then nothing, and I complain about it.",
+        "choices": [],
         "effects": []
       },
       "end": {
@@ -2150,58 +2476,62 @@
     "start": "start",
     "nodes": {
       "start": {
-        "text": "Lena sent you, huh? Jetpack candidate. Let's see your hands. Steady enough.",
+        "text": "Let's see your hands. Steady enough. I'd let you hold a wrench.",
         "choices": [
           {
-            "text": "What's the briefing?",
+            "text": "Any flying tips?",
             "next": "brief"
           },
           {
             "text": "Tell me a story.",
             "next": "story"
+          },
+          {
+            "text": "Who's landed at this airport?",
+            "next": "history",
+            "at": "kgmu_downtown_airport"
           }
         ],
         "effects": []
       },
       "brief": {
-        "text": "Rings over the runway first. Then down the Reedy over Falls Park. Throttle smooth, eyes on the next ring, not this one.",
+        "text": "Throttle smooth, eyes on the next thing, not this one. That works for most days on the ground, too.",
         "choices": [
           {
-            "text": "Got it.",
-            "next": "end"
-          },
-          {
-            "text": "Who's landed here?",
-            "next": "history"
-          }
-        ],
-        "effects": [
-          "set_flag:earl_briefed"
-        ]
-      },
-      "story": {
-        "text": "Dusted crops for thirty years. Flew so low once I brought back a corn husk in my landing gear.",
-        "choices": [
-          {
-            "text": "No way.",
-            "next": "brief"
+            "text": "What happened to your old biplane?",
+            "next": "plane"
           }
         ],
         "effects": []
       },
-      "end": {
-        "text": "Go on. Sky's waiting.",
+      "plane": {
+        "text": "Mice, rain and my cousin. I've forgiven the mice.",
+        "choices": [],
+        "effects": []
+      },
+      "story": {
+        "text": "Dusted crops for forty years. Flew so low once I brought back a corn husk in my landing gear.",
+        "choices": [
+          {
+            "text": "Is that a true one?",
+            "next": "true"
+          }
+        ],
+        "effects": []
+      },
+      "true": {
+        "text": "The husk is in my kitchen drawer, next to the good coffee. Well. Next to where the good coffee used to be.",
         "choices": [],
         "effects": []
       },
       "history": {
         "text": "Amelia Earhart, November 1931. This field opened in 1928. I've only been around for the second half.",
-        "choices": [
-          {
-            "text": "Thanks for telling me.",
-            "next": "start"
-          }
-        ],
+        "choices": [],
+        "effects": []
+      },
+      "end": {
+        "text": "Go on. Sky's waiting.",
+        "choices": [],
         "effects": []
       }
     }
@@ -2213,13 +2543,23 @@
         "text": "Psst. Ever been through the Springer Street Tunnel? It's the secret back door downtown.",
         "choices": [
           {
-            "text": "Show me.",
+            "text": "Where does the Springer Street Tunnel go?",
             "next": "show"
           },
           {
-            "text": "What's Sirrine's story?",
+            "text": "What's Sirrine Stadium's story?",
             "next": "history"
           },
+          {
+            "text": "What do you draw?",
+            "next": "draw"
+          }
+        ],
+        "effects": []
+      },
+      "show": {
+        "text": "Walk the tunnel and come out by Sirrine. Bring your ears. It's got the best echo in town.",
+        "choices": [
           {
             "text": "Is it safe?",
             "next": "safe"
@@ -2229,37 +2569,32 @@
       },
       "safe": {
         "text": "Totally. It's a proper path. Just bring a light and don't be weird about echoes.",
+        "choices": [],
+        "effects": []
+      },
+      "history": {
+        "text": "First game there was Halloween 1936, Furman over Davidson, fourteen to thirteen. Furman played forty-five seasons in that bowl.",
+        "choices": [],
+        "effects": []
+      },
+      "draw": {
+        "text": "Whatever isn't posing. Laundry. Back doors. People who think they're only waiting.",
         "choices": [
           {
-            "text": "Show me.",
-            "next": "show"
+            "text": "Do you ever draw from pictures?",
+            "next": "pictures"
           }
         ],
         "effects": []
       },
-      "show": {
-        "text": "Walk the tunnel and come out by Sirrine. Rumor says somebody stashed something in there.",
-        "choices": [
-          {
-            "text": "Ooh.",
-            "next": null
-          }
-        ],
+      "pictures": {
+        "text": "From postcards, when it rains. I like to guess what's just past the edge.",
+        "choices": [],
         "effects": []
       },
       "bye": {
         "text": "It'll be there.",
         "choices": [],
-        "effects": []
-      },
-      "history": {
-        "text": "First game here was Halloween 1936, Furman over Davidson, fourteen to thirteen. Furman played forty-five seasons in this bowl.",
-        "choices": [
-          {
-            "text": "Thanks for telling me.",
-            "next": "start"
-          }
-        ],
         "effects": []
       }
     }
@@ -2366,7 +2701,7 @@
     "start": "start",
     "nodes": {
       "start": {
-        "text": "Hey, friend. Oven’s hot, vibes are mellow. Want to earn a bike and some Rabbit Bucks delivering a pizza? The neighbors are getting ready for Fall for Greenville. Deliver dinner and you will meet the people who make this city feel like home.",
+        "text": "Hey, friend. Oven’s hot, vibes are mellow. Want to earn a bike and some Rabbit Bucks delivering a pizza?",
         "choices": [
           {
             "text": "Let's work on the project.",
@@ -2394,10 +2729,6 @@
           {
             "text": "I like experimenting and trying a challenge.",
             "next": "bold"
-          },
-          {
-            "text": "How does this connect to the neighborhood?",
-            "next": "connection"
           }
         ],
         "effects": []
@@ -2406,8 +2737,8 @@
         "text": "Take the scenic blocks. The order on your card will keep the deliveries straight.",
         "choices": [
           {
-            "text": "That sounds like my kind of afternoon.",
-            "next": "catchup"
+            "text": "That sounds like my kind of day.",
+            "next": null
           },
           {
             "text": "Tell me about the project.",
@@ -2423,7 +2754,7 @@
         "choices": [
           {
             "text": "I'll try putting my own spin on it.",
-            "next": "catchup"
+            "next": null
           },
           {
             "text": "Tell me about the project.",
@@ -2433,20 +2764,6 @@
         "effects": [
           "remember:main_st_mike=bold"
         ]
-      },
-      "connection": {
-        "text": "Our project is one small part of Greenville. The next marker will show you where to put your help to work.",
-        "choices": [
-          {
-            "text": "What can I work on next?",
-            "next": "directions"
-          },
-          {
-            "text": "Back to our conversation.",
-            "next": "start"
-          }
-        ],
-        "effects": []
       },
       "brief": {
         "text": "Pick up a hot pizza here and deliver it to the neighbors at 5 McHan Street. Come back to me afterwards and the bike is yours, plus 400 Rabbit Bucks.",
@@ -2470,19 +2787,19 @@
         "text_if": [
           {
             "condition": "completed:q_mike_pizza",
-            "text": "That's the job done — the bike's yours, and 5 McHan St got their pizza hot. Thanks for the delivery! No more shifts needed; go enjoy the ride."
+            "text": "That's the job done: the bike's yours, and 5 McHan St got their pizza hot. Thanks for the delivery!"
           }
         ]
       },
       "accept": {
-        "text": "Your task is on the mission card. Help explains the controls and what counts. Bring me back the good news when it's delivered.",
+        "text": "Your task is on the mission card. Bring me back the good news when it's delivered.",
         "choices": [],
         "effects": [
           "give_quest:q_mike_pizza"
         ]
       },
       "catchup": {
-        "text": "How has the afternoon been treating you?",
+        "text": "Found a good place to pause since we last talked?",
         "choices": [
           {
             "text": "What should I do next?",
@@ -2506,7 +2823,7 @@
           },
           {
             "condition": "memory:main_st_mike=bold",
-            "text": "I remember you like to experiment. I hope the afternoon has given you something interesting to try."
+            "text": "I remember you like to experiment."
           }
         ]
       },
@@ -2530,7 +2847,7 @@
         "choices": [
           {
             "text": "I'm glad we made it together.",
-            "next": "catchup"
+            "next": null
           },
           {
             "text": "See you around the neighborhood.",
@@ -2573,10 +2890,6 @@
           {
             "text": "I like experimenting and trying a challenge.",
             "next": "bold"
-          },
-          {
-            "text": "How does this connect to the neighborhood?",
-            "next": "connection"
           }
         ],
         "effects": []
@@ -2585,8 +2898,8 @@
         "text": "Start by finding one color and feeling its pulse. We can take another run whenever you want.",
         "choices": [
           {
-            "text": "That sounds like my kind of afternoon.",
-            "next": "catchup"
+            "text": "That sounds like my kind of day.",
+            "next": null
           },
           {
             "text": "Tell me about the project.",
@@ -2602,7 +2915,7 @@
         "choices": [
           {
             "text": "I'll try putting my own spin on it.",
-            "next": "catchup"
+            "next": null
           },
           {
             "text": "Tell me about the project.",
@@ -2612,20 +2925,6 @@
         "effects": [
           "remember:steve_eager=bold"
         ]
-      },
-      "connection": {
-        "text": "Our project is one small part of Greenville. The next marker will show you where to put your help to work.",
-        "choices": [
-          {
-            "text": "What can I work on next?",
-            "next": "directions"
-          },
-          {
-            "text": "Back to our conversation.",
-            "next": "start"
-          }
-        ],
-        "effects": []
       },
       "brief": {
         "text": "Step onto the stage and play the rhythm cues through Greenville. Land at least 40% of the cues, then come see me. We’ll rehearse any time of year.",
@@ -2648,14 +2947,14 @@
         "effects": []
       },
       "accept": {
-        "text": "Your task is on the mission card. Help explains the controls and what counts. Come back whenever you want to talk.",
+        "text": "Your task is on the mission card. Come back whenever you want to talk.",
         "choices": [],
         "effects": [
           "give_quest:q_steve_concert"
         ]
       },
       "catchup": {
-        "text": "How has the afternoon been treating you?",
+        "text": "Found a good place to pause since we last talked?",
         "choices": [
           {
             "text": "What should I do next?",
@@ -2679,7 +2978,7 @@
           },
           {
             "condition": "memory:steve_eager=bold",
-            "text": "I remember you like to experiment. I hope the afternoon has given you something interesting to try."
+            "text": "I remember you like to experiment."
           }
         ]
       },
@@ -2703,7 +3002,7 @@
         "choices": [
           {
             "text": "I'm glad we made it together.",
-            "next": "catchup"
+            "next": null
           },
           {
             "text": "See you around the neighborhood.",
@@ -2718,7 +3017,7 @@
     "start": "start",
     "nodes": {
       "start": {
-        "text": "Your concert brought everyone together! Delegates from Boston and Harvard are visiting. Will you lead their Falls Park and Main Street tour?",
+        "text": "Your concert brought everyone together. A delegation from Harvard is visiting to see how we rebuilt downtown around the river. Will you guide their tour?",
         "choices": [
           {
             "text": "Let's work on the project.",
@@ -2746,10 +3045,6 @@
           {
             "text": "I like experimenting and trying a challenge.",
             "next": "bold"
-          },
-          {
-            "text": "How does this connect to the neighborhood?",
-            "next": "connection"
           }
         ],
         "effects": []
@@ -2758,8 +3053,8 @@
         "text": "I'll make room for longer pauses. A tour is better when everybody can keep up.",
         "choices": [
           {
-            "text": "That sounds like my kind of afternoon.",
-            "next": "catchup"
+            "text": "That sounds like my kind of day.",
+            "next": null
           },
           {
             "text": "Tell me about the project.",
@@ -2775,7 +3070,7 @@
         "choices": [
           {
             "text": "I'll try putting my own spin on it.",
-            "next": "catchup"
+            "next": null
           },
           {
             "text": "Tell me about the project.",
@@ -2786,22 +3081,8 @@
           "remember:shannon_lavrine=bold"
         ]
       },
-      "connection": {
-        "text": "Our project is one small part of Greenville. The next marker will show you where to put your help to work.",
-        "choices": [
-          {
-            "text": "What can I work on next?",
-            "next": "directions"
-          },
-          {
-            "text": "Back to our conversation.",
-            "next": "start"
-          }
-        ],
-        "effects": []
-      },
       "brief": {
-        "text": "Lead the Falls Park welcome walk, climb the balloon stones for our runaway pennants, and save a Main Street postcard. Then come back and tell me how it felt.",
+        "text": "They're faculty and graduate researchers, so expect good questions. Lead them stop to stop along the gold line, at a pace they can keep. A group photo on Main Street, and I'll call you about their trolley.",
         "choices": [
           {
             "text": "Let's do it.",
@@ -2821,14 +3102,14 @@
         "effects": []
       },
       "accept": {
-        "text": "Your task is on the mission card. Help explains the controls and what counts. Come back whenever you want to talk.",
+        "text": "Your task is on the mission card. Come back whenever you want to talk.",
         "choices": [],
         "effects": [
           "give_quest:q_shannon_tour"
         ]
       },
       "catchup": {
-        "text": "How has the afternoon been treating you?",
+        "text": "Found a good place to pause since we last talked?",
         "choices": [
           {
             "text": "What should I do next?",
@@ -2852,7 +3133,7 @@
           },
           {
             "condition": "memory:shannon_lavrine=bold",
-            "text": "I remember you like to experiment. I hope the afternoon has given you something interesting to try."
+            "text": "I remember you like to experiment."
           }
         ]
       },
@@ -2876,7 +3157,7 @@
         "choices": [
           {
             "text": "I'm glad we made it together.",
-            "next": "catchup"
+            "next": null
           },
           {
             "text": "See you around the neighborhood.",
@@ -2919,10 +3200,6 @@
           {
             "text": "I like experimenting and trying a challenge.",
             "next": "bold"
-          },
-          {
-            "text": "How does this connect to the neighborhood?",
-            "next": "connection"
           }
         ],
         "effects": []
@@ -2931,8 +3208,8 @@
         "text": "Quiet corners count. Put that care into the play yard, and let the pickup route stay easy to follow.",
         "choices": [
           {
-            "text": "That sounds like my kind of afternoon.",
-            "next": "catchup"
+            "text": "That sounds like my kind of day.",
+            "next": null
           },
           {
             "text": "Tell me about the project.",
@@ -2948,7 +3225,7 @@
         "choices": [
           {
             "text": "I'll try putting my own spin on it.",
-            "next": "catchup"
+            "next": null
           },
           {
             "text": "Tell me about the project.",
@@ -2959,22 +3236,8 @@
           "remember:tima_belge=bold"
         ]
       },
-      "connection": {
-        "text": "Our project is one small part of Greenville. The next marker will show you where to put your help to work.",
-        "choices": [
-          {
-            "text": "What can I work on next?",
-            "next": "directions"
-          },
-          {
-            "text": "Back to our conversation.",
-            "next": "start"
-          }
-        ],
-        "effects": []
-      },
       "brief": {
-        "text": "Build the neighborhood play yard piece by piece, pick up its play kits, and deliver them to the downtown team. Come back once the opening supplies are there.",
+        "text": "Raise the play yard at the Alta Vista house, ride the play kits on my cargo bike to the new play space at McDaniel Green, then help me hand them out on opening day.",
         "choices": [
           {
             "text": "Let's do it.",
@@ -2994,14 +3257,14 @@
         "effects": []
       },
       "accept": {
-        "text": "Your task is on the mission card. Help explains the controls and what counts. Come back whenever you want to talk.",
+        "text": "Your task is on the mission card. Come back whenever you want to talk.",
         "choices": [],
         "effects": [
           "give_quest:q_tima_daycare"
         ]
       },
       "catchup": {
-        "text": "How has the afternoon been treating you?",
+        "text": "Found a good place to pause since we last talked?",
         "choices": [
           {
             "text": "What should I do next?",
@@ -3025,7 +3288,7 @@
           },
           {
             "condition": "memory:tima_belge=bold",
-            "text": "I remember you like to experiment. I hope the afternoon has given you something interesting to try."
+            "text": "I remember you like to experiment."
           }
         ]
       },
@@ -3049,7 +3312,7 @@
         "choices": [
           {
             "text": "I'm glad we made it together.",
-            "next": "catchup"
+            "next": null
           },
           {
             "text": "See you around the neighborhood.",
@@ -3092,20 +3355,16 @@
           {
             "text": "I like experimenting and trying a challenge.",
             "next": "bold"
-          },
-          {
-            "text": "How does this connect to the neighborhood?",
-            "next": "connection"
           }
         ],
         "effects": []
       },
       "quiet": {
-        "text": "Take one bike at a time and match the ticket to its rack. Easy shifts give you more time to learn.",
+        "text": "Take one bike at a time.",
         "choices": [
           {
-            "text": "That sounds like my kind of afternoon.",
-            "next": "catchup"
+            "text": "That sounds like my kind of day.",
+            "next": null
           },
           {
             "text": "Tell me about the project.",
@@ -3117,11 +3376,11 @@
         ]
       },
       "bold": {
-        "text": "Watch both queues. Park fresh arrivals and retrieve bikes when their owners return. Each owner needs the bike on their ticket.",
+        "text": "Park fresh arrivals and retrieve bikes when their owners return.",
         "choices": [
           {
             "text": "I'll try putting my own spin on it.",
-            "next": "catchup"
+            "next": null
           },
           {
             "text": "Tell me about the project.",
@@ -3131,20 +3390,6 @@
         "effects": [
           "remember:mary_mcgowan=bold"
         ]
-      },
-      "connection": {
-        "text": "Our project is one small part of Greenville. The next marker will show you where to put your help to work.",
-        "choices": [
-          {
-            "text": "What can I work on next?",
-            "next": "directions"
-          },
-          {
-            "text": "Back to our conversation.",
-            "next": "start"
-          }
-        ],
-        "effects": []
       },
       "brief": {
         "text": "Will you help run the bike valet? We are beside the trail under the S Main Street bridge in Falls Park. Festival goers leave their bikes with us for Fall for Greenville and Artisphere. Rack them, then return the right bike to each owner.",
@@ -3167,14 +3412,14 @@
         "effects": []
       },
       "accept": {
-        "text": "Welcome to the valet! Choose a festival shift, then press Start when you are ready.",
+        "text": "Welcome to the valet!",
         "choices": [],
         "effects": [
           "give_quest:q_mary_parade"
         ]
       },
       "catchup": {
-        "text": "How has the afternoon been treating you?",
+        "text": "Found a good place to pause since we last talked?",
         "choices": [
           {
             "text": "What should I do next?",
@@ -3198,7 +3443,7 @@
           },
           {
             "condition": "memory:mary_mcgowan=bold",
-            "text": "I remember you like to experiment. I hope the afternoon has given you something interesting to try."
+            "text": "I remember you like to experiment."
           }
         ]
       },
@@ -3222,7 +3467,7 @@
         "choices": [
           {
             "text": "I'm glad we made it together.",
-            "next": "catchup"
+            "next": null
           },
           {
             "text": "See you around the neighborhood.",
@@ -3265,20 +3510,16 @@
           {
             "text": "I like experimenting and trying a challenge.",
             "next": "bold"
-          },
-          {
-            "text": "How does this connect to the neighborhood?",
-            "next": "connection"
           }
         ],
         "effects": []
       },
       "quiet": {
-        "text": "Then take the final chapter one piece at a time. Every finished step stays finished, and the commons will have places to rest as well as places to gather.",
+        "text": "Then take the final chapter one piece at a time. Every finished step stays finished, and the new park will have places to rest as well as places to gather.",
         "choices": [
           {
-            "text": "That sounds like my kind of afternoon.",
-            "next": "catchup"
+            "text": "That sounds like my kind of day.",
+            "next": null
           },
           {
             "text": "Tell me about the project.",
@@ -3290,11 +3531,11 @@
         ]
       },
       "bold": {
-        "text": "Then this chapter is for you: a ride against the clock, a delivery, a commons you build by hand, a high climb and one more song. Every skill you've learned, all at once.",
+        "text": "Then this chapter is for you: a ride to invite everyone you've helped, a wrecking ball, a bulldozer and a tower crane, and a park you plant by hand. Every skill you've learned, all at once.",
         "choices": [
           {
             "text": "I'll try putting my own spin on it.",
-            "next": "catchup"
+            "next": null
           },
           {
             "text": "Tell me about the project.",
@@ -3305,22 +3546,8 @@
           "remember:knox_white=bold"
         ]
       },
-      "connection": {
-        "text": "Our project is one small part of Greenville. The next marker will show you where to put your help to work.",
-        "choices": [
-          {
-            "text": "What can I work on next?",
-            "next": "directions"
-          },
-          {
-            "text": "Back to our conversation.",
-            "next": "start"
-          }
-        ],
-        "effects": []
-      },
       "brief": {
-        "text": "This is the final chapter. Round up everyone you've helped, then build the Falls Park Conference District where the surface lot is today: clear the lot, dig the 1,250-space garage, raise the buildings on the site plan and grow the Open Park down to the Reedy. It's the biggest job yet, but nothing is lost if a try goes wrong.",
+        "text": "This is the final chapter. Rally everyone you've helped, then build the Falls Park Conference District where the surface lot is today: clear the lot, dig the 1,250-space garage, raise the buildings onto the site plan and grow the Open Park down to the Reedy. It's the biggest job yet, but nothing is lost if a try goes wrong.",
         "choices": [
           {
             "text": "Let's do it.",
@@ -3340,14 +3567,14 @@
         "effects": []
       },
       "accept": {
-        "text": "Your task is on the mission card. Help explains the controls and what counts. Come back whenever you want to talk.",
+        "text": "Your task is on the mission card. Come back whenever you want to talk.",
         "choices": [],
         "effects": [
           "give_quest:q_knox_district"
         ]
       },
       "catchup": {
-        "text": "How has the afternoon been treating you?",
+        "text": "Found a good place to pause since we last talked?",
         "choices": [
           {
             "text": "What should I do next?",
@@ -3371,7 +3598,7 @@
           },
           {
             "condition": "memory:knox_white=bold",
-            "text": "I remember you like to experiment. I hope the afternoon has given you something interesting to try."
+            "text": "I remember you like to experiment."
           }
         ]
       },
@@ -3395,7 +3622,7 @@
         "choices": [
           {
             "text": "I'm glad we made it together.",
-            "next": "catchup"
+            "next": null
           },
           {
             "text": "See you around the neighborhood.",
@@ -3560,108 +3787,179 @@
     "start": "start",
     "nodes": {
       "start": {
-        "text": "I’m Ty. I work on Greenville County’s greenways. What caught your eye on the trail?",
+        "text": "I'm Ty, with Greenville County's greenways. Calin and I share this board because the county's trail and the city's links have to meet. Will you help us light the network?",
+        "text_if": [
+          {
+            "condition": "completed:q_ty_trail_connections",
+            "text": "The whole board is lit now, the county's trail and the city's links together. Thanks for helping us join them."
+          }
+        ],
         "choices": [
           {
-            "text": "How did it become a trail?",
-            "next": "rail"
+            "text": "Let's work on the project.",
+            "next": "brief",
+            "if": "available:q_ty_trail_connections"
           },
           {
-            "text": "What makes a good trail?",
-            "next": "wayfinding"
+            "text": "Tell me something about yourself.",
+            "next": "about"
+          },
+          {
+            "text": "Let's catch up.",
+            "next": "catchup"
           }
         ],
         "effects": [
           "set_flag:met_ty_houck"
         ]
       },
-      "rail": {
-        "text": "This was a rail corridor before it carried walkers and bikes. Keeping that connection together gave us a place to start. Turning it into a useful trail took funding, partnerships and plenty of practical decisions.",
+      "about": {
+        "text": "I like a trail that tells you where it goes. A clear sign at the right corner saves everybody a stop.",
         "choices": [
           {
-            "text": "The name stayed?",
-            "next": "name"
+            "text": "I enjoy taking things slowly.",
+            "next": "quiet"
           },
           {
-            "text": "So it is about connections.",
-            "next": "connections"
+            "text": "I like experimenting and trying a challenge.",
+            "next": "bold"
+          },
+          {
+            "text": "How does this connect to the neighborhood?",
+            "next": "connection"
           }
         ],
         "effects": []
       },
-      "name": {
-        "text": "The trail kept the old railroad’s Swamp Rabbit name. The train did not get as far as its owners hoped. People on bikes have found a pretty good use for the route.",
+      "quiet": {
+        "text": "Then you'll like the first ride. Take it easy and stop by each neighbor along the trail.",
         "choices": [
           {
-            "text": "What should I notice as I ride?",
-            "next": "wayfinding"
+            "text": "That sounds like my kind of day.",
+            "next": null
           },
           {
-            "text": "I will keep exploring.",
-            "next": "end"
+            "text": "Tell me about the project.",
+            "next": "brief"
+          }
+        ],
+        "effects": [
+          "remember:ty_houck=quiet"
+        ]
+      },
+      "bold": {
+        "text": "Try your own line through the junction sometime. Just ring first, and leave the next person room.",
+        "choices": [
+          {
+            "text": "I'll try putting my own spin on it.",
+            "next": null
+          },
+          {
+            "text": "Tell me about the project.",
+            "next": "brief"
+          }
+        ],
+        "effects": [
+          "remember:ty_houck=bold"
+        ]
+      },
+      "connection": {
+        "text": "A rider doesn't care which government built which piece. It has to feel like one trip, and the next marker shows where to help.",
+        "choices": [
+          {
+            "text": "What can I work on next?",
+            "next": "directions"
+          },
+          {
+            "text": "Back to our conversation.",
+            "next": "start"
           }
         ],
         "effects": []
       },
-      "wayfinding": {
-        "text": "Look at the crossings, directions and space people share. Clear markings help someone find their way without stopping in everyone else’s path. A considerate ride matters more than a fast one.",
+      "brief": {
+        "text": "Two halves. The county's is mine: ride the trail and hear where the neighbors wish it reached. The city's is Calin's: a trishaw ride, then a ride on the city's link. Then we light the whole board.",
         "choices": [
           {
-            "text": "How do you know what people need?",
-            "next": "counts"
+            "text": "Let's do it.",
+            "next": "accept",
+            "if": "available:q_ty_trail_connections"
           },
           {
-            "text": "Who works on the city links?",
-            "next": "connections"
+            "text": "Show me my current task.",
+            "next": "directions",
+            "if": "active:q_ty_trail_connections"
+          },
+          {
+            "text": "I'll come back later.",
+            "next": null
           }
         ],
         "effects": []
       },
-      "counts": {
-        "text": "Counters turn the stream of walkers and riders into useful information. That helps when we discuss crossings and future connections. The trail should work for everyday journeys as well as a weekend ride.",
-        "choices": [
-          {
-            "text": "And the partnerships?",
-            "next": "partnerships"
-          },
-          {
-            "text": "Thanks, Ty.",
-            "next": "end"
-          }
-        ],
-        "effects": []
-      },
-      "partnerships": {
-        "text": "Sometimes progress starts with a simple conversation: could trail users share a parking lot, or find a restroom at an open business? Working together can make a route feel like part of the community.",
-        "choices": [
-          {
-            "text": "Who works on the city links?",
-            "next": "connections"
-          },
-          {
-            "text": "Thanks for the trail.",
-            "next": "end"
-          }
-        ],
-        "effects": []
-      },
-      "connections": {
-        "text": "Calin works on the City of Greenville’s projects. I work on the county’s greenways. A useful ride should feel connected even when several organizations helped build it. You can meet him near the Honor Tower approach here in Unity Park.",
-        "choices": [
-          {
-            "text": "I will say hello.",
-            "next": "end"
-          },
-          {
-            "text": "One more thing about wayfinding.",
-            "next": "wayfinding"
-          }
-        ],
-        "effects": []
-      },
-      "end": {
-        "text": "Enjoy the next stretch—and leave room for the next person.",
+      "accept": {
+        "text": "Your task is on the mission card. Come back whenever you want to talk.",
         "choices": [],
+        "effects": [
+          "give_quest:q_ty_trail_connections"
+        ]
+      },
+      "catchup": {
+        "text": "Found a good place to pause since we last talked?",
+        "choices": [
+          {
+            "text": "What should I do next?",
+            "next": "directions"
+          },
+          {
+            "text": "How did our project turn out?",
+            "next": "after",
+            "if": "completed:q_ty_trail_connections"
+          },
+          {
+            "text": "Good to see you. I'll keep exploring.",
+            "next": null
+          }
+        ],
+        "effects": [],
+        "text_if": [
+          {
+            "condition": "memory:ty_houck=quiet",
+            "text": "I remember you like to take things slowly. Found a good place to pause since we last talked?"
+          },
+          {
+            "condition": "memory:ty_houck=bold",
+            "text": "I remember you like to experiment."
+          }
+        ]
+      },
+      "directions": {
+        "text": "Let's look at the project together.",
+        "choices": [
+          {
+            "text": "Back to our conversation.",
+            "next": "start"
+          },
+          {
+            "text": "I've got it. See you soon.",
+            "next": null
+          }
+        ],
+        "effects": [],
+        "task_for": "q_ty_trail_connections"
+      },
+      "after": {
+        "text": "I'm glad you came back. When somebody rides from the county's trail onto a city link without noticing the seam, the project is working.",
+        "choices": [
+          {
+            "text": "I'm glad we made it together.",
+            "next": null
+          },
+          {
+            "text": "See you around the neighborhood.",
+            "next": null
+          }
+        ],
         "effects": []
       }
     }
@@ -3670,104 +3968,179 @@
     "start": "start",
     "nodes": {
       "start": {
-        "text": "I’m Calin, a City of Greenville capital projects manager. Let’s look at how the trail connects.",
+        "text": "I'm Calin, with the City of Greenville. Ty's lines run the county's trail and mine link it through town. Ready to help us join them?",
+        "text_if": [
+          {
+            "condition": "completed:q_ty_trail_connections",
+            "text": "The whole board is lit, county and city on one network. Every line takes somebody somewhere useful."
+          }
+        ],
         "choices": [
           {
-            "text": "Where do new links come from?",
-            "next": "space"
+            "text": "Let's work on the project.",
+            "next": "brief",
+            "if": "available:q_ty_trail_connections"
           },
           {
-            "text": "Why build small pieces?",
-            "next": "pieces"
+            "text": "Tell me something about yourself.",
+            "next": "about"
+          },
+          {
+            "text": "Let's catch up.",
+            "next": "catchup"
           }
         ],
         "effects": [
           "set_flag:met_calin_owens"
         ]
       },
-      "space": {
-        "text": "Old rail corridors gave the network a useful start, but we cannot count on another one everywhere. We look at streets, sidewalks and development sites to find practical space for shared-use connections.",
+      "about": {
+        "text": "I look for the short piece that joins two longer ones. On a map it's tiny; for a neighbor it can be the whole trip.",
         "choices": [
           {
-            "text": "How does that become a network?",
-            "next": "pieces"
+            "text": "I enjoy taking things slowly.",
+            "next": "quiet"
           },
           {
-            "text": "What makes a link useful?",
-            "next": "everyday"
-          }
-        ],
-        "effects": []
-      },
-      "pieces": {
-        "text": "A short path can look isolated at first. It may be the piece the next project needs. The important part is keeping a plan for how those pieces will meet.",
-        "choices": [
-          {
-            "text": "What should I notice at this junction?",
-            "next": "look"
+            "text": "I like experimenting and trying a challenge.",
+            "next": "bold"
           },
           {
-            "text": "How do the city and county fit together?",
-            "next": "team"
+            "text": "How does this connect to the neighborhood?",
+            "next": "connection"
           }
         ],
         "effects": []
       },
-      "look": {
-        "text": "From a rider’s view, is it clear where this path goes? Can you see how it meets the main trail? Step aside before you stop for a picture so the route stays open.",
+      "quiet": {
+        "text": "Take the trishaw ride slowly, then. Comfort is the whole point of that one.",
         "choices": [
           {
-            "text": "Who is the connection for?",
-            "next": "everyday"
+            "text": "That sounds like my kind of day.",
+            "next": null
           },
           {
-            "text": "I have something to look for now.",
-            "next": "end"
+            "text": "Tell me about the project.",
+            "next": "brief"
           }
         ],
-        "effects": []
+        "effects": [
+          "remember:calin_owens=quiet"
+        ]
       },
-      "everyday": {
-        "text": "Commuting, a shop trip, seeing someone across town—those everyday journeys matter too. A good route should help different people reach places, not just draw a nice line on a map.",
+      "bold": {
+        "text": "Then ride the city's link at your own pace and watch the lamps come on as you pass.",
         "choices": [
           {
-            "text": "What question starts a project?",
-            "next": "question"
+            "text": "I'll try putting my own spin on it.",
+            "next": null
           },
           {
-            "text": "How do the city and county fit together?",
-            "next": "team"
+            "text": "Tell me about the project.",
+            "next": "brief"
           }
         ],
-        "effects": []
+        "effects": [
+          "remember:calin_owens=bold"
+        ]
       },
-      "team": {
-        "text": "Ty focuses on the county’s greenways; I work with the city’s projects. People need a route that makes sense all the way through. That is a good reason to keep talking and planning together.",
+      "connection": {
+        "text": "Neither the city nor the county could build this network alone. The next marker shows where your help fits.",
         "choices": [
           {
-            "text": "What question starts a project?",
-            "next": "question"
+            "text": "What can I work on next?",
+            "next": "directions"
           },
           {
-            "text": "Thanks for explaining.",
-            "next": "end"
+            "text": "Back to our conversation.",
+            "next": "start"
           }
         ],
         "effects": []
       },
-      "question": {
-        "text": "Someone has to ask where the walking and biking connection goes. Sometimes asking that question early is what makes room for a useful path in a project.",
+      "brief": {
+        "text": "Ty starts you on the county's half: ride the trail and listen to the neighbors. The city's half is mine: a gentle trishaw ride, then a ride on our link back here. Then we light the whole board together.",
         "choices": [
           {
-            "text": "I will keep my eyes open.",
-            "next": "end"
+            "text": "Let's do it.",
+            "next": "accept",
+            "if": "available:q_ty_trail_connections"
+          },
+          {
+            "text": "Show me my current task.",
+            "next": "directions",
+            "if": "active:q_ty_trail_connections"
+          },
+          {
+            "text": "I'll come back later.",
+            "next": null
           }
         ],
         "effects": []
       },
-      "end": {
-        "text": "Thanks for looking closely. Good connections start with noticing how people get around.",
+      "accept": {
+        "text": "Your task is on the mission card. Come back whenever you want to talk.",
         "choices": [],
+        "effects": [
+          "give_quest:q_ty_trail_connections"
+        ]
+      },
+      "catchup": {
+        "text": "Found a good place to pause since we last talked?",
+        "choices": [
+          {
+            "text": "What should I do next?",
+            "next": "directions"
+          },
+          {
+            "text": "How did our project turn out?",
+            "next": "after",
+            "if": "completed:q_ty_trail_connections"
+          },
+          {
+            "text": "Good to see you. I'll keep exploring.",
+            "next": null
+          }
+        ],
+        "effects": [],
+        "text_if": [
+          {
+            "condition": "memory:calin_owens=quiet",
+            "text": "I remember you like to take things slowly. Found a good place to pause since we last talked?"
+          },
+          {
+            "condition": "memory:calin_owens=bold",
+            "text": "I remember you like to experiment."
+          }
+        ]
+      },
+      "directions": {
+        "text": "Let's look at the project together.",
+        "choices": [
+          {
+            "text": "Back to our conversation.",
+            "next": "start"
+          },
+          {
+            "text": "I've got it. See you soon.",
+            "next": null
+          }
+        ],
+        "effects": [],
+        "task_for": "q_ty_trail_connections"
+      },
+      "after": {
+        "text": "Good to see you. A network is only finished when people use it, so thanks for riding it.",
+        "choices": [
+          {
+            "text": "I'm glad we made it together.",
+            "next": null
+          },
+          {
+            "text": "See you around the neighborhood.",
+            "next": null
+          }
+        ],
         "effects": []
       }
     }

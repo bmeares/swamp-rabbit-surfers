@@ -22,12 +22,12 @@ static func device() -> String:
 static func pad() -> bool:
  return device() == "pad"
 
-const LABELS := {"bell":["Dive","Y","B"],"party_fire":["Fire","B","Left click / G"],"toggle_view":["View","D-pad left","V"],"gear":["Item","B","G"],"trick":["Trick","R3","K"],"use":["Use","X","F"],"interact":["Use","X","F"],"photo":["Camera","RB","P"],"photo_save":["Save photo","RT","Enter"],"map":["Map","LB","M"],"quest_log":["Mission card","D-pad up","J"],"board":["Use","X","E"],"jump":["Jump","A","Space"],"sprint":["Sprint","RT","Shift"],"cycle_mode":["Wheels","Y","Tab"],"pause":["Pause","Start","Esc"],"move":["the left joystick","the left stick","WASD or the arrow keys"],"look":["a drag on the right side of the screen","the right stick","the mouse"],"skip_tips":["Skip","View (hold)","Backspace"],"hammock":["Hammock","D-pad right","H"],"turret_aim":["Drag","Sticks","WASD"]}
+const LABELS := {"bell":["Dive","Y","B"],"toy_fire":["Fire","B","Left click / G"],"toggle_view":["View","D-pad left","V"],"gear":["Item","B","G"],"trick":["Trick","R3","K"],"use":["Use","X","F"],"interact":["Use","X","F"],"photo":["Camera","RB","P"],"photo_save":["Save photo","RT","Enter"],"map":["Map","LB","M"],"quest_log":["Mission card","D-pad up","J"],"board":["Use","X","E"],"jump":["Jump","A","Space"],"sprint":["Sprint","RT","Shift"],"cycle_mode":["Wheels","Y","Tab"],"pause":["Pause","Start","Esc"],"move":["the left joystick","the left stick","WASD or the arrow keys"],"look":["a drag on the right side of the screen","the right stick","the mouse"],"skip_tips":["Skip","View (hold)","Backspace"],"hammock":["Hammock","D-pad right","H"],"turret_aim":["Drag","Sticks","WASD"]}
 
 # The bare key / button / touch name, e.g. "F", "X", "Use".
 static func key(id: String) -> String:
  var dev := device()
- if id=="party_fire": return "Left click / "+key("gear") if dev=="kb" else "Fire" if dev=="touch" else key("gear")
+ if id=="toy_fire": return "Left click / "+key("gear") if dev=="kb" else "Fire" if dev=="touch" else key("gear")
  if dev != "touch":  # b40 UX: a rebound action shows the player's own key / button
   var mine := _own_name("interact" if id=="board" else id, dev == "pad")
   if mine != "": return mine

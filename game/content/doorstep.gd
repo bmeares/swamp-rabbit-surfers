@@ -138,9 +138,9 @@ func offer(r: Node3D) -> String:
 	return "" if v.id in today().doors else kind
 
 func _may(r: Node3D) -> bool:
-	if r.parked or r.indoors or r.afloat or r.house_view or r.knock_t > 0.0 or r.party_locked or r.hold_clip != "" or r.mode in ["plane", "jetpack", "trishaw"]: return false
+	if r.parked or r.indoors or r.afloat or r.house_view or r.knock_t > 0.0 or r.hold_clip != "" or r.mode in ["plane", "jetpack", "trishaw"]: return false
 	var main: Node = life.main
-	if main.party_session or main.content == null or main.target != null or not main.bakery.is_empty() or main.busy(multiplayer.get_unique_id()): return false
+	if main.content == null or main.target != null or not main.bakery.is_empty() or main.busy(multiplayer.get_unique_id()): return false
 	if main.content.free_roam_block() not in ["", "chapter running"]: return false
 	return main.content.nearby_speaker(r) == "" and main.content.near_restaurant(r.global_position) == ""      # people and shops first
 

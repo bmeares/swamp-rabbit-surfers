@@ -250,6 +250,41 @@ func ride(path: PackedVector2Array, opts: Dictionary) -> String:
 	release()
 	return "timeout"
 
+# Opening day: what the child in front wants is in the picture, whole, over that child, and nothing of the interface covers it,
+# the child, or anybody else in the line who is in view.
+func on_screen() -> Array:
+	var out: Array = []
+	for b in load("res://ui/ui_layout.gd").boards:
+		if is_instance_valid(b[0]) and load("res://ui/ui_layout.gd").showing(b[0]): out.append([str(b[0].name), b[1]])
+	for kind in mission.hud._buttons:
+		if mission.hud.choosing(): out.append([kind, mission.hud._buttons[kind].get_global_rect()])
+	return out
+
+func body_rect(child: Node3D) -> Rect2:
+	var lens := root.get_viewport().get_camera_3d()
+	var foot := lens.unproject_position(child.global_position); var head := lens.unproject_position(child.global_position + Vector3.UP * 1.22)
+	var wide := absf(foot.y - head.y) * .2
+	return Rect2(head.x - wide, head.y, wide * 2.0, foot.y - head.y)
+
+func wish_shown(label: String, open: RefCounted, front: Dictionary):
+	var hud = mission.hud
+	var bubble := Rect2(hud.wish.global_position, hud.WISH)
+	var view := root.get_visible_rect()
+	var over: Array = on_screen().filter(func(b): return b[1].intersects(bubble) or b[1].intersects(body_rect(front.node)))
+	var eye := root.get_camera_3d().global_position
+	check(not open.space.walled(xz(eye), xz(front.node.global_position)), label + ": no house between the lens and child %d" % (int(front.index) + 1), eye)
+	check(hud.wish.is_visible_in_tree() and hud.wish_kind == front.kind and view.encloses(bubble) and over.is_empty() and not bubble.intersects(body_rect(front.node).grow_individual(0, -4, 0, 0)),
+		label + ": child %d shows the wish for %s, whole and uncovered" % [int(front.index) + 1, front.kind], [bubble, body_rect(front.node), over])
+
+func wishes_seen(label: String, open: RefCounted):
+	var view := root.get_visible_rect()
+	var covered: Array = []
+	for i in mini(4, open.line_up.size()):
+		var at := body_rect(open.kids[open.line_up[i]].node)
+		if i < 2 and not view.encloses(at): covered.append(["outside", i, at])
+		for b in on_screen(): if b[1].intersects(at): covered.append([b[0], i])
+	check(covered.is_empty(), label + ": the children in line are in the picture, nothing lies over them", covered)
+
 func why_blocked() -> Dictionary:
 	var director = host.lifestyle.director
 	var cuts: Node = host.cutscenes
@@ -357,7 +392,7 @@ func play(label: String, strong: bool, level: int):
 	await until(func(): return mission.beat_name == "kit_run" and mission.beat.built, 10)
 	var beat = mission.beat
 	check("cargo_bike" in rider.allowed, label + ": Tina lends the cargo bike", rider.allowed)
-	check(mission.hud.lesson.visible, label + ": the switch-wheels card asks you onto the cargo bike")
+	check(mission.instruction() == "Hop on Tina's cargo bike", label + ": the goal line asks you onto the cargo bike", mission.instruction())
 	# Tina's bike waits out front on the street (the house stands between it and the yard): the walk
 	# round the house is not under test, so the rider is set down beside it.
 	var bike_at: Vector2 = beat._bike_xz()
@@ -434,6 +469,7 @@ func play(label: String, strong: bool, level: int):
 	await until(func(): return mission.beat_name == "opening" and mission.beat.started, 20)
 	var open = mission.beat
 	check(open.started and rider.parked and mission.hud.choosing(), label + ": opening day starts at the play space, the chooser is up")
+	wishes_seen(label + " (staged)", open)
 	# Pad: D-pad up gives blocks and is consumed (it is also the mission-card button).
 	var wrongs := 0
 	if strong:
@@ -452,10 +488,15 @@ func play(label: String, strong: bool, level: int):
 		if open.line_up.is_empty() or open.kids[open.line_up[0]].state != "asking":
 			await physics(2); continue
 		var front: Dictionary = open.kids[open.line_up[0]]
+		await physics(20)   # it has popped up
+		wish_shown(label, open, front)
+		if open.handout.served == 0: check(rider.rider_anim.current_animation == "idle", label + ": the rider stands easy behind the table", rider.rider_anim.current_animation)
 		if not strong and open.handout.switch.has(int(front.get("index", -1))):
 			var before: String = front.kind
 			await physics(int(RULES.MIND_AFTER_S * 60) + 20)   # a slow hand: this child changes their mind first
 			check(front.kind != before and str(open.handout.wants[int(front.index)]) == front.kind, label + ": a child changes their mind once and the bubble shows the new kit", [before, front.kind])
+			await physics(20)
+			wish_shown(label, open, front)
 		var want: String = front.kind
 		if not strong and wrongs < 3:
 			var wrong: String = RULES.KIT_TYPES[(RULES.KIT_TYPES.find(want) + 1) % 4]
@@ -487,7 +528,10 @@ func play(label: String, strong: bool, level: int):
 		check(n in host.save.get("mission_lore", []), label + ": lore card " + n + " filed")
 	await teleport(yard_world(Vector2(-12, 0)))
 	await physics(10)
-	check(is_instance_valid(mission._yard) and mission._yard.get_child_count() > 10, label + ": the finished play yard stands at the house")
+	var standing: Array = mission._yard.get_children().map(func(n): return str(n.name)) if is_instance_valid(mission._yard) else []
+	check(RULES.PIECES.all(func(id): return id in standing) and "Gate" in standing and standing.filter(func(n): return n.begins_with("fence_")).size() == 4, label + ": the finished play yard stands at the house, fenced on all four sides", standing)
+	var space = host.lifestyle.civic_scenery.get("rtg_play_space")
+	check(is_instance_valid(space) and space.has_node("table"), label + ": the play space of opening day stays")
 	timings[label].total = game_seconds() - t0
 	print("B93_RTG TIMING ", label, " ", timings[label], " assists=", assists)
 
@@ -507,6 +551,36 @@ func migrate_case(name: String, save: Dictionary) -> Dictionary:
 	await physics(3)
 	print("B93_RTG MIGRATE ", name, " quests=", out.get("quests", {}), " beat=", out.beat)
 	return out
+
+# Opening day at each level's place: whatever direction an earlier place left in the save, the picture is free of houses.
+func spaces():
+	check(not root.get_node("Crowd").exclusion_zones().has("room_to_grow"), "no part of the mission leaves the passers-by locked out")
+	var SPACE = load("res://content/room_to_grow/play_space.gd")
+	for level in 3:
+		var row: Dictionary = DIFF.places()[DIFF.tier_key(host, "rtg_play_space", level)]
+		var at := Vector2(row.xz[0], row.xz[1])
+		for old in [[9, 1], [9, 1, 0.0, 0.0]]:
+			mission.record().space = old
+			var space = SPACE.new(mission, at)
+			var turns := 0
+			while not space.think(): turns += 1
+			var hidden: Array = [Vector2.ZERO, SPACE.LINE, space.in_line(2)].filter(func(to): return space.walled(space.spot(SPACE.LENS), space.spot(to)))
+			check(turns > 0 and hidden.is_empty(), "opening day (%s): it looks round anew, no house before the lens" % DIFF.name(level), [mission.record().space, space._best])
+		var again = SPACE.new(mission, at)
+		check(again.think() and Vector2(mission.record().space[2], mission.record().space[3]).distance_to(at) < 1.0, "opening day (%s): the same place keeps its layout" % DIFF.name(level))
+	mission.record().erase("space")
+
+func resume_case(name: String, save: Dictionary, at: Vector2, ready: Callable, holds: Callable):
+	var keep: Dictionary = host.save.duplicate(true)
+	await teleport(at)
+	for k in ["quests", "done", "story_completed", "bucks", "owned", RULES.SAVE_KEY]: host.save.erase(k)
+	for k in save: host.save[k] = save[k]
+	content._repaired = {}; content.st()
+	await until(func(): return mission.beat != null and ready.call(mission.beat), 15)
+	check(mission.beat != null and holds.call(mission.beat), "resume: " + name + " goes on where it was", mission.beat.saved if mission.beat else {})
+	host.save.clear(); host.save.merge(keep)
+	content._repaired = {}; content.st()
+	await physics(3)
 
 func migration():
 	var base := {"done": BEFORE.duplicate(), "story_completed": BEFORE.duplicate(), "bucks": 777, "owned": ["bike", "scooter"]}
@@ -528,6 +602,15 @@ func migration():
 	var s2 := base.duplicate(true); s2.quests = {Q: {"step": 2, "n": 0.0, "v": 62}}
 	var e := await migrate_case("active-talk", s2)
 	check(int(e.quests[Q].step) == 2 and e.beat == "opening", "migration: a pending talk with Tina goes to opening day", e.quests[Q])
+	# Saved in the middle of a part by the version before: the yard half built, a kit on the road.
+	var half := base.duplicate(true); half.quests = {Q: {"step": 0, "n": 0.0, "v": 62, "rtg_v": RULES.VERSION, "rtg": {"yard": {"layout": {"play": [3, 0], "seat": [7, 0]}, "carry": "garden", "tips": 1, "seconds": 41.5, "intro": true, "tip_hint": true}}}}
+	await resume_case("the yard half built", half, yard_world(Vector2(-7.5, -1.0)), func(b): return b.built and is_instance_valid(b.carer), func(b):
+		return b.saved.layout.size() == 2 and str(b.saved.carry) == "" and b.pieces.play.global_position.distance_to(mission.yard_ground(RULES.cell_local(3))) < .3 and b.pieces.garden.global_position.distance_to(mission.yard_ground(b.PILE.garden)) < .4)
+	var road_kit := xz(rider.global_position) + Vector2(12, 0)
+	var ride_load := RULES.new_load(); ride_load.aboard = 5; ride_load.spills = 1; ride_load.seconds = 30.0
+	var riding := base.duplicate(true); riding.quests = {Q: {"step": 1, "n": 0.0, "v": 62, "rtg_v": RULES.VERSION, "rtg": {"kit_run": {"load": ride_load, "loaded": true, "intro": true, "waved": [], "seconds": 30.0, "bike": [0.0, 0.0], "spilled": [{"kind": "books", "xz": [road_kit.x, road_kit.y]}]}}}}
+	await resume_case("the kits on their way", riding, xz(rider.global_position), func(b): return b.built and is_instance_valid(b.stack), func(b):
+		return b.spilled.size() == 1 and b.stack.get_child_count() == 5 and b._bike_xz().distance_to(xz(rider.global_position)) < 4.0)
 	var fresh := {"done": [], "story_completed": [], "quests": {}, "owned": [], "bucks": 0}
 	var f := await migrate_case("fresh", fresh)
 	check(f.quests.is_empty() and f.beat == "" and not f.has(RULES.SAVE_KEY), "migration: a fresh save has no Tina state")
@@ -546,7 +629,7 @@ func chooser_guard():
 	var cont: Array = []
 	hud.chosen.connect(func(k): picks.append(k))
 	hud.continued.connect(func(): cont.append(1))
-	hud.show_chooser(true, "x")
+	hud.show_chooser(true)
 	for code in [KEY_LEFT, KEY_UP, KEY_ENTER]: await key(code)
 	var pad := InputEventJoypadButton.new(); pad.button_index = JOY_BUTTON_DPAD_DOWN; pad.pressed = true
 	Input.parse_input_event(pad); await frames(2)
@@ -565,13 +648,22 @@ func chooser_guard():
 		Input.parse_input_event(press); await frames(2)
 		check(hud.pad_frame >= 0 and picks.back() == want[1], "guard: the pad's press picks %s and claims that frame" % want[1], hud.pad_frame)
 		press = press.duplicate(); press.pressed = false; Input.parse_input_event(press); await frames(2)
-	hud.show_card([["Yard raising", 3]], 3, "note")
+	hud.show_card("Opening day", 3)
 	fake.stop = true
 	await key(KEY_ENTER)
 	check(cont.is_empty() and hud.card_showing(), "guard: Enter cannot complete the chapter behind another screen")
 	fake.stop = false
 	await key(KEY_ENTER)
 	check(cont.size() == 1, "guard: Enter continues once play resumes")
+	# A child anywhere, even at the edge of the picture: the bubble stays whole inside and beside the chooser.
+	var room := Rect2(18, 74, 1014, 564)
+	var tiles := Rect2(18, 410, 228, 228)
+	var bad: Array = []
+	for x in range(-100, 1200, 25):
+		for y in range(-50, 760, 25):
+			var at: Rect2 = hud.wish_rect(Vector2(x, y), room, [tiles])
+			if not room.encloses(at) or at.intersects(tiles): bad.append([x, y, at])
+	check(bad.is_empty(), "wish: at every place of the picture, its edges too, the bubble is whole and beside the chooser", bad.slice(0, 3))
 	fake.free()
 
 func rules():
@@ -714,7 +806,7 @@ func run():
 	if host.get("tutorial"): host.tutorial = null
 	await teleport(xz(content.place("story:tina_one_city_plaza")) + Vector2(4, 3))
 	content._settle_npcs()
-	if only in ["", "migration"]: await migration()
+	if only in ["", "migration"]: await migration(); spaces()
 	if only in ["", "strong"]: await play("strong", true, 0)
 	if only in ["", "clumsy"]: await play("clumsy", false, 2)
 	for label in timings:

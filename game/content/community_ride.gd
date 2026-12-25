@@ -93,7 +93,7 @@ func point(place: String) -> Vector3:
 func _available() -> bool:
 	var peer: MultiplayerPeer = multiplayer.multiplayer_peer
 	if peer and not peer is OfflineMultiplayerPeer and peer.get_connection_status() != MultiplayerPeer.CONNECTION_CONNECTED: return false
-	return content and is_instance_valid(content.main) and content.get("_world_entities_ready") == true and content.main.me() != null and not content.main.party_session and not preload("res://party/input_guard.gd").competition_active(content.main)
+	return content and is_instance_valid(content.main) and content.get("_world_entities_ready") == true and content.main.me() != null and not preload("res://ui/input_guard.gd").competition_active(content.main)
 
 func _blocked() -> bool:
 	if get_tree().paused or content.main.free_play(): return true

@@ -32,7 +32,7 @@ static func _powerup_first(content) -> bool:
 
 static func _what(content) -> String:
 	if gear_first(content): return "pick your first Rabbit gear"
-	if _powerup_first(content): return "pick Ears, Tails or Legs"
+	if _powerup_first(content): return "pick ears, tails or legs"
 	return "see your new %s" % ride_name(content) if ride(content) != "" else "spend your reward"
 
 static func objective(content) -> String:

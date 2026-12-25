@@ -1,90 +1,143 @@
-# b40 HERO: the Honor Tower plaza at Unity Park. In life (DJI Honor Tower 2023, build/b39/world/refs/unity/honor_DJI_0013)
-# the tower stands in a ~40 m round bed of dark mulch with low plantings, crossed by a broad concrete path that spirals
-# in to the tower's base and a narrower granite-gravel spiral inside it; the glb only brings a plain 16 m concrete disc.
-# One draped mesh (vertex colours, polar grid, 6 cm over the terrain) around the glb's disc, plus planting points that
-# world_builder plants with the scatter (hero_plants). Called from world_builder._landmarks for the tower.
+# The Honor Tower's plaza at Unity Park, drawn after the drone pictures of its dedication (December 2026 round; the older one was a
+# dark disc with sawtooth edges). assets-src/december24/unity/plaza.py makes the paving, beds and planting (honor_plaza.glb, already
+# lying on the terrain) and says where lamps and young trees stand (honor_plaza.json). Called from world_builder._landmarks.
 extends RefCounted
 
-const R_IN := 0.0      # b40 review: from the centre (the glb's 8 m disc sat under the terrain: a grass "hole" at the base)
-const R_OUT := 20.5    # the mulch bed's edge (wavy by +/- 0.8 m)
-const RINGS := 26
-const SEGS := 96
-const MULCH := Color(0.25, 0.16, 0.1)
-const CONCRETE := Color(0.8, 0.78, 0.74)
-const GRAVEL := Color(0.6, 0.59, 0.56)
+const HOME := "res://assets/v3/unity/"
+const PAINT := preload("res://world/park_grounds.gdshader")
+const Canopy = preload("res://world/canopy.gd")
+const TREE := "res://assets/v2/foliage/canopy/%s_limbed_medium.glb"
+const NEAR := 58.0      # a sixth of the garden: every leaf up to here, plain tufts beyond
+const FAR := 230.0
+static var _paint: ShaderMaterial
 
-static func _spiral_d(r: float, th: float, r0: float, r1: float, turns: float) -> float:
-	# distance (in r) from the nearest turn of the spiral running r0 (th = 0) -> r1 (th = turns * TAU)
-	var best := INF
-	for k in range(-1, int(ceil(turns)) + 1):
-		var t := th + TAU * k
-		if t < 0.0 or t > turns * TAU:
-			continue
-		best = minf(best, absf(r - lerpf(r0, r1, t / (turns * TAU))))
-	return best
+static func paint() -> ShaderMaterial:
+	if _paint == null:
+		_paint = ShaderMaterial.new()
+		_paint.shader = PAINT
+	return _paint
 
-static func classify(r: float, th: float) -> int:  # 0 lawn (none), 1 mulch, 2 concrete, 3 gravel
-	if r > R_OUT + 0.8 * sin(3.0 * th + 0.7):
-		return 0
-	if r < 8.3:
-		return 2  # the tower's own concrete apron
-	if _spiral_d(r, th, 18.0, 8.2, 1.15) < 1.35 or (r > 16.5 and absf(wrapf(th - 0.0, -PI, PI)) < 0.09 * 20.0 / r):
-		return 2  # the concrete spiral, joined to the outer walk at th = 0
-	if _spiral_d(r, wrapf(th + PI, 0.0, TAU), 14.5, 8.0, 0.9) < 0.75:
-		return 3
-	return 1
+static func plan() -> Dictionary:
+	return JSON.parse_string(FileAccess.get_file_as_string(HOME + "honor_plaza.json"))
 
-static func add(w: Node3D, lm: Dictionary, node: Node3D):
-	if w.server or not w.HONOR_PLAZA:
-		return
-	var xf: Transform3D = node.transform
-	var c := Vector2(xf.origin.x, xf.origin.z)
-	var a0: float = xf.basis.get_euler().y
-	var st := SurfaceTool.new()
-	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var vert := func(r: float, th: float) -> Vector3:
-		var p := c + Vector2.from_angle(th + a0) * r
-		return Vector3(p.x, w.terrain.height(p.x, p.y) + 0.06, p.y)
-	var col := func(k: int, r: float, th: float) -> Color:
-		var n := fposmod(sin(r * 12.9898 + th * 78.233) * 43758.5453, 1.0)
-		var base: Color = [MULCH, MULCH, CONCRETE, GRAVEL][k]
-		return base * (0.9 + 0.2 * n) if k != 2 else base * (0.97 + 0.06 * n)
-	var dr := (R_OUT + 1.0 - R_IN) / RINGS
-	for i in RINGS:
-		for j in SEGS:
-			var r0 := R_IN + i * dr
-			var r1 := r0 + dr
-			var t0 := TAU * j / SEGS
-			var t1 := TAU * (j + 1) / SEGS
-			var k := classify((r0 + r1) * 0.5, (t0 + t1) * 0.5)
-			if k == 0:
-				continue
-			var cc: Color = col.call(k, (r0 + r1) * 0.5, (t0 + t1) * 0.5)
-			var q := [vert.call(r0, t0), vert.call(r1, t0), vert.call(r1, t1), vert.call(r0, t1)]
-			for idx in [0, 1, 2, 0, 2, 3]:
-				st.set_color(cc)
-				st.set_normal(Vector3.UP)
-				st.add_vertex(q[idx])
-	# (explicit up normals: the bed is near-flat and a generated normal would follow the winding)
-	var mi := MeshInstance3D.new()
-	mi.name = "honor_plaza"
-	mi.mesh = st.commit()
-	var m := StandardMaterial3D.new()
-	m.vertex_color_use_as_albedo = true
-	m.vertex_color_is_srgb = true
-	m.roughness = 0.95
-	m.cull_mode = BaseMaterial3D.CULL_DISABLED  # (winding-proof: it is only ever seen from above)
-	mi.material_override = m
-	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	mi.visibility_range_end = 600.0
-	w.add_child(mi)
-	# low plantings in the mulch (grasses, ferns, a few round shrubs), planted with the scatter
-	var r := RandomNumberGenerator.new()
-	r.seed = 2023
-	for n in 160:
-		var rr := sqrt(r.randf_range(64.0, R_OUT * R_OUT))
-		var th := r.randf() * TAU
-		if classify(rr, th) != 1 or classify(rr + 0.9, th) != 1 or classify(rr - 0.9, th) != 1:
-			continue
-		var p := c + Vector2.from_angle(th + a0) * rr
-		w.hero_plants.append([p.x, p.y, "shrub" if r.randf() < 0.18 else ("fern_cluster" if r.randf() < 0.3 else "grass_cluster_%d" % r.randi_range(1, 3))])
+# The plaza's outline and the walk to Mayberry Street: no scattered tree, bush or prop on it (world_builder's keep rings).
+static func keep_ring() -> PackedVector2Array:
+	var ring := PackedVector2Array()
+	for p: Array in plan().keep: ring.append(Vector2(p[0], p[1]))
+	return ring
+
+# How high the paving lies at a place, NAN beside it: world_builder.ground_y asks, so nobody is set down ankle-deep in concrete.
+static var _floor: Dictionary = plan().floor      # read when the script loads: ground_y is also asked from worker threads
+static var _floor_cm := PackedInt32Array(_floor.cm)
+static var _floor_box := Rect2(_floor.x, _floor.z, _floor.wide - 1, _floor.deep - 1)
+
+static func floor_y(at: Vector2) -> float:
+	if not _floor_box.has_point(at): return NAN
+	var q := at - _floor_box.position
+	var i := int(q.x)
+	var j := int(q.y)
+	var wide := int(_floor.wide)
+	if _floor_cm[roundi(q.y) * wide + roundi(q.x)] == 0: return NAN
+	var sum := 0.0
+	var share := 0.0
+	for c in 4:     # along an edge only the corners that are paved count
+		var cm := _floor_cm[(j + c / 2) * wide + i + c % 2]
+		if cm == 0: continue
+		var part := absf(1.0 - c % 2 - (q.x - i)) * absf(1.0 - c / 2 - (q.y - j))
+		sum += part * cm
+		share += part
+	return sum / share * .01
+
+static func add(w: Node3D, _lm: Dictionary, node: Node3D):
+	if w.server or not w.HONOR_PLAZA: return
+	var plaza: Node3D = load(HOME + "honor_plaza.glb").instantiate()
+	plaza.name = "honor_plaza"
+	plaza.position = node.position
+	for m: MeshInstance3D in plaza.find_children("*", "MeshInstance3D", true, false):
+		m.material_override = paint()
+		var garden: bool = m.name.begins_with("honor_garden")
+		if not garden:
+			m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			m.visibility_range_end = 700.0
+		elif m.name.ends_with("_far"):
+			m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			m.visibility_range_begin = NEAR
+			m.visibility_range_end = FAR
+		else:
+			m.visibility_range_end = NEAR
+	w.add_child(plaza)
+	var name_board: Node3D = load(HOME + "tower_sign.glb").instantiate()   # its name in clear letters, lights under the beam
+	for m: MeshInstance3D in name_board.find_children("*", "MeshInstance3D", true, false):
+		m.material_override = paint()
+		m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		m.visibility_range_end = 240.0
+		if m.name == "tower_panes":
+			m.visible = false
+			m.visibility_range_end = 600.0
+			m.add_to_group("night_only")
+	node.add_child(name_board)
+	for side in [-1.0, 1.0]: w._pool_mark(node.transform * Vector3(0, 2.4, side * 4.6))
+	var d := plan()
+	lamps(w, "honor_lamps", d.lamps)
+	for i in d.trees.size():
+		tree(w, Vector2(d.trees[i][0], d.trees[i][1]), "dogwood", 4.6 + fmod(i * 1.7, 1.4), i * 2.1)
+
+# Unity Park's own lamps, one draw for a row of them, lit from the shared pool of lights.
+static func lamps(w: Node3D, title: String, spots: Array):
+	var src: Node3D = load(HOME + "park_lamp.glb").instantiate()
+	var body := StaticBody3D.new()
+	body.name = title + "_solid"
+	var centre := Vector3.ZERO
+	var at: Array[Vector3] = []
+	for p: Array in spots:
+		at.append(Vector3(p[0], w.terrain.height(p[0], p[1]), p[1]))
+		centre += at[-1] / spots.size()
+	for part in ["park_lamp", "park_lamp_far"]:
+		var mm := MultiMesh.new()
+		mm.transform_format = MultiMesh.TRANSFORM_3D
+		mm.mesh = (src.find_child(part, true, false) as MeshInstance3D).mesh
+		mm.instance_count = at.size()
+		for i in at.size(): mm.set_instance_transform(i, Transform3D(Basis(), at[i] - centre))
+		var row := MultiMeshInstance3D.new()
+		row.name = title + ("_far" if part.ends_with("far") else "")
+		row.multimesh = mm
+		row.material_override = paint()
+		row.position = centre
+		row.visibility_range_begin = 70.0 if part.ends_with("far") else 0.0
+		row.visibility_range_end = 320.0 if part.ends_with("far") else 70.0
+		w.add_child(row)
+	src.free()
+	for p in at:
+		var c := CollisionShape3D.new()
+		c.shape = CylinderShape3D.new()
+		c.shape.radius = .16
+		c.shape.height = 4.0
+		c.position = p + Vector3.UP * 2.0
+		body.add_child(c)
+		w._pool_mark(p + Vector3.UP * 3.9)
+	w.add_child(body)
+
+static func tree(w: Node3D, p: Vector2, species: String, height: float, yaw: float):
+	var path := TREE % species
+	if not ResourceLoader.exists(path): return
+	var t: Node3D = load(path).instantiate()
+	t.name = "park_tree"
+	t.scale *= height / maxf(1.0, Canopy.limbed_height(path.get_file().get_basename()))
+	t.rotation.y = yaw
+	t.position = Vector3(p.x, w.terrain.height(p.x, p.y) - .05, p.y)
+	for part: MeshInstance3D in t.find_children("*", "MeshInstance3D", true, false):
+		part.material_override = Canopy.material(path, Canopy.season)
+		part.visibility_range_end = 190.0
+	for b in t.find_children("*", "CollisionObject3D", true, false):
+		b.get_parent().remove_child(b)
+		b.free()
+	w.add_child(t)
+	var body := StaticBody3D.new()
+	var c := CollisionShape3D.new()
+	c.shape = CylinderShape3D.new()
+	c.shape.radius = .18
+	c.shape.height = 3.0
+	c.position.y = 1.5
+	body.add_child(c)
+	body.position = t.position
+	w.add_child(body)

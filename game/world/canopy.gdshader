@@ -37,6 +37,8 @@ uniform float clear_on = 0.0;        // 0 off, 1 on (the follow cam is the curre
 uniform float clear_near = 2.8;      // m round the lens
 uniform float clear_ray = 1.7;       // m round the sight line
 uniform float clear_len = 6.0;       // m from the lens along the view (the follow cam's arm, to the rider)
+uniform float wood_near = 3.4;       // m round the lens, trunks and limbs
+uniform float wood_ray = 1.15;       // m round the sight line, trunks and limbs
 global uniform sampler2D interact_disturb;
 global uniform vec2 interact_disturb_origin;
 global uniform float interact_disturb_size;
@@ -64,7 +66,9 @@ void vertex() {
 	vec3 vs = vec3(1.0 + (h1 - 0.5) * variety * 2.0, 1.0 + (h2 - 0.5) * variety, 1.0 + (h1 - 0.5) * variety * 2.0);
 	if (leafv > 0.5) {
 		vec3 bc = vec3(UV.x, UV.y, UV2.x);
-		float k = bh < thin ? 0.0 : 1.0 - shrink;
+		float group = UV2.y > 0.0 ? fract(UV2.y + ih * 0.671) : bh;
+		float k = group < thin ? 0.0 : 1.0 - shrink;
+		if (UV2.y > 0.0 && thin > 0.45) k = 0.0;
 		if (clear_on > 0.0 && PROJECTION_MATRIX[3][3] < 0.5 && abs(PROJECTION_MATRIX[1][1] - 1.0) > 0.002) {
 			vec3 rel = (MODEL_MATRIX * vec4(bc * vs, 1.0)).xyz - CAMERA_POSITION_WORLD;
 			float along = clamp(dot(rel, CAMERA_DIRECTION_WORLD), 0.0, clear_len);
@@ -75,6 +79,18 @@ void vertex() {
 		VERTEX = bc + (VERTEX - bc) * k;
 		// a slow per-puff breathing so the crown never looks frozen
 		VERTEX += NORMAL * sin(TIME * 1.3 + COLOR.a * 6.2831853) * 0.035 * w;
+	} else if (clear_on > 0.0 && PROJECTION_MATRIX[3][3] < 0.5 && abs(PROJECTION_MATRIX[1][1] - 1.0) > 0.002) {
+		// Trunks and limbs make way as the leaves do: every ring of bark knows the middle of its limb (UV, UV2.x) and shrinks
+		// to it, so the wood right at the lens or between the lens and the rider thins away. No discard, no blending. Heights
+		// count less than widths: a trunk goes as a whole column. What stands beyond the rider always stays.
+		vec3 axis = vec3(UV.x, UV.y, UV2.x);
+		vec3 rel = (MODEL_MATRIX * vec4(axis * vs, 1.0)).xyz - CAMERA_POSITION_WORLD;
+		vec3 view = -INV_VIEW_MATRIX[2].xyz;
+		vec3 off = rel - view * clamp(dot(rel, view), 0.0, max(clear_len - 1.0, 0.0));
+		off.y *= 0.25;
+		rel.y *= 0.25;
+		float f = max(1.0 - smoothstep(wood_near * 0.55, wood_near, length(rel)), 1.0 - smoothstep(wood_ray * 0.5, wood_ray, length(off)));
+		VERTEX = mix(VERTEX, axis, f * clear_on);
 	}
 	VERTEX *= vs;
 	vec3 wp = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
@@ -107,6 +123,9 @@ void fragment() {
 
 	vec3 c;
 	if (leafv > 0.5) {
+		float far_soft = 1.0 - close_detail;
+		vec3 up_view = normalize((VIEW_MATRIX * vec4(0.0, 1.0, 0.0, 0.0)).xyz);
+		NORMAL = normalize(mix(NORMAL, up_view, far_soft * 0.24));
 		c = mix(leaf_color, leaf_color2, varv);
 		c = mix(c, bloom_color, bloomv);
 		c *= (0.84 + 0.32 * varv) * (1.0 - top_light * 0.5 + top_light * u);  // clusters differ in shade, tops lit
@@ -126,6 +145,6 @@ void fragment() {
 		ROUGHNESS = 0.95;
 	}
 	ALBEDO = mix(c, vec3(0.9, 0.92, 0.96), weather_snow * smoothstep(0.2, 0.7, up) * 0.75);
-	SPECULAR = 0.3;
+	SPECULAR = leafv > 0.5 ? mix(0.08, 0.3, close_detail) : 0.3;
 	AO = mix(1.0, aov, 0.5);
 }

@@ -28,7 +28,7 @@ const SITES := {
 		"line": "F to plant it here", "over": "to the garden bed", "how": "plant",
 		"far": "Plant a pocket habitat in Cleveland Park", "begin": "Plant the garden bed", "carry": "Plant it wherever you like", "title": "The garden is planted", "done": "It has its first guests, and it will be fuller next time you come by."},
 	"river": {
-		"quest": "q_world_unity_wetlands", "step": 3, "place": "story:world_unity_fielddesk", "at": Vector2(-6.6, -.4), "turn": 135.0, "stays": true,
+		"quest": "q_world_unity_wetlands", "step": 3, "place": "story:world_unity_fielddesk", "at": Vector2(4.2, 16.3), "turn": 135.0, "stays": true,
 		"stage": {"bed": ["river_bed", Vector3.ZERO, 0.0], "cart": ["handcart", Vector3(-4.4, 0, 1.0), .4]}, "early": ["cart"],
 		"spots": [["bed", Vector3(-1.28, .09, 0)], ["bed", Vector3(-.42, .10, 0)], ["bed", Vector3(.44, .10, 0)]],
 		"things": {
@@ -42,7 +42,7 @@ const SITES := {
 		"line": "F to plant it here", "over": "to the bed", "how": "plant",
 		"far": "Plant the riverside bed in Unity Park", "begin": "Plant the riverside bed", "carry": "Plant it wherever you like", "title": "The riverside bed is planted", "done": "The river has its room back, and somebody is already reading the sign."},
 	"cart": {
-		"quest": "q_world_unity_welcome", "step": 0, "place": "story:world_unity_welcome", "at": Vector2(3.4, -3.4), "turn": -45.0, "stays": true,
+		"quest": "q_world_unity_welcome", "step": 0, "place": "story:world_unity_welcome", "at": Vector2(-.1, -5.7), "turn": -36.0, "stays": true,
 		"stage": {"cart": ["welcome_cart", Vector3.ZERO, 0.0]},
 		"things": {
 			"map": {"name": "the park map", "piece": "map_stand", "from": ["ground", Vector3(-3.4, 0, 1.3), .4], "to": ["cart", Vector3(-.55, .80, .05)], "half": .26, "grip": .16},

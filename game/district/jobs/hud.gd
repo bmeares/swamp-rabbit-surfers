@@ -19,9 +19,6 @@ var gauge_value := 0.0         # swing: -1 back .. +1 forward; beat: 0 .. 1 of t
 var gauge_sweet := 0.2         # swing: share of a period that is the sweet spot
 var gauge_flash := 0.0
 var gauge_flash_color := Color.WHITE
-var crew: Control              # the rally stops as small portraits under the readout (gold once visited)
-var crew_names: Array = []
-var crew_on: Array = []
 var gauge_label := ""          # a word over the gauge's gold zone ("SWING!", "BEAT")
 
 func _init(owner_main: Node):
@@ -36,7 +33,7 @@ func _ready():
 	if main and main.get("MENUS"): root.theme = main.MENUS.make_theme()
 	add_child(root)
 	caption = Label.new(); caption.theme_type_variation = "HudPill"; caption.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	caption.custom_minimum_size = Vector2(440, 0); caption.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	caption.custom_minimum_size = Vector2(620, 0); caption.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	caption.add_theme_font_size_override("font_size", 19); caption.visible = false; caption.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	root.add_child(caption); LAYOUT.add(caption, "bc", 3)
 	block = VBoxContainer.new(); block.visible = false; block.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -47,10 +44,8 @@ func _ready():
 	block.add_child(meter)
 	gauge = Control.new(); gauge.custom_minimum_size = Vector2(360, 46); gauge.visible = false; gauge.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	gauge.draw.connect(_draw_gauge); block.add_child(gauge)
-	crew = Control.new(); crew.custom_minimum_size = Vector2(360, 40); crew.visible = false; crew.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	crew.draw.connect(_draw_crew); block.add_child(crew)
 	card = Label.new(); card.visible = false; card.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; card.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	card.set_anchors_preset(Control.PRESET_CENTER); card.size = Vector2(760, 150); card.position = Vector2(-380, -174)   # clear of the readout above it at text size Large
+	card.set_anchors_preset(Control.PRESET_CENTER); card.size = Vector2(760, 150); card.position = Vector2(-380, -214)   # clear of the readout above it at text size Large
 	card.pivot_offset = card.size * .5; card.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	card.add_theme_font_size_override("font_size", 50); card.add_theme_color_override("font_color", PROPS.CREAM)
 	card.add_theme_color_override("font_outline_color", PROPS.DARK); card.add_theme_constant_override("outline_size", 16)
@@ -76,24 +71,6 @@ func set_gauge(mode: String, value := 0.0, sweet := 0.2):
 	gauge_mode = mode; gauge_value = value; gauge_sweet = sweet
 	gauge.visible = mode != ""
 
-func set_crew(names: Array, on: Array):
-	crew_names = names; crew_on = on
-	crew.visible = not names.is_empty()
-	crew.queue_redraw()
-
-func _draw_crew():
-	var n := crew_names.size()
-	if n == 0: return
-	var font := crew.get_theme_font("font", "Label")
-	var step := minf(46.0, crew.size.x / n)
-	var x0 := crew.size.x * .5 - step * (n - 1) * .5
-	for i in n:
-		var c := Vector2(x0 + step * i, 20)
-		var on: bool = i < crew_on.size() and bool(crew_on[i])
-		crew.draw_circle(c, 16.0, PROPS.GOLD if on else Color(0.1, 0.09, 0.08, .75))
-		crew.draw_arc(c, 16.0, 0, TAU, 24, PROPS.CREAM if on else Color(PROPS.CREAM, .4), 2.0)
-		if font: crew.draw_string(font, c + Vector2(-16, 6), str(crew_names[i]).substr(0, 1), HORIZONTAL_ALIGNMENT_CENTER, 32, 18, PROPS.DARK if on else Color(PROPS.CREAM, .6))
-
 func flash_gauge(color: Color):
 	gauge_flash = .35; gauge_flash_color = color
 
@@ -118,6 +95,7 @@ func _next_caption():
 	var line: Array = _queue.pop_front()
 	caption.text = ("%s · %s" % [line[0], line[1]]) if str(line[0]) != "" else str(line[1])
 	_caption_t = float(line[2]); caption.visible = true
+	caption.reset_size.call_deferred()   # the last line may have been a taller one
 
 func clear_captions():
 	_queue.clear(); caption.visible = false

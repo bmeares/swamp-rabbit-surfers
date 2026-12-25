@@ -40,34 +40,26 @@ var box: SubViewportContainer
 var rows_box: GridContainer
 var scroll: ScrollContainer
 var footer: HBoxContainer
-var intro: Label
 var arrangement := ""            # b40 UX: the arrangement _layout chose ("roomy", "tight", "two_col", ...; checks)
 var _laying := false
 var guest_player := 0
 var pad_device := -1
 var foreign_pad := Callable()
 var preview_camera: Camera3D
-var party_mode := false
 var page := 0                  # which of the tabs is open
 var dress_up := true            # the first tab: the whole rider is in view, the others look at the head
 var tab_buttons: Array[Button]=[]
-var costume_cards := {}
-var costume_grid: GridContainer
 var outfit_cards := {}
 var glasses_cards := {}
 var _own_frame_color := false    # she chose a color herself: the next pair keeps it
-var look_caption: Label
-const DRESS_ROWS := ["costume","head","outfit","trailkit"]
+const DRESS_ROWS := ["outfit"]
 const GLASSES_ROWS := ["glasses","glasses_colour"]
 
 func _init(m: Node, start: Dictionary, opts := {}):
 	menus = m
-	party_mode = bool(opts.get("party_mode", false))
 	look = PLAYER.normalize(start)
-	if not party_mode:
-		look.gear = look.get("gear", {}).duplicate()
-		for slot in look.gear.keys():
-			if str(look.gear[slot]).begins_with("party_") or slot == "trailkit": look.gear.erase(slot)
+	look.gear = look.get("gear", {}).duplicate()
+	look.gear.erase("trailkit")
 	_own_frame_color = look.glasses != "none" and look.glasses_colour != _pair_color(look.glasses)
 	new_game = bool(opts.get("new_game", false))
 	guest_player = int(opts.get("guest_player", 0))
@@ -117,7 +109,7 @@ func _ready():
 	head.name = "Heading"
 	head.theme_type_variation = "Heading"
 	head.add_theme_font_size_override("font_size",roundi(36*dp))
-	head.text = ("Player %d · Your rider" % guest_player if guest_player > 0 else "Your rider") if not party_mode else "Party dressing room"
+	head.text = "Player %d · Your rider" % guest_player if guest_player > 0 else "Your rider"
 	body.add_child(head)
 	body.add_child(_rule())
 	var tabs:=HBoxContainer.new()
@@ -128,7 +120,7 @@ func _ready():
 	for index in 3:
 		var tab:=Button.new()
 		tab.name=["DressUpTab","FaceHairTab","GlassesTab"][index]
-		tab.text=["Dress up" if party_mode else "Outfits","Face & hair","Glasses"][index]
+		tab.text=["Outfits","Face & hair","Glasses"][index]
 		tab.alignment = HORIZONTAL_ALIGNMENT_CENTER
 		tab.toggle_mode=true; tab.button_group=group
 		tab.size_flags_horizontal=Control.SIZE_EXPAND_FILL
@@ -138,35 +130,13 @@ func _ready():
 		tabs.add_child(tab); tab_buttons.append(tab)
 	body.add_child(tabs)
 	tabs.visible = true
-	look_caption=Label.new(); look_caption.name="LookCaption"
-	look_caption.add_theme_color_override("font_color",Color("ffe1a6"))
-	look_caption.add_theme_font_size_override("font_size",roundi(15*dp))
-	look_caption.text_overrun_behavior=TextServer.OVERRUN_TRIM_ELLIPSIS
-	body.add_child(look_caption)
-	look_caption.visible = party_mode
-	if new_game and party_mode:
-		var sub := Label.new()
-		sub.name = "Intro"
-		sub.text = "Pick a costume, mix in a hat, and make it yours."
-		sub.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		sub.add_theme_font_size_override("font_size",roundi(15*dp))
-		sub.add_theme_color_override("font_color", Color(MENUS.TEXT, 0.78))
-		body.add_child(sub)
-		intro = sub
 	var w := PLAYER.wardrobe()
 	v.add_child(_row_choice("build", "Body type", w.get("builds", []).map(func(b): return [b.id, "Masculine" if b.id == "male" else "Feminine"])))
 	v.add_child(_row_swatches("skin_tone", "Skin", w.get("skin_tones", [])))
 	v.add_child(_row_stepper("hair", "Hair", w.get("hair", [])))
 	v.add_child(_row_swatches("hair_colour", "Hair color", w.get("hair_colours", [])))
 	v.add_child(_row_stepper("face", "Face", []))
-	if party_mode:
-		v.add_child(_row_costumes())
-		v.add_child(_row_stepper("head", "Hat", _options("head")))
-	if party_mode:
-		v.add_child(_row_stepper("outfit", "Outfit", w.get("outfits", [])))
-	else:
-		v.add_child(_closet("outfit", "Clothes", 4, w.outfits, outfit_cards, func(o): return preload("res://ui/closet_icons.gd").patch(o.id)))
-	if party_mode: v.add_child(_row_stepper("trailkit", "Trail kit", _options("trailkit")))
+	v.add_child(_closet("outfit", "Clothes", 4, w.outfits, outfit_cards, func(o): return preload("res://ui/closet_icons.gd").patch(o.id)))
 	v.add_child(_closet("glasses", "Pairs", 5, w.glasses, glasses_cards, func(o):
 		var paint: Dictionary = w.glasses_colours[o.get("colour", 0)]
 		return preload("res://ui/closet_icons.gd").glasses(o.id, Color(paint.get("blend", paint.srgb)))))
@@ -205,10 +175,10 @@ func _ready():
 # b39: landscape keeps the list on the left and the turntable on the right; portrait (phones) stacks the turntable over
 # the list, both full width.
 # b40 UX (Bennett had to scroll to reach Start): the panel tries denser arrangements until the whole thing fits the
-# screen: roomy (one column, intro line) -> tight (no intro, closer rows) -> two columns (a wider panel, the turntable
+# screen: roomy (one column) -> tight (closer rows) -> two columns (a wider panel, the turntable
 # gets narrower; in portrait it also gets shorter). The footer is outside the scroll, so even the last resort keeps
 # Start on screen; the scroll then only moves the pickers.
-const MODES := [["roomy", 1, true, 7], ["tight", 1, false, 3], ["two_col", 2, false, 4]]
+const MODES := [["roomy", 1, 7], ["tight", 1, 3], ["two_col", 2, 4]]
 func _layout():
 	# Back queues deletion before a same-frame viewport resize/minimum-size flush.
 	# Dismissed controls must not enqueue fresh deferred layout work.
@@ -301,39 +271,28 @@ func _layout():
 
 var _preview_frac := 0.36
 
-# Lays the rows out for one arrangement: [name, columns, intro shown, row separation].
-const ORDER_1 := ["costume","head","outfit","trailkit","build", "skin_tone", "hair", "hair_colour", "face", "glasses", "glasses_colour"]
-const ORDER_2 := ["build", "hair", "skin_tone", "face", "hair_colour", "costume","head","outfit", "trailkit", "glasses", "glasses_colour"]  # two columns: the look / the styles
+# Lays the rows out for one arrangement: [name, columns, row separation].
+const ORDER := ["build", "skin_tone", "hair", "hair_colour", "face", "outfit", "glasses", "glasses_colour"]
 func _apply_mode(md: Array):
 	rows_box.columns = md[1]
-	var order: Array = ORDER_2 if md[1] == 2 else ORDER_1
 	var position := 0
-	for key in (order if party_mode else ["build", "skin_tone", "hair", "hair_colour", "face", "outfit", "glasses", "glasses_colour"]):
+	for key in ORDER:
 		if rows.has(key) and rows[key].has("box"):
 			rows_box.move_child(rows[key].box, position)
 			position += 1
-	rows_box.add_theme_constant_override("v_separation", int(md[3] * dp))
+	rows_box.add_theme_constant_override("v_separation", int(md[2] * dp))
 	for key in SWATCHES:  # smaller swatches side by side with the steppers
 		if not rows.has(key): continue
 		var compact: bool = md[1] == 2 or get_viewport().get_visible_rect().size.x < 480.0 * dp
 		var sw: float = 31.0 if compact else 38.0
 		for b in rows[key].buttons: (b as Control).custom_minimum_size = Vector2(sw, sw) * dp
 		if rows[key].buttons.size() > 0: rows[key].buttons[0].get_parent().add_theme_constant_override("separation", int((6 if compact else mini(10, 72 / rows[key].buttons.size())) * dp))
-	if intro: intro.visible = md[2]
 
 # The panel's full size for the current arrangement: its own frame and fixed parts plus every picker row (the scroll
 # itself asks for no height).
-# An autowrapped label measures one word per line until it has a width, so the intro is measured at the given width.
 func _needed(text_w := 0.0) -> Vector2:
 	var pm := panel.get_combined_minimum_size()
 	var rm := rows_box.get_combined_minimum_size()
-	if intro and intro.visible:
-		pm.x -= intro.get_combined_minimum_size().x
-		pm.y -= intro.get_combined_minimum_size().y
-		var f := intro.get_theme_font("font")
-		var fs := intro.get_theme_font_size("font_size")
-		var w := maxf(text_w if text_w > 0.0 else panel.size.x - 48.0, 120.0)
-		pm.y += f.get_multiline_string_size(intro.text, HORIZONTAL_ALIGNMENT_LEFT, w, fs).y + 4.0
 	return Vector2(maxf(pm.x, rm.x + 48.0), pm.y + rm.y)
 
 func back():
@@ -473,19 +432,6 @@ func _row_stepper(key: String, text: String, _opts: Array) -> VBoxContainer:
 func _options(key: String) -> Array:  # [{id, display}] for a stepper
 	var w := PLAYER.wardrobe()
 	match key:
-		"head", "costume":
-			var options: Array=[{"id":"","display":"No hat" if key=="head" else "My clothes"}]
-			for entry: Dictionary in GEAR.items().values():
-				if str(entry.get("slot",""))!=key: continue
-				if key=="head" and not str(entry.id).begins_with("party_hat_") and entry.id!=GEAR.equipped(look,"head"): continue
-				options.append({"id":entry.id,"display":entry.name})
-			return options
-		"trailkit":
-			var options := [{"id": "", "display": "None"}]
-			for id in ["trailkit_sunset_scarf", "trailkit_picnic_pack", "trailkit_firefly_wings"]:
-				var entry := GEAR.item(id)
-				if not entry.is_empty(): options.append({"id": id, "display": entry.name})
-			return options
 		"face": return w.get("faces", {}).get(look.build, [])
 		"glasses": return w.get("glasses", [])
 		"hair": return w.get("hair", [])
@@ -496,21 +442,12 @@ func step(key: String, d: int):
 	var opts := _options(key)
 	if opts.is_empty():
 		return
-	var selected = GEAR.equipped(look, key) if key in ["trailkit","head","costume"] else look[key]
-	var i: int = opts.map(func(e): return e.id).find(selected)
+	var i: int = opts.map(func(e): return e.id).find(look[key])
 	set_value(key, opts[(i + d + opts.size()) % opts.size()].id)
 
 func set_value(key: String, v):
 	var a := look.duplicate()
-	if key in ["trailkit","head","costume"]:
-		a.gear = a.get("gear", {}).duplicate()
-		if v == "": a.gear.erase(key)
-		else: a.gear[key] = v
-		if key=="costume" and v!="":
-			var entry:=GEAR.item(str(v))
-			a.outfit=entry.get("outfit","casual")
-			if str(entry.get("hat",""))!="": a.gear.head=entry.hat
-	else: a[key] = v
+	a[key] = v
 	if key == "glasses_colour": _own_frame_color = true
 	if key == "glasses" and not _own_frame_color:
 		a.glasses_colour = _pair_color(v)
@@ -524,16 +461,9 @@ func _pair_color(id: String) -> int:
 
 func randomise():
 	var w := PLAYER.wardrobe()
-	var kit = _options("trailkit").pick_random().id if party_mode else ""
 	var b: String = ["male", "female"].pick_random()
 	look = PLAYER.normalize({"build": b, "skin_tone": randi() % w.skin_tones.size(), "hair_colour": randi() % w.hair_colours.size(),
-		"hair": PLAYER.ids("hair").pick_random(), "face": PLAYER.ids("faces", b).pick_random(), "outfit": PLAYER.ids("outfits").pick_random(), "gear": {"trailkit": kit}}.merged(PLAYER.random_glasses()))
-	if party_mode and randf()<.8:
-		var costumes: Array=GEAR.PARTY_ITEMS.filter(func(entry): return entry.slot=="costume")
-		var chosen: Dictionary=costumes.pick_random()
-		look.gear=look.get("gear",{}).duplicate()
-		look.gear.costume=chosen.id; look.gear.head=chosen.hat; look.outfit=chosen.outfit
-		look=PLAYER.normalize(look)
+		"hair": PLAYER.ids("hair").pick_random(), "face": PLAYER.ids("faces", b).pick_random(), "outfit": PLAYER.ids("outfits").pick_random(), "gear": {}}.merged(PLAYER.random_glasses()))
 	_refresh()
 
 func finish():
@@ -563,7 +493,7 @@ func _display(key: String) -> String:
 		"hair_colour": return w.hair_colours[look.hair_colour].display
 		"glasses_colour": return w.glasses_colours[look.glasses_colour].display if look.glasses != "none" else ""
 	for e in _options(key):
-		if e.id == (GEAR.equipped(look, key) if key in ["trailkit","head","costume"] else look[key]):
+		if e.id == look[key]:
 			return e.display
 	return ""
 
@@ -585,12 +515,7 @@ func _refresh():
 	for id in glasses_cards: glasses_cards[id].set_pressed_no_signal(id == look.glasses)
 	if key_note():
 		rows.hair.value.text = "\u00B7  TUCKED UNDER YOUR HAT"
-	var chosen:=GEAR.equipped(look,"costume")
 	for id in outfit_cards: outfit_cards[id].set_pressed_no_signal(id==look.outfit)
-	for id in costume_cards:
-		costume_cards[id].set_pressed_no_signal(id==chosen)
-	if look_caption:
-		look_caption.text=(GEAR.item(chosen).name+" · "+str(GEAR.item(chosen).get("hint",""))) if chosen!="" else ("Your clothes. Your chaos." if party_mode else "Everyday clothes · Ready to explore")
 	_update_preview()
 
 func key_note() -> bool:
@@ -715,7 +640,7 @@ func _fit_preview_camera(animate := false):
 	var to := Vector3(0,center_y,maxf(3.,distance))
 	if not dress_up:
 		# A closer framing on the face, hair and neckline. Reserve room
-		# above tall buns and party hats at the current aspect ratio.
+		# above tall buns and hats at the current aspect ratio.
 		var height := maxf(.45,bounds.size.y*.259)
 		var depth := maxf(.36,radius*.76)
 		to.y = bounds.end.y-height*.79
@@ -754,7 +679,7 @@ func select_tab(which: Variant):
 
 # Where the cursor starts on a page opened with the shoulder buttons: on what she wears, so A never takes it off.
 func page_focus() -> Control:
-	for cards in [costume_cards, outfit_cards, glasses_cards]:
+	for cards in [outfit_cards, glasses_cards]:
 		for card: Button in cards.values():
 			if card.button_pressed and card.is_visible_in_tree(): return card
 	return null
@@ -806,39 +731,3 @@ func _closet(key: String, grid_name: String, columns: int, options: Array, cards
 		rows[key].buttons.append(b)
 		cards[option.id] = b
 	return v
-
-func _row_costumes() -> VBoxContainer:
-	var row:=VBoxContainer.new(); row.name="CostumeCards"
-	row.add_child(_head("costume","Costume closet")); rows.costume.box=row
-	row.size_flags_horizontal=Control.SIZE_EXPAND_FILL
-	costume_grid=GridContainer.new(); costume_grid.name="CostumeGrid"; costume_grid.columns=3
-	costume_grid.add_theme_constant_override("h_separation",7)
-	costume_grid.add_theme_constant_override("v_separation",7)
-	costume_grid.size_flags_horizontal=Control.SIZE_EXPAND_FILL
-	row.add_child(costume_grid)
-	var entries: Array=[{"id":"","name":"My clothes","color":"5fc9b8","hint":"Mix your own look"}]
-	entries.append_array(GEAR.PARTY_ITEMS.filter(func(entry): return entry.slot=="costume"))
-	var group:=ButtonGroup.new()
-	for entry: Dictionary in entries:
-		var button:=Button.new()
-		button.name="Costume_"+str(entry.id).trim_prefix("party_costume_")
-		button.text=str(entry.name).replace(" ","\n")
-		button.tooltip_text=str(entry.hint)
-		button.toggle_mode=true; button.button_group=group
-		button.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
-		button.size_flags_horizontal=Control.SIZE_EXPAND_FILL
-		button.custom_minimum_size=Vector2(0,66)*dp
-		button.add_theme_font_size_override("font_size",roundi(16*dp))
-		var tint:=Color(str(entry.color))
-		for state in ["normal","hover","pressed","hover_pressed","focus"]:
-			var style:=StyleBoxFlat.new()
-			style.bg_color=Color("433022") if state=="normal" else Color("674934")
-			style.border_color=tint if state!="focus" else Color("fff3c6")
-			style.set_border_width_all(3 if state in ["pressed","hover_pressed","focus"] else 1)
-			style.set_corner_radius_all(10)
-			style.content_margin_left=5*dp; style.content_margin_right=5*dp
-			style.content_margin_top=7*dp; style.content_margin_bottom=7*dp
-			button.add_theme_stylebox_override(state,style)
-		button.pressed.connect(func(): set_value("costume",entry.id))
-		costume_grid.add_child(button); costume_cards[entry.id]=button; rows.costume.buttons.append(button)
-	return row

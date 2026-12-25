@@ -49,7 +49,7 @@ func run():
 	rider = load("res://player/player.gd").new(); rider.name = "1"; rider.mode = "walk"; rider.appearance = rider.normalize({"build":"female","outfit":"casual"}); root.add_child(rider); rider.set_physics_process(false)
 	driver = Driver.new(); driver.rider = rider; root.add_child(driver)
 	await step(20)
-	check(rider.party_stats.is_empty() and rider.get_node_or_null("PartyBodyPhysics") == null,"fixture uses ordinary Story movement and skin")
+	check(rider.get_node_or_null("BonkPose") == null,"fixture uses ordinary Story movement and skin")
 	for pace in [[.25,false,"motion/walk"],[1.0,false,"motion/run"],[1.0,true,"motion/sprint"]]:
 		Input.action_press("move_forward",pace[0])
 		if pace[1]: Input.action_press("sprint")

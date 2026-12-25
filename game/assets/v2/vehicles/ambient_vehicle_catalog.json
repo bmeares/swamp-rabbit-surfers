@@ -6,8 +6,8 @@
     {
       "name": "sedan",
       "path": "game/assets/v2/vehicles/sedan.glb",
-      "sha256": "6b7f0c478d7e21ba44219690e4621196a7c74e893e580deeaae09925700da434",
-      "triangles": 10894,
+      "sha256": "20931918b632b1affff553d9f28236f1458c4538de6a2ab2f22e494c750cfc3b",
+      "triangles": 5378,
       "textures": {
         "albedo": {
           "file": "game/assets/v2/vehicles/ambient_vehicle_albedo.png",
@@ -125,15 +125,15 @@
       },
       "lod1": {
         "asset": "game/assets/v2/vehicles/sedan_lod1.glb",
-        "sha256": "f2379209bfb89bdbb14ec90f74cd26fefda2a2578baee6f0ff0cadcaca56633e",
-        "triangles": 3634
+        "sha256": "e7d4baab343c0ca75e721ae7376cff1f1adc6ae763c2f7045a9636b8a42490c7",
+        "triangles": 1358
       }
     },
     {
       "name": "small_suv",
       "path": "game/assets/v2/vehicles/small_suv.glb",
-      "sha256": "7869629e55369c487acd43b164ccbac955ceae52298dd20b9254baa9d5a851fa",
-      "triangles": 10990,
+      "sha256": "67f96d064570a296cfcf47d83016812573e379a115ebe71a39e6be0cfe7ea01b",
+      "triangles": 5538,
       "textures": {
         "albedo": {
           "file": "game/assets/v2/vehicles/ambient_vehicle_albedo.png",
@@ -251,15 +251,15 @@
       },
       "lod1": {
         "asset": "game/assets/v2/vehicles/small_suv_lod1.glb",
-        "sha256": "f51b94e917b0d251f82dbea59bddecd3cf422c14f369bd5eb496d452bb5eef0a",
-        "triangles": 3682
+        "sha256": "9fe08a21e0d74d8fe39d3d65a6d9dc968546f8f530792c1ef168d4452de89625",
+        "triangles": 1414
       }
     },
     {
       "name": "pickup",
       "path": "game/assets/v2/vehicles/pickup.glb",
-      "sha256": "571345e85e146be7b99ee357deb1d5954acfcaca939af0f20cad27bf70404918",
-      "triangles": 10450,
+      "sha256": "03d85fa0c893507e29bd9a89e6c2407f94450af6c5e1dd32a27870bd90759f57",
+      "triangles": 5494,
       "textures": {
         "albedo": {
           "file": "game/assets/v2/vehicles/ambient_vehicle_albedo.png",
@@ -377,15 +377,15 @@
       },
       "lod1": {
         "asset": "game/assets/v2/vehicles/pickup_lod1.glb",
-        "sha256": "e811c2b63e6e293c634c57a562be498194da52fe7652bb35a9a251a7e21f8fbb",
-        "triangles": 3524
+        "sha256": "395f34053c4d3c4f7a3dfaf0bedce8a3ae9e3d90a32e1f3b91c26619d4b67698",
+        "triangles": 1434
       }
     },
     {
       "name": "delivery_van",
       "path": "game/assets/v2/vehicles/delivery_van.glb",
-      "sha256": "04f3ce106f8f48c25e854be1dec8858267c5e55c7e2fcb3f369e8cabb005fb35",
-      "triangles": 11098,
+      "sha256": "7e1b75ceb172b7d71d90d1ba1f5f175708791fdfc1e82930ee34415a62027d33",
+      "triangles": 5518,
       "textures": {
         "albedo": {
           "file": "game/assets/v2/vehicles/ambient_vehicle_albedo.png",
@@ -503,8 +503,8 @@
       },
       "lod1": {
         "asset": "game/assets/v2/vehicles/delivery_van_lod1.glb",
-        "sha256": "ce289ffa639fcc27fd858f7633aac8509f4df1e312ad198e4602553046c0e853",
-        "triangles": 3734
+        "sha256": "26bfa60abd6cb6f81df5f92c18ebcbb172cf7ccb92c0c6289004c5b55dd0d188",
+        "triangles": 1366
       }
     }
   ]

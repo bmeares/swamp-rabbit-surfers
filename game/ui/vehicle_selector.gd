@@ -117,7 +117,7 @@ func _main_host() -> Node:
 	return null
 
 func open_selector(options: Array):
-	if player != null and preload("res://party/input_guard.gd").competition_active(_main_host()): return
+	if player != null and preload("res://ui/input_guard.gd").competition_active(_main_host()): return
 	choices = options
 	selected = 0
 	for i in choices.size():
@@ -260,7 +260,7 @@ func _input(e: InputEvent):
 func _unhandled_input(e: InputEvent):
 	if not is_open:
 		return
-	if preload("res://party/input_guard.gd").competition_active(_main_host()):
+	if preload("res://ui/input_guard.gd").competition_active(_main_host()):
 		hide_selector()
 		return
 	if e.is_action_pressed("ui_cancel"):

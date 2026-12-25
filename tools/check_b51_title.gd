@@ -149,7 +149,7 @@ func run():
 		if shade == null: continue
 		if tag == "deck_large": await shot(tag + "_friends")
 		var fs := await walk(tag + " friends", shade)
-		ok(fs.has("JoinFriend") and fs.has("PlayHere") and fs.has("Competitive") and fs.has("Back"), "%s: online / local / competitive / Back reachable %s" % [tag, fs.keys()])
+		ok(fs.has("JoinFriend") and fs.has("PlayHere") and fs.has("PartyMode") and fs.has("Back"), "%s: online / local / competitive / Back reachable %s" % [tag, fs.keys()])
 		shade.find_child("PlayHere", true, false).grab_focus()
 		await pad(JOY_BUTTON_A)
 		await settle()
@@ -217,12 +217,9 @@ func run():
 		await pad(JOY_BUTTON_B)
 		await settle()
 		ok(t.get_node_or_null("ModeChoice") == null and focused() == t.get_node("Menu/Friends"), "%s: B, B back to the title on Play with Friends (%s)" % [tag, focused().name if focused() else "none"])
-	# Party enters its own lobby directly and frees the title.
+	# The short games are a choice beside the online ones. Opening them is check_party_door.gd.
 	host.menus.show_friends()
 	await settle()
-	host.menus.title_ui.find_child("Competitive",true,false).grab_focus()
-	await pad(JOY_BUTTON_A)
-	await settle()
-	ok(host.party_session and is_instance_valid(host.competitive_party().panel),"Friends opens the Party lobby without a slot")
+	ok(host.menus.title_ui.find_child("PartyMode",true,false)!=null,"Play with Friends offers the short games for one room")
 	print("TITLE_FIT %s (%d failed)" % ["PASS" if fails == 0 else "FAIL", fails])
 	quit(1 if fails else 0)

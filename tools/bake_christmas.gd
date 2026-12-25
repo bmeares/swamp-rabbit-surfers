@@ -1,4 +1,4 @@
-extends "res://../tools/sew_party.gd"
+extends "res://../tools/sew_festive.gd"
 ## Bake the Christmas things: presents, gifts, cookies, the porch keepsakes, the sleigh and its garlands.
 ## godot --headless --path game -s ../tools/bake_christmas.gd [-- only=NAME]
 const Craft = preload("res://events/christmas/craft.gd")

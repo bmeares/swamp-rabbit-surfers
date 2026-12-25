@@ -32,7 +32,13 @@ func progress() -> Dictionary: return {"visible": false}
 func use(_p: Node3D) -> bool: return false
 func prompt() -> String: return ""
 func on_blocked(_blocked: bool): pass
+func keeps_quiet() -> bool: return false   # the whole picture belongs to it: every notice waits
 func end(): pass
+
+# Passers-by keep out of the middle of it (crowd.gd takes them away 2 m before the edge; small enough that no street closes).
+func keep_clear(on: bool, at := Vector2.ZERO, room := 4.6):
+	var crowd := mission.get_node_or_null("/root/Crowd")
+	if crowd and crowd.has_method("set_exclusion_zone"): crowd.set_exclusion_zone("room_to_grow", at, room, on)
 
 func teardown():
 	if not _over: end()

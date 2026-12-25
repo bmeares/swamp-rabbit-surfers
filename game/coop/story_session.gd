@@ -30,11 +30,6 @@ func _online() -> bool:
 func guest() -> bool: return _connected() and not multiplayer.is_server()
 func _connected() -> bool:
  return _online() and multiplayer.multiplayer_peer.get_connection_status()==MultiplayerPeer.CONNECTION_CONNECTED
-func _party() -> bool:
- if not is_instance_valid(main): return false
- if main.get("party_session")==true: return true
- var party:=main.get_node_or_null("Party")
- return party!=null and party.has_method("engaged") and party.engaged()
 func _local_members() -> Array:
  var coop: Node=main.get("coop") if is_instance_valid(main) else null
  return coop.members if is_instance_valid(coop) else []
@@ -49,7 +44,7 @@ func _riders() -> Dictionary:
   if not member.get("disconnected",false) and is_instance_valid(member.get("rider")): out["local%d" % int(member.index)]=member.rider
  return out
 func shared() -> bool:
- if not is_instance_valid(main) or _party(): return false
+ if not is_instance_valid(main): return false
  if guest(): return _connected() and bool(remote.get("active",false))
  return not main.free_play() and (_local_members().size()>0 or (_connected() and multiplayer.get_peers().size()>0))
 func summary() -> Dictionary:

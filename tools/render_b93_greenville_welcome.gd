@@ -165,12 +165,11 @@ func run():
 	game_camera()
 	await frames(60)
 	await shot("5-ebike-leg", 4)
-	# 6 the star card
+	# 6 the finish
 	t.gw.sum = 210.0; t.gw.time = 240.0; t.gw.seconds = 281.0
 	t.gw.at = RULES.LAST; t.gw.done = true
-	t._show_card()
-	await until(func(): return mission.hud.card_showing(), 10)
-	await shot("6-star-card", 20)
+	t._farewell()
+	await shot("6-finish", 90)
 	print("GW_RENDER DONE")
 	host.free(); await frames()
 	quit(0)

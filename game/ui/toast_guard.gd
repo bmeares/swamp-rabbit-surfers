@@ -2,7 +2,7 @@ extends PanelContainer
 # b39: the arbiter (ui/ui_layout.gd) places it top centre as a notice: never over the mission card or another notice.
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS  # b39: it must run while paused to hide under the pause menu
-	preload("res://ui/ui_layout.gd").add(self, "tr", 10, {"group": "notice", "coop": true})
+	preload("res://ui/ui_layout.gd").add(self, "tr", 10, {"group": "notice", "coop": true, "patience": 15.0, "drop": queue_free})
 # b36 W-UI: the unlock / friendship toast (collection_screen.make_toast) hides while the pause menu, the map or any
 # full-screen panel is open, and shows again after (it used to draw over the pause menu).
 func _process(_dt: float) -> void:
@@ -16,6 +16,7 @@ func _process(_dt: float) -> void:
 	var cu := get_tree().root.get_node_or_null("ControllerUI")
 	var blocked := false
 	if m != null:
+		if m.get("travel_pending") == true or m.get("begin_pending") == true: blocked = true
 		if m.get("menus") != null and (m.menus.pause_ui != null or m.menus.title_ui != null): blocked = true
 		if m.get("map") != null and m.map != null and m.map.visible: blocked = true
 		if m.get("lifestyle") != null and m.lifestyle != null and is_instance_valid(m.lifestyle.get("panel")): blocked = true

@@ -131,7 +131,7 @@ void fragment() {
 	if (mode == 3 || mode == 5) {  // sidewalk or ONE City Plaza's gray paving
 		vec2 wuv = world.xz;
 		c = (mode == 5 ? vec3(0.70, 0.70, 0.68) : concrete) * (0.95 + 0.08 * patches);
-		c *= mode == 5 ? grain(CELL_CONCRETE, wuv / 3.2, wdx / 3.2, wdy / 3.2, 0.9) : grain(CELL_CONCRETE, wuv / 2.6, wdx / 2.6, wdy / 2.6, 0.85);
+		c *= mode == 5 ? grain(CELL_CONCRETE, wuv / 3.2, wdx / 3.2, wdy / 3.2, 0.9) : grain(CELL_CONCRETE, wuv / 2.6, wdx / 2.6, wdy / 2.6, 0.42);
 		if (code > 0.5) {
 			c = mix(c, c * 0.78, max(grid(UV.x, 1.5, 0.03), grid(across, max(w * 0.5, 1.5), 0.03) * step(3.0, w)));
 		}
@@ -146,6 +146,9 @@ void fragment() {
 			c = mix(c, curb * 0.92, band(fromc, 0.0, 0.25));
 		}
 		rough = 0.85;
+	} else if (mode == 7) {  // the curb round a parking lot and its planted islands: pale stone, a joint every 2 m
+		c = curb * 0.92 * (0.95 + 0.08 * patches) * grain(CELL_CONCRETE, world.xz / 2.6, wdx / 2.6, wdy / 2.6, 0.6);
+		c = mix(c, c * 0.72, grid(UV.x, 2.0, 0.03));
 	} else if (court_road) {  // Court Square's brick carriageway: running bond laid across the traffic
 		vec2 bq = vec2(csq_t / 0.4 + floor(csq_s / 0.2) * 0.5, csq_s / 0.2);
 		c = mix(brick, brick_alt, hash(floor(bq)) * 0.8) * vec3(0.93, 0.9, 0.9) * (0.9 + 0.12 * patches);
@@ -216,7 +219,7 @@ void fragment() {
 			paint = dashes(UV.x - 0.3, 0.6, 1.2) * band(ax, 0.0, hw - 0.12);
 		} else if (code > 0.5) {
 			float cl = float(center);
-			if (mode == 4 || code > 1.5 && cl < 0.5 && w >= 6.0) {
+			if (mode == 4 || code > 1.5 && cl < 0.5 && w >= 5.5) {
 				cl = 2.0;
 			}
 			float yl = 0.0;

@@ -35,18 +35,22 @@ func current() -> Dictionary:
 func active() -> bool:
 	return tour != null
 
+# With the delegation, or on the way with their bags; not while they still wait for her somewhere.
+func at_work() -> bool:
+	return tour != null and tour.phase not in ["", "wait", "over"]
+
 func session() -> Node:
 	return content.main.get_node_or_null("StoryCoop") if content and is_instance_valid(content.main) else null
 
 func _available() -> bool:
 	if content == null or not is_instance_valid(content.main) or content.get("_world_entities_ready") != true: return false
-	if content.main.me() == null or content.main.party_session or content.main.free_play(): return false
-	if preload("res://party/input_guard.gd").competition_active(content.main): return false
+	if content.main.me() == null or content.main.free_play(): return false
+	if preload("res://ui/input_guard.gd").competition_active(content.main): return false
 	var coop := session()
 	return not (coop and coop.guest())
 
 func blocked() -> bool:
-	if get_tree().paused: return true
+	if get_tree().paused or content.main.get("begin_pending") == true or content.main.get("travel_pending") == true: return true
 	var ui := get_node_or_null("/root/ControllerUI")
 	if ui and ui.blocks_gameplay(): return true
 	var cuts: Node = content.main.get("cutscenes")

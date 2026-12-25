@@ -15,7 +15,7 @@ func check(ok: bool, label: String):
 
 func _initialize(): call_deferred("run")
 
-func measure(p: Node, mode: String, sprint: bool, bonus: float, party: bool) -> float:
+func measure(p: Node, mode: String, sprint: bool, bonus: float) -> float:
 	p.mode = mode
 	p.position = Vector3(0, 0.02, 0)
 	p.rotation = Vector3.ZERO
@@ -24,7 +24,6 @@ func measure(p: Node, mode: String, sprint: bool, bonus: float, party: bool) -> 
 	p.stamina = 1.0
 	p.sprint_exhausted = false
 	p.rabbit_sprint_speed = bonus
-	p.party_stats = {"speed": 1.0} if party else {}
 	Input.action_press("move_forward")
 	if sprint: Input.action_press("sprint")
 	else: Input.action_release("sprint")
@@ -91,16 +90,12 @@ func run():
 	check(legs.count() == 10 and is_equal_approx(p.rabbit_sprint_speed, 1.5) and saved.rabbit_powerup_purchases.size() == 3, "save reload restores speed and purchase history")
 	legs.main = null # Movement measurements supply their own equipment values.
 	for mode in ["walk", "bike"]:
-		var cruise: float = await measure(p, mode, false, 1.0, false)
-		var cruise_legs: float = await measure(p, mode, false, 1.5, false)
-		var sprint: float = await measure(p, mode, true, 1.0, false)
-		var sprint_legs: float = await measure(p, mode, true, 1.5, false)
-		var party: float = await measure(p, mode, true, 1.0, true)
-		var party_legs: float = await measure(p, mode, true, 1.5, true)
+		var cruise: float = await measure(p, mode, false, 1.0)
+		var cruise_legs: float = await measure(p, mode, false, 1.5)
+		var sprint: float = await measure(p, mode, true, 1.0)
+		var sprint_legs: float = await measure(p, mode, true, 1.5)
 		check(is_equal_approx(cruise, cruise_legs) and sprint_legs > sprint * (1.45 if mode == "walk" else 1.2),  # a bike rolls against the air since 2.67
 			 "%s: real movement gains sprint speed while cruise stays unchanged (%s)" % [mode, [cruise, cruise_legs, sprint, sprint_legs]])
-		check(is_equal_approx(party, party_legs), "%s: equipment speed stays outside balanced Party matches" % mode)
-	p.party_stats = {}
 	legs.main = main
 	var content = fixture.Content.new()
 	content.main = main

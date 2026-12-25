@@ -5,39 +5,10 @@ extends RefCounted
 # Positions are authored in the rider's rest space (rider faces -Z, head bone at y 1.55) and converted to
 # bone space with the bone's global rest, like the jetpack mount, so they follow every animation.
 const DATA := "res://data/lifestyle.json"
-const RIDER_SLOTS := ["head", "helmet", "neck", "back", "jersey", "trailkit", "costume"]
+const RIDER_SLOTS := ["head", "helmet", "neck", "back", "jersey", "trailkit"]
 const RIDE_SLOTS := ["bell", "light", "basket", "flag", "streamers", "paint", "wheels", "deck"]
 const SLOTS := RIDER_SLOTS + RIDE_SLOTS
 const TUCK_HAIR := ["afro", "bun", "cap", "curls"]  # bulky hair hides under a hat (b36: every style shows tucked + its under piece)
-const PARTY_ITEMS := [
- {"id":"party_hat_rabbit","name":"Rabbit ears","slot":"head","color":"e8c547"},
- {"id":"party_hat_duck","name":"Quack cap","slot":"head","color":"f2cc45"},
- {"id":"party_hat_wizard","name":"Starry wizard","slot":"head","color":"7c61b5"},
- {"id":"party_hat_propeller","name":"Propeller cap","slot":"head","color":"5fc9b8"},
- {"id":"party_hat_pirate","name":"Captain's hat","slot":"head","color":"25394b"},
- {"id":"party_hat_antenna","name":"Robot antenna","slot":"head","color":"a8bec9"},
- {"id":"party_hat_topper","name":"Big top hat","slot":"head","color":"a6203c"},
- {"id":"party_hat_frog","name":"Swamp frog cap","slot":"head","color":"7fa34b"},
- {"id":"party_hat_ballpark","name":"Ballpark cap","slot":"head","color":"416f9b"},
- {"id":"party_hat_ranger","name":"River ranger hat","slot":"head","color":"ad9765"},
- {"id":"party_hat_chef","name":"Chef's toque","slot":"head","color":"f3eee0"},
- {"id":"party_hat_hardhat","name":"Trail crew hardhat","slot":"head","color":"edbd48"},
- {"id":"party_hat_firefly","name":"Firefly antennae","slot":"head","color":"7fa34b"},
- {"id":"party_costume_frog","name":"Swamp frog","slot":"costume","color":"7fa34b","hat":"party_hat_frog","outfit":"jogger","hint":"Hop along the Reedy"},
- {"id":"party_costume_ranger","name":"River ranger","slot":"costume","color":"ad9765","hat":"party_hat_ranger","outfit":"flannel","hint":"Keep Greenville green"},
- {"id":"party_costume_slugger","name":"Ballpark slugger","slot":"costume","color":"416f9b","hat":"party_hat_ballpark","outfit":"cycling","hint":"Swing for the skyline"},
- {"id":"party_costume_mechanic","name":"Trail mechanic","slot":"costume","color":"e6ab42","hat":"party_hat_hardhat","outfit":"business","hint":"Ready for a rolling repair"},
- {"id":"party_costume_chef","name":"Downtown chef","slot":"costume","color":"f3eee0","hat":"party_hat_chef","outfit":"casual","hint":"Serve a winning round"},
- {"id":"party_costume_lifeguard","name":"Liberty lifeguard","slot":"costume","color":"e87659","hat":"party_hat_bucket_reedy","outfit":"rainshell","hint":"Making a splash"},
- {"id":"party_costume_busker","name":"Main Street busker","slot":"costume","color":"a74754","hat":"party_hat_topper","outfit":"flannel","hint":"A little street music"},
- {"id":"party_costume_firefly","name":"Reedy firefly","slot":"costume","color":"c8b951","hat":"party_hat_firefly","outfit":"jogger","hint":"Light up the trail"},
- {"id":"party_costume_duck","name":"Rainy duck","slot":"costume","color":"f2cc45","hat":"party_hat_duck","outfit":"rainshell","hint":"Waddle into trouble"},
- {"id":"party_costume_robot","name":"Tin robot","slot":"costume","color":"a8bec9","hat":"party_hat_antenna","outfit":"business","hint":"Beep. Boop. Bonk."},
- {"id":"party_costume_wizard","name":"Park wizard","slot":"costume","color":"7c61b5","hat":"party_hat_wizard","outfit":"hoodie","hint":"Absolutely no spells"},
- {"id":"party_costume_hero","name":"Super rabbit","slot":"costume","color":"e85f66","hat":"party_hat_rabbit","outfit":"jogger","hint":"Cape first, plan later"},
- {"id":"party_costume_pirate","name":"Picnic pirate","slot":"costume","color":"263d4d","hat":"party_hat_pirate","outfit":"flannel","hint":"Steal the snacks"},
- {"id":"party_costume_space","name":"Space cadet","slot":"costume","color":"e9eee8","hat":"party_hat_propeller","outfit":"wintercoat","hint":"One giant belly flop"}
-]
 static var _items := {}
 static var _mats := {}
 
@@ -47,17 +18,6 @@ static func items() -> Dictionary:
 		if d is Dictionary:
 			for it in d.get("progression", {}).get("items", []):
 				if it.get("kind", "") == "accessory": _items[it.id] = it
-	for entry in PARTY_ITEMS:
-		if not _items.has(entry.id):
-			var record: Dictionary=entry.duplicate()
-			record.kind="accessory"
-			_items[entry.id]=record
-	# Dressing-room versions preserve the original shop hats while remaining visible on wheels.
-	for entry: Dictionary in _items.values():
-		if entry.get("slot","")!="head" or not str(entry.get("id","")).begins_with("hat_"): continue
-		var alias: String="party_hat_"+str(entry.id).trim_prefix("hat_")
-		if _items.has(alias): continue
-		var copy: Dictionary=entry.duplicate(); copy.id=alias; copy.base_hat=entry.id; _items[alias]=copy
 	return _items
 
 static func item(id: String) -> Dictionary:
@@ -79,7 +39,7 @@ static func clean(g) -> Dictionary:
 	return out
 
 static func hat_on(a: Dictionary, riding_helmet: bool, helmet_outfit: bool) -> bool:
-	return equipped(a,"head").begins_with("party_hat_") or (not riding_helmet and not helmet_outfit and equipped(a,"head")!="")
+	return not riding_helmet and not helmet_outfit and equipped(a,"head")!=""
 
 static func tuck_hair(a: Dictionary) -> bool:
 	return str(a.get("hair", "")) in TUCK_HAIR
@@ -177,7 +137,6 @@ static func rider(r: Node3D, a: Dictionary, riding_helmet: bool, helmet_outfit: 
 		for helmet_root in r.find_children("RidingHelmet", "Node3D", true, false): helmet_root.visible=false
 		_hat(sk, equipped(a, "head"))
 	if not chosen_hat and (riding_helmet or helmet_outfit) and equipped(a, "helmet") != "": _helmet_addon(sk, equipped(a, "helmet"))
-	if equipped(a, "costume") != "": _costume(sk,equipped(a,"costume"))
 	if equipped(a, "neck") != "": _neck(sk, equipped(a, "neck"))
 	# Back kits cover the ordinary bag visually; its saved selection/effects remain intact.
 	if equipped(a, "back") != "" and equipped(a, "trailkit") not in ["trailkit_picnic_pack", "trailkit_firefly_wings"]: _back(sk, equipped(a, "back"))
@@ -238,19 +197,18 @@ static func hair_under(r: Node3D, a: Dictionary, covered: bool):
 		if n.begins_with("hair_under_"): mi.visible = covered and n == under
 		elif covered: mi.visible = n == "hair_tucked"
 
-# A costume or hat is a single draw with the same shader as the rider. Keep
-# a shared resource per style for the full and distant rider and lobby photos.
+# A hat is a single draw with the same shader as the rider. Keep
+# a shared resource per style for the full and distant rider.
 static var _festival_meshes := {}
 static func _festival(sk: Skeleton3D, id: String, slot: String, bone: String):
-	var key: String = item(id).get("base_hat",id)
-	if key.is_empty() or not items().has(key): return
-	if not _festival_meshes.has(key):
-		_festival_meshes[key] = load("res://player/art/festival/%s.res" % key)
+	if not items().has(id): return
+	if not _festival_meshes.has(id):
+		_festival_meshes[id] = load("res://player/art/festival/%s.res" % id)
 	var holder := _mount(sk,bone,slot,id)
 	if not holder: return
 	var piece := MeshInstance3D.new()
-	piece.name = key
-	piece.mesh = _festival_meshes[key]
+	piece.name = id
+	piece.mesh = _festival_meshes[id]
 	piece.material_override = load("res://content/char_kit.gd").material()
 	holder.add_child(piece)
 
@@ -452,6 +410,3 @@ static func tint_vehicle(visual: Node3D, tint: Color, p: Node):
 			m.albedo_color = m.albedo_color * tint
 			mi.material_override = m
 
-
-static func _costume(sk: Skeleton3D,id: String):
-	_festival(sk,id,"costume","spine")

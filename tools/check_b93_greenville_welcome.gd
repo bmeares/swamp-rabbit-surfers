@@ -18,7 +18,7 @@ extends SceneTree
 #              and one beacon on every leg, nobody wandering (each delegate near the group), no fail state;
 #              b95: every moving delegate on the walk / jog gait with its feet planted (stride x playback rate
 #              matches their real speed) at an adult cadence, the group at your own on-foot pace.
-#              Both must finish with one star card, pay Rabbit Bucks once at the played tier, grant the e-bike
+#              Both must finish with one finish card, pay Rabbit Bucks once at the played tier, grant the e-bike
 #              once, leave the Reedy Rides errand for the e-bike, file the four lore cards and unlock Mary's
 #              chapter. Timings are printed.
 #   tools/run_check.sh --fps --timeout=1800 check_b93_greenville_welcome [-- --only=rules|ground|migration|strong|clumsy]
@@ -27,7 +27,7 @@ const DIFF = preload("res://content/difficulty.gd")
 const LOCO = preload("res://player/locomotion.gd")
 const Q := "q_shannon_tour"
 const BEFORE := ["q_mike_pizza", "q_ty_trail_connections", "q_steve_concert"]
-const PHASES := ["wait", "lead", "stop", "press", "admire", "mount", "ride", "card"]
+const PHASES := ["wait", "lead", "stop", "press", "admire", "mount", "ride", "over"]
 # Lines and rules the rebuild removed (owner: "acting like children"; "too many rules"): none may come back.
 const GONE_LINES := ["Whoosh! The wind took our tour pennants!", "Our pennants! You're a natural guide.", "Lead on! We'll try to keep up.",
 	"Wait for their eyes!", "Catch the pennants", "Say Greenville!", "Selfie!", "Ice cream!", "Ducks! Look at the ducks!", "Wait for me!",
@@ -166,9 +166,6 @@ func _monitor():
 		for ch in a.get_children():
 			if ch is Label3D: watch.bad.append("label over a delegate: " + ch.text)
 	if not content.st().quests.has(Q) and not content.quest_completed(Q): watch.bad.append("the quest vanished without completing")
-	var card: bool = mission.hud.card_showing()
-	if card and not watch.card_was: watch.cards += 1
-	watch.card_was = card
 
 # b95: feet plant (the clip's stride speed at its playback rate matches how fast the delegate actually moves) and the
 # cadence stays an adult's, every moving frame of every delegate while leading.
@@ -204,7 +201,7 @@ func _gait_sample(t):
 		if gait == "run": watch.gait_jog += 1
 
 func new_watch():
-	watch = {"phases": {}, "bad": [], "objectives": {}, "leg_key": "", "leg_from": 0, "leg_obj": "", "legs": {}, "wander": 0, "line_seen": 0, "line_off": 0, "min_close": 1.0, "cards": 0, "card_was": false,
+	watch = {"phases": {}, "bad": [], "objectives": {}, "leg_key": "", "leg_from": 0, "leg_obj": "", "legs": {}, "wander": 0, "line_seen": 0, "line_off": 0, "min_close": 1.0, 
 		"gait_n": 0, "gait_v": 0.0, "gait_other": 0, "gait_slide": 0.0, "gait_slid": 0, "gait_steps": 0.0, "gait_steps_max": 0.0, "gait_jog": 0}
 
 # --- movement bots (real movement actions; tank steering like the Story rider) -------------------------
@@ -440,8 +437,9 @@ func play(label: String, strong: bool, level: int):
 		if int(s.get("step", -1)) >= 0 and k != RULES.LAST:
 			check(int(content.st().quests[Q].step) == int(s.step) + 1 and ("q_shannon_tour:%d" % int(s.step)) in host.save.get("mission_lore", []), label + ": %s ends step %d and files its lore card" % [s.id, int(s.step)], content.st().quests[Q].step)
 		timings[label][str(s.id)] = snappedf(game_seconds() - l0, .1)
-	await until(func(): return mission.hud.card_showing(), 12)
-	check(mission.hud.card_showing(), label + ": one star card closes the tour")
+	var b_before := int(host.save.bucks)
+	var owned_before: int = host.save.owned.count("ebike")
+	await until(func(): return content.quest_completed(Q), 12)   # they wave, and the chapter's own card is the only one
 	timings[label].tour = snappedf(game_seconds() - t0, .1)
 	timings[label].tour_clock = snappedf(float(t.gw.seconds), .1)
 	var stars := RULES.stars(t.gw, level)
@@ -449,9 +447,6 @@ func play(label: String, strong: bool, level: int):
 	print("B93_GW RESULT_", label, " stars=", stars, " together=", snappedf(avg, .01), " seconds=", snappedf(float(t.gw.seconds), .1), " min_close=", snappedf(watch.min_close, .01))
 	if strong: check(stars == 3 and avg >= RULES.together_target(level), label + ": keeping pace earns three stars", [stars, avg, t.gw.seconds])
 	else: check(avg < RULES.together_target(level) and stars < 3 and watch.min_close < .5, label + ": rushing ahead shows on the indicator and costs a star (never a fail)", [stars, avg, watch.min_close])
-	var b_before := int(host.save.bucks)
-	var owned_before: int = host.save.owned.count("ebike")
-	await key(KEY_ENTER)
 	await settle_ui()
 	# ---- b95: the delegation's gait (owner: "make the delegates walk faster"): feet plant, an adult's cadence
 	var gn := maxi(int(watch.gait_n), 1)
@@ -463,7 +458,6 @@ func play(label: String, strong: bool, level: int):
 	# ---- the single rule held all the way
 	check(watch.bad.is_empty(), label + ": every frame: one objective (<= 8 words, constant per leg), a line and one beacon per leg, no childish clip, no fail", watch.bad.slice(0, 6))
 	check(watch.wander == 0, label + ": nobody wanders off (every delegate within 12 m of the group on every leg)", watch.wander)
-	check(watch.cards == 1, label + ": exactly one star card", watch.cards)
 	check(watch.line_seen > 20 and watch.line_off <= watch.line_seen / 10, label + ": the rider walks and rides on the gold line, lying on the surface (sampled at their feet; off at kerbs and steps at most 1 in 10)", [watch.line_seen, watch.line_off])
 	check(watch.legs.size() == RULES.LAST, label + ": a gold line on all six legs", watch.legs.keys())
 	var total_presses := 0
@@ -566,7 +560,7 @@ func ground_check():
 func rules():
 	# one objective at a time, short
 	var reachable := {"wait": range(0, RULES.PHOTO + 1), "lead": range(0, RULES.PHOTO), "stop": range(0, RULES.LAST + 1), "press": [RULES.PHOTO],
-		"mount": [RULES.PHOTO], "ride": [RULES.PHOTO, RULES.PHOTO + 1], "card": [RULES.LAST]}
+		"mount": [RULES.PHOTO], "ride": [RULES.PHOTO, RULES.PHOTO + 1]}
 	for ph in reachable:
 		for k in reachable[ph]:
 			var o := RULES.objective(k, "lead" if ph == "ride" else ph)

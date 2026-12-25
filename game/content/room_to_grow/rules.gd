@@ -68,7 +68,6 @@ const KIT_TYPES := ["ball", "blocks", "paint", "books"]
 const KIT_KEYS := {"ball": "left", "blocks": "up", "paint": "right", "books": "down"}
 const KIT_NAMES := {"ball": "Ball", "blocks": "Blocks", "paint": "Paint", "books": "Books"}
 const KIDS_BY_LEVEL := [6, 7, 8]
-const KIDS_AT_ONCE := 3
 const STAR_3_MISSES := 1
 const STAR_2_MISSES := 3
 const WALK_SPEED := 2.4             # m/s the first child walks up ...
@@ -79,9 +78,9 @@ const MIND_AFTER_S := 0.9           # seconds after asking before such a child c
 # Help text per beat (pause -> mission help).
 static func help(task: String) -> String:
 	match task:
-		"yard": return "Walk to the drop pile and press Use to pick up a piece; press Use again to set it on the tile in front of you. You set it down facing the way you face, so turn to aim the caregiver seats. Use on a placed piece picks it back up. The yard shows three signals: a sight-line fan from the seats (green when it covers the play corner), a walking path from the IN gate to the pickup desk (green when short and clear of the play corner) and a ripple around the garden (green when it is away from the noisy play corner). With empty hands, Use asks Tina for a tip. Any finished yard can open: ring the gate bell (Use at the IN gate). Three greens open it at once. Stars count the green signals."
-		"kit_run": return "Tina lends you her cargo bike: switch to it (Switch wheels) or press Use beside it. Ride the play kits to the neighborhood play space (about half a mile). Long stops on the brake, crashes, sharp swerves at speed and curb hops shake the stack (coast to slow down; a quick dab of the brake is fine); the meter shows the wobble. When it tops out a kit falls off: ride over it to scoop it back. Smooth riding builds a streak. Optional: slow down near a waving family and ring your bell to hand them a flyer. Every ride arrives; kits aboard, few spills and flyers earn stars."
-		"opening": return "Children come up one at a time and show what they want: a ball, blocks, paint or books. Hand them the matching kit with the arrow keys or WASD, the D-pad or left stick, 1-4, or tap the buttons. A wrong kit just gets a shake of the head; matches in a row build a combo. Stars count the mix-ups (none or one: three stars)."
+		"yard": return "Carry the four pieces from the pile into the yard. Press Use to pick one up and Use again to set it on the golden tile in front of you; it faces the way you face. The tiles the caregivers can watch, the footsteps to the pickup desk and the ripple around the garden turn green when a piece stands well: seats that see the play corner, a short way from the gate to the desk, a garden away from the noise. With empty hands, Use asks Tina for a tip. Three greens open the yard at once; any finished yard opens when you ring the gate bell."
+		"kit_run": return "Get on Tina's cargo bike (Use beside it, or Switch wheels) and ride the kits to the new play space. Long stops on the brake, crashes, sharp swerves and curb hops shake the stack. A kit that falls waits under a golden arrow: ride over it to scoop it up. If you like, slow down beside a waving family and ring your bell to hand them a flyer. Every ride arrives."
+		"opening": return "Each child shows what they wish for: the ball, blocks, paint or books. Hand it over with the arrow keys or WASD, the D-pad or left stick, 1-4, or tap the picture. A mix-up only gets a shake of the head."
 	return ""
 
 # ---------------------------------------------------------------------------- grid
@@ -404,6 +403,11 @@ static func loans_cargo_bike(save: Dictionary) -> bool:
 	return qs is Dictionary and int(qs.get("step", 0)) >= 1 and int(qs.get("rtg_v", 0)) >= VERSION
 
 # The yard shown at the house once the yard beat is done (the default for older saves).
+# From the daycare's place to the middle of its yard. Each site has its own: the lawn must be open, no tree in the paving.
+static func yard_offset(step: Dictionary, place_key: String) -> Vector2:
+	var off: Array = step.get("offsets", {}).get(place_key, step.get("offset", [-30, -13]))
+	return Vector2(float(off[0]), float(off[1]))
+
 static func built_layout(s: Dictionary) -> Dictionary:
 	var rec = s.get(SAVE_KEY, {})
 	var layout = rec.get("layout", {}) if rec is Dictionary else {}

@@ -5,7 +5,7 @@ global uniform float weather_wetness;
 global uniform float weather_snow;
 uniform sampler2D rock : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2D lawn_tex : source_color, filter_linear_mipmap, repeat_enable;
-uniform float lawn_uv = 0.08;
+uniform float lawn_uv = 0.25;
 uniform vec3 lawn_tint = vec3(1.0);
 uniform bool use_lawn = false;
 varying vec2 at;

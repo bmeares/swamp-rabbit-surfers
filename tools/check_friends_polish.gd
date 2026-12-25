@@ -101,7 +101,7 @@ func run():
 	menus.set("_inviting", true)
 	menus.refresh_friends()
 	await settle()
-	check(menus.friends_ui.find_child("Invite", true, false).disabled and menus.friends_ui.find_child("AddPlayer", true, false).disabled and menus.friends_ui.find_child("Competitive", true, false).disabled, "opening a room prevents simultaneous local join/Party start")
+	check(menus.friends_ui.find_child("Invite", true, false).disabled and menus.friends_ui.find_child("AddPlayer", true, false).disabled, "opening a room prevents a local join at the same time")
 	menus.set("_inviting", false)
 	menus.set("_invite_error", "Server unavailable. Try again.")
 	menus.refresh_friends()

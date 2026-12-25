@@ -20,10 +20,13 @@ uniform float lift = 1.25;
 uniform bool use_foam = false;
 uniform sampler2D foam_tex : source_color, filter_linear_mipmap, repeat_disable;
 
+// Whole numbers in, an exact number out. The usual fract() hash loses its last digits a few kilometres from the middle of
+// the map: two neighbouring cells then disagreed about the corner they share, and Furman Lake showed the grid as straight seams.
 float h21(vec2 p) {
-	vec3 p3 = fract(vec3(p.xyx) * 0.1031);
-	p3 += dot(p3, p3.yzx + 33.33);
-	return fract((p3.x + p3.y) * p3.z);
+	uvec2 q = uvec2(ivec2(p)) * uvec2(1597334677u, 3812015801u);
+	uint n = (q.x ^ q.y) * 1597334677u;
+	n ^= n >> 15u;
+	return float((n * 2246822519u) >> 8u) / 16777216.0;
 }
 
 float vnoise(vec2 p) {
@@ -59,9 +62,23 @@ void fragment() {
 	col = mix(col, col*vec3(1.14,.92,.74) + vec3(.021,.008,.002), park*.81);
 	col *= 1. - (shade*.22 + .05*n)*park;
 	foam *= 1. - park*.81;
+	// A lake or pond has no current: world_builder's level planes carry no UV, the river's ribbons do. Still water, broad
+	// soft patches of light, a slow swell and a few glints far apart. No foam: there is nothing to make it.
+	float lake = 1. - step(1e-5, abs(UV.x) + abs(UV.y) + fwidth(UV.x) + fwidth(UV.y));
+	float broad = 0., cat = 0.;
+	if (lake > .5) {
+		broad = vnoise(w.xz * .021 + TIME * .012) * .65 + vnoise(w.zx * .057 - TIME * .017) * .35;
+		cat = vnoise(vec2(w.x * .8 + w.z * .6, w.z * .8 - w.x * .6) * vec2(.05, .33) + vec2(TIME * .05, -TIME * .03));   // long breaths of wind
+		float far = smoothstep(18., 160., -VERTEX.z);
+		vec3 still = mix(base, base * vec3(1.10, .97, .84) + vec3(.022, .014, .006), .7);
+		col = still * mix(.84, 1.16, smoothstep(.2, .8, broad));
+		col += vec3(.030, .042, .040) * smoothstep(.52, .86, cat) * (1. - .55 * far);
+		foam = 0.;
+		glint *= step(.55, broad) * .55;
+	}
 	ALBEDO = mix(col, foam_col, foam);
 	EMISSION = vec3(1.0, 0.97, 0.9) * glint * sparkle * (1.0 - park*.42) * (1.0 - night) * (1.0 - foam);
-	ROUGHNESS = mix(0.22, 0.6, foam);
+	ROUGHNESS = mix(mix(0.22, 0.6, foam), .27, lake);
 	SPECULAR = 0.4;
 	if (use_foam && floor(UV.x * 4.0) == 0.0 && floor(UV.y * 4.0) == 3.0) {
 		vec2 tuv = clamp((UV - vec2(0.0025, 0.7525)) / 0.245, vec2(0.0), vec2(1.0));

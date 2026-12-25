@@ -209,9 +209,9 @@ func finale():
 	for i in 200: await physics_frame
 	await shot("19-finale-network-open")
 	host.cutscenes._skip = true
-	await until(func(): return is_instance_valid(host.lifestyle.panel) and host.lifestyle.panel.find_child("ReedyRidesButton", true, false) != null, 30)
+	await until(func(): return not host.cutscenes.active(), 30)
 	await frames(30)
-	await shot("20-finale-reward-panel")
+	await shot("20-finale-back-on-the-trail")
 	await board_shots("21-board-all-lit")
 	print("B93_RENDER done ", shots.size())
 	host.free(); await frames()

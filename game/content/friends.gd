@@ -120,6 +120,8 @@ func progress(id: String) -> float:
 	return clampf(float(pts(id) - a) / float(maxi(1, b - a)), 0.0, 1.0)
 
 # --- points ---------------------------------------------------------------------------------------------------------
+var _mission_quiet := false
+
 # Adds friendship and grants every level reached, in order, once. Returns the levels newly reached.
 func add(id: String, amount: int, why := "") -> Array:
 	if not has_friend(id) or amount <= 0: return []
@@ -135,7 +137,7 @@ func add(id: String, amount: int, why := "") -> Array:
 	if not reached.is_empty():
 		var name_ := npc_name(id)
 		last_level_up = {"npc": id, "level": reached[-1], "rewards": reached.map(func(l): return reward_text(l)), "shown": false}
-		if reached[-1] > 1: _toast("Friendship · %s" % name_, "%s  ·  %s" % [levels[reached[-1]].get("name", ""), reward_text(reached[-1])])  # the first heart comes with every first hello
+		if reached[-1] > 1 and not _mission_quiet: _toast("Friendship · %s" % name_, "%s  ·  %s" % [levels[reached[-1]].get("name", ""), reward_text(reached[-1])])  # the first heart comes with every first hello
 	if content and content.talk.visible and content.talk_npc == id: header(id)
 	return reached
 
@@ -163,7 +165,9 @@ func on_talk(id: String) -> bool:
 
 # A finished gig / chapter / World Mission (content.advance, first completion).
 func on_mission(giver: String):
+	_mission_quiet = true
 	add(giver, int(points.get("mission", 40)), "mission")
+	_mission_quiet = false
 
 # --- level rewards ----------------------------------------------------------------------------------------------------
 func _grant_level(id: String, l: int):
@@ -216,7 +220,7 @@ func grant_home_item(item_id: String):
 		var pend: Array = s.get_or_add("home_pending", [])
 		if item_id not in pend: pend.append(item_id)
 	var info := gift_info(item_id)
-	if not info.is_empty(): _toast("Keepsake from " + info.npc_name, "%s · for your home" % info.name)
+	if not info.is_empty() and not _mission_quiet: _toast("Keepsake from " + info.npc_name, "%s · for your home" % info.name)
 
 func _flush_home():
 	var s := st()
@@ -406,7 +410,7 @@ func buy_gift(gid: String) -> bool:
 const FORAGE_MAX := 3
 func _forage():
 	var m := main()
-	if m and (bool(m.get("begin_pending")) or bool(m.get("party_session")) or preload("res://party/input_guard.gd").competition_active(m)): return
+	if m and (bool(m.get("begin_pending")) or preload("res://ui/input_guard.gd").competition_active(m)): return
 	var p: Node3D = m.me() if m else null
 	if p == null or content == null or not content.is_free_exploration(): return
 	var s := st()

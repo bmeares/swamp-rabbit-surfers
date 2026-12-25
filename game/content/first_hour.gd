@@ -62,6 +62,9 @@ func expected(p: Node3D) -> String:
 func _who_waits() -> String:
 	for id in content.st().get("quests", {}):
 		if content.is_chapter(id) and content.step(id).get("type", "") == "talk_to": return str(content.step(id).npc)
+	if not content.story_mission_active() and not content.going_home():
+		var nxt: Dictionary = content.next_mission()
+		if not nxt.is_empty(): return str(nxt.get("giver", ""))
 	return ""
 
 # content.slot: after that evening Walt spends his late afternoons in the garden on McHan Street. The tomato came from

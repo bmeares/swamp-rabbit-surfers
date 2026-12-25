@@ -49,7 +49,7 @@ func _ready():
 	for c in find_children("*", "Control", true, false): c.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	voice = preload("res://ui/talk_voice.gd").new()
 	add_child(voice)
-	LAYOUT.add(self, "bc", 3)
+	LAYOUT.add(self, "bc", 3, {"voice": "speech"})
 	set_process(false)
 
 # level -1: somebody without a friendship. fresh: a heart has just filled.

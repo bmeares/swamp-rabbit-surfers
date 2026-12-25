@@ -177,7 +177,7 @@ static func occluded_by_canopy(from: Vector3, to: Vector3, wn: Node = null) -> b
 	return false
 
 # b40 CAMTUNE: the canopy shader's camera clearance (world/canopy.gdshader clear_*): leaf blobs near the lens and along
-# the sight line to the rider shrink away, so the follow cam keeps its height and distance under trees (replaces the
+# the sight line to the rider shrink away (trunks and limbs too, to the line down their middle), so the follow cam keeps its height and distance under trees (replaces the
 # FEEL / MOVE dip and duck). The follow cam calls this at 10 Hz; materials are only touched when a value changes.
 const WORLD_CANOPY = preload("res://world/canopy.gd")
 const CLEAR_ON := true      # flip to false for the b40 look (no clearance; player.gd CAMTUNE_CANOPY also brings the dip back)
@@ -185,6 +185,14 @@ static var _clear := [-1.0, -1.0, 0, 0.0]
 static var wide := Vector2.ZERO   # while everybody shares one picture (coop/shared_view.gd): how far away its lens is, and half of how far apart they are
 static var stage := Vector2.ZERO  # a place with a lens of its own (Tina's yard): how far off its middle is, and how wide a view of it the leaves leave free
 static func set_clearance(on: bool, arm: float) -> void:
+	if not on and stage.x <= 0.0:  # the photo camera (ui/photo_mode.gd) looks at the rider too: the same free view
+		var wn := world()
+		var vc: Camera3D = wn.get_viewport().get_camera_3d() if wn else null
+		if vc and vc.name == &"PhotoCam" and vc.get_parent().has_method("me"):
+			var who: Node3D = vc.get_parent().me()
+			if who:
+				on = true
+				arm = vc.global_position.distance_to(who.global_position + Vector3.UP * 1.25)
 	var c := 1.0 if (on or stage.x > 0.0) and CLEAR_ON else 0.0
 	var l := snappedf(stage.x if stage.x > 0.0 else (wide.x if wide.x > 0.0 else arm), 0.25)
 	var r := snappedf(stage.y, 0.5) if stage.x > 0.0 else (snappedf(1.7 + wide.y, 0.5) if wide.x > 0.0 else 1.7)

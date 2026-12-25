@@ -254,9 +254,9 @@ func run():
 	tour.cancel()
 	await visit(PASS.LIBRARY)
 	var transit="q_bus_loop"
-	c.st().quests[transit]={"step":0,"n":0.}
+	c.st().quests[transit]={"step":2,"n":0.}
 	check(c._green_action(PASS.LIBRARY) and c.use(player),"Cameron can send you to the library even after the daily visit")
-	check(c.st().quests.get(transit,{}).get("step")==1 and c.st().bucks==total,"library advances Cameron without duplicate reward")
+	check(c.st().quests.get(transit,{}).get("step")==3 and c.st().bucks==total,"library advances Cameron without duplicate reward")
 	print("CAMPUS DONE ",checks," checks, ",failures," failures")
 	if camera:camera.queue_free()
 	host.queue_free()

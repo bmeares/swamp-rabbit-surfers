@@ -107,7 +107,7 @@ func travel_to(place: String) -> String:
 
 func _editable() -> String:
  if main == null or main.content == null or main.me() == null or main.begin_pending: return "Load a game first."
- if not (main.multiplayer.multiplayer_peer is OfflineMultiplayerPeer) or main.party_session: return "Use a single-player slot for Game tools."
+ if not (main.multiplayer.multiplayer_peer is OfflineMultiplayerPeer): return "Use a single-player slot for Game tools."
  if main.travel_pending or main.content._mission_resetting: return "Wait for the current transition to finish."
  if main.cutscenes and main.cutscenes.active(): return "Finish or skip the cutscene first."
  return ""

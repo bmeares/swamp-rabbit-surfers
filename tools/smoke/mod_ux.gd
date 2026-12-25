@@ -1,6 +1,6 @@
 extends RefCounted
-# b40 UX (docs/CHECKPOINT-b40-ux.md): the persistent objective line (after the card's peek, hidden in the pause menu,
-# placed by the overlap arbiter), J / D-pad up re-peeks the card, the info card is a passive notice (no buttons), the
+# b40 UX (docs/CHECKPOINT-b40-ux.md): the objective line (for some seconds, never beside the card, hidden in the pause menu,
+# placed by the overlap arbiter), J / D-pad up shows the card, the info card is a passive notice (no buttons), the
 # pause Game tab is down to ~10 buttons with one Scrapbook, and the Scrapbook's five tabs open and close.
 
 var s
@@ -26,8 +26,9 @@ func run(smoke) -> void:
 	var peeked: bool = await s.until(func(): return g.objective_key == mission_key and g.summary == mission_summary and g.card.text != "" and g.panel.visible and g.panel.modulate.a > 0.9 and not g.obj_panel.visible, 3.0)
 	s.check(peeked, "objective: the mission card peeks first, no line under it")
 	g.peek_t = g.PEEK_S + 0.1
+	g.tell()
 	var up: bool = await s.until(func(): return g.obj_panel.visible and g.obj_panel.modulate.a > 0.9, 4.0)
-	s.check(up and not g.panel.visible and g.obj_line.text != "", "objective: one line stays after the card fades (%s)" % g.obj_line.text)
+	s.check(up and not g.panel.visible and g.obj_line.text != "", "objective: one line once the card has faded (%s)" % g.obj_line.text)
 	var vr: Rect2 = s.root.get_visible_rect()
 	var r: Rect2 = g.obj_panel.get_global_rect()
 	s.check(vr.encloses(r) and r.size.y < 60.0 and r.position.y < vr.size.y * 0.3, "objective: a short line at the top (%s)" % r)
@@ -35,9 +36,12 @@ func run(smoke) -> void:
 	for e in LAYOUT.entries:
 		if is_instance_valid(e.c) and e.c != g.obj_panel and LAYOUT.showing(e.c) and not LAYOUT.held(e.c) and e.c.get_global_rect().grow(-1.0).intersects(r): bad.append(str(e.c.name))
 	s.check(bad.is_empty(), "objective: overlaps no other HUD panel%s" % s.list(bad))
+	g.line_t = g.LINE_S
+	s.check(await s.until(func(): return not g.obj_panel.visible, 3.0), "objective: the line goes again when it has been read")
 	s.check(g.on_quest_log(), "J / D-pad up: re-peeks the card in a story")
-	var back: bool = await s.until(func(): return g.panel.visible and g.panel.modulate.a > 0.5 and not g.obj_panel.visible, 3.0)
-	s.check(back, "J / D-pad up: the card is back, the line steps aside")
+	var hud_now: Node = host.get_node("HUD")
+	var back: bool = await s.until(func(): return g.panel.visible and g.panel.modulate.a > 0.5 and not g.obj_panel.visible and hud_now.card.modulate.a > 0.5 and hud_now.clock.modulate.a > 0.5, 3.0)
+	s.check(back, "J / D-pad up: the card with the clock and the balance, the line steps aside")
 	# info card: a passive notice
 	var info = host.get_node("InfoCards")
 	info.dismiss()

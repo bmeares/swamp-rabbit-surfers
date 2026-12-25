@@ -126,11 +126,6 @@ static func far_due(frame: int, phase: int, ticks: int, rate := FAR_HZ) -> bool:
 static func scan_stride(ticks: int) -> int:
 	return maxi(1, roundi(float(ticks) / 10.0))
 
-static func party_ambient_rate(distance_squared: float, ordinary_rate: float) -> float:
-	if distance_squared > 120.0 * 120.0: return 5.0 if ordinary_rate == 0.0 else minf(ordinary_rate, 5.0)
-	if distance_squared > 60.0 * 60.0: return 10.0 if ordinary_rate == 0.0 else minf(ordinary_rate, 10.0)
-	return ordinary_rate
-
 static func vkey(p: Vector2) -> Vector2i:
 	return Vector2i(roundi(p.x * 10.0), roundi(p.y * 10.0))
 
@@ -647,7 +642,6 @@ func tick(dt: float, pos: Vector2):
 	PerfTelemetry.add(&"tr_census", _t1 - _t0)
 	PerfTelemetry.add(&"tr_rebuild", _t2 - _t1)
 	PerfTelemetry.add(&"tr_audio", _t3 - _t2)
-	var party: bool = crowd._party_ambient
 	var hz := Engine.physics_ticks_per_second
 	for car in cars:  # cars out of sight update at FAR_HZ, accumulating their actual elapsed time
 		if car.dead:
@@ -660,7 +654,6 @@ func tick(dt: float, pos: Vector2):
 			rate = MID_HZ
 		elif d2 > NEAR_R * NEAR_R and not PerfTelemetry.b39_off:
 			rate = NEAR_HZ  # b39: 30-60 m at 30 Hz (every tick on the 30 Hz tiers); within 30 m every tick
-		if party: rate = party_ambient_rate(crowd.ambient_party_distance_squared(car.xz), rate)
 		if rate > 0.0:
 			car.far_dt += dt
 			if far_due(_frame, int(car.id) % 6, hz, rate):
@@ -1472,9 +1465,11 @@ func _gy(car: Dictionary, thresh: float) -> float:  # the road surface under a c
 		var base_y: float = crowd.main.ground(car.xz, false, false).y
 		var world: Node = crowd.main.get_node_or_null("World")
 		var bridge_y: float = world.bridge_road_y(car.xz, false) if world else -INF
-		# The road ribbon sits 2.5 cm above grade, with another 1.3 cm on Main.
+		# The road ribbon sits at world.Y.roads (4.5 cm above grade), with +1.3 cm on Main.
 		var main_st: bool = car.has("ri") and roads[car.ri].get("main", false)
-		car.gy = maxf(base_y, bridge_y) + (0.038 if main_st else 0.025)
+		var road_y: float = float(world.Y.roads) if world and world.get("Y") != null else 0.045
+		var main_lift: float = float(world.MAIN_ST_LIFT) if world and world.get("MAIN_ST_LIFT") != null else 0.013
+		car.gy = maxf(base_y, bridge_y) + (road_y + main_lift if main_st else road_y)
 	return car.gy
 
 const MM_KIND := {"sedan": "sedan", "small_suv": "suv", "pickup": "pickup", "delivery_van": "van"}

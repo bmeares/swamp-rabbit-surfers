@@ -278,8 +278,8 @@
   "tower": {
     "height_m": 26.82,
     "base_m": [
-      7.8,
-      7.8
+      8.0,
+      8.0
     ],
     "godot_m": [
       0,
@@ -825,5 +825,39 @@
   "triangles": {
     "lod0": 39905,
     "lod1": 6331
-  }
+  },
+  "trees": [
+    {
+      "node": "tree_0",
+      "position_godot_m": [
+        6.7,
+        0,
+        6.7
+      ]
+    },
+    {
+      "node": "tree_1",
+      "position_godot_m": [
+        -6.7,
+        0,
+        6.7
+      ]
+    },
+    {
+      "node": "tree_2",
+      "position_godot_m": [
+        6.7,
+        0,
+        -6.7
+      ]
+    },
+    {
+      "node": "tree_3",
+      "position_godot_m": [
+        -6.7,
+        0,
+        -6.7
+      ]
+    }
+  ]
 }

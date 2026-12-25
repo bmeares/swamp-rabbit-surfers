@@ -34,30 +34,6 @@ static func _pipe_counts() -> Dictionary:
 		"specialization": int(RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_PIPELINE_COMPILATIONS_SPECIALIZATION)),
 	}
 
-static func _isolate_node(node: Node, saved: Array, samples: Node = null) -> void:
-	if node is GeometryInstance3D and node.visible and (samples == null or not samples.is_ancestor_of(node)):
-		# Preserve local visibility, including geometry below a hidden parent.
-		# Weak references also allow streaming to retire nodes while we prepare.
-		saved.append(weakref(node))
-		node.set_meta("party_warmup_visible",true)
-		node.visible = false
-
-static func _isolate_geometry(root: Node, samples: Node = null) -> Array:
-	var saved: Array = []
-	_isolate_node(root, saved, samples)
-	for node in root.find_children("*", "GeometryInstance3D", true, false):
-		_isolate_node(node, saved, samples)
-	return saved
-
-static func _restore_geometry(saved: Array) -> void:
-	for ref: WeakRef in saved:
-		var node = ref.get_ref()
-		if is_instance_valid(node) and not node.is_queued_for_deletion():
-			var lease: Dictionary=node.get_meta("party_race_visual_lease",{})
-			var hidden: bool=lease.get("kind","")=="hide" and lease.get("owner") is WeakRef and is_instance_valid(lease.owner.get_ref())
-			node.visible=not hidden
-			node.remove_meta("party_warmup_visible")
-
 static func _copy_camera_view(camera: Camera3D, previous: Camera3D) -> void:
 	# Keep the real rendering features and viewing distance. A different camera
 	# environment or MSAA configuration can invalidate precompiled pipelines.
@@ -72,25 +48,6 @@ static func _copy_camera_view(camera: Camera3D, previous: Camera3D) -> void:
 	camera.keep_aspect = previous.keep_aspect
 	camera.near = previous.near
 	camera.far = previous.far
-
-static func _needed_for_start(node: GeometryInstance3D, scope: Dictionary) -> bool:
-	if scope.is_empty(): return true
-	# Retain the complete prepared event, including effects revealed only on a
-	# kick, launch or goal. Other hidden stages and portrait worlds are unrelated.
-	var event: Node = scope.get("event")
-	if is_instance_valid(event) and event.is_ancestor_of(node): return true
-	var camera: Camera3D = scope.get("camera")
-	if not is_instance_valid(camera): return true
-	if not node.is_visible_in_tree() or node.get_world_3d() != camera.get_world_3d(): return false
-	if (node.layers & camera.cull_mask) == 0: return false
-	# Mesh origins can be kilometres from their actual surfaces (terrain and
-	# merged city meshes). Measure the closest point of the transformed bounds.
-	var bounds: AABB = node.global_transform * node.get_aabb()
-	var delta := (camera.global_position - bounds.get_center()).abs() - bounds.size * .5
-	var distance := Vector3(maxf(delta.x, 0.0), maxf(delta.y, 0.0), maxf(delta.z, 0.0)).length()
-	if distance > float(scope.get("radius", 160.0)): return false
-	if node.visibility_range_end > 0.0 and distance > node.visibility_range_end + node.visibility_range_end_margin: return false
-	return true
 
 # One record per distinct combination: [kind, node] (node = the first node found with it).
 static var stats := {}
@@ -112,23 +69,19 @@ static func _storage_props(obj: Object, include_objects: bool) -> Array:
 	_prop_cache[key] = props
 	return props
 
-static func _collect_gather(root: Node, effects_only: bool) -> Array[Node]:
+static func _collect_gather(root: Node) -> Array[Node]:
 	var all: Array[Node] = []
-	if not effects_only:
-		all.append_array(root.find_children("*", "MultiMeshInstance3D", true, false))
-		all.append_array(root.find_children("*", "MeshInstance3D", true, false))
+	all.append_array(root.find_children("*", "MultiMeshInstance3D", true, false))
+	all.append_array(root.find_children("*", "MeshInstance3D", true, false))
 	all.append_array(root.find_children("*", "Label3D", true, false))
 	all.append_array(root.find_children("*", "Sprite3D", true, false))
 	all.append_array(root.find_children("*", "GPUParticles3D", true, false))
 	all.append_array(root.find_children("*", "CPUParticles3D", true, false))
 	return all
 
-static func _collect_node(n, scope: Dictionary, seen: Dictionary, out: Array) -> void:
+static func _collect_node(n, seen: Dictionary, out: Array) -> void:
 	if not is_instance_valid(n) or not (n is GeometryInstance3D): return
 	var node: GeometryInstance3D = n
-	if not _needed_for_start(node, scope):
-		stats.outside_start += 1
-		return
 	if node is GPUParticles3D or node is CPUParticles3D:
 		var key: String = node.get_class() + ":"
 		if node is GPUParticles3D:
@@ -199,30 +152,30 @@ static func _collect_node(n, scope: Dictionary, seen: Dictionary, out: Array) ->
 			out.append(["mi", {"mesh": mi.mesh, "tf": 0, "col": false, "cd": false, "mo": mi.material_override,
 				"ov": mi.material_overlay, "cast": mi.cast_shadow, "gi": mi.gi_mode, "alpha": mi.transparency, "so": so, "path": str(mi.get_path())}])
 
-static func _collect(root: Node, tree: SceneTree = null, scope: Dictionary = {}, effects_only := false) -> Array:
+static func _collect(root: Node) -> Array:
 	# Materials can change features between events; instance IDs alone do not
 	# make their old shader signatures valid across multiple preparation runs.
 	_sig_cache.clear()
-	stats = {"mi": 0, "mm": 0, "mi_nomesh": 0, "mi_skin": 0, "mi_bones": 0, "mm_bones": 0, "mm_nomesh": 0, "outside_start": 0}
+	stats = {"mi": 0, "mm": 0, "mi_nomesh": 0, "mi_skin": 0, "mi_bones": 0, "mm_bones": 0, "mm_nomesh": 0}
 	var seen := {}
 	var out: Array = []
-	var all := _collect_gather(root, effects_only)
+	var all := _collect_gather(root)
 	for n in all:
-		_collect_node(n, scope, seen, out)
+		_collect_node(n, seen, out)
 	stats.nodes = all.size()
 	return out
 
-static func _collect_async(root: Node, tree: SceneTree, scope: Dictionary = {}, effects_only := false) -> Array:
+static func _collect_async(root: Node, tree: SceneTree) -> Array:
 	_sig_cache.clear()
-	stats = {"mi": 0, "mm": 0, "mi_nomesh": 0, "mi_skin": 0, "mi_bones": 0, "mm_bones": 0, "mm_nomesh": 0, "outside_start": 0}
+	stats = {"mi": 0, "mm": 0, "mi_nomesh": 0, "mi_skin": 0, "mi_bones": 0, "mm_bones": 0, "mm_nomesh": 0}
 	var seen := {}
 	var out: Array = []
-	var all := _collect_gather(root, effects_only)
+	var all := _collect_gather(root)
 	var slice_us := Time.get_ticks_usec() + 16000
 	for n in all:
 		if not is_instance_valid(n):
 			continue
-		_collect_node(n, scope, seen, out)
+		_collect_node(n, seen, out)
 		if Time.get_ticks_usec() >= slice_us:
 			await tree.process_frame
 			slice_us = Time.get_ticks_usec() + 16000
@@ -356,68 +309,12 @@ static func _spawn(rec: Array, holder: Node3D, i: int) -> Node3D:
 	holder.add_child(g)
 	return g
 
-static func _run_party_scene(tree: SceneTree, root: Node) -> void:
-	var t0 := Time.get_ticks_msec()
-	var p0 := _pipes()
-	var counts0 := _pipe_counts()
-	var viewport := root.get_viewport()
-	var previous := viewport.get_camera_3d()
-	viewport.disable_3d = true
-	var camera := Camera3D.new()
-	camera.name = &"PipelineWarmupCam"
-	root.add_child(camera)
-	if is_instance_valid(previous): _copy_camera_view(camera, previous)
-	camera.make_current()
-	var origin := camera.global_transform
-	var scope := {"camera": camera, "event": root.get_node_or_null("Party/PartyCourse"), "radius": 160.0}
-	# Godot4.8 precompiles the exact real MeshInstance/MultiMesh surface and
-	# vertex formats, including occluded surfaces. Drawing detached copies
-	# adds new variants and dozens of render frames without preparing the real
-	# skinned riders, terrain or shadows. Draw those actual scene passes below.
-	# Hidden text/sprites and particle emission still need explicit activation;
-	# keep their nonmutating copies alive throughout the complete camera tour.
-	var effects := _collect(tree.root, tree, scope, true)
-	var holder := Node3D.new()
-	holder.name = &"PipelineWarmup"
-	camera.add_child(holder)
-	for index in effects.size(): _spawn(effects[index], holder, index)
-	_log(tree, "WARMUP actual_scene effects=" + str(effects.size()) + " collected_ms=" + str(Time.get_ticks_msec() - t0))
-	viewport.disable_3d = false
-	# Main has already constructed the first event, all selected rider looks,
-	# lights and the actual environment behind its loading cover. Each awaited
-	# post-draw completes one real view with the real projection and quality.
-	# Eight45degree steps cover360degrees even with a narrow rider camera.
-	for heading in 8:
-		camera.global_transform = Transform3D(Basis(Vector3.UP, heading * TAU / 8.0) * origin.basis, origin.origin)
-		await RenderingServer.frame_post_draw
-	holder.queue_free()
-	camera.queue_free()
-	if is_instance_valid(previous): previous.make_current()
-	# Validate the view handed to the player too. A completed real draw has
-	# waited for every fallback pipeline it needs; SPECIALIZATION jobs improve
-	# those pipelines in the background. Their counters are not a readiness
-	# fence, so a750ms quiet timer only delays a scene that can already render.
-	await RenderingServer.frame_post_draw
-	var counts := _pipe_counts()
-	for key in counts: counts[key] -= counts0[key]
-	_log(tree, "WARMUP method=actual_scene combos=" + str(effects.size()) + " drawn=" + str(effects.size()) + " validated_views=8 handoff_views=1 pipelines_compiled=" + str(_pipes() - p0) + " sources=" + str(counts) + " ms=" + str(Time.get_ticks_msec() - t0))
-
 # Awaited by main.gd behind the loading screen. No-op without a renderer.
-static func run(tree: SceneTree, root: Node, prepare_story_stage := true, progress := Callable()) -> void:
+static func run(tree: SceneTree, root: Node, progress := Callable()) -> void:
 	if DisplayServer.get_name() == "headless" or root == null or OS.has_feature("web") or RenderingServer.get_current_rendering_method() == "gl_compatibility":  # web: WebGL compiles in the browser, ~16 s wasted
 		return
-	if not prepare_story_stage and not OS.has_feature("mobile"):
-		await _run_party_scene(tree, root)
-		return
-	var party := not prepare_story_stage
 	var viewport := root.get_viewport()
 	var prev := viewport.get_camera_3d()   # the warm-up looks through its own camera, then hands the view back
-	# Party hands off with 3D still disabled. Hide actual geometry before the
-	# first await: a full-city draw here used to consume the complete deadline
-	# in one frame, with zero samples prepared. Keep lights and environment at
-	# their real quality; hidden surfaces may still precompile asynchronously.
-	if party: viewport.disable_3d = true
-	var saved: Array = []
 	var cam := Camera3D.new()
 	cam.name = &"PipelineWarmupCam"
 	root.add_child(cam)
@@ -427,7 +324,7 @@ static func run(tree: SceneTree, root: Node, prepare_story_stage := true, progre
 	# Keep the city out of a fresh Free Play camera until the small samples
 	# have drawn. No visibility changes to streamed or game-owned nodes.
 	var sample_layer := 1 << 19
-	var isolate_view: bool = prepare_story_stage and root.has_method("free_play") and root.free_play() and not OS.has_feature("mobile")
+	var isolate_view: bool = root.has_method("free_play") and root.free_play() and not OS.has_feature("mobile")
 	var city_mask := cam.cull_mask
 	if isolate_view: cam.cull_mask = sample_layer
 	cam.make_current()
@@ -441,10 +338,10 @@ static func run(tree: SceneTree, root: Node, prepare_story_stage := true, progre
 	# threshold. A camera sweep alone never creates its materials, leaving a
 	# synchronous construction + shader compilation stall after loading.
 	var stage := root.get_node_or_null("TdStage")
-	if prepare_story_stage and not mobile and stage and stage.has_method("show_transform"):
+	if not mobile and stage and stage.has_method("show_transform"):
 		stage.show_transform()
 	var street_world := root.get_node_or_null("World")
-	if prepare_story_stage and street_world:
+	if street_world:
 		await preload("res://world/story_pipeline_warmup.gd").run(tree, root, street_world, cam)
 	# Pause distant tile streaming during warmup so collect and sample batches do
 	# not compete with 24 ms pump frames or free tiles mid-collection.
@@ -456,9 +353,7 @@ static func run(tree: SceneTree, root: Node, prepare_story_stage := true, progre
 	# run on empty frames before the first sample batch.
 	viewport.disable_3d = true
 	# Crowd, weather and seasonal effects are autoloads beside Main.
-	var scope := {"camera": cam, "event": root.get_node_or_null("Party/PartyCourse"), "radius": 160.0} if party else {}
-	var recs := await _collect_async(tree.root, tree, scope)
-	if party: saved = _isolate_geometry(tree.root)
+	var recs := await _collect_async(tree.root, tree)
 	_log(tree, "WARMUP stats " + str(stats))
 	var wn := root.get_node_or_null("World")
 	if wn:
@@ -478,19 +373,11 @@ static func run(tree: SceneTree, root: Node, prepare_story_stage := true, progre
 	var holder := Node3D.new()
 	holder.name = &"PipelineWarmup"
 	cam.add_child(holder)   # _collect skips it by name
-	# Streamed geometry created during preparation stays isolated as well.
-	var on_added := func(node: Node): _isolate_node(node, saved, holder)
-	if party: tree.node_added.connect(on_added)
 	var done := 0
 	var batch := 16   # adaptive: a batch that took over 250 ms halves, under 60 ms doubles (the loading screen keeps animating)
 	# Camera/holder setup can itself compile pipelines. Previously that spent
 	# the entire deadline and the loop warmed zero combinations on a cold GPU.
-
-	# Desktop Party prepares every representative before revealing gameplay.
-	# A cold driver taking longer than the budget must not turn into a missed
-	# sample and another synchronous freeze on the first kick or swing.
-	var complete_samples := party and not mobile
-	while done < recs.size() and (complete_samples or Time.get_ticks_msec() < deadline):
+	while done < recs.size() and Time.get_ticks_msec() < deadline:
 		var tb := Time.get_ticks_msec()
 		var nodes: Array[Node3D] = []
 		for j in mini(batch, recs.size() - done):
@@ -514,10 +401,6 @@ static func run(tree: SceneTree, root: Node, prepare_story_stage := true, progre
 		batch = clampi(batch / 2 if dt > 250 else (batch * 2 if dt < 60 else batch), 2, 48)
 	holder.queue_free()
 	if isolate_view: cam.cull_mask = city_mask
-	if party:
-		tree.node_added.disconnect(on_added)
-		_restore_geometry(saved)
-		_log(tree, "WARMUP restored_geometry=" + str(saved.size()) + " sources=" + str(_pipe_counts()))
 	viewport.disable_3d = false
 	# Detached samples cannot cover skinned actors, shadows and GI. Render the
 	# actual city in every direction while the loading screen still covers it.
@@ -525,7 +408,7 @@ static func run(tree: SceneTree, root: Node, prepare_story_stage := true, progre
 	var headings := 2 if mobile else 8
 	var validated := 0
 	for heading in headings:
-		if not complete_samples and Time.get_ticks_msec() >= deadline: break
+		if Time.get_ticks_msec() >= deadline: break
 		cam.global_transform = Transform3D(Basis(Vector3.UP, heading * TAU / headings) * origin.basis, origin.origin)
 		await RenderingServer.frame_post_draw
 		validated += 1

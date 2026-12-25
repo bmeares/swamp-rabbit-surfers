@@ -118,7 +118,7 @@ func run():
  c.zones_enabled=false;c.set_process(false);c.set_physics_process(false)
  var ev:=root.get_node_or_null("Events")
  if ev:ev.active=[];ev.set_process(false)
- check(not host.party_session and c._world_entities_ready and IDS.all(func(id):return c.npcs.has(id)),"both named residents spawn through Story content")
+ check(c._world_entities_ready and IDS.all(func(id):return c.npcs.has(id)),"both named residents spawn through Story content")
  check(world.terrain.t3d!=null and world.fx_quality=="Ultra","Story contact proof uses actual native Ultra Terrain3D")
  var saved_done: Array=host.save.done.duplicate()
  var coop: Node=host.coop;coop.set_shared(false);var member: Dictionary=coop.join(1,0)

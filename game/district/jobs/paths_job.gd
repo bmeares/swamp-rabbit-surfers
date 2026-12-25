@@ -32,7 +32,7 @@ func begin():
 		paths.append({"p": p, "nodes": nodes, "end": uv(district._v2(p.nodes[-1]))})
 	if paths.is_empty(): return
 	_start_path()
-	say("Knox", "Keep them gentle: 1:12 or less, so strollers and wheelchairs can use them.", 4.5)
+	say("Knox", "Keep them gentle, so strollers and wheelchairs can use them.", 4.5)
 
 func _start_path():
 	var entry: Dictionary = paths[path_i]
@@ -100,7 +100,7 @@ func tick(dt: float):
 		_clear_red()
 	if d > RULES.NODE_MAX and not _hinted:
 		_hinted = true
-		say("", "Ride back to the end of the green path, then try a gentler line.", 4.2)
+		say("", "Go back to the end of the green path and try a gentler line.", 4.2)
 
 # Rise over run of a leg, the steeper of its two halves (so a dip in the middle still counts).
 func _leg(a: Vector2, b: Vector2) -> float:
@@ -117,9 +117,9 @@ func _show_red(a: Vector2, b: Vector2):
 		saved.red = int(saved.red) + 1
 		_path_red += 1
 		if _path_red >= 2: _show_hint()
-		pop(ground(b) + Vector3.UP * 3.0, "TOO STEEP · %d%%" % roundi(grade * 100.0), PROPS.RED, .8)
+		pop(ground(b) + Vector3.UP * 3.0, "TOO STEEP", PROPS.RED, .8)
 		sound("ui_back")
-		if _path_red == 1: say("", "Too steep: swing wider and follow the slope down gently.", 4.0)
+		if _path_red == 1: say("", "Swing wider and follow the slope down gently.", 4.0)
 
 func _clear_red():
 	if red: red.queue_free()
@@ -162,4 +162,5 @@ func instruction() -> String:
 
 func readout() -> String:
 	if path_i >= paths.size(): return ""
-	return "Path %d/%d · grade %d%% · %s" % [district.data.park.paths.size() - paths.size() + path_i + 1, district.data.park.paths.size(), roundi(grade * 100.0), "too steep" if steep else "1:12 OK"]
+	if steep: return "Too steep: ease round the slope"
+	return "Path %d of %d" % [district.data.park.paths.size() - paths.size() + path_i + 1, district.data.park.paths.size()]

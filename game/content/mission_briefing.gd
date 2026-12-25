@@ -47,6 +47,13 @@ static func ride_hint(main: Node, mode: String) -> String:
 		return " You don't have a %s yet: it's sold in the ride store and unlocked by friends' missions." % mode_names([mode])
 	return " Switch to the %s: %s to swap rides, or hold it to choose." % [mode_names([mode]), action("cycle_mode")]
 
+# A mission's words from her neighbor's own mouth: what is said, without the stage directions around it.
+static func spoken(text: String) -> String:
+	var said: Array[String] = []
+	for part in text.split("“").slice(1): said.append(part.get_slice("”", 0).strip_edges())
+	var out := " ".join(said)
+	return out if out.length() * 2 > text.length() else text.strip_edges()
+
 # b39: tiered places and rewards read at their difficulty (content/difficulty.gd text()).
 static func instruction(main: Node, id: String) -> String:
 	return load("res://content/difficulty.gd").text(main, _instruction(main, id), [id])
@@ -67,25 +74,27 @@ static func _instruction(main: Node, id: String) -> String:
 		"greenville_welcome": return content.describe(sp)  # b93: Shannon's chapter tour (content/greenville_welcome/)
 		"district_finale": return content.describe(sp)  # b93: Knox's finale jobs (district/jobs/)
 		"deliver":
+			if sp.has("say") and content.deliver_target(id) in [sp.from, sp.to]: return str(sp.say[0 if float(qs.get("n", 0.0)) == 0.0 else 1])   # the two halves in words of their own
 			if float(qs.get("n", 0.0)) == 0.0:
-				return "Collect %s at %s. Pickup happens automatically when you reach the marker." % [sp.item.replace("_", " "), content._name(sp.from)]
+				return "Pick up the %s at %s." % [sp.item.replace("_", " "), content._name(sp.from)]
 			if id == content.FIRST_RIDE.QUEST and content.FIRST_RIDE.pending(content): return content.FIRST_RIDE.instruction(main)  # b93
 			var via: String = content.deliver_target(id)  # b39: waypoints first
 			if via != sp.to: return "Carry %s past %s on the way to %s. Reach each marker in turn." % [sp.item.replace("_", " "), content._name(via), content._name(sp.to)]
-			return "Bring %s to %s. Reach the marker to hand it over automatically." % [sp.item.replace("_", " "), content._name(sp.to)]
+			return "Bring the %s to %s." % [sp.item.replace("_", " "), content._name(sp.to)]
 		"photo":
-			if sp.has("species_any"): return "%s. %s, frame the animal, then save when the camera confirms the subject." % [sp.label, action("photo")]
+			if sp.has("label"): return "%s %s for the camera." % [str(sp.label).trim_suffix(".") + ".", action("photo")]
 			return "At %s, %s to open the camera, then save one postcard." % [content._name(sp.place), action("photo")]
 		"talk_to":
 			var words := "Talk to %s. %s nearby.%s" if sp.npc == q.giver else "Meet %s. %s nearby to talk.%s"   # whoever sent you is no stranger
 			return words % [content.npc(sp.npc).get("name", sp.npc), action("use"), npc_whereabouts(content, sp.npc)]
 		"eat_at": return "Eat at %s. Walk up to the counter, %s for the menu and buy anything." % [content._name(sp.business), action("use")]
+		"hang_hammock" when content.places.hammock_spots.has(sp.near): return "Rest in the hammock at %s. %s at the hammock sign." % [content._name(sp.near), action("use")]
 		"hang_hammock": return "Rest in a hammock near %s. Stand on foot between two trees about 10 to 20 ft apart and %s." % [content._name(sp.near), action("hammock")]
-		"fly_through": return "Fly through the gold rings near %s: %d of %d so far." % [content._name(sp.near), int(qs.n), int(sp.rings)]
-		"land_at": return "Land the plane at %s. Line up with the runway, ease off the throttle and touch down gently." % content._name(sp.place)
-		"go_to": return "Reach %s. This step completes on arrival." % content._name(sp.place)
+		"fly_through", "land_at": return content.flight.instruction(id)
+		"go_to": return str(sp.label) if sp.has("label") else "Reach %s. This step completes on arrival." % content._name(sp.place)
 		"service":
 			if main.get("world_missions") and main.world_missions.hands.by_hand(sp): return main.world_missions.hands.instruction(id)  # content/handwork/
+			if main.get("world_missions") and main.world_missions.stops.stands(id): return main.world_missions.stops.goal(id)  # content/stops/
 			var allowed: Array = sp.get("allowed_modes", [sp.get("mode", "walk")])
 			if sp.get("activity", "") in ["hop", "tricks"]: return "%s at %s. %s at the marker to start the round." % [sp.label, content._name(sp.place), action("use")]
 			if main.me() and main.me().mode not in allowed: return change_hint(allowed)
@@ -95,8 +104,13 @@ static func _instruction(main: Node, id: String) -> String:
 			return "%s near Steve%s to perform. Play through the song and reach the note goal shown on the track (%d%% of the notes on %s)." % [action("use"), " at the TD Stage" if id != "q_steve_concert" else " by the TD Stage", roundi(DIFF.concert_pass_ratio(main) * 100.0), DIFF.name(DIFF.level(main))]
 		"valet": return main.lifestyle.valet.instruction()  # content/valet/mission.gd
 		"ride_mode_distance":
+			if sp.has("label"):
+				if sp.mode == "bus": return str(sp.label) if content.riding else "Board the Greenlink bus when it stops."
+				var other := ride_hint(main, str(sp.mode)).strip_edges()
+				return str(sp.label) if other == "" or sp.mode == "trishaw" else other   # Miss Lottie's trishaw is right there
 			var remaining := maxf(0.0, float(sp.meters) - float(qs.n))
-			return "Travel %s for %s more. Actual movement counts toward this step.%s" % [mode_names([sp.mode]), preload("res://ui/units.gd").distance(remaining), ride_hint(main, str(sp.mode))]
+			var verb: String = {"skates": "Skate", "bus": "Ride the bus", "bike": "Ride your bike"}.get(str(sp.mode), "Travel " + mode_names([sp.mode]))
+			return "%s: %s to go.%s" % [verb, preload("res://ui/units.gd").distance(remaining), ride_hint(main, str(sp.mode))]
 	return load("res://ui/input_prompts.gd").adapt(content.describe(sp))
 
 static func step_label(main: Node, sp: Dictionary) -> String:
@@ -113,24 +127,17 @@ static func step_label(main: Node, sp: Dictionary) -> String:
 static func activity_goal(sp: Dictionary) -> String:
 	match sp.get("activity", ""):
 		"timed_route":
-			if is_inf(float(sp.time_limit)): return "Ride all %d checkpoints in order. No time limit on Easy; optional medals reward quick rides." % sp.checkpoints.size()
-			return "Ride all %d checkpoints in order within %d seconds. Optional medals and your best time never change the story reward." % [sp.checkpoints.size(), int(sp.time_limit)]
-		"batting": return "Watch ten pitches and time each swing at the plate. %s contacts pass; retry for free." % ["Four", "Five", "Six"][clampi(int(sp.get("contacts", 4)) - 4, 0, 2)]
-		"echo": return "Echo all %d phrases, then save the melody. Your turn has no time limit." % sp.rounds.size()
-		"route": return "Reach all %d stops in order %s. Stop inside each marker for %.1f seconds." % [sp.checkpoints.size(), mode_names(sp.allowed_modes), float(sp.checkpoints[0].hold_seconds)]
-		"layout": return "Place every piece, keep IN connected to OUT, and meet the layout goals. Several arrangements work."
-		"hop":
-			var timing := " Beat %d s for Gold." % int(sp.gold_seconds) if sp.has("gold_seconds") else " There is no timer to beat."
-			return "Climb the floating course on foot and collect all %d %s. Falling just drops you to the ground; climb back up.%s" % [sp.collect.size(), sp.get("item_name", "items"), timing]
-		"tricks":
-			if is_inf(float(sp.get("time_limit", 90))): return "Score %d points on the ramps at your own pace. A bike is lent to you if you need one." % int(sp.target)
-			return "Score %d points in %d seconds on the ramps. Optional: grab all %d letters of %s. A bike is lent to you if you need one." % [int(sp.target), int(sp.get("time_limit", 90)), str(sp.get("word", "REEDY")).length(), sp.get("word", "REEDY")]
+			if is_inf(float(sp.time_limit)): return "Ride through all %d gates in order. Take all the time you like." % sp.checkpoints.size()
+			return "Ride through all %d gates in order within %d seconds." % [sp.checkpoints.size(), int(sp.time_limit)]
+		"batting": return "Swing when the ball gets to the plate."
+		"route": return "Visit all %d stops." % sp.checkpoints.size()
+		"hop", "tricks": return str(sp.get("brief", sp.get("label", "")))
 	return "Complete the task at the marker, then follow the next objective."
 
 static func arena_controls(sp: Dictionary) -> String:
 	match sp.get("activity", ""):
-		"hop": return "Controls: move to run, %s to jump. Steer in the air. The timer runs until you collect the last %s." % [action("jump"), sp.get("item_name", "item").trim_suffix("s")]
-		"tricks": return "Controls: ride up a ramp to launch. In the air, steer to spin (180, 360, 540), %s for a Superman, %s for a Tabletop. Land facing forward or backward to keep the combo; chain jumps within two seconds to multiply it. Fly through floating letters for bonus points." % [action("jump"), action("sprint")]
+		"hop": return "%s to jump. Find all %d %s." % [action("jump"), sp.collect.size(), sp.get("item_name", "items")]
+		"tricks": return "Ride up a ramp. In the air, steer to spin. %s or %s for a trick. Two jumps soon after each other count double." % [action("jump").trim_prefix("Press "), action("sprint").trim_prefix("Press ")]
 	return ""
 
 static func help(main: Node, id: String) -> String:
@@ -157,6 +164,7 @@ static func _help(main: Node, id: String) -> String:
 			if sp.has("species_any"): text += "\n\nAn actual animal must be in the frame, nearby and unobstructed. The marked observation session is available at any game hour. The camera shows whether the subject is ready; an empty landscape does not complete this step."
 		"talk_to": text += "\n\nWalk close enough for the Use prompt. The conversation counts when you open it; your next task then appears on the mission card."
 		"go_to": text += "\n\nFollow the gold marker into the destination. There is no extra interaction button for an arrival step."
+		"service" when main.get("world_missions") and main.world_missions.stops.stands(id): text += "\n\n" + str(sp.get("brief", ""))
 		"service":
 			if sp.get("activity", "") not in ["plan", "stencil"]: text += "\n\n" + activity_goal(main.world_missions.tiered(sp) if main.get("world_missions") else sp)  # b39 tiers
 			if sp.has("brief"): text += "\n" + sp.brief

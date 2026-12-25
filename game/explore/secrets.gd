@@ -115,8 +115,7 @@ func commit(s: Dictionary, text := ""):
 	else:
 		main.save = s
 		if text != "": main.msg = text
-		if not bool(main.get("party_session")):
-			preload("res://save_file.gd").write(main.SAVE, main.save)
+		preload("res://save_file.gd").write(main.SAVE, main.save)
 
 func pay(bucks: int, text: String):
 	if PARTY.suspended(main): return
@@ -280,12 +279,12 @@ func extras() -> Dictionary:  # the small counters for the collection screen
 
 # --- per frame ---------------------------------------------------------------------------------------------
 
-func sync_party_visibility():
+func sync_visibility():
 	if is_instance_valid(_daily_node): _daily_node.visible = not PARTY.suspended(main)
 
 func _process(dt: float):
 	_t += dt
-	sync_party_visibility()
+	sync_visibility()
 	var p: Node3D = main.me()
 	prompt = ""
 	_prompt_action = Callable()
@@ -454,7 +453,7 @@ func daily_found() -> bool:
 
 func _daily(p: Node3D, ok: bool):
 	if PARTY.suspended(main):
-		sync_party_visibility()
+		sync_visibility()
 		return
 	var key := daily_key()
 	if key != _daily_key:

@@ -1841,7 +1841,9 @@ def terrain_textures():
     Per layer: albedo RGBA8 (rgb + height in a) then normal RGBA8 (OpenGL normal + roughness in a), each a full mip
     chain 512 -> 1 (Image.create_from_data(512, 512, true, FORMAT_RGBA8)). forest_floor's far mips turn into a painted
     canopy (FOREST_FAR_MIX): beyond the trees' draw range (~550 m) and on the far slopes of Paris Mountain the forest
-    floor reads as treetops from above. Deterministic (seeded)."""
+    floor reads as treetops from above. Deterministic (seeded).
+    December 2026: after this, run  python3 assets-src/december24/ground/turf.py --write  : it repaints the lawn and the
+    meadow blade by blade and sets every layer's scale (what stands in TEX_INFO is only this function's own start)."""
     import zlib
     import numpy as np
     from scipy.ndimage import zoom

@@ -4,7 +4,7 @@ extends CanvasLayer
 # Never modal, never in the way: it waits while a conversation, menu, chapter scene or world game runs.
 const ART = preload("res://ui/hud_art.gd")
 const P = preload("res://ui/palette.gd")
-const SHOW_S := 9.0           # the text is kept in the Journal
+const SHOW_S := 5.0           # the text is kept in the Journal
 
 var main: Node
 var queue: Array = []
@@ -87,6 +87,7 @@ func _blocked() -> bool:
 	var wm = main.get("world_missions")
 	if wm and wm.arena and wm.arena.active(): return true
 	if wm and wm.hands and wm.hands.place and wm.hands.place.get("who") != null: return true  # somebody is printing: the note waits
+	if main.content and main.content.has_method("in_a_task") and wm and wm.get("hands") and wm.get("stops") and main.content.in_a_task(): return true  # not in the middle of a task
 	if main.content and main.content.photo_cam != null: return true
 	return false
 

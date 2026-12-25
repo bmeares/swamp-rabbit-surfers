@@ -38,7 +38,7 @@ const STOPS := [
 		"speaker": "Delegate", "line": "A garden club started all this? Patient work, and it shows."},
 	{"id": "photo", "name": "Main Street", "xz": Vector2(79.0, -206.8), "look": Vector2(72.0, -209.4), "step": -1, "press": true, "lore": 3,
 		"lead": "Lead the delegation to Main Street", "meet": "Rejoin the delegation on Main Street",
-		"press_line": "Take the delegation's photo on the spot",
+		"press_line": "Take the delegation's photo",
 		"speaker": "Delegate", "line": "Two lanes and trees where four lanes ran. That took nerve in 1979."},
 	{"id": "bags", "name": "City Hall", "xz": Vector2(89.0, -329.0), "look": Vector2(83.0, -326.0), "step": -1, "wheels": true,
 		"lead": "Ride to City Hall for the welcome bags",

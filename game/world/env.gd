@@ -77,7 +77,7 @@ var night_sky: ShaderMaterial    # the same material (older name; check_env read
 var look := {}                   # the LOOK row for the current sun elevation (check_env, checkpoint table)
 var hour := 18.5
 var season := "fall"
-var frozen := false       # held for a while: a scene, a seat, the camera, the title, a party
+var frozen := false       # held for a while: a scene, a seat, the camera, the title
 var stopped := false      # by the player in the pause menu, until they let it run again
 var day := 0
 var night := 0.0          # 0 day .. 1 full night (lamps, windows); global shader uniform `night`
@@ -132,9 +132,6 @@ func _init():
 	render_resolution = load_render_resolution()
 	apply(load_quality())
 	set_season(season)
-	var party_render := preload("res://world/party_render_policy.gd").new()
-	party_render.name = "PartyRenderPolicy"
-	add_child(party_render)
 	add_child(preload("res://world/city_paint.gd").new())
 
 # Tiling FBM for the cloud deck: 512 px seamless simplex, generated once (NoiseTexture2D bakes on a thread).
@@ -502,7 +499,6 @@ const MOBILE_RENDER_H := 600.0  # internal 3D height on phones (bilinear upscale
 const RENDERER_CFG := "user://renderer_override.cfg"
 var quality := "High"
 var render_resolution := "Auto"
-var _party_auto_fx := false
 
 # Ultra on the Steam Deck. No screen-space reflections and no contact shading there: measured with the engine's own
 # timers on 22 December, both together take 3.5 ms of the 12 to 14.5 ms the graphics chip needs for a picture. Most of
@@ -511,21 +507,10 @@ var _party_auto_fx := false
 # with and without them could hardly be told apart, because almost everything here is matt and has its shading painted on.
 const DECK_FX := {"sdfgi": false, "ssr": false, "ssao": false, "cascades": 2, "shadow_m": 140.0, "atlas": 2048, "vol_size": [48, 32], "vol_len": 180.0}
 
-func party_auto_profile() -> bool:
-	var main:=get_node_or_null("/root/Main")
-	return steam_deck() and quality in ["High","Ultra"] and render_resolution=="Auto" and main!=null and bool(main.get("party_session"))
-
-func refresh_session_profile():
-	var policy := get_node_or_null("PartyRenderPolicy")
-	if policy: policy.refresh()
+func _screen_fx():
 	if not is_instance_valid(world_env) or RenderingServer.get_current_rendering_method()!="forward_plus":return
-	var active:=party_auto_profile()
-	# Never on the Deck, not only in a party: see DECK_FX.
-	world_env.environment.ssr_enabled=bool(TIER_FX[quality].ssr) and not active and not steam_deck()
-	world_env.environment.ssao_enabled=bool(TIER_FX[quality].ssao) and not active and not steam_deck()
-	if active!=_party_auto_fx:
-		_party_auto_fx=active
-		print("DECK_PARTY_AUTO active=",active," screen_space_effects=",not active)
+	world_env.environment.ssr_enabled=bool(TIER_FX[quality].ssr) and not steam_deck()  # never on the Deck: see DECK_FX
+	world_env.environment.ssao_enabled=bool(TIER_FX[quality].ssao) and not steam_deck()
 
 func set_render_resolution(choice: String) -> void:
 	if not valid_resolution(choice): return
@@ -641,7 +626,7 @@ func _apply_viewport():
 		var aa: String = TIER_FX[quality].aa
 		vp.msaa_3d = Viewport.MSAA_2X if aa == "msaa" else Viewport.MSAA_DISABLED
 		vp.screen_space_aa = Viewport.SCREEN_SPACE_AA_FXAA if aa == "fxaa" else Viewport.SCREEN_SPACE_AA_DISABLED
-	refresh_session_profile()
+	_screen_fx()
 
 # b39 PERF (owned by PERF this round): adaptive 3D resolution on desktop High and Low with the "Auto" render resolution.
 # The UI keeps native pixels (only Viewport.scaling_3d_scale moves). Once a second it looks at the median frame time of

@@ -42,12 +42,13 @@ func begin():
 		if not state.placed.has(id): drops.append(id)
 	if drops.is_empty(): return
 	crane = KIT.crane(54.0, 60.0); root.add_child(crane)
+	crane.get_node("slew/hook").hide()      # the load hangs from its own
 	var cm := BoxMesh.new(); cm.size = Vector3(.16, 1.0, .16)
 	cable = MeshInstance3D.new(); cable.mesh = cm; cable.material_override = PROPS.unshaded(Color("3b3d3f")); root.add_child(cable)
 	for k in 2:
 		var f: Node3D = PROPS.flag(); root.add_child(f); flags.append(f)
 	_next_drop()
-	say("", "Move the load onto the gold outline · %s to lower" % load("res://ui/input_prompts.gd").action("use"), 4.5)
+	say("", "Onto the gold outline · %s to lower" % load("res://ui/input_prompts.gd").action("use"), 4.5)
 
 func _next_drop():
 	var id: String = drops[di]
@@ -187,7 +188,7 @@ func _touchdown():
 	commit()
 	var words := {"gold": "GOLD FIT!", "silver": "SILVER FIT", "bronze": "BRONZE FIT"}
 	var col: Color = {"gold": PROPS.GOLD, "silver": Color("cfd6da"), "bronze": Color("d39a62")}.get(res.medal, PROPS.CREAM)
-	finale.hud.show_card("%s\n%s" % [words.get(res.medal, "SEATED"), spec.short], 2.4, col)
+	finale.hud.show_card(words.get(res.medal, "SEATED"), 1.8, col)   # the caption names the building
 	sound("coin_pickup" if res.medal == "gold" else "ui_confirm")
 	dust(load_node.global_position + Vector3.UP, 40, size * .12)
 	_raise(id, res)
@@ -208,7 +209,6 @@ func _raise(id: String, res: Dictionary):
 	n.scale = Vector3(1, k0, 1)
 	var tw := n.create_tween()
 	if not res.magnet:
-		tw.tween_callback(func(): pop(n.global_position + Vector3.UP * 8.0, "NUDGE", PROPS.CREAM, .8))
 		tw.tween_method(func(f: float): n.global_transform = n.global_transform.interpolate_with(final_xf, f); n.scale = Vector3(1, k0, 1), 0.0, 1.0, .5)
 	tw.tween_callback(func(): n.global_transform = final_xf; n.scale = Vector3(1, k0, 1))
 	for f in range(2, floors + 1):
@@ -255,4 +255,4 @@ func readout() -> String:
 	if di >= drops.size(): return ""
 	var wind := " · wind!" if gust_warn > 0.0 or gust.length() > .5 else ""
 	var count: int = RULES.DROPS[task].size()
-	return "Drop %d/%d · fit %d%%%s" % [count - drops.size() + di + 1, count, roundi(live_fit * 100.0), wind]
+	return "Load %d of %d · fits %d%%%s" % [count - drops.size() + di + 1, count, roundi(live_fit * 100.0), wind]

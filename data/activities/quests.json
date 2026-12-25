@@ -4,13 +4,17 @@
       "id": "q_first_wheels",
       "giver": "cameron_campbell",
       "title": "First Wheels",
-      "description": "Bring a welcome pack from the Unity Park meet-up to the playground path, take a short walk, and stop by the Honor Tower connection before checking in with Cameron.",
+      "description": "Bring a welcome pack to the Unity Park playground, take a short walk to the Honor Tower, and check in with Cameron.",
       "steps": [
         {
           "type": "deliver",
           "from": "story:srt_unity_meetup",
           "to": "story:world_unity_play_edge",
           "item": "welcome_pack",
+          "say": [
+            "Pick up the welcome pack in Unity Park.",
+            "Bring the welcome pack to the playground."
+          ],
           "lore": {
             "title": "Unity Park",
             "text": "Unity Park opened in May 2022 on 60 acres beside the Reedy. It takes in Mayberry Park, built in 1925 for Black children, and the site of Meadowbrook Park, the whites-only ballpark the city built on half of Mayberry's land in 1938.",
@@ -25,6 +29,8 @@
           "type": "ride_mode_distance",
           "mode": "walk",
           "meters": 180,
+          "toward": "story:calin_trail_connection",
+          "label": "Walk toward the Honor Tower.",
           "lore": {
             "title": "The Swamp Rabbit Line",
             "text": "The trail follows a railroad begun in 1888 as the Carolina, Knoxville and Western and later called the Greenville and Northern. Locals nicknamed its bouncy little trains the Swamp Rabbit, and the trail kept the name.",
@@ -38,6 +44,7 @@
         {
           "type": "go_to",
           "place": "story:calin_trail_connection",
+          "label": "Look up at the Honor Tower.",
           "lore": {
             "title": "125 Feet Up",
             "text": "The Wong Honor Tower opened in Unity Park in November 2025 to honor veterans and first responders. It is 125 feet tall, about ten stories, with 176 steps or a glass elevator to the top.",
@@ -65,7 +72,7 @@
       "reward_bucks": 100,
       "unlock": "bike",
       "requires": null,
-      "intro": "Cameron folds a pocket map. “Getting comfortable starts with a few nearby paths. Bring this welcome pack along the Unity Park paths, take a short walk, and look at the Honor Tower connection. Take your time.”",
+      "intro": "“Getting comfortable starts with a few nearby paths. Bring this welcome pack along the Unity Park paths, take a short walk, and look at the Honor Tower connection. Take your time.”",
       "completed_line": "A welcome pack delivered and a first loop explored. Your bike is ready for the next adventure!"
     },
     {
@@ -78,6 +85,8 @@
           "type": "ride_mode_distance",
           "mode": "bike",
           "meters": 360,
+          "toward": "story:srt_unity_meetup",
+          "label": "Ride your bike toward Unity Park.",
           "lore": {
             "title": "Half a million a year",
             "text": "More than 500,000 people use the Swamp Rabbit Trail each year, which is why the county counts them with trail counters.",
@@ -91,6 +100,11 @@
           "from": "story:srt_unity_meetup",
           "to": "story:srt_falls_trailhead",
           "item": "route_map",
+          "guide": "trail",
+          "say": [
+            "Pick up the trail map in Unity Park.",
+            "Bring the trail map to Falls Park."
+          ],
           "lore": {
             "title": "The Swamp Rabbit Line",
             "text": "The trail follows a railroad begun in 1888 as the Carolina, Knoxville and Western and later called the Greenville and Northern. Locals nicknamed its bouncy little trains the Swamp Rabbit, and the trail kept the name.",
@@ -99,8 +113,7 @@
             "cards": [
               "lore_srt_rail"
             ]
-          },
-          "guide": "trail"
+          }
         },
         {
           "type": "talk_to",
@@ -119,18 +132,19 @@
       "reward_bucks": 200,
       "unlock": "ebike",
       "requires": "q_first_wheels",
-      "intro": "Mary points along the river. “An e-bike makes a longer day out easier. Try a short practice ride, then carry this route map from Unity Park to Falls Park. Learn the corners at your own pace.”",
+      "intro": "“An e-bike makes a longer day out easier. Try a short practice ride, then carry this route map from Unity Park to Falls Park. Learn the corners at your own pace.”",
       "completed_line": "The route map is here, and you know the river ride. Enjoy a little extra help from your new e-bike!"
     },
     {
       "id": "q_jetpack_licence",
       "giver": "knox_white",
       "title": "Jetpack License",
-      "description": "Check in at the Greenville Downtown Airport, fly the runway ring course and a ring line over Falls Park, then tell Knox what it looked like from up there.",
+      "description": "Pick up a jetpack at the downtown airport, fly the rings beside the runway and over Falls Park, then tell Knox what you saw.",
       "steps": [
         {
           "type": "go_to",
-          "place": "kgmu_downtown_airport",
+          "place": "story:kgmu_flight_line",
+          "label": "Go to the downtown airport.",
           "lore": {
             "title": "Since 1928",
             "text": "Greenville Downtown Airport opened in 1928 as Greenville Municipal Airport and received its first airmail flight in 1930.",
@@ -143,8 +157,9 @@
         },
         {
           "type": "go_to",
-          "place": "kgmu_downtown_airport",
-          "hint": "Check in at the airfield's flight line.",
+          "place": "story:kgmu_jetpack_stand",
+          "radius": 3.5,
+          "label": "Pick up the jetpack from its stand.",
           "lore": {
             "title": "Amelia Earhart was here",
             "text": "Amelia Earhart visited the downtown airport from November 12 to 14, 1931.",
@@ -196,7 +211,7 @@
       "reward_bucks": 400,
       "unlock": "jetpack",
       "requires": "q_ebike_upgrade",
-      "intro": "Knox looks out toward the river. “Falls Park looks different from above. There's a jetpack ring course out at the downtown airport. Fly the runway rings and a line over the falls, then come tell me what you saw.”",
+      "intro": "“Falls Park looks different from above. There's a jetpack ring course out at the downtown airport. Fly the runway rings and a line over the falls, then come tell me what you saw.”",
       "completed_line": "You've flown over Falls Park. That one's complete. Not many people get that view!",
       "requires_all": [
         "q_knox_district"
@@ -206,33 +221,31 @@
       "id": "q_pilot_licence",
       "giver": "knox_white",
       "title": "Pilot License",
-      "description": "Cross-country checkride: rings at Paris Mountain and the bell tower, then land at the downtown airport.",
+      "description": "Take the plane from the downtown airport over the city, and land it back on the runway.",
       "steps": [
         {
           "type": "fly_through",
           "rings": 6,
-          "near": "paris_mountain_state_park",
+          "near": "kgmu_downtown_airport",
           "lore": {
-            "title": "A lone mountain",
-            "text": "Paris Mountain is a monadnock, a lone mountain rising from otherwise flat land. The state park has 17 miles of trails.",
-            "source": "South Carolina State Parks · Paris Mountain",
-            "url": "https://southcarolinaparks.com/paris-mountain",
-            "cards": [
-              "lore_paris_name"
-            ]
+            "title": "The busiest in the state",
+            "text": "The downtown airport calls itself the busiest general aviation airport in South Carolina. It was Greenville's commercial airport until 1962.",
+            "source": "Greenville Downtown Airport · History",
+            "url": "https://www.greenvilledowntownairport.com/history",
+            "cards": []
           }
         },
         {
           "type": "fly_through",
           "rings": 6,
-          "near": "furman_bell_tower",
+          "near": "falls_park",
           "lore": {
-            "title": "From the air",
-            "text": "The lakeside bell tower below copies the 1854 tower of Furman's downtown Old Main. It was dedicated in 1965.",
-            "source": "Furman University · History of the Bell Tower",
-            "url": "https://www.furman.edu/news/history-of-the-bell-tower/",
+            "title": "A wall from 1819",
+            "text": "Vardry McBee built a brick corn mill on the Reedy in 1819 and a stone grist mill in 1829. One wall of the brick mill still stands in Falls Park.",
+            "source": "HMdb · Hunting Grounds to Mill Town",
+            "url": "https://www.hmdb.org/m.asp?m=14535",
             "cards": [
-              "lore_bell_tower"
+              "lore_mcbee_mill"
             ]
           }
         },
@@ -251,7 +264,7 @@
       "reward_bucks": 600,
       "unlock": "plane",
       "requires": "q_jetpack_licence",
-      "intro": "Knox nods. “You've got the jetpack down. A plane license is next: a cross-country loop over Paris Mountain and the Furman bell tower, then a clean landing back at the downtown airport.”",
+      "intro": "“You've got the jetpack down. A plane license is next: a cross-country loop, then a clean landing back at the downtown airport.”",
       "completed_line": "A clean landing at the downtown airport. That one's complete. Congratulations, pilot!",
       "requires_all": [
         "q_knox_district"
@@ -261,7 +274,7 @@
       "id": "q_sightseeing_flight",
       "giver": "knox_white",
       "title": "Sightseeing Hop",
-      "description": "Fly over Fluor Field and Union Bleachery, then land back at the downtown airport.",
+      "description": "Fly over Fluor Field and Unity Park, then land back at the downtown airport.",
       "steps": [
         {
           "type": "fly_through",
@@ -280,15 +293,13 @@
         {
           "type": "fly_through",
           "rings": 4,
-          "near": "union_bleachery",
+          "near": "unity_park",
           "lore": {
-            "title": "Sanforized",
-            "text": "Union Bleachery finished cloth rather than spinning it. It was one of four original plants worldwide licensed for the Sanforizing anti-shrink process.",
-            "source": "HMdb · Union Bleachery",
-            "url": "https://www.hmdb.org/m.asp?m=198716",
-            "cards": [
-              "lore_union_bleachery"
-            ]
+            "title": "Room for the river",
+            "text": "Unity Park was shaped to give the Reedy room to flood: more than 95 percent of it is floodplain.",
+            "source": "Stormwater · Unity Park brings flood resilience to Greenville",
+            "url": "https://www.stormwater.com/home/article/55260243/unity-park-project-brings-resilience-flood-control-efforts-to-greenville",
+            "cards": []
           }
         },
         {
@@ -308,8 +319,8 @@
       "reward_bucks": 300,
       "unlock": "outfit_aviator_jacket",
       "requires": "q_pilot_licence",
-      "intro": "Knox points west. “From the air you can see how the West End and the old mill villages connect. Take the plane over Fluor Field and Union Bleachery, then bring it home to the downtown airport.”",
-      "completed_line": "Fluor Field, the Bleachery and a smooth landing. That one's complete. Thanks for the tour!",
+      "intro": "“From the air you can see how the West End and the old mill villages connect. Take the plane over Fluor Field, then bring it home to the downtown airport.”",
+      "completed_line": "Fluor Field and a smooth landing. That one's complete. Thanks for the tour!",
       "requires_all": [
         "q_knox_district"
       ]
@@ -318,24 +329,12 @@
       "id": "q_mill_memories",
       "giver": "shanna_raines",
       "title": "Mill Memories",
-      "description": "Visit Judson and Brandon mills and photograph the Shoeless Joe statue, then bring the photos to Shanna at Hughes Main Library.",
+      "description": "Visit Brandon Mill and photograph the Shoeless Joe statue, then bring the photos to Shanna at Hughes Main Library.",
       "steps": [
         {
           "type": "go_to",
-          "place": "judson_mill",
-          "lore": {
-            "title": "Named for a professor",
-            "text": "Built in 1910–12 as Westervelt Mill, Judson Mill was renamed for Furman math professor Charles Judson. It was the first Greenville mill village to sell its houses to workers.",
-            "source": "HMdb · Judson Mill",
-            "url": "https://www.hmdb.org/m.asp?m=198828",
-            "cards": [
-              "lore_judson"
-            ]
-          }
-        },
-        {
-          "type": "go_to",
           "place": "brandon_mill",
+          "radius": 45,
           "lore": {
             "title": "A village in five years",
             "text": "Brandon Mill's village grew from 66 to 420 houses in five years. By 1918 it had a ballpark, a school, two churches, a nursery and a community house.",
@@ -368,7 +367,8 @@
             "source": "City of Greenville Historic Resources Survey (SCDAH, 2018)",
             "url": "https://scdah.sc.gov/sites/scdah/files/Documents/Historic%20Preservation%20(SHPO)/Research/Historic%20Contexts/GreenvilleCity2018.pdf",
             "cards": [
-              "lore_mill_villages"
+              "lore_mill_villages",
+              "lore_judson"
             ]
           }
         }
@@ -376,20 +376,25 @@
       "reward_bucks": 250,
       "unlock": "outfit_mill_cap",
       "requires": null,
-      "intro": "Shanna Raines opens a folder of mill village photographs. “People ask the South Carolina Room about the mill villages all the time. Visit Judson and Brandon mills, photograph the Shoeless Joe statue, and bring me how they look today.”",
-      "completed_line": "Judson, Brandon and Shoeless Joe, as they look today. That one's complete. They're in the file now!"
+      "intro": "“People ask the South Carolina Room about the mill villages all the time. Visit Brandon Mill, photograph the Shoeless Joe statue, and bring me how they look today.”",
+      "completed_line": "Brandon and Shoeless Joe, as they look today. That one's complete. They're in the file now!"
     },
     {
       "id": "q_barista_rush",
       "giver": "main_st_mike",
       "title": "Lunch Rush",
-      "description": "Two biscuit orders from the Swamp Rabbit Cafe: Hampton Station and Poe Mill.",
+      "description": "Two biscuit orders from the Swamp Rabbit Cafe: Hampton Station and Unity Park.",
       "steps": [
         {
           "type": "deliver",
-          "from": "swamp_rabbit_cafe",
-          "to": "hampton_station",
+          "from": "story:swamp_rabbit_cafe_porch",
+          "to": "story:hampton_station_yard",
           "item": "biscuits",
+          "batch_size": 2,
+          "say": [
+            "Pick up the biscuits at the Swamp Rabbit Cafe.",
+            "Bring biscuits to Hampton Station."
+          ],
           "lore": {
             "title": "Cotton warehouses",
             "text": "Hampton Station's buildings were cotton warehouses, built around 1919 during Greenville's textile boom.",
@@ -402,16 +407,20 @@
         },
         {
           "type": "deliver",
-          "from": "swamp_rabbit_cafe",
-          "to": "poe_mill",
+          "from": "story:swamp_rabbit_cafe_porch",
+          "to": "story:srt_unity_meetup",
           "item": "biscuits",
+          "say": [
+            "Pick up more biscuits at the Swamp Rabbit Cafe.",
+            "Bring biscuits to Unity Park."
+          ],
           "lore": {
-            "title": "The trolley to Poe Mill",
-            "text": "Greenville's first electric trolley ran on January 11, 1901, from Main and Washington Streets out to Poe Mill.",
-            "source": "Carolana · Greenville's street railways",
-            "url": "https://www.carolana.com/SC/Transportation/railroads/sc_street_railways_greenville.html",
+            "title": "Three bridges",
+            "text": "Unity Park's three footbridges carry the trail across the Reedy.",
+            "source": "Post and Courier · Second Unity Park bridge opens",
+            "url": "https://www.postandcourier.com/greenville/business/2nd-unity-park-bridge-opens-early-linking-greenville-businesses/article_acc4e6aa-336d-11ec-8b88-0f987a7f8d28.html",
             "cards": [
-              "lore_trolley"
+              "lore_unity_bridges"
             ]
           }
         }
@@ -419,7 +428,7 @@
       "reward_bucks": 300,
       "unlock": null,
       "requires": null,
-      "intro": "Mike leans in the doorway. “The Swamp Rabbit Cafe's lunch rush needs a runner. Two biscuit orders, Hampton Station and Poe Mill. Don't squish 'em, friend.”",
+      "intro": "“The Swamp Rabbit Cafe's lunch rush needs a runner. Two biscuit orders. Don't squish 'em, friend.”",
       "completed_line": "Two orders out, zero squished biscuits. That one's complete. Easy money, easy ride."
     },
     {
@@ -430,9 +439,13 @@
       "steps": [
         {
           "type": "deliver",
-          "from": "swamp_rabbit_cafe",
-          "to": "fluor_field",
+          "from": "story:swamp_rabbit_cafe_porch",
+          "to": "story:fluor_field_gate",
           "item": "peanut_crate",
+          "say": [
+            "Pick up the peanuts at the Swamp Rabbit Cafe.",
+            "Bring the peanuts to Fluor Field."
+          ],
           "lore": {
             "title": "Opening day, 2006",
             "text": "Fluor Field opened on April 6, 2006, with about 6,700 seats, as the home of the Greenville Drive.",
@@ -460,18 +473,19 @@
       "reward_bucks": 150,
       "unlock": null,
       "requires": null,
-      "intro": "Mike grins. “Ballpark's short on peanuts tonight. Grab a crate from the Swamp Rabbit Cafe and get it to Fluor Field before first pitch. Then come tell me how it went.”",
+      "intro": "“Ballpark's short on peanuts tonight. Grab a crate from the Swamp Rabbit Cafe and get it to Fluor Field before first pitch. Then come tell me how it went.”",
       "completed_line": "Peanuts made it before first pitch. That one's complete. Nice hustle, friend."
     },
     {
       "id": "q_trishaw_tour",
       "giver": "shannon_lavrine",
       "title": "Wind in Their Hair",
-      "description": "Pilot a trishaw two miles around Unity Park, gently, then report back to Shannon.",
+      "description": "Take Miss Lottie once around Unity Park in a trishaw, gently, then tell Shannon about it.",
       "steps": [
         {
           "type": "go_to",
-          "place": "unity_park",
+          "place": "story:trishaw_stand",
+          "label": "Go to the trishaw at Unity Park.",
           "lore": {
             "title": "Linking both banks",
             "text": "Unity Park's footbridges tie its two halves, and the Swamp Rabbit Trail, together across the Reedy.",
@@ -486,6 +500,8 @@
           "type": "ride_mode_distance",
           "mode": "trishaw",
           "meters": 3219,
+          "toward": "story:trishaw_stand",
+          "label": "Take Miss Lottie around the park.",
           "lore": {
             "title": "A wetland with a past",
             "text": "The wetland you pass marks where the Reedy ran before it was diverted in 1933.",
@@ -513,8 +529,8 @@
       "reward_bucks": 200,
       "unlock": "outfit_trishaw_vest",
       "requires": null,
-      "intro": "Shannon checks her schedule. “Some of our visitors would rather ride than walk. Take a trishaw two miles around Unity Park, gently on the bridges, and tell me how the route feels for passengers.”",
-      "completed_line": "Two gentle miles around Unity Park. That one's complete. The visitors will love it.",
+      "intro": "“Some of our visitors would rather ride than walk. Take a trishaw around Unity Park, gently on the bridges, and tell me how the route feels for passengers.”",
+      "completed_line": "That one's complete. The visitors will love it.",
       "requires_all": [
         "q_shannon_tour"
       ]
@@ -523,25 +539,28 @@
       "id": "q_bus_loop",
       "giver": "cameron_campbell",
       "title": "Ride the Loop",
-      "description": "Ride Greenlink from the Hughes Main Library to the Hyatt, then report back to Cameron.",
+      "description": "Ride Greenlink across downtown to the Hughes Main Library, then report back to Cameron.",
       "steps": [
         {
           "type": "go_to",
-          "place": "hughes_main_library",
+          "place": "story:greenlink_noma",
+          "label": "Go to the bus stop.",
           "lore": {
-            "title": "The Greenville Eight",
-            "text": "On July 16, 1960, eight young Black people, among them Jesse Jackson, sat in at Greenville's whites-only main library and were arrested. The libraries reopened integrated that September.",
-            "source": "American Libraries · The Greenville Eight",
-            "url": "https://americanlibrariesmagazine.org/2017/06/01/greenville-eight-library-sit-in/",
+            "title": "Greenville Commons",
+            "text": "The Hyatt opened in 1982 with Greenville Commons, now NOMA Square. Its convention center is named for Mayor Max Heller.",
+            "source": "BJU Today · How downtown Greenville came back",
+            "url": "https://today.bju.edu/?p=19145",
             "cards": [
-              "lore_greenville_eight"
+              "lore_hyatt"
             ]
           }
         },
         {
           "type": "ride_mode_distance",
           "mode": "bus",
-          "meters": 3000,
+          "meters": 500,
+          "toward": "story:greenlink_noma",
+          "label": "Enjoy the ride to the library.",
           "lore": {
             "title": "Trolleys to Greenlink",
             "text": "Electric trolleys ran here from 1901 and buses from about 1924. The city took over the bus system and named it Greenlink in 2007.",
@@ -554,14 +573,16 @@
         },
         {
           "type": "go_to",
-          "place": "hyatt_regency",
+          "place": "hughes_main_library",
+          "radius": 48,
+          "label": "Walk over to the library.",
           "lore": {
-            "title": "Greenville Commons",
-            "text": "The Hyatt opened in 1982 with Greenville Commons, now NOMA Square. Its convention center is named for Mayor Max Heller.",
-            "source": "BJU Today · How downtown Greenville came back",
-            "url": "https://today.bju.edu/?p=19145",
+            "title": "The Greenville Eight",
+            "text": "On July 16, 1960, eight young Black people, among them Jesse Jackson, sat in at Greenville's whites-only main library and were arrested. The libraries reopened integrated that September.",
+            "source": "American Libraries · The Greenville Eight",
+            "url": "https://americanlibrariesmagazine.org/2017/06/01/greenville-eight-library-sit-in/",
             "cards": [
-              "lore_hyatt"
+              "lore_greenville_eight"
             ]
           }
         },
@@ -582,8 +603,8 @@
       "reward_bucks": 120,
       "unlock": null,
       "requires": null,
-      "intro": "Cameron flips to a transit map. “Plenty of Fall for Greenville visitors will come downtown on Greenlink. Ride the bus from the Hughes Main Library to the Hyatt and tell me how it went.”",
-      "completed_line": "Library to the Hyatt on Greenlink. That one's complete. Thanks for riding it for us!"
+      "intro": "“Plenty of Fall for Greenville visitors will come downtown on Greenlink. Ride the bus and tell me how it went.”",
+      "completed_line": "That one's complete. Thanks for riding it for us!"
     },
     {
       "id": "q_reedy_birds",
@@ -647,7 +668,7 @@
       "reward_bucks": 200,
       "unlock": "item_binoculars",
       "requires": null,
-      "intro": "Knox looks out over the Reedy. “Herons fish below the falls now, and kingfishers work the river under the bridges. Photograph the falls, the Liberty Bridge and the Auro Bridge for me. The river parks are worth seeing through a lens.”",
+      "intro": "“Herons fish below the falls now, and kingfishers work the river under the bridges. Photograph the falls, the Liberty Bridge and the Auro Bridge for me.”",
       "completed_line": "Three river photos, and a heron in one of them. That one's complete. Thank you.",
       "requires_all": [
         "q_knox_district"
@@ -657,7 +678,7 @@
       "id": "q_mural_hunt",
       "giver": "shanna_raines",
       "title": "Mill Walls",
-      "description": "Photograph three historic mill buildings for the library's local history file.",
+      "description": "Photograph two historic mill buildings for the library's local history file.",
       "steps": [
         {
           "type": "photo",
@@ -674,20 +695,7 @@
         },
         {
           "type": "photo",
-          "place": "union_bleachery",
-          "lore": {
-            "title": "Two million yards a week",
-            "text": "Renamed Union Bleachery in 1922, the plant finished about two million yards of cloth a week, the largest finishing plant in the South. Its village had a gym and a nine-hole golf course.",
-            "source": "HMdb · Union Bleachery",
-            "url": "https://www.hmdb.org/m.asp?m=198716",
-            "cards": [
-              "lore_union_bleachery"
-            ]
-          }
-        },
-        {
-          "type": "photo",
-          "place": "american_spinning_mill",
+          "place": "story:american_spinning_wall",
           "lore": {
             "title": "American Spinning",
             "text": "Oscar H. Sampson built a mill here in 1894 and the larger American Spinning Company mill across the street. It ran until 1990.",
@@ -715,8 +723,8 @@
       "reward_bucks": 250,
       "unlock": "outfit_paint_coveralls",
       "requires": null,
-      "intro": "Shanna Raines holds up a request slip. “The mills come up in the South Carolina Room every week. Photograph Brandon Mill, Union Bleachery and American Spinning so we have them as they look today.”",
-      "completed_line": "Three mill walls, photographed and filed. That one's complete. Thank you!"
+      "intro": "Shanna Raines holds up a request slip. “The mills come up in the South Carolina Room every week. Photograph Brandon Mill and American Spinning so we have them as they look today.”",
+      "completed_line": "Mill walls, photographed and filed. That one's complete. Thank you!"
     },
     {
       "id": "q_tr_shop_run",
@@ -726,8 +734,8 @@
       "steps": [
         {
           "type": "deliver",
-          "from": "furman_bell_tower",
-          "to": "travelers_rest_main_st",
+          "from": "story:bell_tower_door",
+          "to": "story:tr_depot",
           "item": "library_book",
           "lore": {
             "title": "Old College",
@@ -769,7 +777,7 @@
       "reward_bucks": 150,
       "unlock": null,
       "requires": null,
-      "intro": "Shanna Raines hands you a book with a bell-tower bookmark. “This one needs to travel from Furman up to Travelers Rest. Carry it up the trail, treat yourself while you're there, then let me know it arrived.”",
+      "intro": "Shanna Raines shows you a bell-tower bookmark. “This one needs to travel from Furman up to Travelers Rest. Carry it up the trail, treat yourself while you're there, then let me know it arrived.”",
       "completed_line": "The book made it to Travelers Rest, and you got ice cream. That one's complete. Thank you!"
     },
     {
@@ -780,7 +788,7 @@
       "steps": [
         {
           "type": "go_to",
-          "place": "paris_mountain_state_park",
+          "place": "paris_mountain_lake_placid",
           "lore": {
             "title": "Built by the CCC",
             "text": "Civilian Conservation Corps camp S-90 built Paris Mountain State Park, which opened on June 1, 1937. The CCC camp closed in September 1940.",
@@ -806,7 +814,7 @@
         },
         {
           "type": "hang_hammock",
-          "near": "paris_mountain_state_park",
+          "near": "paris_mountain_lake_placid",
           "lore": {
             "title": "Named for a Loyalist",
             "text": "Paris Mountain is named for Richard Pearis, an Irish-born trader. A Loyalist in the Revolution, he lost his lands and spent his last years in the Bahamas.",
@@ -836,6 +844,7 @@
         {
           "type": "go_to",
           "place": "story:world_unity_play_edge",
+          "label": "Walk the playground path",
           "hint": "Walk the playground path.",
           "lore": {
             "title": "A park for children",
@@ -850,6 +859,7 @@
         {
           "type": "go_to",
           "place": "story:world_unity_splash_edge",
+          "label": "Walk past the splash pad",
           "hint": "Walk the dry path beside the splash pad.",
           "lore": {
             "title": "Opening day",
@@ -864,6 +874,8 @@
         {
           "type": "go_to",
           "place": "unity_park_observation_tower",
+          "label": "Take the elevator up Honor Tower",
+          "above": 15,
           "lore": {
             "title": "176 steps",
             "text": "The Wong Honor Tower, opened in November 2025, is 125 feet tall: 176 steps, or a glass elevator.",
@@ -902,7 +914,7 @@
       "reward_bucks": 200,
       "unlock": null,
       "requires": null,
-      "intro": "Tina opens a notebook of questions from parents. “Families keep asking which parts of Unity Park work for little ones. Walk the playground and splash-pad paths, climb Honor Tower, and take a family-photo view from the Auro Bridge. Then tell me what you found.”",
+      "intro": "“Families keep asking which parts of Unity Park work for little ones. Walk the playground and splash-pad paths, climb Honor Tower, and take a family-photo view from the Auro Bridge.”",
       "completed_line": "Playground, splash pad, tower and bridge, all scouted. That one's complete. Families will love it.",
       "requires_all": [
         "q_tima_daycare"
@@ -916,8 +928,8 @@
       "steps": [
         {
           "type": "deliver",
-          "from": "main_street",
-          "to": "peace_center",
+          "from": "story:market_crate",
+          "to": "story:peace_center_river",
           "item": "produce_crate",
           "lore": {
             "title": "Market on Main",
@@ -955,7 +967,7 @@
       "steps": [
         {
           "type": "go_to",
-          "place": "furman_lake",
+          "place": "furman_lake_shore",
           "lore": {
             "title": "Swan Lake",
             "text": "Furman Lake, also called Swan Lake, covers 28 acres and was made in the mid-1950s.",
@@ -968,7 +980,7 @@
         },
         {
           "type": "hang_hammock",
-          "near": "furman_lake",
+          "near": "furman_lake_shore",
           "lore": {
             "title": "Gardens by the water",
             "text": "Around the lake are a Japanese garden, a replica of Thoreau's cabin and the Janie Earle Furman Rose Garden, established in 1961.",
@@ -1004,7 +1016,7 @@
       "id": "q_skate_school",
       "giver": "main_st_mike",
       "title": "Skate School",
-      "description": "Skate a mile and a quarter at Unity Park without falling, then tell Mike.",
+      "description": "Skate half a mile around Unity Park, then tell Mike.",
       "steps": [
         {
           "type": "go_to",
@@ -1022,7 +1034,7 @@
         {
           "type": "ride_mode_distance",
           "mode": "skates",
-          "meters": 2012,
+          "meters": 805,
           "lore": {
             "title": "Mostly floodplain",
             "text": "More than 95 percent of the park lies in the Reedy's 100-year floodplain; its banks were terraced so the river can spread out.",
@@ -1048,8 +1060,8 @@
       "reward_bucks": 100,
       "unlock": "skates",
       "requires": null,
-      "intro": "Mike nods at a pair of skates. “Unity Park's paths are made for rolling. Skate a mile and a quarter without eating pavement and the skates are yours. Knees soft, friend.”",
-      "completed_line": "A mile and a quarter on skates, knees intact. That one's complete. Keep rolling!"
+      "intro": "Mike nods at a pair of skates. “Unity Park's paths are made for rolling. Skate without eating pavement and the skates are yours. Knees soft, friend.”",
+      "completed_line": "Knees intact. That one's complete. Keep rolling!"
     },
     {
       "id": "q_statue_photo_hunt",
@@ -1126,7 +1138,7 @@
       "reward_bucks": 300,
       "unlock": null,
       "requires": null,
-      "intro": "Shanna Raines points to an empty corkboard. “Downtown's statues tell a lot of local history. Photograph Max Heller, Joel Poinsett, Charles Townes and the Sterling High memorial, and we'll put them on the wall.”",
+      "intro": "“Downtown's statues tell a lot of local history. Photograph Max Heller, Joel Poinsett, Charles Townes and the Sterling High memorial, and we'll put them on the wall.”",
       "completed_line": "Four statues on the library wall. That one's complete. Thank you!"
     },
     {
@@ -1140,7 +1152,7 @@
           "place": "paperclip_top",
           "lore": {
             "title": "A monadnock",
-            "text": "The switchbacks climb Paris Mountain, a monadnock: a lone mountain rising from otherwise flat land.",
+            "text": "Paris Mountain, a few miles north of here, is a monadnock: a lone mountain rising from otherwise flat land.",
             "source": "South Carolina State Parks · Paris Mountain",
             "url": "https://southcarolinaparks.com/paris-mountain",
             "cards": [
@@ -1193,11 +1205,15 @@
       "steps": [
         {
           "type": "go_to",
-          "place": "springer_street_tunnel"
+          "place": "springer_street_tunnel",
+          "label": "Walk into the Springer Street Tunnel",
+          "radius": 8,
+          "level": 3
         },
         {
           "type": "go_to",
           "place": "sirrine_stadium",
+          "label": "Come out by Sirrine Stadium",
           "lore": {
             "title": "Furman's home field",
             "text": "Sirrine Stadium's first game, on October 31, 1936, was a 14–13 Furman win over Davidson. Furman played here for 45 seasons, the last in 1980.",
@@ -1239,7 +1255,9 @@
       "steps": [
         {
           "type": "go_to",
-          "place": "travelers_rest_main_st",
+          "place": "story:mile_code_240",
+          "radius": 4,
+          "label": "Ride over mile code 24.0 in Travelers Rest",
           "lore": {
             "title": "On the Buncombe Road",
             "text": "Travelers Rest grew where drovers stopped on the Buncombe Road on their way to and from the mountains.",
@@ -1252,7 +1270,9 @@
         },
         {
           "type": "go_to",
-          "place": "furman_lake",
+          "place": "story:mile_code_270",
+          "radius": 4,
+          "label": "Ride over mile code 27.0 near Furman",
           "lore": {
             "title": "Furman's first building",
             "text": "Old College, built in 1851, stands behind the bell tower beside the lake.",
@@ -1265,7 +1285,9 @@
         },
         {
           "type": "go_to",
-          "place": "swamp_rabbit_cafe",
+          "place": "story:mile_code_314",
+          "radius": 4,
+          "label": "Ride over mile code 31.4 by the Swamp Rabbit Cafe",
           "lore": {
             "title": "Halfway stop",
             "text": "The Swamp Rabbit Cafe sits roughly halfway between Greenville and Travelers Rest, beside the trail.",
@@ -1278,7 +1300,9 @@
         },
         {
           "type": "go_to",
-          "place": "unity_park",
+          "place": "story:mile_code_328",
+          "radius": 4,
+          "label": "Ride over mile code 32.8 in Unity Park",
           "lore": {
             "title": "Three bridges",
             "text": "Unity Park's three footbridges carry the trail across the Reedy.",
@@ -1320,7 +1344,7 @@
       "steps": [
         {
           "type": "hang_hammock",
-          "near": "falls_park",
+          "near": "falls_park_lawn",
           "lore": {
             "title": "Falls Cottage",
             "text": "The Carolina Foothills Garden Club bought and restored Falls Cottage, the small house in Falls Park, in 1975.",
@@ -1333,7 +1357,7 @@
         },
         {
           "type": "hang_hammock",
-          "near": "unity_park",
+          "near": "unity_park_meadow",
           "lore": {
             "title": "Room for the river",
             "text": "Unity Park was shaped to give the Reedy room to flood: more than 95 percent of it is floodplain.",
@@ -1377,8 +1401,8 @@
       "steps": [
         {
           "type": "deliver",
-          "from": "hyatt_regency",
-          "to": "fluor_field",
+          "from": "story:hyatt_door",
+          "to": "story:fluor_field_gate",
           "item": "parcel",
           "lore": {
             "title": "Max Heller's convention center",
@@ -1392,8 +1416,8 @@
         },
         {
           "type": "deliver",
-          "from": "peace_center",
-          "to": "hampton_station",
+          "from": "story:peace_center_river",
+          "to": "story:hampton_station_yard",
           "item": "parcel",
           "lore": {
             "title": "Mills on the river",
@@ -1433,7 +1457,7 @@
         },
         {
           "type": "eat_at",
-          "business": "little_pigs_bbq",
+          "business": "brick_street_cafe",
           "lore": {
             "title": "The road to Augusta",
             "text": "Augusta Road has been the route toward Augusta, Georgia, since the 1830s. A trolley line and paving around 1900 brought churches, schools and new neighborhoods.",
@@ -1521,7 +1545,7 @@
       "id": "q_mike_pizza",
       "giver": "main_st_mike",
       "title": "Hot Pizza, Cool Ride",
-      "description": "Borrow a delivery bike and pick up a hot pizza at Mike's. Deliver it to the neighbors at 5 McHan Street, then return to Mike to keep the bike and collect 400 Rabbit Bucks.",
+      "description": "Walk over to Mike's to pick up a hot pizza, then switch to his delivery bike and ride it to the neighbors at 5 McHan Street. Return to Mike to keep the bike and collect 400 Rabbit Bucks.",
       "steps": [
         {
           "type": "deliver",
@@ -1559,9 +1583,100 @@
       "story": true,
       "repeatable": false,
       "vehicle_reward": "bike",
-      "intro": " Mike adds, “The neighbors are getting ready for Fall for Greenville. Delivering dinner is a good way to learn who makes this city feel like home.”",
-      "completed_line": "That's the job done — the bike's yours, and 5 McHan St got their pizza hot. Thanks for the delivery! No more shifts needed; go enjoy the ride.",
+      "intro": "“The neighbors are getting ready for Fall for Greenville. Delivering dinner is a good way to learn who makes this city feel like home.”",
+      "completed_line": "That's the job done: the bike's yours, and 5 McHan St got their pizza hot. Thanks for the delivery!",
       "chapter": 1
+    },
+    {
+      "id": "q_ty_trail_connections",
+      "giver": "ty_houck",
+      "partner": "calin_owens",
+      "title": "County and City, One Trail",
+      "description": "Light the Unity Park network board with Ty Houck of Greenville County and Calin Owens of the City of Greenville. Ride the county's trail and hear where five neighbors wish it reached, give a grandmother a gentle trishaw ride home along the city's path, take your first ride on the city link back to the board, and meet them both there.",
+      "steps": [
+        {
+          "type": "trail_network",
+          "task": "listen",
+          "place": "story:ty_trail_hub",
+          "label": "County · Listen along the trail",
+          "brief": "Ride the county's Swamp Rabbit Trail northwest from the board. Ride up to each neighbor standing beside it and hear where they wish the trail reached.",
+          "lore": {
+            "title": "Rails to trail",
+            "text": "The railroad was begun in 1888 as the Carolina, Knoxville and Western. After the last freight operator shut down, Greenville County bought 15 miles of corridor in 1999 for $1.3 million.",
+            "source": "TrailLink · Prisma Health Swamp Rabbit Trail history",
+            "url": "https://www.traillink.com/trail-history/prisma-health-swamp-rabbit-trail",
+            "cards": [
+              "lore_srt_corridor"
+            ]
+          }
+        },
+        {
+          "type": "trail_network",
+          "task": "trishaw",
+          "place": "story:ty_trail_hub",
+          "label": "City · A ride for everyone",
+          "brief": "Back at the board, a neighbor's grandmother needs a ride home across the river. Take her to the South Hudson Street trailhead in Calin's loaned trishaw. Gentle starts, slow corners.",
+          "lore": {
+            "title": "Linking both banks",
+            "text": "Unity Park's footbridges tie its two halves, and the Swamp Rabbit Trail, together across the Reedy.",
+            "source": "Post and Courier · Second Unity Park bridge opens",
+            "url": "https://www.postandcourier.com/greenville/business/2nd-unity-park-bridge-opens-early-linking-greenville-businesses/article_acc4e6aa-336d-11ec-8b88-0f987a7f8d28.html",
+            "cards": [
+              "lore_unity_bridges"
+            ]
+          }
+        },
+        {
+          "type": "trail_network",
+          "task": "link",
+          "label": "City · First ride on the city link",
+          "brief": "From the Hudson Street trailhead, ride the city's link back to the board. The lamps come on as you pass; Ty and Calin wait where it meets the county's trail.",
+          "lore": {
+            "title": "About 22 Miles",
+            "text": "The Prisma Health Swamp Rabbit Trail runs about 22 miles from Conestee Nature Preserve through downtown Greenville and Furman to just past Travelers Rest. Counting branches in Mauldin, Simpsonville and Fountain Inn, the county network is about 32 miles.",
+            "source": "Greenville County Rec · Prisma Health Swamp Rabbit Trail",
+            "url": "https://greenvillerec.com/swamprabbit/",
+            "cards": [
+              "lore_srt_length"
+            ]
+          }
+        },
+        {
+          "type": "talk_to",
+          "npc": "ty_houck",
+          "also": [
+            "calin_owens"
+          ],
+          "label": "Light the whole network",
+          "brief": "Talk with Ty and Calin at the board, where the county's trail and the city's link join.",
+          "lore": {
+            "title": "Unity Park",
+            "text": "Unity Park opened in May 2022 on 60 acres beside the Reedy. It takes in Mayberry Park, built in 1925 for Black children, and the site of Meadowbrook Park, the whites-only ballpark the city built on half of Mayberry's land in 1938.",
+            "source": "Fox Carolina · Unity Park grand opening, May 2022",
+            "url": "https://www.foxcarolina.com/2022/05/19/greenville-community-celebrates-grand-opening-unity-park/",
+            "cards": [
+              "lore_unity"
+            ]
+          }
+        }
+      ],
+      "reward_bucks": 360,
+      "unlock": "souvenir_community_ride",
+      "souvenir": {
+        "id": "souvenir_community_ride",
+        "name": "Trail network pennant",
+        "description": "Green, Blue, Orange and Gold: a reminder that every useful connection takes people working together."
+      },
+      "requires": "q_mike_pizza",
+      "story": true,
+      "repeatable": false,
+      "vehicle_reward": "longboard",
+      "untimed": true,
+      "intro": "Ty works on Greenville County's greenways and Calin on the City of Greenville's projects. Ride the county's trail, then the city's link, and light the network where they meet.",
+      "completed_line": "That mission's complete: all four lines are lit, county and city on one board. Neither of us could have built it alone. Enjoy the longboard!",
+      "chapter": 2,
+      "save_compatibility": "Legacy quest ID retained. q_community_ride (the county half) was merged in; content/trail_network/rules.gd migrates older saves without replaying or repaying a finished half.",
+      "_source": "Original authored Story activity, informed by the official city and county trail maps. Ty and Calin keep their established professional roles; game conversations are fictionalized, and no real construction project, schedule, endorsement or personal quotation is claimed."
     },
     {
       "id": "q_steve_concert",
@@ -1597,7 +1712,7 @@
       ],
       "reward_bucks": 650,
       "unlock": null,
-      "requires": "q_mike_pizza",
+      "requires": "q_ty_trail_connections",
       "story": true,
       "repeatable": false,
       "vehicle_reward": "skates",
@@ -1605,184 +1720,36 @@
         "helmet_west_end"
       ],
       "completed_line": "That mission's complete. We rocked the Peace Center, and the show's in the books! Keep the skates; the stage was yours.",
-      "chapter": 2
+      "chapter": 3
     },
     {
       "id": "q_shannon_tour",
       "giver": "shannon_lavrine",
       "title": "A Greenville Welcome",
-      "description": "Lead a Falls Park walk, climb the balloon stones for the runaway tour pennants, and bring Shannon a Main Street postcard.",
+      "description": "Lead a visiting delegation from Harvard stop to stop through Falls Park and up Main Street, take their group photo, then ride Shannon's e-bike past City Hall with the welcome bags to their trolley.",
       "steps": [
         {
-          "type": "service",
-          "activity": "route",
-          "place": "story:tour_falls",
-          "label": "Lead the Falls Park welcome walk",
-          "mode": "walk",
-          "allowed_modes": [
-            "walk"
-          ],
-          "brief": "Walk the three stops and let the group catch up at each. Release movement in the marker until its hold bar fills. There's no timer. Falls Park began as a garden club's clean-up in 1967.",
-          "checkpoints": [
-            {
-              "place": "story:world_west_end_brick",
-              "label": "Regroup beside the riverwalk brickwork",
-              "note": "The visitors have caught up. Leave room for people passing through.",
-              "radius": 8.0,
-              "hold_seconds": 1.5
-            },
-            {
-              "place": "story:world_west_end_view",
-              "label": "Pause at the West End streetscape",
-              "note": "The group has its bearings: riverwalk behind you, neighborhood streets ahead.",
-              "radius": 8.0,
-              "hold_seconds": 1.5
-            },
-            {
-              "place": "story:tour_falls",
-              "label": "Bring the group back to Falls Park",
-              "note": "The whole group is back together at the falls where Greenville began. Now catch the runaway pennants by the bridge.",
-              "radius": 8.0,
-              "hold_seconds": 1.5
-            }
-          ],
+          "type": "greenville_welcome",
+          "task": "overlook",
+          "place": "story:gw_overlook",
+          "label": "The falls",
+          "brief": "Meet the delegation on the river walk by the Main Street bridge and lead them along the gold line to the falls. They walk at their own pace, so keep the group together.",
           "lore": {
-            "title": "A garden club starts a park",
-            "text": "In 1967 the Carolina Foothills Garden Club began reclaiming the neglected land by the falls. Furman gave the first six acres, and decades of work led to Falls Park.",
-            "source": "HMdb · Restoration and Development (Falls Park)",
-            "url": "https://www.hmdb.org/m.asp?m=17380",
+            "title": "Swims, skates and baptisms",
+            "text": "The falls marker remembers when dams made pools for summer swimming and winter skating. Ministers baptized in the river, and bath houses charged 25 cents for a towel and soap.",
+            "source": "HMdb · Reedy River Falls: The Cradle of Greenville",
+            "url": "https://www.hmdb.org/m.asp?m=13733",
             "cards": [
-              "lore_camperdown"
+              "lore_bath_houses"
             ]
           }
         },
         {
-          "type": "service",
-          "activity": "hop",
-          "place": "story:tour_bridge",
-          "label": "Catch the runaway tour pennants",
-          "mode": "walk",
-          "offset": [
-            -10,
-            26
-          ],
-          "yaw_deg": 0,
-          "radius": 30,
-          "style": "balloon",
-          "spread": 1.2,
-          "item": "pennant",
-          "item_name": "pennants",
-          "course": [
-            [
-              0.0,
-              0.35,
-              -4.6,
-              2.1,
-              2.1
-            ],
-            [
-              3.08,
-              0.95,
-              -3.42,
-              2.1,
-              2.1
-            ],
-            [
-              4.57,
-              1.55,
-              -0.48,
-              2.1,
-              2.1
-            ],
-            [
-              3.72,
-              2.15,
-              2.7,
-              2.1,
-              2.1
-            ],
-            [
-              0.96,
-              2.75,
-              4.5,
-              2.1,
-              2.1
-            ],
-            [
-              -2.3,
-              3.35,
-              3.98,
-              2.1,
-              2.1
-            ],
-            [
-              -4.37,
-              3.65,
-              1.42,
-              2.1,
-              2.1,
-              "bob"
-            ],
-            [
-              -4.2,
-              3.95,
-              -1.87,
-              2.1,
-              2.1
-            ],
-            [
-              -1.87,
-              4.55,
-              -4.2,
-              2.1,
-              2.1
-            ],
-            [
-              1.42,
-              5.15,
-              -4.37,
-              2.1,
-              2.1
-            ],
-            [
-              3.98,
-              5.75,
-              -2.3,
-              2.1,
-              2.1
-            ],
-            [
-              4.5,
-              6.35,
-              0.96,
-              2.1,
-              2.1
-            ]
-          ],
-          "collect": [
-            [
-              3.72,
-              2.15,
-              2.7,
-              "Green pennant!"
-            ],
-            [
-              -4.2,
-              3.95,
-              -1.87,
-              "Blue pennant!"
-            ],
-            [
-              4.5,
-              6.35,
-              0.96,
-              "The tour flag!"
-            ]
-          ],
-          "brief": "A gust lifted the welcome group's pennants onto the festival's floating balloon stones. Hop up the spiral and bring all three back before the group crosses the bridge.",
-          "begin": "Start the climb",
-          "done_note": "Pennants back! The group can find you on the bridge",
-          "done_pop": "All pennants caught!",
+          "type": "greenville_welcome",
+          "task": "bridge",
+          "place": "story:gw_below_bridge",
+          "label": "Below the Liberty Bridge",
+          "brief": "Lead the delegation along the gold line, down below the Liberty Bridge.",
           "lore": {
             "title": "One cable, two leaning towers",
             "text": "The Liberty Bridge opened on September 10, 2004. Designed by Miguel Rosales, it hangs from a single cable strung from two 90-foot towers that lean out over the gorge, and it cost $4.5 million.",
@@ -1794,9 +1761,27 @@
           }
         },
         {
-          "type": "photo",
-          "place": "story:tour_main",
-          "hint": "Save a Main Street postcard for the welcome album. The street's trees and wide sidewalks date to the 1979 redesign.",
+          "type": "greenville_welcome",
+          "task": "lawn",
+          "place": "story:gw_lawn",
+          "label": "The Falls Park lawn",
+          "brief": "Lead the delegation along the gold line to the Falls Park lawn.",
+          "lore": {
+            "title": "A garden club starts a park",
+            "text": "In 1967 the Carolina Foothills Garden Club began reclaiming the neglected land by the falls. Furman gave the first six acres, and decades of work led to Falls Park.",
+            "source": "HMdb · Restoration and Development (Falls Park)",
+            "url": "https://www.hmdb.org/m.asp?m=17380",
+            "cards": [
+              "lore_camperdown"
+            ]
+          }
+        },
+        {
+          "type": "greenville_welcome",
+          "task": "main_street",
+          "place": "story:gw_group_photo",
+          "label": "Main Street and the trolley",
+          "brief": "Lead the delegation up Main Street, stand on the photographer's spot and press Use once for the group photo. Then ride Shannon's e-bike past City Hall for the welcome bags to the delegation's trolley.",
           "lore": {
             "title": "A 1925 skyscraper",
             "text": "The 12-story Poinsett Hotel opened on Main Street in 1925 as one of Greenville's first skyscrapers. After a $20 million restoration it reopened as the Westin Poinsett in October 2000.",
@@ -1804,19 +1789,6 @@
             "url": "https://www.historichotels.org/us/hotels-resorts/the-westin-poinsett/history",
             "cards": [
               "lore_westin_poinsett"
-            ]
-          }
-        },
-        {
-          "type": "talk_to",
-          "npc": "shannon_lavrine",
-          "lore": {
-            "title": "Swims, skates and baptisms",
-            "text": "The falls marker remembers when dams made pools for summer swimming and winter skating. Ministers baptized in the river, and bath houses charged 25 cents for a towel and soap.",
-            "source": "HMdb · Reedy River Falls: The Cradle of Greenville",
-            "url": "https://www.hmdb.org/m.asp?m=13733",
-            "cards": [
-              "lore_bath_houses"
             ]
           }
         }
@@ -1827,20 +1799,21 @@
       "story": true,
       "repeatable": false,
       "vehicle_reward": "ebike",
-      "intro": "Shannon's visitors need a guide. Lead a short walk through Falls Park, climb the balloon stones for their runaway pennants, and photograph Main Street, rebuilt as a tree-lined walking street from 1979, for the group album.",
-      "completed_line": "Our welcome tour is finished, and your guests loved it. That mission's complete. Enjoy the e-bike!",
-      "chapter": 3
+      "untimed": true,
+      "intro": "A delegation from Harvard, faculty and graduate researchers, has come to see how Greenville rebuilt its downtown around the river. Lead them stop to stop through Falls Park and up Main Street, rebuilt as a tree-lined walking street from 1979.",
+      "completed_line": "Our welcome tour is finished, and the delegation left with a notebook full of ideas. That mission's complete. Enjoy the e-bike!",
+      "chapter": 4
     },
     {
       "id": "q_mary_parade",
       "giver": "mary_mcgowan",
       "title": "Bike Valet",
-      "description": "Help Mary run the festival bike valet under the S Main Street bridge in Falls Park. Collect tagged bikes, park them in any open rack, then return the right bikes when their owners come back. Keep the queues moving before patience runs out.",
+      "description": "Help Mary run the festival bike valet under the S Main Street bridge in Falls Park. Tie half a ribbon to every bike that rolls in, park it wherever you like, and find it again when its owner comes back with the other half.",
       "steps": [
         {
           "type": "valet",
           "place": "story:bike_valet",
-          "label": "Help at the festival bike valet",
+          "label": "Help Mary at the bike valet",
           "lore": {
             "title": "Bikeshare, 2013",
             "text": "Greenville B-cycle launched in March 2013 with 10 stations and 50 bikes, run by Upstate Forever with the Greenville Health System. The City took it over in late 2019.",
@@ -1873,83 +1846,36 @@
         "helmet_falls_mist"
       ],
       "completed_line": "Every bike is back with its owner. Thanks for keeping the festival rolling! Enjoy your scooter.",
-      "chapter": 4,
+      "chapter": 5,
       "save_compatibility": "Legacy quest ID retained so completed chapters and later prerequisites survive the replacement."
     },
     {
       "id": "q_tima_daycare",
       "giver": "tima_belge",
       "title": "Room to Grow",
-      "description": "Build Tina's daycare play yard piece by piece and carry the play kits downtown.",
+      "description": "Raise Tina's neighborhood play yard, ride the play kits on her cargo bike to the new play space at McDaniel Green, and hand them out on opening day.",
       "steps": [
         {
-          "type": "service",
-          "activity": "build",
+          "type": "room_to_grow",
+          "task": "yard",
           "place": "story:daycare_mchan",
-          "label": "Build the neighborhood play yard",
+          "label": "Raise the play yard",
           "mode": "walk",
           "offset": [
             -30,
             -13
           ],
-          "yaw_deg": 0,
-          "radius": 24,
-          "cell": 2.6,
-          "width": 4,
-          "height": 4,
-          "entry": 8,
-          "exit": 11,
-          "blocked": [],
-          "reserved": [],
-          "blocked_label": "Keep clear",
-          "pieces": [
-            {
-              "id": "play",
-              "name": "Play corner",
-              "short": "Play"
-            },
-            {
-              "id": "seat",
-              "name": "Carer seats",
-              "short": "Seats"
-            },
-            {
-              "id": "pickup",
-              "name": "Pickup desk",
-              "short": "Pickup"
-            },
-            {
-              "id": "garden",
-              "name": "Quiet garden",
-              "short": "Garden"
-            }
-          ],
-          "rules": [
-            {
-              "kind": "entry",
-              "a": "pickup",
-              "b": "",
-              "label": "Place pickup beside IN",
-              "distance": 1
-            },
-            {
-              "kind": "adjacent",
-              "a": "seat",
-              "b": "play",
-              "label": "Keep carer seats next to play",
-              "distance": 1
-            },
-            {
-              "kind": "apart",
-              "a": "play",
-              "b": "pickup",
-              "label": "Leave two tiles between play and pickup",
-              "distance": 2
-            }
-          ],
-          "brief": "Tina's crew dropped the play-yard pieces by the house. Carry each one onto the yard grid: pickup desk by the IN gate, carer seats beside the play corner, and play kept two tiles from pickup.",
-          "done_note": "The play yard works: a clear pickup route and a supervised play corner.",
-          "begin": "Start building",
+          "offsets": {
+            "daycare_west_greenville": [
+              -10,
+              -4
+            ],
+            "daycare_morrah": [
+              -41,
+              5
+            ]
+          },
+          "brief": "Carry the four play-yard pieces from the drop pile into the yard. The yard shows what works: the caregivers' sight line, the pickup path and the quiet garden.",
           "lore": {
             "title": "A train in the oldest park",
             "text": "McPherson Park, given to the city in 1884, is Greenville's oldest public park. Children once rode a miniature train there; its narrow concrete bridges still cross Richland Creek.",
@@ -1961,9 +1887,11 @@
           }
         },
         {
-          "type": "deliver",
+          "type": "room_to_grow",
+          "task": "kit_run",
+          "label": "Ride the play kits to the play space",
           "from": "story:daycare_mchan",
-          "to": "story:daycare_main",
+          "to": "story:rtg_play_space",
           "item": "neighborhood_play_kits",
           "lore": {
             "title": "80,000 square feet of play",
@@ -1976,8 +1904,10 @@
           }
         },
         {
-          "type": "talk_to",
-          "npc": "tima_belge",
+          "type": "room_to_grow",
+          "task": "opening",
+          "label": "Opening day",
+          "place": "story:rtg_play_space",
           "lore": {
             "title": "Care in community",
             "text": "In 1919 Hattie Logan Duckett founded Greenville's Phillis Wheatley Association, a community center serving Black girls, boys and families at a time when the city's facilities were segregated.",
@@ -1993,71 +1923,23 @@
       "story": true,
       "repeatable": false,
       "vehicle_reward": "cargo_bike",
-      "intro": "Mary sent you to the right person. Build the neighborhood play yard, then bring its play kits to the downtown team.",
-      "completed_line": "Room to Grow is all done — the kids have their new space. Thank you! The cargo bike is yours to keep.",
-      "chapter": 5
+      "untimed": true,
+      "intro": "Mary sent you to the right person. Raise the play yard at the Alta Vista house, ride the play kits to the new play space at McDaniel Green, then help on opening day.",
+      "completed_line": "Room to Grow is all done: the kids have their new space, and your play yard is open at the Alta Vista house. Thank you! The cargo bike is yours to keep.",
+      "chapter": 6
     },
     {
       "id": "q_knox_district",
       "giver": "knox_white",
       "title": "The Next Falls Park Chapter",
-      "description": "The final chapter, and the hardest. Round up everyone you've helped against a friendly clock, then build the Falls Park Conference District on the surface lot behind the Grand Bohemian: clear the lot, dig the 1,250-space underground garage, raise the conference center, Hotel Annex, offices and homes on the site plan, and grow the Open Park down to the Reedy. Then meet Knox for the ribbon-cutting. Every finished job stays finished, and retries are free.",
+      "description": "The final chapter. Visit everyone you've helped to invite them, then build the Falls Park Conference District on the surface lot behind the Grand Bohemian with your own hands on every machine: swing the wrecking ball, drive the bulldozer, dig the 1,250-space garage on the beat, lower the conference center, Hotel Annex, offices and homes onto the plan from the tower crane, and grow the Open Park down to the Reedy. Then meet Knox for the ribbon-cutting. Every finished job stays finished, and nothing fails.",
       "steps": [
         {
-          "type": "service",
-          "activity": "timed_route",
+          "type": "district_finale",
+          "task": "convoy",
           "place": "story:conference_plan",
-          "label": "Round up the crew",
-          "mode": "bike",
-          "allowed_modes": [
-            "bike",
-            "ebike",
-            "cargo_bike",
-            "scooter",
-            "skates",
-            "handcycle"
-          ],
-          "time_limit": 450.0,
-          "gold_seconds": 255.0,
-          "silver_seconds": 330.0,
-          "brief": "Ride to each friend in order and stop in their marker to invite them. Finish with Tina at One City Plaza, then return to Knox. No conversation is needed. Menus pause the clock; retries are free.",
-          "checkpoints": [
-            {
-              "place": "story:mikes_pizza",
-              "label": "Tell Mike at Belladina's Pizzeria",
-              "note": "Mike's in. He's baking for the whole crowd.",
-              "radius": 10.0,
-              "hold_seconds": 1.0
-            },
-            {
-              "place": "story:festival_stage",
-              "label": "Tell Steve at the TD Stage",
-              "note": "Steve's bringing his guitar to the groundbreaking.",
-              "radius": 10.0,
-              "hold_seconds": 1.0
-            },
-            {
-              "place": "story:shannon_city_hall",
-              "label": "Tell Shannon at City Hall",
-              "note": "Shannon's bringing her visitors back for Fall for Greenville.",
-              "radius": 10.0,
-              "hold_seconds": 1.0
-            },
-            {
-              "place": "story:bike_valet",
-              "label": "Tell Mary at the Bike Walk Greenville valet",
-              "note": "Mary is organizing the festival bike valet beside the trail.",
-              "radius": 10.0,
-              "hold_seconds": 1.0
-            },
-            {
-              "place": "story:tina_one_city_plaza",
-              "label": "Meet Tina at One City Plaza",
-              "note": "The whole crew is coming! Tina's daycare kids want to help plant the park.",
-              "radius": 10.0,
-              "hold_seconds": 1.0
-            }
-          ],
+          "label": "Rally the crew",
+          "hint": "Visit each friend where they stand: ride into their gold ring and stop for a moment to invite them. Then ride back to Knox at the district gate.",
           "lore": {
             "title": "What a park can start",
             "text": "Falls Park cost about $13.5 million, mostly from the city's hospitality tax, and is credited with helping spur nearly $600 million of nearby development, including RiverPlace.",
@@ -2067,28 +1949,12 @@
           }
         },
         {
-          "type": "service",
-          "activity": "district",
-          "place": "story:conference_plan",
-          "label": "Return to Knox · break ground",
-          "mode": "walk",
-          "allowed_modes": [
-            "walk",
-            "bike",
-            "ebike",
-            "cargo_bike",
-            "scooter",
-            "skates",
-            "handcycle",
-            "trishaw",
-            "jetpack"
-          ],
-          "stages": [
-            "clear",
-            "dig"
-          ],
+          "type": "district_finale",
+          "task": "break_ground",
+          "place": "story:district_site",
+          "label": "Break ground",
           "scene": "district:groundbreaking",
-          "brief": "The six-acre surface lot behind the Grand Bohemian becomes the Falls Park Conference District. The lot is already closed and empty: drivers use the nearby garages now. Bring in the wrecking ball for the old kiosks, light-pole stands and low buildings, and the bulldozers to push the asphalt into piles from the low end, so rain keeps draining toward the Reedy (a zone goes once the zone below it is done); dump trucks haul it all away. Then dig the 1,250-space garage from its ramp on Calvin St. The clear-out clock only grades a medal. Leave any time: every job is saved.",
+          "brief": "The six-acre surface lot behind the Grand Bohemian becomes the Falls Park Conference District. The lot is already closed and empty: drivers use the nearby garages now. Swing the wrecking ball at the old kiosks and low buildings, drive the bulldozer to push the asphalt into your friends' dump trucks from the low end up, so rain keeps draining toward the Reedy, then dig the 1,250-space garage on the beat.",
           "lore": {
             "title": "A wall from 1819",
             "text": "Vardry McBee built a brick corn mill on the Reedy in 1819 and a stone grist mill in 1829. One wall of the brick mill still stands in Falls Park.",
@@ -2102,28 +1968,12 @@
           "ambience_db": -16.0
         },
         {
-          "type": "service",
-          "activity": "district",
+          "type": "district_finale",
+          "task": "raise_center",
           "place": "story:district_site",
           "label": "Raise the conference center and Hotel Annex",
-          "mode": "walk",
-          "allowed_modes": [
-            "walk",
-            "bike",
-            "ebike",
-            "cargo_bike",
-            "scooter",
-            "skates",
-            "handcycle",
-            "trishaw",
-            "jetpack"
-          ],
-          "stages": [
-            "conference",
-            "hotel"
-          ],
           "scene": "district:plan_review",
-          "brief": "Place the Grand Ballroom, the Junior Ballroom and the Hotel Annex on the site plan. A building that sits right on the planners' gold outline, turned to match, earns a gold fit; anywhere clear on the site still works. The glass sky bridge joins the Annex to the hotel across Falls Street.",
+          "brief": "Lower the Junior Ballroom, the Grand Ballroom and the Hotel Annex from the tower crane onto the planners' gold outlines. A centered, square drop earns a gold fit; an off drop still seats with a nudge. The glass sky bridge joins the Annex to the hotel across Falls Street.",
           "lore": {
             "title": "On the National Register",
             "text": "Both banks of the Reedy from the falls to Church Street were listed on the National Register in 1973 as the Reedy River Falls Historic Park and Greenway.",
@@ -2133,28 +1983,12 @@
           }
         },
         {
-          "type": "service",
-          "activity": "district",
+          "type": "district_finale",
+          "task": "raise_homes",
           "place": "story:district_site",
           "label": "Raise the offices and homes",
-          "mode": "walk",
-          "allowed_modes": [
-            "walk",
-            "bike",
-            "ebike",
-            "cargo_bike",
-            "scooter",
-            "skates",
-            "handcycle",
-            "trishaw",
-            "jetpack"
-          ],
-          "stages": [
-            "offices",
-            "homes"
-          ],
           "scene": "district:workers_lunch",
-          "brief": "Place Office 1 and Office 2 either side of the garage entrance, then the Multifamily building with about 250 homes along the north edge. Good fits put more of the land to work.",
+          "brief": "Lower Office 2 and Office 1 either side of the garage entrance, then the Multifamily building with about 250 homes along the north edge. The wind picks up: watch the flags. Good fits put more of the land to work.",
           "lore": {
             "title": "Paint shop, then mayonnaise",
             "text": "The Wyche Pavilion began in 1904 as the paint shop of the Greenville Coach Factory, designed by J. E. Sirrine. From 1925 Eugenia Duke made Duke's Mayonnaise in the building.",
@@ -2166,27 +2000,12 @@
           }
         },
         {
-          "type": "service",
-          "activity": "district",
+          "type": "district_finale",
+          "task": "park",
           "place": "story:district_site",
           "label": "Grow the Open Park",
-          "mode": "walk",
-          "allowed_modes": [
-            "walk",
-            "bike",
-            "ebike",
-            "cargo_bike",
-            "scooter",
-            "skates",
-            "handcycle",
-            "trishaw",
-            "jetpack"
-          ],
-          "stages": [
-            "park"
-          ],
           "scene": "district:tree_planting",
-          "brief": "Roll out the Open Park lawns, plant the trees with Tina's daycare kids, and lay the paths from the park to Falls Street and down to a new Reedy River overlook. Paths stay under a 1:12 grade so everyone can use them; a leg that is too steep is refused and another way works.",
+          "brief": "Ride the Open Park lawns to roll out the turf, plant trees where Tina's daycare kids wave, and ride the paths from the park to Falls Park and down to a new Reedy River overlook. Paths stay at 1:12 or gentler so everyone can use them; a leg that is too steep shows red, and another line works.",
           "lore": {
             "title": "A festival that grew",
             "text": "Fall for Greenville began in 1982 as a one-day festival in front of the Hyatt. About 14 restaurants took part, and roughly 20,000 people came: twice what organizers expected.",
@@ -2212,11 +2031,13 @@
       "reward_bucks": 1800,
       "unlock": "outfit_business",
       "requires": "q_tima_daycare",
+      "untimed": true,
       "story": true,
       "repeatable": false,
       "vehicle_reward": "trishaw",
       "requires_all": [
         "q_mike_pizza",
+        "q_ty_trail_connections",
         "q_steve_concert",
         "q_shannon_tour",
         "q_mary_parade",
@@ -2225,29 +2046,25 @@
       "reward_unlocks": [
         "access_riverfront_commons"
       ],
-      "outro": "The Falls Park Conference District is open, and it belongs to everyone who helped. Your district pass opens the crew's trick jam by the Conference District, you can rebuild the district for a better medal from its plaque, and neighbors all over town have Rabbit Bucks gigs for you.",
+      "outro": "The Falls Park Conference District is open, and it belongs to everyone who helped. Ride the gold ring at the district gate for a victory lap with the whole crew. Your district pass opens the crew's trick jam, you can rebuild the district for a better medal from its plaque, and neighbors all over town have Rabbit Bucks gigs for you.",
       "district_practice": {
         "access": "access_riverfront_commons",
-        "name": "Conference District trick jam",
-        "place": "story:conference_plan",
-        "description": "The district crew set up portable ramps by the Conference District. Drop in for a 90-second trick jam whenever you like: spins, grabs, combos and the floating R-E-E-D-Y letters.",
+        "name": "Riverfront Trick Jam",
+        "place": "story:world_unity_tower_view",
+        "description": "The district crew set up four ramps on the lawn in Unity Park. Drop in for a trick jam whenever you like.",
         "activities": [
           {
             "type": "service",
             "activity": "tricks",
-            "place": "story:conference_plan",
+            "place": "story:world_unity_tower_view",
             "label": "Riverfront Trick Jam",
             "mode": "bike",
             "offset": [
-              -4,
-              -7
+              -14,
+              -30
             ],
             "yaw_deg": 0,
             "radius": 20,
-            "pad": [
-              26,
-              26
-            ],
             "time_limit": 90,
             "target": 1500,
             "silver": 4000,
@@ -2314,30 +2131,35 @@
                 4
               ]
             ],
-            "brief": "A free trick jam on the district crew's portable ramps. Chain spins and grabs into combos and chase your best score.",
+            "brief": "Ride the ramps, spin in the air and catch the five letters.",
             "begin": "Drop in",
-            "done_note": "Jam session landed"
+            "done_note": "Jam session landed",
+            "arrive": [
+              -5,
+              -15
+            ]
           }
         ]
       },
       "completed_line": "The Conference District is open, cars underground and people on the riverfront, and you helped build every piece of it. Our final chapter is complete. Thank you, neighbor.",
-      "chapter": 6,
+      "chapter": 7,
       "final": true
     },
     {
       "id": "q_world_unity_wetlands",
+      "untimed": true,
       "giver": "knox_white",
       "title": "A River With Room",
       "region": "Unity Park",
       "duration": "10–15 min",
       "reward_bucks": 450,
-      "description": "Do a three-stop river survey along the Reedy's restored banks at Unity Park, take a bank-side photo, build a wetland care plan, carry the field notes to the welcome cart, and bring the notebook back to Knox.",
-      "intro": "Knox spreads out a map of Unity Park. “This park was built so the river would have room as much as people do. The wetlands along the north side are doing that work now. Walk them with a clipboard and show me what you notice.”",
-      "outro": "Knox turns the pages of your pocket notebook. “You noticed the quiet work this place does. That's the best way to see a park.” The welcome cart now tells the river's story to visitors.",
+      "description": "Sketch the river at three stops in Unity Park, take a photo, plant the riverside bed, and bring the notebook back to Knox.",
+      "intro": "“This park was built so the river would have room as much as people do. The wetlands along the north side are doing that work now. Walk them with a clipboard and show me what you notice.”",
+      "outro": "“You noticed the quiet work this place does. That's the best way to see a park.”",
       "souvenir": {
         "id": "souvenir_river_notebook",
         "name": "Reedy Field Notebook",
-        "description": "Three river observations, a bank-side photograph, and a care plan for the wetlands."
+        "description": "Three river observations, a bank-side photograph, and a pressed iris from the riverside bed."
       },
       "sources": [
         {
@@ -2350,7 +2172,6 @@
         {
           "type": "go_to",
           "place": "story:world_unity_upstream",
-          "hint": "The first survey marker is on the upstream park path.",
           "lore": {
             "title": "A promise of 60 acres",
             "text": "Unity Park opened on May 19, 2022: 60 acres beside the Reedy in Southernside and West Greenville, taking in historic Mayberry Park.",
@@ -2359,14 +2180,15 @@
             "cards": [
               "lore_unity"
             ]
-          }
+          },
+          "label": "Go to the river in Unity Park."
         },
         {
           "type": "service",
           "place": "story:world_unity_upstream",
-          "label": "Follow the river field circuit",
+          "label": "Sketch the river",
           "activity": "route",
-          "brief": "Visit the three markers in order, on foot or on wheels. Stop inside each one until the observation is recorded. There is no time limit.",
+          "brief": "Three stops along the river, in any weather and at any pace.",
           "mode": "walk",
           "allowed_modes": [
             "walk",
@@ -2381,22 +2203,22 @@
           "checkpoints": [
             {
               "place": "story:world_unity_westbank",
-              "label": "Observe the river corridor",
-              "note": "Field note 1: a river needs space around it. This wetland traces the Reedy's channel from before 1933.",
+              "label": "Sketch the river by the Spinks Bridge",
+              "note": "This wetland follows the Reedy's channel from before 1933.",
               "radius": 8.0,
               "hold_seconds": 1.5
             },
             {
               "place": "story:world_unity_welcome",
-              "label": "Observe a shared park path",
-              "note": "Field note 2: people need a clear route while habitat has room beside it. Almost all of Unity Park is floodplain.",
+              "label": "Sketch the path at the welcome cart",
+              "note": "Almost all of Unity Park is floodplain.",
               "radius": 8.0,
               "hold_seconds": 1.5
             },
             {
               "place": "story:world_unity_river_view",
-              "label": "Observe from the foot of the Auro Bridge",
-              "note": "Field note 3: keep the view open. The Auro Bridge ahead spans 165 feet of river.",
+              "label": "Sketch the Auro Bridge",
+              "note": "The Auro Bridge spans 165 feet of river.",
               "radius": 8.0,
               "hold_seconds": 1.5
             }
@@ -2414,7 +2236,6 @@
         {
           "type": "photo",
           "place": "story:world_unity_river_view",
-          "hint": "Stand by the Auro Bridge and take one photo.",
           "lore": {
             "title": "A 165-foot crossing",
             "text": "The Auro Bridge, a 165-foot span of weathering steel, is the largest of Unity Park's three footbridges across the Reedy.",
@@ -2423,61 +2244,17 @@
             "cards": [
               "lore_unity_bridges"
             ]
-          }
+          },
+          "label": "Take a picture of the Auro Bridge.",
+          "look": "unity_park_bridge"
         },
         {
           "type": "service",
           "place": "story:world_unity_fielddesk",
-          "label": "Build the wetland care plan",
+          "label": "Plant the riverside bed",
           "activity": "plan",
-          "brief": "Choose a mix of projects that provides flood space, habitat and visitor access within six work tokens. Several plans can work; the totals are your guide.",
+          "brief": "Tall grass and irises for the wet edge of the park, and a sign so that people stay on the path. It's all at the cart beside the bed. Carry things over one at a time and plant them where you like.",
           "mode": "walk",
-          "capacity": 6,
-          "needs": {
-            "Flood space": 2,
-            "Habitat": 2,
-            "Access": 1
-          },
-          "items": [
-            {
-              "name": "Native planting strip",
-              "cost": 2,
-              "provides": {
-                "Habitat": 2
-              }
-            },
-            {
-              "name": "Low river meadow",
-              "cost": 3,
-              "provides": {
-                "Flood space": 2,
-                "Habitat": 1
-              }
-            },
-            {
-              "name": "Path-edge wayfinding",
-              "cost": 1,
-              "provides": {
-                "Access": 1
-              }
-            },
-            {
-              "name": "Raised viewing platform",
-              "cost": 4,
-              "provides": {
-                "Access": 2,
-                "Habitat": 1
-              }
-            },
-            {
-              "name": "Small rain garden",
-              "cost": 2,
-              "provides": {
-                "Flood space": 1,
-                "Habitat": 1
-              }
-            }
-          ],
           "lore": {
             "title": "Room for floods",
             "text": "More than 95 percent of Unity Park lies in the Reedy's 100-year floodplain. The banks were benched and terraced so the river can spread out safely.",
@@ -2491,7 +2268,6 @@
           "from": "story:world_unity_fielddesk",
           "to": "story:world_unity_welcome",
           "item": "river_note_cards",
-          "hint": "Collect the note cards at the survey table, then bring them to the welcome cart on the park path.",
           "lore": {
             "title": "Mayberry Park, 1925",
             "text": "In 1924 the city paid $15,000 for 15 acres of meadow in Southernside for a park for Black children, who were barred from the segregated parks. Mayberry Park opened in 1925.",
@@ -2500,12 +2276,15 @@
             "cards": [
               "lore_mayberry"
             ]
-          }
+          },
+          "say": [
+            "Pick up the note cards by the riverside bed.",
+            "Bring the note cards to the welcome cart."
+          ]
         },
         {
           "type": "talk_to",
           "npc": "knox_white",
-          "hint": "Return to Knox at the Falls Park Conference District site to bind your field notebook and collect the reward.",
           "lore": {
             "title": "A river that recovered",
             "text": "On June 26, 1996, a Colonial Pipeline rupture spilled about 960,000 gallons of diesel into the Reedy downstream of the city, killing about 35,000 fish. The river has since come back.",
@@ -2530,14 +2309,15 @@
     },
     {
       "id": "q_world_unity_welcome",
+      "untimed": true,
       "giver": "tima_belge",
       "title": "Every Way Through",
       "region": "Unity Park",
       "duration": "10–15 min",
       "reward_bucks": 500,
-      "description": "Help Tina make a Unity Park map for a family meet-up. Fit a welcome kit onto one cart, test the walking route with full stops, and photograph Honor Tower from the ground.",
-      "intro": "Tina wants the Fall for Greenville map to work for families who have never visited before. She unfolds a map that is almost entirely arrows. “I asked families where they wanted to go. Apparently the answer is everywhere.”",
-      "outro": "Tina draws one last dotted line and hands you a copy. “A map that shows how a family spends a good afternoon together. That's the one I wanted.” Your stops become the meet-up's route.",
+      "description": "Load the welcome cart, plant four flags along the meet-up route, photograph the Honor Tower, and try the new ramps.",
+      "intro": "“I asked families where they wanted to go. Apparently the answer is everywhere.”",
+      "outro": "“A map that shows how a family spends a good afternoon together. That's the one I wanted.”",
       "souvenir": {
         "id": "souvenir_unity_map",
         "name": "Everyone's Unity Map",
@@ -2554,54 +2334,10 @@
         {
           "type": "service",
           "place": "story:world_unity_welcome",
-          "label": "Pack the welcome cart",
+          "label": "Load the welcome cart",
           "activity": "plan",
-          "brief": "You have six spaces on the cart. Pack enough wayfinding, comfort and play for the family meet-up. Useful supplies compete for the same space.",
+          "brief": "A map for finding the way, water and shade for a rest, and a box of games. It's all laid out on the grass. Carry it to the cart, in any order.",
           "mode": "walk",
-          "capacity": 6,
-          "needs": {
-            "Wayfinding": 2,
-            "Comfort": 2,
-            "Play": 1
-          },
-          "items": [
-            {
-              "name": "Large-print maps and signs",
-              "cost": 2,
-              "provides": {
-                "Wayfinding": 2
-              }
-            },
-            {
-              "name": "Water and folding shade",
-              "cost": 3,
-              "provides": {
-                "Comfort": 2
-              }
-            },
-            {
-              "name": "Pocket scavenger cards",
-              "cost": 1,
-              "provides": {
-                "Play": 1
-              }
-            },
-            {
-              "name": "Big lawn-game set",
-              "cost": 3,
-              "provides": {
-                "Play": 3
-              }
-            },
-            {
-              "name": "Portable information table",
-              "cost": 4,
-              "provides": {
-                "Wayfinding": 2,
-                "Comfort": 1
-              }
-            }
-          ],
           "lore": {
             "title": "Half a park taken",
             "text": "In 1938 the city leased about half of Mayberry Park's land for Meadowbrook Park, a ballpark for an all-white minor-league team. Black fans were barred from its stands. It burned in 1972.",
@@ -2617,21 +2353,24 @@
           "from": "story:world_unity_welcome",
           "to": "story:world_unity_westbank",
           "item": "welcome_kit",
-          "hint": "Bring the packed welcome kit to the Spinks Bridge, the 110-foot one that opened in 2021.",
           "lore": {
             "title": "Three bridges",
             "text": "Unity Park's three footbridges are the 165-foot Auro Bridge, the 110-foot Spinks Bridge (opened October 2021, funded by the Spinks family) and a small crossing by Hudson Street.",
             "source": "Post and Courier · Second Unity Park bridge opens",
             "url": "https://www.postandcourier.com/greenville/business/2nd-unity-park-bridge-opens-early-linking-greenville-businesses/article_acc4e6aa-336d-11ec-8b88-0f987a7f8d28.html",
             "cards": []
-          }
+          },
+          "say": [
+            "Pick up the welcome basket at the cart.",
+            "Bring the welcome basket to the Spinks Bridge."
+          ]
         },
         {
           "type": "service",
           "place": "story:world_unity_westbank",
-          "label": "Test the meet-up route",
+          "label": "Plant the route flags",
           "activity": "route",
-          "brief": "Follow the route in order, on foot or on wheels. Come to a gentle stop at each marker so a mixed-pace group can regroup. Your progress saves at every stop.",
+          "brief": "Four flags show families the way.",
           "mode": "walk",
           "allowed_modes": [
             "walk",
@@ -2646,29 +2385,29 @@
           "checkpoints": [
             {
               "place": "story:world_unity_play_edge",
-              "label": "Regroup by the playground path",
-              "note": "Route note: mark the playground as a place to pause. Mayberry Park was built here in 1925 for Black children.",
+              "label": "Plant a flag by the playground",
+              "note": "Mayberry Park opened here in 1925 for Black children.",
               "radius": 8.0,
               "hold_seconds": 1.5
             },
             {
               "place": "story:world_unity_splash_edge",
-              "label": "Regroup on the dry splash-pad path",
-              "note": "Route note: put the meet-up point on the dry path beside the splash pad.",
+              "label": "Plant a flag by the splash pad",
+              "note": "A dry spot right beside the water.",
               "radius": 8.0,
               "hold_seconds": 1.5
             },
             {
               "place": "story:world_unity_river_view",
-              "label": "Regroup by the Auro Bridge",
-              "note": "Route note: let the group gather on land before crossing a busy bridge.",
+              "label": "Plant a flag by the Auro Bridge",
+              "note": "Everybody can gather here before the bridge.",
               "radius": 8.0,
               "hold_seconds": 1.5
             },
             {
               "place": "story:world_unity_tower_view",
-              "label": "Regroup with Honor Tower in view",
-              "note": "Route note: Honor Tower, 125 feet tall, opened in 2025. The ground-level view works for everyone.",
+              "label": "Plant a flag by the Honor Tower",
+              "note": "The Honor Tower is 125 feet tall. It opened in 2025.",
               "radius": 8.0,
               "hold_seconds": 1.5
             }
@@ -2686,7 +2425,6 @@
         {
           "type": "photo",
           "place": "story:world_unity_tower_view",
-          "hint": "Take the map's cover photo from the ground-level Honor Tower stop.",
           "lore": {
             "title": "125 feet up",
             "text": "The Wong Honor Tower opened in November 2025 to honor veterans and first responders. It stands 125 feet tall; visitors climb 176 steps or ride a glass elevator.",
@@ -2695,13 +2433,15 @@
             "cards": [
               "lore_honor_tower"
             ]
-          }
+          },
+          "label": "Take a picture of the Honor Tower.",
+          "look": "unity_park_observation_tower"
         },
         {
           "type": "service",
           "activity": "tricks",
           "place": "story:world_unity_welcome",
-          "label": "Christen the welcome-stop ramps",
+          "label": "Try the new ramps",
           "mode": "bike",
           "offset": [
             12,
@@ -2779,9 +2519,9 @@
               4
             ]
           ],
-          "brief": "Four little kickers give new riders somewhere fun to start. Give them a proper opening session: catch air, spin, grab and string a few combos together.",
+          "brief": "Four little ramps for new riders. Roll over them, turn in the air, and see what happens.",
           "begin": "Drop in",
-          "done_note": "Ramps christened! The welcome stop is open",
+          "done_note": "The ramps are open",
           "lore": {
             "title": "The Black Spinners",
             "text": "The Greenville Black Spinners, a semi-pro team of mostly local players, made Meadowbrook their home in 1938, usually playing Monday nights when the white team was away.",
@@ -2793,7 +2533,6 @@
         {
           "type": "talk_to",
           "npc": "tima_belge",
-          "hint": "Show Tina the completed route and collect a signed copy of the map.",
           "lore": {
             "title": "Toni Stone at Meadowbrook",
             "text": "The Indianapolis Clowns played Meadowbrook eight times between 1953 and 1970. Their 1953 visit featured Toni Stone, the first woman to play in the Negro Leagues.",
@@ -2816,14 +2555,15 @@
     },
     {
       "id": "q_world_cleveland_pollinators",
+      "untimed": true,
       "giver": "shannon_lavrine",
       "title": "Small Wings, Big City",
       "region": "Cleveland Park",
       "duration": "10–15 min",
       "reward_bucks": 550,
-      "description": "Help Shannon build a garden guide for Cleveland Park's visitors. Walk an observation circuit, balance a habitat plan, and deliver plant labels after a Rock Quarry Garden photo stop.",
-      "intro": "Shannon is preparing a garden stop for Fall for Greenville visitors, with room to pause and notice the small neighbors. “A good garden guide should help you look up from the guide. Shall we test that theory?”",
-      "outro": "Shannon tucks a monarch-shaped bookmark into your notebook. “You gave the little things enough room.” Your route becomes the visitors' garden walk.",
+      "description": "Sketch what grows in Cleveland Park, plant a little garden for butterflies, and visit the Rock Quarry Garden.",
+      "intro": "“A good garden guide should help you look up from the guide. Shall we test that theory?”",
+      "outro": "“You gave the little things enough room.”",
       "souvenir": {
         "id": "souvenir_monarch_bookmark",
         "name": "Monarch Bookmark",
@@ -2840,9 +2580,9 @@
         {
           "type": "service",
           "place": "story:world_cleveland_desk",
-          "label": "Follow the observation circuit",
+          "label": "Sketch what grows here",
           "activity": "route",
-          "brief": "Follow the three observation markers along the park paths, on foot or on wheels. Stop at each to collect a note for your garden plan. Look around at your own pace.",
+          "brief": "Three sketches for the garden guide.",
           "mode": "walk",
           "allowed_modes": [
             "walk",
@@ -2857,22 +2597,22 @@
           "checkpoints": [
             {
               "place": "story:world_cleveland_meadow",
-              "label": "Look across the garden path",
-              "note": "Garden note 1: pollinators need food and a place to raise young. Milkweed feeds monarch caterpillars.",
+              "label": "Sketch the garden path",
+              "note": "Milkweed feeds monarch caterpillars.",
               "radius": 8.0,
               "hold_seconds": 1.5
             },
             {
               "place": "story:world_cleveland_shade",
-              "label": "Pause at the shaded trail bend",
-              "note": "Garden note 2: a habitat needs shelter as well as flowers.",
+              "label": "Sketch the shady bend",
+              "note": "A habitat needs shelter as well as flowers.",
               "radius": 8.0,
               "hold_seconds": 1.5
             },
             {
               "place": "story:world_cleveland_desk",
-              "label": "Return to the notebook",
-              "note": "Garden note 3: nectar, host plants, shelter and water. The park keeps a certified Monarch Waystation.",
+              "label": "Draw a plan for the garden bed",
+              "note": "The park keeps a certified Monarch Waystation.",
               "radius": 8.0,
               "hold_seconds": 1.5
             }
@@ -2890,55 +2630,10 @@
         {
           "type": "service",
           "place": "story:world_cleveland_desk",
-          "label": "Plan a pocket habitat",
+          "label": "Plant a pocket habitat",
           "activity": "plan",
-          "brief": "Fit a complete habitat into seven planting tokens. The demonstration plan needs all four habitat benefits in the checklist.",
+          "brief": "Milkweed, coneflowers, a little shrub and a bowl of water: something to eat, a place to hide and something to drink. Carry the pots from the cart to the bed and plant them where you like. The garden stays, and it fills out over the next few days.",
           "mode": "walk",
-          "capacity": 7,
-          "needs": {
-            "Nectar": 2,
-            "Host plants": 1,
-            "Shelter": 1,
-            "Water": 1
-          },
-          "items": [
-            {
-              "name": "Milkweed patch",
-              "cost": 2,
-              "provides": {
-                "Host plants": 1,
-                "Nectar": 1
-              }
-            },
-            {
-              "name": "Mixed flowering patch",
-              "cost": 2,
-              "provides": {
-                "Nectar": 2
-              }
-            },
-            {
-              "name": "Sheltered native shrub",
-              "cost": 2,
-              "provides": {
-                "Shelter": 1
-              }
-            },
-            {
-              "name": "Shallow water feature",
-              "cost": 1,
-              "provides": {
-                "Water": 1
-              }
-            },
-            {
-              "name": "Large flower display",
-              "cost": 5,
-              "provides": {
-                "Nectar": 4
-              }
-            }
-          ],
           "lore": {
             "title": "A Monarch Waystation",
             "text": "Cleveland Park has a certified Monarch Waystation. The city lists milkweeds, coneflowers and goldenrod among the plants it grows for pollinators.",
@@ -2950,7 +2645,6 @@
         {
           "type": "go_to",
           "place": "story:world_quarry_view",
-          "hint": "Follow the park paths to the Rock Quarry Garden photo stop.",
           "lore": {
             "title": "A quarry turned garden",
             "text": "The Rock Quarry Garden was an old stone quarry. In the 1930s the Greenville Garden Club rehabilitated it into the sunken garden you are walking to.",
@@ -2959,12 +2653,12 @@
             "cards": [
               "lore_rock_quarry"
             ]
-          }
+          },
+          "label": "Go to the Rock Quarry Garden."
         },
         {
           "type": "photo",
           "place": "story:world_quarry_view",
-          "hint": "Take a photo for the guide from the path-side garden stop.",
           "lore": {
             "title": "A zoo in the park",
             "text": "The Greenville Zoo opened inside Cleveland Park in the 1960s, beside the creek-side paths and picnic shelters.",
@@ -2973,14 +2667,18 @@
             "cards": [
               "lore_zoo"
             ]
-          }
+          },
+          "label": "Take a picture of the waterfall.",
+          "look": [
+            735.0,
+            253.0
+          ]
         },
         {
           "type": "deliver",
           "from": "story:world_cleveland_desk",
           "to": "story:world_cleveland_labels",
           "item": "plant_label_envelopes",
-          "hint": "Pick up the labels at the garden notebook, then bring them to the marked park handoff.",
           "lore": {
             "title": "The trail through the park",
             "text": "The Swamp Rabbit Trail's main line runs about 22 miles, from Conestee Nature Preserve through Cleveland Park, downtown and Furman to just past Travelers Rest.",
@@ -2989,12 +2687,15 @@
             "cards": [
               "lore_srt_length"
             ]
-          }
+          },
+          "say": [
+            "Pick up the plant labels at the garden bed.",
+            "Bring the plant labels to the garden crew."
+          ]
         },
         {
           "type": "talk_to",
-          "npc": "shannon_lavrine",
-          "hint": "Return to Shannon on Main Street and show her how the guide came together."
+          "npc": "shannon_lavrine"
         }
       ],
       "story": true,
@@ -3010,14 +2711,15 @@
     },
     {
       "id": "q_world_furman_echoes",
+      "untimed": true,
       "giver": "steve_eager",
       "title": "A Bell Between Places",
       "region": "Furman Lake",
       "duration": "10–15 min on campus",
       "reward_bucks": 750,
-      "description": "Help Steve make an audio postcard about the Furman Bell Tower. Echo three short chime phrases, photograph the Bell Tower, follow a lakeside circuit, and print a sleeve for the postcard.",
-      "intro": "Steve hums three notes. “I want a little audio postcard from Furman for Fall for Greenville: a tune, the lake, and the story of the Bell Tower. Help me give it a beginning, middle and end?”",
-      "outro": "Steve plays the finished postcard: a short tune, the lakeside walk, and the story of two campuses. “Now it sounds like being somewhere with a friend.” You keep a little three-note chime card.",
+      "description": "Ring a melody at Furman Lake, record three sounds, photograph the Bell Tower, and print a sleeve for the postcard.",
+      "intro": "“I want a little audio postcard from Furman for Fall for Greenville: a tune, the lake, and the story of the Bell Tower. Help me give it a beginning, middle and end?”",
+      "outro": "“Now it sounds like being somewhere with a friend.”",
       "souvenir": {
         "id": "souvenir_three_note_bell",
         "name": "Three-Note Chime Card",
@@ -3034,7 +2736,6 @@
         {
           "type": "go_to",
           "place": "story:world_furman_listen",
-          "hint": "Travel north to Furman, then meet the listening marker on dry land beside the lake.",
           "lore": {
             "title": "A lake made in the 1950s",
             "text": "Furman Lake is a 28-acre man-made lake, formed in the mid-1950s when the new campus's designers dammed a small tributary of the Reedy River.",
@@ -3043,14 +2744,15 @@
             "cards": [
               "lore_furman_lake"
             ]
-          }
+          },
+          "label": "Go to Furman Lake."
         },
         {
           "type": "service",
           "place": "story:world_furman_listen",
-          "label": "Echo the chime phrases",
+          "label": "Ring the melody",
           "activity": "echo",
-          "brief": "Watch or listen to each short phrase, then play it back in order. There is no reaction timer. Replay the phrase or turn on the written score at any time.",
+          "brief": "Listen to the three bells, then ring them back. Take all the time you like.",
           "mode": "walk",
           "notes": [
             "Low · C",
@@ -3095,21 +2797,22 @@
         {
           "type": "photo",
           "place": "story:world_furman_tower_view",
-          "hint": "Take a photo of the Bell Tower from the marker. No climbing needed.",
           "lore": {
             "title": "A copy of Old Main",
             "text": "The original tower, built in 1854, crowned the Richard Furman classroom building, Old Main, on the downtown campus. This replica was dedicated in 1965, paid for by the Alester G. Furman family.",
             "source": "Furman University · History of the Bell Tower",
             "url": "https://www.furman.edu/news/history-of-the-bell-tower/",
             "cards": []
-          }
+          },
+          "label": "Take a picture of the Bell Tower.",
+          "look": "furman_bell_tower"
         },
         {
           "type": "service",
           "place": "story:world_furman_tower_view",
-          "label": "Follow the audio postcard route",
+          "label": "Record the lake",
           "activity": "route",
-          "brief": "Visit each marker by the lake and pause to let the recorder settle.",
+          "brief": "Three recorders are waiting around the lake.",
           "mode": "walk",
           "allowed_modes": [
             "walk",
@@ -3124,22 +2827,22 @@
           "checkpoints": [
             {
               "place": "story:world_furman_path_north",
-              "label": "Record the north-side pause",
-              "note": "Postcard note 1: leave a moment of quiet before the melody.",
+              "label": "Record the north shore",
+              "note": "A moment of quiet before the melody.",
               "radius": 8.0,
               "hold_seconds": 1.5
             },
             {
               "place": "story:world_furman_path_south",
-              "label": "Record the south-side pause",
-              "note": "Postcard note 2: let the story change with the view.",
+              "label": "Record the south shore",
+              "note": "The other shore has its own voice.",
               "radius": 8.0,
               "hold_seconds": 1.5
             },
             {
               "place": "story:world_furman_desk",
-              "label": "Finish the postcard route",
-              "note": "Postcard note 3: the tower links the old downtown campus, home from 1851, to this lakeside campus of 1958.",
+              "label": "Record beside the print table",
+              "note": "The tower links the old campus of 1851 to this one of 1958.",
               "radius": 8.0,
               "hold_seconds": 1.5
             }
@@ -3158,26 +2861,9 @@
           "type": "service",
           "activity": "stencil",
           "place": "story:world_furman_desk",
-          "label": "Print the audio postcard sleeve",
+          "label": "Print the postcard sleeve",
           "mode": "walk",
-          "target": [
-            0,
-            1,
-            0,
-            0,
-            1,
-            0,
-            1,
-            1,
-            1
-          ],
-          "scramble": [
-            1,
-            2,
-            4,
-            6
-          ],
-          "brief": "The sound is done; now make the paper sleeve. Match the bell-tower silhouette using the cross-flip ink pads. The tower copies Old Main's 1854 tower from the downtown campus.",
+          "brief": "The sound is done; now the postcard gets its paper sleeve. Pick two inks, roll them on, press the paper down and pull it off. The tower on the block copies Old Main's 1854 tower from the downtown campus.",
           "lore": {
             "title": "Edgefield to Greenville",
             "text": "Furman was founded in 1826 in Edgefield, named for Baptist minister Richard Furman, and moved twice more before coming to Greenville in 1851.",
@@ -3191,7 +2877,6 @@
         {
           "type": "talk_to",
           "npc": "steve_eager",
-          "hint": "Give Steve the finished audio postcard at the TD Stage and collect your three-note keepsake.",
           "lore": {
             "title": "Two moves north",
             "text": "The men moved to this campus in 1958 and the women of the Woman's College followed in 1961. The old downtown grounds are now County Square.",
@@ -3214,14 +2899,15 @@
     },
     {
       "id": "q_world_hampton_relay",
+      "untimed": true,
       "giver": "mary_mcgowan",
       "title": "Good Neighbors, Full Panniers",
       "region": "Hampton Station & the Trail",
       "duration": "12–18 min",
       "reward_bucks": 700,
-      "description": "Supply a bike repair afternoon at Hampton Station. Balance the pannier load, collect a parcel at the Cafe, ride a three-stop relay, and print the crew's little spoke-card emblem.",
-      "intro": "Mary is lining up volunteers for a bike repair afternoon at Hampton Station before Fall for Greenville. “Wheels need tools, tubes and somebody to carry them. Can you be our supply rider?”",
-      "outro": "Mary clips a small spoke card onto your wheel. “Official mark of a successful supply run.” The repair afternoon has what it needs.",
+      "description": "Load the bike for a repair afternoon, bring the supplies to three neighbors on the trail, and print the crew's spoke card.",
+      "intro": "“Wheels need tools, tubes and somebody to carry them. Can you be our supply rider?”",
+      "outro": "“Official mark of a successful supply run.”",
       "souvenir": {
         "id": "souvenir_neighbor_spoke_card",
         "name": "Good Neighbor Spoke Card",
@@ -3238,54 +2924,10 @@
         {
           "type": "service",
           "place": "story:world_hampton_workshop",
-          "label": "Balance the repair-day load",
+          "label": "Load the bike for repair day",
           "activity": "plan",
-          "brief": "Choose a useful load within seven pannier spaces. The repair afternoon needs tools, replacement parts and something to help volunteers refuel.",
+          "brief": "The repair afternoon needs tools, spare tubes and something to eat. Carry the three bundles from the bench to the cargo bike.",
           "mode": "walk",
-          "capacity": 7,
-          "needs": {
-            "Tools": 2,
-            "Parts": 2,
-            "Refuel": 1
-          },
-          "items": [
-            {
-              "name": "Compact shared tool roll",
-              "cost": 2,
-              "provides": {
-                "Tools": 2
-              }
-            },
-            {
-              "name": "Tubes and patch supplies",
-              "cost": 3,
-              "provides": {
-                "Parts": 2
-              }
-            },
-            {
-              "name": "Water and snack parcel",
-              "cost": 2,
-              "provides": {
-                "Refuel": 1
-              }
-            },
-            {
-              "name": "Full workshop toolbox",
-              "cost": 5,
-              "provides": {
-                "Tools": 4
-              }
-            },
-            {
-              "name": "Display wheel and tire",
-              "cost": 4,
-              "provides": {
-                "Parts": 1,
-                "Tools": 1
-              }
-            }
-          ],
           "lore": {
             "title": "Cotton warehouses",
             "text": "Hampton Station reuses cotton warehouses built around 1919, during Greenville's textile boom. It opened as a dining and shopping stop on the Swamp Rabbit Trail in 2016.",
@@ -3301,7 +2943,6 @@
           "from": "story:world_hampton_workshop",
           "to": "story:world_cafe_pickup",
           "item": "repair_day_order",
-          "hint": "Carry the order to the Cafe's outdoor pickup marker. Your bike from Mike is enough for the relay.",
           "lore": {
             "title": "A cafe for the trail",
             "text": "Mary Walsh and Jac Oliver started the Swamp Rabbit Cafe & Grocery in 2011 on Cedar Lane Road, beside the trail, to sell food from Upstate farms.",
@@ -3310,14 +2951,18 @@
             "cards": [
               "lore_cafe"
             ]
-          }
+          },
+          "say": [
+            "Pick up the shopping list at the workbench.",
+            "Bring the shopping list to the Swamp Rabbit Cafe."
+          ]
         },
         {
           "type": "service",
           "place": "story:world_cafe_pickup",
-          "label": "Ride the neighbor relay",
+          "label": "Bring the supplies",
           "activity": "route",
-          "brief": "Ride the three markers in order on a bike, e-bike, cargo bike or handcycle. Slow to a full stop at each handoff. There is no time limit; fast travel pauses the leg until you return to its start.",
+          "brief": "Three neighbors are waiting along the trail.",
           "mode": "walk",
           "allowed_modes": [
             "bike",
@@ -3328,22 +2973,22 @@
           "checkpoints": [
             {
               "place": "story:world_relay_north",
-              "label": "Stop at the north relay marker",
-              "note": "First handoff complete: tool roll secured. This trail opened in 2009 as a nine-mile greenway.",
+              "label": "Bring the tools to the north stop",
+              "note": "This trail opened in 2009.",
               "radius": 8.0,
               "hold_seconds": 1.5
             },
             {
               "place": "story:world_relay_bend",
-              "label": "Stop at the returning trail bend",
-              "note": "Second handoff complete: you're riding the bed of a railroad begun in 1888.",
+              "label": "Bring the spare tubes to the trail bend",
+              "note": "You're riding the bed of a railroad begun in 1888.",
               "radius": 8.0,
               "hold_seconds": 1.5
             },
             {
               "place": "story:world_hampton_trail",
-              "label": "Stop at the Hampton trail handoff",
-              "note": "Final handoff complete: the parcel made it home to Hampton's old cotton warehouses.",
+              "label": "Bring the snacks to Hampton Station",
+              "note": "These were cotton warehouses once.",
               "radius": 8.0,
               "hold_seconds": 1.5
             }
@@ -3361,39 +3006,22 @@
         {
           "type": "photo",
           "place": "story:world_hampton_courtyard",
-          "hint": "Photograph the Hampton courtyard for the repair crew's album.",
           "lore": {
             "title": "The trail that almost wasn't",
             "text": "Saving the abandoned rail corridor through rail-banking was Upstate Forever's first project. In 2007 the hospital system gave $1 million, and the trail took its name.",
             "source": "Upstate Forever · The trail that almost wasn't",
             "url": "https://www.upstateforever.org/blog/special-places/the-trail-that-almost-wasnt",
             "cards": []
-          }
+          },
+          "label": "Take a picture of the Hampton Station yard."
         },
         {
           "type": "service",
           "place": "story:world_hampton_workshop",
           "label": "Print the relay emblem",
           "activity": "stencil",
-          "brief": "Make the crew's spoke-card emblem match the target proof. A press flips that square and its direct neighbors. You can ask for the next move.",
+          "brief": "A spoke card for the whole crew. Pick two inks, roll them on, press the paper down and pull it off.",
           "mode": "walk",
-          "target": [
-            1,
-            0,
-            1,
-            0,
-            1,
-            0,
-            1,
-            0,
-            1
-          ],
-          "scramble": [
-            1,
-            3,
-            6,
-            8
-          ],
           "lore": {
             "title": "Shared bikes",
             "text": "Greenville B-cycle launched in March 2013 with 10 stations and 50 bikes, run by Upstate Forever with the Greenville Health System.",
@@ -3405,7 +3033,6 @@
         {
           "type": "talk_to",
           "npc": "mary_mcgowan",
-          "hint": "Return to Mary for the crew's spoke card and your relay reward.",
           "lore": {
             "title": "Half a million riders",
             "text": "More than 500,000 people use the Swamp Rabbit Trail each year, on foot, on wheels and on handcycles.",
@@ -3428,14 +3055,15 @@
     },
     {
       "id": "q_world_west_end_print",
+      "untimed": true,
       "giver": "shanna_raines",
       "title": "Impressions of the West End",
       "region": "West End & Reedy Riverwalk",
       "duration": "15–20 min",
       "reward_bucks": 650,
-      "description": "Make a print for a West End neighborhood exchange. Collect exterior texture studies, solve a nine-pad printing puzzle, and carry the edition to a small West End display.",
-      "intro": "Shanna Raines lays out old photographs of West End storefronts. “Neighbors are trading prints of their own streets for Fall for Greenville. Study the brickwork and windows, pull a clean proof, and the exchange gets a picture made by the people who live here.”",
-      "outro": "Shanna numbers the first clean print and hands it to you. “You can walk past a place a hundred times before you notice its rhythm. Now you have a little of that rhythm to take home.” The exchange keeps the rest of your edition.",
+      "description": "Sketch bricks, windows and a street in the West End, pull a print of your own, and put it on display.",
+      "intro": "“Neighbors are trading prints of their own streets for Fall for Greenville. Study the brickwork and windows, pull a clean proof.”",
+      "outro": "“You can walk past a place a hundred times before you notice its rhythm. Now you have a little of that rhythm to take home.”",
       "souvenir": {
         "id": "souvenir_west_end_print",
         "name": "West End · Print No. 1",
@@ -3452,9 +3080,9 @@
         {
           "type": "service",
           "place": "story:world_west_end_workshop",
-          "label": "Collect three texture studies",
+          "label": "Sketch the West End",
           "activity": "route",
-          "brief": "Follow the outdoor markers from the riverwalk into the West End, on foot or on wheels. Stop to study brickwork, windows and the overall streetscape.",
+          "brief": "Three sketches for your print.",
           "mode": "walk",
           "allowed_modes": [
             "walk",
@@ -3469,22 +3097,22 @@
           "checkpoints": [
             {
               "place": "story:world_west_end_brick",
-              "label": "Study the brick rhythm",
-              "note": "Sketch 1: repeat a small mark to suggest brick. This building was a coach factory's 1904 paint shop.",
+              "label": "Sketch the brickwork",
+              "note": "This was a coach factory's paint shop, built in 1904.",
               "radius": 8.0,
               "hold_seconds": 1.5
             },
             {
               "place": "story:world_west_end_windows",
-              "label": "Study the window rhythm",
-              "note": "Sketch 2: leave paper between the dark shapes. Pendleton Street's first block is the city's largest Victorian commercial row.",
+              "label": "Sketch the windows",
+              "note": "The city's longest row of Victorian shops.",
               "radius": 8.0,
               "hold_seconds": 1.5
             },
             {
               "place": "story:world_west_end_view",
-              "label": "Study the streetscape silhouette",
-              "note": "Sketch 3: one clear silhouette. The ballpark's walls reuse 500,000 mill bricks.",
+              "label": "Sketch the street",
+              "note": "The ballpark's walls reuse 500,000 mill bricks.",
               "radius": 8.0,
               "hold_seconds": 1.5
             }
@@ -3502,7 +3130,6 @@
         {
           "type": "photo",
           "place": "story:world_west_end_view",
-          "hint": "Photograph the West End streetscape for the reference sheet.",
           "lore": {
             "title": "A railroad neighborhood",
             "text": "The West End grew around the 1853 terminus of the Greenville & Columbia Railroad. Pendleton Street's first block is the city's largest intact Victorian commercial row.",
@@ -3511,32 +3138,16 @@
             "cards": [
               "lore_west_end"
             ]
-          }
+          },
+          "label": "Take a picture of the street."
         },
         {
           "type": "service",
           "place": "story:world_west_end_workshop",
-          "label": "Pull a clean stencil proof",
+          "label": "Pull a print",
           "activity": "stencil",
-          "brief": "Match the small target proof. Pressing a square flips that ink pad and its direct neighbors. Hints are available whenever you want them.",
+          "brief": "Your brick and window studies are cut into a block. Pick two inks, roll them on, press the paper down and pull it off. Come back for another one in other colors whenever you like.",
           "mode": "walk",
-          "target": [
-            0,
-            1,
-            0,
-            1,
-            1,
-            1,
-            0,
-            1,
-            0
-          ],
-          "scramble": [
-            0,
-            4,
-            8,
-            2
-          ],
           "lore": {
             "title": "Bricks from the mills",
             "text": "Fluor Field opened on April 6, 2006. Its outside walls use more than 500,000 bricks reclaimed from local textile mills.",
@@ -3552,7 +3163,6 @@
           "from": "story:world_west_end_workshop",
           "to": "story:world_west_end_print_drop",
           "item": "numbered_print_edition",
-          "hint": "Collect the numbered edition and follow the streets to the print exchange near the ballpark.",
           "lore": {
             "title": "Number 356",
             "text": "Shoeless Joe Jackson's 1940 house was cut in half in 2006 and moved 2.1 miles to 356 Field Street, across from the ballpark: 356 for his .356 batting average.",
@@ -3561,60 +3171,19 @@
             "cards": [
               "lore_shoeless_museum"
             ]
-          }
+          },
+          "say": [
+            "Pick up your prints at the table.",
+            "Bring your prints to the exchange by the ballpark."
+          ]
         },
         {
           "type": "service",
           "place": "story:world_west_end_print_drop",
-          "label": "Arrange the small display",
+          "label": "Set up the small display",
           "activity": "plan",
-          "brief": "The exchange has six setup tokens. Make the print visible, give visitors room, and credit the people who made it.",
+          "brief": "Your print goes on the easel, the name card and the flowers on the little table beside it.",
           "mode": "walk",
-          "capacity": 6,
-          "needs": {
-            "Visibility": 2,
-            "Room to pass": 1,
-            "Artist credit": 1
-          },
-          "items": [
-            {
-              "name": "Wall-height display rail",
-              "cost": 2,
-              "provides": {
-                "Visibility": 2
-              }
-            },
-            {
-              "name": "Clear floor plan",
-              "cost": 2,
-              "provides": {
-                "Room to pass": 1
-              }
-            },
-            {
-              "name": "Large caption card",
-              "cost": 1,
-              "provides": {
-                "Artist credit": 1
-              }
-            },
-            {
-              "name": "Full display cabinet",
-              "cost": 5,
-              "provides": {
-                "Visibility": 3,
-                "Artist credit": 1
-              }
-            },
-            {
-              "name": "Small raised easel",
-              "cost": 3,
-              "provides": {
-                "Visibility": 1,
-                "Room to pass": 1
-              }
-            }
-          ],
           "lore": {
             "title": "Almost called Branwood",
             "text": "West Greenville was its own town from 1914 to 1948. Sitting between Brandon and Woodside mills, its founders nearly named it Branwood. Pendleton Street is now an arts district.",
@@ -3628,7 +3197,6 @@
         {
           "type": "talk_to",
           "npc": "shanna_raines",
-          "hint": "Return to Shanna at Hughes Main Library for your signed first edition.",
           "lore": {
             "title": "The first plaids",
             "text": "The 1882 Huguenot Mill, by the Reedy, was one of the first steam-powered mills in the Piedmont and the first in the state to make plaids.",
@@ -3650,6 +3218,7 @@
     },
     {
       "id": "q_world_reedy_field_notes",
+      "untimed": true,
       "title": "Small Neighbors, Big Greenville",
       "giver": "shanna_raines",
       "requires": "q_world_cleveland_pollinators",
@@ -3663,9 +3232,9 @@
       "reward_unlocks": [
         "access_reedy_field_club"
       ],
-      "description": "Make a field album with an actual bird photo, a rabbit photo and a Unity Park view, then climb the observation platforms to hang the exhibition.",
-      "intro": "Shanna Raines wants a field album to show that Greenville's community includes small wild neighbors too. Two quiet observation stops are marked. Find the bird and rabbit beside their markers, frame each in the camera, then bring a Unity Park postcard back for the album.",
-      "outro": "The album has small neighbors as well as big landmarks. Shanna gives you a Field Club pass for the observation-clearing design workshop beside the Cleveland Park garden notebook.",
+      "description": "Photograph a bird, a rabbit and Unity Park, then climb the old oak and hang your pictures.",
+      "intro": "Shanna wants a field album of Greenville's small wild neighbors. Take a picture of a bird, a rabbit and Unity Park, then hang all three in the old oak.",
+      "outro": "The album has small neighbors as well as big landmarks now. Shanna gives you a Field Club pass.",
       "souvenir": {
         "id": "souvenir_reedy_photo_album",
         "name": "Small Neighbors Field Album",
@@ -3682,7 +3251,6 @@
         {
           "type": "go_to",
           "place": "story:world_cleveland_meadow",
-          "hint": "Walk to the garden-path observation marker. The game's observation session has a bird ready beside the stop at any hour.",
           "lore": {
             "title": "Creek and river",
             "text": "Cleveland Park sits where Richland Creek meets the Reedy, on land the Cleveland family gave the city in the 1920s.",
@@ -3691,7 +3259,8 @@
             "cards": [
               "lore_cleveland_park"
             ]
-          }
+          },
+          "label": "Go to the garden path in Cleveland Park."
         },
         {
           "type": "photo",
@@ -3704,8 +3273,7 @@
           ],
           "observation_species": "cardinal",
           "radius": 35.0,
-          "label": "Frame a bird at the observation stop",
-          "hint": "The bird is just east of the marker. Rotate the camera until it is inside the frame; the photo HUD confirms the subject before you save.",
+          "label": "Take a picture of the bird",
           "lore": {
             "title": "Named for its reeds",
             "text": "The Reedy River takes its name from the reeds, native river cane, that once grew close along its banks.",
@@ -3724,8 +3292,7 @@
           ],
           "observation_species": "swamp_rabbit",
           "radius": 35.0,
-          "label": "Frame the rabbit at the shaded stop",
-          "hint": "Look beside the shaded-path marker for the rabbit. Frame it in the camera and save; a landscape without the rabbit will not count.",
+          "label": "Take a picture of the rabbit",
           "lore": {
             "title": "Why “Swamp Rabbit”?",
             "text": "Locals say the old railroad got its nickname because the train hopped along the tracks like the swamp rabbits that live by the river. Historians offer other stories too.",
@@ -3737,7 +3304,6 @@
         {
           "type": "photo",
           "place": "story:world_unity_tower_view",
-          "hint": "Save a ground-level postcard with Honor Tower in view, then return to the Cleveland Park garden notebook.",
           "lore": {
             "title": "What the land was used for",
             "text": "Parts of old Mayberry Park were later taken for a police shooting range and a public works yard with a landfill. Unity Park returned the land to people.",
@@ -3746,13 +3312,15 @@
             "cards": [
               "lore_holloway"
             ]
-          }
+          },
+          "label": "Take a picture of the Honor Tower.",
+          "look": "unity_park_observation_tower"
         },
         {
           "type": "service",
           "activity": "hop",
           "place": "story:world_cleveland_desk",
-          "label": "Hang the field-album prints",
+          "label": "Hang your pictures in the oak",
           "mode": "walk",
           "offset": [
             30,
@@ -3855,9 +3423,9 @@
               "Unity Park view hung!"
             ]
           ],
-          "brief": "The exhibition hangs from the club's observation platforms, where people can see the prints against the trees. Climb up and hang all three of your photos.",
+          "brief": "Climb up and hang all three. If you fall, just climb again.",
           "begin": "Start the climb",
-          "done_note": "The exhibition is up",
+          "done_note": "Your pictures are up",
           "done_pop": "Exhibition hung!",
           "color_a": "b9895a",
           "color_b": "9c7448",
@@ -3887,9 +3455,9 @@
       ],
       "district_practice": {
         "access": "access_reedy_field_club",
-        "name": "Reedy Field Club canopy dash",
+        "name": "Canopy Dash",
         "place": "story:world_cleveland_desk",
-        "description": "Race up the Field Club's canopy platforms beside the Cleveland Park garden notebook and collect five acorns. Beat 40 seconds for Gold; there's no time limit.",
+        "description": "Five acorns are hiding up in the old oak. How fast can you find them all?",
         "activities": [
           {
             "type": "service",
@@ -3903,165 +3471,122 @@
             ],
             "yaw_deg": 0,
             "radius": 30,
-            "style": "wood",
             "item": "acorn",
             "item_name": "acorns",
             "course": [
               [
                 0.0,
                 0.35,
-                5.0,
+                2.6,
                 2.1,
                 2.1
               ],
               [
-                -3.08,
-                0.9,
-                3.94,
+                1.99,
+                0.95,
+                1.67,
                 2.1,
                 2.1
               ],
               [
-                -4.85,
-                1.45,
-                1.21,
-                2.1,
-                2.1
-              ],
-              [
-                -4.57,
-                2.0,
-                -2.03,
-                2.1,
-                2.1
-              ],
-              [
-                -2.35,
-                2.55,
-                -4.41,
-                2.1,
-                2.1
-              ],
-              [
-                0.87,
-                2.85,
-                -4.92,
-                2.1,
-                2.1,
-                "bob"
-              ],
-              [
-                3.72,
-                3.15,
-                -3.35,
-                2.1,
-                2.1
-              ],
-              [
-                4.99,
-                3.7,
-                -0.35,
-                2.1,
-                2.1
-              ],
-              [
-                4.15,
-                4.25,
-                2.8,
-                2.1,
-                2.1
-              ],
-              [
+                2.56,
                 1.55,
-                4.8,
-                4.76,
+                -0.45,
                 2.1,
                 2.1
               ],
               [
-                -1.71,
-                5.35,
-                4.7,
+                1.3,
+                2.15,
+                -2.25,
                 2.1,
                 2.1
               ],
               [
-                -4.24,
-                5.65,
-                2.65,
-                2.1,
-                2.1,
-                "bob"
-              ],
-              [
-                -4.97,
-                5.95,
-                -0.52,
+                -0.89,
+                2.75,
+                -2.44,
                 2.1,
                 2.1
               ],
               [
-                -3.6,
-                6.5,
-                -3.47,
+                -2.44,
+                3.35,
+                -0.89,
                 2.1,
                 2.1
               ],
               [
-                -0.7,
-                7.05,
-                -4.95,
+                -2.25,
+                3.95,
+                1.3,
                 2.1,
                 2.1
               ],
               [
-                2.5,
-                7.6,
-                -4.33,
+                -0.45,
+                4.55,
+                2.56,
+                2.1,
+                2.1
+              ],
+              [
+                1.67,
+                5.15,
+                1.99,
+                2.1,
+                2.1
+              ],
+              [
+                2.6,
+                5.75,
+                0.0,
                 2.1,
                 2.1
               ]
             ],
             "collect": [
               [
-                -4.57,
-                2.0,
-                -2.03,
-                "Acorn 1"
+                1.99,
+                0.95,
+                1.67,
+                "1 of 5"
               ],
               [
-                3.72,
-                3.15,
-                -3.35,
-                "Acorn 2"
+                1.3,
+                2.15,
+                -2.25,
+                "2 of 5"
               ],
               [
-                1.55,
-                4.8,
-                4.76,
-                "Acorn 3"
+                -2.44,
+                3.35,
+                -0.89,
+                "3 of 5"
               ],
               [
-                -4.97,
-                5.95,
-                -0.52,
-                "Acorn 4"
+                -0.45,
+                4.55,
+                2.56,
+                "4 of 5"
               ],
               [
-                2.5,
-                7.6,
-                -4.33,
-                "Acorn 5!"
+                2.6,
+                5.75,
+                0.0,
+                "5 of 5"
               ]
             ],
-            "brief": "A timed climb up the canopy platforms. Grab all five acorns as fast as you can; the slow-bobbing platforms reward patience.",
+            "brief": "Climb the old oak and find all five acorns.",
             "begin": "Start the climb",
-            "gold_seconds": 40,
-            "silver_seconds": 70,
-            "done_note": "Canopy Dash complete",
-            "done_pop": "All five acorns!",
-            "color_a": "8fb07a",
-            "color_b": "b9895a"
+            "gold_seconds": 25,
+            "silver_seconds": 45,
+            "done_note": "All five acorns!",
+            "oak": true,
+            "arrive": [
+              21,
+              20
+            ]
           }
         ]
       },
@@ -4070,14 +3595,15 @@
     },
     {
       "id": "q_world_cleanville",
+      "untimed": true,
       "giver": "tima_belge",
       "title": "Unity Park Welcome Walk",
       "region": "Unity Park",
       "duration": "4–8 min",
       "reward_bucks": 450,
-      "description": "Explore three family-friendly corners of Unity Park with Tina, learn their history, and earn a reusable trail flask.",
-      "intro": "Tina unfolds a little park map. “A good welcome starts with knowing your way around. Find the picnic path, playground approach, and neighborhood connection, then tell me which stop you liked best.”",
-      "outro": "Tina marks the three stops on the map. “Now you can help the next family find their way.” Your Swamp Rabbit Trail Flask restores energy 20% faster.",
+      "description": "Put up three little signs in Unity Park so every family finds its way.",
+      "intro": "“A good welcome starts with knowing your way around. Find the picnic path, playground approach, and neighborhood connection.”",
+      "outro": "“Now you can help the next family find their way.”",
       "souvenir": {
         "id": "souvenir_cleanville_kit",
         "name": "Unity Park Welcome Map",
@@ -4092,10 +3618,31 @@
       ],
       "steps": [
         {
-          "type": "go_to",
+          "type": "service",
           "place": "story:world_cleanville_picnic",
-          "label": "Find the picnic path",
+          "label": "Put up the picnic sign",
+          "activity": "route",
+          "brief": "Put up a sign by the picnic path.",
           "mode": "walk",
+          "allowed_modes": [
+            "walk",
+            "bike",
+            "ebike",
+            "cargo_bike",
+            "bmx",
+            "scooter",
+            "longboard",
+            "skates"
+          ],
+          "checkpoints": [
+            {
+              "place": "story:world_cleanville_picnic",
+              "label": "Put up a sign by the picnic path",
+              "note": "It shows the way to the tables.",
+              "radius": 8.0,
+              "hold_seconds": 1.5
+            }
+          ],
           "lore": {
             "title": "From landfill to lawn",
             "text": "Parts of old Mayberry Park were once given over to a landfill, trash incinerators and garbage-truck parking. Today's clean lawns here are part of a long-promised return.",
@@ -4106,10 +3653,31 @@
           "guide": "trail"
         },
         {
-          "type": "go_to",
+          "type": "service",
           "place": "story:world_cleanville_play",
-          "label": "Visit the playground approach",
+          "label": "Put up the playground sign",
+          "activity": "route",
+          "brief": "Put up a sign by the playground.",
           "mode": "walk",
+          "allowed_modes": [
+            "walk",
+            "bike",
+            "ebike",
+            "cargo_bike",
+            "bmx",
+            "scooter",
+            "longboard",
+            "skates"
+          ],
+          "checkpoints": [
+            {
+              "place": "story:world_cleanville_play",
+              "label": "Put up a sign by the playground",
+              "note": "The first thing every child looks for.",
+              "radius": 8.0,
+              "hold_seconds": 1.5
+            }
+          ],
           "lore": {
             "title": "Built for children",
             "text": "Mayberry Park opened in 1925 on 15 acres the city bought for Black children, who were barred from Greenville's segregated parks. The Sterling High Tigers practiced here.",
@@ -4122,10 +3690,31 @@
           "guide": "trail"
         },
         {
-          "type": "go_to",
+          "type": "service",
           "place": "story:world_cleanville_finish",
-          "label": "Explore the neighborhood connection",
+          "label": "Put up the welcome sign",
+          "activity": "route",
+          "brief": "Put up a sign at the welcome path.",
           "mode": "walk",
+          "allowed_modes": [
+            "walk",
+            "bike",
+            "ebike",
+            "cargo_bike",
+            "bmx",
+            "scooter",
+            "longboard",
+            "skates"
+          ],
+          "checkpoints": [
+            {
+              "place": "story:world_cleanville_finish",
+              "label": "Put up a sign at the welcome path",
+              "note": "And this one says it best.",
+              "radius": 8.0,
+              "hold_seconds": 1.5
+            }
+          ],
           "lore": {
             "title": "Clean water",
             "text": "After the 1996 diesel spill, Colonial Pipeline pleaded guilty in 1999 and paid a then-record $7 million Clean Water Act fine.",
@@ -4140,7 +3729,6 @@
         {
           "type": "talk_to",
           "npc": "tima_belge",
-          "hint": "Return to Tina for your trail flask and welcome map.",
           "lore": {
             "title": "Where the sediment went",
             "text": "Downstream, Lake Conestee formed behind a mill dam built around 1892. Sediment from upstream filled most of its 130 acres; it is now Conestee Nature Preserve.",
@@ -4168,14 +3756,15 @@
     },
     {
       "id": "q_world_springer_cleanup",
+      "untimed": true,
       "giver": "cameron_campbell",
       "title": "Through the Tunnel",
       "region": "Springer Street Tunnel",
       "duration": "4–8 min",
       "reward_bucks": 400,
-      "description": "Follow the Swamp Rabbit Trail through the Springer Street Tunnel. Find both entrances, frame a tunnel postcard, and share it with Cameron at Court Square.",
-      "intro": "Cameron points to the trail map. “The Springer Street Tunnel connects a lot of everyday journeys. Find both entrances, then bring back a postcard that shows how the trail runs through it.”",
-      "outro": "Cameron adds your postcard to the map. “One little connection makes a much bigger journey possible.” The tunnel route is ready to share.",
+      "description": "Leave a chalk drawing at both ends of the Springer Street Tunnel and take a picture for Cameron.",
+      "intro": "“The Springer Street Tunnel connects a lot of everyday journeys. Find both entrances, then bring back a postcard that shows how the trail runs through it.”",
+      "outro": "“One little connection makes a much bigger journey possible.”",
       "souvenir": {
         "id": "souvenir_springer_grabber",
         "name": "Springer Street Trail Postcard",
@@ -4190,10 +3779,31 @@
       ],
       "steps": [
         {
-          "type": "go_to",
+          "type": "service",
           "place": "story:springer_east_mouth",
-          "label": "Find the east tunnel entrance",
+          "label": "Draw at the east end",
+          "activity": "route",
+          "brief": "Draw on the trail at the tunnel's east end.",
           "mode": "walk",
+          "allowed_modes": [
+            "walk",
+            "bike",
+            "ebike",
+            "cargo_bike",
+            "bmx",
+            "scooter",
+            "longboard",
+            "skates"
+          ],
+          "checkpoints": [
+            {
+              "place": "story:springer_east_mouth",
+              "label": "Draw on the trail at the tunnel's east end",
+              "note": "A swamp rabbit, naturally.",
+              "radius": 8.0,
+              "hold_seconds": 1.5
+            }
+          ],
           "lore": {
             "title": "Trail Town",
             "text": "The Swamp Rabbit Trail opened in 2009 as a greenway of about nine miles on the old rail bed. It has grown a lot since, and riders now roll right through downtown Travelers Rest, past its shops and cafes.",
@@ -4206,10 +3816,31 @@
           "guide": "trail"
         },
         {
-          "type": "go_to",
+          "type": "service",
           "place": "story:springer_west_mouth",
-          "label": "Walk through to the west entrance",
+          "label": "Draw at the west end",
+          "activity": "route",
+          "brief": "Draw on the trail at the west end.",
           "mode": "walk",
+          "allowed_modes": [
+            "walk",
+            "bike",
+            "ebike",
+            "cargo_bike",
+            "bmx",
+            "scooter",
+            "longboard",
+            "skates"
+          ],
+          "checkpoints": [
+            {
+              "place": "story:springer_west_mouth",
+              "label": "Draw on the trail at the west end",
+              "note": "A little sunshine before the tunnel.",
+              "radius": 8.0,
+              "hold_seconds": 1.5
+            }
+          ],
           "lore": {
             "title": "Haynie-Sirrine",
             "text": "Haynie-Sirrine is a neighborhood of small houses near Sirrine Stadium, just south of downtown.",
@@ -4223,8 +3854,7 @@
         },
         {
           "type": "photo",
-          "place": "springer_street_tunnel",
-          "hint": "Photograph the tunnel from the trail.",
+          "place": "story:springer_west_mouth",
           "lore": {
             "title": "The Swamp Rabbit Line",
             "text": "The trail follows a railroad begun in 1888 as the Carolina, Knoxville and Western and later called the Greenville and Northern. Locals nicknamed its bouncy little trains the Swamp Rabbit, and the trail kept the name.",
@@ -4233,12 +3863,13 @@
             "cards": [
               "lore_srt_rail"
             ]
-          }
+          },
+          "label": "Take a picture of the tunnel.",
+          "look": "springer_street_tunnel"
         },
         {
           "type": "talk_to",
           "npc": "cameron_campbell",
-          "hint": "Return to Cameron at Court Square on Main Street.",
           "lore": {
             "title": "About 22 Miles",
             "text": "The Prisma Health Swamp Rabbit Trail runs about 22 miles from Conestee Nature Preserve through downtown Greenville and Furman to just past Travelers Rest. Counting branches in Mauldin, Simpsonville and Fountain Inn, the county network is about 32 miles.",
@@ -4260,14 +3891,15 @@
     },
     {
       "id": "q_world_reedy_relay",
+      "untimed": true,
       "giver": "mary_mcgowan",
       "title": "Reedy Relay",
       "region": "Unity Park",
       "duration": "8–15 min",
       "reward_bucks": 500,
-      "description": "Carry the Fall for Greenville invitations around six stops on the trail. There are medals for quick rides.",
-      "intro": "Mary taps six dots on a map. “The invitation crew needs a route everybody can learn. Try it steadily first. Fast comes later, if you want it.”",
-      "outro": "The invitations are ready and Mary writes your best time on the crew map. Your BWG Smooth-Roll Bearings reduce wheel sprint drain by 20%. Everybody knows where to find the festival.",
+      "description": "Ride through six gates around Unity Park. Medals wait for quick rides, if you ever feel like it.",
+      "intro": "“The invitation crew needs a route everybody can learn. Try it steadily first. Fast comes later, if you want it.”",
+      "outro": "The invitations are ready, and everybody knows where to find the festival.",
       "souvenir": {
         "id": "souvenir_reedy_relay_map",
         "name": "Reedy Relay Keepsake",
@@ -4294,49 +3926,49 @@
             "handcycle"
           ],
           "time_limit": 240.0,
-          "gold_seconds": 60.0,
-          "silver_seconds": 95.0,
-          "brief": "Begin at the welcome cart. Follow the six east-bank checkpoints: playground path, dry splash-pad path, east corner, north return, welcome approach and back to the cart. Follow the road arrows around buildings; stay on the paths. Bronze allows four minutes, including time to learn the turns. Silver (95 s) and Gold (60 s) are optional. Menus pause the clock and retries are free.",
+          "gold_seconds": 50,
+          "silver_seconds": 80,
+          "brief": "Ride through all six gates.",
           "checkpoints": [
             {
               "place": "story:world_unity_play_edge",
-              "label": "Playground path handoff",
-              "note": "Festival invitation handoff checked.",
+              "label": "To the playground gate",
+              "note": "",
               "radius": 9.0,
               "hold_seconds": 1.0
             },
             {
               "place": "story:world_unity_splash_edge",
-              "label": "Dry splash-pad path handoff",
-              "note": "Festival invitation handoff checked.",
+              "label": "To the splash-pad gate",
+              "note": "",
               "radius": 9.0,
               "hold_seconds": 1.0
             },
             {
               "place": "story:world_relay_east_corner",
-              "label": "East path corner",
-              "note": "Festival invitation handoff checked.",
+              "label": "To the corner gate",
+              "note": "",
               "radius": 9.0,
               "hold_seconds": 1.0
             },
             {
               "place": "story:world_relay_north_return",
-              "label": "North return turn",
-              "note": "Festival invitation handoff checked.",
+              "label": "To the north gate",
+              "note": "",
               "radius": 9.0,
               "hold_seconds": 1.0
             },
             {
               "place": "story:world_relay_welcome_approach",
-              "label": "Welcome approach",
-              "note": "Festival invitation handoff checked.",
+              "label": "Back toward the cart",
+              "note": "",
               "radius": 9.0,
               "hold_seconds": 1.0
             },
             {
               "place": "story:world_unity_welcome",
-              "label": "Welcome-cart finish",
-              "note": "Festival invitation handoff checked.",
+              "label": "Through the last gate!",
+              "note": "",
               "radius": 9.0,
               "hold_seconds": 1.0
             }
@@ -4379,14 +4011,15 @@
     },
     {
       "id": "q_world_srt_unity",
+      "untimed": true,
       "giver": "mary_mcgowan",
       "title": "Down the Rabbit Trail",
       "region": "Downtown to Unity Park",
       "duration": "10–15 min",
       "reward_bucks": 500,
-      "description": "Pick up the community-ride welcome banner on the Swamp Rabbit Trail in Falls Park, ride the trail west along the Reedy to the meet-up in Unity Park, photograph the Honor Tower, then tell Mary the banner is up.",
-      "intro": "Mary rolls a long canvas banner into a tube. “Our Fall for Greenville group ride meets in Unity Park, and this banner has to get there without a car. It's waiting on the trail in Falls Park. Just follow the Swamp Rabbit west along the river. It'll take you all the way.”",
-      "outro": "Riders tie the banner between two trail posts at the Unity Park meet-up, and the first bikes roll in under it. Downtown and Unity Park, one trail apart.",
+      "description": "Ride the banner down the Swamp Rabbit Trail, from Falls Park to Unity Park, and hang it up for the group ride.",
+      "intro": "“Our Fall for Greenville group ride meets in Unity Park, and this banner has to get there without a car. It's waiting on the trail in Falls Park.”",
+      "outro": "The banner is up, and the first bikes roll in under it.",
       "souvenir": {
         "id": "souvenir_srt_unity_banner",
         "name": "Trail Banner Offcut",
@@ -4411,7 +4044,6 @@
           "to": "story:srt_unity_meetup",
           "item": "welcome_banner",
           "guide": "trail",
-          "hint": "Stay on the Swamp Rabbit Trail: west from Falls Park along the Reedy, past Academy Street and Hudson Street, into Unity Park.",
           "via": [
             {
               "place": "story:srt_academy_crossing",
@@ -4434,7 +4066,11 @@
             "cards": [
               "lore_srt_rail"
             ]
-          }
+          },
+          "say": [
+            "Pick up the banner in Falls Park.",
+            "Ride the banner down the trail to Unity Park."
+          ]
         },
         {
           "type": "photo",
@@ -4447,7 +4083,9 @@
             "cards": [
               "lore_honor_tower"
             ]
-          }
+          },
+          "label": "Take a picture of the Honor Tower.",
+          "look": "unity_park_observation_tower"
         },
         {
           "type": "talk_to",
@@ -4476,17 +4114,18 @@
     },
     {
       "id": "q_world_fluor_batting",
+      "untimed": true,
       "giver": "main_st_mike",
       "title": "Step Up to the Plate",
       "region": "West End & Reedy Riverwalk",
       "duration": "8–15 min",
       "reward_bucks": 500,
-      "description": "Help welcome first-time players to a Fall for Greenville weekend beginner batting clinic: take ten pitches at Fluor Field, hit enough of them to pass, then tell Mike.",
-      "intro": "Mike tosses a baseball from hand to hand. “Fall for Greenville weekend brings lots of first-timers downtown, so there's a beginner batting clinic at Fluor Field, and I'm bringing the pizza. Show the first-timers it's fun? A first swing is a brave thing.”",
-      "outro": "Mike laughs and writes your name on the clinic board. “Good contacts, and plenty of room to improve. Save a place for somebody taking their very first swing.”",
+      "description": "Hit a few slow pitches at Fluor Field to show first-timers that it's fun.",
+      "intro": "“Fall for Greenville weekend brings lots of first-timers downtown, so there's a beginner batting clinic at Fluor Field, and I'm bringing the pizza. Show the first-timers it's fun?”",
+      "outro": "“Good contacts, and plenty of room to improve. Save a place for somebody taking their very first swing.”",
       "souvenir": {
         "id": "souvenir_fluor_welcome_ball",
-        "name": "Step Up to the Plate Keepsake",
+        "name": "Batting Practice Ball",
         "description": "Mike wrote your name on the welcome-clinic board. “Good contacts, and plenty of room to improve. Save a place for somebody taking their very first swing.”"
       },
       "sources": [
@@ -4501,9 +4140,19 @@
           "type": "service",
           "activity": "batting",
           "place": "story:world_fluor_coach",
-          "label": "Practice the welcome-clinic batting round",
+          "label": "Hit a few pitches",
           "mode": "walk",
-          "brief": "Watch ten pitches and swing as each ball reaches the plate. Four contacts complete the story round. You can retry freely.",
+          "allowed_modes": [
+            "walk",
+            "bike",
+            "ebike",
+            "cargo_bike",
+            "bmx",
+            "scooter",
+            "longboard",
+            "skates"
+          ],
+          "brief": "Swing when the ball gets to the plate.",
           "lore": {
             "title": "The Greenville Monster",
             "text": "Fluor Field copies Fenway Park's dimensions, with a 30-foot “Green Monster” wall holding a hand-operated scoreboard and a Pesky's Pole in right field.",
@@ -4538,90 +4187,6 @@
       ],
       "story_arc": "A City Worth Showing Up For",
       "completed_line": "You stepped up to the plate and made contact. That clinic is complete. Your name's on the board."
-    },
-    {
-      "id": "q_ty_trail_connections",
-      "giver": "ty_houck",
-      "title": "Read the Network",
-      "description": "Visit the Spinks Bridge land approach, save a postcard of the Honor Tower path connection, and compare notes with Calin and Ty about everyday trail journeys.",
-      "requires": "q_mike_pizza",
-      "reward_bucks": 60,
-      "unlock": null,
-      "steps": [
-        {
-          "type": "go_to",
-          "place": "story:ty_trail_wayfinding",
-          "hint": "Visit the land approach beside Spinks Bridge. You do not need to ride onto the bridge."
-        },
-        {
-          "type": "photo",
-          "place": "story:calin_trail_connection",
-          "hint": "Look at where the Honor Tower park path joins the trail. Step clear of passing riders before taking the picture."
-        },
-        {
-          "type": "talk_to",
-          "npc": "calin_owens"
-        },
-        {
-          "type": "talk_to",
-          "npc": "ty_houck"
-        }
-      ],
-      "intro": "Ty gestures toward the park paths. “A trail is useful when the connections make sense. Look at the Spinks Bridge approach, save a picture of the path near Honor Tower, and ask Calin what makes a link useful. Then come tell me what you noticed.”",
-      "completed_line": "You followed a connection, looked at it from a rider’s point of view, and talked it through with both the city and county sides. Thanks for taking the time to notice how the network fits together!",
-      "_source": "Original optional game interaction; professional themes paraphrased from Road Guy Rob rgr.webm02:38–05:53,08:42–11:04 and16:38–17:36. No litter collection, construction promise or invented personal biography."
-    },
-    {
-      "id": "q_community_ride",
-      "giver": "ty_houck",
-      "title": "A Ride for Everyone",
-      "region": "Unity Park",
-      "duration": "6–10 min",
-      "description": "Help Ty and Calin make a welcoming Unity Park ride. Scout the Spinks Bridge and Honor Tower connections, divide the banner carrying and welcome-area setup, then lead the first park loop. Every finished piece becomes part of a lasting meet-up beside the trail.",
-      "intro": "Ty unfolds a route map at Unity Park. “A good ride starts before anyone pedals off. Check the Spinks approach and Honor Tower connection, then compare notes with Calin. We can split up: carry the banners, prepare a clear welcome board, and leave room for people to rest. Let’s make this a place to come back to.”",
-      "outro": "The route you checked is on the welcome board. Both banners are up, the benches are ready, and the first neighbors have made the loop. Ty points back toward Spinks Bridge while Calin welcomes the arrivals from the Honor Tower path. Your crew has made a lasting place to meet.",
-      "completed_line": "Your checked route, welcome board, banners and rest area are all here. The first loop brought everyone back to a meet-up your crew helped make.",
-      "requires": "q_mike_pizza",
-      "story": true,
-      "opening_adventure": true,
-      "repeatable": false,
-      "untimed": true,
-      "reward_bucks": 240,
-      "unlock": "souvenir_community_ride",
-      "souvenir": {
-        "id": "souvenir_community_ride",
-        "name": "Ride Together pennant",
-        "description": "A teal-and-gold pennant from the Unity Park ride your crew scouted, carried, prepared and led. Your welcome area remains beside the trail."
-      },
-      "steps": [
-        {
-          "type": "community_ride",
-          "activity": "scout",
-          "place": "story:ty_trail_wayfinding",
-          "label": "Scout both path connections",
-          "hint": "Stop beside the gold boards at the Spinks Bridge approach and Honor Tower connection. Friends can check different paths."
-        },
-        {
-          "type": "talk_to",
-          "npc": "calin_owens",
-          "hint": "Compare the route with Calin beside the Honor Tower path."
-        },
-        {
-          "type": "community_ride",
-          "activity": "banner",
-          "place": "story:ride_supply",
-          "label": "Prepare the shared meet-up",
-          "hint": "Carry both banner rolls from the Spinks approach. At the meet-up, stop by the welcome table to publish the checked route and open the rest area. Friends can carry and prepare at the same time; every piece saves."
-        },
-        {
-          "type": "community_ride",
-          "activity": "lead",
-          "place": "story:ride_meetup",
-          "label": "Lead the first park loop",
-          "hint": "Ride through the three route boards and return to the meet-up. Take your time; the crew can share the lead."
-        }
-      ],
-      "_source": "Original fictional cooperative game activity. Ty and Calin retain their established professional roles; no real event, endorsement, construction project or personal quotation is claimed."
     }
   ]
 }

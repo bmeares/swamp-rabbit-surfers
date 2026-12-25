@@ -108,62 +108,12 @@ func _layout():
 	button("map").c = Vector2(r - 26.0 - 124.0, t + 26.0)
 	button("actions").c = Vector2(r - 26.0 - 186.0, t + 26.0)
 	button("view").c = Vector2(r - 26.0 - 248.0, t + 26.0)
-	var host := get_node_or_null("/root/Main")
-	var party := host.get_node_or_null("Party") if host else null
-	if party and party.engaged():
-		var layout: Dictionary = _party_touch(party)
-		if layout.compact:
-			if s.x < 650.0:
-				stick_home = Vector2(l + STICK_R + 12.0, b - 90.0)
-				button("use").c = Vector2(r - 44.0, b - 55.0)
-				if s.y >= 600.0:
-					button("jump").c = Vector2(r - 44.0, b - 163.0)
-					button("sprint").c = Vector2(r - 44.0, b - 259.0)
-					button("mode").c = Vector2(r - 44.0, b - 353.0)
-					button("bell").c = Vector2(r - 136.0, b - 110.0)  # clear of the stick (a "mode_at":"bell" layout uses it too)
-				else:
-					button("use").c = Vector2(r - 44.0, b - 50.0)
-					button("jump").c = Vector2(r - 44.0, b - 158.0)
-					button("sprint").c = Vector2(r - 136.0, b - 242.0)
-					button("mode").c = Vector2(r - 136.0, b - 148.0)
-					button("bell").c = Vector2(r - 136.0, b - 56.0)
-		# Slot swaps a game asks for (party/kinds/<kind>.gd "touch"): e.g. Fort Fight puts Swing on the
-		# Use slot and Use (turret) on the Mode slot.
-		var use_slot: Vector2 = button("use").c
-		var mode_slot: Vector2 = button("mode").c
-		var bell_slot: Vector2 = button("bell").c
-		if layout.bell_at == "use": button("bell").c = use_slot
-		elif layout.bell_at == "mode": button("bell").c = mode_slot
-		if layout.use_at == "mode": button("use").c = mode_slot
-		if str(layout.get("mode_at", "")) == "bell": button("mode").c = bell_slot
 	if stick_touch < 0:
 		stick_c = stick_home
 	queue_redraw()
 
 # The bell button is up only while the local rider is on wheels (bike, ebike, trishaw, skates).
 const WHEELS := ["bike", "ebike", "trishaw", "skates"]
-const PARTY_KINDS := preload("res://party/game_kinds.gd")
-## The running Party kind's touch layout (party/kinds/<kind>.gd "touch"); defaults outside a round.
-func _party_touch(party: Node) -> Dictionary:
-	return PARTY_KINDS.touch(str(party.state.get("kind", "")))
-func _party_results() -> bool:
-	var host:=get_node_or_null("/root/Main")
-	var party:=host.get_node_or_null("Party") if host else null
-	return party!=null and party.state.get("phase","")=="results"
-
-## The rider's body is parked (a turret seat) or is the vehicle itself (a derby duck).
-func _stationary_event() -> bool:
-	var host:=get_node_or_null("/root/Main")
-	var rider: Node=host.me() if host and host.has_method("me") else null
-	return rider!=null and rider.get("party_stats") is Dictionary and bool(rider.party_stats.get("stationary",false))
-
-## Stationary riders lose the move stick unless their game keeps it (a duck is steered with it).
-func _stick_blocked() -> bool:
-	if not _stationary_event(): return false
-	var host:=get_node_or_null("/root/Main")
-	var party:=host.get_node_or_null("Party") if host else null
-	return not (party and party.engaged() and bool(_party_touch(party).stick))
-
 func _freeplay_toy() -> Dictionary:
 	var host:=get_node_or_null("/root/Main")
 	var manager:=host.get_node_or_null("FreePlayToys") if host else null
@@ -174,28 +124,9 @@ func _freeplay_toy() -> Dictionary:
 	return {"manager":manager,"rider":rider,"item":item}
 
 func _bell_caption() -> String:
-	var host:=get_node_or_null("/root/Main")
-	var party:=host.get_node_or_null("Party") if host else null
-	if party and party.engaged():
-		if _party_ghost(): return "Mischief"
-		return str(_party_touch(party).bell)
 	var toy:=_freeplay_toy()
 	if not toy.is_empty(): return "Use" if toy.item.get("item","")!="" else "Fire"
 	return ""
-
-func _party_ghost() -> bool:
-	var host:=get_node_or_null("/root/Main")
-	var party:=host.get_node_or_null("Party") if host else null
-	var rider: Node=host.me() if host and host.has_method("me") else null
-	if not party or not rider or party.state.get("phase","")!="playing": return false
-	var id: String=party._id(rider) if party.has_method("_id") else str(rider.name)
-	return bool(party.state.get("roster",{}).get(id,{}).get("eliminated",false)) or id in party.state.get("spectators",[])
-
-func _mode_caption() -> String:
-	var host:=get_node_or_null("/root/Main")
-	var party:=host.get_node_or_null("Party") if host else null
-	if not party or not party.engaged() or _party_ghost() or _rider_mode()!="walk": return ""
-	return str(_party_touch(party).mode)
 
 func _release_button(button: Dictionary):
 	var action: String=str(button.get("held_action",button.action))
@@ -205,17 +136,6 @@ func _release_button(button: Dictionary):
 
 
 func _shown(b: Dictionary) -> bool:
-	var party_host := get_node_or_null("/root/Main")
-	var party := party_host.get_node_or_null("Party") if party_host else null
-	if party and party.engaged():
-		if _party_results(): return b.name=="pause"
-		var layout: Dictionary = _party_touch(party)
-		if _stationary_event(): return b.name in layout.stationary_buttons
-		if not layout.buttons.is_empty(): return b.name in layout.buttons
-		if _party_ghost(): return b.name in ["bell","pause"]
-		if b.name=="mode": return _mode_caption()!=""
-		if b.name=="bell": return _bell_caption()!=""
-		return b.name in ["bell", "use", "jump", "sprint", "pause"]
 	if b.name == "hammock": return false
 	if b.name == "trick":
 		var host := get_node_or_null("/root/Main")
@@ -228,13 +148,6 @@ func _shown(b: Dictionary) -> bool:
 		var c: Node = m.get("content") if m else null
 		return p != null and c != null and c.has_method("hammock_near") and c.hammock_near(p)
 	return not _freeplay_toy().is_empty() or (p != null and p.get("mode") in WHEELS)
-
-func _use_caption() -> String:
-	var host:=get_node_or_null("/root/Main")
-	var party:=host.get_node_or_null("Party") if host else null
-	if party and party.engaged():
-		return str(_party_touch(party).use)
-	return ""
 
 func _hit(p: Vector2) -> Dictionary:
 	for b in buttons:
@@ -255,20 +168,17 @@ func _unhandled_input(e: InputEvent):
 				b.t = 0.0
 				var host:=get_node_or_null("/root/Main")
 				var toy:=_freeplay_toy() if b.name=="bell" else {}
-				var ordinary_bell: bool=b.name=="bell" and toy.is_empty() and host!=null and host.has_method("ring_bell_action") and not preload("res://party/input_guard.gd").competition_active(host)
+				var ordinary_bell: bool=b.name=="bell" and toy.is_empty() and host!=null and host.has_method("ring_bell_action")
 				# A toy press never enters the bell action, so it cannot ring or fire twice.
 				b.held_action="" if not toy.is_empty() or ordinary_bell else b.action
-				if b.name=="bell" and host and preload("res://party/input_guard.gd").competition_active(host): b.held_action="bell" if _bell_caption()=="Dive" else "gear"
-				# In a Party round the Mode slot is the game's Dive / Dodge (the HUD's "bell" hint), never Wheels.
-				if b.name=="mode" and _mode_caption()!="": b.held_action="bell"
 				if b.held_action!="": Input.action_press(b.held_action)
 				if not toy.is_empty(): toy.manager.request_action(toy.manager._id(toy.rider),"use")
 				elif ordinary_bell: host.ring_bell_action()
-			elif not _party_results() and not _party_ghost() and not _stick_blocked() and e.position.x < get_viewport_rect().size.x * 0.42 and e.position.y > get_viewport_rect().size.y * 0.3 and stick_touch < 0:
+			elif e.position.x < get_viewport_rect().size.x * 0.42 and e.position.y > get_viewport_rect().size.y * 0.3 and stick_touch < 0:
 				stick_touch = e.index
 				stick_c = e.position if e.position.distance_to(stick_home) > STICK_R * 0.5 else stick_home
 				_stick(e.position)
-			elif not _party_results() and look_touch < 0:
+			elif look_touch < 0:
 				look_touch = e.index
 				look_last = e.position
 			else:
@@ -332,24 +242,10 @@ func _notification(what):
 
 var _bell_up := false
 var _last_bell_caption := ""
-var _last_use_caption := ""
-var _last_mode_caption := ""
-var _ghost_up := false
 var _hammock_up := false
 var _map_blocked := false
 var _map_poll := 0.0
-var _layout_kind := ""
 func _process(dt):
-	var host := get_node_or_null("/root/Main")
-	var party := host.get_node_or_null("Party") if host else null
-	var kind: String = str(party.state.get("kind", "")) if party and party.engaged() else ""
-	if kind != _layout_kind:
-		_layout_kind = kind
-		_layout()
-	if _party_results(): _release_all()
-	var ghost:=_party_ghost()
-	if ghost and not _ghost_up: _release_all()
-	_ghost_up=ghost
 	for b in buttons:
 		b.t += dt
 	_map_poll -= dt
@@ -365,11 +261,6 @@ func _process(dt):
 	var caption:=_bell_caption()
 	if caption!=_last_bell_caption:
 		_last_bell_caption=caption
-		queue_redraw()
-	var use_caption:=_use_caption()
-	var mode_caption:=_mode_caption()
-	if use_caption!=_last_use_caption or mode_caption!=_last_mode_caption:
-		_last_use_caption=use_caption; _last_mode_caption=mode_caption
 		queue_redraw()
 	var bu := _shown(button("bell"))
 	var hu := _shown(button("hammock"))
@@ -404,21 +295,20 @@ func _rider_mode() -> String:
 	return String(p.get("mode")) if p != null else ""
 
 func _draw():
-	if not _party_results() and not _party_ghost() and not _stick_blocked():
-		# joystick: resting ring (always), knob follows the thumb
-		var active := stick_touch >= 0
-		for i in 4:
-			draw_circle(stick_c + Vector2(0, 2), STICK_R + 14.0 - i * 1.5, Color(INK, 0.05))
-		draw_circle(stick_c, STICK_R + 8.0, Color(INK, 0.22 if active else 0.16))
-		draw_arc(stick_c, STICK_R + 8.0, 0, TAU, 64, Color(TEXT, 0.42 if active else 0.3), 1.5, true)
-		for k in 4:  # four small direction ticks
-			var a := k * PI / 2.0
-			var d := Vector2(cos(a), sin(a))
-			draw_line(stick_c + d * (STICK_R - 4.0), stick_c + d * (STICK_R + 2.0), Color(TEXT, 0.35), 1.5, true)
-		var kc := stick_c + stick_v * STICK_R
-		draw_circle(kc + Vector2(0, 2), KNOB_R + 2.0, Color(INK, 0.25))
-		draw_circle(kc, KNOB_R, Color(TEXT, 0.78 if active else 0.5))
-		draw_arc(kc, KNOB_R, 0, TAU, 40, Color(ACCENT, 1.0) if active else Color(ACCENT, 0.6), 2.0, true)
+	# joystick: resting ring (always), knob follows the thumb
+	var active := stick_touch >= 0
+	for i in 4:
+		draw_circle(stick_c + Vector2(0, 2), STICK_R + 14.0 - i * 1.5, Color(INK, 0.05))
+	draw_circle(stick_c, STICK_R + 8.0, Color(INK, 0.22 if active else 0.16))
+	draw_arc(stick_c, STICK_R + 8.0, 0, TAU, 64, Color(TEXT, 0.42 if active else 0.3), 1.5, true)
+	for k in 4:  # four small direction ticks
+		var a := k * PI / 2.0
+		var d := Vector2(cos(a), sin(a))
+		draw_line(stick_c + d * (STICK_R - 4.0), stick_c + d * (STICK_R + 2.0), Color(TEXT, 0.35), 1.5, true)
+	var kc := stick_c + stick_v * STICK_R
+	draw_circle(kc + Vector2(0, 2), KNOB_R + 2.0, Color(INK, 0.25))
+	draw_circle(kc, KNOB_R, Color(TEXT, 0.78 if active else 0.5))
+	draw_arc(kc, KNOB_R, 0, TAU, 40, Color(ACCENT, 1.0) if active else Color(ACCENT, 0.6), 2.0, true)
 	for b in buttons:
 		if not _shown(b):
 			continue
@@ -432,9 +322,8 @@ func _draw():
 		var ic: String = b.icon
 		if b.name == "jump" and _rider_mode() == "jetpack":
 			ic = "jet"  # the one power button: hold = climb (same as Space); release and gravity descends
-		var caption:=_bell_caption() if b.name=="bell" else _use_caption() if b.name=="use" else _mode_caption() if b.name=="mode" else ""
-		if caption!="" and b.name=="bell": ic="ball" if caption=="Kick" else "gift" if caption in ["Item","Use"] else "toy"
-		if b.name=="mode" and caption!="": ic="toy"
+		var caption:=_bell_caption() if b.name=="bell" else ""
+		if caption!="": ic="gift" if caption=="Use" else "toy"
 		icon(self, ic, b.c, b.r * 0.5, Color(INK, 0.95) if held else Color(TEXT, 0.92))
 		if caption!="":
 			var font:=get_theme_default_font()

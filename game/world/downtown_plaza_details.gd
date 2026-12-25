@@ -106,40 +106,18 @@ static func build(world: Node3D):
 		lights.visibility_range_end=220
 		root.add_child(lights)
 	# 2 N Main: Scout's is a small walk-up service window, not a freestanding
-	# doughnut truck. Pink infill, black surround, open counter and ring sign.
+	# doughnut truck. Model: assets-src/december24/north/shops.py.
 	var scout:=Node3D.new()
 	scout.name="Scouts_Doughnuts_service_window"
 	var sp:=Vector2(181.55,-605.37)
 	scout.position=Vector3(sp.x,world.ground_y(sp,false,false),sp.y)
 	scout.rotation.y=-.36
 	root.add_child(scout)
-	box(scout,Vector3(0,1.6,0),Vector3(2.4,2.5,.12),Color("2a2a2c"))
-	box(scout,Vector3(0,1.7,.08),Vector3(2.15,2.15,.07),Color("f5b6bd"))
-	box(scout,Vector3(0,1.55,.14),Vector3(1.9,.95,.08),Color("55404a"))
-	box(scout,Vector3(0,1.08,.39),Vector3(2.25,.09,.65),Color("ac7d53"))
-	var sign:=Label3D.new()
-	sign.text="SCOUT’S\nDOUGHNUTS"
-	sign.font_size=48
-	sign.pixel_size=.007
-	sign.modulate=Color("fff0dd")
-	sign.position=Vector3(0,2.5,.18)
-	sign.visibility_range_end=150
-	scout.add_child(sign)
-	var ring:=MeshInstance3D.new()
-	var doughnut:=TorusMesh.new()
-	doughnut.inner_radius=.15
-	doughnut.outer_radius=.23
-	doughnut.rings=16
-	doughnut.ring_segments=8
-	ring.mesh=doughnut
-	ring.rotation.x=PI/2
-	ring.position=Vector3(.78,2.5,.24)
-	var pink:=material(Color("f591b1"))
-	pink.emission_enabled=true
-	pink.emission=Color("f591b1")
-	pink.emission_energy_multiplier=2.0
-	ring.material_override=pink
-	scout.add_child(ring)
+	var window: Node3D=load("res://assets/v3/north/scouts_window.glb").instantiate()
+	for m: MeshInstance3D in window.find_children("*","MeshInstance3D",true,false):
+		m.material_override=preload("res://world/honor_plaza.gd").paint()
+		m.visibility_range_end=150
+	scout.add_child(window)
 	batch_primitives(root)
 static func batch_primitives(root: Node3D):
 	# Repeated chairs, canopy slats and trunks share draw calls on mobile.

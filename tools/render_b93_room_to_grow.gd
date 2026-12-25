@@ -117,14 +117,14 @@ func run():
 	beat.saved.load.wobble = .82; beat.saved.load.lean = 1.0; beat.saved.load.streak = 2
 	game_camera()
 	for i in 20:
-		beat._lean(1.0 / 30.0); beat._update_hud(); await process_frame
+		beat._lean(1.0 / 30.0); await process_frame
 	var r: Vector3 = rider.global_position
 	var side := Vector3(rider.global_basis.x)
 	if cam: cam.current = false
 	if rider.cam: rider.cam.current = true   # the game's own chase view
 	await frames(30)
 	for i in 6:   # hold the wobble (a parked rider's stack settles quickly)
-		beat.saved.load.wobble = .82; beat._lean(1.0 / 30.0); beat._update_hud(); await process_frame
+		beat.saved.load.wobble = .82; beat._lean(1.0 / 30.0); await process_frame
 	await shot("3-kit-wobble", 0)
 	beat.saved.load.wobble = 1.0
 	beat._spill(rider)
@@ -156,11 +156,10 @@ func run():
 	await until(func(): return not beat.line_up.is_empty() and beat.kids[beat.line_up[0]].state == "asking", 20)
 	var front: Node3D = beat.kids[beat.line_up[0]].node
 	var rp: Vector3 = rider.global_position
-	var pd := Vector3(beat.play_dir.x, 0, beat.play_dir.y)
 	if is_instance_valid(beat.cam): beat.cam.current = true   # the beat's own hand-out view, as players see it
 	await frames(75)
 	var vc := root.get_viewport().get_camera_3d()
-	var trees: Array = beat._site_trees()
+	var trees: Array = beat.space.trees()
 	var cxz := Vector2(beat.cam.global_position.x, beat.cam.global_position.z) if is_instance_valid(beat.cam) else Vector2.ZERO
 	var nearest := INF
 	for t in trees: nearest = minf(nearest, (t as Vector2).distance_to(cxz))

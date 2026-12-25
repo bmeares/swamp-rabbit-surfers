@@ -29,7 +29,6 @@ var _tick := 0.0
 var _slow := 0.0
 var _save_t := 0.0
 var _last_pos := Vector3.INF
-var _party_clock := -1.0
 var _content_buff_seen := 0.0
 var _trick_seen := -1
 var _postcards_seen := -1
@@ -267,9 +266,9 @@ func evaluate_unlocks(announce := true) -> Array:
 			if int(r.get("bucks", 0)) > 0: s.bucks = int(s.get("bucks", 0)) + int(r.bucks)
 			_dirty = true
 	if not got.is_empty():
-		commit("Unlocked! " + ", ".join(got))
+		commit(str(main().msg))   # the toast says it
 		if announce:
-			for n in got: toast("Unlocked!", n)
+			toast("Unlocked!", str(got[0]) if got.size() == 1 else "%s and %d more" % [got[0], got.size() - 1])
 		life.apply_gear()
 	return got
 
@@ -417,16 +416,6 @@ func buff_rows() -> Array:
 func _process(dt: float):
 	var m := main()
 	if m == null: return
-	if preload("res://explore/party_pickup.gd").suspended(m):
-		if _party_clock < 0.0: _party_clock = float(m.clock)
-		if is_instance_valid(_toast): _toast.hide()
-		_last_pos = Vector3.INF
-		return
-	if _party_clock >= 0.0:
-		var paused_for := maxf(0.0,float(m.clock)-_party_clock)
-		for group in buffs: buffs[group].until = float(buffs[group].until) + paused_for
-		if is_instance_valid(_toast): _toast.show()
-		_party_clock = -1.0
 	var p = m.me()
 	if p == null: return
 	if m.menus and m.menus.title_ui: return
@@ -577,7 +566,6 @@ func magnet_claim(id: String, radius: float):
 	var peer := multiplayer.get_remote_sender_id()
 	if peer == 0: peer = multiplayer.get_unique_id()
 	var m := main()
-	if preload("res://explore/party_pickup.gd").suspended(m): return
 	var player = m.players.get_node_or_null(str(peer))
 	var tokens = life.rabbit_tokens
 	if player == null or not m.econ.has(peer) or tokens == null: return
@@ -659,12 +647,14 @@ func toast(title: String, line: String):
 func _toast_tick(dt: float):
 	if is_instance_valid(_toast):
 		_toast_t += dt
-		_toast.modulate.a = clampf(_toast_t / 0.3, 0.0, 1.0) * clampf((4.5 - _toast_t) / 0.6, 0.0, 1.0)
-		if _toast_t > 4.6:
+		_toast.modulate.a = clampf(_toast_t / 0.3, 0.0, 1.0) * clampf((3.6 - _toast_t) / 0.5, 0.0, 1.0)
+		if _toast_t > 3.7:
 			_toast.queue_free()
 			_toast = null
 		return
 	if _toasts.is_empty() or is_instance_valid(life.panel): return  # celebrate once the menus are closed
+	if life.main.get("travel_pending") == true or life.main.get("begin_pending") == true: return
+	if life.main.content and life.main.content.in_a_task(): return   # and once the task is done
 	var t: Array = _toasts.pop_front()
 	_toast_t = 0.0
 	_toast = preload("res://ui/collection_screen.gd").make_toast(life, str(t[0]), str(t[1]))

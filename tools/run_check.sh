@@ -2,7 +2,7 @@
 # Run ONE optional deep check (docs/TEST-SUITE.md) the safe way: its own temp XDG_DATA_HOME, a hard timeout
 # (default 180 s), a log under build/checks/. None of these is part of the release gate (tools/smoke/run_smoke.sh is).
 #   tools/run_check.sh check_b39_cast                     tools/check_b39_cast.gd, headless Godot in game/
-#   tools/run_check.sh --timeout=300 check_b35_story
+#   tools/run_check.sh --timeout=300 check_b39_cast
 #   tools/run_check.sh --fps check_b36_district_api       adds --fixed-fps 60 (economy, flyball, camera, map, district_api ...)
 #   tools/run_check.sh --guard check_focus.py             runs under tools/with_data_guard.sh (bwrap read-only mounts)
 #   tools/run_check.sh game/district/tests/check_b36_district.gd -- --until=clear   a path works too; args after --

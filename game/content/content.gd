@@ -41,7 +41,6 @@ const BUS_V = 10.0
 const BUS_PAUSE = 10.0  # build 3: long enough to walk up to a stopping bus and board it (was 5 s)
 const BUS_HALF = Vector2(1.3, 6.05)  # footprint half width / half length (greenlink_bus.glb: 2.55 x 12 m, origin in the middle)
 const BUS_BOARD_R = 4.5  # m from the bus's footprint edge: beside it is close enough to board
-const RING_R = 6.0
 const PASS = preload("res://interact/green_pass.gd")
 const VISITS = {  # landmark id -> [bucks, message, repeat message]
 	"greenville_theatre": [15,"Picked up a playbill at Greenville Theatre.","You already picked up today’s playbill."],
@@ -50,6 +49,7 @@ const VISITS = {  # landmark id -> [bucks, message, repeat message]
 	"greenville_county_museum_of_art": [25, "Visited the Greenville County Museum of Art!", "Come back tomorrow for another visit."],
 	"sigal_music_museum": [25, "Visited the Sigal Music Museum!", "Come back tomorrow for another visit."],
 	"hughes_main_library": [10, "Returned a library book.", "The book return is full until tomorrow."]}
+const TRUCK_KITCHEN := {"Reedy Tacos": "mexican", "Swamp Rabbit Scoops": "ice_cream", "Mill Village Crepes": "crepe"}   # the picture on its board
 const TRUCK_MENU = [
 	[{"item": "Brisket taco", "price": 7, "buff": {"stat": "stamina", "amount": 30, "minutes": 10}}, {"item": "Horchata", "price": 4, "buff": {"stat": "speed", "amount": 4, "minutes": 10}}, {"item": "Elote", "price": 5, "buff": {"stat": "stamina", "amount": 20, "minutes": 10}}],
 	[{"item": "Pimento cheese dog", "price": 6, "buff": {"stat": "stamina", "amount": 25, "minutes": 10}}, {"item": "Lemonade", "price": 3, "buff": {"stat": "speed", "amount": 3, "minutes": 10}}, {"item": "Fries", "price": 4, "buff": {"stat": "stamina", "amount": 15, "minutes": 10}}],
@@ -101,10 +101,7 @@ var _quest_access := {}
 var _npc_by_id := {}
 var async_init := false
 var _world_entities_preparing := false
-const MENU_BOARD = preload("res://world/market/menu_board.res")
-const COFFEE_BOARD = preload("res://world/market/coffee_board.res")
 const CYCLE_SIGN = preload("res://world/market/cycle_post.res")
-const SLING_SIGN = preload("res://world/market/sling_post.res")
 const TRANSIT_SIGN = preload("res://world/market/greenlink_stop.res")
 var _breakfast: MeshInstance3D
 var _wander_tick := 0
@@ -119,7 +116,8 @@ var visiting := ""  # a personal Free Play destination, never a quest or a share
 var menu := preload("res://ui/food_counter.gd").new()
 var _counter_blocks := {}
 var log_panel := Label.new()
-var rings := []           # [Node3D, quest id]
+var flight: Node          # content/flight.gd: Knox's flying lessons
+const SPOKEN = preload("res://content/mission_briefing.gd")
 var last_pos = null
 var buff_until := 0.0
 var rental_until := 0.0
@@ -168,6 +166,7 @@ func _ready():
 	_npc_by_id = _by_id(data.npcs.npcs)
 	places = JSON.parse_string(FileAccess.get_file_as_string("res://data/places.json"))
 	access = JSON.parse_string(FileAccess.get_file_as_string("res://data/content/street_access.json"))
+	access.restaurants.merge(preload("res://world/north_town.gd").boards(), true)
 	for rid in access.restaurants:
 		places.restaurants[rid] = access.restaurants[rid].slice(0,2)
 	# Use the same point as the docked bikes, even at stations set back
@@ -236,10 +235,13 @@ func _ready():
 	photo_requests = preload("res://content/photo_requests.gd").new()
 	photo_requests.content = self
 	add_child(photo_requests)
-	for extra in [preload("res://content/pizza_prop.gd"), preload("res://content/delegates.gd")]:  # b48: Mike's pizza, Shannon's Boston visitors
+	for extra in [preload("res://content/pizza_prop.gd"), preload("res://content/delegates.gd"), preload("res://content/gigs/parcels.gd"), preload("res://content/bus_errand.gd")]:  # b48: Mike's pizza, Shannon's Boston visitors
 		var n: Node = extra.new()
 		n.content = self
 		add_child(n)
+	flight = preload("res://content/flight.gd").new()
+	flight.content = self
+	add_child(flight)
 	community_ride = preload("res://content/community_ride.gd").new()
 	community_ride.content = self
 	add_child(community_ride)
@@ -258,7 +260,7 @@ func _ready():
 	first_hour = preload("res://content/first_hour.gd").new()  # her first evening: a door that opens, the way home, the porch
 	first_hour.content = self
 	add_child(first_hour)
-	if not main.party_session and not async_init:
+	if not async_init:
 		prepare_world_entities()
 
 func _place_stops():
@@ -269,9 +271,7 @@ func _place_stops():
 	add_child(_meeting_places)
 	_seat_count = -1
 
-# Party keeps the small place/quest data API for shared menus, without creating
-# Story residents, quest markers and buses before a competitive round. A later
-# Story start on this same World explicitly prepares them under its cover.
+# Residents, quest markers and buses, made under the loading cover.
 func prepare_world_entities():
 	if _world_entities_ready: return
 	_world_entities_ready = true
@@ -1231,7 +1231,7 @@ func stand_for_conversation(id: String) -> String:
 	return prev
 
 func open_talk(id: String, chat := false):
-	if preload("res://party/input_guard.gd").competition_active(main): return
+	if preload("res://ui/input_guard.gd").competition_active(main): return
 	if gathering_crew(id): return
 	var cs = main.get("cutscenes")  # b34: a story mission's scene plays before the giver offers it (once)
 	if cs and cs.pre_for(id) != "":
@@ -1266,11 +1266,11 @@ func open_talk(id: String, chat := false):
 		for q in offers.slice(0, 3):
 			buttons.append(["Accept: " + str(q.title), func():
 				close_talk()
-				start_quest(str(q.id))])
+				start_quest(str(q.id)), DIFF.text(main, SPOKEN.spoken(str(q.get("intro", q.get("description", "")))), [q.id])])
 		buttons.append(["Just chat", func():
 			close_talk()
 			open_talk(id, true)])
-		_greet(id, DIFF.text(main, str(offers[0].get("intro", offers[0].get("description", ""))), [offers[0].id]), buttons)
+		_greet(id, DIFF.text(main, SPOKEN.spoken(str(offers[0].get("intro", offers[0].get("description", "")))), [offers[0].id]), buttons)
 		return
 	var n := npc(id)
 	if talk.visible: close_talk()
@@ -1337,6 +1337,7 @@ func _greet(id: String, line: String, buttons: Array):
 		var b := Button.new()
 		b.text = bt[0]
 		b.pressed.connect(bt[1])
+		if bt.size() > 2: b.focus_entered.connect(talk.about.bind(bt[2]))   # each job in its own words, as she looks through them
 		talk.add_child(b)
 	var bye := Button.new()
 	bye.text = "Not now"
@@ -1349,7 +1350,7 @@ func _greet(id: String, line: String, buttons: Array):
 
 # The Scrapbook and the person you're talking with use the same live target.
 func guide_visit(id: String) -> bool:
-	if not main.free_play() or main.get("party_session") or preload("res://party/input_guard.gd").competition_active(main): return false
+	if not main.free_play() or preload("res://ui/input_guard.gd").competition_active(main): return false
 	if id != "":
 		if not NEIGHBORS.STOPS.has(id) or not is_instance_valid(npcs.get(id)): return false
 		if npcs[id].has_meta("on_river_ride"): return false
@@ -1618,7 +1619,6 @@ func npc_tag_text(n: Dictionary) -> String:
 				gig = gig or is_gig(q)
 		if offers and gig: status = "\n$ Rabbit Bucks gig"  # b35: gigs are low-key side jobs, chapters keep the "!"
 		elif offers: status = "\n! New mission"
-		elif giver_done(n.id): status = "\n✓ Mission complete"
 	if status == "" and photo_requests:  # b36: a photo request (light: shown only when no mission status is)
 		var pr: Dictionary = photo_requests.for_npc(n.id)
 		if not pr.is_empty(): status = "\nPhoto to deliver" if photo_requests.is_taken(pr.id) else "\nPhoto request"
@@ -1639,10 +1639,11 @@ func nearby_speaker(p: Node3D) -> String:
 	var near: String = first_hour.expected(p) if first_hour else ""
 	if near != "": return near
 	var distance := TALK_R * TALK_R
+	var wanted: Array = st().get("quests", {}).keys().filter(func(q): return data.quests.has(q) and step(q).type == "talk_to").map(func(q): return step(q).npc)      # whom a mission sends her to comes before whoever stands beside them
 	for id in npcs:
 		var d: float = npcs[id].global_position.distance_squared_to(p.global_position)
 		if d >= TALK_R * TALK_R or gathering_crew(id) or npcs[id].has_meta("on_river_ride"): continue
-		if id == visiting: return id
+		if id == visiting or id in wanted: return id
 		if d < distance:
 			distance = d
 			near = id
@@ -1730,6 +1731,14 @@ func _visit_green(stop:String):
 		var current=step(qid)
 		if current.get("type","")=="go_to" and current.place==stop: advance(qid)
 
+# Honor Tower's elevator, both ways: [where it lets her out, whether that is the deck], or nothing
+const ZIP_MAT := Vector2(-1127.6, -606.0)      # up there too (explore/shortcuts.json): beside it the zip line has the button
+func _lift(p: Node3D) -> Array:
+	for e in main.get_node("World").elevators:
+		if p.global_position.distance_to(e[1]) < 8.0: return [e[0] + Vector3(0, 0.5, 4.0), false] if xz(p.global_position).distance_to(ZIP_MAT) > 2.5 else []
+		if xz(p.global_position).distance_to(xz(e[0])) < 6.0 and p.global_position.y < e[0].y + 3.0: return [e[1] + Vector3.UP * 0.2, true]
+	return []
+
 func npc_prompt(p: Node3D) -> String:
 	if talk.visible or menu.visible or p == null or sitting: return ""
 	if not p.get("parked"):
@@ -1740,6 +1749,8 @@ func npc_prompt(p: Node3D) -> String:
 			return "F to "+str(PASS.STOPS[stop][1]).to_lower()
 		var seat := _seat_offered(p)
 		if not seat.is_empty(): return "F to swing" if seat.size()>3 else "F to sit for a while"
+	var lift := _lift(p)
+	if not lift.is_empty(): return "F to ride the elevator %s" % ("up" if lift[1] else "down")
 	var id := nearby_speaker(p)
 	if id == "":
 		if p.get("parked") or (p.get("speed") != null and absf(p.speed) > 3.5): return ""
@@ -1751,7 +1762,8 @@ func npc_prompt(p: Node3D) -> String:
 		if not station.is_empty():
 			var verb:="return" if main.save.get("bcycle_rented",false) else "rent"
 			return "F to %s an e-bike  ·  %s" % [verb,station]
-		return ""
+		if bus_at(p.global_position): return "F to get on the bus"
+		return "F to rest in the hammock" if near_spot(p.global_position) != "" and hammock.is_empty() else ""
 	var n := npc(id)
 	var what := "talk"
 	if not main.free_play():
@@ -1772,13 +1784,13 @@ func victory() -> CanvasLayer:
 const VEHICLE_NAMES := {"bike": "Bike", "ebike": "E-bike", "skates": "Skates", "cargo_bike": "Cargo bike", "scooter": "Scooter",
 	"trishaw": "Trishaw", "jetpack": "Jetpack", "plane": "Plane license"}
 var _lore_titles := {}
-func victory_entry(id: String, prize := "", first := true) -> Dictionary:
+func victory_entry(id: String, prize := "", first := true, extra_unlocks: Array = []) -> Dictionary:
 	var q: Dictionary = data.quests.get(id, {})
 	var rewards: Array[String] = []
 	var add := func(text: String): if text != "" and text not in rewards: rewards.append(text)
 	var half: bool = _half_credit.get(id, false)  # 2.61.x: the county half's keepsake and ear came with it
 	if q.has("souvenir"): add.call(("" if not half else "Already yours · ") + "Keepsake: " + str(q.souvenir.get("name", "")))
-	elif q.get("unlock"): add.call(VEHICLE_NAMES.get(q.unlock, str(q.unlock).replace("_", " ").capitalize()) + " unlocked")
+	elif q.get("unlock"): add.call(VEHICLE_NAMES.get(q.unlock, str(q.unlock).trim_prefix("item_").trim_prefix("outfit_").trim_prefix("souvenir_").replace("_", " ").capitalize()) + " unlocked")
 	if prize != "" and first: add.call(VEHICLE_NAMES.get(prize, prize.replace("_", " ").capitalize()) + " unlocked")
 	var store: Array = main.lifestyle.catalog.store if main.get("lifestyle") and main.lifestyle and main.lifestyle.get("catalog") else []
 	for unlock in q.get("reward_unlocks", []):
@@ -1794,24 +1806,30 @@ func victory_entry(id: String, prize := "", first := true) -> Dictionary:
 			var title: String = _lore_titles.get(c, "")
 			if title != "" and title not in cards and cards.size() < 3: cards.append(title)
 	if first and id in preload("res://explore/rabbit_tails.gd").MISSION_GIFTS: add.call("Swamp Rabbit tail · +1 sprint ring")
-	if first and id in preload("res://explore/rabbit_legs.gd").LEG_MISSION_GIFTS: add.call("Swamp Rabbit Legs · +5% sprint speed")
+	if first and id in preload("res://explore/rabbit_legs.gd").LEG_MISSION_GIFTS: add.call("Swamp Rabbit legs · +5% sprint speed")
 	if first and id == "q_mike_pizza": add.call("Mike’s Momentum · sprint uses 15% less energy")
 	if first and id == "q_shannon_tour": add.call("Shannon’s Breather · energy recovers 25% faster")
-	if is_chapter(id) and first and not half: add.call("Swamp Rabbit ear · +1 midair hop")  # b35: each chapter's ear (EXPLORE's rabbit_ears)
+	if is_chapter(id) and first and not half: add.call("Swamp Rabbit ear · " + ("jump again in the air" if id == "q_mike_pizza" else "+1 midair hop"))  # b35: each chapter's ear (EXPLORE's rabbit_ears)
 	var tier: int = _paid_tier.get(id, DIFF.level(main))
 	if is_chapter(id) and first and DIFF.ear_gift(main, id, tier): add.call("Ear Keeper's gift · another Swamp Rabbit ear")  # b39
+	for u_name in extra_unlocks:
+		var low := str(u_name).replace("’", "'").to_lower()
+		if low == "" or rewards.any(func(r): return low in r.replace("’", "'").to_lower()): continue
+		add.call(str(u_name) + " unlocked")
 	var nxt := next_mission()
 	var next_text := ""
 	if first and going_home(): next_text = first_hour.visit.next_line()  # after Mike's chapter: home, then the store
 	elif first and is_chapter(id) and REEDY.due(self): next_text = REEDY.next_line(self)  # b93: the store comes first
 	elif not nxt.is_empty(): next_text = "%s%s · meet %s" % ["Final chapter · " if nxt.id == FINAL_CHAPTER else "", nxt.title, npc(nxt.giver).get("name", nxt.giver)]
-	elif story_complete() and not main.free_play(): next_text = "Rabbit Bucks gigs are open · look for $ over neighbors"
+	elif id == FINAL_CHAPTER and story_complete() and not main.free_play(): next_text = "Rabbit Bucks gigs are open · look for $ over neighbors"
 	var kicker := ""
 	if id == FINAL_CHAPTER: kicker = "★  Final chapter complete  ★"
 	elif is_gig(q) and not q.get("world_mission", false): kicker = "★  Gig complete  ★"
+	var said: String = "%s: “%s”" % [npc(q.giver).get("name", q.giver), completed_line(id)] if q.has("giver") else ""
+	if q.get("world_mission", false): said = (str(npc(q.giver).name) + ": " if str(q.outro).begins_with("“") else "") + str(q.outro)
 	return {"id": id, "title": q.get("title", id), "bucks": paid_bucks(id, tier), "rewards": rewards,
 		"difficulty": DIFF.name(tier) if not main.free_play() else "", "base_bucks": int(q.get("reward_bucks", 0)), "lore": cards, "kicker": kicker,
-		"line": "%s: “%s”" % [npc(q.giver).get("name", q.giver), completed_line(id)] if q.has("giver") else "", "next": next_text}
+		"line": said, "next": next_text}
 
 func dialogue_condition(condition: String) -> bool:
 	var kind := condition.get_slice(":", 0)
@@ -1937,6 +1955,22 @@ func gig_locked(q: Dictionary) -> bool:
 func gig_lock_reason() -> String:
 	if not gigs_open(): return "Opens after your first pizza shift with Main St Mike."
 	return "Come back when you're free: finish the story chapter you're on first."
+
+# In the middle of a task: a round, a route, both hands on something, Tina's yard. Good news that is not part of it (a trophy,
+# mail, a present at the door) waits until it is done.
+func in_a_task() -> bool:
+	if not is_inside_tree(): return false   # on the way to the title the birds still ask once more
+	if room_to_grow and room_to_grow.active(): return true
+	for chapter in [trail_network, greenville_welcome, district_finale]: if chapter and chapter.at_work(): return true
+	var life = main.get("lifestyle") if main else null
+	if life:
+		if not life.concert_return.is_empty() or float(life.concert_time) >= 0.0 or is_instance_valid(life.get("outdoor_stage")): return true
+		if life.get("valet") and life.valet.active(): return true
+	var wm = main.get("world_missions") if main else null
+	if wm == null: return false
+	if wm.arena and wm.arena.active() or wm.at_work(): return true
+	for id in st().quests: if wm.step_running(id): return true
+	return false
 
 func chapter_number(id: String) -> int:
 	return STORY_CHAIN.find(id) + 1
@@ -2102,6 +2136,7 @@ func start_quest(id: String):
 		main.msg = quest_locked_reason(q)
 		return
 	s.quests[id] = {"step": 0, "n": 0.0, "v": 93, "tier": DIFF.level(main)}  # v marks the step layout; tier keeps the lowest level played for rewards.
+	s["side"] = id   # the favor said yes to last is the one on the card and the map
 	if id == TRAIL.QUEST:  # 2.61.x: a county half finished before the merge is not replayed
 		s.quests[id].v = TRAIL.LAYOUT_VERSION
 		s.quests[id].step = TRAIL.first_step(s)
@@ -2110,13 +2145,12 @@ func start_quest(id: String):
 	if id == "q_steve_concert" and main.lifestyle:
 		main.lifestyle.start_story_concert.call_deferred(id)
 	var scened: bool = main.get("cutscenes") != null and main.cutscenes.has_pre(id)  # b34: its scene already set it up
-	if q.get("story", false) and id not in ["q_steve_concert","q_mary_parade"] and main.lifestyle and not scened:
+	if q.get("story", false) and not q.get("world_mission", false) and id not in ["q_steve_concert","q_mary_parade"] and main.lifestyle and not scened:  # an errand's card has just said it
 		main.lifestyle.director.enqueue(q.title, DIFF.text(main, q.get("intro", describe(q.steps[0])), [id]))
 	if id == "q_mary_parade" and main.lifestyle:
 		main.lifestyle.choose_bike_valet.call_deferred()
-	commit("New quest: %s (J for the log)" % q.title)
+	commit("New quest: %s" % q.title)
 	refresh_npc_tags()
-	if id == FIRST_RIDE.QUEST: main.msg = "Walk over to Mike for the pizza. He'll lend you his delivery bike."  # b93: on foot first
 
 func step(id: String) -> Dictionary:
 	return data.quests[id].steps[int(st().quests[id].step)]
@@ -2206,23 +2240,8 @@ func _step_begin(id: String):
 	latch_step(sp)
 	if sp.type == "deliver" and int(qs.get("cargo", 0)) > 0: qs.n = 1.0
 	FIRST_RIDE.step_began(self, id)
-	if sp.type == "fly_through":
-		var c: Vector3 = place(sp.near)
-		for i in int(sp.rings):
-			var a: float = TAU * i / sp.rings
-			var r := MeshInstance3D.new()
-			r.mesh = TorusMesh.new()
-			r.mesh.inner_radius = RING_R - 0.6
-			r.mesh.outer_radius = RING_R
-			var at: Vector3 = main.ground(xz(c) + Vector2.from_angle(a) * (80.0 + 20.0 * (i % 3)))
-			r.position = at + Vector3.UP * (25.0 + 5.0 * (i % 4))
-			r.rotation = Vector3(PI / 2, -a, 0)  # ring faces along the circle
-			r.material_override = StandardMaterial3D.new()
-			r.material_override.albedo_color = Color("#DFA63D")
-			r.material_override.emission_enabled = true
-			r.material_override.emission = Color("#DFA63D")
-			add_child(r)
-			rings.append([r, id])
+	preload("res://content/gigs/loans.gd").began(self, id)
+	if flight: flight.began(id)   # content/flight.gd: rings, and what a flying lesson lends
 	if sp.type == "land_at":
 		qs.l0 = main.me().landings if main.me() else 0
 
@@ -2242,8 +2261,6 @@ func advance(id: String):
 	if qs.step < q.steps.size():
 		_step_begin(id)
 		commit("")
-		var task := describe(q.steps[qs.step])
-		main.msg = "%s · %s" % [q.title, task.left(1).to_upper() + task.substr(1)]
 		return
 	var first_completion: bool = id not in s.get("story_completed", [])
 	var tier := mini(int(qs.get("tier", DIFF.level(main))), DIFF.level(main))  # b39: paid at the lowest level played
@@ -2274,10 +2291,10 @@ func advance(id: String):
 	if main.world_missions: main.world_missions.record_completion(q)
 	if q.get("story", false): spawn_npcs()
 	else: refresh_npc_tags()
-	commit("Mission accomplished: %s! +%d Rabbit Bucks%s" % [q.title, pay, (", unlocked " + q.unlock.replace("_", " ")) if q.unlock else ""])
+	commit("Mission accomplished: %s! +%d Rabbit Bucks%s" % [q.title, pay, (", unlocked " + str(q.unlock).trim_prefix("item_").trim_prefix("outfit_").trim_prefix("souvenir_").replace("_", " ")) if q.unlock else ""])
 	# b33: every mission ends with the victory card (ui/mission_complete.gd); a story chapter's scene follows it.
 	var chapter := Callable()
-	if q.get("story", false) and main.lifestyle: chapter = main.lifestyle.celebrate.bind(q, prize)
+	if q.get("story", false) and main.lifestyle and not q.get("world_mission", false): chapter = main.lifestyle.celebrate.bind(q, prize)   # an errand ends with its card
 	if first_completion and is_chapter(id) and not half:  # b35: every story chapter hands over a Swamp Rabbit ear (idempotent)
 		get_tree().call_group("rabbit_ears", "grant", id)
 		if DIFF.ear_gift(main, id, tier):  # b39: Medium / Hard chapters also bring the Ear Keeper's gift
@@ -2285,17 +2302,23 @@ func advance(id: String):
 	# Idempotent gifts also let an older save earn newly introduced rewards on a replay.
 	get_tree().call_group("rabbit_tails", "mission_gift", id)
 	get_tree().call_group("rabbit_legs", "mission_gift", id)
+	var extra_unlocks: Array = []
 	if first_completion:
-		if main.lifestyle and main.lifestyle.progression: main.lifestyle.progression.evaluate_unlocks()
+		if main.lifestyle and main.lifestyle.progression: extra_unlocks = main.lifestyle.progression.evaluate_unlocks(false)
+	var guide = main.lifestyle.guide if main.get("lifestyle") and main.lifestyle else null
+	if guide and guide.get("lore_notes"):
+		guide.lore_notes.queue.clear()
+		guide.lore_notes.current = {}
+		guide.lore_notes.panel.hide()
 	var cs = main.get("cutscenes")  # b34: card, then the story scene (director queue), then the reward panel
 	if q.get("story", false) and main.lifestyle and cs and first_completion and cs.has_post(id):
 		var life = main.lifestyle
-		var panel: Callable = Callable() if going_home() else life._show_reward.bind(q, prize)  # the way home needs no form
+		var panel := Callable()   # the card before the scene has named the pay, the ride and the next stop
 		chapter = func(): life.director.enqueue_cutscene("post:" + id, panel)
 		if id == FINAL_CHAPTER and cs.has_method("wants_finale"):  # b35: post scene, then the finale tour and credits
 			chapter = func(): life.director.enqueue_cutscene("post:" + id, func(): life.director.enqueue_cutscene("finale", life._show_reward.bind(q, prize)))
 	var overlay := victory()
-	if overlay: overlay.celebrate(victory_entry(id, prize, first_completion), chapter)
+	if overlay: overlay.celebrate(victory_entry(id, prize, first_completion, extra_unlocks), chapter)
 	elif chapter.is_valid(): chapter.call_deferred()
 
 
@@ -2317,7 +2340,13 @@ func _mission_lore(id: String, index: int):
 	for card in note.get("cards", []):
 		if "lore:" + card not in found: found.append("lore:" + card)
 	var guide = main.lifestyle.guide if main.get("lifestyle") and main.lifestyle else null
-	if first and guide and guide.get("lore_notes"): guide.lore_notes.show_note(note)
+	if index >= q.steps.size() - 1: return                     # the victory card names the lore cards; full text waits in the Journal
+	if q.get("world_mission", false) and index > 0: return      # an errand tells one thing aloud, the rest waits in the Journal
+	if first and guide and guide.get("lore_notes"):      # a sentence of it beside the action; all of it, with its source, in the Journal
+		var brief := note.duplicate()
+		brief.text = preload("res://ui/info_cards.gd").opening(str(note.get("text", "")), 110)
+		brief.source = ""
+		guide.lore_notes.show_note(brief)
 
 # Asked every frame while a chapter needs the whole picture: the Greenville note waits its turn.
 func notes_wait():
@@ -2355,8 +2384,15 @@ func event(type: String, what: String):
 		if type in ["photo", "hang_hammock"]:  # `what` is unused; the rider must be near the place
 			var at = place(sp[key])
 			ok = at != null and xz(main.me().global_position).distance_to(xz(at)) < (60.0 if type == "photo" else 400.0)
+			if ok and type == "photo" and _photo() and _photo().active: ok = _photo().in_frame(photo_subject(sp))
 		if ok:
 			advance(id)
+
+# What a photo step wants in the picture: "look" (a landmark, or x and z) when its place is only where she stands.
+func photo_subject(sp: Dictionary):
+	var look = sp.get("look")
+	var at = main.ground(Vector2(look[0], look[1])) if look is Array else (place(look) if look is String else null)
+	return at if at != null else place(sp.place)
 
 func photo_captured(meta: Dictionary):
 	var story_coop: Node=main.get_node_or_null("StoryCoop")
@@ -2400,7 +2436,7 @@ func describe(sp: Dictionary) -> String:
 		"deliver": return "deliver the %s" % sp.item.replace("_", " ")
 		"eat_at": return "eat at " + _name(sp.business)
 		"hang_hammock": return "hang a hammock near " + _name(sp.near)
-		"fly_through": return "fly through %d rings near %s" % [sp.rings, _name(sp.near)]
+		"fly_through": return "fly through the rings"
 		"land_at": return "land at " + _name(sp.place)
 	return sp.type
 
@@ -2487,8 +2523,6 @@ func _retry_missions(ids: Array, reason: String, wait_for_fall := false):
 	p.velocity = Vector3.ZERO
 	p.speed = 0.0
 	p.throttle = 0.0
-	for r in rings: if is_instance_valid(r[0]): r[0].queue_free()
-	rings.clear()
 	for id in ids:
 		var tier := int(st().quests[id].get("tier", DIFF.level(main)))
 		st().quests[id] = {"step": 0, "n": 0.0, "v": 66, "tier": tier, "elapsed": 0.0}
@@ -2541,7 +2575,7 @@ func _retry_missions(ids: Array, reason: String, wait_for_fall := false):
 	if "q_mary_parade" in ids and main.lifestyle: main.lifestyle.choose_bike_valet.call_deferred()
 
 func _quest_tick(p: Node3D, dt: float):
-	if preload("res://party/input_guard.gd").competition_active(main): return
+	if preload("res://ui/input_guard.gd").competition_active(main): return
 	var story_coop: Node=main.get_node_or_null("StoryCoop")
 	if story_coop and story_coop.guest() and story_coop.shared(): return
 	_mission_clock(p, dt)
@@ -2558,7 +2592,9 @@ func _quest_tick(p: Node3D, dt: float):
 		match sp.type:
 			"go_to":
 				var pk = park(sp.place)
-				if pk != null and in_rings(pk.rings, here) or pk == null and place(sp.place) != null and here.distance_to(xz(place(sp.place))) < 20.0: advance(id)
+				if pk != null and in_rings(pk.rings, here) or pk == null and place(sp.place) != null and here.distance_to(xz(place(sp.place))) < float(sp.get("radius", 20.0)) \
+						and (not sp.has("level") or absf(p.global_position.y - place(sp.place).y) < float(sp.level)) \
+						and p.global_position.y > place(sp.place).y + float(sp.get("above", -INF)): advance(id)  # level: in the tunnel, not on the street over it; above: up on the deck
 			"ride_mode_distance":
 				if mode == sp.mode:
 					qs.n += moved
@@ -2574,29 +2610,20 @@ func _quest_tick(p: Node3D, dt: float):
 						qs.cargo = int(sp.get("batch_size", 1))
 						_objective_jingle()
 						commit("")
-						var first_stop := deliver_target(id)
-						main.msg = "Picked up the %s. %s" % [sp.item.replace("_", " "), ("Next stop: %s, then %s." % [_name(first_stop), _name(sp.to)]) if first_stop != sp.to else "Deliver it to %s." % _name(sp.to)]
+						main.msg = "Picked up the %s." % sp.item.replace("_", " ")   # the goal line says where to
 						FIRST_RIDE.picked_up(self, id)
 					elif target != sp.to:  # b39: a waypoint on the way (deliver "via", by difficulty)
 						qs.via = int(qs.get("via", 0)) + 1
 						_objective_jingle()
 						var via_note: String = deliver_vias(id)[int(qs.via) - 1].get("note", "Waypoint reached.")
 						commit("")
-						main.msg = "%s Next: %s." % [via_note, _name(deliver_target(id))]
+						main.msg = via_note
 					elif id != FIRST_RIDE.QUEST or not first_hour.door.due():  # Mike's pizza waits for the doorbell
 						qs.cargo = maxi(0, int(qs.get("cargo", 1)) - 1)
 						advance(id)
 			"land_at":
 				var dest = place(sp.place)
 				if dest != null and p.landings > qs.get("l0", 0) and here.distance_to(xz(dest)) < 1500.0: advance(id)
-	for r in rings.duplicate():
-		if r[0].global_position.distance_to(p.global_position) < RING_R and st().quests.has(r[1]):
-			r[0].queue_free()
-			rings.erase(r)
-			var qs: Dictionary = st().quests[r[1]]
-			qs.n += 1
-			main.msg = "Ring %d/%d" % [qs.n, step(r[1]).rings]
-			if qs.n >= step(r[1]).rings: advance(r[1])
 
 func story_marks() -> Array:
 	if main.lifestyle and main.lifestyle.valet.active(): return main.lifestyle.valet.marks()  # Mary's stand: nothing to point at while she is there
@@ -2629,7 +2656,7 @@ func story_marks() -> Array:
 		var side := active_side_quest()
 		if side != "":
 			var dest = quest_destination(side)
-			if dest != null: out.append({"xz": xz(dest), "position": dest, "label": describe(step(side))})
+			if dest != null: out.append({"xz": xz(dest), "position": dest, "label": describe(step(side)), "own_route": flight.flying()})
 	if out.is_empty() and going_home(): return first_hour.visit.marks()
 	if out.is_empty() and not REEDY.due(self):
 		var nxt := next_mission()  # b35: the next chapter, in story order
@@ -2665,7 +2692,12 @@ func mission_text() -> String:
 
 # b32: the first accepted, reachable non-story quest (Dale's mill tour, Hollis's herons...).
 func active_side_quest() -> String:
-	for id in st().get("quests", {}):
+	var ids: Array = st().get("quests", {}).keys()
+	var last: String = str(st().get("side", ""))
+	if last in ids:
+		ids.erase(last)
+		ids.push_front(last)
+	for id in ids:
 		var q: Dictionary = data.quests.get(id, {})
 		if not q.is_empty() and not q.get("story", false) and quest_reachable(q): return id
 	return ""
@@ -2677,7 +2709,11 @@ func quest_destination(id: String):
 		"talk_to": return npcs[sp.npc].position if npcs.has(sp.npc) else place(npc(sp.npc).home)
 		"deliver": return deliver_point(id)
 		"eat_at": return place(sp.business)
-		"hang_hammock", "fly_through": return place(sp.near)
+		"hang_hammock": return place(sp.near)
+		"fly_through", "land_at":
+			var next = flight.goal(id)
+			return next if next != null else place(sp.get("near", sp.get("place", "")))
+		"ride_mode_distance": return place(sp.toward) if sp.has("toward") and not riding and not (main.trishaw and main.trishaw.riding) else null   # the way it leads anyway
 	return place(sp.place) if sp.has("place") else null
 
 func quest_log() -> String:
@@ -2704,24 +2740,21 @@ static func market_menu(index: int) -> Array:
 	return recipes
 
 func _markers():
+	var boards := preload("res://world/chalk_signs.gd").new()
+	boards.name = "ChalkSigns"
+	add_child(boards)
 	for rid in places.restaurants:
 		if rid in TERRACE.COUNTERS or rid in [PATIO.ID, "passerelle_bistro"]: continue
 		var place: Dictionary = data.restaurants[rid]
-		var truck: bool = rid.begins_with("food_truck_")
-		var marker: Mesh = COFFEE_BOARD if place.get("cuisine","") in ["coffee","coffee_shop","bakery","tea"] else MENU_BOARD
-		if truck: marker = null
-		var before := _street_labels.get_child_count()
 		var q: Array = places.restaurants[rid]
+		if rid.begins_with("food_truck_"):  # its board stands beside the hatch and goes home with the truck
+			var pose: Transform3D = main.get_node("World").food_trucks[int(rid.trim_prefix("food_truck_"))][1]
+			var beside := pose * Vector3(2.3, 0, -1.75)
+			truck_signs[rid] = [boards.easel(main.ground(Vector2(beside.x, beside.z)), pose.basis.get_euler().y + PI / 2.0, place.name, TRUCK_KITCHEN.get(place.name, ""))]
+			continue
 		var yaw: float = access.restaurants[rid][2] if rid in access.restaurants else 0.0
-		var model := _sign(q, place.name+" · Menu", marker, 50., yaw)
-		if rid == "methodical_downtown" and model: model.name = "MethodicalCoffee"
-		if truck: truck_signs[rid] = _street_labels.get_children().slice(before)
-	var named := {}
-	for rid in data.restaurants:
-		named[norm(str(data.restaurants[rid].name))] = true
-	for f in places.ambient_food:  # OSM food places not already in restaurants.json (now the same source): no doubles
-		if not named.has(norm(str(f.name))):
-			_sign(f.xz, f.name, null, 40.0)
+		var model: Node3D = boards.easel(main.ground(Vector2(q[0], q[1])), yaw, place.name, place.get("cuisine", ""))
+		if rid == "methodical_downtown": model.name = "MethodicalCoffee"
 	for i in places.bcycle.size():
 		var q: Array = access.bcycle[i]
 		var dock:=main.get_node_or_null("World/bcycle_%d"%i)
@@ -2737,7 +2770,7 @@ func _markers():
 			_sign(q, places.bcycle[i].name + " · Rent a bike", CYCLE_SIGN, 80.0, q[2])
 	for hid in places.hammock_spots:
 		var q: Array = access.hammocks[hid]
-		_sign(q, data.hammock_spots[hid].name + " · Hammock", SLING_SIGN, 60.0, q[2])
+		boards.hammock(main.ground(Vector2(q[0], q[1])), q[2], data.hammock_spots[hid].name)
 
 func _sign(q: Array, text: String, mesh: Mesh, range_m: float, yaw := 0.) -> MeshInstance3D:
 	var at: Vector3 = main.ground(Vector2(q[0],q[1]))
@@ -2751,7 +2784,7 @@ func _sign(q: Array, text: String, mesh: Mesh, range_m: float, yaw := 0.) -> Mes
 		add_child(model)
 	var l := Label3D.new()
 	l.text = text
-	l.position = at + Vector3.UP * (1.9 if mesh in [MENU_BOARD, COFFEE_BOARD] else 2.6)
+	l.position = at + Vector3.UP * 2.6
 	l.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 	_street_labels.add_child(sign_tag(l, minf(range_m, 17.0)))
 	return model
@@ -2872,6 +2905,7 @@ func _fade_tags(dt: float):
 	var fw := -cam.global_transform.basis.z
 	var cs = main.get("cutscenes")
 	var scene_up: bool = sitting or talk.visible or (cs != null and cs.active())  # the conversation already identifies the speaker
+	var rider: Node3D = main.me()
 	for l: Label3D in get_tree().get_nodes_in_group(TAG_GROUP):
 		var to: Vector3 = l.global_position - at
 		if to.length_squared() > 3600.0 and l.modulate.a == 0.0: continue  # out of sight, as nearly all of them are
@@ -2880,6 +2914,8 @@ func _fade_tags(dt: float):
 		var want := 0.0
 		if d < r and d > 0.01 and not scene_up:
 			want = (1.0 - smoothstep(r * 0.6, r, d)) * smoothstep(0.82, 0.95, fw.dot(to / d))
+			# Close enough to talk: the button at the bottom has the name, and the tag leaves the face free.
+			if want > 0.0 and l.name == &"NameTag" and rider and l.get_parent().global_position.distance_squared_to(rider.global_position) < TALK_R * TALK_R: want = 0.0
 		if want == 0.0 and l.modulate.a == 0.0:
 			continue
 		tag_alpha(l, 0.0 if scene_up else move_toward(l.modulate.a, want, 0.34))
@@ -3074,7 +3110,7 @@ func near_spot(pos: Vector3) -> String:
 	return ""
 
 func tree_use(p: Node3D) -> bool:
-	if preload("res://party/input_guard.gd").competition_active(main): return false
+	if preload("res://ui/input_guard.gd").competition_active(main): return false
 	var t = nearest_tree(p.global_position, 2.5)
 	if t == null:
 		return false
@@ -3170,8 +3206,8 @@ func hang(p: Node3D, a: Vector2, b: Vector2, text: String):
 	hammock = {"cloth": cloth}
 	seat_kind = "hammock"
 	seat_name = "hammock"
-	var t := tip()
-	main.msg = "%s\nTip: %s\n(F or B to get up)" % [text, t] if text else "Resting. Tip: %s\n(F or B to get up)" % t
+	_street_labels.visible = false   # its own name plate hung before the lens
+	main.msg = text if text else tip()
 	event("hang_hammock", "")
 
 # H (input action `hammock`, touch button): the hammock on demand. Packs up if one is out; else hangs one between the
@@ -3251,23 +3287,16 @@ func _best_tree_pair(pos: Vector3, reach := HAMMOCK_R) -> Array:
 func _add_hammock_posts(cloth: Node3D, _drop: float) -> void:
 	# hammock.glb spans local X with its attach points at (+-2, 1.1, 0) and the cloth root 0.65 m up.
 	for sx in [-2.0, 2.0]:
-		var post := MeshInstance3D.new()
-		var cyl := CylinderMesh.new()
-		cyl.top_radius = 0.06
-		cyl.bottom_radius = 0.08
-		cyl.height = 1.9
-		post.mesh = cyl
-		var mat := StandardMaterial3D.new()
-		mat.albedo_color = Color("#6B4B2E")
-		mat.roughness = 1.0
-		post.material_override = mat
-		post.position = Vector3(sx, 0.3, 0)
+		var post: Node3D = preload("res://content/gigs/parcels.gd").model("post")
+		post.position = Vector3(sx, 0, 0)
+		if sx < 0.0: post.rotation.y = PI   # both lean outwards
 		cloth.add_child(post)
 
 func get_up(p: Node3D):
 	_got_up_frame = Engine.get_process_frames()
 	hammock.cloth.queue_free()
 	hammock = {}
+	_street_labels.visible = not menu.visible
 	seat_kind = ""
 	p.parked = false
 	p.hold_clip = ""
@@ -3805,7 +3834,7 @@ func _slide_tick(p: Node3D, dt: float):
 
 # F: returns true when content handled it (main falls back to the v1 uses otherwise).
 func use(p: Node3D) -> bool:
-	if preload("res://party/input_guard.gd").competition_active(main): return false
+	if preload("res://ui/input_guard.gd").competition_active(main): return false
 	if talk.visible or menu.visible:
 		return true
 	if _photo() and _photo().active:
@@ -3864,17 +3893,15 @@ func use(p: Node3D) -> bool:
 			p.regen_mult = maxf(p.regen_mult, 3. if seat_name == PATIO.NAME else 2.)
 			main.msg = "Stay a while. Move to stand up."
 			return true
-	for e in main.get_node("World").elevators:  # Honor Tower: "take the elevator" both ways
-		if p.global_position.distance_to(e[1]) < 8.0:
-			p.global_position = e[0] + Vector3(0, 0.5, 4.0)
-			p.velocity = Vector3.ZERO
-			main.msg = "Elevator down to the plaza."
-			return true
-		if xz(p.global_position).distance_to(xz(e[0])) < 6.0 and p.global_position.y < e[0].y + 3.0:
-			p.global_position = e[1] + Vector3.UP * 0.2
-			p.velocity = Vector3.ZERO
-			main.msg = "Honor Tower: 98 ft up over the Reedy. F to ride down."
-			return true
+	var lift := _lift(p)
+	if not lift.is_empty():
+		if lift[1]: p.mode = "walk"
+		p.global_position = lift[0]
+		p.velocity = Vector3.ZERO
+		p.reset_physics_interpolation()
+		p._cam_fresh = true
+		main.msg = "98 feet over the Reedy." if lift[1] else ""
+		return true
 	var speaker := nearby_speaker(p)
 	if speaker != "":
 		open_talk(speaker)
@@ -3893,7 +3920,16 @@ func use(p: Node3D) -> bool:
 	var hid := near_spot(p.global_position)
 	if hid != "":
 		var c := Vector2(places.hammock_spots[hid][0], places.hammock_spots[hid][1])
-		hang(p, c - Vector2(2.2, 0), c + Vector2(2.2, 0), data.hammock_spots[hid].rest_text)
+		var span := Vector2(2.2, 0.0)
+		var q: Array = access.hammocks.get(hid, [])
+		if q.size() >= 2:
+			var sign_at := Vector2(float(q[0]), float(q[1]))
+			if minf((c - span).distance_to(sign_at), (c + span).distance_to(sign_at)) < 1.6:
+				var d := (sign_at - c).normalized() if sign_at.distance_to(c) > 0.1 else Vector2.RIGHT
+				c += Vector2(d.y, -d.x) * 1.8
+		p.mode = "walk"
+		hang(p, c - span, c + span, data.hammock_spots[hid].rest_text)
+		_add_hammock_posts(hammock.cloth, 0.0)
 		return true
 	return false
 
@@ -3930,14 +3966,14 @@ func _physics_process_body(dt):
 	if p == null:
 		return
 	_wander(dt)
-	var competitive := preload("res://party/input_guard.gd").competition_active(main)
+	var competitive := preload("res://ui/input_guard.gd").competition_active(main)
 	if riding and not competitive:
 		p.global_position = riding.node.global_position + Vector3.UP * 1.5
 		if alight_next and riding.pause > 0.0:
 			alight(p)
 		elif p.cam:
-			p.cam.global_position = p.cam.global_position.lerp(riding.node.global_transform * Vector3(0, 8, 22), clampf(dt * 3, 0, 1))
-			p.cam.look_at(riding.node.global_position + Vector3.UP * 2)
+			p.cam.global_position = p.cam.global_position.lerp(riding.node.global_transform * Vector3(0, 5.6, 16.5), clampf(dt * 3, 0, 1))
+			p.cam.look_at(riding.node.global_position + Vector3.UP * 2.6)   # low enough to see along the street under the crowns
 	if not competitive and not hammock.is_empty() and p.cam:  # camera drifts around the hammock
 		var o: Vector3 = hammock.cloth.global_position
 		p.cam.global_position = o + Vector3(sin(main.clock * 0.1) * 6, 3, cos(main.clock * 0.1) * 6)
@@ -4009,6 +4045,17 @@ static func _in_cached_rings(entry: Dictionary, p: Vector2) -> bool:
 			return true
 	return false
 
+static func _near_park(entry: Dictionary, p: Vector2, pad := 60.0) -> bool:
+	if _in_cached_rings(entry, p): return true
+	for item in entry.get("_packed_rings", []):
+		if not (item[1] as Rect2).grow(pad).has_point(p): continue
+		var pts: PackedVector2Array = item[0]
+		var n := pts.size()
+		for i in n:
+			if Geometry2D.get_closest_point_to_segment(p, pts[i], pts[(i + 1) % n]).distance_to(p) <= pad:
+				return true
+	return false
+
 func parks_found() -> Array:
 	var f: Array = st().get("found", []).filter(func(x): return x.begins_with("park:"))
 	var pocket: int = places.parks.filter(func(k): return k["class"] == "pocket" and ("park:" + k.name) in f).size()
@@ -4016,10 +4063,11 @@ func parks_found() -> Array:
 
 # Once a second: "Now entering" per neighborhood per session; Park Finder per park per save.
 func zones(p: Node3D, parks_only := false):  # b52 COLLECT: parks_only for a local co-op rider (Park Finder only)
-	if preload("res://party/input_guard.gd").competition_active(main): return
+	if preload("res://ui/input_guard.gd").competition_active(main): return
 	var here := xz(p.global_position)
+	var busy_task := in_a_task()
 	for np in places.get("neighborhoods", []):
-		if parks_only: break
+		if parks_only or busy_task: break
 		if not seen_nb.has(np.name) and _in_cached_rings(np, here):
 			seen_nb[np.name] = true
 			var b: Array = data.profiles.get(np.key, {}).get("banner", ["Now entering " + np.name, ""])
@@ -4033,20 +4081,31 @@ func zones(p: Node3D, parks_only := false):  # b52 COLLECT: parks_only for a loc
 		var bucks: int = PARK_BUCKS.get(pk["class"], 60)
 		s.bucks += bucks
 		var pf := parks_found()
-		# The card, the chime, the reward line and the saved file one after another, in pictures with time for them: all in
-		# one, every park she found stopped her ride for a moment on a Steam Deck.
-		_soon.append(show_banner.bind(pk.display, pk.blurb))
-		_soon.append(_park_chime)
 		var total_pocket: int = places.parks.filter(func(k): return k["class"] == "pocket").size()
 		var badge: bool = pf[1] == total_pocket and "achievement:pocket_park_hunter" not in s.flags
 		if badge: s.flags.append("achievement:pocket_park_hunter")
-		_soon.append(_park_reward.bind(pk.display, pf[0], bucks, badge))
+		# The card, the chime, the reward line and the saved file one after another, in pictures with time for them: all in
+		# one, every park she found stopped her ride for a moment on a Steam Deck. While in_a_task(), save immediately and
+		# tell her once the task is over.
+		var q_out: Array[Callable] = _park_soon if busy_task else _soon
+		if busy_task: commit("")
+		q_out.append(_park_deferred.bind(q_out, pk, pf[0], bucks, badge))
 		event("go_to_park", pk.name)
 		if parks_only: preload("res://explore/party_pickup.gd").announce(main, p, pk.display)  # b52 COLLECT
 		break
 
 # Small pieces of one event, one in each quiet picture.
 var _soon: Array[Callable] = []
+var _park_soon: Array[Callable] = []  # park discoveries recorded during in_a_task(), announced once free
+
+func _park_deferred(q_out: Array[Callable], pk: Dictionary, count: int, bucks: int, badge: bool):
+	var p: Node3D = main.me()
+	if p != null and not (main.get("travel_pending") == true) and _near_park(pk, xz(p.global_position)):
+		show_banner(pk.display, pk.blurb)
+		q_out.push_front(_park_reward.bind(pk.display, count, bucks, badge))
+		q_out.push_front(_park_chime)
+	else:
+		_park_reward(pk.display, count, bucks, badge)
 
 func _park_chime():
 	var audio := get_node_or_null("/root/Audio")
@@ -4095,13 +4154,15 @@ func _process_body(_dt):
 		return
 	_anim_cull(_dt)
 	_fade_tags(_dt)
-	if not _soon.is_empty() and QUIET.due(0.0): _soon.pop_front().call()
-	if preload("res://party/input_guard.gd").competition_active(main): return
+	var traveling: bool = main.get("travel_pending") == true
+	if not traveling and not _soon.is_empty() and QUIET.due(0.0): _soon.pop_front().call()
+	elif not traveling and not _park_soon.is_empty() and not in_a_task() and not (is_instance_valid(mission_complete) and mission_complete.active()) and not (main.cutscenes and main.cutscenes.active()) and QUIET.due(0.0):
+		_park_soon.pop_front().call()
+	if preload("res://ui/input_guard.gd").competition_active(main): return
 	if not ControllerUI.blocks_gameplay() and Input.is_action_just_pressed("interact"):
 		bus_key(p)  # E: board / get off a Greenlink bus
 	# Keep park notes and hidden spot rewards on the same side of a travel
 	# transition, even when nearby scenery needs several seconds to load.
-	var traveling: bool = main.get("travel_pending") == true
 	_zone_t = 0.0 if traveling else _zone_t - _dt
 	if _zone_t <= 0.0 and zones_enabled and not traveling:
 		_zone_t = 1.0
@@ -4110,7 +4171,7 @@ func _process_body(_dt):
 			for r in main.coop.riders(): zones(r, true)
 	if banner.visible and main.clock > _banner_until:
 		banner.visible = false
-	if Input.is_action_just_pressed("quest_log") and (log_panel.visible or not ControllerUI.blocks_gameplay()) and not (is_instance_valid(room_to_grow) and room_to_grow.owns_dpad()):  # b33: D-pad up inside a menu is navigation; b93: opening day's kit chooser owns the D-pad
+	if Input.is_action_just_pressed("quest_log") and (log_panel.visible or not ControllerUI.blocks_gameplay()) and not (is_instance_valid(room_to_grow) and room_to_grow.owns_dpad()) and not (p.parked and main.world_missions and main.world_missions.at_work()):  # b33: D-pad up inside a menu is navigation; b93: opening day's kit chooser owns the D-pad
 		# b40 UX: in a story J / D-pad up re-peeks the mission card (ui/mission_guide.gd); free play keeps the log
 		if log_panel.visible or not (main.lifestyle and main.lifestyle.guide and main.lifestyle.guide.on_quest_log()):
 			log_panel.visible = not log_panel.visible

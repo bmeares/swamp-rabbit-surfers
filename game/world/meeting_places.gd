@@ -9,8 +9,7 @@ const GARDEN = preload("res://world/music_garden.gd")
 const WELBORN = preload("res://world/welborn.gd")
 const RACK = preload("res://world/market/delivery_cycle.res")
 const OVEN = preload("res://world/market/pizzeria.res")
-const LAMP = preload("res://world/market/lantern.res")
-const PLANTER = preload("res://world/market/planter.res")
+const TOWN = preload("res://world/town_flowers.gd")	# the lamp with its basket, the planter
 const BISTRO = preload("res://world/market/bistro.res")
 const SHADE = preload("res://world/market/shade.res")
 const BENCH = preload("res://world/market/reading_bench.res")
@@ -42,6 +41,7 @@ func _ready():
 	add_child(logan)
 	logan.install(seats)
 	preload("res://world/church_trail.gd").build(self)
+	preload("res://world/hampton_yard.gd").build(self)
 
 # The entire garden is beneath South Academy or down at river level.
 # Take every marker height from the ground, never the traffic deck.
@@ -134,7 +134,7 @@ func _play_garden():
 			var q: Vector2 = GARDEN.PLAZA+dir*15.34+dir.orthogonal()*1.69*side
 			_bench("Greenville Water Splash Pad",q,atan2(-dir.x,-dir.y))
 	for p in [Vector2(-980.5,-760.9),Vector2(-989.03,-737.46),Vector2(-971.8,-729.5),Vector2(-962.6,-750.)]:
-		_at("PlazaPlanting",PLANTER,p,-(p-GARDEN.PLAZA).angle()-PI*.5,false,83.)
+		_at("PlazaPlanting",TOWN.PLANTER,p,-(p-GARDEN.PLAZA).angle()-PI*.5,false,83.)
 	# Small trees frame each turn while leaving the center of the plaza,
 	# both play gates and both directions of the chime lane open.
 	_grove(Vector2(-997.47,-764.33),DOGWOOD,.43,5.4)
@@ -147,7 +147,7 @@ func _play_garden():
 	_grove(Vector2(-967.8,-720.97),MAPLE,-.41,8.6)
 	for u in [-1.,1.]:
 		var flanks:Vector2=Vector2(-971.53,-780.165)+Vector2(.776,.631)*7.14*u+Vector2(-.631,.776)*.784
-		_at("PorchFlowers",PLANTER,flanks, WELBORN.GARDEN_BEARING,false,85.)
+		_at("PorchFlowers",TOWN.PLANTER,flanks, WELBORN.GARDEN_BEARING,false,85.)
 
 func _commons():
 	var yaw := -WELBORN.ALONG.angle()
@@ -163,7 +163,7 @@ func _commons():
 		cycle.position.y+=.077
 		_solid(cycle,Vector3(0,.489,0),Vector3(1.81,.978,.38))
 	for pair in [Vector2(-19.7,6.27),Vector2(-4.,6.34),Vector2(17.,6.),Vector2(36.,6.),Vector2(57.,6.11),Vector2(74.,4.81),Vector2(108.29,5.2)]:
-		var tub := _at("PorchGarden",PLANTER,WELBORN.to_map(pair.x,pair.y),yaw,false,42.)
+		var tub := _at("PorchGarden",TOWN.PLANTER,WELBORN.to_map(pair.x,pair.y),yaw,false,42.)
 		tub.scale = Vector3.ONE*.734
 		tub.position.y+=.047
 		_solid(tub,Vector3(0,.386,0),Vector3(2.06,.79,1.18))
@@ -217,7 +217,7 @@ func _riverwalk():
 	_letter(sign,"BIKE WALK GREENVILLE",Vector3(0,1.584,.064),.152)
 	var lanterns := []
 	for i in [-1,1]:
-		var lamp := _at("RiverwalkLantern"+str(i),LAMP,mary+along*(5.8*i)-toward*1.076,yaw,true)
+		var lamp := _at("RiverwalkLantern"+str(i),TOWN.LANTERN,mary+along*(5.8*i)-toward*1.076,yaw,true)
 		lamp.scale = Vector3.ONE*.676
 		_solid(lamp,Vector3(0,1.24,0),Vector3(.193,2.68,.193))
 		lanterns.append(lamp)
@@ -234,11 +234,12 @@ func _washington():
 	_letter(shop,"OPEN",Vector3(-.432,1.591,.33),.15)
 	for side in [-1,1]:
 		_solid(shop,Vector3(side*2.522,.44,.495),Vector3(2.303,.895,.395))
+	_solid(shop,Vector3(0,1.95,.15),Vector3(8.74,4.3,.5))      # the front itself: the camera stays out of the window
 
 func _park():
 	# Leave the lawn and story gathering circle in front of the lodge open.
 	for i in [-1,1]:
-		var bed := _at("RiversidePlanter"+str(i),PLANTER,Vector2(119.87+i*5.92,95.386),PI-.024)
+		var bed := _at("RiversidePlanter"+str(i),TOWN.PLANTER,Vector2(119.87+i*5.92,95.386),PI-.024)
 		_solid(bed,Vector3(0,.348,0),Vector3(2.02,.72,1.1))
 
 

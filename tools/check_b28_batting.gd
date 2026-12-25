@@ -58,7 +58,7 @@ func deliver_pitch(hit: bool, kind := "keyboard"):
 		batting._process(.2)
 		check(batting.ball.position.z < ball_at.z and batting.follow > 0, "contact sends ball away and bat follows through")
 		batting._process(1.5)
-	else: batting._process(.3)
+	else: batting._process(batting.window() + .06)
 	batting._process(.91)
 
 func run():
@@ -91,17 +91,14 @@ func run():
 	old_frozen = host.env.frozen
 	root.disable_3d = false
 	open_batting()
-	check(batting.phase == "intro" and host.env.frozen and player.visible and not player.is_physics_processing(), "teaching intro parks player and freezes clock")
+	check(batting.phase == "ready" and host.env.frozen and player.visible and not player.is_physics_processing(), "the first pitch comes without a form, and the clock stands still")
 	check(player.global_position.distance_to(batting.to_global(batting.BOX)) < .01 and is_instance_valid(batting.coach), "she stands in the batter's box herself, and the coach on the mound")
 	check(batting.camera.current, "stadium camera takes control")
 	for size in [Vector2i(720,1280),Vector2i(1280,720),Vector2i(1280,800)]:
 		root.size = size
 		await process_frame
 		await process_frame
-		for button in [batting.start_button, batting.close_button]:
-			check(root.get_visible_rect().encloses(button.get_global_rect()), "activity button fits " + str(size))
-		for panel in [batting.top_panel, batting.bottom_panel]:
-			check(root.get_visible_rect().encloses(panel.get_global_rect()), "activity panel fits " + str(size))
+		check(root.get_visible_rect().encloses(batting.swing_button.get_global_rect()), "the swing button fits " + str(size))
 	if "--render" in OS.get_cmdline_user_args():
 		for shape in [Vector2i(1280,720),Vector2i(720,1280)]:
 			DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_WINDOWED)
@@ -113,9 +110,7 @@ func run():
 			for frame in 40: await process_frame
 			await RenderingServer.frame_post_draw
 			root.get_texture().get_image().save_png("res://../build/b28-batting-qa/action-%dx%d.png" % [shape.x,shape.y])
-			batting.phase = "intro"
 			batting._update_ui()
-	batting.begin()
 	await deliver_pitch(true)
 	await deliver_pitch(true,"gamepad")
 	var saved: Dictionary = JSON.parse_string(JSON.stringify(host.save.quests.q_shannon_tour.world_activity))
@@ -125,35 +120,24 @@ func run():
 	check(player.visible and player.global_position == gate and host.env.frozen == old_frozen and not player.parked, "cancel restores player position visibility clock and movement")
 	check(root.get_camera_3d() == original_camera, "cancel restores original camera")
 	open_batting(saved)
-	check(batting.pitch == 2 and batting.contacts == 2 and batting.phase == "intro", "JSON reload resumes between pitches")
-	batting.begin()
+	check(batting.pitch == 2 and batting.contacts == 2 and batting.phase == "ready", "JSON reload resumes between pitches")
 	await deliver_pitch(true,"touch")
+	for i in 9: await deliver_pitch(false)
+	check(batting.phase == "ready" and batting.contacts == 3 and batting.window() > batting.WINDOW, "after many misses the pitches go on, and the ring is kinder")
 	await deliver_pitch(true)
-	for i in 6: await deliver_pitch(false)
-	check(batting.phase == "results" and batting.contacts == 4 and batting.complete_button.visible, "four contacts in ten pitches passes generous goal")
-	await process_frame
-	await process_frame
-	for shown in [batting.top_panel, batting.bottom_panel, batting.start_button, batting.complete_button, batting.close_button]:
-		check(root.get_visible_rect().encloses(shown.get_global_rect()), "the result and its three buttons stay on the screen")
-	check(host.save.quests.q_shannon_tour.step == 0, "results await explicit acceptance")
+	check(batting.phase == "results" and batting.contacts == 4, "four hits are enough")
+	check(host.save.quests.q_shannon_tour.step == 0, "she sees her last hit fly before the mission goes on")
 	var old_round = batting
-	batting.complete()
+	batting._process(1.8)
 	old_round.complete()
-	check(host.save.quests.q_shannon_tour.step == 1, "accepted result advances exact step once")
+	check(host.save.quests.q_shannon_tour.step == 1, "the finished round moves the mission on exactly once")
 	check(not host.save.quests.q_shannon_tour.has("world_activity"), "completion clears round checkpoint")
 	await process_frame
 	host.save.quests.q_shannon_tour.step = 0
 	open_batting()
-	batting.begin()
 	batting._process(1.01)
 	batting.swing()
-	check(batting.contacts == 0 and batting.feedback.text.contains("Early"), "early swing is a real miss with teaching feedback")
-	batting._process(3.0)
-	batting._process(1.0)
-	for i in 9: await deliver_pitch(false)
-	check(batting.phase == "results" and not batting.complete_button.visible, "failed round cannot advance mission")
-	batting.begin()
-	check(batting.pitch == 0 and batting.contacts == 0 and batting.score == 0, "retry starts a fresh round")
+	check(batting.contacts == 0 and batting.missed == 1, "an early swing is a miss")
 	batting._close()
 	await process_frame
 	host.save.quests.q_shannon_tour.step = 0
@@ -161,9 +145,6 @@ func run():
 	var accept := InputEventJoypadButton.new()
 	accept.pressed = true
 	accept.button_index = JOY_BUTTON_A
-	Input.parse_input_event(accept)
-	await process_frame
-	check(batting.phase == "ready", "gamepad A begins teaching intro")
 	Input.parse_input_event(accept)
 	await process_frame
 	check(is_instance_valid(batting) and batting.phase == "ready", "A during windup cannot accidentally activate Close")
@@ -184,9 +165,8 @@ func run():
 	var bucks_before: int = host.save.bucks
 	var step_before: int = host.save.quests.q_shannon_tour.step
 	open_batting({},true)
-	batting.begin()
-	for index in 10: await deliver_pitch(index < 4, "touch" if index == 0 else "keyboard")
-	check(batting.phase == "results" and batting.complete_button.visible,"completed quest can replay real batting round")
+	for index in 4: await deliver_pitch(true, "touch" if index == 0 else "keyboard")
+	check(batting.phase == "results","completed quest can replay real batting round")
 	batting.complete()
 	check(host.save.bucks == bucks_before and host.save.quests.q_shannon_tour.step == step_before,"practice result never repeats payout or advances story")
 	var best_disk: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(host.SAVE))

@@ -8,8 +8,7 @@ extends Node
 #   - a panel that runs out of room is HELD: parked off screen with the "ui_held" meta. Cooperative owners (info
 #     cards, Greenville notes, the tutorial tip, the mission card) pause their timers while held, so they wait for
 #     the space instead of being lost.
-#   - notices (group "notice": info cards, Greenville notes, unlock toasts, journal toasts) form one queue: only one
-#     notice is on screen at a time; the others wait (cooperative) in priority order.
+#   - notices (group "notice": info cards, Greenville notes, unlock toasts, journal toasts): one voice, see below.
 # Regions: "tl" top-left column, "tc" top centre, "tr" top-right column, "bc" bottom centre (stacks upwards), "free"
 # (stays where its owner put it but still takes part in the overlap rule), and obstacles (never moved or held).
 # Owners register once: UILayout.add(control, region, prio, {"group": "notice", "coop": true}). The arbiter itself is
@@ -17,13 +16,32 @@ extends Node
 # other systems' files (journal toast, Three Parks Loop / event pills, quest log, arena banner, co-op line), so those
 # files need no edits. tools/check_b39_ui.gd asserts no two visible transient rects intersect at desktop, Deck and
 # phone sizes.
+# One voice at a time (December 2026: "a little bit more minimalist ... it feels a bit cluttered"). While she rides nothing
+# but the small map is on the screen. Everything that is said there (a panel with a `voice`) asks for the floor, and one
+# panel has it: the one that is up finishes, the most urgent of those that wait comes next, and only something much more
+# urgent (CUT) makes a quiet line step aside, which gets YIELD_MS to fade. Whoever has waited PATIENCE seconds is dropped
+# (`drop`) instead of coming minutes late: it is all in the Scrapbook, on the map or behind D-pad up. The order, from
+# urgent to idle, is in VOICE. What a mission counts (`status`) shows while it changes and then rests. The hello of a
+# neighbor is a voice too, but it hangs over a head and not here: content/hellos.gd asks silent() and tells hello().
 # While she rides, most panels are hidden and the few on screen stand still. So every frame only asks whether anything has
 # moved, grown, appeared or gone (_moved), and arranges when it has.
 const GAP := 10.0
 const EDGE := 16.0
 const HELD_X := -40000.0
 
-static var entries: Array = []     # [{c: Control, region, prio, group, coop, seq}]
+# Not a voice (-1): the map, the button for the thing in front of her, the ear hops, what she is playing right now.
+const VOICE := {"warning": 0, "reply": 1, "speech": 2, "count": 3, "notice": 4, "tip": 5, "goal": 6, "glance": 7, "hello": 8}
+const TOGETHER := [1, 3, 6, 7]     # what D-pad up shows at once: the card of the mission, its count, the goal, the glances
+const CUT := 2               # so much more urgent, and it need not wait for the other to finish
+const YIELD_MS := 260
+const PATIENCE := 6.0        # s
+const REST_MS := 4500        # a count that stands still for so long goes away again
+const ASK_MS := 7000         # D-pad up: everything for a moment
+static var speaker: Control = null
+static var _yield_until := 0       # ms: the speaker is fading out for somebody more urgent
+static var asked_until := 0        # ms
+static var hello_until := 0        # ms: a neighbor is speaking in passing, the idle lines wait
+static var entries: Array = []     # [{c: Control, region, prio, group, coop, seq, voice, ...}]
 static var _seq := 0
 static var obstacles: Array = []   # [Rect2] this frame's fixed rects (touch buttons)
 static var _stale := true          # a panel joined, left or got another place in the order
@@ -37,6 +55,8 @@ const QUIET = preload("res://world/quiet.gd")
 var _look_t := 0.0  # until the next look whether anything moved
 var _was_view := Rect2()
 var _was_paused := false
+var _was_asked := false
+var _was_hailed := false
 
 static func add(c: Control, region: String, prio: int, opts := {}) -> void:
 	if c == null: return
@@ -45,12 +65,68 @@ static func add(c: Control, region: String, prio: int, opts := {}) -> void:
 			var was := [e.region, e.prio, e.group, e.reserve]
 			e.region = region; e.prio = prio; e.group = str(opts.get("group", "")); e.coop = bool(opts.get("coop", false)); e.reserve = bool(opts.get("reserve", false))
 			if was != [e.region, e.prio, e.group, e.reserve]: _stale = true
-			if opts.has("tween"): e.tween = opts.tween
+			for k in ["tween", "drop", "patience", "status"]:
+				if opts.has(k): e[k] = opts[k]
+			if opts.has("voice"): e.voice = VOICE.get(opts.voice, -1)
 			return
 	_seq += 1
 	_stale = true
 	entries.append({"c": c, "region": region, "prio": prio, "group": str(opts.get("group", "")), "coop": bool(opts.get("coop", false)),
-		"reserve": bool(opts.get("reserve", false)), "seq": _seq, "tween": opts.get("tween", Callable())})
+		"reserve": bool(opts.get("reserve", false)), "seq": _seq, "tween": opts.get("tween", Callable()), "drop": opts.get("drop", Callable()),
+		"patience": float(opts.get("patience", PATIENCE)), "status": bool(opts.get("status", region == "tc" and prio == 5)),
+		"voice": VOICE.get(opts.get("voice", _voice_of(c, region, prio, str(opts.get("group", "")))), -1), "since": 0, "said": "", "changed": 0, "ticking": false, "awake": false, "plays": false})
+
+# Panels of the missions register without a word about their voice. Their captions stand third at the bottom, their
+# lessons (how to change to the bike) third at the top, what they count fifth at the top.
+static func _voice_of(c: Control, region: String, prio: int, group: String) -> String:
+	if group == "notice": return "notice" if prio >= 0 else "warning"   # below 0: a scene that keeps the others waiting
+	if region == "bc" and prio == 3 and c is Label: return "speech"
+	if region == "tc" and prio == 3: return "speech"     # before birds and notes: the mission waits for it
+	return "count" if region == "tc" and prio == 5 else ""
+
+static func set_voice(c: Control, voice: String) -> void:
+	for e in entries:
+		if e.c == c and e.voice != VOICE.get(voice, -1):
+			e.voice = VOICE.get(voice, -1)
+			_stale = true
+
+# A neighbor says something in passing for so many seconds.
+static func hello(seconds: float) -> void:
+	hello_until = Time.get_ticks_msec() + int(seconds * 1000.0)
+	_stale = true
+
+static func _hailed() -> bool:
+	return Time.get_ticks_msec() < hello_until
+
+# Is there room for something small, a neighbor's hello? Nobody speaks.
+static func silent() -> bool:
+	return not asked() and not (is_instance_valid(speaker) and showing(speaker))
+
+# May this panel be seen now? A panel that wants to speak and may not yet stays at ASKING, just enough to be counted.
+const ASKING := 0.05
+static func may(c: Control) -> bool:
+	if held(c): return false
+	for e in entries:
+		if e.c == c: return e.voice < 0 or c == speaker or (asked() and e.voice in TOGETHER)
+	return true
+
+# Something that matters is being said, more than the goal or the time.
+static func busy() -> bool:
+	if not (is_instance_valid(speaker) and showing(speaker)): return false
+	for e in entries: if e.c == speaker: return e.voice < VOICE.goal
+	return false
+
+# The speaker should fade: somebody more urgent waits.
+static func yielding(c: Control) -> bool:
+	return c == speaker and _yield_until > 0
+
+# D-pad up: the goal, the clock, the money and the place together, for as long as it takes to read them.
+static func ask(ms := ASK_MS) -> void:
+	asked_until = Time.get_ticks_msec() + ms if ms > 0 else 0
+	_stale = true
+
+static func asked() -> bool:
+	return Time.get_ticks_msec() < asked_until
 
 static func remove(c: Control) -> void:
 	_stale = true
@@ -127,11 +203,16 @@ func _process(dt: float):
 # Would arranging again give another result than last time? A toast with its own fade tween is always looked after.
 func _moved() -> bool:
 	if get_tree().paused != _was_paused or _view() != _was_view or _touch_obstacles() != obstacles: return true
+	var now := Time.get_ticks_msec()
+	if _yield_until > 0 and now >= _yield_until: return true
+	if asked() != _was_asked or _hailed() != _was_hailed: return true
 	for e in entries:
 		var c = e.c
 		if not is_instance_valid(c): return true
+		if e.status and _count(e, now): return true
+		if e.since > 0 and e.drop.is_valid() and now - int(e.since) > e.patience * 1000.0: return true
 		var on: bool = c.is_visible_in_tree() and (e.reserve or alpha(c) > 0.02)
-		if on != e.get("on", false): return true
+		if on != e.get("on", false) or (e.reserve and showing(c) != e.get("seen", false)): return true
 		if on and (e.tween.is_valid() or c.get_global_transform() != e.at or c.size != e.size or c.get_combined_minimum_size() != e.least): return true
 	return false
 
@@ -139,10 +220,69 @@ func _remember(live: Array, view: Rect2) -> void:
 	_stale = false
 	_was_view = view
 	_was_paused = get_tree().paused
+	_was_asked = asked()
+	_was_hailed = _hailed()
 	for e in live:
 		e.at = e.c.get_global_transform()
 		e.size = e.c.size
 		e.least = e.c.get_combined_minimum_size()
+		e.seen = showing(e.c)
+
+# A count of a mission ("Wishes heard 2 / 5", "Now on: ..."): awake while its words change. True when that has just changed.
+# One that changes all the time (a clock, a score) is part of what she is playing and is never hidden.
+func _count(e: Dictionary, now: int) -> bool:
+	var words := ""
+	var played := false          # a gauge or the faces of a crew under the words
+	if e.c.is_visible_in_tree():
+		if e.c is Label: words = e.c.text
+		for part in e.c.get_children():
+			if part is Label and words == "": words = part.text
+			elif part is Control and not part is Label and part.visible: played = true
+	if words != e.said:
+		if e.said != "" and words != "":     # the first words ("0 / 5") are no news
+			e.ticking = now - int(e.changed) < 1600
+			e.changed = now
+		e.said = words
+	elif e.ticking and now - int(e.changed) > 3000: e.ticking = false
+	var plays: bool = words != "" and (e.ticking or played)
+	var awake: bool = words != "" and (plays or asked() or (e.changed > 0 and now - int(e.changed) < REST_MS))
+	if awake == e.get("awake", false) and plays == e.get("plays", false): return false
+	e.awake = awake
+	e.plays = plays
+	return true
+
+# Who may speak now. Everybody else who wants to is held.
+func _give_floor(live: Array) -> void:
+	var now := Time.get_ticks_msec()
+	var next: Dictionary = {}
+	var has: Dictionary = {}
+	for e in live:
+		if e.voice < 0 or not showing(e.c) or (e.status and (e.plays or not e.awake)): continue
+		if e.c == speaker: has = e
+		if _hailed() and e.voice >= VOICE.goal: continue
+		if next.is_empty() or e.voice < next.voice or (e.voice == next.voice and e.prio < next.prio): next = e
+	var rank: int = VOICE.notice if next.is_empty() and _hailed() else 99 if next.is_empty() else int(next.voice)
+	if has.is_empty():
+		speaker = next.c if not next.is_empty() else null
+		_yield_until = 0
+	elif rank <= has.voice - CUT:
+		if _yield_until == 0: _yield_until = now + YIELD_MS
+		elif now >= _yield_until:
+			speaker = next.c if not next.is_empty() else null
+			_yield_until = 0
+	else: _yield_until = 0
+
+# Held for want of the floor?
+func _waits(e: Dictionary) -> bool:
+	if e.status and not e.awake: return true
+	if e.voice <= 0 or e.c == speaker or (e.status and e.plays) or not showing(e.c): return false
+	return not (asked() and e.voice in TOGETHER)
+
+# A scene (the card of a finished mission) keeps the others waiting, and that does not count as their waiting.
+func _scene() -> bool:
+	for e in entries:
+		if e.voice == VOICE.warning and showing(e.c): return true
+	return false
 
 # The view's usable rect (phone safe area aside, the HUD's own insets).
 func _view() -> Rect2:
@@ -176,7 +316,9 @@ func arrange():
 		keep.append(e)
 		e.on = occupies(e)
 		if e.on: live.append(e)
-		elif held(e.c): e.c.set_meta("ui_held", false)  # gone or faded: nothing to hold
+		else:
+			e.since = 0
+			if held(e.c): e.c.set_meta("ui_held", false)  # gone or faded: nothing to hold
 	entries = keep
 	if get_tree().paused:  # b39: nothing transient draws behind the pause menu (paused owners cannot hide themselves)
 		for e in live:
@@ -185,42 +327,52 @@ func arrange():
 			if e.c.global_position.x != HELD_X: e.c.global_position = Vector2(HELD_X, e.c.global_position.y)
 		_remember(live, view)
 		return
+	for e in live: if e.status: _count(e, Time.get_ticks_msec())
+	_give_floor(live)
 	live.sort_custom(func(a, b): return a.prio < b.prio or (a.prio == b.prio and a.seq < b.seq))
-	var notice_up := false
 	for e in live:
 		var c: Control = e.c
 		var sz := size_of(c)
-		var hold := false
-		if e.group == "notice":
-			if notice_up: hold = true
+		var hold := _waits(e)
+		if e.region == "free" and c.global_position.x != HELD_X: e.home = c.global_position   # its owner's spot, remembered while it is parked off screen
 		var r := Rect2()
 		if not hold:
 			var start := _anchor(e.region, c, sz, view)
-			if e.region == "free":  # its owner's spot, remembered while it is parked off screen
-				if c.global_position.x != HELD_X: e.home = c.global_position
-				start = e.get("home", c.global_position)
+			if e.region == "free": start = e.get("home", c.global_position)
 			r = _fit(Rect2(start, sz), e.region, taken, view)
 			hold = r.size == Vector2.ZERO
 		_tween(e, hold)
 		if hold:
 			c.set_meta("ui_held", true)
 			if c.global_position.x != HELD_X: c.global_position = Vector2(HELD_X, c.global_position.y)
+			_wait(e)
 			continue
-		if e.group == "notice": notice_up = true
+		e.since = 0
 		c.set_meta("ui_held", false)
 		if not c.global_position.is_equal_approx(r.position): c.global_position = r.position
 		taken.append(r)
 		placed.append([c, r])
 	_remember(live, view)
 
-# An owner's fade tween (a toast that is not ours) waits while its panel is held, so it is not lost.
+# How long it has waited; too long, and it is old news.
+func _wait(e: Dictionary):
+	var now := Time.get_ticks_msec()
+	if e.since == 0 or _scene(): e.since = now
+	if now - int(e.since) <= e.patience * 1000.0: return
+	if e.drop.is_valid():
+		e.since = 0
+		e.drop.call()
+
+# An owner's fade tween (a toast that is not ours) waits while its panel is held, so it is not lost; after its patience it
+# runs out unseen.
 func _tween(e: Dictionary, hold: bool):
 	var f: Callable = e.get("tween", Callable())
 	if not f.is_valid(): return
 	var tw = f.call()
 	if not (tw is Tween) or not tw.is_valid(): return
-	if hold and tw.is_running(): tw.pause()
-	elif not hold and not tw.is_running(): tw.play()
+	var late: bool = e.since > 0 and Time.get_ticks_msec() - int(e.since) > e.patience * 1000.0
+	if hold and not late and tw.is_running(): tw.pause()
+	elif (not hold or late) and not tw.is_running(): tw.play()
 
 # Where a panel in this region starts before sliding.
 func _anchor(region: String, c: Control, sz: Vector2, v: Rect2) -> Vector2:
@@ -266,14 +418,14 @@ func _discover():
 	if main == null or not is_instance_valid(main): return
 	var ix := get_node_or_null("/root/Interact")
 	if ix:
-		if _ctl(ix, "hud"): add(ix.hud, "tl", 5)                      # Three Parks Loop line
+		if _ctl(ix, "hud"): add(ix.hud, "tl", 5, {"voice": "count", "status": true})   # Three Parks Loop line
 		var ex = ix.get("explore")
 		if _ctl(ex, "toast"):  # journal / sightings toast: its fade tween pauses while it is held
 			add(ex.toast, "tr", 14, {"group": "notice", "coop": true, "tween": func(): return ex.get("_toast_tw")})
 		var sit = ex.get("sit") if ex and is_instance_valid(ex) else null
 		if _ctl(sit, "caption"): add(sit.caption, "free", 40)
 	var ev := get_node_or_null("/root/Events")
-	if _ctl(ev, "hud"): add(ev.hud, "tl", 6)                   # festival / event line
+	if _ctl(ev, "hud"): add(ev.hud, "tl", 6, {"voice": "count", "status": true})   # festival / event line
 	var net := get_node_or_null("/root/Net")
 	if _ctl(net, "info"): add(net.info, "tr", 3)
 	if _ctl(net, "log_label"): add(net.log_label, "free", 30)

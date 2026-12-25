@@ -46,7 +46,7 @@ func foot() -> Vector3:
 	return g if g.is_finite() else SILL
 
 func instruction() -> String:
-	return "Take the warm pizza to 5 McHan Street and ring the bell."
+	return "Take the warm pizza to McHan Street."
 
 func near(p: Node3D) -> bool:
 	if p == null or p.mode in ["plane", "jetpack"] or not due(): return false

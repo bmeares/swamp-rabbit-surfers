@@ -43,6 +43,10 @@ func _no_overlap(where: String):
 	var notices := 0
 	for e in LAYOUT.entries:
 		if is_instance_valid(e.c) and e.group == "notice" and LAYOUT.showing(e.c) and not LAYOUT.held(e.c) and vr.intersects(e.c.get_global_rect()): notices += 1
+	var voices := []     # beside what D-pad up shows together (the flood asks for it) at most one panel speaks
+	for e in LAYOUT.entries:
+		if is_instance_valid(e.c) and e.voice >= 0 and e.voice not in LAYOUT.TOGETHER and LAYOUT.showing(e.c) and not LAYOUT.held(e.c) and vr.intersects(e.c.get_global_rect()): voices.append(str(e.c.name))
+	s.check(voices.size() <= 1, "layout %s: one voice at a time (%s)" % [where, ", ".join(voices)])
 	s.check(bad.is_empty() and real.size() >= 3 and notices <= 1, "layout %s: %d panels up at once (%s), none overlap, %d notice%s" % [where, real.size(), ", ".join(real.map(func(r): return str(r[0].name))), notices, s.list(bad)])
 
 func run(smoke) -> void:

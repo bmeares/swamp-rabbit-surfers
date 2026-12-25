@@ -4,14 +4,8 @@ class Main extends "res://main.gd":
 	func _process(_dt): pass
 	func _physics_process(_dt): pass
 	func ground(xz: Vector2, _under := false, _lift := true, _near_y := NAN) -> Vector3: return Vector3(xz.x, 0, xz.y)
-	func competitive_party() -> Node:
-		if not is_instance_valid(party): party=Party.new(); add_child(party)
-		return party
 	func save_time(): pass
 	func leave_online() -> bool: return true
-	func _restore_party_context(): pass
-class Party extends Node:
-	func stop_round(): pass
 class Env extends Node3D:
 	var frozen:=false
 class Terrain extends RefCounted:

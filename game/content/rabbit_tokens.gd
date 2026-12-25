@@ -79,14 +79,14 @@ func _can_collect() -> bool:
 	if ix and ix.explore and ix.explore.photo and ix.explore.photo.active: return false
 	return true
 
-func sync_party_visibility() -> bool:
+func sync_visibility() -> bool:
 	var active := is_instance_valid(life) and is_instance_valid(life.main) and _can_collect()
 	visible = active
 	return active
 
 func _process(dt: float):
 	elapsed += dt
-	if not sync_party_visibility(): return
+	if not sync_visibility(): return
 	for id in visuals:
 		var coin: Node3D = visuals[id]
 		coin.rotation.y = elapsed * 1.3

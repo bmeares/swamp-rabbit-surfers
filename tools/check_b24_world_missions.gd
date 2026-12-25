@@ -33,25 +33,11 @@ func at_step(q: Dictionary, index: int):
 	player.mode = sp.get("allowed_modes", [sp.get("mode", "walk")])[0]
 	if sp.has("place"): player.position = content.place(sp.place)
 
-func reopen(q: Dictionary, index: int):
-	life.close_panel()
-	await process_frame
-	host.save.quests[q.id] = JSON.parse_string(JSON.stringify(host.save.quests[q.id]))
-	module._open_activity(q.id, index)
-	await process_frame
-
-func wait_for_phrase():
-	var wait := 0.0
-	while not module.session.is_empty() and module.session.playing and wait < 12.0:
-		await create_timer(0.05).timeout
-		wait += 0.05
-	check(not module.session.is_empty() and not module.session.playing, "phrase playback completes and releases input")
-
 func simulate_leg(id: String, dest: Vector3):
 	while Vector2(player.position.x - dest.x, player.position.z - dest.z).length() > 0.05:
 		player.position = player.position.move_toward(dest, 0.8)
 		module._tick_route(id, 0.1)
-	for tick in 17: module._tick_route(id, 0.1)
+	module._tick_route(id, 0.1)
 
 func run():
 	BRIEFING = load("res://content/mission_briefing.gd")
@@ -83,18 +69,22 @@ func run():
 	module.set_process(false)
 	content.zones_enabled = false
 	life.director.set_process(false)
-	check(module.missions().size() == 6, "existing six branches and IDs preserved")
+	check(module.missions().size() == 12, "all twelve missions are there")
 	var mike: Dictionary = content.data.quests.q_mike_pizza
 	at_step(mike, 0)
-	check(BRIEFING.instruction(host, mike.id).contains("automatically") and BRIEFING.instruction(host, mike.id).contains("Collect"), "delivery explicitly explains automatic pickup")
+	check(BRIEFING.instruction(host, mike.id).begins_with("Pick up the hot pizza"), "delivery says in one short line what to fetch")
 	host.save.quests[mike.id].n = 1.0
-	check(BRIEFING.instruction(host, mike.id).contains("Bring"), "delivery instruction reflects cargo phase")
+	var bring: String = BRIEFING.instruction(host, mike.id)
+	check(bring != "" and not bring.begins_with("Pick up"), "delivery instruction reflects cargo phase")
 	check(module._mission_id_for_help() == mike.id, "Help falls back to active main story without a world selection")
 	module.open_help()
-	check(life.panel.title.contains(mike.title) and life.panel.detail.contains("hand it over automatically"), "main-story Help opens actual task instructions")
+	check(life.panel.title.contains(mike.title) and life.panel.detail.contains(bring.left(12)), "main-story Help opens actual task instructions")
 	var q: Dictionary = content.data.quests.q_world_unity_welcome
 	clean_panels()
 	host.save.quests = {}
+	for id in content.STORY_CHAIN: if id not in host.save.done: host.save.done.append(id)   # her friends are in town by now
+	host.save.story_completed = host.save.done.duplicate()
+	content.spawn_npcs()
 	module.track(q.id, false)
 	check(not host.save.quests.has(q.id) and module.tracked_marks()[0].position.distance_to(content.npcs[q.giver].position) < 0.1, "board selection still navigates to the character without remote acceptance")
 	# Loading, planting and printing are done by hand in the world (content/handwork/, tools/check_handwork.gd).
@@ -108,76 +98,79 @@ func run():
 	check(int(host.save.quests[q.id].step) == 1 and not host.save.quests[q.id].has("world_activity"), "the loaded cart advances once and clears what the old list had kept")
 	module.hands.finish("cart")
 	check(int(host.save.quests[q.id].step) == 1, "finishing twice does not skip a step")
+	# The bells stand by the lake (content/stops/bells.gd): nothing opens, a wrong bell costs nothing, tunes she has are kept.
 	q = content.data.quests.q_world_furman_echoes
 	at_step(q, 1)
 	module.use_step(q.id)
-	module._echo_input(0)
-	check(module.session.input.is_empty() and module.activity_buttons[0].disabled, "echo requires intentional listening before note entry")
-	module.replay_button.pressed.emit()
-	module._echo_input(0)
-	check(module.session.input.is_empty() and module.session.playing, "watch phase blocks early note presses")
-	await wait_for_phrase()
-	module._echo_input(1)
-	check(module.session.input.is_empty() and module.status_label.text.contains("Try this phrase again"), "wrong note explains retry and keeps completed progress")
-	module._echo_input(0)
-	module._toggle_score()
-	module._toggle_echo_speed()
-	await reopen(q, 1)
-	check(module.session.input == [0] and module.session.written and module.session.slow and module.session.phase == "input", "echo saves correct partial input and accessibility choices")
-	check(module.played_label.text.contains("C") and module.score_label.visible, "echo displays entered notes and optional written sequence")
-	for i in [2, 1]: module._echo_input(i)
-	check(int(module.session.round) == 1 and module.session.phase == "listen" and module.activity_buttons[0].disabled, "completed phrase waits for explicit next playback")
-	module._toggle_echo_speed()
-	module.replay_button.pressed.emit()
-	await create_timer(0.12).timeout
-	await reopen(q, 1)
-	await create_timer(0.8).timeout
-	check(int(module.session.round) == 1 and not module.session.playing and module.session.phase == "listen", "closing playback cancels old coroutine without changing the reopened activity")
-	for phrase in q.steps[1].rounds.slice(1):
-		module.replay_button.pressed.emit()
-		await wait_for_phrase()
-		for note in phrase: module.activity_buttons[int(note)].pressed.emit()
-	check(not module.submit_button.disabled and int(module.session.round) == 3, "all three played phrases are required before save")
-	await reopen(q, 1)
-	check(not module.submit_button.disabled, "completed melody survives closing before submission")
-	module.submit_button.pressed.emit()
-	check(int(host.save.quests[q.id].step) == 2, "melody submission advances exactly once")
-	check(BRIEFING.instruction(host, q.id).contains("camera") and BRIEFING.help(host, q.id).contains(BRIEFING.action("photo_save")), "photo briefing specifies camera and device-specific save action")
+	check(life.panel == null and BRIEFING.instruction(host, q.id) == module.stops.goal(q.id), "the bells need no form, and the card says what to do")
+	player.position = module.stops.stand_spot(q.id, 1)
+	module.stops._set_up()
+	var bells: Node3D = module.stops._stands[q.id + ":1"]
+	check(bells.press(player) and bells.busy() and player.parked, "one press and she stands at the bells")
+	bells._turn("hers")
+	bells.hit_bell(2)
+	check(bells.got.is_empty() and bells._act == "tune", "a wrong bell only plays the tune again")
+	for round in 2:
+		bells._turn("hers")
+		bells._at = 0
+		for note in q.steps[1].rounds[round]: bells.hit_bell(int(note))
+	check(bells.got.size() == 2 and int(host.save.quests[q.id].step) == 1, "two tunes are kept")
+	host.save.quests[q.id] = JSON.parse_string(JSON.stringify(host.save.quests[q.id]))
+	module.stops._clear_stands()
+	check(not player.parked, "she is free again when she is called away")
+	module.stops._set_up()
+	bells = module.stops._stands[q.id + ":1"]
+	check(bells.got.size() == 2, "a saved game goes on with the third tune")
+	bells.press(player)
+	bells._turn("hers")
+	bells._at = 0
+	for note in q.steps[1].rounds[2]: bells.hit_bell(int(note))
+	for tick in 30: bells.tick(0.1)
+	check(int(host.save.quests[q.id].step) == 2 and not host.save.quests[q.id].has("world_stand") and not player.parked, "the third tune moves the mission on exactly once")
+	module.stops._clear_stands()
+	# The ramps and the oak: every balloon and every picture counts once.
+	for row in [["q_world_unity_welcome", 4, 5], ["q_world_reedy_field_notes", 4, 3]]:
+		q = content.data.quests[row[0]]
+		at_step(q, row[1])
+		player.position = module.stops.stand_spot(q.id, row[1])
+		module.stops._set_up()
+		var stand: Node3D = module.stops._stands["%s:%d" % [q.id, row[1]]]
+		check(stand.count() == row[2] and module.tracked_marks().size() == 1, q.id + " stands there and the mark leads to it")
+		stand.did(0)
+		stand.did(0)
+		check(int(host.save.quests[q.id].step) == row[1] and host.save.quests[q.id].world_stand.got == [0], q.id + " counts each one once")
+		for i in range(1, row[2]): stand.did(i)
+		check(int(host.save.quests[q.id].step) == row[1] + 1, q.id + " goes on when all of them are done")
+		module.stops._clear_stands()
+	q = content.data.quests.q_world_furman_echoes
+	at_step(q, 2)
+	check(BRIEFING.instruction(host, q.id).to_lower().contains("camera") and BRIEFING.help(host, q.id).contains(BRIEFING.action("photo_save")), "photo briefing specifies camera and device-specific save action")
+	# Stops where she does something (content/stops/stops.gd): they begin by themselves and wait for her, whatever she rides.
 	q = content.data.quests.q_world_cleveland_pollinators
 	at_step(q, 0)
-	module.use_step(q.id)
-	module._start_route()
-	var origin: Vector3 = player.position
-	player.mode = "bike"
-	check(module.route_status(q.id).phase == "mode" and module.tracked_text().contains(BRIEFING.action("cycle_mode")), "wrong travel mode has an explicit device-specific correction")
-	player.mode = "walk"
-	var dest: Vector3 = content.place(q.steps[0].checkpoints[0].place)
-	player.position = dest
+	module._open_route(q.id)
+	check(module.step_running(q.id) and module.made_by_hand(q.id) and life.panel == null, "the sketching begins by itself")
+	check(module.tracked_marks()[0].position.distance_to(module.stops.spot(q.id, 0, 0)) < 0.1 and module.tracked_text().contains(q.steps[0].checkpoints[0].label), "the mark and the card name the first stop")
+	player.position = content.place(q.steps[0].checkpoints[0].place)
 	module._tick_route(q.id, 0.1)
-	check(module.route_status(q.id).phase == "recovery", "fast travel explains return-to-previous-stop recovery")
-	player.position = origin
-	module._last_position = origin
-	module._tick_route(q.id, 0.1)
-	check(module.route_status(q.id).phase == "travel", "previous stop visibly resumes the route")
-	while Vector2(player.position.x - dest.x, player.position.z - dest.z).length() > 0.05:
-		player.position = player.position.move_toward(dest, 0.8)
-		module._tick_route(q.id, 0.1)
-	module._last_position = dest - Vector3(0.8, 0, 0)
-	module._tick_route(q.id, 0.1)
-	check(module.route_status(q.id).phase == "slow", "checkpoint explains slowing down before hold can start")
-	for tick in 7: module._tick_route(q.id, 0.1)
-	var progress: Dictionary = module.guidance_progress()
-	check(module.route_status(q.id).phase == "hold" and progress.value > 0 and progress.value < 1 and progress.label.contains("Hold still"), "visible progress fills during the required stop")
-	player.position = dest + Vector3(12, 0, 0)
-	module._tick_route(q.id, 0.1)
-	check(float(host.save.quests[q.id].world_route.dwell) == 0.0, "leaving checkpoint resets the hold requirement")
-	simulate_leg(q.id, dest)
-	check(int(host.save.quests[q.id].world_route.index) == 1 and module.guidance_progress().value >= 1, "completed checkpoint stays counted and next stop is clear")
+	check(int(host.save.quests[q.id].world_route.index) == 0, "arriving is not enough: the stop is hers to do")
+	module.stop_reached(q.id)
+	check(int(host.save.quests[q.id].world_route.index) == 1 and module.guidance_progress().value >= 1, "a finished stop counts and the next one is clear")
 	host.save.quests[q.id] = JSON.parse_string(JSON.stringify(host.save.quests[q.id]))
-	check(module.step_running(q.id), "running route remains compatible with serialized saves")
-	for stop in q.steps[0].checkpoints.slice(1): simulate_leg(q.id, content.place(stop.place))
-	check(int(host.save.quests[q.id].step) == 1 and host.save.world_mission_routes.has(q.id + ":0"), "full route still advances and records completion")
+	check(module.step_running(q.id), "a started walk goes on after loading")
+	for i in 2: module.stop_reached(q.id)
+	check(int(host.save.quests[q.id].step) == 1 and host.save.world_mission_routes.has(q.id + ":0"), "the last stop moves the mission on")
 	check(not module.guidance_progress().visible, "route progress clears on the following task")
+	for id in module.stops.TABLE.ROUTES:
+		for step in module.stops.TABLE.ROUTES[id]:
+			check(module.stops.TABLE.row(id, step).at.size() == content.data.quests[id].steps[step].checkpoints.size(), "%s step %d: something stands at every stop" % [id, step])
+	# The relay is ridden through its gates without stopping.
+	q = content.data.quests.q_world_reedy_relay
+	at_step(q, 0)
+	module.use_step(q.id)
+	check(module.step_running(q.id) and life.panel == null, "one press starts the relay")
+	for stop in q.steps[0].checkpoints: simulate_leg(q.id, content.place(stop.place))
+	check(int(host.save.quests[q.id].step) == 1, "six gates finish it")
 	q = content.data.quests.q_world_unity_welcome
 	at_step(q, q.steps.size() - 1)
 	var bucks_before := int(host.save.bucks)
@@ -185,13 +178,11 @@ func run():
 	check(module.completed(q.id) and int(host.save.bucks) == bucks_before + int(q.reward_bucks) and module.tracked_id().is_empty(), "story completion still pays once and restores main guidance")
 	var bucks_after := int(host.save.bucks)
 	module._open_activity(q.id, 0, true)
-	for i in [0, 1, 2]: module.activity_buttons[i].pressed.emit()
-	module.submit_button.pressed.emit()
 	check(int(host.save.bucks) == bucks_after and int(host.save.friendships[q.giver]) == 1 and not host.save.quests.has(q.id), "practice neither writes quest progress nor duplicates story rewards")
 	clean_panels()
 	host.save.free_play = true
 	module.open_board()
-	check(life.panel.detail.contains("Story save") and not module.guidance_progress().visible, "Free Play requirement stays explicit")
+	check(life.panel.title == "District clubs" and not module.guidance_progress().visible, "Free Play opens the district clubs")
 	clean_panels()
 	print("B24_WORLD COMPLETE assertions=", assertions, " failures=", failures)
 	host.queue_free()

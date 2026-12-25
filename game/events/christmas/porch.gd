@@ -109,6 +109,7 @@ func next() -> int:
 	return best
 
 func light(night: float):
+	if not _twinkle.is_inside_tree(): return      # on the way out of the game
 	_lamp.light_energy = lerpf(.25, .55, night)
 	_twinkle.emitting = not _pile.is_empty() and _job.is_empty()
 
@@ -183,6 +184,13 @@ func _to(step: String):
 
 func _held(p: Node) -> bool:
 	return Input.is_action_pressed("use") if p == home.main.me() else p._ip("use")
+
+func _input(e: InputEvent):
+	if _job.is_empty() or not str(_job.get("step", "")) in ["come", "pull", "lid"] or ControllerUI.blocks_gameplay(): return
+	if not e.is_pressed() or e.is_echo(): return
+	if e.is_action_pressed("ui_cancel") or (e is InputEventJoypadButton and e.button_index == JOY_BUTTON_B):
+		_end(true)
+		get_viewport().set_input_as_handled()
 
 func _process(dt: float):
 	if _job.is_empty(): return

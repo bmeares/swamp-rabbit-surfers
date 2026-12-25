@@ -70,7 +70,7 @@ static func told(row: Dictionary) -> Dictionary:
 
 func _piece(row: Array) -> Node3D:
 	var n: Node3D
-	if row[0] == "cargo_bike": n = preload("res://content/room_to_grow/props.gd").cargo_bike()
+	if row[0] == "cargo_bike": n = load("res://content/room_to_grow/props.gd").cargo_bike()
 	else: n = _mesh(row[0])
 	add_child(n)
 	n.position = row[1]

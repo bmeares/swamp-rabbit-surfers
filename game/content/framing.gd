@@ -99,6 +99,23 @@ static func check(space: PhysicsDirectSpaceState3D, xf: Transform3D, fov: float,
 	if s.x < FRAME_MARGIN or s.x > 1.0 - FRAME_MARGIN or s.y < FRAME_MARGIN or s.y > 1.0 - FRAME_MARGIN: why.append("head outside the frame")
 	return {"ok": why.is_empty(), "why": why}
 
+# Nothing hangs into the picture: no leaves close to the lens across its upper part, and the rider's back leaves the
+# speaker's face and waving hand free.
+const LEAVES_M := 3.4
+const ARMS_M := 0.5
+static func open(xf: Transform3D, fov: float, aspect: float, head: Vector3) -> bool:
+	var ty := tan(deg_to_rad(fov) * 0.5)
+	for x in [-0.7, 0.0, 0.7]:
+		for y in [0.5, 0.9]:
+			var ray := (xf.basis * Vector3(x * ty * aspect, y * ty, -1.0)).normalized()
+			if CANOPY.occluded_by_canopy(xf.origin, xf.origin + ray * LEAVES_M): return false
+	var r := _rider()
+	if r == null or r.global_position.distance_to(head) < 0.5 or absf(r.global_position.y + 1.65 - head.y) > 2.0: return true
+	var them := xf.affine_inverse() * head
+	var her := xf.affine_inverse() * (r.global_position + Vector3.UP * 1.65)
+	if her.z > -0.3 or her.z < them.z: return true         # behind the lens, or behind the speaker
+	return absf(her.x / her.z - them.x / them.z) * -them.z > ARMS_M + 0.33 * them.z / her.z
+
 # The shot: `head` is the subject's head, `toward` the horizontal direction from the subject toward where the camera
 # prefers to stand (the rider's side). `pref` is the preferred camera position (from the old rule); it is tried first.
 # The look target sits a little below the head so the head lands in the upper third with the shoulders visible.
@@ -115,12 +132,17 @@ static func best(space: PhysicsDirectSpaceState3D, head: Vector3, pref: Vector3,
 					cands.append([head + toward.rotated(Vector3.UP, deg_to_rad(ang)) * maxf(dd, MIN_DIST + 0.05) + Vector3.UP * h, side[1]])
 	var best_xf := Transform3D(Basis(), pref).looking_at(look, Vector3.UP)
 	var best_score := -1000.0
+	var plain = null                     # the first that passes; one that is also open is better, if it is not from behind
 	for c in cands:
+		if plain != null and float(c[1]) > 0.0: break
 		var xf := Transform3D(Basis(), c[0]).looking_at(look, Vector3.UP)
 		var r := check(space, xf, fov, aspect, head, exclude, subject_cov)
-		if r.ok: return xf
+		if r.ok:
+			if open(xf, fov, aspect, head): return xf
+			if plain == null: plain = xf
+		if plain != null: continue
 		var score := -float((r.why as Array).size()) * 10.0 - (c[0] as Vector3).distance_to(pref) * 0.1 - float(c[1])
 		if score > best_score:
 			best_score = score
 			best_xf = xf
-	return best_xf
+	return plain if plain != null else best_xf

@@ -1,4 +1,4 @@
-extends "res://../tools/render_festival.gd"
+extends "res://../tools/render_scene_kit.gd"
 ## Full-bleed Play pages photographed in the Godot city. Reserve the left
 ## third of each frame for the controls. No scene loads on menu navigation.
 ## godot --path game -s ../tools/render_ride_menu.gd -- --out=/tmp/menu
@@ -33,8 +33,6 @@ func run():
 	if not "--shop" in args:
 		await arrive(Vector2(114,-360))
 		await race()
-		await arrive(Vector2(9,116))
-		await rubber_ducks()
 	root.disable_3d=true
 	foreground.queue_free()
 	city.queue_free()
@@ -42,7 +40,7 @@ func run():
 	quit()
 
 func shot_set(tag: String, shots: Array):
-	if tag != "river": studio.finish()
+	studio.finish()
 	root.disable_3d=false
 	for i in shots.size():
 		var pos: Vector3=shots[i][0]
@@ -108,7 +106,7 @@ func pizzeria():
 		var p: Vector3 = center+Vector3(.35+cos(j*2.4)*.184,1.192+(j%3)*.044,.054+sin(j*2.4)*.163)
 		studio.ball(p,Vector3(.078,.079,.079),Color("e1532d").srgb_to_linear())
 	sitter=1
-	actor(Vector3(1.884,.06,2.186),-1.11,"","pedal",.26,2,.02,true)
+	actor(Vector3(1.884,.06,2.186),-1.11,"pedal",.26,2,.02,true)
 	# The street tree between the lens and the shop still casts its shadow.
 	# Keep every other instance for the street and river shots below.
 	var street := {}
@@ -135,15 +133,9 @@ func race():
 			stripe(.51*i,.047,-1.62-.51*j,.51,.03,.51,NAVY if (i+j)%2 else CREAM)
 	string_flags(Vector3(-6.5,3.7,-3.1),Vector3(4.8,3.75,-3.1),16)
 	sitter=1
-	actor(Vector3(-.63,0,0),.86,"","pedal",.26,1,-.05,true)
-	actor(Vector3(.995,.02,-1.13),.625,"","pedal",.64,4,.07,true)
+	actor(Vector3(-.63,0,0),.86,"pedal",.26,1,-.05,true)
+	actor(Vector3(.995,.02,-1.13),.625,"pedal",.64,4,.07,true)
 	await shot_set("party",[
 		[Vector3(-1.18,1.07,4.97),Vector3(-.89,1.091,0.),34.],
 		[Vector3(-1.47,.794,5.503),Vector3(-1.05,1.18,-.3),29.5],
 		[Vector3(-.148,.784,5.305),Vector3(-.972,1.086,-.23),29.48]])
-
-func rubber_ducks():
-	await derby()
-	await shot_set("river",[
-		[Vector3(-1.89,.755,4.1),Vector3(-1.9,.385,0.),41.],
-		[Vector3(-.79,.94,4.76),Vector3(-1.47,.735,-.24),35.1]])

@@ -68,17 +68,13 @@ func run():
 	var wardrobe = WARDROBE.new(menus, {"gear": {"head": "hat_bucket_reedy"}}, {"new_game": true})
 	root.add_child(wardrobe)
 	await settle()
-	for id in ["trailkit_sunset_scarf", "trailkit_picnic_pack", "trailkit_firefly_wings"]:
-		wardrobe.set_value("trailkit", id)
-		check(GEAR.equipped(wardrobe.look, "trailkit") == id and GEAR.equipped(wardrobe.look, "head") == "hat_bucket_reedy", "Wardrobe selection preserves owned gear %s" % id)
-	wardrobe.step("trailkit", 1)
-	check(GEAR.equipped(wardrobe.look, "trailkit") == "", "Wardrobe cycles back to None")
-	wardrobe.set_value("trailkit", "trailkit_firefly_wings")
+	wardrobe.step("outfit", 1)
+	check(GEAR.equipped(wardrobe.look, "head") == "hat_bucket_reedy", "Other clothes keep the owned hat")
 	for size in [Vector2i(1280,800), Vector2i(390,844), Vector2i(360,800), Vector2i(844,390)]:
 		root.size = size
 		await settle()
 		var start: Control = wardrobe.find_child("Start", true, false)
-		check(root.get_visible_rect().grow(1).encloses(start.get_global_rect()), "Start stays accessible with seventh wardrobe row %s (%s, panel %s)" % [size,start.get_global_rect(),wardrobe.panel.get_global_rect()])
+		check(root.get_visible_rect().grow(1).encloses(start.get_global_rect()), "Start stays accessible in the wardrobe %s (%s, panel %s)" % [size,start.get_global_rect(),wardrobe.panel.get_global_rect()])
 		await capture("wardrobe_%dx%d" % [size.x,size.y])
 	# Exact title_ui release-gate contract: enlarged UI must fit every picker without scrolling.
 	root.content_scale_mode = Window.CONTENT_SCALE_MODE_CANVAS_ITEMS

@@ -20,7 +20,7 @@ func run():
 	var world_script: Script=load("res://world/world_builder.gd")
 	check(world_script!=null,"WorldBuilder and portable helper compile after autoload initialization")
 	var world: Node=world_script.new();world.async_boot=true
-	check(not world.party_boot and "party_boot" in world.BC_SKIP and "_static_detail" in world.BC_SKIP,"Story is the default and runtime/baker state cannot leak into the build cache")
+	check(not world.prepared_boot and "prepared_boot" in world.BC_SKIP and "_static_detail" in world.BC_SKIP,"Story is the default and runtime/baker state cannot leak into the build cache")
 	var original:=Node3D.new();original.name="ExactGeometry";original.position=Vector3(4.125,1,-3.75);original.add_to_group("authored_fixture")
 	root.add_child(original)
 	var visual:=MeshInstance3D.new();visual.name="VisibleDeck";visual.mesh=BoxMesh.new();visual.mesh.size=Vector3(4,.4,6)

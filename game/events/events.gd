@@ -65,6 +65,7 @@ var festival_seat_xforms := {}       # Fluor Field terrace transforms for the sa
 var festival_cast := {}             # id -> reusable, dressed cast nodes
 var festival_cast_indices := {}     # previous MultiMesh indices hidden by cast
 var festival_walkers := {}  # path, lane and pace; cheap shader limbs, no skeletons
+var strollers: Node3D  # the walkers beside her as dressed neighbors (events/strollers.gd)
 var _walk_t := 0.0
 var _cast_t := 0.0
 const CAST_STEP_US := 2000           # a call of _sync_nearby_cast dresses people for this long, at least one
@@ -420,7 +421,16 @@ func _population_ready() -> bool:
 	var m := main()
 	# Calendar banners can update on the title/loading screen, but placing
 	# geometry there bakes zero/incomplete terrain heights into the batches.
-	return m == null or (m.world_ready and m.has_node("World"))
+	if m: _city_gone = false
+	return not _city_gone if m == null else m.world_ready and m.has_node("World")
+
+var _city_gone := false
+
+## Party Mode is about to begin and the city has been freed (ui/party_door.gd): nothing of a festival stays standing in it.
+func put_away():
+	_city_gone = true
+	for id in props.keys(): _take_down(id)
+	_dyn_props.clear()
 
 # Set up before the game's own scene was there: the small launcher opens it a moment after the start. Everything then stands on height 0
 # (the people on the Liberty Bridge hung 3 m over its deck), so it is set up once more as soon as there is a world.
@@ -617,19 +627,20 @@ static func _path_at_fast(p: PackedVector2Array, s: float, c: PackedFloat32Array
 	return [p[i] + d * clampf(s - c[i], 0.0, c[i + 1] - c[i]), d]
 
 static var _mats := {}
-func _prune_cast_lod(node: Node):
+func _prune_cast_lod(node: Node, still := true):
 	# NPC GLBs carry every selectable face/hair/outfit even though _dress has
 	# chosen one of each. Remove the hidden variants from this static crowd LOD.
 	for child in node.get_children():
 		if child is MeshInstance3D and not child.visible:
 			child.free()
 		elif child is AnimationPlayer:
+			if not still: continue
 			child.stop()
 			child.free()
 		else:
-			_prune_cast_lod(child)
+			_prune_cast_lod(child, still)
 
-func _light_cast(data: Dictionary, range_end := 120.0) -> Node3D:
+func _light_cast(data: Dictionary, range_end := 120.0, walks := false) -> Node3D:
 	# Wardrobe and silhouette match city residents while the 8k-triangle LOD
 	# keeps dozens of nearby festival bodies within the event frame budget.
 	var body: Node3D = CONTENT.npc_body(data)
@@ -640,8 +651,41 @@ func _light_cast(data: Dictionary, range_end := 120.0) -> Node3D:
 		for mi: MeshInstance3D in body.find_children("*","MeshInstance3D",true,false):
 			mi.visibility_range_begin = 0.0
 			mi.visibility_range_end = range_end
-	_prune_cast_lod(body)
+	_prune_cast_lod(body, not walks)
 	return body
+
+# The name on a thing of its own: a cloth over the front of a tent, a board on the stage's header, over the rink's gate, along both
+# sides of a float. (It floated over the roof before and turned with her.)
+const BOARDS := {"stage": [Vector3(0,5.36,-3.02), Vector2(6.4,.86)], "ice_rink": [Vector3(0,2.75,-7.58), Vector2(5.2,.9)],
+	"parade_float": [Vector3(0,1.44,-1.30), Vector2(5.0,.62)]}
+func _event_board(on: Node3D, kind: String, words: String):
+	var spec: Array = BOARDS.get(kind, [Vector3(0,2.47,-1.665), Vector2(2.86,.42)])
+	var room: Vector2 = spec[1]
+	for face: float in ([0.0, PI] if kind in ["ice_rink", "parade_float"] else [0.0]):
+		var side := Node3D.new()
+		side.rotation.y = face + (PI / 2.0 if kind == "parade_float" else 0.0)
+		on.add_child(side)
+		var at: Vector3 = spec[0]
+		if kind == "ice_rink": at.z = 0.0     # one board, lettered on both sides, over the middle of the long wall
+		if face == 0.0 or kind == "parade_float":
+			_perf_box(side, at, Vector3(room.x, room.y, .05), Color("#F4E6C8"))
+			_perf_box(side, at + Vector3(0, 0, .012), Vector3(room.x + .10, room.y + .10, .04), Color("#A8483A") if kind != "ice_rink" else Color("#3E6E86"))
+			if kind == "ice_rink":
+				for x: float in [-2.4, 2.4]: _perf_box(side, Vector3(x, 1.55, .02), Vector3(.12, 3.1, .12), Color("#547985"))
+		if kind == "ice_rink": side.position.z = spec[0].z
+		var sign := Label3D.new()
+		sign.name = "EventSign"
+		sign.text = words
+		sign.font = preload("res://ui/ui_fonts.gd").bold()
+		sign.font_size = 64
+		sign.outline_size = 0
+		sign.pixel_size = minf(room.y * .62 / 64.0, room.x * .92 / maxf(1.0, sign.font.get_string_size(words, HORIZONTAL_ALIGNMENT_LEFT, -1, 64).x))
+		sign.modulate = Color("#5B2F2A") if kind != "ice_rink" else Color("#244A60")
+		sign.double_sided = false
+		sign.position = at + Vector3(0, 0, -.045)
+		sign.rotation.y = PI
+		sign.visibility_range_end = 90.0
+		side.add_child(sign)
 
 const BAND_RANGE := {"Basic": 40.0, "Low": 60.0}  # FESTPERF: dressed band members out to this, then the low-poly marcher
 static var _brass: StandardMaterial3D
@@ -811,18 +855,7 @@ func _prop(kind: String, xf: Transform3D, label: bool, size_override := Vector3.
 		var words := {"food_tent":"FALL FOR GREENVILLE", "booth_tent":"ARTISPHERE",
 			"stage":"LIVE MUSIC", "ice_rink":"ICE ON MAIN", "parade_float":"POINSETTIA PARADE", "produce_stall":"SATURDAY MARKET"}
 		if xf_owner == "saturday_market" and kind == "booth_tent": words.booth_tent = "SATURDAY MARKET"
-		var sign := Label3D.new()
-		sign.name = "EventSign"
-		sign.text = words[kind]
-		sign.font_size = 52
-		sign.pixel_size = 0.005
-		sign.modulate = Color("#F7EDDB")
-		sign.outline_modulate = Color("#32474B")
-		sign.outline_size = 9
-		sign.billboard = BaseMaterial3D.BILLBOARD_ENABLED
-		# Keep the heading above the valance and in front of the cloth roof.
-		sign.position = Vector3(0,2.9,-1.84) if kind in ["food_tent","booth_tent","produce_stall"] else Vector3(0,size.y+0.7,0)
-		n.add_child(sign)
+		_event_board(n, kind, words[kind])
 	if kind == "stadium_lights":
 		var l := OmniLight3D.new()
 		l.name = "lamp"
@@ -1074,6 +1107,7 @@ func _drop_crowd(id: String):
 		festival_crowds.erase(id)
 	festival_crowd_xforms.erase(id)
 	festival_walkers.erase(id)
+	if strollers: strollers.drop(id)
 	festival_seat_xforms.erase(id)
 	festival_cast_indices.erase(id)
 	if festival_cast.has(id):
@@ -1309,7 +1343,7 @@ func _update_festival_walkers():
 			var tangent: Vector2 = sample[1]
 			var facing: Vector2 = tangent * float(a.dir) * (-1.0 if reverse else 1.0)
 			var xf := _xf_moving(sample[0] + tangent.orthogonal()*float(a.lane), facing)
-			mm.set_instance_transform(i,xf)
+			mm.set_instance_transform(i,xf if not a.has("cast") else strollers.hidden(xf))
 			mm.set_instance_custom_data(i,Color(float(i)*.7,float(i%150),_clock,float(a.speed)))
 			festival_crowd_xforms[id][i] = xf
 
@@ -1410,7 +1444,7 @@ func _sync_nearby_cast():
 	if camera == null: return
 	var eye: Vector3 = camera.global_position
 	for id in festival_crowds:
-		if festival_walkers.has(id): continue  # Batched walking mesh stays cheap even next to the camera.
+		if festival_walkers.has(id): continue  # the walkers beside her: strollers.gd
 		var mm: MultiMesh = festival_crowds[id].multimesh
 		var source: Array = festival_crowd_xforms.get(id,[])
 		if id == "drive_game_night" and festival_seat_xforms.has(id):
@@ -1637,6 +1671,13 @@ func _process_body(dt: float):
 	if QUIET.due(_walk_t):
 		_walk_t = .25
 		_update_festival_walkers()
+		if not ablate_event_population and not ablate_event_cast and not festival_walkers.is_empty():
+			if strollers == null:
+				strollers = preload("res://events/strollers.gd").new()
+				strollers.name = "Strollers"
+				strollers.events = self
+				root3d.add_child(strollers)
+			strollers.look()
 	_cast_t -= dt
 	if QUIET.due(_cast_t):
 		_cast_t = 0.5

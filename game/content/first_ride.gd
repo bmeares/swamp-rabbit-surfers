@@ -68,7 +68,7 @@ static func meets(content, id: String, oven: Vector3) -> bool:
 static func picked_up(content, id: String) -> void:
 	if id != QUEST: return
 	_on_foot(content)
-	content.main.msg = "Mike lends you his delivery bike. " + instruction(content.main)
+	content.main.msg = ""   # the lesson says it, and how
 
 # content._quest_tick, deliver step: true while the delivery waits for the switch (the caller skips the step).
 static func holds(content, id: String, mode: String) -> bool:
@@ -78,7 +78,7 @@ static func holds(content, id: String, mode: String) -> bool:
 		_nudged = ""
 		content._objective_jingle()
 		content.commit("")
-		content.main.msg = "That's it, you're riding Mike's bike! Now follow the blue arrows to deliver the pizza."
+		content.main.msg = "That's it! Follow the blue arrows."
 		return false
 	if mode not in ["walk", "bus"] and mode != _nudged:
 		_nudged = mode

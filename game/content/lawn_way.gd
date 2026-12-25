@@ -36,7 +36,12 @@ func _init(w: Node, water: Object, who: CollisionObject3D, a: Vector2, b: Vector
 	world = w; swim = water; rider = who; from = a; to = b; limit = longest
 	if rider:
 		_ray.collision_mask = rider.collision_mask
-		_ray.exclude = [rider.get_rid()]
+		var skip: Array[RID] = [rider.get_rid()]
+		# The ground is judged by its height (_look). It must stay out of this ray: where it is cut open it has none.
+		var ground = world.get("terrain")
+		var body = ground.t3d.get_collision() if ground and ground.get("t3d") else null
+		if body and body.is_enabled() and body.get_rid().is_valid(): skip.append(body.get_rid())
+		_ray.exclude = skip
 	_y[Vector2i.ZERO] = world.ground_y(from)  # she stands there, whatever the ground says
 	if is_nan(_look(_half(to))): _near = 7.0   # a stop at a wall, on a porch: up to its edge
 	_best[Vector2i.ZERO] = 0.0

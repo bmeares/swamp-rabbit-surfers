@@ -1,11 +1,9 @@
 extends "res://content/room_to_grow/beat.gd"
 # BEAT 2 · KIT RUN. Tina lends her cargo bike; the play kits ride stacked on its deck
 # from the house to the neighborhood play space (story:rtg_play_space, by tier). Long brakes, crashes, sharp swerves and curb hops
-# wobble the stack (meter + lean); at the top a kit bounces off and waits on the road to
-# be scooped back by riding over it. Smooth riding builds a streak; slowing beside a
-# waving family and ringing the bell hands them a flyer. Every ride arrives.
-const PROMPTS = preload("res://ui/input_prompts.gd")
-const FIRST_RIDE_PATH := "res://content/first_ride.gd"   # Mike's switch-wheels lesson: same words when present
+# wobble the stack (it leans); at the top a kit bounces off and waits on the road under a golden arrow to
+# be scooped back by riding over it. Slowing beside a waving family and ringing the bell hands them a flyer.
+# The kits themselves tell how it goes; the HUD shows them only while one is about to fall or missing. Every ride arrives.
 const STACK_KINDS := ["ball", "blocks", "paint", "books", "ball", "blocks"]
 const BIKE_SPOT := Vector2(-2.0, 5.8)   # yard-local fallback: beside the fence, by the lawn
 const STREET_MAX_M := 80.0              # the street out front, at most this far from the yard
@@ -37,6 +35,7 @@ var _remark_t := 0.0
 var _wobble_t := 0.0
 var _stack_count := -1
 var _too_fast_hinted := false
+var _arrow_t := 0.0
 
 func begin():
 	if not saved.get("load") is Dictionary: saved.load = RULES.new_load()
@@ -90,8 +89,7 @@ func _build():
 	for entry in saved.spilled: _lay_kit(str(entry.kind), Vector2(float(entry.xz[0]), float(entry.xz[1])), false)
 	if not saved.get("intro", false):
 		saved.intro = true
-		say("Take my cargo bike: the kits are already on it.", 4.0)
-		say("Gentle on the brakes and corners, and they'll stay put.", 4.0)
+		say("Take my cargo bike. Gentle on the brakes and corners.", 4.0)
 
 func _drop() -> Vector2:
 	var at = mission.content.place(str(step.get("to", "story:daycare_main")))
@@ -106,12 +104,11 @@ func tick(dt: float):
 		else: return
 	_remark_t -= dt
 	_sync_stack(p)
+	_point(dt)
 	if not bool(saved.loaded):
-		_lesson(p)
 		if str(p.mode) == "cargo_bike" and rider_xz().distance_to(_bike_xz()) < BOARD_M: _load(p)
 		_families(dt)
 		return
-	mission.hud.show_lesson(false)
 	mission.content.notes_wait()   # both eyes on the kits
 	if str(p.mode) != "cargo_bike":
 		_unload(p)
@@ -128,7 +125,7 @@ func tick(dt: float):
 	_lean(dt)
 	var side := lerpf(VIEW_STANDING, VIEW_SLOW, smoothstep(.3, 2.5, flat_speed()))
 	GAZE.toward(p, p.rotation.y - lerpf(side, VIEW_FAST, smoothstep(3.0, 9.0, flat_speed())), VIEW_DOWN, dt, 2.5)
-	_update_hud()
+	mission.hud.show_load(int(saved.load.aboard), float(saved.load.wobble), dt)
 	var drop := _drop()
 	if drop.is_finite() and rider_xz().distance_to(drop) < RULES.ARRIVE_M and flat_speed() < 3.5: _arrive()
 
@@ -143,16 +140,14 @@ func _park_bike(at: Vector2):
 	bike.rotation.y = facing_yaw(at, drop) if drop.is_finite() else 0.0
 	_stack_count = -1
 
-func _lesson(p: Node3D):
-	var near := rider_xz().distance_to(_bike_xz()) < 60.0
-	if not near:
-		mission.hud.show_lesson(false)
-		return
-	var how := "tap the Wheels button" if PROMPTS.device() == "touch" else "press " + PROMPTS.key("cycle_mode")
-	if ResourceLoader.exists(FIRST_RIDE_PATH): how = str(load(FIRST_RIDE_PATH).how())
-	var use := PROMPTS.action("use")
-	var body := "%s to switch to the cargo bike, or %s beside it." % [how.left(1).to_upper() + how.substr(1), use.left(1).to_lower() + use.substr(1)]
-	mission.hud.show_lesson(true, "Hop on Tina's cargo bike", body)
+# The arrow over a kit on the road.
+func _point(dt: float):
+	_arrow_t += dt
+	for kit in spilled:
+		if not is_instance_valid(kit.node): continue
+		var arrow: Node3D = kit.node.get_node("arrow")
+		arrow.position.y = .95 + .12 * sin(_arrow_t * 4.0)
+		arrow.rotation.y += dt * 1.6
 
 func _load(p: Node3D):
 	saved.loaded = true
@@ -165,23 +160,21 @@ func _load(p: Node3D):
 	_last_speed = 0.0; _last_heading = Vector2.ZERO; _air = 0.0; _t = 0.0
 	_stack_count = -1
 	mission.sound("bicycle_bell")
-	mission.hud.popup("Kits aboard!")
-	if float(saved.load.seconds) < 1.0: say("Ride them to the new play space. Follow the guide.", 4.0)
-	else: say("Off we go again.", 2.5)
-	mission.hud.show_banner(true, "KIT RUN", "")
+	mission.tell()
 	save_now()
 
 func _unload(p: Node3D):
 	saved.loaded = false
 	_park_bike(rider_xz() + Vector2(p.global_basis.x.x, p.global_basis.x.z).normalized() * 1.6)
-	mission.hud.show_banner(false)
-	say("The kits wait on the bike. Hop back on when you're ready.", 3.5)
+	mission.hud.hide_load()
+	mission.tell()
 	save_now()
 
 # --- the stack on the deck -----------------------------------------------------------------------
 func _sync_stack(p: Node3D):
 	var n := int(saved.load.aboard)
-	var parent: Node3D = p if bool(saved.loaded) else bike
+	var parent: Node3D = p.visual if bool(saved.loaded) else bike   # it leans and falls over with the bike
+	if not is_instance_valid(parent): return
 	if n == _stack_count and is_instance_valid(stack) and stack.get_parent() == parent: return
 	_stack_count = n
 	if is_instance_valid(stack): stack.queue_free()
@@ -211,10 +204,8 @@ func _sample(p: Node3D):
 		"jolt":
 			if _remark_t <= 0.0:
 				_remark_t = REMARK_COOLDOWN
-				PROPS.pop_text(root, p.global_position + Vector3.UP * 2.2, "Whoa!", PROPS.GOLD, 54)
 				mission.sound("party_bump", null, -9.0)
 		"streak":
-			mission.hud.popup("Smooth ×%d" % int(saved.load.streak), PROPS.GREEN)
 			mission.sound("coin_pickup", null, -5.0, 1.0 + .08 * int(saved.load.streak))
 
 func _spill(p: Node3D):
@@ -223,7 +214,9 @@ func _spill(p: Node3D):
 	var at := rider_xz() + side * 2.4 - heading() * 1.5
 	saved.spilled.append({"kind": kind, "xz": [at.x, at.y]})
 	_lay_kit(kind, at, true, p.global_position + Vector3.UP * 1.3)
-	mission.hud.popup("Kit overboard! Ride over it", PROPS.RED, 1.8)
+	if not saved.get("scoop_told", false):
+		saved.scoop_told = true
+		mission.content.main.msg = "Ride over it to scoop it up."
 	mission.sound("party_bump", null, -2.0)
 	if _remark_t <= 2.0: _remark_t = 2.0
 	_stack_count = -1
@@ -232,7 +225,7 @@ func _spill(p: Node3D):
 func _lay_kit(kind: String, at: Vector2, bounce: bool, from := Vector3.ZERO):
 	var node := Node3D.new(); node.name = "SpilledKit"
 	var crate: Node3D = PROPS.kit(kind); node.add_child(crate); crate.rotation = Vector3(.25, .8, .15)
-	var tag: Label3D = PROPS.hint("Scoop me!", PROPS.GOLD); tag.font_size = 36; node.add_child(tag); tag.position = Vector3(0, 1.1, 0)
+	var arrow: Node3D = PROPS.tip_arrow(); node.add_child(arrow); arrow.name = "arrow"; arrow.position.y = .95; arrow.scale = Vector3.ONE * .7
 	root.add_child(node)
 	var rest: Vector3 = ground(at) + Vector3.UP * .05
 	spilled.append({"node": node, "xz": at, "kind": kind})
@@ -257,7 +250,6 @@ func _scoop():
 				saved.spilled.remove_at(j); break
 		RULES.scoop(saved.load)
 		_stack_count = -1
-		mission.hud.popup("Scooped!", PROPS.GREEN)
 		mission.sound("party_pickup")
 
 # --- families along the route (optional flyer beats) ----------------------------------------------
@@ -302,7 +294,7 @@ func _stage_families():
 	for i in saved.families.size():
 		var row: Dictionary = saved.families[i]
 		var zone := Vector2(float(row.zone[0]), float(row.zone[1])); var spot := Vector2(float(row.spot[0]), float(row.spot[1]))
-		var ring: MeshInstance3D = PROPS.wave_ring(); root.add_child(ring); ring.global_position = ground(zone) + Vector3.UP * .08
+		var ring: MeshInstance3D = PROPS.wave_ring(ground, zone); root.add_child(ring)
 		var entry := {"zone_xz": zone, "spot": spot, "ring": ring, "done": float(i) in saved.waved or i in saved.waved, "parent": null}
 		families.append(entry)
 		ring.visible = not entry.done
@@ -333,30 +325,18 @@ func _hand_flyer(i: int):
 	var tween := paper.create_tween()
 	tween.tween_method(_arc.bind(paper, from, to, 1.2, 9.0), 0.0, 1.0, .6)
 	tween.tween_callback(paper.queue_free)
-	mission.hud.popup("Flyer handed!  +★", PROPS.GOLD)
 	mission.sound("party_pickup", null, -2.0, 1.2)
-	if is_instance_valid(f.parent): PROPS.pop_text(root, f.parent.global_position + Vector3.UP * 2.0, "A daycare nearby? Thank you!", PROPS.CREAM, 40)
+	if is_instance_valid(f.parent): PROPS.hop(f.parent, true)
 
 # --- the end of the ride ------------------------------------------------------------------------
 func _arrive():
 	var load: Dictionary = saved.load
 	var result := {"stars": RULES.kit_stars(load), "aboard": int(load.aboard), "spills": int(load.spills), "scooped": int(load.scooped),
 		"flyers": int(load.flyers), "best_streak": int(load.best_streak), "seconds": snappedf(float(saved.seconds), .1), "causes": load.get("causes", {})}
-	mission.hud.popup("Delivered! " + RULES.star_text(int(result.stars)))
 	mission.sound("party_cup")
 	if is_instance_valid(stack): stack.queue_free()
 	saved.loaded = false
 	mission.complete(result)
-
-func _update_hud():
-	var load: Dictionary = saved.load
-	var line := "Kits %d/%d" % [int(load.aboard), RULES.KITS]
-	if int(load.streak) > 0: line += "  ·  Smooth ×%d" % int(load.streak)
-	if not saved.get("families", []).is_empty(): line += "  ·  Flyers %d/%d" % [int(load.flyers), saved.families.size()]
-	mission.hud.show_banner(true, "KIT RUN", line, RULES.kit_stars(load))
-	mission.hud.set_signals({})
-	mission.hud.show_meter(true)
-	mission.hud.set_wobble(float(load.wobble), float(load.lean))
 
 func _near_family() -> bool:
 	for f in families:
@@ -379,20 +359,19 @@ func use(p: Node3D) -> bool:
 
 func prompt() -> String:
 	if bool(saved.loaded):
-		return "Slow down · %s: ring the bell" % PROMPTS.key("use") if _near_family() else ""
+		return "F: ring the bell" if _near_family() else ""
 	if not built or rider_xz().distance_to(_bike_xz()) > USE_M: return ""
-	return "%s: ride Tina's cargo bike" % PROMPTS.key("use")
+	return "F: ride Tina's cargo bike"
 
 # One line per state (the mission card collapses to it; a changing line would keep re-opening the card).
 func instruction() -> String:
 	return "Hop on Tina's cargo bike" if not bool(saved.loaded) else "Ride the kits to the play space"
 
 func marks() -> Array:
-	if not bool(saved.loaded): return [mark(_bike_xz(), "Tina's cargo bike", "Switch to the cargo bike")]
+	if not bool(saved.loaded): return [mark(_bike_xz(), "Tina's cargo bike", "Right here")]
 	var drop := _drop()
-	return [mark(drop, "Play space", "Stop at the play space")] if drop.is_finite() else []
+	return [mark(drop, "Play space", "Stop here")] if drop.is_finite() else []
 
-# The score lives in the beat's own banner; the mission card keeps only the objective (as Ty's and Calin's tasks).
 func progress() -> Dictionary:
 	return {"visible": false}
 
@@ -401,4 +380,4 @@ func on_blocked(blocked: bool):
 
 func end():
 	if is_instance_valid(stack): stack.queue_free()
-	mission.hud.show_lesson(false)
+	mission.hud.hide_load()

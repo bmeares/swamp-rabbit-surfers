@@ -201,9 +201,6 @@ func run():
 			check(token in host.save.friend_items and friends.gift_info(token).npc==who,who+" has a home keepsake")
 	check(not N.stamp(host.save,"missing"),"unknown people are never added to the book")
 	check(N.met({"friends":{first:{"talk_day":0}}},first),"pre-album friendships count even on day zero")
-	host.party_session = true
-	check(not content.guide_visit(first),"Party has no personal guidance")
-	host.party_session = false
 	host.save.free_play = false
 	check(not content.guide_visit(first),"Story keeps its mission guidance")
 	host.save.free_play = true

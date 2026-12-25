@@ -16,7 +16,7 @@ func run():
 	var w=load("res://world/world_builder.gd").new()
 	w.force_quality="High"
 	w.async_boot=true
-	w.party_boot=true
+	w.prepared_boot=true
 	w.stream_focus=Vector2(-508.,-1307.)
 	root.add_child(w)
 	await w.build()

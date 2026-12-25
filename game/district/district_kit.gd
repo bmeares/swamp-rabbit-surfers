@@ -138,6 +138,10 @@ static func box(st: SurfaceTool, c: Vector3, sz: Vector3, col: Color, basis := B
 			st.set_color(col)
 			st.add_vertex(c + basis * Vector3(v.x * h.x, v.y * h.y, v.z * h.z))
 
+# The same box with planed edges, for whatever stands near enough to touch.
+static func soft(st: SurfaceTool, c: Vector3, sz: Vector3, col: Color, basis := Basis.IDENTITY):
+	preload("res://content/ride_props.gd")._box(st, sz, c, col, basis.get_euler())
+
 # A cylinder-ish prism (n sides) along +y.
 static func prism(st: SurfaceTool, c: Vector3, r: float, h: float, col: Color, n := 6, r_top := -1.0):
 	if r_top < 0.0: r_top = r
@@ -564,49 +568,59 @@ static func crane(height: float, jib: float) -> Node3D:
 	var root := Node3D.new()
 	root.name = "crane"
 	var st := begin()
-	var y := Color("e3b51f")
-	var dk := Color("3b3d3f")
-	box(st, Vector3(0, height * 0.5, 0), Vector3(1.6, height, 1.6), y)
-	for i in int(height / 3.0):
-		box(st, Vector3(0, i * 3.0 + 1.5, 0), Vector3(1.75, 0.15, 1.75), y.darkened(0.25))
-	box(st, Vector3(0, -0.5, 0), Vector3(5, 1.0, 5), dk)
+	soft(st, Vector3(0, -0.5, 0), Vector3(5, 1.0, 5), Color("9a9c9a"))
+	root.add_child(mesh_node(st, vc_mat(), "foot"))
+	root.add_child(_row("mast", int(round(height / 3.0)), Vector3(0, height, 0)))
 	var top := Node3D.new()
 	top.name = "slew"
 	top.position.y = height
-	var s2 := begin()
-	box(s2, Vector3(jib * 0.5, 0.8, 0), Vector3(jib, 1.0, 1.1), y)
-	box(s2, Vector3(-6, 0.8, 0), Vector3(12, 1.0, 1.4), y)
-	box(s2, Vector3(-10.5, 0.0, 0), Vector3(3, 2.2, 2.4), dk)  # counterweight
-	box(s2, Vector3(0, 4.0, 0), Vector3(0.8, 6.0, 0.8), y)  # the A-frame peak
-	box(s2, Vector3(1.6, -0.6, 1.2), Vector3(2.2, 2.0, 2.0), Color("eeeeea"))  # cab
-	box(s2, Vector3(jib * 0.7, -height * 0.25, 0), Vector3(0.12, height * 0.5, 0.12), dk)  # hook line
-	box(s2, Vector3(jib * 0.7, -height * 0.5, 0), Vector3(0.9, 0.7, 0.9), Color("c4382b"))
-	top.add_child(mesh_node(s2, vc_mat(), "jib"))
+	top.add_child(machine("slew"))
+	top.add_child(_row("jib", int(round(jib / 4.0)), Vector3(jib, 0, 0)))
+	var s2 := begin()      # the stays of the jib, and the hook on its line
+	for z in [-0.35, 0.35]: _beam(s2, Vector3(0, 6.9, 0), Vector3(jib * 0.62, 1.5, z * 0.2), 0.09, Color("34373b"))
+	top.add_child(mesh_node(s2, vc_mat(), "stays"))
+	var hook := machine("hook")
+	hook.position = Vector3(jib * 0.7, -height * 0.5, 0)
+	hook.scale = Vector3.ONE * 1.3
+	var s3 := begin()
+	for x in [-0.14, 0.14]: _beam(s3, Vector3(x, height * 0.5 / 1.3, 0), Vector3(x, 0, 0), 0.05, Color("34373b"))
+	hook.add_child(mesh_node(s3, vc_mat(), "line", false))
+	top.add_child(hook)
 	var g := begin()
 	box(g, Vector3(jib, 1.6, 0), Vector3(0.4, 0.4, 0.4), Color(1, 0.25, 0.2, 1))  # aviation light
 	top.add_child(mesh_node(g, glow_mat(Color(1, 0.2, 0.15), 2.0, 0.25), "beacon", false))
-	root.add_child(mesh_node(st, vc_mat(), "mast"))
 	root.add_child(top)
 	return root
+
+# The machines are sculpted by tools/build_district_machines.gd (district/machines/*.res), painted with vertex colors.
+static func machine(kind: String) -> MeshInstance3D:
+	var mi := MeshInstance3D.new()
+	mi.name = kind
+	mi.mesh = load("res://district/machines/%s.res" % kind)
+	return mi
+
+# The same piece `count` times in a row from the origin to `to`: a tower, a jib.
+static func _row(kind: String, count: int, to: Vector3) -> MultiMeshInstance3D:
+	var mm := MultiMesh.new()
+	mm.transform_format = MultiMesh.TRANSFORM_3D
+	mm.mesh = load("res://district/machines/%s.res" % kind)
+	mm.instance_count = count
+	var own: float = 3.0 if kind == "mast" else 4.0
+	var long: Vector3 = Vector3.ONE + to.normalized().abs() * (to.length() / count / own - 1.0)
+	for i in count: mm.set_instance_transform(i, Transform3D(Basis.from_scale(long), to * float(i) / count))
+	var node := MultiMeshInstance3D.new()
+	node.name = kind
+	node.multimesh = mm
+	return node
 
 static func excavator() -> Node3D:
 	var root := Node3D.new()
 	root.name = "excavator"
-	var st := begin()
-	var y := Color("e9a91c")
-	var dk := Color("2f3133")
-	box(st, Vector3(0, 0.5, 0), Vector3(3.2, 1.0, 4.4), dk)
-	box(st, Vector3(0, 1.7, -0.3), Vector3(2.8, 1.4, 3.0), y)
-	box(st, Vector3(-0.6, 2.9, 0.4), Vector3(1.2, 1.2, 1.4), Color("cfe1ea"))
-	root.add_child(mesh_node(st, vc_mat(), "body"))
+	root.add_child(machine("digger"))
 	var arm := Node3D.new()
 	arm.name = "arm"
 	arm.position = Vector3(0.6, 2.2, 1.0)
-	var a := begin()
-	box(a, Vector3(0, 1.4, 2.0), Vector3(0.6, 0.6, 4.6), y, Basis(Vector3.RIGHT, -0.5))
-	box(a, Vector3(0, 0.6, 4.6), Vector3(0.5, 3.0, 0.5), y)
-	box(a, Vector3(0, -1.0, 4.9), Vector3(1.2, 0.9, 1.0), dk)
-	arm.add_child(mesh_node(a, vc_mat(), "boom"))
+	arm.add_child(machine("digger_arm"))
 	root.add_child(arm)
 	return root
 
@@ -619,14 +633,14 @@ static func closed_sign(lines: Array, w := 4.4) -> Node3D:
 	var leg := Color("e9e6df")
 	for x in [-w * 0.4, w * 0.4]:
 		for z in [-0.35, 0.35]:
-			box(st, Vector3(x, 0.95, z * 0.5), Vector3(0.1, 1.95, 0.1), leg, Basis(Vector3.RIGHT, -z * 0.5))
+			soft(st, Vector3(x, 0.95, z * 0.5), Vector3(0.1, 1.95, 0.1), leg, Basis(Vector3.RIGHT, -z * 0.5))
 	for k in 2:  # two striped rails, orange and white (barricade tape colours)
 		var y := 0.55 + k * 0.45
 		var n := 8
 		for i in n:
-			box(st, Vector3(-w * 0.5 + (i + 0.5) * w / n, y, 0.0), Vector3(w / n, 0.26, 0.05), Color("e8792b") if (i + k) % 2 == 0 else Color("f4f1ea"))
-	box(st, Vector3(0, 2.2, 0), Vector3(w, 1.3, 0.08), Color("d8611a"))
-	box(st, Vector3(0, 2.2, 0.045), Vector3(w - 0.2, 1.1, 0.01), Color("ef8a2a"))
+			soft(st, Vector3(-w * 0.5 + (i + 0.5) * w / n, y, 0.0), Vector3(w / n, 0.26, 0.05), Color("e8792b") if (i + k) % 2 == 0 else Color("f4f1ea"))
+	soft(st, Vector3(0, 2.2, 0), Vector3(w, 1.3, 0.08), Color("d8611a"))
+	soft(st, Vector3(0, 2.2, 0.045), Vector3(w - 0.2, 1.1, 0.01), Color("ef8a2a"))
 	root.add_child(mesh_node(st, vc_mat(0.7), "board"))
 	var g := begin()  # amber barricade lamps on the board corners
 	for x in [-w * 0.46, w * 0.46]:
@@ -651,10 +665,10 @@ static func light_pole(h := 9.0) -> Node3D:
 	root.name = "pole"
 	var st := begin()
 	var g := Color("6d7377")
-	prism(st, Vector3.ZERO, 0.32, 0.6, Color("9a9a96"), 6)
-	prism(st, Vector3(0, 0.6, 0), 0.13, h - 0.6, g, 6, 0.09)
-	box(st, Vector3(0.9, h, 0), Vector3(1.9, 0.14, 0.18), g)
-	box(st, Vector3(-0.9, h, 0), Vector3(1.9, 0.14, 0.18), g)
+	prism(st, Vector3.ZERO, 0.32, 0.6, Color("9a9a96"), 14)
+	prism(st, Vector3(0, 0.6, 0), 0.13, h - 0.6, g, 12, 0.09)
+	soft(st, Vector3(0.9, h, 0), Vector3(1.9, 0.14, 0.18), g)
+	soft(st, Vector3(-0.9, h, 0), Vector3(1.9, 0.14, 0.18), g)
 	root.add_child(mesh_node(st, vc_mat(0.6), "pole"))
 	var gl := begin()
 	box(gl, Vector3(1.7, h - 0.12, 0), Vector3(0.9, 0.22, 0.45), Color(0.95, 0.95, 0.9, 1))
@@ -666,10 +680,10 @@ static func pay_kiosk() -> Node3D:
 	var root := Node3D.new()
 	root.name = "kiosk"
 	var st := begin()
-	box(st, Vector3(0, 0.2, 0), Vector3(0.9, 0.4, 0.7), Color("8b8f90"))
-	box(st, Vector3(0, 1.0, 0), Vector3(0.6, 1.6, 0.42), Color("2f5e8c"))
-	box(st, Vector3(0, 1.95, 0), Vector3(0.8, 0.12, 0.6), Color("27486a"))
-	box(st, Vector3(0, 2.4, 0), Vector3(0.08, 0.9, 0.08), Color("8b8f90"))
+	soft(st, Vector3(0, 0.2, 0), Vector3(0.9, 0.4, 0.7), Color("8b8f90"))
+	soft(st, Vector3(0, 1.0, 0), Vector3(0.6, 1.6, 0.42), Color("2f5e8c"))
+	soft(st, Vector3(0, 1.95, 0), Vector3(0.8, 0.12, 0.6), Color("27486a"))
+	soft(st, Vector3(0, 2.4, 0), Vector3(0.08, 0.9, 0.08), Color("8b8f90"))
 	root.add_child(mesh_node(st, vc_mat(0.5), "kiosk"))
 	var g := begin()
 	box(g, Vector3(0, 1.35, 0.22), Vector3(0.4, 0.3, 0.02), Color(0.6, 0.85, 1.0, 1))
@@ -690,10 +704,10 @@ static func sign_board(lines: Array, w := 5.6) -> Node3D:
 	root.name = "future_sign"
 	var st := begin()
 	for x in [-w * 0.42, w * 0.42]:
-		box(st, Vector3(x, 1.1, 0), Vector3(0.16, 2.2, 0.16), Color("5b4a3a"))
-	box(st, Vector3(0, 2.5, 0), Vector3(w, 1.9, 0.12), Color("1f4b3f"))
-	box(st, Vector3(0, 2.5, 0.07), Vector3(w - 0.25, 1.65, 0.02), Color("f1ead8"))
-	box(st, Vector3(0, 1.45, 0.07), Vector3(w - 0.25, 0.18, 0.02), Color("c99a3b"))
+		soft(st, Vector3(x, 1.1, 0), Vector3(0.16, 2.2, 0.16), Color("5b4a3a"))
+	soft(st, Vector3(0, 2.5, 0), Vector3(w, 1.9, 0.12), Color("1f4b3f"))
+	soft(st, Vector3(0, 2.5, 0.07), Vector3(w - 0.25, 1.65, 0.02), Color("f1ead8"))
+	soft(st, Vector3(0, 1.45, 0.07), Vector3(w - 0.25, 0.18, 0.02), Color("c99a3b"))
 	root.add_child(mesh_node(st, vc_mat(0.7), "board"))
 	for i in lines.size():
 		var l := Label3D.new()
@@ -720,18 +734,18 @@ static func sign_board(lines: Array, w := 5.6) -> Node3D:
 
 static func bench() -> MeshInstance3D:
 	var st := begin()
-	box(st, Vector3(0, 0.45, 0), Vector3(1.8, 0.08, 0.5), Color("8a6544"))
-	box(st, Vector3(0, 0.8, -0.24), Vector3(1.8, 0.4, 0.06), Color("8a6544"))
+	soft(st, Vector3(0, 0.45, 0), Vector3(1.8, 0.08, 0.5), Color("8a6544"))
+	soft(st, Vector3(0, 0.8, -0.24), Vector3(1.8, 0.4, 0.06), Color("8a6544"))
 	for x in [-0.75, 0.75]:
-		box(st, Vector3(x, 0.22, 0), Vector3(0.08, 0.45, 0.45), Color("2f3436"))
+		soft(st, Vector3(x, 0.22, 0), Vector3(0.08, 0.45, 0.45), Color("2f3436"))
 	return mesh_node(st, vc_mat(), "bench")
 
 static func park_lamp() -> Node3D:
 	var root := Node3D.new()
 	root.name = "park_lamp"
 	var st := begin()
-	prism(st, Vector3.ZERO, 0.1, 3.6, Color("23302c"), 6, 0.07)
-	box(st, Vector3(0, 4.05, 0), Vector3(0.5, 0.12, 0.5), Color("23302c"))
+	prism(st, Vector3.ZERO, 0.1, 3.6, Color("23302c"), 12, 0.07)
+	soft(st, Vector3(0, 4.05, 0), Vector3(0.5, 0.12, 0.5), Color("23302c"))
 	root.add_child(mesh_node(st, vc_mat(0.5), "post"))
 	var g := begin()
 	box(g, Vector3(0, 3.8, 0), Vector3(0.36, 0.42, 0.36), Color(1, 0.95, 0.85, 1))
@@ -744,15 +758,15 @@ static func overlook(w: float, d: float, drop := 3.0) -> Node3D:
 	root.name = "overlook"
 	var st := begin()
 	var wood := Color("9b7652")
-	box(st, Vector3(0, 0.1, 0), Vector3(w, 0.22, d), wood)
+	soft(st, Vector3(0, 0.1, 0), Vector3(w, 0.22, d), wood)
 	for x in [-w * 0.45, 0.0, w * 0.45]:
 		for z in [-d * 0.45, d * 0.45]:
-			box(st, Vector3(x, -drop * 0.5, z), Vector3(0.3, drop, 0.3), wood.darkened(0.3))
+			soft(st, Vector3(x, -drop * 0.5, z), Vector3(0.3, drop, 0.3), wood.darkened(0.3))
 	for side in [[Vector3(0, 0.65, -d * 0.5), Vector3(w, 0.08, 0.1)], [Vector3(-w * 0.5, 0.65, 0), Vector3(0.1, 0.08, d)], [Vector3(w * 0.5, 0.65, 0), Vector3(0.1, 0.08, d)]]:
-		box(st, side[0], side[1], Color("2c3530"))
-		box(st, side[0] + Vector3(0, 0.45, 0), side[1], Color("2c3530"))
+		soft(st, side[0], side[1], Color("2c3530"))
+		soft(st, side[0] + Vector3(0, 0.45, 0), side[1], Color("2c3530"))
 	for i in 9:
-		box(st, Vector3(-w * 0.5 + i * w / 8.0, 0.65, -d * 0.5), Vector3(0.08, 1.1, 0.08), Color("2c3530"))
+		soft(st, Vector3(-w * 0.5 + i * w / 8.0, 0.65, -d * 0.5), Vector3(0.08, 1.1, 0.08), Color("2c3530"))
 	root.add_child(mesh_node(st, vc_mat(), "deck"))
 	return root
 
@@ -902,31 +916,11 @@ static func _beam(st: SurfaceTool, a: Vector3, b: Vector3, t: float, col: Color)
 static func wrecker() -> Node3D:
 	var root := Node3D.new()
 	root.name = "wrecker"
-	var st := begin()
-	var y := Color("e9a91c")
-	var dk := Color("2f3133")
-	for x in [-1.7, 1.7]:
-		box(st, Vector3(x, 0.55, 0), Vector3(1.3, 1.1, 5.4), dk)
-	box(st, Vector3(0, 1.8, 0), Vector3(3.4, 1.5, 4.6), y)
-	box(st, Vector3(0, 1.2, -2.6), Vector3(2.8, 1.4, 1.2), dk)  # counterweight
-	box(st, Vector3(-0.8, 3.1, 1.2), Vector3(1.5, 1.4, 1.6), Color("cfe1ea"))
-	_beam(st, Vector3(-0.6, 3.0, -0.4), Vector3(-0.35, 14.5, 9.0), 0.35, y.darkened(0.1))
-	_beam(st, Vector3(0.6, 3.0, -0.4), Vector3(0.35, 14.5, 9.0), 0.35, y.darkened(0.1))
-	for k in 6:
-		var f0 := float(k) / 6.0
-		var f1 := float(k + 1) / 6.0
-		var pa := Vector3(0.6, 3.0, -0.4).lerp(Vector3(0.35, 14.5, 9.0), f0)
-		var pb := Vector3(-0.6, 3.0, -0.4).lerp(Vector3(-0.35, 14.5, 9.0), f1)
-		_beam(st, pa, pb, 0.12, y)
-	root.add_child(mesh_node(st, vc_mat(0.7), "body"))
+	root.add_child(machine("wrecker"))
 	var swing := Node3D.new()
 	swing.name = "swing"
 	swing.position = Vector3(0, 14.5, 9.0)
-	var ch := begin()
-	box(ch, Vector3(0, -6.0, 0), Vector3(0.14, 12.0, 0.14), Color("55595c"))
-	blob(ch, Vector3(0, -12.8, 0), Vector3(1.5, 1.5, 1.5), Color("3a3d40"))
-	box(ch, Vector3(0, -11.2, 0), Vector3(0.5, 0.5, 0.5), Color("55595c"))
-	swing.add_child(mesh_node(ch, vc_mat(0.55), "ball"))
+	swing.add_child(machine("ball"))
 	root.add_child(swing)
 	return root
 
@@ -934,24 +928,11 @@ static func wrecker() -> Node3D:
 static func bulldozer() -> Node3D:
 	var root := Node3D.new()
 	root.name = "bulldozer"
-	var st := begin()
-	var y := Color("e9a91c")
-	var dk := Color("2f3133")
-	for x in [-1.5, 1.5]:
-		box(st, Vector3(x, 0.6, 0.2), Vector3(1.1, 1.2, 4.8), dk)
-	box(st, Vector3(0, 1.7, -0.3), Vector3(2.4, 1.3, 3.6), y)
-	box(st, Vector3(0, 3.0, -0.9), Vector3(2.0, 1.4, 1.8), Color("cfe1ea"))
-	box(st, Vector3(0, 3.8, -0.9), Vector3(2.2, 0.15, 2.0), y.darkened(0.15))
-	box(st, Vector3(0.7, 3.2, 0.5), Vector3(0.18, 1.6, 0.18), dk)  # exhaust
-	root.add_child(mesh_node(st, vc_mat(0.7), "body"))
+	root.add_child(machine("dozer"))
 	var blade := Node3D.new()
 	blade.name = "blade"
 	blade.position = Vector3(0, 0.7, 3.0)
-	var b := begin()
-	box(b, Vector3(0, 0.45, 0.7), Vector3(4.6, 1.5, 0.35), Color("c8c8c2"))
-	box(b, Vector3(-1.9, 0.5, -0.9), Vector3(0.25, 0.4, 2.8), y.darkened(0.1))
-	box(b, Vector3(1.9, 0.5, -0.9), Vector3(0.25, 0.4, 2.8), y.darkened(0.1))
-	blade.add_child(mesh_node(b, vc_mat(0.6), "plate"))
+	blade.add_child(machine("blade"))
 	root.add_child(blade)
 	return root
 
@@ -959,39 +940,11 @@ static func bulldozer() -> Node3D:
 static func dump_truck() -> Node3D:
 	var root := Node3D.new()
 	root.name = "dump_truck"
-	var st := begin()
-	var dk := Color("2f3133")
-	box(st, Vector3(0, 1.0, -0.2), Vector3(2.4, 0.5, 8.0), dk)  # chassis
-	box(st, Vector3(0, 2.2, 3.2), Vector3(2.5, 2.2, 1.9), Color("e9a91c"))
-	box(st, Vector3(0, 2.7, 3.9), Vector3(2.3, 1.0, 0.3), Color("cfe1ea"))
-	for z in [3.0, -1.2, -2.8]:
-		for x in [-1.3, 1.3]:
-			box(st, Vector3(x, 0.75, z), Vector3(0.5, 1.5, 1.4), dk)
-	root.add_child(mesh_node(st, vc_mat(0.7), "body"))
+	root.add_child(machine("truck"))
 	var bed := Node3D.new()
 	bed.name = "bed"
 	bed.position = Vector3(0, 1.45, -3.8)
-	var b := begin()
-	var c := Color("d8611a")
-	box(b, Vector3(0, 0.15, 3.1), Vector3(2.8, 0.2, 6.2), c.darkened(0.2))
-	for sgn in [-1.0, 1.0]:
-		box(b, Vector3(sgn * 1.4, 0.95, 3.1), Vector3(0.15, 1.7, 6.2), c)
-	box(b, Vector3(0, 0.95, 6.15), Vector3(2.8, 1.7, 0.15), c)
-	box(b, Vector3(0, 0.95, 0.0), Vector3(2.8, 1.7, 0.15), c.darkened(0.1))
-	bed.add_child(mesh_node(b, vc_mat(0.7), "tub"))
+	bed.add_child(machine("bed"))
 	root.add_child(bed)
 	return root
 
-# A heap of broken asphalt / concrete (deterministic per seed): one mesh.
-static func rubble(r: float, seed := 0, col := Color("4b4d50")) -> MeshInstance3D:
-	var st := begin()
-	var rng := RandomNumberGenerator.new()
-	rng.seed = 1000 + seed
-	var n := clampi(int(r * 3.0) + 6, 8, 40)
-	for i in n:
-		var a := rng.randf() * TAU
-		var d := sqrt(rng.randf()) * r
-		var h := (1.0 - d / maxf(r, 0.1)) * r * 0.55
-		var s := Vector3(rng.randf_range(0.5, 1.5), rng.randf_range(0.3, 0.8), rng.randf_range(0.5, 1.3))
-		box(st, Vector3(cos(a) * d, h + s.y * 0.5, sin(a) * d), s, col.lightened(rng.randf_range(-0.06, 0.12)), Basis(Vector3.UP, rng.randf() * TAU))
-	return mesh_node(st, vc_mat(0.95), "rubble")

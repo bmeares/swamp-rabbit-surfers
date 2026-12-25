@@ -4,6 +4,7 @@ extends RefCounted
 # the district's own machines and buildings come from district_kit.gd.
 const RP = preload("res://content/ride_props.gd")
 const KIT = preload("res://district/district_kit.gd")
+const SHAPES = preload("res://content/trail_network/shapes.gd")
 const RULES = preload("res://district/jobs/rules.gd")
 const BIKE := "res://assets/v2/vehicles/bike.glb"
 const GOLD := Color("e8c25a")
@@ -77,40 +78,90 @@ static func ring(radius := 2.6, color := GOLD) -> MeshInstance3D:
 # A tall beacon a rider can see down the street: a thin gold column with a ring.
 static func beacon(color := GOLD) -> Node3D:
 	var node := _instance("beacon:" + color.to_html(), func(st: SurfaceTool):
-		RP._box(st, Vector3(.18, 7.0, .18), Vector3(0, 3.5, 0), color)
+		SHAPES.lathe(st, [[0, 0], [.11, 0], [.05, 6.1], [0, 6.1]], Vector3.ZERO, color, Vector3.ZERO, 10)
 		var torus := TorusMesh.new(); torus.inner_radius = .9; torus.outer_radius = 1.1; torus.rings = 20; torus.ring_segments = 4
 		RP._part(st, torus, Vector3(0, 7.2, 0), color, Vector3(PI / 2, 0, 0)), 400.0)
 	node.material_override = unshaded(Color.WHITE)
 	node.material_override.vertex_color_use_as_albedo = true
 	return node
 
-# A pile of torn-up asphalt (the dozer shoves it into a truck): chunky broken slabs, light-edged so they read on dark
-# asphalt, with fragments of the old yellow and white stall lines on top.
+# A pile of torn-up asphalt (the dozer shoves it into a truck): broken plates, black on top and gravelly where they broke,
+# light-edged so they read on dark asphalt; some still carry a piece of a stall line.
 static func slab(seed := 0) -> MeshInstance3D:
 	return _instance("slab:%d" % (seed % 3), func(st: SurfaceTool):
 		var rng := RandomNumberGenerator.new(); rng.seed = 77 + seed % 3
-		for k in 9:
-			var size := Vector3(rng.randf_range(1.0, 1.9), rng.randf_range(.35, .6), rng.randf_range(.9, 1.6))
-			var at := Vector3(rng.randf_range(-1.1, 1.1), size.y * .5 + (.5 if k > 5 else 0.0) + (.45 if k > 7 else 0.0), rng.randf_range(-1.0, 1.0))
-			RP._box(st, size, at, Color("7b7e83").lightened(rng.randf_range(-.08, .18)), Vector3(rng.randf_range(-.3, .3), rng.randf() * TAU, rng.randf_range(-.3, .3)))
-			if k % 3 == 0: RP._box(st, Vector3(size.x * .8, .04, .16), at + Vector3(0, size.y * .5 + .02, 0), Color("f1c232") if k % 2 == 0 else Color("efeee8"), Vector3(0, rng.randf() * TAU, 0)))
+		for k in 10:
+			var wide := rng.randf_range(.65, 1.0) * (1.0 if k < 6 else .8)
+			var thick := rng.randf_range(.20, .30)
+			var tier := 0 if k < 5 else 1 if k < 8 else 2
+			var way := TAU * k / 5.0 + rng.randf_range(-.3, .3)
+			var out: float = [1.0, .5, .1][tier]
+			var at := Vector3(cos(way) * out, .22 + tier * .34, sin(way) * out)
+			var turn := Vector3(-PI * .5 + rng.randf_range(-.34, .34), rng.randf() * TAU, 0)
+			var shape := broken(rng, wide)
+			var top := Color("6d7176").lightened(rng.randf_range(-.06, .10))
+			SHAPES.slab(st, shape, thick, at, Color("a39c90").lightened(rng.randf_range(-.06, .06)), turn, .05)
+			var up := Basis.from_euler(turn) * Vector3(0, 0, 1)
+			SHAPES.slab(st, shape * Transform2D().scaled(Vector2.ONE * .95), .05, at + up * (thick * .5 + .005), top, turn, .015)
+			if k % 3 == 0:
+				var line := PackedVector2Array([Vector2(-wide * .62, -.07), Vector2(wide * .62, -.07), Vector2(wide * .62, .07), Vector2(-wide * .62, .07)])
+				for piece in Geometry2D.intersect_polygons(line, shape * Transform2D().scaled(Vector2.ONE * .9)):
+					SHAPES.slab(st, piece, .02, at + up * (thick * .5 + .035), Color("f1c232") if k % 2 == 0 else Color("efeee8"), turn, .004)
+		for k in 9:                                   # crumbs round the pile
+			var way := TAU * k / 9.0 + rng.randf_range(-.2, .2)
+			var far := rng.randf_range(1.5, 1.95)
+			SHAPES.slab(st, broken(rng, rng.randf_range(.12, .24)), .14, Vector3(cos(way) * far, .06, sin(way) * far), Color("85888c").lightened(rng.randf_range(-.05, .12)), Vector3(-PI * .5 + rng.randf_range(-.3, .3), rng.randf() * TAU, 0), .03))
+
+# The outline of a broken plate about `wide` meters from its middle to its corners.
+static func broken(rng: RandomNumberGenerator, wide: float) -> PackedVector2Array:
+	var out := PackedVector2Array()
+	var corners := rng.randi_range(5, 7)
+	for i in corners: out.append(Vector2.from_angle(TAU * (i + rng.randf_range(-.28, .28)) / corners) * wide * rng.randf_range(.78, 1.08))
+	return out
+
+# A chunk of a wall, for the wrecking ball (three kinds).
+static func chunk(kind: int, color: Color) -> MeshInstance3D:
+	return _instance("chunk:%d:%s" % [kind % 3, color.to_html()], func(st: SurfaceTool):
+		var rng := RandomNumberGenerator.new(); rng.seed = 11 + kind % 3
+		SHAPES.slab(st, broken(rng, .62), .75, Vector3.ZERO, color, Vector3(.3 * (kind % 3), .5, 0), .09))
+
+# What is left where a wall came down: broken plates of it on each other, 5 m round (three kinds).
+static func rubble(kind: int, color: Color) -> MeshInstance3D:
+	return _instance("rubble:%d:%s" % [kind % 3, color.to_html()], func(st: SurfaceTool):
+		var rng := RandomNumberGenerator.new(); rng.seed = 31 + kind % 3
+		for i in 30:
+			var away := rng.randf() * 4.8
+			var spot := Vector2.from_angle(rng.randf() * TAU) * away
+			var lean := Vector3(rng.randf_range(-.45, .45), rng.randf() * TAU, rng.randf_range(-.45, .45))
+			SHAPES.slab(st, broken(rng, rng.randf_range(1.25, .6) if away < 3.0 else rng.randf_range(.4, .8)), rng.randf_range(.28, .6), Vector3(spot.x, (1.0 - away / 4.8) * 1.15 + .1, spot.y), color.lightened(rng.randf_range(0, .16)), lean + Vector3(PI * .5, 0, 0), .06))
 
 # A wind flag on a pole: `cloth` streams with the gust (rotation.y and scale.x are set by the crane job).
 static func flag() -> Node3D:
 	var node := Node3D.new(); node.name = "flag"
-	node.add_child(_instance("flag_pole", func(st: SurfaceTool): RP._box(st, Vector3(.14, 7.0, .14), Vector3(0, 3.5, 0), Color("dcdcd4"))))
+	node.add_child(_instance("flag_pole", func(st: SurfaceTool):
+		SHAPES.lathe(st, [[0, 0], [.42, 0], [.42, .10], [.34, .16], [.12, .18], [.09, .3], [.055, 6.95], [0, 6.95]], Vector3.ZERO, Color("dcdcd4"))
+		SHAPES.ball(st, .12, Vector3(0, 7.0, 0), GOLD)))
 	var cloth := Node3D.new(); cloth.name = "cloth"; cloth.position = Vector3(0, 6.4, 0); node.add_child(cloth)
 	cloth.add_child(_instance("flag_cloth", func(st: SurfaceTool):
-		RP._pennant(st, Vector3(0, .55, 0), Vector3(0, -.55, 0), Vector3(2.4, 0, 0), Color("e9a91c"))
-		RP._pennant(st, Vector3(0, -.55, 0), Vector3(0, .55, 0), Vector3(2.4, 0, 0), Color("e9a91c"))))
+		for k in 12:                                    # a pennant that ripples: both faces
+			var a := k / 12.0
+			var b := (k + 1) / 12.0
+			var pts := []
+			var out := []
+			for e in [[a, 1.0], [b, 1.0], [b, -1.0], [a, -1.0]]:
+				pts.append(Vector3(e[0] * 2.4, e[1] * .55 * (1.0 - e[0] * .82), sin(e[0] * 8.0) * .13 * e[0]))
+				out.append(Vector3(-cos(e[0] * 8.0) * .35 * e[0], 0, 1).normalized())
+			for face in [1.0, -1.0]:
+				SHAPES._quad(st, pts.map(func(p): return p + Vector3(0, 0, .004 * face)), out.map(func(n): return n * face), Color("e9a91c") if k % 4 < 2 else CREAM)))
 	return node
 
-# A pointing child marker: a small gold stake with a ring (the kids stand beside it).
+# Where a child wants their tree: a turned stake with a little flag, a ring of loose earth and the gold ring.
 static func tree_spot() -> Node3D:
 	return _instance("tree_spot", func(st: SurfaceTool):
-		RP._box(st, Vector3(.08, 1.1, .08), Vector3(0, .55, 0), Color("8a6440"))
-		RP._pennant(st, Vector3(0, 1.1, 0), Vector3(0, .8, 0), Vector3(.5, .95, 0), GOLD)
-		var torus := TorusMesh.new(); torus.inner_radius = 1.0; torus.outer_radius = 1.18; torus.rings = 24; torus.ring_segments = 4
+		SHAPES.lathe(st, [[0, -.05], [.03, -.05], [.035, 1.12], [.02, 1.16], [0, 1.17]], Vector3.ZERO, Color("a9764a"), Vector3.ZERO, 10)
+		SHAPES.slab(st, PackedVector2Array([Vector2(0, -.17), Vector2(.52, -.10), Vector2(.40, 0), Vector2(.52, .10), Vector2(0, .17)]), .02, Vector3(.03, .96, 0), GOLD, Vector3.ZERO, .006)
+		SHAPES.lathe(st, [[0, .07], [.20, .05], [.34, .10], [.44, .08], [.54, .0]], Vector3.ZERO, Color("6b4a31"), Vector3.ZERO, 18)
+		var torus := TorusMesh.new(); torus.inner_radius = 1.0; torus.outer_radius = 1.18; torus.rings = 32; torus.ring_segments = 4
 		RP._part(st, torus, Vector3(0, .08, 0), GOLD))
 
 # Dashes along a polyline from s0 to s1, draped through `ground` (Vector2 -> Vector3). Unshaded so it reads at dusk.
@@ -194,11 +245,15 @@ static func confetti(parent: Node, at: Vector3, amount := 70, spread := 55.0) ->
 	parent.get_tree().create_timer(3.2).timeout.connect(burst.queue_free)
 	return burst
 
-# Turf cells as one MultiMesh of flat quads (one instance per unrolled cell, shown as they unroll).
-# The turf roll behind a rider: a green cylinder on a short frame.
+# The roll of turf behind a rider: grass outside, the earth wound up inside, on a steel yoke.
 static func roller() -> Node3D:
 	return _instance("roller", func(st: SurfaceTool):
-		var cyl := CylinderMesh.new(); cyl.top_radius = .42; cyl.bottom_radius = .42; cyl.height = 3.0; cyl.radial_segments = 12
-		RP._part(st, cyl, Vector3(0, .45, 0), Color("4f8a36"), Vector3(0, 0, PI / 2))
-		RP._box(st, Vector3(.08, .08, 1.6), Vector3(-1.4, .5, -.8), DARK)
-		RP._box(st, Vector3(.08, .08, 1.6), Vector3(1.4, .5, -.8), DARK))
+		var at := Vector3(0, .45, 0)
+		var side := Vector3(0, 0, PI * .5)
+		SHAPES.lathe(st, [[.36, -1.42], [.42, -1.40], [.44, -1.30], [.44, 1.30], [.42, 1.40], [.36, 1.42]], at, Color("5b9440"), side, 24)
+		for s in [-1.0, 1.0]:
+			for k in 5:                                # wound up: earth, grass, earth ...
+				SHAPES.lathe(st, [[.37 - k * .07, 1.405], [.35 - k * .07, 1.425], [.32 - k * .07, 1.425], [.30 - k * .07, 1.405]], at, Color("6b4a31") if k % 2 == 0 else Color("7fae55"), Vector3(0, 0, -s * PI * .5), 24)
+			SHAPES.lathe(st, [[.10, 1.40], [.10, 1.52], [.08, 1.55], [0, 1.55]], at, DARK, Vector3(0, 0, -s * PI * .5), 14)
+		SHAPES.pipe(st, [Vector3(-1.52, .45, 0), Vector3(-1.52, .50, -.55), Vector3(-1.38, .56, -.78), Vector3(-.5, .62, -1.05), Vector3(0, .64, -1.12), Vector3(.5, .62, -1.05), Vector3(1.38, .56, -.78), Vector3(1.52, .50, -.55), Vector3(1.52, .45, 0)], .035, DARK)
+		SHAPES.pipe(st, [Vector3(0, .64, -1.12), Vector3(0, .66, -1.6)], .035, DARK))

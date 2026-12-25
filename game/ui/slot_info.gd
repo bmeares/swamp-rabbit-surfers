@@ -17,7 +17,7 @@ static func thumb_path(save_path: String) -> String:
 
 # Only a real, settled game view: never headless, loading, a cutscene, photo mode, the title or a full-screen panel.
 static func can_capture(main: Node) -> bool:
-	if main == null or bool(main.get("party_session")) or DisplayServer.get_name() == "headless" or not main.has_method("me") or main.me() == null: return false
+	if main == null or DisplayServer.get_name() == "headless" or not main.has_method("me") or main.me() == null: return false
 	if main.get("begin_pending") or (main.menus and main.menus.title_ui != null): return false
 	if main.get("cutscenes") and main.cutscenes and main.cutscenes.has_method("active") and main.cutscenes.active(): return false
 	if main.get("map") and main.map.visible: return false
@@ -141,6 +141,32 @@ static func playtime(sec: float) -> String:
 	if m < 60: return "%d min played" % m
 	return "%dh %02dm played" % [m / 60, m % 60]
 
+static var _chapter_rx: RegEx
+static func _fix_chapter_step(step: String, title: String, d: Dictionary) -> String:
+	if not step.begins_with("Chapter "): return step
+	var chain: Array = preload("res://content/content.gd").STORY_CHAIN
+	var total := chain.size()
+	if total <= 0: return step
+	var qid := ""
+	for id in d.get("quests", {}):
+		if str(id) in chain:
+			qid = str(id)
+			break
+	if qid == "" and title != "":
+		for id in chain:
+			if str(_quest(id).get("title", "")) == title:
+				qid = id
+				break
+	var ch := chain.find(qid) + 1 if qid != "" else 0
+	if _chapter_rx == null: _chapter_rx = RegEx.create_from_string("^Chapter (\\d+)(.*)$")
+	var m := _chapter_rx.search(step)
+	if m == null: return step
+	if ch <= 0: ch = int(m.get_string(1))
+	var tail := m.get_string(2)
+	if tail.begins_with(" of "):
+		return "Final chapter" if ch == total else "Chapter %d of %d" % [ch, total]
+	return "Chapter %d%s" % [ch, tail]
+
 # {headline, mission, step, world, stats, saved} display strings for a slot row.
 static func describe(slot: Dictionary) -> Dictionary:
 	var d: Dictionary = slot.get("data", {})
@@ -150,8 +176,9 @@ static func describe(slot: Dictionary) -> Dictionary:
 	var diff := difficulty_name(d)
 	out.headline = "Slot %d  ·  %s%s" % [id, "Free Play" if free else "Story", ("  ·  " + diff) if diff != "" else ""]
 	var meta: Dictionary = d.get("slot_meta", {}) if d.get("slot_meta") is Dictionary else {}
-	var title := str(meta.get("title", ""))
-	var step := str(meta.get("step", ""))
+	var raw_title := str(meta.get("title", ""))
+	var title := raw_title
+	var step := _fix_chapter_step(str(meta.get("step", "")), raw_title, d)
 	if meta.get("state", "") == "next" and title != "": title = "Next: " + title
 	if title == "" and not free:  # an old save: its first active story quest, else how far the story has come
 		for qid in d.get("quests", {}):

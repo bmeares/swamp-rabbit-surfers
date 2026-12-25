@@ -327,8 +327,8 @@
   "world_furman_path_south": {
     "name": "Furman · south lakeside path stop",
     "xz": [
-      -3475.0,
-      -9050.0
+      -3458,
+      -9054
     ],
     "note": "Authored outdoor mission stop on the game's modeled terrain; not a surveyed amenity."
   },
@@ -359,16 +359,16 @@
   "world_relay_north": {
     "name": "Swamp Rabbit Trail · north relay stop",
     "xz": [
-      -1790.0,
-      -2600.0
+      -1900,
+      -2480
     ],
     "note": "Authored outdoor mission stop on the game's modeled terrain; not a surveyed amenity."
   },
   "world_relay_bend": {
     "name": "Swamp Rabbit Trail · returning relay stop",
     "xz": [
-      -1605.0,
-      -2430.0
+      -1840,
+      -2309
     ],
     "note": "Authored outdoor mission stop on the game's modeled terrain; not a surveyed amenity."
   },
@@ -391,16 +391,16 @@
   "world_west_end_brick": {
     "name": "Wyche Pavilion · exterior brickwork study",
     "xz": [
-      -83.0,
-      -145.0
+      -76,
+      -156
     ],
     "note": "Authored outdoor mission stop on the game's modeled terrain; not a surveyed amenity."
   },
   "world_west_end_windows": {
     "name": "West End · storefront rhythm study",
     "xz": [
-      -292.0,
-      120.0
+      -284,
+      126
     ],
     "note": "Authored outdoor mission stop on the game's modeled terrain; not a surveyed amenity."
   },
@@ -431,16 +431,16 @@
   "world_cleanville_picnic": {
     "name": "Unity Park · picnic path",
     "xz": [
-      -1248,
-      -843
+      -1004,
+      -672
     ],
     "note": "Authored outdoor game stop; fictional volunteer activity, not a surveyed public amenity."
   },
   "world_cleanville_play": {
     "name": "Unity Park · playground approach",
     "xz": [
-      -1060,
-      -791
+      -937.5,
+      -730.9
     ],
     "note": "Authored outdoor game stop; fictional volunteer activity, not a surveyed public amenity."
   },
@@ -726,5 +726,136 @@
     ],
     "map": true,
     "note": "Authored game destination, fitted within the existing park/trailside area."
+  },
+  "bell_tower_door": {
+    "name": "the Furman bell tower",
+    "xz": [
+      -3547.3,
+      -9153.2
+    ]
+  },
+  "tr_depot": {
+    "name": "the Travelers Rest depot",
+    "xz": [
+      -3858.6,
+      -12120.8
+    ]
+  },
+  "american_spinning_wall": {
+    "name": "American Spinning Mill",
+    "xz": [
+      -874.5,
+      -3163
+    ]
+  },
+  "market_crate": {
+    "name": "Main Street",
+    "xz": [
+      134.22,
+      -482.77
+    ]
+  },
+  "peace_center_river": {
+    "name": "the Peace Center",
+    "xz": [
+      -56,
+      -186
+    ]
+  },
+  "kgmu_flight_line": {
+    "name": "Greenville Downtown Airport · flight line",
+    "xz": [
+      4580.0,
+      -582.0
+    ],
+    "note": "Authored game stop on the airport ramp, where Knox's flying lessons begin."
+  },
+  "kgmu_jetpack_stand": {
+    "name": "Jetpack stand · downtown airport",
+    "xz": [
+      4588.6,
+      -534.2
+    ],
+    "note": "Authored game stop on the airport ramp; the wooden stand with the jetpack (content/flight.gd)."
+  },
+  "trishaw_stand": {
+    "name": "Trishaw · Unity Park",
+    "xz": [
+      -1222.0,
+      -860.0
+    ],
+    "note": "Authored game stop beside the trail, where Miss Lottie waits (content/trishaw_ride.gd)."
+  },
+  "swamp_rabbit_cafe_porch": {
+    "name": "Swamp Rabbit Cafe",
+    "xz": [
+      -1838.3,
+      -2706.2
+    ],
+    "note": "Authored outdoor stop of a neighbor's errand on the game's modeled terrain; not a surveyed amenity."
+  },
+  "hampton_station_yard": {
+    "name": "Hampton Station",
+    "xz": [
+      -1312.0,
+      -2208.0
+    ],
+    "note": "Authored outdoor stop of a neighbor's errand on the game's modeled terrain; not a surveyed amenity."
+  },
+  "mile_code_240": {
+    "name": "mile code 24.0 · Travelers Rest",
+    "xz": [
+      -3915.8,
+      -13594.3
+    ],
+    "note": "On the code the game paints on the trail there (world/srt_markers.json)."
+  },
+  "mile_code_270": {
+    "name": "mile code 27.0 · near Furman",
+    "xz": [
+      -3894.3,
+      -8922.4
+    ],
+    "note": "On the code the game paints on the trail there (world/srt_markers.json)."
+  },
+  "mile_code_314": {
+    "name": "mile code 31.4 · Swamp Rabbit Cafe",
+    "xz": [
+      -1832.8,
+      -2640.7
+    ],
+    "note": "On the code the game paints on the trail there (world/srt_markers.json)."
+  },
+  "mile_code_328": {
+    "name": "mile code 32.8 · Unity Park",
+    "xz": [
+      -1117.8,
+      -707.9
+    ],
+    "note": "On the code the game paints on the trail there (world/srt_markers.json)."
+  },
+  "hyatt_door": {
+    "name": "Hyatt Regency Greenville",
+    "xz": [
+      323.8,
+      -880.5
+    ],
+    "note": "Authored outdoor stop of a neighbor's errand on the game's modeled terrain; not a surveyed amenity."
+  },
+  "fluor_field_gate": {
+    "name": "Fluor Field",
+    "xz": [
+      -597.3726,
+      249.3726
+    ],
+    "note": "Authored outdoor stop of a neighbor's errand on the game's modeled terrain; not a surveyed amenity."
+  },
+  "greenlink_noma": {
+    "name": "Greenlink stop · Main Street",
+    "xz": [
+      135.6,
+      -879.16
+    ],
+    "note": "Authored outdoor stop of a neighbor's errand on the game's modeled terrain; not a surveyed amenity."
   }
 }

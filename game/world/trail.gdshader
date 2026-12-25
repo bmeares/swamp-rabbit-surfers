@@ -22,7 +22,7 @@ uniform vec3 edge_dark : source_color = vec3(0.21, 0.28, 0.30);
 uniform vec3 yellow : source_color = vec3(1.0, 0.81, 0.29);
 uniform vec3 white : source_color = vec3(1.0, 0.95, 0.84);
 uniform sampler2D lawn_tex : source_color, filter_linear_mipmap, repeat_enable;
-uniform float lawn_uv = 0.08;
+uniform float lawn_uv = 0.25;
 uniform vec3 lawn_tint = vec3(1.0);
 uniform bool use_lawn = false;
 uniform vec3 shoulder : source_color = vec3(0.69, 0.60, 0.47);

@@ -253,6 +253,11 @@ func _run_opening():
 	_close()
 	if story and main.content and opening_quest() != "":
 		main.content.start_quest(opening_quest())
+		var way = main.content.quest_destination(opening_quest())
+		if way is Vector3 and is_instance_valid(p):      # she looks where the way leads, not at the shops behind Cameron
+			p.rotation.y = atan2(p.global_position.x - way.x, p.global_position.z - way.z)
+			p.reset_physics_interpolation()
+			p._cam_fresh = true
 	main.msg = "Mike's oven is across Main Street. Follow the blue arrows." if story \
 		else "Welcome to Greenville! Free Play: every ride is yours. Explore anywhere."
 	await _fade_in()
@@ -276,7 +281,16 @@ func _lend_panel():
 	if life and life.director:
 		life.director.borrow(view.root)
 
+# Nobody rides through between the camera and whoever speaks.
+func _keep_clear(on: bool):
+	var crowd := get_node_or_null("/root/Crowd")
+	if crowd == null or not crowd.has_method("set_exclusion_zone"): return
+	var p: Node3D = main.me()
+	if not on: crowd.set_exclusion_zone("cutscene", Vector2.ZERO, 0.0, false)
+	elif p: crowd.set_exclusion_zone("cutscene", Vector2(p.global_position.x, p.global_position.z) - Vector2(p.global_basis.z.x, p.global_basis.z.z) * 1.5, 6.5, true)
+
 func _close():
+	_keep_clear(false)
 	var life = main.get("lifestyle")
 	if life and life.director: life.director.release(view.root if view else null)
 	for a in _temp:
@@ -344,6 +358,7 @@ func _name(id: String) -> String:
 # beside them for the scene.
 func _cast(lines: Array, extra: Array, quest_id: String):
 	var p: Node3D = main.me()
+	_keep_clear(true)
 	var want: Array = extra.duplicate()
 	for l in lines:
 		var s: String = l.get("speaker", "")
@@ -613,8 +628,8 @@ func _world_lines(sc: Dictionary, quest_id: String, opening := false):
 			var gift := Node3D.new()
 			line_prop = gift
 			actor.add_child(gift)
-			gift.position = Vector3(0.0, 1.25, -0.35)
-			preload("res://explore/glint.gd").ear_mesh(gift, Vector3.ZERO, 0.65)
+			gift.position = Vector3(0.2, 1.06, -0.36)     # in the hand, below the face
+			preload("res://explore/glint.gd").ear_mesh(gift, Vector3.ZERO, 0.42)
 			_temp.append(gift)
 		if actor and prop == "tomato" and "first_door" in main.content.st().get("flags", []):  # from the first door, with greetings
 			line_prop = preload("res://content/first_door.gd").tomato_model()
@@ -716,6 +731,8 @@ func _shot(actor: Node3D, p: Node3D, i: int, wide: bool) -> Transform3D:
 	from_dir = from_dir.normalized() if from_dir.length() > 0.1 else Vector3.BACK
 	var side := from_dir.cross(Vector3.UP)
 	var dist := 5.5 if wide else (3.6 if i % 2 == 0 else 2.9)
+	var apart := Vector2(p.global_position.x - head.x, p.global_position.z - head.z).length() if actor else INF
+	if not wide and i % 2 == 1 and absf(apart - dist) < 1.0: dist = maxf(1.9, apart - .7)   # in front of her: no shoulder of hers fills a corner
 	var pref := head + from_dir * dist + side * (1.5 if i % 2 == 0 else -1.2) + Vector3.UP * (0.0 if wide else -0.4)
 	var space := p.get_world_3d().direct_space_state
 	var ex: Array = [p.get_rid()]
@@ -728,23 +745,31 @@ func _shot(actor: Node3D, p: Node3D, i: int, wide: bool) -> Transform3D:
 		if _trunk_line_clear(candidate.origin,head): return candidate
 	return pose
 
-# Keep the city/county partnership visible throughout these joint conversations.
+# Keep the city/county partnership visible throughout these joint conversations: both faces, and she beside them, never before them.
 func _trail_pair_shot(p: Node3D) -> Transform3D:
-	var a: Vector3 = actors.ty_houck.global_position + Vector3.UP * 1.55
-	var b: Vector3 = actors.calin_owens.global_position + Vector3.UP * 1.55
-	var center := (a+b)*.5
-	var direction := p.global_position-center
-	direction.y=0; direction=direction.normalized() if direction.length()>.1 else Vector3.BACK
+	var heads: Array = [actors.ty_houck.global_position + Vector3.UP * 1.6, actors.calin_owens.global_position + Vector3.UP * 1.6]
+	var center: Vector3 = (heads[0] + heads[1]) * .5
+	var direction := p.global_position - center
+	direction.y = 0
+	direction = direction.normalized() if direction.length() > .1 else Vector3.BACK
 	var aspect := get_viewport().get_visible_rect().size.aspect()
-	var distance := maxf(5.5,a.distance_to(b)/(maxf(.5,aspect)*.4))
+	var near := maxf(3.4, heads[0].distance_to(heads[1]) * 1.5)
 	var space := p.get_world_3d().direct_space_state
-	var exclude: Array = [p.get_rid()]
-	var fallback := Transform3D(Basis(),center+direction*distance+Vector3.UP*.35).looking_at(center)
-	for angle in [0.0,35.0,-35.0,70.0,-70.0]:
-		var side := direction.rotated(Vector3.UP,deg_to_rad(angle))
-		var pose: Transform3D = FRAMING.best(space,center,center+side*distance+Vector3.UP*.35,side,exclude,50.0,aspect,distance)
-		if FRAMING.check(space,pose,50.0,aspect,a,exclude,false).ok and FRAMING.check(space,pose,50.0,aspect,b,exclude,false).ok: return pose
-	return fallback
+	var best_pose := Transform3D(Basis(), center + direction * 6.0 + Vector3.UP * 1.6).looking_at(center)
+	var best_score := -INF
+	for angle in [0.0, 25.0, -25.0, 45.0, -45.0, 65.0, -65.0, 90.0, -90.0]:
+		for far in [near, near + 1.2, near + 2.6]:
+			for high in [.15, .8, 1.5]:
+				var at: Vector3 = center + direction.rotated(Vector3.UP, deg_to_rad(angle)) * far + Vector3.UP * high
+				var pose := Transform3D(Basis(), at).looking_at(center + Vector3.DOWN * .3, Vector3.UP)
+				var score: float = -absf(angle) * .01 - high * .1
+				for head: Vector3 in heads:
+					score -= 4.0 * FRAMING.check(space, pose, 50.0, aspect, head, [p.get_rid()], false).why.size()
+					if not FRAMING.open(pose, 50.0, aspect, head): score -= 3.0
+				if score > best_score:
+					best_score = score
+					best_pose = pose
+	return best_pose
 
 # --- b35: the finale ------------------------------------------------------------------------------------------------
 # Bennett: after Knox White, a full finale cinematic: a camera tour of real Greenville in the game world (Falls Park and
@@ -926,7 +951,7 @@ func _play_tour(id: String):
 		if absf(float(env.hour) - float(env_was.hour)) > 0.01: env.set_hour(float(env_was.hour))
 		env.frozen = env_was.frozen
 	_close()
-	main.msg = "The story is complete! Neighbors have Rabbit Bucks gigs now: look for $ over their heads. Or just explore."
+	main.msg = "The story is complete! Neighbors with a $ have small jobs for you."
 	await _fade_in()
 
 # --- b40 FINALE: the finale opens the festival ----------------------------------------------------------------------

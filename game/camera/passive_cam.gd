@@ -120,7 +120,7 @@ func state() -> Dictionary:
 	return {}
 
 func blocked(m: Node) -> bool:
-	if preload("res://party/input_guard.gd").competition_active(m): return true
+	if preload("res://ui/input_guard.gd").competition_active(m): return true
 	if get_tree().paused or m.get("freecam") != null:
 		return true
 	if ControllerUI.blocks_gameplay():
@@ -240,7 +240,7 @@ func _process(dt: float):
 			driving = false  # an owner took over (photo mode, a cutscene, a menu): let it, keep the orbit for after
 			handoff = false
 		return
-	if p.visual: p.visual.visible = true  # passive views frame the rider, including a first-person player's seat or hammock
+	if p.visual: p.visual.visible = k != "ride"  # passive views frame the rider, including a first-person player's seat or hammock; aboard a bus her head would stand out of the roof
 	preload("res://player/first_person_visual.gd").apply(p, false)
 	if k != _last_kind:  # a new passive state: its own view first
 		# Activities used to freeze the lens inside the moving rider's head.

@@ -68,7 +68,7 @@ func bind() -> bool:
 				main = n
 		if main == null:
 			return false
-	if preload("res://party/input_guard.gd").competition_active(main): return false
+	if preload("res://ui/input_guard.gd").competition_active(main): return false
 	var w: Node3D = main.get_node_or_null("World")
 	if w == null or w.terrain == null or main.env == null:
 		return false
@@ -78,21 +78,8 @@ func bind() -> bool:
 func rider() -> Node3D:
 	return main.me() if main else null
 
-func _party_playing() -> bool:
-	if not is_instance_valid(main) and is_inside_tree():
-		main=null
-		for host in get_tree().root.get_children():
-			if host.has_method("me") and host.has_method("ground") and host.get("env")!=null:
-				main=host;break
-	return is_instance_valid(main) and (main.get("party_session")==true or preload("res://party/input_guard.gd").competition_active(main))
-
 func _process(_dt):
 	var bound:=bind()
-	if _party_playing():
-		if is_instance_valid(toast): toast.hide()
-		if _toast_tw: _toast_tw.kill();_toast_tw=null
-		_toast_modal_held=false
-		return
 	if bound and is_instance_valid(toast) and toast.visible and _racing():
 		toast.hide()
 		if _toast_tw: _toast_tw.kill(); _toast_tw = null
@@ -137,8 +124,7 @@ func commit():
 		main.set_save.rpc_id(uid, s, main.msg)
 	else:
 		main.save.journal = journal()
-		if not bool(main.get("party_session")):
-			preload("res://save_file.gd").write(main.SAVE, main.save)
+		preload("res://save_file.gd").write(main.SAVE, main.save)
 
 # --- place and time words --------------------------------------------------------------------------
 
@@ -202,7 +188,8 @@ func _racing() -> bool:
 	return is_instance_valid(main) and is_instance_valid(main.get("park_trial")) and main.park_trial._leg>0
 
 func show_toast(kicker: String, title: String, line := "", secs := 3.2):
-	if _party_playing() or _racing(): return
+	if _racing(): return
+	secs = minf(secs, 3.2)
 	toast.show_text(kicker, title, line)
 	toast.visible = true
 	if _toast_tw: _toast_tw.kill()
@@ -277,12 +264,12 @@ func _count(k: String) -> String:
 # Wait until the pause layer has actually left the tree. ControllerUI still
 # owns its focus for the rest of the frame in which the button was pressed.
 func camera_from_book(book: Control, selected_frame := ""):
-	if page != book or not is_instance_valid(main) or _party_playing(): return
+	if page != book or not is_instance_valid(main): return
 	var host := main
 	book.close_book(false)
 	host.menus.close_pause()
 	await get_tree().process_frame
-	if not is_instance_valid(host) or host != main or _party_playing(): return
+	if not is_instance_valid(host) or host != main: return
 	if not photo.enter(selected_frame):
 		host.msg = "Finish this activity to use the camera."
 

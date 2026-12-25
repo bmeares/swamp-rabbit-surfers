@@ -1,22 +1,16 @@
 extends SceneTree
-const SERVICE=preload("res://party/freeplay_toys.gd")
+const SERVICE=preload("res://toys/freeplay_toys.gd")
 var fails:=0
-class MatchStub extends Node:
- var on:=false
- func engaged() -> bool: return on
 class Host extends Node3D:
  var world_ready:=true
- var party_session:=false
  var begin_pending:=false
  var travel_pending:=false
  var free_mode:=true
  var msg:=""
  var players:=Node3D.new()
- var party:=MatchStub.new()
- func _ready(): add_child(players); add_child(party)
+ func _ready(): add_child(players)
  func me() -> Node: return players.get_node_or_null("1")
  func free_play() -> bool: return free_mode
- func competitive_party() -> Node: return party
  func local_riders() -> Array: return players.get_children()
  func ground(at: Vector2,_under:=false) -> Vector3: return Vector3(at.x,0,at.y)
 class Rider extends CharacterBody3D:
@@ -31,7 +25,7 @@ class Rider extends CharacterBody3D:
  func _init():
   var shape:=CollisionShape3D.new(); shape.shape=CapsuleShape3D.new(); shape.position.y=1; add_child(shape)
  func _ijp(_action: String) -> bool: return false
- func party_fire_pressed() -> bool: return false
+ func toy_fire_pressed() -> bool: return false
  func knock(push: Vector2): hits+=1; knock_t=1; velocity=Vector3(push.x,0,push.y)
 func check(ok: bool,label: String):
  print("FREEPLAY_TOYS ","PASS " if ok else "FAIL ",label)
@@ -104,10 +98,7 @@ func run():
  a.position=service.stations[4].at
  service._action("1","borrow")
  check(not service.inventory.has("1"),"return rack puts borrowed toys away")
- host.party.on=true
- service._action("1","borrow")
- check(not service.available() and service.inventory.is_empty(),"Party suspends Free Play items")
- host.party.on=false; host.free_mode=false
+ host.free_mode=false
  check(not service.available(),"Story mode does not enable playground combat")
  host.free_mode=true
  service.clock=100

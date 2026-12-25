@@ -1,7 +1,6 @@
 extends SceneTree
 var fails:=0
 class MainStub extends Node3D:
- var party_session:=true
  var world_ready:=false
  var begin_pending:=false
  var SAVE:="user://slot_1.json"
@@ -25,8 +24,8 @@ func run():
  var coop=load("res://coop/coop.gd").new(); coop.main=main; main.add_child(coop)
  coop.set_process(false); coop.set_physics_process(false); coop._claim_host(0)
  var start:=InputEventJoypadButton.new(); start.device=1; start.button_index=JOY_BUTTON_START; start.pressed=true
- coop._input(start)
- ok(coop.members.size()==1 and coop.guest_wardrobe==null,"Start joins Party immediately without a wardrobe detour")
+ coop.join(1,0)
+ ok(coop.members.size()==1,"a second controller has a seat")
  var member: Dictionary=coop.members[0]
  var appearance: Dictionary=member.appearance.duplicate(true)
  coop._joy_connection_changed(1,false)

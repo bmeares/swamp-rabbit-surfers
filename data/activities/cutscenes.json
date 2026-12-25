@@ -1,5 +1,5 @@
 {
-  "_doc": "b34 story cutscenes (game/content/cutscenes.gd, game/ui/cutscene_player.gd). 'opening' plays once on a new game over the loading screen (cards), then in the world (lines), then hands out give_quest. 'pre:<quest>' plays the first time you talk to the giver while the story mission is offered; 'post:<quest>' plays after the Mission accomplished card. Each plays once (save.cutscenes_seen). Speakers are npcs.json ids; '' is narration. story_only lines are dropped in a Free Play slot. Real places and history only; real people speak only in their in-game roles. b35: 'finale' plays once after post:q_knox_district: a camera tour of real places in the game world ('tour': shots with a look point [x, z], a camera start 'from' and end 'to' as [x, z, height above the look point's ground], seconds, and a subtitled line; 'kids' spawns children playing at that shot), then 'credits' cards. Knox speaks in subtitles only (no voice blips). Facts come from in-game lore cards (lore.json).",
+  "_doc": "b34 story cutscenes (game/content/cutscenes.gd, game/ui/cutscene_player.gd). 'opening' plays once on a new game over the loading screen (cards), then in the world (lines), then hands out give_quest. 'pre:<quest>' plays the first time you talk to the giver while the story mission is offered; 'meet:<quest>' plays when she walks up to the person a running mission starts with (content/first_ride.gd). 'post:<quest>' plays after the Mission accomplished card. Each plays once (save.cutscenes_seen). Speakers are npcs.json ids; '' is narration. story_only lines are dropped in a Free Play slot. Real places and history only; real people speak only in their in-game roles. b35: 'finale' plays once after post:q_knox_district: a camera tour of real places in the game world ('tour': shots with a look point [x, z], a camera start 'from' and end 'to' as [x, z, height above the look point's ground], seconds, and a subtitled line; 'kids' spawns children playing at that shot), then 'credits' cards. Knox speaks in subtitles only (no voice blips). Facts come from in-game lore cards (lore.json).",
   "scenes": {
     "opening": {
       "title": "Welcome to Greenville",
@@ -34,36 +34,31 @@
         },
         {
           "speaker": "cameron_campbell",
-          "text": "Here's why you're here: the whole city is getting ready for Fall for Greenville, our big food festival on Main Street, and we need fresh eyes to help it all come together."
-        },
-        {
-          "speaker": "cameron_campbell",
           "text": "This is Main Street. The falls on the Reedy are just down the hill. Everybody here started out new once."
         },
         {
           "speaker": "cameron_campbell",
           "story_only": true,
           "text": "First stop: Main St Mike. Nobody knows the neighbors like the person who delivers their pizza."
-        },
+        }
+      ],
+      "give_quest": "q_mike_pizza"
+    },
+    "meet:q_mike_pizza": {
+      "title": "At Mike's oven",
+      "lines": [
         {
           "speaker": "main_st_mike",
-          "story_only": true,
           "anim": "wave",
           "prop": "pizza_bike",
           "text": "Hey, friend! Cameron said you'd be coming. The oven's hot and I've got a pizza that needs a ride."
         },
         {
           "speaker": "main_st_mike",
-          "story_only": true,
           "prop": "pizza_bike",
           "text": "Borrow my delivery bike. One pizza to 5 McHan Street, then swing back here and the bike is yours."
-        },
-        {
-          "speaker": "cameron_campbell",
-          "text": "See? Five minutes in Greenville and you already have friends. Welcome home!"
         }
-      ],
-      "give_quest": "q_mike_pizza"
+      ]
     },
     "post:q_mike_pizza": {
       "title": "Word gets around",
@@ -71,20 +66,13 @@
         {
           "speaker": "main_st_mike",
           "anim": "wave",
-          "text": "You know what you just did? You met a whole street. 5 McHan already texted me a thumbs-up."
+          "text": "You know what you just did? You met a whole street. 5 McHan already texted me a thumbs-up.",
+          "prop": "tomato"
         },
         {
           "speaker": "main_st_mike",
-          "text": "Three Rabbit gifts for the road: Ears add midair hops, Tails add sprint rings, and Legs make your sprint faster. Find more around town or earn them helping friends."
-        },
-        {
-          "speaker": "main_st_mike",
-          "text": "Here, take this for luck: a Swamp Rabbit ear. Each ear gives you one more hop in midair: press Jump again while you're in the air. Find more and you can hop higher and higher.",
+          "text": "Here, take this for luck: a Swamp Rabbit ear. Each ear gives you one more hop in midair: press Jump again while you're in the air.",
           "prop": "ear"
-        },
-        {
-          "speaker": "main_st_mike",
-          "text": "Open Pause and choose Reedy Rides. Gear comes first: buy Ears, Tails, or Legs with your delivery money. Any one counts toward Steve’s mission."
         },
         {
           "speaker": "main_st_mike",
@@ -93,14 +81,6 @@
         {
           "speaker": "main_st_mike",
           "text": "It's a short ride up from Main. Look for the little house on your map and fix it up however you like."
-        },
-        {
-          "speaker": "main_st_mike",
-          "text": "And word travels fast on Main. Steve Eager is rehearsing music for Fall for Greenville, and I told him you've got rhythm."
-        },
-        {
-          "speaker": "main_st_mike",
-          "text": "Do you have rhythm? Doesn't matter. Head to the TD Stage, down by the river behind the Peace Center, and tell him Mike sent you."
         }
       ]
     },
@@ -163,7 +143,7 @@
         },
         {
           "speaker": "shannon_lavrine",
-          "text": "Visitors from Boston are coming to see how a city can turn its river into the heart of downtown."
+          "text": "A delegation from Harvard is coming, faculty and graduate researchers, to see how a city can turn its river into the heart of downtown."
         },
         {
           "speaker": "shannon_lavrine",
@@ -177,11 +157,11 @@
         {
           "speaker": "shannon_lavrine",
           "anim": "wave",
-          "text": "They loved it. Half the group is still standing on the Liberty Bridge taking photos."
+          "text": "The delegation left with pages of notes, and the group photo is already on my desk."
         },
         {
           "speaker": "shannon_lavrine",
-          "text": "One of them dropped this on the bridge and insisted you keep it: a Swamp Rabbit ear. Apparently they bring luck.",
+          "text": "One of them found this on the bridge and asked me to pass it on: a Swamp Rabbit ear. Locals say they bring luck.",
           "prop": "ear"
         },
         {
@@ -215,7 +195,7 @@
         },
         {
           "speaker": "tima_belge",
-          "text": "Let's build a play yard the neighborhood can use, then carry the play kits downtown. Mind the pieces, they're heavier than they look."
+          "text": "Let's raise a play yard the neighborhood can use, then ride the play kits on my cargo bike to the neighborhood's first shared play space."
         }
       ]
     },
@@ -268,7 +248,7 @@
         },
         {
           "speaker": "mary_mcgowan",
-          "text": "Take each bike at drop-off, park it in any open rack, and return the right bike when its owner comes back. Watch both queues!"
+          "text": "Take each bike at drop-off, park it in any open rack, and return the right bike when its owner comes back."
         }
       ]
     },
@@ -278,11 +258,7 @@
         {
           "speaker": "mary_mcgowan",
           "anim": "wave",
-          "text": "Every bike is back with its owner. Thank you for keeping the festival rolling!"
-        },
-        {
-          "speaker": "mary_mcgowan",
-          "text": "The volunteers saved this Swamp Rabbit ear for you. You've earned it!",
+          "text": "The volunteers saved this Swamp Rabbit ear for you.",
           "prop": "ear"
         },
         {
@@ -325,7 +301,7 @@
         },
         {
           "speaker": "knox_white",
-          "text": "First, round up Mike, Steve, Shannon, Mary and Tina. Ride into each marker and stop briefly to invite them. Then come back to me, and we'll break ground together."
+          "text": "Ty and Calin are coming from the trail. Visit Mary, Steve, Shannon, Mike and Tina where they are, and stop briefly to invite each one. Then come back here, and we'll break ground together."
         }
       ]
     },
@@ -337,7 +313,9 @@
         "steve_eager",
         "shannon_lavrine",
         "mary_mcgowan",
-        "tima_belge"
+        "tima_belge",
+        "ty_houck",
+        "calin_owens"
       ],
       "lines": [
         {
@@ -399,7 +377,9 @@
         "main_st_mike",
         "shannon_lavrine",
         "mary_mcgowan",
-        "tima_belge"
+        "tima_belge",
+        "ty_houck",
+        "calin_owens"
       ],
       "lines": [
         {
@@ -414,19 +394,11 @@
         },
         {
           "speaker": "knox_white",
-          "text": "The lot's closed now, and the drivers use the garages nearby. So first the asphalt comes up, from the low end, so the rain keeps draining toward the Reedy. The wrecking ball takes the old poles, kiosks and low buildings, and the dump trucks haul it all off."
+          "text": "The lot's closed now, and the drivers use the garages nearby. The asphalt comes up from the low end, so the rain keeps draining toward the Reedy."
         },
         {
           "speaker": "knox_white",
-          "text": "Then the garage: 1,250 spaces underground, dug out from the ramp on Calvin Street. The cars go below. The people get the riverfront."
-        },
-        {
-          "speaker": "mary_mcgowan",
-          "text": "A golden shovel and a guitar. Greenville knows how to start a project."
-        },
-        {
-          "speaker": "knox_white",
-          "text": "Ready when you are. Step up to the sign and break ground."
+          "text": "Ready when you are. The wrecking ball's waiting for you."
         }
       ]
     },
@@ -449,11 +421,7 @@
         },
         {
           "speaker": "knox_white",
-          "text": "Put each one on its outline, turned the right way, and it fits the plan. Anywhere clear still works, but a good fit serves more people."
-        },
-        {
-          "speaker": "shannon_lavrine",
-          "text": "I'll be checking."
+          "text": "The crane's yours. Lower each one onto its gold outline, centered and square, and it fits the plan. A good fit serves more people."
         }
       ]
     },
@@ -551,18 +519,18 @@
           "id": "district_overlook",
           "look": [
             20.0,
-            100.0,
-            0.0
+            88.0,
+            6.0
           ],
           "from": [
-            166.8,
-            142.1,
-            4.0
+            154.0,
+            94.0,
+            15.0
           ],
           "to": [
-            171.2,
-            150.2,
-            4.0
+            140.0,
+            92.0,
+            12.0
           ],
           "secs": 7.0,
           "text": "The Open Park runs down to the Reedy. Rebuild it for a better medal any time from the district plaque on Falls Street."
@@ -578,62 +546,68 @@
         {
           "id": "falls",
           "look": [
-            8.0,
-            70.0,
-            0.0
+            13.0,
+            57.0,
+            2.75
           ],
           "from": [
-            30.0,
-            98.0,
-            2.0
+            15.5,
+            97.0,
+            1.15
           ],
           "to": [
-            27.0,
-            93.5,
-            1.8
+            14.5,
+            92.0,
+            0.55
           ],
           "secs": 9.0,
-          "text": "For more than forty years, a four-lane highway bridge ran right over these falls. Most people driving across never knew they were here."
+          "text": "For more than forty years, a four-lane highway bridge ran right over these falls. Most people driving across never knew they were here.",
+          "fov": 42,
+          "level": true
         },
         {
           "id": "liberty_bridge",
           "look": [
-            0.0,
-            95.0,
-            5.0
+            4.0,
+            97.0,
+            15.22
           ],
           "from": [
-            -9.0,
-            123.0,
-            2.0
+            -49.0,
+            83.0,
+            25.52
           ],
           "to": [
-            -15.0,
-            115.0,
-            2.0
+            -45.0,
+            85.0,
+            24.32
           ],
           "secs": 9.0,
-          "text": "In 2002 Greenville took the Camperdown Bridge down and built Falls Park and the Liberty Bridge instead: a bridge just for people."
+          "text": "In 2002 Greenville took the Camperdown Bridge down and built Falls Park and the Liberty Bridge instead: a bridge just for people.",
+          "fov": 51,
+          "level": true
         },
         {
           "id": "main_street",
           "look": [
-            59.8,
-            -222.6,
-            5.0
+            121.0,
+            -378.0,
+            3.5
           ],
           "from": [
-            19.5,
-            -115.0,
-            5.0
+            105.0,
+            -341.0,
+            2.7
           ],
           "to": [
-            24.8,
-            -129.1,
-            4.5
+            107.0,
+            -346.0,
+            2.25
           ],
           "secs": 9.0,
-          "text": "Main Street used to carry four lanes of traffic. In the 1970s the city cut it to two, planted trees and widened the sidewalks, so people could stay awhile."
+          "text": "Main Street used to carry four lanes of traffic. In the 1970s the city cut it to two, planted trees and widened the sidewalks, so people could stay awhile.",
+          "fov": 57,
+          "level": true
         },
         {
           "id": "peace_center",
@@ -678,22 +652,24 @@
         {
           "id": "unity_park",
           "look": [
-            -1080.0,
-            -720.0,
-            0.0
+            -1133.8,
+            -607.0,
+            10.6
           ],
           "from": [
-            -1180.0,
-            -830.0,
-            25.0
+            -989.0,
+            -674.0,
+            29.0
           ],
           "to": [
-            -1170.0,
-            -820.0,
-            22.0
+            -1003.0,
+            -665.0,
+            22.5
           ],
           "secs": 9.0,
-          "text": "Unity Park opened in 2022. It took in Mayberry Park, built in 1925 for Black children, and made a long-promised park whole, for everyone."
+          "text": "Unity Park opened in 2022. It took in Mayberry Park, built in 1925 for Black children, and made a long-promised park whole, for everyone.",
+          "fov": 47,
+          "level": true
         },
         {
           "id": "splash_pad",
@@ -744,17 +720,19 @@
             6.0
           ],
           "from": [
-            194.2,
-            123.6,
-            14.0
+            214.0,
+            118.0,
+            26.0
           ],
           "to": [
-            189.2,
-            108.8,
-            10.0
+            211.0,
+            108.0,
+            23.0
           ],
           "secs": 10.0,
-          "text": "This redevelopment will emphasize thoughtful design that complements downtown's beloved riverfront environment, enhancing the pedestrian experience along the Reedy River and integrating seamlessly into the surrounding conference district."
+          "text": "This redevelopment will emphasize thoughtful design that complements downtown's beloved riverfront environment, enhancing the pedestrian experience along the Reedy River and integrating seamlessly into the surrounding conference district.",
+          "fov": 49,
+          "level": true
         },
         {
           "id": "library",
@@ -779,42 +757,46 @@
         {
           "id": "falls_wide",
           "look": [
-            5.0,
-            80.0,
-            2.0
+            6.0,
+            74.0,
+            7.96
           ],
           "from": [
-            27.0,
-            113.0,
-            10.0
+            2.0,
+            144.0,
+            25.96
           ],
           "to": [
-            22.0,
-            108.0,
-            8.0
+            5.0,
+            138.0,
+            22.96
           ],
           "secs": 10.0,
-          "text": "Greenville is special because it builds for people: places to walk, to ride, to play and to sit by the river."
+          "text": "Greenville is special because it builds for people: places to walk, to ride, to play and to sit by the river.",
+          "fov": 49,
+          "level": true
         },
         {
           "id": "falls_close",
           "look": [
-            12.0,
-            70.0,
-            0.0
+            13.0,
+            56.0,
+            1.61
           ],
           "from": [
-            -6.0,
-            100.0,
-            2.0
+            11.0,
+            89.0,
+            -0.49
           ],
           "to": [
-            -2.0,
-            96.0,
-            2.0
+            12.5,
+            85.0,
+            -0.89
           ],
           "secs": 8.0,
-          "text": "Thank you for helping build it, neighbor. Now go enjoy it."
+          "text": "Thank you for helping build it, neighbor. Now go enjoy it.",
+          "fov": 43,
+          "level": true
         }
       ],
       "credits": [
@@ -849,6 +831,83 @@
         "secs": 10.0,
         "text": "And down on Main Street, the festival's already going. Go find something good to eat."
       }
+    },
+    "pre:q_ty_trail_connections": {
+      "title": "Where the lines meet",
+      "actors": [
+        "ty_houck",
+        "calin_owens"
+      ],
+      "lines": [
+        {
+          "speaker": "ty_houck",
+          "anim": "wave",
+          "unless_done": "q_community_ride",
+          "text": "Mike said you'd be by. I'm Ty Houck, with Greenville County's greenways, and this is Calin Owens, with the City of Greenville."
+        },
+        {
+          "speaker": "calin_owens",
+          "unless_done": "q_community_ride",
+          "text": "Ty's greenways carry the long trail; my city projects make the links through town. Neither of us could build the network alone."
+        },
+        {
+          "speaker": "ty_houck",
+          "unless_done": "q_community_ride",
+          "text": "Our board's lines only light where they meet. Ride the county's trail with me first: the neighbors beside it will tell you where they wish it reached."
+        },
+        {
+          "speaker": "ty_houck",
+          "anim": "wave",
+          "if_done": "q_community_ride",
+          "text": "Welcome back! The county's Green Line is still lit from your ride, so the county's half is done."
+        },
+        {
+          "speaker": "calin_owens",
+          "if_done": "q_community_ride",
+          "text": "The city's half is mine: Blue and Gold. Neither of us could build the network alone, and it only works where our lines meet."
+        },
+        {
+          "speaker": "calin_owens",
+          "if_done": "q_community_ride",
+          "text": "A grandmother is waiting by the trishaw. Take her home to the South Hudson Street trailhead, gently, then ride our link back here."
+        }
+      ]
+    },
+    "post:q_ty_trail_connections": {
+      "title": "One network",
+      "actors": [
+        "ty_houck",
+        "calin_owens"
+      ],
+      "lines": [
+        {
+          "speaker": "calin_owens",
+          "anim": "wave",
+          "text": "There it is: the county's trail and the city's links, lit on one board."
+        },
+        {
+          "speaker": "ty_houck",
+          "text": "Someone riding from the county's trail onto a city link shouldn't notice the seam. That only happens when we plan it together."
+        },
+        {
+          "speaker": "calin_owens",
+          "text": "And the neighbors' wishes are solid lines on the board now. That's how the next links start."
+        },
+        {
+          "speaker": "ty_houck",
+          "unless_done": "q_community_ride",
+          "text": "We saved you this: a Swamp Rabbit ear, from the county and the city both.",
+          "prop": "ear"
+        },
+        {
+          "speaker": "calin_owens",
+          "text": "And keep the longboard. Unity Park's paths are made for carving."
+        },
+        {
+          "speaker": "calin_owens",
+          "text": "Steve Eager is putting the festival music together at the TD Stage, by the river behind the Peace Center. Take the trail; it's the quick way."
+        }
+      ]
     }
   }
 }

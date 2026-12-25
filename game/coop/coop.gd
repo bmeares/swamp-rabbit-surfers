@@ -38,12 +38,7 @@ const LETTERS := 15.0        # px on the screen at least, whatever size the HUD 
 var main: Node
 var _interact: Node           # the autoload that knows the water
 var members: Array = []       # {index, device, rider, slot, save, earned, view, cam, tag, note, dirty}
-var _party_suspended := false # Keep paired seats on the title without live riders or Story rewards.
 var shared := false
-var _party_view := -1 # -1 preference, 0 split race/option, 1 compact arena
-var _party_replay := false # A separate results viewport owns the world render.
-var _party_update_modes := {} # weak viewport references -> original update mode
-var _party_tag_sizes := {} # preserve split/exploration label sizes exactly
 var join_panel: Control
 var _choosers := {}           # device -> {sel, choices}: a pad that pressed Start and is picking a slot
 var _layer: CanvasLayer
@@ -75,8 +70,8 @@ var _wardrobe_queue: Array[int] = []
 var _wardrobe_index := -1
 var _wardrobe_was_paused := false
 var _wardrobe_focus: WeakRef
+var _was_solo_stage := false
 
-# Party Mode shares local riders, input and cameras with exploration co-op.
 # Twelve seats everywhere; each additional rider still needs its own controller.
 static func max_players() -> int:
 	return SEATS.MAX_PLAYERS
@@ -168,8 +163,6 @@ func _joy_connection_changed(device: int, connected: bool):
 			Input.action_release(action)
 
 func _exit_tree():
-	_release_party_view_leases()
-	_party_replay = false
 	for member in members: _drop_actions(int(member.index))
 	if _root3d_off:
 		var viewport := get_viewport()
@@ -208,47 +201,8 @@ func p1_view() -> Dictionary:
 	if not _split or _p1.is_empty() or not is_instance_valid(_p1.box): return {}
 	return {"cam": _p1.cam, "rect": Rect2(_p1.box.position, _p1.box.size)}
 
-# Party overrides never write prefs or destroy the split cameras being borrowed.
 func effective_shared() -> bool:
-	return shared and not _one.apart if _party_view < 0 else _party_view == 1
-
-func set_party_view(view: int):
-	if _party_view == view: return
-	if _party_view == 1:
-		_release_party_view_leases()
-	_party_view = view
-	# Arena cameras may release their override after this co-op node has left
-	# the scene. Remember the selection without touching a detached viewport.
-	if not is_inside_tree(): return
-	if view == 1:
-		var views: Array = [_p1]
-		for m in members: views.append(m.get("view", {}))
-		for data: Dictionary in views:
-			if data.get("vp") and is_instance_valid(data.vp):
-				_party_update_modes[weakref(data.vp)] = data.vp.render_target_update_mode
-				data.vp.render_target_update_mode = SubViewport.UPDATE_DISABLED
-		if is_instance_valid(_p1_tag): _arena_tag(_p1_tag)
-		for member in members:
-			if is_instance_valid(member.get("tag")): _arena_tag(member.tag)
-	_one.reset()
-	for m in members: _ensure_camera(m)
-	if main:
-		var split := not effective_shared() and not _want_full() and not riders().is_empty()
-		_set_split(split)
-		_split_fx(not effective_shared() and not riders().is_empty())
-		if split: _layout()
-
-func _release_party_view_leases():
-	for ref in _party_update_modes:
-		var vp = ref.get_ref()
-		if is_instance_valid(vp): vp.render_target_update_mode = _party_update_modes[ref]
-	_party_update_modes.clear()
-	for ref in _party_tag_sizes:
-		var tag = ref.get_ref()
-		if is_instance_valid(tag):
-			tag.pixel_size = _party_tag_sizes[ref][0]
-			tag.position = _party_tag_sizes[ref][1]
-	_party_tag_sizes.clear()
+	return shared and not _one.apart
 
 func set_shared(on: bool):
 	shared = on
@@ -315,7 +269,7 @@ func refresh_input_bindings():
 	for action in InputMap.get_actions():
 		if not String(action).begins_with("ui_"): Input.action_release(action)
 	for member in members:
-		_make_actions(int(member.index), 2147483647 if _party_suspended or member.get("disconnected", false) else int(member.device))
+		_make_actions(int(member.index), 2147483647 if member.get("disconnected", false) else int(member.device))
 
 # Consuming an event does not clear Input's already updated polled gameplay actions.
 func _release_gameplay(e: InputEvent, prefix: String = ""):
@@ -368,21 +322,8 @@ func _slot_choices() -> Array:
 		out.append({"slot": int(s.id), "text": "Game slot %d · %s · %d Rabbit Bucks" % [int(s.id), mode, int(d.get("bucks", 0))]})
 	return out
 
-func join_connected_party():
-	# Clicking Quick Party explicitly includes connected pads. Never restore old
-	# device IDs from disk or attach a Story slot to a competitive session.
-	if main==null or not main.get("party_session") or online():return
-	var devices:=Input.get_connected_joypads()
-	if host_device()<0 and not devices.is_empty():_claim_host(devices[0])
-	for device in devices:
-		if members.size()+1>=max_players():break
-		if device!=host_device():join(device,0)
-
 func join(device: int, slot: int) -> Dictionary:
 	if device < 0 or device == host_device(): return {}
-	# Opening exploration's explicit join flow starts a fresh Story crew.
-	# The Party roster otherwise stays paired until Party resumes.
-	if _party_suspended and not _party_join(): discard_suspended_party()
 	if why_not() != "" or device in members.map(func(m): return m.device): return {}
 	# Direct programmatic joins keep the existing host-zero convention if no pad has claimed P1.
 	if host_device() < 0:
@@ -421,7 +362,7 @@ func restore_pending():
 			var existing: Array = members.filter(func(m): return int(m.device) == int(p.device))
 			var member: Dictionary = existing[0] if not existing.is_empty() else join(int(p.device), int(p.slot))
 			if member.is_empty(): continue
-			if p.get("appearance") is Dictionary: member.appearance = PLAYER.normalize(p.appearance) if main.party_session else PLAYER.story_look(p.appearance)
+			if p.get("appearance") is Dictionary: member.appearance = PLAYER.story_look(p.appearance)
 			if not is_instance_valid(member.rider) and main.me(): _spawn(member)
 			if is_instance_valid(member.rider): member.rider.appearance = member.appearance
 
@@ -469,7 +410,7 @@ func _open_next_wardrobe():
 	_wardrobe_focus = weakref(focused) if focused else null
 	get_tree().paused = true
 	_wardrobe_index = index
-	guest_wardrobe = load("res://ui/wardrobe.gd").new(main.menus, member.appearance, {"guest_player": index, "pad_device": member.device, "foreign_pad": _wardrobe_foreign_input, "party_mode": bool(main.get("party_session"))})
+	guest_wardrobe = load("res://ui/wardrobe.gd").new(main.menus, member.appearance, {"guest_player": index, "pad_device": member.device, "foreign_pad": _wardrobe_foreign_input})
 	guest_wardrobe.add_to_group("coop_wardrobe")
 	guest_wardrobe.done.connect(func(look):
 		_commit_member_look(member, look)
@@ -531,14 +472,14 @@ func _spawn(m: Dictionary):
 	p.coop_index = m.index
 	p.input_prefix = "p%d_" % m.index
 	p.appearance = m.get("appearance", PLAYER.saved_look(m.save) if not m.save.is_empty() else _guest_look(m.index))
-	if not main.party_session: p.appearance = PLAYER.story_look(p.appearance)
+	p.appearance = PLAYER.story_look(p.appearance)
 	p.free_play = main.free_play()
 	p.position = _beside_spot(m.index, []) if host else Vector3.ZERO  # never inside player 1, even for one tick
 	p.set_meta("coop_color", COLORS[m.index - 1])
 	p.process_mode = Node.PROCESS_MODE_PAUSABLE  # this manager runs while paused (menus); its riders pause with the world
 	add_child(p)
 	p.add_to_group("coop_riders")
-	main._apply_play(p)  # the host's vehicles and modes: the party rides what player 1 has
+	main._apply_play(p)  # the host's vehicles and modes: friends ride what player 1 has
 	if host:
 		p.mode = host.mode if host.mode in p.allowed and host.mode != "plane" else "walk"
 		p.rotation.y = host.rotation.y
@@ -581,7 +522,6 @@ func leave_all():
 	if is_instance_valid(guest_wardrobe): _close_guest_wardrobe()
 	for m in members.duplicate(): leave(m.index)
 	if get_tree() and get_tree().has_meta("coop_pending"): get_tree().remove_meta("coop_pending")
-	_party_suspended = false
 
 func _despawn_member(member: Dictionary):
 	if is_instance_valid(member.rider):
@@ -597,41 +537,6 @@ func _despawn_member(member: Dictionary):
 	member.rider = null
 	for key in ["cam", "view", "tag"]: member.erase(key)
 
-func suspend_party():
-	# Runtime ownership only: never persist device IDs or keep physical riders
-	# behind the title. Disconnect events continue to protect each reserved seat.
-	_party_suspended = true
-	_wardrobe_queue.clear()
-	if is_instance_valid(guest_wardrobe): _close_guest_wardrobe()
-	close_join()
-	_choosers.clear()
-	_joy_axis_armed.clear()
-	_end()
-	for member in members: _despawn_member(member)
-	if get_tree().has_meta("coop_pending"): get_tree().remove_meta("coop_pending")
-	_p1_last = Vector3.INF
-	_host_prev.clear()
-	refresh_input_bindings()
-	_publish_pads()
-	_refresh_toast()
-
-func resume_party():
-	if not _party_suspended: return
-	_party_suspended = false
-	var pending: Array = []
-	for member in members:
-		if not _pending_device_connected(int(member.device)): member.disconnected = true
-		pending.append({"device":member.device, "slot":member.slot, "appearance":member.appearance})
-	if not pending.is_empty(): get_tree().set_meta("coop_pending", pending)
-	_sync_t = 0.0
-	refresh_input_bindings()
-	_publish_pads()
-
-func discard_suspended_party():
-	# Choosing Story is an explicit mode change. Party-only seats must not
-	# auto-spawn into it or write a previously attached Story slot.
-	if _party_suspended: leave_all()
-
 func _end():
 	# Keep P1 ownership when the last guest leaves.
 	_release_pads()
@@ -644,6 +549,7 @@ func _end():
 	if is_instance_valid(_pill_layer): _pill_layer.queue_free()
 	_p1_tag = null
 	_pill_layer = null
+	_was_solo_stage = false
 	var p1: Node = main.me() if main else null
 	if p1 and p1.cam: p1._cam_fresh = true
 
@@ -651,7 +557,6 @@ func _end():
 
 func open_join(host: Control) -> Control:
 	if host == null: return null
-	if _party_suspended and not _party_join(): discard_suspended_party()
 	close_join()
 	var shade := Control.new()
 	shade.name = "LocalCoopJoin"
@@ -722,7 +627,6 @@ func _refresh_join():
 		body.text = why
 	else:
 		body.text = "On another controller, press Start to join (up to %d players). Player 1 keeps the keyboard and the first controller used, talks to people and starts missions. Everyone shares the Rabbit Bucks." % max_players()
-	if _party_join(): body.text = "On another controller, press Start to join Party Mode (up to %d players). Everyone gets equal gear; all controllers can use the menus." % max_players()
 	col.add_child(body)
 	col.add_child(pad_row())
 	var pair: Button=mn._button("Pair connected controllers as players",pair_connected_controllers)
@@ -798,12 +702,8 @@ func _refresh_join():
 	var cam := CheckButton.new()
 	cam.name = "SharedCamera"
 	cam.text = "Shared camera (one view for everyone)"
-	var camera_party := main.get_node_or_null("Party")
-	var party_views: bool = camera_party != null and camera_party.engaged()
-	cam.button_pressed = camera_party.camera_view() == "shared" if party_views else shared
-	cam.toggled.connect(func(on):
-		if party_views: camera_party.set_camera_view("shared" if on else "split")
-		else: set_shared(on))
+	cam.button_pressed = shared
+	cam.toggled.connect(set_shared)
 	col.add_child(cam)
 	var done: Button = mn._button("Done", close_join)
 	done.name = "Done"
@@ -820,17 +720,24 @@ func _next_chooser_index() -> int:
 		if i not in used: return i
 	return -1
 
-func _party_join() -> bool:
-	if get_tree().has_meta("party_pending") or (main and bool(main.get("party_session"))): return true
-	var party := main.get_node_or_null("Party") if main else null
-	return party != null and (party.engaged() or is_instance_valid(party.panel))
-
 func _setup_join_allowed(screen: Node) -> bool:
 	if screen == null or main == null or main.menus == null: return false
 	if screen == main.menus.title_ui or screen == main.menus.pause_ui: return true
 	if screen.name == "FriendsPage": return true
 	if screen.name == "ModeChoice": return str(screen.get_meta("screen", "")) != "join_friend"
 	return screen.name == "Wardrobe" and bool(screen.get("new_game")) and int(screen.get("guest_player")) == 0
+
+func _swallow_solo_stage(event: InputEvent) -> bool:
+	if not _solo_stage() or get_tree().paused or is_instance_valid(join_panel) or is_instance_valid(guest_wardrobe):
+		return false
+	if host_device() < 0 or event.device < 0 or event.device == host_device():
+		return false
+	_release_gameplay(event)
+	if event.is_action_pressed("ui_cancel"):
+		Engine.set_meta("coop_swallowed_cancel_frame", Engine.get_process_frames())
+	for action in ["ui_accept", "ui_cancel", "ui_up", "ui_down", "ui_left", "ui_right"]:
+		if event.is_action(action): Input.action_release(action)
+	return true
 
 # Shared menu Back and private editors must give an unpaired pad's Start to
 # co-op first, regardless of scene-tree input order. Chooser input also stays
@@ -840,11 +747,15 @@ func handle_join_input(event: InputEvent) -> bool:
 	if _choosers.has(event.device):
 		_input(event)
 		return true
+	if _reconnect_member(event): return true
+	if _swallow_solo_stage(event): return true
 	if not event is InputEventJoypadButton or not event.pressed or event.button_index != JOY_BUTTON_START: return false
 	if event.device < 0 or event.device == host_device(): return false
 	if members.any(func(member): return int(member.device) == event.device and not member.get("disconnected", false)): return false
 	var screen: Node = get_node("/root/ControllerUI").screen()
-	if screen != null and not (_setup_join_allowed(screen) or screen.name == "PartyGames" or screen == join_panel): return false
+	if screen != null and not (_setup_join_allowed(screen) or screen == join_panel):
+		_release_gameplay(event)
+		return true
 	_input(event)
 	return true
 
@@ -866,7 +777,7 @@ func _reconnect_member(event: InputEvent) -> bool:
 	var previous_device: int = member.device
 	member.device = device
 	member.disconnected = false
-	_make_actions(member.index, 2147483647 if _party_suspended else device)
+	_make_actions(member.index, device)
 	# A title/loading join is restored later by device, so the queued crew
 	# must follow the replacement rather than resurrecting an old controller.
 	for entry: Dictionary in get_tree().get_meta("coop_pending", []):
@@ -889,6 +800,9 @@ func _input(e: InputEvent):
 	var dev: int = e.device
 	if e is InputEventJoypadMotion and dev == host_device() and alone() and get_node(^"/root/ControllerUI").no_menu(): return
 	if _reconnect_member(e): return
+	if _swallow_solo_stage(e):
+		get_viewport().set_input_as_handled()
+		return
 	if host_device() < 0 and dev not in _pads() and _intentional_pad(e):
 		_claim_host(dev)
 		if get_node("/root/ControllerUI").blocks_gameplay(): _release_gameplay(e)
@@ -902,15 +816,9 @@ func _input(e: InputEvent):
 		return  # the first controller belongs to P1, including a touchscreen-started game
 	var screen: Node = get_node("/root/ControllerUI").screen_for(e)
 	var menu_open := screen != null
-	var party_join_allowed := _party_join() and (not menu_open or screen.name == "PartyGames" or is_instance_valid(join_panel))
 	var setup_join_allowed := _setup_join_allowed(screen)
 	if menu_open and screen.name not in ["ConcertTrack", "ParadeTrack"]: _release_gameplay(e)
 	if dev in members.map(func(m): return m.device):
-		var party := main.get_node_or_null("Party") if main else null
-		if party and party.state.get("phase", "") == "results" and party.state.get("vote_open", false) and not menu_open:
-			party._input(e)
-			_release_gameplay(e)
-			return
 		if is_instance_valid(join_panel) and e is InputEventJoypadButton and e.pressed and e.button_index == JOY_BUTTON_BACK:
 			for m in members:
 				if m.device == dev:
@@ -920,7 +828,7 @@ func _input(e: InputEvent):
 			return
 		if menu_open:
 			return  # shared UI gets the event; its gameplay aliases stay released
-		if e is InputEventJoypadButton and e.pressed and e.button_index == JOY_BUTTON_START and main and main.menus:
+		if e is InputEventJoypadButton and e.pressed and e.button_index == JOY_BUTTON_START and main and main.menus and not _solo_stage():
 			_release_gameplay(e)
 			main.menus.toggle_pause()
 		get_viewport().set_input_as_handled()
@@ -954,10 +862,10 @@ func _input(e: InputEvent):
 		get_viewport().set_input_as_handled()
 		return
 	# Start is an explicit opt-in; A remains ordinary menu acceptance and gameplay.
-	if menu_open and not is_instance_valid(join_panel) and not party_join_allowed and not setup_join_allowed:
+	if menu_open and not is_instance_valid(join_panel) and not setup_join_allowed:
 		_release_gameplay(e)
 		return
-	if not is_instance_valid(join_panel) and not party_join_allowed and not setup_join_allowed and not _drop_in_ok(): return
+	if not is_instance_valid(join_panel) and not setup_join_allowed and not _drop_in_ok(): return
 	if e is InputEventJoypadButton and e.pressed and e.button_index == JOY_BUTTON_START and why_not() != "" and not is_instance_valid(join_panel):
 		if Time.get_ticks_msec() - _why_t > 4000:
 			_why_t = Time.get_ticks_msec()
@@ -967,11 +875,6 @@ func _input(e: InputEvent):
 		var index := _next_chooser_index()
 		if index < 0 or members.size() + _choosers.size() + 1 >= max_players(): return
 		_release_gameplay(e)
-		if _party_join():
-			join(dev, 0)
-			main.msg = "Controller paired · Customize your rider from your crew card"
-			get_viewport().set_input_as_handled()
-			return
 		if setup_join_allowed and not is_instance_valid(join_panel): open_join(screen as Control)
 		_choosers[dev] = {"index": index, "sel": 0, "choices": _slot_choices(), "btn": e.button_index, "t": Time.get_ticks_msec()}
 		_publish_pads()
@@ -1010,7 +913,7 @@ func _refresh_toast():
 	if not is_instance_valid(_toast_layer):
 		_toast_layer = CanvasLayer.new()
 		_toast_layer.name = "DropIn"
-		_toast_layer.layer = 9
+		_toast_layer.layer = 12
 		add_child(_toast_layer)
 		var top := CenterContainer.new()
 		top.set_anchors_preset(Control.PRESET_TOP_WIDE)
@@ -1075,19 +978,34 @@ func _tick_drop_in():
 
 # --- per-frame ----------------------------------------------------------------------------------------------------
 
+func _batting_active() -> bool:
+	var wm = main.get("world_missions") if main else null
+	var bg = wm.get("batting_game") if wm else null
+	return is_instance_valid(bg) and not bool(bg.get("disposed"))
+
+func _photo_active() -> bool:
+	if main and main.content and main.content.get("photo_cam") != null: return true
+	var ix := get_node_or_null("/root/Interact")
+	return ix != null and ix.get("explore") != null and ix.explore.photo != null and ix.explore.photo.active
+
+func _solo_stage() -> bool:
+	if main == null or not main.world_ready or main.begin_pending or main.me() == null: return false
+	if _photo_active(): return true
+	if _batting_active(): return true
+	var root_cam := main.get_viewport().get_camera_3d()
+	var p1_cam = main.me().get("cam")
+	var own_view = main.me().get_meta("own_view") if main.me().has_meta("own_view") else null
+	return is_instance_valid(root_cam) and is_instance_valid(p1_cam) and root_cam != p1_cam and not is_same(root_cam, own_view)   # (own_view is only "true" until the fishing camera stands)
+
 func _want_full() -> bool:
 	if main == null or not main.world_ready or main.begin_pending or main.me() == null: return true
 	if main.freecam: return true
-	# Keep the selected Party views behind pause menus so a camera change is
-	# visible immediately; exploration menus retain their full-screen backdrop.
-	if get_tree().paused: return _party_view < 0
+	if get_tree().paused: return true
 	if main.cutscenes and main.cutscenes.active(): return true
 	if get_node("/root/ControllerUI").blocks_gameplay(): return true
 	if main.map and main.map.visible: return true
 	if main.lifestyle and main.lifestyle.inside: return true
-	if main.content and main.content.get("photo_cam") != null: return true
-	var ix := get_node_or_null("/root/Interact")
-	if ix and ix.get("explore") != null and ix.explore.photo != null and ix.explore.photo.active: return true
+	if _solo_stage(): return true
 	return false
 
 func _process(dt: float):
@@ -1097,7 +1015,8 @@ func _process(dt: float):
 		_sync_t = 1.0
 		_narrow_p1()
 	_tick_drop_in()
-	if members.is_empty() or main == null or _party_suspended: return
+	if is_instance_valid(_layer) and _layer.visible != _split: _layer.visible = _split
+	if members.is_empty() or main == null: return
 	if online():
 		leave_all()
 		main.msg = "Local co-op ended: online play has one rider per device."
@@ -1109,6 +1028,33 @@ func _process(dt: float):
 	_split_fx(not effective_shared() and not riders().is_empty())
 	if _split: _layout()
 	_mirror_p1()
+	var photo := _photo_active()
+	var batting := _batting_active()
+	for m in members:
+		var r: Node3D = m.rider
+		if not is_instance_valid(r): continue
+		if photo:
+			if not r.has_meta("coop_photo_parked"):
+				r.set_meta("coop_photo_parked", r.parked)
+				r.parked = true
+			r.set_physics_process(false)
+		elif r.has_meta("coop_photo_parked"):
+			r.parked = bool(r.get_meta("coop_photo_parked")) and r.parked
+			r.remove_meta("coop_photo_parked")
+			r.set_physics_process(not main.travel_pending and not batting and not m.get("disconnected", false))
+	var hide_tags := _solo_stage()
+	if hide_tags != _was_solo_stage:
+		_was_solo_stage = hide_tags
+		_pill_t = 0.0
+	for tag in [_p1_tag] + members.map(func(m): return m.get("tag")):
+		if not is_instance_valid(tag): continue
+		if hide_tags:
+			if tag.visible:
+				tag.visible = false
+				tag.set_meta("stage_hid", true)
+		elif tag.has_meta("stage_hid"):
+			tag.visible = true
+			tag.remove_meta("stage_hid")
 	for m in members: m.note_t = maxf(0.0, float(m.get("note_t", 0.0)) - dt)
 	_pill_t -= dt
 	if _pill_t <= 0.0: _tick_pills()
@@ -1123,28 +1069,37 @@ func _process(dt: float):
 		save_profiles()
 
 func _physics_process(dt: float):
-	if members.is_empty() or main == null or _party_suspended: return
-	var p1: Node3D = main.me()
-	if p1 == null: return
-	var at := p1.global_position
-	var party := main.get_node_or_null("Party")
-	var competing: bool = party != null and party.engaged()
-	var jumped := not competing and _p1_last.is_finite() and at.distance_to(_p1_last) > TELEPORT_M
-	_p1_last = at
-	var paused_world: bool = get_node("/root/ControllerUI").blocks_gameplay() or (main.cutscenes != null and main.cutscenes.active())
-	if hands:
-		if competing: hands.rest()
-		else: hands.tick(dt, not paused_world and not main.travel_pending)
+	if members.is_empty() or main == null: return
+	var batting := _batting_active()
+	var photo := _photo_active()
 	for m in members:
 		var r: Node3D = m.rider
 		if not is_instance_valid(r): continue
-		r.set_physics_process(not main.travel_pending and (competing or not m.get("disconnected",false)))
+		if batting:
+			if r.visible:
+				r.visible = false
+				r.set_meta("coop_batting_hid", true)
+		elif r.has_meta("coop_batting_hid"):
+			r.visible = true
+			r.remove_meta("coop_batting_hid")
+	var p1: Node3D = main.me()
+	if p1 == null: return
+	var at := p1.global_position
+	var jumped := _p1_last.is_finite() and at.distance_to(_p1_last) > TELEPORT_M
+	_p1_last = at
+	var paused_world: bool = get_node("/root/ControllerUI").blocks_gameplay() or (main.cutscenes != null and main.cutscenes.active())
+	if hands: hands.tick(dt, not paused_world and not main.travel_pending)
+	for m in members:
+		var r: Node3D = m.rider
+		if not is_instance_valid(r): continue
+		r.set_physics_process(not main.travel_pending and not batting and not photo and not m.get("disconnected",false))
+		if batting or photo: continue
 		if jumped:
 			_place_beside(r, m.index)
 			continue
 		var d := Vector2(r.global_position.x - at.x, r.global_position.z - at.z).length()
 		var xz := Vector2(r.global_position.x, r.global_position.z)
-		if not competing and not FOCUS.contains(xz):  # Party venues own their own bounds.
+		if not FOCUS.contains(xz):
 			var back := FOCUS.nearest(xz, 12.0)
 			r.global_position = main.ground(back) + Vector3.UP * 0.1
 			r.velocity = Vector3.ZERO
@@ -1152,24 +1107,21 @@ func _physics_process(dt: float):
 			m.note_t = 3.0
 		_ground_patch(m, r, d)
 		if not paused_world and _interact and _interact.swim: _interact.swim.tick_friend(r, dt)   # friends swim as well
-		# Racing already follows the venue's authoritative road surface. Avoid
-		# querying city terrain once more for every local racing camera's rider.
-		if not r.party_stats.get("racing",false):
-			var g: Vector3 = main.ground(xz, false, false, r.global_position.y)
-			if g.is_finite() and r.global_position.y < g.y - 6.0 and not r.parked and not r.indoors:
-				# A missing terrain collider can leave a rider standing on lower
-				# geometry. Recover even when their falling velocity is already zero.
-				r.global_position = main.ground(xz,false,true,r.global_position.y) + Vector3.UP * 0.2
-				r.velocity = Vector3.ZERO
-				r.speed = 0.0
-				r._cam_fresh = true
-				r.reset_physics_interpolation()
-				m.note = "Back above ground"
-				m.note_t = 3.0
+		var g: Vector3 = main.ground(xz, false, false, r.global_position.y)
+		if g.is_finite() and r.global_position.y < g.y - 6.0 and not r.parked and not r.indoors:
+			# A missing terrain collider can leave a rider standing on lower
+			# geometry. Recover even when their falling velocity is already zero.
+			r.global_position = main.ground(xz,false,true,r.global_position.y) + Vector3.UP * 0.2
+			r.velocity = Vector3.ZERO
+			r.speed = 0.0
+			r._cam_fresh = true
+			r.reset_physics_interpolation()
+			m.note = "Back above ground"
+			m.note_t = 3.0
 	var full := _want_full()
-	if shared and _party_view < 0 and not competing and not full and _one.look(p1, members, dt):
+	if shared and not full and _one.look(p1, members, dt):
 		for m in members: _ensure_camera(m)
-	if effective_shared() and _party_view != 1 and not full: _frame_shared(p1, dt)
+	if effective_shared() and not full: _frame_shared(p1, dt)
 	else: _one.rest()
 
 # The part of the screen in which this rider is seen; everything while they share one picture.
@@ -1218,8 +1170,6 @@ func _place_beside(r: Node3D, index: int):
 
 func regroup_local_players():
 	if main==null or main.me()==null:return
-	var party:=main.get_node_or_null("Party")
-	if party and party.engaged():return
 	for member in members:
 		if not is_instance_valid(member.rider):_spawn(member)
 		var rider: Node3D=member.rider
@@ -1245,10 +1195,23 @@ func _beside_spot(index: int, exclude: Array) -> Vector3:
 		if not FOCUS.contains(xz): continue
 		var g: Vector3 = main.ground(xz, false, true, p1.global_position.y)
 		if not g.is_finite() or absf(g.y - p1.global_position.y) > 2.5: continue
-		if _clear_at(g + Vector3.UP * 0.05, exclude, 1):
-			return g + Vector3.UP * 0.05
+		var cand := g + Vector3.UP * 0.05
+		if not _taken_by_rider(cand, exclude) and _clear_at(cand, exclude, 1):
+			return cand
 	print("COOP no clear spot beside player 1: behind")
-	return p1.global_position + back * 1.6 + Vector3.UP * 0.3
+	var row := float(maxi(index - 2, 0))
+	return p1.global_position + back * (1.6 + 0.45 * row) + right * side * (0.65 * fposmod(row, 2.0)) + Vector3.UP * 0.3
+
+func _taken_by_rider(pos: Vector3, exclude: Array) -> bool:
+	var p1: Node3D = main.me()
+	var all: Array = [p1] if is_instance_valid(p1) else []
+	for m in members:
+		if is_instance_valid(m.rider): all.append(m.rider)
+	for other: Node3D in all:
+		if other.get_rid() in exclude: continue
+		var d := other.global_position - pos
+		if Vector2(d.x, d.z).length() < 1.15 and absf(d.y) < 2.2: return true
+	return false
 
 func _clear_at(pos: Vector3, exclude: Array, mask: int) -> bool:  # a rider's capsule fits here (no wall, prop or rider)
 	var q := PhysicsShapeQueryParameters3D.new()
@@ -1317,7 +1280,7 @@ func _ensure_camera(m: Dictionary):
 	var r: Node = m.rider
 	if not is_instance_valid(r): return
 	if effective_shared():
-		if _party_view != 1: r.cam = null   # their own picture stays ready for when they part
+		r.cam = null   # their own picture stays ready for when they part
 		return
 	_ensure_layer()
 	if not (m.get("view") and is_instance_valid(m.view.box)):
@@ -1342,16 +1305,7 @@ func _ensure_camera(m: Dictionary):
 		r.cam = m.cam
 	_tag_view(m)
 
-func set_party_replay(active: bool):
-	_party_replay = active
-	if not is_inside_tree() or not is_instance_valid(main): return
-	# Reevaluate current menus and camera selection on release. The replay may
-	# have ended because the user changed mode or started the next match.
-	_set_split(not effective_shared() and not _want_full() and not riders().is_empty())
-	if _split: _layout()
-
 func _set_split(on: bool):
-	if _party_replay: on = false
 	if on and not is_instance_valid(_layer): _ensure_layer()
 	if on and _p1.is_empty():
 		_p1 = _new_view(1)
@@ -1375,12 +1329,12 @@ func _set_split(on: bool):
 				m.view.vp.render_target_update_mode = SubViewport.UPDATE_ALWAYS if on else SubViewport.UPDATE_DISABLED
 		if not on:
 			_hud_area(Rect2())
-	if on or _party_replay:  # 2D composition only; the visible viewports own 3D.
+	if on:  # 2D composition only; the visible viewports own 3D.
 		if not root_vp.disable_3d:
 			root_vp.disable_3d = true
 			_root3d_off = true
 	elif _root3d_off:
-		# Loading owns its own cover even if a replay is cancelled into it, and switches the picture on again by itself.
+		# Loading owns its own cover and switches the picture on again by itself.
 		# Fast travel never does: it only lays a sheet over the picture, which must be there when the sheet is lifted.
 		root_vp.disable_3d = bool(main.begin_pending)
 		_root3d_off = false
@@ -1514,11 +1468,6 @@ func _split_fx_recheck():  # a quality change while split (env.apply) turned the
 # Terrain3D's collision follows one camera (player 1's). A co-op rider beyond it gets a 33 x 33 m HeightMapShape3D
 # from the same heights (holes where the terrain has them: the Falls gorge has its own colliders), rebuilt as it rides.
 func _ground_patch(m: Dictionary, r: Node3D, d_p1: float):
-	if r.party_stats.get("racing",false) or main.has_method("fantasy_venue") and main.fantasy_venue():
-		if _patches.has(int(m.index)):
-			if is_instance_valid(_patches[int(m.index)]): _patches[int(m.index)].queue_free()
-			_patches.erase(int(m.index))
-		return
 	var idx: int = m.index
 	var body: StaticBody3D = _patches.get(idx)
 	if d_p1 < PATCH_FROM:
@@ -1533,16 +1482,12 @@ func _ground_patch(m: Dictionary, r: Node3D, d_p1: float):
 	var n := 33
 	var data := PackedFloat32Array()
 	data.resize(n * n)
-	var competition: Node=main.get_node_or_null("Party")
-	var grounded_match: bool=competition!=null and competition.engaged() and competition.state.get("kind","") in ["soccer","shootout","baseball","greenville_race"]
-	var use_trail: bool=grounded_match and competition.state.kind=="greenville_race" and competition.state.get("course","")=="unity"
 	for z in n:
 		for x in n:
 			var wx := c.x + float(x - n / 2)
 			var wz := c.y + float(z - n / 2)
 			var h: float = t.height(wx, wz)
-			if grounded_match and w.has_method("ground_y"): h=w.ground_y(Vector2(wx,wz),use_trail,false,r.global_position.y)
-			elif t.has_method("opened") and t.opened(wx, wz): h = NAN
+			if t.has_method("opened") and t.opened(wx, wz): h = NAN
 			data[z * n + x] = h if is_finite(h) else NAN
 	if not is_instance_valid(body):
 		body = StaticBody3D.new()
@@ -1574,13 +1519,6 @@ func _keep_vehicle_detail():
 # --- tags, pills, map dots ----------------------------------------------------------------------------------------
 
 
-func _arena_tag(tag: Label3D):
-	for ref in _party_tag_sizes:
-		if ref.get_ref() == tag: return
-	_party_tag_sizes[weakref(tag)] = [tag.pixel_size, tag.position]
-	tag.pixel_size *= 0.25
-	tag.position += Vector3.UP * 1.25
-
 func _tag(r: Node3D, index: int) -> Label3D:
 	var l := Label3D.new()
 	l.name = "CoopTag"
@@ -1595,14 +1533,15 @@ func _tag(r: Node3D, index: int) -> Label3D:
 	l.no_depth_test = true
 	l.position = Vector3.UP * 2.25
 	r.add_child(l)
-	if _party_view == 1: _arena_tag(l)
 	return l
 
 # The names over two heads, off while they sit in one trishaw (seat.gd).
 func name_tags(one, other, on: bool):
 	for r in [one, other]:
 		var tag = r.get_node_or_null("CoopTag") if is_instance_valid(r) else null
-		if tag: tag.visible = on
+		if tag:
+			if not on and tag.has_meta("stage_hid"): tag.remove_meta("stage_hid")
+			tag.visible = on
 
 func _tag_p1():
 	var p1: Node3D = main.me()
@@ -1662,29 +1601,25 @@ func _corner_pill(box: Control):
 	text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART if wraps else TextServer.AUTOWRAP_OFF
 	text.custom_minimum_size.x = most if wraps else 0.0
 	pill.reset_size()
-	var party := main.get_node_or_null("Party")
-	if party and party.engaged():
-		var minimum := pill.get_combined_minimum_size()
-		k = minf(k, minf((box.size.x-28.0)/maxf(1.0,minimum.x), (box.size.y-24.0)/maxf(1.0,minimum.y)))
-		pill.reset_size()
 	pill.scale = Vector2(k, k)
 	var note: Control = box.get_node("Note")
 	note.scale = Vector2(k, k)
-	note.pivot_offset = Vector2(box.size.x * 0.5, 0.0)
 	var s: Vector2 = main.get_viewport().get_visible_rect().size
 	var c := box.position + box.size * 0.5
 	var ps := pill.get_combined_minimum_size() * k
 	var x := 14.0 if c.x <= s.x * 0.5 + 1.0 else box.size.x - ps.x - 14.0
-	var y := 12.0 if c.y <= s.y * 0.5 + 1.0 else box.size.y - ps.y - 12.0
+	var bottom_row := c.y > s.y * 0.5 + 1.0
+	var y := box.size.y - ps.y - 12.0 if bottom_row else 12.0
 	pill.position = Vector2(x, y)
+	note.pivot_offset = Vector2(box.size.x * 0.5, 80.0)
+	var lift := ps.y + 20.0 if bottom_row else 30.0
+	note.offset_bottom = -lift
+	note.offset_top = -(lift + 80.0)
 
 func _bucks_of(m: Dictionary) -> int:
 	return int(m.save.get("bucks", 0)) if not m.save.is_empty() else int(m.earned)
 
 func _line_of(m: Dictionary, own_view := false) -> String:
-	var party := main.get_node_or_null("Party") if main else null
-	if party and party.engaged():
-		return "P%d\n%s" % [m.index, party.rider_status(m.rider)]
 	var who := "P%d · %d Bucks" % [m.index, _bucks_of(m)]
 	var story: Node=main.get_node_or_null("StoryCoop") if main else null
 	if own_view and story and story.shared():   # in one picture for everybody the task stands on player 1's card
@@ -1703,17 +1638,14 @@ func _short_task(text: String) -> String:
 
 func _tick_pills():
 	_pill_t = PILL_S
-	var party := main.get_node_or_null("Party")
-	var competing: bool = party != null and party.engaged()
-	var results: bool = competing and party.state.get("phase","")=="results"
 	var waiting: bool = get_node("/root/ControllerUI").blocks_gameplay() or (main.cutscenes and main.cutscenes.active())
 	for m in members:
 		var note := "Controller disconnected · Press Start to reconnect" if m.get("disconnected",false) else String(m.get("note", "")) if float(m.get("note_t", 0.0)) > 0.0 else ""
 		if note == "" and waiting: note = "Player 1 has the floor. Back in a moment."
 		if m.get("view") and is_instance_valid(m.view.box) and m.view.box.has_node("Pill"):
 			m.view.box.get_node("Pill/Text").text = _line_of(m, true)
-			m.view.box.get_node("Pill").visible = not waiting and not results and not (competing and party.state.get("kind","")=="greenville_race")
-			m.view.box.get_node("Note").text = "" if competing else note
+			m.view.box.get_node("Pill").visible = not waiting
+			m.view.box.get_node("Note").text = note
 			m.view.box.get_node("Note").visible = not waiting
 			_corner_pill(m.view.box)
 	# shared camera (or a full view): one pill per co-op player, bottom left, over player 1's HUD
@@ -1727,15 +1659,7 @@ func _tick_pills():
 		_pills.add_theme_constant_override("v_separation", 6)
 		_pill_layer.add_child(_pills)
 	if is_instance_valid(_pill_layer):
-		var phone_party: bool = competing and _party_view == 1 and load("res://ui/touch_controls.gd").wanted()
-		var pill_dp: float = party._party_dp() if phone_party else 1.0
-		var pill_size: Vector2 = main.get_viewport().get_visible_rect().size
-		var pill_insets: Array = load("res://ui/hud.gd").safe_insets(main.get_viewport()) if phone_party else [0, 0, 0, 0]
-		_pills.columns = 2 if phone_party and pill_size.x > pill_size.y else 1
-		_pills.add_theme_constant_override("v_separation", roundi(6 * pill_dp))
-		_pills.add_theme_constant_override("h_separation", roundi(12 * pill_dp))
-		var pill_width: float = minf(pill_size.x - float(pill_insets[0]) - float(pill_insets[2]) - 40 * pill_dp, (420 if _pills.columns == 2 else 330) * pill_dp)
-		_pill_layer.visible = want and not (competing and party.state.get("kind","")=="greenville_race") and not waiting and not results and not get_tree().paused and main.menus and main.menus.title_ui == null and not (main.cutscenes and main.cutscenes.active())
+		_pill_layer.visible = want and not waiting and not get_tree().paused and main.menus and main.menus.title_ui == null and not (main.cutscenes and main.cutscenes.active()) and not _solo_stage()
 		while _pills.get_child_count() < members.size():
 			var l := Label.new()
 			l.add_theme_font_size_override("font_size", 17)
@@ -1750,22 +1674,12 @@ func _tick_pills():
 			var m: Dictionary = members[i]
 			var l: Label = _pills.get_child(i)
 			var note := String(m.get("note", "")) if float(m.get("note_t", 0.0)) > 0.0 else ""
-			l.text = _line_of(m).replace("\n", " · ") + ("  ·  " + note if note != "" and not competing else "")
-			l.add_theme_font_size_override("font_size", roundi((19 if phone_party else 17) * pill_dp))
-			l.add_theme_constant_override("outline_size", roundi(6 * pill_dp))
-			l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART if phone_party else TextServer.AUTOWRAP_OFF
-			l.custom_minimum_size.x = (pill_width - 12 * pill_dp * (_pills.columns - 1)) / _pills.columns if phone_party else 0.0
+			l.text = _line_of(m).replace("\n", " · ") + ("  ·  " + note if note != "" else "")
 			l.add_theme_color_override("font_color", COLORS[m.index - 1])
 		var s: Vector2 = main.get_viewport().get_visible_rect().size
 		_pills.reset_size()
 		var minimum := _pills.get_combined_minimum_size()
-		if phone_party:
-			var insets: Array = pill_insets
-			# Keep the score rows above the bottom thumb controls and inside notches.
-			var bottom := s.y - float(insets[3]) - maxf(240.0, 130 * pill_dp)
-			_pills.position = Vector2(float(insets[0]) + 20 * pill_dp, maxf(float(insets[1]) + 20 * pill_dp, bottom - minimum.y))
-		else:
-			_pills.position = Vector2(20, maxf(20.0, s.y - 40.0 - minimum.y))
+		_pills.position = Vector2(20, maxf(20.0, s.y - 40.0 - minimum.y))
 
 func _ensure_map_dots():
 	if main.map == null or is_instance_valid(_map_dots): return
@@ -1809,7 +1723,6 @@ func powerup_count(rider: Node, key: String, host_count: int) -> int:
 	return host_count
 
 func _share():
-	if _party_suspended: return
 	if _host_prev.is_empty():
 		_snapshot()
 		return
@@ -1847,13 +1760,11 @@ func _share():
 	_snapshot()
 
 func _save_member(m: Dictionary):
-	if _party_suspended or (main and bool(main.get("party_session"))): return
 	if m.slot <= 0 or m.save.is_empty() or not m.dirty: return
 	var path := "user://slot_%d.json" % m.slot
 	if path == main.SAVE: return
 	if preload("res://save_file.gd").write(path, m.save): m.dirty = false
 
 func save_profiles():
-	if _party_suspended or (main and bool(main.get("party_session"))): return
 	_share()
 	for m in members: _save_member(m)

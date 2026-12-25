@@ -9,7 +9,6 @@ class Host extends Node3D:
 	var world_ready := false
 	var begin_pending := true
 	var travel_pending := false  # main.gd field; coop.gd reads it when it hands the root 3D back (2.57.0)
-	var party_session := true
 	var msg := ""
 	var freecam = null
 	var cutscenes = null
@@ -49,14 +48,14 @@ func run():
 	check(not coop._layer.visible and root.disable_3d, "first false-to-false split update hides its background without uncovering Main's loading viewport")
 	var original_modes := []
 	for member in coop.members: original_modes.append(member.view.vp.render_target_update_mode)
-	coop.set_party_view(1)
-	check(not coop._layer.visible and not coop._split, "shared Party selected during loading keeps the opaque split background hidden")
-	check(coop.members.all(func(member): return member.view.vp.render_target_update_mode == SubViewport.UPDATE_DISABLED), "shared Party suspends borrowed split viewports")
+	coop.shared = true; coop._set_split(false)
+	check(not coop._layer.visible and not coop._split, "a shared picture chosen during loading keeps the opaque split background hidden")
+	check(coop.members.all(func(member): return member.view.vp.render_target_update_mode == SubViewport.UPDATE_DISABLED), "a shared picture leaves the split viewports idle")
 	check(root.disable_3d, "shared selection preserves the loading screen's deliberate root 3D hold")
 	host.begin_pending = false; host.world_ready = true; root.disable_3d = false
 	coop._set_split(false)
 	check(not coop._layer.visible and not root.disable_3d and root.get_camera_3d() == host.player.cam, "shared handoff leaves the real root camera visible with no brown split overlay")
-	coop.set_party_view(0)
+	coop.shared = false; coop._set_split(true)
 	check(coop._split and coop._layer.visible and root.disable_3d and coop._root3d_off, "switching to split reveals all panes and borrows root 3D suppression")
 	var restored := true
 	for index in coop.members.size():
@@ -66,11 +65,11 @@ func run():
 	check(restored and coop.members.all(func(member): return member.view.box.visible), "split resumes each borrowed viewport's rendering and visibility")
 	check(coop._p1.vp.get_camera_3d() == coop._p1.cam and coop._p1.box.visible, "P1 receives its real current mirror camera")
 	paused = true
-	coop.set_party_view(1)
+	coop.shared = true; coop._set_split(false)
 	check(not coop._split and not coop._layer.visible and not root.disable_3d and not coop._root3d_off, "pause-menu shared-view change immediately restores the root camera without the overlay")
-	coop.set_party_view(0)
+	coop.shared = false; coop._set_split(true)
 	check(paused and coop._split and coop._layer.visible and root.disable_3d, "pause-menu split change reveals panes without resuming gameplay")
-	coop.set_party_view(-1)
+	coop._set_split(false)
 	check(not coop._split and not coop._layer.visible and not root.disable_3d, "return to exploration while paused restores the full-view backdrop")
 	paused = false
 	coop._set_split(true)

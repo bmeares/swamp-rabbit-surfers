@@ -266,7 +266,7 @@ func bucks() -> int:
 
 # Phone call: returns "" when a cab is on its way, else why not.
 func call_cab(dest: String) -> String:
-	if preload("res://party/input_guard.gd").competition_active(crowd.main): return "Finish Party Mode before calling a taxi."
+	if preload("res://ui/input_guard.gd").competition_active(crowd.main): return "Finish Party Mode before calling a taxi."
 	var p: Node3D = crowd.player
 	if p == null or not crowd.main.lm.has(dest): return "No such place."
 	if not job.is_empty(): return "A Bike Taxi is already on its way."
@@ -314,7 +314,7 @@ static func _tail(l: Dictionary, keep: float) -> PackedVector2Array:
 	return out
 
 func use(p: Node3D) -> bool:
-	if preload("res://party/input_guard.gd").competition_active(crowd.main): return false
+	if preload("res://ui/input_guard.gd").competition_active(crowd.main): return false
 	if job.get("state") == "ride" and p == crowd.player:
 		_finish_ride(job.cab, true)
 		return true
@@ -443,7 +443,7 @@ func tick(step_dt: float, ppos: Vector2):
 			cab.pose.v = (V_ROAM if cab.state=="roam" else cab.v) if moving else 0.
 			cab.pose.yaw = n.rotation.y
 			crowd._pose(cab.pose,dt,distance)
-	if preload("res://party/input_guard.gd").competition_active(crowd.main): return
+	if preload("res://ui/input_guard.gd").competition_active(crowd.main): return
 	if job.is_empty(): return
 	job.t += step_dt
 	var p: Node3D = crowd.player
@@ -584,7 +584,7 @@ func _home(cab: Dictionary):  # head back to Main St, then roam
 # --- phone menu -----------------------------------------------------------------------------------
 
 func toggle_phone():
-	if preload("res://party/input_guard.gd").competition_active(crowd.main): return
+	if preload("res://ui/input_guard.gd").competition_active(crowd.main): return
 	if phone:
 		phone.queue_free()
 		phone = null

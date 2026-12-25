@@ -146,7 +146,7 @@ func _process(dt: float):
 	_temp -= dt
 	if _temp>0.: return
 	_temp = .16
-	if not _main.world_ready or _main.party_session or not _main.me():
+	if not _main.world_ready or not _main.me():
 		if _leg: _set_leg(0)
 		return
 	var active: bool = _main._optional_trial()

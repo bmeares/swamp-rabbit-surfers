@@ -1,6 +1,5 @@
 extends Node
 # The same contact language used in Cup riding also follows ordinary traversal.
-# Racing owns its existing modifier; this helper never stacks another one on it.
 const FEEL=preload("res://player/feel_prefs.gd")
 const CONTACT=preload("res://player/contact_pose.gd")
 class BodyModifier extends SkeletonModifier3D:
@@ -66,13 +65,13 @@ func _install(rider: Node3D):
 func sync(dt: float):
  var rider: Node3D=rider_ref.get_ref() if rider_ref else null
  if not is_instance_valid(rider) or not is_instance_valid(rider.visual):return
- if FEEL.reduce_motion() or rider.party_stats.get("racing",false) or rider.mode in ["plane","jetpack"]:
+ if FEEL.reduce_motion() or rider.mode in ["plane","jetpack"]:
   enabled=false;tuck=0;crouch=0;launch=0;inertia=0;_compression=0;_compression_speed=0;_sampled=false
   if not modifiers.is_empty():_clear()
   return
  dt=clampf(dt,.0001,.1)
  if modifiers.is_empty() or visual_ref==null or visual_ref.get_ref()!=rider.visual:_install(rider)
- enabled=not rider.parked and not rider.party_locked and rider.knock_t<=0 and rider._dive_t<=0 and rider.toybox_holder=="" and rider._toybox_throw_t<=0 and rider.trick_kind=="" and rider.hold_clip==""
+ enabled=not rider.parked and rider.knock_t<=0 and rider.trick_kind=="" and rider.hold_clip==""
  planted=bool(rider.motion_hint.y>.5) if not rider.is_multiplayer_authority() else rider.grounded()
  var vy: float=rider.velocity.y if rider.is_multiplayer_authority() else rider.motion_hint.x
  var air:=not planted
@@ -98,7 +97,7 @@ func sync(dt: float):
  for modifier in modifiers:
   if is_instance_valid(modifier):
    var sk:=modifier.get_skeleton()
-   modifier.active=moving and is_instance_valid(sk) and (sk==rider.rider_skel if rider.visual.get_meta("party_physical_source",false) else sk.is_visible_in_tree())
+   modifier.active=moving and is_instance_valid(sk) and sk.is_visible_in_tree()
 
 func _exit_tree():
  _finished=true;_clear()

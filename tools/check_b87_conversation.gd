@@ -27,7 +27,6 @@ class Host extends Node3D:
  var shop=null
  var cutscenes=null
  var freecam:=false
- var party_session:=false
  var _pause_escape_frame:=0
  var world_ready:=true
  var begin_pending:=false
@@ -124,9 +123,5 @@ func run():
  check(not exploration.toast.visible and exploration._toast_modal_held,"other modal screens also own the view without announcement overlap")
  keyboard.free();exploration._sync_toast_modal()
  check(exploration.toast.visible and not exploration._toast_modal_held,"announcement returns after the other modal closes")
- c.talk.show();exploration._sync_toast_modal();main.party_session=true;exploration._process(.016)
- check(not exploration.toast.visible and not exploration._toast_modal_held and exploration._toast_tw==null,"Party transition discards a held Story announcement")
- c.talk.hide();main.party_session=false;exploration._process(.016)
- check(not exploration.toast.visible and not exploration._toast_modal_held,"leaving Party cannot resurrect a stale Story announcement")
  print("NPC_UI_RESULT checks=",checks," failures=",errors)
  main.queue_free();await frames(6);quit(int(errors>0))

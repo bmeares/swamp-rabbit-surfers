@@ -139,7 +139,7 @@ func commit(text := ""):
 	else:
 		main.save = s
 		if text != "": main.msg = text
-		if "SAVE" in main and not bool(main.get("party_session")):
+		if "SAVE" in main:
 			preload("res://save_file.gd").write(main.SAVE, main.save)
 
 func is_built() -> bool:

@@ -63,18 +63,26 @@ func current() -> Dictionary:
 func active() -> bool:
 	return task != null
 
+# At the task right now: beside its next mark, or with somebody aboard. A task she has ridden away from waits for days.
+func at_work() -> bool:
+	if task == null or rider() == null: return false
+	if task_name == "trishaw" and bool(task.progress().visible): return true
+	var here := rider().global_position
+	for m in marks(): if Vector2(here.x, here.z).distance_to(m.xz) < 90.0: return true
+	return false
+
 func session() -> Node:
 	return content.main.get_node_or_null("StoryCoop") if content and is_instance_valid(content.main) else null
 
 func _available() -> bool:
 	if content == null or not is_instance_valid(content.main) or content.get("_world_entities_ready") != true: return false
-	if content.main.me() == null or content.main.party_session or content.main.free_play(): return false
-	if preload("res://party/input_guard.gd").competition_active(content.main): return false
+	if content.main.me() == null or content.main.free_play(): return false
+	if preload("res://ui/input_guard.gd").competition_active(content.main): return false
 	var coop := session()
 	return not (coop and coop.guest())  # the host plays the tasks; guests follow its shared objective
 
 func blocked() -> bool:
-	if get_tree().paused: return true
+	if get_tree().paused or content.main.get("begin_pending") == true or content.main.get("travel_pending") == true: return true
 	var ui := get_node_or_null("/root/ControllerUI")
 	if ui and ui.blocks_gameplay(): return true
 	var cuts: Node = content.main.get("cutscenes")
@@ -96,6 +104,7 @@ func _physics_process(dt: float):
 	if str(cur.get("task", "")) != task_name or str(cur.get("quest", "")) != task_quest:
 		_end_task()
 		if not cur.is_empty() and TASKS.has(cur.task): _begin_task(cur)
+	if not content.st().get("quests", {}).has(QUEST) and voices.talking(): hush()
 	if task == null and _leaving.is_empty() and not voices.talking(): return
 	var now_blocked := blocked()
 	voices.held = now_blocked or content.main.get("travel_pending") == true   # nobody speaks behind the picture of a journey
@@ -150,6 +159,7 @@ func complete(result: Dictionary):
 	r.times[task_name] = snappedf(float(result.get("seconds", 0.0)), .1)
 	r[task_name] = result
 	var joined := line == RULES.COUNTY_LINES[-1]  # the county's half is on the board; the city's starts at the trishaw
+	hush()
 	_leaving.append(task)
 	task = null
 	_end_task()

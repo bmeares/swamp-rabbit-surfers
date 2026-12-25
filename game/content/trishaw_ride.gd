@@ -36,6 +36,7 @@ const SMOOTH := "Smooth as butter."
 const BOUNCY := "A bit bouncy. Just how I like it."
 const BYE := "A little rest, then. I am in no hurry."
 const PAY := 300
+const ERRAND := "q_trishaw_tour"
 const REACH := 4.6            # m from her or the trishaw
 const CLOSE := 9.0            # m: at a stop
 const BESIDE := 2.7           # m from the middle of the trail to where she stands
@@ -227,6 +228,7 @@ func _ride(p: Node3D, dt: float):
 		part()
 		return
 	_feel(p, dt)
+	if main.lifestyle and main.lifestyle.guide and main.lifestyle.guide.get("lore_notes"): main.lifestyle.guide.lore_notes.wait()   # her words first
 	if p.get("cam") and p._look_idle > 1.0:      # her own look round goes first
 		p.cam_yaw = lerp_angle(p.cam_yaw, lerpf(VIEW.x, VIEW.y, clampf(absf(p.speed) / 5.0, 0.0, 1.0)), clampf(dt * 2.5, 0.0, 1.0))
 		p.cam_pitch = lerpf(p.cam_pitch, deg_to_rad(VIEW.z), clampf(dt * 2.5, 0.0, 1.0))
@@ -256,6 +258,8 @@ func _thanks():
 	var words := SMOOTH if _jolts < ROUGH else BOUNCY
 	_rest = 4.0
 	brings.rpc_id(1, true)
+	var c: Node = main.content      # Shannon's errand is this very ride
+	if c and c.st().get("quests", {}).has(ERRAND) and c.step(ERRAND).get("mode", "") == "trishaw": c.advance(ERRAND)
 	var ex: Node = get_node("/root/Interact").get("explore")
 	if ex and ex.minigames: ex.minigames.adventure("trishaw_ride", "+%d Rabbit Bucks" % PAY, ask_again, "F to take her around again", words)
 

@@ -344,7 +344,7 @@ func _game():
 	for i in 4: ob.tick(0.5)
 	check(ob.stage == "tips", "tutorial: starts on a new story slot during Mike's first job")
 	for i in 4: ob.tick(0.5)
-	check(ob.panel.visible and ob.title.text == "Sprint", "tutorial: first tip is Sprint (%s)" % ob.title.text)
+	check(ob.panel.visible and ob.title.text == "Hold to sprint", "tutorial: first tip is Sprint (%s)" % ob.title.text)
 	var PR = load("res://ui/input_prompts.gd")
 	PR.last_device = "pad"
 	ob._render()
@@ -355,13 +355,13 @@ func _game():
 	await shot("04_tutorial_tip_1280x800")
 	check(p.parked == false, "tutorial: never parks the rider (non-blocking)")
 	ob.tick(0.2)
-	check(ob.title.text == "Sprint" and ob._done_t <= 0.0, "tutorial: Sprint waits for the action")
+	check(ob.title.text == "Hold to sprint" and ob._done_t <= 0.0, "tutorial: Sprint waits for the action")
 	Input.action_press("sprint")
 	for i in 8: ob.tick(0.2)  # b40 CAMTUNE: a tip stays up >= READ_S (1.5 s) before its tick
 	Input.action_release("sprint")
 	check(ob._done_t > 0.0 or ob.index == 1, "tutorial: holding Sprint finishes the tip")
 	for i in 8: ob.tick(0.5)
-	check(ob.index == 1 and ob.title.text == "Jump", "tutorial: next is Jump (%s)" % ob.title.text)
+	check(ob.index == 1 and ob.title.text == "Jump over curbs", "tutorial: next is Jump (%s)" % ob.title.text)
 	var ev := InputEventAction.new()
 	ev.action = "jump"
 	ev.pressed = true
@@ -441,7 +441,7 @@ func _game():
 		return out
 	check(chip_text.call().contains("+125 Rabbit Bucks · Medium"), "victory: Medium names the level on the reward line (%s)" % chip_text.call())
 	await settle(0.4)
-	_no_overlap("1280x800 with the victory card")
+	_no_overlap("1280x800 with the victory card", 2)  # the card and the small map: everybody else waits
 	if mc.has_method("dismiss"): mc.dismiss()
 	await settle(1.0)
 	mc.celebrate({"title": "Check Easy", "bucks": 100, "base_bucks": 100, "difficulty": "Easy"})
@@ -503,3 +503,8 @@ func _no_overlap(where: String, at_least := 3):
 	for e in LAYOUT.entries:
 		if is_instance_valid(e.c) and e.group == "notice" and LAYOUT.showing(e.c) and not LAYOUT.held(e.c) and vr.intersects(e.c.get_global_rect()): notices += 1
 	check(notices <= 1, "layout %s: one notice at a time (%d)" % [where, notices])
+	# One voice at a time: beside what D-pad up shows together (guide.peek() asks for it), at most one panel speaks.
+	var voices := []
+	for e in LAYOUT.entries:
+		if is_instance_valid(e.c) and e.voice >= 0 and e.voice not in LAYOUT.TOGETHER and LAYOUT.showing(e.c) and not LAYOUT.held(e.c) and vr.intersects(e.c.get_global_rect()): voices.append(str(e.c.name))
+	check(voices.size() <= 1, "layout %s: one voice at a time (%s)" % [where, ", ".join(voices)])

@@ -40,6 +40,37 @@ static func grade(terrain:Node):
 				var shelf:=smoothstep(13.,23.,-p.x)*(1.-smoothstep(25.,38.,p.y))
 				var y:=APRON-.052-9.62*down*(1.-.51*shelf)
 				image.set_pixel(i,j,Color(lerpf(image.get_pixel(i,j).r,y,w),0.,0.))
+	_grade_climb(image,origin,px)
+
+# The walk from the stage up to the Falls Park gate climbs a bank that is
+# higher on its west side. Cut the bank back to the walk, or the grass of
+# the coarse terrain grid lies over the inner half of its steps.
+const CLIMB:PackedVector3Array=[Vector3(-68.7,9.0,43.7),Vector3(-70.2,8.36,47.2),
+	Vector3(-69.,7.62,50.5),Vector3(-66.8,6.78,53.7),Vector3(-64.6,6.22,56.8),
+	Vector3(-61.3,6.07,61.6),Vector3(-61.25,6.07,65.3),Vector3(-63.,6.07,67.7)]
+
+# Distance from the walk's centre line, and the walk's height there.
+static func _climb(p:Vector2)->Vector2:
+	var near:=Vector2(INF,0.)
+	for k in CLIMB.size()-1:
+		var u:=Vector2(CLIMB[k].x,CLIMB[k].z)
+		var v:=Vector2(CLIMB[k+1].x,CLIMB[k+1].z)
+		var t:=clampf((p-u).dot(v-u)/(v-u).length_squared(),0.,1.)
+		var d:=p.distance_to(u.lerp(v,t))
+		if d<near.x: near=Vector2(d,lerpf(CLIMB[k].y,CLIMB[k+1].y,t))
+	return near
+
+static func _grade_climb(image:Image,origin:Vector2,px:float)->void:
+	var a:=Vector2i(((Vector2(-79.,43.)-origin)/px).floor())
+	var b:=Vector2i(((Vector2(-52.,73.)-origin)/px).ceil())
+	for j in range(maxi(a.y,0),mini(b.y+1,image.get_height())):
+		for i in range(maxi(a.x,0),mini(b.x+1,image.get_width())):
+			var p:=origin+Vector2(i,j)*px
+			var at:=_climb(p)
+			var y:=at.y-.16
+			var h:=image.get_pixel(i,j).r
+			var w:=1.-smoothstep(5.2,9.,at.x)
+			if h>y and w>0.: image.set_pixel(i,j,Color(lerpf(h,y,w),0.,0.))
 
 # The split GIS sections end either side of planting beds. Round the
 # south walk around the lawn and bring its ends onto the two landings.
@@ -79,7 +110,10 @@ static func connect_paths(profiles:Array):
 			if path.id=="gis_53_0":
 				# The full bend takes up the height difference so the west
 				# terrace joins without a step or a kink across its width.
-				path.h[i]=lerpf(path.h[i],APRON-.018,smoothstep(40.,61.,p.y))
+				# The bank above it is steeper than that bend: there the walk
+				# climbs with the ground, in steps, instead of running into it.
+				path.h[i]=maxf(lerpf(path.h[i],APRON-.018,smoothstep(40.,61.,p.y)),lerpf(path.env[i],APRON-.018,smoothstep(56.,61.,p.y)))
+				if p.y>43.7: path.h[i]=maxf(path.h[i],_climb(p).y)
 				continue
 			if not REGION.has_point(p): continue
 			var r:=p.distance_to(CENTER)

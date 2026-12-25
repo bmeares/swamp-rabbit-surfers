@@ -327,23 +327,38 @@ func _draw_swatch(c: Control, kind: String):
 				c.draw_style_box(_pill_box(), Rect2(Vector2(0, 1), Vector2(26, 14)))
 				var f := _font("pill")
 				c.draw_string(f, Vector2(8, 12), "3", HORIZONTAL_ALIGNMENT_LEFT, -1, 11, GOLD)
+			"secret":
+				c.draw_circle(m, 7.0, INK, true, -1, true)
+				c.draw_arc(m, 7.0, 0.0, TAU, 24, GOLD, 1.2, true)
+				var f := _font("pill")
+				c.draw_string(f, Vector2(m.x - 3.0, m.y + 4.0), "?", HORIZONTAL_ALIGNMENT_LEFT, -1, 11, GOLD)
+			"home":
+				c.draw_circle(m, 7.5, INK, true, -1, true)
+				c.draw_colored_polygon(PackedVector2Array([m + Vector2(-4.5, -0.5), m + Vector2(0, -5), m + Vector2(4.5, -0.5)]), GOLD)
+				c.draw_rect(Rect2(m + Vector2(-3.2, -1), Vector2(6.4, 5)), GOLD)
+			"shortcut":
+				var dia := PackedVector2Array([m + Vector2(0, -7), m + Vector2(7, 0), m + Vector2(0, 7), m + Vector2(-7, 0)])
+				c.draw_colored_polygon(dia, INK)
+				var ring := dia.duplicate()
+				ring.append(dia[0])
+				c.draw_polyline(ring, Color("a5e0bc"), 1.3, true)
 
 func _build_legend():
 	legend.name = "Legend"
 	legend.add_theme_stylebox_override("panel", _card_box())
 	legend.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var g := GridContainer.new()
-	g.columns = 6 if _mobile else 2
+	g.name = "Grid"
+	g.columns = 6 if _mobile else 4
 	g.add_theme_constant_override("h_separation", 8)
 	g.add_theme_constant_override("v_separation", 3)
-	for e in [["trail", "Swamp Rabbit Trail"], ["road", "Roads"], ["water", "Water"], ["park", "Parks"], ["you", "You are here"], ["cluster", "Places (tap)"]]:
+	for e in [["trail", "Swamp Rabbit Trail"], ["road", "Roads"], ["water", "Water"], ["park", "Parks"], ["you", "You are here"], ["cluster", "Places (tap)"], ["secret", "Secret"], ["home", "Home"], ["shortcut", "Shortcut"]]:
 		g.add_child(_swatch(e[0]))
 		var l := _caption(e[1])
+		if e[0] == "cluster": l.name = "PlacesLabel"
 		g.add_child(l)
-		if _mobile and e[0] in ["road", "park"]:
-			pass
 	if not _mobile:
-		var controls := _caption("Right stick: pan · LB/RB: zoom · A: select · B: close", 15)
+		var controls := _caption("Stick: pan · LT/RT: zoom · A: select · B: close", 15)
 		controls.name = "ControllerHelp"
 		g.add_child(Control.new())
 		g.add_child(controls)
@@ -683,6 +698,7 @@ func _notification(what):
 			zoom = 1.0
 			focus = Vector2.INF
 			_first_look = false
+			_pad_legend = false
 			_set_pending(Vector2.INF, "")
 			_touches.clear()
 			_drag = {}
@@ -724,6 +740,10 @@ func _input(e: InputEvent):
 	if not closer: return
 	if _pad_search and (e.is_action_pressed("ui_cancel") or (e is InputEventJoypadButton and e.button_index == JOY_BUTTON_B)):
 		_close_pad_search()
+		get_viewport().set_input_as_handled()
+		return
+	if _pad_legend and (e.is_action_pressed("ui_cancel") or (e is InputEventJoypadButton and e.button_index == JOY_BUTTON_B)):
+		_toggle_pad_legend(false)
 		get_viewport().set_input_as_handled()
 		return
 	if (e.is_action_pressed("ui_cancel") or (e is InputEventJoypadButton and e.button_index == JOY_BUTTON_B)) and pending != Vector2.INF:
@@ -769,6 +789,7 @@ func pad_input(e: InputEvent) -> bool:
 			if not pad_back(): return false  # ui/controller_ui.gd closes the map
 		JOY_BUTTON_X: _center_on_me()
 		JOY_BUTTON_Y: _open_pad_search()
+		JOY_BUTTON_BACK: _toggle_pad_legend()
 		JOY_BUTTON_LEFT_SHOULDER: return false  # b36: LB is the map toggle: LB again closes it (ui/controller_ui.gd back()); zoom is LT / RT
 		JOY_BUTTON_RIGHT_SHOULDER:
 			if not go_home_pin(): zoom_by(1.4, _view_px_center())  # no cottage yet: RT's zoom, one step
@@ -1444,13 +1465,24 @@ func party() -> Array:
 	return out
 
 func _draw_party(you_label: bool):
-	var f := _font("pill")
+	var p := _player()
+	var friends := party()
 	var view := Rect2(Vector2.ZERO, marker.size if marker.size != Vector2.ZERO else size).grow(-28.0)
-	for q in party():
+	var has_coop := get_tree().get_nodes_in_group("coop_riders").size() > 0
+	var riders: Array = []
+	if p and you_label:
+		var pat := to_map(Vector2(p.global_position.x, p.global_position.z))
+		var full := "YOU ARE HERE" if friends.is_empty() else ("P1 · YOU" if has_coop else "YOU")
+		var tag := "P1" if has_coop else "YOU"
+		riders.append({"at": pat, "full": full, "tag": tag, "tint": GOLD, "off": false, "order": 1})
+	for q in friends:
 		var r: Node3D = q.node
 		var at := to_map(Vector2(r.global_position.x, r.global_position.z))
-		var t: String = String(q.label).to_upper()
+		var full: String = String(q.label).to_upper()
+		var idx: int = int(r.get("coop_index")) if r.get("coop_index") != null else 0
+		var tag := ("P%d" % idx) if idx > 0 else full
 		var tint: Color = q.tint
+		var off := false
 		if view.has_point(at):
 			_you(marker, at, r.rotation.y, 0.8, tint)
 		else:  # an arrow on the edge, toward them
@@ -1465,10 +1497,81 @@ func _draw_party(you_label: bool):
 			marker.draw_circle(e, 13.0, Color(INK, 0.8))
 			marker.draw_colored_polygon(PackedVector2Array([e + dir * 11.0, e - dir * 6.0 + side * 8.0, e - dir * 6.0 - side * 8.0]), tint)
 			at = e
-		var w := f.get_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, -1, 14).x
-		var ps := at + Vector2(-w / 2, 30)
-		marker.draw_string_outline(f, ps, t, HORIZONTAL_ALIGNMENT_LEFT, -1, 14, 5, INK)
-		marker.draw_string(f, ps, t, HORIZONTAL_ALIGNMENT_LEFT, -1, 14, tint)
+			off = true
+		riders.append({"at": at, "full": full, "tag": tag, "tint": tint, "off": off, "order": idx if idx > 0 else 100})
+	if p:
+		_you(marker, to_map(Vector2(p.global_position.x, p.global_position.z)), p.rotation.y)
+	_draw_party_labels(riders, view)
+
+func _draw_party_labels(riders: Array, view: Rect2):
+	var f := _font("pill")
+	var fs := 14
+	var line_h := 18.0
+	var max_w := 190.0
+	var sep := " · "
+	var sep_w := f.get_string_size(sep, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
+	var groups: Array = []
+	for item in riders:
+		var merged := false
+		for g in groups:
+			if g.off == item.off and (item.at as Vector2).distance_to(g.anchor as Vector2) <= 24.0:
+				g.items.append(item)
+				merged = true
+				break
+		if not merged:
+			groups.append({"anchor": item.at, "off": item.off, "items": [item]})
+	var placed: Array[Rect2] = []
+	for g in groups:
+		var items: Array = g.items
+		items.sort_custom(func(a, b): return int(a.order) < int(b.order) if int(a.order) != int(b.order) else String(a.tag) < String(b.tag))
+		var lines: Array = []
+		if items.size() == 1:
+			var w := f.get_string_size(String(items[0].full), HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
+			lines.append({"w": w, "segs": [{"text": String(items[0].full), "tint": items[0].tint, "w": w}]})
+		else:
+			var cur := {"w": 0.0, "segs": []}
+			for it in items:
+				var tw := f.get_string_size(String(it.tag), HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
+				var add_w := tw + (sep_w if not cur.segs.is_empty() else 0.0)
+				if not cur.segs.is_empty() and cur.w + add_w > max_w:
+					lines.append(cur)
+					cur = {"w": 0.0, "segs": []}
+				if not cur.segs.is_empty():
+					cur.segs.append({"text": sep, "tint": TEXT, "w": sep_w})
+					cur.w += sep_w
+				cur.segs.append({"text": String(it.tag), "tint": it.tint, "w": tw})
+				cur.w += tw
+			if not cur.segs.is_empty(): lines.append(cur)
+		var bw := 0.0
+		for ln in lines: bw = maxf(bw, float(ln.w))
+		var bh := float(lines.size()) * line_h
+		var anchor: Vector2 = g.anchor
+		var on_view := view.grow(28.0).has_point(anchor)
+		var x := anchor.x - bw * 0.5
+		var y := anchor.y + (28.0 if g.off else 32.0)
+		if on_view:
+			x = clampf(x, view.position.x, maxf(view.position.x, view.end.x - bw))
+			if y + bh - line_h > view.end.y: y = anchor.y - 18.0 - (bh - line_h)
+		var rect := Rect2(x - 3.0, y - 14.0, bw + 6.0, bh + 4.0)
+		var tries := 0
+		while tries < 8 and placed.any(func(r: Rect2): return r.intersects(rect)):
+			y += line_h
+			if on_view and y + bh - line_h > view.end.y:
+				y = anchor.y - 18.0 - (bh - line_h) - float(tries) * line_h
+			rect = Rect2(x - 3.0, y - 14.0, bw + 6.0, bh + 4.0)
+			tries += 1
+		placed.append(rect)
+		for i in lines.size():
+			var ln: Dictionary = lines[i]
+			var px := x + (bw - float(ln.w)) * 0.5
+			var py := y + float(i) * line_h
+			var ox := px
+			for seg in ln.segs:
+				marker.draw_string_outline(f, Vector2(ox, py), seg.text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, 5, INK)
+				ox += float(seg.w)
+			for seg in ln.segs:
+				marker.draw_string(f, Vector2(px, py), seg.text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, seg.tint)
+				px += float(seg.w)
 
 func _draw_marker():
 	_player()
@@ -1481,17 +1584,8 @@ func _draw_marker():
 		marker.draw_line(at, at + Vector2(0, -20), Color(INK, 0.8), 2.0, true)
 		marker.draw_circle(at, 3.0, Color(INK, 0.8))
 		ART.destination(marker, at + Vector2(0, -24), 7)
-	var p := _player()
-	if p:
-		var at := to_map(Vector2(p.global_position.x, p.global_position.z))
-		var friends := party()
+	if _player():
 		_draw_party(true)
-		_you(marker, at, p.rotation.y)
-		var f := _font("pill")
-		var t := "YOU ARE HERE" if friends.is_empty() else ("P1 · YOU" if get_tree().get_nodes_in_group("coop_riders").size() > 0 else "YOU")
-		var ps := at + Vector2(-f.get_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, -1, 14).x / 2, 32)
-		marker.draw_string_outline(f, ps, t, HORIZONTAL_ALIGNMENT_LEFT, -1, 14, 5, INK)
-		marker.draw_string(f, ps, t, HORIZONTAL_ALIGNMENT_LEFT, -1, 14, GOLD)
 
 var _me_at := Vector2.INF
 var _party_t := 0.0
@@ -1646,6 +1740,7 @@ var search_query := Label.new()
 var pad_results := ItemList.new()
 var _keys: Array[Button] = []
 var _pad_search := false
+var _pad_legend := false
 var _pad_layout_dirty := true
 var _pad_axes := {}
 var _pad_buttons := {}
@@ -1768,7 +1863,10 @@ func _apply_pad_mode():
 	pad_ui.visible = _pad_was
 	var help := legend.find_child("ControllerHelp", true, false)
 	if help: help.visible = false
-	legend.visible = not _pad_was      # the hint bar takes the bottom edge; sticks / triggers replace the buttons
+	var pl := legend.find_child("PlacesLabel", true, false)
+	if pl is Label: pl.text = "Places" if _pad_was else "Places (tap)"
+	if not _pad_was: _pad_legend = false
+	legend.visible = (not _pad_was) or _pad_legend
 	zoom_box.visible = not _pad_was
 	if _pad_was:
 		panel.visible = false
@@ -1788,6 +1886,9 @@ func _layout_pad():
 	var bottom: float = size.y - ins[3] - 14.0
 	if is_instance_valid(_aer_credit) and _aer_credit.visible: bottom = _aer_credit.position.y - 8.0
 	hint_bar.position = Vector2((size.x - hint_bar.size.x) / 2.0, bottom - hint_bar.size.y)
+	if _pad_legend and legend.visible:
+		legend.reset_size()
+		legend.position = Vector2(ins[0] + 16.0, hint_bar.position.y - legend.size.y - 10.0)
 	var w := minf(size.x - 48.0, 1000.0)
 	var hgt := minf(size.y - ins[1] - ins[3] - hint_bar.size.y - 60.0, 470.0)
 	search_pad.position = Vector2((size.x - w) / 2.0, maxf(ins[1] + 20.0, (size.y - hgt) / 2.0 - 30.0))
@@ -1876,7 +1977,7 @@ func _hint(button: String, action: String) -> String:
 # A marker's name in the one hint line: without its kind, and never so long that the line breaks.
 func _short(name_: String) -> String:
 	name_ = name_.trim_prefix("Shortcut: ").trim_prefix("Shortcut (locked): ")
-	return name_ if name_.length() <= 32 else name_.left(31).strip_edges() + "…"
+	return name_ if name_.length() <= 24 else name_.left(23).strip_edges() + "…"
 
 func _update_hints():
 	if not is_instance_valid(hint_text): return
@@ -1893,8 +1994,9 @@ func _update_hints():
 		parts.append(_hint("Y", "Search addresses"))
 		parts.append(_hint("X", "Find me"))
 		if is_instance_valid(overlay) and not overlay.home_marker().is_empty(): parts.append(_hint("RB", "Home"))
+		if not _pad_legend: parts.append(_hint("View", "Legend"))      # open: B says how to close it
 		parts.append(_hint("LT/RT", "Zoom"))
-		parts.append(_hint("B", "Clear pin" if pending != Vector2.INF else "Close"))
+		parts.append(_hint("B", "Hide legend" if _pad_legend else ("Clear pin" if pending != Vector2.INF else "Close")))
 	hint_text.text = "   ·   ".join(parts)
 	_layout_pad.call_deferred()
 
@@ -1919,10 +2021,19 @@ func _pad_select():
 		_set_pending(center(), "")
 	_update_hints()
 
-# B in browse mode: true when it only cleared the pin (the map stays open).
+func _toggle_pad_legend(show_it = null):
+	_pad_legend = (not _pad_legend) if show_it == null else bool(show_it)
+	legend.visible = _pad_legend if _pad_was else true
+	_update_hints()
+	_layout_pad.call_deferred()
+
+# B in browse mode: true when it only cleared the pin or hid the legend (the map stays open).
 func pad_back() -> bool:
 	if _pad_search:
 		_close_pad_search()
+		return true
+	if _pad_legend:
+		_toggle_pad_legend(false)
 		return true
 	if pending != Vector2.INF:
 		_set_pending(Vector2.INF, "")
@@ -1932,6 +2043,7 @@ func pad_back() -> bool:
 
 func _open_pad_search():
 	_pad_search = true
+	if _pad_legend: _toggle_pad_legend(false)
 	search_pad.visible = true
 	reticle.visible = false
 	_refresh_pad_search()

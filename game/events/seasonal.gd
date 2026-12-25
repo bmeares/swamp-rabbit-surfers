@@ -15,6 +15,7 @@ var concert: NOMA
 const DATA := "res://events/seasonal.json"
 const GLINT = preload("res://explore/glint.gd")
 const FP = preload("res://events/festival_props.gd")
+const GREEN := preload("res://events/evergreen.gd")
 const REEDY = preload("res://world/reedy_field.gd")
 const PICK_R := 320.0         # collectibles are drawn within this many metres
 const NUDGE_R := 110.0        # within this the colliders round a collectible have streamed: it is moved onto open ground
@@ -631,17 +632,18 @@ func _place_decor(parent: Node3D, eid: String, dd: Dictionary):
 			parent.add_child(body)
 	if dd.look == "duck_banner":
 		for xf in xfs:
-			var l := Label3D.new()
-			l.text = "REEDY RIVER\nDUCK DERBY"
-			l.font_size = 54
-			l.pixel_size = 0.006
-			l.outline_size = 10
-			l.modulate = Color("ffd84a")
-			l.outline_modulate = Color("1d4a6b")
-			l.billboard = BaseMaterial3D.BILLBOARD_ENABLED
-			l.position = xf.origin + Vector3.UP * 4.1
-			l.visibility_range_end = 120.0
-			parent.add_child(l)
+			for face: float in [-1.0, 1.0]:    # painted on both sides of the banner, over its row of ducks
+				var l := Label3D.new()
+				l.text = "REEDY RIVER DUCK DERBY"
+				l.font = preload("res://ui/ui_fonts.gd").bold()
+				l.font_size = 64
+				l.pixel_size = 4.4 / l.font.get_string_size(l.text, HORIZONTAL_ALIGNMENT_LEFT, -1, 64).x
+				l.outline_size = 0
+				l.modulate = Color("ffd84a")
+				l.double_sided = false
+				l.transform = xf * Transform3D(Basis(Vector3.UP, PI if face < 0.0 else 0.0), Vector3(0, 3.2, .04 * face))
+				l.visibility_range_end = 120.0
+				parent.add_child(l)
 
 func _lights_ring(parent: Node3D, dd: Dictionary):
 	var c := Vector2(float(dd.at[0][0]), float(dd.at[0][1]))
@@ -668,7 +670,7 @@ func _lights_ring(parent: Node3D, dd: Dictionary):
 				var p0: Vector3 = end.lerp(ctr, u0) + Vector3.DOWN * 0.5 * sin(PI * u0)
 				var p1: Vector3 = end.lerp(ctr, u1) + Vector3.DOWN * 0.5 * sin(PI * u1)
 				FP._cylinder(st, (p0 + p1) * 0.5, 0.012, p0.distance_to(p1), p1 - p0, Color("3a332c"), 4)
-				FP._box(bulbs, p1 + Vector3.DOWN * 0.08, Vector3(0.1, 0.13, 0.1), Color("ffe1a0"))
+				GREEN.ball(bulbs, p1 + Vector3.DOWN * 0.08, Vector3(0.05, 0.065, 0.05), Color("ffe1a0"))
 	st.generate_normals()
 	var mi := MeshInstance3D.new()
 	mi.mesh = st.commit()
@@ -933,23 +935,16 @@ static func look_mesh(look: String) -> Mesh:
 			FP._tri(lit, Vector3(0, 0.0, 0), Vector3(0.16, 0.2, 0), Vector3(0, 0.48, 0), gold.darkened(0.1))
 			FP._box(lit, Vector3(0, -0.06, 0), Vector3(0.02, 0.14, 0.02), Color("a77a1e"))
 			has_lit = true
-		"christmas_tree":
-			FP._cylinder(st, Vector3(0, 0.6, 0), 0.32, 1.2, Vector3.UP, Color("5a3d28"), 10)
-			for tier in 5:
-				var y := 1.0 + tier * 1.55
-				var r := 2.7 - tier * 0.5
-				_cone(st, Vector3(0, y, 0), r, 2.6, Color("1f5a33").lightened(0.03 * tier), 14)
-			# bulbs spiral round the tiers, and a star on top
-			var cols := [Color("ffd77a"), Color("ff6a5a"), Color("7fd0ff"), Color("ffffff"), Color("ffb0e0")]
-			for i in 120:
-				var u := float(i) / 120.0
-				var y := 1.2 + u * 8.4
-				var r := (2.6 - u * 2.3) * 0.98
-				var a := u * TAU * 7.0
-				FP._box(lit, Vector3(cos(a) * r, y, sin(a) * r), Vector3(0.14, 0.14, 0.14), cols[i % cols.size()])
-			FP._box(lit, Vector3(0, 10.0, 0), Vector3(0.5, 0.5, 0.12), Color("ffe08a"))
-			FP._box(lit, Vector3(0, 10.0, 0), Vector3(0.12, 0.5, 0.5), Color("ffe08a"))
-			FP._box(st, Vector3(0, 0.3, 0), Vector3(1.6, 0.6, 1.6), Color("8c2f2a"))  # the skirt / planter
+		"christmas_tree":  # Main Street's, about 30 feet tall
+			FP._cylinder(st, Vector3(0, 0.75, 0), 0.26, 1.5, Vector3.UP, Color("5a3d28"), 12)
+			GREEN.pot(st, Vector3.ZERO, 0.95, 1.1, 0.75, Color("8c2f2a"), 28)
+			var tips: PackedVector3Array = GREEN.fir(st, Vector3(0, 1.15, 0), 8.6, 2.75, 8)
+			for i in tips.size():
+				GREEN.ball(lit, tips[i] + Vector3(0, 0.05, 0), Vector3.ONE * 0.075, GREEN.MIXED[(i * 3) % 5])
+				var inner := tips[i] * Vector3(0.74, 1, 0.74) + Vector3(0, 0.34, 0)
+				if i % 2 == 0: GREEN.ball(st, inner, Vector3.ONE * 0.12, [GREEN.RED, GREEN.GOLD, Color("e9e4d6")][(i / 2) % 3])
+				else: GREEN.ball(lit, inner, Vector3.ONE * 0.05, GREEN.WARM)
+			GREEN.star(lit, Vector3(0, 10.0, 0), 0.52, Color("ffd77a"))
 			has_lit = true
 		"ornament":
 			FP._round(st, Vector3(0, 0.3, 0), Vector3(0.42, 0.42, 0.42), Color("c8323a"))
@@ -1038,16 +1033,13 @@ static func look_mesh(look: String) -> Mesh:
 				FP._box(lit, c + Vector3(0, 0.12 * k, -0.148 * k), Vector3(0.13, 0.03, 0.02) * k, Color("ffb43c"))
 			has_lit = true
 		"lit_planter_tree":  # a planter evergreen wrapped in warm white lights (Main Street at the holidays)
-			FP._box(st, Vector3(0, 0.3, 0), Vector3(0.9, 0.6, 0.9), Color("5a5048"))
-			FP._box(st, Vector3(0, 0.62, 0), Vector3(0.96, 0.06, 0.96), Color("6c625a"))
-			for tier in 3:
-				_cone(st, Vector3(0, 0.65 + tier * 0.55, 0), 0.75 - tier * 0.2, 0.9, Color("235d38").lightened(0.04 * tier), 10)
-			for i in 34:
-				var u := float(i) / 34.0
-				var a := u * TAU * 4.0
-				var r := 0.72 - u * 0.6
-				FP._box(lit, Vector3(cos(a) * r, 0.75 + u * 1.65, sin(a) * r), Vector3(0.06, 0.06, 0.06), Color("ffe7a8"))
-			FP._box(st, Vector3(0, 0.68, -0.47), Vector3(0.36, 0.2, 0.04), Color("b8322f"))  # a red bow
+			GREEN.pot(st, Vector3.ZERO, 0.36, 0.44, 0.55, Color("6b5f55"))
+			FP._cylinder(st, Vector3(0, 0.62, 0), 0.06, 0.3, Vector3.UP, Color("5a3d28"), 8)
+			var tips: PackedVector3Array = GREEN.fir(st, Vector3(0, 0.74, 0), 1.95, 0.66, 5)
+			for i in tips.size():
+				GREEN.ball(lit, tips[i] + Vector3(0, 0.02, 0), Vector3.ONE * 0.026, GREEN.WARM)
+			GREEN.star(lit, Vector3(0, 2.74, 0), 0.13, Color("ffd77a"))
+			GREEN.bow(st, Vector3(0, 0.44, -0.47), 0.17)
 			has_lit = true
 		"gift_pile":
 			var gifts := [[Vector3(0, 0.2, 0), Vector3(0.5, 0.4, 0.5), Color("b8322f"), Color("e8c45a")],

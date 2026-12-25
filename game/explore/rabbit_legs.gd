@@ -4,7 +4,7 @@ const LEG_MISSION_GIFTS := ["q_mike_pizza", "q_steve_concert", "q_mary_parade", 
 const LEG_PRICES := [250, 500, 750]
 const SPEED_PER_LEG := 0.05
 const LEG_CONFIG := {"node": "RabbitLegs", "group": "rabbit_legs", "key": "rabbit_legs", "prefix": "leg",
-	"name": "Swamp Rabbit Legs", "effect": "+5% sprint speed", "detail": "Sprint faster on foot or on wheels. Cruising speed stays the same.",
+	"name": "Swamp Rabbit legs", "effect": "+5% sprint speed", "detail": "Sprint faster on foot or on wheels. Cruising speed stays the same.",
 	"prices": LEG_PRICES, "gifts": LEG_MISSION_GIFTS, "pickup_event": "park_discovered"}
 
 func config() -> Dictionary:
@@ -18,8 +18,6 @@ func _apply_capacity(_fill_new := false):
 	var coop: Node = main.get("coop")
 	for rider in PARTY.riders(main):
 		if not is_instance_valid(rider): continue
-		var round_stats: Variant = rider.get("party_stats")
-		if round_stats is Dictionary and not round_stats.is_empty(): continue
 		if rider.get("rabbit_sprint_speed") != null:
 			var total: int = coop.powerup_count(rider, "rabbit_legs", count()) if coop else count()
 			rider.rabbit_sprint_speed = speed_bonus(total)

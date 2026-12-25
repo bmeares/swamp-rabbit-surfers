@@ -50,7 +50,7 @@ func _ready():
 	process_physics_priority = 110
 	hud = HUD.new(content.main if content else null)
 	add_child(hud)
-	fx = load("res://party/comic_fx.gd").new()  # pooled comic pops (no party dependency in the node itself)
+	fx = load("res://district/jobs/comic_fx.gd").new()  # pooled comic pops
 	fx.name = "FinaleFX"
 	add_child(fx)
 
@@ -104,11 +104,15 @@ func free_active() -> bool:
 func machine_active() -> bool:
 	return job != null and job.machine
 
+# At the job right now. A job on foot (turf, trees, paths) waits at the site when she rides away from it.
+func at_work() -> bool:
+	return job != null and rider() != null and (job.machine or rider_xz().distance_to(gate()) < PARK_R)
+
 func _available() -> bool:
 	if content == null or not is_instance_valid(content.main) or content.get("_world_entities_ready") != true: return false
-	if content.main.me() == null or content.main.party_session: return false
+	if content.main.me() == null: return false
 	if district() == null or not district()._ready_world: return false
-	if preload("res://party/input_guard.gd").competition_active(content.main): return false
+	if preload("res://ui/input_guard.gd").competition_active(content.main): return false
 	var coop := session()
 	return not (coop and coop.guest())
 
@@ -489,6 +493,7 @@ func cheer(word := ""):
 	if _cheer_t <= 0.0:
 		_cheer_t = 1.6
 		get_tree().create_timer(1.6).timeout.connect(func():
+			if not is_inside_tree() or not is_instance_valid(content): return
 			for id in _crew:
 				if is_instance_valid(_crew[id]): content._clip(_crew[id], "idle"))
 	if word != "" and _crew_spot.is_finite():

@@ -1,8 +1,9 @@
 extends CanvasLayer
 # b39 tutorial (Bennett: "a short tutorial to teach new players how to open the map, take pictures, sprint and jump; can
 # be part of the Main St Mike mission"). Replaces the b32 seven-step "first steps" walkthrough and its welcome modal.
-# Four quiet tips, one at a time, in the left column (placed by ui/ui_layout.gd so they never cover another panel):
+# Four quiet tips, one at a time, each a button and a few words at the bottom where the prompts are:
 #   Sprint · Jump · Open the map · Take a picture
+# A tip only comes while nobody else speaks (ui/ui_layout.gd), and not at all for a button she has used KNOWN times.
 # Each finishes when the player actually does it, in whatever input they use, and shows that device's glyph (a key cap,
 # a pad button or the touch button's icon). Never modal, never parks the rider; skip with the Skip button, Backspace
 # or holding View. Only on a new story slot, while Main St Mike's first job (q_mike_pizza) is under way. Remembered
@@ -21,7 +22,8 @@ const QUEST := "q_mike_pizza"
 const GAP_S := 1.2           # pause between one tip finishing and the next appearing
 const DONE_S := 0.9          # the tick mark shows this long
 const READ_S := 1.5          # b40 CAMTUNE: a tip stays up at least this long before its tick, so it is read, not flashed
-const TIP_S := 12.0          # nobody has to obey a tip: after this long the next one comes, and other notices get their turn
+const TIP_S := 8.0           # nobody has to obey a tip: after this long the next one comes, and other notices get their turn
+const KNOWN := 3             # uses of a button before its tip: she knows it
 const LOOK_S := 0.25         # with an empty card it looks for the next tip or lesson four times a second
 
 var main: Node
@@ -52,6 +54,7 @@ var _rider_hooked: Object = null
 var _last_device := ""
 var _shown_t := 0.0          # b40 CAMTUNE: s the current tip has been on screen; actions count only once it was seen
 var _map_seen := false       # b40 CAMTUNE: the map was opened while the map tip was current (latched; the tip hides then)
+var _used := {}              # action -> how often she has pressed it in this session
 var lesson: Dictionary = {}  # b93: FIRST_RIDE.lesson() on the card now ({} when none)
 
 func _ready():
@@ -76,6 +79,7 @@ func _ready():
 	var col := VBoxContainer.new()
 	col.add_theme_constant_override("separation", 2)
 	col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	col.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	col.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	row.add_child(col)
 	var top := HBoxContainer.new()
@@ -108,20 +112,20 @@ func _ready():
 	_build_tips()
 	get_viewport().size_changed.connect(_layout)
 	_layout()
-	LAYOUT.add(panel, "tl", 8, {"coop": true, "group": "notice"})  # while a tip is up, other notices wait
+	LAYOUT.add(panel, "bc", 2, {"coop": true, "voice": "tip"})
 
 func _build_tips():
 	tips = [
-		{"id": "sprint", "title": "Sprint", "glyph": "sprint",
+		{"id": "sprint", "title": "Sprint", "words": "Hold to sprint", "glyph": "sprint",
 			"body": func(): return "Hold %s while you move. It works on your bike too." % _name("sprint"),
 			"done": func(): return _sprint_s >= 0.5},
-		{"id": "jump", "title": "Jump", "glyph": "jump",
+		{"id": "jump", "title": "Jump", "words": "Jump over curbs", "glyph": "jump",
 			"body": func(): return "%s to hop over curbs and benches." % PROMPTS.action("jump"),
 			"done": func(): return _jumped},
-		{"id": "map", "title": "Open the map", "glyph": "map",
+		{"id": "map", "title": "Open the map", "words": "Open the map", "glyph": "map",
 			"body": func(): return "%s. Your route is the blue line. Close it the same way." % PROMPTS.action("map"),
 			"done": func(): return _map_seen},
-		{"id": "photo", "title": "Take a picture", "glyph": "photo",
+		{"id": "photo", "title": "Take a picture", "words": "Take a picture", "glyph": "photo",
 			"body": func(): return _photo_text(),
 			"done": func(): return _photo_saved},
 	]
@@ -156,7 +160,7 @@ func wanted() -> bool:
 	# b40 CAMTUNE (playtester on 2.19: "add back the tutorial"): every new story slot teaches the four steps again. b39
 	# also skipped it when this device had finished or skipped it once (user://first_steps.json), so anyone who played
 	# 2.18 never saw it in a new 2.19 game. The device file is still written (device_done() for anything that asks).
-	if main == null or _party_mode() or not fresh or main.save.has("first_steps"): return false
+	if main == null or not fresh or main.save.has("first_steps"): return false
 	if main.has_method("free_play") and main.free_play(): return false
 	return main.save.get("quests", {}).has(QUEST)
 
@@ -181,7 +185,6 @@ func _reset_counters():
 func skip():
 	if stage != "tips" or not lesson.is_empty(): return
 	_finish("skipped")
-	if main: main.msg = "Tutorial skipped. Replay it any time from World Missions → Help."
 
 func _finish(result: String):
 	stage = "done"
@@ -197,16 +200,27 @@ func _render():
 	if stage != "tips" or index >= tips.size(): return
 	var tip: Dictionary = tips[index]
 	kicker.text = "QUICK TIP  ·  %d OF %d" % [index + 1, tips.size()]
-	title.text = tip.title
+	title.text = tip.words
 	body.text = tip.body.call()
-	skip_b.text = {"touch": "Skip", "pad": "Skip · hold View", "kb": "Skip · Backspace"}[PROMPTS.device()]
+	skip_b.text = {"touch": "Skip", "pad": "Hold View to skip", "kb": "Backspace to skip"}[PROMPTS.device()]
+	_small(true)
 	glyph.queue_redraw()
 	_layout()
+
+# A tip is one line beside its button plus a brief skip hint; a lesson of the story keeps its sentence.
+func _small(tip: bool):
+	kicker.hide()
+	body.visible = not tip
+	skip_b.visible = tip
+	var top := skip_b.get_parent()
+	top.visible = skip_b.visible
+	top.get_parent().move_child(top, 2 if tip else 0)
 
 func _render_lesson():
 	kicker.text = lesson.kicker
 	title.text = lesson.title
 	body.text = lesson.body
+	_small(false)
 	skip_b.hide()
 	glyph.queue_redraw()
 	_layout()
@@ -218,12 +232,13 @@ func _tick_lesson() -> bool:
 	if want.is_empty():
 		if lesson.is_empty(): return false
 		lesson = {}
-		skip_b.show()
+		LAYOUT.set_voice(panel, "tip")
 		panel.hide()
 		if stage == "tips" and _gap <= 0.0: _render()
 		return false
 	if want != lesson:
 		lesson = want
+		LAYOUT.set_voice(panel, "reply")     # she cannot go on without it: before birds and notes
 		_render_lesson()
 	var talking: bool = main.content != null and main.content.get("talk_npc") != null and main.content.talk_npc != ""
 	var map_open: bool = main.get("map") != null and main.map.visible
@@ -244,12 +259,15 @@ func _layout():
 	kicker.add_theme_font_size_override("font_size", int(15 * dp))
 	title.add_theme_font_size_override("font_size", int(24 * dp))
 	body.add_theme_font_size_override("font_size", int(17 * dp))
-	skip_b.add_theme_font_size_override("font_size", int(15 * dp))
-	skip_b.custom_minimum_size = Vector2(0, (44.0 if touch else 26.0) * dp)
+	skip_b.add_theme_font_size_override("font_size", int((15 if touch else 13) * dp))
+	skip_b.add_theme_color_override("font_color", MENUS.TEXT if touch else Color(MENUS.TEXT, 0.65))
+	skip_b.alignment = HORIZONTAL_ALIGNMENT_CENTER if touch else HORIZONTAL_ALIGNMENT_LEFT
+	skip_b.custom_minimum_size = Vector2(0, (44.0 if touch else 18.0) * dp)
 	glyph.custom_minimum_size = Vector2(64, 52) * dp
+	if lesson.is_empty(): width = 0.0
 	panel.custom_minimum_size.x = width
 	panel.size.x = width
-	body.custom_minimum_size.x = width - (64 + 14 + 36) * dp
+	body.custom_minimum_size.x = maxf(0.0, width - (64 + 14 + 36) * dp)
 	panel.reset_size()
 
 # --- the device glyph --------------------------------------------------------------------------------------------
@@ -311,19 +329,24 @@ func _draw_glyph():
 
 # --- input & detection -------------------------------------------------------------------------------------------
 
+func _talking() -> bool:
+	return main != null and main.content != null and main.content.get("talk_npc") != null and main.content.talk_npc != ""
+
 func _input(e: InputEvent):
 	PROMPTS.note_event(e)
-	if stage != "tips" or _party_mode(): return
-	if e is InputEventJoypadButton and e.button_index == JOY_BUTTON_BACK:
+	if stage != "tips" and not fresh: return
+	if stage == "tips" and e is InputEventJoypadButton and e.button_index == JOY_BUTTON_BACK:
 		if not e.pressed and e.device == _view_device:
 			_view_device = -1
 			hold_skip = 0.0
-		elif e.pressed and panel.visible and lesson.is_empty() and not _blocked() and not ControllerUI.blocks_gameplay():
+		elif e.pressed and lesson.is_empty() and not _blocked() and not ControllerUI.blocks_gameplay() and not _talking():
 			_view_device = e.device
 			get_viewport().set_input_as_handled()
 			return
+	for id in ["sprint", "jump", "map", "photo"]:
+		if not e.is_echo() and e.is_action_pressed(id) and not ControllerUI.blocks_gameplay(): _used[id] = int(_used.get(id, 0)) + 1
 	if e.is_action_pressed("jump") and not e.is_echo(): _jumped = _jumped or (_current() == "jump" and _seen())
-	if e is InputEventKey and e.pressed and not e.echo and e.physical_keycode == KEY_BACKSPACE and panel.visible and lesson.is_empty():
+	if stage == "tips" and e is InputEventKey and e.pressed and not e.echo and e.physical_keycode == KEY_BACKSPACE and lesson.is_empty() and not _blocked() and not ControllerUI.blocks_gameplay() and not _talking():
 		skip()
 		get_viewport().set_input_as_handled()
 
@@ -357,11 +380,15 @@ func photo_taken():
 func _seen() -> bool:
 	return _gap <= 0.0 and _shown_t > 0.0
 
-func _party_mode() -> bool:
-	return main != null and (main.get("party_session") == true or preload("res://party/input_guard.gd").competition_active(main))
+# The game asks her something right now (a button prompt, an open conversation), or did a moment ago: a hint can wait.
+var _asked_t := 0.0
+func _asked(dt: float) -> bool:
+	var hud: Node = main.get_node_or_null("HUD")
+	if hud and hud.get("prompt") != null and hud.prompt.visible or main.content != null and main.content.talk.visible: _asked_t = 1.5
+	else: _asked_t = maxf(0.0, _asked_t - dt)
+	return _asked_t > 0.0
 
 func _blocked() -> bool:
-	if _party_mode(): return true
 	var p = main.me()
 	if p == null or main.menus.title_ui != null or main.menus.pause_ui != null or get_tree().paused: return true
 	if main.get("cutscenes") and main.cutscenes and main.cutscenes.has_method("active") and main.cutscenes.active(): return true
@@ -380,12 +407,6 @@ func _process(dt):
 # One step. Public so headless checks can drive it with synthetic input.
 func tick(dt: float):
 	if main == null or main.get("menus") == null: return
-	# Pause Story tips and pending switch-wheels lessons throughout Party,
-	# including loading and time between rounds; resume them back in Story.
-	if _party_mode():
-		panel.hide()
-		hold_skip = 0.0
-		return
 	if main.save.get("new_slot", false): fresh = true
 	if _tick_lesson(): return
 	if stage == "":
@@ -410,7 +431,7 @@ func tick(dt: float):
 	if not blocked and not modal:
 		if _current() == "sprint" and Input.is_action_pressed("sprint") and _seen(): _sprint_s += dt
 		if _current() == "map" and map_open and _seen(): _map_seen = true
-	if _view_device >= 0 and Input.is_joy_button_pressed(_view_device, JOY_BUTTON_BACK) and panel.visible and not blocked and not modal and not talking and not map_open:
+	if _view_device >= 0 and Input.is_joy_button_pressed(_view_device, JOY_BUTTON_BACK) and lesson.is_empty() and not blocked and not modal and not talking and not map_open:
 		hold_skip += dt
 		if hold_skip >= 0.8:
 			hold_skip = 0.0
@@ -419,11 +440,13 @@ func tick(dt: float):
 	else:
 		hold_skip = 0.0
 		_view_device = -1
-	var show := not blocked and not modal and not talking and not map_open
+	var show := not blocked and not modal and not talking and not map_open and not _asked(dt)
 	if _gap > 0.0:
 		_gap -= dt
 		panel.visible = false
-		if _gap <= 0.0: _render()
+		if _gap <= 0.0:
+			if not forced and int(_used.get(tips[index].id, 0)) >= KNOWN: _next_tip()
+			else: _render()
 		return
 	if _done_t > 0.0:
 		_done_t -= dt
@@ -455,7 +478,6 @@ func _next_tip():
 	panel.visible = false
 	if index >= tips.size():
 		_finish("done")
-		main.msg = "That's the basics. Enjoy Greenville!"
 		return
 	_gap = GAP_S
 

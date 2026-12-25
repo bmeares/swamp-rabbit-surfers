@@ -11,7 +11,7 @@ const SOUND = preload("res://interact/fishing/sounds.gd")
 const SIGNS = preload("res://interact/fishing/signs.gd")
 const LENDER = preload("res://interact/fishing/lender.gd")
 const HUD = preload("res://ui/hud.gd")
-const GUARD = preload("res://party/input_guard.gd")
+const GUARD = preload("res://ui/input_guard.gd")
 const OFFER := "\nF to cast a line"
 const FRIEND := [["use", "Cast a line"]]                 # the same on a friend's own small card (coop/hands.gd)
 const FRIEND_BORROWS := [["use", "Borrow a fishing rod"]]
@@ -183,10 +183,10 @@ func busy(p: Node) -> bool:
 
 # "" when she may fish, else why not. in_menu: the Actions menu is open and holds her still.
 func why_not(p: CharacterBody3D, in_menu := false) -> String:
-	if p.parked and not in_menu or p.indoors or p.afloat or p.house_view or p.knock_t > 0.0 or p.party_locked or p.hold_clip != "": return "busy"
+	if p.parked and not in_menu or p.indoors or p.afloat or p.house_view or p.knock_t > 0.0 or p.hold_clip != "": return "busy"
 	if str(p.mode) in ["plane", "jetpack", "trishaw"]: return "not from up here"
 	if not p.is_on_floor() or absf(p.speed) > .2: return "moving"
-	if main.party_session or main.travel_pending or main.begin_pending or GUARD.competition_active(main): return "busy"
+	if main.travel_pending or main.begin_pending or GUARD.competition_active(main): return "busy"
 	if main.busy(multiplayer.get_unique_id()) or not main.bakery.is_empty() or main.target != null: return "on a job"
 	var c: Node = main.content
 	if c == null: return ""

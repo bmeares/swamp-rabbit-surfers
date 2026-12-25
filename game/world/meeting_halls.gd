@@ -105,5 +105,5 @@ static func walks(w):
 		if length<4.05 or w.in_carriageway(a+lot.dir*2.88,.73): continue
 		beds.append(w._front_xf(a,lot.dir))
 	for item in [["civic_flag",flags,122.],["civic_beds",beds,77.]]:
-		var path:="res://world/market/%s.res"%item[0]
+		var path:=("res://assets/v3/town/%s.res" if item[0]=="civic_beds" else "res://world/market/%s.res")%item[0]
 		w._multimesh(item[0],path,item[1],"props",[0.,item[2],0.,6.,94.],load(path))

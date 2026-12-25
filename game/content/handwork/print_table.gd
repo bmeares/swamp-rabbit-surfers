@@ -60,6 +60,7 @@ var _lamp: OmniLight3D
 var _count_t := 0.0
 var _sound_t := 0.0
 var _stick_was := 0.0
+var _dpad_bits := 0
 var _pressed := 0
 var _again := false          # pressed once more while the pad was still down
 var _fold := 1.0
@@ -241,10 +242,11 @@ func _do(what: String):
 
 # Out of the way again, whatever was going on.
 func leave():
-	if who == null: return
+	if act == "" and not is_instance_valid(who): return
 	if is_instance_valid(who): who.parked = _was_parked
 	who = null
 	act = ""
+	_dpad_bits = 0
 	if is_instance_valid(_lamp): _lamp.light_energy = 0.0
 	_clear_table()
 	_hang_up()
@@ -381,17 +383,29 @@ func _hang():
 	_tween.tween_property(_dry, "rotation:x", 0.0, .5).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 	_tween.tween_callback(_do.bind("show"))
 
+func _input(e: InputEvent):
+	if not (e is InputEventJoypadButton): return
+	var b := (e as InputEventJoypadButton).button_index
+	if b not in [JOY_BUTTON_DPAD_UP, JOY_BUTTON_DPAD_DOWN, JOY_BUTTON_DPAD_LEFT, JOY_BUTTON_DPAD_RIGHT]: return
+	var bit := 1 << (b - JOY_BUTTON_DPAD_UP)
+	if not e.pressed:
+		_dpad_bits &= ~bit
+		if is_instance_valid(who) and not shop.blocked(): get_viewport().set_input_as_handled()
+		return
+	if not is_instance_valid(who) or shop.blocked(): return
+	_dpad_bits |= bit
+	get_viewport().set_input_as_handled()
+
 func tick(dt: float):
-	if who == null: return
 	if not is_instance_valid(who):
-		who = null
-		_clear_table()
-		_hang_up()
+		if act != "": leave()
 		return
 	_t += dt
 	_sound_t -= dt
 	who.speed = 0.0
-	var stick := Vector2(who._iax("move_left", "move_right"), who._iax("move_forward", "move_back")).limit_length()
+	var dpad := Vector2(float((_dpad_bits >> (JOY_BUTTON_DPAD_RIGHT - JOY_BUTTON_DPAD_UP)) & 1) - float((_dpad_bits >> (JOY_BUTTON_DPAD_LEFT - JOY_BUTTON_DPAD_UP)) & 1),
+		float((_dpad_bits >> (JOY_BUTTON_DPAD_DOWN - JOY_BUTTON_DPAD_UP)) & 1) - float((_dpad_bits >> (JOY_BUTTON_DPAD_UP - JOY_BUTTON_DPAD_UP)) & 1))
+	var stick := (Vector2(who._iax("move_left", "move_right"), who._iax("move_forward", "move_back")) + dpad).limit_length()
 	if act in ["ink", "roll", "press", "peel"] and _t > .25 and who._ijp("gear"):
 		leave()
 		return
@@ -469,7 +483,15 @@ func see(dt: float):
 	var goal := Transform3D(Basis(), to_global(from)).looking_at(to_global(to), Vector3.UP)
 	var e := smoothstep(0.0, 1.0, _seen)
 	_lens.global_transform = _lens.global_transform.interpolate_with(goal, e)
-	_lens.fov = lerpf(_lens.fov, CLOSE[2], e)
+	var fov := float(CLOSE[2])
+	var vp := _lens.get_viewport()
+	if vp:
+		var vs := vp.get_visible_rect().size
+		if vs.x > 1.0 and vs.y > 1.0:
+			var aspect := vs.x / vs.y
+			if aspect < 1.35:
+				fov = minf(84.0, rad_to_deg(2.0 * atan(tan(deg_to_rad(fov) * 0.5) * 1.35 / aspect)))
+	_lens.fov = lerpf(_lens.fov, fov, e)
 
 func line(p: Node3D) -> String:
 	if who != p: return str(_targets[p].line) if _targets.has(p) else ""

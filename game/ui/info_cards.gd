@@ -11,11 +11,13 @@ var minimized:=false  # b35: unused (no minimize any more); kept so older checks
 # that arrives while suppressed is dropped from the overlay (it is still saved in the library), so nothing piles up
 # for after a mission. A shown card fades out after SHOW_S; no minimize dot left on screen.
 # While she rides it leaves the way free sooner, and it stays away while she is close enough to talk to somebody.
-const SHOW_S:=9.0
-const RIDE_S:=5.0
+# It is the title and at most one short sentence; the rest is in the Scrapbook. A place that only says its name says it
+# on the small sign of the HUD (hud.gd tell("place")), not here.
+const SHOW_S:=5.5
+const RIDE_S:=4.0
 const COMPANY_M:=6.0
 const AGAIN_MS:=60000        # the same place names itself at most once a minute
-const ROOM:=140              # letters on the card; the whole text is in the Scrapbook
+const ROOM:=84               # letters on the card; the whole text is in the Scrapbook
 const NO_END:=["st","dr","mr","mrs","ms","ave","rd","blvd","jr","sr","no","co","inc","rev","gen","ft","mt","ca","vs","capt","col","gov","sen"]
 var _said:={}                # title -> when it was last on screen (ms)
 var _company:=false
@@ -70,13 +72,10 @@ func _ready():
 		if e is InputEventMouseButton and e.pressed and e.button_index==MOUSE_BUTTON_LEFT: read_current())
 	panel.hide()
 	# b39: one notice at a time, placed by the arbiter (ui/ui_layout.gd); a held card waits with its timer paused
-	preload("res://ui/ui_layout.gd").add(panel,"tr",20,{"group":"notice","coop":true})  # right side, under the minimap: the centre stays play space
+	preload("res://ui/ui_layout.gd").add(panel,"tr",20,{"group":"notice","coop":true,"drop":dismiss})  # right side, under the minimap: the centre stays play space
 # True while the player is simply exploring: STORY's story_state.is_free_exploration() when present, plus local checks.
 static func free_exploration(m:Node)->bool:
 	if m==null or m.get("menus")==null or m.menus==null or m.me()==null:return false
-	if bool(m.get("party_session")):return false
-	var party: Node=m.get_node_or_null("Party")
-	if party and party.has_method("engaged") and party.engaged(): return false
 	var tree:=m.get_tree()
 	if m.menus.title_ui!=null or m.menus.pause_ui!=null or tree.paused or ControllerUI.blocks_gameplay():return false
 	var ss:=tree.get_first_node_in_group("story_state")
@@ -85,7 +84,7 @@ static func free_exploration(m:Node)->bool:
 	if m.get("map") and m.map.visible:return false
 	if m.get("cutscenes") and m.cutscenes.has_method("active") and m.cutscenes.active():return false
 	var c=m.get("content")
-	if c and (c.get("seat_kind") not in ["",null] or c.get("photo_cam")!=null or (c.get("talk") and c.talk.visible)):return false
+	if c and (c.get("seat_kind") not in ["",null] or c.get("photo_cam")!=null or (c.get("talk") and c.talk.visible) or (c.has_method("in_a_task") and c.in_a_task())):return false
 	if c and not story_api and not c.st().get("quests",{}).is_empty():return false  # STORY knows gigs from missions
 	if m.has_method("busy") and m.busy(m.multiplayer.get_unique_id()):return false
 	var wm=m.get("world_missions")
@@ -109,9 +108,6 @@ func _split_screen() -> bool:
 	return is_instance_valid(coop) and coop.has_method("split_active") and coop.split_active()
 
 func remember(id:String,title:String,body:String,source:String="",automatic:=true):
-	# A Party visit has no save slot. Calendar events can arrive before the
-	# exploration services exist, or while a previous solo slot is suspended.
-	if main.get("party_session"): return
 	var history:Array=state().get_or_add("history",[])
 	var entry:Dictionary={"id":id,"title":title,"body":body,"source":source}
 	var existing:=false
@@ -122,13 +118,14 @@ func remember(id:String,title:String,body:String,source:String="",automatic:=tru
 		if history.size()>150:history.pop_front()
 		persist()
 	if _split_screen(): return
-	if automatic and (existing or state().hidden or has_discovery() or not free_exploration(main)):return
+	if automatic and (existing or title.begins_with("Now entering ") or state().hidden or has_discovery() or not free_exploration(main)):return
 	var place:=title.trim_prefix("Now entering ").strip_edges().to_lower()
 	if automatic and Time.get_ticks_msec()-int(_said.get(place,-AGAIN_MS))<AGAIN_MS:return
 	_said[place]=Time.get_ticks_msec()
 	_park_detail=""
 	current=entry;elapsed=0;_waited=0.0
-	sign.show_text("Greenville",title,opening(body,ROOM),"Saved in your Scrapbook")
+	var words:=opening(body,ROOM)
+	sign.show_text("Greenville",title,"" if words.ends_with("…") else words,"Saved in your Scrapbook")
 
 # As many whole sentences as fit; a first sentence that is too long ends at a word. "St." or "N." ends no sentence.
 static func opening(text:String,room:int)->String:
@@ -187,7 +184,7 @@ func _process(dt):
 	if allowed and elapsed>=stay and _fade<=0.0:current={}
 	if panel.visible and _park_detail.is_empty():  # b33: the buttons are mouse / touch; a pad reads the card with View
 		var pad:=preload("res://ui/input_prompts.gd").pad()
-		hint.text="Saved in your Scrapbook · View to read" if pad else "Saved in your Scrapbook"
+		hint.text="View to read" if pad else "Saved in your Scrapbook"
 # b33 Steam Deck: View (the button left of the Deck's screen) reads the card on screen; it is free in play.
 func _input(e:InputEvent):
 	if panel and panel.visible and e is InputEventJoypadButton and e.pressed and e.button_index==JOY_BUTTON_BACK and free_exploration(main):

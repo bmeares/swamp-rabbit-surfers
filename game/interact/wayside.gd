@@ -20,6 +20,7 @@ func _look(main: Node, p: Node3D) -> void:
 	_travel = false
 	if passing(p): return
 	_board = main.get_node("World").near_kiosk(p.global_position)
+	if main.content and main.content.in_a_task(): return   # a relay runs past travel points: no offers in the middle of it
 	_travel = _board.is_empty() and main.near_travel_point(p.global_position) and not _unread(main, p) and main._travel_allowed(main.multiplayer.get_unique_id())
 
 # The trail board in reach: [read point, board xz, trailhead], or [].

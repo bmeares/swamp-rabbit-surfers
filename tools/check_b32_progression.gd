@@ -125,7 +125,7 @@ func run():
 	check(tank.id not in host.save.owned and host.save.bucks == 5000, "the purchase code refuses a perk for a locked vehicle")
 	check(pg.lock_reason(by_id(life, "basket_wicker")) == "Unlock a bike or the e-bike first.", "ride kit names its rides (%s)" % pg.lock_reason(by_id(life, "basket_wicker")))
 	check(pg.lock_reason(by_id(life, "perk_bwg_bearings")) == "Unlock a ride with wheels first.", "wheel perk: any ride with wheels")
-	check(pg.effect_lines(tank).size() == 1 and pg.effect_lines(tank)[0].begins_with("Jetpack flight: 6.") and pg.effect_lines(tank)[0].ends_with("→ 9.6 s") and pg.effect_lines(tank)[0].begins_with("Jetpack flight: 6.3"), "before → after line (%s)" % str(pg.effect_lines(tank)))
+	check(pg.effect_lines(tank).size() == 1 and pg.effect_lines(tank)[0].begins_with("Powered climb: 6.") and pg.effect_lines(tank)[0].ends_with("→ 9.6 s") and pg.effect_lines(tank)[0].begins_with("Powered climb: 6.3"), "before → after line (%s)" % str(pg.effect_lines(tank)))
 	for v in ["bike", "jetpack"]: pg.st().owned.append(v)
 	check(pg.lock_reason(tank) == "", "unlocked with the jetpack")
 	for id in ["back_daypack_bwg", "hat_straw_market", "basket_wicker"]:
@@ -366,8 +366,8 @@ func run():
 	store.category = "Ride kit";store.index = 0;store.refresh()
 	check(store.items.size() >= 12 and store.items.all(func(it): return it.kind == "accessory"), "Ride kit tab lists bike/skate/scooter add-ons (%d)" % store.items.size())
 	store.category = "Gear";store.refresh()
-	var ears: int = store.items.filter(func(it): return it.kind == "ear").size()  # b35: the Swamp Rabbit ear is sold on this tab
-	check(store.items.size() - ears == 6 + upg.size(), "Gear tab lists classic perks and new upgrades")
+	var ears: int = store.items.filter(func(it): return it.kind == "ear" or it.id in ["rabbit_legs", "rabbit_tail"]).size()  # b35: the Swamp Rabbit ear is sold on this tab
+	check(store.items.size() - ears == 6 + upg.size(), "Gear tab lists classic perks and new upgrades %s" % [[store.items.size(), ears, upg.size(), store.items.map(func(it): return it.id)]])
 	var crest_i: int = -1
 	store.category = "Accessories";store.refresh()
 	for i in store.items.size():

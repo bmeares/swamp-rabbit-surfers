@@ -158,7 +158,7 @@ func _mike(arrive_riding: bool):
 	clear_ui()
 	await frames(1)
 	check(p.mode == "walk", "%s: the shift starts on foot (%s)" % [tag, p.mode])
-	check("bike" not in p.allowed and not FIRST_RIDE.pending(c) and c.mission_text().contains("Collect"), "%s: before the pickup Mike's bike is not lent yet and the card says Collect" % tag)
+	check("bike" not in p.allowed and not FIRST_RIDE.pending(c) and c.mission_text().contains("Pick up"), "%s: before the pickup Mike's bike is not lent yet and the card says Pick up" % tag)
 	if arrive_riding: p.mode = "skates"  # rides to the pickup on its own wheels
 	put(c.place(c.deliver_target(QUEST)))
 	tick()
@@ -216,7 +216,7 @@ func _mike(arrive_riding: bool):
 		held = held and FIRST_RIDE.switching(c)
 	check(p.mode == "bike" and held and not FIRST_RIDE.switching(c) and qs().get(FIRST_RIDE.DONE_KEY, false), "%s: %s Switch wheels presses %s; the step completes only on the bike" % [tag, dev, seen])
 	tick()
-	check(not ob.panel.visible and c.mission_text().contains("ring the bell"), "%s: the card goes away and the delivery continues (%s)" % [tag, c.mission_text().get_slice("\n", 1)])
+	check(not ob.panel.visible and c.mission_text().contains("McHan Street"), "%s: the card goes away and the delivery continues (%s)" % [tag, c.mission_text().get_slice("\n", 1)])
 	# the delivery ends at the door: riding up is not enough, and a scene she skips counts just the same
 	var door: Node = c.first_hour.door
 	put(door.foot())
