@@ -69,6 +69,8 @@ After `bake_greenville_walks.gd` or `bake_civic_paths.gd` run `godot --headless 
 A Steam Deck that meets the party's shaders for the first time stands still while it builds them: 14.7 s at the first lobby, 2 to 7 s
 before each game (six-game night, empty cache). With the finished ones in place the same night has only 1 to 2 s behind each card.
 So `game/data/deck_graphics/` has to be recorded again whenever a shader or a material changes; 2.67.3's knew nothing of the party.
+Recorded on 2026-12-25 with every kind of scene. A step file that sets the festival by hand leaves `event_override.json` in the profile:
+remove it, or Santa's float stays away and is not recorded.
 Recorded with the steps of three rounds (the party, this round's places and missions, the list of b107), without the drawing thread;
 then `tools/steamdeck/bake_graphics.py`. The engine's cache keeps what it has: changed scenes can simply be played once more in the
 same folder.
