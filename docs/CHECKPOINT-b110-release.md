@@ -111,3 +111,9 @@ same folder.
 - The airport's road is empty.
 - Furman Lake: the engine reports "min_height > max_height" 52 times when a ride starts there, before the ground around the rider
   has loaded (`terrain.gd` `_terrain3d`). Nothing is seen of it.
+
+## Published
+
+2.68.0 has been live since 2026-12-25 7:22 am EST; all 125 addresses checked. Before that the final build was tried on a Steam Deck: the update
+from 2.67.3 with a copy of real saves, all six party games and the three Cup tracks, without a script error. A last round of
+playing by helpers (World Missions 7 to 12 above all) was left out because Bennett wanted to play.
