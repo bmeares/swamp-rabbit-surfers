@@ -33,6 +33,17 @@ func run():
 	hidden.add_child(gpu)
 	var records:=WARM._collect(scene)
 	check(records.size()==4,"hidden text, sprites and both particle emitter types participate in graphics preparation")
+	var pooled:=MeshInstance3D.new()
+	pooled.mesh=BoxMesh.new()
+	scene.add_child(pooled)
+	scene.remove_child(pooled)
+	var seen:={}
+	var candidates:=[]
+	WARM._collect_node(pooled,seen,candidates)
+	check(candidates.is_empty() and seen.is_empty(),"a pooled mesh detached between frames leaves the shader available for a live instance")
+	scene.add_child(pooled)
+	WARM._collect_node(pooled,seen,candidates)
+	check(candidates.size()==1,"rejoining the scene makes the same mesh eligible again")
 	var holder:=Node3D.new()
 	scene.add_child(holder)
 	for record in records:

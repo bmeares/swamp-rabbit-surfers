@@ -82,6 +82,8 @@ static func _collect_gather(root: Node) -> Array[Node]:
 static func _collect_node(n, seen: Dictionary, out: Array) -> void:
 	if not is_instance_valid(n) or not (n is GeometryInstance3D): return
 	var node: GeometryInstance3D = n
+	# The streaming system can return a mesh to its pool between collection frames.
+	if not node.is_inside_tree(): return
 	if node is GPUParticles3D or node is CPUParticles3D:
 		var key: String = node.get_class() + ":"
 		if node is GPUParticles3D:
