@@ -3,7 +3,7 @@ extends Node
 const NAMES := {"hop": "party_spring", "bonk": "party_comic_bonk", "bop": "party_comic_bop", "pow": "party_comic_pow", "goal": "party_soccer_goal", "kick": "party_soccer_kick",
 	"thud": "party_soccer_bounce_soft", "clang": "party_soccer_bounce_hard", "whoosh": "party_swing", "pick": "party_pickup", "drop": "party_bag_land", "throw": "party_bag_launch",
 	"splash": "party_duck_splash", "quack": "party_duck_quack", "squeak": "party_duck_squeak", "count": "party_countdown", "urgent": "party_countdown_urgent", "go": "party_go", "end": "party_finish",
-	"win": "party_crown", "cheer": "parade_crowd_cheer", "coin": "coin_pickup", "power": "party_powerup", "boost": "party_race_boost", "drift": "party_drift", "lap": "party_race_lap", "last": "party_final_lap",
+	"win": "party_crown", "coin": "coin_pickup", "power": "party_powerup", "boost": "party_race_boost", "drift": "party_drift", "lap": "party_race_lap", "last": "party_final_lap",
 	"pop": "party_pop", "zap": "party_zap", "click": "ui_click", "yes": "ui_confirm", "no": "ui_back", "tick": "party_tick", "tag": "party_tag", "fall": "party_fall", "land": "party_race_landing", "crumble": "party_fort_down", "bump": "party_bump"}
 const MUSIC := "res://assets/v2/audio/party/%s.ogg"
 const LOBBY := "res://assets/v3/audio/missions/gymnopedie.ogg"      # played by Ben Lord, as it is
@@ -49,7 +49,8 @@ func play(id: String, at = null, db := 0.0, pitch := 1.0):
 	_last[n] = now
 	if _audio.VARIANTS.has(n): n = "%s_%d" % [n, randi_range(1, _audio.VARIANTS[n])]
 	var s: AudioStream = _audio.stream(n)
-	if s == null: return
+	# These players survive between rounds, so a looping effect would keep playing.
+	if s == null or (s is AudioStreamOggVorbis and s.loop): return
 	var pool: Array = _near if at is Vector3 else _flat
 	var p = null
 	for q in pool: if not q.playing: p = q; break

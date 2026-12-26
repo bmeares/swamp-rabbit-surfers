@@ -59,7 +59,7 @@ func run():
 			break
 	await frames(3)
 	Input.action_press("jump")
-	await frames(2)
+	await frames(20)  # Hold for a full-height jump. A tap cuts the ascent short.
 	Input.action_release("jump")
 	var top := p.global_position.y
 	for i in 40:
@@ -78,7 +78,7 @@ func run():
 		if not pressed and not p.grounded() and p.velocity.y < 0.0 and p.global_position.y < -3.0 + 0.55:
 			Input.action_press("jump")
 			pressed = true
-		elif pressed:
+		elif landed_t >= 0 and i == landed_t + 20:
 			Input.action_release("jump")
 		if pressed and landed_t < 0 and p.grounded():
 			landed_t = i

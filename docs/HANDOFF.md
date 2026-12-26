@@ -1,8 +1,9 @@
-# Handoff (release 2.69.0 / b111, December 2026)
+# Handoff (release 2.70.0 / b112, December 2026)
 
 Earlier September 2026 round-v3 coordination notes (`game-v3-build`, Godot 4.7.2, `tools/check_all.sh`) are superseded and kept in git history.
 
 ## Current state
+- [2.70.0 notes](CHECKPOINT-b112-release.md) cover water and riding in Duck Derby, Party audio and gameplay, building contact and camera clearance, and Free Play trick goals. Recheck storefront spans after changing downtown buildings or terrain.
 - **Ride together** — [2.69.0 notes](CHECKPOINT-b111-release.md) cover story roles, navigation, cottage controls, Party assists, Tonight, winter, audio and release staging.
 - **Engine:** Godot 4.8 stable (pinned in `.godot-version`), ABI-7 updater (`game/update/updater.gd`).
 - **Base-game boundary (do not modify under ABI 7):** `game/ui/icons.gd`, `game/ui/palette.gd`, `game/ui/ui_fonts.gd`, `game/update/`, `game/launcher/`, and `game/project.godot` (except `config/version`).
@@ -18,7 +19,7 @@ Earlier September 2026 round-v3 coordination notes (`game-v3-build`, Godot 4.7.2
 - **Bakes and release publishing:** See [CHECKPOINT-b107-release.md](CHECKPOINT-b107-release.md) and [deploy/RELEASES.md](../deploy/RELEASES.md). Prepared city tiles are built by `tools/bake_city_tiles.gd` (`game/world/city_tile_seed.gd`), not the removed party-tile scripts. After `tools/bake_greenville_walks.gd` or `tools/bake_civic_paths.gd`, run `godot --headless --path game -s ../tools/replant_beds.gd -- --write`.
 
 ## Open items
-- Browser edition (`/play/`) is older than the native downloads and lacks 2.66–2.69 features.
+- Browser edition (`/play/`) is older than the native downloads and lacks 2.66–2.70 features.
 - Houses outside downtown and Hampton-Pinckney still use the neighborhood kit.
 - Sitting at a picnic bench, the back of a skirt still dips slightly into the seat.
 - `assets-src/asset_manifest.json` still needs updates for models added or rebuilt in December 2026 (new `game/games/art/`, `game/content/`, `game/assets/v3/`, and rebuilt `game/assets/v2/landmarks/`).

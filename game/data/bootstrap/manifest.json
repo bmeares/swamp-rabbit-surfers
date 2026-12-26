@@ -98,14 +98,14 @@
     "res://assets/v3/heroes/poinsett_plaza.glb": "4a40669a4dfa012ccf58102d06cc0914",
     "res://data/v3_hero_facades.json": "7d436cdd09a5acfaa7c3e435682a3ac1",
     "res://data/december_buildings.json": "37c31f74ce5b2e6b7a8eaf88da3e744c",
-    "res://data/downtown_far.json": "494ade705102ad04b692d6bee7fe6ebe",
-    "res://data/prepared_city.json": "bb4f5726188e00a1ab69baa2c2bae24f",
+    "res://data/downtown_far.json": "08107fd709c7508aca5a2382ccffbf29",
+    "res://data/prepared_city.json": "2473a7dd79be62eb5fcb8d061c4bffe9",
     "res://world/far_field.gd": "4f3de22084fbc87f126dbcbb62090188",
     "res://world/hero_massing.gdshader": "8c2abbdef7b8bcd5bf0e3a2130419505",
     "res://world/hero_masonry.gdshader": "207b4be9628a7a5b8be330d29f252cdf",
     "res://world/downtown_plaza_details.gd": "8c7d51a154ba63771a330c9a2412187d",
     "res://world/road.gdshader": "ca9f015fc89e690f3496222ddfb335e8",
-    "res://world/world_builder.gd": "5294aad42a5b5e00db7bded4e1767207",
+    "res://world/world_builder.gd": "3bea9e0241308280f0b11385a951eda8",
     "res://world/terrain.gd": "79a59d93fd98cebe3eb3f90f595ea6fe",
     "res://assets/v3/business_signs/business_signs.json": "15846665a52021945763e7ee0af2321b",
     "res://world/paperclip.gd": "ca7c8af4d455280c74795528a172a359",
@@ -139,7 +139,7 @@
     "res://world/unity_destination_layout.gd": "cd9907b4a6ce4e3cc1407d352bfb2a1a"
   },
   "cache": {
-    "version": "2.69.0",
+    "version": "2.70.0",
     "bc_version": "bc2",
     "cache_version": "world2",
     "signature_entries": 142,
@@ -290,30 +290,30 @@
     "qualities": {
       "Basic": {
         "density": 0.22,
-        "header": "346a38608008b8d23e6c8504df05e3d8.bin",
-        "landmarks": "346a38608008b8d23e6c8504df05e3d8.lm",
-        "sha256": "2e1872fa36466c44a7d0dedaf3d10f0803a944c45f7d8e01482e971b77fd6952",
+        "header": "8fc652b4fc68b3c01707821e0f90d496.bin",
+        "landmarks": "8fc652b4fc68b3c01707821e0f90d496.lm",
+        "sha256": "0acbf82e3745921b48ff202eb4bc7935b3671cbc81acab2bcde24ca298f506c6",
         "landmarks_sha256": "afe2ab0b823facd64581cdb7cca41ce5e0c167262246186eb687b61d74cc5223"
       },
       "Low": {
         "density": 0.5,
-        "header": "0be0bc63112a6f55debc6be4064b5a02.bin",
-        "landmarks": "0be0bc63112a6f55debc6be4064b5a02.lm",
-        "sha256": "bb165dd76bc8294a569c25716080a46ed4b77353cba1f46a68ba5ab42009c235",
+        "header": "a9b8d4eaa94c8b9b14d7c71f953319e4.bin",
+        "landmarks": "a9b8d4eaa94c8b9b14d7c71f953319e4.lm",
+        "sha256": "59aeba9f4bb1770ac9deb7e3adbb7da5bb221a44c5edfadae13036c3a3489cb7",
         "landmarks_sha256": "afe2ab0b823facd64581cdb7cca41ce5e0c167262246186eb687b61d74cc5223"
       },
       "High": {
         "density": 1.0,
-        "header": "ee63a52a55c4371a61377ddf10699fab.bin",
-        "landmarks": "ee63a52a55c4371a61377ddf10699fab.lm",
-        "sha256": "3138c6cab321fdf7e2290b33a04adf282803068a0a377fcbdecc054b90a5be32",
+        "header": "3a0cd71594e4ed004c3598e538f0685f.bin",
+        "landmarks": "3a0cd71594e4ed004c3598e538f0685f.lm",
+        "sha256": "92f055aba4ce926ca5c7dc3da9e0c6e125ab45831b32752d3f252feb8a4dd830",
         "landmarks_sha256": "afe2ab0b823facd64581cdb7cca41ce5e0c167262246186eb687b61d74cc5223"
       },
       "Ultra": {
         "density": 1.0,
-        "header": "90162f5fa233a1aa6dc74c43ff875252.bin",
-        "landmarks": "90162f5fa233a1aa6dc74c43ff875252.lm",
-        "sha256": "b3de0ce8a0845efa4017428bc65c658672c784d8572320d2dd57f458bea92122",
+        "header": "b32741156bd72ee843b799e458fed4ce.bin",
+        "landmarks": "b32741156bd72ee843b799e458fed4ce.lm",
+        "sha256": "f43e65f9859e455db8511c96887a4a0c93054149269d03752daa9469dbed507a",
         "landmarks_sha256": "afe2ab0b823facd64581cdb7cca41ce5e0c167262246186eb687b61d74cc5223"
       }
     }

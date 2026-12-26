@@ -3,15 +3,15 @@ extends RefCounted
 ## how: [button, what it does]. Buttons: stick a b x y rt lt. Keep it to three.
 const GAMES := {
 	"soccer": {"script": "res://games/play/soccer.gd", "title": "Big Ball", "place": "Unity Park", "teams": true, "secs": 120, "music": "cloud_candy", "color": "6fae45",
-		"goal": "Get the big ball into the other team's goal.", "how": [["stick", "Run"], ["a", "Kick · hold for power"], ["x", "Slide"]]},
+		"goal": "Score in the other team's goal. Lead by five to win early.", "how": [["stick", "Run"], ["a", "Kick · hold for power"], ["x", "Slide"]]},
 	"market": {"script": "res://games/play/market.gd", "title": "Market Rush", "place": "Saturday Market, Main Street", "teams": true, "secs": 100, "music": "alleycat_shuffle", "color": "dd6b3f",
 		"goal": "Fill your stall's orders before the other team does.", "how": [["stick", "Run"], ["a", "Pick up · put down"], ["x", "Throw"]]},
 	"lily": {"script": "res://games/play/lily.gd", "title": "Lily Pad Bump", "place": "Reedy River", "teams": false, "secs": 90, "music": "boardwalk_bounce", "color": "2f8f8a",
-		"goal": "Stay dry. Bump the others into the river.", "how": [["stick", "Run"], ["a", "Hop"], ["x", "Bump"]]},
+		"goal": "Hold the lotus pad for points. Bump rivals into the river for two.", "how": [["stick", "Run"], ["a", "Hop"], ["x", "Bump"]]},
 	"fort": {"script": "res://games/play/fort.gd", "title": "Fort Fight", "place": "Fluor Field", "teams": true, "secs": 110, "music": "ballpark_soda", "color": "3d6fb0",
-		"goal": "Knock down their fort before yours is gone.", "how": [["stick", "Run"], ["a", "Pick up · throw"], ["x", "Dodge"]]},
+		"goal": "Knock down their fort. Hold to aim, then release to throw.", "how": [["stick", "Run"], ["a", "Pick up · throw"], ["x", "Dodge"]]},
 	"dark": {"script": "res://games/play/dark.gd", "title": "After Dark", "place": "Main Street at night", "teams": false, "secs": 100, "music": "manhunt", "color": "4b3a75",
-		"goal": "Gather fireflies. Don't let the fox get you.", "how": [["stick", "Run"], ["a", "Hop"], ["x", "Dash"]]},
+		"goal": "Gather fireflies. Stop by a jar to score before the fox catches you.", "how": [["stick", "Run"], ["a", "Hop"], ["x", "Dash"]]},
 	"ducks": {"script": "res://games/play/ducks.gd", "title": "Duck Derby", "race": true, "place": "Reedy River Falls", "teams": false, "secs": 120, "music": "rabbit_rally", "color": "e0a52c",
 		"goal": "Ride your duck down the river. First over the falls wins.", "how": [["stick", "Steer"], ["a", "Hop"], ["x", "Paddle hard"]]},
 }

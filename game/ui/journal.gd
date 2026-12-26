@@ -244,12 +244,37 @@ func _name(words: Node, title: String):
 func _stamp(words: Node, txt: String):
 	_text(words, txt, 15, P.MOSS, ART.bold(), "Stamp")
 
+func _trick_card(records: Dictionary):
+	var words := _card(_activities, "TrickRecords", "", false, "bike")
+	var chain := int(records.get("best_chain", 0))
+	var wheelie := int(records.get("best_wheelie_tenths", 0))
+	var manual := int(records.get("best_manual_tenths", 0))
+	_name(words, "Trick challenge")
+	var key := PROMPTS.key("trick")
+	if chain == 0:
+		_text(words, "Ride a bike and hold %s for a two-second wheelie. Try it on a longboard for a manual." % key)
+	elif chain < 3:
+		_text(words, "Link three tricks. Tap %s in the air, land cleanly, then start the next trick within three seconds." % key)
+	elif wheelie < 50:
+		_text(words, "Try a five-second wheelie. Hold %s on a moving bike and steer through a turn." % key)
+	elif manual < 50:
+		_text(words, "Try a five-second manual. Hold %s while rolling on a longboard." % key)
+	else:
+		_text(words, "Go for a chain of %d. Try a midair twirl on skates with %s." % [chain + 1, key])
+	if chain > 0:
+		var best := ["Best chain ×%d" % chain]
+		if wheelie > 0: best.append("Wheelie %.1f s" % (wheelie / 10.0))
+		if manual > 0: best.append("Manual %.1f s" % (manual / 10.0))
+		_stamp(words, "   ·   ".join(best))
+
 func _refresh_activities(focus_id := ""):
 	var page_at := _scroll.scroll_vertical
 	for item in _activities.get_children():
 		_activities.remove_child(item)
 		item.queue_free()
 	var focus: Button
+	if ex.main.free_play():
+		_trick_card(ex.main.save.get("bike_tricks", {}))
 	for a in ex.minigames.entries():
 		var words := _card(_activities,a.id,"res://ui/guide/%s.png" % a.kind,a.selected)
 		var line := _row(words)

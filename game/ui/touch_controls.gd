@@ -139,7 +139,8 @@ func _shown(b: Dictionary) -> bool:
 	if b.name == "hammock": return false
 	if b.name == "trick":
 		var host := get_node_or_null("/root/Main")
-		return host != null and host.me() != null and host.lifestyle != null and host.lifestyle.actions.tricks_unlocked() and host.me().mode in ["bike","ebike","cargo_bike","skates"]
+		if not host or not host.me() or host.me().mode not in preload("res://player/trick_run.gd").RIDES: return false
+		return host.free_play() or (host.lifestyle != null and host.lifestyle.actions.tricks_unlocked())
 	if b.name != "bell" and b.name != "hammock":
 		return true
 	var m := get_node_or_null("/root/Main")

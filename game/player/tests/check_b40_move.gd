@@ -223,6 +223,8 @@ func foot_error() -> float:
 func perks():
 	var PG = load("res://content/progression.gd")
 	var pg: Node = PG.new()
+	pg.life = load("res://content/lifestyle.gd").new()
+	pg.life.main = root
 	var life: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/lifestyle.json"))
 	var all: Array = life.store + life.progression.items
 	var by := {}
@@ -234,7 +236,7 @@ func perks():
 	for it in all:
 		if it.kind in ["perk", "upgrade"] or (it.kind == "accessory" and not (it.get("effect", {}) as Dictionary).is_empty()):
 			var lines: Array = pg.effect_lines(it)
-			if lines.is_empty() or not lines.all(func(l): return "→" in l): missing.append(it.id)
+			if lines.is_empty() or not lines.all(func(l): return "→" in l or (it.get("fuel_tier", 0) > 1 and l.begins_with("Level flight: unchanged"))): missing.append(it.id)
 	check(missing.is_empty(), "every perk, upgrade and stat item has before → after numbers (missing: %s)" % str(missing))
 	print("   ", by.perk_bwg_bearings.name, ": ", pg.effect_lines(by.perk_bwg_bearings))
 	print("   ", by.wheels_glow.name, ": ", pg.effect_lines(by.wheels_glow))
@@ -246,6 +248,7 @@ func perks():
 	check(pg.vehicle_lock(by.paint_peach, {"owned": [], "quests": {"q_mike_pizza": {}}}) == "", "Mike's bike counts as a bike")
 	var caps: Dictionary = life.progression.caps
 	check(caps.speed <= 0.3 and caps.endurance <= 0.6 and caps.walk_endurance <= 0.6, "caps keep the stacks sane (speed %.2f, endurance %.2f)" % [caps.speed, caps.endurance])
+	pg.life.free()
 	pg.free()
 
 # ------------------------------------------------------------------------------------------------- 5. hop icons

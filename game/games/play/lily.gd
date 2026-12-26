@@ -916,7 +916,7 @@ func _tick_bumps():
 				sound("clang", (a.global_position + qa.global_position) * 0.5, -2.0)
 				burst((a.global_position + qa.global_position) * 0.5 + Vector3.UP, KIT.GOLD, 14, 6.0)
 				shake(0.16)
-				continue
+				break
 
 			var kb := 15.8 if bm.air else 12.2
 			var up := 6.8 if bm.air else 5.2
@@ -933,6 +933,7 @@ func _tick_bumps():
 				s.rumble(0.3, 0.65 if bm.air else 0.42, 0.14)
 				if bm.air:
 					pop("POW!", qa.global_position + Vector3.UP * 2.2, KIT.GOLD, 64)
+				break
 
 func _tick_water_and_rescues(dt: float):
 	for s in seats:

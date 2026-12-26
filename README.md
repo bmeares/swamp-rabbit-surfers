@@ -24,6 +24,7 @@ Production hosting and publishing instructions are in [deploy/README.md](deploy/
 | Pedal or brake | W or S | Left stick forward or back, LT to brake | Left joystick |
 | Steer | A or D | Left stick left or right | Left joystick |
 | Sprint or hop | Shift or Space | RT to sprint, A to hop | Sprint or Jump |
+| Trick while riding | K | R3 | Trick |
 | Talk, use, board or sit | F | X | Use |
 | Walk where you point | W A S D | Left stick; R3 brings the view behind you | Left joystick |
 | Get off the ride, or back onto the last one | tap Tab | tap Y | tap Wheels |
@@ -234,6 +235,8 @@ Release 2.46.0 adds a saved left-stick / touch-joystick turn slider (60% by defa
 and a photo-mode **Wide angle · Gameplay view** button matching the 65° gameplay lens. Free Play starts
 without the story intro. Lake beds now sit below their shared render/swim surface; swimming has slower
 strokes and a wider bank-climb reach, and swimming reads the bound rider’s controls.
+
+Release **2.70.0 (b112)** fixes the streaks on Duck Derby’s river and removes the looping crowd sound in Party Mode. Ride up to a storefront in Free Play and steer away from a stop. Open **Scrapbook → Journal → Activities** to find your next trick challenge. See [the release notes](docs/CHECKPOINT-b112-release.md).
 
 Release **2.69.0 (b111)** gives each split-screen rider a map, a partner arrow and directions. On a second controller, press **D-pad up** for a reminder or **X** next to the rider carrying the pizza to take it. Share story jobs, walk around the cottage together and choose **Together vs. computer** for two local players in Party team games. Open **Pause → Tonight** for three ideas and a route. Sound settings offer the full score, artist recordings only, or nature sounds only. See [the release notes](docs/CHECKPOINT-b111-release.md).
 

@@ -43,6 +43,15 @@ func set_ears(n: int):
 	main.save.rabbit_ears = ids
 	main.econ[1] = main.save
 
+# Direct placements skip the normal pre-move sample. Start the sweep at the new
+# position, with the car's current velocity and the active quality's tick rate.
+func sample_contact():
+	p.contact._leave()  # A preceding drop onto the roof can have seated the rider again.
+	var dt := 1.0 / Engine.physics_ticks_per_second
+	p.contact._list_frame = -1
+	p.contact.carry(dt)
+	p.contact.after_move(dt)
+
 func on_hop(_i: int):
 	hops_seen += 1
 
@@ -60,17 +69,17 @@ func hop_run(mode: String, ears: int, snap := "") -> Array:
 	peak_y = y0
 	# b40: the head ears are gone; the HUD draws the hop icons
 	Input.action_press("jump")
-	await frames(2)
+	await frames(ceili(.30 * Engine.physics_ticks_per_second))
 	Input.action_release("jump")
-	await frames(6)
+	await frames(1)
 	var presses := 0
 	var apex := 0.0
 	while presses < 20 and not (presses > 3 and p.is_on_floor()):  # one take-off: stop at the landing
 		if hops_seen < ears:  # b40: a press after the last hop is a buffered jump on landing (a second take-off)
 			Input.action_press("jump")
-			await frames(2)
+			await frames(ceili(.20 * Engine.physics_ticks_per_second))
 			Input.action_release("jump")
-			await frames(3)
+			await frames(1)
 		else:
 			await frames(5)
 		presses += 1
@@ -102,6 +111,7 @@ func run():
 		elif a.begins_with("--out="): out_dir = a.trim_prefix("--out=")
 	DirAccess.make_dir_recursive_absolute(out_dir if out_dir.is_absolute_path() else ProjectSettings.globalize_path(out_dir))
 	load("res://world/env.gd").save_quality("High" if render else "Basic")
+	load("res://ui/comfort_prefs.gd").set_on("walk_point", false)
 	main = load("res://main.tscn").instantiate()
 	root.add_child(main)
 	await process_frame
@@ -156,7 +166,7 @@ func run():
 		tries += 1
 		var best := INF
 		for c in tr.cars:
-			if not c.dead and c.node != null:
+			if not c.dead and c.node != null and c.get("model", "sedan") == "sedan":
 				var d: float = c.xz.distance_to(Vector2(p.global_position.x, p.global_position.z))
 				if d < best:
 					best = d
@@ -172,7 +182,8 @@ func run():
 	# --- roof: hold the car still, drop the rider onto it
 	tr.player_down(car.xz, 2.0)
 	var fw := Vector2(-sin(car.yaw), -cos(car.yaw))
-	var roof: float = car.gy + p.contact.CAR_TOP
+	var bounds: Vector3 = tr.contact_bounds(car)
+	var roof: float = car.gy + bounds.y
 	p.global_position = Vector3(car.xz.x, roof + 1.0, car.xz.y)
 	p.velocity = Vector3.ZERO
 	await frames(40)
@@ -192,22 +203,20 @@ func run():
 	# --- knock: a moving car's front
 	tr._down_t = 0.0
 	await frames(5)
-	var half: Vector2 = crowd.CAR_HALF
-	var base: Vector2 = car.xz
-	var yaw: float = car.yaw
-	fw = Vector2(-sin(yaw), -cos(yaw))
+	var half := Vector2(bounds.x, bounds.z)
 	for mode in ["walk", "bike"]:
 		p.mode = mode
 		p.knock_t = 0.0
 		p.contact.cooldown = 0.0
 		p.speed = 0.0
+		fw = Vector2(-sin(car.yaw), -cos(car.yaw))
 		var cur: Vector2 = car.xz
 		var at := cur + fw * (half.y + 0.35)
 		p.global_position = Vector3(at.x, car.gy + 0.05, at.y)
 		p.velocity = Vector3.ZERO
 		car.v = 8.0
 		var hits0: int = p.contact.hits
-		p.contact.after_move(1.0 / 60.0)
+		sample_contact()
 		check(p.contact.hits == hits0 + 1 and p.knock_t > 0.0, "%s: the front of a moving car knocks the rider down" % mode)
 		check(car.v == 0.0 and tr._down_t > 0.0, "%s: the car stops and traffic holds" % mode)
 		if mode == "bike":
@@ -218,7 +227,7 @@ func run():
 		var last := p.global_position
 		for i in 130:
 			await physics_frame
-			max_speed = maxf(max_speed, (p.global_position - last).length() * 60.0)
+			max_speed = maxf(max_speed, (p.global_position - last).length() * Engine.physics_ticks_per_second)
 			last = p.global_position
 		check(p.knock_t == 0.0 and p.global_position.is_finite() and max_speed < 12.0 and p.global_position.distance_to(p0) < 8.0, "%s: gentle tumble, then up again (no explosion: peak %.1f m/s, moved %.1f m)" % [mode, max_speed, p.global_position.distance_to(p0)])
 		check(absf(p.visual.rotation.x) < 0.2 and absf(p.visual.rotation.z) < 0.2, "%s: the rider is upright again" % mode)
@@ -248,8 +257,7 @@ func run():
 		p.velocity = Vector3.ZERO
 		car.v = cases[k][1]
 		var hk: int = p.contact.hits
-		p.contact._list_frame = -1  # the vehicle scan is cached per physics frame
-		p.contact.after_move(1.0 / 60.0)
+		sample_contact()
 		check(p.contact.hits == hk and p.knock_t == 0.0, "%s contact (car %.1f m/s) does not knock" % [k, cases[k][1]])
 	# a hard hit from the side (rider sprinting into it) still never knocks
 	tr._down_t = 0.0
@@ -258,8 +266,7 @@ func run():
 	p.velocity = Vector3(-crt.x * 9.0, 0, -crt.y * 9.0)
 	car.v = 9.0
 	var hk2: int = p.contact.hits
-	p.contact._list_frame = -1
-	p.contact.after_move(1.0 / 60.0)
+	sample_contact()
 	check(p.contact.hits == hk2, "a fast side collision does not knock either")
 	# the car drives AWAY from a rider standing at its nose-side but behind the direction of travel: reversing car never knocks
 	tr._down_t = 0.0
@@ -268,8 +275,7 @@ func run():
 	p.velocity = Vector3.ZERO
 	car.v = -6.0
 	var hk3: int = p.contact.hits
-	p.contact._list_frame = -1
-	p.contact.after_move(1.0 / 60.0)
+	sample_contact()
 	check(p.contact.hits == hk3, "a car moving away from the rider (reverse) does not knock")
 	car.v = 0.0
 	# front contact still knocks (same geometry as the first case)
@@ -279,8 +285,7 @@ func run():
 	p.global_position = Vector3(o3.x, car.gy + 0.05, o3.y)
 	car.v = 8.0
 	var hk4: int = p.contact.hits
-	p.contact._list_frame = -1
-	p.contact.after_move(1.0 / 60.0)
+	sample_contact()
 	check(p.contact.hits == hk4 + 1, "front contact of a moving car knocks")
 	p.knock_t = 0.0
 	tr._down_t = 0.0
@@ -299,21 +304,21 @@ func run():
 		p.rotation.y = atan2(-crt.x, -crt.y) * 1.0 + PI  # face the car's roof
 		p._cam_fresh = true
 		await frames(15)
-		var roofy: float = car.gy + p.contact.CAR_TOP
+		var roofy: float = car.gy + bounds.y
 		var peak := 0.0
 		Input.action_press("jump")
 		await frames(2)
-		Input.action_release("jump")
 		Input.action_press("move_forward")
 		for i in 90:
 			await physics_frame
 			if i == 22 and mode == "walk": await shot("hop_over_car_midair", 0)
-			if i == 14: Input.action_release("move_forward")  # a short push: a bike would otherwise sail over the whole car
+			if i == ceili(.24 * Engine.physics_ticks_per_second): Input.action_release("move_forward")  # a short push: a bike would otherwise sail over the whole car
 			peak = maxf(peak, p.global_position.y - car.gy)
 			if p.on_roof: break
+		Input.action_release("jump")
 		Input.action_release("move_forward")
 		if mode == "walk": await shot("hop_onto_car_roof", 10)
-		check(peak > p.contact.CAR_TOP + 0.1, "%s: a single hop rises %.2f m, above the %.2f m car roof" % [mode, peak, p.contact.CAR_TOP])
+		check(peak > bounds.y + 0.1, "%s: a single hop rises %.2f m, above the %.2f m car roof" % [mode, peak, bounds.y])
 		check(p.on_roof and absf(p.global_position.y - roofy) < 0.1, "%s: one hop from beside the car lands on its roof (on_roof %s)" % [mode, str(p.on_roof)])
 		p.contact._leave()
 		await frames(60)
@@ -331,7 +336,7 @@ func run():
 	p.velocity = Vector3.ZERO
 	car.v = 1.0
 	var h1: int = p.contact.hits
-	p.contact.after_move(1.0 / 60.0)
+	sample_contact()
 	check(p.contact.hits == h1 and p.knock_t == 0.0, "a slow bump from the side does not knock the rider down")
 	_finish()
 

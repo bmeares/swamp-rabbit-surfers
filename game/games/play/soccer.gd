@@ -6,11 +6,14 @@ const TALL := 2.7
 const DEEP := 2.0
 const CORNER := 2.6
 const R := .82
-var balls := []                       # {pos, vel, node, spin, last, hot}
+const WIN_LEAD := 5
+const GOAL_BREAK := 1.2
+var balls := []                       # {pos, vel, node, last}
 var _charge := {}                     # seat id -> s the button is held
-var _kick := {}                       # seat id -> s the kick still counts, with its power
+var _kick := {}                       # seat id -> [s left, power, aim at release]
 var _slide := {}                      # seat id -> [s left, direction, s until the next]
 var _pause := 0.0
+var _receiving := -1
 var _golden := false
 var _two := false
 var _mind := {}                       # CPU: seat id -> {t, goal, ...}
@@ -60,7 +63,7 @@ func build():
 	guests([Vector3.ZERO])
 	_line_up()
 	balls.append(_ball(Color("dd6b3f")))
-	_drop(balls[0], 0)
+	_drop(balls[0])
 	cam = preload("res://games/cam.gd").new()
 	cam.pitch = 44
 	cam.near_d = 15; cam.far_d = 27
@@ -132,13 +135,15 @@ func _ball(c: Color) -> Dictionary:
 	n.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_ON
 	return {"pos": Vector3.ZERO, "vel": Vector3.ZERO, "node": n, "last": -1}
 
-func _drop(b: Dictionary, to_team: int):
-	b.pos = Vector3(0, 6.5, 0)
-	b.vel = Vector3([0.0, -1.5, 1.5][to_team], 0, 0)
+func _drop(b: Dictionary, at := Vector3(0, 6.5, 0)):
+	b.pos = at
+	b.vel = Vector3.ZERO
+	b.last = -1
 	b.node.position = b.pos
 	if b.node.is_inside_tree(): b.node.reset_physics_interpolation()
 
 func _line_up():
+	_mind.clear()
 	var n := [0, 0]
 	for s in seats:
 		var p: Vector3 = _spots[n[s.team] % 6]
@@ -146,48 +151,69 @@ func _line_up():
 		var side := -1.0 if s.team == 0 else 1.0
 		av[s.id].place(Vector3(p.x * side, .02, p.z), -PI / 2 if s.team == 0 else PI / 2)
 		_charge[s.id] = 0.0
-		_kick[s.id] = [0.0, 0.0]
+		_kick[s.id] = [0.0, 0.0, Vector3.ZERO]
 		_slide[s.id] = [0.0, Vector3.ZERO, 0.0]
 
 func goal_of(team: int) -> Vector3: return Vector3(HALF.x if team == 0 else -HALF.x, 0, 0)    # where this team shoots
 
 func steer(s, a, dt: float):
+	if _pause > 0:
+		a.walk(Vector3.ZERO, dt)
+		return
 	var dir := world_dir(s.move)
 	var sl: Array = _slide[s.id]
 	sl[2] = maxf(0, sl[2] - dt)
 	_kick[s.id][0] = maxf(0, _kick[s.id][0] - dt)
+	if not a.able():
+		sl[0] = 0.0
+		a.clip = ""
+		_charge[s.id] = 0.0
+		_kick[s.id][0] = 0.0
+		a.walk(Vector3.ZERO, dt)
+		return
+	if s.hit("x") and sl[2] <= 0 and a.grounded():
+		sl[0] = .42
+		sl[1] = (dir if dir.length() > .3 else a.forward()).normalized()
+		sl[2] = 1.1
+		a.facing = atan2(-sl[1].x, -sl[1].z)
+		_charge[s.id] = 0.0
+		_kick[s.id][0] = 0.0
+		sound("whoosh", a.global_position, -8)
+		puff(a.global_position, 5)
 	if sl[0] > 0:
 		sl[0] -= dt
-		a.velocity.x = sl[1].x; a.velocity.z = sl[1].z
 		a.clip = "motion/slide"
 		a.push(sl[1] * 11.0 * clampf(sl[0] / .3, .3, 1))
 		a.walk(Vector3.ZERO, dt)
 		if sl[0] <= 0: a.clip = ""
 		return
-	if a.able() and _pause <= 0:
-		if s.held("a"):
-			_charge[s.id] = minf(1.0, _charge[s.id] + dt / .65)
-		elif _charge[s.id] > 0:
-			_kick[s.id] = [.2, _charge[s.id]]
-			_charge[s.id] = 0.0
-			a.reach("foot_r", Vector3(-.12, .62, -.75))
-			get_tree().create_timer(.2, false).timeout.connect(func(): if is_instance_valid(a): a.reach("foot_r"))
-			sound("whoosh", a.global_position, -14)
-		if s.hit("x") and sl[2] <= 0 and a.grounded():
-			_slide[s.id] = [.42, (dir if dir.length() > .3 else a.forward()).normalized(), 1.1]
-			sound("whoosh", a.global_position, -8)
-			puff(a.global_position, 5)
-			return
-	else: _charge[s.id] = 0.0
+	if s.held("a"):
+		_charge[s.id] = minf(1.0, _charge[s.id] + dt / .65)
+	elif _charge[s.id] > 0:
+		_kick[s.id] = [.2, _charge[s.id], dir.normalized() if dir.length() >= .3 else a.forward()]
+		_charge[s.id] = 0.0
+		a.reach("foot_r", Vector3(-.12, .62, -.75))
+		get_tree().create_timer(.2, false).timeout.connect(func(): if is_instance_valid(a): a.reach("foot_r"))
+		sound("whoosh", a.global_position, -14)
 	a.pace = 6.9 * (1.0 - .25 * _charge[s.id])
 	a.walk(dir, dt)
 
 func tick(dt: float):
+	# The match clock runs through celebrations. A last-second equalizer
+	# still gets a kickoff, even if the buzzer falls during the break.
 	if _pause > 0:
+		if clock <= 0 and team_score[0] != team_score[1]: return
 		_pause -= dt
-		clock += dt        # the clock waits, too
-		if _pause <= 0: _again()
-	for b in balls: _roll_ball(b, dt)
+		if _pause <= 0 or clock <= 0: _again()
+	else:
+		for b in balls:
+			_roll_ball(b, dt)
+			if _pause > 0: break
+	if clock <= 0 and team_score[0] == team_score[1] and not _golden:
+		_golden = true
+		clock = 30.0
+		banner("Next goal wins!")
+		sound("last")
 	if _pause > 0: return
 	for s in seats:         # sliding into somebody
 		if _slide[s.id][0] <= 0: continue
@@ -197,17 +223,12 @@ func tick(dt: float):
 				sound("bonk", av[q.id].global_position)
 				burst(av[q.id].global_position + Vector3.UP, KIT.PAPER, 8, 4)
 				s.rumble(.2, .4, .1)
-	if not _two and clock < 30.0 and not _golden:
+	if not _two and clock > 0 and clock <= 30.0 and not _golden:
 		_two = true
 		balls.append(_ball(Color("7a5fc0")))
-		_drop(balls[1], 0)
+		_drop(balls[1])
 		banner("Two balls!")
 		sound("power")
-	if clock <= dt * 2 and team_score[0] == team_score[1] and not _golden:
-		_golden = true
-		clock = 30.0
-		banner("Next goal wins!")
-		sound("last")
 
 func _roll_ball(b: Dictionary, dt: float):
 	var p: Vector3 = b.pos
@@ -233,11 +254,9 @@ func _roll_ball(b: Dictionary, dt: float):
 		var near := R + .4
 		var flat := Vector3(d.x, 0, d.z)
 		var k: Array = _kick[s.id]
-		if k[0] > 0 and d.length() < near + .75 and _pause <= 0:
+		if k[0] > 0 and d.length() < near + .75:
 			k[0] = 0.0
-			var want: Vector3 = world_dir(s.move)
-			if want.length() < .3: want = a.forward()
-			var to: Vector3 = (want.normalized() * .75 + flat.normalized() * .25).normalized()
+			var to: Vector3 = (k[2] * .75 + flat.normalized() * .25).normalized()
 			var aim := goal_of(s.team) - p
 			aim.y = 0
 			if to.angle_to(aim.normalized()) < .45: to = to.slerp(aim.normalized(), .55)      # a little help
@@ -269,7 +288,7 @@ func _roll_ball(b: Dictionary, dt: float):
 		if absf(p.x) + R > HALF.x + DEEP: p.x = sx * (HALF.x + DEEP - R); v.x *= -.2
 		if absf(p.z) + R > MOUTH: p.z = signf(p.z) * (MOUTH - R); v.z *= -.4
 		if p.y + R > TALL: p.y = TALL - R; v.y = minf(v.y, 0)
-		if _pause <= 0 and absf(p.x) > HALF.x + R * .55: _scored(0 if sx > 0 else 1, b, p)
+		if absf(p.x) > HALF.x + R * .55: _scored(0 if sx > 0 else 1, p)
 	else:
 		var lim := HALF - Vector2.ONE * R
 		var in_mouth := absf(p.z) < MOUTH - R * .75 and p.y < TALL - R * .7
@@ -294,27 +313,36 @@ func _bounce(p: Vector3, v: Vector3, n: Vector3) -> Vector3:
 	if into > 3: sound("thud", p, clampf(-16 + into, -14, -3), 1.15)
 	return v + n * into * 1.72
 
-func _scored(team: int, b: Dictionary, p: Vector3):
+func _scored(team: int, p: Vector3):
 	team_point(team)
-	_pause = 2.4
-	banner("Goal!", KIT.TEAM[team].lightened(.25), 1.6)
-	sound("goal"); sound("cheer", null, -4)
+	_receiving = 1 - team
+	_pause = GOAL_BREAK
+	banner("Goal!", KIT.TEAM[team].lightened(.25), GOAL_BREAK)
+	sound("goal")
 	confetti(p + Vector3.UP * 1.5, 80, 5)
 	shake(.4)
 	cheer_crowd(2.6)
 	for s in seats:
 		var a = av[s.id]
+		a.clip = ""
+		_charge[s.id] = 0.0
 		if s.team == team: a.cheer(true)
 		var d: Vector3 = a.global_position - p
 		if d.length() < 5.5: a.bonk(Vector3(-signf(p.x) * 7, 0, d.z), 6.5, 1.0)
-	if _golden: finish.call_deferred()
+	if _golden or team_score[team] - team_score[_receiving] >= WIN_LEAD: finish()
 
 func _again():
-	if _golden: return
+	_pause = 0.0
 	_line_up()
-	for i in balls.size():
-		_drop(balls[i], 0)
-		if i > 0: balls[i].pos.z = 4.0
+	# Give the conceding side a playable first touch. Alternate flanks
+	# instead of feeding the same straight shot at an open net every time.
+	var x := -2.2 if _receiving == 0 else 2.2
+	if _two:
+		_drop(balls[0], Vector3(x, 6.5, -2.4))
+		_drop(balls[1], Vector3(x, 6.5, 2.4))
+	else:
+		var z := 1.2 if (team_score[0] + team_score[1]) % 2 else -1.2
+		_drop(balls[0], Vector3(x, 2.4, z))
 	for s in seats: av[s.id].cheer(false); av[s.id].floored = 0; av[s.id].safe = 0
 
 func frame(dt: float):
@@ -330,6 +358,9 @@ func focus() -> Array:
 
 # ---- the computer plays. It sees the ball where it is, not where it will be, a little late.
 func think(s, a, dt: float):
+	if _pause > 0:
+		s.put(Vector2.ZERO)
+		return
 	var m: Dictionary = _mind.get_or_add(s.id, {"t": 0.0, "to": a.global_position, "hold": 0.0, "role": 0})
 	m.t -= dt
 	var ball: Dictionary = balls[0]
@@ -370,7 +401,17 @@ func think(s, a, dt: float):
 	elif go.length() < .5: go = d * .02
 	s.put(stick_to(Vector3.ZERO, go.normalized() if go.length() > 1 else go), btn)
 
-func save_state() -> Dictionary: return {"b": balls.map(func(b): return [b.pos, b.vel, b.node.quaternion])}
+func save_state() -> Dictionary:
+	return {"b": balls.map(func(b): return [b.pos, b.vel, b.node.quaternion]), "charge": _charge}
+
 func load_state(d: Dictionary):
+	_charge = d.get("charge", {})
 	while balls.size() < d.b.size(): balls.append(_ball(Color("7a5fc0")))
-	for i in d.b.size(): balls[i].pos = d.b[i][0]; balls[i].node.position = d.b[i][0]; balls[i].node.quaternion = d.b[i][2]
+	for i in d.b.size():
+		var b: Dictionary = balls[i]
+		var reset: bool = b.pos.distance_squared_to(d.b[i][0]) > 25.0
+		b.pos = d.b[i][0]
+		b.vel = d.b[i][1]
+		b.node.position = b.pos
+		b.node.quaternion = d.b[i][2]
+		if reset: b.node.reset_physics_interpolation()

@@ -28,6 +28,13 @@ func run():
 	mission.set_process(false)
 	var party := preload("res://games/snd.gd").new()
 	ride.add_child(party)
+	party.play("cheer")  # Older party hosts can still send this cue.
+	party.play("parade_crowd_cheer", Vector3.ZERO)
+	check(party._flat.all(func(p): return p.stream == null) and party._near.all(func(p): return p.stream == null), "crowd loops stay out of both party effect pools")
+	party.play("goal")
+	party.play("coin", Vector3.ZERO)
+	check(party._flat.any(func(p): return p.playing and p.stream == audio.stream("party_soccer_goal")), "goals keep their sound")
+	check(party._near.any(func(p): return p.playing and p.stream == audio.stream("coin_pickup")), "positional rewards keep their sound")
 	audio.set_volume("music", .6)
 	audio.set_soundtrack(audio.ARTISTS)
 	audio.soundtrack = audio.FULL

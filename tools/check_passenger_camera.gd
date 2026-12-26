@@ -67,7 +67,9 @@ func run():
 			guest._passive._process(0.1)
 			Input.action_release("p3_look_right")
 			check(guest._passive.orbiting,"passenger's own pad look input orbits the traveling pair")
-		guest.pressed="jump"
+		# Dismount is accepted on consecutive riding ticks. Jump is a seat action in the trishaw.
+		await physics_frame
+		guest.pressed="interact" if mode == "trishaw" else "jump"
 		carry.tick(guest,1.0/60.0)
 		guest.pressed=""
 		guest._passive._process(1.0/60.0)

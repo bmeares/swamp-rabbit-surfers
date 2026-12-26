@@ -108,10 +108,11 @@ func drive(m: float, gas: float, brake: float, rb_hit: bool, rb: bool, dt: float
 	if drift == 0: top *= 1.0 - .06 * absf(steer) * clampf(v / TOP, 0, 1)
 	else: top *= .965
 	if off and boost <= 0: top *= .6
-	if boost > 0: v += (29.5 * boost_k * catch_up - v) * (1.0 - exp(-7.0 * dt))
-	elif brake > .1 and brake > gas:
+	if brake > .1 and brake > gas:
+		boost = 0.0
 		if v > .3: v = maxf(0, v - 34.0 * brake * dt)
 		else: v = maxf(-7.0, v - 12.0 * brake * dt)
+	elif boost > 0: v += (29.5 * boost_k * catch_up - v) * (1.0 - exp(-7.0 * dt))
 	elif gas > .1:
 		if v < top * gas: v = minf(top * gas, v + ((top * gas - v) / .95 + 2.2) * dt) if v >= 0 else v + 40.0 * dt
 		else: v = move_toward(v, top * gas, (24.0 if off else 7.0) * dt)
@@ -312,7 +313,13 @@ func _swim(dt: float):
 func _lap(dt: float):
 	var now: float = track.lap_s(way, i, t)
 	var len: float = track.main.length
-	if s > len * .75 and now < len * .25: lap += 1; s = now; race.crossed(self)
+	if race.ended or done_at >= 0:
+		s = now # coasting after the flag cannot change the result
+		return
+	if s > len * .75 and now < len * .25:
+		# Two karts can cross in one tick. Estimate when each nose passed the line.
+		lap += 1
+		race.crossed(self, dt * now / (len - s + now))
 	elif s < len * .25 and now > len * .75: lap -= 1
 	s = now
 	way_s = lap * len + s

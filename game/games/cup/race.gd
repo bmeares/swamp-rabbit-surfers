@@ -23,6 +23,7 @@ var auto_gas := false
 var env: Environment
 var built := []                  # ms for land, place, rest
 var _over := 0.0                # s since the first person was in
+var _finishers := []            # people over the line this tick, awaiting the other karts
 var _last_lap := false
 var _marks: MultiMesh
 var _mark_i := 0
@@ -199,7 +200,7 @@ func _auto(k, dt: float):
 	if s.hit("x"): use(k)
 
 func tick(dt: float):
-	for k in order: if k.done_at >= 0 and k.seat.human(): _auto(k, dt)
+	for k in order: if k.done_at >= 0 and k.seat.human() and k not in _finishers: _auto(k, dt)
 	_rules(dt)
 	var people := seats.filter(func(q): return q.human())
 	var judge := people if not people.is_empty() else seats
@@ -215,13 +216,16 @@ func _rules(dt: float):
 	dodge = things.out.filter(func(q): return q.kind == "soap")
 	_bump()
 	order.sort_custom(func(a, b):
-		if a.done_at >= 0 or b.done_at >= 0: return a.done_at >= 0 and (b.done_at < 0 or a.done_at < b.done_at or a.done_at == b.done_at and a.way_s > b.way_s)
+		if a.done_at >= 0 and b.done_at >= 0:
+			return a.place < b.place if a.done_at == b.done_at else a.done_at < b.done_at
+		if a.done_at >= 0 or b.done_at >= 0: return a.done_at >= 0
 		return a.way_s > b.way_s)
 	var best: float = order[0].way_s
 	var folk := order.filter(func(q): return q.seat.human() and q.done_at < 0)
 	for i in order.size():
 		var k = order[i]
 		k.place = i + 1
+		if k.done_at >= 0: continue
 		if k.item_wait > 0:
 			k.item_wait -= dt
 			if k.item_wait <= 0: k.item = _lot(k); if k.seat.human(): sound("pick", k.pos)
@@ -234,17 +238,24 @@ func _rules(dt: float):
 			k.catch_up = move_toward(k.catch_up, to * [.93, .975, 1.0][k.seat.level], dt * .05)
 		else: k.catch_up = 1.0 + clampf((best - k.way_s) * .0004, 0, .05)
 		for p in track.pads:
+			if k.seat.brake > .1: break
 			if p.way != k.way or not k.on_ground or absf(k.x - p.x) > 1.75: continue
 			if absf((k.i + k.t) * track.ways[k.way].step - p.s) < 2.4:
 				if k.boost < .55 and k.seat.human(): sound("boost", k.pos, -4); k.seat.rumble(.2, .4, .15)
 				k.give_boost(.9)
 		_slipstream(k, dt)
+	for k in _finishers:
+		sound("win" if k.place == 1 else "goal")
+		confetti(k.pos + Vector3.UP * 2, 60 if k.place <= 3 else 24, 5)
+		cheer_crowd(3)
+		if k.place <= 3: av[k.seat.id].cheer(true); bodies[k.seat.id]._cheer = 9.0
+	_finishers.clear()
 
 func _slipstream(k, dt: float):
 	var got := false
 	if k.v > 14:
 		for q in order:
-			if q == k or q.v < 12: continue
+			if q == k or q.done_at >= 0 or q.v < 12: continue
 			var d: Vector3 = q.pos - k.pos
 			if d.length_squared() < 130 and d.length_squared() > 6 and d.normalized().dot(k.dir()) > .965: got = true; break
 	k.draft = minf(1.4, k.draft + dt) if got else maxf(0, k.draft - dt * 2.5)
@@ -252,10 +263,10 @@ func _slipstream(k, dt: float):
 func _bump():
 	for a in order.size():
 		var k = order[a]
-		if k.wet > 0: continue
+		if k.wet > 0 or k.done_at >= 0: continue
 		for b in range(a + 1, order.size()):
 			var q = order[b]
-			if q.wet > 0: continue
+			if q.wet > 0 or q.done_at >= 0: continue
 			var d: Vector3 = q.pos - k.pos
 			if absf(d.x) > 1.6 or absf(d.z) > 1.6 or absf(d.y) > 1.2: continue
 			d.y = 0
@@ -353,31 +364,17 @@ func good_moment(k, id: String, level: int) -> bool:
 			return k.way == 0
 	return true
 
-func crossed(k):
-	if k.done_at >= 0: return
+func crossed(k, after_line: float):
 	if k.lap >= LAPS:
-		k.done_at = time
+		k.done_at = time - after_line
 		k.item = ""; k.item_wait = 0; k.shield = 0
-		_rank_now()
-		if k.seat.human():
-			sound("win" if k.place == 1 else "goal")
-			confetti(k.pos + Vector3.UP * 2, 60 if k.place <= 3 else 24, 5)
-			cheer_crowd(3)
-			if k.place <= 3: av[k.seat.id].cheer(true); bodies[k.seat.id]._cheer = 9.0
+		if k.seat.human(): _finishers.append(k)
 	elif k.lap > 0 and k.seat.human(): sound("last" if k.lap == LAPS - 1 else "lap")
 	if k.lap == LAPS - 1 and not _last_lap:       # the leader's last lap: three giant peaches get loose
 		_last_lap = true
 		for i in 3: things.add("big", 0, track.main.length * (.3 + .24 * i), 0.0, i * 2)
 		host.cue(["hurry", true])
 		if k.seat.human(): cheer_crowd(2.5)
-func _rank_now():
-	var n := 0
-	for q in order: if q.done_at >= 0: n += 1
-	if n > 0 and order[n - 1].done_at >= 0: pass
-	order.sort_custom(func(a, b):
-		if a.done_at >= 0 or b.done_at >= 0: return a.done_at >= 0 and (b.done_at < 0 or a.done_at < b.done_at)
-		return a.way_s > b.way_s)
-	for i in order.size(): order[i].place = i + 1
 
 func lap_of(k) -> int: return clampi(k.lap + 1, 1, LAPS)
 func points() -> Dictionary:

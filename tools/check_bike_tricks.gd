@@ -19,6 +19,7 @@ class MainFixture extends Node:
 	var coop: Node
 	var host: Node
 	func me(): return host
+	func free_play(): return true
 
 func _initialize(): run.call_deferred()
 
@@ -152,6 +153,31 @@ func run():
 	check(not member.dirty and loaded.bike_tricks.best_wheelie_tenths == 30 and loaded.bucks == 42, "co-op records survive a slot round trip")
 	main.save = SAVE_FILE.read(main.SAVE)
 	check(main.save.bike_tricks.best_chain == 4 and main.save.bike_tricks.best_wheelie_tenths == 56, "host records survive a slot round trip")
+	var touch: Node = load("res://ui/touch_controls.gd").new()
+	root.add_child(touch)
+	p1.mode = "longboard"
+	check(touch._shown(touch.button("trick")), "a fresh Free Play slot can do tricks on a touch screen")
+	wheelie(p1, 110)
+	check(main.save.bike_tricks.best_manual_tenths == 55 and main.save.bike_tricks.best_wheelie_tenths == 56, "board manuals have a separate record")
+	check(p1.get_node("TrickCue").text.contains("Manual"), "the board names its own trick")
+	p1.stop_trick()
+	p1.mode = "skates"
+	await air(p1, 8)
+	land(p1)
+	check(p1._trick_run.chain == 1, "a midair twirl links on landing")
+	p1.stop_trick()
+	p1.mode = "scooter"
+	wheelie(p1, 43)
+	check(p1._trick_run.chain == 1, "scooter wheelies count")
+	touch.free()
+	var journal: Node = load("res://ui/journal.gd").new()
+	journal._activities = VBoxContainer.new()
+	journal.add_child(journal._activities)
+	journal._trick_card(main.save.bike_tricks)
+	var entry: Node = journal._activities.get_node("TrickRecords/Row/Entry")
+	check(entry.get_node("Stamp").text == "Best chain ×4   ·   Wheelie 5.6 s   ·   Manual 5.5 s" and entry.get_child(1).text.contains("chain of 5"), "the Journal shows saved records and the next challenge")
+	journal.free()
+	p1.mode = "bike"
 	p1.stop_trick()
 	p1.set_multiplayer_authority(4)
 	wheelie(p1, 130)

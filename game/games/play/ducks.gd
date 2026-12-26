@@ -5,6 +5,7 @@ const COURSE := preload("res://games/play/ducks_course.gd")
 const DUCK_R := 0.72
 const HOP_V := 8.5
 const GRAV := 22.0
+const PLUNGE_GRAV := 17.5
 const LATERAL_SPEED := 6.8
 const BOOST_SPEED := 2.05
 const OFF_CAM_DROP := 16.2      # m behind the pack before bubble rescue begins
@@ -29,7 +30,6 @@ var _cam_dist := 14.5
 var _cam_ready := false
 var _cam_pos := Vector3.ZERO
 var _cam_look := Vector3.ZERO
-var _cam_shake := 0.0
 
 var _mist_t := 0.0
 var _bubble_mat: StandardMaterial3D
@@ -53,11 +53,10 @@ func build():
 	_bubble_mat.emission = Color(0.55, 0.88, 1.0)
 	_bubble_mat.emission_energy_multiplier = 0.16
 	_bubble_mat.cull_mode = BaseMaterial3D.CULL_BACK
-	_pip_mesh = KIT.box(Vector3(0.56, 0.08, 0.10), 0.035)
+	_pip_mesh = KIT.box(Vector3(0.78, 0.09, 0.14), 0.035)
 
 	# Place guests in neat rows just behind the drop gate at s = 0
 	var spots := []
-	var cols := mini(seats.size(), 4)
 	for i in seats.size():
 		var row: int = i / 4
 		var col: int = i % 4
@@ -78,11 +77,19 @@ func build():
 
 		a.frozen = true
 		a.clip = "sit"
+		a.anim.play("sit")
+		a.anim.advance(0.0)
 		a.ring.visible = false
-		a.reach("hand_l", Vector3(0.14, 0.68, -0.45), 1.0)
-		a.reach("hand_r", Vector3(-0.14, 0.68, -0.45), 1.0)
+		# Straddle the wings, with both hands on the sides of the duck's head.
+		a.reach("hand_l", Vector3(.245, .74, -.49))
+		a.reach("hand_r", Vector3(-.245, .74, -.49))
+		a.reach("foot_l", Vector3(.53, .18, -.31))
+		a.reach("foot_r", Vector3(-.53, .18, -.31))
 
+		# Both transforms are driven together in frame(), after the physics ticks.
+		a.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 		var duck_root := Node3D.new()
+		duck_root.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 		duck_root.name = "Duck%d" % s.id
 		add_child(duck_root)
 		var model: Node3D = KIT.own(duck_root, "duck", Vector3.ZERO, 0.0, 1.0, s.color())
@@ -100,7 +107,7 @@ func build():
 		w_ring.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
 		# Clean glowing aqua paddle-energy bar trailing neatly behind the duck tail (1 draw call per duck!)
-		var pip := KIT.put(duck_root, _pip_mesh, Vector3(0.0, 0.36, 1.15), KIT.mat(Color("7cf7e4"), 0.2, 1.25))
+		var pip := KIT.put(duck_root, _pip_mesh, Vector3(0.0, 0.45, 1.32), KIT.mat(Color("7cf7e4"), 0.2, 1.25))
 		pip.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
 		# Bubble rescue sphere (hidden unless rescuing an off-camera duck)
@@ -118,7 +125,7 @@ func build():
 			"bubble": 0.0, "b_from": Vector2.ZERO, "b_to": Vector2.ZERO,
 			"finished": false, "finish_t": 0.0, "plunge": false, "splashed": false,
 			"plunge_pos": Vector3.ZERO, "plunge_vel": Vector3.ZERO,
-			"flap": 0.0, "quack_t": 0.0, "squash": 0.0, "squash_v": 0.0, "wake_t": 0.0,
+			"flap": 0.0, "wing_phase": s.id * 1.7, "quack_t": 0.0, "squash": 0.0, "squash_v": 0.0, "wake_t": 0.0,
 			"node": duck_root, "model": model,
 			"body": body_n, "head": head_n, "wl": wl_n, "wr": wr_n,
 			"ring": w_ring, "pip": pip, "bub": bub,
@@ -221,7 +228,6 @@ func tick(dt: float):
 	else:
 		_slow = 1.0
 	var edt := dt * _slow
-	_sim_t += edt
 
 	# Update crossing Canada geese
 	for g in course.geese:
@@ -313,20 +319,20 @@ func _step_duck(s, d: Dictionary, dt: float, lead_s: float):
 		d.plunge_vel.z *= maxf(0.0, 1.0 - 2.6 * dt)
 		d.plunge_pos.x += d.plunge_vel.x * dt
 		d.plunge_pos.z += d.plunge_vel.z * dt
-		var pool_y := course.sample(COURSE.POOL_S + 8.0).y as float
-		d.plunge_pos.y = pool_y + sin(_sim_t * 3.6 + s.id) * 0.08
 		d.world_pos = d.plunge_pos
 		d.flap = maxf(0.0, d.flap - dt * 1.6)
 		return
 
 	if d.plunge:
-		d.plunge_vel.y -= 17.5 * dt
+		d.plunge_vel.y -= PLUNGE_GRAV * dt
 		d.plunge_pos += d.plunge_vel * dt
 		d.world_pos = d.plunge_pos
 		d.flap = 1.5
 		var pool_y: float = course.sample(COURSE.POOL_S + 8.0).y
 		if d.plunge_pos.y <= pool_y:
 			d.plunge_pos.y = pool_y
+			d.plunge_vel.y = 0.0
+			d.world_pos = d.plunge_pos
 			d.plunge = false
 			d.splashed = true
 			d.squash_v = -8.0
@@ -340,11 +346,9 @@ func _step_duck(s, d: Dictionary, dt: float, lead_s: float):
 				confetti(wp + Vector3.UP * 2.2, 75, 5.5)
 				pop(s.name + "!", wp + Vector3.UP * 3.2, KIT.GOLD, 84)
 				sound("win", null, -2.0)
-				av[s.id].let_go()
 				av[s.id].cheer(true)
 			else:
 				confetti(wp + Vector3.UP * 1.6, 22, 3.0)
-				av[s.id].let_go()
 				av[s.id].cheer(false)
 		return
 
@@ -387,10 +391,6 @@ func _step_duck(s, d: Dictionary, dt: float, lead_s: float):
 		d.boost_t = maxf(0.0, d.boost_t - dt)
 		d.energy = maxf(0.0, d.energy - dt * 0.62)
 		d.flap = maxf(d.flap, 1.35)
-		d.wake_t -= dt
-		if d.wake_t <= 0.0:
-			d.wake_t = 0.08
-			puff(d.world_pos + Vector3.UP * 0.15, 2)
 	else:
 		d.boost_t = 0.0
 		d.energy = minf(1.0, d.energy + dt * 0.16)
@@ -472,12 +472,11 @@ func _step_duck(s, d: Dictionary, dt: float, lead_s: float):
 				splash(d.world_pos, 12)
 				s.rumble(0.25, 0.45, 0.12)
 	if d.h > ramp_h or d.vy > 0.0:
-		var was_air: bool = d.h > 0.15
 		d.vy -= GRAV * dt
 		d.h += d.vy * dt
 		if d.h <= ramp_h:
 			d.h = ramp_h
-			if was_air and d.vy < -3.0:
+			if d.vy < -3.0:
 				d.squash_v = clampf(d.vy * 0.55, -7.0, -2.0)
 				if ramp_h <= 0.01:
 					splash(course.to_world(d.s, d.u, 0.0), 12)
@@ -595,17 +594,25 @@ func _step_duck(s, d: Dictionary, dt: float, lead_s: float):
 		_finish_order.append(s.id)
 		_finish_times[s.id] = time
 		d.plunge = true
-		var qf: Dictionary = course.sample(COURSE.FALLS_S)
 		d.plunge_pos = course.to_world(COURSE.FALLS_S, d.u, d.h + 0.25)
-		var launch_spd := clampf(d.vs + 2.2, 6.2, 9.8)
-		d.plunge_vel = (qf.tang as Vector3) * launch_spd + (qf.right as Vector3) * (d.vu * 0.35) + Vector3.UP * (3.8 + d.vy * 0.35)
+		# A slow or descending duck must still clear the last shelf and the foam.
+		# Aim at the pool using this duck's flight time, preserving steering and speed.
+		var lift := clampf(3.8 + d.vy * .35, 2.8, 6.4)
+		var drop: float = d.plunge_pos.y - course.sample(COURSE.POOL_S).y
+		var flight := (lift + sqrt(lift * lift + 2.0 * PLUNGE_GRAV * drop)) / PLUNGE_GRAV
+		# Finishers in the same lane spread out in the pool.
+		var landing_s := COURSE.POOL_S + 3. + clampf((d.vs - 3.) * .5, 0., 2.)
+		var landing_u := clampf(d.u + d.vu * .32, -8.0, 8.0)
+		if _finish_order.size() == 1:
+			landing_s += 1.25
+		d.plunge_vel = (course.to_world(landing_s, landing_u) - d.plunge_pos) / flight
+		d.plunge_vel.y = lift
 		sound("quack", d.plunge_pos, -2.0, 1.18)
 		sound("whoosh", d.plunge_pos, -3.0)
 		if _falls_t < 0.0:
 			_falls_t = 0.0
 			banner("OVER THE FALLS!", KIT.GOLD, 1.35)
 			cheer_crowd(5.0)
-			sound("cheer", null, -3.0)
 
 func _ramp_height(s_pos: float, u_pos: float) -> float:
 	for rm in course.ramps:
@@ -642,7 +649,11 @@ func result_text(s) -> String:
 # ==============================================================================
 func frame(dt: float):
 	if course == null: return
+	# Visual time also runs on clients, where the host is the only one ticking physics.
 	var vdt := minf(dt, 0.05) * _slow
+	_sim_t += vdt
+	course.water_mat.set_shader_parameter("river_time", _sim_t)
+	course.foam_mat.set_shader_parameter("river_time", _sim_t)
 	# Start gate drops down into the water
 	if course.gate_node:
 		var q0: Dictionary = course.sample(0.0)
@@ -671,7 +682,7 @@ func frame(dt: float):
 		if br.node:
 			br.node.visible = br.respawn <= 0.0
 			if br.node.visible:
-				var p: Vector3 = course.to_world(br.s, br.u, 0.22 + sin(_sim_t * 3.5 + float(br.s)) * 0.08)
+				var p: Vector3 = course.to_world(br.s, br.u, 0.22 + course.wave_height(br.s, br.u, _sim_t) + sin(_sim_t * 3.5 + float(br.s)) * 0.05)
 				br.node.position = p
 				br.node.rotation.y = _sim_t * 1.3 + br.s
 				br.node.rotation.z = sin(_sim_t * 2.8 + br.u) * 0.16
@@ -685,14 +696,14 @@ func frame(dt: float):
 	for g in course.geese:
 		if g.node:
 			var q: Dictionary = course.sample(g.s)
-			g.node.position = course.to_world(g.s, g.u, 0.06 + sin(_sim_t * 4.5 + g.s) * 0.04)
+			g.node.position = course.to_world(g.s, g.u, 0.06 + course.wave_height(g.s, g.u, _sim_t))
 			var face_yaw: float = q.yaw + (-PI * 0.5 if g.dir > 0.0 else PI * 0.5)
 			g.node.rotation.y = lerp_angle(g.node.rotation.y, face_yaw, 1.0 - exp(-10.0 * dt))
 			var fl := sin(_sim_t * 9.0 + g.s) * 0.35
 			if g.wl: g.wl.rotation.z = fl
 			if g.wr: g.wr.rotation.z = -fl
 
-	_sync_visuals(dt)
+	_sync_visuals(vdt)
 	_update_camera(dt, false)
 
 func _sync_visuals(dt: float):
@@ -713,12 +724,16 @@ func _sync_visuals(dt: float):
 
 		if d.plunge or d.splashed:
 			pos = d.plunge_pos
+			if d.splashed:
+				var pool := course.sample(COURSE.POOL_S)
+				var offset: Vector3 = pos - pool.pos
+				pos.y += course.wave_height(COURSE.POOL_S + offset.dot(pool.tang), offset.dot(pool.right), _sim_t)
 			var vel: Vector3 = d.plunge_vel
 			yaw = atan2(-vel.x, -vel.z) if Vector2(vel.x, vel.z).length() > 0.3 else q.yaw
 			pitch = clampf(vel.y * 0.075, -0.55, 0.45) if d.plunge else sin(_sim_t * 3.2 + s.id) * 0.07
 			roll = sin(_sim_t * 5.0 + s.id) * 0.12 if d.plunge else cos(_sim_t * 2.5 + s.id) * 0.06
 		else:
-			var wave: float = course.wave_height(d.s, d.u, _sim_t) if float(d.h) <= 0.1 else 0.0
+			var wave: float = course.wave_height(d.s, d.u, _sim_t) * (1.0 - smoothstep(0., .35, d.h))
 			pos = course.to_world(d.s, d.u, float(d.h) + wave)
 			d.world_pos = pos
 			var want_yaw: float = float(q.yaw) + atan2(-float(d.vu), maxf(2.4, float(d.vs))) * 0.65
@@ -743,7 +758,8 @@ func _sync_visuals(dt: float):
 		# Animate duck wings & head!
 		var flap_amp: float = 0.14 + minf(1.0, d.flap) * 0.72
 		var flap_spd: float = 6.0 + minf(1.0, d.flap) * 14.0
-		var wing_a := sin(_sim_t * flap_spd + s.id * 1.7) * flap_amp + (0.25 if d.h > 0.25 or d.plunge else 0.0)
+		d.wing_phase += dt * flap_spd
+		var wing_a := sin(d.wing_phase) * flap_amp + (0.25 if d.h > 0.25 or d.plunge else 0.0)
 		if d.wl: d.wl.rotation.z = wing_a
 		if d.wr: d.wr.rotation.z = -wing_a
 		if d.head:
@@ -751,7 +767,21 @@ func _sync_visuals(dt: float):
 			d.head.rotation.x = q_bob + sin(_sim_t * 4.5 + s.id) * 0.05
 
 		# Waterline ring & energy pips & rescue bubble
-		d.ring.visible = d.h < 0.35 and not d.plunge and d.bubble <= 0.0
+		d.ring.visible = (d.h < .12 or d.splashed) and not d.plunge and d.bubble <= 0.0
+		if d.ring.visible:
+			var slope := 0.0 if d.splashed else course._elev_at(d.s + .5) - course._elev_at(d.s - .5)
+			d.ring.global_rotation = Vector3(slope, q.yaw, 0.)
+			d.ring.global_position = pos + Vector3.UP * .09
+		# Two small wakes from the wing tips. Use local pooled spray, so a
+		# paddling guest doesn't send a stream of particle cues over the network.
+		if fx and d.ring.visible and not d.finished and d.vs > 1. and not _calm:
+			d.wake_t -= dt
+			if d.wake_t <= 0.0:
+				var paddling: bool = d.boost_t > 0.
+				d.wake_t = .065 if paddling else .14
+				for side in [-1., 1.]:
+					var tip := Vector3(side * .66, .09, .63)
+					fx.trail(pos + Basis(Vector3.UP, yaw) * tip, Color("dff7f3"), .24 if paddling else .145)
 		d.bub.visible = d.bubble > 0.0
 		if d.bub.visible:
 			var pulse := 1.0 + sin(_sim_t * 8.0) * 0.04
@@ -763,21 +793,23 @@ func _sync_visuals(dt: float):
 
 		# Seat the rider squarely on the duck's saddle, leaning into bends & bouncing with the waves!
 		var basis := Basis.from_euler(Vector3(pitch, yaw, roll))
-		a.position = pos + basis * Vector3(0.0, 0.28 * sc_y, 0.14)
+		# The seated rig's hips are .71 m up. Keep the seat in contact as the
+		# duck squashes without scaling the rider or their legs.
+		a.position = pos + basis * Vector3(0.0, .725 * sc_y - .60, .16 * sc_xz)
 		a.body.rotation = Vector3(pitch * 0.85, yaw, roll * 1.25)
 		a.facing = yaw
 
 func _update_camera(dt: float, snap: bool):
 	if cam == null: return
-	# Finale camera: dramatic side-front amphitheater view of Reedy River Falls & plunge pool!
+	# Cut to the far bank. Flying through the pack to get there sends the
+	# winner off screen. Ease back and down with the dive, or hold a wide shot.
 	if _falls_t >= 0.0:
-		var q_pool: Dictionary = course.sample(COURSE.POOL_S + 8.0)
-		var q_lip: Dictionary = course.sample(COURSE.FALLS_S + 5.0)
-		var target_pos: Vector3 = (q_pool.pos as Vector3) + (q_pool.tang as Vector3) * 13.0 + (q_pool.right as Vector3) * 8.6 + Vector3.UP * 6.8
-		var target_look: Vector3 = (q_lip.pos as Vector3).lerp(q_pool.pos as Vector3, 0.54) + Vector3.UP * 1.1
-		var k := 1.0 if snap else (1.0 - exp(-(2.8 if _calm else 4.2) * dt))
-		_cam_pos = _cam_pos.lerp(target_pos, k)
-		_cam_look = _cam_look.lerp(target_look, k)
+		var dive := smoothstep(.85, 2.8, _falls_t)
+		var pullback := 1.0 if _calm else dive
+		_cam_pos = course.to_world(COURSE.POOL_S + lerpf(15., 25., pullback), 4.8, 8.6)
+		var crest := course.to_world(COURSE.FALLS_S, 0., -1.1)
+		var pool := course.to_world(COURSE.POOL_S + 2., 0., 3.6)
+		_cam_look = crest.lerp(pool, .64 if _calm else dive)
 		cam.global_position = _cam_pos
 		cam.look_at(_cam_look, Vector3.UP)
 		return
@@ -807,8 +839,10 @@ func _update_camera(dt: float, snap: bool):
 	var pack_s := lerpf(sum_s / float(cnt), lead_s, 0.45)
 	var pack_u := sum_u / float(cnt)
 	var spread_s := clampf(lead_s - min_s, 0.0, 12.0)
-	var spread_u := clampf(hi_u - lo_u, 0.0, 14.0)
+	var spread_u := clampf(hi_u - lo_u, 0.0, 22.0)
 	var want_dist := clampf(11.8 + spread_s * 0.34 + spread_u * 0.22, 12.2, 17.5)
+	# Leave room for both arms of the fork and the last row of a large pack.
+	want_dist += maxf(spread_u - 9., 0.) * .7 + maxf(spread_s - 5., 0.) * .55
 	var q_pack: Dictionary = course.sample(pack_s)
 	var q_ahead: Dictionary = course.sample(minf(COURSE.FALLS_S + 4.0, pack_s + 5.8))
 
@@ -829,6 +863,10 @@ func _update_camera(dt: float, snap: bool):
 	var back := Vector3(sin(_cam_yaw), 0.0, cos(_cam_yaw))
 	var right := Vector3(cos(_cam_yaw), 0.0, -sin(_cam_yaw))
 	var height := lerpf(6.8, 9.2, clampf((_cam_dist - 12.2) / 5.3, 0.0, 1.0))
+	# Follow the ducks under the arch, keeping the deck above the sight line.
+	var crossing := _cam_s - course.bridge_s
+	var under_bridge := smoothstep(-12., 2., crossing) * (1. - smoothstep(_cam_dist + 2., _cam_dist + 13., crossing))
+	height = lerpf(height, 4.15, under_bridge)
 	# Slight dip-look lift near Liberty Bridge so the iconic bridge spans proudly in the upper frame!
 	var bridge_lift := 0.0
 	if _cam_s > 235.0 and _cam_s < 276.0:

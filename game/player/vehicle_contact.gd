@@ -130,9 +130,12 @@ func carry(dt: float):
 		_leave()
 		return
 	var w: Vector2 = to_world(ride_local, v.xz, v.yaw)
-	p.global_position.x = w.x
-	p.global_position.z = w.y
-	p.global_position.y = v.base + v.top
+	# The car can fit beneath an overhang that its passenger cannot clear.
+	# Slide the car out from under them instead of carrying them through a wall.
+	var target := Vector3(w.x, v.base + v.top, w.y)
+	if p.move_and_collide(target - p.global_position):
+		_leave()
+		return
 	var dy := wrapf(v.yaw - ride_yaw, -PI, PI)
 	p.rotation.y += dy
 	ride_yaw = v.yaw

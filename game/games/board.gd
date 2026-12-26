@@ -22,7 +22,6 @@ func _ready():
 	for s in show_node.seats:
 		if not stage.av.has(s.id) or stage.has_meta("own_end"): continue
 		stage.av[s.id].cheer(s.id in winners)
-	show_node.snd.play("cheer")
 	var c := CenterContainer.new()
 	c.set_anchors_preset(Control.PRESET_FULL_RECT)
 	c.mouse_filter = Control.MOUSE_FILTER_IGNORE

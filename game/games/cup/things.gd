@@ -108,6 +108,7 @@ func tick(dt: float):
 		_lay(q)
 		var r: float = {"peach": 1.15, "soap": 1.35, "ducks": 1.5, "big": 2.3}[q.kind]
 		for k in race.karts.values():
+			if k.done_at >= 0: continue
 			if k.seat.id == q.owner and q.kind != "big" and (q.age < .6 or q.kind == "ducks"): continue
 			if k.pos.y - q.node.position.y > (1.0 if q.kind != "big" else 3.2): continue       # hopped over it
 			var d: Vector3 = k.pos - q.node.position

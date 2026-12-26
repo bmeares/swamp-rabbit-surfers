@@ -19,7 +19,7 @@ var _foxes := []                      # [{pos, yaw, vel, state, t, target, wp, l
 var _dash := {}                       # seat id -> [active_t, dir, cd_t, hit_done]
 var _hidden := {}                     # seat id -> bool
 var _hide_t := {}                     # seat id -> float (time still near cover)
-var _bank := {}                       # seat id -> {t, jar, streak}
+var _bank := {}                       # seat id -> {t, jar, last_jar, streak}
 var _vault_cd := {}                   # seat id -> float (cooldown for "NICE!" fox vault pop)
 var _halo := {}                       # seat id -> MeshInstance3D (soft underfoot glow disc for blackout & swarm)
 var _halo_mat := {}                   # seat id -> StandardMaterial3D
@@ -61,7 +61,7 @@ func build():
 		_dash[s.id] = [0.0, Vector3.ZERO, 0.0, false]
 		_hidden[s.id] = false
 		_hide_t[s.id] = 0.0
-		_bank[s.id] = {"t": 0.0, "jar": -1, "streak": 0}
+		_bank[s.id] = {"t": 0.0, "jar": -1, "last_jar": -1, "streak": 0}
 		_vault_cd[s.id] = 0.0
 		# Dedicated ring material & soft underfoot halo (all created in build(), never during play!)
 		var rm := StandardMaterial3D.new()
@@ -346,17 +346,22 @@ func _tick_fireflies(dt: float):
 				want.z = clampf(want.z, -HALF.y + 1.0, HALF.y - 1.0)
 				want.y = clampf(f.home.y + drift.y, 0.72, 1.45)
 				f.pos = f.pos.lerp(want, 1.0 - exp(-2.6 * dt))
+				# A contested pickup goes to the closest guest in reach.
+				var winner = null
+				var best := PICK_R * PICK_R
 				for s in seats:
 					var a = av[s.id]
-					if not a.able(): continue
-					var d := Vector2(f.pos.x - a.position.x, f.pos.z - a.position.z).length()
-					if d < PICK_R and absf(f.pos.y - (a.position.y + 1.0)) < 1.35:
-						f.owner = s.id
-						var now_n := _carried_count(s.id)
-						sound("pop", f.pos, -8, clampf(0.95 + now_n * 0.055, 0.95, 1.85))
-						burst(f.pos, Color("ffe87a"), 5, 2.8)
-						s.rumble(0.10, 0.0, 0.05)
-						break
+					if not a.able() or absf(f.pos.y - (a.position.y + 1.0)) >= 1.35: continue
+					var d := Vector2(f.pos.x - a.position.x, f.pos.z - a.position.z).length_squared()
+					if d < best:
+						winner = s
+						best = d
+				if winner != null:
+					f.owner = winner.id
+					var now_n := _carried_count(winner.id)
+					sound("pop", f.pos, -8, clampf(0.95 + now_n * 0.055, 0.95, 1.85))
+					burst(f.pos, Color("ffe87a"), 5, 2.8)
+					winner.rumble(0.10, 0.0, 0.05)
 			keep.append(f)
 		elif f.owner >= 0:
 			var a = av.get(f.owner)
@@ -418,6 +423,14 @@ func _tick_banking(dt: float):
 			if in_jar < 0:
 				b.jar = -1
 				b.t = 0.20
+	# The last fireflies already sent to a jar count even if their flight
+	# animation hasn't finished. Anything still being carried stays unbanked.
+	if clock <= 0:
+		for f in _ff:
+			if f.owner == -2: _jar_receive(f.stream_seat, f.jar)
+		_ff = _ff.filter(func(f): return f.owner != -2)
+		for s in seats:
+			if _bank[s.id].streak > 0: _finish_bank_streak(s, _bank[s.id])
 
 func _jar_receive(sid: int, ji: int):
 	var s = null
@@ -425,6 +438,7 @@ func _jar_receive(sid: int, ji: int):
 		if q.id == sid: s = q; break
 	if s == null: return
 	var b: Dictionary = _bank[sid]
+	b.last_jar = ji
 	b.streak += 1
 	score[sid] = score.get(sid, 0) + 1
 	var j: Dictionary = _world.jars[ji]
@@ -436,12 +450,10 @@ func _jar_receive(sid: int, ji: int):
 	pop("+1", jp + pop_off, KIT.GOLD, 54)
 	burst(j.pos + Vector3(0, 1.25, 0), Color("ffe67d"), 5, 3.2)
 	s.rumble(0.14, 0.18, 0.06)
-	if _carried_count(sid) == 0 and _streaming_count(sid) == 0:
-		_finish_bank_streak(s, b)
 
 func _finish_bank_streak(s, b: Dictionary):
 	var n: int = b.streak
-	var ji: int = b.jar if b.jar >= 0 else 0
+	var ji: int = b.last_jar
 	b.streak = 0
 	if n < 5: return
 	var bonus := 2 if n < 8 else (4 if n < 12 else 7)

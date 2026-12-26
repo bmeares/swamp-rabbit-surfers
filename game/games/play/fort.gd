@@ -1141,9 +1141,11 @@ func _tick_balls(dt: float):
 			if _check_ball_blocks(b, p, v):
 				continue
 			# 2. Check rival guests (catch window or bonk!)
+			b.vel = v
 			_check_ball_guests(b, p, v)
 			if b.carrier >= 0 or b.dead:
 				continue
+			v = b.vel # a regular ball rebounds off the player it hit
 		# Visual rolling rotation
 		var horiz := Vector3(v.x, 0, v.z)
 		if horiz.length() > 0.15:
@@ -1274,7 +1276,6 @@ func _check_fort_gone(defender: int, attacker: int):
 	_fort_done = true
 	banner("%s fort down!" % KIT.TEAM_NAME[defender], KIT.TEAM[attacker].lightened(0.25), 1.8)
 	sound("goal")
-	sound("cheer", null, -3.0)
 	var fx_at := Vector3((-FORT_X if defender == 0 else FORT_X), 1.5, 0.0)
 	confetti(fx_at, 90, 5.5)
 	cheer_crowd(3.0)

@@ -1384,7 +1384,10 @@ func _drive(dt):
 	if air_tricks and not floor:  # trick park (content/mission_arena.gd): steering in the air spins the rider, not the line
 		air_spin += deg_to_rad(AIR_SPIN_RATE) * steer * dt
 	else:
-		rotation.y += deg_to_rad(m.turn) * steer * dt * (1.0 if mode == "walk" else (0.7 if mode == "jetpack" else clampf(absf(speed) / 2.0, 0.0, 1.0) * steer_speed_k(speed)))
+		# Let a stopped rider turn the bars away from a wall without having to back up first.
+		var turn_factor := clampf(absf(speed) / 2.0, 0.0, 1.0) * steer_speed_k(speed)
+		if wheels and is_on_wall(): turn_factor = maxf(turn_factor, .85)
+		rotation.y += deg_to_rad(m.turn) * steer * dt * (1.0 if mode == "walk" else (0.7 if mode == "jetpack" else turn_factor))
 	var vy: float = velocity.y - GRAVITY * dt
 	# b40: coyote time (Jump just after running off an edge is still a ground jump) and a jump buffer (Jump pressed just
 	# before touchdown, with no ear hop left, jumps on landing). Not on the jetpack, where Space is the thruster.
@@ -1484,6 +1487,7 @@ func _drive(dt):
 	var before := Vector2(global_position.x, global_position.z)
 	_move_with_curb_step(dt, floor)
 	if wheels: _wall_bump(before.distance_to(Vector2(global_position.x, global_position.z)) / maxf(dt, .001), dt)
+	else: _bump_t = 0.0
 	if is_on_floor() and velocity.y < 0:
 		velocity.y = 0
 	contact.after_move(dt)
@@ -1521,14 +1525,17 @@ func _drive(dt):
 	_ride_height(dt)
 	_follow_cam(dt)
 
-# A wall takes the way off a ride: without this she would shoot away at full speed as soon as she has turned aside. Three
-# ticks, so that the seam between two walls is no wall, and a rest of speed, so that she can still turn on it.
+# Ignore brief seams. A sustained impact gives one bump and sheds the blocked
+# speed, even in reverse. Holding the pedal against brick must not retrigger it.
 func _wall_bump(real: float, dt: float):
-	_bump_t = _bump_t + dt if speed > 2.2 and real < speed * .5 and is_on_wall() else 0.0
+	if not is_on_wall() or real >= absf(speed) * .5:
+		_bump_t = 0.0
+		return
+	var previous := _bump_t
+	_bump_t += dt
 	if _bump_t < .045: return
-	_bump_t = 0.0
-	wall_hit.emit(speed)
-	speed = maxf(real, 2.2)
+	if previous < .045 and absf(speed) > 2.2: wall_hit.emit(absf(speed))
+	speed = signf(speed) * real
 
 # CharacterBody3D treats a vertical curb face as a wall. World-content round (Bennett: "only bikes pop curbs"): every ground
 # mode steps over the compact world's 12-18 cm sidewalk lips (feet 0.35 m, wheels 0.25 m): retry blocked horizontal travel
@@ -1586,7 +1593,7 @@ func _move_with_curb_step(dt: float, was_on_floor: bool) -> void:
 	raised.origin += Vector3.UP * h
 	# The capsule's initial sweep would hit the curb side before it clears the top; probe the
 	# horizontal path from the raised pose instead. Taller walls still block this probe.
-	if test_move(raised, horizontal):
+	if test_move(start, Vector3.UP * h) or test_move(raised, horizontal):
 		global_transform = after  # too tall: keep the normal slide result
 		return
 	global_transform = raised
@@ -1611,12 +1618,20 @@ func _push_out():
 	var c: Vector2 = cr.push_out(Vector2(global_position.x, global_position.z), r, global_position.y)
 	if c == Vector2.ZERO:
 		return
-	global_position += Vector3(c.x, 0.0, c.y)
+	_street_push(c)
 	var fwd := -global_transform.basis.z
 	if Vector2(fwd.x, fwd.z).dot(c.normalized()) < -0.3 and speed > 0.0:  # moving into it
 		speed = _pressed_pace()
 	elif Vector2(fwd.x, fwd.z).dot(c.normalized()) > 0.3 and speed < 0.0:
 		speed = maxf(speed, -0.6)
+
+# Street traffic has no physics body. Sweep the displacement so it cannot push
+# a rider through a storefront, and keep the part parallel to the wall.
+func _street_push(offset: Vector2):
+	var hit := move_and_collide(Vector3(offset.x, 0.0, offset.y))
+	if hit:
+		var slide := hit.get_remainder().slide(hit.get_normal())
+		if not slide.is_zero_approx(): move_and_collide(slide)
 
 # What is left of her pace while she presses against somebody. On wheels she rolls on past at walking pace, she does not stand
 # there until they have gone.
@@ -1657,7 +1672,7 @@ func _bus_push():
 		out += _bus_box_out(here + out, r, f[0], f[1], f[2])
 	if out == Vector2.ZERO:
 		return
-	global_position += Vector3(out.x, 0.0, out.y)
+	_street_push(out)
 	var fwd := -global_transform.basis.z
 	if Vector2(fwd.x, fwd.z).dot(out.normalized()) < -0.3 and speed > 0.0:
 		speed = _pressed_pace()
@@ -1857,13 +1872,17 @@ func _sight(pivot: Vector3, dir: Vector3, dist: float) -> Vector2:
 		if hit.is_empty(): return Vector2(dist, slim)
 		var far := pivot.distance_to(hit.position)
 		if i == 2 or not (_passes_by(hit.position, dir, SLIM[0], hit) or _passes_by(hit.position, dir, SLIM[1], hit)):
-			return Vector2(maxf(0.5, far - 0.3), slim)
+			# Her capsule fits .35 m from a facade. Even half a metre can put the lens inside.
+			return Vector2(maxf(.03, far - .3), slim)
 		slim = minf(slim, far)
 		from = hit.position + dir * .65
 	return Vector2(dist, slim)
 
 func _passes_by(at: Vector3, dir: Vector3, side: float, thing := {}) -> bool:
-	var aside := dir.cross(Vector3.UP).normalized() * side
+	# At a corner, stepping sideways relative to the view can put one probe
+	# inside the wall and the other past its end. Step along the face instead.
+	var across: Vector3 = thing.normal if thing and absf(thing.normal.y) < .6 else dir
+	var aside := across.cross(Vector3.UP).normalized() * side
 	var front := at - dir * .3
 	for s: Vector3 in [aside, -aside]:
 		if not _view_ray(front + s, at + dir * .7 + s).is_empty(): return false
@@ -2003,27 +2022,62 @@ func _step_aside(pitch: float, set_down: bool, dt: float):
 	_aside_v += ((_aside_want - _aside) * 36.0 - _aside_v * 12.0) * dt
 	_aside += _aside_v * dt
 
-static var _lens: PhysicsShapeQueryParameters3D
-func _clear_line(turn: float, pitch: float) -> bool:
-	var look := Basis(Vector3.UP, _cam_heading + turn) * Vector3(0.0, sin(pitch), cos(pitch))
-	if CANOPY_CAM.trunk_arm(cam_pivot, look, _cam_dist) < _cam_dist - .05: return false
-	if not is_inside_tree() or not cam_pivot.is_finite(): return true
-	if _lens == null:
-		_lens = PhysicsShapeQueryParameters3D.new()
-		_lens.shape = SphereShape3D.new()
-		_lens.shape.radius = .3
-		_lens.collision_mask = ~1024  # as _view_ray
+static func _camera_sphere(radius: float) -> PhysicsShapeQueryParameters3D:
+	var query := PhysicsShapeQueryParameters3D.new()
+	query.shape = SphereShape3D.new()
+	query.shape.radius = radius
+	query.collision_mask = ~1024
+	return query
+
+static var _lens := _camera_sphere(.3)
+static var _near_plane := _camera_sphere(.14)
+
+func _camera_excludes(from: Vector3, to: Vector3) -> Array[RID]:
 	var skip: Array[RID] = [get_rid()]
 	if _falls_hole_terrain_rid.is_valid(): skip.append(_falls_hole_terrain_rid)
+	elif _passive:
+		var hole: RID = _passive.hole_terrain_rid(_terrain, from, to)
+		if hole.is_valid(): skip.append(hole)
 	var main := get_node_or_null("/root/Main")
 	if main and main.get("coop"):  # whoever rides right behind her is company, not a post
 		for member: Dictionary in main.coop.members:
 			if is_instance_valid(member.rider): skip.append(member.rider.get_rid())
 		if coop_index > 0 and main.me(): skip.append(main.me().get_rid())
-	_lens.exclude = skip
+	return skip
+
+func _clear_line(turn: float, pitch: float) -> bool:
+	var look := Basis(Vector3.UP, _cam_heading + turn) * Vector3(0.0, sin(pitch), cos(pitch))
+	if CANOPY_CAM.trunk_arm(cam_pivot, look, _cam_dist) < _cam_dist - .05: return false
+	if not is_inside_tree() or not cam_pivot.is_finite(): return true
+	_lens.exclude = _camera_excludes(cam_pivot, cam_pivot + look * _cam_dist)
 	_lens.transform = Transform3D(Basis(), cam_pivot)
 	_lens.motion = look * _cam_dist
 	return get_world_3d().direct_space_state.cast_motion(_lens)[1] >= 1.0
+
+# The smoothed lead can run into a building when she brakes or turns. Start
+# inside the rider capsule, so the spring arm always starts on her side.
+func _safe_pivot(want: Vector3) -> Vector3:
+	if mode == "plane" or _cam_home > 0.0 or not is_inside_tree() or not want.is_finite(): return want
+	var head := global_position + Vector3.UP * 1.5
+	_near_plane.exclude = _camera_excludes(head, want)
+	_near_plane.transform = Transform3D(Basis(), head)
+	_near_plane.motion = want - head
+	var safe := get_world_3d().direct_space_state.cast_motion(_near_plane)[0]
+	return head.lerp(want, safe)
+
+# A glancing wall can cut across a corner of the near plane even when the
+# centre ray clears it. Sweep only on overlap so passing posts stay quiet.
+func _safe_arm(dir: Vector3, length: float) -> float:
+	if mode == "plane" or _cam_home > 0.0 or not is_inside_tree() or not cam_pivot.is_finite(): return length
+	var eye := cam_pivot + dir * length
+	_near_plane.exclude = _camera_excludes(cam_pivot, eye)
+	_near_plane.transform = Transform3D(Basis(), eye)
+	_near_plane.motion = Vector3.ZERO
+	var space := get_world_3d().direct_space_state
+	if space.intersect_shape(_near_plane, 1).is_empty(): return length
+	_near_plane.transform = Transform3D(Basis(), cam_pivot)
+	_near_plane.motion = dir * length
+	return maxf(.03, length * space.cast_motion(_near_plane)[0])
 
 # Right before a wall the lens looks her in the face instead of over her head at the bricks. Measured at the usual height, so that
 # looking lower never changes the answer.
@@ -2123,10 +2177,6 @@ func _follow_cam(dt: float, off := Vector3.ZERO):
 		_first_person_was = first_person
 	_first_person_mounted_was = mounted
 	if visual: visual.visible = get_node_or_null("BonkPose") == null and not visual.has_meta("pose_hidden")
-	# In the tightest corner the lens ends up in her hair. Then it looks past her, as if through her own eyes.
-	var in_hair := cam_xf.origin.distance_to(global_position + Vector3.UP * 1.45)
-	_in_hair = not _cam_fresh and in_hair < (1.15 if _in_hair else .95)
-	preload("res://player/first_person_visual.gd").apply(self, first_person or _in_hair)
 	var dist: float = CAM_DIST.get(mode, 4.5) if off == Vector3.ZERO else clampf(off.length() * 0.75, 3.5, 12.0)
 	if _passive and _passive.handoff:  # b36: a passive state just ended (off the bus, up from the bench): go on from its view
 		var from: Transform3D = _passive.release()
@@ -2156,6 +2206,7 @@ func _follow_cam(dt: float, off := Vector3.ZERO):
 		else:
 			look += Vector2(lx * 2.4, ly * 1.6) * dt
 	if first_person:
+		preload("res://player/first_person_visual.gd").apply(self, true)
 		if separate and mounted: cam_yaw = wrapf(cam_yaw-look.x,-PI,PI)
 		else:
 			rotation.y = wrapf(rotation.y-look.x,-PI,PI)
@@ -2214,12 +2265,12 @@ func _follow_cam(dt: float, off := Vector3.ZERO):
 		want_pivot += global_basis.x * (side*2.8) + Vector3.UP*side
 	var k := clampf(dt * lerpf(10.0, 3.0, clampf(_cam_home / 3.0, 0.0, 1.0)), 0.0, 1.0)  # b36: softer pivot just after a hand-over
 	var set_down := _cam_fresh
+	cam_pivot = _safe_pivot(want_pivot if set_down else cam_pivot.lerp(want_pivot, k))
 	if set_down:
 		_overpass.reset()
 		_roof_t = 0.0
 		_roof_limit = NAN
 		_trunk_t = TRUNK_WAIT  # nothing to let pass: she has just been set down here
-		cam_pivot = want_pivot
 		_cam_heading = rotation.y + cam_yaw + side
 		_cam_dist = dist
 		_room_turn = 0.0
@@ -2229,7 +2280,6 @@ func _follow_cam(dt: float, off := Vector3.ZERO):
 			_cam_heading = rotation.y + cam_yaw
 		_cam_arm = dist
 		_cam_fresh = false
-	cam_pivot = cam_pivot.lerp(want_pivot, k)
 	var follow := CAM_FOLLOW_WHEELS if CAMTUNE_ON and not mode in ["walk", "jetpack", "plane"] else 6.0  # b40 CAMTUNE: a calmer swing on wheels
 	_cam_heading = lerp_angle(_cam_heading, rotation.y + cam_yaw + side, clampf(dt * follow, 0.0, 1.0))
 	_cam_dist = lerpf(_cam_dist, dist, clampf(dt * 3.0, 0.0, 1.0))
@@ -2250,6 +2300,7 @@ func _follow_cam(dt: float, off := Vector3.ZERO):
 	else:
 		var out := lerpf(_cam_arm, arm, clampf(dt * (5.0 if arm < _cam_arm else 4.0), 0.0, 1.0))
 		_cam_arm = minf(out, _cam_arm + 6.0 * dt)  # away from a wall without a rush
+	_cam_arm = _safe_arm(dir, _cam_arm)
 	var at := cam_pivot + dir * _cam_arm
 	if _terrain == null and get_parent() and get_parent().get_parent():
 		var w := get_parent().get_parent().get_node_or_null("World")
@@ -2260,6 +2311,10 @@ func _follow_cam(dt: float, off := Vector3.ZERO):
 		# lifting to it put the lens up through the S Main St deck over the trail (render_b40_feel.gd)
 		if floor_y > at.y and not (_terrain.has_method("opened") and _terrain.opened(at.x, at.z)):
 			at.y = floor_y
+	# A wall can put the lens in her hair in one tick. Cull for this pose
+	# immediately, then keep the wider exit threshold as the arm eases out.
+	_in_hair = at.distance_to(global_position + Vector3.UP * 1.45) < (1.15 if _in_hair and not set_down else .95)
+	preload("res://player/first_person_visual.gd").apply(self, _in_hair)
 	var calm: bool = FEEL_ON and not FEEL.reduce_motion()
 	if (cam_pivot - at).length() > 0.01:
 		cam_xf = Transform3D(Basis.looking_at(cam_pivot - at, Vector3.UP), at)

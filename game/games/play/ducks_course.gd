@@ -7,6 +7,7 @@ const S_MAX := 356.0
 const FALLS_S := 300.0
 const POOL_S := 312.0
 const STEP := 0.5
+const BRIDGE_RISE := 2.15
 const FORK_S0 := 174.0
 const FORK_S1 := 224.0
 
@@ -19,6 +20,8 @@ var whirlpools: Array = []       # {s, u, r, dir, node}
 var pads: Array = []             # {s, u, r}
 var breads: Array = []           # {s, u, node, taken_by: {}, respawn: float}
 var geese: Array = []            # {s, u0, u1, speed, phase, u, dir, node, wl, wr}
+var water_mat: ShaderMaterial
+var foam_mat: ShaderMaterial
 var gate_node: Node3D
 var wheel_node: Node3D
 var wheel_pos := Vector3.ZERO
@@ -169,14 +172,10 @@ func to_world(s: float, u: float, h := 0.0) -> Vector3:
 	var q := sample(s)
 	return (q.pos as Vector3) + (q.right as Vector3) * u + Vector3.UP * h
 
+# Keep in step with ducks_water.gdshader. UVs use metres in both directions.
 func wave_height(s: float, u: float, t: float) -> float:
-	var q := sample(s)
-	var edge := clampf(absf(u) / maxf(1.0, q.hw), 0.0, 1.0)
-	var falls := 1.0 if s > FALLS_S else 0.0
-	var ux := (u / maxf(1.0, q.hw)) * 0.5 + 0.5
-	var w := sin(s * 0.9 - t * 4.2 + ux * 5.0) * 0.045 + cos(s * 1.7 - t * 6.5 - ux * 8.0) * 0.03
-	var chop: float = sin(s * 2.6 - t * 9.5 + ux * 11.0) * 0.055 * float(q.rapids)
-	return (w + chop) * (1.0 - edge * 0.7) * (1.0 - falls * 0.7)
+	var wave := sin(s * .85 - t * 2.0 + u * .32) * .035 + cos(s * 1.5 - t * 3.6 - u * .47) * .02
+	return wave + sin(s * 2.4 - t * 7.2 + u * .66) * .032 * _rapids_at(s)
 
 func current_speed(s: float, u: float) -> float:
 	var q := sample(s)
@@ -352,25 +351,23 @@ func _build_backdrop_ground(stage: Node3D):
 func _build_water_mesh(stage: Node3D):
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	const COLS := 14
-	var rows := []
-	var s := S_MIN
-	while s <= S_MAX + 0.01:
-		var q := sample(s)
-		var pos: Vector3 = q.pos
+	const COLS := 22
+	# One indexed grid with a shared normal at each crest. Continue the flat
+	# pool under the curved end bank so the river never ends in a straight cut.
+	var row := 0
+	for r in int((S_MAX + 16.0 - S_MIN) / STEP) + 1:
+		var s := S_MIN + r * STEP
+		var q: Dictionary = samples[mini(r, samples.size() - 2)]
+		var pos: Vector3 = q.pos + q.tang * maxf(s - S_MAX, 0.0)
 		var right: Vector3 = q.right
 		var hw: float = q.hw
-		var rapids: float = q.rapids
-		var fast_u: float = q.fast_u
 		var isl: Vector2 = q.isl
-		var falls_a := 1.0
-		if s > FALLS_S - 1.0 and s < POOL_S + 1.5:
-			var ft := clampf((s - FALLS_S) / (POOL_S - FALLS_S), 0.0, 1.0)
-			falls_a = 1.0 - sin(ft * PI) * 0.98
-		var row := []
+		var slope := (_elev_at(s + STEP) - _elev_at(s - STEP)) / (2.0 * STEP)
+		var normal := (Vector3.UP - (q.tang as Vector3) * slope).normalized()
+		var cascade := _smooth(s, FALLS_S - 1.5, FALLS_S + 1.5) * (1.0 - _smooth(s, POOL_S - 1.0, POOL_S + 1.5))
 		for i in COLS + 1:
 			var frac := float(i) / COLS            # 0..1 across river
-			var u := lerpf(-hw - 0.9, hw + 0.9, frac)
+			var u := lerpf(-hw - 1.25, hw + 1.25, frac)
 			var p := pos + right * u
 			# Foam near banks & island shore
 			var edge := clampf((absf(u) - (hw - 1.5)) / 1.7, 0.0, 1.0)
@@ -380,24 +377,26 @@ func _build_water_mesh(stage: Node3D):
 					edge = 1.0
 				elif d_isl < 1.6:
 					edge = maxf(edge, 1.0 - d_isl / 1.6)
-			var fast_g := clampf(1.0 - absf(u - fast_u) / 2.3, 0.0, 1.0)
-			if s > FALLS_S: fast_g = 0.0
-			# Stepped cascade curve on the waterfall face: hugs the stepped granite ledges cleanly!
-			if s > FALLS_S and s < POOL_S:
-				var ft2 := (s - FALLS_S) / (POOL_S - FALLS_S)
-				p += (q.tang as Vector3) * (sin(ft2 * PI) * 0.45)
-				p.y += 0.25
-			row.append([p, Vector2(frac, s), Color(rapids, fast_g, edge, falls_a)])
-		rows.append(row)
-		s += 1.5 if (s < FALLS_S - 4.0 or s > POOL_S + 4.0) else 0.50
-	for r in rows.size() - 1:
-		for i in COLS:
-			var a = rows[r][i]; var b = rows[r][i + 1]; var c = rows[r + 1][i + 1]; var d = rows[r + 1][i]
-			_emit_up_tri_uv(st, a, c, b)
-			_emit_up_tri_uv(st, a, d, c)
-	var mat := ShaderMaterial.new()
-	mat.shader = preload("res://games/play/ducks_water.gdshader")
-	var mi := KIT.put(stage, st.commit(), Vector3.ZERO, mat)
+			# Interpolate the signed distance, so the crest of the current follows the
+			# actual fastest route, including the wide fork, between mesh vertices.
+			var lane := clampf(.5 + (u - q.fast_u) / 9., 0., 1.)
+			st.set_uv(Vector2(u, s))
+			st.set_color(Color(q.rapids, lane, edge, 1.0 - cascade))
+			st.set_normal(normal)
+			st.add_vertex(p)
+			if r > 0 and i > 0:
+				var c := row + i
+				var a := c - COLS - 2
+				st.add_index(a)
+				st.add_index(c)
+				st.add_index(a + 1)
+				st.add_index(a)
+				st.add_index(c - 1)
+				st.add_index(c)
+		row += COLS + 1
+	water_mat = ShaderMaterial.new()
+	water_mat.shader = preload("res://games/play/ducks_water.gdshader")
+	var mi := KIT.put(stage, st.commit(), Vector3.ZERO, water_mat)
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
 func _build_banks_and_paths(stage: Node3D):
@@ -480,6 +479,8 @@ func _build_fork_island(stage: Node3D):
 		var isl: Vector2 = q.isl
 		var mid_u := 0.45
 		var half := maxf(0.05, (isl.y - isl.x) * 0.5)
+		# Sink both end rows below the waves to close the island's open cross section.
+		var rise := 2.2 + minf(1.2, half * .45) if isl.x < isl.y else 0.0
 		var pos: Vector3 = q.pos
 		var right: Vector3 = q.right
 		var row := []
@@ -487,7 +488,7 @@ func _build_fork_island(stage: Node3D):
 			var f := lerpf(-1.0, 1.0, float(k) / 6.0)
 			var u := mid_u + f * (half + 0.45)
 			var dome := maxf(0.0, 1.0 - f * f)
-			var h := -0.8 + dome * (2.2 + minf(1.2, half * 0.45)) + sin(s * 0.35 + k) * 0.14
+			var h := -.8 + dome * rise + sin(s * .35 + k) * .14
 			var col := Color("888072") if dome < 0.45 else Color("6f9944").lerp(Color("82ab4f"), dome)
 			row.append([pos + right * u + Vector3.UP * h, col])
 		rows.append(row)
@@ -526,22 +527,20 @@ func _build_waterfall_cliffs(stage: Node3D):
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var lb := _low_ball()
-	var steps := 4
+	# Leave a continuous chute between staggered rocks. Large central
+	# boulders on every shelf used to hide most of the falling water.
+	var shelves := [[-.78, -.39, .67], [-.71, .16, .76], [-.83, -.24, .68], [-.73, .4, .82]]
+	var steps := shelves.size()
 	for i in steps:
 		var t_shelf := (float(i) + 0.52) / float(steps)
 		var s0 := lerpf(FALLS_S, POOL_S, t_shelf)
 		var q := sample(s0)
 		var hw: float = q.hw + 2.2
-		var drop: float = 2.7
-		var slab := KIT.box(Vector3(hw * 2.0 + 2.4, drop, 2.4), 0.35)
-		# Tuck dark granite backing step cleanly beneath the water sheet (no protruding straight gray rod!)
-		var xf := Transform3D(Basis(Vector3.UP, q.yaw), (q.pos as Vector3) - Vector3.UP * (drop * 0.5 + 0.52) - (q.tang as Vector3) * 0.35)
-		_add_colored_mesh(st, slab, xf, Color("5a534b").darkened(i * 0.03), Color("867d70").darkened(i * 0.02))
 		# Add rugged granite rock ledges poking organically through each step so the waterfall splits naturally!
-		for rk in [-0.72, -0.22, 0.32, 0.76]:
+		for rk in shelves[i]:
 			var u_rk: float = rk * hw + sin(i * 2.3 + rk * 5.0) * 1.1
 			var rp: Vector3 = (q.pos as Vector3) + (q.right as Vector3) * u_rk - Vector3.UP * 0.35
-			var rad := 1.45 + fmod(absf(rk * 7.0 + i), 0.75)
+			var rad := (1.40 if absf(rk) > .5 else .88) + fmod(absf(rk * 7.0 + i), 0.75)
 			_add_colored_mesh(st, lb, Transform3D(Basis().scaled(Vector3(rad * 1.35, rad * 0.75, rad * 0.95)), rp), Color("5f584f"), Color("877e71"))
 			if absf(rk) > 0.5:
 				_add_colored_mesh(st, lb, Transform3D(Basis().scaled(Vector3(rad * 0.9, rad * 0.24, rad * 0.7)), rp + Vector3.UP * (rad * 0.58)), Color("577d35"), Color("739e45"))
@@ -559,21 +558,31 @@ func _build_waterfall_cliffs(stage: Node3D):
 	KIT.put(stage, st.commit(), Vector3.ZERO, KIT.paint())
 	# Froth at the foot of the falls: small soft bubbles in three loose rows
 	var ball := SphereMesh.new()
-	ball.radius = 1.0; ball.height = 2.0; ball.radial_segments = 16; ball.rings = 8
-	var fm := ShaderMaterial.new()
-	fm.shader = preload("res://games/play/ducks_foam.gdshader")
-	ball.material = fm
+	ball.radius = 1.0; ball.height = 2.0; ball.radial_segments = 12; ball.rings = 6
+	foam_mat = ShaderMaterial.new()
+	foam_mat.shader = preload("res://games/play/ducks_foam.gdshader")
+	ball.material = foam_mat
 	var froth := MultiMesh.new()
 	froth.transform_format = MultiMesh.TRANSFORM_3D
 	froth.mesh = ball
-	froth.instance_count = 84
+	const FOOT := 84
+	const PER_SHELF := 18
+	froth.instance_count = FOOT + PER_SHELF * (steps - 1)
 	var q_foot := sample(POOL_S + 0.3)
-	for i in froth.instance_count:
+	for i in FOOT:
 		var row := i % 3
-		var fu: float = lerpf(-.95, .95, (i + rng.randf()) / froth.instance_count) * float(q_foot.hw)
+		var fu: float = lerpf(-.95, .95, (i + rng.randf()) / FOOT) * float(q_foot.hw)
 		var fp: Vector3 = (q_foot.pos as Vector3) + (q_foot.right as Vector3) * fu + (q_foot.tang as Vector3) * (row * .55 - .5 + sin(fu * 1.3) * .5 + rng.randf_range(-.2, .2))
 		var r: float = rng.randf_range(.42, .8) * [1.0, .78, .5][row]
 		froth.set_instance_transform(i, Transform3D(Basis().scaled(Vector3(r, r * .72, r)), fp + Vector3.UP * r * .1))
+	# Broken white edges where the cascade hits the next shelf.
+	for j in steps - 1:
+		var shelf := sample(lerpf(FALLS_S, POOL_S, float(j + 1) / steps))
+		for k in PER_SHELF:
+			var u: float = lerpf(-.87, .87, (k + rng.randf()) / PER_SHELF) * shelf.hw
+			var p: Vector3 = shelf.pos + shelf.right * u + shelf.tang * rng.randf_range(-.22, .22)
+			var r := rng.randf_range(.16, .46)
+			froth.set_instance_transform(FOOT + j * PER_SHELF + k, Transform3D(Basis().scaled(Vector3(r * 1.5, r * .55, r)), p))
 	var foam_n := MultiMeshInstance3D.new()
 	foam_n.multimesh = froth
 	foam_n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -619,7 +628,7 @@ func _build_low_bridge(stage: Node3D):
 	var q := sample(bridge_s)
 	var hw: float = q.hw
 	var root := Node3D.new()
-	root.position = q.pos
+	root.position = q.pos + Vector3.UP * BRIDGE_RISE
 	root.rotation.y = q.yaw
 	stage.add_child(root)
 	var st := SurfaceTool.new()
@@ -628,7 +637,7 @@ func _build_low_bridge(stage: Node3D):
 	var span := hw * 2.0 + 4.4
 	var arch_h := 3.65
 	for side in [-1.0, 1.0]:
-		_add_colored_mesh(st, KIT.box(Vector3(3.0, 3.8, 3.2), 0.18), Transform3D(Basis(), Vector3(side * (hw + 1.8), 1.5, 0.0)), Color("82796b"), Color("9e9484"))
+		_add_colored_mesh(st, KIT.box(Vector3(3.0, 3.8 + BRIDGE_RISE, 3.2), 0.18), Transform3D(Basis(), Vector3(side * (hw + 1.8), 1.5 - BRIDGE_RISE * .5, 0.0)), Color("82796b"), Color("9e9484"))
 		_add_colored_mesh(st, KIT.pillar(0.22, 1.3, 0.20, 10), Transform3D(Basis(), Vector3(side * (hw + 0.8), 3.3, -1.0)), Color("503522"), Color("684730"))
 		_add_colored_mesh(st, KIT.pillar(0.22, 1.3, 0.20, 10), Transform3D(Basis(), Vector3(side * (hw + 0.8), 3.3,  1.0)), Color("503522"), Color("684730"))
 	for i in 10:
@@ -718,11 +727,11 @@ func _build_obstacles_and_pickups(stage: Node3D):
 	for l in logs:
 		var q := sample(l.s)
 		var p := to_world(l.s, l.u, 0.14)
-		_add_mesh_verbatim(ost, log_mesh, Transform3D(Basis(Vector3.UP, float(q.yaw)).scaled(Vector3(float(l.half_len) * 2.0, 1.0, 1.0)), p))
+		_add_mesh_verbatim(ost, log_mesh, Transform3D(Basis(Vector3.UP, float(q.yaw)).scaled_local(Vector3(float(l.half_len) * 2.0, 1.0, 1.0)), p))
 	for rm in ramps:
 		var q := sample(rm.s)
 		var p := to_world(rm.s, rm.u, -0.06)
-		_add_mesh_verbatim(ost, ramp_mesh, Transform3D(Basis(Vector3.UP, float(q.yaw)).scaled(Vector3(float(rm.w), 1.0, float(rm.len))), p))
+		_add_mesh_verbatim(ost, ramp_mesh, Transform3D(Basis(Vector3.UP, float(q.yaw)).scaled_local(Vector3(float(rm.w), 1.0, float(rm.len))), p))
 	KIT.put(stage, ost.commit(), Vector3.ZERO, KIT.paint()).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
 	# 4. Golden derby hoops
@@ -737,7 +746,7 @@ func _build_obstacles_and_pickups(stage: Node3D):
 	# 5. Swirling whirlpools
 	var whirl_mesh := _make_whirlpool_mesh()
 	for wp in whirlpools:
-		var p := to_world(wp.s, wp.u, 0.09)
+		var p := to_world(wp.s, wp.u, 0.125)
 		var n := KIT.put(stage, whirl_mesh, p, KIT.paint())
 		n.scale = Vector3(wp.r, 1.0, wp.r)
 		n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -751,7 +760,7 @@ func _build_obstacles_and_pickups(stage: Node3D):
 	mm_pad.instance_count = pads.size()
 	for i in pads.size():
 		var pd: Dictionary = pads[i]
-		var p := to_world(pd.s, pd.u, 0.07)
+		var p := to_world(pd.s, pd.u, 0.085)
 		var b := Basis(Vector3.UP, pd.s * 1.7 + pd.u).scaled(Vector3(pd.r, 1.0, pd.r))
 		mm_pad.set_instance_transform(i, Transform3D(b, p))
 	var pad_inst := MultiMeshInstance3D.new()
@@ -881,13 +890,17 @@ func _build_props_and_crowd(stage: Node3D):
 	var qb := sample(bridge_s)
 	for i in 4:
 		var u := lerpf(-qb.hw * 0.55, qb.hw * 0.55, float(i) / 3.0)
-		crowd_spots.append(qb.pos + qb.right * u + Vector3.UP * (3.72 + (0.15 if (i == 1 or i == 2) else 0.0)))
+		crowd_spots.append(qb.pos + qb.right * u + Vector3.UP * (BRIDGE_RISE + 2.56 + 1.25 * cos(u * PI / (qb.hw * 2.0 + 4.4))))
 	# Gazebo & Falls Park finish festival overlooks
 	var qf1 := sample(282.0)
 	KIT.model(stage, "props/gazebo.glb", qf1.pos - qf1.right * (qf1.hw + 7.2) + Vector3.UP * 2.2, qf1.yaw, 1.05)
 	KIT.model(stage, "props/market_tent_2.glb", qf1.pos + qf1.right * (qf1.hw + 7.8) + Vector3.UP * 2.0, qf1.yaw - 0.4, 1.0)
 	# Bunting across the falls lip!
-	var qlip := sample(FALLS_S - 2.0)
+	var qlip := sample(FALLS_S)
+	for side in [-1., 1.]:
+		var base: Vector3 = qlip.pos + qlip.right * (side * (qlip.hw + 2.0))
+		KIT.put(stage, KIT.pillar(.14, 6.0, .12, 10), base, KIT.mat(Color("875e3b")))
+		KIT.put(stage, KIT.ball(.24), base + Vector3.UP * 6.0, KIT.mat(KIT.HONEY))
 	KIT.bunting(stage, qlip.pos - qlip.right * (qlip.hw + 2.0) + Vector3.UP * 6.0, qlip.pos + qlip.right * (qlip.hw + 2.0) + Vector3.UP * 6.0, [KIT.GOLD, KIT.RUST, KIT.PAPER, KIT.TEAL, KIT.HONEY], 0.9)
 	# Cheering spectators along Falls Park park paths (cleanly on flat grass/path, never on rocks!)
 	for side in [-1.0, 1.0]:
@@ -1073,17 +1086,6 @@ static func _emit_up_tri(st: SurfaceTool, v0: Array, v1: Array, v2: Array):
 	for v in [v0, v1, v2]:
 		st.set_color(v[1]); st.set_normal(n); st.add_vertex(v[0])
 
-static func _emit_up_tri_uv(st: SurfaceTool, v0: Array, v1: Array, v2: Array):
-	var p0: Vector3 = v0[0]; var p1: Vector3 = v1[0]; var p2: Vector3 = v2[0]
-	var c := (p1 - p0).cross(p2 - p0)
-	if c.y > 0.0:
-		var tmp := v1; v1 = v2; v2 = tmp
-		c = -c
-	var n := (-c).normalized()
-	if n.length_squared() < 0.01: n = Vector3.UP
-	for v in [v0, v1, v2]:
-		st.set_uv(v[1]); st.set_color(v[2]); st.set_normal(n); st.add_vertex(v[0])
-
 static func _make_log_mesh() -> ArrayMesh:
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
@@ -1142,7 +1144,7 @@ static func _make_whirlpool_mesh() -> ArrayMesh:
 			var p1a := Vector3(cos(th1) * (r1 - w1), 0.0, sin(th1) * (r1 - w1))
 			var p1b := Vector3(cos(th1) * (r1 + w1), 0.0, sin(th1) * (r1 + w1))
 			var col := Color("dff7f3").lerp(Color("66b8b6"), t0 * 0.55)
-			for tri in [[p0a, p1b, p0b], [p0a, p1a, p1b]]:
+			for tri in [[p0a, p0b, p1b], [p0a, p1b, p1a]]:
 				for v in tri:
 					st.set_color(col); st.set_normal(Vector3.UP); st.add_vertex(v)
 	return st.commit()
@@ -1158,7 +1160,7 @@ static func _make_lily_pad_mesh() -> ArrayMesh:
 		var p0 := Vector3(0.0, 0.04, 0.0)
 		var p1 := Vector3(cos(a0), 0.02, sin(a0))
 		var p2 := Vector3(cos(a1), 0.02, sin(a1))
-		for v in [p0, p2, p1]:
+		for v in [p0, p1, p2]:
 			st.set_color(Color("568d3e") if v == p0 else Color("6ea64b"))
 			st.set_normal(Vector3.UP); st.add_vertex(v)
 	# Cute pink lotus blossom on top!

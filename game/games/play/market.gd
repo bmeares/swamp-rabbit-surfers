@@ -2,6 +2,7 @@ extends "res://games/stage.gd"
 ## Market Rush: Saturday Market on Greenville's Main Street. Fill your stall's 3D order board before the other team does.
 const HALF := Vector2(9.6, 5.8)           # playable Main Street bounds (x to stalls, z front/back)
 const STALL_X := 8.05                     # front edge of each team's counter
+const ITEM_LIMIT_X := STALL_X - 0.55      # where produce touches the counter
 const STALL_Z := -0.55                    # center z of both stalls
 const STALL_W := 4.4                      # counter width along z
 const ISLAND_R := Vector2(1.38, 2.15)     # central crate island footprint
@@ -644,7 +645,6 @@ func _deliver_item(team: int, it: Dictionary, by_throw := false) -> bool:
 		st.customer_anim.play("wave", 0.15)
 		sound("coin", at, 0.0, 1.25 if is_gold else 1.08)
 		sound("yes", at, 0.0, 1.08)
-		sound("cheer", at, -5.0)
 		confetti(at + Vector3.UP * 0.8, 42, 3.2)
 		pop("Order! +%d" % (pts + bonus), at + Vector3.UP * 0.95, KIT.GOLD, 82)
 		cheer_crowd(1.8)
@@ -910,10 +910,10 @@ func _throw_item(s, a, it: Dictionary, move_dir: Vector3):
 		var target: Vector3 = st.counter_slots[mini(slot_idx, 2)].world
 		var flat := Vector3(target.x - ap.x, 0, target.z - ap.z)
 		aim = aim.slerp(flat.normalized(), 0.72).normalized()
-		var dist := flat.length()
+		var dist := maxf(0.0, flat.length() - 0.55) # starts in front of the guest
 		var flight := clampf(dist / (7.5 if is_heavy else 10.5), 0.42, 0.85)
 		speed = dist / flight
-		up_v = (target.y - (ap.y + 1.35) + 0.5 * 20.0 * flight * flight) / flight
+		up_v = (target.y - (ap.y + 1.45) + 0.5 * 20.0 * flight * flight) / flight
 		assisted = true
 
 	_carrying[s.id] = null
@@ -1242,7 +1242,8 @@ func _tick_items(dt: float):
 			# 1) Check landing / flying straight onto the throwing team's stall counter!
 			if it.throw_team >= 0:
 				var st: Dictionary = _stalls[it.throw_team]
-				var in_x: bool = (it.pos.x <= -STALL_X + 0.35) if it.throw_team == 0 else (it.pos.x >= STALL_X - 0.35)
+				# Check the same plane as the wall below, even on short, slow throws.
+				var in_x: bool = it.pos.x * st.sx >= ITEM_LIMIT_X
 				if in_x and absf(it.pos.z - STALL_Z) < STALL_W * 0.54 and it.pos.y > 0.45 and it.pos.y < 2.6:
 					if _deliver_item(it.throw_team, it, true):
 						continue
@@ -1252,10 +1253,10 @@ func _tick_items(dt: float):
 					it.state = LOOSE
 					sound("thud", it.pos, -6.0)
 			# 2) Automatic partner catch when thrown to a teammate!
-			if it.no_catch_t <= 0.0 and it.throw_team >= 0:
+			if it.state == THROWN and it.no_catch_t <= 0.0 and it.throw_team >= 0:
 				var caught := false
 				for q in seats:
-					if q.team != it.throw_team or _carrying.get(q.id) != null: continue
+					if q.id == it.thrower or q.team != it.throw_team or _carrying.get(q.id) != null: continue
 					var qa = av[q.id]
 					if not qa.able(): continue
 					var d := Vector2(it.pos.x - qa.global_position.x, it.pos.z - qa.global_position.z).length()
@@ -1290,9 +1291,9 @@ func _tick_items(dt: float):
 
 		# Keep loose items inside playable street (unless swept away by crossing event)
 		if _event_phase != 2:
-			if absf(it.pos.x) > STALL_X - 0.55:
-				it.pos.x = signf(it.pos.x) * (STALL_X - 0.55)
-				it.vel.x *= -0.45
+			if absf(it.pos.x) > ITEM_LIMIT_X:
+				it.pos.x = signf(it.pos.x) * ITEM_LIMIT_X
+				if it.vel.x * it.pos.x > 0: it.vel.x *= -0.45
 			if absf(it.pos.z) > HALF.y - 0.5:
 				it.pos.z = signf(it.pos.z) * (HALF.y - 0.5)
 				it.vel.z *= -0.45

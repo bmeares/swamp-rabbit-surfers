@@ -1,12 +1,12 @@
 shader_type spatial;
 render_mode diffuse_burley, specular_schlick_ggx;
-// Reedy River water: flows along the curved river using UV (x = across 0..1, y = distance m).
-// Vertex color: r = rapids whitewater, g = fast current line, b = bank/rock edge foam, a = 1 river / 0 waterfall sheet.
+// Reedy River water: flows along the curved river using UV (x = across in m, y = distance in m).
+// Vertex color: r = rapids whitewater, g = signed distance to fast current, b = bank/rock edge foam, a = 1 river / 0 waterfall sheet.
 uniform vec3 deep : source_color = vec3(.08, .36, .42);
 uniform vec3 shallow : source_color = vec3(.21, .56, .58);
 uniform vec3 fast_col : source_color = vec3(.32, .72, .70);
 uniform vec3 foam : source_color = vec3(.94, .98, .95);
-uniform float flow_speed = 3.2;
+uniform float river_time = 0.0;
 
 varying vec2 river_uv;
 varying vec4 vcol;
@@ -27,59 +27,49 @@ float wash(vec2 p) {
 void vertex() {
 	river_uv = UV;
 	vcol = COLOR;
-	float rapids = COLOR.r;
-	float edge = COLOR.b;
-	float falls = 1.0 - COLOR.a;
-	float wave = sin(UV.y * .85 - TIME * 4.0 + UV.x * 5.0) * .04
-		+ cos(UV.y * 1.5 - TIME * 6.0 - UV.x * 7.0) * .025;
-	float chop = sin(UV.y * 2.4 - TIME * 9.0 + UV.x * 10.0) * .045 * rapids;
-	VERTEX.y += (wave + chop) * (1.0 - edge * .85) * (1.0 - falls * .65);
+	// Same displacement as COURSE.wave_height, even during the slow-motion finish.
+	float wave = sin(UV.y * .85 - river_time * 2.0 + UV.x * .32) * .035
+		+ cos(UV.y * 1.5 - river_time * 3.6 - UV.x * .47) * .02;
+	VERTEX.y += wave + sin(UV.y * 2.4 - river_time * 7.2 + UV.x * .66) * .032 * COLOR.r;
 }
 
 void fragment() {
 	float rapids = vcol.r;
-	float fast_line = vcol.g;
 	float edge = vcol.b;
 	float falls = 1.0 - vcol.a;
+	float lane_dist = abs(vcol.g - .5) * 9.0;
+	float fast_line = (1.0 - smoothstep(.12, 2.2, lane_dist)) * (1.0 - smoothstep(296., 300., river_uv.y));
 
-	float spd = flow_speed * (1.0 + rapids * .55 + fast_line * .35 + falls * 2.1);
-	// Near-isotropic river coordinates (channel is ~14 m wide, so x * 13 ~ y * 1.0)
-	vec2 p = vec2(river_uv.x * 12.0, river_uv.y * .85 - TIME * spd * .55);
+	// Each layer travels at a constant speed. Blending their colors instead of
+	// varying UV velocity keeps the banks and rapids from shearing over time.
+	vec2 p = river_uv - vec2(0., river_time * 2.15);
+	float swell = wash(p * vec2(.68, .86));
+	vec2 ripples = river_uv - vec2(0., river_time * 2.85);
+	float chop = wash(ripples * vec2(1.45, 1.82) + swell * .78);
+	float bubbles = wash(ripples * vec2(3.9, 4.8) + chop * 1.1);
+	float m = swell * .62 + chop * .38;
+	vec3 base = mix(deep, shallow, smoothstep(.14, .88, m + edge * .19));
 
-	float n1 = wash(p * .65 + vec2(0., -TIME * .35));
-	float n2 = wash(p * 1.45 + vec2(n1 * 1.1, -TIME * .75));
-	float n3 = wash(p * 2.8 - vec2(n2 * .8, TIME * 1.1));
-	float m = n1 * .55 + n2 * .35 + n3 * .10;
+	// Curved chevrons follow the actual racing line, pointing downstream.
+	float phase = (river_uv.y - river_time * 3.12 + lane_dist * .62) * 1.58;
+	float chevron = smoothstep(.84, .995, cos(phase)) * (1.0 - smoothstep(.7, 1.65, lane_dist));
+	base = mix(base, fast_col, fast_line * (.43 + .22 * chop + .25 * chevron));
 
-	vec3 base = mix(deep, shallow, smoothstep(.18, .85, m + edge * .22));
+	float width = max(.018, fwidth(m));
+	float glint = 1.0 - smoothstep(.008, .008 + width, abs(m - .59));
+	float sheen = glint * smoothstep(.38, .77, chop) * .38;
+	float broken = chop * .55 + bubbles * .3 + swell * .15;
+	float whitewater = smoothstep(.57, .80, broken) * rapids * .72;
+	float bank = smoothstep(.58, 1.12, edge * .84 + broken * .51) * edge * .85;
+	float f = max(max(sheen, whitewater), max(bank, chevron * fast_line * .32));
 
-	// Fast current ribbon: subtle sparkling aqua current with gentle downstream chevrons
-	float chev_u = abs(fract(river_uv.x * 1.0) - .5);
-	float chev = smoothstep(.62, .92, sin(river_uv.y * 1.2 - TIME * 5.8 - chev_u * 4.0) * .5 + .5);
-	float fast_shimmer = smoothstep(.42, .85, wash(vec2(river_uv.x * 18.0, river_uv.y * .55 - TIME * 3.4)));
-	base = mix(base, fast_col, fast_line * (.36 + .32 * fast_shimmer));
-
-	// Calm water bands (water.gdshader heritage)
-	float ring = smoothstep(.032, .0, abs(fract(m * 2.6 + TIME * .05) - .5) - .011);
-	float river_foam = ring * smoothstep(.46, .95, wash(p * .45 + 7.0)) * .58;
-
-	// Bubbly whitewater rapids foam (soft patchy froth, not vertical stripes!)
-	float rapid_foam = smoothstep(.62 - rapids * .24, .88 - rapids * .16, n2 * .65 + n3 * .35) * rapids * .78;
-
-	// Fast-lane foam glints
-	float fast_foam = chev * fast_shimmer * fast_line * .30;
-
-	// Organic wavy shoreline foam (no hard white straight line!)
-	float bank_foam = smoothstep(.58, .98, edge * .88 + n2 * .38) * smoothstep(.15, .95, edge) * .72;
-
-	// Cascading waterfall whitewater sheets
-	float fall_streak = smoothstep(.20, .74, wash(vec2(river_uv.x * 16.0, river_uv.y * .45 - TIME * 7.5)));
-	float fall_foam = falls * (.55 + .45 * fall_streak);
-
-	float f = clamp(max(max(river_foam, rapid_foam), max(max(bank_foam, fall_foam), fast_foam)), 0.0, 1.0);
-
+	// Long ribbons of tumbling water, with froth collecting on each shelf.
+	float stream = wash(vec2(river_uv.x * 2.6 + swell * .44, river_uv.y * .47 - river_time * 3.65));
+	float lip = smoothstep(.45, 1., cos((river_uv.y - 300.) * 2.0944));
+	float lace = clamp(.16 + .73 * smoothstep(.18, .86, stream) + lip * .20 + .12 * bubbles, .0, 1.);
+	f = mix(f, lace, falls);
 	ALBEDO = mix(base, foam, f * .88);
-	ROUGHNESS = mix(.16, .74, f);
-	SPECULAR = mix(.55, .25, f);
+	ROUGHNESS = mix(.3, .74, f);
+	SPECULAR = mix(.42, .25, f);
 	EMISSION = base * .08 + foam * (f * .08 + falls * .10);
 }

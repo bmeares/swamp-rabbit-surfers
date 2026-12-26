@@ -24,6 +24,7 @@ const PAPERCLIP = preload("res://world/paperclip.gd")  # b41 TRAIL3: the SRT's P
 const UNITY_TRAIL_BRIDGES = preload("res://world/unity_trail_bridges.gd")
 const HONOR = preload("res://world/honor_plaza.gd")
 const STATIC_DETAIL = preload("res://world/static_detail_cache.gd")
+const SURVEY_WALLS = preload("res://world/survey_walls.gd")
 var paperclip = null  # PAPERCLIP instance (its deck bed is surface_y there), made before Terrain3D loads
 var prepared_boot := false  # main.gd opts in before build: the ground prepared on the title and the prepared raster
 var detail_cook_dir := ""  # Explicit baker destination; normal launches never write cooked assets.
@@ -2992,6 +2993,10 @@ func _mesh_node(kind_sub: String, k: Vector2i, mesh: Mesh, col: Color, vcol: boo
 	if _is_solid(kind):  # the trimesh collider is made when the tile's body joins the tree (update_colliders)
 		var cs := CollisionShape3D.new()
 		cs.set_meta("trimesh", m.mesh)
+		if kind == "buildings":
+			# _box follows each parcel's winding. One batch can contain walls facing both ways.
+			cs.set_meta("building", true)
+			_collide_more = true  # attach newly visible walls on the next physics tick
 		if mesh.has_meta(SOLID_FACES):
 			cs.set_meta("faces", mesh.get_meta(SOLID_FACES))
 			mesh.remove_meta(SOLID_FACES)
@@ -3661,11 +3666,8 @@ func update_colliders(focus: Array, spread := false):
 			var tt := Time.get_ticks_usec()
 			for cs in b.get_children():  # box buildings: their trimesh only while near a rider (memory, mobile tier)
 				if cs.has_meta("trimesh") and cs.shape == null:
-					if cs.has_meta("faces"):
-						var solid := ConcavePolygonShape3D.new()
-						solid.set_faces(cs.get_meta("faces"))
-						cs.shape = solid
-					else: cs.shape = cs.get_meta("trimesh").create_trimesh_shape()
+					var faces = cs.get_meta("faces") if cs.has_meta("faces") else null
+					cs.shape = _solid_of(cs.get_meta("trimesh"), cs.has_meta("building"), faces)
 			if need:
 				PerfTelemetry.add(&"trimesh", Time.get_ticks_usec() - tt)
 			if b.get_parent() == null: _tile(k).add_child(b)
@@ -3676,6 +3678,13 @@ func update_colliders(focus: Array, spread := false):
 					cs.shape = null
 		on += int(near)
 	stats.collider_tiles_on = on
+	if not server and not dt_grid.is_empty():
+		var walls = get_node_or_null("SurveyWalls")
+		if walls == null:
+			walls = SURVEY_WALLS.new()
+			walls.name = "SurveyWalls"
+			add_child(walls)
+		walls.sync_focus(self, focus)
 
 func _exit_tree():
 	if _static_detail: _static_detail.finish_read()
@@ -11742,6 +11751,8 @@ func set_district_cleared(ring: PackedVector2Array, cleared: bool, parts: Array 
 				for q in r: box = box.expand(q)
 			_district_box[part] = box
 	_district_cut.clear()
+	var walls = get_node_or_null("SurveyWalls")
+	if walls: walls.update_district(self)
 	_parked_apply()
 	for k: Vector2i in tiles.keys():
 		_district_apply_tile(k)
@@ -11941,7 +11952,8 @@ func _district_apply_tile(k: Vector2i) -> void:
 				cs.set_meta("trimesh", shown)
 				if shown.has_meta(SOLID_FACES): cs.set_meta("faces", shown.get_meta(SOLID_FACES))
 				elif cs.has_meta("faces"): cs.remove_meta("faces")
-				if cs.shape != null: cs.shape = _solid_of(shown)
+				# A fully cleared tile had no shape. Recreate it when the district reopens.
+				if body.is_inside_tree(): cs.shape = _solid_of(shown, true)
 			c.set_meta("district_shown", shown)
 		elif c is MeshInstance3D and (kind_of(str(c.name)) == "streets" or str(c.name) == "kerb_faces"):
 			if not (touch_r or touch_p) and not c.has_meta("district_orig"): continue
@@ -12060,11 +12072,13 @@ func _district_filter_mesh(mesh: Mesh, xf: Transform3D, part := "buildings", lot
 		out.surface_set_material(out.get_surface_count() - 1, mesh.surface_get_material(si))
 	return out
 
-static func _solid_of(mesh: Mesh) -> ConcavePolygonShape3D:  # a mesh's collider, from its faces when they came with it
-	if not mesh.has_meta(SOLID_FACES): return mesh.create_trimesh_shape()
-	if (mesh.get_meta(SOLID_FACES) as PackedVector3Array).is_empty(): return null
+static func _solid_of(mesh: Mesh, two_sided := false, faces = null) -> ConcavePolygonShape3D:
+	if faces == null:
+		faces = mesh.get_meta(SOLID_FACES) if mesh.has_meta(SOLID_FACES) else mesh.get_faces()
+	if faces.is_empty(): return null
 	var solid := ConcavePolygonShape3D.new()
-	solid.set_faces(mesh.get_meta(SOLID_FACES))
+	solid.backface_collision = two_sided
+	solid.set_faces(faces)
 	return solid
 
 func _parked_hidden(xf: Transform3D) -> Transform3D:
