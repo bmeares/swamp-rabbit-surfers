@@ -71,3 +71,39 @@ bash tools/smoke/run_smoke.sh
 ```
 
 The Cancer Survivors Park ledge did not reproduce over 1,413 samples and 24 walking and cycling runs. The park geometry is unchanged. The street audit still reports a small trunk road overlap near Academy and shallow sidewalk burial near the Reedy. The older world audit has separate memory and Liberty Bridge triangle budget findings.
+
+## Release checks
+
+The native release comes from `27d3ddc`. The three release commits include the gameplay and data changes, a guard for meshes that return to the pool during graphics preparation, and the Steam Deck recording.
+
+- All 22 smoke modules, 18 hosting tests, 14 proxy tests and the US English check passed. The local Party run covered all nine events with two, eight and twelve players. The online relay round-trip also passed.
+- The Linux pack passed 690 High and 220 Ultra city tile checks. Tests opened the compressed datasets in the engine and compared the three Deck graphics files against the originals byte for byte.
+- An isolated 2.68.0 launcher mounted the signed 2.69.0 update. Story and Free Play test saves both kept their balances, winter season, bike and slot. The fresh 2.69.0 launcher also loaded the signed pack.
+- The Deck replayed Main Street, Camperdown, Falls Park, West End, seasonal changes, split-screen delivery and the cottage. The new recording retained all 281 previous shader files and added 13. The refreshed Linux pack changed only those three prepared graphics entries out of 14,355. An isolated copy of the installed game upgraded from 2.68.0 and resumed play. The launcher installed 12 missing shaders and 16.1 MiB of pipelines on that device.
+- The final Deck control test identified the built-in pad as device zero and read each simulated controller separately. Player 2 took the pizza, got delivery directions and walked 2.44 m in the cottage with Player 1 stationary. With two extra pads attached, the second simulated controller had device ID 2.
+- Windows and Android passed package and resource checks. All 14,352 content entries matched between the two Mac editions. Those three platforms still need on-device playtesting. The browser edition is separate.
+- Godot reported cleanup warnings on test exit. The graphics recording mode without the drawing thread also logged render-thread warnings. The signed Deck upgrade reached gameplay and reported zero failed starts after settling.
+
+## Size
+
+Measured in decimal MB. Installed sizes count extracted files and one active content pack, before runtime caches, saves or a retained previous version. The downloads below represent a fresh install. Existing ABI 7 launchers download the full content pack in this release.
+
+| Edition | 2.68.0 | 2.69.0 | Saved |
+| --- | ---: | ---: | ---: |
+| Windows installed | 884.0 | 840.2 | 43.9 |
+| Linux and Steam Deck installed | 926.9 | 853.5 | 73.4 |
+| Mac universal installed | 931.1 | 887.2 | 43.9 |
+| Windows download | 616.8 | 599.6 | 17.2 |
+| Linux launcher and content download | 878.5 | 805.2 | 73.3 |
+| Mac universal download | 639.1 | 621.9 | 17.2 |
+| Android launcher and content download | 428.0 | 420.8 | 7.3 |
+
+The new Linux launcher alone is 44.3 MB. An older installed launcher can keep its original loose graphics files. The Linux in-game download is 760.9 MB.
+
+## Publication on December 26, 2026
+
+The native update went live at about 12:03 pm EST. The [main release](https://github.com/bmeares/swamp-rabbit-surfers/releases/tag/update-2.69.0) and [portable Mac edition](https://github.com/bmeares/swamp-rabbit-surfers/releases/tag/installers-2.69.0-mac1) both point to the release commit.
+
+Publication was authorized in the development chat. Advance notice at 11:25 am EST covered the release, update feeds, download page and rollback. Both hosting suites passed at the release commit. The 2.38.0 Linux canary matched the archived file by length and SHA-256 and served partial requests. The web server configuration did not change. The dry run found 10 GiB free with a maximum additional 258.4 MiB staged.
+
+All 13 new GitHub assets passed anonymous full-download verification. Before and after the switch, six signed channels matched the archive and all 125 referenced URLs returned the signed lengths for full and partial requests. The home page, new split-screen picture and Windows and Mac pages were checked separately. For rollback, use the saved channel set `channels-20261226T170231Z` with [the hosting procedure](../deploy/RELEASES.md#routine-release-after-the-transition).
