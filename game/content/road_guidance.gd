@@ -64,7 +64,7 @@ func _init():
 	thread = Thread.new()
 	thread.start(_build)
 func _build():
-	var data: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/story_routes.json"))
+	var data: Dictionary = JSON.parse_string(preload("res://packed_json.gd").read("res://data/story_routes.json").get_string_from_utf8())
 	graph.reserve_space(data.points.size()+96)
 	for i in data.points.size():
 		var p := Vector2(data.points[i][0],data.points[i][1])

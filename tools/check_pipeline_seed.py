@@ -28,6 +28,8 @@ import zipfile
 from contextlib import redirect_stdout
 from unittest import mock
 
+from compact_release_data import stage_linux_seed
+
 ROOT = Path(__file__).resolve().parents[1]
 HELPER = ROOT / "tools/steamdeck/seed_pipelines.py"
 SPEC = importlib.util.spec_from_file_location("pipeline_seed", HELPER)
@@ -325,6 +327,61 @@ class SeedTests(unittest.TestCase):
             self.assertEqual(len(content), spec["bytes"])
             self.assertEqual(hashlib.sha256(content).hexdigest(), spec["sha256"])
             SEED._shader_header(content)
+
+    def pack_seed(self):
+        self.add_shaders()
+        # Minimal standalone PCK with the same relative file offsets as Godot.
+        game = self.base / "game"
+        folder = game / "Steam/pipeline_cache"
+        folder.mkdir(parents=True)
+        (folder / "shaders.zip").write_bytes(b"left by previous staging")
+        data = bytearray()
+        index = bytearray()
+        for name, payload in (("manifest.json", (self.folder / "manifest.json").read_bytes()),
+                              ("pipelines.bin", self.archive), ("shaders.bin", self.shader_archive)):
+            path = ("data/deck_graphics/" + name).encode()
+            index.extend(struct.pack("<I", len(path)) + path)
+            index.extend(struct.pack("<QQ16sI", len(data), len(payload), hashlib.md5(payload).digest(), 0))
+            data.extend(payload)
+        header = struct.pack("<4sIIIIIQQ64x", b"GDPC", 3, 4, 8, 0, 0, 104, 104 + len(data))
+        pack = game / "swamp_rabbit_surfers.pck"
+        pack.write_bytes(header + data + struct.pack("<I", 3) + index)
+        stage_linux_seed(game)
+        self.assertEqual(list(folder.iterdir()), [folder / "pack.json"])
+        self.assertTrue((game / "Steam/seed_pipelines.py").is_file())
+        return pack
+
+    def test_full_pack_then_thin_launcher_download_and_warm_start(self):
+        pack = self.pack_seed()
+        game = pack.parent
+        seed = SEED.PackedSeed.find(game, self.user)
+        self.assertEqual(SEED._read_asset(seed, "seed.cache.gz", SEED.MAX_ARCHIVE_BYTES), self.archive)
+        update = self.user / "updates7" / (hashlib.sha256(pack.read_bytes()).hexdigest() + ".pck")
+        update.parent.mkdir()
+        pending = pack.rename(self.base / "pending")
+        pack.write_bytes(b"small launcher")
+        self.assertIsNone(SEED.PackedSeed.find(game, self.user))
+        pending.rename(update)
+        seed = SEED.PackedSeed.find(game, self.user)
+        self.assertEqual(seed.path, update)
+        self.assertEqual(SEED.seed(seed, self.user, ENGINE, "forward_plus", [GPU]), "installed matching graphics cache; shaders=2")
+        self.assertEqual(self.destination.read_bytes(), self.data)
+        for name, data in self.shaders.items():
+            self.assertEqual((self.user / "shader_cache" / name).read_bytes(), data)
+        # A warm start must not read either large payload.
+        seed.files = {"manifest.json": seed.files["manifest.json"]}
+        self.assertEqual(SEED.seed(seed, self.user, ENGINE, "forward_plus", [GPU]), "existing compatible cache kept")
+
+    def test_packed_seed_rejects_bad_ranges_and_corruption(self):
+        pack = self.pack_seed()
+        seed = SEED.PackedSeed.find(pack.parent, self.user)
+        offset, size, digest = seed.files["seed.cache.gz"]
+        for start, length in ((offset, SEED.MAX_ARCHIVE_BYTES + 1), (-1, size), (offset + 1, size)):
+            seed.files["seed.cache.gz"] = [start, length, digest]
+            with self.assertRaises(ValueError):
+                SEED.seed(seed, self.user, ENGINE, "forward_plus", [GPU])
+        self.assertFalse(self.destination.exists())
+        self.assertFalse((self.user / "shader_cache").exists())
 
     def test_cli_optional_failure_uses_successful_normal_fallback(self):
         package = self.base / "game"; asset = package / "Steam/pipeline_cache"

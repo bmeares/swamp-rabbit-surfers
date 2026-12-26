@@ -19,6 +19,7 @@ const RACK_AT := Vector3(0.0, 0.8, 0.6)   # over the rear wheel (bike.glb: wheel
 
 var content: Node
 var box: Node3D
+var _owner: Node3D
 var where := ""   # "", "mike", "rack:<mode>", "chest:<mode>"
 var _t := 0.0
 
@@ -81,15 +82,24 @@ func _process(dt: float):
 	_t = 0.2
 	var want := _wanted()
 	var p: Node3D = content.main.me() if content and content.main else null
+	if want == "carry" and content.get("first_hour"):
+		var door: Node = content.first_hour.door
+		p = door.carrier()
+		if door.on_porch(): want = "porch"
 	if want == "carry" and p and p.get("visual") != null:
 		want = ("rack:" if p.mode in ["bike", "ebike", "cargo_bike"] else "chest:") + str(p.mode)
-	if want == where and is_instance_valid(box) and box.is_inside_tree(): return
+	if want == where and p == _owner and is_instance_valid(box) and box.is_inside_tree(): return
 	_drop()
+	_owner = p
 	where = want
 	match want.get_slice(":", 0):
 		"mike": _at_mike()
 		"rack": _on_rack(p)
 		"chest": _at_chest(p)
+		"porch":
+			box = pizza_box()
+			content.add_child(box)
+			box.global_position = content.first_hour.door.foot() + Vector3.UP * .04
 
 func _wanted() -> String:
 	if content == null or content.main == null: return ""

@@ -86,6 +86,11 @@ const CADENCE_REF := 80.0  # rpm of chain_pedal_loop at pitch 1
 # point sources: landmark id -> [stream, dB relative to its manifest gain, unit_size m, max_distance m]
 const POINTS := {"unity_park_playground": ["playground_kids_distant", 0.0, 10.0, 120.0], "unity_park_splash_pad": ["splash_pad", 0.0, 6.0, 80.0]}
 
+const SOUNDTRACKS := ["Full soundtrack", "Artist recordings only", "Nature sounds only"]
+enum { FULL, ARTISTS, NATURE }
+var soundtrack := FULL
+signal soundtrack_changed
+
 var vol := {"master": 1.0, "ambience": 0.8, "sfx": 0.9, "vehicle": 0.8, "music": 0.7, "ui": 0.7}
 var rain := 0.0            # 0..1 for a later weather system
 var ballgames := true      # hook: false to silence Fluor Field; game nights = spring/summer 18:30-22:30
@@ -384,8 +389,11 @@ func _on_node_added(n: Node):  # every button in the game clicks; Back/Resume/Cl
 			var t: String = n.text.to_lower() if "text" in n else ""
 			play_event("ui_back" if t in ["resume", "back", "close", "close (m)", "quit to title", "cancel"] else ("ui_confirm" if t.begins_with("buy") or t.begins_with("host co-op") or t in ["continue", "new game", "wear", "join", "offline"] else "ui_click")))
 	if n is CharacterBody3D and n.has_signal("jump_started") and n.has_signal("landed"):  # a rider (player/player.gd), both on a shared screen
-		n.jump_started.connect(_hop.bind(n))
-		n.landed.connect(_landing.bind(n))
+		# Moving a rider between the world and an interior fires node_added again.
+		var hop := _hop.bind(n)
+		var land := _landing.bind(n)
+		if not n.jump_started.is_connected(hop): n.jump_started.connect(hop)
+		if not n.landed.is_connected(land): n.landed.connect(land)
 
 # Walking through a menu with the stick, the D-pad or the arrow keys ticks softly, one tick for each step. A menu that opens
 # and picks its first button by itself stays quiet, and so does the mouse.
@@ -448,6 +456,7 @@ func voices() -> Dictionary:
 func load_settings():
 	var s = JSON.parse_string(FileAccess.get_file_as_string(SETTINGS)) if FileAccess.file_exists(SETTINGS) else null
 	if s is Dictionary:
+		soundtrack = clampi(int(s.get("soundtrack", FULL)), FULL, NATURE)
 		for k in vol:
 			vol[k] = clampf(float(s.get("vol_" + k, vol[k])), 0.0, 1.0)
 	apply_volumes()
@@ -456,6 +465,7 @@ func save_settings():
 	var s = JSON.parse_string(FileAccess.get_file_as_string(SETTINGS)) if FileAccess.file_exists(SETTINGS) else null
 	if not s is Dictionary:
 		s = {}
+	s["soundtrack"] = soundtrack
 	for k in vol:
 		s["vol_" + k] = snappedf(vol[k], 0.01)
 	FileAccess.open(SETTINGS, FileAccess.WRITE).store_string(JSON.stringify(s))
@@ -465,9 +475,33 @@ func apply_volumes():
 		var i := AudioServer.get_bus_index(VOLS[k])
 		if i >= 0:
 			AudioServer.set_bus_volume_db(i, linear_to_db(maxf(vol[k], 0.0001)))
-			AudioServer.set_bus_mute(i, vol[k] <= 0.001)
+			AudioServer.set_bus_mute(i, vol[k] <= 0.001 or (k == "music" and soundtrack == NATURE))
 	if music != null:
 		music.apply_volume_settings()
+
+func set_soundtrack(mode: int):
+	soundtrack = clampi(mode, FULL, NATURE)
+	apply_volumes()
+	save_settings()
+	soundtrack_changed.emit()
+
+func now_playing(main: Node) -> String:
+	if soundtrack == NATURE: return "Nature sounds only"
+	if vol.music <= 0.001 or vol.master <= 0.001: return "Music muted"
+	var life = main.get("lifestyle")
+	if life and life.backing and life.backing.playing: return "Greenville · Steve Eager"
+	if music and soundtrack == FULL and music.story_id() != "":
+		var id: String = music.story_id().get_file().get_basename()
+		return str(music._score_manifest().get(id, {}).get("title", id.capitalize()))
+	if life and life.mission_music:
+		var track: String = life.mission_music.selected
+		if track in ["gymnopedie", "liebestraume"]: return track.capitalize() + " · Ben Lord"
+		if track != "" and soundtrack == FULL: return track.capitalize()
+	if soundtrack == FULL and music:
+		if music._box == 2: return "December Music Box"
+		if music._score_rest <= 0 and music.mood != "" and not music.resting:
+			return str(music._score_manifest().get(music.mood, {}).get("title", music.mood.capitalize()))
+	return "Sounds of Greenville"
 
 func set_volume(k: String, v: float):
 	vol[k] = clampf(v, 0.0, 1.0)

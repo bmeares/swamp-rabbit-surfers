@@ -1824,6 +1824,7 @@ func victory_entry(id: String, prize := "", first := true, extra_unlocks: Array 
 	elif id == FINAL_CHAPTER and story_complete() and not main.free_play(): next_text = "Rabbit Bucks gigs are open · look for $ over neighbors"
 	var kicker := ""
 	if id == FINAL_CHAPTER: kicker = "★  Final chapter complete  ★"
+	elif is_chapter(id): kicker = preload("res://content/story_helpers.gd").thanks(main, id)
 	elif is_gig(q) and not q.get("world_mission", false): kicker = "★  Gig complete  ★"
 	var said: String = "%s: “%s”" % [npc(q.giver).get("name", q.giver), completed_line(id)] if q.has("giver") else ""
 	if q.get("world_mission", false): said = (str(npc(q.giver).name) + ": " if str(q.outro).begins_with("“") else "") + str(q.outro)

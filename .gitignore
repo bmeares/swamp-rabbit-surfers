@@ -101,6 +101,8 @@ game/assets/characters/**/*.arrays.bin
 !game/assets/v2/audio/party/alleycat_shuffle.ogg
 !game/assets/v2/audio/party/cloud_candy.ogg
 !game/assets/v2/audio/party/ballpark_soda.ogg
+!game/assets/v2/audio/party/race.ogg
+!game/assets/v2/audio/party/last_lap.ogg
 !game/assets/v3/audio/missions/gymnopedie.ogg
 !game/assets/v3/audio/greenville.ogg
 !game/assets/v3/audio/music/pinckney.ogg

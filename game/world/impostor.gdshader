@@ -16,7 +16,7 @@ uniform float tint_mix = 0.0;
 uniform float desat = 0.0;
 uniform float variety = 0.0;          // b40: per-tree width / height / tone spread (canopy.gd sets 0.12 on canopy cards; 0 = the old look)
 global uniform float weather_snow;          // weather/: same dusting as foliage_wind
-varying vec2 frame;
+varying flat vec2 frame;
 varying float tone;
 varying mat3 local_to_view;
 

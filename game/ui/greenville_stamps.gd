@@ -12,6 +12,17 @@ static func imprint(canvas: CanvasItem, at: Vector2, r: float, frame: Dictionary
 	var p := Plate.new()
 	p.c = canvas
 	match str(frame.id):
+		"christmas_outing":
+			# An evergreen cut into the gold of a hanging ornament.
+			p.ring(0,-65,13,ink,7)
+			p.block(-17,-54,34,16,ink)
+			p.dot(0,14,61,accent)
+			p.dot(0,14,52,paper)
+			p.fill([0,-26,24,6,13,6,34,34,-34,34,-13,6,-24,6],ink)
+			p.block(-5,33,10,15,ink)
+			for side in [-1,1]:
+				p.dot(side*34,-7,5,accent)
+				p.dot(side*67,-39,6,ink)
 		"heritage_green":
 			# Garden Ticket. A library roof above the leaves of an open book.
 			p.fill([-61,-21,0,-61,61,-21],ink)

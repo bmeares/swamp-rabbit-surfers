@@ -1,79 +1,119 @@
 {
  "porch_day": {
-  "secs": 194.286,
-  "bars": 68,
-  "bpm": 84,
-  "lufs": -20.5,
-  "tp": -3.9,
-  "kb": 1872
- },
- "porch_soft": {
-  "secs": 164.571,
-  "bars": 48,
-  "bpm": 70,
-  "lufs": -25.5,
-  "tp": -9.3,
-  "kb": 1337
- },
- "keys_day": {
-  "secs": 189.474,
-  "bars": 60,
-  "bpm": 76,
-  "lufs": -20.5,
-  "tp": -6.0,
-  "kb": 1548
- },
- "keys_soft": {
-  "secs": 130.909,
-  "bars": 36,
-  "bpm": 66,
-  "lufs": -25.5,
-  "tp": -11.1,
-  "kb": 703
- },
- "trail_a": {
-  "title": "The Long Way to TR",
-  "secs": 182.857,
-  "bars": 64,
-  "bpm": 84,
-  "lufs": -20.5,
-  "tp": -4.2,
-  "kb": 1791
- },
- "trail_b": {
-  "title": "Blue Heron Bend",
-  "secs": 180.0,
-  "bars": 72,
-  "bpm": 96,
-  "lufs": -20.5,
-  "tp": -3.5,
-  "kb": 1778
- },
- "winter": {
-  "title": "Mittens on the Radiator",
-  "secs": 186.667,
+  "title": "Two Mugs on the Steps",
+  "secs": 163.902,
   "bars": 56,
-  "bpm": 72,
-  "lufs": -21.5,
-  "tp": -3.6,
-  "kb": 1638
- },
- "quiet": {
-  "title": "Where the Water Slows",
-  "secs": 176.0,
-  "bars": 44,
-  "bpm": 60,
-  "lufs": -24.5,
-  "tp": -5.7,
-  "kb": 1571
- },
- "downtown": {
-  "title": "Open at Nine",
-  "secs": 187.317,
-  "bars": 64,
   "bpm": 82,
   "lufs": -20.5,
-  "tp": -3.5,
-  "kb": 1835
+  "tp": -4.3,
+  "kb": 1460,
+  "loop_seam_dbfs": -55.13,
+  "sha256": "42a8c9fd83d214b16ef707f17aed873d6ea666335efb7eaad807377287eb8827",
+  "source": "River Band, tools/audio/river_band.py",
+  "composition_license": "Original project composition; samples CC0"
+ },
+ "porch_soft": {
+  "title": "The Last Porch Light",
+  "secs": 206.769,
+  "bars": 56,
+  "bpm": 65,
+  "lufs": -24.5,
+  "tp": -6.4,
+  "kb": 1703,
+  "loop_seam_dbfs": -53.69,
+  "sha256": "d501fa4fb48d1fa7d1e96893c1a10897f56b7d4ed9ad192c47eec701e4674410",
+  "source": "River Band, tools/audio/river_band.py",
+  "composition_license": "Original project composition; samples CC0"
+ },
+ "keys_day": {
+  "title": "Saturday Paper",
+  "secs": 147.692,
+  "bars": 56,
+  "bpm": 91,
+  "lufs": -20.5,
+  "tp": -4.4,
+  "kb": 1229,
+  "loop_seam_dbfs": -60.61,
+  "sha256": "3f5893820f72a1143289ed0a69374a851e763eb851343f3963e5b0311695559a",
+  "source": "River Band, tools/audio/river_band.py",
+  "composition_license": "Original project composition; samples CC0"
+ },
+ "keys_soft": {
+  "title": "Rain at the Rialto",
+  "secs": 192.0,
+  "bars": 56,
+  "bpm": 70,
+  "lufs": -24.5,
+  "tp": -7.4,
+  "kb": 1473,
+  "loop_seam_dbfs": -65.93,
+  "sha256": "0a8d4c3480f129227b62620801800f6bf7bd5be85651572d92298a043350ea9f",
+  "source": "River Band, tools/audio/river_band.py",
+  "composition_license": "Original project composition; samples CC0"
+ },
+ "trail_a": {
+  "title": "Past the Mill",
+  "secs": 152.727,
+  "bars": 56,
+  "bpm": 88,
+  "lufs": -20.5,
+  "tp": -3.9,
+  "kb": 1365,
+  "loop_seam_dbfs": -56.94,
+  "sha256": "14c6e53e883f2b25d102abb29c2e9e10a59d948cea520ce4ce691371ece840c9",
+  "source": "River Band, tools/audio/river_band.py",
+  "composition_license": "Original project composition; samples CC0"
+ },
+ "trail_b": {
+  "title": "Sunday Spokes",
+  "secs": 172.308,
+  "bars": 56,
+  "bpm": 78,
+  "lufs": -20.5,
+  "tp": -3.6,
+  "kb": 1546,
+  "loop_seam_dbfs": -67.76,
+  "sha256": "9100052afdcec649163ef5636a71684aee832b378411cf51ada6815b324f103b",
+  "source": "River Band, tools/audio/river_band.py",
+  "composition_license": "Original project composition; samples CC0"
+ },
+ "winter": {
+  "title": "Wool and Woodsmoke",
+  "secs": 184.11,
+  "bars": 56,
+  "bpm": 73,
+  "lufs": -24.5,
+  "tp": -4.6,
+  "kb": 1548,
+  "loop_seam_dbfs": -54.46,
+  "sha256": "7c15d5e8b6aa7111ad4220dbd9af75e9be076b0185d49acdbd90393988887dbb",
+  "source": "River Band, tools/audio/river_band.py",
+  "composition_license": "Original project composition; samples CC0"
+ },
+ "quiet": {
+  "title": "Under the Heron",
+  "secs": 216.774,
+  "bars": 56,
+  "bpm": 62,
+  "lufs": -24.5,
+  "tp": -6.3,
+  "kb": 1766,
+  "loop_seam_dbfs": -63.43,
+  "sha256": "1529c847bce5080e3913ad4b8b155796f8ea99bcc672d2a80ec216b8fc99a848",
+  "source": "River Band, tools/audio/river_band.py",
+  "composition_license": "Original project composition; samples CC0"
+ },
+ "downtown": {
+  "title": "Trolley Window",
+  "secs": 158.118,
+  "bars": 56,
+  "bpm": 85,
+  "lufs": -20.5,
+  "tp": -5.4,
+  "kb": 1270,
+  "loop_seam_dbfs": -63.34,
+  "sha256": "756e427577cbcde99543f2d2370c3b319d551e2813989ed369209b05a8123f07",
+  "source": "River Band, tools/audio/river_band.py",
+  "composition_license": "Original project composition; samples CC0"
  }
 }

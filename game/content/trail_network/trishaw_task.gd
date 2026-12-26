@@ -55,6 +55,7 @@ const CAM_EASE := 2.5
 var _s := 0.0
 var _lead := 0.0                # where the marker stands, and for which _s
 var _led_from := -INF
+var _scouted := {}   # zone index -> true until the trishaw reaches it
 
 func begin():
 	length = ROUTES.length(ROUTES.BLUE)
@@ -157,11 +158,48 @@ func tick(dt: float):
 		_last_speed = speed; _last_heading = dir; _t = 0.0
 	if rider_xz().distance_to(ROUTES.BLUE[-1]) < ARRIVE_M and flat_speed() < 2.5: _arrive()
 
+func _can_scout(i: int) -> bool:
+	if not saved.aboard or _scouted.has(i) or float(i) in saved.zones: return false
+	var zone: Dictionary = ROUTES.SLOW_ZONES[i]
+	return rider_xz().distance_to(zone.at) > float(zone.radius) and _s < float(ROUTES.project(ROUTES.BLUE, zone.at).s)
+
+func friend_guide(_p: Node3D) -> Dictionary:
+	for i in ROUTES.SLOW_ZONES.size():
+		if not _can_scout(i): continue
+		var zone: Dictionary = ROUTES.SLOW_ZONES[i]
+		return {"objective": "Scout the %s · X at the cones" % str(zone.label).to_lower(), "at": ground(zone.at)}
+	return {}
+
+func friend_action(p: Node3D, press: bool) -> String:
+	if mission.blocked(): return ""
+	for i in ROUTES.SLOW_ZONES.size():
+		var zone: Dictionary = ROUTES.SLOW_ZONES[i]
+		if Vector2(p.global_position.x, p.global_position.z).distance_to(zone.at) > float(zone.radius) + 2.0: continue
+		if not _can_scout(i) or absf(p.global_position.y - ground(zone.at).y) > RULES.HEAR_HEIGHT: continue
+		if press:
+			_scouted[i] = true
+			var place := str(zone.label).to_lower()
+			credit(p, "Scouted the %s · Comfort protected" % place)
+			mission.content.main.msg = "P%d spotted the %s. Slow down for a smoother ride." % [p.coop_index, place]
+			mission.sound("bicycle_bell", p.global_position)
+			PROPS.pop_text(root, p.global_position + Vector3.UP * 2.2, "All clear!", PROPS.COLORS.green)
+		return "Signal slow zone"
+	return ""
+
 func _zones():
 	var here := rider_xz()
 	for i in ROUTES.SLOW_ZONES.size():
 		var zone: Dictionary = ROUTES.SLOW_ZONES[i]
 		if here.distance_to(zone.at) > float(zone.radius): continue
+		# An advance warning cushions one fast entry. A gentle one recovers
+		# the same amount of comfort. Neither changes the other riding rules.
+		if _scouted.get(i, false):
+			_scouted[i] = false
+			saved.zones.append(float(i))
+			if flat_speed() <= RULES.SLOW_SPEED:
+				saved.comfort.comfort = minf(RULES.COMFORT_START, float(saved.comfort.comfort) + RULES.SLOW_COST)
+			mission.hud.pulse_meter(PROPS.COLORS.green)
+			continue
 		if float(i) not in saved.zones and flat_speed() > RULES.SLOW_SPEED:
 			saved.zones.append(float(i))
 			_discomfort("slow", RULES.comfort_hit(saved.comfort, "slow", RULES.SLOW_COST, float(saved.seconds)))

@@ -30,14 +30,14 @@ TRACKS={
  'ballpark_soda':('West End Weekend',120,'guitar',False,8804),
 }
 
-def encode(path, pcm, target, channels, loop=False):
+def encode(path, pcm, target, channels, loop=False, codec_gain_db=0.):
     pcm=np.asarray(pcm,dtype=np.float64)
     pcm-=pcm.mean(axis=0)
     if not loop:
         fade=min(480,len(pcm)//8)
         pcm[:fade]*=np.linspace(0,1,fade)
         pcm[-fade:]*=np.linspace(1,0,fade)
-    pcm*=10**((target-S.lufs(pcm))/20)
+    pcm*=10**((target+codec_gain_db-S.lufs(pcm))/20)
     pcm*=min(1,10**(((-3.7 if loop else -6.9)-S.true_peak_db(pcm))/20))
     if loop:
         edge=(pcm[0]+pcm[-1])*.5;n=192

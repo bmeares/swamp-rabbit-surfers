@@ -86,7 +86,7 @@ func refresh_preferences():
 	if minimap:
 		var prefs: Dictionary = MENUS.DISPLAY.read()
 		minimap.enabled = bool(prefs.get("minimap", not TOUCH.wanted()))  # off by default on phones (Bennett)
-		minimap.visible = minimap.enabled
+		minimap.visible = minimap.enabled and not area.has_area()
 		minimap.rotate_map = bool(prefs.get("minimap_rotate", false))
 		minimap.queue_redraw()
 		if clock: _sync_clock()
@@ -426,7 +426,6 @@ var _clock_a := 0.0
 var _still := 0.0             # s since she last moved
 
 func _tick_glances(dt: float, p: Node3D):
-	var split := area.has_area()
 	var was := _still
 	var moving: bool = Vector2(p.velocity.x, p.velocity.z).length() > 0.4 if p.get("velocity") != null else false
 	_still = 0.0 if moving else _still + dt
@@ -434,7 +433,7 @@ func _tick_glances(dt: float, p: Node3D):
 	if _still <= 0.0 and _clock_t > 0.0 and _clock_t < CLOCK_S - 1.5: _clock_t = minf(_clock_t, 0.6)
 	var held: bool = not LAYOUT.may(clock)
 	if _clock_t > 0.0 and not held: _clock_t -= dt
-	var want := 1.0 if split or LAYOUT.asked() or (_clock_t > 0.0 and not LAYOUT.yielding(clock)) else 0.0
+	var want := 1.0 if LAYOUT.asked() or (not area.has_area() and _clock_t > 0.0 and not LAYOUT.yielding(clock)) else 0.0
 	_clock_a = move_toward(_clock_a, want, dt / 0.35)
 	if held: _clock_a = minf(_clock_a, LAYOUT.ASKING)
 	clock.modulate.a = _clock_a
@@ -456,14 +455,9 @@ func _tick_clock():
 func _sync_clock():
 	clock.custom_minimum_size.x = minimap.size.x * minimap.scale.x if minimap.visible else 0.0
 	clock.reset_size()
-	if area.has_area():
-		clock.position = view_size() * 0.5 + Vector2(-clock.size.x * 0.5, (minimap.size.y - MINIMAP.CENTER.y) * minimap.scale.y + 6.0)
 
-# b48 LOCAL CO-OP: in split screen the HUD lives in player 1's view (coop/coop.gd sets the rect; empty: the whole screen).
-# ui/ui_layout.gd places the transient panels inside it too.
-# b51 (Bennett, co-op on a TV): while split, the HUD covers the whole screen at the co-op HUD size (coop.gd hud_scale,
-# Pause > Friends), player 1's card in player 1's outer corner, one compact minimap (every rider on it) and the clock at
-# the centre where the views meet, prompts in player 1's view (ui_layout.gd places them inside `area`).
+# Split views have their own maps. Keep P1's prompts, gauges and glances in
+# the actual first pane. An empty area restores the ordinary full-screen HUD.
 var area := Rect2()
 var _area_k := 1.0
 func set_area(r: Rect2):
@@ -472,11 +466,16 @@ func set_area(r: Rect2):
 	if r == area and is_equal_approx(k, _area_k): return
 	area = r
 	_area_k = k
+	# Keep the interaction and feedback text readable at the Small setting.
+	prompt_l.add_theme_font_size_override("font_size", maxi(19, ceili(15.0 / k)))
+	toast_l.add_theme_font_size_override("font_size", maxi(18, ceili(15.0 / k)))
+	root.clip_contents = r.has_area()
+	minimap.visible = minimap.enabled and not r.has_area() and not (main.lifestyle and main.lifestyle.inside)
 	if r.has_area():
 		root.set_anchors_preset(Control.PRESET_TOP_LEFT)
-		root.position = Vector2.ZERO
+		root.position = r.position
 		root.scale = Vector2(k, k)
-		root.size = root.get_viewport_rect().size / k
+		root.size = r.size / k
 	else:
 		root.scale = Vector2.ONE
 		root.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -488,15 +487,9 @@ func view_size() -> Vector2:
 func _layout():
 	var ins := safe_insets(get_viewport())
 	var s := view_size()
-	var split := area.has_area()
 	if minimap:
-		minimap.scale = Vector2.ONE * (0.8 if split else 1.0)
-		minimap.position = (s * 0.5 - MINIMAP.CENTER * minimap.scale) if split else Vector2(s.x - ins[2] - minimap.size.x - 18, ins[1] + (86.0 if touch else 16.0))
-		LAYOUT.set_region(minimap, "free" if split else "tr")
-	if clock:
-		LAYOUT.set_region(clock, "free" if split else "tr")
-		LAYOUT.set_voice(clock, "" if split else "glance")
-		_sync_clock()
+		minimap.position = Vector2(s.x - ins[2] - minimap.size.x - 18, ins[1] + (86.0 if touch else 16.0))
+	if clock: _sync_clock()
 	card.position = Vector2(ins[0] + 18, ins[1] + 16)
 	var top: float = ins[1] + (58.0 if touch else 22.0)
 	banner.position = Vector2(0, top)
@@ -701,8 +694,9 @@ func _process_body(dt: float):
 			var cur = life.get("current")
 			np = str(cur.get("name", "Indoors")) if cur is Dictionary else "Indoors"
 			if np == "Your cottage": np += " · " + preload("res://home/home.gd").HOOD  # b40 HOME: cottage on Pinckney St
-		if minimap and minimap.visible != (minimap.enabled and not indoors):
-			minimap.visible = minimap.enabled and not indoors
+		var show_map: bool = minimap.enabled and not indoors and not area.has_area()
+		if minimap.visible != show_map:
+			minimap.visible = show_map
 			_sync_clock()
 		if np != place or place_l.text == "":
 			# content.zones supplies the actual neighborhood story. The place
@@ -1204,7 +1198,7 @@ func _draw_gauges():
 			tail_icon(gauges, c, ga, 0.72)
 
 	# b35: the touch compass only while it has something to point at (a delivery target), like the rest of the HUD
-	if touch and main.get("target") != null and not main.get("bakery") and not (main.lifestyle and main.lifestyle.guide and main.lifestyle.guide.panel.visible):
+	if touch and not area.has_area() and main.get("target") != null and not main.get("bakery") and not (main.lifestyle and main.lifestyle.guide and main.lifestyle.guide.panel.visible):
 		_draw_compass(Vector2(s.x / 2, safe_insets(get_viewport())[1] + 24.0))
 
 var _compass_box: StyleBoxFlat

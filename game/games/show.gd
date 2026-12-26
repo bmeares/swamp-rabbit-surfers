@@ -196,6 +196,7 @@ func cue(c: Array):
 
 func _play(c: Array):
 	match c[0]:
+		"hurry": snd.hurry(c[1])
 		"sound": snd.play(c[1], c[2], c[3], c[4])
 		"pop": fx.word(c[1], c[2], c[3], c[4])
 		"burst": fx.burst(c[1], c[2], c[3], c[4])
@@ -270,7 +271,16 @@ func evening(p: Dictionary):
 ## One game from its card to its places. True: once more, please.
 func play(id: String) -> bool:
 	for n in QUIET_NODES: _quiet(get_node_or_null("/root/" + n))      # some of them grow parts later
-	var info := CATALOG.of(id)
+	var info := CATALOG.of(id).duplicate()
+	info.keep_hints = plan.get("keep_hints", false)
+	if info.has("track"):
+		info.auto_gas = plan.get("auto_gas", false)
+		info.strong_steering = plan.get("strong_steering", false)
+		if info.auto_gas or info.keep_hints:
+			var controls := [["lr", "Steer"]]
+			if not info.auto_gas: controls.append(info.how[0])
+			controls.append(["lt", "Brake"])
+			info.how = controls + info.how.slice(1)
 	game = id
 	phase = "card"
 	await curtain.close(Color(info.color))
@@ -279,7 +289,7 @@ func play(id: String) -> bool:
 	var line: String = preload("res://games/story.gd").before(self, id)
 	curtain.card(info, line, seats)
 	var dice := rng.randi()
-	tell(["game", id, dice, link.rows() if link else [], line])
+	tell(["game", id, dice, link.rows() if link else [], line, info.keep_hints])
 	await get_tree().process_frame
 	if leaving or not is_inside_tree(): return false
 	await get_tree().process_frame
@@ -307,12 +317,12 @@ func play(id: String) -> bool:
 		if stage.clock <= 10.0 and not warned and info.secs > 0:
 			warned = true
 			cue(["sound", "urgent", null, 0.0, 1.0])
-			snd.hurry()
+			cue(["hurry", true])
 		if stage.clock <= 0.0: stage.ended = true
 	if phase in ["ended", "again"] or leaving or not is_inside_tree(): return await _clear(phase == "again")
 	stage.playing = false
 	phase = "over"
-	snd.hurry(false)
+	cue(["hurry", false])
 	cue(["sound", "end", null, 0.0, 1.0])
 	word("Finish!", KIT.GOLD, 1.6)
 	await _nap(1.9)
@@ -387,7 +397,18 @@ func _count():
 
 func _make_teams(on: bool):
 	if not on: return
-	if seats.size() % 2 == 1 and seats.size() < 12: add_seat(SEAT.CPU).level = int(plan.get("level", 1))
+	var together: bool = plan.get("together", false) and link == null and humans().size() == 2 and seats.all(func(s): return s.kind != SEAT.FAR)
+	while seats.size() % 2 == 1 or (together and seats.size() < 4):
+		add_seat(SEAT.CPU).level = int(plan.get("level", 1))
+	if together:
+		# Blue starts on the left in all three games. Keep both people there on rematches.
+		var on_gold := 0
+		for s in seats:
+			s.team = 0
+			if s.kind == SEAT.CPU and on_gold < seats.size() / 2:
+				s.team = 1
+				on_gold += 1
+		return
 	var list := seats.duplicate()
 	for i in range(list.size() - 1, 0, -1):
 		var j := rng.randi() % (i + 1)
@@ -550,8 +571,9 @@ func follow():
 				await _settle(10)
 				curtain.open()
 			"game":
-				var info := CATALOG.of(str(m[1]))
+				var info := CATALOG.of(str(m[1])).duplicate()
 				if info.is_empty(): continue
+				info.keep_hints = m.size() > 5 and m[5]
 				await curtain.close(Color(info.color))
 				if not is_instance_valid(l): return
 				_leave_stage()

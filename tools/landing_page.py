@@ -4,7 +4,7 @@ publish_updates.py calls write() after every release; run by hand to rebuild the
     python tools/landing_page.py [--update-root /mnt/data_pool/greenville/update] [--site /mnt/data_pool/greenville/site]
 The page is plain UTF-8 HTML. Godot captures from tools/landing/shots/ go to <site>/shots/ and the two web fonts
 from tools/landing/fonts/ (subsets of game/ui/fonts/, OFL) go to <site>/fonts/.
-Sections that describe 2.66, 2.67 or 2.68 content appear only once the page shows that version or a later one, so a
+Sections that describe 2.66, 2.67, 2.68 or 2.69 content appear only once the page shows that version or a later one, so a
 rebuild from an older live channel never advertises features its downloads lack.
 Deployment: python3 tools/deploy_hsna.py promote (see deploy/RELEASES.md).
 """
@@ -16,6 +16,7 @@ FONTS=ROOT/'tools/landing/fonts'
 SITE_URL='https://swamprabbitsurfers.com/'
 SUNDAY=(2,66,0)   # first release with Sunday Rides, the Pinckney cottage and Godot 4.8 stable (ABI 7)
 DECEMBER=(2,67,0) # Falls Park and downtown rebuilt, Christmas, fishing, front doors, two on one sofa
+TOGETHER=(2,69,0) # Local story roles and split-screen maps
 PARTY=(2,68,0)    # Party Mode made new
 OLDER=None        # gallery marker for pictures that stand in for 2.66 content on older pages
 FRESH=(2,66,0)    # installs older than this need one fresh install (new engine and launcher boundary)
@@ -105,6 +106,10 @@ PARTY_FEATURE=('party-karts','Up to twelve players','Party Mode, all new',
      'Six short games, a Greenville Cup with three tracks, and one Golden Carrot for the winner. '
      'Everyone on the sofa picks up a controller, and friends join online with a room code. The Cup stays on the sofa.',
      'Two riders race side by side in a crate kart full of peaches and a blue kart, on a city street at dusk')
+TOGETHER_FEATURE=('ride-together','Two controllers, one story','Pass the pizza',
+     'Ride up beside your partner and press X to take the pizza. Each rider has a map and an arrow pointing to the other. '
+     'Meet up at the door, play the concert together or take on the computer as teammates in Party Mode.',
+     'Split-screen riders on Main Street with separate maps and directions for the pizza delivery')
 PARTY_GALLERY=[  # shot, caption, alt
     ('party-ducks','Duck Derby','Riders on big yellow ducks race down a river past rocks and a golden ring'),
     ('party-ball','Big Ball','Two players run after a beach ball as tall as they are, in front of cheering neighbors'),
@@ -123,7 +128,10 @@ def hero(key):
 
 def features(key):
     """(shot, kicker, title, text, alt) for each large picture, in page order."""
-    if key>=PARTY: return [PARTY_FEATURE]+DECEMBER_FEATURES+[row[1:] for row in FEATURES if row[1] in DECEMBER_KEEPS and row[1]!='party-mode']
+    if key>=PARTY:
+        rows=[PARTY_FEATURE]+DECEMBER_FEATURES+[row[1:] for row in FEATURES if row[1] in DECEMBER_KEEPS and row[1]!='party-mode']
+        if key>=TOGETHER: return [TOGETHER_FEATURE]+[row for row in rows if row[0]!='two-riders']
+        return rows
     if key>=DECEMBER: return DECEMBER_FEATURES+[row[1:] for row in FEATURES if row[1] in DECEMBER_KEEPS]
     return [row[1:] for row in FEATURES if key>=row[0]]
 
@@ -266,7 +274,7 @@ def picture(name,alt,sizes,width,height,small,eager=False):
 
 # The Mac launchers of these versions embed a Tahoe-only terrain library. Their portable
 # app carries the identical game pack with a broader native deployment target.
-MAC_EDITIONS={'2.66.1':'2.66.1-mac1','2.67.0':'2.67.0-mac1','2.67.3':'2.67.3-mac1','2.68.0':'2.68.0-mac1'}
+MAC_EDITIONS={'2.66.1':'2.66.1-mac1','2.67.0':'2.67.0-mac1','2.67.3':'2.67.3-mac1','2.68.0':'2.68.0-mac1','2.69.0':'2.69.0-mac1'}
 
 def mac_download(version,launcher):
     edition=MAC_EDITIONS.get(version)
@@ -400,7 +408,7 @@ def render(version,notes,installers,steam_artwork=None):
 </div></section>
 <section class="section" id="tour" aria-labelledby="tour-title"><div class="wrap">
 <p class="caps">A tour of Greenville</p>
-<h2 id="tour-title">{'A new Party Mode, Falls Park and a porch of your own' if key>=PARTY else 'Falls Park, fishing and a porch of your own' if december else 'Sunday Rides and a home of your own' if new else 'A relaxed ride through town'}</h2>
+<h2 id="tour-title">{'Ride together through Greenville' if key>=TOGETHER else 'A new Party Mode, Falls Park and a porch of your own' if key>=PARTY else 'Falls Park, fishing and a porch of your own' if december else 'Sunday Rides and a home of your own' if new else 'A relaxed ride through town'}</h2>
 {tour}
 <div class="gallery">{gallery}</div>
 </div></section>

@@ -105,6 +105,40 @@ func _initialize():
 	var meta_ok: bool = zoo.animals.values().all(func(a): return a.is_in_group("zoo_animal") and a.get_meta("species_id","") in expected)
 	print("Greenville Zoo: built=%s residents=%d verified=%s journal metadata=%s" % [zoo._built,present.size(),zoo_ok,meta_ok])
 	bad += int(not zoo_ok or not meta_ok)
+	# The small encounter fixture covers timing. Here verify the real trail,
+	# benches and terrain give the rabbits and a visiting squirrel a clear run.
+	var crossing := false
+	p.parked = false
+	for line in main.wj.trail:
+		for i in line.size() - 1:
+			var q := Vector2(line[i][0], line[i][1])
+			if q.distance_to(up) > 500.0: continue
+			var dir := q.direction_to(Vector2(line[i+1][0], line[i+1][1]))
+			p.global_position = main.ground(q)
+			p.velocity = Vector3(dir.x, 0, dir.y) * 9.0
+			wl._watch_riders(.1)
+			wl._crossing_wait = 0.0
+			wl._trail_pair()
+			crossing = wl.rabbits[-1].state == "sit" and wl.rabbits[-2].state == "sit"
+			if crossing: break
+		if crossing: break
+	var sit: Node = root.get_node("Interact/explore/sit")
+	p.parked = true
+	sit.watching = true
+	sit.idle = 6.0
+	var visit := false
+	for seat in main.content.seats():
+		if seat[2] != "bench" or Vector2(seat[0].x, seat[0].z).distance_to(up) > 500.0: continue
+		p.global_position = seat[0]
+		p.rotation.y = seat[1]
+		wl._watch_riders(.1)
+		wl._visit_wait = 0.0
+		wl._seat_visitor()
+		visit = (wl.squirrels + wl.rabbits).any(func(e): return e.state == "visit")
+		if visit: break
+	sit.watching = false
+	print("Unity Park trail pair=%s, bench visit=%s" % [crossing, visit])
+	bad += int(not crossing or not visit)
 	if backup: FileAccess.open("user://save.json", FileAccess.WRITE).store_string(backup)
 	else: DirAccess.remove_absolute("user://save.json")
 	print("PASS" if bad == 0 else "FAIL")

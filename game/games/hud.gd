@@ -62,20 +62,50 @@ func set_up(s: Node, info: Dictionary):
 		for q in stage.seats: _chips[q.id] = _chip(q)
 	hints = CARD.row(info.how, k)
 	hints.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
-	hints.offset_top = (-54 if stage.teams else -118) * k; hints.offset_bottom = (-14 if stage.teams else -78) * k
-	hints.visible = not stage.split
+	hints.offset_bottom = (-10 if stage.teams or stage.split else -78) * k
+	hints.offset_top = hints.offset_bottom - 40 * k
+	_hints_t = INF if info.get("keep_hints", false) else 9.0
+	hints.visible = not stage.split or _hints_t == INF
 	root.add_child(hints)
-	_hints_t = 9.0
 
 func _score_box(parent: Node, team: int) -> Label:
 	var p := PanelContainer.new()
-	p.add_theme_stylebox_override("panel", KIT.card(KIT.TEAM[team].darkened(.12), int(20 * k), KIT.PAPER, int(2 * k), int(6 * k)))
-	p.custom_minimum_size.x = 84 * k
-	var l := KIT.label("0", int(38 * k), KIT.PAPER, true)
+	# Keep the clock centered even when one roster has much longer names.
+	p.size_flags_horizontal = Control.SIZE_EXPAND | (Control.SIZE_SHRINK_END if team == 0 else Control.SIZE_SHRINK_BEGIN)
+	var st := KIT.card(KIT.TEAM[team].lightened(.18), int(20 * k), KIT.PAPER, int(2 * k), int(4 * k))
+	st.content_margin_left = 16 * k; st.content_margin_right = 16 * k
+	p.add_theme_stylebox_override("panel", st)
+	var h := HBoxContainer.new()
+	h.add_theme_constant_override("separation", int(14 * k))
+	p.add_child(h)
+	var v := VBoxContainer.new()
+	v.add_theme_constant_override("separation", int(-3 * k))
+	v.alignment = BoxContainer.ALIGNMENT_CENTER
+	h.add_child(v)
+	var title := KIT.label(KIT.TEAM_NAME[team], int(23 * k), KIT.INK, true)
+	var members := KIT.label(_members(team), int(18 * k), KIT.INK)
+	for label in [title, members]:
+		label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		v.add_child(label)
+	var l := KIT.label("0", int(38 * k), KIT.INK, true)
 	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	p.add_child(l)
+	h.add_child(l)
+	if team == 1: h.move_child(l, 0)
 	parent.add_child(p)
 	return l
+
+func _members(team: int) -> String:
+	var names := []
+	var cpus := 0
+	for s in stage.seats:
+		if s.team != team: continue
+		if s.human(): names.append(s.name)
+		else: cpus += 1
+	var people := " · ".join(names)
+	if KIT.text_font().get_string_size(people, HORIZONTAL_ALIGNMENT_LEFT, -1, int(18 * k)).x > 330 * k:
+		people = "%d players" % names.size()
+	if cpus: people += (" + " if people else "") + ("1 CPU" if cpus == 1 else "%d CPUs" % cpus)
+	return people
 
 func _chip(q) -> Label:
 	var p := PanelContainer.new()
@@ -126,7 +156,7 @@ func _process(dt: float):
 	if hints and hints.visible:
 		if not stage.playing and (stage.ended or (stage.host and stage.host.phase in ["over", "places"])):
 			hints.visible = false
-		elif stage.playing:
+		elif stage.playing and _hints_t != INF:
 			_hints_t -= dt
 			hints.modulate.a = clampf(_hints_t, 0, 1)
 			if _hints_t <= 0: hints.visible = false

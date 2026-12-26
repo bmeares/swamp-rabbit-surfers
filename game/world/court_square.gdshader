@@ -45,16 +45,19 @@ void fragment() {
 		vec2 scale = brick ? vec2(.28,.102) : vec2(1.17,.48);
 		vec2 block = p / scale;
 		block.x += mod(floor(block.y), 2.) * .5;
-		vec2 cell = fract(block);
-		vec2 fp = pixel/scale;
-		float detail = 1.-smoothstep(.24,.82,max(fp.x,fp.y));
-		vec2 thick = brick ? vec2(.026,.046) : vec2(.007,.013);
-		vec2 line = smoothstep(vec2(0.),thick + fp*.35,min(cell,1.-cell));
-		float joints = 1.-line.x*line.y;
+		// Only the fraction of the pixel covered by mortar. Widening a joint to
+		// a full pixel produced bright bands when a course was 3–4 pixels high.
+		vec2 fp = pixel / scale;
+		vec2 half_joint = brick ? vec2(.018,.045) : vec2(.005,.010);
+		vec2 edge = .5 - abs(fract(block) - .5);
+		vec2 line = clamp(.5 + (half_joint - edge) / fp, vec2(0.), min(vec2(1.), 2.*half_joint / fp));
+		float detail = 1. - smoothstep(.13,.48,max(fp.x,fp.y));
+		line = mix(2.*half_joint, line, detail);
+		float joints = 1. - (1. - line.x)*(1. - line.y);
 		float grain = fract(dot(floor(block),vec2(.6472136,.21783)));
-		vec3 body = paint * (.88 + grain*.24);
+		vec3 body = paint * (1. + (grain-.5)*.24*detail);
 		vec3 grout = brick ? vec3(.39,.264,.164) : paint*.51;
-		surface = mix(paint,mix(body,grout,.54*joints),detail);
+		surface = mix(body,grout,.54*joints);
 		// Shadows on the top and inside corners also show on Low.
 		float recess = smoothstep(.0,.06,min(UV.x,1.-UV.x));
 		surface *= .81 + .19*recess;

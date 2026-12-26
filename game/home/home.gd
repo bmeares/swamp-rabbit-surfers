@@ -18,6 +18,7 @@ const MAIL := "res://data/content/home_mail.json"   # b40: letters from the cast
 const KIT = preload("res://home/decor_kit.gd")
 const ROOM = preload("res://home/room.gd")
 const VIEW = preload("res://home/house_view.gd")        # the open front wall, and her own eyes
+const CATALOG = preload("res://home/catalog_panel.gd")
 const LIVING = preload("res://home/at_home.gd")         # sit, lie down, piano, cat, postcards
 const NIGHTS = preload("res://home/nights.gd")          # sleeping, and how a new day begins
 const POST = preload("res://home/letters.gd")           # a letter from a neighbor for every real day
@@ -115,6 +116,7 @@ var vases: Node
 var hints: CanvasLayer
 var _porch: MeshInstance3D
 var _warmed := false
+var _seed_preview: Node3D
 var _signs_t := 0.0
 var _mail_in := -1                       # s until a word about a letter she has not seen, -1 = none
 
@@ -382,7 +384,7 @@ func _show_signs():
 	if p != null and view and frame in [view.cam, p.get("cam")] and not placing and not _busy and not nights.asleep and not ControllerUI.blocks_gameplay() and not get_tree().paused:
 		if living.in_bed(p): say.append(["gear", "Get up"])
 		elif not living.busy(p) and prompt(p) != DECORATE: say.append(["cycle_mode", "Decorate"])
-		if not view.leaning.get("still", false): say.append(["toggle_view", "The whole room" if view.eyes else "Your own eyes"])
+		if not view.shared() and not view.leaning.get("still", false): say.append(["toggle_view", "The whole room" if view.eyes else "Your own eyes"])
 	hints.say(say)
 
 func _sign_pressed(action: String):
@@ -731,6 +733,12 @@ func at_door(p: Node3D) -> bool:
 	var l := lot_xf.affine_inverse() * p.global_position
 	return l.z > 2.5 and l.z < 7.4 and absf(l.x - STEP_X) < 1.5 and absf(l.y) < 2.0
 
+# A guest can bring the group in when the host is with them at the cottage.
+func guest_door(p: Node3D) -> bool:
+	if inside or _busy or not at_door(p) or not has_key(): return false
+	var host: Node3D = main.me()
+	return host != null and not host.parked and not host.indoors and on_ground(host) and host.global_position.distance_to(door_world()) < 9.0
+
 func _local(p: Node3D) -> Vector3:
 	return room.to_local(p.global_position) if is_instance_valid(room) else Vector3.INF
 
@@ -798,7 +806,8 @@ func prompt(p: Node3D) -> String:
 	return "F: Go inside your cottage" if has_key() else "A little cottage · locked"
 
 func use(p: Node3D) -> bool:
-	if p == null or _busy or placing: return false
+	if p == null: return false
+	if _busy or placing: return inside or at_door(p)
 	if inside and _life_inside_mine():
 		if nights.asleep: return true
 		if living.busy(p): living.use(p)
@@ -829,7 +838,7 @@ func _fade_to(a: float, secs: float):
 func enter_home(instant := false):
 	var life = main.get("lifestyle")
 	var p: Node3D = main.me()
-	if life == null or p == null or _busy or not has_key(): return
+	if life == null or p == null or inside or _busy or not has_key(): return
 	_busy = true
 	if not instant: await _fade_to(1.0, 0.3)
 	life.enter({"id": HOME_ID, "kind": HOME_ID, "name": PLACE_NAME})
@@ -849,7 +858,7 @@ func enter_home(instant := false):
 	if main.env: room.set_time(float(main.env.night), float(main.env.hour), str(main.env.season))
 	p.global_position = room.to_global(ROOM.SPAWN)
 	p.global_basis = Basis.looking_at(ROOM.FIRE-ROOM.SPAWN+Vector3.UP*ROOM.SPAWN.y,Vector3.UP)
-	p.velocity = Vector3.ZERO
+	p.reset_indoor_motion()
 	if p.get("cam"):
 		p.cam.global_position = p.global_position+p.global_basis*Vector3(0,2.0,2.4)
 		p.cam.look_at(p.global_position + Vector3.UP * 1.0)
@@ -872,15 +881,42 @@ func enter_home(instant := false):
 	if not instant:
 		if not _warmed:   # her sleeping and her happy face are drawn once in the dark, so no picture stops for them later
 			_warmed = true
+			CATALOG.warm_icons(get_viewport())
 			for mood in ["asleep", "happy", ""]:
 				FACES.wear(p, mood)
 				await get_tree().process_frame
+			# The welcome letter's seed packet includes a procedurally drawn bouquet.
+			var mail_today := delivered()
+			if not mail_today.is_empty():
+				var gift := str(mail_today[0].get("gift", ""))
+				if gift.begins_with("seeds:"):
+					_seed_preview = FLOWERS.bunch(gift.trim_prefix("seeds:"), false)
+					_seed_preview.set_meta("gift", gift)
+					_seed_preview.hide()
+					add_child(_seed_preview)
 		await _fade_to(0.0, 0.45)
 	_busy = false
 
+# A guest may arrive on wheels, riding along or still holding an outdoor activity.
+func welcome_guest(r: Node3D):
+	if typeof(r.carried_by) == TYPE_OBJECT: preload("res://player/carry.gd").release(r)
+	var ix := get_node_or_null("/root/Interact")
+	if ix and ix.swim: ix.swim.release(r)
+	if main.lifestyle.doorstep: main.lifestyle.doorstep.let_go(r)
+	if main.has_node("Fishing"): main.get_node("Fishing").let_go(r)
+	get_node("/root/Crowd").dogs.let_go(r)
+	var porch = get_node("/root/Events").christmas.porch
+	if is_instance_valid(porch): porch.let_go(r)
+	r.indoors = true
+	r.parked = false
+	r.hold_clip = ""
+	if r.mode != "walk": r.mode = "walk"
+	r.global_basis = main.me().global_basis
+	living.set_down(r, ROOM.SPAWN + Vector3(-1.0, 0, -1.0))
+
 func leave_home(instant := false):
 	var life = main.get("lifestyle")
-	if life == null or _busy: return
+	if life == null or not inside or _busy: return
 	_busy = true
 	if placing: end_placement()
 	if not instant: await _fade_to(1.0, 0.3)
@@ -1183,7 +1219,14 @@ func letter_gift(l: Dictionary) -> Dictionary:
 	var gift := str(l.get("gift", ""))
 	if gift.begins_with("seeds:"):
 		var kind := gift.trim_prefix("seeds:")
-		return {"name": FLOWERS.word(kind), "where": "Seeds for a bed by your porch", "id": "", "preview": _small_preview(FLOWERS.bunch(kind, false), Vector3(0, .06, 0), .52)}
+		var bouquet: Node3D
+		if is_instance_valid(_seed_preview) and _seed_preview.get_meta("gift") == gift:
+			bouquet = _seed_preview
+			_seed_preview = null
+			remove_child(bouquet)
+			bouquet.show()
+		else: bouquet = FLOWERS.bunch(kind, false)
+		return {"name": FLOWERS.word(kind), "where": "Seeds for a bed by your porch", "id": "", "preview": _small_preview(bouquet, Vector3(0, .06, 0), .52)}
 	if gift.begins_with("bag:"):
 		var friends := get_tree().get_first_node_in_group("friends")
 		var words: String = friends.gift_name(gift.trim_prefix("bag:")) if friends else "A small present"
@@ -1439,7 +1482,9 @@ func end_placement():
 	var p: Node3D = main.me()
 	if p:
 		p.parked = false
-		if is_instance_valid(room) and _player_blocked(p): p.global_position = room.to_global(ROOM.SPAWN)
+		if _life_inside_mine():
+			for rider in main.local_riders():
+				if _player_blocked(rider): living.set_down(rider, ROOM.SPAWN)
 		if is_instance_valid(view): view.resume(overview)
 		elif p.get("cam"): p.cam.make_current()
 	_check_rating(true)
@@ -1447,10 +1492,7 @@ func end_placement():
 
 func _player_blocked(p: Node3D) -> bool:
 	var l := room.to_local(p.global_position)
-	var c := ROOM.cell_of(l)
-	for r in state().placed:
-		if str(items.get(str(r.id), {}).get("place", "")) in ["floor"] and c in rec_cells(r): return true
-	return false
+	return not living.standing_room(Vector3(l.x, 0, l.z), .35)
 
 func _make_place_visuals():
 	_hl_ok = StandardMaterial3D.new()
@@ -1830,7 +1872,7 @@ func open_catalog(tab := ""):
 		if tab in ["", "Mail"]: tab = "Storage"
 		if tab == "Storage" and storage().is_empty(): tab = "Shop"
 		if unread_n() > 0: tab = "Mail"
-	var cp: Control = load("res://home/catalog_panel.gd").new()
+	var cp: Control = CATALOG.new()
 	cp.home = self
 	cp.tab = tab
 	if tab == "Shop":

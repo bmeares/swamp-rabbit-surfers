@@ -1,7 +1,7 @@
 """Package a finished, isolated Deck run for launch.sh and for the game itself. No player data is copied.
 
-launch.sh uses assets-src/cache/steamdeck on a fresh install (seed_pipelines.py). An update inside the game only brings a
-new content pack, so the same files also go into game/data/deck_graphics (--game), where world/deck_graphics.gd finds them.
+For a release pass --game game/data/deck_graphics. Both the pre-engine installer and world/deck_graphics.gd
+use those same bytes in the content PCK. The separate destination is a local bake and test artifact only.
 Run the candidate build on a Deck at Ultra with an empty XDG_DATA_HOME, see everything once, then package that folder.
 """
 import argparse
@@ -63,6 +63,6 @@ if __name__ == "__main__":
     parser.add_argument("source", type=Path, help="Isolated app data directory with vulkan and shader_cache")
     parser.add_argument("destination", type=Path)
     parser.add_argument("--engine", required=True, help="Exact --version of the binary from this run")
-    parser.add_argument("--game", type=Path, help="also write game/data/deck_graphics")
+    parser.add_argument("--game", type=Path, help="write the release seed to game/data/deck_graphics")
     args = parser.parse_args()
     bake(args.source, args.destination, args.engine, args.game)

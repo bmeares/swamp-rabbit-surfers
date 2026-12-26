@@ -62,29 +62,42 @@ func tick(dt: float):
 	if not _pending.is_empty(): _build(_pending.pop_front())
 	_waving(dt)
 	clock(dt)
-	if flying(): return
-	var here := rider_xz()
-	var reach := clampf(NEAR_M + flat_speed() * AHEAD_S, NEAR_M, FAR_M)
+	var listeners := friends()
+	if not flying(): listeners.push_front(rider())
+	if listeners.is_empty(): return
 	for i in people.size():
 		var person: Dictionary = people[i]
 		if not is_instance_valid(person.node): continue
-		var d: float = here.distance_to(person.at)
+		var listener: Node3D
+		var d := INF
+		for p: Node3D in listeners:
+			if absf(p.global_position.y - person.node.global_position.y) > RULES.HEAR_HEIGHT: continue
+			var distance := Vector2(p.global_position.x, p.global_position.z).distance_to(person.at)
+			if distance < d:
+				listener = p
+				d = distance
 		if i in saved.heard:
 			if d > PASSED_M: mission.voices.hurry(person.node, PASSED_S)
 			continue
-		if absf(rider().global_position.y - person.node.global_position.y) > RULES.HEAR_HEIGHT: continue
 		if d > FAR_M + 8.0: person.said = false      # she turned off before she got here: next time from the start
-		if not person.said and (d < NEAR_M or d < reach and heading().dot((person.at - here) / d) > .6): _tell(i)
+		if d >= FAR_M: continue
+		var v := Vector2(listener.velocity.x, listener.velocity.z)
+		var reach := clampf(NEAR_M + v.length() * AHEAD_S, NEAR_M, FAR_M)
+		var here := Vector2(listener.global_position.x, listener.global_position.z)
+		var toward := heading() if listener == rider() else v.normalized()
+		if not person.said and (d < NEAR_M or d < reach and toward.dot((person.at - here) / d) > .6): _tell(i)
 		if d < RULES.HEAR_REACH:
+			credit(listener, "Heard %s · %d/%d wishes" % [NEIGHBORS[i].name, saved.heard.size() + 1, NEIGHBORS.size()])
 			_hear(i)
-			return
+			if saved.heard.size() == NEIGHBORS.size(): return
 
 func _tell(i: int):
 	var person: Dictionary = people[i]
 	person.said = true
 	_wave(person)
-	for other in people:      # one at a time: whoever she has left behind has said it
-		if other != person: mission.voices.hurry(other.node, .2)
+	if friends().is_empty():   # two listeners may still be hearing two different wishes
+		for other in people:
+			if other != person: mission.voices.hurry(other.node, .2)
 	mission.voices.say(person.node, NEIGHBORS[i].name, NEIGHBORS[i].line, STAY_S)
 
 func _wave(person: Dictionary):
@@ -141,13 +154,26 @@ func _finish():
 	mission.say("Ty", "Five neighbors, five missing links. The county can't build them all alone.", 5.0)
 	mission.say("Calin", "That's where the city comes in. Come back to the board: a grandmother is waiting by the trishaw.", 6.4)
 
-func _next() -> int:
+func _next(p: Node3D = null, taken := []) -> int:
 	var best := -1; var near := INF
+	var here := rider_xz() if p == null else Vector2(p.global_position.x, p.global_position.z)
 	for i in people.size():
-		if i in saved.heard: continue
-		var d: float = rider_xz().distance_to(people[i].at)
+		if i in saved.heard or i in taken: continue
+		var d: float = here.distance_to(people[i].at)
 		if d < near: near = d; best = i
 	return best
+
+# Suggest a different stop for each rider, without reserving it. Anyone
+# passing a gate can still collect its wish if someone else takes a detour.
+func friend_guide(p: Node3D) -> Dictionary:
+	var taken := [_next()]
+	for q: Node3D in friends():
+		var i := _next(q, taken)
+		if i < 0: i = _next(q)
+		if i < 0: return {}
+		if q == p: return {"objective": "Listen to %s · %d/%d wishes" % [NEIGHBORS[i].name, saved.heard.size(), NEIGHBORS.size()], "at": ground(people[i].at)}
+		taken.append(i)
+	return {}
 
 func instruction() -> String:
 	return "Ride up to each neighbor and listen"

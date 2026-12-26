@@ -59,6 +59,14 @@ func run():
  altered=metadata.duplicate(true);altered.entries[altered.entries.keys()[0]].sha256="0000000000000000000000000000000000000000000000000000000000000000"
  var bad_entry:=config("seed-bad-entry");bad_entry.manifest=json_file("bad-entry-seed",altered);result=apply_seed(bad_entry)
  check(result.status=="rejected" and result.written==0,"individual entry digest mismatch rejects despite an intact archive")
+ if metadata.has("shared_entries"):
+  var shared_name: String=metadata.shared_entries[0]
+  altered=metadata.duplicate(true);altered.entries[shared_name].sha256="0".repeat(64)
+  var bad_shared:=config("seed-bad-shared");bad_shared.manifest=json_file("bad-shared",altered);result=apply_seed(bad_shared)
+  check(result.status=="rejected" and result.written==0,"shared array must match the original High digest")
+  altered=metadata.duplicate(true);altered.shared_entries.pop_back()
+  bad_shared.manifest=json_file("missing-shared",altered);result=apply_seed(bad_shared)
+  check(result.status=="rejected" and result.written==0,"missing shared entry rejects before publication")
  var bad_archive:=config("seed-bad-archive");bad_archive.archive="user://bad-archive.bin"
  var bytes:=FileAccess.get_file_as_bytes(good.archive);bytes.append(1);FileAccess.open(bad_archive.archive,FileAccess.WRITE).store_buffer(bytes);result=apply_seed(bad_archive)
  check(result.status=="rejected" and result.written==0,"archive digest corruption rejects before publication")

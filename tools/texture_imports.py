@@ -9,18 +9,20 @@ Size caps (DESIGN "Art direction": 1080p target, no 4K anywhere): hero landmark 
 cap (a 4K landmark ORM atlas -> 1024: going to 512 would average neighbouring cells). The sky pngs keep their
 compression (the env shader samples them) and only get a cap: stars.png 2048 (equirect panorama), moon maps 1024.
 Idempotent; prints how many .import files changed (then `godot --headless --path game --import`).
-Run: python3 tools/texture_imports.py [--check]   (--check: exit 1 if any would change)"""
+Run: python3 tools/texture_imports.py [--check | --write] [--tree-cards]
+--tree-cards limits the pass to the canopy and PS2 tree cards. --check exits 1 if any would change."""
 import glob, os, re, sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 GAME = os.path.join(HERE, "..", "game")
-DIRS = ["buildings", "foliage", "foliage/ps2", "landmarks", "props", "roads", "vehicles", "npc", "rider", "wildlife"]  # not sky / vista / pipeline
+TREE_DIRS = ("foliage/canopy", "foliage/ps2")
+DIRS = ["buildings", "foliage", *TREE_DIRS, "landmarks", "props", "roads", "vehicles", "npc", "rider", "wildlife"]  # not sky / vista / pipeline
 CAP = {"landmarks": 1024}  # build 4 (size pass): was 2048; the phones already drew landmarks from a 1024 mip
 # Build 4 size pass (assets-src/shrink/): per-role caps under the class cap, all platforms (Godot has one size_limit;
 # the Android package lowers them further: assets-src/shrink/android_variant.py).  PS2 direction: 128-512 px atlases.
 # Landmark albedo 512 (heroes 1024), landmark normal / orm 256, emissive 512; foliage kit albedo 512, normal / orm 256;
-# road normal / orm 512; kit normals 512; props albedo 512; every tree impostor atlas 256 except the ones the game draws
-# (ps2 <species>_medium cards of the 4 card species, the two north-vista sprites: 1024).
+# road normal / orm 512; kit normals 512; props albedo 512. Visible tree cards keep their 1024 silhouettes.
+# Normal maps have a separate array, so they can start one mip down (64 x 128 per view).
 ROLE_CARDS = {"loblolly_pine_medium", "willow_oak_medium", "red_maple_medium", "southern_magnolia_medium"}
 ROLE_VISTA = {"willow_oak_mature", "loblolly_pine_mature"}
 ROLE_HEROES = {"falls_park", "falls_park_granite", "falls_park_whitewater", "liberty_bridge", "peace_center", "unity_park_bridge",
@@ -31,7 +33,9 @@ def role_cap(png, d):
 	base = os.path.basename(png)[:-4]
 	if base.endswith("_impostor") or base.endswith("_impostor_normal"):
 		b = base[:base.rindex("_impostor")]
-		return 1024 if (b in ROLE_CARDS if d == "foliage/ps2" else b in ROLE_VISTA) else 256
+		if d == "foliage/canopy" or (d == "foliage/ps2" and b in ROLE_CARDS):
+			return 512 if base.endswith("_normal") else 1024
+		return 1024 if b in ROLE_VISTA and d == "foliage" else 256
 	if d == "landmarks":
 		if base.endswith("_albedo"):
 			return 1024 if base[:-len("_albedo")] in ROLE_HEROES else 512
@@ -103,19 +107,30 @@ def _limit(png):
 
 def main():
     import json
-    if os.path.exists(CACHE):
+    tree_only = "--tree-cards" in sys.argv
+    if not tree_only and os.path.exists(CACHE):
         _cache.update(json.load(open(CACHE)))
     changed = []
-    for d in DIRS:
+    for d in TREE_DIRS if tree_only else DIRS:
         for imp in sorted(glob.glob(os.path.join(GAME, "assets", "v2", d, "*.png.import"))):
             s = open(imp).read()
             png = imp[:-len(".import")]
             want = {"compress/mode": "2", "mipmaps/generate": "true"}
             base = os.path.basename(png)[:-4]
+            card = d in TREE_DIRS and base.endswith(("_impostor", "_impostor_normal"))
+            if tree_only and not card:
+                continue
             if base.endswith("_normal") and not base.endswith("impostor_normal") and base not in SHIPPED_PLAIN_NORMALS:  # impostor normals are tree-local XYZ
                 want["compress/normal_map"] = "1"
             m = re.search(r"^process/size_limit=(\d+)$", s, flags=re.M)
-            if os.path.exists(png) and not (m and int(m.group(1)) > 0):
+            if card:
+                # far_field.gd builds one array per channel. All layers, including seasonal
+                # replacements, must agree in dimensions, format and mip count.
+                want["process/size_limit"] = str(role_cap(png, d))
+                if d == "foliage/canopy" and base.endswith("_winter_impostor"):
+                    want["mipmaps/preserve_alpha_test_coverage"] = "true"
+                    want["mipmaps/alpha_test_threshold"] = "0.5"
+            elif os.path.exists(png) and not (m and int(m.group(1)) > 0):
                 # b36: only a fresh import (size_limit 0 = full size) gets a cap here. A limit already set (the build 4
                 # shrink pass's 256 / 512 role caps, a hand-picked 2048 hero albedo) is kept as shipped: this tool
                 # used to reset all of them to the class cap whenever check_all ran (b35's 258-file clobber).
@@ -127,7 +142,8 @@ def main():
                 changed.append(imp)
                 if "--check" not in sys.argv:
                     open(imp, "w").write(s2)
-    for imp in sorted(glob.glob(os.path.join(GAME, "assets", "v2", "sky", "*.png.import"))):
+    sky = [] if tree_only else glob.glob(os.path.join(GAME, "assets", "v2", "sky", "*.png.import"))
+    for imp in sorted(sky):
         s = open(imp).read()
         base = os.path.basename(imp)[:-len(".png.import")]
         m = re.search(r"^process/size_limit=(\d+)$", s, flags=re.M)
@@ -136,7 +152,7 @@ def main():
             changed.append(imp)
             if "--check" not in sys.argv:
                 open(imp, "w").write(s2)
-    if os.path.isdir(os.path.dirname(CACHE)):
+    if not tree_only and os.path.isdir(os.path.dirname(CACHE)):
         json.dump(_cache, open(CACHE, "w"))
     print("texture imports changed: %d" % len(changed))
     if "--check" in sys.argv and changed:

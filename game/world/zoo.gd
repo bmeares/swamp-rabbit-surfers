@@ -527,6 +527,37 @@ func _entrance_ramp(gate: Node3D, foot: Vector2):
 	apron.material_override = material
 	body.add_child(apron)
 
+# Run the long edge parallel to the gate, clear of its retaining walls and ramp.
+# The ground can fall half a meter within a bed. Bury the rim and root each
+# shrub at its own spot instead of balancing an ellipsoid on the center point.
+func _entry_bed(gate: Node3D, center: Vector2):
+	var xf := gate.global_transform
+	var ground := func(offset: Vector2, lift: float) -> Vector3:
+		var q := center + offset
+		var p := xf * Vector3(q.x, 0, q.y)
+		return _point(Vector2(p.x, p.z), lift)
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var crown: Vector3 = ground.call(Vector2.ZERO, .32)
+	var inner := PackedVector3Array()
+	var rim := PackedVector3Array()
+	for i in 16:
+		var offset := Vector2.from_angle(TAU * i / 16.) * Vector2(3.5, 1.5)
+		inner.append(ground.call(offset * .72, .22))
+		rim.append(ground.call(offset, -.12))
+	for i in 16:
+		for v in [crown, inner[i-1], inner[i], inner[i-1], rim[i-1], rim[i], inner[i-1], rim[i], inner[i]]:
+			st.add_vertex(v)
+	st.generate_normals()
+	var bed := MeshInstance3D.new()
+	bed.name = "EntryPlantedBed"
+	bed.mesh = st.commit()
+	bed.material_override = _mat("entry_mulch",Color("#715A45"))
+	add_child(bed)
+	for dx in [-2.0,0.0,2.0]:
+		_orb(self,"EntryShrub",ground.call(Vector2(dx,0),.74),Vector3(1.2,1.3,1.1),
+			_mat("entry_shrub",Color("#4D774E")))
+
 func _path(points: Array, width: float, label: String, edge := false):
 	var verts := PackedVector3Array()
 	var normals := PackedVector3Array()
@@ -958,14 +989,6 @@ func _buildings():
 		var browse := _point(q)
 		_box(self,"GiraffeBrowsePole",browse+Vector3.UP*3.4,Vector3(0.36,6.8,0.36),wood)
 		_orb(self,"GiraffeBrowse",browse+Vector3.UP*6.9,Vector3(3.1,2.2,2.8),_mat("browse",Color("#648656")))
-	# Planted beds beyond the landmark forecourt.
-	for q in [Vector2(1166,-11),Vector2(1187,-11)]:
-		var bed := _point(q)
-		_orb(self,"EntryPlantedBed",bed+Vector3.UP*0.27,Vector3(7.0,0.54,3.0),
-			_mat("entry_mulch",Color("#715A45")))
-		for dx in [-2.0,0.0,2.0]:
-			_orb(self,"EntryShrub",bed+Vector3(dx,0.85,0),Vector3(1.2,1.3,1.1),
-				_mat("entry_shrub",Color("#4D774E")))
 	var farm := _point(Vector2(1125,-172))
 	for x in [-13.0,13.0]:
 		for z in [-11.0,11.0]: _box(self,"FutureFarmPost",farm+Vector3(x,1,z),Vector3(0.2,2,0.2),wood)
@@ -1074,6 +1097,9 @@ func build(sync := true):
 	# The visitor network follows mapped OSM footways inside the City of
 	# Greenville's zoo parcel. Keeping each way separate preserves junctions.
 	var gate: Node3D = main.get_node_or_null("World/greenville_zoo_gate")
+	if gate:
+		_entry_bed(gate, Vector2(9.5,-11.1))
+		_entry_bed(gate, Vector2(7,10.2))
 	var path_data: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(PATHS_PATH))
 	for row in path_data.get("paths",[]):
 		var points: Array = []

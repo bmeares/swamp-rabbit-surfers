@@ -50,10 +50,23 @@ func _fit_preview():
 var _t := 0.0
 const TABS := ["Storage", "Mail", "Room", "Rating", "Shop"]   # b40: Mail (letters from the cast)
 
+static func _scale(view: Viewport) -> float:
+	return preload("res://ui/touch_scroll.gd").dp(view) if preload("res://ui/touch_controls.gd").wanted() else 1.0
+
+# Populate the icon cache over the existing dark frames of the first visit.
+# Building a hidden panel would open the newest letter and grant its gift.
+static func warm_icons(view: Viewport):
+	var scale := _scale(view)
+	var tree := view.get_tree()
+	ART.ICONS.texture("cottage",roundi(32*scale),P.HONEY,P.PAPER)
+	await tree.process_frame
+	ART.ICONS.texture("back",roundi(18*scale),P.HONEY)
+	await tree.process_frame
+	ART.ICONS.texture("postcard",roundi(24*scale),P.HONEY,P.PAPER)
+
 func _ready():
 	name = "CottageCatalog"
-	var touch: bool = preload("res://ui/touch_controls.gd").wanted()
-	dp = preload("res://ui/touch_scroll.gd").dp(get_viewport()) if touch else 1.0
+	dp = _scale(get_viewport())
 	theme = home.main.menus.touch_theme(dp)
 	add_theme_stylebox_override("panel", P.cover(dp,17.,22))
 	var outer := VBoxContainer.new()

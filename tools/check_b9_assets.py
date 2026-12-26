@@ -5,7 +5,7 @@ Usage: python3 tools/check_b9_assets.py GAME_DIRECTORY PACK_OR_APK
 import sys
 from pathlib import Path
 from pack_report import pck_entries, apk_entries
-from check_pack_required import imported_sources
+from check_pack_required import check_menu_assets, imported_sources
 
 def main():
  game=Path(sys.argv[1]);pack=Path(sys.argv[2])
@@ -16,12 +16,12 @@ def main():
  required={'assets/v2/foliage/'+s+'_'+age+'.glb' for s in species for age in ['young','medium','mature']}
  required|={'assets/v3/heroes/chamber_commerce.glb','assets/v3/heroes/m_judson.glb','assets/v3/december/falls_tower.glb','assets/v2/buildings/rectangular_gazebo.glb'}
  required|={'assets/v2/sky/cloud_deck.png'}
- required|={'ui/loading/b40_'+place+'.png' for place in ['falls','unity','liberty','main']}  # b40: the re-rendered loading stills (main: POLISH2)
+ check_menu_assets(present)
  missing=required-present
  if missing:raise SystemExit('Missing critical assets: '+str(sorted(missing)))
  if 'web' not in str(pack):
   expected={'data/bootstrap/'+p.name for p in (game/'data/bootstrap').iterdir() if p.is_file()}
   actual={p for p in present if p.startswith('data/bootstrap/')}
   if actual!=expected:raise SystemExit('Bootstrap mismatch: missing='+str(sorted(expected-actual))+' stale='+str(sorted(actual-expected)))
- print('B9_ASSETS PASS',pack,'21 detailed trees, Tower, gazebo, 4 stills; exact native bootstrap inventory')
+ print('B9_ASSETS PASS',pack,'21 detailed trees, Tower, gazebo, 6 stills; exact native bootstrap inventory')
 if __name__=='__main__':main()

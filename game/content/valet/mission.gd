@@ -21,6 +21,7 @@ const STAGE = preload("res://content/valet/stage.gd")
 const CARDS = preload("res://content/valet/cards.gd")
 const FX = preload("res://content/handwork/fx.gd")
 const SOUNDS = preload("res://content/handwork/sounds.gd")
+const HELPERS = preload("res://content/story_helpers.gd")
 const At = GUEST.At
 const MARY := "mary_mcgowan"
 const START_M := 6.5         # near enough to Mary to begin
@@ -439,6 +440,8 @@ func _park(p: Node3D, slot: int):
 	hands.erase(p)
 	push.let_go()
 	_roll_to(push.bike, site.stand.slots[slot], .85, slot)
+	if day.get("story", false) and push.bike != own and guests[push.bike.owner_id].row.at != "parked":
+		HELPERS.credit(content.main, p, RULES.QUEST, "Parked a guest's bike")
 
 # Whoever held it is gone, or went too far: it stands where it stood before.
 func _put_back(p):
@@ -520,6 +523,7 @@ func _bring(p: Node3D, g: RefCounted):
 	var spot: Vector2 = g.who.flat() - SITE.STAND.TOWARD * .74      # between them and the stands
 	_roll_to(g.bike, Transform3D(Basis(Vector3.UP, heading(SITE.STAND.ALONG)), site.point(spot)), .8, -1)
 	g.right_bike()
+	if day.get("story", false): HELPERS.credit(content.main, p, RULES.QUEST, "Returned %s's bike" % g.first_name())
 	sound("match", at)
 	FX.hearts(self, at + Vector3.UP * (g.who.sign_y - .15), 5)
 	FX.stars(self, g.bike.saddle())

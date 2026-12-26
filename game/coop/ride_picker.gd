@@ -90,8 +90,12 @@ func _process(dt: float):
 		_card.queue_redraw()
 	var room: Rect2 = coop.room_of(rider)
 	var k := minf(1.0, (room.size.x - 20.0) / CARD.x)
+	var bottom := 100.0
+	if coop.split_active():
+		k = minf(k, room.size.y * .30 / CARD.y)
+		bottom = 9.0
 	_card.scale = Vector2.ONE * k
-	_card.position = (Vector2(room.get_center().x - CARD.x * k * .5, room.end.y - 100.0 - CARD.y * k)).round()
+	_card.position = (Vector2(room.get_center().x - CARD.x * k * .5, room.end.y - bottom - CARD.y * k)).round()
 
 func _draw_card():
 	_card.draw_style_box(ART.sign(P.PAPER, 24, 0, 0), Rect2(Vector2.ZERO, CARD))

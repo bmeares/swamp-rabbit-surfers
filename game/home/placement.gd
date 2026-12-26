@@ -256,7 +256,7 @@ func _layout():
 	_scroll_to_sel.call_deferred()
 
 func _exit_tree():
-	if home and home.placing == self: home.end_placement()
+	if is_instance_valid(home) and home.is_inside_tree() and home.placing == self: home.end_placement()
 
 # --- the drawer ---------------------------------------------------------------------------------------------------------
 # The piece in hand from storage (not one being moved) keeps its row, so its drawer doesn't vanish under it.

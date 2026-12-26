@@ -46,7 +46,7 @@ func _process(dt: float):
 # room: the part of the picture that is his. In a picture for everybody the card stands over his line at the lower left.
 func place(room: Rect2, corner := Vector2.INF):
 	if _drawn.is_empty(): return
-	var k := minf(1.0, (room.size.x - 24.0) / size.x)
+	var k := minf(1.0, minf((room.size.x - 24.0) / size.x, room.size.y * .15 / TALL))
 	scale = Vector2.ONE * k
 	position = (corner if corner.is_finite() else Vector2(room.get_center().x - size.x * k * .5, room.end.y - 40.0 - TALL * k)).round()
 

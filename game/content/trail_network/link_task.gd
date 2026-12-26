@@ -58,7 +58,31 @@ func tick(dt: float):
 			if here.distance_to(ROUTES.at(ROUTES.GOLD, spots[i])) < RULES.LAMP_REACH: _s = maxf(_s, float(spots[i]))
 		saved.s = _s
 		_light(RULES.lamps_lit(spots, _s), true)
-	if here.distance_to(ROUTES.GOLD[-1]) < RULES.LINK_ARRIVE_M and not flying(): _finish()
+	if here.distance_to(ROUTES.GOLD[-1]) < RULES.LINK_ARRIVE_M and not flying():
+		_finish()
+		return
+	# A relay rider can light the next dark pair. Waiting at the board alone
+	# cannot skip the ride or light a whole row of intervening lamps.
+	for p: Node3D in friends():
+		var at := Vector2(p.global_position.x, p.global_position.z)
+		if _lit == spots.size():
+			if at.distance_to(ROUTES.GOLD[-1]) < RULES.LINK_ARRIVE_M and absf(p.global_position.y - ground(ROUTES.GOLD[-1]).y) < RULES.HEAR_HEIGHT:
+				credit(p, "Brought the city link home")
+				_finish()
+				return
+			continue
+		var next := ROUTES.at(ROUTES.GOLD, spots[_lit])
+		if at.distance_to(next) >= RULES.LAMP_REACH or absf(p.global_position.y - ground(next).y) >= RULES.HEAR_HEIGHT: continue
+		_s = float(spots[_lit])
+		saved.s = _s
+		_light(_lit + 1, true)
+		credit(p, "Lit lamp pair %d/%d" % [_lit, spots.size()])
+		save_now()
+
+func friend_guide(_p: Node3D) -> Dictionary:
+	if not saved.started: return {}
+	if _lit == spots.size(): return {"objective": "Finish at the board", "at": ground(ROUTES.GOLD[-1])}
+	return {"objective": "Light lamp pair %d/%d" % [_lit + 1, spots.size()], "at": ground(ROUTES.at(ROUTES.GOLD, spots[_lit]))}
 
 func _finish():
 	var by_route := _lit

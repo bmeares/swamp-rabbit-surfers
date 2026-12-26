@@ -17,6 +17,7 @@ const PROMPTS = preload("res://ui/input_prompts.gd")
 const GAZE = preload("res://content/gaze.gd")
 const TURN = preload("res://content/turn_head.gd")
 const HANDS = preload("res://content/handwork/body.gd")
+const HELPERS = preload("res://content/story_helpers.gd")
 const PICTURE = preload("res://content/handwork/picture.gd")
 const PRINT = preload("res://content/print_card.gd")
 const FIRST_RIDE_PATH := "res://content/first_ride.gd"
@@ -430,14 +431,25 @@ func _mount():
 	save_now()
 	_start_ride(5)
 
-func _start_ride(k: int):
+func _start_ride(k: int, courier: Node3D = null):
 	phase = "ride"
 	leg_pts = RULES.leg(k)
 	leg_len = RULES.length(leg_pts)
 	_build_line()
-	if k == RULES.LAST and not is_instance_valid(bags_rack):
+	if k == RULES.LAST: _carry_bags(courier if courier else rider())
+
+func _carry_bags(p: Node3D):
+	if not is_instance_valid(bags_rack):
 		bags_rack = PROPS.bags(6, true); bags_rack.scale = Vector3.ONE * .55
-		rider().add_child(bags_rack); bags_rack.position = RACK
+		p.add_child(bags_rack)
+	elif bags_rack.get_parent() != p:
+		bags_rack.reparent(p, false)
+	bags_rack.position = RACK
+
+func friend_guide(_p: Node3D) -> Dictionary:
+	if phase != "ride": return {}
+	if int(gw.at) == RULES.PHOTO: return {"objective": "Bike to the City Hall bags", "at": ground(_stop(5).xz)}
+	return {"objective": "Stop at the trolley with the bags", "at": ground(_stop(RULES.LAST).xz)}
 
 func _ride(dt: float):
 	var p := rider()
@@ -445,13 +457,31 @@ func _ride(dt: float):
 	_count(dt)
 	mission.hud.show_group(false)
 	var k := int(gw.at) + 1
-	var d := rider_xz().distance_to(_stop(k).xz)
-	if k == 5 and d < RULES.BAG_M:
+	var goal: Vector2 = _stop(k).xz
+	var reach := RULES.BAG_M if k == 5 else RULES.TROLLEY_M
+	var arriving: Node3D
+	# P1 leads and takes the photo. Once P1 has mounted, the two errands
+	# share a single load. One rider can fetch it while another meets the trolley.
+	var helpers := HELPERS.friends(mission.content.main)
+	for q in helpers: _lend(q)
+	if k == RULES.LAST:
+		var carrier: Node = bags_rack.get_parent() if is_instance_valid(bags_rack) else null
+		if carrier != p and carrier not in helpers: _carry_bags(p)
+	for q: Node3D in [p] + helpers:
+		if Vector2(q.global_position.x, q.global_position.z).distance_to(goal) >= reach: continue
+		if q != p and (q.mode not in ["bike", "ebike", "cargo_bike"] or absf(q.global_position.y - ground(goal).y) >= LEVEL_M): continue
+		if k == RULES.LAST and Vector2(q.velocity.x, q.velocity.z).length() >= RULES.ARRIVE_V: continue
+		arriving = q
+		break
+	if not arriving: return
+	if k == 5:
 		if is_instance_valid(bags_pile): bags_pile.queue_free()
 		mission.sound("party_pickup", null, -6.0)
 		_arrive(5)
-		_start_ride(RULES.LAST)
-	elif k == RULES.LAST and d < RULES.TROLLEY_M and flat_speed() < RULES.ARRIVE_V:
+		_start_ride(RULES.LAST, arriving)
+		HELPERS.credit(mission.content.main, arriving, RULES.QUEST, "Bags aboard · Meet the trolley")
+	elif k == RULES.LAST:
+		HELPERS.credit(mission.content.main, arriving, RULES.QUEST, "Welcomed the delegation")
 		if is_instance_valid(bags_rack): bags_rack.queue_free()
 		mission.sound("trolley_bell", ground(_stop(k).xz))
 		_arrive(RULES.LAST)

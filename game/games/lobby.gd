@@ -24,7 +24,8 @@ var _down := {}
 var _k := 1.0
 var _mode := 0
 var _line := 0            # which option row is selected in "what"
-var _opt := {"stops": 1, "game": 0, "track": 0, "total": 4, "level": 1}
+var _opt := {"stops": 1, "game": 0, "track": 0, "total": 4, "level": 1,
+	"together": 0, "keep_hints": 0, "auto_gas": 0, "strong_steering": 0}
 var _what: Control
 var _rest := 0.0
 var _t := 0.0
@@ -138,7 +139,7 @@ func _show_state(m: Array):
 		c.row = clampi(r[0], 0, ROWS.size() - 1); c.ready = r[1]; c.typing = r[2]
 		_draw_card(s)
 	var was := step
-	step = m[0]; _mode = m[3]; _line = m[4]; _opt = m[5]
+	step = m[0]; _mode = m[3]; _line = m[4]; _opt.merge(m[5], true)
 	if step == "what": _draw_what()
 	elif _what: _what.queue_free(); _what = null
 	if step != was: _foot_text()
@@ -299,7 +300,7 @@ func _foot_text():
 	if step == "who":
 		if seats.size() < 12: l.append(["a", "Join with another controller" if not seats.is_empty() else "Join"])
 		if not seats.is_empty(): l.append_array([["ud", "Choose"], ["lr", "Change"], ["y", "Surprise me"]])
-	else: l = [["a", "Start"], ["b", "Back"]]
+	else: l = [["ud", "Choose"], ["lr", "Change"], ["a", "Start"], ["b", "Back"]]
 	if step == "who" and not seats.is_empty() and host.link == null: l.append(["rb", "Play online"])
 	if remote: l = [["ud", "Choose"], ["lr", "Change"], ["y", "Surprise me"], ["b", "Leave"]] if step == "who" else []
 	_foot = BUTTON.row(l, _k)
@@ -503,9 +504,24 @@ func _go_what():
 	_foot_text()
 
 func _modes() -> Array: return MODES.filter(func(m): return m[0] != "cup" or host.link == null and CATALOG.CUPS.keys().any(CATALOG.ready))
+func _can_team_up() -> bool:
+	if host.link != null or seats.size() != 2: return false
+	var m: String = _modes()[_mode][0]
+	return m == "night" or (m == "one" and CATALOG.of(_one_games()[_opt.game]).teams)
+
+func _together() -> bool: return _opt.together == 1 and _can_team_up()
+
+## Show the actual field, including enough computer players for two equal sides.
+func _total() -> int:
+	return maxi(4, _opt.total + _opt.total % 2) if _together() else maxi(_opt.total, seats.size())
+
 func _lines() -> Array:
 	var m: String = _modes()[_mode][0]
-	return [{"night": "stops", "cup": "track", "one": "game"}[m], "total", "level"]
+	var rows := [{"night": "stops", "cup": "track", "one": "game"}[m], "total", "level"]
+	if _can_team_up(): rows.append("together")
+	if m == "cup": rows.append_array(["auto_gas", "strong_steering"])
+	rows.append("keep_hints")
+	return rows
 func _one_games() -> Array: return CATALOG.games()
 func _tracks() -> Array: return CATALOG.CUPS.keys().filter(CATALOG.ready)
 
@@ -514,7 +530,13 @@ func _say(o: String) -> Array:
 		"stops": return ["Stops", str([3, 5, 6][_opt.stops])]
 		"track": return ["Tracks", "All three" if _opt.track == 0 else CATALOG.of(_tracks()[_opt.track - 1]).title]
 		"game": return ["Game", CATALOG.of(_one_games()[_opt.game]).title]
-		"total": return ["Guests", "%d" % _opt.total + ("" if _opt.total == seats.size() else "  ·  %d by computer" % (_opt.total - seats.size()))]
+		"total":
+			var n := _total()
+			return ["Guests", "%d" % n + ("" if n == seats.size() else "  ·  %d by computer" % (n - seats.size()))]
+		"together": return ["Team games", "Together vs. computer" if _together() else "Opposite teams"]
+		"keep_hints": return ["Control hints", "Always" if _opt.keep_hints else "Before race" if _modes()[_mode][0] == "cup" else "At the start"]
+		"auto_gas": return ["Auto gas", "On" if _opt.auto_gas else "Off"]
+		"strong_steering": return ["Steering help", "Strong" if _opt.strong_steering else "Standard"]
 	return ["Computer", LEVELS[_opt.level]]
 
 func _shift(o: String, d: int):
@@ -522,8 +544,11 @@ func _shift(o: String, d: int):
 		"stops": _opt.stops = posmod(_opt.stops + d, 3)
 		"track": _opt.track = posmod(_opt.track + d, _tracks().size() + 1)
 		"game": _opt.game = posmod(_opt.game + d, _one_games().size())
-		"total": _opt.total = clampi(_opt.total + d, maxi(2, seats.size()), 12)
+		"total":
+			if _together(): _opt.total = clampi(_total() + 2 * d, 4, 12)
+			else: _opt.total = clampi(_opt.total + d, maxi(2, seats.size()), 12)
 		"level": _opt.level = clampi(_opt.level + d, 0, 2)
+		"together", "keep_hints", "auto_gas", "strong_steering": _opt[o] = 0 if _opt[o] else 1
 
 func _draw_what():
 	_dirty = true
@@ -557,12 +582,18 @@ func _draw_what():
 			l.custom_minimum_size.x = 250 * _k
 			q.add_child(l)
 		h.add_child(p)
-	var g := VBoxContainer.new()
-	g.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-	g.add_theme_constant_override("separation", int(6 * _k))
-	v.add_child(g)
+	# Down the left column for game setup, then down the right for optional help.
+	var columns := HBoxContainer.new()
+	columns.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	columns.add_theme_constant_override("separation", int(14 * _k))
+	v.add_child(columns)
+	var g: VBoxContainer
 	var ls := _lines()
 	for i in ls.size():
+		if i % 3 == 0:
+			g = VBoxContainer.new()
+			g.add_theme_constant_override("separation", int(6 * _k))
+			columns.add_child(g)
 		var on := _line == i + 1
 		var p := PanelContainer.new()
 		p.add_theme_stylebox_override("panel", KIT.card(KIT.HONEY if on else Color(KIT.PAPER, .93), int(18 * _k), KIT.INK, int(3 * _k) if on else 0, int(9 * _k)))
@@ -587,7 +618,7 @@ func _what_input(dt: float):
 	if s.move.length() < .55 or _rest > 0: return
 	_rest = .24
 	if absf(s.move.y) > absf(s.move.x):
-		_line = posmod(_line + int(signf(s.move.y)), 4)
+		_line = posmod(_line + int(signf(s.move.y)), _lines().size() + 1)
 		sound("tick")
 	elif _line == 0:
 		_mode = posmod(_mode + int(signf(s.move.x)), _modes().size())
@@ -609,7 +640,9 @@ func _start():
 		"night": games = CATALOG.night([3, 5, 6][_opt.stops], host.rng)
 		"cup": games = _tracks() if _opt.track == 0 else [_tracks()[_opt.track - 1]]
 		"one": games = [_one_games()[_opt.game]]
-	done.emit({"mode": m, "games": games, "total": _opt.total, "level": _opt.level})
+	done.emit({"mode": m, "games": games, "total": _total(), "level": _opt.level,
+		"together": _together(), "keep_hints": bool(_opt.keep_hints),
+		"auto_gas": bool(_opt.auto_gas), "strong_steering": bool(_opt.strong_steering)})
 
 func _process(dt: float):
 	_t += dt

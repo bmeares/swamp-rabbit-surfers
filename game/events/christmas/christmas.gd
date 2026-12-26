@@ -161,10 +161,45 @@ func _offer_winter(today: Dictionary, main: Node):
 	var life: Node = main.lifestyle
 	life.show_panel("It's Christmas" if today.month == 12 and today.day in [24, 25, 26] else "The year is almost over",
 		"In your town it is still %s. Should winter come here, too? The lights will be up on Main Street, and in the evening Santa waits at Court Square.\n\nYou can pick another season any time in the pause menu." % main.env.season)
+	var warming := {"textures": [], "accepted": false}
+	_warm_winter(main.get_node_or_null("World"), life.panel, warming)
 	life.button("Yes, let it be winter", func():
+		warming.accepted = true
 		life.close_panel()
-		if not VEIL.over(life.layer, bring_winter.bind(today)): bring_winter(today))
+		var change := func():
+			bring_winter(today)
+			warming.accepted = false
+			warming.textures.clear()
+		if not VEIL.over(life.layer, change): change.call())
 	life.panel.close.text = "Not now"
+
+# Read the bare branches while the invitation is open. Bound requests to two
+# at a time, finish outstanding loads even on decline, and hold references
+# through the fade. An immediate Yes still works without waiting on a queue.
+func _warm_winter(world: Node, panel: Node, warming: Dictionary):
+	if world == null or not world.get("foliage_mats") is Dictionary: return
+	var queue: Array[String] = []
+	var pending: Array[String] = []
+	for key: String in world.foliage_mats:
+		if not key.begins_with("impostor:"): continue
+		var js := preload("res://world/canopy.gd").imp_json(key.trim_prefix("impostor:"), "winter")
+		if not js.ends_with("_winter_impostor.json"): continue
+		for suffix in [".png", "_normal.png"]:
+			var path := TexAlias.of(js.get_basename() + suffix)
+			if path not in queue and ResourceLoader.exists(path) and not ResourceLoader.has_cached(path):
+				queue.append(path)
+	while not queue.is_empty() or not pending.is_empty():
+		if not is_instance_valid(panel) and not warming.accepted: queue.clear()
+		while pending.size() < 2 and not queue.is_empty():
+			var path: String = queue.pop_front()
+			if ResourceLoader.load_threaded_request(path, "Texture2D") == OK: pending.append(path)
+		for path in pending.duplicate():
+			var status := ResourceLoader.load_threaded_get_status(path)
+			if status == ResourceLoader.THREAD_LOAD_IN_PROGRESS: continue
+			pending.erase(path)
+			if status == ResourceLoader.THREAD_LOAD_LOADED:
+				warming.textures.append(ResourceLoader.load_threaded_get(path))
+		await get_tree().process_frame
 
 # Today's date, late in the afternoon, when the lights come on. The days of her game are counted on as before: only the date
 # of the first of them moves.
@@ -182,10 +217,28 @@ func bring_winter(today: Dictionary):
 
 # --- Santa's float ---------------------------------------------------------------------------------------------------------------
 # It is built while she is still far away, and gone when she is far away again. Whoever is there already sees him arrive.
-func _keep_santa(today: Dictionary, main: Node):
+func _scheduled(today: Dictionary, main: Node) -> bool:
 	var hour := float(main.env.hour)
-	var out: bool = hour >= EVENING[0] and hour < EVENING[1] and CALENDAR.december(today, ev.date(), _roams(main)) \
+	return hour >= EVENING[0] and hour < EVENING[1] and CALENDAR.december(today, ev.date(), _roams(main)) \
 		and not _festival_on_main() and main.multiplayer.multiplayer_peer is OfflineMultiplayerPeer
+
+# The same starting point for the float, the map and directions, even before the street streams in.
+func _court_square() -> Vector3:
+	if _square == Vector3.INF:
+		var path: PackedVector2Array = ev.main_st_path(["McBee Avenue", "falls_park"])
+		if path.size() < 2: return Vector3.INF
+		var at: Vector2 = ev.path_at(path, SANTA.START)[0]
+		_square = Vector3(at.x, 0, at.y)
+	return _square
+
+func ride_start() -> Vector3:
+	if is_instance_valid(santa) and santa.busy(): return Vector3.INF
+	if not _scheduled(CALENDAR.today(), ev.main()): return Vector3.INF
+	var square := _court_square()
+	return ev.ground(Vector2(square.x, square.z)) if square.is_finite() else Vector3.INF
+
+func _keep_santa(today: Dictionary, main: Node):
+	var out := _scheduled(today, main)
 	if not out and not is_instance_valid(santa):
 		_open_street()
 		return
@@ -199,11 +252,7 @@ func _keep_santa(today: Dictionary, main: Node):
 			santa.look(riders, float(main.env.night))
 			_see_guests(santa)
 		return
-	if _square == Vector3.INF:
-		var path: PackedVector2Array = ev.main_st_path(["McBee Avenue", "falls_park"])
-		if path.size() < 2: return
-		var at: Vector2 = ev.path_at(path, SANTA.START)[0]
-		_square = Vector3(at.x, 0, at.y)
+	if not _court_square().is_finite(): return
 	var close := INF
 	for r: Node3D in riders: close = minf(close, Vector2(r.global_position.x, r.global_position.z).distance_to(Vector2(_square.x, _square.z)))
 	if close > 60.0: _mention(today)
@@ -392,9 +441,7 @@ func _paint_map(o: Control):
 
 func santa_out() -> bool:
 	if is_instance_valid(santa): return true
-	var main: Node = ev.main()
-	return _square != Vector3.INF and float(main.env.hour) >= EVENING[0] and float(main.env.hour) < EVENING[1] \
-		and CALENDAR.december(CALENDAR.today(), ev.date(), _roams(main)) and not _festival_on_main()
+	return _square != Vector3.INF and _scheduled(CALENDAR.today(), ev.main())
 
 func _paint_hat(o: Control, at: Vector2):
 	o.draw_circle(at, 17.0, P.PAPER, true, -1, true)

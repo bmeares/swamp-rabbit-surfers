@@ -2,14 +2,13 @@
 #  birds (cardinal, Carolina wren, blue jay, mockingbird): up to 24 on the limbs of willow oaks and red maples within
 #    60 m, short flights between them, most at dawn, none at night. One of each kind keeps to the low limbs near the rider,
 #    dogwoods too, where it can be seen from the bike. Audio plays single calls from the nearest perched birds;
-#  mallards: floating on the Reedy (drifting downstream) and Furman lake;
+#  mallards: drifting on the Reedy and Furman Lake, paddling after a passing rider for a few seconds;
 #  great blue herons: one per 400 m of river in the shallows, standing and fishing. A fast rider sees one off at 10 m, a quiet
 #    one may come up to 4.5 m; it flies away along the river;
-#  grey squirrels: in parks, run up the nearest tree when approached;
+#  grey squirrels: in parks, run up a tree when approached. One may come closer to a quiet sitter;
 #  dog walkers: 25% of walking NPCs (by id; build 3, was 10%) get a dog on a leash that trots to keep up and sits with them;
 #  butterflies: over wildflowers in spring and summer by day, now and then down on a flower;
-#  swamp rabbits: a small procedural rabbit (no Codex glb yet) on the grass above the Reedy's banks at dawn, dusk and
-#    night, nibbling, hopping off when the player comes within 6 m;
+#  swamp rabbits: crossing the trail in pairs, or by the Reedy and visiting quiet benches from dusk to dawn;
 #  sliders: two on a log near the Reedy's bank and on Furman lake on warm days; they slip into the water when somebody
 #    comes close, and are back in the sun when it is quiet again;
 #  white-tailed deer (two does, a buck, in spring and summer a fawn): dawn and dusk, grazing on open ground at a forest
@@ -40,7 +39,7 @@ const SPECIES := [
 		"fact": "It has been South Carolina's state butterfly since 1994."},
 	{"id": "dog", "name": "Trail Dog", "seen": "All year, out walking with their people",
 		"fact": "Dogs on a leash are welcome on the trail. The brown Boykin spaniel has been the state dog since 1985."},
-	{"id": "swamp_rabbit", "name": "Swamp Rabbit", "seen": "Dawn, dusk and night, on the grass above the Reedy",
+	{"id": "swamp_rabbit", "name": "Swamp Rabbit", "seen": "Along the trail, and by the Reedy at dawn, dusk and night",
 		"fact": "The largest cottontail in North America, it swims well and takes to the water to get away."},
 	{"id": "turtle", "name": "Yellow-bellied Slider", "seen": "Warm days, basking on logs in the Reedy and Furman Lake",
 		"fact": "Sliders haul out on logs to warm up in the sun and slip into the water at the first footstep."},
@@ -58,6 +57,10 @@ const BIRDS = ["cardinal", "carolina_wren", "blue_jay", "mockingbird"]
 const BIRD_POOL = 24
 const BIRD_R = 60.0
 const DUCK_POOL = 10
+const DUCK_RANGE := 150.0
+const FOLLOW_S := 4.5
+const REST_S := 17.5
+const TRAIL = preload("res://explore/trail_way.gd")
 const HERON_EVERY = 400.0
 const SQUIRREL_POOL = 6
 const BUTTERFLY_POOL = 16
@@ -95,10 +98,11 @@ var turtles := []    # {node, anim, pos, state (off / on / away), t}
 var deer := []       # {node, anim, kind, state (off / graze / alert / run / gone), t, pos, away}
 var foxes := []      # {node, anim, kind, state (off / walk / run / gone), t, pos, dir}
 var _t := 0.0
-var river_pts := []  # [pos Vector2, flow dir Vector2]
+var river_pts := []  # [pos Vector2, flow dir Vector2, end Vector2]
 var log_spots := []  # the same, every LOG_EVERY m of the river: here a log can lie off one bank or the other
 const FALLS_POOL := [Vector3(28, -10.9, 72.5), Vector3(23.5, -10.9, 73), Vector3(15, -10.9, 72)]  # mallards below the falls: the map's line runs over the rock beside the water there
 var lake_pts := []   # [pos Vector2, y]
+var _duck_grid := {} # cell -> [anchor, current, water height (NAN: sample on arrival)]
 var heron_homes := []
 
 func _ready():
@@ -116,7 +120,7 @@ func _ready():
 			if a.distance_to(b) < 0.1:
 				continue
 			var d := (b - a).normalized()
-			river_pts.append([a, d])
+			river_pts.append([a, d, b])
 			log_dist += a.distance_to(b)
 			while log_dist > LOG_EVERY:
 				log_dist -= LOG_EVERY
@@ -145,6 +149,7 @@ func _ready():
 				var p := r.position + Vector2(randf(), randf()) * r.size
 				if Geometry2D.is_point_in_polygon(p, pts):
 					lake_pts.append([p, lo + 0.12])
+	_index_ducks()
 	# perf round (load time): the animal pools are filled lazily, a few glbs per physics frame
 	# (_fill, from the title's first frames on), not all 64 before the title
 	for i in BIRD_POOL:
@@ -260,7 +265,7 @@ func sightable() -> Array:
 	for id in dogs:
 		out.append(["dog", dogs[id].node])
 	for e in rabbits:
-		if e.state != "off": out.append(["swamp_rabbit", e.node])
+		if _is_out(e): out.append(["swamp_rabbit", e.node])
 	for e in turtles:
 		if e.state == "on": out.append(["turtle", e.node])
 	for e in deer:
@@ -374,6 +379,8 @@ func _wild_tick(dt):
 	var going := Vector2(p.velocity.x, p.velocity.z).limit_length(9.0) if p is CharacterBody3D else Vector2.ZERO
 	if going.length() < 1.0: going = Vector2(-p.global_basis.z.x, -p.global_basis.z.z) * 0.5  # who stands looks that way
 	_watch_riders(dt)
+	_crossing_wait -= dt
+	_visit_wait -= dt
 	_t -= dt
 	if _t <= 0.0:
 		_t = 1.0
@@ -384,20 +391,15 @@ func _wild_tick(dt):
 	for e in birds:
 		_bird_tick(e, here, going, dt)
 	for e in ducks:
-		if e.state == "on":
-			e.t = e.get("t", 0.0) + dt  # up and down a few metres of water, never off it (lake ducks have dir 0: they stay)
-			e.node.global_position = Vector3(e.pos.x, e.y, e.pos.y) + Vector3(e.dir.x, 0.0, e.dir.y) * 3.0 * sin(e.t * 0.08)
-			if e.dir != Vector2.ZERO:
-				var way: Vector2 = e.dir * signf(cos(e.t * 0.08))
-				e.node.rotation.y = rotate_toward(e.node.rotation.y, atan2(-way.x, -way.y), dt)
+		if e.state == "on": _duck_tick(e, dt)
 	for e in herons:
 		if e.node != null: _heron_tick(e, dt)
 	for e in turtles:
 		if e.state != "off": _turtle_tick(e, dt)
 	for e in squirrels:
-		_squirrel_tick(e, here, dt)
+		_squirrel_tick(e, dt)
 	for e in rabbits:
-		_rabbit_tick(e, here, dt)
+		_rabbit_tick(e, dt)
 	for e in deer:
 		_deer_tick(e, dt)
 	for e in foxes:
@@ -406,29 +408,100 @@ func _wild_tick(dt):
 		if e.state == "on": _butterfly_tick(e, here, dt)
 	_dogs(dt)
 
+# Include the long reaches between river vertices. Keep the per-second
+# search local even when riders are on different sides of town.
+func _index_ducks():
+	for q: Vector3 in FALLS_POOL:
+		var at := Vector2(q.x, q.z)
+		_duck_grid.get_or_add(Vector2i((at / DUCK_RANGE).floor()), []).append([at, Vector2.RIGHT, q.y + .085])
+	for rp in river_pts:
+		var length: float = rp[0].distance_to(rp[2])
+		var n := ceili(length / 25.0)
+		for i in n:
+			var at: Vector2 = rp[0].lerp(rp[2], (i + .5) / n)
+			if not world._in_falls(at):
+				_duck_grid.get_or_add(Vector2i((at / DUCK_RANGE).floor()), []).append([at, rp[1], NAN])
+	for lp in lake_pts:
+		_duck_grid.get_or_add(Vector2i((lp[0] / DUCK_RANGE).floor()), []).append([lp[0], Vector2.ZERO, lp[1] + .085])
+
+func _retarget_ducks():
+	var seen := {}
+	var spots := []
+	for player in _paces:
+		var cell := Vector2i((_paces[player][0] / DUCK_RANGE).floor())
+		for x in range(-1, 2):
+			for y in range(-1, 2):
+				var key := cell + Vector2i(x, y)
+				if seen.has(key): continue
+				seen[key] = true
+				for spot in _duck_grid.get(key, []):
+					var gap := _rider_gap(spot[0])
+					if gap < DUCK_RANGE: spots.append(spot + [gap])
+	spots.sort_custom(func(a, b): return a[3] < b[3])
+	# Reuse distant ducks as new water comes into view, never a duck close
+	# to someone else. Allow a margin so the flock stays put at the boundary.
+	var keep := DUCK_RANGE
+	if spots.size() >= ducks.size() and not ducks.is_empty():
+		keep = maxf(48.0, spots[ducks.size() - 1][3])
+	var taken := {}
+	for e in ducks:
+		if e.state == "on" and _rider_gap(e.pos) > keep + 15.0:
+			e.state = "off"
+			_show(e, false)
+		if e.state == "on": taken[e.pos] = true
+	for e in ducks:
+		if e.state != "off": continue
+		while spots and taken.has(spots[0][0]): spots.pop_front()
+		if not spots: break
+		var s: Array = spots.pop_front()
+		taken[s[0]] = true
+		e.merge({"pos": s[0], "dir": s[1], "y": s[2], "state": "on", "t": 0.0,
+			"offset": Vector2.ZERO, "target": Vector2.ZERO, "follow": null, "rest": 0.0, "check": 0.0}, true)
+		if is_nan(e.y): e.y = world.river_level(e.pos, e.dir) + .185
+		e.node.global_position = Vector3(e.pos.x, e.y, e.pos.y)
+		e.node.rotation.y = _facing(e.dir) if e.dir != Vector2.ZERO else randf() * TAU
+		e.node.reset_physics_interpolation()
+		_show(e, true)
+		_clip(e, "float")
+
+# Pick a short step four times per second. A mallard stays in its own pool
+# and glides back to its drift after the rider has passed or left the game.
+func _duck_tick(e: Dictionary, dt: float):
+	e.t += dt
+	e.rest -= dt
+	e.check -= dt
+	if e.check <= 0.0:
+		e.check = .25
+		if e.rest <= 0.0:
+			var closest := 19.0
+			for p in _paces:
+				var gap: float = _paces[p][0].distance_to(e.pos)
+				if gap >= closest or absf(p.global_position.y - e.y) > 5.0 or _paces[p][2].length() < 1.0: continue
+				closest = gap
+				e.follow = p
+				e.rest = REST_S + FOLLOW_S
+		if e.rest < REST_S or not is_instance_valid(e.follow) or not _paces.has(e.follow) or _paces[e.follow][0].distance_to(e.pos) > 25.0:
+			e.follow = null
+		e.target = e.dir * 3.0 * sin(e.t * .08)
+		if e.follow:
+			var rider: Array = _paces[e.follow]
+			var to: Vector2 = rider[0] - e.pos - rider[2].normalized() * 1.5
+			if e.dir != Vector2.ZERO: to = to.project(e.dir)
+			e.target = to.limit_length(6.5)
+		var next: Vector2 = e.pos + e.offset.move_toward(e.target, .6)
+		if not (world._in_pond(next) if e.dir == Vector2.ZERO else world._in_river_water(next, -.3)):
+			e.target = e.offset if e.follow else Vector2.ZERO
+	var delta: Vector2 = e.target - e.offset
+	if delta.length_squared() > .00001:
+		e.node.rotation.y = rotate_toward(e.node.rotation.y, _facing(delta), dt * 3.5)
+		var speed := 1.85 if e.follow else minf(.85, delta.length() * 3.0)
+		e.offset = e.offset.move_toward(e.target, dt * speed)
+	var at: Vector2 = e.pos + e.offset
+	e.node.global_position = Vector3(at.x, e.y, at.y)
+
 func _retarget(here: Vector3):
 	var h2 := Vector2(here.x, here.z)
-	# mallards: river points within 250 m (daytime and night: they sleep on the water), Furman lake if near
-	var spots := []
-	for q: Vector3 in FALLS_POOL:
-		if Vector2(q.x, q.z).distance_to(h2) < 250.0: spots.append([Vector2(q.x, q.z), Vector2.RIGHT, q.y + 0.085])
-	for rp in river_pts:
-		if rp[0].distance_to(h2) < 250.0 and not world._in_falls(rp[0]):
-			spots.append([rp[0] + rp[1].orthogonal() * randf_range(-3, 3), rp[1], (world.river_level(rp[0], rp[1]) if world.has_method("river_level") else world.terrain.height(rp[0].x, rp[0].y)) + 0.1 + 0.085])  # b40: the flat river level
-	for lp in lake_pts:
-		if lp[0].distance_to(h2) < 400.0:
-			spots.append([lp[0], Vector2.ZERO, lp[1] + 0.085])
-	for k in ducks.size():
-		var e: Dictionary = ducks[k]
-		if k < spots.size() and (e.state == "off" or e.pos.distance_to(h2) > 300.0):
-			var s: Array = spots[(k * 7) % spots.size()]
-			e.pos = s[0]; e.dir = s[1]; e.y = s[2]; e.state = "on"
-			e.node.visible = true
-			e.node.rotation.y = atan2(-e.dir.x, -e.dir.y) if e.dir != Vector2.ZERO else randf() * TAU
-			_clip(e, "float")
-		elif k >= spots.size() and e.state == "on":
-			e.state = "off"
-			e.node.visible = false
+	_retarget_ducks()
 	for e in herons:  # instantiated only near the player
 		var d: float = e.home.distance_to(h2)
 		if e.state == "gone":
@@ -442,6 +515,7 @@ func _retarget(here: Vector3):
 	var park_near := parks.filter(func(pk): return Vector2(pk.c[0], pk.c[1]).distance_to(h2) < 150.0)
 	for k in squirrels.size():
 		var e: Dictionary = squirrels[k]
+		if e.state == "visit": continue
 		if park_near and e.state == "off":
 			var pk: Dictionary = park_near[k % park_near.size()]
 			e.pos = Vector2(pk.c[0], pk.c[1]) + Vector2.from_angle(randf() * TAU) * randf_range(4, 25)
@@ -495,27 +569,85 @@ func _retarget(here: Vector3):
 			_clip(e, "flutter")
 			if e.anim: e.anim.seek(randf())
 	_retarget_rabbits(h2)
+	_seat_visitor()
 	_retarget_turtles(h2)
+
+# Squirrels and rabbits only use short, dry runs without a wall, road or
+# steep drop in the way. Check once at the start, never on every step.
+func _open_run(a: Vector2, b: Vector2) -> bool:
+	var start: Vector3 = main.ground(a)
+	var end: Vector3 = main.ground(b)
+	for i in 7:
+		var f := i / 6.0
+		var q := a.lerp(b, f)
+		if not _dry(q) or world.in_carriageway(q, .5) or not world.trees_near(q, .45).is_empty(): return false
+		if absf(main.ground(q).y - lerpf(start.y, end.y, f)) > .55: return false
+	if absf(start.y - end.y) > 1.25: return false
+	var ray := PhysicsRayQueryParameters3D.create(start + Vector3.UP * .42, end + Vector3.UP * .42, 1)
+	return get_world_3d().direct_space_state.intersect_ray(ray).is_empty()
+
+# The last two rabbits wait on opposite verges a few metres apart. Lay the
+# crossings along the real trail, including its bends, ahead of either rider.
+var _crossing_wait := 5.0
+func _trail_pair():
+	if _crossing_wait > 0.0 or rabbits.size() < 2 or main.travel_pending: return
+	if rabbits[-1].state != "off" or rabbits[-2].state != "off": return
+	var race := main.get_node_or_null("ExploreSecrets/SwampRabbitRace")
+	if race and (race.out or race.phase != "idle"): return
+	var trail := TRAIL.new()
+	var players := _paces.keys()
+	if players.size() > 1: players.shuffle()
+	for player in players:
+		var v: Vector2 = _paces[player][2]
+		if v.length() < 2.0: continue
+		var d := clampf(v.length() * 2.0 + 14.0, 27.0, 52.0)
+		if not trail.lay(main, _paces[player][0], v.normalized(), d + 9.0) or trail.length < d + 7.0: continue
+		_crossing_wait = 2.0
+		var pair := []
+		for side: float in [-1.0, 1.0]:
+			var way := trail.heading(d)
+			var across := (way.orthogonal() * side + way * .24).normalized()
+			var start := trail.at(d) - across * 4.4
+			if _rider_gap(start) < 20.0 or not _open_run(start, start + across * 8.8): break
+			pair.append([start, across])
+			d += 5.0
+		if pair.size() < 2: continue
+		for i in pair.size():
+			var e: Dictionary = rabbits[-1 - i]
+			e.merge({"state": "sit", "t": float(i), "pos": pair[i][0], "across": pair[i][1]}, true)
+			e.node.global_position = main.ground(e.pos)
+			e.node.rotation.y = _facing(e.across)
+			e.node.reset_physics_interpolation()
+			_show(e, true)
+		_crossing_wait = randf_range(32.0, 55.0)
+		return
 
 # Swamp rabbits: dawn, dusk and night (sun under 12 deg, or before 9:00), on dry grass 11-14 m off the river centreline
 # (outside the 14 m river ribbon) within 120 m. Once one has run off it stays gone until the player moves on (300 m).
 func _retarget_rabbits(h2: Vector2):
+	_trail_pair()
 	var el: float = main.env.sun_elevation() if main.env else 20.0
 	var want: bool = el < 12.0 or main.hour < 9.0
 	var spots := []
 	if want:  # on the river segments near the player (vertices alone missed long straight reaches: no rabbits at all)
-		for i in river_pts.size() - 1:
+		for i in river_pts.size():
 			var a: Vector2 = river_pts[i][0]
-			var b: Vector2 = river_pts[i + 1][0]
-			if a.distance_to(b) > 400.0:
-				continue  # the next line
+			var b: Vector2 = river_pts[i][2]
 			var d: Vector2 = river_pts[i][1]
+			var closest := Geometry2D.get_closest_point_to_segment(h2, a, b)
+			if closest.distance_to(h2) > 140.0: continue
 			for t in [-20.0, 0.0, 20.0]:
-				var c: Vector2 = Geometry2D.get_closest_point_to_segment(h2, a, b) + d * t
+				var c: Vector2 = closest + d * t
 				if c.distance_to(h2) < 120.0 and spots.size() < 16:
 					spots.append(c + d.orthogonal() * (12.5 if (i + int(t)) % 2 == 0 else -12.5))
 	for k in rabbits.size():
 		var e: Dictionary = rabbits[k]
+		if e.state == "visit": continue
+		if k >= rabbits.size() - 2:
+			if e.state != "off" and _rider_gap(e.pos) > 75.0:
+				e.state = "off"
+				_show(e, false)
+			continue
 		if e.state == "gone":
 			if e.pos.distance_to(h2) > 300.0: e.state = "off"
 			continue
@@ -530,8 +662,11 @@ func _retarget_rabbits(h2: Vector2):
 			e.state = "off"
 			e.node.visible = false
 
-func _rabbit_tick(e: Dictionary, here: Vector3, dt: float):
+func _rabbit_tick(e: Dictionary, dt: float):
 	if e.state == "off" or e.state == "gone":
+		return
+	if e.state == "visit":
+		_visit_tick(e, dt)
 		return
 	e.t += dt
 	var body: Node3D = e.node.get_child(0) if e.anim == null else null  # the procedural fallback animates its body
@@ -540,9 +675,12 @@ func _rabbit_tick(e: Dictionary, here: Vector3, dt: float):
 			body.rotation.x = -0.12 * maxf(0.0, sin(e.t * 2.6))
 		else:
 			_clip(e, "nibble" if fmod(e.t, 5.0) < 3.0 else "sit")
-		if e.node.global_position.distance_to(here) < 6.0:
-			var away := Vector2(e.node.global_position.x - here.x, e.node.global_position.z - here.z)
+		var near := _nearest_rider(e.pos)
+		var crossing: bool = e.get("across", Vector2.ZERO) != Vector2.ZERO
+		if near[0].length() < (maxf(11.0, near[1] * 2.0 + 5.0) if crossing else 6.0):
+			var away: Vector2 = -near[0]
 			e.away = away.normalized() if away.length() > 0.01 else Vector2.RIGHT
+			if crossing: e.away = e.across
 			e.state = "hop"
 			e.hops = 0
 			e.t = 0.0
@@ -560,6 +698,12 @@ func _rabbit_tick(e: Dictionary, here: Vector3, dt: float):
 			e.pos += e.away * 1.1
 			u = e.t / hop_s
 			if e.hops >= 8:
+				if e.get("across", Vector2.ZERO) != Vector2.ZERO:
+					e.across = Vector2.ZERO
+					e.state = "sit"
+					e.t = 0.0
+					e.node.global_position = main.ground(e.pos)
+					return
 				e.state = "gone"
 				e.node.visible = false
 				rabbits_fled += 1
@@ -908,8 +1052,70 @@ func _butterfly_tick(e: Dictionary, here: Vector3, dt: float):
 	e.node.global_transform = Transform3D(Basis(Quaternion(Vector3.UP, e.look).slerp(e.tilt, on)).scaled(Vector3.ONE * FLUTTER), at)  # on the flower it lies as the flower does, head up
 	_clip(e, "rest" if e.sit >= 1.0 else "flutter", 0.15)
 
-func _squirrel_tick(e: Dictionary, here: Vector3, dt: float):
-	if e.state == "sit" and e.node.global_position.distance_to(here) < 6.0:
+# Sit and Watch has already allowed time for the camera to settle. A squirrel
+# by day or a rabbit at dusk comes in, looks around, then retraces its run.
+var _visit_wait := 0.0
+func _seat_visitor():
+	if _visit_wait > 0.0: return
+	var sit := get_node_or_null("/root/Interact/explore/sit")
+	if not sit or not sit.watching or sit.idle < 5.0: return
+	var p: Node3D = main.me()
+	if not p or not p.parked or main.travel_pending: return
+	_visit_wait = randf_range(34.0, 58.0)
+	var at := Vector2(p.global_position.x, p.global_position.z)
+	var front := -Vector2(p.global_basis.z.x, p.global_basis.z.z).normalized()
+	var stop := at + front * 3.6
+	if absf(main.ground(stop).y - p.global_position.y) > 1.2: return
+	var spare := {}
+	# Prefer one the player can already see. Otherwise borrow a distant
+	# member of the pool and let it enter from the side of the bench.
+	var visitors: Array = rabbits.slice(0, 2) if main.env and main.env.sun_elevation() < 5.0 else squirrels
+	for e in visitors:
+		if e.state == "off" or (e.state == "sit" and _rider_gap(e.pos) >= 25.0):
+			spare = e
+		elif e.state == "sit" and front.dot(e.pos - at) > 0.0 and e.pos.distance_to(stop) < 10.0 and _open_run(e.pos, stop):
+			_visit(e, p, e.pos, stop)
+			return
+	if spare.is_empty(): return
+	var side := front.orthogonal() * (1.0 if randf() < .5 else -1.0)
+	for hand: float in [-1.0, 1.0]:
+		var start := stop + side * hand * 7.0 + front
+		if _rider_gap(start) < 6.0 or not _open_run(start, stop): continue
+		_visit(spare, p, start, stop)
+		return
+
+func _visit(e: Dictionary, p: Node3D, start: Vector2, stop: Vector2):
+	e.merge({"state": "visit", "sitter": p, "home": start, "pos": start, "stop": stop, "t": 4.0}, true)
+	e.node.global_position = main.ground(start)
+	e.node.rotation = Vector3(0, _facing(stop - start), 0)
+	e.node.reset_physics_interpolation()
+	_show(e, true)
+	_clip(e, "hop" if e.kind == "swamp_rabbit" else "run")
+
+func _visit_tick(e: Dictionary, dt: float):
+	if not is_instance_valid(e.sitter) or not e.sitter.parked or not _paces.has(e.sitter) or _paces[e.sitter][0].distance_to(e.stop) > 5.0:
+		e.t = 0.0
+	for p in _paces:
+		if p != e.sitter and _paces[p][0].distance_to(e.pos) < 5.0: e.t = 0.0
+	if e.t > 0.0 and e.pos == e.stop:
+		e.t -= dt
+		_clip(e, "sit")
+		e.node.rotation.y = rotate_toward(e.node.rotation.y, _facing(_paces[e.sitter][0] - e.pos), dt * 6.0)
+		return
+	var target: Vector2 = e.home if e.t <= 0.0 else e.stop
+	_clip(e, "hop" if e.kind == "swamp_rabbit" and e.t > 0.0 else "run")
+	e.node.rotation.y = rotate_toward(e.node.rotation.y, _facing(target - e.pos), dt * 14.0)
+	e.pos = e.pos.move_toward(target, (4.0 if e.t <= 0.0 else 2.4) * dt)
+	e.node.global_position = main.ground(e.pos)
+	if e.t <= 0.0 and e.pos == e.home:
+		e.state = "sit"
+		e.sitter = null
+		_clip(e, "sit")
+
+func _squirrel_tick(e: Dictionary, dt: float):
+	if e.state == "visit":
+		_visit_tick(e, dt)
+	elif e.state == "sit" and _rider_gap(e.pos) < 6.0:
 		var best := -1
 		for i in world.trees_near(e.pos, 20.0):  # the nearest tree within 20 m
 			if best < 0 or world.tree_spots[i].distance_to(e.pos) < world.tree_spots[best].distance_to(e.pos):
@@ -958,7 +1164,7 @@ const FORGIVEN := 5.0
 const PATIENT := 5.0
 const LEAP_S := 1.04               # the deer's first leap from standing; the run takes over from it
 const POUNCE := [0.92, 1.62, 2.1]  # the fox is in the air between these seconds of its jump, and this far
-var _paces := {}                   # rider -> [place, m/s]; it falls off over two seconds, so braking late still counts
+var _paces := {}                   # rider -> [place, recent m/s, current velocity]; braking late still counts
 var deer_fled := 0
 
 func _show(e: Dictionary, on: bool):  # a hidden animal's player sleeps too
@@ -977,7 +1183,16 @@ func _watch_riders(dt: float):
 	for p: Node3D in main.local_riders():
 		var at := Vector2(p.global_position.x, p.global_position.z)
 		var was: Array = before.get(p, [at, 0.0])
-		_paces[p] = [at, maxf(minf(at.distance_to(was[0]) / maxf(dt, 0.001), 12.0), was[1] - 4.0 * dt)]
+		var velocity := Vector2.ZERO
+		if p is CharacterBody3D and not p.get("parked") and not p.get("indoors") and p.get("mode") not in ["plane", "jetpack"]:
+			velocity = Vector2(p.velocity.x, p.velocity.z)
+		_paces[p] = [at, maxf(minf(at.distance_to(was[0]) / maxf(dt, 0.001), 12.0), was[1] - 4.0 * dt), velocity]
+
+func _rider_gap(at: Vector2) -> float:
+	var best := INF
+	for p in _paces:
+		best = minf(best, at.distance_squared_to(_paces[p][0]))
+	return sqrt(best)
 
 func _nearest_rider(at: Vector2) -> Array:  # [way to the rider, m/s]
 	var best := [Vector2(9999, 0), 0.0]
@@ -1463,7 +1678,7 @@ func counts() -> Dictionary:
 	var c := {"birds": birds.filter(func(b): return b.state != "off").size(), "mallard": ducks.filter(func(d): return d.state == "on").size(),
 		"heron": herons.filter(func(h): return h.node != null).size(), "squirrel": squirrels.filter(func(s): return s.state != "off").size(),
 		"butterfly": butterflies.filter(func(b): return b.state == "on").size(), "dog": dogs.size(),
-		"swamp_rabbit": rabbits.filter(func(r): return r.state in ["sit", "hop"]).size(), "turtle": turtles.filter(func(t): return t.state == "on").size(),
+		"swamp_rabbit": rabbits.filter(_is_out).size(), "turtle": turtles.filter(func(t): return t.state == "on").size(),
 		"deer": deer.filter(func(d): return d.state in ["graze", "alert", "run"]).size(), "fox": foxes.filter(func(f): return f.state in ["walk", "run"]).size()}
 	for k in BIRDS:
 		c[k] = birds.filter(func(b): return b.state != "off" and b.kind == k).size()

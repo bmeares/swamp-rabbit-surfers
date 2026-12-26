@@ -11,6 +11,8 @@ extends Node3D
 # State: save.seasonal {stamps: {eid: [years]}, done: {"eid/aid": true}, found: {"eid/aid": [idx]},
 #   year_found: {"eid/aid@year": [idx]}, nights: {"eid/aid": [days]}, badges: [eid], decor: [item ids], seen: {eid: year}}
 const NOMA = preload("res://events/noma_concert.gd")
+const TONIGHT = preload("res://events/tonight.gd")
+const PARTY = preload("res://explore/party_pickup.gd")
 var concert: NOMA
 const DATA := "res://events/seasonal.json"
 const GLINT = preload("res://explore/glint.gd")
@@ -149,8 +151,11 @@ func _process(dt: float):
 	if _tick <= 0.0:
 		_tick = 0.5
 		_refresh()
-		_stream_picks(p)
+		_stream_picks()
 		_stream_drift(p)
+		if sec and not main.begin_pending and not main.travel_pending:
+			TONIGHT.award(self)
+			TONIGHT.follow(self, p)
 	var ok: bool = sec != null and sec.can_collect(p)
 	for eid in active:
 		_activities(eid, p, dt, ok)
@@ -288,14 +293,17 @@ func _activities(eid: String, p: Node3D, dt: float, ok: bool):
 							if sec: sec.toast(defs[eid].name, "%s %d / %d" % [a.name, yseen.size(), int(a.count)], "", 2.6)
 			"collect":
 				if not _in_when(a): continue
-				var here3 := p.global_position
+				var riders := PARTY.riders(main)
 				var cur: Dictionary = picks.get(k, {})
 				for idx in cur.keys():
 					var n: Node3D = cur[idx]
 					if not is_instance_valid(n): continue
 					var at: Vector3 = n.get_meta("at")
-					if Vector2(here3.x - at.x, here3.z - at.z).length() < float(a.radius_m) and absf(here3.y - at.y) < 2.4:
+					for rider: Node3D in riders:
+						var diff := rider.global_position - at
+						if absf(diff.y) >= 2.4 or Vector2(diff.x, diff.z).length() >= float(a.radius_m): continue
 						_pick(eid, a, int(idx))
+						break # one pickup and one reward, even riding side by side
 
 func _year_done(k: String) -> bool:
 	return bool(state().year_found.get(k + "@" + str(season_year()) + ":done", false))
@@ -483,8 +491,8 @@ func _kerb(c: Vector2, dir: Vector2, side: float, kerb_m: float) -> Vector2:
 	if w and w.has_method("in_carriageway") and w.in_carriageway(q, 0.3): return Vector2.INF
 	return q
 
-func _stream_picks(p: Node3D):
-	var here := Vector2(p.global_position.x, p.global_position.z)
+func _stream_picks():
+	var riders := PARTY.riders(main)
 	var y := season_year()
 	for eid in active:
 		for a in defs[eid].get("activities", []):
@@ -499,7 +507,10 @@ func _stream_picks(p: Node3D):
 				var at: Vector3 = spots[i]
 				# The first pass can precede the terrain collider, especially after fast travel.
 				# Confirm once on approach, including a change in elevation at the same XZ.
-				var distance := here.distance_to(Vector2(at.x, at.z))
+				var distance := INF
+				for rider: Node3D in riders:
+					var diff := rider.global_position - at
+					distance = minf(distance, Vector2(diff.x, diff.z).length())
 				var tier := 2 if distance < 18.0 else (1 if distance < NUDGE_R else 0)
 				if tier > int(fixed.get(i, 0)):
 					fixed[i] = tier
@@ -510,7 +521,7 @@ func _stream_picks(p: Node3D):
 						if is_instance_valid(cur.get(i)):
 							cur[i].position = at + Vector3.UP * float(a.get("hover_m", 0.0))
 							cur[i].set_meta("at", at)
-				var near := here.distance_to(Vector2(at.x, at.z)) < PICK_R and show
+				var near := distance < PICK_R and show
 				var want: bool = near and (not i in yf or a.get("keep", false))
 				if want and not is_instance_valid(cur.get(i)):
 					var n := _pickup(str(a.look), at + Vector3.UP * float(a.get("hover_m", 0.0)))

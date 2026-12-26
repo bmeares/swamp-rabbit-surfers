@@ -29,7 +29,7 @@ const SEASON_MUL = {
 	"spring": [Color(1.02, 1.08, 0.92), Color(1.0, 1.06, 0.9), Color.WHITE, Color(1.0, 1.06, 0.9), Color.WHITE, Color.WHITE],
 	"summer": [Color.WHITE, Color.WHITE, Color.WHITE, Color.WHITE, Color.WHITE, Color.WHITE],
 	"fall": [Color(1.04, 0.97, 0.88), Color(1.25, 0.97, 0.8), Color(1.04, 0.98, 0.94), Color(1.14, 0.98, 0.8), Color.WHITE, Color.WHITE],
-	"winter": [Color(1.19, 0.96, 1.31), Color(1.12, 0.93, 1.13), Color(0.96, 0.95, 0.96), Color(1.13, 0.99, 1.22), Color(0.98, 0.99, 1.02), Color.WHITE],
+	"winter": [Color(1.24, 0.96, 1.23), Color(1.12, 0.93, 1.13), Color(0.96, 0.95, 0.96), Color(1.19, 0.98, 1.15), Color(0.98, 0.99, 1.02), Color.WHITE],
 }
 const SNOW = Color(0.86, 0.88, 0.92)
 static var _tex_cache := {}  # layer index -> [albedo ImageTexture, normal ImageTexture]

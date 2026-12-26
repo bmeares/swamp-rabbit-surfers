@@ -157,6 +157,9 @@ class Song:
 # Mix positions, recorded strike, amplitude, pan, damping, tone, attack.
 # Compensation across samples is deliberately partial to retain each string's character.
 CHAIRS = {
+ 'mandolin': ('guitar',.59,1.04,.16,.24,1.,.001),
+ 'surf': ('guitar',.67,1.02,.12,.26,1.,.002),
+ 'tine': ('electric',.45,.66,-.12,.39,1,0),
  'thumb': ('guitar',.47,1.35,-.12,.30,.91,.002),
  'pick':  ('guitar',.38,1.13,-.24,.33,.97,.002),
  'nylon': ('guitar',.50,1.16, .13,.43,.97,.002),
@@ -231,7 +234,14 @@ def play(s):
                 g*=.89
             if part=='theme': previous=(m,t)
         g*=rng.uniform(.94,1.055)
-        if ins in ('bass','mallet'):
+        if ins=='electric':
+            # Soft struck tine. The attack brightens and dies before the body.
+            t=np.arange(round((dur+rel)*SR))/SR
+            phase=2*np.pi*440*2**((m-69)/12)*t
+            y=.115*(np.sin(phase+.51*np.sin(2*phase)*np.exp(-6*t))+.18*np.sin(2.006*phase))
+            y*=np.minimum(1,t/.008)*np.exp(-t*1.65)*np.cos(np.maximum(0,t-dur)*np.pi/(2*rel))**2
+            y=np.stack((y,y*(.94+.06*np.sin(2*np.pi*3.2*t))),axis=1)
+        elif ins in ('bass','mallet'):
             y=struck(m,dur,rel,ins=='bass')
         else:
             inst=M.inst(ins)
@@ -245,6 +255,19 @@ def play(s):
             strike=vel*np.clip(1+.29*(g-1),.78,1.12)
             if v=='bell': strike=min(.387,strike)
             y=inst.note(m,strike,dur,attack=min(att,dur*.61),release=rel,bright=bright)
+            if v=='mandolin':
+                # Paired strings just apart in pitch, picked in succession.
+                twin=signal.resample_poly(y,499,500,axis=0)
+                shift=round(SR*.009)
+                y=S.highpass(y,270)*.78
+                y[shift:]+=S.highpass(twin[:len(y)-shift],285)*.55
+            if v=='surf':
+                # A tremolo amp and a short, dark slapback.
+                t=np.arange(len(y))/SR
+                y=.125*np.tanh(y*10)*(.88+.12*np.sin(2*np.pi*4.8*t[:,None]))
+                shift=round(SR*.137)
+                y=np.pad(y,((0,shift),(0,0)))
+                y[shift:]+=.27*S.lowpass(y[:-shift,::-1],2600)
             if v=='bow': y=S.lowpass(y,1120,order=3)
             if v=='glass': y=S.highpass(y,330*2**((m-69)/12))
         if v=='left' and part=='bass':

@@ -11,6 +11,7 @@ const DATA := "res://data/content/rabbit_tokens.json"
 const CACHES := "res://explore/secrets.json"
 const CACHE_DRAW := 260.0
 const GLINT = preload("res://explore/glint.gd")
+const DISCOVERY = preload("res://explore/discovery.gd")
 const PARTY = preload("res://explore/party_pickup.gd")  # b52 COLLECT
 var life: Node
 var tokens: Array = []
@@ -104,6 +105,8 @@ func _process(dt: float):
 		var near: bool = q.is_finite() and PARTY.nearest_xz(life.main, q) < draw  # b52 COLLECT: any local rider
 		if token.id in found or not near:
 			if visuals.has(token.id):
+				if not multiplayer.is_server() and near and token.id in found and request_at.has(token.id):
+					DISCOVERY.pickup(self, positions[token.id], "cache" if token.get("cache", false) else "token")
 				visuals[token.id].queue_free()
 				visuals.erase(token.id)
 			continue
@@ -167,6 +170,8 @@ func _claim_for(peer: int, id: String, player) -> bool:
 		if sec and peer == multiplayer.get_unique_id(): sec.toast("Golden cache", str(token.name), "+%d Rabbit Bucks" % value)
 	else:
 		main.set_save.rpc_id(peer, account, "Hidden rabbit! +200 Rabbit Bucks · %d/%d discovered" % [found.size(), tokens.size()])
+	if peer == multiplayer.get_unique_id():
+		DISCOVERY.pickup(self, positions[id], "cache" if cache else "token", int(account.bucks))
 	return true
 
 # The same reading feeds the map pin and the distance text. Never expose

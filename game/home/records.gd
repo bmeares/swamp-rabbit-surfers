@@ -9,13 +9,13 @@ const SCORE := "res://assets/v2/audio/music_b40/"
 const RECORDS := [
 	{"title":"The Long Way Home", "subtitle":"A guitar & piano duet", "time":"1:19", "db":-6.,
 	 "path":"res://assets/v3/audio/music/pinckney.ogg","art":preload("res://home/prints/stage.webp"),"ink":Color("b35438")},
-	{"title":"Front Porch", "subtitle":"Afternoon on the trail", "time":"3:14", "db":-7.,
+	{"title":"Two Mugs on the Steps", "subtitle":"Afternoon on the trail", "time":"2:44", "db":-7.,
 	 "path":SCORE+"porch_day.ogg","art":preload("res://home/prints/unity.webp"),"ink":Color("46634a")},
-	{"title":"Main Street Keys", "subtitle":"A walk down Main Street", "time":"3:09", "db":-9.,
+	{"title":"Saturday Paper", "subtitle":"A walk down Main Street", "time":"2:28", "db":-9.,
 	 "path":SCORE+"keys_day.ogg","art":preload("res://home/prints/court.webp"),"ink":Color("35636a")},
-	{"title":"After the Rain", "subtitle":"Front Porch, a softer take", "time":"2:45", "db":-5.,
+	{"title":"The Last Porch Light", "subtitle":"A quiet ride home", "time":"3:27", "db":-5.,
 	 "path":SCORE+"porch_soft.ogg","art":preload("res://home/prints/falls.webp"),"ink":Color("586886")},
-	{"title":"Last Light", "subtitle":"Main Street after dark", "time":"2:11", "db":-7.,
+	{"title":"Rain at the Rialto", "subtitle":"Main Street after dark", "time":"3:12", "db":-7.,
 	 "path":SCORE+"keys_soft.ogg","art":preload("res://home/prints/lamps.webp"),"ink":Color("753d4b")},
 	{"title":"Under the Dogwoods", "subtitle":"Live at NOMA Square", "time":"2:00", "db":-7.,
 	 "path":preload("res://events/noma_concert.gd").SONG,"art":preload("res://home/prints/noma.webp"),"ink":Color("266753")}
@@ -121,7 +121,9 @@ func _sync():
 		track.add_theme_color_override("font_color",P.HONEY if active else P.PAPER)
 		track.accessibility_name = ("Stop " if active else "Play ")+str(RECORDS[i].title)
 	var audio := get_node_or_null("/root/Audio")
-	if audio and float(audio.vol.get("music",1.))<=.001:
+	if audio and audio.soundtrack != audio.FULL:
+		_status.text = "Choose Full soundtrack in Sound settings to hear these records."
+	elif audio and float(audio.vol.get("music",1.))<=.001:
 		_status.text = "Music is muted in Sound settings."
 	elif home.record_index>=0:
 		_status.text = "Playing  ·  "+str(RECORDS[home.record_index].title)

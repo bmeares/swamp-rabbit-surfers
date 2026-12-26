@@ -47,7 +47,7 @@ func run():
 		var f: Dictionary = sp.frame(s.reward.id)
 		check(!f.is_empty() and f.kind=="frame","valid reward for "+s.name)
 		count += 1
-	check(count==9 and sp.frame_count()==count+3,"Gallery includes the starter, two outings and nine discoveries")
+	check(count==9 and sp.frame_count()==count+4,"Gallery includes the starter, three outings and nine discoveries")
 	var gate: Vector2 = park.ARCH
 	var p: Vector3 = host.ground(gate,true)
 	check(sp.inside(place,p),"the arbor is within the spot")

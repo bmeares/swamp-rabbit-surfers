@@ -5,6 +5,7 @@ extends RefCounted
 const RULES = preload("res://content/trail_network/rules.gd")
 const ROUTES = preload("res://content/trail_network/routes.gd")
 const PROPS = preload("res://content/trail_network/props.gd")
+const HELPERS = preload("res://content/story_helpers.gd")
 var mission: Node3D
 var step: Dictionary
 var root: Node3D
@@ -27,7 +28,10 @@ func progress() -> Dictionary: return {"visible": false}
 
 func teardown():
 	end()
-	if is_instance_valid(root): root.queue_free()
+	if is_instance_valid(root):
+		# Dashes still scheduled this frame hold a Callable to this task.
+		root.process_mode = Node.PROCESS_MODE_DISABLED
+		root.queue_free()
 	root = null
 
 func end(): pass
@@ -40,6 +44,12 @@ func clock(dt: float):
 
 func rider() -> Node3D:
 	return mission.rider()
+
+func friends() -> Array:
+	return HELPERS.friends(mission.content.main)
+
+func credit(p: Node3D, words: String):
+	HELPERS.credit(mission.content.main, p, RULES.QUEST, words)
 
 func rider_xz() -> Vector2:
 	var at: Vector3 = rider().global_position

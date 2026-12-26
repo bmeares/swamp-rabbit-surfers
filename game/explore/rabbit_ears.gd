@@ -6,6 +6,7 @@ extends Node3D
 # b35 put the ears on the rider's head (one gold bead per hop); b40 replaced them with HUD icons while airborne. Saved as save.rabbit_ears = [source ids]. Group "rabbit_ears" API: grant / count / max_hops /
 # buy / next_price / entries.
 const GLINT = preload("res://explore/glint.gd")
+const DISCOVERY = preload("res://explore/discovery.gd")
 const PARTY = preload("res://explore/party_pickup.gd")  # b52 COLLECT
 const PLAYER = preload("res://player/player.gd")
 const TOTAL := 14
@@ -188,8 +189,9 @@ func _physics_process(dt: float):
 		if not pickups.has(e.id): pickups[e.id] = _make_pickup(at)
 		pickups[e.id].position = at
 		for r in PARTY.riders(main):  # b52 COLLECT: any local rider picks it up
-			if (can if r == p else sec.can_collect(r)) and reach(r.global_position, at):
+			if count() < TOTAL and (can if r == p else sec.can_collect(r)) and reach(r.global_position, at):
 				grant(e.id)
+				DISCOVERY.pickup(self, at, "ear")
 				PARTY.announce(main, r, "a Swamp Rabbit ear")
 				break
 

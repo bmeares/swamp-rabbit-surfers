@@ -7,6 +7,7 @@ check_engine()
 from prepare_macos_template import prepare
 prepare()
 from steam_assets import stage as stage_steam, add_to_zip as zip_steam
+from compact_release_data import check_desktop_pack, stage_desktop, stage_linux_seed
 ROOT = Path(__file__).resolve().parents[1]
 parser=argparse.ArgumentParser()
 parser.add_argument('--build',default='b17')
@@ -41,9 +42,7 @@ run(['godot','--headless','--path','game','--import'],'release-import.log')
 run(['python3','tools/configure_texture_streaming.py','--write'],'texture-streaming.log')
 run(['godot','--headless','--path','game','--import'],'streaming-import.log')
 # Android exports from its own staged project dir (STAGE) with its own user dir, in a worker thread, while the desktop
-# presets export from game/. The copy of game/ is taken here, synchronously (~3 s), after release-import and before any
-# desktop export starts: desktop exports rewrite game/.godot caches (uid_cache.bin, filesystem_cache, exported/), so a
-# copy taken during them could be torn. The worker then runs the shrink pass on the copy (--no-copy) and the chain.
+# presets share a second isolated copy with compact city tiles and JSON. Neither stage rewrites the original bakes.
 android_env=dict(env, XDG_DATA_HOME=tempfile.mkdtemp(prefix=f'srs-{args.build}-android-'))
 (Path(android_env['XDG_DATA_HOME'])/'godot').mkdir()
 (Path(android_env['XDG_DATA_HOME'])/'godot/export_templates').symlink_to(Path(os.environ.get('XDG_DATA_HOME', Path.home()/'.local/share'))/'godot/export_templates',target_is_directory=True)
@@ -61,14 +60,24 @@ def android():
     run(['godot','--headless','--path',str(STAGE),'--export-release','Android',str(raw)],'android-export.log',env=e)
     run(['python3','assets-src/shrink/repack_apk.py',str(raw),str(apk)],'android-signature.log',env=e)
     run(['python3','tools/check_b9_assets.py',str(STAGE),str(apk)],'android-assets.log',env=e)
+    run(['python3','tools/check_b9_art_pack.py',str(STAGE),str(apk)],'android-art.log',env=e)
     run(['python3','tools/check_pack_required.py','game',str(apk)],'android-required.log',env=e)
     run(['python3','tools/check_pack_load.py',str(apk),'--android'],'android-pack-load.log',env=e)
 pool=concurrent.futures.ThreadPoolExecutor(max_workers=1)
 android_job=pool.submit(android)
+desktop_tmp=tempfile.TemporaryDirectory(prefix=f'srs-{args.build}-desktop-')
+desktop=Path(desktop_tmp.name)/'game'
 try:
-    run(['godot','--headless','--path','game','--export-release','Linux',str(OUT/'linux/swamp_rabbit_surfers.x86_64')],'linux-export.log')
-    run(['godot','--headless','--path','game','--export-release','macOS',str(OUT/f'macos/swamp_rabbit_surfers-{VERSION}-macos.zip')],'macos-export.log')
-    run(['godot','--headless','--path','game','--export-release','Windows',str(OUT/'windows/swamp_rabbit_surfers.exe')],'windows-export.log')
+    stage_desktop(ROOT/'game',desktop)
+    run(['godot','--headless','--path',str(desktop),'--export-release','Linux',str(OUT/'linux/swamp_rabbit_surfers.x86_64')],'linux-export.log')
+    run(['godot','--headless','--path',str(desktop),'--export-release','macOS',str(OUT/f'macos/swamp_rabbit_surfers-{VERSION}-macos.zip')],'macos-export.log')
+    run(['godot','--headless','--path',str(desktop),'--export-release','Windows',str(OUT/'windows/swamp_rabbit_surfers.exe')],'windows-export.log')
+    for platform in ('linux','windows'):
+        check_desktop_pack(desktop, OUT/platform/'swamp_rabbit_surfers.pck')
+    with zipfile.ZipFile(OUT/f'macos/swamp_rabbit_surfers-{VERSION}-macos.zip') as mac:
+        mac_pack, = (name for name in mac.namelist() if name.endswith('.pck'))
+        check_desktop_pack(desktop, Path(mac.extract(mac_pack,desktop_tmp.name)))
+    run(['python3','tools/check_b9_art_pack.py',str(desktop),str(OUT/'linux/swamp_rabbit_surfers.pck')],'linux-art.log')
     # An interrupted export can leave a large temporary pack beside the final
     # one. Never carry that partial pack into a resumed Windows release zip.
     for temporary in (OUT/'windows').glob('swamp_rabbit_surfers.pck-*'): temporary.unlink()
@@ -93,17 +102,13 @@ finally:
     # Always join the Android worker: a desktop failure waits for it (no orphaned export), and an Android failure
     # (CalledProcessError) is re-raised here, before packaging. If both fail, the desktop error propagates.
     pool.shutdown(wait=True)
+    desktop_tmp.cleanup()
 android_job.result()
 for file in [raw,raw.with_suffix('.apk.idsig')]:file.unlink(missing_ok=True)
 for name in ['launch.sh','launch-safe.sh']:shutil.copy2(ROOT/'tools/steamdeck'/name, OUT/'linux'/name)
 (OUT/'linux/README.txt').write_text(f'Swamp Rabbit Surfers {VERSION}\nRun ./launch.sh. Steam Deck: ./launch.sh --deck-basic\nSix independent Story / Free Play slots; legacy saves are preserved.\nStart: pause. X: use. LB: mission map. D-pad right / L3: Actions.\nSee the accompanying release checkpoint for platform validation details.\n')
 stage_steam(OUT/'linux')
-# These optional PSOs match a single GPU/driver UUID. The pre-engine launcher
-# checks that identity; every other device keeps normal compilation behavior.
-deck_seed=ROOT/'assets-src/cache/steamdeck'
-if (deck_seed/'manifest.json').exists():
-    shutil.copy2(ROOT/'tools/steamdeck/seed_pipelines.py',OUT/'linux/Steam/seed_pipelines.py')
-    shutil.copytree(deck_seed,OUT/'linux/Steam/pipeline_cache',dirs_exist_ok=True)
+stage_linux_seed(OUT/'linux')
 archive=OUT/f'swamp_rabbit_surfers-{VERSION}-linux.tar.gz'
 with tarfile.open(archive,'w:gz') as tar:tar.add(OUT/'linux',arcname='SwampRabbitSurfers')
 for archive_path in [apk,OUT/f'macos/swamp_rabbit_surfers-{VERSION}-macos.zip']:

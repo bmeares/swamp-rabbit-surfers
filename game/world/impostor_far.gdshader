@@ -10,9 +10,10 @@ uniform sampler2DArray normal_arr : filter_linear_mipmap, repeat_disable;
 uniform vec4 frames[16];   // frame_w, frame_h, center_h, alpha_cut
 uniform vec4 tints[16];    // season_tint rgb, tint_mix
 uniform float desats[16];
-uniform float variety = 0.0;  // b40: as impostor.gdshader (0: far_field does not copy it yet)
+uniform float variety = 0.0;  // copied from the single-family material
 global uniform float weather_snow;
-varying vec2 frame;
+varying flat vec2 frame;
+varying flat vec4 tint;
 varying mat3 local_to_view;
 varying flat int layer;
 varying float tone;
@@ -20,6 +21,13 @@ varying float tone;
 void vertex() {
 	layer = clamp(int(INSTANCE_CUSTOM.r + 0.5), 0, 15);
 	vec4 fr = frames[layer];
+	// far_field packs sRGB Colors into a plain vec4 array. Match the single
+	// card's source_color conversion or crowns pale at the tile boundary.
+	tint = tints[layer];
+	if (!OUTPUT_IS_SRGB) {
+		tint.rgb = mix(pow((tint.rgb + 0.055) / 1.055, vec3(2.4)),
+				tint.rgb / 12.92, lessThanEqual(tint.rgb, vec3(0.04045)));
+	}
 	vec3 cam = (inverse(MODEL_MATRIX) * vec4(CAMERA_POSITION_WORLD, 1.0)).xyz;
 	vec3 flat_dir = normalize(vec3(cam.x, 0.0, cam.z) + vec3(1e-4, 0.0, 0.0));
 	vec3 right = vec3(-flat_dir.z, 0.0, flat_dir.x);
@@ -42,8 +50,7 @@ void fragment() {
 	vec4 a = texture(albedo_arr, uv);
 	if (a.a < frames[layer].w) { discard; }
 	float lum = dot(a.rgb, vec3(0.3, 0.59, 0.11));
-	vec4 tn = tints[layer];
-	vec3 c = mix(a.rgb, tn.rgb * lum * 2.2, tn.a);
+	vec3 c = mix(a.rgb, tint.rgb * lum * 2.2, tint.a);
 	ALBEDO = mix(c, vec3(lum), desats[layer]) * tone;
 	vec3 n = texture(normal_arr, uv).rgb * 2.0 - 1.0;
 	NORMAL = normalize(local_to_view * n);

@@ -1034,6 +1034,7 @@ func _in_view(xz: Vector2) -> bool:
 	if xz.distance_to(_spots[_nearest(xz)]) > NPC_RENDER_RADIUS: return false
 	var at := Vector3(xz.x, 0.0, xz.y)
 	for rider in _riders:
+		if not is_instance_valid(rider): continue  # A pad can leave between rider refreshes.
 		var cam = rider.get("cam")
 		if not is_instance_valid(cam): cam = get_viewport().get_camera_3d()
 		if cam == null: continue

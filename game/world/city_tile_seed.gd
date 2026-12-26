@@ -38,13 +38,33 @@ static func _atomic(path: String,bytes: PackedByteArray) -> bool:
  if not ok:DirAccess.remove_absolute(ProjectSettings.globalize_path(temporary))
  return ok
 
+static func _load_entries(path: String,entries: Dictionary,payloads: Dictionary,shared: Array=[]) -> bool:
+ var zip:=ZIPReader.new()
+ if zip.open(path)!=OK:return false
+ var names:=zip.get_files() if shared.is_empty() else PackedStringArray(shared)
+ var pattern:=RegEx.new();pattern.compile("^-?[0-9]+_-?[0-9]+(_[a-z][a-z0-9_]*(\\+-?[0-9]+\\+-?[0-9]+)?)?\\.(arr|txt)$")
+ for name: String in names:
+  if payloads.has(name) or not entries.has(name) or pattern.search(name)==null:zip.close();return false
+  var expected: Variant=entries[name]
+  if not expected is Dictionary:zip.close();return false
+  var bytes:=zip.read_file(name)
+  if bytes.size()!=int(expected.get("bytes",-1)) or _sha(bytes)!=str(expected.get("sha256","")):zip.close();return false
+  payloads[name]=bytes
+ zip.close()
+ return true
+
 static func _seed(config: Dictionary,result: Dictionary):
  result.status="rejected";result.written=0;result.preserved=0;result.tiles=0
  if not FileAccess.file_exists(config.archive) or not FileAccess.file_exists(config.manifest):result.status="unavailable";return
  var metadata: Variant=JSON.parse_string(FileAccess.get_file_as_string(config.manifest))
  var bootstrap: Variant=JSON.parse_string(FileAccess.get_file_as_string(config.bootstrap))
  if not metadata is Dictionary or not bootstrap is Dictionary:return
- if metadata.get("schema")!=1 or metadata.get("quality")!=config.quality or metadata.get("density")!=config.density or metadata.get("cache_format")!=config.cache_format:return
+ var shared: Variant=metadata.get("shared_entries",[])
+ if not shared is Array:return
+ if metadata.get("schema")==2:
+  if config.quality!="High" or shared.is_empty() or not FileAccess.file_exists(ARCHIVE):return
+ elif metadata.get("schema")!=1 or not shared.is_empty():return
+ if metadata.get("quality")!=config.quality or metadata.get("density")!=config.density or metadata.get("cache_format")!=config.cache_format:return
  var hashes: Variant=metadata.get("source_files")
  if not hashes is Dictionary or hashes.is_empty() or hashes!=bootstrap.get("files",{}):return
  if metadata.get("tile_signature_files",[])!=config.inputs:return
@@ -79,20 +99,12 @@ static func _seed(config: Dictionary,result: Dictionary):
    result.preserved=existing_tiles
    result.status="ready"
    return
- var zip:=ZIPReader.new()
- if zip.open(config.archive)!=OK:return
- var names:=zip.get_files()
- if names.size()!=entries.size():zip.close();return
  var payloads: Dictionary={}
- var pattern:=RegEx.new();pattern.compile("^-?[0-9]+_-?[0-9]+(_[a-z][a-z0-9_]*(\\+-?[0-9]+\\+-?[0-9]+)?)?\\.(arr|txt)$")
- for name: String in names:
-  if not entries.has(name) or pattern.search(name)==null:zip.close();return
-  var expected: Variant=entries[name]
-  if not expected is Dictionary:zip.close();return
-  var bytes:=zip.read_file(name)
-  if bytes.size()!=int(expected.get("bytes",-1)) or _sha(bytes)!=str(expected.get("sha256","")):zip.close();return
-  payloads[name]=bytes
- zip.close()
+ if not _load_entries(config.archive,entries,payloads):return
+ # Desktop High also uses byte-identical entries from the Ultra archive. Read
+ # only those members and verify each against the original High bake's hash.
+ if not shared.is_empty() and not _load_entries(ARCHIVE,entries,payloads,shared):return
+ if payloads.size()!=entries.size():return
  var manifests: Dictionary={}
  var kind_pattern:=RegEx.new();kind_pattern.compile("^[a-z][a-z0-9_]*(\\+-?[0-9]+\\+-?[0-9]+)?$")
  for name: String in payloads:

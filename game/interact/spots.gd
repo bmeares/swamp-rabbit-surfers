@@ -4,6 +4,9 @@ extends Node
 const ART = preload("res://ui/hud_art.gd")
 const P = preload("res://ui/palette.gd")
 const DATA = "res://data/content/spots.json"
+const PARTY = preload("res://explore/party_pickup.gd")
+const DISCOVERY = preload("res://explore/discovery.gd")
+const LAYOUT = preload("res://ui/ui_layout.gd")
 const HOLD_S := 2.0
 const FADE_IN := 0.6
 const FADE_OUT := 0.9
@@ -15,9 +18,10 @@ var card: Control
 var shown := 0                # title cards shown this session
 var last_found := ""
 var suggested_frame := ""
-var _queue := []              # found while photo mode hides the UI: shown after
+var _queue := []              # [spot, where found] while the camera or another discovery has the screen
 var _t := 0.0
 var _tw: Tween
+var _compact := false
 
 func _ready():
 	var d: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(DATA))
@@ -27,10 +31,12 @@ func _ready():
 	ex.ui.add_child(card)
 
 const PASS = preload("res://interact/green_pass.gd")
+const TONIGHT = preload("res://events/tonight.gd")
 const RIVER_FRAME := {"kind":"frame","id":"reedy_ride","name":"Along the Reedy",
 	"border":"#194B43","rule":"#F4BC69","ink":"#FFF1CE"}
 
 func frame(id: String) -> Dictionary:
+	if id == TONIGHT.FRAME.id: return TONIGHT.FRAME
 	if id==RIVER_FRAME.id: return RIVER_FRAME
 	if id==PASS.FRAME.id: return PASS.FRAME
 	if id == default_frame.id:
@@ -66,19 +72,21 @@ func _process(dt):
 	var p: Node3D = ex.rider()
 	if p == null:
 		return
-	if not _queue.is_empty() and not ex.photo.active:
-		_show(_queue.pop_front())
+	if not _queue.is_empty() and not ex.photo.active and not card.visible:
+		var pending: Array = _queue.pop_front()
+		_show(pending[0], pending[1])
 	_t -= dt
 	if _t > 0.0:
 		return
 	_t = 0.25
 	var j: Dictionary = ex.journal()
-	for s in list:
-		if not j.spots.has(s.id) and inside(s, p.global_position):
-			find(s)
-			break
+	for rider in PARTY.riders(ex.main):
+		for s in list:
+			if not j.spots.has(s.id) and inside(s, rider.global_position):
+				find(s, rider.global_position)
+				return
 
-func find(s: Dictionary):
+func find(s: Dictionary, at_position := Vector3.INF):
 	var j: Dictionary = ex.journal()
 	if j.spots.has(s.id):
 		return
@@ -88,13 +96,11 @@ func find(s: Dictionary):
 		suggested_frame = s.reward.id
 	ex.commit()
 	last_found = s.id
-	var audio := get_node_or_null("/root/Audio")
-	if audio:
-		audio.play_event("park_discovered", null, -8.0)  # the discovery chime, softer
-	if ex.photo.active:
-		_queue.append(s)
+	if not at_position.is_finite(): at_position = ex.rider().global_position
+	if ex.photo.active or card.visible:
+		_queue.append([s, at_position])
 	else:
-		_show(s)
+		_show(s, at_position)
 
 # --- the title card ------------------------------------------------------------------------------
 
@@ -144,6 +150,7 @@ func _fit():
 	if not is_instance_valid(card) or not card.is_inside_tree(): return
 	var available := card.get_parent_area_size()
 	var w := minf(538., maxf(264.,available.x - (346. if available.x >= 730. else 36.)))
+	if _compact: w = minf(w, 330.0)
 	card.anchor_left = .5
 	card.anchor_right = .5
 	card.offset_left = -w*.5
@@ -152,23 +159,36 @@ func _fit():
 	card.offset_bottom = card.offset_top
 
 func frame_count() -> int:
-	return 3 + list.size() # Postcard Cream, two outing rewards and the hidden spots
+	return 4 + list.size() # Postcard Cream, three outing rewards and the hidden spots
 
 func take_suggestion(pos: Vector3) -> String:
 	# Offer the new frame the first time the camera opens at the discovery.
 	# Moving on or choosing another frame is respected on subsequent visits.
 	var id := suggested_frame
 	suggested_frame = ""
+	if id == TONIGHT.FRAME.id and id in ex.journal().frames: return id
 	if id==PASS.FRAME.id and PASS.SITE.BOUNDS.has_point(Vector2(pos.x,pos.z)):return id
 	if not id.is_empty() and at(pos).get("reward",{}).get("id","")==id: return id
 	return ""
 
-func _show(s: Dictionary):
+func _show(s: Dictionary, at_position: Vector3):
+	DISCOVERY.spot(ex.world, at_position, s.reward)
 	var i := found_count()
+	# Leave the longer story in the journal when views are divided. Let the
+	# same layout as other notices keep this ticket off the navigation aids.
+	var coop: Node = ex.main.get("coop")
+	_compact = is_instance_valid(coop) and coop.split_active()
+	if _compact:
+		LAYOUT.add(card, "tc", 12, {"group": "notice", "coop": true, "tween": func(): return _tw, "drop": card.hide})
+	else:
+		LAYOUT.remove(card)
+	card.get_node("Box/Lore").visible = not _compact
+	card.get_node("Box/Title").add_theme_font_size_override("font_size", 20 if _compact else 28)
 	card.get_node("Box/Kicker").text = "HIDDEN SPOT  ·  %d OF %d" % [i, list.size()]
 	card.get_node("Box/Title").text = s.name
 	card.get_node("Box/Lore").text = s.lore
-	card.get_node("Box/Reward").text = ("POSTCARD FRAME UNLOCKED  ·  %s" % str(s.reward.name).to_upper()) if s.reward.kind == "frame" else ""
+	var reward := "NEW FRAME" if _compact else "POSTCARD FRAME UNLOCKED"
+	card.get_node("Box/Reward").text = ("%s  ·  %s" % [reward, str(s.reward.name).to_upper()]) if s.reward.kind == "frame" else ""
 	card.get_node("Box/Park").hide()
 	card.visible = true
 	var notes: Node = ex.main.get_node_or_null("InfoCards") if ex.main else null

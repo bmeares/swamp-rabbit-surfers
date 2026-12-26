@@ -12,6 +12,10 @@ var _near: Array[AudioStreamPlayer3D] = []
 var _last := {}
 var _music: AudioStreamPlayer
 var _track := ""
+var _drums: AudioStreamPlayer
+var _fade: Tween
+var _drum_fade: Tween
+var _tempos := {}
 var _audio: Node
 
 func _ready():
@@ -27,6 +31,15 @@ func _ready():
 	_music = AudioStreamPlayer.new()
 	_music.bus = "Music" if AudioServer.get_bus_index("Music") >= 0 else "Master"
 	add_child(_music)
+	_drums = AudioStreamPlayer.new()
+	_drums.bus = _music.bus
+	add_child(_drums)
+	var path := "res://assets/v2/audio/party/manifest.json"
+	if FileAccess.file_exists(path):
+		var songs = JSON.parse_string(FileAccess.get_file_as_string(path))
+		if songs is Dictionary:
+			for song in songs: _tempos[song] = float(songs[song].get("bpm", 120))
+
 
 func play(id: String, at = null, db := 0.0, pitch := 1.0):
 	if _audio == null or not is_inside_tree(): return
@@ -49,12 +62,16 @@ func play(id: String, at = null, db := 0.0, pitch := 1.0):
 	p.play()
 
 func music(track: String, db := -9.0):
-	if track == _track or not is_inside_tree(): return
+	if not is_inside_tree(): return
+	if _audio and _audio.soundtrack != _audio.FULL and track != LOBBY: track = ""
+	hurry(false)
+	if track == _track: return
 	_track = track
 	var path := track if track.begins_with("res://") else MUSIC % track
-	var t := create_tween()
-	if _music.playing: t.tween_property(_music, "volume_db", -50.0, .5)
-	t.tween_callback(func():
+	if _fade: _fade.kill()
+	_fade = create_tween()
+	if _music.playing: _fade.tween_property(_music, "volume_db", -50.0, .5)
+	_fade.tween_callback(func():
 		if not is_inside_tree(): return
 		_music.stop()
 		if track == "" or not ResourceLoader.exists(path): return
@@ -63,4 +80,24 @@ func music(track: String, db := -9.0):
 		_music.stream = s
 		_music.volume_db = db
 		_music.play())
-func hurry(on := true): _music.pitch_scale = 1.12 if on else 1.0
+
+# Join the current eight-beat phrase with brushes and shaker. Never retune the song.
+func hurry(on := true):
+	if _drum_fade: _drum_fade.kill()
+	if not on:
+		if _drums.playing:
+			_drum_fade = create_tween()
+			_drum_fade.tween_property(_drums, "volume_db", -55.0, .45)
+			_drum_fade.tween_callback(_drums.stop)
+		return
+	if not _music.playing or not _tempos.has(_track): return
+	var path := MUSIC % "last_lap"
+	if not ResourceLoader.exists(path): return
+	var beat: AudioStreamOggVorbis = load(path)
+	beat.loop = true
+	_drums.stream = beat
+	_drums.pitch_scale = _tempos[_track] / 120.0
+	_drums.volume_db = -40.0
+	_drums.play(fposmod(_music.get_playback_position() * _drums.pitch_scale, beat.get_length()))
+	_drum_fade = create_tween()
+	_drum_fade.tween_property(_drums, "volume_db", -6.0, .8)

@@ -1250,6 +1250,8 @@ func wear(o: String):
 @rpc("authority", "call_local", "reliable")
 func set_save(s: Dictionary, text: String):
 	if preload("res://explore/party_pickup.gd").suspended(self): return
+	# Bike records belong to this rider. An online host still has the copy from join.
+	if not multiplayer.is_server() and save.has("bike_tricks"): s.bike_tricks = save.bike_tricks
 	save = s
 	# A hidden rabbit found in the middle of a task: the coin, its sound and the count are enough.
 	if not (text.contains("idden rabbit") and content and content.in_a_task()): msg = text

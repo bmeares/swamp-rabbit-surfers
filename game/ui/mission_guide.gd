@@ -198,6 +198,9 @@ func _tick_objective(dt: float, showing: bool):
 	var played: bool = _live()
 	if showing and not held and _fade <= 0.02: line_t += dt
 	var on: bool = showing and card.text != "" and not _there and not _cinematic() and _fade < 0.02 and peek_t >= PEEK_S
+	# Split panes already name the current goal. Keep the live timer and
+	# progress updates, plus the full mission card on demand.
+	if not played and main.get("coop") and main.coop.split_active(): on = false
 	var want := 1.0 if on and (played or (line_t < LINE_S and not LAYOUT.yielding(obj_panel))) else 0.0
 	_obj_fade = move_toward(_obj_fade, want, dt / 0.25)
 	if held: _obj_fade = minf(_obj_fade, LAYOUT.ASKING)
@@ -481,16 +484,17 @@ func _process(dt):
 			_obj_dist+=" · "+hint
 		navigation.text = "%s  ·  %s%s" % [near_action if distance < _near_m else road.instruction if road.ready else direction, how_far, (" · " + hint) if hint != "" else ""]
 	navigation.show()
+	if main.get("coop") and main.coop.split_active():
+		# A second floating arrow would cover the playfield and can glide
+		# through another seat after a layout change.
+		waypoint.hide()
+		_wp_init = false
+		return
 	var pointing := false
 	if distance > 4 and p.cam and (not following_rider or road.off_route>10.):
 		var size := get_viewport().get_visible_rect().size
 		var ucam: Camera3D = p.cam
 		var off := Vector2.ZERO
-		var pv: Dictionary = main.coop.p1_view() if main and main.get("coop") and main.coop.has_method("p1_view") else {}
-		if not pv.is_empty():  # b48 split screen: player 1's view is a SubViewport on part of the screen
-			ucam = pv.cam
-			off = pv.rect.position
-			size = pv.rect.size
 		var point: Vector2 = preload("res://ui/viewport_pixels.gd").project(ucam,aim + Vector3.UP * 1.0,Rect2(off,size))
 		if ucam.is_position_behind(aim): point = off + Vector2(0 if local.x < 0 else size.x, size.y * .55)
 		var top: float = maxf((panel.position.y+panel.size.y if panel.visible else 0.0) + 24 * dp, 100 * dp)

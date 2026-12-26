@@ -115,8 +115,9 @@ func _cheer():
 		if rider.get("parked"): continue
 		rider.celebrate(2.2)
 		if rider.get("rumble"): rider.rumble.give("find")
-		FX.burst(ex.main, rider.global_position + Vector3.UP * 1.9, FX.DOT, BITS, 26, 3.4, .10, -4.2, 1.5)
-		FX.stars(ex.main, rider.global_position + Vector3.UP * 1.6)
+		if not FEEL.reduce_motion():
+			FX.burst(ex.main, rider.global_position + Vector3.UP * 1.9, FX.DOT, BITS, 26, 3.4, .10, -4.2, 1.5)
+			FX.stars(ex.main, rider.global_position + Vector3.UP * 1.6)
 	var audio := get_node_or_null("/root/Audio")
 	if audio: audio.play_event("victory_chime", null, -3.0)
 

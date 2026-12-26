@@ -280,7 +280,8 @@ func _process(dt: float):
 func _take(live: Dictionary, i: int):
 	var coin: MeshInstance3D = live.coins[i]
 	live.coins[i] = null
-	FX.burst(self, coin.global_position, FX.STAR, ["ffd15c", "fff4d6"], 6, 1.7, .09, -2.0, .5)
+	if not FEEL.reduce_motion():
+		FX.burst(self, coin.global_position, FX.STAR, ["ffd15c", "fff4d6"], 6, 1.7, .09, -2.0, .5)
 	coin.queue_free()
 	var s: Dictionary = sec.st()
 	s.bucks = int(s.get("bucks", 0)) + COIN
@@ -289,7 +290,7 @@ func _take(live: Dictionary, i: int):
 		if audio.get("_last") is Dictionary: audio._last.bucks = int(s.bucks)    # it rings by itself when money comes in; these have their own tune
 		audio.play_event("coin_pickup", null, -5.0, TUNE[mini(live.count, TUNE.size() - 1)])
 	live.count += 1
-	if live.count == ROW.size(): FX.stars(self, coin.global_position)
+	if live.count == ROW.size() and not FEEL.reduce_motion(): FX.stars(self, coin.global_position)
 	if live.count == ROW.size() or not live.coins.any(func(c): return c != null): live.done = true
 	if live.spot.id not in state().got: state().got.append(live.spot.id)
 	_unsaved = 1.5
@@ -303,20 +304,24 @@ func _pick(live: Dictionary, r: Node3D):
 	var paint: ShaderMaterial = live.node.material_override
 	var way := Vector2(-r.global_basis.z.x, -r.global_basis.z.z)
 	paint.set_shader_parameter("from_behind", way.dot(live.spot.way) < 0.0)
-	live.node.create_tween().tween_method(func(v: float): paint.set_shader_parameter("picked", v), .001, 1.0, .34)
-	var tints: Array = PETALS.get(live.flower, preload("res://home/flowers.gd").TINTS.get(live.flower, ["e7699a"]))
-	FX.burst(self, live.node.position + Vector3.UP * .45, FX.DOT, tints, 18, 2.4, .10, -1.7, 1.1)
 	SOUNDS.play(self, "snip", live.node.position, 2.0, 1.05)
 	var audio := get_node_or_null("/root/Audio")
 	if audio: audio.play_event("leaves_rustle_fall", live.node.position, -3.0, 1.25)
 	if r.get("rumble"): r.rumble.give("find")
+	_unsaved = 1.5
+	if FEEL.reduce_motion():
+		paint.set_shader_parameter("picked", 1.0)
+		_landed(main.me())
+		return
+	live.node.create_tween().tween_method(func(v: float): paint.set_shader_parameter("picked", v), .001, 1.0, .34)
+	var tints: Array = PETALS.get(live.flower, preload("res://home/flowers.gd").TINTS.get(live.flower, ["e7699a"]))
+	FX.burst(self, live.node.position + Vector3.UP * .45, FX.DOT, tints, 18, 2.4, .10, -1.7, 1.1)
 	for i in 3:
 		var one := BASKET.bunch(live.flower)
 		one.position = live.node.position + Vector3((i - 1) * .4 * live.spot.way.x, .35, (i - 1) * .4 * live.spot.way.y)
 		one.scale = Vector3.ONE * 1.35
 		add_child(one)
 		_flying.append({"node": one, "from": one.position, "t": -.06 * i, "last": i == 2})
-	_unsaved = 1.5
 
 # In a high arc into the basket.
 func _fly(p: Node3D, dt: float):
@@ -347,6 +352,6 @@ func _landed(p: Node3D):
 	var home := get_tree().get_first_node_in_group("home")
 	if home and home.has_method("state"): home.state().bunch = "trail " + " ".join(stems.slice(-BASKET.FULL))      # what the vase on her table shows
 	SOUNDS.play(self, "match", null, 0.0)
-	FX.stars(self, p.global_position + Vector3.UP * 1.2)
+	if not FEEL.reduce_motion(): FX.stars(self, p.global_position + Vector3.UP * 1.2)
 	sec.toast("From the trail", "A bouquet", "For somebody you like, or for the vase at home.", 4.5)
 	sec.commit(sec.st())

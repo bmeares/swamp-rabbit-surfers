@@ -22,6 +22,21 @@ from pack_report import apk_entries, pck_entries
 # Godot's editor-generated sidecars, not runtime data. All other ignored files
 # under game/data and game/assets must be packaged or explicitly excluded.
 EDITOR_ONLY_SUFFIXES = (".import", ".uid")
+LOADING_ART = {f"ui/loading/{name}.png" for name in
+               ("falls_park", "reedy", "unity_park", "story", "party", "derby")}
+RETIRED = ({f"ui/loading/{name}.png" for name in
+            ("b40_falls", "b40_liberty", "b40_main", "b40_unity", "unity_reedy_spring")}
+           | {f"assets/v2/audio/party/{name}.ogg" for name in
+              ("bumper", "shootout", "crown_chase", "pixel_picnic")}
+           | {f"assets/v3/audio/missions/{name}.ogg" for name in
+              ("neighborhood_helpers", "parade_roll")})
+
+
+def check_menu_assets(present: set[str]):
+    missing = LOADING_ART - present
+    retired = RETIRED.intersection(path.removesuffix(".import") for path in present)
+    if missing or retired:
+        raise SystemExit(f"Pack asset mismatch: missing={sorted(missing)} retired={sorted(retired)}")
 
 
 def ignored_files(game: Path) -> list[str]:
@@ -71,6 +86,18 @@ def main() -> int:
     entries = apk_entries(str(package)) if package.suffix == ".apk" else pck_entries(str(package))
     mapping = imported_sources(game)
     present = {mapping.get(path, path) for path, _size in entries}
+    check_menu_assets(present)
+    # A missing generated loop does not appear in git ls-files or in the import table.
+    music = {"assets/v2/audio/party/last_lap.ogg", "assets/v3/audio/greenville.ogg",
+             "assets/v3/audio/greenville_short.ogg", "assets/v3/audio/missions/gymnopedie.ogg",
+             "assets/v3/audio/missions/liebestraume.ogg"}
+    for folder in ("party", "music_b40"):
+        prefix = f"assets/v2/audio/{folder}/"
+        index = prefix + "manifest.json"
+        music.add(index)
+        music.update(prefix + title + ".ogg" for title in json.loads((game / index).read_bytes()))
+    if music - present:
+        raise SystemExit(f"Missing music in {package}: {sorted(music - present)}")
     excludes = preset_excludes(game, platform)
     generated = ignored_files(game)
     alias_file = game / "data/texture_alias.json"

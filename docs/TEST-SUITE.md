@@ -1,6 +1,6 @@
 # Test suite
 
-Since b39 (2026-10-06), the **release gate is `tools/smoke/run_smoke.sh` and nothing else**, plus the export-side checks that `tools/build_release.py` already runs (`check_pack_required.py`, `check_pack_load.py`, `check_b9_assets.py`, and the Linux `--quit-after` smoke). Every other check is an optional deep check for one area. None of them is required for a release.
+Since b39 (2026-10-06), the **release gate is `tools/smoke/run_smoke.sh` and nothing else**, plus the export-side checks that `tools/build_release.py` already runs (`check_pack_required.py`, `check_pack_load.py`, `check_b9_assets.py`, `check_b9_art_pack.py`, and the Linux `--quit-after` smoke). Every other check is an optional deep check for one area. None of them is required for a release.
 
 ## The release gate: tools/smoke/run_smoke.sh
 
@@ -212,7 +212,7 @@ Data drift found along the way (not check bugs, left for the owners):
 | check_b7_ui.gd | b7 | early New Game collision gate, map pin rejection, photo hide-player | KEEP-DEEP | title_ui, begin_pending, _set_pending, pin_card, _set_hide_player all present | ~1.5m (est) |
 | check_b8_main_st.gd | b8 | bike drives N/S Main St lanes without snagging | KEEP-DEEP | _move_with_curb_step, ground_y and stream exist; writes build/b8-qa | ? |
 | check_b8_native.gd | b8 | McHan, garden beds, market tents, Unity guards, Falls stairs, lifestyle | KEEP-DEEP | all members exist (FallsDistrict._lw/plan, _span_deck_top, mchan_4) | ? |
-| check_b9_art_pack.py | b9 | b9 loading-still imports in a pack match staging bytes | KEEP-DEEP | manual pack check, not called by build_release.py; inputs (ui/loading/b9_*) exist | ~1s (est) |
+| check_b9_art_pack.py | b9 | all six current loading textures match the platform's staging imports | RELEASE-EXPORT | called by tools/build_release.py for Linux and Android | ~1s (est) |
 | check_b9_assets.py | b9 | critical imported assets and exact native bootstrap inventory in a pack | RELEASE-EXPORT | called by tools/build_release.py (android-assets.log); passed b39 release | ~1s (mtimes) |
 | check_b9_browser.py | b9 | deployed threaded Godot web export, cross-origin isolation, audio | WEB/NET | playwright vs https://srs-b9.test default; Godot web export not shipped in b3x releases | ? |
 | check_b9_routes.gd | b9 | trail clearance within 34 m of Unity west bridge | KEEP-DEEP | landmarks.unity_park_bridge_west and ground_y still valid; narrow scope | ? |

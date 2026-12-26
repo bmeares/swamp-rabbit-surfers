@@ -9,6 +9,7 @@ const QUEST := "q_mike_pizza"
 const WHO := "walt_pruitt"
 const FLAG := "first_door"
 const FIRST_RIDE = preload("res://content/first_ride.gd")
+const HELPERS = preload("res://content/story_helpers.gd")
 const GEAR = preload("res://player/gear_visuals.gd")
 const HANDS = preload("res://content/handwork/body.gd")
 const HEARTS = preload("res://content/heart_puff.gd")
@@ -31,6 +32,10 @@ var _bits: Array[Node] = []
 var _hands: Array = []
 var _ride := ""
 var _giving := false
+var _courier: Node3D
+var _at_door := false
+const HANDOFF_M := 4.0
+const TOGETHER_M := 12.0
 
 # The pizza is aboard, she has learned to switch to the bike, and the next stop is the last one.
 func due() -> bool:
@@ -46,7 +51,58 @@ func foot() -> Vector3:
 	return g if g.is_finite() else SILL
 
 func instruction() -> String:
+	if _at_door: return "Your teammate brought the pizza. Ring Walt's bell."
 	return "Take the warm pizza to McHan Street."
+
+# There is only one box. The handoff is optional, so P1 can still ring on
+# arrival and a disconnected courier or a reload never strands the delivery.
+func carrier() -> Node3D:
+	if is_instance_valid(_courier) and _courier in HELPERS.friends(content.main): return _courier
+	_courier = null
+	return content.main.me()
+
+func on_porch() -> bool:
+	return _at_door
+
+func _process(_dt: float):
+	if not _at_door and not is_instance_valid(_courier): return
+	if not due() or content.get("_mission_resetting") or not content.main.coop.active():
+		_clear_relay()
+
+func _clear_relay():
+	_at_door = false
+	_courier = null
+
+func friend_guide(p: Node3D) -> Dictionary:
+	if not due(): return {}
+	var courier := carrier()
+	if courier == p: return {"objective": "X to deliver at Walt's door", "at": foot()}
+	if _at_door or courier != content.main.me(): return {"objective": "Ring Walt's bell when P1 arrives", "at": foot()}
+	return {"objective": "X by P1 to carry the pizza", "at": foot()}
+
+func friend_action(p: Node3D, press: bool) -> String:
+	if not due() or content.main.cutscenes.active(): return ""
+	var host: Node3D = content.main.me()
+	if near(p) and host.global_position.distance_to(SILL) < TOGETHER_M and absf(host.global_position.y - SILL.y) < 2.5:
+		if press:
+			HELPERS.credit(content.main, p, QUEST, "Rang Walt's bell")
+			use(p)
+		return "Ring Walt's bell"
+	if _at_door: return ""
+	if p == carrier():
+		if not near(p): return ""
+		if press:
+			_at_door = true
+			_courier = null
+			HELPERS.credit(content.main, p, QUEST, "Pizza delivered · Wait for P1")
+			content.main.msg = "P%d brought the pizza to Walt's porch." % p.coop_index
+		return "Leave pizza at the door"
+	if _courier != null or host.global_position.distance_to(p.global_position) > HANDOFF_M: return ""
+	if press:
+		_courier = p
+		content.main.coop.say_to(p, "Pizza aboard · Take it to McHan Street")
+		content.main.msg = "P%d has the pizza. Meet at Walt's bell." % p.coop_index
+	return "Carry the pizza"
 
 func near(p: Node3D) -> bool:
 	if p == null or p.mode in ["plane", "jetpack"] or not due(): return false
@@ -65,6 +121,7 @@ func use(p: Node3D) -> bool:
 # Places are written as (to her right, away from the door, above the sill). The camera stays on her right hand all the
 # time, under the porch roof and clear of its posts, so she is always left in the picture and he is right.
 func _scene():
+	_clear_relay()
 	var main: Node = content.main
 	var cs: Node = main.cutscenes
 	var p: Node3D = main.me()

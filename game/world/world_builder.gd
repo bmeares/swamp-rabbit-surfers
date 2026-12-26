@@ -722,7 +722,8 @@ func _one_city_plaza(_w: Dictionary):
 		[Vector2(88.1,-388.5),Vector2(105.5,-382.0),Vector2(99.9,-367.2),
 			Vector2(88.4,-338.0),Vector2(79.2,-341.7),Vector2(85.8,-359.9),
 			Vector2(80.6,-363.3),Vector2(82.4,-374.0)],
-		[Vector2(83.0,-342.0),Vector2(88.4,-338.0),Vector2(85.3,-328.0),
+		# Meet the hotel apron on its edge, without a second layer of brick.
+		[Vector2(81.83464,-340.64042),Vector2(88.4,-338.0),Vector2(85.3,-328.0),
 			Vector2(76.2,-331.3),Vector2(78.2,-336.4)],
 		[Vector2(99.45,-417.5),Vector2(107.6,-438.45),Vector2(123.3,-432.4),Vector2(115.3,-411.3)]
 	]:
@@ -6324,12 +6325,12 @@ func _tree_meta() -> Dictionary:  # ps2/tree_meta.json: id -> {height_m, crown_r
 
 # Read-only tables for the forest workers (a worker must not touch _has / _heights, which the main thread writes):
 # filled once by _tree_tables() before any tile builds. _tt_h id -> height; _tt_l1 species -> [lod1 path, reference id];
-# _tt_card species -> [card id, its impostor frame height]; _tt_imp id -> impostor frame height (-1 none).
+# _tt_card species -> [card id, its tree height]; _tt_imp id -> tree height for card scaling (-1 none).
 var _tt_h := {}
 var _tt_l1 := {}
 var _tt_card := {}
 var _tt_imp := {}
-var _tt_famcard := {}  # card family -> [card id, its impostor frame height]
+var _tt_famcard := {}  # card family -> [card id, its tree height]
 var _tt_near := {}   # species -> true when it has a ps2 near mesh (the near tier is per species)
 var _tt_ready := false
 var _birch_ok := -1
@@ -6705,7 +6706,7 @@ func _scatter(parks: Array, w: Dictionary):
 # Draw calls (perf round): one card MultiMesh per species and cell instead of one per species x age. Every age draws
 # the species' medium impostor (else mature / young), each instance scaled by its own impostor's height over the card's,
 # so the silhouettes keep their size; at 95-650 m the ages' shapes are indistinguishable.
-var _imp_h := {}  # impostor id -> frame height m (from its JSON; -1 = no impostor)
+var _imp_h := {}  # impostor id -> tree height in meters (-1 = no impostor)
 # The ps2 sprites (rendered from the ps2 meshes: assets-src/render_tree_ps2_impostors.py) when they exist, else the v2 ones.
 func _imp_json(id: String, s := "") -> String:
 	var cj := Canopy.imp_json(id, s)
@@ -6723,7 +6724,9 @@ func _imp_height(id: String) -> float:  # without loading the atlases (memory: o
 		if not FileAccess.file_exists(js):
 			js = "res://assets/v2/foliage/%s_fall_impostor.json" % id
 		var meta = JSON.parse_string(FileAccess.get_file_as_string(js)) if FileAccess.file_exists(js) and _has(js.get_basename() + ".png") else null
-		_imp_h[id] = float(meta.frame_height_m) if meta is Dictionary else -1.0
+		# Family cards have different amounts of empty sky. Scale the tree itself
+		# like LOD1, or a crepe myrtle grows 79% on switching to the maple card.
+		_imp_h[id] = float(meta.get("tree_height_m", meta.frame_height_m)) if meta is Dictionary else -1.0
 	return _imp_h[id]
 
 var _card_ids := {}
@@ -9441,7 +9444,10 @@ func _ribbons(kind: String, lines: Array, width, up: float, c: Color, skip_falls
 		cs.append(code[li] if code is Array else float(code))
 		ramps.append(float(bridge_ramp[li]) if bridge_ramp is Array else float(bridge_ramp))
 		outlines.append([])
-	_passes.append([kind, pl, ws, up, c, cs, outlines, ramps])
+	var paving_cuts := {}
+	_passes.append([kind, pl, ws, up, c, cs, outlines, ramps, paving_cuts])
+	var paving_grid := {}
+	var paving := kind in ["sidewalk", "roads_pedestrian", "roads_trunk", "crosswalk"]
 	var carriageway := kind == "main_st" or kind == "crosswalk" or kind == "crosswalk_brick" or kind.begins_with("roads_")
 	var per := {}  # tile -> [line, segment, line, segment, ...] of the segments whose midpoint is in it
 	for li in pl.size():
@@ -9477,15 +9483,25 @@ func _ribbons(kind: String, lines: Array, width, up: float, c: Color, skip_falls
 				if i + 2 == line.size() and kind not in NOCAP:
 					_walk_register_road_poly(_walk_round_poly(b,hw,n))
 					_peace_road_register(_walk_round_poly(b,hw,n),kind,Vector3i(pi,li,i),cs[li],true,b,true)
+			if (kind == "sidewalk" or kind == "main_walk") and _in_peace_plaza((a + b) / 2.0):
+				continue  # the Peace Center's own paving replaces this strip
 			if kind == "main_walk":
 				var hw: float = ws[li] * 0.5
 				var ja := _join(line, i, hw)
 				var jb := _join(line, i + 1, hw)
 				_register_main_walk_clip(PackedVector2Array([ja[2], jb[0], jb[1], ja[3]]))
-				if ja[4] and (i > 0 or kind not in NOCAP): _register_main_walk_clip(_walk_round_poly(a, hw, 12))
-				if i + 2 == line.size(): _register_main_walk_clip(_walk_round_poly(b, hw, 12))
-			if (kind == "sidewalk" or kind == "main_walk") and _in_peace_plaza((a + b) / 2.0):
-				continue  # b37: the Peace Center's plaza has its own paving
+				# Clip only the exposed arc that _fan actually draws.
+				if ja[4]: _register_main_walk_clip(_fan_outline(a,hw,_fan_arc(line,i)))
+				if i + 2 == line.size(): _register_main_walk_clip(_fan_outline(b,hw,_fan_arc(line,i+1)))
+			if paving and cs[li] >= 0.0 and _near_main_paving(a, b):
+				var hw := ws[li] * 0.5
+				var ja := _join(line, i, hw)
+				var jb := _join(line, i + 1, hw)
+				_paving_register(paving_grid, paving_cuts, Vector3i(li,i,0), PackedVector2Array([ja[2],jb[0],jb[1],ja[3]]))
+				if ja[4] and kind not in NOCAP:
+					_paving_register(paving_grid, paving_cuts, Vector3i(li,i,1), _fan_outline(a, hw, _fan_arc(line,i)))
+				if i + 2 == line.size() and kind not in NOCAP:
+					_paving_register(paving_grid, paving_cuts, Vector3i(li,i,2), _fan_outline(b, hw, _fan_arc(line,i+1)))
 			var k := _tkey((a + b) / 2)
 			if not per.has(k):
 				per[k] = []
@@ -9493,6 +9509,52 @@ func _ribbons(kind: String, lines: Array, width, up: float, c: Color, skip_falls
 			per[k].append(i)
 	for k in per:  # packed (memory: a Variant per int before), bound once complete
 		_defer(k, _ribbon_emit.bind(pi, PackedInt32Array(per[k])))
+
+# The City and county surveys overlap along Main and at Anderson/Vardry.
+# Keep their combined width, but give each point just one set of joints or
+# paint. Register only emitted pieces, before tiles can stream in either order.
+const ANDERSON_VARDRY := Vector2(-955.2,394.1)
+var _paving_cells := {}
+
+func _index_main_paving(a: Vector2, b: Vector2, margin := 48.0) -> void:
+	var bounds := Rect2(a,Vector2.ZERO).expand(b).grow(margin)
+	var lo := _cell(bounds.position)
+	var hi := _cell(bounds.end)
+	for x in range(lo.x,hi.x+1):
+		for z in range(lo.y,hi.y+1):
+			_paving_cells[Vector2i(x,z)] = true
+
+func _near_main_paving(a: Vector2, b: Vector2) -> bool:
+	return _paving_cells.has(_cell(a)) or _paving_cells.has(_cell(b)) or _paving_cells.has(_cell((a+b)*.5))
+
+# id = (line, segment, part), where 0 is a strip, 1 and 2 its start and end fans.
+func _paving_register(grid: Dictionary, cuts: Dictionary, id: Vector3i, poly: PackedVector2Array) -> void:
+	var bounds := _surface_bounds(poly)
+	var lo := _cell(bounds.position)
+	var hi := _cell(bounds.end)
+	var seen := {}
+	for x in range(lo.x,hi.x+1):
+		for z in range(lo.y,hi.y+1):
+			var cell: Array = grid.get_or_add(Vector2i(x,z),[])
+			for other: Array in cell:
+				var prior: Vector3i = other[0]
+				if seen.has(prior) or not bounds.intersects(other[1]): continue
+				seen[prior] = true
+				if Geometry2D.intersect_polygons(poly,other[2]).is_empty(): continue
+				# A strip owns its full width before any round end. Otherwise
+				# the first survey piece wins, including at a bend or a T.
+				if prior.z != 0 and id.z == 0:
+					cuts.get_or_add(prior,[]).append(poly)
+				else:
+					cuts.get_or_add(id,[]).append(other[2])
+			cell.append([id,bounds,poly])
+
+static func _fan_outline(p: Vector2, hw: float, arc: Vector2) -> PackedVector2Array:
+	var n := maxi(1, ceili(absf(arc.y) / deg_to_rad(10.0)))
+	var points := PackedVector2Array([p])
+	for i in n+1:
+		points.append(p + Vector2.from_angle(arc.x + arc.y * i / n) * hw)
+	return points
 
 func _walk_round_poly(p: Vector2, radius: float, count: int) -> PackedVector2Array:
 	var poly := PackedVector2Array()
@@ -9963,10 +10025,10 @@ func _tri_terrain_grid(st: SurfaceTool, a: Array, b: Array, c: Array, up: float,
 	var p0: Vector2 = a[0]
 	# Junction paint is only 15 mm above the street. Both must follow the same
 	# terrain triangles; a separately approximated road poked through at Park Ave.
-	if not under and up >= Y.sidewalk - 0.005 and up <= Y.main_walk + 0.01:
-		exact = true  # raised strips and their 4 mm lower join fans share a surface
-	if not under and not exact and st.get_meta("road_owner_kind", "") in ["crosswalk", "crosswalk_brick"]:
-		exact = true  # crosswalks must match the terrain grid of the road below them (no chord clipping on slopes)
+	if not under and (up >= Y.sidewalk - 0.005 and up <= Y.main_walk + 0.01 or is_equal_approx(up, Y.main_walk + PLAZA_LIFT)):
+		exact = true  # raised strips, their join fans and the brick aprons share the terrain grid
+	if not under and not exact and st.get_meta("road_owner_kind", "") in ["crosswalk", "crosswalk_brick", "lot_curb"]:
+		exact = true  # paint and downtown lot curbs must stay above the asphalt on slopes
 	if not under and not exact and (_walk_junction_clips.has(_gcell(p0)) or _walk_junction_clips.has(_gcell(b[0])) or _walk_junction_clips.has(_gcell(c[0]))):
 		exact = true
 	var p1: Vector2 = b[0]
@@ -10163,9 +10225,10 @@ static func _grid_split(points: PackedVector2Array, paint: PackedVector2Array, a
 # Cut the actual footprints, preserving the trail outside the authored paths.
 func _trail_clip_bench_tri(st: SurfaceTool, a: Array, b: Array, c: Array, up: float, under: bool) -> void:
 	if not under or _bench_grid.is_empty():
-		if not under and st.get_meta("junction_clip", false):
+		if not under and (st.get_meta("junction_clip", false) or st.has_meta("paving_cuts")):
 			var bounds := Rect2(a[0],Vector2.ZERO).expand(b[0]).expand(c[0])
-			var clips := _junction_clips(bounds)
+			var clips := _junction_clips(bounds) if st.get_meta("junction_clip", false) else []
+			if st.has_meta("paving_cuts"): clips.append_array(st.get_meta("paving_cuts"))
 			if st.get_meta("peace_cycleway_clip",false):
 				clips.append_array(_peace_cycleway_clips(bounds,st.get_meta("peace_cycleway_source"),st.get_meta("peace_cycleway_fan",false),st.get_meta("peace_cycleway_center",Vector2.ZERO),st.get_meta("road_owner_kind","roads_cycleway")))
 			_surface_clip_tri(st,a,b,c,up,clips)
@@ -10224,8 +10287,9 @@ func _subtract_walk_quad(subject: PackedVector2Array, clip: PackedVector2Array) 
 	if Geometry2D.intersect_polygons(subject,clip).is_empty(): return [subject]
 	var remaining := subject
 	var result := []
+	# Keep the winding of small cuts stable even kilometers from the origin.
 	var area := 0.0
-	for i in clip.size(): area += clip[i].cross(clip[(i+1)%clip.size()])
+	for i in range(1,clip.size()-1): area += (clip[i]-clip[0]).cross(clip[i+1]-clip[0])
 	if absf(area)<0.000001: return [subject]
 	var winding := signf(area)
 	for i in clip.size():
@@ -10394,6 +10458,11 @@ func _walk_clip_tri(st: SurfaceTool, a: Array, b: Array, c: Array, up: float, un
 		if piece != whole and _area(piece) < 0.04:
 			continue  # drop razor-thin clipped slivers so grazing overlaps never emit jagged triangles or kerb faces
 		var idx := Geometry2D.triangulate_polygon(piece)
+		if st.has_meta("paving_cuts") and absf(up - Y.sidewalk) < 0.005:
+			for i in range(0,idx.size()-2,3):
+				_surface_clip_tri(st,_walk_tri_at(a,b,c,piece[idx[i]]),_walk_tri_at(a,b,c,piece[idx[i+1]]),
+					_walk_tri_at(a,b,c,piece[idx[i+2]]),up,st.get_meta("paving_cuts"))
+			continue
 		if piece == whole and idx.size() == 3:
 			var ends := [a,b,c]
 			_tri_terrain_grid(st,ends[idx[0]],ends[idx[1]],ends[idx[2]],up,under)
@@ -10589,6 +10658,7 @@ func _ribbon_emit_run(pi: int, recs: PackedInt32Array, resume: int) -> Array:
 	var cs: PackedFloat32Array = _passes[pi][5]
 	var outlines: Array = _passes[pi][6]
 	var ramps: PackedFloat32Array = _passes[pi][7]
+	var paving_cuts: Dictionary = _passes[pi][8] if _passes[pi].size() > 8 else {}
 	var under := kind in ["trail", "shoulder"]  # through the Springer St tunnel, not over its embankment
 	var walkable := kind == "trail" or kind == "shoulder" or kind == "main_walk" or kind == "sidewalk" or kind == "plaza" or kind == "main_st" or kind == "crosswalk" or kind == "crosswalk_brick" or kind.begins_with("roads_")
 	var clip := under and (not trail_bridges.is_empty() or not _span_geo.is_empty())  # the truss / landmark deck carries the trail there
@@ -10622,6 +10692,9 @@ func _ribbon_emit_run(pi: int, recs: PackedInt32Array, resume: int) -> Array:
 			var b := line[i + 1]
 			var L := a.distance_to(b)
 			var st := _st(kind, (a + b) / 2, c)
+			if not paving_cuts.is_empty(): st.set_meta("paving_cuts",paving_cuts.get(Vector3i(li,i,0)))
+			elif st.has_meta("paving_cuts"): st.remove_meta("paving_cuts")
+			var curb_detail := kind == "lot_curb" and _near_main_paving(a,b)
 			st.set_meta("junction_clip", carriage and not deck_line and not _bridge_ribbon_active)
 			st.set_meta("peace_cycleway_clip",(kind=="roads_cycleway" or carriage) and not deck_line and not _bridge_ribbon_active)
 			st.set_meta("road_owner_kind",kind)
@@ -10733,12 +10806,14 @@ func _ribbon_emit_run(pi: int, recs: PackedInt32Array, resume: int) -> Array:
 					var r1: Array = [e1.lerp(f1, v0), u1, v0, code, wd]
 					var l0: Array = [e0.lerp(f0, v1), u0, v1, code, wd]
 					var l1: Array = [e1.lerp(f1, v1), u1, v1, code, wd]
-					_quad(st, r0, r1, l1, l0, up, under, 1 if kind == "lot_curb" else (0 if walkable or deck_line else 2), walkable and not deck_line, raised)
+					_quad(st, r0, r1, l1, l0, up, under, 1 if kind == "lot_curb" else (0 if walkable or deck_line else 2), curb_detail or (walkable and not deck_line), raised)
 			if ja[4] and (i > 0 or caps) and not (i == 0 and _butt(kind, a)) and not (cut and _cut(kind, a, 0.0)) and not (clip and (_on_bridge(a) >= 0 or _on_span(a, 3.5, b - a)) or under and in_tunnel(a)) \
 					and not (kind == "trail" and not _trail_x.is_empty() and _trail_x_core(a, hw)) and not (kind == "shoulder" and _no_shoulder(a)):
+				if not paving_cuts.is_empty(): st.set_meta("paving_cuts",paving_cuts.get(Vector3i(li,i,1)))
 				_fan(st, a, (b - a) / L, hw, u, wd, up - (_cap_drop(kind, a) if i == 0 else 0.004), under, walkable and not deck_line, raised, _fan_arc(line, i))
 			if i + 2 == line.size() and caps and not _butt(kind, b) and not (cut and _cut(kind, b, 0.0)) and not (clip and (_on_bridge(b) >= 0 or _on_span(b, 3.5, b - a)) or under and in_tunnel(b)) \
 					and not (kind == "trail" and not _trail_x.is_empty() and _trail_x_core(b, hw)) and not (kind == "shoulder" and _no_shoulder(b)):
+				if not paving_cuts.is_empty(): st.set_meta("paving_cuts",paving_cuts.get(Vector3i(li,i,2)))
 				_fan(st, b, (b - a) / L, hw, u + L, wd, up - _cap_drop(kind, b), under, walkable and not deck_line, raised, _fan_arc(line, i + 1))
 			_re_pieces.erase(seg_key)
 			u += L
@@ -10815,12 +10890,12 @@ func _fan(st: SurfaceTool, p: Vector2, dir: Vector2, hw: float, u: float, wd: fl
 
 	st.set_meta("peace_cycleway_fan",true)
 	st.set_meta("peace_cycleway_center",p)
-	var n := maxi(1, ceili(absf(arc.y) / deg_to_rad(10.0)))
+	var outline := _fan_outline(p,hw,arc)
 	var ctr := [p, u, 0.5, 0.0, wd]
 	var left := dir.orthogonal()
-	for k in n:
-		var q0 := p + Vector2.from_angle(arc.x + arc.y * k / n) * hw
-		var q1 := p + Vector2.from_angle(arc.x + arc.y * (k + 1) / n) * hw
+	for k in range(1,outline.size()-1):
+		var q0 := outline[k]
+		var q1 := outline[k+1]
 		var v0 := [q0, u + (q0 - p).dot(dir), 0.5 + (q0 - p).dot(left) / (2.0 * hw), 0.0, wd]
 		var v1 := [q1, u + (q1 - p).dot(dir), 0.5 + (q1 - p).dot(left) / (2.0 * hw), 0.0, wd]
 		if raised:
@@ -11119,6 +11194,8 @@ func _merge_osm_bridge_roads(roads: Array) -> Array:
 
 func _road_net(w: Dictionary):
 	_cw.clear()
+	_paving_cells.clear()
+	_index_main_paving(ANDERSON_VARDRY,ANDERSON_VARDRY,16.0)
 	_osm_bridge_lines.clear()
 	_osm_bridge_grid.clear()
 	_bridge_rail_meshes.clear()
@@ -11187,7 +11264,8 @@ func _road_net(w: Dictionary):
 			continue  # the trail again (OSM double-mapping): the trail ribbon is the path
 		var mh := _main_hw(r, pts)
 		# the Main St bridge over the Reedy keeps the street's width and walks, as a plain two-way road (no stalls)
-		var bridge: bool = mh == 0.0 and r.get("name", "") in MAIN and pts[pts.size() / 2].distance_to(mst) < MAIN_CORE and _over_river(pts)
+		var on_main: bool = r.get("name", "") in MAIN
+		var bridge: bool = mh == 0.0 and on_main and pts[pts.size() / 2].distance_to(mst) < MAIN_CORE and _over_river(pts)
 		# "width_m": a way whose class width is wrong for it (b33: Furman College Way, a 5 m closed-to-car lane drawn as a cycleway)
 		var hw: float = mh if mh > 0.0 else (8.5 if bridge else float(r.get("width_m", ROAD_W[r["class"]])) / 2.0)
 		var pg_key := _pg_key(r.pts[0], r.pts[r.pts.size() - 1]) if not _pg.is_empty() else ""
@@ -11223,6 +11301,8 @@ func _road_net(w: Dictionary):
 		_index_line(pts, maxf(3.0, hw + 1.0))
 		for i in pts.size() - 1:
 			_cw_add(pts[i], pts[i + 1], hw, kind)
+			# Long ways can straddle the downtown boundary beyond the parking bands.
+			if on_main: _index_main_paving(pts[i],pts[i+1])
 			if r.has("width_m"):  # b33: a way added after tools/build_tree_points.py rejected roads offline (Furman College Way)
 				_late_segs.append_array([pts[i].x, pts[i].y, pts[i + 1].x, pts[i + 1].y, hw + 1.2])
 	for bridge_tile: Vector2i in _bridge_rail_meshes:
@@ -12776,6 +12856,11 @@ func _junctions(ways: Array):
 			var at := _walk_pts(ways[a[0]][0], a[1], a[2], reach)
 			a.append(reach)
 			a.append(at)
+			# At Anderson and Vardry the straight-through arms push the
+			# asphalt bevel into the northwest sidewalk. Shorten just the
+			# patch, keeping the surveyed lanes, crossings and signal stops.
+			if p.distance_squared_to(ANDERSON_VARDRY) < .01 and (a[3].x < -.9 or a[3].y < -.75):
+				at = _walk_pts(ways[a[0]][0], a[1], a[2], reach - 1.2)
 			hull.append(at[0] + at[1].orthogonal() * a[4])
 			hull.append(at[0] - at[1].orthogonal() * a[4])
 		hull = Geometry2D.convex_hull(hull)
@@ -14371,7 +14456,7 @@ func _sf_load():
 	if not FileAccess.file_exists(SF_BUSINESS_CATALOG):
 		return
 	var data: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(SF_BUSINESS_CATALOG))
-	if int(data.get("schema_version",0)) != 2 or data.get("source_sha256",{}).get("search_index","") != FileAccess.get_sha256("res://data/search_index.json") or data.get("source_storefront_catalog_sha256","") != FileAccess.get_sha256(f):
+	if int(data.get("schema_version",0)) != 2 or data.get("source_sha256",{}).get("search_index","") != preload("res://packed_json.gd").sha256("res://data/search_index.json") or data.get("source_storefront_catalog_sha256","") != FileAccess.get_sha256(f):
 		sf_business_stats.stale = true
 		return  # a stale mapping must show the blank kit board, never a wrong business
 	for page in data.pages:
@@ -14558,6 +14643,11 @@ func _emissive_on(mmi: MultiMeshInstance3D, prefix: String, em: String):
 			mat.set_meta("base_e", src.emission_energy_multiplier if src.emission_enabled else 2.0)  # keep KHR_materials_emissive_strength
 			mat.emission_enabled = true
 			mat.emission_texture = TexAlias.tex(em)
+			if prefix.contains("storefront_"):
+				# Both kit tiers have baked window masks and bypass night_windows.
+				# Multiply the glass only, so the unlit brick stays dark.
+				mat.emission_operator = BaseMaterial3D.EMISSION_OP_MULTIPLY
+				mat.emission = Color(1.0, 0.93, 0.83)
 			mat.emission_energy_multiplier = float(mat.get_meta("base_e", 2.0)) * _night_level
 			_emissive.append(mat)
 		_em_mats[prefix] = mat
@@ -15419,16 +15509,25 @@ func _kit_paint(n: Node):
 		m.material_override = _december_mat
 
 func _dt_meshes(n: Node, name: String, begin: float, end: float):
-	if dt_whole.has(name.trim_suffix("_lod1")):
+	var slug := name.trim_suffix("_lod1")
+	if dt_whole.has(slug):
 		_december_meshes(n, name, begin, end)
 		return
+	# Belladina's block falls 1.5 m to the rear. Start the Washington Street
+	# facade at its uphill door, keeping the roof and collision hull in place.
+	var mat := _bld_mat()
+	if slug == "dt_p0123_m0588" and terrain != null:
+		var sill: float = terrain.height(143.5, -595.9) + Y.sidewalk
+		mat = mat.duplicate()
+		mat.set_shader_parameter("frontage_grade", Vector3(.356, -.934, sill))
 	for m: MeshInstance3D in n.find_children("*", "MeshInstance3D", true, false):
 		# Cull metadata is keyed by the original GLB node path. Streaming renames
 		# meshes for visibility/night filters before applying hero source cleanup.
-		if dt_hero_skins.has(name.trim_suffix("_lod1")) and not m.has_meta("hero_source_node"):
+		if dt_hero_skins.has(slug) and not m.has_meta("hero_source_node"):
 			m.set_meta("hero_source_node", str(n.get_path_to(m)))
 		m.name = "buildings_dt_" + name  # _win_ok: the night windows overlay (windows.gdshader, UV.x seed)
-		m.material_override = _bld_mat()
+		m.material_override = mat
+		if mat != _bmat: m.set_meta("emissive", true)  # same built-in night windows as _bmat
 		m.visibility_range_begin = begin
 		m.visibility_range_end = end
 		if night_on and _win_ok(m):

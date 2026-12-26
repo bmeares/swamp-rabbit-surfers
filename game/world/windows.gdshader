@@ -66,7 +66,7 @@ void fragment() {
 	float lum = max(cell.r, max(cell.g, cell.b));
 	float on = clamp(lum / (0.6 * NW_GAIN), 0.0, 1.0);
 	vec3 near_c = cell / max(on, 1e-3);
-	vec3 far_c = vec3(1.0, 0.56, 0.25) * NW_GAIN * 0.8;
+	vec3 far_c = NW_MEAN * NW_GAIN * 0.8;
 	float far_a = 0.24 * lit_share * clamp((night - 0.1) / 0.62, 0.0, 1.0);  // 0.24 = window area share of a cell
 	ALBEDO = mix(near_c, far_c, far) * energy;
 	ALPHA = mix(on * bars, far_a, far);

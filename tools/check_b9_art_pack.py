@@ -1,26 +1,26 @@
 #!/usr/bin/env python3
-"""Verify b9 menu imports in a pack match the current staging import bytes."""
+"""Verify the exported platform's menu textures against its staging imports."""
+import hashlib
 from pathlib import Path
-import hashlib, re, sys, struct, zipfile
-project=Path(sys.argv[1]);pack=Path(sys.argv[2])
-expected={}
-for name in ['falls','unity','liberty','main']:  # b40: the re-rendered stills
- sidecar=project/'ui/loading'/('b40_'+name+'.png.import')
- for resource in set(re.findall(r'res://(\.godot/imported/[^\"]+\.ctex)',sidecar.read_text())):
-  expected[resource]=hashlib.md5((project/resource).read_bytes()).digest()
-if pack.suffix=='.apk':
- with zipfile.ZipFile(pack) as archive:
-  for resource,digest in expected.items():assert hashlib.md5(archive.read('assets/'+resource)).digest()==digest,resource
+import sys
+import zipfile
+
+from bake_city_tile_seed import pack_index
+from check_pack_required import LOADING_ART, check_menu_assets, imported_sources
+
+project, pack = map(Path, sys.argv[1:3])
+sources = imported_sources(project)
+if pack.suffix == ".apk":
+    with zipfile.ZipFile(pack) as archive:
+        entries = {name.removeprefix("assets/") for name in archive.namelist() if name.startswith("assets/")}
+        digests = {path: hashlib.md5(archive.read("assets/" + path)).hexdigest()
+                   for path in entries if sources.get(path) in LOADING_ART}
 else:
- with pack.open('rb') as f:
-  assert f.read(4)==b'GDPC'
-  version=struct.unpack('<I',f.read(4))[0];f.read(24)
-  if version>=3:f.seek(struct.unpack('<Q',f.read(8))[0])
-  else:f.read(64)
-  found=set()
-  for _ in range(struct.unpack('<I',f.read(4))[0]):
-   name=f.read(struct.unpack('<I',f.read(4))[0]).rstrip(b'\0').decode().removeprefix('res://')
-   f.read(16);digest=f.read(16);f.read(4)
-   if name in expected:assert expected[name]==digest,name;found.add(name)
-  assert all(any(name.startswith('.godot/imported/b40_'+place+'.png-') for name in found) for place in ['falls','unity','liberty','main']),str(found)
-print('B9_ART_PACK PASS current Falls/Unity/Liberty/Main St imports match',pack)
+    index = pack_index(pack)
+    entries = set(index)
+    digests = {path: index[path][2] for path in entries if sources.get(path) in LOADING_ART}
+check_menu_assets({sources.get(path, path) for path in entries})
+assert {sources[path] for path in digests} == LOADING_ART, "Missing current loading texture imports"
+for path, digest in digests.items():
+    assert hashlib.md5((project / path).read_bytes()).hexdigest() == digest, path
+print("B9_ART_PACK PASS current loading imports match", pack)

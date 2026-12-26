@@ -10,6 +10,7 @@ const SNAPSHOT := preload("res://coop/snapshot.gd")
 const CARRY := preload("res://player/carry.gd")
 const HELLOS := preload("res://content/hellos.gd")
 const TURN := preload("res://content/turn_head.gd")
+const STORY := preload("res://content/story_helpers.gd")
 const LOOK_S := .25
 const HAIL := 9.0            # m to whoever is meant by a wave on foot
 const HAIL_RIDING := 17.0
@@ -118,11 +119,15 @@ func _serve(r: Node3D, dt: float, look: bool, open: bool):
 	if h.first > 0.0 and r.mode != "walk": h.first -= dt
 	if r._ijp("use"): _use(r, h)
 	if look: h.offer = _offer(r, h)
-	h.strip.put(h.offer, guest)
+	h.strip.put([] if coop.split_active() and r.selector and r.selector.visible else h.offer, guest)
 
 func _offer(r: Node3D, h: Dictionary) -> Array:
 	if offers_seat(r): return OFFER_SEAT
 	if not _line(r).is_empty(): return _line(r)
+	var job := STORY.action(coop.main, r, false)
+	if job != "": return [["use", job]]
+	var home: Node = coop.main.get_node_or_null("Home")
+	if home and home.guest_door(r) and get_node("/root/Events").christmas.prompt(r) == "": return [["use", "Go inside together"]]
 	var door: Array = _doors().friend_offer(r) if _doors() else []
 	if not door.is_empty(): return door
 	if get_node("/root/Crowd").dogs.prompt(r) != "": return OFFER_PET
@@ -157,6 +162,13 @@ func her_line(p: Node3D, usual: String) -> String:
 func _use(r: Node3D, h: Dictionary):
 	if offers_seat(r) or not _line(r).is_empty() or get_node("/root/Events").christmas.prompt(r) != "": return    # the seat; a line in the water; a present on the porch
 	h.first = 0.0
+	if STORY.action(coop.main, r, true) != "":
+		h.offer = _offer(r, h)
+		return
+	var home: Node = coop.main.get_node_or_null("Home")
+	if home and home.guest_door(r):
+		home.enter_home()
+		return
 	var street := get_node("/root/Crowd")
 	if (_doors() and _doors().use(r)) or street.dogs.use(r): return
 	if r.mode != "walk":

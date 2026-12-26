@@ -394,7 +394,8 @@ func _update():
 	sun.basis = Basis.looking_at(-to_sun, Vector3.UP)  # light shines along its -Z
 	var up := clampf((e + 1.0) / 7.0, 0.0, 1.0)       # 0 at -1 deg .. 1 at 6 deg: golden hour keeps its sun
 	sun.light_energy = lerpf(1.55, 2.12, smoothstep(4.0, 25.0, e)) * up
-	sun.shadow_opacity = SHADOW_OPACITY
+	sun.shadow_opacity = 0.58 if season == "winter" else SHADOW_OPACITY
+	sun.shadow_blur = 1.22 if season == "winter" else 1.0
 	sun.visible = e > -1.0
 	sun.light_color = SUN_WARM.lerp(SUN_HIGH, clampf((e - 8.0) / 25.0, 0.0, 1.0))
 	var to_moon := -to_sun  # ponytail: moon opposite the sun (a "full-ish" sky moon), phase only shades it
@@ -423,6 +424,17 @@ func _update():
 	var zen: Color = (L.zenith * SEASON_SKY[season][0]).lerp(grey * 0.92, gk)
 	var bnd: Color = (L.band * SEASON_SKY[season][0].lerp(SEASON_SKY[season][1], 0.5)).lerp(grey * 0.97, gk)
 	var hor: Color = (L.horizon * SEASON_SKY[season][1]).lerp(grey * 1.02, gk)
+	# Low winter sun warms the ground and the undersides of the clouds.
+	# Keep the blue overhead and let overcast, snow and night take over.
+	var clear_winter := 1.0 - gk if season == "winter" else 0.0
+	var gold := clear_winter * smoothstep(-5.0, 0.0, e) * (1.0 - smoothstep(4.0, 16.0, e))
+	if clear_winter > 0.0:
+		var sunlight := Color("ffb475").lerp(Color("ffe0b8"), smoothstep(6.0, 33.0, e))
+		sun.light_color = sun.light_color.lerp(sunlight, clear_winter)
+		hor = hor.lerp(Color("ffaf76"), 0.42 * gold)
+		bnd = bnd.lerp(Color("e89383"), 0.32 * gold)
+		L.c_lit = L.c_lit.lerp(Color("ffb487"), 0.36 * gold)
+		L.c_dark = L.c_dark.lerp(Color("b37077"), 0.30 * gold)
 	sun.light_energy *= 1.0 - 0.65 * oc
 	look = L
 	sky_mat.set_shader_parameter("sun_dir", to_sun)
@@ -442,7 +454,7 @@ func _update():
 	sky_mat.set_shader_parameter("sun_color", sun.light_color)
 	sky_mat.set_shader_parameter("sun_disk", 30.0 * clampf((e + 0.8) / 2.0, 0.0, 1.0) * (1.0 - oc))
 	sky_mat.set_shader_parameter("glow", L.glow)
-	sky_mat.set_shader_parameter("glow_energy", L.glow_e * (1.0 - 0.8 * oc))
+	sky_mat.set_shader_parameter("glow_energy", L.glow_e * (1.0 - 0.8 * oc) * (1.0 + 0.15 * gold))
 	sky_mat.set_shader_parameter("cover", minf(1.0, lerpf(COVER[season], 0.97, oc) + 0.5 * sn))  # snow: a closed deck
 	sky_mat.set_shader_parameter("cirrus", CIRRUS[season])
 	var soft := clampf(oc * 0.7 + sn * 0.3, 0.0, 1.0)  # overcast / snow: low-contrast grey deck
@@ -453,7 +465,7 @@ func _update():
 	# perspective), strong enough that far ridges stack in paler bands (Godot height fog is distance-independent: unused)
 	# Daylight lifts successive street blocks into the warm horizon. Keep the long
 	# view across the mountains and the original night and weather visibility.
-	var street_haze := up * (1.0 - north_vista) * (1.0 - oc)
+	var street_haze := up * (1.0 - north_vista) * (1.0 - oc) * (1.0 - 0.24 * clear_winter)
 	env.fog_light_color = hor.lerp(bnd, 0.15) * FOG_TINT[season]
 	env.fog_light_energy = 1.0
 	env.fog_density = (HAZE[season] + 0.00038 * street_haze) * fogm * lerpf(1.0, 1.6, oc) * (MOBILE_FOG_MUL if OS.has_feature("mobile") else 1.0)
@@ -461,7 +473,7 @@ func _update():
 	env.volumetric_fog_density = 0.0009 * fogm
 	env.volumetric_fog_albedo = Color(0.85, 0.88, 0.92).lerp(Color(1.0, 0.86, 0.72), clampf(1.0 - absf(e - 4.0) / 10.0, 0.0, 1.0))
 	env.volumetric_fog_emission = L.amb * 0.02 * L.amb_e
-	env.ambient_light_color = L.amb.lerp(Color("ede6d8"), .16 * up).lerp(grey, oc * 0.5)
+	env.ambient_light_color = L.amb.lerp(Color("ede6d8"), (.16 + .11 * clear_winter) * up).lerp(grey, oc * 0.5)
 	env.ambient_light_energy = L.amb_e * lerpf(1.0, 1.25, up) * lerpf(1.0, 1.15, oc) * (1.0 if env.sdfgi_enabled else NO_GI_FILL)
 	world_env.camera_attributes.exposure_multiplier = L.exp * lerpf(1.0, 1.12, oc)
 	if wx:
@@ -622,10 +634,12 @@ func _apply_viewport():
 	_sync_cinematic_resolution()
 	print("RENDER_RESOLUTION choice=%s output_h=%.0f internal_h=%.0f scale=%.4f renderer=%s mode=%s" % [
 		render_resolution, output_h, output_h * sc, sc, renderer, "FSR1" if fsr else "bilinear"])
-	if RenderingServer.get_current_rendering_method() == "forward_plus":
+	# Desktop High and Low use the Mobile renderer. On Deck, also filter
+	# the cutout edges inside tree cards, which MSAA alone can't see.
+	if renderer == "forward_plus" or (renderer == "mobile" and _desktop()):
 		var aa: String = TIER_FX[quality].aa
 		vp.msaa_3d = Viewport.MSAA_2X if aa == "msaa" else Viewport.MSAA_DISABLED
-		vp.screen_space_aa = Viewport.SCREEN_SPACE_AA_FXAA if aa == "fxaa" else Viewport.SCREEN_SPACE_AA_DISABLED
+		vp.screen_space_aa = Viewport.SCREEN_SPACE_AA_FXAA if aa == "fxaa" or steam_deck() else Viewport.SCREEN_SPACE_AA_DISABLED
 	_screen_fx()
 
 # b39 PERF (owned by PERF this round): adaptive 3D resolution on desktop High and Low with the "Auto" render resolution.

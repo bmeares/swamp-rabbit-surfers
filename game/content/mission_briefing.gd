@@ -151,6 +151,9 @@ static func _help(main: Node, id: String) -> String:
 	var s: Dictionary = content.st()
 	if not s.quests.has(id): return text + "\n\n" + q.description
 	var sp: Dictionary = content.step(id)
+	if main.get("coop") and main.coop.active():
+		var together := _local_help(id, sp)
+		if together != "": text += "\n\nPlaying together · " + together
 	match sp.type:
 		"community_ride": text += "\n\nStop briefly beside a gold route board or banner roll to help. During setup, each rider can carry one roll while another prepares the welcome table on the meeting lawn. Stay by the table until its preparation fills; your checked route and the rest area then appear. Each delivered banner raises its own side. You can do every job on your own, in either order.\n\nThere is no countdown. Checked connections, the ready welcome area and delivered banners save immediately. If a carrier disconnects, flies away or fast-travels, their undelivered roll returns to the Spinks approach stands. Returning friends keep credit for their finished work, even if the ride finished while they were away."
 		"trail_network": text += "\n\n" + preload("res://content/trail_network_mission.gd").help(str(sp.get("task", "")))
@@ -176,6 +179,22 @@ static func _help(main: Node, id: String) -> String:
 	if sp.has("hint") and not str(sp.hint).is_empty(): text += "\n\nLocal direction: " + load("res://ui/input_prompts.gd").adapt(sp.hint)
 	text += about(sp)
 	return text
+
+static func _local_help(id: String, sp: Dictionary) -> String:
+	match sp.type:
+		"deliver" when id == "q_mike_pizza":
+			return "After P1 switches to the bike, press X beside P1 to carry the pizza. Press X at Walt's steps to leave the box or ring the bell when P1 is close."
+		"trail_network":
+			match sp.get("task", ""):
+				"listen": return "Split up to hear all five wishes. Each rider's arrow suggests an unheard neighbor. Anyone can visit any gate."
+				"trishaw": return "P1 drives. Ride ahead and press X at the bridge and trailhead cones. Your warning protects the passenger's comfort in that zone. A slow entry restores comfort."
+				"link": return "Take turns lighting the next dark pair of lamps. Once all the lamps are lit, any rider can finish at the board."
+		"concert": return "Pick a lane each or cover for one another after the count-in. Each note scores once. Whoever starts a long note holds it to the end."
+		"greenville_welcome": return "P1 leads the tour and takes the photo. After P1 gets on the e-bike, any cyclist can pick up the bags at City Hall or meet the trolley."
+		"valet": return "Walk up to a guest and press X to help. Split the jobs at the rack and match the ribbons when you return bikes."
+		"room_to_grow" when sp.get("task", "") == "kit_run":
+			return "P1 drives the cargo bike. Friends can scoop up fallen kits and press X while going slowly beside a waving family to hand out a flyer."
+	return ""
 
 # b32: the step's real Greenville history, with its source, so Help says where, how and why.
 static func about(sp: Dictionary) -> String:

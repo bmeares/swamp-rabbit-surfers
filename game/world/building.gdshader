@@ -16,6 +16,8 @@ uniform vec3 sky_col : source_color = vec3(0.50, 0.64, 0.68);
 uniform vec3 trim_col : source_color = vec3(0.96, 0.89, 0.77);
 uniform float lit_share = 0.36;
 uniform float night_energy = 1.7;
+// Street-facing wall normal (xz) and pavement height for a frontage uphill of the block's base.
+uniform vec3 frontage_grade = vec3(0.0);
 
 varying flat vec2 wall_id;   // seed, wall length
 varying flat vec4 grid;      // bay width, number of bays, bays per house or shop, facing
@@ -37,7 +39,11 @@ void vertex() {
 	float seed = wall_id.x;
 	float L = max(wall_id.y, 1.0);
 	vec3 wpos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
-	float H = UV2.y - UV2.x;
+	float base_y = UV2.x;
+	if (dot(NORMAL.xz, frontage_grade.xy) > .98 && UV2.y > frontage_grade.z) {
+		base_y = max(base_y, frontage_grade.z);
+	}
+	float H = UV2.y - base_y;
 	float part = max(-H, 0.0);              // foot.gd: 1 plinth, 2 hedge, 3 flower bed, 4 doorstep, 5 walk
 	H = part > 0.0 ? 9.0 : H;
 	vec4 r = fract(seed * vec4(7.13, 13.37, 31.7, 53.9));
@@ -102,6 +108,9 @@ void vertex() {
 	// whole bays; rows of shops in whole shops
 	float even = L > 12.0 ? L - mod(L, 2.0) : L;
 	float n = floor((even - 0.2) / bay);
+	// Center the entrance in five bays on the uphill frontage. In four it
+	// falls half behind the neighboring restaurant's modeled shopfront.
+	if (base_y > UV2.x && n == 4.0) { n = 5.0; }
 	if (style == 1.0 && n >= unit) { n = floor(n / unit + 0.5) * unit; }
 	if (L < 4.0 && H > 14.0) { n = 0.0; }
 	unit = min(unit, max(n, 1.0));
@@ -129,7 +138,7 @@ void vertex() {
 	} else {
 		vec3 d = CAMERA_POSITION_WORLD - wpos;
 		vec2 fn = normalize(NORMAL.xz);
-		float up = wpos.y - UV2.x;
+		float up = wpos.y - base_y;
 		at = vec4(UV.y - start, up, UV.y - start + dot(d.xz, vec2(-fn.y, fn.x)), up + d.y);
 		wood.w = 1.0 / max(abs(dot(d.xz, fn)), 0.3);
 	}

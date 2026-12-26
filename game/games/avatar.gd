@@ -63,11 +63,12 @@ func setup(s: RefCounted, host: Node):
 	body = Node3D.new()
 	add_child(body)
 	dress()
-	ring = KIT.put(self, KIT.ring(.62, .06), Vector3(0, .05, 0), KIT.mat(color(), .6, .5))
+	ring = KIT.put(self, KIT.ring(.62, .12 if stage.teams else .06), Vector3(0, .05, 0), KIT.mat(color(), .6, .5))
 	ring.scale.y = .3
 	ring.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	tag = Label3D.new()
 	tag.text = s.name if s.human() else ""
+	if stage.teams and s.human(): tag.text = KIT.TEAM_NAME[s.team] + " · " + s.name
 	tag.font = KIT.text_font(750)
 	tag.font_size = 56
 	tag.outline_size = 18

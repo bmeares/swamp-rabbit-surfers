@@ -19,6 +19,7 @@ var eyes := []                  # [camera, kart, viewport or null, panel]
 var order := []                 # karts, first to last
 var dodge := []                 # puddles, for the computers
 var calm := false
+var auto_gas := false
 var env: Environment
 var built := []                  # ms for land, place, rest
 var _over := 0.0                # s since the first person was in
@@ -35,7 +36,9 @@ func build():
 	clock = INF
 	var t0 := Time.get_ticks_msec()
 	calm = preload("res://player/feel_prefs.gd").reduce_motion()
-	var id: String = get_meta("info").track
+	var info: Dictionary = get_meta("info")
+	auto_gas = info.get("auto_gas", false)
+	var id: String = info.track
 	track = TRACK.new(preload("res://games/cup/plans.gd").of(id))
 	land = preload("res://games/cup/land.gd").new()
 	add_child(land)
@@ -72,7 +75,8 @@ func _line_up():
 		add_child(k)
 		k.put(0, len - 3.6 - n * 1.9, [-2.7, 2.7][n % 2] if grid.size() < 9 else [-3.6, 0.0, 3.6][n % 3])
 		k.lap = -1; k.s = track.lap_s(0, k.i, k.t); k.way_s = k.s - len
-		k.help = .34 if s.human() else 0.0
+		if not s.human(): k.help = 0.0
+		elif get_meta("info").get("strong_steering", false): k.help = .95
 		k.place = n + 1
 		karts[s.id] = k
 		order.append(k)
@@ -104,12 +108,15 @@ func _pictures():
 		return
 	# one picture for each person here; from 5 on smaller ones, up to twelve
 	var grid := Vector2i(1, 2) if n == 2 else (Vector2i(2, 2) if n <= 4 else (Vector2i(3, 2) if n <= 6 else (Vector2i(3, 3) if n <= 9 else Vector2i(4, 3))))
+	# In a grid, leave a shared strip below the item icons of the bottom row.
+	var screen := full
+	if n > 2 and get_meta("info").get("keep_hints", false): full.y -= 60 * full.y / 800
 	var gap := 4.0
 	var size := ((full - Vector2(grid - Vector2i.ONE) * gap) / Vector2(grid)).floor()
 	get_viewport().disable_3d = true
 	var back := ColorRect.new()
 	back.color = KIT.INK
-	back.size = full
+	back.size = screen
 	_layer.add_child(back)
 	for i in n:
 		var at := Vector2(i % grid.x, i / grid.x) * (size + Vector2.ONE * gap)
@@ -174,6 +181,8 @@ func steer(s, _a, dt: float):
 	var k = karts[s.id]
 	if s.kind == SEAT.CPU or k.done_at >= 0: return        # these are driven in tick
 	var gas := maxf(s.gas, 1.0 if s.held("a") else 0.0)
+	# Only after GO. Leave the starting boost to the driver and let LT brake or reverse.
+	if auto_gas and not s.gone: gas = 0.0 if s.brake > .1 else 1.0
 	k.drive(s.move.x, gas, s.brake, s.hit("rb"), s.held("rb"), dt)
 	if s.hit("x"): use(k)
 
@@ -359,7 +368,7 @@ func crossed(k):
 	if k.lap == LAPS - 1 and not _last_lap:       # the leader's last lap: three giant peaches get loose
 		_last_lap = true
 		for i in 3: things.add("big", 0, track.main.length * (.3 + .24 * i), 0.0, i * 2)
-		host.snd.hurry()
+		host.cue(["hurry", true])
 		if k.seat.human(): cheer_crowd(2.5)
 func _rank_now():
 	var n := 0

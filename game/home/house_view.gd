@@ -58,15 +58,22 @@ func _ready():
 	cam.fov = FOV
 	cam.environment = light()
 	add_child(cam)
-	eyes = str(home.state().get("view", "")) == "eyes"
+	eyes = not shared() and str(home.state().get("view", "")) == "eyes"
 	_dist = DIST + (0.0 if FEEL.reduce_motion() else 1.1)   # comes a little closer while the picture opens
 	_at = _rest()
 	_pose()
 	if not eyes: take()
 
 func _exit_tree():
+	_release_riders()
+
+func _release_riders():
 	for r in _riders:
-		if is_instance_valid(r) and r.get("house_view") == self: r.house_view = null
+		if not is_instance_valid(r) or r.get("house_view") != self: continue
+		r.house_view = null
+		if r.coop_index > 0:
+			r.indoors = false
+			r._cam_fresh = true
 	_riders.clear()
 
 # --- who walks by this camera -------------------------------------------------------------------------------------------
@@ -77,6 +84,10 @@ func take():
 	room.open_front(true)
 
 # Player 2 shares this one picture, so the same camera says where the second stick points.
+func shared() -> bool:
+	var coop = home.main.get("coop")
+	return coop != null and coop.active()
+
 func _invite():
 	var coop = home.main.get("coop")
 	if coop == null: return
@@ -85,14 +96,12 @@ func _invite():
 
 func _join(r: Node3D):
 	if r == null or r in _riders: return
-	if r != home.main.me() and str(r.mode) != "walk": r.select_vehicle("walk")   # a guest who came on wheels leaves them outside
+	if r != home.main.me() and not r.indoors: home.welcome_guest(r)
 	_riders.append(r)
 	r.house_view = self
 
 func hand_back():
-	for r in _riders:
-		if is_instance_valid(r) and r.get("house_view") == self: r.house_view = null
-	_riders.clear()
+	_release_riders()
 	room.open_front(false)
 	var p: Node3D = home.main.me()
 	if p and p.get("cam"):
@@ -100,6 +109,7 @@ func hand_back():
 		p._cam_fresh = true
 
 func toggle():
+	if shared(): return
 	eyes = not eyes
 	home.state().view = "eyes" if eyes else "house"
 	home.commit("")
@@ -171,8 +181,14 @@ func _process(dt: float):
 	_guests_t -= dt
 	if _guests_t <= 0.0:
 		_guests_t = 0.5
-		if not eyes: _invite()
 		_riders = _riders.filter(func(r): return is_instance_valid(r))
+		# Preserve the saved solo view across drop-in and drop-out.
+		var want_eyes: bool = not shared() and home.state().get("view", "") == "eyes"
+		if want_eyes != eyes:
+			eyes = want_eyes
+			if not eyes: take()
+			elif leaning.is_empty(): hand_back()
+		elif not eyes: _invite()
 	if eyes and leaning.is_empty(): return   # the rider's own camera has the picture
 	if get_viewport().get_camera_3d() == p.cam: cam.make_current()   # back from photo mode or a story scene
 	if get_viewport().get_camera_3d() != cam: return

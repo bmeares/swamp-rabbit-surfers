@@ -1033,6 +1033,18 @@ func contact_shove(push: Vector2):
 	var au:=get_node_or_null("/root/Audio")
 	if au and au.has_method("play_event"): au.play_event("party_bump",null,-5.0)
 
+# A bump on the porch must not carry a rider past the door or keep the stick locked inside.
+func reset_indoor_motion():
+	speed = 0.0
+	velocity = Vector3.ZERO
+	knock_t = 0.0
+	_knock_vel = Vector2.ZERO
+	_contact_push = Vector2.ZERO
+	var pose := get_node_or_null("BonkPose")
+	if pose: pose.finish()
+	if on_roof: contact._leave()
+	reset_physics_interpolation()
+
 func _knocked_drive(dt: float):
 	knock_t = maxf(0.0, knock_t - dt)
 	speed = 0.0
@@ -1139,7 +1151,7 @@ func _squash_step(dt: float):
 
 func can_select_vehicle() -> bool:
 	if knock_t > 0.0: return false
-	if parked or mode == "plane" or house_view:   # no bicycles in her living room, for a guest either
+	if parked or mode == "plane" or indoors or house_view:   # no bicycles in her living room, for a guest either
 		return false
 	var m := get_node_or_null("/root/Main")
 	if m:
@@ -1297,18 +1309,19 @@ func _drive(dt):
 	throttle = _iax("move_back", "move_forward")
 	var steer := _iax("move_right", "move_left")
 	var fps_walk: bool = mode == "walk" and house_view == null and (indoors or FEEL.first_person())
-	var fps_direction := Vector3.ZERO
+	var walk_direction := Vector3.ZERO
 	if fps_walk:
 		var axes := Vector2(_iax("move_left","move_right"),-throttle).limit_length()
-		fps_direction = Basis(Vector3.UP,rotation.y)*Vector3(axes.x,0,axes.y)
+		walk_direction = Basis(Vector3.UP,rotation.y)*Vector3(axes.x,0,axes.y)
 		throttle = axes.length()
 		steer = 0.0
 	elif house_view:
-		var way: Vector3 = house_view.walk_direction(Vector2(_iax("move_left","move_right"),-throttle))
-		throttle = way.length()
+		# Walk away from a wall immediately, even while turning to face the new direction.
+		walk_direction = house_view.walk_direction(Vector2(_iax("move_left","move_right"),-throttle))
+		throttle = walk_direction.length()
 		steer = 0.0
-		if throttle > .05: rotation.y = rotate_toward(rotation.y,atan2(-way.x,-way.z),12.0*dt)
-	var pointing := not fps_walk and _points()
+		if throttle > .05: rotation.y = rotate_toward(rotation.y,atan2(-walk_direction.x,-walk_direction.z),12.0*dt)
+	var pointing := not fps_walk and not house_view and _points()
 	var turned := 1.0
 	if pointing:
 		var stick := _walk_stick()
@@ -1465,7 +1478,7 @@ func _drive(dt):
 	var move_from: Vector3 = global_position
 	_contact_push=_contact_push.lerp(Vector2.ZERO,1.0-exp(-5.0*dt))
 	push+=Vector3(_contact_push.x,0,_contact_push.y)
-	velocity = (fps_direction.normalized()*speed if fps_walk else -transform.basis.z*speed) + push + Vector3.UP * vy
+	velocity = (walk_direction.normalized()*speed if fps_walk or house_view else -transform.basis.z*speed) + push + Vector3.UP * vy
 	_falls_hole_collision_exception(dt)
 	contact.carry(dt)
 	var before := Vector2(global_position.x, global_position.z)
@@ -2371,6 +2384,7 @@ var trick_controlled := false # Direct riding tricks; scripted activities keep t
 var trick_balance := 0.0      # Synced visual lift, eased up while held and down on release.
 var _trick_airborne := false
 var _trick_air_choice := 0
+var _trick_run := preload("res://player/trick_run.gd").new()
 
 func can_ride_trick() -> bool:
 	if mode not in ["bike", "ebike", "cargo_bike", "bmx", "scooter", "skates", "longboard"]: return false
@@ -2386,16 +2400,21 @@ func _trick_input(dt: float):
 	if _points() and _ijp("trick"): _behind_t = .6
 	if not can_ride_trick():
 		if trick_controlled: stop_trick()
+		elif _trick_run.active(): _trick_run.reset()
 		return
 	var floor := grounded()
+	_ride_pose(dt, floor)
+	if trick_controlled or _trick_run.active(): _trick_run.tick(self, floor, dt)
+
+func _ride_pose(dt: float, floor: bool):
 	if trick_controlled:
 		if trick_kind in ["wheelie", "manual"]:
 			trick_balance = move_toward(trick_balance, 1.0 if _ip("trick") and floor else 0.0, dt * 5.0)
 			if trick_balance <= 0.0:
-				stop_trick()
+				_end_trick_pose()
 				return
 		elif _trick_airborne and floor:
-			stop_trick()
+			_end_trick_pose()
 			return
 	if trick_kind != "": return # An activity's scripted trick owns its pose until it finishes.
 	if floor and _ip("trick") and mode != "skates":
@@ -2417,6 +2436,11 @@ func start_trick(kind: String, duration: float = 2.0) -> bool:
 	return true
 
 func stop_trick():
+	_trick_run.reset()
+	_end_trick_pose()
+
+# Finishing a pose leaves the run intact. A long jump can outlast the pose.
+func _end_trick_pose():
 	if _trick_applied and visual: visual.transform = _trick_base
 	_trick_applied = false
 	trick_kind = ""
@@ -2446,7 +2470,7 @@ func animate_trick(dt: float):
 	trick_time += dt
 	var t := clampf(trick_time / trick_duration,0,1)
 	if (t >= 1 and not (trick_controlled and trick_kind in ["wheelie", "manual"])) or (trick_kind == "wheelie" and mode not in ["bike","ebike","cargo_bike","bmx","scooter"]) or (trick_kind == "manual" and mode != "longboard") or (trick_kind in ["twirl","backwards"] and mode != "skates"):
-		stop_trick()
+		_end_trick_pose()
 		return
 	_trick_base = visual.transform
 	_trick_applied = true

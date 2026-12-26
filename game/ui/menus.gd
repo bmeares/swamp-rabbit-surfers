@@ -1314,6 +1314,13 @@ func _populate_settings(pages: Dictionary, with_time: bool):
 		for volume in volumes.find_children("*", "Slider", true, false):
 			volume.scrollable = false
 		v.add_child(volumes)
+		var mode := Button.new()
+		mode.name = "Soundtrack"
+		mode.text = "Music  ·  " + audio.SOUNDTRACKS[audio.soundtrack]
+		mode.pressed.connect(func():
+			audio.set_soundtrack((audio.soundtrack + 1) % audio.SOUNDTRACKS.size())
+			mode.text = "Music  ·  " + audio.SOUNDTRACKS[audio.soundtrack])
+		v.add_child(mode)
 
 func _controller_sensitivity() -> VBoxContainer:
 	var feel: Script=load("res://player/feel_prefs.gd")
@@ -1678,6 +1685,18 @@ func _pause_landscape(dp: float, view: Image) -> Control:
 	card.add_child(info)
 	info.add_child(title)
 	info.add_child(label)
+	var audio := get_node_or_null("/root/Audio")
+	if audio:
+		var song := _label("", "Small")
+		song.name = "NowPlaying"
+		song.set_meta("nowrap", true)
+		song.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+		song.add_theme_font_size_override("font_size", roundi(15*dp))
+		info.add_child(song)
+		var refresh_song := func(): song.text = "Now playing  ·  " + audio.now_playing(main)
+		refresh_song.call()
+		audio.soundtrack_changed.connect(refresh_song)
+		song.tree_exiting.connect(func(): audio.soundtrack_changed.disconnect(refresh_song))
 	var layout := func():
 		var size := get_viewport().get_visible_rect().size/dp
 		card.custom_minimum_size.y = (131 if size.y>=647 else 103)*dp
@@ -1860,6 +1879,12 @@ func _open_pause_touch(view: Image = null) -> void:
 	var ix := get_node_or_null("/root/Interact")
 	var ex = ix.get("explore") if ix else null
 	if ex is Node and ex.has_method("open_page"):
+		var tonight: Button = ibutton.call(explore_g, "Tonight", "collection", func():
+			if not ex.bind() or is_instance_valid(ex.page): return
+			ex.page = preload("res://ui/tonight.gd").new(ex, dp)
+			pause_ui.add_child(ex.page), "Tonight in Greenville")
+		tonight.name = "TonightButton"
+		tonight.accessibility_name = "Tonight in Greenville"
 		var sb_b: Button = ibutton.call(explore_g, "Scrapbook", "journal", func(): open_scrapbook(), "Meet neighbors and choose a ride" if main.free_play() else "Journal · Postcards · Photo requests · Info cards · Collection")
 		sb_b.name = "ScrapbookButton"
 	else:
@@ -1873,7 +1898,7 @@ func _open_pause_touch(view: Image = null) -> void:
 	var wrap := func():
 		var available: float = (sc.size.x if sc.size.x>0. else vp.get_visible_rect().size.x)/dp
 		for grid in grids:
-			grid.columns = mini(maxi(1,grid.get_child_count()),4 if available>=700. and grid==game_g else 3 if available>=655. else 2 if available>=444. else 1)
+			grid.columns = mini(maxi(1,grid.get_child_count()),4 if available>=700. and grid in [game_g,story] else 3 if available>=655. else 2 if available>=444. else 1)
 	sc.resized.connect(wrap)
 	# b51: one Friends page (players on this screen, invite online friends, leave) instead of Add player / Leave co-op
 	var fr_b: Button = ibutton.call(game_g, "Friends", "gamepad", open_friends, "Co-op · Invite friends")

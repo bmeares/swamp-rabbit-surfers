@@ -9,6 +9,7 @@
 // mode 2, the shoulder: a narrow band of crushed stone between the asphalt and the grass (seasonal tint).
 shader_type spatial;
 render_mode cull_back;
+#include "res://world/paving.gdshaderinc"
 #include "res://world/surface_atlas.gdshaderinc"
 const int CELL_TRAIL_ASPHALT = 6;  // photo grain (surface_atlas.png; world-space tiling like road.gdshader)
 
@@ -47,12 +48,6 @@ float vnoise(vec2 p) {
 	return mix(mix(hash(i), hash(i + vec2(1, 0)), f.x), mix(hash(i + vec2(0, 1)), hash(i + vec2(1, 1)), f.x), f.y);
 }
 
-// 1 inside [a, b] with a one-pixel soft edge (box filtered so far lines fade instead of shimmering)
-float band(float x, float a, float b) {
-	float aa = max(fwidth(x), 1e-4);
-	return clamp((min(x - a, b - x)) / aa + 0.5, 0.0, 1.0) * clamp((b - a) / aa, 0.0, 1.0);
-}
-
 // b47 (Bennett: "brick in Falls Park at the fork that goes near Passerelle"): the SRT on the west bank from the S Main
 // bridge's south face, past Larkin's / the game's Passerelle spot, to the fork at the Liberty Bridge's west landing is
 // herringbone red brick (Bennett's photo PXL_20230627_204315556 + SC RFA z20 aerial; build/b47/falls_trail_refs). The
@@ -72,25 +67,6 @@ float srt_brick_d(vec2 p) {
 	return d;
 }
 
-// 90-degree herringbone of 2:1 bricks in brick-width units: (brick id, mortar 0..1).
-vec3 herringbone(vec2 uv, float aa) {
-	vec2 cell = floor(uv);
-	vec2 f = fract(uv);
-	float d = mod(cell.x - cell.y, 4.0);
-	float m = 0.09;
-	float e_l = 1.0 - smoothstep(m, m + aa, f.x);
-	float e_r = smoothstep(1.0 - m - aa, 1.0 - m, f.x);
-	float e_b = 1.0 - smoothstep(m, m + aa, f.y);
-	float e_t = smoothstep(1.0 - m - aa, 1.0 - m, f.y);
-	float mortar;
-	vec2 id;
-	if (d < 0.5) { mortar = max(e_l, max(e_b, e_t)); id = cell; }
-	else if (d < 1.5) { mortar = max(e_r, max(e_b, e_t)); id = cell - vec2(1.0, 0.0); }
-	else if (d < 2.5) { mortar = max(max(e_l, e_r), e_t); id = cell + vec2(500.0, -1.0); }
-	else { mortar = max(max(e_l, e_r), e_b); id = cell + vec2(500.0, 0.0); }
-	return vec3(id, mortar);
-}
-
 void vertex() {
 	world = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 }
@@ -104,6 +80,8 @@ void fragment() {
 	float snow = clamp(weather_snow, 0.0, 1.0);
 	float w = max(UV2.y, 0.5);
 	float across = (UV.y - 0.5) * w;
+	float along_aa = fwidth(UV.x);
+	float across_aa = fwidth(across);
 	float ax = abs(across);
 	float hw = w * 0.5;
 	float patches = vnoise(world.xz * 0.11) * 0.6 + vnoise(world.xz * 0.37) * 0.4;
@@ -137,7 +115,7 @@ void fragment() {
 		c *= mix(vec3(1.0), tint, 0.55 * smoothstep(0.35, 0.75, vnoise(world.xz * 0.8)));
 		// UV2.x selects the outer edge of this shoulder, left or right.
 		float bank = UV2.x < 0.0 ? 1.0 - UV.y : UV.y;
-		float break_up = (patches - 0.5)*0.41 + (grit - 0.5)*0.34;
+		float break_up = (patches - 0.5)*0.41 + (grit - 0.5)*0.34*near_grit;
 		float verge = smoothstep(0.23-unity*0.16, 0.97-unity*0.37, bank + break_up);
 		vec3 turf = use_lawn ? texture(lawn_tex, world.xz*lawn_uv).rgb*lawn_tint : vec3(.20,.28,.07);
 		c = mix(c * mix(1.0, 0.69, unity), turf, verge);
@@ -153,9 +131,9 @@ void fragment() {
 		c *= mix(1.0, clamp(atlas_detail(CELL_TRAIL_ASPHALT, world.xz / 3.4, wdx / 3.4, wdy / 3.4), 0.66, 1.4), mix(0.54, 0.32, unity));
 		c = mix(c,vec3(.208,.193,.174) * (0.95 + 0.10*patches),unity*.45);
 		float marks = step(0.5, UV2.x) * (1.0-unity);
-		float dash = band(mod(UV.x, period_m), 0.0, dash_m);
-		float centre = band(across, -line_w * 0.5, line_w * 0.5) * dash * marks;
-		float edges = band(ax, hw - 0.22, hw - 0.12) * marks;
+		float dash = dashes_aa(UV.x, dash_m, period_m, along_aa);
+		float centre = band_aa(across, -line_w * 0.5, line_w * 0.5, across_aa) * dash * marks;
+		float edges = band_aa(ax, hw - 0.22, hw - 0.12, across_aa) * marks;
 		c = mix(c, yellow * (0.9 + 0.1 * patches), centre * 0.95);
 		c = mix(c, white, edges * 0.85);
 		c = mix(c, c * 0.62, wet);
@@ -182,7 +160,7 @@ void fragment() {
 	float sm_across = abs(sm_rel.x * sm_dir.y - sm_rel.y * sm_dir.x);
 	bool under_arch = sm_along > 44.0 && sm_along < 146.0 && sm_across < 26.0;
 	if (mode==0 && (in_park || under_arch)) {
-		float joint=1.0-smoothstep(0.012,0.045,min(mod(UV.x,4.0),4.0-mod(UV.x,4.0)));
+		float joint = dashes_aa(UV.x + 0.0285, 0.057, 4.0, along_aa);
 		c=mix(vec3(0.66,0.68,0.67)*(0.97+0.06*patches),vec3(0.43),joint*.3);
 		c=mix(c,c*.72,wet); rough=mix(.96,.55,wet);
 	}
@@ -208,12 +186,12 @@ void fragment() {
 	}
 	if (mode == 0 && world.x > -30.0 && world.x < 2.0 && world.z > -13.0 && world.z < 70.0 && srt_brick_d(world.xz) < SRT_BRICK_HW) {  // b47: the brick SRT past Larkin's (SRT_BRICK)
 		vec2 hq = vec2(UV.x + across, UV.x - across) * 0.7071 / 0.11;  // 45-degree herringbone, 11 cm bricks
-		float aa = clamp(fwidth(hq.x), 0.02, 0.5);
+		float aa = max(along_aa, across_aa) / 0.11;
 		vec3 hb = herringbone(hq, aa);
-		vec3 b0 = pow(mix(vec3(0.55, 0.27, 0.2), vec3(0.64, 0.36, 0.26), hash(hb.xy)), vec3(2.2)) * (0.92 + 0.12 * patches);
+		vec3 b0 = pow(mix(vec3(0.55, 0.27, 0.2), vec3(0.64, 0.36, 0.26), mix(hash(hb.xy), 0.5, smoothstep(0.18, 0.65, aa))), vec3(2.2)) * (0.92 + 0.12 * patches);
 		b0 *= mix(1.0, clamp(atlas_detail(0, world.xz / 0.9, wdx / 0.9, wdy / 0.9), 0.55, 1.6), 0.45);
-		b0 = mix(b0, pow(vec3(0.45, 0.4, 0.36), vec3(2.2)), hb.z * 0.8 * (1.0 - smoothstep(0.25, 0.5, aa)));
-		b0 = mix(b0, b0 * 0.78, band(ax, hw - 0.3, hw + 0.1));  // soldier-course edging
+		b0 = mix(b0, pow(vec3(0.45, 0.4, 0.36), vec3(2.2)), hb.z * 0.8);
+		b0 = mix(b0, b0 * 0.78, band_aa(ax, hw - 0.3, hw + 0.1, across_aa));  // soldier-course edging
 		c = mix(b0, b0 * 0.62, wet);
 		c = mix(c, vec3(0.88, 0.9, 0.94), snow * 0.7);
 		rough = mix(0.85, 0.3, wet);

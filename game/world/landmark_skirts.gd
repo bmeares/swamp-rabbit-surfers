@@ -65,12 +65,14 @@ static func add(wb: Node3D, lm: Dictionary, node: Node3D) -> Node3D:
 	b._wb = wb
 	b._xf = node.transform
 	b._spec = spec
+	if lm.id == "fluor_field":
+		b._scoreboard()
 	return b._build(node)
 
 var _wb: Node3D
 var _xf: Transform3D
 var _spec: Dictionary
-var _boxes := []   # [centre (local), size, kind, (yaw)] kind: "stone" | "tread" | "rim"; yaw about Y (poly walls)
+var _boxes := []   # [centre (local), size, kind, (yaw)] kind: "stone" | "tread" | "rim" | "model" (already drawn in glb)
 var _water := []   # [PackedVector3Array quad (local), uv0 Vector4 (u0, v0, u1, v1)]
 var _pool := []    # quads of still water (local)
 var report := {}
@@ -132,6 +134,19 @@ func _build(node: Node3D) -> Node3D:
 	_emit(root, node.name)
 	print("LANDMARK_SKIRTS %s %s" % [node.name, report])
 	return root
+
+# The video board stands beyond the field barrier. Its three brick piers and steel
+# uprights are visual only in assets-src/build_sunday_fluor.py, outfield().
+func _scoreboard():
+	var center := Vector2(30.66475, -70.69297)
+	var stride := Vector2(7.96080, 5.63608)
+	var yaw := -stride.angle()
+	for i in range(-1, 2):
+		var p := center + stride * i
+		# The visible perimeter turf is at y=0, just above the physical terrain.
+		var bottom := minf(0.0, _g(p.x, p.y)) - BURY
+		_boxes.append([Vector3(p.x, (bottom + 5.) * .5, p.y), Vector3(1.28, 5. - bottom, 1.30), "model", yaw])
+		_boxes.append([Vector3(p.x, 12.2, p.y), Vector3(.49, 14.4, .61), "model", yaw])
 
 # Walls along an outline (a non-rectangular floor: Fluor Field's): one block per CHUNK m of each edge, turned to it,
 # overlapping the next by WALL_T at the vertices so no wedge opens on the outside of a bend.
@@ -335,10 +350,11 @@ func _emit(root: Node3D, id: String):
 		var sz: Vector3 = bx[1]
 		var kind: String = bx[2]
 		var yaw: float = bx[3] if bx.size() > 3 else 0.0
-		if not sts.has(kind):
-			sts[kind] = SurfaceTool.new()
-			sts[kind].begin(Mesh.PRIMITIVE_TRIANGLES)
-		_box_faces(sts[kind], c, sz, yaw)
+		if kind != "model":
+			if not sts.has(kind):
+				sts[kind] = SurfaceTool.new()
+				sts[kind].begin(Mesh.PRIMITIVE_TRIANGLES)
+			_box_faces(sts[kind], c, sz, yaw)
 		var cs := CollisionShape3D.new()
 		var sh := BoxShape3D.new()
 		sh.size = sz

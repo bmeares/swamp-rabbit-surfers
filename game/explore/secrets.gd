@@ -16,6 +16,7 @@ extends Node3D
 # collection() -> rows for the collection screen. State: save.secrets {revealed, overlooks, daily, streak, race, mice}.
 const DATA := "res://explore/secrets.json"
 const GLINT = preload("res://explore/glint.gd")
+const DISCOVERY = preload("res://explore/discovery.gd")
 const PARTY = preload("res://explore/party_pickup.gd")  # b52 COLLECT
 const CONTENT = preload("res://content/content.gd")
 const DAILY_BUCKS := 75
@@ -493,9 +494,8 @@ func collect_daily():
 	g.daily = {"date": key, "found": true}
 	g.daily_total = int(g.get("daily_total", 0)) + 1
 	var bonus: int = DAILY_BUCKS + 15 * mini(int(g.streak) - 1, 5)
-	var au := get_node_or_null("/root/Audio")
-	if au and au.has_method("play_event"): au.play_event("coin_pickup", null, -2.0, 0.9)
 	pay(bonus, "Golden rabbit of the day! +%d Rabbit Bucks" % bonus)
+	DISCOVERY.pickup(self, daily_pos(), "daily", int(st().bucks))
 	toast("Golden rabbit of the day", daily_spot().name, "Streak: %d day%s. A new one hides tomorrow." % [g.streak, "" if g.streak == 1 else "s"])
 
 func _golden_rabbit() -> Node3D:

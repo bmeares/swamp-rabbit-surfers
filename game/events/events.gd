@@ -12,6 +12,8 @@ const SHARED := "user://events_shared.json"
 const OVERRIDE := "user://event_override.json"
 const MAIN_ST := ["North Main Street", "South Main Street"]
 const USE_R := 3.5
+const PARTY = preload("res://explore/party_pickup.gd")
+const PROMPTS = preload("res://ui/input_prompts.gd")
 const FESTIVALS := ["artisphere", "jazz_fest", "fall_for_greenville", "christmas_parade"]  # Audio.music.festival
 const LORE := preload("res://events/lore.gd")
 const QUIET := preload("res://world/quiet.gd")
@@ -93,9 +95,8 @@ var _used := {}                     # activity key -> {prop id: true}
 var _sent := {}
 var _last_photos := 0
 var _last_pos = null
-var _lap_a = null
+var _rider_id := 0
 var _season_day = null
-var _rental := false
 var ui := CanvasLayer.new()
 var hud := Label.new()
 var big := Label.new()
@@ -1867,13 +1868,45 @@ func _presentation_blocked(m: Node) -> bool:
 	# Keep district event cards from covering those controls or story text.
 	return (life.director != null and life.director.panel != null) or not life.concert_return.is_empty()
 
+# A lap belongs to one skater. Combining the angles of riders on opposite sides
+# of the rink would award a lap while both were standing still.
+func _skate(rider: Node3D, rink: Node3D) -> float:
+	var here := Vector2(rider.global_position.x, rider.global_position.z)
+	if not rink or not rink.get_meta("rink").grow(1.0).has_point(here):
+		if rider.has_meta("ice_lap"): rider.remove_meta("ice_lap")
+		if rider.has_meta("rented_skates"):
+			rider.remove_meta("rented_skates")
+			main()._apply_play(rider)
+			if rider.mode == "skates" and "skates" not in rider.allowed: rider.mode = "walk"
+		return -1.0
+	if "skates" not in rider.allowed:
+		rider.allowed.append("skates")
+		rider.set_meta("rented_skates", true)
+	if rider.mode != "skates":
+		if rider.has_meta("ice_lap"): rider.remove_meta("ice_lap")
+		return 0.0
+	var offset: Vector2 = here - rink.get_meta("rink").get_center()
+	var angle := offset.angle()
+	var lap: Dictionary = rider.get_meta("ice_lap", {})
+	lap.total = float(lap.get("total", 0.0)) + wrapf(angle - float(lap.get("angle", angle)), -PI, PI)
+	lap.angle = angle
+	rider.set_meta("ice_lap", lap)
+	return absf(lap.total)
+
 func _rider(dt: float):
 	var m := main()
 	var p: Node3D = m.me() if m else null
 	var photo: bool = m != null and m.content != null and m.content.photo_cam != null
 	ui.visible = p != null and not photo and not _presentation_blocked(m) and (m.menus == null or m.menus.title_ui == null)
-	if p == null:
-		return
+	if p == null or get_tree().paused: return
+	# The Events autoload lives across slot changes. Only the new slot's saved claims carry over.
+	if _rider_id != p.get_instance_id():
+		_rider_id = p.get_instance_id()
+		_sent.clear()
+		_progress.clear()
+		_used.clear()
+		_last_pos = null
+		_last_photos = 0
 	var here := Vector2(p.global_position.x, p.global_position.z)
 	var moved: float = here.distance_to(_last_pos) if _last_pos != null else 0.0
 	_last_pos = here
@@ -1883,7 +1916,11 @@ func _rider(dt: float):
 	var fishing: bool = m.has_node("Fishing") and m.get_node("Fishing").busy(p)     # her button is for the fish, and nothing lies over it
 	var use := Input.is_action_just_pressed("use") and not fishing
 	var line := banner
-	var on_rink := false
+	var rink := _rink("ice_on_main")
+	var lap := _skate(p, rink)
+	var on_rink := lap >= 0.0
+	if m.get("coop") and m.coop.active():
+		for guest in m.coop.riders(): lap = maxf(lap, _skate(guest, rink))
 	for id in active:
 		if not defs.has(id): continue
 		var e: Dictionary = defs[id]
@@ -1893,7 +1930,9 @@ func _rider(dt: float):
 			var k := _key(id, at.name)
 			match at.type:
 				"visit":
-					if here.distance_to(xz_of(at.place, at.get("offset"))) < float(at.radius_m):
+					var center := xz_of(at.place, at.get("offset"))
+					var distance := PARTY.nearest_xz(m, center) if id == "holiday_lights" else here.distance_to(center)
+					if distance < float(at.radius_m):
 						_progress[k] = _progress.get(k, 0.0) + dt
 						line += "\n%s: %s %d%%" % [nm, at.name, 100 * _progress[k] / float(at.secs)]
 						if _progress[k] >= float(at.secs): claim(k, int(at.bucks), at.text, id)
@@ -1906,16 +1945,10 @@ func _rider(dt: float):
 					if _used.get(k, {}).size() or near:
 						line += "\n%s: %s %d/%d%s" % [nm, at.name, _used.get(k, {}).size(), int(at.count), "  (F here)" if near else ""]
 				"lap":
-					var rink := _rink(id)
-					if rink and rink.get_meta("rink").grow(1.0).has_point(here):
-						on_rink = true
-						var r: Vector2 = here - rink.get_meta("rink").get_center()
-						var a := atan2(r.y, r.x)
-						if p.mode == "skates" and _lap_a != null:
-							_progress[k] = _progress.get(k, 0.0) + wrapf(a - _lap_a, -PI, PI)
-						_lap_a = a
-						line += "\n%s: %s %d%%%s" % [nm, at.name, 100 * absf(_progress.get(k, 0.0)) / TAU, "" if p.mode == "skates" else "  (Tab: rent skates)"]
-						if absf(_progress.get(k, 0.0)) >= TAU: claim(k, int(at.bucks), at.text, id)
+					if on_rink:
+						var hint := "" if p.mode == "skates" else "  (Hold %s for skates)" % PROMPTS.key("cycle_mode")
+						line += "\n%s: %s %d%%%s" % [nm, at.name, 100 * lap / TAU, hint]
+					if lap >= TAU: claim(k, int(at.bucks), at.text, id)
 		for a in e.content.get("activities", []):  # events_content.json activities (quest step types)
 			var k := _key(id, a.name)
 			if _done(k): continue
@@ -1926,20 +1959,13 @@ func _rider(dt: float):
 					# a ballpark is big: the street-door landing for Fluor Field sits ~80 m from its centre
 					if d < (110.0 if place == "fluor_field" else 40.0): claim(k, int(a.reward_bucks), "%s: %s" % [nm, a.name], id)
 				"photo":
-					if snapped and d < 60.0: claim(k, int(a.reward_bucks), "%s: %s" % [nm, a.name], id)
+					# The bridge photo and visit share one award. Both require the lights to be on.
+					if snapped and d < 60.0 and (id != "holiday_lights" or night() > .15):
+						claim(k, int(a.reward_bucks), "%s: %s" % [nm, a.name], id)
 				"ride_mode_distance":
 					if p.mode == a.mode and (on_rink or _rink(id) == null) and moved < 20.0:
 						_progress[k] = _progress.get(k, 0.0) + moved
 						if _progress[k] >= float(a.meters): claim(k, int(a.reward_bucks), "%s: %s" % [nm, a.name], id)
-	# skate rental on the rink: skates allowed while on the ice
-	if on_rink and "skates" not in p.allowed:
-		p.allowed.append("skates")
-		_rental = true
-	elif not on_rink and _rental:
-		_rental = false
-		if "skates" not in m.save.get("owned", []):
-			p.allowed.erase("skates")
-			if p.mode == "skates": p.mode = "walk"
 	if hud.text != line:
 		hud.text = line
 		hud.reset_size()     # a label only ever grows by itself: its pill stayed as wide as the longest line it had held

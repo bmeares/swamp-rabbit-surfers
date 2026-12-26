@@ -35,24 +35,15 @@ const STORY_DIR := "res://assets/v3/audio/music/"
 const STORY_DB := {"calm_morning": -10.0, "finale_rise": -8.0, "holiday_parade": -10.0}
 const PARADE_NEAR := 70.0
 const PARADE_FAR := 110.0
-# b40 score (Bennett 2026-10-07, "A + C layered"; tools/audio/music_directions.py --score): two long seamless loops
-# instead of the fragment pool. A "Front Porch" (folk: guitar, ukulele, glockenspiel theme) on the trail, in nature, at
-# home and on the title screen; C "Main St Keys" (warm electric-piano groove) in the downtown core (Main St, Falls Park,
-# West End: Audio's downtown outline) and in the pause menus. Night (21:30-05:30) and rain / storm / overcast play the
-# soft versions. A change crossfades over SCORE_XFADE s and the other track keeps its place for when you come back;
-# after each full pass the score rests now and then (SCORE_REST) so the nature ambience has the stage. In December it
-# rests after every pass, and a music box plays into that pause. Festivals keep the old sets; story, cutscene and mission
-# music still duck it exactly as before.
-# SCORE_B40 = false goes back to the fragment pool.
+# River Band uses the existing two crossfading voices. Each neighborhood keeps its
+# place when the rider crosses a boundary. The title always has its own theme.
 const SCORE_B40 := true
 const SCORE_DIR := "res://assets/v2/audio/music_b40/"
 const SCORE_XFADE := 5.0
-const SCORE_REST := Vector2(25.0, 60.0)   # s of silence after a pass (half the passes)
+const SCORE_REST := Vector2(35.0, 68.0)
 const BOX := "layer_music_box"             # the ornament of December, 27 s
 const SCORE_DB := {"porch_day": -7.0, "porch_soft": -5.0, "keys_day": -9.0, "keys_soft": -7.0,  # files -20.5 / -25.5 LUFS
 	"trail_a": -7.0, "trail_b": -7.0, "winter": -6.5, "quiet": -5.5, "downtown": -9.0}
-# Companions (written by GPT 6.3 Astra). Each theme opens its part of town; after every full pass another piece of the
-# same family takes over, and the theme itself comes back every second time.
 const SCORE_KIN := {"porch_day": ["trail_a", "trail_b"], "porch_soft": ["quiet"], "keys_day": ["downtown"]}
 
 static func score_kin(theme: String, h: float, season := "") -> Array:
@@ -62,13 +53,17 @@ static func score_kin(theme: String, h: float, season := "") -> Array:
 		if season == "winter": kin.push_front("winter")
 	return kin.filter(func(t): return ResourceLoader.exists(SCORE_DIR + t + ".ogg"))
 
-# theme A B: A theme B theme A ... The one that waited longest is next.
+# Rotate through every available piece before returning to the neighborhood theme.
 static func score_next(theme: String, now: String, kin: Array, heard: Array) -> String:
-	if now != theme or kin.is_empty(): return theme
-	var left := kin.filter(func(t): return not t in heard)
-	if not left.is_empty(): return left[0]
-	kin.sort_custom(func(a, b): return heard.rfind(a) < heard.rfind(b))
-	return kin[0]
+	var next := theme
+	var oldest := heard.size()
+	for track in kin + [theme]:
+		if track == now: continue
+		var at := heard.rfind(track)
+		if at < oldest:
+			oldest = at
+			next = track
+	return next
 
 # The score track for a moment: title screen = porch, pause menus = keys (day versions); else by place, soft at night
 # or in wet weather.
@@ -127,6 +122,8 @@ var _score_now := {}          # theme -> the piece of its family that is on
 var _score_heard: Array = []
 var score_on := false         # b40: the score (not the fragment pool) is playing now
 var _score_pos := {}          # track -> playback position when it was faded out (resume there)
+var _score_elapsed := {}
+var _december_passes := 0
 var _score_pass := 0.0        # s played of the current track since it (re)started
 var _score_rest := 0.0        # s of rest left (0 = playing)
 var _score_files := {}        # track -> loaded stream
@@ -137,7 +134,7 @@ var _volume_paused := false
 # Nonzero levels stay exclusively on the bus, avoiding double attenuation.
 func apply_volume_settings() -> bool:
 	var audio := get_parent()
-	var silent: bool = audio != null and audio.get("vol") is Dictionary and float(audio.vol.get("music",1.0)) <= 0.001
+	var silent: bool = audio != null and audio.get("vol") is Dictionary and (float(audio.vol.get("music",1.0)) <= 0.001 or audio.get("soundtrack") in [1, 2])
 	if silent == _volume_paused: return silent
 	if _volume_paused and not silent:
 		# Story requests can finish/cancel during silence. Do not resume an
@@ -550,10 +547,8 @@ func _score_tick(m: Node, env, title: bool) -> bool:
 		ctx.park = _in_park(m, A)
 		place = place_of(ctx)
 		fest = festival and (place == "downtown" or _on_main(m))
-	var menus = m.get("menus")
-	var menu: bool = menus != null and menus.get("pause_ui") != null and is_instance_valid(menus.pause_ui) and menus.pause_ui.visible
 	var W := get_node_or_null("/root/Weather")
-	var track := score_track(place, env.hour if env else 12.0, str(W.state) if W and env else "", title, menu and not title)
+	var track := score_track(place, env.hour if env else 12.0, str(W.state) if W and env else "", title)
 	if fest or _score_stream(track) == null:
 		if score_on:  # hand back to the old sets: fade the score out, the fragment logic picks up
 			score_on = false
@@ -566,13 +561,17 @@ func _score_tick(m: Node, env, title: bool) -> bool:
 		mood = ""
 		_score_rest = 0.0
 		want = [0.0, 0.0]
-	if title: _score_now.erase(track)   # the title always has its own theme
+	if title:
+		_score_now.erase(track)
+		if _box:
+			_box = 0
+			want[1 - cur] = 0.0
 	var piece: String = _score_now.get(track, track)
 	_score_hour = env.hour if env else 12.0
 	_score_season = str(env.season) if env else ""
 	var stays := _score_theme == track
 	_score_theme = track
-	if piece != mood and _box < (1 if stays else 2):   # the music box may finish its tune first
+	if piece != mood and (title or _score_rest <= 0.0) and _box < (1 if stays else 2):   # the music box may finish its tune first
 		_score_switch(piece)
 	return true
 
@@ -586,6 +585,7 @@ func _score_fade_out():
 
 func _score_switch(track: String):
 	if apply_volume_settings(): return
+	if mood != "": _score_elapsed[mood] = _score_pass
 	_score_fade_out()
 	cur = 1 - cur
 	players[cur].stream = _score_stream(track)
@@ -598,7 +598,7 @@ func _score_switch(track: String):
 	gain[cur] = 0.0
 	want[cur] = 0.0 if _score_rest > 0.0 else 1.0
 	mood = track
-	_score_pass = 0.0
+	_score_pass = _score_elapsed.get(track, 0.0)
 
 var _score_hour := 12.0
 var _score_season := ""
@@ -609,8 +609,7 @@ func _score_manifest() -> Dictionary:
 		_score_man = j if j is Dictionary else {}
 	return _score_man
 
-# After a full pass of the track, half the time the score rests SCORE_REST s (fading out over SCORE_XFADE) and then
-# comes back where it left off. Silent in a hammock; a quiet place keeps playing underneath (the players keep time).
+# Give the city a turn between tunes. December adds a music box to one break in four.
 func _score_rest_tick(dt: float, hush: bool):
 	if mood == "":
 		return
@@ -622,7 +621,9 @@ func _score_rest_tick(dt: float, hush: bool):
 		_score_rest -= dt
 		want[cur] = 0.0
 		if _score_rest <= 0.0:
-			want[cur] = 1.0
+			# Start the next piece at its downbeat after the break.
+			_t = 1.0
+			if _score_now.get(_score_theme, _score_theme) == mood: want[cur] = 1.0
 			_score_pass = 0.0
 		return
 	want[cur] = 1.0
@@ -637,11 +638,11 @@ func _score_rest_tick(dt: float, hush: bool):
 			_score_now[_score_theme] = piece
 			_score_pos.erase(mood)
 			_score_pos[piece] = 0.0   # a new piece begins at its beginning
-		if december:
+		_score_rest = rng.randf_range(SCORE_REST.x, SCORE_REST.y)
+		if december: _december_passes += 1
+		if december and _december_passes % 4 == 1:
 			_box = 1
-			_score_rest = SCORE_XFADE * 1.6 + float(man.get(BOX, {}).get("secs", 27.0)) + rng.randf_range(2.0, 14.0)
-		elif rng.randf() < 0.5:
-			_score_rest = rng.randf_range(SCORE_REST.x, SCORE_REST.y)
+			_score_rest = SCORE_XFADE * 1.6 + float(man.get(BOX, {}).get("secs", 27.0)) + rng.randf_range(12.0, 22.0)
 
 # On the player the score leaves free. It comes in when the theme has gone, plays its tune once and makes room again.
 func _box_tick(hush: bool):

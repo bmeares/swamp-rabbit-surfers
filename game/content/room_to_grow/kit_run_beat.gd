@@ -14,6 +14,7 @@ const USE_M := 3.0                      # Use beside the parked bike also gets y
 const SAMPLE := .1
 const DECK := Vector3(0, .98, -.75)     # the cargo box on the rider's bike (player.gd _new_vehicle_detail)
 const GAZE = preload("res://content/gaze.gd")
+const HELPERS = preload("res://content/story_helpers.gd")
 const FAMILY_SIDE := [5.0, -5.0, 7.0, -7.0, 9.0, -9.0]
 # The view while she rides with the kits: from the street side of her, or her back would hide them, and never so far that the
 # way ahead leaves the picture. While she rolls the ride's own recentring takes a third back; standing, it takes nothing.
@@ -121,6 +122,8 @@ func tick(dt: float):
 	_t += dt
 	if _t >= SAMPLE: _sample(p)
 	_scoop()
+	if not spilled.is_empty():
+		for friend in HELPERS.friends(mission.content.main): _scoop(friend)
 	_families(dt)
 	_lean(dt)
 	var side := lerpf(VIEW_STANDING, VIEW_SLOW, smoothstep(.3, 2.5, flat_speed()))
@@ -238,11 +241,12 @@ func _lay_kit(kind: String, at: Vector2, bounce: bool, from := Vector3.ZERO):
 	tween.tween_property(node, "global_position", rest + Vector3.UP * .35, .12).set_ease(Tween.EASE_OUT)
 	tween.tween_property(node, "global_position", rest, .12).set_ease(Tween.EASE_IN)
 
-func _scoop():
-	var here := rider_xz()
+func _scoop(friend: Node3D = null):
+	var here := rider_xz() if not friend else Vector2(friend.global_position.x, friend.global_position.z)
 	for i in range(spilled.size() - 1, -1, -1):
 		var kit: Dictionary = spilled[i]
 		if here.distance_to(kit.xz) > RULES.SCOOP_M: continue
+		if friend and absf(friend.global_position.y - ground(kit.xz).y) > 2.5: continue
 		if is_instance_valid(kit.node): kit.node.queue_free()
 		spilled.remove_at(i)
 		for j in saved.spilled.size():
@@ -251,6 +255,45 @@ func _scoop():
 		RULES.scoop(saved.load)
 		_stack_count = -1
 		mission.sound("party_pickup")
+		if friend:
+			HELPERS.credit(mission.content.main, friend, RULES.QUEST, "Kit rescued · %d/%d aboard" % [saved.load.aboard, RULES.KITS])
+			save_now()
+
+func friend_guide(p: Node3D) -> Dictionary:
+	if not saved.loaded: return {}
+	var here := Vector2(p.global_position.x, p.global_position.z)
+	var best := INF
+	var job := {}
+	for kit in spilled:
+		var d := here.distance_squared_to(kit.xz)
+		if d >= best: continue
+		best = d
+		job = {"objective": "Ride over the dropped kit", "at": ground(kit.xz)}
+	if not job.is_empty(): return job
+	for f in families:
+		if f.done: continue
+		var d := here.distance_squared_to(f.zone_xz)
+		if d >= best: continue
+		best = d
+		job = {"objective": "Slow down · X to hand out a flyer", "at": ground(f.zone_xz)}
+	return job
+
+func friend_action(p: Node3D, press: bool) -> String:
+	if not saved.loaded or mission.blocked(): return ""
+	var here := Vector2(p.global_position.x, p.global_position.z)
+	for i in families.size():
+		var f: Dictionary = families[i]
+		if f.done or here.distance_to(f.zone_xz) > RULES.WAVE_ZONE_M or absf(p.global_position.y - ground(f.zone_xz).y) > 2.5: continue
+		if press:
+			var v := Vector2(p.velocity.x, p.velocity.z)
+			if v.length() > RULES.WAVE_SPEED:
+				mission.content.main.coop.say_to(p, "Slow down to hand out a flyer")
+			else:
+				_hand_flyer(i, p)
+				HELPERS.credit(mission.content.main, p, RULES.QUEST, "Flyer delivered · %d/%d families" % [saved.load.flyers, families.size()])
+				save_now()
+		return "Hand out a flyer"
+	return ""
 
 # --- families along the route (optional flyer beats) ----------------------------------------------
 func _families(_dt: float):
@@ -312,14 +355,14 @@ func _arc(t: float, node: Node3D, from: Vector3, to: Vector3, height: float, spi
 	node.global_position = from.lerp(to, t) + Vector3.UP * sin(t * PI) * height
 	if spin != 0.0: node.rotation.y = t * spin
 
-func _hand_flyer(i: int):
+func _hand_flyer(i: int, friend: Node3D = null):
 	var f: Dictionary = families[i]
 	f.done = true
 	saved.waved.append(i)
 	saved.load.flyers = int(saved.load.flyers) + 1
 	if is_instance_valid(f.ring): f.ring.visible = false
 	var paper: MeshInstance3D = PROPS.flyer(); root.add_child(paper)
-	var from: Vector3 = rider().global_position + Vector3.UP * 1.4
+	var from: Vector3 = (friend if friend else rider()).global_position + Vector3.UP * 1.4
 	var to: Vector3 = ground(f.spot) + Vector3.UP * 1.3
 	paper.global_position = from
 	var tween := paper.create_tween()

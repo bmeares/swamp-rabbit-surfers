@@ -18,6 +18,7 @@
 shader_type spatial;
 render_mode cull_back;
 #include "res://world/surface_atlas.gdshaderinc"
+#include "res://world/paving.gdshaderinc"
 const int CELL_BRICK = 0;
 const int CELL_CONCRETE = 3;
 const int CELL_PAVERS = 4;
@@ -56,24 +57,28 @@ float vnoise(vec2 p) {
 	return mix(mix(hash(i), hash(i + vec2(1, 0)), f.x), mix(hash(i + vec2(0, 1)), hash(i + vec2(1, 1)), f.x), f.y);
 }
 
-// Analytic pixel coverage. Derivatives must be measured before abs/mod: folded
-// coordinates have zero/huge derivatives at centre lines and dash seams.
-float band_aa(float x, float a, float b, float aa) {
-	aa = max(aa, 1e-4);
-	return clamp((min(x + aa * 0.5, b) - max(x - aa * 0.5, a)) / aa, 0.0, 1.0);
-}
 float band(float x, float a, float b) {
 	return band_aa(x, a, b, fwidth(x));
 }
-float pulse_integral(float x, float on, float period) {
-	return floor(x / period) * on + min(mod(x, period), on);
-}
-float dashes(float u, float on, float period) {
-	float aa = max(fwidth(u), 1e-4);
-	return clamp((pulse_integral(u + aa * 0.5, on, period) - pulse_integral(u - aa * 0.5, on, period)) / aa, 0.0, 1.0);
-}
 float grid(float x, float period, float lw) {
-	return dashes(x + lw * 0.5, lw, period);
+	return dashes_aa(x + lw * 0.5, lw, period, fwidth(x));
+}
+
+// Resolve subpixel bricks to their mean tint and mortar fraction.
+vec2 running_bond(vec2 p, vec2 dx, vec2 dy, vec2 joint) {
+	vec2 size = vec2(0.4, 0.2);
+	vec2 aa = (abs(dx) + abs(dy)) / size;
+	vec3 bond = bond_joints(p / size, aa, joint);
+	float tint = mix(hash(bond.xy), 0.5, smoothstep(0.18, 0.85, max(aa.x, aa.y)));
+	return vec2(tint, bond.z);
+}
+
+vec2 court_axes(vec2 v) {
+	return vec2(dot(v, vec2(0.9366, 0.3503)), dot(v, vec2(-0.3503, 0.9366)));
+}
+
+vec2 diagonal_axes(vec2 v) {
+	return vec2(v.x + v.y, v.x - v.y) * 0.707107;
 }
 
 void vertex() {
@@ -123,6 +128,7 @@ void fragment() {
 	float w = max(UV2.y, 0.5);
 	float across = (UV.y - 0.5) * w;
 	float across_aa = max(abs(ux.y) + abs(uy.y), 1e-4);
+	float along_aa = abs(ux.x) + abs(uy.x);
 	float ax = abs(across);
 	float hw = w * 0.5;
 	float patches = vnoise(world.xz * 0.09) * 0.6 + vnoise(world.xz * 0.31) * 0.4;
@@ -138,10 +144,11 @@ void fragment() {
 		if (code > 2.5 && !one_plaza && !laurens) {  // Main St: a brick band along the curb (tree wells and lamps stand in it)
 			float fromc = (code > 3.5 ? 1.0 - UV.y : UV.y) * w;
 			float inband = band(fromc, 0.25, 1.6);
-			vec2 bq = vec2(UV.x / 0.4 + floor(fromc / 0.2) * 0.5, fromc / 0.2);
-			vec3 bc = mix(brick, brick_alt, hash(floor(bq))) * (0.92 + 0.1 * patches);
-			bc = mix(bc, concrete * 0.7, max(grid(bq.x, 1.0, 0.1), grid(bq.y, 1.0, 0.12)));
-			bc *= grain(CELL_BRICK, vec2(UV.x, fromc) / 0.9, ux / 0.9, uy / 0.9, 0.5);
+			vec2 scale = vec2(1.0, code > 3.5 ? -1.0 : 1.0);
+			vec2 bond = running_bond(vec2(UV.x, fromc), ux * scale, uy * scale, vec2(0.1, 0.12));
+			vec3 bc = mix(brick, brick_alt, bond.x) * (0.92 + 0.1 * patches);
+			bc = mix(bc, concrete * 0.7, bond.y);
+			bc *= grain(CELL_BRICK, vec2(UV.x, fromc) / 0.9, ux * scale / 0.9, uy * scale / 0.9, 0.5);
 			c = mix(c, bc, inband);
 			c = mix(c, curb * 0.92, band(fromc, 0.0, 0.25));
 		}
@@ -150,11 +157,13 @@ void fragment() {
 		c = curb * 0.92 * (0.95 + 0.08 * patches) * grain(CELL_CONCRETE, world.xz / 2.6, wdx / 2.6, wdy / 2.6, 0.6);
 		c = mix(c, c * 0.72, grid(UV.x, 2.0, 0.03));
 	} else if (court_road) {  // Court Square's brick carriageway: running bond laid across the traffic
-		vec2 bq = vec2(csq_t / 0.4 + floor(csq_s / 0.2) * 0.5, csq_s / 0.2);
-		c = mix(brick, brick_alt, hash(floor(bq)) * 0.8) * vec3(0.93, 0.9, 0.9) * (0.9 + 0.12 * patches);
-		c = mix(c, vec3(0.40, 0.35, 0.31), max(grid(bq.x, 1.0, 0.08), grid(bq.y, 1.0, 0.1)));
-		c *= grain(CELL_BRICK, vec2(csq_t, csq_s) / 0.9, vec2(dot(wdx, vec2(0.9366, 0.3503)), dot(wdx, vec2(-0.3503, 0.9366))) / 0.9,
-			vec2(dot(wdy, vec2(0.9366, 0.3503)), dot(wdy, vec2(-0.3503, 0.9366))) / 0.9, 0.5);
+		vec2 p = vec2(csq_t, csq_s);
+		vec2 dx = court_axes(wdx);
+		vec2 dy = court_axes(wdy);
+		vec2 bond = running_bond(p, dx, dy, vec2(0.08, 0.1));
+		c = mix(brick, brick_alt, bond.x * 0.8) * vec3(0.93, 0.9, 0.9) * (0.9 + 0.12 * patches);
+		c = mix(c, vec3(0.40, 0.35, 0.31), bond.y);
+		c *= grain(CELL_BRICK, p / 0.9, dx / 0.9, dy / 0.9, 0.5);
 		float act = abs(csq_t);
 		c = mix(c, c * vec3(1.12, 1.1, 1.06), 0.35 * grid(csq_t, 1.8, 0.12) * step(act, 7.6));  // paler courses along the street
 		c = mix(c, c * 0.8, band(act, 7.7, 8.25));  // a darker soldier-course gutter at each kerb
@@ -167,10 +176,16 @@ void fragment() {
 		bool square = mode == 6 && abs(csq_t)<46. && abs(csq_s)<49.;
 		vec2 flags = vec2(csq_t,csq_s);
 		vec2 buv = square ? flags : mode == 6 ? world.xz : vec2(UV.x, across);
-		if (square && csq_t>10.) buv = vec2(flags.x+flags.y,flags.x-flags.y)*.707107;
-		vec2 bq = vec2(buv.x / 0.4 + floor(buv.y / 0.2) * 0.5, buv.y / 0.2);
-		c = mix(brick, brick_alt, hash(floor(bq))) * (0.92 + 0.1 * patches);
-		float grout = max(grid(bq.x, 1.0, .097), grid(bq.y, 1.0, .108));
+		vec2 dx = square ? court_axes(wdx) : mode == 6 ? wdx : ux;
+		vec2 dy = square ? court_axes(wdy) : mode == 6 ? wdy : uy;
+		if (square && csq_t > 10.) {
+			buv = diagonal_axes(buv);
+			dx = diagonal_axes(dx);
+			dy = diagonal_axes(dy);
+		}
+		vec2 bond = running_bond(buv, dx, dy, vec2(.097, .108));
+		c = mix(brick, brick_alt, bond.x) * (0.92 + 0.1 * patches);
+		float grout = bond.y;
 		if (square) {
 			// Hairline mortar stays quiet at a low viewing angle.
 			c = mix(c, vec3(.174,.107,.075),grout*.76);
@@ -187,7 +202,7 @@ void fragment() {
 		} else {
 			c = mix(c,vec3(.42,.36,.32),grout);
 		}
-		c *= grain(CELL_BRICK, buv / 0.9, (mode == 6 ? wdx : ux) / 0.9, (mode == 6 ? wdy : uy) / 0.9, 0.5);
+		c *= grain(CELL_BRICK, buv / 0.9, dx / 0.9, dy / 0.9, 0.5);
 		if (mode == 2) c = mix(c, white, band(ax, hw - 0.3, hw - 0.08));
 		rough = 0.8;
 	} else {
@@ -216,7 +231,7 @@ void fragment() {
 		float paint = 0.0;
 		vec3 pc = white;
 		if (mode == 1) {  // continental crosswalk: 0.6 m bars along the traffic, 0.6 m apart along the walk
-			paint = dashes(UV.x - 0.3, 0.6, 1.2) * band(ax, 0.0, hw - 0.12);
+			paint = dashes_aa(UV.x - 0.3, 0.6, 1.2, along_aa) * band_aa(across, 0.12 - hw, hw - 0.12, across_aa);
 		} else if (code > 0.5) {
 			float cl = float(center);
 			if (mode == 4 || code > 1.5 && cl < 0.5 && w >= 5.5) {
@@ -231,14 +246,14 @@ void fragment() {
 				// when both yellow lines fall inside the same distant pixel.
 				yl = clamp(band_aa(across, 0.08, 0.2, across_aa) + band_aa(across, -0.2, -0.08, across_aa), 0.0, 1.0);
 			} else if (cl > 0.5) {
-				yl = band(across, -0.06, 0.06) * dashes(UV.x, 3.048, 12.192);
+				yl = band(across, -0.06, 0.06) * dashes_aa(UV.x, 3.048, 12.192, along_aa);
 			}
 			paint = yl;
 			pc = yellow;
 			float wl = 0.0;
 			if (divided) {
 				wl = max(band_aa(across, -hw + 0.33, -hw + 0.47, across_aa),
-					band_aa(across, -0.075, 0.075, across_aa) * dashes(UV.x, 3.048, 12.192));
+					band_aa(across, -0.075, 0.075, across_aa) * dashes_aa(UV.x, 3.048, 12.192, along_aa));
 			} else if (mode == 4) {
 				wl = band(ax, 3.45, 3.57);  // travel lane / parking band
 				float band_w = hw - 0.35 - 3.57;
@@ -250,7 +265,7 @@ void fragment() {
 				}
 			} else {
 				if (lanes > 1) {
-					wl = band(abs(ax - hw * 0.5), 0.0, 0.06) * dashes(UV.x, 3.048, 12.192);
+					wl = band_aa(ax, hw * 0.5 - 0.06, hw * 0.5 + 0.06, across_aa) * dashes_aa(UV.x, 3.048, 12.192, along_aa);
 				}
 				if (edge) {
 					wl = max(wl, band(ax, hw - 0.42, hw - 0.3));

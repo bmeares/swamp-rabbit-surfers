@@ -1,13 +1,14 @@
 extends Node3D
 # Permanent sprint capacity. The cap is an implementation detail, never a player-facing target.
 const GLINT = preload("res://explore/glint.gd")
+const DISCOVERY = preload("res://explore/discovery.gd")
 const PARTY = preload("res://explore/party_pickup.gd")  # b52 COLLECT
 const CAP := 10
 const MISSION_GIFTS := ["q_mike_pizza", "q_shannon_tour", "q_tima_daycare", "q_knox_district"]
 const PRICES := [350, 700, 1050]
 const CONFIG := {"node": "RabbitTails", "group": "rabbit_tails", "key": "rabbit_tails", "prefix": "tail",
 	"name": "Swamp Rabbit tail", "effect": "+1 sprint ring", "detail": "Sprint farther. Your energy perks work on every ring.",
-	"prices": PRICES, "gifts": MISSION_GIFTS}
+	"prices": PRICES, "gifts": MISSION_GIFTS, "pickup_event": "coin_pickup"}
 var sec: Node
 var main: Node
 var hidden: Array = []
@@ -122,6 +123,7 @@ func _physics_process(dt: float):
 		for r in PARTY.riders(main):  # b52 COLLECT: player 1 or any local co-op rider
 			if sec.can_collect(r) and preload("res://explore/rabbit_ears.gd").reach(r.global_position, at) and grant(e.id):
 				_play_pickup_jingle()
+				DISCOVERY.pickup(self, at, config().prefix)
 				PARTY.announce(main, r, "a " + config().name)
 				break
 
@@ -134,7 +136,7 @@ func _play_pickup_jingle():
 	var ev := pickup_event()
 	if ev == "": return
 	var au := get_node_or_null("/root/Audio")
-	if au and au.has_method("play_event"): au.play_event(ev, null, -2.0, 1.1)
+	if au and au.has_method("play_event"): au.play_event(ev, null, -5.0, 1.32 if ev == "coin_pickup" else .92)
 
 func pickup_model(parent: Node3D) -> Node3D:
 	return rabbit_mesh(parent)

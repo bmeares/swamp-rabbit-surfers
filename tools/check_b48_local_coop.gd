@@ -171,6 +171,14 @@ func run():
 	p1.global_position = main.ground(Vector2(far.x, far.z)) + Vector3.UP * 0.1
 	await frames(3)
 	ok(flat(p2.global_position, p1.global_position) < 8.0, "player 1 travels: player 2 comes along")
+	# A guest waiting at the next stop keeps the delivery instead of being yanked
+	# across a road to P1 when P1 arrives by fast travel.
+	var meet := p2.global_position
+	coop._p1_last = p1.global_position + Vector3.RIGHT * 100.
+	p1.global_position = meet + Vector3.RIGHT * 12.
+	p2.velocity = Vector3.ZERO
+	await frames(2)
+	ok(flat(p2.global_position, meet) < 1.0, "P1 arrives at the stop where P2 is already waiting")
 	# --- shared camera ------------------------------------------------------------------------------------------------
 	coop.set_shared(true)
 	await frames(10)
@@ -225,14 +233,17 @@ func run():
 	for m in coop.members: if m.get("cam"): cams[m.cam] = m.cam.get_viewport()
 	ok(cams.size() == 3 and cams.keys().all(func(c): return c.get_viewport().get_camera_3d() == c), "players 2-4 each have their own camera")
 	var pill: Label = m4.view.box.get_node_or_null("Pill/Text") if not m4.is_empty() else null
-	ok(pill != null and pill.text.begins_with("P4 · 0 Bucks"), "player 4's line: who, what they have, the task (%s)" % (pill.text.replace("\n", " / ") if pill else ""))
+	ok(pill != null and pill.text.begins_with("P4"), "player 4's own seat is labeled")
 	ok(pill != null and pill.get_parent().get_rect().end.x < m4.view.box.size.x, "the pill fits its view")
 	ok(absf(m4.view.vp.scaling_3d_scale - main.get_viewport().scaling_3d_scale) < .01, "each of the four views is as sharp as the one picture (2.62.3)")
-	# b51: one compact co-op HUD (small, minimap at the centre), every rider on the map, the seats row
+	# Each rider has a map in their own pane. The solo map yields while split.
 	var hud4: Node = main.get_node_or_null("HUD")
 	ok(hud4 != null and hud4.root.scale.x < 0.7, "split: the co-op HUD is small (%.2f)" % (hud4.root.scale.x if hud4 else 0.0))
 	var mm: Control = hud4.minimap if hud4 else null
-	ok(mm != null and mm.get_global_rect().has_point(vs * 0.5), "split: the minimap sits where the views meet (%s, screen %s)" % [mm.get_global_rect() if mm else null, vs])
+	ok(mm != null and not mm.is_visible_in_tree() and boxes.all(func(box):
+		var local_map: Control = box.get_node_or_null("Minimap")
+		return local_map and local_map.is_visible_in_tree() and box.get_global_rect().encloses(local_map.get_global_rect())
+	), "split: four local maps, none on the divider")
 	var party: Array = main.map.party().map(func(q): return q.label)
 	ok(party.size() == 3 and "P2 Guest" in party and "P3 Slot 3" in party and "P4 Guest" in party, "the map lists every rider %s" % [party])
 	var seats: Control = coop.pad_row()

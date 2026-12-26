@@ -49,6 +49,8 @@ varying float aov;
 varying float varv;
 varying float bloomv;
 
+#include "res://world/canopy_wood.gdshaderinc"
+
 void vertex() {
 	detail_pos = VERTEX;
 	object_normal = NORMAL;
@@ -96,18 +98,9 @@ void vertex() {
 		VERTEX = bc + local*vec3(.982,.956,.982)*k*(1.0+.046*tuft);
 		// a slow per-puff breathing so the crown never looks frozen
 		VERTEX += NORMAL * sin(TIME * 1.3 + COLOR.a * 6.2831853) * 0.035 * w * k;
-	} else if (clear_on > 0.0 && PROJECTION_MATRIX[3][3] < 0.5 && abs(PROJECTION_MATRIX[1][1] - 1.0) > 0.002) {
-		// Trunks and limbs make way as the leaves do: every ring of bark knows the middle of its limb (UV, UV2.x) and shrinks
-		// to it, so the wood right at the lens or between the lens and the rider thins away. No discard, no blending. Heights
-		// count less than widths: a trunk goes as a whole column. What stands beyond the rider always stays.
-		vec3 axis = vec3(UV.x, UV.y, UV2.x);
-		vec3 rel = (MODEL_MATRIX * vec4(axis * vs, 1.0)).xyz - CAMERA_POSITION_WORLD;
-		vec3 view = -INV_VIEW_MATRIX[2].xyz;
-		vec3 off = rel - view * clamp(dot(rel, view), 0.0, max(clear_len - 1.0, 0.0));
-		off.y *= 0.25;
-		rel.y *= 0.25;
-		float f = max(1.0 - smoothstep(wood_near * 0.55, wood_near, length(rel)), 1.0 - smoothstep(wood_ray * 0.5, wood_ray, length(off)));
-		VERTEX = mix(VERTEX, axis, f * clear_on);
+	} else {
+		VERTEX = canopy_wood(VERTEX, vec3(UV, UV2.x), vs, MODEL_MATRIX, MODELVIEW_MATRIX,
+				PROJECTION_MATRIX, VIEWPORT_SIZE, CAMERA_POSITION_WORLD, -INV_VIEW_MATRIX[2].xyz);
 	}
 	VERTEX *= vs;
 	vec3 wp = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;

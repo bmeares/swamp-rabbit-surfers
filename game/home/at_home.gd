@@ -46,7 +46,6 @@ var _near := {}
 var _near_at := Vector3.INF
 var _near_way := 0.0
 var _guest_t := 0.0
-var _guest_near := {}
 var _tune := 0
 
 func _ready():
@@ -63,13 +62,14 @@ func survey():
 		var it: Dictionary = home.items.get(str(r.id), {})
 		if node == null or it.is_empty() or int(r.get("wall", -1)) >= 0: continue
 		var half := Vector2(float(it.w), float(it.d)) * ROOM.CELL * .5
-		if str(it.place) == "floor":
+		if str(it.place) == "floor" or (str(it.place) == "small" and int(r.get("on", -1)) == -1 and float(it.h) > .3):
 			var foot := Vector2(home.footprint(it, int(r.rot))) * ROOM.CELL
 			boxes.append([AABB(node.position - Vector3(foot.x * .5, 0, foot.y * .5), Vector3(foot.x, float(it.h), foot.y)), int(r.uid)])
 		var seat: Dictionary = SEATS.get(str(r.id), {})
 		if seat.is_empty(): continue
 		_spot(str(seat.get("kind", "seat")), node, half, {"id": str(r.id), "uid": int(r.uid), "seat": seat})
 	boxes.append([AABB(Vector3(-4.5, 0, -.95), Vector3(.62, 1.4, 1.9)), 0])
+	boxes.append([AABB(ROOM.CATALOG - Vector3(.46, 0, .27), Vector3(.92, .84, .54)), 0])
 	_spot("board", null, Vector2(.9, .1), {"middle": Vector3(ROOM.BOARD.x, 0, 3.4)})
 	for t: Dictionary in home.vases.tables(): _spot("table", null, t.half, {"middle": t.middle, "on": t.on})
 	for s in staying.values():           # the room was built again under somebody: keep to the new piece
@@ -210,8 +210,15 @@ func standing_room(at: Vector3, wide := .30) -> bool:
 		if b[0].grow(wide - .06).has_point(at + Vector3.UP * .05): return false
 	return true
 
-# The nearest place where she can stand, for getting out of a bed she has woken up in.
-func beside(at: Vector3) -> Vector3:
+# Keep the other riders' feet clear when someone arrives or furniture moves.
+func set_down(p: Node3D, at: Vector3):
+	var taken := []
+	for other in home.main.local_riders():
+		if other != p: taken.append(home.room.to_local(other.global_position))
+	p.global_position = home.room.to_global(beside(at, taken))
+	p.reset_indoor_motion()
+
+func beside(at: Vector3, taken := []) -> Vector3:
 	var best := ROOM.SPAWN
 	var least := 99.0
 	for i in ROOM.GX:
@@ -219,6 +226,7 @@ func beside(at: Vector3) -> Vector3:
 			var c := ROOM.cell_center(Vector2i(i, j))
 			var d := Vector2(c.x - at.x, c.z - at.z).length()
 			if d < least and standing_room(c, .36):
+				if taken.any(func(other): return Vector2(other.x - c.x, other.z - c.z).length_squared() < .81): continue
 				least = d
 				best = c + Vector3.UP * .05
 	return best
@@ -238,7 +246,7 @@ func clear():
 	for s in staying.values():
 		if not is_instance_valid(s.p): continue
 		_leave_kind(s)
-		if is_instance_valid(home.room) and home.inside: s.p.global_transform = s.from
+		if home._life_inside_mine(): s.p.global_transform = s.from
 		_release(s)
 	staying.clear()
 	_near_at = Vector3.INF
@@ -450,25 +458,43 @@ func _hidden(at: Vector3, eye: Vector3, own: int) -> bool:
 # --- the second player ---------------------------------------------------------------------------------------------------
 func _guests(dt: float):
 	var coop = home.main.get("coop")
-	if coop == null or coop.members.is_empty(): return
+	if coop == null or coop.members.is_empty() or home._busy or home.nights.asleep or ControllerUI.blocks_gameplay(): return
 	_guest_t -= dt
 	var look := _guest_t <= 0.0
 	if look: _guest_t = .25
 	for m in coop.members:
 		var r: Node3D = m.rider
-		if not is_instance_valid(r): continue
+		if not is_instance_valid(r) or not r.indoors or m.get("disconnected", false): continue
 		var id := r.get_instance_id()
 		var s: Dictionary = staying.get(id, {})
-		if look:
-			_guest_near[id] = nearest(r) if s.is_empty() and not r.parked else {}
-			var say := ""
-			if s.is_empty(): say = WORDS.get(str(_guest_near[id].get("kind", "")), "")
-			elif s.on_t < 3.0 and s.phase == "on": say = "F: Play another tune" if s.spot.kind == "piano" else str(s.words)
-			if say != "" and not ControllerUI.blocks_gameplay():
-				m.note = say.replace("F: ", "X: ")
-				m.note_t = .5
-		if ControllerUI.blocks_gameplay() or not r._ijp("use"): continue
+		var pressed: bool = r._ijp("use")
+		if not look and not pressed: continue
+		var say := ""
 		if s.is_empty():
-			var spot: Dictionary = _guest_near.get(id, {})
-			if not spot.is_empty() and spot.kind != "board": begin(r, spot)
-		elif s.phase == "on" and s.spot.kind != "piano" and s.on_t > .35: stop(r)
+			if r.parked: continue
+			# Outside recovery is suspended here. Keep a late join or a regroup in the room.
+			var at: Vector3 = home.room.to_local(r.global_position)
+			if absf(at.x) > ROOM.RW * .5 or absf(at.z) > ROOM.RD * .5 or absf(at.y) > 1.0:
+				set_down(r, ROOM.SPAWN)
+				continue
+			if home.near_exit(r):
+				say = "F: Step outside together"
+				if pressed:
+					home.leave_home()
+					return
+			elif home.near_catalog(r):
+				say = "F: Browse the Cottage Catalog"
+				if pressed:
+					home.open_catalog()
+					return
+			else:
+				var spot := nearest(r)
+				if spot.is_empty() or spot.kind == "board": continue
+				say = WORDS.get(spot.kind, "")
+				if pressed:
+					begin(r, spot)
+					if spot.kind == "records": return
+		elif s.phase == "on":
+			if s.on_t < 3.0: say = "F: Play another tune" if s.spot.kind == "piano" else str(s.words)
+			if pressed and s.spot.kind != "piano" and s.on_t > .35: stop(r)
+		if say != "": coop.say_to(r, say.replace("F: ", "X: "), .5)

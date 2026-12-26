@@ -19,6 +19,7 @@ extends Node3D
 #   points as player 1 into that slot; a guest's earnings show for the session only.
 
 const PLAYER = preload("res://player/player.gd")
+const FIRST_PERSON = preload("res://player/first_person_visual.gd")
 const ENV = preload("res://world/env.gd")
 const FOCUS = preload("res://world/focus.gd")
 const PREFS := "user://coop.json"
@@ -33,7 +34,7 @@ const TELEPORT_M := 40.0      # player 1 moved this far in one tick (fast travel
 const PATCH_FROM := 46.0      # m from player 1: beyond Terrain3D's collision ring, a co-op rider brings its own ground
 const SAVE_EVERY := 30.0
 const PILL_S := .25          # s between two looks at what the friends' pills say
-const LETTERS := 15.0        # px on the screen at least, whatever size the HUD has
+const PANE_HUD = preload("res://coop/pane_hud.gd")
 
 var main: Node
 var _interact: Node           # the autoload that knows the water
@@ -43,7 +44,7 @@ var join_panel: Control
 var _choosers := {}           # device -> {sel, choices}: a pad that pressed Start and is picking a slot
 var _layer: CanvasLayer
 var _views: Control
-var _p1 := {}                 # player 1's split view: {box, vp, cam}
+var _p1 := {}                 # player 1's split view: {box, vp, cam, pill}
 var _split := false
 var _root3d_off := false
 var _fx := {}                 # the effects cut while split: their values before
@@ -200,6 +201,14 @@ func split_active() -> bool:
 func p1_view() -> Dictionary:
 	if not _split or _p1.is_empty() or not is_instance_valid(_p1.box): return {}
 	return {"cam": _p1.cam, "rect": Rect2(_p1.box.position, _p1.box.size)}
+
+# P1's transient cards share this space with the fixed navigation controls.
+func navigation_rects() -> Array:
+	var out := []
+	if _split and not _p1.is_empty():
+		for c: Control in [_p1.pill, _p1.pill.minimap]:
+			if c.is_visible_in_tree(): out.append(c.get_global_rect())
+	return out
 
 func effective_shared() -> bool:
 	return shared and not _one.apart
@@ -733,6 +742,9 @@ func _swallow_solo_stage(event: InputEvent) -> bool:
 	if host_device() < 0 or event.device < 0 or event.device == host_device():
 		return false
 	_release_gameplay(event)
+	if event is InputEventJoypadButton and main.get("lifestyle"):
+		var track = main.lifestyle.get("panel")
+		if is_instance_valid(track) and track.has_method("friend_input"): track.friend_input(event)
 	if event.is_action_pressed("ui_cancel"):
 		Engine.set_meta("coop_swallowed_cancel_frame", Engine.get_process_frames())
 	for action in ["ui_accept", "ui_cancel", "ui_up", "ui_down", "ui_left", "ui_right"]:
@@ -828,6 +840,11 @@ func _input(e: InputEvent):
 			return
 		if menu_open:
 			return  # shared UI gets the event; its gameplay aliases stay released
+		if _split and e is InputEventJoypadButton and e.pressed:
+			for m in members:
+				if m.device == dev and e.is_action_pressed("p%d_quest_log" % m.index):
+					m.peek_t = 6.0
+					_pill_t = 0.0
 		if e is InputEventJoypadButton and e.pressed and e.button_index == JOY_BUTTON_START and main and main.menus and not _solo_stage():
 			_release_gameplay(e)
 			main.menus.toggle_pause()
@@ -993,6 +1010,10 @@ func _solo_stage() -> bool:
 	if _photo_active(): return true
 	if _batting_active(): return true
 	var root_cam := main.get_viewport().get_camera_3d()
+	# The cottage camera belongs to everyone. A photo or decorating camera
+	# in the same room still owns its input exclusively.
+	var house = main.me().get("house_view")
+	if is_instance_valid(house) and root_cam == house.cam: return false
 	var p1_cam = main.me().get("cam")
 	var own_view = main.me().get_meta("own_view") if main.me().has_meta("own_view") else null
 	return is_instance_valid(root_cam) and is_instance_valid(p1_cam) and root_cam != p1_cam and not is_same(root_cam, own_view)   # (own_view is only "true" until the fishing camera stands)
@@ -1000,7 +1021,7 @@ func _solo_stage() -> bool:
 func _want_full() -> bool:
 	if main == null or not main.world_ready or main.begin_pending or main.me() == null: return true
 	if main.freecam: return true
-	if get_tree().paused: return true
+	if get_tree().paused or get_tree().root.has_meta("srs_capture"): return true
 	if main.cutscenes and main.cutscenes.active(): return true
 	if get_node("/root/ControllerUI").blocks_gameplay(): return true
 	if main.map and main.map.visible: return true
@@ -1026,7 +1047,9 @@ func _process(dt: float):
 	var want_split := not effective_shared() and not _want_full() and not riders().is_empty()
 	_set_split(want_split)
 	_split_fx(not effective_shared() and not riders().is_empty())
-	if _split: _layout()
+	if _split:
+		_layout()
+		if main.get("arrow"): main.arrow.hide() # the delivery now has a pointer in each pane
 	_mirror_p1()
 	var photo := _photo_active()
 	var batting := _batting_active()
@@ -1055,7 +1078,9 @@ func _process(dt: float):
 		elif tag.has_meta("stage_hid"):
 			tag.visible = true
 			tag.remove_meta("stage_hid")
-	for m in members: m.note_t = maxf(0.0, float(m.get("note_t", 0.0)) - dt)
+	for m in members:
+		m.note_t = maxf(0.0, float(m.get("note_t", 0.0)) - dt)
+		m.peek_t = maxf(0.0, float(m.get("peek_t", 0.0)) - dt)
 	_pill_t -= dt
 	if _pill_t <= 0.0: _tick_pills()
 	if sync:
@@ -1094,9 +1119,15 @@ func _physics_process(dt: float):
 		if not is_instance_valid(r): continue
 		r.set_physics_process(not main.travel_pending and not batting and not photo and not m.get("disconnected",false))
 		if batting or photo: continue
+		if r.indoors and p1.indoors: continue  # Home places guests on open floor within the walls.
 		if jumped:
-			_place_beside(r, m.index)
-			continue
+			# A guest may already be at the destination, e.g. carrying a delivery
+			# to a door. Keep their spot unless the group would overlap.
+			var delta := r.global_position - at
+			if not delta.is_finite() or delta.length_squared() > 16.0 * 16.0 or absf(delta.y) > 2.5 \
+					or _taken_by_rider(r.global_position, [r.get_rid()]):
+				_place_beside(r, m.index)
+				continue
 		var d := Vector2(r.global_position.x - at.x, r.global_position.z - at.z).length()
 		var xz := Vector2(r.global_position.x, r.global_position.z)
 		if not FOCUS.contains(xz):
@@ -1239,6 +1270,7 @@ func _new_view(index: int) -> Dictionary:
 	# inner container cancels UI stretch to allocate physical display pixels.
 	var box := Control.new()
 	box.name = "View%d" % index
+	box.clip_contents = true
 	box.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var image := SubViewportContainer.new()
 	image.name = "Picture"
@@ -1256,7 +1288,9 @@ func _new_view(index: int) -> Dictionary:
 	vp.render_target_update_mode = SubViewport.UPDATE_ALWAYS if _split else SubViewport.UPDATE_DISABLED
 	image.add_child(vp)
 	_views.add_child(box)
-	return {"box": box, "vp": vp}
+	var pill := PANE_HUD.new()
+	pill.install(box, main, index)
+	return {"box": box, "vp": vp, "pill": pill}
 
 func _ensure_layer():
 	if is_instance_valid(_layer): return
@@ -1303,7 +1337,6 @@ func _ensure_camera(m: Dictionary):
 			r._cam_heading = main.me()._cam_heading
 			r._cam_fresh = false
 		r.cam = m.cam
-	_tag_view(m)
 
 func _set_split(on: bool):
 	if on and not is_instance_valid(_layer): _ensure_layer()
@@ -1375,7 +1408,9 @@ func _layout():
 
 func _place_box(box: Control, r: Rect2):
 	if box.position != r.position: box.position=r.position
-	if box.size != r.size: box.size=r.size
+	if box.size != r.size:
+		box.size = r.size
+		_pill_t = 0.0
 	preload("res://ui/viewport_pixels.gd").fit(box.get_node("Picture"),Rect2(Vector2.ZERO,r.size))
 
 func _hud_area(r: Rect2):
@@ -1387,8 +1422,9 @@ func _hud_area(r: Rect2):
 func _mirror_p1():
 	if not _split or _p1.is_empty(): return
 	var p1: Node = main.me()
-	var src: Camera3D = p1.cam if p1 else null
-	if p1 and p1.has_meta("own_view") and is_instance_valid(p1.get_meta("own_view")): src = p1.get_meta("own_view")   # while she fishes (interact/fishing/shot.gd)
+	if not is_instance_valid(p1): return
+	var src: Camera3D = p1.cam
+	if p1.has_meta("own_view") and is_instance_valid(p1.get_meta("own_view")): src = p1.get_meta("own_view")   # while she fishes (interact/fishing/shot.gd)
 	if src == null: src = main.get_viewport().get_camera_3d()
 	if src == null: return
 	var cam: Camera3D = _p1.cam
@@ -1396,12 +1432,14 @@ func _mirror_p1():
 	cam.fov = src.fov
 	cam.near = src.near
 	cam.far = src.far
-	cam.cull_mask = src.cull_mask
+	# The pane already labels its owner. Keep the other riders' name tags
+	# while hiding the owner's tag in both camera modes.
+	cam.cull_mask = src.cull_mask & ~FIRST_PERSON.head_layer(p1)
 	cam.attributes = src.attributes
 	cam.environment = src.environment
 	for m in members:
 		if m.get("cam") and is_instance_valid(m.cam):
-			m.cam.cull_mask = preload("res://player/first_person_visual.gd").camera_mask(m.rider,src.cull_mask)
+			m.cam.cull_mask = FIRST_PERSON.camera_mask(m.rider,src.cull_mask) & ~FIRST_PERSON.head_layer(m.rider)
 			m.cam.attributes = src.attributes
 
 func _sync_views():
@@ -1525,12 +1563,14 @@ func _tag(r: Node3D, index: int) -> Label3D:
 	l.text = "P%d" % index
 	l.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 	l.fixed_size = true
-	l.pixel_size = 0.0028
+	l.layers = FIRST_PERSON.head_layer(r)
+	l.pixel_size = 0.0020
+	l.visibility_range_end = 50.0
 	l.font_size = 32
 	l.outline_size = 10
 	l.modulate = COLORS[index - 1]
 	l.outline_modulate = Color(INK, 0.85)
-	l.no_depth_test = true
+	l.no_depth_test = false  # a name behind a wall or another rider must not paint over them
 	l.position = Vector3.UP * 2.25
 	r.add_child(l)
 	return l
@@ -1548,106 +1588,60 @@ func _tag_p1():
 	if p1 and not is_instance_valid(_p1_tag):
 		_p1_tag = _tag(p1, 1)
 
-func _tag_view(m: Dictionary):  # the small pill at the top-left of a co-op player's own view
-	if not (m.get("view") and is_instance_valid(m.view.box)) or m.view.box.has_node("Pill"): return
-	var pill := PanelContainer.new()
-	pill.name = "Pill"
-	var sb := StyleBoxFlat.new()
-	sb.bg_color = Color(INK, 0.74)
-	sb.set_corner_radius_all(16)
-	sb.content_margin_left = 14
-	sb.content_margin_right = 14
-	sb.content_margin_top = 6
-	sb.content_margin_bottom = 6
-	sb.border_width_left = 4
-	sb.border_color = COLORS[m.index - 1]
-	pill.add_theme_stylebox_override("panel", sb)
-	pill.position = Vector2(18, 16)
-	pill.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var l := Label.new()
-	l.name = "Text"
-	l.add_theme_color_override("font_color", TEXT)
-	l.add_theme_font_size_override("font_size", 18)
-	pill.add_child(l)
-	m.view.box.add_child(pill)
-	var note := Label.new()
-	note.name = "Note"
-	note.add_theme_color_override("font_color", TEXT)
-	note.add_theme_color_override("font_outline_color", Color(INK, 0.8))
-	note.add_theme_constant_override("outline_size", 6)
-	note.add_theme_font_size_override("font_size", 18)
-	note.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	note.vertical_alignment = VERTICAL_ALIGNMENT_BOTTOM
-	note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	note.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
-	note.offset_top = -110
-	note.offset_bottom = -30
-	note.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	m.view.box.add_child(note)
-
-# b51: a view's own pill sits in its outer corner (away from the screen's centre, where the shared minimap is), at the
-# co-op HUD size.
-func _corner_pill(box: Control):
-	var pill: Control = box.get_node("Pill")
-	var k := hud_scale()
-	var letters := maxi(18, ceili(LETTERS / k))
-	var text: Label = pill.get_node("Text")
-	if text.get_theme_font_size("font_size") != letters:
-		text.add_theme_font_size_override("font_size", letters)
-		(box.get_node("Note") as Label).add_theme_font_size_override("font_size", letters)
-	# A long task goes on in the next line; a short one keeps a small pill.
-	var most := box.size.x * .52 / k
-	var wraps := text.get_theme_font("font").get_multiline_string_size(text.text, HORIZONTAL_ALIGNMENT_LEFT, -1, letters).x > most
-	text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART if wraps else TextServer.AUTOWRAP_OFF
-	text.custom_minimum_size.x = most if wraps else 0.0
-	pill.reset_size()
-	pill.scale = Vector2(k, k)
-	var note: Control = box.get_node("Note")
-	note.scale = Vector2(k, k)
-	var s: Vector2 = main.get_viewport().get_visible_rect().size
-	var c := box.position + box.size * 0.5
-	var ps := pill.get_combined_minimum_size() * k
-	var x := 14.0 if c.x <= s.x * 0.5 + 1.0 else box.size.x - ps.x - 14.0
-	var bottom_row := c.y > s.y * 0.5 + 1.0
-	var y := box.size.y - ps.y - 12.0 if bottom_row else 12.0
-	pill.position = Vector2(x, y)
-	note.pivot_offset = Vector2(box.size.x * 0.5, 80.0)
-	var lift := ps.y + 20.0 if bottom_row else 30.0
-	note.offset_bottom = -lift
-	note.offset_top = -(lift + 80.0)
-
 func _bucks_of(m: Dictionary) -> int:
 	return int(m.save.get("bucks", 0)) if not m.save.is_empty() else int(m.earned)
 
-func _line_of(m: Dictionary, own_view := false) -> String:
-	var who := "P%d · %d Bucks" % [m.index, _bucks_of(m)]
-	var story: Node=main.get_node_or_null("StoryCoop") if main else null
-	if own_view and story and story.shared():   # in one picture for everybody the task stands on player 1's card
-		var objective: Dictionary=story.guidance(m.rider)
-		if not objective.is_empty():
-			who += "\n" + _short_task(str(objective.get("objective","Follow the host")))
-			var crew: String = str(objective.get("progress_label", "")) if objective.get("kind", "") == "community_ride" else ""
-			if crew == "" and objective.get("can_help",false): crew = "Everyone can help"
-			if crew != "": who += "\n" + crew
-	return who
+func _line_of(m: Dictionary) -> String:
+	return "P%d · %d Bucks" % [m.index, _bucks_of(m)]
 
-# A friend reads where everybody is going; how player 1 starts it stands on player 1's own card.
-func _short_task(text: String) -> String:
-	var stop := text.find(". ", 24)
-	return text if stop < 0 or text.length() <= 72 else text.left(stop + 1)
+# These are the same destinations that take over the host's guide. An empty
+# target on a hands-on step clears the previous marker, leaving the task text.
+func _objective(rider: Node3D) -> Dictionary:
+	var delivery = main.get("target")
+	if delivery is Vector3 and delivery.is_finite():
+		return {"point": Vector2(delivery.x, delivery.z), "objective": "Delivery"}
+	var life = main.get("lifestyle")
+	var guide = life.get("guide") if life else null
+	if is_instance_valid(guide) and guide.visiting() and guide.target.is_finite():
+		return {"point": Vector2(guide.target.x, guide.target.z), "objective": guide.card.text}
+	if main.save.get("mission_guidance_hidden", false): return {}
+	var story := main.get_node_or_null("StoryCoop")
+	var task: Dictionary = story.guidance(rider) if story else {}
+	var at: Array = task.get("target", [])
+	if at.size() == 3: task.point = Vector2(at[0], at[2])
+	return task
+
+func _split_pills():
+	var host: Node3D = main.me()
+	var partner: Node3D
+	var farthest := -1.0
+	var k := hud_scale()
+	for m in members:
+		var rider: Node3D = m.rider
+		if not is_instance_valid(rider) or not m.get("view"): continue
+		var gap := host.global_position.distance_squared_to(rider.global_position)
+		if gap > farthest and not m.get("disconnected", false):
+			farthest = gap
+			partner = rider
+		var note := "Controller disconnected · Press Start to reconnect" if m.get("disconnected",false) else String(m.get("note", "")) if float(m.get("note_t", 0.0)) > 0.0 else ""
+		var task := _objective(rider)
+		var peek := float(m.get("peek_t", 0.0)) > 0.0
+		if note == "" and peek:
+			note = str(task.get("progress_label", ""))
+			if note == "": note = str(task.get("objective", ""))
+			if note == "": note = "Pause › Friends › Regroup"
+		var bucks := _bucks_of(m) if task.is_empty() or peek else -1
+		m.view.pill.update_view(rider, m.cam, host, task, note, bucks, k)
+	# P1 can wait for the farthest friend. Every guest follows P1 even in a
+	# large party, and keeps the same seat color when someone else leaves.
+	if partner == null and not riders().is_empty(): partner = riders().front()
+	if partner:
+		_p1.pill.update_view(host, _p1.cam, partner, _objective(host), "", -1, k)
 
 func _tick_pills():
 	_pill_t = PILL_S
 	var waiting: bool = get_node("/root/ControllerUI").blocks_gameplay() or (main.cutscenes and main.cutscenes.active())
-	for m in members:
-		var note := "Controller disconnected · Press Start to reconnect" if m.get("disconnected",false) else String(m.get("note", "")) if float(m.get("note_t", 0.0)) > 0.0 else ""
-		if note == "" and waiting: note = "Player 1 has the floor. Back in a moment."
-		if m.get("view") and is_instance_valid(m.view.box) and m.view.box.has_node("Pill"):
-			m.view.box.get_node("Pill/Text").text = _line_of(m, true)
-			m.view.box.get_node("Pill").visible = not waiting
-			m.view.box.get_node("Note").text = note
-			m.view.box.get_node("Note").visible = not waiting
-			_corner_pill(m.view.box)
+	if _split: _split_pills()
 	# shared camera (or a full view): one pill per co-op player, bottom left, over player 1's HUD
 	var want := effective_shared() or not _split
 	if want and not is_instance_valid(_pill_layer):

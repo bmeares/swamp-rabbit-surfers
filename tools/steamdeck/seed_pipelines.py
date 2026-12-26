@@ -111,6 +111,46 @@ def _read_bounded(path: Path, maximum: int) -> bytes:
     return data
 
 
+class PackedSeed:
+    """Read only the three pinned byte ranges from this launcher's content PCK."""
+
+    def __init__(self, path: Path, files: dict):
+        self.path = path
+        self.files = files
+
+    @classmethod
+    def find(cls, game_dir: Path, user: Path):
+        folder = game_dir / "Steam/pipeline_cache"
+        index = folder / "pack.json"
+        if not index.exists():
+            return folder if (folder / "manifest.json").is_file() else None
+        book = json.loads(_read_bounded(index, MAX_MANIFEST_BYTES))
+        digest = book["sha256"]
+        if not re.fullmatch(r"[0-9a-f]{64}", digest):
+            raise ValueError("invalid content pack name")
+        # Before the first download only the small installer is here. On
+        # reopen ABI 7 has stored the verified pack under its SHA-256 name.
+        # Later releases bring their own in-game installer (deck_graphics.gd).
+        for path in (user / "updates7" / (digest + ".pck"), game_dir / "swamp_rabbit_surfers.pck"):
+            if not path.is_symlink() and path.is_file() and path.stat().st_size == book["bytes"]:
+                return cls(path, book["files"])
+        return None
+
+
+def _read_asset(folder: Path | PackedSeed, name: str, maximum: int) -> bytes:
+    if isinstance(folder, Path):
+        return _read_bounded(folder / name, maximum)
+    offset, size, digest = folder.files[name]
+    if type(offset) is not int or offset < 0 or type(size) is not int or not 0 < size <= maximum:
+        raise ValueError("invalid packed cache range")
+    with folder.path.open("rb") as source:
+        source.seek(offset)
+        data = source.read(size)
+    if len(data) != size or hashlib.sha256(data).hexdigest() != digest:
+        raise ValueError("packed cache checksum mismatch")
+    return data
+
+
 def _leaf(name: str) -> bool:
     return (isinstance(name, str) and bool(name) and name not in (".", "..")
             and Path(name).name == name and not any(c in name for c in "/\\")
@@ -168,7 +208,7 @@ def _shader_header(data: bytes) -> None:
         raise ValueError("unexpected shader cache data")
 
 
-def _seed_shaders(folder: Path, user: Path, specification: dict | None) -> int:
+def _seed_shaders(folder: Path | PackedSeed, user: Path, specification: dict | None) -> int:
     if specification is None:
         return 0
     if not isinstance(specification, dict) or not _leaf(specification.get("file")):
@@ -190,7 +230,7 @@ def _seed_shaders(folder: Path, user: Path, specification: dict | None) -> int:
         raise ValueError("shader cache exceeds size limit")
     if not missing:
         return 0  # Do not read or hash existing user-expanded shader caches.
-    compressed = _read_bounded(folder / specification["file"], MAX_ARCHIVE_BYTES)
+    compressed = _read_asset(folder, specification["file"], MAX_ARCHIVE_BYTES)
     if hashlib.sha256(compressed).hexdigest() != specification.get("sha256"):
         raise ValueError("shader archive checksum mismatch")
     verified = {}
@@ -237,13 +277,13 @@ def _seed_shaders(folder: Path, user: Path, specification: dict | None) -> int:
     return installed
 
 
-def _with_shaders(result: str, folder: Path, user: Path, manifest: dict) -> str:
+def _with_shaders(result: str, folder: Path | PackedSeed, user: Path, manifest: dict) -> str:
     count = _seed_shaders(folder, user, manifest.get("shaders"))
     return result + ("; shaders=" + str(count) if count else "")
 
 
-def seed(folder: Path, user: Path, engine: str, renderer: str, hardware: list[dict]) -> str:
-    manifest = json.loads(_read_bounded(folder / "manifest.json", MAX_MANIFEST_BYTES))
+def seed(folder: Path | PackedSeed, user: Path, engine: str, renderer: str, hardware: list[dict]) -> str:
+    manifest = json.loads(_read_asset(folder, "manifest.json", MAX_MANIFEST_BYTES))
     if manifest.get("schema") != 1 or manifest.get("engine") != engine:
         return "engine mismatch"
     if renderer != "forward_plus" or C.sizeof(C.c_void_p) != 8:
@@ -260,7 +300,7 @@ def seed(folder: Path, user: Path, engine: str, renderer: str, hardware: list[di
         destination = user / "vulkan" / name
         if _existing_compatible(destination, entry):
             return _with_shaders("existing compatible cache kept", folder, user, manifest)
-        compressed = _read_bounded(folder / source, MAX_ARCHIVE_BYTES)
+        compressed = _read_asset(folder, source, MAX_ARCHIVE_BYTES)
         if hashlib.sha256(compressed).hexdigest() != entry["compressed_sha256"]:
             raise ValueError("cache archive checksum mismatch")
         # Bound both compressed input and decompressed output, including when
@@ -298,12 +338,12 @@ def main() -> None:
     parser.add_argument("--game-dir", type=Path, required=True)
     parser.add_argument("--renderer", required=True)
     args = parser.parse_args()
-    folder = args.game_dir / "Steam" / "pipeline_cache"
-    if not (folder / "manifest.json").is_file() or args.renderer != "forward_plus":
+    user = Path(os.environ.get("XDG_DATA_HOME", str(Path.home() / ".local/share"))) / "godot/app_userdata/Swamp Rabbit Surfers"
+    folder = PackedSeed.find(args.game_dir, user)
+    if folder is None or args.renderer != "forward_plus":
         return
     executable = args.game_dir / "swamp_rabbit_surfers.x86_64"
     version = subprocess.run([str(executable), "--version"], capture_output=True, text=True, timeout=3, check=True).stdout.strip()
-    user = Path(os.environ.get("XDG_DATA_HOME", str(Path.home() / ".local/share"))) / "godot/app_userdata/Swamp Rabbit Surfers"
     print("GRAPHICS_CACHE " + seed(folder, user, version, args.renderer, devices()), flush=True)
 
 

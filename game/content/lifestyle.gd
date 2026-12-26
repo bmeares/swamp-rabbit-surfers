@@ -764,7 +764,7 @@ func start_story_concert(id: String):
 	p.speed = 0
 	p.hold_clip = "idle"
 	close_panel()
-	panel = preload("res://ui/concert_track.gd").new()
+	panel = preload("res://content/concert_duet.gd").new() if main.get("coop") and main.coop.active() else preload("res://ui/concert_track.gd").new()
 	panel.life = self
 	layer.add_child(panel)
 	p.parked = true

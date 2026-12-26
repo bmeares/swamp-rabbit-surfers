@@ -3,6 +3,7 @@ extends Control
 
 const ART = preload("res://ui/hud_art.gd")
 const QUIET = preload("res://world/quiet.gd")
+const COLORS = preload("res://coop/seat_limits.gd").COLORS
 const CELL := 256.0
 const RANGE := 220.0
 const RADIUS := 74.0
@@ -18,9 +19,14 @@ var _at := Vector2.ZERO
 var _yaw := 0.0
 var _tick := 0.0
 var _circle := PackedVector2Array()
+var rider: Node3D                       # set on each split view, otherwise follow main.me()
+var partner: Node3D
+var goal := Vector2.INF
+var pane := 0
 
-func _init(m: Node = null):
+func _init(m: Node = null, index := 0):
 	main = m
+	pane = index
 	name = "Minimap"
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	custom_minimum_size = Vector2(172, 168)
@@ -30,6 +36,17 @@ func _init(m: Node = null):
 
 func _ready():
 	if main == null:
+		return
+	if pane:
+		# All seats look up nearby streets in the same immutable index. Never
+		# rebuild the city when someone drops in or a shared camera divides.
+		var hud := main.get_node_or_null("HUD")
+		var source: Control = hud.get("minimap") if hud else null
+		if source:
+			grid = source.grid
+			waters = source.waters
+			landmarks = source.landmarks
+		_tick = -0.02 * (pane % 5)
 		return
 	for road in main.wj.get("roads", []):
 		_index(road.pts, Color("c2b58d"), 1.6)
@@ -75,11 +92,12 @@ func _process_body(dt: float):
 	if not enabled or not is_visible_in_tree() or main == null:
 		return
 	_tick += dt
-	if not QUIET.due(0.1 - _tick):  # drawn anew ten times a second, in a picture that has time for it
+	var interval := 0.2 if pane and scale.x < 0.5 else 0.1
+	if not QUIET.due(interval - _tick):
 		return
 	_tick = 0.0
-	var player: Node3D = main.me()
-	if player:
+	var player: Node3D = rider if pane else main.me()
+	if is_instance_valid(player):
 		_at = Vector2(player.global_position.x, player.global_position.z)
 		_yaw = player.rotation.y
 		queue_redraw()
@@ -141,6 +159,10 @@ func _draw():
 			for s in [-1.,1.]:
 				draw_line(spot+Vector2(s*1.1,.8),spot+Vector2(s*2.83,-4.52),ART.PINE,2.6,true)
 				draw_circle(spot+Vector2(s*2.83,-4.52),1.3,ART.PINE,true,-1.,true)
+	if pane:
+		_draw_rim()
+		_draw_party()
+		return
 	if main and main.get("target") is Vector3:
 		var target: Vector3 = main.target
 		var pos := point(Vector2(target.x, target.z))
@@ -159,10 +181,37 @@ func _draw():
 			draw_circle(op, 5.5, ART.PINE)
 			draw_circle(op, 4.0, Color("#5FB3E0"))
 	ART.rider(self, CENTER, 0.0 if rotate_map else -_yaw, 0.86)
+	_draw_rim()
+
+func _draw_rim():
 	draw_arc(CENTER, RADIUS + 1, 0, TAU, 96, ART.JADE, 2, true)
 	var north := CENTER + Vector2(0, -RADIUS).rotated(_yaw if rotate_map else 0.0)
 	draw_circle(north, 12, ART.PINE, true, -1, true)
-	draw_string(ART.bold(), north + Vector2(-12, 5), "N", HORIZONTAL_ALIGNMENT_CENTER, 24, 15, ART.PAPER)
+	draw_string(ART.bold(), north + Vector2(-12, 6 if pane else 5), "N", HORIZONTAL_ALIGNMENT_CENTER, 24, 18 if pane else 15, ART.PAPER)
+
+# Other guests are small dots. The partner and objective get distinct shapes
+# and separate tracks on the rim even when both are far in the same direction.
+func _draw_party():
+	for r: Node3D in get_tree().get_nodes_in_group("coop_riders"):
+		if r == rider or r == partner or r.is_queued_for_deletion(): continue
+		var pos := CENTER + (point(Vector2(r.global_position.x, r.global_position.z)) - CENTER).limit_length(RADIUS - 8)
+		draw_circle(pos, 7, ART.PINE, true, -1, true)
+		draw_circle(pos, 5, r.get_meta("coop_color", ART.PAPER), true, -1, true)
+	var partner_pos := Vector2.INF
+	if is_instance_valid(partner):
+		var p := partner.global_position
+		var d := point(Vector2(p.x, p.z)) - CENTER
+		partner_pos = CENTER + d.normalized() * clampf(d.length(), 26.0, RADIUS - 12)
+		draw_circle(partner_pos, 10, ART.PINE, true, -1, true)
+		draw_circle(partner_pos, 7, partner.get_meta("coop_color", COLORS[0]), true, -1, true)
+	if goal.is_finite():
+		var d := point(goal) - CENTER
+		var pos := CENTER + d.normalized() * clampf(d.length(), 26.0, RADIUS - 12)
+		if pos.distance_to(partner_pos) < 20:
+			var offset := -20.0 if CENTER.distance_to(partner_pos) >= 46.0 else 20.0
+			pos = CENTER + d.normalized() * (CENTER.distance_to(partner_pos) + offset)
+		ART.destination(self, pos, 8)
+	ART.rider(self, CENTER, 0.0 if rotate_map else -_yaw, 1.0, COLORS[pane - 1])
 
 # The same edged route and destination as the full map.
 func _draw_route():
@@ -178,6 +227,8 @@ func _draw_route():
 	var road = guide.road
 	if not road.ready or road.path.size() < 2:
 		return
+	# A rider can have a different job or no marker at all this step.
+	if pane and (not goal.is_finite() or goal.distance_to(road.destination) > 5.0): return
 	_draw_path(road.path,ART.ROUTE)
 
 func _draw_path(path, color: Color):
@@ -186,4 +237,5 @@ func _draw_path(path, color: Color):
 	for pass_i in 2:
 		for i in range(1, pts.size()):
 			_line(pts[i - 1], pts[i], ART.ROUTE_EDGE if pass_i == 0 else color, 6.0 if pass_i == 0 else 3.0)
-	ART.destination(self, CENTER + (pts[-1] - CENTER).limit_length(RADIUS - 10), 6)
+	if not pane or not goal.is_finite():
+		ART.destination(self, CENTER + (pts[-1] - CENTER).limit_length(RADIUS - 10), 6)

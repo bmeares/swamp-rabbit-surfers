@@ -53,7 +53,8 @@ func run():
 	var world = load("res://world/world_builder.gd").new()
 	for path in world.MEADOW:
 		var src: Array = world._mm_source(path,"",null)
-		check(src[0] == world.MEADOW[path] and src[2].get_shader_parameter("meadow"),"newly loaded grass uses modeled blades")
+		var expected: Mesh = load("res://world/town_flowers.gd").SHRUB if path.ends_with("/winterberry.res") else world.MEADOW[path]
+		check(expected != null and src[0] == expected and src[2].get_shader_parameter("meadow"),"modeled ground cover for " + path)
 		world._season_key(path,"winter")
 		check((src[2].get_shader_parameter("dormant") == true) == (not path.ends_with("/river_stone.res")),"plants die back, rock stays put")
 		world._season_key(path,"spring")
@@ -133,6 +134,7 @@ func run():
 	for site in trip.spots.list: trip.journal().frames.append(site.reward.id)
 	trip.journal().frames.append("reedy_ride")
 	trip.journal().frames.append("heritage_green")
+	trip.journal().frames.append("christmas_outing")
 	book.show_tab("Journal")
 	await frames()
 	book.show_tab("Postcards")

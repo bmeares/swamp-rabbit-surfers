@@ -182,7 +182,7 @@ static func size_of(c: Control) -> Vector2:
 	var m := c.get_combined_minimum_size()
 	return Vector2(maxf(s.x, m.x), maxf(s.y, m.y)) * c.get_global_transform().get_scale()  # b51: the scaled co-op HUD
 
-# b51: the co-op HUD moves the minimap and clock to the screen's centre ("free": placed by their owner) while split.
+# For panels whose anchor changes during play.
 static func set_region(c: Control, region: String) -> void:
 	for e in entries:
 		if e.c == c and e.region != region:
@@ -202,7 +202,7 @@ func _process(dt: float):
 
 # Would arranging again give another result than last time? A toast with its own fade tween is always looked after.
 func _moved() -> bool:
-	if get_tree().paused != _was_paused or _view() != _was_view or _touch_obstacles() != obstacles: return true
+	if get_tree().paused != _was_paused or _view() != _was_view or _obstacles() != obstacles: return true
 	var now := Time.get_ticks_msec()
 	if _yield_until > 0 and now >= _yield_until: return true
 	if asked() != _was_asked or _hailed() != _was_hailed: return true
@@ -211,7 +211,7 @@ func _moved() -> bool:
 		if not is_instance_valid(c): return true
 		if e.status and _count(e, now): return true
 		if e.since > 0 and e.drop.is_valid() and now - int(e.since) > e.patience * 1000.0: return true
-		var on: bool = c.is_visible_in_tree() and (e.reserve or alpha(c) > 0.02)
+		var on: bool = _occupies_now(e)
 		if on != e.get("on", false) or (e.reserve and showing(c) != e.get("seen", false)): return true
 		if on and (e.tween.is_valid() or c.get_global_transform() != e.at or c.size != e.size or c.get_combined_minimum_size() != e.least): return true
 	return false
@@ -292,8 +292,17 @@ func _view() -> Rect2:
 	var ins: Array = hud.safe_insets(vp) if hud else [0.0, 0.0, 0.0, 0.0]  # never preload hud.gd here (checks load this early)
 	return Rect2(Vector2(ins[0], ins[1]), s - Vector2(ins[0] + ins[2], ins[1] + ins[3]))
 
-func _touch_obstacles() -> Array:
+func _split() -> bool:
+	return hud and hud.get("area") is Rect2 and hud.area.has_area()
+
+# A faded clock or balance must not push the next message into the rider.
+func _occupies_now(e: Dictionary) -> bool:
+	return showing(e.c) if e.reserve and _split() else occupies(e)
+
+func _obstacles() -> Array:
 	var out := []
+	if _split() and main and main.get("coop") and main.coop.has_method("navigation_rects"):
+		out.append_array(main.coop.navigation_rects())
 	var t: Control = hud.get("touch") if hud else null
 	if t == null or not t.is_visible_in_tree(): return out
 	for b in t.buttons:
@@ -305,8 +314,9 @@ func _touch_obstacles() -> Array:
 
 func arrange():
 	var view := _view()
-	obstacles = _touch_obstacles()
+	obstacles = _obstacles()
 	var taken: Array = obstacles.duplicate()
+	var center := Rect2(view.position + view.size * Vector2(.25, .44), view.size * Vector2(.5, .12))
 	placed.clear()
 	boards = placed
 	var live: Array = []
@@ -314,7 +324,10 @@ func arrange():
 	for e in entries:
 		if not is_instance_valid(e.c): continue
 		keep.append(e)
-		e.on = occupies(e)
+		if e.has("original_scale"):
+			e.c.scale = e.original_scale
+			e.erase("original_scale")
+		e.on = _occupies_now(e)
 		if e.on: live.append(e)
 		else:
 			e.since = 0
@@ -333,6 +346,14 @@ func arrange():
 	for e in live:
 		var c: Control = e.c
 		var sz := size_of(c)
+		# Some mission panels live on their own CanvasLayer sized to the
+		# whole window. Shrink the actual control, not just its collision rect.
+		if _split() and e.region != "free" and sz.x > 0 and sz.y > 0:
+			var k := minf((view.size.x - 16.0) / sz.x, view.size.y * 0.26 / sz.y)
+			if k < 1.0:
+				e.original_scale = c.scale
+				c.scale *= k
+				sz = size_of(c)
 		var hold := _waits(e)
 		if e.region == "free" and c.global_position.x != HELD_X: e.home = c.global_position   # its owner's spot, remembered while it is parked off screen
 		var r := Rect2()
@@ -340,6 +361,15 @@ func arrange():
 			var start := _anchor(e.region, c, sz, view)
 			if e.region == "free": start = e.get("home", c.global_position)
 			r = _fit(Rect2(start, sz), e.region, taken, view)
+			# When the top corners fill, try the opposite edge before
+			# covering the middle. Optional notices can wait their turn.
+			if _split() and e.region != "free" and center.intersects(r):
+				var alternate := "tc" if e.region == "bc" else "bc"
+				var other := _fit(Rect2(_anchor(alternate, c, sz, view), sz), alternate, taken, view)
+				if other.has_area() and not center.intersects(other):
+					r = other
+				elif e.drop.is_valid() or e.reserve:
+					r = Rect2()
 			hold = r.size == Vector2.ZERO
 		_tween(e, hold)
 		if hold:
@@ -380,7 +410,7 @@ func _anchor(region: String, c: Control, sz: Vector2, v: Rect2) -> Vector2:
 		"tl": return Vector2(v.position.x + 18.0, v.position.y + EDGE)
 		"tr": return Vector2(v.end.x - sz.x - 18.0, v.position.y + EDGE)
 		"tc": return Vector2(v.position.x + (v.size.x - sz.x) * 0.5, v.position.y + EDGE)
-		"bc": return Vector2(v.position.x + (v.size.x - sz.x) * 0.5, v.end.y - sz.y - 30.0)
+		"bc": return Vector2(v.position.x + (v.size.x - sz.x) * 0.5, v.end.y - sz.y - (8.0 if _split() else 30.0))
 	return c.global_position  # "free": the owner's spot
 
 # Slide the rect along its region until it touches nothing taken. ZERO rect: no room (hold it).

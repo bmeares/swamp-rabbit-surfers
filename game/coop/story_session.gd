@@ -52,6 +52,7 @@ func summary() -> Dictionary:
 func guidance(rider: Node3D=null) -> Dictionary:
  var state:=summary()
  if not shared() or not state.get("active",false): return {}
+ if not guest() and rider != null: preload("res://content/story_helpers.gd").guide(main, rider, state)
  # The host's carrier may have a different useful job from this seat. Derive
  # guidance from the authoritative work snapshot and this actual rider.
  if state.get("id","")=="q_community_ride" and state.get("kind","")=="community_ride":
@@ -119,7 +120,7 @@ func _build_snapshot(content: Node):
  var id:=str(current.get("id",""))
  var qs: Dictionary=content.st().get("quests",{}).get(id,{})
  var kind:=str(content.step(id).get("type","")) if not qs.is_empty() else "meet_host"
- var supported: bool=kind in ["go_to","ride_mode_distance","deliver","fly_through","community_ride"]
+ var supported: bool=id!="q_mike_pizza" and kind in ["go_to","ride_mode_distance","deliver","fly_through","community_ride"]
  _revision+=1
  _snapshot={"active":not current.is_empty(),"revision":_revision,"id":id,"step":int(qs.get("step",-1)),"title":str(current.get("title","Shared adventure")),"objective":str(current.get("objective","Follow the host")),"step_text":str(current.get("step_text","")),"progress":float(current.get("progress",-1)),"progress_label":str(current.get("progress_label","")),"target":[target.x,target.y,target.z] if target.is_finite() else [],"kind":kind,"can_help":supported,"hint":"Everyone can help with this objective" if supported else "Stay with the host for conversations and story activities","contributions":_contributions.duplicate(true),"notice":notice}
  for field in ["giver","state","chapter","final","gig"]:
@@ -220,6 +221,7 @@ func _contribute(dt: float,content: Node):
     if travel>.15: _credit(rider_id)
     if float(qs.n)>=float(sp.get("meters",INF)): content.advance(id);break
    "deliver":
+    if id=="q_mike_pizza": continue  # Mike's hello, the bike lesson and Walt's door own this delivery.
     var target: String=content.deliver_target(id)
     var dest=content.place(target)
     if not dest is Vector3 or Vector2(at.x-dest.x,at.z-dest.z).length()>=12 or absf(at.y-dest.y)>12: continue
@@ -258,16 +260,21 @@ func _complete(id: String,chapter: Dictionary):
  for rider_id in riders:
   var rider: Node3D=riders[rider_id]
   var receipt: Dictionary={}
+  var jobs:=0
   if rider_id.begins_with("local"):
    for member in _local_members():
-    if member.rider==rider: receipt=member.save
+    if member.rider!=rider: continue
+    receipt=member.save
+    jobs=int(member.get("chapter_help",{}).get(id,0))
+    member.get("chapter_help",{}).erase(id)
   elif rider_id.is_valid_int(): receipt=main.econ.get(int(rider_id),{})
   var helped: bool=receipt.get("coop_story_pending",{}).has(id) or int(_contributions.get(rider_id,0))>0 or (is_instance_valid(host) and rider.global_position.distance_to(host.global_position)<100)
-  if not helped: continue
+  if not helped and jobs==0: continue
   if rider_id.begins_with("local"):
    for member in _local_members():
     if member.rider!=rider: continue
     member.note="Completed together: "+title;member.note_t=6.0
+    if jobs>0: member.note+="\n%d %s" % [jobs,"assist" if jobs==1 else "assists"]
     if not member.save.is_empty():
      _log_completion(member.save,id,title,0);member.dirty=true
      var work:=contribution_text(member.save,id)

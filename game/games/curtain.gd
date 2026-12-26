@@ -59,7 +59,7 @@ func open(secs := .5):
 	_rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	closed = false
 
-## The card before a game: name, place, one sentence, three buttons, and who is ready.
+## The card before a game: name, place, one sentence, controls, and who is ready.
 func card(info: Dictionary, line: String, seats: Array):
 	var k := clampf(_rect.get_viewport_rect().size.y / 800.0, .7, 2.0)
 	_card = CenterContainer.new()
@@ -86,33 +86,67 @@ func card(info: Dictionary, line: String, seats: Array):
 	gap.custom_minimum_size.y = 8 * k
 	v.add_child(gap)
 	v.add_child(BUTTON.row(info.how, k * 1.15, false))
+	var aids := []
+	if info.get("auto_gas", false): aids.append("Auto gas on")
+	if info.get("strong_steering", false): aids.append("Strong steering help")
+	if not aids.is_empty(): add.call(KIT.label("  ·  ".join(aids), int(21 * k), KIT.TEAL.darkened(.22)))
 	if line != "":
 		var l := KIT.label(line, int(20 * k), KIT.INK.lightened(.25))
 		add.call(l)
-	var who := HBoxContainer.new()
-	who.alignment = BoxContainer.ALIGNMENT_CENTER
-	who.add_theme_constant_override("separation", int(8 * k))
-	v.add_child(who)
 	_ready_marks.clear()
+	if info.teams:
+		var sides := HBoxContainer.new()
+		sides.add_theme_constant_override("separation", int(14 * k))
+		v.add_child(sides)
+		for team in 2:
+			var side := PanelContainer.new()
+			side.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			var color: Color = KIT.TEAM[team]
+			side.add_theme_stylebox_override("panel", KIT.card(color.lerp(KIT.PAPER, .65), int(20 * k), color, int(4 * k), int(12 * k)))
+			sides.add_child(side)
+			var list := VBoxContainer.new()
+			list.add_theme_constant_override("separation", int(6 * k))
+			side.add_child(list)
+			var title := KIT.label(KIT.TEAM_NAME[team] + ["  ·  Left", "  ·  Right"][team], int(25 * k), KIT.INK, true)
+			title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+			list.add_child(title)
+			_roster(list, seats.filter(func(s): return s.team == team), team, k)
+	else: _roster(v, seats, -1, k)
+	p.pivot_offset = Vector2(360, 200) * k
+	p.scale = Vector2.ONE * .85
+	create_tween().tween_property(p, "scale", Vector2.ONE, .35).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+
+func _roster(parent: Control, seats: Array, team: int, k: float):
+	var who := GridContainer.new()
+	who.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	who.columns = 2 if team >= 0 else 4
+	who.add_theme_constant_override("h_separation", int(8 * k))
+	who.add_theme_constant_override("v_separation", int(6 * k))
+	parent.add_child(who)
+	var cpus := 0
 	for s in seats:
-		if not s.human(): continue
+		if not s.human():
+			cpus += 1
+			continue
+		var color: Color = KIT.TEAM[team] if team >= 0 else s.color()
 		var m := PanelContainer.new()
-		m.add_theme_stylebox_override("panel", KIT.card(s.color().lerp(KIT.PAPER, .55), int(20 * k), s.color().darkened(.2), int(2 * k), int(6 * k)))
+		m.add_theme_stylebox_override("panel", KIT.card(KIT.PAPER if team >= 0 else color.lerp(KIT.PAPER, .55), int(20 * k), color.darkened(.2), int(2 * k), int(6 * k)))
 		var h := HBoxContainer.new()
 		h.add_theme_constant_override("separation", int(6 * k))
 		h.add_child(BUTTON.make("a", 24 * k))
 		h.add_child(KIT.label(s.name, int(19 * k), KIT.INK))
 		m.add_child(h)
 		who.add_child(m)
-		_ready_marks[s.id] = [m, s, k]
-	p.pivot_offset = Vector2(360, 200) * k
-	p.scale = Vector2.ONE * .85
-	create_tween().tween_property(p, "scale", Vector2.ONE, .35).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+		_ready_marks[s.id] = [m, color, k]
+	if team >= 0 and cpus:
+		var label := KIT.label("1 computer player" if cpus == 1 else "%d computer players" % cpus, int(20 * k), KIT.INK)
+		label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		parent.add_child(label)
 
 func mark(id: int):
 	if not _ready_marks.has(id): return
 	var m: Array = _ready_marks[id]
-	m[0].add_theme_stylebox_override("panel", KIT.card(m[1].color(), int(20 * m[2]), KIT.INK, int(3 * m[2]), int(6 * m[2])))
+	m[0].add_theme_stylebox_override("panel", KIT.card(m[1], int(20 * m[2]), KIT.INK, int(3 * m[2]), int(6 * m[2])))
 	var b: Control = m[0].get_child(0).get_child(0)
 	b.replace_by(KIT.label("✓", int(22 * m[2]), KIT.INK))
 	b.queue_free()

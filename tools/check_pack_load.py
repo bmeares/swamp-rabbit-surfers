@@ -33,6 +33,17 @@ func run():
   push_error("Cannot mount package")
   quit(1)
   return
+ if FileAccess.file_exists("res://data/search_index.json.bin"):
+  var reader = load("res://packed_json.gd")
+  var fields := {"search_index":"entries", "story_routes":"points"}
+  for name in fields:
+   var path := "res://data/%s.json" % name
+   var raw: PackedByteArray = reader.read(path)
+   var decoded = JSON.parse_string(raw.get_string_from_utf8())
+   if not decoded is Dictionary or decoded.get(fields[name], []).is_empty():
+    print("PACK_LOAD FAIL invalid compact data ", path)
+    quit(1)
+    return
  var missing := []
  var checked := {}
  var pending: Array = config.scenes.duplicate()

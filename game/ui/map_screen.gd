@@ -1641,8 +1641,9 @@ func _load_search():
 		_search_other.append({"name": v.name, "key": _search_key(v.name), "kind": "landmark", "xz": v.xz})
 	var garden: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/community.json"))
 	_search_other.append({"name": garden.name, "key": _search_key(garden.name), "kind": "landmark", "xz": garden.center})
-	if FileAccess.file_exists("res://data/search_index.json"):
-		var index = JSON.parse_string(FileAccess.get_file_as_string("res://data/search_index.json"))
+	var data := preload("res://packed_json.gd").read("res://data/search_index.json")
+	if not data.is_empty():
+		var index = JSON.parse_string(data.get_string_from_utf8())
 		if index is Dictionary:
 			# The converter has already clipped these entries to FOCUS and written
 			# normalized keys. Keep its dictionaries instead of normalizing 25k

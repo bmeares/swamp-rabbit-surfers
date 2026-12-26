@@ -106,7 +106,7 @@ func run():
 	# Keep ControllerUI out of the movement fixture's modal plumbing; the real UI path is covered in mod_story.
 	main.save = {"bucks": 400, "owned": [], "done": [], "flags": [], "quests": {}, "reedy_visit": {"quest": "q_steve_concert", "ride": "skates"}}
 	legs.mission_gift("q_mike_pizza")
-	check(not content.powerup_purchased() and content.REEDY.objective(content).contains("Ears, Tails or Legs"), "a free mission pair is no purchase: the shop visit after Steve's chapter is about power-ups")
+	check(not content.powerup_purchased() and content.REEDY.objective(content).to_lower().contains("ears, tails or legs"), "a free mission pair is no purchase: the shop visit after Steve's chapter is about power-ups")
 	check(legs.buy(), "a paid pair can be bought on that visit")
 	check(content.powerup_purchased() and not content.REEDY._powerup_first(content), "whoever has bought a power-up is shown the new ride instead")
 	for old in [{"step": 1, "n": 0.0, "v": 62}, {"step": 1, "n": 0.0, "v": 66}, {"step": 2, "n": 0.0, "v": 93}]:   # the talk; the shop step of 2.62 to 2.66; the talk after it

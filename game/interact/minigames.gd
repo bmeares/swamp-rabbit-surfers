@@ -7,6 +7,8 @@ const DATA := "res://data/content/minigames.json"
 const ZOO := "res://data/content/zoo.json"
 const EVENTS = preload("res://events/events.gd")
 const BRONZES = preload("res://world/main_mice.gd")
+const DISCOVERY = preload("res://explore/discovery.gd")
+const PARTY = preload("res://explore/party_pickup.gd")
 const MOUSE_NAMES := BRONZES.MOUSE_NAMES
 const MOUSE_XZ := BRONZES.MOUSE_XZ
 const MOUSE_CLUES := [
@@ -300,10 +302,11 @@ func _process(dt: float):
 	if not ex.bind(): return
 	if not ex.main.get("world_ready"): return
 	_street_points()  # the public art exists before an outing is selected
+	var riders := PARTY.riders(ex.main)
 	_settle_time -= dt
 	if _settle_time <= 0.:
 		_settle_time = .36
-		_settle_mice(ex.rider())
+		for rider in riders: _settle_mice(rider)
 	var g := state()
 	var id: String = g.selected
 	if _chime_wait > 0.:
@@ -320,7 +323,11 @@ func _process(dt: float):
 		if is_guided(id): _refresh_pin(id)
 	var p: Node3D = ex.rider()
 	if p == null: return
-	if MAIN_STREET.has_point(Vector2(p.global_position.x, p.global_position.z)) and _counting("mouse") != "": _street_tick("mice_on_main", p)
+	if not ex.photo.active and not ex.main.travel_pending:
+		for rider in riders:
+			if rider.mode == "plane" or rider.get("indoors"): continue
+			if MAIN_STREET.has_point(Vector2(rider.global_position.x, rider.global_position.z)) and _counting("mouse") != "":
+				_street_tick("mice_on_main", rider)
 	if id == "" or not open(id) or not available(id): return
 	if id == "main_st_walk": _street_tick(id, p)
 	elif id == "zoo_visit": _zoo_tick(p, dt)
@@ -395,7 +402,11 @@ func _street_tick(id: String, p: Node3D):
 	if id == "main_st_walk" and p.mode != "walk": return
 	for i in points.size():
 		if Vector2(p.global_position.x, p.global_position.z).distance_to(points[i]) < (2.5 if id == "mice_on_main" else 12.0):
-			note("mouse" if id == "mice_on_main" else "walk", ("mouse_%d" if id == "mice_on_main" else "block_%d") % [i + 1])
+			if id == "main_st_walk":
+				note("walk", "block_%d" % [i + 1])
+			elif note("mouse", "mouse_%d" % [i + 1]) and open(id) and is_instance_valid(_mice_root):
+				# The last mouse already has the outing's celebration.
+				DISCOVERY.mouse(ex.world, _mice_root.get_child(i).global_position)
 
 func _architecture_tick(p: Node3D, dt: float):
 	for key in by_id.architecture_tour.targets:

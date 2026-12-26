@@ -139,6 +139,7 @@ func _frame_shelf() -> Control:
 		var place := ""
 		if f.id == "reedy_ride": place = "With Mary McGowan"
 		if f.id == "heritage_green": place = "A Day on the Green"
+		if f.id == "christmas_outing": place = "Christmas outing"
 		for spot in ex.spots.list:
 			if spot.reward.id == f.id:
 				place = spot.name

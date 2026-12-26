@@ -11,6 +11,10 @@
 // "exp"), so the old ~1.7 emission landed near 4 after exposure: past the glow threshold (golden_hour.tres 1.4), lit
 // panes and shopfronts read as white slabs. At 0.22 a lit pane peaks ~0.85 after exposure: warm amber glass, no bloom.
 const float NW_GAIN = 0.22;
+// Keep the same amber in the shop glass and in its distant, filtered glow.
+const vec3 NW_LOW = vec3(1.0, 0.41, 0.125);
+const vec3 NW_HIGH = vec3(1.0, 0.61, 0.285);
+const vec3 NW_MEAN = (NW_LOW + NW_HIGH) * 0.5;
 
 // Dave Hoskins' hash13 (sin-free; stable on mobile / Metal / Deck for the small inputs used here)
 float nw_hash(vec3 p) {
@@ -33,7 +37,7 @@ vec3 nw_cell(vec2 cell, float seed, float share) {
 	float t0 = 0.04 + 0.62 * fract(r * 7.13);              // this window's switch-on point in `night`
 	float on = smoothstep(t0, t0 + 0.12, night);
 	float k = fract(r * 13.7);
-	vec3 tone = mix(vec3(1.0, 0.48, 0.17), vec3(1.0, 0.64, 0.34), k);  // ~2000 .. 2600 K: amber (AgX lifts it toward cream)
+	vec3 tone = mix(NW_LOW, NW_HIGH, k);
 	tone = k > 0.92 ? vec3(0.70, 0.80, 1.0) * 0.6 : tone;             // the odd cool office / TV-lit room, steady
 	return tone * on * (0.6 + 0.4 * fract(r * 5.31)) * NW_GAIN;
 }
@@ -41,7 +45,7 @@ vec3 nw_cell(vec2 cell, float seed, float share) {
 // The mean of nw_cell over many cells at this `night` (what a window cell averages to in the distance).
 vec3 nw_avg(float share) {
 	float on = clamp((night - 0.1) / 0.62, 0.0, 1.0);
-	return vec3(1.0, 0.56, 0.25) * share * 0.8 * on * NW_GAIN;
+	return NW_MEAN * share * 0.8 * on * NW_GAIN;
 }
 
 // Integrate both the pane and its lit state over a pixel. Filtering only the
