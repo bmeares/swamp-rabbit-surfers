@@ -110,6 +110,11 @@ func damaged_index():
 	for i in 4: await process_frame
 	require(c.SAVE == TWO and c.save == expected and c.prepare_online_profile(), "selecting a profile resolves the choice")
 	await detach_guest(true)
+	SF.write(ONE, {"bucks":100, "owned":[], "found":[]})
+	DirAccess.remove_absolute(INDEX)
+	attach_guest(load("res://../tools/startup_loading_fixture.gd").new())
+	require(not c.prepare_online_profile() and c.delete_slot(2) and c.prepare_online_profile() and int(c.save.bucks) == 100, "deleting the other ride resolves the choice too")
+	await detach_guest(true)
 	for path in [LEGACY,ONE,TWO,INDEX]: DirAccess.remove_absolute(path)
 
 func legacy_ride():

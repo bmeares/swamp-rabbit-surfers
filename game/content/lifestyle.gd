@@ -479,6 +479,7 @@ func leave():
 	var events := get_node_or_null("/root/Events")
 	if events: events.process_mode = outside_event_process
 	var p: Node3D = main.me()
+	if p == null: return  # the host left, and this rider with them
 	p.indoors = false
 	p._cam_fresh = true
 	p.allowed = old_allowed

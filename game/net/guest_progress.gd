@@ -6,7 +6,7 @@ signal updated
 const ADJUSTMENT := "_ride_adjustment"
 const LOOK_VERSION := "_ride_look"
 const RECEIPTS := ["bakery_loops", "unity_trial_best",
-	"coop_story_pending", "coop_story_completed", "coop_story_log"]
+	"coop_story_pending", "coop_story_completed", "coop_story_log", "community"]
 const COLLECTED := ["owned", "found", "rabbit_tokens", "rabbit_caches",
 	"rabbit_ears", "rabbit_legs", "rabbit_tails", "rabbit_powerup_purchases"]
 # New personal unlocks affect the host's shop and district access checks.
@@ -53,6 +53,9 @@ func _personal(local: Dictionary) -> Dictionary:
 	var changes := {ADJUSTMENT: int(local.get("bucks", 0)) - _host_bucks}
 	for key in ACCESS:
 		if local.has(key): changes[key] = local[key]
+	# A Trail Cookie works as a coin magnet, which the host checks.
+	var progress = local.get("progression")
+	if progress is Dictionary and progress.get("snacks") is Array: changes.snacks = progress.snacks
 	return changes.duplicate(true)
 
 func outgoing(peer: MultiplayerPeer, slot: String, local: Dictionary) -> Dictionary:
@@ -79,6 +82,9 @@ static func apply_personal(account: Dictionary, changes: Dictionary):
 		if changes.get(key) is Array: account[key] = changes[key]
 	if changes.get("quests") is Dictionary: account.quests = changes.quests
 	if changes.get("bcycle_rented") is bool: account.bcycle_rented = changes.bcycle_rented
+	if changes.get("snacks") is Array:
+		if not account.get("progression") is Dictionary: account.progression = {}
+		account.progression.snacks = changes.snacks
 
 func receive(peer: MultiplayerPeer, slot: String, local: Dictionary, snapshot: Dictionary) -> Dictionary:
 	if snapshot.is_empty(): return local

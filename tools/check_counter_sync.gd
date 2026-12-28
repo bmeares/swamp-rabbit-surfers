@@ -32,6 +32,9 @@ class Rider extends CharacterBody3D:
 	var gear_regen := 1.0
 	var stamina := 1.0
 	var stamina_rings := 1
+	var cam_yaw := 0.0
+	var cam_pitch := 0.0
+	var _cam_fresh := false
 	var speed_mult := 1.0
 	var regen_mult := 1.0
 	func _build_visual(): pass
@@ -217,8 +220,58 @@ func check_cross_hold_in_food_counter():
 	menu.hide()
 	await frames()
 
+func check_garden_and_snacks():
+	await reseed(600)
+	for side: Node in [c, h]:
+		var garden = load("res://content/community.gd").new()
+		garden.main = side
+		garden.name = "Community"
+		side.community = garden
+		side.add_child(garden)
+	h.players.get_node("2").free()
+	var visitor := Rider.new()
+	visitor.name = "2"
+	h.players.add_child(visitor)
+	var plot: Dictionary = h.community.data.plots[0]
+	var spot := Vector2(plot.xz[0], plot.xz[1])
+	visitor.position = h.ground(spot)
+	for step in ["planted", "watered"]:
+		c.community.request.rpc_id(1, plot.id)
+		flush()
+		require(SF.read(ONE).get("community", {}).get("plots", {}).has(plot.id) and c.community.state(c.save).plots == h.community.state(h.econ[2]).plots, "guest keeps the bed they " + step)
+	h.econ[2].community.elapsed += h.community.data.grow_seconds + 5
+	c.community.request.rpc_id(1, plot.id)
+	flush()
+	require(SF.read(ONE).get("community", {}).get("harvests", 0) == 1 and c.save.community.plots.is_empty(), "guest keeps the harvest")
+	wallet(600 + int(h.community.data.harvest_bucks), "harvest paid once")
+	# A Trail Cookie bought during the visit collects coins right away.
+	var coin: Dictionary = h.lifestyle.rabbit_tokens.tokens[0]
+	visitor.position = h.lifestyle.rabbit_tokens.position_for(coin, true)
+	rider.stamina = 0.5
+	var cookie: Dictionary = life.progression.snack("trail_cookie")
+	require(life.progression.buy_snack(cookie), "buy a Trail Cookie")
+	flush()
+	life.progression.magnet_claim.rpc_id(1, str(coin.id), 3.0)
+	flush()
+	require(coin.id in SF.read(ONE).get("rabbit_tokens", []), "the cookie's magnet collects a coin at a friend's place")
+
 func check_host_loss_closes_counters():
 	await reseed(600)
+	var world := Node3D.new()
+	world.name = "World"
+	c.add_child(world)
+	life.enter({"id": "visit", "name": "Cafe", "kind": "cafe"})
+	require(life.inside and not world.visible, "guest is indoors before disconnect")
+	# The disk is full when the bike's receipt arrives, and has room again later.
+	DirAccess.rename_absolute(ONE, ONE + ".saved")
+	DirAccess.make_dir_absolute(ONE)
+	c.msg = ""
+	h.econ[2].owned.append("bike")
+	h.set_save.rpc_id(2, h.econ[2], "Bike!")
+	flush()
+	require(c.msg.contains("can’t save"), "a receipt that can't be saved says so")
+	DirAccess.remove_absolute(ONE)
+	DirAccess.rename_absolute(ONE + ".saved", ONE)
 	ctr.open_menu("swamp_rabbit_cafe")
 	await frames()
 	require(menu.visible, "FoodCounter open before disconnect")
@@ -233,6 +286,8 @@ func check_host_loss_closes_counters():
 	require(not wire.online() and c.menus.title_ui != null, "host loss returns to title")
 	require(not is_instance_valid(life.panel) or not life.panel.is_visible_in_tree(), "host loss closes Reedy Rides")
 	require(not menu.visible, "host loss hides FoodCounter")
+	require(not life.inside and world.visible and world.process_mode == Node.PROCESS_MODE_INHERIT, "host loss brings the city back")
+	require("bike" in SF.read(ONE).owned, "host loss saves the bike that didn't fit earlier")
 	if ui.screen() and ui.screen().get_meta("screen", "") == "join_friend":
 		var back = ui.screen().find_child("Back", true, false)
 		await click(back)
@@ -249,6 +304,7 @@ func run():
 	await check_reward_unlocks_reedy()
 	await check_cafe_receipts_update_reedy()
 	await check_cross_hold_in_food_counter()
+	await check_garden_and_snacks()
 	await check_host_loss_closes_counters()
 	guest.multiplayer_peer = OfflineMultiplayerPeer.new()
 	server.multiplayer_peer = OfflineMultiplayerPeer.new()

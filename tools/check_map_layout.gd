@@ -160,7 +160,7 @@ func landmarks():
 		for note in notes:
 			if map.placed.any(func(e): return note.r.intersects(e.r)): fit = false
 	check(fit, "event names separate from each other and place names")
-	check_labels()
+	await check_labels()
 	events.active = previous
 	if touch and not tops.is_empty():
 		var place: Dictionary = tops.front()
@@ -267,7 +267,7 @@ func travel():
 		await frames()
 		for c in [map.overlay.card, map.legend]:
 			check(not c.get_rect().intersects(map.pin_card.get_rect()), "long pin clear of " + c.name)
-	check_labels()
+	await check_labels()
 	var action := map.pin_card.find_child("Travel", true, false) as Button
 	target(action)
 	var details := map.pin_card.find_child("Distance", true, false) as Label
@@ -287,6 +287,10 @@ func travel():
 	map.search.text_changed.emit("")
 
 func check_labels():
+	# Names move as one layer while the map glides, and are placed again when it stops.
+	for i in 120:
+		await process_frame
+		if not map._gesture and map.labels.scale == Vector2.ONE and map.labels.position == Vector2.ZERO: break
 	var free := true
 	var neighborhoods := {}
 	var home_px: Vector2 = map.overlay._marker_px(map.overlay.home_marker())
@@ -310,7 +314,7 @@ func browse():
 		target(map.panel_toggle)
 		check(map.panel_toggle.text.contains("Find a place"), "search has a readable name")
 	else: check(map.panel.visible and map.search.is_visible_in_tree(), "desktop keeps search in view")
-	check_labels()
+	await check_labels()
 	for b in map.zoom_box.get_children():
 		if b.visible: target(b)
 	check(map.placed.size() > 0 and map.label_stats().worst_overlap == 0.0, "separate place labels")
@@ -498,7 +502,7 @@ func run():
 		await frames(8)
 		dp = SCROLL.dp(root) if touch else 1.
 		tag = str(dims)
-		browse()
+		await browse()
 		if not touch: await desktop_mission()
 		await landmarks()
 		if touch and dims.x in [390, 844]:

@@ -23,6 +23,7 @@ Earlier September 2026 round-v3 coordination notes (`game-v3-build`, Godot 4.7.2
 ## Open items
 - Release 2.71.0 (b113) native builds, the rebuilt browser edition (`/play/`) and the redesigned website are pending final verification and publication.
 - Add South Hudson Street southwest of its Unity Park bridge (OpenStreetMap way `421540033`, missing from `world.json`), then grade and rebake.
+- Small follow-ups from the 2.71.0 review: a desktop button to leave **Nearby places** on the map, the receipt text after Undo on the catalog's **Colors** tab, snow on `WebTerrain` ground, and the `NAN` ground patch for a distant Player 2 over Falls Park openings (`game/coop/coop.gd`).
 - Houses outside downtown and Hampton-Pinckney still use the neighborhood kit.
 - Three legacy landmark catalogs and 322 manifest entries outside the four refreshed December 2026 folders still need separate review.
 

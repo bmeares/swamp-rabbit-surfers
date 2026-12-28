@@ -668,18 +668,23 @@ func to_title():
 	if menus and menus.get("pause_ui"): menus.close_pause()
 	_cancel_travel_transition()
 	if trishaw: trishaw.part()
-	if lifestyle:
-		lifestyle.actions.stop()
-		lifestyle.end_story_concert()
-		lifestyle.close_panel()
-		if lifestyle.valet and lifestyle.valet.active(): lifestyle.valet._fold()
-		if lifestyle.inside: lifestyle.leave()
+	leave_activity()
 	var p := me()
 	if p:
 		p.free()
 	leave_online()  # b48: quitting to the title ends an online co-op session cleanly (net.gd)
 	menus.show_title()
 	env.frozen = true
+
+# A building or concert pauses the city around it. Put everything back before the
+# title appears, or the next ride starts in a hidden world.
+func leave_activity():
+	if lifestyle == null: return
+	lifestyle.actions.stop()
+	lifestyle.end_story_concert()
+	lifestyle.close_panel()
+	if lifestyle.valet and lifestyle.valet.active(): lifestyle.valet._fold()
+	if lifestyle.inside: lifestyle.leave()
 
 # The clock and season live in save.json ("time"), written on pause, title, quit and every 30 s.
 func save_time() -> bool:
@@ -1291,10 +1296,12 @@ func sync_guest_progress():
 	var changes := _guest_progress.outgoing(multiplayer.multiplayer_peer, SAVE, save)
 	if not changes.is_empty(): personal_progress.rpc_id(1, changes)
 
+const SAVE_FAILED := "The game can’t save right now. Your disk may be full."
+
 func commit_guest(s: Dictionary, text: String):
 	save = s
 	if text != "": msg = text
-	if not SAVE_FILE.write(SAVE, save): msg = "The game can’t save right now. Your disk may be full."
+	if not SAVE_FILE.write(SAVE, save): msg = SAVE_FAILED
 	sync_guest_progress()
 
 @rpc("any_peer", "call_remote", "reliable")
@@ -1364,7 +1371,7 @@ func set_save(s: Dictionary, text: String, receipt := ""):
 	save = s
 	# A hidden rabbit found in the middle of a task: the coin, its sound and the count are enough.
 	if not (text.contains("idden rabbit") and content and content.in_a_task()): msg = text
-	SAVE_FILE.write(SAVE, save)
+	if not SAVE_FILE.write(SAVE, save): msg = SAVE_FAILED
 	if me():
 		_apply_play(me())
 		me().outfit = save.get("outfit", "casual")
@@ -1479,6 +1486,9 @@ func delete_slot(id: int) -> bool:
 		SAVE = "user://slot_%d.json" % next
 		save = fallback
 		SAVE_FILE.activated(SAVE)
+	# With no other ride left to pick, Continue and online play use this one.
+	if _choose_slot:
+		_choose_slot = range(1, 7).map(func(i): return "user://slot_%d.json" % i).any(func(other): return other != SAVE and FileAccess.file_exists(other))
 	return true
 
 func create_slot(id: int, mode: String, difficulty := 0, look := {}) -> bool:

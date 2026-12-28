@@ -10,6 +10,7 @@ var _page := Control.new()
 var _entries: Array
 var _origin := Vector2.INF
 var _first := -1
+var _rows := 0
 var _area: Callable
 
 func _init():
@@ -37,8 +38,9 @@ func _paint():
 	if not is_visible_in_tree() or _page.size.x <= 0: return
 	var first := floori(float(scroll_vertical) / ROW)
 	var count := mini(_entries.size() - first, ceili(size.y / ROW) + 1)
-	if first == _first and _page.get_child_count() == count: return
+	if first == _first and _rows == count: return
 	_first = first
+	_rows = count
 	while _page.get_child_count() < count:
 		_add_row()
 	for i in _page.get_child_count():

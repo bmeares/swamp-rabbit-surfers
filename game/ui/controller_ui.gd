@@ -335,6 +335,7 @@ func fit(root: Node):
 	var m := 22.0 if c.has_meta("deck_dressed") else 8.0
 	var view := c.get_viewport_rect().size
 	var r := c.get_global_rect()
+	if r.size.x >= view.x - 1.0 and r.size.y >= view.y - 1.0: return  # a full page keeps its own margins
 	var shift := Vector2.ZERO
 	if r.end.y > view.y - m: shift.y = -minf(r.end.y - (view.y - m), maxf(0.0, r.position.y - m))
 	if r.end.x > view.x - m: shift.x = -minf(r.end.x - (view.x - m), maxf(0.0, r.position.x - m))

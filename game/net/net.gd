@@ -497,6 +497,10 @@ func _on_host_gone():
 	_join_peer = null
 	var m := main()
 	status = _why("The host left.")
+	if is_instance_valid(m) and m.menus.title_ui == null:
+		m.leave_activity()
+		# Continue reloads the file, so a purchase that couldn't be written earlier gets one more try.
+		if not m.begin_pending and not m.SAVE_FILE.write(m.SAVE, m.save): status += " " + m.SAVE_FAILED
 	notice = status
 	print("NET host gone: %s" % status)
 	multiplayer.multiplayer_peer = OfflineMultiplayerPeer.new()

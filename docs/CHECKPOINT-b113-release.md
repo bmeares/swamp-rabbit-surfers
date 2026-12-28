@@ -43,7 +43,7 @@ The Greenville map adds tabbed place search and parks directories with virtualiz
 
 Save handling (`game/save_file.gd`) writes atomically with read-back verification, archives existing slots before a version's first write and protects unreadable slot files from overwrites by background saves or late network messages. When `slots.json` is missing in a multi-slot household, **Continue** asks which rider to load before writing or joining online.
 
-Online and couch co-op wallet synchronization (`game/net/guest_progress.gd`, `game/ride_wallet.gd`) reserves pending shop orders so in-flight purchases prevent double spending, reconciles delayed host receipts alongside local pickups and wardrobe edits, stops stale join coroutines on disconnect and separates shop checkout and Undo adjustments from shared couch co-op income.
+Online and couch co-op wallet synchronization (`game/net/guest_progress.gd`, `game/ride_wallet.gd`) reserves pending shop orders so in-flight purchases prevent double spending, reconciles delayed host receipts alongside local pickups and wardrobe edits, stops stale join coroutines on disconnect and separates shop checkout and Undo adjustments from shared couch co-op income. Community garden beds and harvests tended on a visit are saved with the visitor's own ride, and a Trail Cookie bought there collects coins right away. If the host leaves while a guest is indoors, the city returns for the next ride, and a purchase that could not be written earlier is saved again.
 
 ## Real-world Greenville trail repairs
 
@@ -113,6 +113,8 @@ bash game/web/export_web.sh
 - Greenville Cup rooftop tracks are toy-scale arcade adaptations for local play, including a stylized pitched roof on Wyche Pavilion and a trail depot beside Honor Tower.
 - Headless and software-rendered OpenGL runs continue to log Godot shutdown cleanup warnings and two pre-existing OpenGL texture leaks at exit.
 - Three legacy landmark catalogs and 322 manifest entries outside the four refreshed December 2026 folders remain queued for separate review.
+- On desktop, the map's **Nearby places** list has no button back to the full list. Type in the search box or reopen the map. Undo on the cottage catalog's **Colors** tab updates the room and balance without a message.
+- Winter snow does not whiten the streamed heightmap ground used by the browser edition and software Vulkan.
 
 ## Release verification and publication
 
