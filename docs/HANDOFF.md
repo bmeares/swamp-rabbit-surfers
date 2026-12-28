@@ -1,9 +1,9 @@
-# Handoff (release 2.72.0 / b114 pending, 2.71.0 live, December 2026)
+# Handoff (release 2.72.0 / b114 live, December 2026)
 
 Earlier September 2026 round-v3 coordination notes (`game-v3-build`, Godot 4.7.2, `tools/check_all.sh`) are superseded and kept in git history.
 
 ## Current state
-- [2.72.0 notes](CHECKPOINT-b114-release.md) (local, pending review/release) cover the permanent Trail flower vase cottage keepsake, warmer tomato/wildflower reactions for invented neighbors, Colors-tab Undo receipts, restored South Hudson Street (`way 421540033`) and south-abutment grading, Willard Street bridge traffic and stop-sign compliance, unlocked 25-neighborhood residential and church architecture variety, winter snow on `WebTerrain`, seamless uncached browser finale tour pre-streaming (0.30 s max gap), 3D-aware South Main bridge / TD Stage guide routing, Tina's full trees-job closing line, desktop Map **Show all places** button, co-op `SUNK_Y` ground patch, serialized `prepare_connection_world()`, `check_web_stage.py` contract hardening and consolidated `check_online_sync.gd` / `check_save_recovery.gd` suites.
+- [2.72.0 notes](CHECKPOINT-b114-release.md) (live on GitHub and `swamprabbitsurfers.com`) cover the permanent Trail flower vase cottage keepsake, warmer tomato/wildflower reactions for invented neighbors, Colors-tab Undo receipts, restored South Hudson Street (`way 421540033`) and south-abutment grading, Willard Street bridge traffic and stop-sign compliance, unlocked 25-neighborhood residential and church architecture variety, winter snow on `WebTerrain`, seamless uncached browser finale tour pre-streaming (0.32 s max gap), 3D-aware South Main bridge / TD Stage / Dogwood Lane guide routing, Tina's full trees-job closing line, desktop Map **Show all places** button, co-op `SUNK_Y` ground patch, serialized `prepare_connection_world()`, `check_web_stage.py` contract hardening, consolidated `check_online_sync.gd` / `check_save_recovery.gd` suites and Steam Deck A/B performance verification.
 - [2.71.0 notes](CHECKPOINT-b113-release.md) (live on GitHub and `swamprabbitsurfers.com`) cover Greenville Cup rooftop choices and Party touch layouts, the updated cottage decorating drawer and Undo, Walt's tomato plant, pressed trail flowers and butterfly visits, two new original records and audio mix fixes, responsive map and menu layouts, character distance handoffs and seated poses, save recovery and co-op wallet synchronization, Cancer Survivors Park and Unity Park trail and river repairs, the rebuilt browser edition and the redesigned website.
 - [2.70.0 notes](CHECKPOINT-b112-release.md) cover water and riding in Duck Derby, Party audio and gameplay, building contact and camera clearance and Free Play trick goals. Recheck storefront spans after changing downtown buildings or terrain.
 - **Ride together** — [2.69.0 notes](CHECKPOINT-b111-release.md) cover story roles, navigation, cottage controls, Party assists, Tonight, winter, audio and release staging.
@@ -22,7 +22,6 @@ Earlier September 2026 round-v3 coordination notes (`game-v3-build`, Godot 4.7.2
 - **Bakes and release publishing** — See [CHECKPOINT-b107-release.md](CHECKPOINT-b107-release.md) and [deploy/RELEASES.md](../deploy/RELEASES.md). Prepared city tiles are built by `tools/bake_city_tiles.gd` (`game/world/city_tile_seed.gd`). After `tools/bake_greenville_walks.gd` or `tools/bake_civic_paths.gd`, run `godot --headless --path game -s ../tools/replant_beds.gd -- --write`.
 
 ## Open items
-- Release 2.72.0 (b114) is implemented, baked (High + Ultra city tiles) and locally verified; pending council review, packaging and publication when authorized.
 - Three legacy landmark catalogs and 322 manifest entries outside the four refreshed December 2026 folders still need separate review.
 
 ## Standing rules (public repository)
