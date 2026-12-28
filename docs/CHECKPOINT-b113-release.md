@@ -1,4 +1,4 @@
-# 2.71.0 (b113) • Fresh from the trail (pending release)
+# 2.71.0 (b113) • Fresh from the trail
 
 Ride out for flowers, bring a tomato home from your first delivery, or send a kart over the Poinsett Hotel. This update is built with Godot 4.8 stable and keeps the ABI 7 launcher.
 
@@ -103,7 +103,7 @@ bash game/web/export_web.sh
 
 ## Known limitations
 
-- Native builds, the rebuilt browser edition and the redesigned website are pending final full-suite release verification and publication. No physical Steam Deck, Windows, macOS, Android or mobile browser playtest results are recorded yet for 2.71.0.
+- No physical Steam Deck, Windows, macOS, Android or mobile browser playtest results are recorded for 2.71.0.
 - The browser edition targets desktop browsers with WebGL 2 and S3TC texture support, uses Basic foliage density, smaller textures and the streamed heightmap fallback, keeps saves in browser site storage and omits native Terrain3D, Vulkan effects, Sunday Rides and direct UDP/LAN play.
 - Explicit `--no-terrain3d` 32-meter visual fallback still obscures parts of the Reedy River at the Unity Park crossings, and its 4-meter collision uses the repaired bed.
 - The mapped dead-end side landing on the Cancer Survivors Park west garden walk ends cleanly above a steep retaining drop with no unmapped guardrail added.
@@ -116,6 +116,28 @@ bash game/web/export_web.sh
 - On desktop, the map's **Nearby places** list has no button back to the full list. Type in the search box or reopen the map. Undo on the cottage catalog's **Colors** tab updates the room and balance without a message.
 - Winter snow does not whiten the streamed heightmap ground used by the browser edition and software Vulkan.
 
-## Release verification and publication
+## Release verification
 
-Pending release. Final commit IDs, verification counts, package sizes, Steam Deck graphics status and live rollout details will be added here when 2.71.0 is published.
+The source for both GitHub tags is [4e4639e](https://github.com/bmeares/swamp-rabbit-surfers/commit/4e4639e01c1270d7c2b35b2c865136c6cc73e648). All three independent council reviewers signed off on that commit before publication.
+
+- The full smoke suite passed all 22 modules, and `check_us_locale.py` passed across 607 files.
+- Online and save-recovery regression suites passed with zero failures (`check_online_recovery` 49/0, `check_counter_sync` 38/0, `check_guest_sync` 58/0, `check_guest_rewards` 15/0, `check_family_saves` 26/0, `check_couch_ledger` 47/0, `check_slot_safety`, `check_community`, and touch `check_scrapbook_layout`).
+- All 27 local Party Mode rounds passed at 2, 8 and 12 players, and both `soccer` and `ducks` passed online relay checks.
+- Story finale checks passed on Easy (126 checks) and Hard (127 checks), along with finale save migration; the 12-shot city tour held a 0.08 s maximum transition gap with the city tile cache.
+- Exported Linux content passed 690 High and 220 Ultra city tile checks plus `check_building_walls`, `party/check_ducks`, `party/check_cup`, `check_soundtrack`, `check_terrain_draw`, `check_trail_flowers`, `check_flower_ride`, `check_auro_bank` and `check_unity_crossings`.
+- Both 2.70.0 test slots (Story and Free Play) loaded cleanly in 2.71.0, and both the 2.70.0 (`b112`) and 2.71.0 (`b113`) ABI 7 launchers booted 2.71.0 with an unchanged `launcher-source.json`.
+- All 14,406 pack entries matched between the standard Mac pack and the full Mac app (`arm64` macOS 13.0+ and `x86_64` macOS 11.0+).
+- The rebuilt browser edition passed 11 web-stage tests, 6 shell tests and frozen-browser smoke checks across Free Play, Story Mode and Party Mode with zero errors (`index.pck` 424 MB, `.gz` 340 MB, `.br` 326 MB).
+- No physical Steam Deck, Windows, macOS, Android or mobile browser playtest was used for this release.
+
+An in-game Linux or Steam Deck update downloads 764.8 MB. The Android patch from 2.70.0 is 56.2 MB (56.5 MB from 2.69.0). Use **Settings → World → Game updates** and restart to load the new version.
+
+## Publication on December 28, 2026
+
+The [main release](https://github.com/bmeares/swamp-rabbit-surfers/releases/tag/update-2.71.0) and [full Mac app](https://github.com/bmeares/swamp-rabbit-surfers/releases/tag/installers-2.71.0-mac1) are available from the [download page](https://swamprabbitsurfers.com/), alongside the rebuilt [browser edition](https://swamprabbitsurfers.com/play/). Native feeds, the redesigned website and `/play/` went live at 1:35 am EST.
+
+Publication was authorized in the development chat. Pre-publication notice at 12:13 am EST covered GitHub, the download page, the signed feeds, `/play/` and rollback. All 18 hosting and 14 proxy tests passed at the release commit. The GitHub canary and all 15 new release assets passed anonymous full-download SHA-256 verification. The update host had 9.8 GiB free before promotion and 9.1 GiB free afterward. No nginx change was needed.
+
+Six signed channels matched the archive before and after promotion, and all 127 public URLs passed length and byte-range checks with no redirects. Previous channels are saved in `/srv/swamp-rabbit-surfers/release-meta/channels-20261228T063443Z/` on the update host (see [channel rollback](../deploy/RELEASES.md#routine-release-after-the-transition)). `/play/` now points to `play-releases/20261228T063521Z` (previous: `play-releases/20261125T192459Z`), and live `/play/` files (including COOP/COEP headers) plus all website assets under `listen/`, `fonts/` and `shots/` passed public SHA-256 verification.
+
+After publication, the in-game HTTPS updater (`tools/check_update_service.gd`) in an isolated Linux profile reported 2.71.0 as current, downloaded the full 764,834,484-byte content pack from the public service, verified it and selected it atomically.

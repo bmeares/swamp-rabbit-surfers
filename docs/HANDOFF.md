@@ -1,9 +1,9 @@
-# Handoff (release 2.71.0 / b113, pending, December 2026)
+# Handoff (release 2.71.0 / b113, December 2026)
 
 Earlier September 2026 round-v3 coordination notes (`game-v3-build`, Godot 4.7.2, `tools/check_all.sh`) are superseded and kept in git history.
 
 ## Current state
-- [2.71.0 notes](CHECKPOINT-b113-release.md) (pending release) cover Greenville Cup rooftop choices and Party touch layouts, the updated cottage decorating drawer and Undo, Walt's tomato plant, pressed trail flowers and butterfly visits, two new original records and audio mix fixes, responsive map and menu layouts, character distance handoffs and seated poses, save recovery and co-op wallet synchronization, Cancer Survivors Park and Unity Park trail and river repairs, the rebuilt browser edition and the redesigned website.
+- [2.71.0 notes](CHECKPOINT-b113-release.md) cover Greenville Cup rooftop choices and Party touch layouts, the updated cottage decorating drawer and Undo, Walt's tomato plant, pressed trail flowers and butterfly visits, two new original records and audio mix fixes, responsive map and menu layouts, character distance handoffs and seated poses, save recovery and co-op wallet synchronization, Cancer Survivors Park and Unity Park trail and river repairs, the rebuilt browser edition and the redesigned website.
 - [2.70.0 notes](CHECKPOINT-b112-release.md) cover water and riding in Duck Derby, Party audio and gameplay, building contact and camera clearance and Free Play trick goals. Recheck storefront spans after changing downtown buildings or terrain.
 - **Ride together** — [2.69.0 notes](CHECKPOINT-b111-release.md) cover story roles, navigation, cottage controls, Party assists, Tonight, winter, audio and release staging.
 - **Engine** — Godot 4.8 stable (pinned in `.godot-version`), ABI-7 updater (`game/update/updater.gd`).
@@ -21,9 +21,8 @@ Earlier September 2026 round-v3 coordination notes (`game-v3-build`, Godot 4.7.2
 - **Bakes and release publishing** — See [CHECKPOINT-b107-release.md](CHECKPOINT-b107-release.md) and [deploy/RELEASES.md](../deploy/RELEASES.md). Prepared city tiles are built by `tools/bake_city_tiles.gd` (`game/world/city_tile_seed.gd`). After `tools/bake_greenville_walks.gd` or `tools/bake_civic_paths.gd`, run `godot --headless --path game -s ../tools/replant_beds.gd -- --write`.
 
 ## Open items
-- Release 2.71.0 (b113) native builds, the rebuilt browser edition (`/play/`) and the redesigned website are pending final verification and publication.
 - Add South Hudson Street southwest of its Unity Park bridge (OpenStreetMap way `421540033`, missing from `world.json`), then grade and rebake.
-- Small follow-ups from the 2.71.0 review: a desktop button to leave **Nearby places** on the map, the receipt text after Undo on the catalog's **Colors** tab, snow on `WebTerrain` ground, and the `NAN` ground patch for a distant Player 2 over Falls Park openings (`game/coop/coop.gd`).
+- Small follow-ups from the 2.71.0 review: a desktop button to leave **Nearby places** on the map, the receipt text after Undo on the catalog's **Colors** tab, snow on `WebTerrain` ground, the `NAN` ground patch for a distant Player 2 over Falls Park openings (`game/coop/coop.gd`), Willard Street bridge stop-sign traffic compliance, 3D-aware South Main bridge / TD Stage guide routing, Tina's full trees-job closing line, and serialized `prepare_connection_world()` / `story_pipeline_warmup` abort / 1 px `ControllerUI.fit()` tolerance.
 - Houses outside downtown and Hampton-Pinckney still use the neighborhood kit.
 - Three legacy landmark catalogs and 322 manifest entries outside the four refreshed December 2026 folders still need separate review.
 
