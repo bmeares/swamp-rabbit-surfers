@@ -4,7 +4,7 @@ class Main extends "res://main.gd":
 	func _process(_dt): pass
 	func _physics_process(_dt): pass
 	func ground(xz: Vector2, _under := false, _lift := true, _near_y := NAN) -> Vector3: return Vector3(xz.x, 0, xz.y)
-	func save_time(): pass
+	func save_time() -> bool: return true
 	func leave_online() -> bool: return true
 class Env extends Node3D:
 	var frozen:=false

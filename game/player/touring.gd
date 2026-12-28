@@ -12,7 +12,10 @@ static func attach(source: MeshInstance3D, mesh: ArrayMesh, title: String):
 	part.skeleton = source.skeleton
 	part.transform = source.transform
 	part.material_override = Kit.material()
+	part.custom_aabb = source.custom_aabb
+	part.visibility_range_begin = source.visibility_range_begin
 	part.visibility_range_end = source.visibility_range_end
+	part.cast_shadow = source.cast_shadow
 	source.get_parent().add_child(part)
 
 # A bike standing by itself, the very bike a rider gets: origin on the ground, front to -Z. `paint` is a frame colour;
@@ -66,6 +69,13 @@ static func dress(rider: Node3D, bike: Node3D, mode: String, look: Dictionary):
 	else:
 		attach(frame,preload("res://player/art/daisies.res"),"Daisies")
 	if not rider or not rider.has_meta("kit"): return
+	# The two wardrobe rigs are siblings. Each carries its own skinned
+	# accessories so the scarf and bag follow the same pose and distance cut.
+	_clothing(rider, look)
+	var far := rider.get_parent().get_node_or_null(String(rider.name) + "_lod1")
+	if far and far.has_meta("kit"): _clothing(far, look)
+
+static func _clothing(rider: Node, look: Dictionary):
 	var body := rider.find_child("body",true,false) as MeshInstance3D
 	if not body: return
 	var kit := Gear.equipped(look,"trailkit")

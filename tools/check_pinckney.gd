@@ -86,6 +86,7 @@ func shopping():
 	verify(home.inside,"enter cottage")
 	var n: Vector3 = -p.global_basis.z
 	verify(n.x<-.8,"face the starter hearth")
+	await tomatoes()
 	verify(home.KIT.BUILT.size()>=22,"dedicated furniture meshes")
 	for item in home.store_items():
 		var art: Node3D = home.KIT.build(item)
@@ -129,6 +130,7 @@ func shopping():
 		if home.placing: home.end_placement()
 		await frames()
 		accounts=home.st()
+	await delivery()
 	await records()
 	await home.leave_home(true)
 	verify(home.record_index==-1 and root.get_node("Audio/Music")._stack.all(func(c):return c.prio!=15),"leaving releases the record")
@@ -137,6 +139,60 @@ func shopping():
 	main.save_time()
 	var saved: Dictionary=JSON.parse_string(FileAccess.get_file_as_string(main.SAVE))
 	verify(int(saved.home.owned[id])==original,"persist acquired pieces in the slot")
+
+func tomatoes():
+	var spot: Dictionary = home.living.has("tomato")
+	verify(not spot.is_empty(), "a seedling on the new mantel")
+	if spot.is_empty(): return
+	var before: Transform3D = p.global_transform
+	var pos: Vector3 = spot.middle
+	home.living.set_down(p, pos + Vector3.RIGHT*.84)
+	var way: Vector3 = p.global_position - spot.node.global_position
+	p.rotation.y = atan2(way.x, way.z)
+	p.reset_physics_interpolation()
+	await frames()
+	verify(home.prompt(p).contains("Pick a garden tomato"), "a child can reach the tomato from the floor")
+	var friends: Node = main.content.friends
+	var count_before := int(friends.bag().get("tomato", 0))
+	if not home.prompt(p).contains("Pick a garden tomato"): return
+	home.use(p)
+	await frames()
+	verify(int(friends.bag().get("tomato", 0)) == count_before+1 and not home.prompt(p).contains("tomato"), "picking puts it in Gifts and clears the prompt")
+	var gave: Dictionary = friends.give("walt_pruitt", "tomato")
+	verify(gave.get("tier") == "love" and "fence" in str(gave.get("line","")), "Walt remembers giving a tomato over the fence")
+	verify(int(friends.bag().get("tomato", 0)) == count_before, "one gift used")
+	p.global_transform = before
+	p.reset_indoor_motion()
+	p.reset_physics_interpolation()
+
+func delivery():
+	# Keep the mantel full. An automatic souvenir might then land on a
+	# table that is only in the save because a move is in progress.
+	var h: Dictionary = home.state()
+	var original := h.duplicate(true)
+	h.placed = []
+	for i in home.ROOM.mantel_cells().size():
+		home.grant_item("test_mantel_%d" % i)
+	var table := {"uid":home._new_uid(), "id":"coffee_table", "x":8, "z":4, "rot":0, "on":-1, "wall":-1, "u":0}
+	h.owned.coffee_table = 1
+	h.placed.append(table)
+	home.rebuild_decor()
+	home.begin_placement()
+	await frames()
+	home.point_at(table)
+	verify(home.primary() and home.held_from == table, "pick up the only table")
+	home.cursor = {"wall":-1, "c":Vector2i(10,10), "u":0}
+	home.grant_item("test_gift")
+	verify(not home.has_things_on_top(table), "a delivery skips the table in transit")
+	verify(home.primary(), "a new gift does not block a table move")
+	for item in home.state().placed:
+		verify(home.can_place(item) == "", "gifts stay on their supports")
+	home.decor_history.step(home, false)
+	verify(home.rec_by_uid(table.uid) == table and home.owned_n("test_gift") == 1, "undo returns the table and keeps the gift")
+	home.end_placement()
+	home.st().home = original
+	home.rebuild_decor()
+	await frames()
 
 func records():
 	var music=root.get_node("Audio/Music")
@@ -151,12 +207,12 @@ func records():
 	p.global_basis=console.global_basis
 	await frames(6)
 	verify(home.living.nearest(p).get("kind","")=="records" and "record" in home.prompt(p),"console is interactive")
-	verify(home.record_count()==5,"five records on a new shelf")
-	home.change_record(5)
+	verify(home.record_count()==7,"seven records on a new shelf")
+	home.change_record(7)
 	verify(home.record_index==-1,"the new LP stays at the square until a concert")
 	var g=get_first_node_in_group("seasonal_events").state()
 	g.nights["noma_concerts/catch_shows"]=[4]
-	verify(home.record_count()==6,"one concert earns the NOMA record")
+	verify(home.record_count()==8,"one concert earns the NOMA record")
 	home.use(p)
 	await frames(8)
 	var panel=main.lifestyle.panel
@@ -175,6 +231,19 @@ func records():
 		verify(music._top().loop==true,"sides play in a loop")
 	panel._tracks[-1].pressed.emit()
 	verify(home.record_index==-1 and music._stack.all(func(c):return c.prio!=15),"second press stops")
+	var all_button: Button = panel.find_child("PlayAll",true,false)
+	verify(all_button!=null, "play a whole shelf while decorating")
+	if all_button:
+		panel._tracks[-1].grab_focus()
+		await frames(2)
+		all_button.pressed.emit()
+		music._story_tick(.3,false)
+		verify(music.story_id()==panel.RECORDS[-1].path and not music._top().loop,"play all starts with the selected record")
+		music.sp[music.scur].finished.emit()
+		await frames(2)
+		verify(music.story_id()==first and home.record_index==0, "turning the last record over starts the shelf again")
+		all_button.pressed.emit()
+		verify(home.record_index==-1 and not home.play_shelf,"stop all releases the music request")
 	panel._tracks[0].pressed.emit()
 	main.lifestyle.close_panel()
 	await frames()
@@ -183,9 +252,19 @@ func records():
 	verify(music._top().id=="calm_morning","story music wins")
 	music.stop("calm_morning")
 	verify(music._top().id==first,"record returns")
+	home.change_record(5, true)
+	music._story_tick(1.,false)
+	music._story_tick(1.,false)  # a third pick at once: the oldest voice clears first, then this one starts
+	verify(music.sid[music.scur]==home.RECORD_PLAYER.RECORDS[5].path and music.sp[music.scur].playing,"the last pick is the one that plays")
+	music.sp[music.scur].finished.emit()
+	verify(home.record_index==6 and music.story_id().ends_with("/river_windows.ogg"),"the next song starts with the lid down")
+	home.change_record(0, true)
 	home.begin_placement()
 	home.cursor.c=Vector2i(8,1)
 	verify(home.primary() and home.record_index==0,"moving a console preserves the music")
+	music.cue_finished.emit(home.RECORD_PLAYER.RECORDS[0].path)
+	verify(home.record_index == 1 and home.play_shelf, "a song can finish during the move")
+	verify(home.cancel() and home.record_index == 1 and home.primary(), "cancel keeps the next song playing")
 	verify(home.store() and home.record_index==-1,"storage stops the music")
 	home.end_placement()
 	h.placed.append(item)
@@ -206,6 +285,10 @@ func run():
 	await main.begin(false)
 	await frames(26)
 	p=main.me()
+	if not p:
+		verify(false, "the Free Play world finished loading")
+		quit(1)
+		return
 	home=main.get_node("Home")
 	home._slow_tick()
 	await walk()

@@ -17,7 +17,7 @@ func _ready():
 	var points: Dictionary = stage.points()
 	var places := CATALOG.places(points)
 	for s in show_node.seats: s.carrots += reward[s.id]
-	var k := clampf(show_node.hud.root.get_viewport_rect().size.y / 800.0, .7, 2.0)
+	var k := 1.0 if show_node.touch else clampf(show_node.hud.root.get_viewport_rect().size.y / 800.0, .7, 2.0)
 	var winners: Array = places[0]
 	for s in show_node.seats:
 		if not stage.av.has(s.id) or stage.has_meta("own_end"): continue
@@ -25,7 +25,8 @@ func _ready():
 	var c := CenterContainer.new()
 	c.set_anchors_preset(Control.PRESET_FULL_RECT)
 	c.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	add_child(c)
+	if show_node.touch: show_node.touch.frame(self, 1040.0, 176.0).add_child(c)
+	else: add_child(c)
 	var v := VBoxContainer.new()
 	v.alignment = BoxContainer.ALIGNMENT_CENTER
 	v.add_theme_constant_override("separation", int(8 * k))

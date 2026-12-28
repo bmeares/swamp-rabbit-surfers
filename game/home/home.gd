@@ -1,4 +1,5 @@
 extends Node3D
+const WALLET := preload("res://ride_wallet.gd")
 # b36 HOME: your own cottage to decorate with Rabbit Bucks (Animal Crossing / MySims for Greenville).
 # docs/CHECKPOINT-b36-home.md. One node under Main ("Home", groups "home" + "collection_provider"). It owns:
 #   the exterior   a fictional little cottage on Pinckney Street in Hampton-Pinckney (b40; b36: Traction Street), on an empty lot
@@ -7,7 +8,7 @@ extends Node3D
 #                  (lifestyle.enter / leave, so every "inside" rule in the game applies, and teleports / the title exit it)
 #   the key        a gift from Main St Mike after the first pizza shift (q_mike_pizza), auto-granted on older saves;
 #                  SOCIAL can also call get_tree().call_group("home", "grant_key")
-#   decor          home/decor.json (53 pieces + 11 trophies), drawn by home/decor_kit.gd; bought here (the Cottage Catalog
+#   decor          home/decor.json, drawn by home/decor_kit.gd; bought here (the Cottage Catalog
 #                  by the door) or in Reedy Rides' Home tab; placed on a 0.5 m grid (home/placement.gd)
 #   rating         a gentle cosiness score with four tiers that pay Rabbit Bucks once each, the last a trophy
 #   map            home_marker() -> {pos, label, travel} for ui/map_overlay.gd (a ⌂ pin + fast travel to the porch)
@@ -51,6 +52,7 @@ const MAX_LIGHTS := 6
 const WALK_END := 6.88                    # the front walk ends at the sidewalk's inner edge (lot local z)
 const MAILBOX := Vector3(STEP_X + 1.2, 0.0, 8.85)  # on the strip of grass between the sidewalk and the street
 const MANTEL := -2
+const TOMATO := preload("res://home/tomato_plant.gd")
 
 var main: Node
 var data: Dictionary = {}
@@ -69,13 +71,16 @@ var _season_node: Node3D
 var _season := ""
 var room: Node3D
 const RECORD_PLAYER = preload("res://home/records.gd")
+signal record_changed
 var record_index := -1
+var play_shelf := false
 var _consoles: Array[Node3D] = []
 var inside := false
 var _layer := CanvasLayer.new()
 var _fade := ColorRect.new()
 var _tick := 0.0
 var _busy := false
+var _arriving := false
 var placing: Control                     # home/placement.gd while open
 var place_cam: Camera3D
 var outside_view: Node
@@ -87,7 +92,10 @@ var _notice_wait := 0                    # s until the next notice may come: eac
 var catalog_tab := ""
 var catalog_shelf := 0
 var catalog_piece := ""
-var shopping := false                    # decorating with a piece straight from the shop: one press leads back to its shelf
+var decor_history := preload("res://home/decor_history.gd").new()
+var decor_shelf := ""                    # return from the catalog to the same drawer
+var decor_card := ""
+var trying := false                      # trying a shop sample, with no changes to stock or wallet yet
 var nodes := {}                          # uid -> decor Node3D (inside)
 # placement state (home/placement.gd drives it)
 var cursor := {"wall": -1, "c": Vector2i(9, 7), "u": 0}
@@ -96,6 +104,7 @@ var held_from := {}                      # where it came from (cancel puts it ba
 var rot := 0
 var _ghost: Node3D
 var _ghost_id := ""
+var _last_aim := []
 var _hl: MeshInstance3D
 var _grid: MeshInstance3D
 var _hl_ok: StandardMaterial3D
@@ -122,6 +131,8 @@ var _mail_in := -1                       # s until a word about a letter she has
 
 func _ready():
 	name = "Home"
+	var music := get_node_or_null("/root/Audio/Music")
+	if music: music.cue_finished.connect(_record_ended)
 	add_to_group("home")
 	add_to_group("collection_provider")
 	if main == null: main = get_parent()
@@ -155,6 +166,9 @@ func _ready():
 		add_child(part)
 
 # --- save ------------------------------------------------------------------------------------------------------------
+func available_bucks() -> int:
+	return WALLET.available(main, st())
+
 func st() -> Dictionary:
 	return main.econ.get(multiplayer.get_unique_id(), main.save)
 
@@ -176,6 +190,8 @@ func commit(text := ""):
 	var uid := multiplayer.get_unique_id()
 	if main.econ.has(uid) and main.has_method("set_save"):
 		main.set_save.rpc_id(uid, s, text if text != "" else main.msg)
+	elif not multiplayer.is_server():
+		main.commit_guest(s, text)
 	else:
 		main.save = s
 		if text != "": main.msg = text
@@ -193,8 +209,9 @@ func placed_n(id: String) -> int:
 		if str(r.id) == id: n += 1
 	return n
 
-func stored_n(id: String) -> int:  # the held piece (new or being moved) is in neither list
-	return maxi(0, owned_n(id) - placed_n(id) - (1 if not held.is_empty() and str(held.id) == id else 0))
+func stored_n(id: String) -> int:
+	var reserved := not trying and held_from.is_empty() and str(held.get("id", "")) == id
+	return maxi(0, owned_n(id) - placed_n(id) - int(reserved))
 
 # A save written while inside (an older build, a crash) must never respawn the rider in the sky over ROOM_Y.
 # b40: the cottage moved from Traction St (OLD_SITES) to SITE; a keyholder saved by the old lot wakes up on the new porch,
@@ -230,7 +247,7 @@ func grant_key(from := "mike"):
 		h.owned[id] = int(h.owned.get(id, 0)) + 1
 	_starter_layout(h)
 	for t in h.trophies: _auto_place(str(t))
-	commit("")
+	if not offer_tomato(true): commit("")
 	if from != "free_play" and not (main.content and main.content.going_home()):
 		_toasts.append(["A gift from Main St Mike", "Keys to a little cottage", "On %s in %s. Find ⌂ on the map." % [STREET_SHORT, HOOD]])
 
@@ -294,7 +311,7 @@ func _new_uid() -> int:
 
 # SOCIAL: friendship keepsakes (friend_<npc>_keepsake / _special). Idempotent: one piece per id, placed by itself
 # like a trophy. Its look comes from friends.gift_info(id) {name, desc, kind wall|shelf|rug, color}, kept in the save.
-func grant_item(id: String, info := {}):
+func grant_item(id: String, info := {}, on_display := true):
 	var h := state()
 	if not h.get("gifts") is Dictionary: h.gifts = {}
 	if h.gifts.has(id) and owned_n(id) > 0: return
@@ -304,7 +321,7 @@ func grant_item(id: String, info := {}):
 	h.gifts[id] = info
 	_gift_item(id, info)
 	h.owned[id] = maxi(1, int(h.owned.get(id, 0)))
-	if has_key(): _auto_place(id)
+	if has_key() and on_display: _auto_place(id)
 	commit("")
 	if inside and is_instance_valid(room): rebuild_decor()
 
@@ -318,8 +335,41 @@ func _gift_item(id: String, info: Dictionary):
 		"rug": it.merge({"place": "rug", "w": 4, "d": 3, "h": 0.02, "kit": "keepsake_rug"})
 		_: it.merge({"place": "small", "w": 1, "d": 1, "h": 0.32, "kit": "keepsake_shelf"})
 	if info.get("souvenir", false): it.kit = "souvenir"
+	if id == TOMATO.ID:
+		it.kit = "tomato_plant"
+		it.h = .53
 	if not items.has(id): data.items.append(it)
 	items[id] = it
+
+# New cottages get a seedling on the mantel. An established room is hers
+# to arrange, so a returning player finds the same plant in Stored.
+func offer_tomato(new_home: bool) -> bool:
+	if not has_key() or owned_n(TOMATO.ID) > 0: return false
+	if not main.free_play() and "first_door" not in st().get("flags", []):
+		if "q_mike_pizza" not in st().get("done", []) and "q_mike_pizza" not in st().get("story_completed", []): return false
+	grant_item(TOMATO.ID, TOMATO.GIFT, new_home)
+	if not new_home:
+		_toasts.append(["A gift from Walt", "A little tomato plant", "It’s in Stored at your cottage. Set it out to pick a tomato each morning."])
+	return true
+
+func _set_fruit(ripe: bool):
+	var spot: Dictionary = living.has("tomato")
+	if not spot.is_empty() and is_instance_valid(spot.node):
+		spot.node.get_node("Ripe").visible = ripe
+	living.invalidate_prompt()
+
+func pick_tomato(spot: Dictionary) -> bool:
+	if not inside or spot.is_empty() or spot != living.has("tomato") or not is_instance_valid(spot.node): return false
+	if state().get("tomato_picked", false): return false
+	if not st().get("gift_bag") is Dictionary: st().gift_bag = {}
+	var bag: Dictionary = st().gift_bag
+	bag.tomato = int(bag.get("tomato", 0)) + 1
+	state().tomato_picked = true
+	_set_fruit(false)
+	preload("res://home/sounds.gd").play(self, "snip", -4., 1.14)
+	preload("res://home/rising.gd").rise(spot.node, Vector3(0,.36,.06), "heart", Color("ff6654"))
+	commit("Garden tomato in your gift bag. Who would like one?")
+	return true
 
 func _restore_gifts():
 	var g = state().get("gifts")
@@ -360,6 +410,9 @@ func _process(dt: float):
 			if _signs_t <= 0.0:
 				_signs_t = .25
 				_show_signs()
+				var sun: DirectionalLight3D = main.env.get("sun")
+				if view: VIEW.balance_sun(view.cam.environment, sun)
+				if place_cam: VIEW.balance_sun(place_cam.environment, sun)
 				_morning_sun()
 			elif nights.asleep: _morning_sun()
 	if placing and is_instance_valid(placing):
@@ -376,19 +429,24 @@ func _morning_sun():
 	if weather: k *= float(SUNNY.get(weather.state, 1.0))
 	room.sunlight(k, height)
 
-# The two small signs at the bottom: what else she can do in here. Nothing the big prompt says already.
+# Once the room and its camera are ready, Decorate can respond while
+# the last of the entry fade lifts. Door and sleep transitions stay locked.
+func _room_ready() -> bool:
+	return not _busy or (_arriving and _fade.color.a < .75)
+
+# Keep Decorate in the same spot as the door, catalog and seat prompts change.
 func _show_signs():
 	var p: Node3D = main.me()
 	var say: Array = []
 	var frame := get_viewport().get_camera_3d()   # another camera has the picture: a photograph, a story scene
-	if p != null and view and frame in [view.cam, p.get("cam")] and not placing and not _busy and not nights.asleep and not ControllerUI.blocks_gameplay() and not get_tree().paused:
+	if p != null and view and frame in [view.cam, p.get("cam")] and not placing and _room_ready() and not nights.asleep and not ControllerUI.blocks_gameplay() and not get_tree().paused:
 		if living.in_bed(p): say.append(["gear", "Get up"])
-		elif not living.busy(p) and prompt(p) != DECORATE: say.append(["cycle_mode", "Decorate"])
+		elif not living.busy(p): say.append(["cycle_mode", "Decorate"])
 		if not view.shared() and not view.leaning.get("still", false): say.append(["toggle_view", "The whole room" if view.eyes else "Your own eyes"])
 	hints.say(say)
 
 func _sign_pressed(action: String):
-	if not inside or placing or _busy or nights.asleep or view == null: return
+	if not inside or placing or not _room_ready() or nights.asleep or view == null: return
 	match action:
 		"cycle_mode":
 			if not living.busy(main.me()): begin_placement()
@@ -398,7 +456,7 @@ func _sign_pressed(action: String):
 
 # Decorating from anywhere in the room, and the two ways to look at it. In here the bike's and the camera's buttons are free.
 func _input(e: InputEvent):
-	if not inside or placing or _busy or view == null or ControllerUI.blocks_gameplay() or get_tree().paused: return
+	if not inside or placing or not _room_ready() or view == null or ControllerUI.blocks_gameplay() or get_tree().paused: return
 	if (e is InputEventJoypadButton or e is InputEventJoypadMotion) and Engine.has_meta("coop_pads") and e.device in Engine.get_meta("coop_pads"): return
 	for action in ["cycle_mode", "toggle_view"]:
 		if e.is_action_pressed(action):
@@ -412,9 +470,11 @@ func _life_inside_mine() -> bool:
 
 func _slow_tick():
 	if preload("res://ui/input_guard.gd").competition_active(main): return
+	if not main.me(): return  # the previous world can remain loaded behind the title
 	if main.get("world_ready") == false and main.get_node_or_null("World") == null: return
 	_restore_gifts()
 	if not has_key() and _key_due(): grant_key("free_play" if main.free_play() else "mike")
+	if has_key() and not main.begin_pending: offer_tomato(false)
 	if has_key() and int(state().get("site", 1)) < SITE_V:  # an older slot loaded after start-up (_ready did the first)
 		state().site = SITE_V
 		_toasts.append(["Your cottage", "Now on %s" % STREET_SHORT, "Closer to Main Street, in %s. Look for ⌂ on the map." % HOOD])
@@ -459,6 +519,9 @@ func new_morning():
 	state().morning = nights.morning_count()
 	garden.morning()
 	vases.morning()
+	if state().erase("tomato_picked"):
+		_set_fruit(true)
+		commit("")
 
 # Somebody else's notice (a sighting, an event) is still on the screen.
 func _notice_up() -> bool:
@@ -767,17 +830,27 @@ func record_count() -> int:
 	var visits: Array = logbook.get("nights",{}).get("noma_concerts/catch_shows",[])
 	return RECORD_PLAYER.RECORDS.size() - (1 if visits.is_empty() else 0)
 
-func change_record(index: int):
+func _has_console() -> bool:
+	return not _consoles.is_empty() or held_from.get("id") == "record_console"
+
+func _record_ended(path: String):
+	if play_shelf and record_index >= 0 and RECORD_PLAYER.RECORDS[record_index].path == path:
+		change_record((record_index + 1) % record_count(), true)
+
+func change_record(index: int, all := false):
 	var service := get_node_or_null("/root/Audio/Music")
 	var records: Array = RECORD_PLAYER.RECORDS
 	if service and record_index>=0: service.stop(records[record_index].path,1.15)
 	record_index = -1
-	if not service or not inside or index<0 or index>=record_count() or _consoles.is_empty(): return
-	var song: Dictionary = records[index]
-	# Use the game's music stack so story scenes retain priority, the
-	# listener's volume applies and the ambient score yields to the record.
-	if service.play(song.path,{"priority":15,"fade":1.15,"db":song.db,"loop":true}):
-		record_index = index
+	play_shelf = false
+	if service and inside and index >= 0 and index < record_count() and _has_console():
+		var song: Dictionary = records[index]
+		# Story scenes keep priority. The shelf turns over only when the
+		# music actually finishes, including while the drawer is closed.
+		if service.play(song.path, {"priority":15, "fade":1.15, "db":song.db, "loop":not all}):
+			record_index = index
+			play_shelf = all
+	record_changed.emit()
 
 func _exit_tree():
 	if record_index>=0: change_record(-1)
@@ -894,7 +967,9 @@ func enter_home(instant := false):
 					_seed_preview.set_meta("gift", gift)
 					_seed_preview.hide()
 					add_child(_seed_preview)
+		_arriving = true
 		await _fade_to(0.0, 0.45)
+		_arriving = false
 	_busy = false
 
 # A guest may arrive on wheels, riding along or still holding an outdoor activity.
@@ -931,10 +1006,14 @@ func leave_home(instant := false):
 	_busy = false
 
 func _on_left():
+	_arriving = false
 	if record_index>=0: change_record(-1)
 	_consoles.clear()
 	_close_outside_view()
 	if placing: end_placement()
+	decor_history.clear()
+	decor_shelf = ""
+	decor_card = ""
 	_close_view()
 	inside = false
 	if is_instance_valid(exterior): exterior.visible = true
@@ -965,10 +1044,11 @@ func _pal(list_key: String, id: String) -> Dictionary:
 		if e.id == id: return e
 	return data[list_key][0]
 
-func _apply_colors():
+func _apply_colors(wall_id := "", floor_id := ""):
 	if not is_instance_valid(room): return
 	var h := state()
-	room.apply_colors(Color(_pal("walls", str(h.wall)).color), Color(_pal("floors", str(h.floor)).color))
+	room.apply_colors(Color(_pal("walls", wall_id if wall_id != "" else str(h.wall)).color),
+		Color(_pal("floors", floor_id if floor_id != "" else str(h.floor)).color))
 
 func cycle_wall(step := 1) -> String:
 	var h := state()
@@ -988,8 +1068,10 @@ func cycle_floor(step := 1) -> String:
 
 func set_colors(wall_id: String, floor_id: String):
 	var h := state()
+	var before := {"wall": h.wall, "floor": h.floor}
 	if wall_id != "": h.wall = wall_id
 	if floor_id != "": h.floor = floor_id
+	if inside: decor_history.record(before, {"wall": h.wall, "floor": h.floor})
 	_apply_colors()
 	commit("")
 
@@ -1024,6 +1106,12 @@ func surface_top(uid: int) -> float:
 func is_surface(r: Dictionary) -> bool:
 	return items.get(str(r.id), {}).has("top") and int(r.get("wall", -1)) < 0 and int(r.get("on", -1)) == -1
 
+func has_things_on_top(r: Dictionary) -> bool:
+	if not is_surface(r): return false
+	for other in state().placed:
+		if int(other.get("on", -1)) == int(r.uid): return true
+	return false
+
 # Why rec r cannot go where it says ("" when it can). ignore: the uid being moved.
 func can_place(r: Dictionary, ignore := -999) -> String:
 	var it: Dictionary = items.get(str(r.get("id", "")), {})
@@ -1043,7 +1131,8 @@ func can_place(r: Dictionary, ignore := -999) -> String:
 		for o in placed:
 			var oi: Dictionary = items.get(str(o.id), {})
 			if int(o.get("wall", -1)) != w or str(oi.get("band", "mid")) != band: continue
-			if u0 < int(o.u) + int(oi.w) and int(o.u) < u0 + width: return "Something already hangs there."
+			if u0 < int(o.u) + int(oi.get("w", 1)) and int(o.u) < u0 + width:
+				return "The %s hangs here." % str(oi.get("name", "art")).to_lower()
 		return ""
 	var cells := rec_cells(r)
 	for c: Vector2i in cells:
@@ -1067,7 +1156,7 @@ func can_place(r: Dictionary, ignore := -999) -> String:
 		for o in placed:
 			if int(o.get("on", -1)) != on: continue
 			for c in rec_cells(o):
-				if c in cells: return "Something's already there."
+				if c in cells: return "The %s is here." % str(items.get(o.id, {}).get("name", "decoration")).to_lower()
 		return ""
 	for c in cells:
 		if fixed.has(c): return "Keep clear of %s." % fixed[c]
@@ -1075,7 +1164,7 @@ func can_place(r: Dictionary, ignore := -999) -> String:
 		var op := str(items.get(str(o.id), {}).get("place", ""))
 		if op in ["rug", "wall"] or int(o.get("on", -1)) != -1: continue
 		for c in rec_cells(o):
-			if c in cells: return "Something's in the way."
+			if c in cells: return "The %s is in the way." % str(items.get(o.id, {}).get("name", "furniture")).to_lower()
 	return ""
 
 # Room-local transform of a rec.
@@ -1099,15 +1188,18 @@ func rec_xf(r: Dictionary) -> Transform3D:
 
 func rebuild_decor():
 	if not is_instance_valid(room): return
+	_last_aim.clear()
 	for c in room.decor_root.get_children(): c.free()
 	nodes.clear()
 	_consoles.clear()
 	room.hung = [[], [], []]
 	var lights := []
 	for r in state().placed:
+		if int(r.uid) == int(held_from.get("uid", -1)): continue
 		var it: Dictionary = items.get(str(r.id), {})
 		if it.is_empty(): continue
 		var n: Node3D = KIT.build(it)
+		if r.id == TOMATO.ID: n.get_node("Ripe").visible = not state().get("tomato_picked", false)
 		n.transform = rec_xf(r)
 		room.decor_root.add_child(n)
 		nodes[int(r.uid)] = n
@@ -1141,7 +1233,7 @@ func rebuild_decor():
 		room.decor_root.add_child(l)
 		_lamps.append(l)
 	_lamp_tune()
-	if record_index>=0 and _consoles.is_empty() and held.get("id")!="record_console":
+	if record_index >= 0 and not _has_console():
 		change_record(-1)
 	vases.draw()
 	living.survey()
@@ -1331,18 +1423,19 @@ func _lamp_tune():
 	var shine: float = 1.6 * room.lamps
 	if shades.emission_energy_multiplier != shine: shades.emission_energy_multiplier = shine
 
-# --- placement (home/placement.gd is the b48 editor: drawer, legend and input; the 3D cursor, ghost and camera live here) --------------------
-func begin_placement(item_id := ""):
+# --- placement (home/placement.gd owns the drawer and controls. The 3D cursor, preview and camera live here.) --------------------
+func begin_placement(item_id := "", sample := false):
 	if not (inside and _life_inside_mine()) or placing: return
 	var life = main.lifestyle
 	life.close_panel()
 	living.clear()
+	hints.say([])
 	var p: Node3D = main.me()
 	if p: p.parked = true
 	place_cam = Camera3D.new()
 	place_cam.name = "PlaceCam"
 	place_cam.fov = VIEW.FOV
-	place_cam.environment = VIEW.light()     # the same room, with all its lights on for this
+	place_cam.environment = VIEW.light(0., main.env.get("sun") if main.env else null)
 	room.add_child(place_cam)
 	view_turn = 0
 	view_controls = preload("res://home/inspect_camera.gd").new()
@@ -1357,9 +1450,12 @@ func begin_placement(item_id := ""):
 	_make_place_visuals()
 	held = {}
 	held_from = {}
+	trying = false
 	rot = 0
 	cursor = {"wall": -1, "c": Vector2i(9, 7), "u": 0}
-	if item_id != "" and stored_n(item_id) > 0: hold_new(item_id)   # b48: before the editor builds, so it opens holding it
+	if item_id != "":
+		if sample: try_piece(item_id)
+		elif stored_n(item_id) > 0: hold_new(item_id)
 	placing = load("res://home/placement.gd").new()
 	placing.home = self
 	life.layer.add_child(placing)
@@ -1455,12 +1551,12 @@ func reset_view():
 	if view_controls: view_controls.reset()
 	if placing: placing._layout()
 
-func end_placement():
+func end_placement(visit_catalog := false):
 	if placing == null: return
 	var pl := placing
 	placing = null
-	shopping = false
 	if not held.is_empty(): cancel()
+	_apply_colors() # discard a swatch being tried on, including on a forced exit
 	if is_instance_valid(pl) and not pl.is_queued_for_deletion():
 		var life = main.get("lifestyle")
 		if life and life.panel == pl: life.panel = null
@@ -1487,7 +1583,11 @@ func end_placement():
 				if _player_blocked(rider): living.set_down(rider, ROOM.SPAWN)
 		if is_instance_valid(view): view.resume(overview)
 		elif p.get("cam"): p.cam.make_current()
-	_check_rating(true)
+	if not visit_catalog:
+		decor_history.clear()
+		decor_shelf = ""
+		decor_card = ""
+		_check_rating(true)
 	commit("")
 
 func _player_blocked(p: Node3D) -> bool:
@@ -1495,6 +1595,7 @@ func _player_blocked(p: Node3D) -> bool:
 	return not living.standing_room(Vector3(l.x, 0, l.z), .35)
 
 func _make_place_visuals():
+	_last_aim.clear()
 	_hl_ok = StandardMaterial3D.new()
 	_hl_ok.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	_hl_ok.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
@@ -1505,7 +1606,7 @@ func _make_place_visuals():
 	_ghost_mat = StandardMaterial3D.new()
 	_ghost_mat.vertex_color_use_as_albedo = true
 	_ghost_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	_ghost_mat.albedo_color = Color(1, 1, 1, 0.72)
+	_ghost_mat.albedo_color = Color(1., .45, .4, .64)
 	_ghost_mat.emission_enabled = true
 	_ghost_mat.emission = Color(0.25, 0.25, 0.2)
 	_hl = MeshInstance3D.new()
@@ -1593,12 +1694,17 @@ func surface_at(c: Vector2i, ignore := -999) -> int:
 
 # What the cursor points at (topmost): a small on a surface, then a wall piece (cursor on a wall), a floor piece, a rug.
 func hovered() -> Dictionary:
+	if cursor.has("uid"):
+		var selected := rec_by_uid(int(cursor.uid))
+		if items.has(selected.get("id")) and int(selected.get("wall", -1)) == int(cursor.wall):
+			if int(cursor.wall) < 0 and cursor.c in rec_cells(selected): return selected
+			if int(cursor.wall) >= 0 and int(cursor.u) >= int(selected.u) and int(cursor.u) < int(selected.u) + int(items[str(selected.id)].w): return selected
 	var placed: Array = state().placed
 	if int(cursor.wall) >= 0:
 		var w := int(cursor.wall)
 		var best := {}
 		for r in placed:
-			if int(r.get("wall", -1)) != w: continue
+			if int(r.get("wall", -1)) != w or not items.has(r.id): continue
 			var it: Dictionary = items[str(r.id)]
 			if int(cursor.u) >= int(r.u) and int(cursor.u) < int(r.u) + int(it.w):
 				if best.is_empty() or str(it.get("band", "mid")) == "mid": best = r
@@ -1607,96 +1713,191 @@ func hovered() -> Dictionary:
 	for r in placed:
 		if int(r.get("on", -1)) != -1 and c in rec_cells(r): return r
 	for r in placed:
-		if int(r.get("wall", -1)) < 0 and int(r.get("on", -1)) == -1 and str(items[str(r.id)].place) != "rug" and c in rec_cells(r): return r
+		if int(r.get("wall", -1)) < 0 and int(r.get("on", -1)) == -1 and items.has(r.id) and str(items[r.id].place) != "rug" and c in rec_cells(r): return r
 	for r in placed:
-		if str(items[str(r.id)].place) == "rug" and c in rec_cells(r): return r
+		if items.has(r.id) and str(items[r.id].place) == "rug" and c in rec_cells(r): return r
 	return {}
 
+# A catalog sample is never part of the inventory. Use an available copy
+# first, even from the shop, so "place" cannot accidentally buy a duplicate.
+func try_piece(id: String) -> bool:
+	if stored_n(id) > 0: return hold_new(id)
+	if not _for_sale(id) or not has_key(): return false
+	return _take(id, true)
+
 func hold_new(id: String) -> bool:
-	if stored_n(id) <= 0: return false
+	if not items.has(id) or stored_n(id) <= 0: return false
+	return _take(id, false)
+
+func _take(id: String, sample: bool) -> bool:
 	if not held.is_empty(): cancel()
 	held = {"uid": 0, "id": id, "x": 0, "z": 0, "rot": 0, "on": -1, "wall": -1, "u": 0}
 	held_from = {}
+	trying = sample
 	rot = 0
 	last_reason = ""
+	find_space()
 	return true
+
+# Point at a piece by identity, even when a chair sits on a rug or a string
+# of lights and a print share the same wall cells. Centering the cursor also
+# means that picking something up and putting it down never nudges it.
+func point_at(r: Dictionary):
+	var it: Dictionary = items[str(r.id)]
+	var w := int(r.get("wall", -1))
+	if w >= 0:
+		var u := int(r.u) + (int(it.w) - 1) / 2
+		cursor = {"wall": w, "c": _wall_to_cell(w, u), "u": u}
+	else:
+		var f := footprint(it, int(r.rot))
+		var center := Vector2i(int(r.x), int(r.z)) + (f - Vector2i.ONE) / 2
+		cursor = {"wall": -1, "c": center, "u": 0}
+	cursor.uid = int(r.uid)
+
+# Start on an open spot near the cursor. This also gives the player a way
+# out of a tight corner without hunting through every square of the room.
+func find_space(another := false) -> bool:
+	if held.is_empty(): return false
+	var start := cursor.duplicate()
+	var c: Vector2i = cursor.c
+	var wall: bool = items[str(held.id)].place == "wall"
+	var first := candidate()
+	if wall:
+		var w := int(first.wall)
+		var u := int(first.u) + (int(items[str(held.id)].w) - 1) / 2
+		start = {"wall": w, "c": _wall_to_cell(w, u), "u": u}
+	else:
+		start = {"wall": -1, "c": c, "u": 0}
+	cursor = start
+	var ready := can_place(first).is_empty()
+	if ready and not another: return true
+	var spots := []
+	if wall:
+		for w in 3:
+			for u in ROOM.wall_len(w):
+				var at := _wall_to_cell(w, u)
+				spots.append({"wall": w, "c": at, "u": u})
+	else:
+		for z in ROOM.GZ:
+			for x in ROOM.GX: spots.append({"wall": -1, "c": Vector2i(x, z), "u": 0})
+	if ready:
+		# Walk the floor or walls in order so repeated requests can reach
+		# every open spot, including past a larger piece of furniture.
+		var next := spots.find(start) + 1
+		spots = spots.slice(next) + spots.slice(0, next)
+	else:
+		spots.sort_custom(func(a, b): return a.c.distance_squared_to(c) < b.c.distance_squared_to(c))
+	for spot in spots:
+		cursor = spot
+		var here := candidate()
+		if here != first and can_place(here) == "": return true
+	cursor = start
+	return ready
+
+func sample_price() -> int:
+	if not trying: return -1
+	return 0 if main.free_play() else int(items[str(held.id)].price)
+
+func _empty_hands():
+	held = {}
+	held_from = {}
+	trying = false
+	last_reason = ""
 
 # A / click / Enter: pick up what's under the cursor, or put the held item down.
 func primary() -> bool:
 	if held.is_empty():
 		var r := hovered()
 		if r.is_empty():
-			last_reason = "Nothing here. Pick something from storage (◀ ▶)."
+			last_reason = "Choose a piece in the room."
 			return false
-		if is_surface(r):
-			for o in state().placed:
-				if int(o.get("on", -1)) == int(r.uid):
-					last_reason = "Clear the top of the %s first." % str(items[str(r.id)].name).to_lower()
-					return false
-		state().placed.erase(r)
+		if has_things_on_top(r):
+			last_reason = "Clear the top of the %s first." % str(items[str(r.id)].name).to_lower()
+			return false
+		# Leave the original record in the save until the move is confirmed.
+		# The view skips it, and can_place ignores the candidate's own uid.
+		point_at(r)
 		held = r.duplicate()
 		held_from = r.duplicate()
 		rot = int(r.rot)
 		rebuild_decor()
 		last_reason = ""
 		return true
-	var c := candidate()
-	var why := can_place(c, int(held.get("uid", -1)))
-	if why != "":
-		last_reason = why
+	# Mail and achievement rewards can arrive while a move is pending.
+	if not held_from.is_empty() and has_things_on_top(held_from):
+		last_reason = "Clear the tabletop first."
 		return false
-	if int(c.uid) <= 0: c.uid = _new_uid()
-	state().placed.append(c)
-	var id := str(c.id)
-	held = {}
-	held_from = {}
+	var c := candidate()
+	last_reason = can_place(c)
+	if last_reason != "": return false
+	var price := sample_price()
+	if trying:
+		last_reason = _acquire(str(c.id))
+		if last_reason != "": return false
+	var rows: Array = state().placed
+	var at := rows.size()
+	if held_from.is_empty():
+		c.uid = _new_uid()
+		rows.append(c)
+	else:
+		at = rows.find(held_from)
+		if at < 0:
+			last_reason = "That piece has changed."
+			return false
+		rows[at] = c
+	decor_history.record(held_from, c, price, at)
+	_empty_hands()
+	point_at(c)
 	rebuild_decor()
-	commit("")
-	last_reason = ""
-	if stored_n(id) > 0: hold_new(id)  # placing several of the same piece in a row
+	commit()
 	return true
 
 func rotate_held(step := 1):
-	if held.is_empty():
-		var r := hovered()
-		if r.is_empty() or int(r.get("wall", -1)) >= 0: return
-		var t := r.duplicate()
-		t.rot = posmod(int(t.rot) + step, 4)
-		if can_place(t, int(r.uid)) == "":
-			r.rot = t.rot
-			rebuild_decor()
-			commit("")
-		else: last_reason = "No room to turn it here."
-		return
-	rot = posmod(rot + step, 4)
-
-# Put the held (or hovered) piece back into storage.
-func store() -> bool:
+	last_reason = ""
 	if not held.is_empty():
-		held = {}
-		held_from = {}
-		rebuild_decor()
-		commit("")
-		return true
+		if str(items[str(held.id)].place) != "wall": rot = posmod(rot + step, 4)
+		return
 	var r := hovered()
-	if r.is_empty(): return false
-	if is_surface(r):
-		for o in state().placed:
-			if int(o.get("on", -1)) == int(r.uid):
-				last_reason = "Clear the top first."
-				return false
-	state().placed.erase(r)
+	if r.is_empty() or int(r.get("wall", -1)) >= 0: return
+	if has_things_on_top(r):
+		last_reason = "Clear the tabletop first."
+		return
+	var t := r.duplicate()
+	t.rot = posmod(int(t.rot) + step, 4)
+	if can_place(t) != "":
+		last_reason = "No room to turn it here."
+		return
+	decor_history.record(r, t, -1, state().placed.find(r))
+	r.rot = t.rot
+	point_at(r)
 	rebuild_decor()
-	commit("")
+	commit()
+
+# Return to storage. Nothing is sold, and a borrowed sample costs nothing.
+func store() -> bool:
+	last_reason = ""
+	if not held.is_empty() and held_from.is_empty(): return cancel()
+	var r := hovered() if held.is_empty() else held_from
+	if r.is_empty(): return false
+	if has_things_on_top(r):
+		last_reason = "Clear the tabletop first."
+		return false
+	var placed: Array = state().placed
+	decor_history.record(r, {}, -1, placed.find(r))
+	placed.erase(r)
+	_empty_hands()
+	cursor.erase("uid")
+	rebuild_decor()
+	commit()
 	return true
 
-# Esc / B while holding: put it back where it was (or back into storage).
 func cancel() -> bool:
 	if held.is_empty(): return false
-	if not held_from.is_empty(): state().placed.append(held_from)
-	held = {}
-	held_from = {}
-	rebuild_decor()
+	var was := held_from
+	_empty_hands()
+	if not was.is_empty():
+		point_at(was)
+		rebuild_decor()
 	return true
 
 # Stored pieces (with counts), in catalog order.
@@ -1718,7 +1919,32 @@ func cycle_held(step := 1) -> bool:
 	return hold_new(str(nxt.id))
 
 func move_cursor(d: Vector2i):
+	cursor.erase("uid")
+	# Match the direction on screen even after rotating to the back of
+	# the room. A wall piece slides along the wall and around corners.
+	if view_controls:
+		var turns := posmod(roundi(view_controls.yaw / (PI * .5)), 4)
+		for i in turns: d = Vector2i(d.y, -d.x)
 	var w := int(cursor.wall)
+	if not held.is_empty() and str(items[held.id].place) == "wall":
+		var r := candidate()
+		if w < 0:
+			point_at(r)
+			w = int(cursor.wall)
+		var delta := d.x if w == 0 else d.y
+		if w == 0 and d.y > 0: next_wall(1 if cursor.u < ROOM.GX / 2 else 2); return
+		if w == 1 and d.x > 0 or w == 2 and d.x < 0: next_wall(0); return
+		var limit := ROOM.wall_len(w) - int(items[held.id].w)
+		var next := int(r.u) + delta
+		if w == 0 and (next < 0 or next > limit):
+			r.wall = 1 if next < 0 else 2
+			r.u = 0
+		elif w != 0 and next < 0:
+			r.wall = 0
+			r.u = 0 if w == 1 else ROOM.GX - int(items[held.id].w)
+		else: r.u = clampi(next, 0, limit)
+		point_at(r)
+		return
 	if w < 0:
 		var c: Vector2i = cursor.c + d
 		if c.y < 0: cursor = {"wall": 0, "u": cursor.c.x, "c": cursor.c}; return
@@ -1733,6 +1959,23 @@ func move_cursor(d: Vector2i):
 		return
 	cursor.u = clampi(int(cursor.u) + along, 0, ROOM.wall_len(w) - 1)
 
+func next_wall(w := -1):
+	var r := candidate()
+	if r.is_empty() or int(r.wall) < 0: return
+	if w < 0: w = (int(r.wall) + 1) % 3
+	var width := int(items[r.id].w)
+	var center := (ROOM.wall_len(w) - width) / 2
+	r.wall = w
+	r.u = center
+	for offset in ROOM.wall_len(w):
+		for sign in [-1, 1]:
+			r.u = center + sign * offset
+			if can_place(r).is_empty():
+				point_at(r)
+				return
+	r.u = center
+	point_at(r)
+
 # Mouse / touch: the floor, a surface top or a wall under the screen point.
 func cursor_from_screen(pos: Vector2) -> bool:
 	if not is_instance_valid(place_cam): return false
@@ -1740,6 +1983,26 @@ func cursor_from_screen(pos: Vector2) -> bool:
 	var dir := room.global_basis.inverse() * place_cam.project_ray_normal(pos)
 	var best := INF
 	var out := {}
+	# Pick the visible piece itself, not the floor behind the top of a
+	# bookcase. A ray against each mesh's local box works for rugs, high
+	# wall art and small ornaments, which have no physics body.
+	if held.is_empty():
+		var hit := {}
+		for r in state().placed:
+			var node: Node3D = nodes.get(int(r.uid))
+			if not is_instance_valid(node) or not node.visible: continue
+			var mesh := node.get_node_or_null("Mesh") as MeshInstance3D
+			if not mesh: continue
+			var local := (node.transform * mesh.transform).affine_inverse()
+			var point = mesh.get_aabb().grow(.02).intersects_ray(local * o, local.basis * dir)
+			if point == null: continue
+			var d: float = point.distance_to(local * o)
+			if d < best:
+				best = d
+				hit = r
+		if not hit.is_empty():
+			point_at(hit)
+			return true
 	if absf(dir.y) > 1e-4:
 		var planes := [[0.0, -1]]
 		for r in state().placed:
@@ -1758,7 +2021,7 @@ func cursor_from_screen(pos: Vector2) -> bool:
 	for wd in walls:
 		var n: Vector3 = wd[1]
 		var den := dir.dot(n)
-		if absf(den) < 1e-4: continue
+		if den >= -1e-4: continue # skip the wall cut away on the camera side
 		var t: float = (float(wd[2]) - o.dot(n)) / den
 		if t <= 0.0 or t >= best: continue
 		var q := o + dir * t
@@ -1781,12 +2044,16 @@ func cursor_from_screen(pos: Vector2) -> bool:
 
 func _update_place_visuals():
 	if not is_instance_valid(room) or _hl == null: return
+	# These meshes are room-local. Orbiting only changes the 2D outline.
+	var aim := [placing.mode, held.get("id"), held.get("uid"), rot, cursor.c, cursor.wall, cursor.u]
+	if aim == _last_aim: return
+	_last_aim = aim
 	var c := candidate()
+	_grid.visible = not c.is_empty() and int(c.wall) < 0
+	_hl.visible = not c.is_empty() or placing.mode == placing.ARRANGE
 	var box_size := Vector3(ROOM.CELL, 0.02, ROOM.CELL)
 	var box_xf := Transform3D()
-	var ok := true
 	if c.is_empty():
-		var hv := hovered()
 		if int(cursor.wall) >= 0:
 			var w := int(cursor.wall)
 			var tmp := {"id": "mirror", "wall": w, "u": int(cursor.u)}
@@ -1795,13 +2062,12 @@ func _update_place_visuals():
 			box_size = Vector3(ROOM.CELL, 0.8, 0.02)
 		else:
 			box_xf = Transform3D(Basis(), ROOM.cell_center(cursor.c) + Vector3(0, 0.02, 0))
-		ok = not hv.is_empty()
-		_hl.material_override = _hl_ok if ok else _hl_bad
-		_hl.material_override.albedo_color.a = 0.38 if ok else 0.18
+		_hl.material_override = _hl_ok
+		_hl.material_override.albedo_color.a = 0.18
 		if _ghost: _ghost.visible = false
 	else:
 		var it: Dictionary = items[str(c.id)]
-		ok = can_place(c, int(held.get("uid", -1))) == ""
+		var ok := can_place(c).is_empty()
 		var xf := rec_xf(c)
 		if int(c.wall) >= 0:
 			box_xf = Transform3D(xf.basis, xf.origin + xf.basis * Vector3(0, 0, 0.015))
@@ -1815,21 +2081,22 @@ func _update_place_visuals():
 			_ghost = KIT.build(it)
 			_ghost_id = str(c.id)
 			for m in _ghost.find_children("*", "GeometryInstance3D", true, false):
-				if m is MeshInstance3D: m.material_override = _ghost_mat
 				m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			room.add_child(_ghost)
 		_ghost.visible = true
 		_ghost.transform = xf * Transform3D(Basis(), Vector3(0, 0.03 if int(c.wall) < 0 else 0.0, 0.02 if int(c.wall) >= 0 else 0.0))
-		_ghost_mat.albedo_color = Color(1, 1, 1, 0.78) if ok else Color(1.0, 0.55, 0.5, 0.6)
+		# A valid preview shows the real upholstery, art and lights.
+		_ghost.get_node("Mesh").material_override = null if ok else _ghost_mat
 		_hl.material_override = _hl_ok if ok else _hl_bad
 		_hl.material_override.albedo_color.a = 0.38 if ok else 0.42
 	(_hl.mesh as BoxMesh).size = box_size
 	_hl.transform = box_xf
 
-func status() -> Dictionary:
+func status(include_storage := true) -> Dictionary:
 	var c := candidate()
 	var hv := hovered()
-	var out := {"held": "", "hover": "", "reason": last_reason, "ok": true, "storage": storage().size()}
+	var out := {"held": "", "hover": "", "reason": last_reason, "ok": true}
+	if include_storage: out.storage = storage().size()
 	if not c.is_empty():
 		out.held = str(items[str(c.id)].name)
 		var why := can_place(c, int(held.get("uid", -1)))
@@ -1848,22 +2115,41 @@ func store_items() -> Array:
 func lock_reason() -> String:
 	return "" if has_key() else "Your cottage key comes from Main St Mike after your first pizza shift."
 
-func buy(id: String) -> String:
+func _for_sale(id: String) -> bool:
 	var it: Dictionary = items.get(id, {})
-	if it.is_empty() or it.has("trophy") or it.has("gift"): return "That isn't for sale."
+	return not it.is_empty() and not it.has("trophy") and not it.has("gift")
+
+# Use the actual receipt, including zero in Free Play. Only the matching
+# order changes, so a reward arriving after checkout is left alone.
+func adjust_order(id: String, price: int, add: bool):
+	var delta := 1 if add else -1
+	var wallet := st()
+	if price > 0:
+		WALLET.adjust(main, wallet, -price * delta)
+	var owned := owned_n(id) + delta
+	if owned > 0: state().owned[id] = owned
+	else: state().owned.erase(id)
+
+# Shared checkout. The in-room version saves the purchase and placement
+# together, only after both the position and the price have been checked.
+func _acquire(id: String) -> String:
+	if not _for_sale(id): return "That isn't for sale."
 	if not has_key(): return lock_reason()
-	var s := st()
-	var price := int(it.price)
-	var free: bool = main.free_play()
-	if not free and int(s.get("bucks", 0)) < price: return "Save up %d Rabbit Bucks for the %s." % [price, str(it.name).to_lower()]
-	if not free: s.bucks = int(s.get("bucks", 0)) - price
-	var h := state()
-	h.owned[id] = int(h.owned.get(id, 0)) + 1
-	commit("%s · delivered to your cottage storage." % it.name)
+	var funds := available_bucks()
+	var price := 0 if main.free_play() else int(items[id].price)
+	if funds < price:
+		return "You need %d more Rabbit Bucks." % (price - funds)
+	adjust_order(id, price, true)
+	return ""
+
+func buy(id: String) -> String:
+	var failure := _acquire(id)
+	if failure != "": return failure
+	commit("%s · delivered to your cottage storage." % items[id].name)
 	return ""
 
 # Without a tab: new mail first, then where she was last, then something to unpack, then the shop.
-func open_catalog(tab := ""):
+func open_catalog(tab := "", back_to_decorating := false):
 	var life = main.get("lifestyle")
 	if life == null: return
 	life.close_panel()
@@ -1875,9 +2161,12 @@ func open_catalog(tab := ""):
 	var cp: Control = CATALOG.new()
 	cp.home = self
 	cp.tab = tab
+	cp.back_to_decorating = back_to_decorating
 	if tab == "Shop":
 		cp.shop_category = catalog_shelf
 		cp.sel = catalog_piece
+	elif tab == "Storage" and back_to_decorating and decor_card.begins_with("item:"):
+		cp.sel = decor_card.trim_prefix("item:")
 	life.panel = cp
 	life.layer.add_child(cp)
 	if main.me(): main.me().parked = true
@@ -2015,7 +2304,7 @@ func _auto_place(id: String) -> bool:
 	else:
 		for c: Vector2i in ROOM.mantel_cells(): tries.append({"on": MANTEL, "x": c.x, "z": c.y, "rot": 1})
 		for s in state().placed:
-			if is_surface(s):
+			if is_surface(s) and s.uid != held_from.get("uid"):
 				for c in rec_cells(s): tries.append({"on": int(s.uid), "x": c.x, "z": c.y})
 		for j in ROOM.GZ:
 			for i in [ROOM.GX - 1, 0]: tries.append({"x": i, "z": j})

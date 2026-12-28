@@ -5,6 +5,8 @@ signal chosen(action: String)
 const ART = preload("res://ui/hud_art.gd")
 const HUD = preload("res://ui/hud.gd")
 const PROMPTS = preload("res://ui/input_prompts.gd")
+const SCROLL = preload("res://ui/touch_scroll.gd")
+const P = preload("res://ui/palette.gd")
 
 var main_hud: Node                       # ui/hud.gd: it fades away while she rests, and these go with it
 var _row := BoxContainer.new()
@@ -45,13 +47,19 @@ func _place():
 	_row.size = Vector2.ZERO
 	_row.size = _row.get_combined_minimum_size()
 	var touch := PROMPTS.device() == "touch"
-	_row.position = Vector2(view.x - ins[2] - 20 - _row.size.x, ins[1] + 150 if touch else view.y - ins[3] - 32 - _row.size.y)
+	var dp := SCROLL.dp(get_viewport()) if touch else 1.
+	_row.scale = Vector2.ONE * dp
+	_row.position = Vector2(view.x - ins[2] - 20 - _row.size.x * dp, ins[1] + 150 if touch else view.y - ins[3] - 32 - _row.size.y)
 
 func _sign(action: String, words: String, device: String) -> Control:
 	var sign := PanelContainer.new()
-	var paper := ART.sign(Color(ART.PAPER, .94), 22, 14, 6)
+	var decorate := action == "cycle_mode"
+	var paper := ART.sign(P.HONEY if decorate else Color(ART.PAPER, .94), 22, 14, 6)
 	paper.content_margin_left = 7
 	sign.add_theme_stylebox_override("panel", paper)
+	sign.accessibility_name = words
+	sign.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+	if device == "touch": sign.custom_minimum_size.y = 46
 	sign.mouse_filter = Control.MOUSE_FILTER_STOP
 	sign.gui_input.connect(func(e: InputEvent):
 		if (e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_LEFT) or (e is InputEventScreenTouch and e.pressed):
@@ -70,7 +78,7 @@ func _sign(action: String, words: String, device: String) -> Control:
 	else: mark.draw.connect(func(): HUD.key_glyph(mark, mark.size * .5, device, key))
 	line.add_child(mark)
 	var label := Label.new()
-	ART.type(label, ART.body(), 17, ART.INK)
+	ART.type(label, ART.bold() if decorate else ART.body(), 17, ART.INK)
 	label.text = words
 	line.add_child(label)
 	sign.add_child(line)

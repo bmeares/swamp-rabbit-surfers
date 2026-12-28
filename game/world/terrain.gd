@@ -479,7 +479,7 @@ const DECK_PADS := [
 	["cut", Vector2(475.8, -359.4), Vector2(477.8, -365.0), 8.5, 15.60, 15.76, 3.0]]    # road bridge 3's north end: 3 samples, 0.05 m
 const DECK_PAD_REACH := 5.7  # a 4 m cell's diagonal: every pixel that shapes the ground inside the deck's width
 const DECK_END_PAD := 4.0    # the level abutment pad round a truss's end (beyond its half width)
-# Called by world_builder.prepare_ground_raster() as its LAST raster edit: _srt_level_across levels the ground 7.7 m
+# Called after world_builder._srt_level_across(), which levels the ground 7.7 m
 # either side of the trail at the trail's own height, which is what holds a bank beside a truss's first metres.
 func grade_deck_pads() -> void:
 	if "--no-deck-pads" in OS.get_cmdline_user_args():  # A/B for the b93 probes (the b92 raster); never baked
@@ -510,6 +510,9 @@ func grade_deck_pads() -> void:
 				var target := lerpf(ya, yb, t)
 				if img.get_pixel(i, j).r > target:
 					img.set_pixel(i, j, Color(target, 0.0, 0.0))
+	# The same grading pass can refill Unity's short river crossings.
+	if "--no-river-spans" not in OS.get_cmdline_user_args():
+		preload("res://world/unity_trail_bridges.gd").grade(self)
 
 # b93: the Reedy keeps its channel under the decks that span it. The DEM's river carve (tools/osm river_carve) leaves
 # every crossing's ground in place (right for a street on its fill), and two raster edits above then cover the channel:
@@ -520,16 +523,13 @@ func grade_deck_pads() -> void:
 # is there (only ever lowered). height(), Terrain3D, the web heightmap and the colliders all read this raster.
 const RIVER_SPANS := [  # [point on the river, reach along it either way (m), flat half width (m), bank rise per m]
 	[Vector2(-27.0, -54.0), 46.0, 7.5, 0.8],       # the S Main St arch (RiverPlace to the Falls approach)
-	# Unity Park's Willard St crossing and the whole reach _smooth_park42_ridge blurred. Kept ([from, to, half width]):
-	# Willard St's fill. A street crosses the river on its fill (the ribbon is left out under it, _at_crossing; cars
-	# drive it), and the SRT's deck (unity_trail_bridges.CROSSINGS[0]) lies 5 m beside the street on that same fill, so
-	# the water passes under both and the channel is open 10 m either side (it was filled for 115 m).
-	[Vector2(-1371.0, -986.0), 100.0, 6.5, 1.2, [[Vector2(-1383.7, -1016.8), Vector2(-1403.0, -999.7), 3.5],
-		[Vector2(-1379.3, -1014.0), Vector2(-1396.3, -999.2), 2.3]]],
-	# Unity Park's east SRT bridge (unity_trail_bridges.CROSSINGS[1]): the same kind of hump (62 m, 2.5 m), S Hudson St's
-	# fill 17 m downstream of the deck. The street keeps its fill; the deck now spans the channel.
-	[Vector2(-824.0, -477.3), 36.0, 5.5, 1.0, [[Vector2(-831.5, -466.9), Vector2(-818.2, -491.8), 4.0],
-		[Vector2(-843.8, -475.0), Vector2(-843.8, -475.0), 1.0], [Vector2(-830.3, -499.3), Vector2(-830.3, -499.3), 1.0]]]]
+	# Unity Park. Keep just the trail landings during the first cut.
+	# After grading the paths, reopen the channels under both pairs of
+	# decks and tie in the street approaches (unity_trail_bridges.gd).
+	[Vector2(-1371.0, -986.0), 100.0, 6.5, 1.2, [[Vector2(-1379.3, -1014.0), Vector2(-1379.3, -1014.0), 1.0],
+		[Vector2(-1396.3, -999.2), Vector2(-1396.3, -999.2), 1.0]]],
+	[Vector2(-824.0, -477.3), 36.0, 5.5, 1.0, [[Vector2(-843.8, -475.0), Vector2(-843.8, -475.0), 1.0],
+		[Vector2(-830.3, -499.3), Vector2(-830.3, -499.3), 1.0]]]]
 const RIVER_KEEP_M := 5.7     # a 4 m raster cell's diagonal: no pixel that shapes the ground on a kept strip moves
 const RIVER_KEEP_WALL := 3.0  # beyond it the cut may deepen this much per m (the fill's bank)
 var river_spans := []  # [PackedVector2Array centreline, bed at its start, bed at its end, half width]: checks read it
@@ -982,12 +982,20 @@ func _ready():
 	name = "Terrain"
 	if server:
 		return  # dedicated server: height() only
+	# Mesa's llvmpipe Vulkan driver can fault inside the first Terrain3D
+	# shader draw. Keep the same surveyed ground and collision grid using
+	# streamed meshes. Hardware Vulkan and OpenGL keep native Terrain3D.
+	var software_vk := RenderingServer.get_current_rendering_driver_name() == "vulkan" \
+		and "llvmpipe" in RenderingServer.get_video_adapter_name().to_lower()
+	if software_vk:
+		use_terrain3d = false
+		print("Terrain: using streamed meshes on software Vulkan")
 	if use_terrain3d:
 		_terrain3d()
 		var vista := NorthVista.new()
 		vista.terrain = self
 		add_child(vista)
-	elif OS.has_feature("web") or "--web-terrain" in OS.get_cmdline_user_args():
+	elif software_vk or OS.has_feature("web") or "--web-terrain" in OS.get_cmdline_user_args():
 		_web_terrain()
 	else:
 		_fallback()
@@ -1611,10 +1619,13 @@ func stream(p: Vector2):
 			changed = true
 	if changed:
 		var tu := Time.get_ticks_usec()
+		_mark_live_cuts(true)  # this upload takes every loaded region's maps again
 		t3d.data.update_maps(3, true, false)
+		_mark_live_cuts(false)
 		PerfTelemetry.add(&"terrain_maps", Time.get_ticks_usec() - tu)
-		for loc in added:
-			if _hole_offsets.has(loc):
+		# A changed set of regions makes Terrain3D build its collision during that upload, from the maps with the openings.
+		for loc in _hole_offsets:
+			if _active_regions.has(loc):
 				_collide_rebuild()
 				break
 	_foundation_stream(p)
@@ -1622,6 +1633,7 @@ func stream(p: Vector2):
 func _region_drop(loc: Vector2i, d: float, fm: MeshInstance3D):
 	t3d.data.remove_regionl(loc, false)
 	_active_regions.erase(loc)
+	_cut_ground.erase(loc)
 	_aerial_drop(loc)
 	if d < FAR_END + REGION_HYST:
 		if fm == null:
@@ -1855,7 +1867,9 @@ func holes(rects: Array):
 			for loc in affected:
 				if _active_regions.has(loc): _mark_cuts(_slot_regs[loc], _hole_offsets[loc], false)
 	else:
+		_mark_live_cuts(true)
 		t3d.data.update_maps(1, true, false)  # 1 = TYPE_CONTROL
+		_mark_live_cuts(false)
 	_collide_rebuild()
 
 # Terrain3D's dynamic collision builds its shapes round the camera on the frames after a region loads and does not
@@ -1879,21 +1893,35 @@ func _collide_rebuild():
 # A cut cell is drawn as an opening, but its solid ground lies far down instead of missing. Terrain3D gives a missing cell
 # the height "not a number", and the physics engine works on those triangles all the same: about 40 warnings in every
 # frame near the falls, each written to the log. The graphics card keeps the opening: it got its copy of the maps before.
-# drawn: put the openings back for the next upload.
+# drawn: put the openings and the surveyed heights under them back for the next upload.
 const SUNK_Y := -90.0
+var _cut_ground := {}  # Vector2i region -> surveyed heights of its cut cells, in _hole_offsets order, while they are sunk
 func _mark_cuts(reg, offsets: PackedInt32Array, drawn: bool):
 	var control: Image = reg.get_control_map()
 	var heights: Image = reg.get_height_map()
 	if control == null or heights == null or heights.get_format() != Image.FORMAT_RF: return
 	var bits := control.get_data()
 	var ground := heights.get_data()
-	for o in offsets:
-		if drawn: bits[o] |= 4
-		else:
+	var loc: Vector2i = reg.get_location()
+	var surveyed: PackedFloat32Array = _cut_ground.get(loc, PackedFloat32Array())
+	if drawn:
+		for o in offsets: bits[o] |= 4
+		for i in surveyed.size(): ground.encode_float(offsets[i], surveyed[i])  # a later cut only adds cells at the end
+		_cut_ground.erase(loc)
+	else:
+		surveyed.resize(offsets.size())
+		for i in offsets.size(): surveyed[i] = ground.decode_float(offsets[i])  # all first: two cuts can share a cell
+		for o in offsets:
 			bits[o] &= 251
 			ground.encode_float(o, SUNK_Y)
+		_cut_ground[loc] = surveyed
 	control.set_data(control.get_width(), control.get_height(), false, Image.FORMAT_RF, bits)
-	if not drawn: heights.set_data(heights.get_width(), heights.get_height(), false, Image.FORMAT_RF, ground)
+	heights.set_data(heights.get_width(), heights.get_height(), false, Image.FORMAT_RF, ground)
+
+# The same for every loaded region with a cut, where regions come and go (below High: no resident slots).
+func _mark_live_cuts(drawn: bool):
+	for loc in _hole_offsets:
+		if _active_regions.has(loc): _mark_cuts(t3d.data.get_region(loc), _hole_offsets[loc], drawn)
 
 # The ground is cut away here: height() still gives the old surface, something else is drawn and stood on.
 func opened(x: float, z: float) -> bool:

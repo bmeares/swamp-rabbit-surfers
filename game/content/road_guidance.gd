@@ -65,6 +65,7 @@ func _init():
 	thread.start(_build)
 func _build():
 	var data: Dictionary = JSON.parse_string(preload("res://packed_json.gd").read("res://data/story_routes.json").get_string_from_utf8())
+	preload("res://world/unity_trail_bridges.gd").reroute_guide(data)  # over Willard Street's 2026 bridge
 	graph.reserve_space(data.points.size()+96)
 	for i in data.points.size():
 		var p := Vector2(data.points[i][0],data.points[i][1])

@@ -15,6 +15,7 @@ signal postcard_saved(meta: Dictionary)
 
 const MENUS = preload("res://ui/menus.gd")
 const ART = preload("res://ui/hud_art.gd")
+const BASKET = preload("res://explore/flower_basket.gd")
 const P = preload("res://ui/palette.gd")
 const PROMPTS = preload("res://ui/input_prompts.gd")
 const GUIDE = preload("res://ui/camera_guide.gd")
@@ -86,6 +87,7 @@ var layer := CanvasLayer.new()
 var grade_rect: ColorRect
 var grid_ctl: Control
 var card: Control
+var pressed: Control
 var chrome: Control
 var flash: ColorRect
 var _hidden: Array[CanvasLayer] = []
@@ -131,6 +133,11 @@ func _ready():
 	root.add_child(grid_ctl)
 	card = _make_card()
 	root.add_child(card)
+	pressed = preload("res://ui/pressed_flowers.gd").new()
+	pressed.postcard = true
+	pressed.set_anchors_preset(Control.PRESET_FULL_RECT)
+	pressed.hide()
+	root.add_child(pressed)
 	chrome = _make_chrome()
 	root.add_child(chrome)
 	flash = ColorRect.new()
@@ -200,12 +207,12 @@ func enter(selected_frame := "") -> bool:
 				break
 	_frame_pair(p)
 	_face_subject(p)
-	# A deliberate stamp choice takes precedence over a nearby discovery
-	# or Mary's suggestion, without changing how the portrait is composed.
+	# A deliberate stamp choice takes precedence over a nearby discovery.
 	if selected_frame != "":
 		for i in available.size():
 			if available[i].id == selected_frame:
 				frame_i = i
+				if selected_frame == BASKET.FRAME.id: _frame_basket(p)
 				break
 	_pose(p)
 	cam.make_current()
@@ -215,6 +222,7 @@ func enter(selected_frame := "") -> bool:
 	_find_layers()
 	_hide_layers()
 	layer.visible = true
+	pressed.hide()
 	card.visible = false
 	chrome.visible = true
 	chrome.get_node("Box/Saved").modulate.a = 0.0
@@ -467,6 +475,26 @@ func _frame_pair(p: Node3D):
 	for i in frames().size():
 		if frames()[i].id=="reedy_ride": frame_i = i
 
+# Only the dedicated button in the Journal suggests a three-quarter view.
+# Cycling frames in the camera never changes a composition. Try the other
+# side by a wall, and keep the rider's view if neither side has room.
+func _frame_basket(p: Node3D):
+	if hide_player or is_instance_valid(_companion) or not BASKET.on(p) or _mission_subject() != null: return
+	var window := get_viewport().get_visible_rect().size
+	var reach := minf(4.42 * maxf(1.,.84 * window.y/window.x), max_distance())
+	var center := _pivot(p)
+	var space := p.get_world_3d().direct_space_state
+	for side: float in [.91, -.91]:
+		var angle := p.rotation.y + side
+		var eye := center + Vector3(sin(angle),.13,cos(angle)).normalized()*reach
+		var ray := PhysicsRayQueryParameters3D.create(center,eye,1,[p.get_rid()])
+		if not space.intersect_ray(ray).is_empty(): continue
+		yaw = angle
+		pitch = .13
+		dist = reach
+		focal = 27.
+		break
+
 # An errand's photo: the camera opens towards what it is about, with her beside it and not in front of it.
 func _face_subject(p: Node3D):
 	var at = _mission_subject()
@@ -549,6 +577,7 @@ func save_postcard() -> Dictionary:
 	var pr: Node = _requests()
 	var met: Array = pr.matching(cam, hide_player) if pr else []  # b36: residents' photo requests this view meets
 	var meta: Dictionary = ex.when()
+	if f.id == BASKET.FRAME.id: meta.flowers = pressed.stems.duplicate()
 	meta.merge({"place": ex.place_name(p.global_position), "grade": GRADES[grade], "frame": f.id, "frame_name": f.name,
 		"subjects": framed, "photo_target": target.duplicate(true), "camera_position": [cam.global_position.x,cam.global_position.y,cam.global_position.z], "camera_forward": [-cam.global_basis.z.x,-cam.global_basis.z.y,-cam.global_basis.z.z], "focal_mm": int(round(focal)), "x": snappedf(p.global_position.x, 0.1), "z": snappedf(p.global_position.z, 0.1), "file": "", "thumb": ""})
 	if "mary_mcgowan" in framed and is_instance_valid(_companion) and not hide_player:
@@ -763,7 +792,11 @@ func _refresh_chrome():
 	var p: Node3D = ex.rider()
 	var box: VBoxContainer = chrome.get_node("Box")
 	box.get_node("Place").text = ex.place_name(p.global_position) if p else ""
-	box.get_node("Meta").text = "%d mm  ·  %s  ·  %s" % [roundi(focal), GRADES[grade], str(frame().name)]
+	var chosen := frame()
+	if chosen.id == BASKET.FRAME.id:
+		if not pressed.visible: pressed.show_bunch(BASKET.last_bouquet(ex.st()))
+	else: pressed.hide()
+	box.get_node("Meta").text = "%d mm  ·  %s  ·  %s" % [roundi(focal), GRADES[grade], str(chosen.name)]
 	var objective: Label = box.get_node("Objective")
 	var saved: Label = box.get_node("Saved")
 	saved.visible = saved.modulate.a > 0.03
@@ -1051,6 +1084,7 @@ func framed_subjects(force := false) -> Array:
 	for candidate in candidates:
 		var node = candidate[1]
 		if not is_instance_valid(node) or not node.is_visible_in_tree(): continue
+		if hide_player and is_instance_valid(_photo_rider) and _photo_rider.is_ancestor_of(node): continue
 		var at: Vector3 = node.global_position + Vector3.UP * (1.23 if node==_companion else .25)
 		if cam.global_position.distance_to(at) > 30 or cam.is_position_behind(at): continue
 		# Keep a margin around the frame so tiny clipped subjects don't count.

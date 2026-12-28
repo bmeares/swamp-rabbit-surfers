@@ -20,13 +20,14 @@ func _init(explore: Node, scale_dp: float):
 
 func _ready():
 	get_parent().get_node("SafeArea").hide()
-	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	set_anchors_and_offsets_preset(Control.PRESET_TOP_LEFT)
 	var panel := PanelContainer.new()
 	panel.add_theme_stylebox_override("panel", P.cover(dp, 18.0))
 	panel.size_flags_vertical = SIZE_SHRINK_CENTER
 	add_child(panel)
 	panel.add_child(scroll)
 	scroll.follow_focus = true
+	if preload("res://ui/touch_controls.gd").wanted(): scroll.show_position(dp)
 	scroll.add_child(body)
 	body.size_flags_horizontal = SIZE_EXPAND_FILL
 	body.add_theme_constant_override("separation", roundi(8*dp))
@@ -127,12 +128,17 @@ func _outing(done: Array, ev: Node):
 func _fit():
 	var vp := get_viewport()
 	var ins := HUD.safe_insets(vp)
-	var room := vp.get_visible_rect().size - Vector2(ins[0]+ins[2], ins[1]+ins[3])
+	var ratio := SCROLL.dp(vp)/dp if preload("res://ui/touch_controls.gd").wanted() else 1.
+	SCROLL.scale_sheet(self,ratio)
+	var target := vp.get_visible_rect().size/ratio
+	offset_right = target.x
+	offset_bottom = target.y
+	var room := target - Vector2(ins[0]+ins[2], ins[1]+ins[3])/ratio
 	var pad := maxf(10*dp, (room.x - 640*dp)*.5)
-	add_theme_constant_override("margin_left", roundi(pad+ins[0]))
-	add_theme_constant_override("margin_right", roundi(pad+ins[2]))
-	add_theme_constant_override("margin_top", roundi(ins[1]))
-	add_theme_constant_override("margin_bottom", roundi(ins[3]))
+	add_theme_constant_override("margin_left", roundi(pad+ins[0]/ratio))
+	add_theme_constant_override("margin_right", roundi(pad+ins[2]/ratio))
+	add_theme_constant_override("margin_top", roundi(ins[1]/ratio))
+	add_theme_constant_override("margin_bottom", roundi(ins[3]/ratio))
 	scroll.custom_minimum_size.y = minf(body.get_combined_minimum_size().y, maxf(40*dp, room.y-60*dp))
 
 func close_book():

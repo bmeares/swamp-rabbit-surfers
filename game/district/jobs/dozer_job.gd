@@ -146,6 +146,8 @@ func tick(dt: float):
 	if next_ring:
 		next_ring.visible = not nxt.is_empty()
 		if not nxt.is_empty(): next_ring.global_position = ground(nxt[0].xz) + Vector3.UP * .1
+	if truck and bed_ring:      # "LOAD HERE" comes along when the truck backs up closer
+		bed_ring.global_position = ground(Vector2(truck.global_position.x, truck.global_position.z) + _bed() - truck_xz)
 	if slabs.all(func(s): return s.loaded): _finish_group()
 
 func _load(s: Dictionary):
@@ -176,6 +178,7 @@ func _truck_helps():
 		if not s.loaded and (best == Vector2.INF or (s.xz as Vector2).distance_to(truck_xz) < best.distance_to(truck_xz)): best = s.xz
 	if best == Vector2.INF: return
 	var step := (best - truck_xz).normalized() * minf(RULES.TRUCK_HELP_M, maxf(0.0, best.distance_to(truck_xz) - 10.0))
+	if step.length() < .5: return   # it stands as close as it can: nothing to announce
 	truck_xz = _inside(truck_xz + step)
 	truck.create_tween().tween_property(truck, "global_position", ground(truck_xz), 1.4).set_trans(Tween.TRANS_SINE)
 	say(finale.npc_name(DRIVERS[gi % DRIVERS.size()]), "I'll back up closer!", 2.4)

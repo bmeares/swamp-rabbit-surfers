@@ -1,0 +1,258 @@
+extends "res://../tools/check_guest_sync.gd"
+## Verify Reedy Rides and FoodCounter stay in sync with delayed online receipts,
+## refusals, rewards, cross-store holds, and host disconnects.
+const WALLET := preload("res://ride_wallet.gd")
+const INDEX := "user://slots.json"
+
+class Link extends Pipe:
+	var live := true
+	func _get_connection_status() -> ConnectionStatus:
+		return CONNECTION_CONNECTED if live else CONNECTION_DISCONNECTED
+	func _close(): live = false
+	func _poll():
+		if not live: return
+
+class Rider extends CharacterBody3D:
+	var free_play := false
+	var allowed := []
+	var outfit := "casual"
+	var appearance := {}
+	var parked := false
+	var indoors := false
+	var _last_ride := "walk"
+	var cam: Camera3D
+	var coop_index := 0
+	var mode := "walk"
+	var hold_clip := ""
+	var gear_fuel := 1.0
+	var gear_endurance := 1.0
+	var gear_walk_endurance := 1.0
+	var gear_jump := 1.0
+	var gear_speed := 1.0
+	var gear_regen := 1.0
+	var stamina := 1.0
+	var stamina_rings := 1
+	var speed_mult := 1.0
+	var regen_mult := 1.0
+	func _build_visual(): pass
+	func select_vehicle(id: String): mode = id
+
+var wire: Node
+var ui: Node
+var ctr: Node
+var life: Node
+var menu: Control
+var rider: Rider
+var host_side_net: Node
+
+func frames(n := 4):
+	for i in n: await process_frame
+
+func click(target: Control):
+	var at := target.get_global_rect().get_center()
+	var motion := InputEventMouseMotion.new()
+	motion.position = at
+	motion.global_position = at
+	root.push_input(motion, true)
+	await process_frame
+	for down in [true, false]:
+		var e := InputEventMouseButton.new()
+		e.button_index = MOUSE_BUTTON_LEFT
+		e.position = at
+		e.global_position = at
+		e.pressed = down
+		root.push_input(e, true)
+		await process_frame
+
+func install_life(game: Node) -> Node:
+	var x = load("res://content/lifestyle.gd").new()
+	x.main = game
+	x.name = "Lifestyle"
+	game.lifestyle = x
+	game.add_child(x)
+	if game == c:
+		x.process_mode = Node.PROCESS_MODE_PAUSABLE
+		x.set_process(false)
+		for q in x.get_children():
+			if q != x.layer: q.process_mode = Node.PROCESS_MODE_DISABLED
+	else:
+		x.mission_music.process_mode = Node.PROCESS_MODE_DISABLED
+	return x
+
+func setup_env():
+	stub = load("res://../tools/guest_sync_fixture.gd")
+	multiplayer_poll = false
+	for child in root.get_children():
+		if child.name != "ControllerUI": child.process_mode = Node.PROCESS_MODE_DISABLED
+	for child in root.get_node("Interact").find_children("*", "Node", true, false):
+		child.process_mode = Node.PROCESS_MODE_DISABLED
+	guest = root.get_multiplayer()
+	b = Link.new(2)
+	a.partner = b
+	b.partner = a
+	server.multiplayer_peer = a
+	h = side("HostScope", server)
+	host_side_net = stub.LoopNet.new()
+	host_side_net.game = h
+	h.get_parent().add_child(host_side_net)
+	install_life(h)
+	root.size = Vector2i(1280, 720)
+	wire = root.get_node("Net")
+	wire.process_mode = Node.PROCESS_MODE_ALWAYS
+	wire.set_physics_process(false)
+	ui = root.get_node("ControllerUI")
+	SF.write(ONE, {"bucks": 450, "owned": [], "found": [], "free_play": false, "appearance": {"outfit": "casual"}, "outfit": "casual"})
+	SF.write(INDEX, {"active": 1, "legacy_migrated": true})
+	c = stub.GuestAtTitle.new()
+	c.name = "Main"
+	c.process_mode = Node.PROCESS_MODE_DISABLED
+	c._restore_slot_binding()
+	c.save = SF.read(c.SAVE)
+	root.add_child(c)
+	require(c.prepare_online_profile(), "online profile ready")
+	current_scene = c
+	ctr = c.content
+	ctr.data.restaurants = ctr._by_id(JSON.parse_string(FileAccess.get_file_as_string("res://data/content/restaurants.json")).restaurants)
+	menu = load("res://ui/food_counter.gd").new()
+	menu.process_mode = Node.PROCESS_MODE_PAUSABLE
+	menu.visible = false
+	ctr.menu = menu
+	c.add_child(menu)
+	c.content = null
+	life = install_life(c)
+	c.players.get_node("2").free()
+	rider = Rider.new()
+	rider.name = "2"
+	c.players.add_child(rider)
+	rider.global_position = c.counter()
+	rider.appearance = c.save.get("appearance", {})
+	guest.multiplayer_peer = b
+	a.peer_connected.emit(2)
+	b.peer_connected.emit(1)
+	guest.server_disconnected.connect(wire._on_host_gone)
+	c.join_profile()
+	flush()
+	c.menus.hide_title()
+	c.world_ready = true
+	await frames()
+
+func reseed(bucks: int):
+	h.econ.erase(2)
+	c.save = {"bucks": bucks, "owned": [], "found": [], "free_play": false, "appearance": {"outfit": "casual"}, "outfit": "casual"}
+	SF.write(ONE, c.save)
+	rider.mode = "walk"
+	rider.allowed = ["walk"]
+	rider.parked = false
+	h.players.get_node("2").global_position = h.counter()
+	c.join_profile()
+	flush()
+	await frames()
+
+func check_reward_unlocks_reedy():
+	await reseed(450)
+	c.menus.open_store()
+	await frames()
+	var store = life.panel
+	await click(store.tab_buttons["Vehicles"])
+	await frames()
+	require(store.purchase.disabled and store.balance.text == "450", "Reedy Buy disabled when short of funds")
+	h._award(2, 60, "+60 reward")
+	flush()
+	await frames()
+	require(not store.purchase.disabled and store.purchase.text == "Buy" and store.balance.text == "510", "sufficient reward enables Buy without tab switch")
+	await click(store.purchase)
+	require(store.purchase.text == "Yes, buy for 500", "enabled Buy opens confirmation")
+	life.close_panel()
+	await frames()
+
+func check_cafe_receipts_update_reedy():
+	for approved in [false, true]:
+		await reseed(500)
+		h.players.get_node("2").global_position = h.counter() if approved else h.counter() + Vector3(200, 0, 0)
+		require(ctr._buy_ride("bike"), "cafe order sent")
+		server.poll()
+		c.menus.open_store()
+		await frames()
+		var store = life.panel
+		await click(store.tab_buttons["Vehicles"])
+		await frames()
+		require(store.purchase.disabled and store.purchase.text == "Ordering…" and store.balance.text == "0", "Reedy shows pending cafe order")
+		flush()
+		await frames()
+		if approved:
+			require(not store.purchase.disabled and store.purchase.text == "Ride it now", "cafe approval updates Reedy to Ride it now")
+			await click(store.purchase)
+			await frames()
+			require(not is_instance_valid(life.panel) and rider.mode == "bike", "Ride it now mounts confirmed cafe bike")
+		else:
+			require(not store.purchase.disabled and store.purchase.text == "Buy" and store.balance.text == "500", "cafe refusal restores Reedy Buy")
+			await click(store.purchase)
+			require(store.purchase.text == "Yes, buy for 500", "refused cafe bike can be bought in Reedy")
+			life.close_panel()
+			await frames()
+
+func check_cross_hold_in_food_counter():
+	await reseed(1000)
+	c.menus.open_store()
+	await frames()
+	var store = life.panel
+	await click(store.tab_buttons["Vehicles"])
+	await frames()
+	await click(store.purchase)
+	await click(store.purchase)
+	require(WALLET.pending(c, "store/bike") and WALLET.available(c, c.save) == 500, "Reedy bike hold active with 500 spare")
+	life.close_panel()
+	await frames()
+	ctr.open_menu("swamp_rabbit_cafe")
+	await frames()
+	menu.choices.get_node("Ride_bike").pressed.emit()
+	await frames()
+	require(menu.cash == 500 and menu.purchase.disabled and "Waiting" in menu.caption.text, "FoodCounter blocks duplicate bike order while Reedy order is pending")
+	# Decline from Reedy Rides (does not emit _guest_progress.updated) must still unlock FoodCounter.
+	h.econ[2].bucks = 0
+	server.poll()
+	guest.poll()
+	await frames()
+	require(menu.cash == 1000 and not menu.purchase.disabled and menu.caption.text == "", "FoodCounter restores balance after Reedy purchase_declined")
+	menu.hide()
+	await frames()
+
+func check_host_loss_closes_counters():
+	await reseed(600)
+	ctr.open_menu("swamp_rabbit_cafe")
+	await frames()
+	require(menu.visible, "FoodCounter open before disconnect")
+	c.menus.open_store()
+	await frames()
+	require(is_instance_valid(life.panel) and life.panel.is_visible_in_tree(), "Reedy Rides open before disconnect")
+	b.live = false
+	b.peer_disconnected.emit(1)
+	guest.poll()
+	if wire.online(): guest.server_disconnected.emit()
+	await frames(8)
+	require(not wire.online() and c.menus.title_ui != null, "host loss returns to title")
+	require(not is_instance_valid(life.panel) or not life.panel.is_visible_in_tree(), "host loss closes Reedy Rides")
+	require(not menu.visible, "host loss hides FoodCounter")
+	if ui.screen() and ui.screen().get_meta("screen", "") == "join_friend":
+		var back = ui.screen().find_child("Back", true, false)
+		await click(back)
+		await frames()
+		require(ui.screen().get_meta("screen", "") != "join_friend", "mouse Back works immediately on reconnect screen")
+
+func run():
+	create_timer(45).timeout.connect(func(): quit(5))
+	if FileAccess.file_exists(ONE) or FileAccess.file_exists(INDEX):
+		print("Run in a disposable profile.")
+		quit(2)
+		return
+	await setup_env()
+	await check_reward_unlocks_reedy()
+	await check_cafe_receipts_update_reedy()
+	await check_cross_hold_in_food_counter()
+	await check_host_loss_closes_counters()
+	guest.multiplayer_peer = OfflineMultiplayerPeer.new()
+	server.multiplayer_peer = OfflineMultiplayerPeer.new()
+	a.partner = null
+	b.partner = null
+	print("COUNTER SYNC ", checks, " checks, ", failures, " failures")
+	quit(1 if failures else 0)

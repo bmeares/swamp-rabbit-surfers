@@ -473,6 +473,10 @@ func cancel(for_travel := false):
 	# Play should keep the selection, including the choice to hide the pin.
 	# Timed observations and trolley distance always start over on arrival.
 	var g := state()
+	if for_travel and is_guided("trail_flowers"):
+		# The flowers have their own progress in trail_finds. A selected
+		# journal activity can be empty or still tracking other finds.
+		return
 	if for_travel and ex.main.free_play() and by_id.has(g.selected):
 		if is_guided(g.selected): _refresh_pin(g.selected)
 	else:

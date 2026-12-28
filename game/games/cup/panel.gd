@@ -6,6 +6,7 @@ var kart: Node3D
 var k := 1.0
 var mirror := false             # the place on the right: pictures at the right edge
 var low := false                # the item at the bottom: pictures in the lower row, the map is above
+var touch := false              # one driver: place below the lap, item beside Pause
 var _place := 0
 var _pop := 0.0
 var _item := ""
@@ -34,13 +35,17 @@ func say(t: String, at: Vector2, px: float, col: Color, big := true, line := .22
 	draw_string(f, at, t, HORIZONTAL_ALIGNMENT_LEFT, -1, int(px), col)
 static func wide(t: String, px: float, big := true) -> float: return (KIT.display(800) if big else KIT.text_font(800)).get_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, -1, int(px)).x
 
+func _item_center() -> Vector2:
+	if touch: return Vector2(size.x - 204 * k, 72 * k)
+	return Vector2(59 * k if mirror else size.x - 59 * k, size.y - 59 * k if low else 59 * k)
+
 func _draw():
 	if kart == null: return
 	var m := 20.0 * k
 	if kart.done_at < 0:
 		var px := (92.0 + 26.0 * _pop) * k
 		var col: Color = [KIT.GOLD, Color("dfe6ea"), Color("eeb184")][_place - 1] if _place <= 3 else KIT.PAPER
-		var y := size.y - m
+		var y := 174 * k if touch else size.y - m
 		var wd := wide(str(_place), px)
 		var x := m if not mirror else size.x - m - wd - 3 * k - wide(nth(_place), px * .42)
 		say(str(_place), Vector2(x, y), px, col)
@@ -56,7 +61,7 @@ func _draw():
 		say(t, Vector2(size.x * .5 - wide(t, px) * .5, size.y * .24), px, KIT.GOLD)
 	if kart.item != "" or kart.item_wait > 0:
 		var r := (39.0 + 9.0 * _item_pop) * k
-		var c := Vector2(m + 39 * k if mirror else size.x - m - 39 * k, size.y - m - 39 * k if low else m + 39 * k)
+		var c := _item_center()
 		draw_circle(c + Vector2(0, 3 * k), r + 4 * k, Color(KIT.INK, .35), true, -1, true)
 		draw_circle(c, r + 4 * k, KIT.INK, true, -1, true)
 		draw_circle(c, r, KIT.PAPER, true, -1, true)

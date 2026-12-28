@@ -9,7 +9,7 @@ class ShopMain:
 		add_child(spawner)
 	func _process(_dt): pass
 	func _physics_process(_dt): pass
-	func set_save(account: Dictionary, _text: String):
+	func set_save(account: Dictionary, _text: String, _receipt := ""):
 		save = account
 		econ[1] = account
 		_apply_play(me())

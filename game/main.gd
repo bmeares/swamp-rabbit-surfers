@@ -61,6 +61,7 @@ var args := OS.get_cmdline_user_args()
 var check := "--check" in args        # headless test mode: see tools/check_multiplayer.sh
 var dedicated := "--server" in args
 var save := {"bucks": 0, "owned": [], "found": []}
+var _guest_progress := preload("res://net/guest_progress.gd").new()
 var econ := {}                          # server: peer -> save dict
 var leaving := false                    # on the way into Party Mode: nothing here takes a button any more (ui/input_guard.gd)
 var park_trial: Node3D
@@ -96,6 +97,8 @@ var content: Node3D                     # content/content.gd: NPCs, quests, rest
 var menus: CanvasLayer                  # ui/menus.gd: title, loading, pause
 var world_ready := false
 var begin_pending := false
+var _slot_pending := false
+var _choose_slot := false
 var loading_stage := "Preparing Greenville"
 var _loading_started_ms := -1
 var _loading_stage_started_ms := -1
@@ -187,17 +190,19 @@ func _ready():
 	toys.name = "FreePlayToys"
 	toys.main = self
 	add_child(toys)
-	if FileAccess.file_exists(SLOT_INDEX):
-		var index = JSON.parse_string(FileAccess.get_file_as_string(SLOT_INDEX))
-		if index is Dictionary: SAVE = "user://slot_%d.json" % clampi(int(index.get("active", 1)), 1, 6)
+	_restore_slot_binding()
 	SAVE_FILE.keep_copies(str(ProjectSettings.get_setting("application/config/version", "")))
 	if FileAccess.file_exists(SAVE):
 		var loaded = SAVE_FILE.read(SAVE)
-		if loaded is Dictionary: save = loaded
+		if loaded is Dictionary:
+			save = loaded
+			SAVE_FILE.activated(SAVE)
 	if get_tree().has_meta("start_slot"):
 		get_tree().remove_meta("start_slot")
 		_title()
-		begin.call_deferred(false)
+		if _choose_slot or SAVE_FILE.unreadable(SAVE) or not FileAccess.file_exists(SAVE):
+			_slot_problem.call_deferred("Couldn’t open that ride. Choose another one in Game Slots.")
+		else: begin.call_deferred(false)
 		return
 	if dedicated:
 		_host(false)
@@ -389,9 +394,11 @@ func _party_first() -> bool:
 
 func begin_party(device := _pressed_with, code := ""):
 	if leaving or begin_pending or _connection_world_pending or me() != null: return
+	if coop and not coop.leave_all():
+		_slot_problem(msg)
+		return
 	leaving = true
 	leave_online()
-	if coop: coop.leave_all()  # the party asks everybody in again
 	PARTY_DOOR.open(self, device, code)
 
 # ui/party_door.gd, behind the cloth: true once no worker is busy for this scene any more.
@@ -411,7 +418,11 @@ func _begin_ground_preparation():
 
 func begin(new_game: bool, joining := false):  # b36 joining: a co-op client (net.gd _on_joined) waits for its replicated rider
 	if begin_pending or leaving: return
+	if SAVE_FILE.unreadable(SAVE):
+		_slot_problem("This ride couldn’t be read. Choose another one in Game Slots.")
+		return
 	begin_pending = true
+	var joining_peer := multiplayer.multiplayer_peer if joining else null
 	var events := get_node_or_null("/root/Events")
 	if events and not joining and events.has_method("use_calendar"):
 		events.use_calendar(int(save.get("calendar_month",0)), int(save.get("calendar_year",0)), int(save.get("calendar_day",1)))
@@ -427,27 +438,32 @@ func begin(new_game: bool, joining := false):  # b36 joining: a co-op client (ne
 	menus.present_loading()  # b47: on screen now (the backdrop + first card over the still), not on some later node_added
 	await get_tree().process_frame
 	await get_tree().process_frame
+	if _join_interrupted(joining_peer, l): return
 	# Build after the player chooses Continue / New Game so startup remains
 	# interactive while the renderer and world assets initialize.
 	if not has_node("World"):
 		_set_loading_stage("Preparing game files")
 		await _boot_wait()
+		if _join_interrupted(joining_peer, l): return
 		# A quick start had no time on the title to prepare the ground: the worker begins
 		# before the environment is set up, and _start takes over its result.
 		_begin_ground_preparation()
 		_set_loading_stage("Building Greenville")
 		await _start(true)
+		if _join_interrupted(joining_peer, l): return
 	if not _exploration_ready:
 		_set_loading_stage("Meeting the neighbors" if free_play() else "Preparing Story")
 		await _start_exploration(true)
 	while not world_ready:
+		if _join_interrupted(joining_peer, l): return
 		await get_tree().process_frame
+	if _join_interrupted(joining_peer, l): return
 	if new_game:
 		var kept_difficulty := int(save.get("difficulty", 0))  # b39: a restart keeps the chosen difficulty
 		save = {"bucks": STARTER_BUCKS, "owned": [], "found": [], "outfit": save.get("outfit", "casual"), "free_play": free_play()}
 		if kept_difficulty > 0: save.difficulty = kept_difficulty
 		if FileAccess.file_exists(SAVE):  # the wardrobe's look (docs/CHECKPOINT-wardrobe.md) carries over like the outfit
-			var old = JSON.parse_string(FileAccess.get_file_as_string(SAVE))
+			var old = SAVE_FILE.read(SAVE)
 			if old is Dictionary and old.get("appearance") is Dictionary:
 				save.appearance = old.appearance
 		env.load_state({})  # fall, 18:30 (DESIGN.md default)
@@ -463,12 +479,13 @@ func begin(new_game: bool, joining := false):  # b36 joining: a co-op client (ne
 			content.prepare_world_entities()
 	if has_node("/root/Crowd"): $"/root/Crowd".prepare()
 	if lifestyle: lifestyle._prepare_entries()  # every door in town: now, not at her first step (a tenth of a second on a Steam Deck)
-	menus.hide_title()
-	if me() == null and joining:
-		var tj := 0
-		while me() == null and tj < 1800:
+	if joining:
+		var until := Time.get_ticks_msec() + 30000
+		while me() == null and Time.get_ticks_msec() < until:
+			if _join_interrupted(joining_peer, l): return
 			await get_tree().process_frame
-			tj += 1
+		if _join_interrupted(joining_peer, l, true): return
+	menus.hide_title()
 	if me() == null and not joining:
 		_offline()
 	# Wait for the immediate collision area; distant scenery keeps streaming during play.
@@ -489,19 +506,22 @@ func begin(new_game: bool, joining := false):  # b36 joining: a co-op client (ne
 		rider.select_vehicle("bike")
 	await get_tree().physics_frame
 	await get_tree().physics_frame  # let newly attached collision reach the physics server
-	if not await _wait_startup_ring(w, at, STARTUP_RADIUS, false, STARTUP_GROUND_TIMEOUT_MS):
+	if not await _wait_startup_ring(w, at, STARTUP_RADIUS, false, STARTUP_GROUND_TIMEOUT_MS, joining_peer):
+		if _join_interrupted(joining_peer, l, true): return
 		_fail_startup(l, w)
 		return
 	_set_loading_stage("Preparing nearby scenery")
 	menus.progress_src = func(): return 0.85 + 0.05 * w.ring_progress(at, NEARBY_SCENERY_RADIUS, false)
 	# Nearby tile visuals include the park's canopy. Finish them under the cover
 	# at the loading budget, instead of leaving them to the 2 ms play-time pump.
-	if not await _wait_startup_ring(w, at, NEARBY_SCENERY_RADIUS, false, STARTUP_GROUND_TIMEOUT_MS):
+	if not await _wait_startup_ring(w, at, NEARBY_SCENERY_RADIUS, false, STARTUP_GROUND_TIMEOUT_MS, joining_peer):
+		if _join_interrupted(joining_peer, l, true): return
 		_fail_startup(l, w)
 		return
 	# Separate landmark interiors and distant decoration retain a bounded wait.
 	if DisplayServer.get_name() != "headless":
-		await _wait_startup_ring(w, at, NEARBY_SCENERY_RADIUS, true, 1500 if OS.has_feature("mobile") else STARTUP_SCENERY_TIMEOUT_MS)
+		await _wait_startup_ring(w, at, NEARBY_SCENERY_RADIUS, true, 1500 if OS.has_feature("mobile") else STARTUP_SCENERY_TIMEOUT_MS, joining_peer)
+	if _join_interrupted(joining_peer, l, true): return
 	# Hand the real rider camera back before WARMUP copies its projection/cull_mask.
 	if is_instance_valid(rider) and rider.cam:
 		rider.cam.make_current()
@@ -512,6 +532,7 @@ func begin(new_game: bool, joining := false):  # b36 joining: a co-op client (ne
 	var graphics := [0.0]
 	menus.progress_src = func(): return 0.9 + 0.08 * graphics[0]
 	await WARMUP.run(get_tree(), self, func(f): graphics[0] = f)
+	if _join_interrupted(joining_peer, l, true): return
 	get_viewport().disable_3d = false
 	w.pump_budget_ms = w.STREAM_BUDGET_MS
 	_set_loading_stage("Finishing up")
@@ -529,7 +550,11 @@ func begin(new_game: bool, joining := false):  # b36 joining: a co-op client (ne
 		map.warm()  # b39 UI: the map's labels / search index build under the loading still, not on first open
 		await get_tree().process_frame
 	if map and not map.visible and map_block_reason() == "": map.visible = true; await get_tree().process_frame; map.visible = false  # b40 ROBUST: the first open's layout + draw under the still (menus layer 10 covers the map's 8)
-	if is_instance_valid(rider): rider.set_physics_process(true)
+	if _join_interrupted(joining_peer, l, true): return
+	if is_instance_valid(rider):
+		if not joining and cutscenes and not cutscenes.active():
+			cutscenes.face_opening_walk(rider)
+		rider.set_physics_process(true)
 	w.visible = true
 	get_viewport().disable_3d = false
 	if not joining:  # b40 ROBUST: no 0.4-1.3 h drift from the load (the season stays the calendar's)
@@ -564,14 +589,50 @@ func _finish_loading_timing(outcome: String):
 	print("STARTUP complete outcome=",outcome," total_ms=",now-_loading_started_ms)
 	_loading_started_ms=-1;_loading_stage_started_ms=-1
 
-func _wait_startup_ring(world: Node, at: Vector2, radius: float, scenery: bool, timeout_ms: int) -> bool:
+# A disconnected guest must never resume an old loading coroutine into an
+# empty world. The transport identifies this invitation even across a rejoin.
+func _join_alive(peer: MultiplayerPeer) -> bool:
+	return multiplayer.multiplayer_peer == peer and peer.get_connection_status() == MultiplayerPeer.CONNECTION_CONNECTED
+
+func _join_interrupted(peer: MultiplayerPeer, loading: Control, need_rider := false) -> bool:
+	if not peer or (_join_alive(peer) and (not need_rider or me())): return false
+	var timed_out := _join_alive(peer)
+	_clear_construction_view()
+	_finish_loading_timing("join interrupted")
+	if multiplayer.multiplayer_peer == peer: leave_online()
+	var world := get_node_or_null("World")
+	if world:
+		world.pump_budget_ms = world.STREAM_BUDGET_MS
+		world.visible = false
+	if env: env.frozen = true
+	get_viewport().disable_3d = true
+	begin_pending = false
+	menus.progress_src = Callable()
+	if is_instance_valid(loading): loading.queue_free()
+	if not is_instance_valid(menus.title_ui): menus.show_title()
+	if timed_out: _slot_problem("Your rider couldn’t join this time. Check the connection and try again.")
+	return true
+
+func _wait_startup_ring(world: Node, at: Vector2, radius: float, scenery: bool, timeout_ms: int, peer: MultiplayerPeer = null) -> bool:
 	var started := Time.get_ticks_msec()
-	while world.ring_progress(at, radius, scenery) < 1.0:
-		if Time.get_ticks_msec() - started >= timeout_ms:
+	var last_progress := started
+	var best: float = world.ring_progress(at, radius, scenery)
+	while best < 1.0:
+		if peer and (not _join_alive(peer) or not me()): return false
+		var now := Time.get_ticks_msec()
+		# Slow drives and busy machines can still be loading collision
+		# when the original minute is up. Allow real work to finish, with
+		# a hard limit even if it keeps inching forward. Decoration never
+		# extends the wait.
+		if now - last_progress >= timeout_ms or now - started >= 3 * timeout_ms:
 			push_warning("STARTUP timeout stage=%s radius=%.0f scenery=%s progress=%.3f elapsed_ms=%d" % [
-				loading_stage, radius, scenery, world.ring_progress(at, radius, scenery), Time.get_ticks_msec() - started])
+				loading_stage, radius, scenery, best, now - started])
 			return false
 		await get_tree().process_frame
+		var progress: float = world.ring_progress(at, radius, scenery)
+		if progress > best:
+			best = progress
+			if not scenery: last_progress = Time.get_ticks_msec()
 	print("STARTUP ring radius=%.0f scenery=%s elapsed_ms=%d" % [radius, scenery, Time.get_ticks_msec() - started])
 	return true
 
@@ -599,6 +660,12 @@ func _fail_startup(loading: Control, world: Node3D):
 	menus._footer(ui[2], ui[3], func(): ui[0].queue_free())
 
 func to_title():
+	# A failed write must leave both riders, their controls and their unsaved
+	# progress in place, so the very same operation can be retried.
+	if not save_time() or (coop and not coop.leave_all()):
+		if menus and menus.has_method("save_problem"): menus.save_problem(msg, false)
+		return
+	if menus and menus.get("pause_ui"): menus.close_pause()
 	_cancel_travel_transition()
 	if trishaw: trishaw.part()
 	if lifestyle:
@@ -607,9 +674,6 @@ func to_title():
 		lifestyle.close_panel()
 		if lifestyle.valet and lifestyle.valet.active(): lifestyle.valet._fold()
 		if lifestyle.inside: lifestyle.leave()
-	save_time()
-	if coop:
-		coop.leave_all()
 	var p := me()
 	if p:
 		p.free()
@@ -618,20 +682,25 @@ func to_title():
 	env.frozen = true
 
 # The clock and season live in save.json ("time"), written on pause, title, quit and every 30 s.
-func save_time():
-	if env == null:
-		return
+func save_time() -> bool:
+	# The last world stays loaded behind the title. Its clock and location
+	# belong to the old ride, even if the active slot has since been deleted.
+	# A host can also replicate our rider while Back still cancels the join.
+	# Only accepting the world (hiding the title) makes that position ours.
+	if env == null or begin_pending or (menus and menus.title_ui) or me() == null:
+		return true
 	save.time = env.state()
 	var rider := me()
-	if rider:
-		var pos: Vector3 = lifestyle.outside.origin if lifestyle and lifestyle.inside else rider.global_position
-		if lifestyle and not lifestyle.concert_return.is_empty(): pos = lifestyle.concert_return.transform.origin
-		save.position = [pos.x, pos.y, pos.z]
-		save.last_ride = rider._last_ride  # tomorrow a tap of the ride button brings the same one
+	var pos: Vector3 = lifestyle.outside.origin if lifestyle and lifestyle.inside else rider.global_position
+	if lifestyle and not lifestyle.concert_return.is_empty(): pos = lifestyle.concert_return.transform.origin
+	save.position = [pos.x, pos.y, pos.z]
+	save.last_ride = rider._last_ride  # tomorrow a tap of the ride button brings the same one
 	if econ.has(multiplayer.get_unique_id()):
 		econ[multiplayer.get_unique_id()].time = save.time
 	save.time.frozen = bool(save.time.get("stopped", false))  # what a scene, a seat or the title holds for a while runs on next time
-	if not SAVE_FILE.write(SAVE, save): msg = "The game can't save right now. Your disk may be full."
+	if SAVE_FILE.write(SAVE, save): return true
+	msg = "Couldn’t save this ride. Check your storage and try again."
+	return false
 
 func set_season(s: String):
 	if env == null:
@@ -647,9 +716,10 @@ func _notification(what):
 # Quit (menu, window close): save, then end the process at the OS level on desktop. A normal SceneTree quit frees
 # every node of the streamed world, its MultiMeshes and physics shapes first, which took Bennett's laptop a long
 # time. Phones, the web and headless checks quit the normal way.
-func quit_now():
-	save_time()
-	if coop: coop.save_profiles()  # b48: local co-op players on a game slot keep what they earned
+func quit_now(discard := false):
+	if not discard and (not save_time() or (coop and not coop.save_profiles())):
+		if menus and menus.has_method("save_problem"): menus.save_problem(msg, true)
+		return
 	DRAW_THREAD.finish()
 	if not OS.has_feature("mobile") and not OS.has_feature("web") and DisplayServer.get_name() != "headless":
 		OS.kill(OS.get_process_id())
@@ -994,10 +1064,14 @@ func _host(local_player: bool):
 		hello.rpc_id(1, save)
 
 func _join(ip: String):
+	if not prepare_online_profile():
+		printerr("Cannot join with an unreadable saved ride.")
+		get_tree().quit(1)
+		return
 	var peer := ENetMultiplayerPeer.new()
 	peer.create_client(ip, PORT)
 	multiplayer.multiplayer_peer = peer
-	multiplayer.connected_to_server.connect(func(): hello.rpc_id(1, save))
+	multiplayer.connected_to_server.connect(join_profile)
 	multiplayer.connection_failed.connect(func(): print("CLIENT connection failed"); get_tree().quit(1))
 	multiplayer.server_disconnected.connect(func(): print("CLIENT server gone"); get_tree().quit(0 if check else 1))
 	_start()
@@ -1201,11 +1275,45 @@ func me() -> Node:
 
 # --- economy (server authoritative) --------------------------------------------
 
-# ponytail: server trusts the client's local save on join; move saves server-side when bucks matter.
+func join_profile():
+	_guest_progress.begin(multiplayer.multiplayer_peer, SAVE, save)
+	hello.rpc_id(1, save)
+
+func reserve_order(order: String, price: int) -> bool:
+	if multiplayer.is_server(): return true
+	sync_guest_progress()
+	if _guest_progress.reserve(multiplayer.multiplayer_peer, SAVE, save, order, price): return true
+	msg = "Waiting for the shop to confirm your order." if _guest_progress.reserved(multiplayer.multiplayer_peer, SAVE) > 0 else "Not enough Rabbit Bucks."
+	return false
+
+func sync_guest_progress():
+	if multiplayer.is_server() or multiplayer.multiplayer_peer.get_connection_status() != MultiplayerPeer.CONNECTION_CONNECTED: return
+	var changes := _guest_progress.outgoing(multiplayer.multiplayer_peer, SAVE, save)
+	if not changes.is_empty(): personal_progress.rpc_id(1, changes)
+
+func commit_guest(s: Dictionary, text: String):
+	save = s
+	if text != "": msg = text
+	if not SAVE_FILE.write(SAVE, save): msg = "The game can’t save right now. Your disk may be full."
+	sync_guest_progress()
+
+@rpc("any_peer", "call_remote", "reliable")
+func personal_progress(changes: Dictionary):
+	if not multiplayer.is_server(): return
+	var id := multiplayer.get_remote_sender_id()
+	if id > 1 and econ.has(id):
+		_guest_progress.apply_personal(econ[id], changes)
+
+# Only the initial greeting seeds this guest's account. Later personal commits
+# must never replace a confirmed order while its reply is still in flight.
 @rpc("any_peer", "call_local", "reliable")
 func hello(client_save: Dictionary):
+	if not multiplayer.is_server(): return
 	var id := multiplayer.get_remote_sender_id()
-	econ[id] = client_save.duplicate(true)  # v2 adds outfit, flags, quests, done, tips (content.gd)
+	if id != 1 and econ.has(id): return
+	econ[id] = client_save.duplicate(true)
+	econ[id].erase(_guest_progress.ADJUSTMENT)
+	econ[id].erase(_guest_progress.LOOK_VERSION)
 	econ[id].bucks = int(client_save.get("bucks", 0))
 	for k in ["owned", "found"]:
 		econ[id][k] = client_save.get(k, [])
@@ -1233,10 +1341,10 @@ func buy(item: String):
 	elif e.bucks < PRICES[item]:
 		why = "Need %d Rabbit Bucks." % PRICES[item]
 	else:
-		e.bucks -= PRICES[item]
+		preload("res://ride_wallet.gd").adjust(self, e, -int(PRICES[item]))
 		e.owned.append(item)
 		why = "Bought %s! Tab / Y / Mode to switch." % item
-	set_save.rpc_id(id, e, why)
+	set_save.rpc_id(id, e, why, "ride/" + item)
 
 # The outfit as a saved value (ui/wardrobe.gd writes save.appearance; the crowd's riders read save.outfit). The Cafe's
 # "Wear:" buttons are gone (the wardrobe replaced them); this setter stays for tools/check_activities.gd's wardrobe step.
@@ -1248,10 +1356,11 @@ func wear(o: String):
 		set_save.rpc_id(id, econ[id], "Wearing: " + o)
 
 @rpc("authority", "call_local", "reliable")
-func set_save(s: Dictionary, text: String):
-	if preload("res://explore/party_pickup.gd").suspended(self): return
-	# Bike records belong to this rider. An online host still has the copy from join.
-	if not multiplayer.is_server() and save.has("bike_tricks"): s.bike_tricks = save.bike_tricks
+func set_save(s: Dictionary, text: String, receipt := ""):
+	if not receipt.is_empty(): _guest_progress.settle(receipt)
+	if preload("res://explore/party_pickup.gd").suspended(self) or SAVE_FILE.unreadable(SAVE): return
+	if not multiplayer.is_server():
+		s = _guest_progress.receive(multiplayer.multiplayer_peer, SAVE, save, s)
 	save = s
 	# A hidden rabbit found in the middle of a task: the coin, its sound and the count are enough.
 	if not (text.contains("idden rabbit") and content and content.in_a_task()): msg = text
@@ -1278,47 +1387,102 @@ func set_free_play(on: bool):
 	if me() or FileAccess.file_exists(SAVE): return
 	save.free_play = on
 
+# The index is only a shortcut to the chosen ride. If it was lost, a single
+# numbered save is unambiguous. In a household with several riders, Continue
+# must ask whose ride it is before it can write anything or join a host.
+func _restore_slot_binding():
+	var indexed := FileAccess.file_exists(SLOT_INDEX)
+	var index = SAVE_FILE.read(SLOT_INDEX) if indexed else null
+	var active = index.get("active") if index is Dictionary else null
+	if (active is float or active is int) and active >= 1 and active <= 6 and int(active) == active:
+		SAVE = "user://slot_%d.json" % int(active)
+		if FileAccess.file_exists(SAVE): return
+	var files: Array[String] = []
+	for i in range(1, 7):
+		var path := "user://slot_%d.json" % i
+		if FileAccess.file_exists(path): files.append(path)
+	if not files.is_empty():
+		SAVE = files[0]
+		_choose_slot = files.size() > 1
+	elif indexed and SAVE == "user://save.json":
+		# A deleted last ride leaves the old pre-slots backup untouched.
+		SAVE = "user://slot_1.json"
+
+# Preserve the original bytes and bind the numbered copy before the first
+# online write. A preview followed by Back and Join must use Continue's ride.
+func _migrate_legacy() -> bool:
+	if SAVE != "user://save.json" or FileAccess.file_exists(SLOT_INDEX): return true
+	var path := "user://slot_1.json"
+	if not FileAccess.file_exists(path):
+		if not FileAccess.file_exists(SAVE): return true
+		if SAVE_FILE.read(SAVE) == null or SAVE_FILE.unreadable(SAVE): return false
+		var temp := path + ".migrating"
+		if DirAccess.copy_absolute(SAVE, temp) != OK: return false
+		if FileAccess.get_file_as_bytes(temp) != FileAccess.get_file_as_bytes(SAVE) or DirAccess.rename_absolute(temp, path) != OK:
+			DirAccess.remove_absolute(temp)
+			return false
+	var existing = SAVE_FILE.read(path)
+	if not existing is Dictionary: return false
+	if not SAVE_FILE.write(SLOT_INDEX, {"active": 1, "legacy_migrated": true}): return false
+	SAVE = path
+	if not me():
+		save = existing
+		econ.clear()
+	SAVE_FILE.activated(SAVE)
+	return true
+
+func prepare_online_profile() -> bool:
+	if _choose_slot or SAVE_FILE.unreadable(SAVE) or not _migrate_legacy(): return false
+	if FileAccess.file_exists(SAVE) and SAVE_FILE.read(SAVE) == null: return false
+	if coop and not coop.save_profiles(): return false
+	return true
+
 func slots() -> Array:
-	# Preserve the original save byte for byte, and copy it into the first slot once.
-	if not FileAccess.file_exists(SLOT_INDEX) and FileAccess.file_exists("user://save.json") and not FileAccess.file_exists("user://slot_1.json"):
-		DirAccess.copy_absolute("user://save.json", "user://slot_1.json")
+	_migrate_legacy()
 	var result := []
 	for i in range(1, 7):
 		var path := "user://slot_%d.json" % i
-		var value = JSON.parse_string(FileAccess.get_file_as_string(path)) if FileAccess.file_exists(path) else null
-		result.append({"id": i, "exists": FileAccess.file_exists(path), "data": value if value is Dictionary else {}})
+		var occupied := FileAccess.file_exists(path)
+		var value = SAVE_FILE.read(path) if occupied else null
+		result.append({"id": i, "exists": occupied, "data": value if value is Dictionary else {}, "unreadable": occupied and value == null})
 	return result
 
 func delete_slot(id: int) -> bool:
-	# Slot management belongs to the title screen; never delete a running world.
-	if id < 1 or id > 6 or me() != null or menus == null or menus.title_ui == null: return false
+	# No deletion while a ride is starting or already underway.
+	if id < 1 or id > 6 or _slot_pending or begin_pending or me() != null or menus == null or menus.title_ui == null: return false
+	if coop and coop.slot_player(id) > 0: return false
 	var path := "user://slot_%d.json" % id
 	if not FileAccess.file_exists(path): return false
-	# Write the migration tombstone before removing data; fail safely if unwritable.
-	var index := FileAccess.open(SLOT_INDEX, FileAccess.WRITE)
-	if index == null: return false
-	index.store_string(JSON.stringify({"active": clampi(int(SAVE.trim_prefix("user://slot_").trim_suffix(".json")), 1, 6), "legacy_migrated": true}))
-	index.flush()
-	if index.get_error() != OK: return false
-	if DirAccess.remove_absolute(path) != OK: return false
-	if SAVE == path:
-		SAVE = "user://slot_1.json"
-		save = {"bucks": 0, "owned": [], "found": []}
+	var current := clampi(int(SAVE.trim_prefix("user://slot_").trim_suffix(".json")), 1, 6)
+	var next := current
+	var fallback := {"bucks": 0, "owned": [], "found": []}
+	if current == id:
+		next = id  # now empty, if no other ride is available
 		for other in range(1, 7):
+			if other == id or (coop and coop.slot_player(other) > 0): continue
 			var remaining := "user://slot_%d.json" % other
-			if FileAccess.file_exists(remaining):
-				var loaded = SAVE_FILE.read(remaining)
-				if loaded is Dictionary:
-					SAVE = remaining; save = loaded; break
-	# Keep the index even after the last deletion, so the legacy save is not
-	# automatically imported again and appears to undo the player's deletion.
-	index.seek(0)
-	index.store_string(JSON.stringify({"active": clampi(int(SAVE.trim_prefix("user://slot_").trim_suffix(".json")), 1, 6), "legacy_migrated": true}))
-	index.close()
+			if not FileAccess.file_exists(remaining): continue
+			var loaded = SAVE_FILE.read(remaining)
+			if loaded is Dictionary:
+				next = other
+				fallback = loaded
+				break
+	# Resolve Continue before deleting anything. Even the last deletion needs
+	# an index so the original, untouched legacy save isn't reimported.
+	if not SAVE_FILE.write(SLOT_INDEX, {"active": next, "legacy_migrated": true}): return false
+	if DirAccess.remove_absolute(path) != OK:
+		SAVE_FILE.write(SLOT_INDEX, {"active": current, "legacy_migrated": true})
+		return false
+	preload("res://ui/slot_info.gd").delete_thumb(path)
+	if current == id:
+		econ.clear()
+		SAVE = "user://slot_%d.json" % next
+		save = fallback
+		SAVE_FILE.activated(SAVE)
 	return true
 
-func create_slot(id: int, mode: String, difficulty := 0) -> bool:
-	if id < 1 or id > 6 or mode not in ["story", "free"]: return false
+func create_slot(id: int, mode: String, difficulty := 0, look := {}) -> bool:
+	if id < 1 or id > 6 or _slot_pending or begin_pending or mode not in ["story", "free"]: return false
 	var path := "user://slot_%d.json" % id
 	if FileAccess.file_exists(path): return false
 	var fresh := {"bucks": STARTER_BUCKS, "owned": [], "found": [], "outfit": "casual", "free_play": mode == "free", "schema": 2, "new_slot": true,
@@ -1333,28 +1497,65 @@ func create_slot(id: int, mode: String, difficulty := 0) -> bool:
 	else: load("res://content/first_hour.gd").new_story(fresh)  # October, golden light
 	preload("res://content/free_play_unlocks.gd").grant(fresh)  # a no-op for Story
 	if mode == "story" and difficulty > 0: fresh["difficulty"] = clampi(difficulty, 0, 2)  # b39 content/difficulty.gd; absent = Easy
-	return SAVE_FILE.write(path, fresh)
+	if not look.is_empty():
+		fresh.appearance = PLAYER.normalize(look)
+		fresh.outfit = fresh.appearance.outfit
+	if not SAVE_FILE.write(path, fresh): return false
+	preload("res://ui/slot_info.gd").delete_thumb(path)
+	return true
 
 func select_slot(id: int, mode := "", difficulty := 0):
-	if id < 1 or id > 6 or begin_pending: return  # already on its way: a second press must not start the loading over
+	if id < 1 or id > 6 or begin_pending or _slot_pending: return  # already on its way: a second press must not start the loading over
+	if coop and coop.slot_player(id) > 0:
+		_slot_problem("Player %d is using this slot. Choose another ride or have them leave first." % coop.slot_player(id))
+		return
+	if coop and not coop.save_profiles():
+		_slot_problem(msg)
+		return
 	var path := "user://slot_%d.json" % id
-	if mode != "" and not create_slot(id, mode, difficulty): return
-	if not FileAccess.file_exists(path): return
+	if mode != "" and not create_slot(id, mode, difficulty):
+		_slot_problem("Couldn’t create this ride. Check your free space or pick another slot.")
+		return
+	if not FileAccess.file_exists(path):
+		_slot_problem("This slot is empty. Pick another ride or start a new one.")
+		return
 	var selected = SAVE_FILE.read(path)
 	if not selected is Dictionary:
-		msg = "This slot could not be read. Its file has been preserved."
+		_slot_problem("This slot could not be read. Its file has been preserved.")
 		return
-	FileAccess.open(SLOT_INDEX, FileAccess.WRITE).store_string(JSON.stringify({"active": id}))
+	if not SAVE_FILE.write(SLOT_INDEX, {"active": id, "legacy_migrated": true}):
+		_slot_problem("Couldn’t select this ride. Your slot is safe. Check your free space and try again.")
+		return
+	_choose_slot = false
 	if not has_node("World") and not begin_pending and (coop == null or not coop.active()):
 		SAVE = path
 		save = selected
+		SAVE_FILE.activated(SAVE)
 		econ.clear()
 		get_tree().paused = false
-		begin.call_deferred(false)
+		_slot_pending = true
+		_begin_selected_slot.call_deferred()
 		return
-	get_tree().set_meta("start_slot", true)
-	get_tree().paused = false
-	get_tree().reload_current_scene()
+	var tree := get_tree()
+	var was_paused := tree.paused
+	_slot_pending = true
+	tree.set_meta("start_slot", true)
+	tree.paused = false
+	if tree.current_scene == null or tree.reload_current_scene() != OK:
+		# The index and slot are already safely on disk. Let the player retry
+		# without a stale start request or a permanent double-tap guard.
+		tree.remove_meta("start_slot")
+		tree.paused = was_paused
+		_slot_pending = false
+		_slot_problem("Your ride is saved. Couldn’t load it this time. Please try again.")
+
+func _begin_selected_slot():
+	_slot_pending = false
+	begin(false)
+
+func _slot_problem(detail: String):
+	msg = detail
+	if menus and menus.title_ui: menus.slot_problem(detail)
 
 func _apply_play(p: Node):
 	var fp := free_play()

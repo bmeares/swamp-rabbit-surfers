@@ -17,19 +17,26 @@ var looking := {}             # species -> seconds of continuous looking
 var stamped := 0
 var _t := 0.0
 
-func _process(dt):
+func _process(dt: float):
 	if not ex.bind():
+		looking.clear()
+		_t = 0.
 		return
-	_t -= dt
-	if _t > 0.0:
+	# Keep the scan inexpensive but count the time that actually elapsed.
+	# At 12 fps two frames take 167 ms. Counting them as 100 made a
+	# butterfly leave before the rider could get a stamp.
+	_t += minf(dt, .25)
+	if _t < STEP - .00001:
 		return
-	_t = STEP
+	var elapsed := _t
+	_t = 0.
 	if ex.main.content and ex.main.content.in_a_task():   # a heron can wait: no card in the middle of a mission
 		looking.clear()
 		return
 	var p: Node3D = ex.rider()
 	var wl: Node = ex.main.wildlife
 	if p == null or wl == null or not wl.has_method("sightable"):
+		looking.clear()
 		return
 	var j: Dictionary = ex.journal()
 	var cam := get_viewport().get_camera_3d()
@@ -54,7 +61,7 @@ func _process(dt):
 		if not now.has(sp):
 			looking.erase(sp)
 	for sp in now:
-		looking[sp] = looking.get(sp, 0.0) + STEP
+		looking[sp] = looking.get(sp, 0.0) + elapsed
 		if looking[sp] >= LOOK_S - 0.001:
 			stamp(sp, now[sp].global_position)
 			looking.erase(sp)

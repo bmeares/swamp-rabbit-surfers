@@ -40,7 +40,7 @@ var _net_say := ""
 var _joined := []         # guest: which seats stand here
 
 func _ready():
-	_k = clampf(get_viewport().get_visible_rect().size.y / 800.0, .7, 2.0)
+	_k = 1.0 if host.touch else clampf(get_viewport().get_visible_rect().size.y / 800.0, .7, 2.0)
 	_place()
 	cam = preload("res://games/cam.gd").new()
 	cam.hold = true
@@ -49,10 +49,13 @@ func _ready():
 	_ui = CanvasLayer.new()
 	_ui.layer = 6
 	add_child(_ui)
-	_root = Control.new()
-	_root.set_anchors_preset(Control.PRESET_FULL_RECT)
-	_root.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_ui.add_child(_root)
+	if host.touch:
+		_root = host.touch.frame(_ui, 1000.0)
+	else:
+		_root = Control.new()
+		_root.set_anchors_preset(Control.PRESET_FULL_RECT)
+		_root.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		_ui.add_child(_root)
 	_title = KIT.label("Swamp Rabbit Games", int(64 * _k), KIT.PAPER, true, int(20 * _k))
 	_title.set_anchors_preset(Control.PRESET_TOP_WIDE)
 	_title.offset_top = 18 * _k
@@ -135,7 +138,7 @@ func _show_state(m: Array):
 		if r[1] and not c.ready:
 			var a = av[s.id]
 			a.cheer(true)
-			get_tree().create_timer(.9, false).timeout.connect(func(): if is_instance_valid(a): a.cheer(false))
+			a.create_tween().tween_callback(a.cheer.bind(false)).set_delay(.9)
 		c.row = clampi(r[0], 0, ROWS.size() - 1); c.ready = r[1]; c.typing = r[2]
 		_draw_card(s)
 	var was := step
@@ -153,6 +156,7 @@ func _net_close():
 	_net_who = null
 	if _net: _net.queue_free()
 	_net = null
+	if host.touch: _foot_text()
 
 func _net_draw():
 	if _net: _net.queue_free()
@@ -188,6 +192,7 @@ func _net_draw():
 		v.add_child(BUTTON.row([["ud", "Letter"], ["lr", "Next"], ["a", "Join"]], _k * .8, false))
 	else: add.call("One moment …", 28, KIT.INK)
 	if _net_say != "": add.call(_net_say, 20, KIT.RUST.darkened(.2))
+	if host.touch: _foot_text()
 
 func _net_input(dt: float):
 	if _net_who == null or _net_who.gone: _net_who = host.leader()
@@ -288,6 +293,12 @@ func _drop(s):
 	sound("no")
 
 func _spots() -> float: return minf(2.1, 14.4 / maxf(1, seats.size()))
+func touch_buttons() -> Array:
+	if _net_who and _net_step == "busy": return []
+	if step == "what" or _net_who or seats.is_empty(): return ["a", "b"]
+	if host.link: return ["a", "b", "x", "y"]
+	return ["a", "b", "x", "y", "rb"] # Play online
+
 func _feet():      # line up, evenly
 	for i in seats.size():
 		var a = av[seats[i].id]
@@ -303,6 +314,8 @@ func _foot_text():
 	else: l = [["ud", "Choose"], ["lr", "Change"], ["a", "Start"], ["b", "Back"]]
 	if step == "who" and not seats.is_empty() and host.link == null: l.append(["rb", "Play online"])
 	if remote: l = [["ud", "Choose"], ["lr", "Change"], ["y", "Surprise me"], ["b", "Leave"]] if step == "who" else []
+	if host.touch and _net_who:
+		l = [["ud", "Choose"], ["a", "Select"], ["b", "Back"]] if _net_step == "menu" else []
 	_foot = BUTTON.row(l, _k)
 	_foot.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
 	_foot.offset_top = -50 * _k; _foot.offset_bottom = -12 * _k
@@ -450,7 +463,8 @@ func _choose(s, dt: float):
 		c.ready = true
 		var a = av[s.id]
 		a.cheer(true)
-		get_tree().create_timer(.9, false).timeout.connect(func(): if is_instance_valid(a): a.cheer(false))
+		# A quick second tap can already have replaced the lobby when the cheer ends.
+		a.create_tween().tween_callback(a.cheer.bind(false)).set_delay(.9)
 		sound("yes"); _draw_card(s)
 		if seats.all(func(q): return _cards[q.id].ready): _go_what()
 		return
@@ -576,7 +590,7 @@ func _draw_what():
 		var q := VBoxContainer.new()
 		q.alignment = BoxContainer.ALIGNMENT_CENTER
 		p.add_child(q)
-		for l in [KIT.label(ms[i][1], int(32 * _k), KIT.INK, true), KIT.label(ms[i][2], int(17 * _k), KIT.INK.lightened(.15))]:
+		for l in [KIT.label(ms[i][1], int(32 * _k), KIT.INK, true), KIT.label(ms[i][2], 23 if host.touch else int(17 * _k), KIT.INK.lightened(.15))]:
 			l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 			l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 			l.custom_minimum_size.x = 250 * _k
@@ -602,10 +616,10 @@ func _draw_what():
 		p.add_child(q)
 		var t := _say(ls[i])
 		p.custom_minimum_size.x = 440 * _k
-		var name_l := KIT.label(t[0], int(18 * _k), KIT.INK.lightened(.3))
+		var name_l := KIT.label(t[0], 25 if host.touch else int(18 * _k), KIT.INK.lightened(.3))
 		name_l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		q.add_child(name_l)
-		q.add_child(KIT.label(("‹  %s  ›" if on else "%s") % t[1], int(21 * _k), KIT.INK))
+		q.add_child(KIT.label(("‹  %s  ›" if on else "%s") % t[1], 26 if host.touch else int(21 * _k), KIT.INK))
 		g.add_child(p)
 
 func _what_input(dt: float):
@@ -646,18 +660,23 @@ func _start():
 
 func _process(dt: float):
 	_t += dt
-	# a slow camera; figures stand high enough for the cards under them
+	# On narrow touch screens the name cards go above the guests, clear of both thumbs.
+	var above: bool = host.touch and step == "who" and _root.size.x < 1080
 	var wide := maxf(4.6, seats.size() * _spots() + 1.4)
 	var asp := get_viewport().get_visible_rect().size.aspect()
 	var d := maxf(8.2 if step == "who" else 10.4, wide * .5 / (tan(deg_to_rad(16)) * asp))
+	if above: d = maxf(d, 12.6)
 	var from := Vector3(sin(_t * .12) * .25, 2.3 + d * .08, .6 + d)
 	cam.fov = 32
-	var want := Transform3D(Basis(), from).looking_at(Vector3(0, 1.2 if step == "who" else 2.95, 0))
-	cam.global_transform = want if _t < .1 else cam.global_transform.interpolate_with(want, 1 - exp(-4 * dt))
+	var height := 1.2 if step == "who" else 2.95
+	var want := Transform3D(Basis(), from).looking_at(Vector3(0, 1.65 if above else height, 0))
+	cam.global_transform = want if _t < .1 or above else cam.global_transform.interpolate_with(want, 1 - exp(-4 * dt))
 	for s in seats:
 		var b: Control = _cards[s.id].box
 		if b == null or not av.has(s.id): continue
-		var p := cam.unproject_position(Vector3(av[s.id].position.x, .3, .9))
-		b.visible = step == "who"
+		var p := cam.unproject_position(Vector3(av[s.id].position.x, 3.1 if above else .3, .9))
+		b.visible = step == "who" and (not host.touch or not _net)
 		av[s.id].tag.visible = false
-		b.position = Vector2(p.x - b.size.x * .5, minf(p.y + 12 * _k, get_viewport().get_visible_rect().size.y - b.size.y - 58 * _k))
+		if host.touch: p = _root.get_global_transform().affine_inverse() * p
+		b.position = Vector2(p.x - b.size.x * .5, minf(p.y + 12 * _k, _root.size.y - b.size.y - 58 * _k))
+		if above: b.position.y = maxf(132, p.y - b.size.y - 12)

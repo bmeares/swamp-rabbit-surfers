@@ -22,6 +22,7 @@ const CityPaint = preload("res://world/city_paint.gd")
 const Canopy = preload("res://world/canopy.gd")  # b40: stylised opaque trees behind a flag (canopy.gd)
 const PAPERCLIP = preload("res://world/paperclip.gd")  # b41 TRAIL3: the SRT's Paperclip switchback ramp as a built structure
 const UNITY_TRAIL_BRIDGES = preload("res://world/unity_trail_bridges.gd")
+const UNITY_GROUNDS = preload("res://world/unity_grounds.gd")
 const HONOR = preload("res://world/honor_plaza.gd")
 const STATIC_DETAIL = preload("res://world/static_detail_cache.gd")
 const SURVEY_WALLS = preload("res://world/survey_walls.gd")
@@ -567,7 +568,7 @@ func build():
 	# Playing surfaces and the trailside garden own their planting clearances.
 	lm_keep.append_array(preload("res://world/unity_destination_layout.gd").clearings())
 	if HONOR_PLAZA: lm_keep.append(preload("res://world/honor_plaza.gd").keep_ring())
-	lm_keep.append_array(preload("res://world/unity_grounds.gd").keep_rings())
+	lm_keep.append_array(UNITY_GROUNDS.keep_rings())
 	lm_keep.append_array(preload("res://world/north_town.gd").keep_rings())
 	_story_clear_index()
 	TOWER.reserve(self)
@@ -628,11 +629,13 @@ func build():
 		_pack_grids()  # pack round: before the save, so the cache holds the packed tables (39 -> ~6 MB of Variants to unpack)
 		_bc_save()
 	_bc_journal.clear()
+	_unity_banks(w.trail)
 	_furniture(w)
 	_mice()
 	lap.call("furniture")
 	if async_boot: await get_tree().process_frame
 	_landmarks()
+	UNITY_GROUNDS.add_mulch(self, w.trail)
 	if paperclip != null and not server:  # b41 TRAIL3: the Paperclip deck, walls and fences (and their collider)
 		var deck:=_authored_detail("paperclip",func():
 			paperclip.build(self,terrain)
@@ -1692,7 +1695,7 @@ func stream_pending() -> int:
 # range there that are loaded (0..1): the loading screen stays up (its bar) until the place round the rider is there.
 func ring_progress(xz: Vector2, r := 450.0, glbs := true) -> float:
 	var want := 0
-	var have := 0
+	var have := 0.0
 	var lo := _tkey(xz - Vector2.ONE * r)
 	var hi := _tkey(xz + Vector2.ONE * r)
 	for tx in range(lo.x, hi.x + 1):
@@ -1700,7 +1703,15 @@ func ring_progress(xz: Vector2, r := 450.0, glbs := true) -> float:
 			var k := Vector2i(tx, tz)
 			if _later.has(k) and _tile_dist(k, [xz]) < r:
 				want += 1
-				have += int(_built.has(k) and not (not _cur.is_empty() and _cur.k == k))
+				if not _cur.is_empty() and _cur.k == k:
+					# A dense tile can take many frames. Report progress in
+					# both passes, reserving the final fraction for attaching
+					# the finished tile. A partial tile is never safe to enter.
+					if not glbs:
+						var pass_fraction := float(_cur.i) / maxi(1, _cur.items.size())
+						have += .45 * (float(_cur.get("commits", false)) + pass_fraction)
+				elif _built.has(k):
+					have += 1.0
 	for e in _glbs:
 		var c: Vector3 = e[0].global_position if e[0].is_inside_tree() else e[0].position
 		# The gorge replaces a hole in Terrain3D. Its origin can be outside the
@@ -5074,7 +5085,10 @@ func _plain_ground(p: Vector2) -> bool:
 
 func _surface_y_ungraded(p: Vector2, under := false) -> float:
 	var unity_floor: float=UNITY_TRAIL_BRIDGES.floor_y(_unity_trail_bridges,p)
-	if not is_nan(unity_floor): return unity_floor-Y.trail
+	if not is_nan(unity_floor):
+		# The Willard approach crosses the carriageway at grade. Its
+		# taper is thinner than Y.trail and must not lower the road.
+		return unity_floor-Y.trail if under else maxf(unity_floor-Y.trail,terrain.height(p.x,p.y))
 	if paperclip != null and paperclip.rect.has_point(p):  # b41 TRAIL3: the Paperclip deck's bed (its own collider)
 		var pb: float = paperclip.bed(p)
 		if not is_nan(pb):
@@ -5143,7 +5157,22 @@ func ground_y(xz: Vector2, under := false, lift := true, near_y := NAN) -> float
 
 func _ground_y_at(xz: Vector2, under: bool, lift: bool, near_y: float) -> float:
 	var unity_floor: float=UNITY_TRAIL_BRIDGES.floor_y(_unity_trail_bridges,xz)
-	if not is_nan(unity_floor): return unity_floor if lift else unity_floor-Y.trail
+	# The streets cross only water. Use the raised walk where it meets
+	# the trail and keep the same 6 cm end overlap as its box collider.
+	if not under and UNITY_TRAIL_BRIDGES.near_street(xz):
+		var hit := _bridge_probe(xz, 0., false, .06)
+		if not hit.is_empty():
+			var rec: Array = _osm_bridge_lines[hit[0]]
+			var y := _bridge_deck_y(rec, hit[1], xz)
+			var top: float = y + Y.roads + (.1 if hit[3] > rec[1] else 0.)
+			if is_nan(unity_floor) or top > unity_floor:
+				return top if lift else y
+	if not is_nan(unity_floor):
+		if is_finite(near_y) and near_y < unity_floor - 1.5:
+			var bed: float = terrain.height(xz.x,xz.y)
+			if absf(bed-near_y) < absf(unity_floor-near_y): return bed
+		if lift: return unity_floor
+		return unity_floor-Y.trail if under else maxf(unity_floor-Y.trail,terrain.height(xz.x,xz.y))
 	if HONOR_PLAZA and lift:  # the paving round Honor Tower stands a little over the lawn it was laid on
 		var paved := HONOR.floor_y(xz)
 		if not is_nan(paved): return paved
@@ -5218,7 +5247,7 @@ func _bridge_deck_y(rec: Array, u: float, xz := Vector2.ZERO) -> float:  # the d
 
 # The deck under xz: [index in _osm_bridge_lines, station u, side (+1 = Vector2.orthogonal() of the line), lateral distance],
 # else []. carriage_only: just the carriageway (+ slack); else the whole slab with its walks.
-func _bridge_probe(xz: Vector2, slack := 0.0, carriage_only := false) -> Array:
+func _bridge_probe(xz: Vector2, slack := 0.0, carriage_only := false, end_slack := 0.) -> Array:
 	for bi: int in _osm_bridge_grid.get(_cell(xz), []):
 		var rec: Array = _osm_bridge_lines[bi]
 		var pts: PackedVector2Array = rec[0]
@@ -5230,9 +5259,9 @@ func _bridge_probe(xz: Vector2, slack := 0.0, carriage_only := false) -> Array:
 			var a: Vector2 = pts[si]
 			var d: Vector2 = pts[si + 1] - a
 			var raw := (xz - a).dot(d) / maxf(d.length_squared(), 0.0001)
-			if (si == 0 and raw < 0.0) or (si == pts.size() - 2 and raw > 1.0):
-				continue  # past the end of the deck
 			var t := clampf(raw, 0.0, 1.0)
+			if (si == 0 and raw < 0.0) or (si == pts.size() - 2 and raw > 1.0):
+				if end_slack <= 0. or absf(raw-t)*d.length() > end_slack: continue
 			var q := a + d * t
 			var dist := xz.distance_to(q)
 			if dist >= best_d:
@@ -5574,6 +5603,8 @@ func _bridge_structure_add(rec: Array, academy := false):
 					_bridge_walk_strip_add(st,p0,p1,side2,lat*sd,ww,y0,y1)
 					var walk := BoxShape3D.new();walk.size=Vector3(ww,.35,dl+.12)
 					_collide(walk,Transform3D(basis,Vector3(wp.x,mid.y-.075,wp.y)))
+				# Willard's upstream edge is the median beside the SRT's path.
+				if sd < 0. and pts[0].is_equal_approx(UNITY_TRAIL_BRIDGES.WILLARD_A): continue
 				var pw := 0.25 if e > 0.01 else 0.22
 				var ph := 1.1 if e > 0.01 else 1.12
 				var pos: Vector2 = Vector2(mid.x,mid.z)+side2*((edge-pw*0.5)*sd)
@@ -5677,6 +5708,10 @@ func _bridge8_approach_surface_y(xz: Vector2) -> float:
 	return _bridge8_approach_top(b,signf(local_x),distance,local_z).y
 
 func lift_at(xz: Vector2) -> float:
+	# The Mayberry flare reaches beyond the ordinary ribbon and shoulder.
+	# Hold the same riding height across the turn as along the two paths.
+	if xz.distance_squared_to(UNITY_GROUNDS.MAYBERRY_FORK) < 15.*15. and Geometry2D.is_point_in_polygon(xz, _mayberry_apron):
+		return _trail_lift(xz)
 	if TOWER.AREA.has_point(xz):
 		var top:=TOWER.paving(xz)
 		if top>0.: return top
@@ -5790,6 +5825,13 @@ func _falls_bench_y(p: Vector2) -> float:  # bench surface y under p, else NAN
 	for i in cell:
 		var e: Array = _bench_segs[i]
 		if e.size() > 6 and not Geometry2D.is_point_in_polygon(p, e[6]): continue
+		if e.size() > 8 and e[8]:
+			# The garden walk meets two paths at the plaza. As with
+			# the player collider, the uppermost paved triangle wins.
+			var y := SURVIVORS.paving_y(p, e)
+			if is_nan(best) or y > best: best = y
+			best_d = 0.
+			continue
 		var a: Vector2 = e[0]
 		var ab: Vector2 = (e[1] as Vector2) - a
 		var raw := (p - a).dot(ab) / maxf(ab.length_squared(), 1e-6)
@@ -6286,10 +6328,13 @@ func _shrub(p: Vector2):
 		nature.get_or_add(SHRUBS[rng.randi() % SHRUBS.size()], []).append(_yaw(p, rng.randf_range(0.8, 1.2)))
 		nature._shrubs = nature.get("_shrubs", 0) + 1
 
-# The Roger C. Peace pavilion is added after the cached nature layer.
-# Reserve its slab and front ramp without disturbing the scatter sequence.
+# Leave the Mayberry flare and the Roger C. Peace pavilion clear without
+# disturbing the scatter sequence. Only filter after consuming the yaw.
 const PAVILION_CENTER:=Vector2(-1219.437,-864.829)
-static func _pavilion_apron(p:Vector2)->bool:
+var _mayberry_clear := PackedVector2Array()
+func _reserved_apron(p:Vector2)->bool:
+	if p.distance_squared_to(UNITY_GROUNDS.MAYBERRY_FORK) < 16.*16.:
+		return Geometry2D.is_point_in_polygon(p, _mayberry_clear)
 	if p.distance_squared_to(PAVILION_CENTER)>48.: return false
 	var d:=p-PAVILION_CENTER
 	return absf(d.dot(Vector2(.859225,.511598)))<5.1 and absf(d.dot(Vector2(.511598,-.859225)))<4.3
@@ -6298,7 +6343,7 @@ func _ground(id: String, p: Vector2):
 	_lt()
 	if nature.get("_ground", 0) < GROUND_CAP and _free_spot(p):
 		var plant:=_yaw(p, rng.randf_range(0.8, 1.25))
-		if not _pavilion_apron(p): nature.get_or_add(id, []).append(plant)
+		if not _reserved_apron(p): nature.get_or_add(id, []).append(plant)
 		nature._ground = nature.get("_ground", 0) + 1
 
 # Use the hand-simplified near tree on the Low/mobile profile where one was authored.
@@ -6458,8 +6503,9 @@ func _in_unity_garden(line: Array) -> bool:
 		if UNITY_GARDEN.has_point(_v2(point)): return true
 	return false
 
-func _unity_river_garden(lines: Array):
-	if server: return
+var _unity_waterline := {}
+func _unity_river_garden(lines: Array) -> Dictionary:
+	if server: return {}
 	var local := lines.filter(_in_unity_garden)
 	var plants := RandomNumberGenerator.new()
 	plants.seed = 20328
@@ -6492,14 +6538,27 @@ func _unity_river_garden(lines: Array):
 				_bank_piece(groups.switchgrass, p + out * (shore + plants.randf_range(1.38,2.28)),
 					plants.randf_range(.704,1.08), plants)
 	)
+	return groups
+
+# Cache the waterline survey. Fit the steeper upper bank to the active
+# render grid after loading, since a Terrain3D bake can run on streamed
+# ground. Combine both sets before creating the three MultiMesh batches.
+func _unity_banks(trails: Array):
+	if _unity_waterline.is_empty(): return
+	var groups := _unity_waterline
+	_unity_waterline = {}
+	var small := fx_quality in ["Basic","Low","Mobile"]
+	if not groups.river_stone.is_empty():
+		UNITY_TRAIL_BRIDGES.banks(terrain, groups, small)
+	UNITY_GROUNDS.auro_bank(terrain, trails, groups, small)
 	for id in groups:
 		_multimesh("nature_"+id, "res://world/market/%s.res" % id, groups[id], "grass",
 			[0., maxf(tier.ground * 1.48, 76.0), tier.gmargin])
 
 static func _unity_water(p: Vector2) -> bool:
-	# The excavated reach west of Westfield has a shared 1.50 m bed.
+	# From the SRT29 bank upstream of Willard to Westfield.
 	# Only the Reedy runs through this box (world.json river 0, 25, 33).
-	return p.x > -1383. and p.x < -550. and p.y > -1010. and p.y < -326.
+	return p.x > -1497. and p.x < -550. and p.y > -1086. and p.y < -326.
 
 func _bank_distance(center: Vector2, out: Vector2, water: float) -> float:
 	var lo := 2.6
@@ -6627,7 +6686,7 @@ func _scatter(parks: Array, w: Dictionary):
 	_along(w.river, 6.0 / d, func(p, n):
 		for side in [-1, 1]:
 			_ground(BANK[rng.randi() % 2], p + n * rng.randf_range(8.0, 10.0) * side))
-	_unity_river_garden(w.river)
+	_unity_waterline = _unity_river_garden(w.river)
 	stats.scatter_stages_ms["trail_and_river"] = (Time.get_ticks_usec() - scatter_at) / 1000.0
 	scatter_at = Time.get_ticks_usec()
 	_neighborhood_dressing(w)
@@ -6659,6 +6718,7 @@ func _scatter(parks: Array, w: Dictionary):
 	for id in nature:
 		var age: String = id.get_slice("_", id.get_slice_count("_") - 1)
 		if not age in ["young", "medium", "mature"]:
+			SURVIVORS.clear_garden_walks(self, nature[id])
 			_multimesh("nature_" + id, FOLIAGE % id, nature[id], "grass", [0.0, t.ground, t.gmargin])
 		else:
 			var young: String = id.trim_suffix(age) + "young"
@@ -7810,6 +7870,8 @@ func _furniture(w: Dictionary):
 				while back < 24.0 and in_carriageway(hit - dir * back + dir.orthogonal() * 3, 0.4):
 					back += 2.0
 				var post: Vector2 = hit - dir * back + dir.orthogonal() * 3
+				if not is_nan(UNITY_TRAIL_BRIDGES.floor_y(_unity_trail_bridges,post)):
+					post -= dir.orthogonal() * 6  # off Willard's path, on the grass across the trail
 				if not in_carriageway(post,.4): _prop("trail_sign", _facing_xf(post,-dir))
 	_kiosks(w)
 	fms.signs_kiosks = (Time.get_ticks_usec() - ft) / 1000
@@ -8367,7 +8429,7 @@ func _pocket_parks():
 				put.call("park_swing_set", "park_swing_set", c + Vector2(10, 4), 12.0, Vector3(3.2, 2.4, 1.6))
 			var sh := _park_spot(pk, c + Vector2(-12, -6), 16.0)
 			if sh != Vector2.INF and not server:
-				if not preload("res://world/unity_grounds.gd").PARK.has_point(sh):  # it has its own (unity_grounds.gd)
+				if not UNITY_GROUNDS.PARK.has_point(sh):  # it has its own (unity_grounds.gd)
 					_placeholder("picnic_shelter", _facing_xf(sh, c - sh), Vector3(6, 3, 10), Color.WHITE, "")
 				park_counts.picnic_shelter = park_counts.get("picnic_shelter", 0) + 1
 		if cls in ["community", "regional"]:
@@ -8377,7 +8439,7 @@ func _pocket_parks():
 				park_counts.gazebo = park_counts.get("gazebo", 0) + 1
 			var sh2 := _park_spot(pk, c + Vector2(-20, 14), 20.0)
 			if sh2 != Vector2.INF and not server:
-				if not preload("res://world/unity_grounds.gd").PARK.has_point(sh2):  # it has its own (unity_grounds.gd)
+				if not UNITY_GROUNDS.PARK.has_point(sh2):  # it has its own (unity_grounds.gd)
 					_placeholder("picnic_shelter", _facing_xf(sh2, c - sh2), Vector3(6, 3, 10), Color.WHITE, "")
 				park_counts.picnic_shelter = park_counts.get("picnic_shelter", 0) + 1
 			for k in 2:
@@ -9324,7 +9386,7 @@ func _leaf_litter(w: Dictionary):
 	var put := func(p: Vector2, key: String, up: float):
 		var c: Dictionary = cell_of.get(key, cell_of.values()[0])
 		var xf := Transform3D(Basis(Vector3.UP, rng.randf() * TAU), _at(p, up))
-		if not _pavilion_apron(p): place.get_or_add(int(c.index), []).append(xf)
+		if not _reserved_apron(p): place.get_or_add(int(c.index), []).append(xf)
 	_along(w.trail, 5.0, func(p, n):
 		for side in [-1, 1]:
 			put.call(p + n * 2.5 * side, "mixed_dense" if rng.randf() < 0.5 else "mixed_sparse", Y.shoulder + 0.01))
@@ -9791,6 +9853,15 @@ func _river_level(q: Vector2) -> float:
 const RIVER_CUT_PIECE := 2.0
 const RIVER_CUT_SLACK := 0.15
 func _river_cut_pieces(a: Vector2, b: Vector2, pieces: Array, extra: float) -> Array:
+	# The inlet's steep grass banks show through the broad gravel overlay
+	# on both terrain grids. Leave the actual slope exposed on this reach.
+	if extra > 0.:  # riverbank only
+		var bend := UNITY_TRAIL_BRIDGES.WILLARD_BEND
+		if a.distance_squared_to(bend) < 10.*10.: return []  # short arm toward Willard
+		if b.distance_squared_to(bend) < 10.*10.:
+			var length := a.distance_to(b)
+			var reach := UNITY_TRAIL_BRIDGES.INLET_LENGTH + 4.
+			pieces = pieces.filter(func(piece): return (1.-piece[1])*length >= reach)
 	if not _at_crossing(a, b, extra):
 		return pieces
 	var out := []
@@ -9835,10 +9906,11 @@ func river_level(c: Vector2, dir: Vector2) -> float:
 	if _unity_water(c):
 		# Banks here are asymmetric. Sampling dry land on the high side
 		# made metre-high steps in the middle of the channel. The actual
-		# bed sets the surface, with a gentle fall toward Westfield. Street
-		# fill remains capped by _river_level() at the two crossings.
-		var reach := smoothstep(-1383.,-550.,c.x)
-		return maxf(terrain.height(c.x,c.y)+RIVER_OVER_GRASS,1.785-.084*reach)
+		# bed sets the surface, with a gentle fall toward Westfield.
+		# Match the water one full raster cell beyond the inlet cut.
+		var level := lerpf(1.66,1.785,smoothstep(-1497.,-1441.,c.x))
+		level -= .084*smoothstep(-1383.,-550.,c.x)
+		return maxf(terrain.height(c.x,c.y)+RIVER_OVER_GRASS,level)
 	var n := dir.normalized().orthogonal()
 	var hc := minf(terrain.height(c.x, c.y), minf(terrain.height(c.x + n.x * 3.5, c.y + n.y * 3.5), terrain.height(c.x - n.x * 3.5, c.y - n.y * 3.5)))
 	var he := minf(terrain.height(c.x + n.x * 7.0, c.y + n.y * 7.0), terrain.height(c.x - n.x * 7.0, c.y - n.y * 7.0))
@@ -9870,6 +9942,8 @@ func _rv(st: SurfaceTool, q: Vector2, u: float, v: float, code: float, wd: float
 		vertex.y = terrain.height(q.x,q.y)+vertex_up
 		if st.get_meta("river_flat", false):
 			vertex.y = _river_level(q) + vertex_up
+		elif UNITY_TRAIL_BRIDGES.near_street(q):
+			vertex.y -= UNITY_TRAIL_BRIDGES.bank_drop(q)
 		elif UNITY_GARDEN.has_point(q):
 			# The bank's raised turf can cover the walking surface at Spinks.
 			# Sink only the decorative gravel within the bridge approaches.
@@ -9894,6 +9968,8 @@ func _rv(st: SurfaceTool, q: Vector2, u: float, v: float, code: float, wd: float
 		# The support mesh owns the visible surface on this landing. Keep
 		# the continuous underlying asphalt slightly below it.
 		if not is_inf(_bridge8_approach_surface_y(q)): vertex.y-=.027
+		elif not is_nan(UNITY_TRAIL_BRIDGES.floor_y(_unity_trail_bridges,q)):
+			vertex.y -= .015  # hide the last asphalt strip beneath the fitted Unity paving
 	if under and absf(up-Y.trail) < 0.006:  # the trail ribbon (up = Y.trail) and its round caps (4 mm under it)
 		var off := up - Y.trail
 		var dl := _deck_end_lift(q) if not _span_geo.is_empty() else -1.0
@@ -10690,6 +10766,8 @@ func _ribbon_emit_run(pi: int, recs: PackedInt32Array, resume: int) -> Array:
 		var wd: float = ws[li]
 		var hw := wd * 0.5
 		var code: float = cs[li]
+		if deck_line and line[0].is_equal_approx(UNITY_TRAIL_BRIDGES.HUDSON_A):
+			code = 1.  # keep South Hudson's centre marking across the slab
 		var u := 0.0
 		var seg := 0
 		while j < recs.size() and recs[j] == li:
@@ -10709,9 +10787,11 @@ func _ribbon_emit_run(pi: int, recs: PackedInt32Array, resume: int) -> Array:
 			st.set_meta("road_owner_kind",kind)
 			st.set_meta("peace_cycleway_source",Vector3i(pi,li,i))
 			st.set_meta("water_ribbon",kind in ["river","riverbank"])
+			var inlet_water := false
 			if kind == "river" and RIVER_FLAT:
 				st.set_meta("river_flat", true)
 				_river_seg = [a, b] + _river_cut_caps(a, b)
+				inlet_water = a == UNITY_TRAIL_BRIDGES.WILLARD_BEND or b == UNITY_TRAIL_BRIDGES.WILLARD_BEND
 			var ja := _join(line, i, hw)
 			var jb := _join(line, i + 1, hw)
 			var shared_outline: PackedVector2Array = outlines[li][i] if outlines[li].size() > i and outlines[li][i] is PackedVector2Array else PackedVector2Array()
@@ -10790,7 +10870,7 @@ func _ribbon_emit_run(pi: int, recs: PackedInt32Array, resume: int) -> Array:
 					_re_pieces[seg_key] = pieces
 					return [_ribbon_emit.bind(pi, recs.slice(j), pci)]  # sliced below one segment
 				var mid := a.lerp(b, (pc[0] + pc[1]) / 2)
-				if clip and (_on_bridge(mid) >= 0 or _on_span(mid, 3.5, b - a) or not is_nan(UNITY_TRAIL_BRIDGES.floor_y(_unity_trail_bridges,mid))) or under and in_tunnel(mid):
+				if clip and (_on_bridge(mid) >= 0 or _on_span(mid, 3.5, b - a)) or under and in_tunnel(mid):
 					continue  # the tunnel's own floor is the trail inside it
 				if kind == "trail" and not _trail_x.is_empty() and _trail_x_core(mid):
 					continue  # b36: the crossing's crosswalk is the surface here (no coplanar trail under / over it)
@@ -10806,8 +10886,21 @@ func _ribbon_emit_run(pi: int, recs: PackedInt32Array, resume: int) -> Array:
 				var e1: Vector2 = right_start.lerp(right_end, pc[1])
 				var f0: Vector2 = left_start.lerp(left_end, pc[0])
 				var f1: Vector2 = left_start.lerp(left_end, pc[1])
+				if clip and not is_nan(UNITY_TRAIL_BRIDGES.floor_y(_unity_trail_bridges,mid)):
+					# Keep the last partial strip where the draped trail meets
+					# the landing. At bends a midpoint cut exposes grass along
+					# the outside even when both centreline ends are paved.
+					if kind != "trail" or (not is_nan(UNITY_TRAIL_BRIDGES.floor_y(_unity_trail_bridges,e0))
+							and not is_nan(UNITY_TRAIL_BRIDGES.floor_y(_unity_trail_bridges,e1))
+							and not is_nan(UNITY_TRAIL_BRIDGES.floor_y(_unity_trail_bridges,f0))
+							and not is_nan(UNITY_TRAIL_BRIDGES.floor_y(_unity_trail_bridges,f1))):
+						continue
 				if carriage and not deck_line and not _bridge_ribbon_active and _in_jhull([e0, e1, f0, f1]):
 					continue  # b48: under a junction patch (the patch is the surface there)
+				var depth := 1 if kind == "lot_curb" else (0 if walkable or deck_line else 2)
+				# The Willard surface is flat across the cut. Keep the 4 m
+				# pieces continuous instead of splitting at buried bank ridges.
+				if inlet_water and _unity_water(mid): depth = 0
 				for sx in nx:
 					var v0 := float(sx) / nx
 					var v1 := float(sx + 1) / nx
@@ -10815,7 +10908,7 @@ func _ribbon_emit_run(pi: int, recs: PackedInt32Array, resume: int) -> Array:
 					var r1: Array = [e1.lerp(f1, v0), u1, v0, code, wd]
 					var l0: Array = [e0.lerp(f0, v1), u0, v1, code, wd]
 					var l1: Array = [e1.lerp(f1, v1), u1, v1, code, wd]
-					_quad(st, r0, r1, l1, l0, up, under, 1 if kind == "lot_curb" else (0 if walkable or deck_line else 2), curb_detail or (walkable and not deck_line), raised)
+					_quad(st, r0, r1, l1, l0, up, under, depth, curb_detail or (walkable and not deck_line), raised)
 			if ja[4] and (i > 0 or caps) and not (i == 0 and _butt(kind, a)) and not (cut and _cut(kind, a, 0.0)) and not (clip and (_on_bridge(a) >= 0 or _on_span(a, 3.5, b - a)) or under and in_tunnel(a)) \
 					and not (kind == "trail" and not _trail_x.is_empty() and _trail_x_core(a, hw)) and not (kind == "shoulder" and _no_shoulder(a)):
 				if not paving_cuts.is_empty(): st.set_meta("paving_cuts",paving_cuts.get(Vector3i(li,i,1)))
@@ -11282,7 +11375,9 @@ func _road_net(w: Dictionary):
 			hw = minf(hw, float(_pg.road_hw[pg_key]))  # a dual carriageway: this way's half width, so the two abut (path_grade.py)
 		var down: bool = pts[pts.size() / 2].distance_to(mst) < DOWNTOWN_R and not r["class"] in ["pedestrian", "cycleway"]
 		var kind: String = "main_st" if mh > 0.0 else ("roads_primary" if bridge else "roads_" + r["class"])
-		var osm_bridge: bool = str(r.get("bridge", "")) in ["yes", "viaduct", "movable", "covered"]
+		var unity_profile := UNITY_TRAIL_BRIDGES.road_profile(r.get("name",""), pts)
+		if pts.size() < 2: continue
+		var osm_bridge: bool = not unity_profile.is_empty() or str(r.get("bridge", "")) in ["yes", "viaduct", "movable", "covered"]
 		var bridge_ramp: float = float(r.get("bridge_ramp_m",25.0))
 		var marking := -1.0 if osm_bridge else (2.0 if down or mh > 0.0 else 1.0)
 		if CHURCH.divided(r.get("name",""),pts):
@@ -11294,7 +11389,7 @@ func _road_net(w: Dictionary):
 			_main_bridge_rail_add(pts, hw)
 		if osm_bridge:
 			var bridge_deck_width: float = maxf(hw * 2.0, float(r.get("bridge_deck_width_m", 0.0)))
-			var pgb = _pg.get("bridges", {}).get(pg_key)  # the baked deck profile, piers and half width, else the legacy deck
+			var pgb = unity_profile if not unity_profile.is_empty() else _pg.get("bridges", {}).get(pg_key)  # the baked deck profile, piers and half width, else the legacy deck
 			if pgb is Dictionary:
 				if CHURCH.matches(pts[0]):
 					pgb = CHURCH.approach(pgb,pts[0],terrain)
@@ -11305,6 +11400,7 @@ func _road_net(w: Dictionary):
 				bridge_deck_width = maxf(hw * 2.0, float(r.get("bridge_deck_width_m", 0.0)))
 				ways[ways.size() - 1][1] = hw
 			_osm_bridge_add(pts, hw, bridge_deck_width * 0.5, bridge_ramp, pgb)
+			if not unity_profile.is_empty(): UNITY_TRAIL_BRIDGES.support_approaches(self,pts,unity_profile)
 			road_stats.osm_bridge_ways = int(road_stats.get("osm_bridge_ways", 0)) + 1
 		road_stats.main_bridge = road_stats.get("main_bridge", 0) + int(bridge)
 		_index_line(pts, maxf(3.0, hw + 1.0))
@@ -11321,6 +11417,11 @@ func _road_net(w: Dictionary):
 	var by := {}  # kind -> [lines, widths, codes, bridge ramps]
 	var chained := _chain_ways(ways)  # b47: one ribbon per run of ways (no end caps overlapping at every OSM way joint)
 	_butt_ends_find(chained)
+	# The level slabs meet their roads squarely. A round cap on the
+	# adjoining draped road curls down the bank under each bridge.
+	for end: Vector2 in [UNITY_TRAIL_BRIDGES.WILLARD_A, UNITY_TRAIL_BRIDGES.WILLARD_B,
+			UNITY_TRAIL_BRIDGES.HUDSON_A, UNITY_TRAIL_BRIDGES.HUDSON_B]:
+		_butt_ends[_butt_key(end)] = "*junction"
 	for e in chained:
 		var g: Array = by.get_or_add(e[2], [[], [], [], []])
 		g[0].append(e[0]); g[1].append(e[1] * 2.0); g[2].append(e[3]); g[3].append(e[5])
@@ -12959,8 +13060,11 @@ func _junctions(ways: Array):
 # markings) 2 cm over the ribbons, the convex hull of each arm's edge at the reach the other arms need (as the street
 # junction patches), so edge lines and centre dashes stop at the mouth instead of crossing each other.
 var trail_junctions := PackedVector2Array()
+var _mayberry_apron := PackedVector2Array()
 func _trail_junctions(w: Dictionary):
 	trail_junctions.clear()
+	_mayberry_apron.clear()
+	_mayberry_clear.clear()
 	var lines := []
 	for l in w.trail:
 		var c := _clean(l)
@@ -13030,6 +13134,13 @@ func _trail_junctions(w: Dictionary):
 				if dup:
 					continue
 			trail_junctions.append(cp)
+			if cp.distance_squared_to(UNITY_TRAIL_BRIDGES.WILLARD_JOIN) < .01:
+				continue  # the bridge's own landing paves this one, clear of the crossing paint
+			if cp.distance_squared_to(UNITY_GROUNDS.MAYBERRY_FORK) < .01 and arms.size() == 3:
+				_mayberry_apron = UNITY_GROUNDS.mayberry_apron(arms)
+				patches.append(_mayberry_apron)
+				_mayberry_clear = Geometry2D.offset_polygon(_mayberry_apron, .95)[0]
+				continue
 			var hull := PackedVector2Array()
 			var hw := 2.05
 			for a: Vector2 in arms:
@@ -14776,7 +14887,7 @@ func _landmarks():
 			if signs: signs.add(lm, node, self)
 			if lm.id == "unity_park_observation_tower":  # b40: the plaza's mulch bed and spiral paths
 				load("res://world/honor_plaza.gd").add(self, lm, node)
-				load("res://world/unity_grounds.gd").add(self)
+				UNITY_GROUNDS.add(self)
 			if lm.id == "travelers_rest_depot": load("res://world/north_town.gd").add(self)  # the shops up the street
 			if Vector2(lm.x,lm.z).distance_to(stream_focus) > RANGE.landmarks*(_lm_low() if density < 1.0 else 1.0) + tier.hyst and not lm.has("span_m") and lm.id not in ["unity_park_playground","unity_park_observation_tower"]:
 				_glbs.append([node, [], _lm_load.bind(lm,node), RANGE.landmarks*(_lm_low() if density < 1.0 else 1.0)+tier.hyst, lm.model])
@@ -16246,7 +16357,9 @@ func _layout_trees(lms: Array):
 			var p := Vector2(wp.x, wp.z)
 			var id := ("willow_oak" if r.randf() < 0.6 else "red_maple") + "_medium"
 			var planted := Transform3D(Basis(Vector3.UP, r.randf() * TAU).scaled(Vector3.ONE * r.randf_range(0.9, 1.05)), _at(p))
-			if _in_pond(p) or _on_trail(p): continue
+			# Landmark plantings obey the same meeting-space clearance as
+			# the forest. One of Furman's four slots sits by the story door.
+			if _in_pond(p) or _on_trail(p) or _story_clear(p): continue
 			nature.get_or_add(id, []).append(planted)
 			tree_spots.append(p)
 			tree_species.append(id)
@@ -17635,7 +17748,7 @@ func _trail_features(w: Dictionary):
 			if ((record.a+record.b)*.5).distance_to(b[4])<.1: unity_record=record;break
 		if not unity_record.is_empty():
 			if server: continue
-			var crossing: Node3D=UNITY_TRAIL_BRIDGES.build(unity_record,id)
+			var crossing: Node3D=UNITY_TRAIL_BRIDGES.build(unity_record,id,_surf("trail"))
 			add_child(crossing);landmarks[id]=crossing
 			continue
 		var node := _feature(id, LANDMARK_V2 % ("srt_truss_bridge_%dm" % int(b[1])), b[0])
@@ -17792,7 +17905,8 @@ func _srt_bank_rails(w: Dictionary):
 					var q := p + nrm * SRT_RAIL_OFF
 					var y := surface_y(p, true)
 					var gy := surface_y(p + nrm * (SRT_RAIL_OFF + 0.4), true)
-					if y - gy > SRT_RAIL_DROP and not SURVIVORS.reserved(p) and not _in_falls(p) and is_nan(deck_top(p)):
+					if y - gy > SRT_RAIL_DROP and not SURVIVORS.reserved(p) and not _in_falls(p) and is_nan(deck_top(p)) \
+							and is_nan(UNITY_TRAIL_BRIDGES.floor_y(_unity_trail_bridges,p)):
 						var rd: float = river_d.call(p)
 						if rd < 24.0:  # along the river (either side: the bank cut can face the trail's inland side)
 							# At a hairpin the post from one leg can land on the other

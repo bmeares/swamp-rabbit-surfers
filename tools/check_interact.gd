@@ -95,8 +95,16 @@ func _initialize():
 	main.env.set_hour(12.0)
 	await frames(5)
 	var w: Node3D = main.get_node("World")
-	# b40: impostor cards keep world/impostor.gdshader (field.gd skips "impostor:" keys); every other foliage material swaps
+	# Billboard trees keep their atlas shader. The hand-painted bank by
+	# the falls has its own vertex colors, wind, wheel response and winter.
 	var wind_keys: Array = w.foliage_mats.keys().filter(func(k): return not String(k).begins_with("impostor:"))
+	var garden := "res://world/market/reedy_garden.res"
+	if garden in wind_keys:
+		var shade: Shader = w.foliage_mats[garden].shader
+		ok("garden", shade != null and shade != ix.field.shader and "COLOR.rgb" in shade.code
+			and "interact_wind" in shade.code and "interact_disturb" in shade.code and "dormant" in shade.code,
+			"Reedy garden keeps its painted flowers and responds to wheels, wind and winter")
+		wind_keys.erase(garden)
 	var sh: int = wind_keys.filter(func(k): return w.foliage_mats[k].shader == ix.field.shader).size()
 	var imp_ok: bool = w.foliage_mats.keys().all(func(k): return not String(k).begins_with("impostor:") or w.foliage_mats[k].shader.resource_path == "res://world/impostor.gdshader")
 	ok("shader", sh == wind_keys.size() and sh > 0 and imp_ok, "%d/%d foliage materials on foliage_wind_disturb, impostors on impostor.gdshader %s (groundcover flatten=1: %d)" % [sh, wind_keys.size(), imp_ok,
@@ -335,6 +343,9 @@ func _explore(w: Node3D):
 	var clock0: float = main.clock
 	await real(0.6)
 	var still: bool = main.env.hour == h0 and main.env.frozen and is_instance_valid(npc) and npc.global_position == n_at and main.clock == clock0 and p.parked
+	if not still:
+		print("Photo hold: ",[main.env.hour,h0,main.env.frozen,is_instance_valid(npc),
+			npc.global_position if is_instance_valid(npc) else null,n_at,main.clock,clock0,p.parked])
 	var initial_mm: float = ph.focal
 	var initial_fov: float = ph.cam.fov if ph.cam else 0.0  # not entered: a FAIL line below, not a script error
 	Input.action_press("photo_zoom_in")

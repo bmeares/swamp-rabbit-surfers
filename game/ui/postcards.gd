@@ -47,6 +47,7 @@ func _ready():
 	sc = preload("res://ui/touch_scroll.gd").new() if preload("res://ui/touch_controls.gd").wanted() else ScrollContainer.new()
 	sc.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	sc.follow_focus = true
+	if book and sc.has_method("show_position"): sc.show_position()
 	var v := VBoxContainer.new()
 	v.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	v.add_theme_constant_override("separation", 10)

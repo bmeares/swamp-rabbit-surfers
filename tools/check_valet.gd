@@ -123,6 +123,10 @@ func _open():
 # The key of the step stays, so a save from before finds its chapter.
 func _quest():
 	var steps: Array = []
+	var untimed := false
 	for q in JSON.parse_string(FileAccess.get_file_as_string("res://data/content/quests.json")).quests:
-		if q.id == RULES.QUEST: steps = q.steps
+		if q.id == RULES.QUEST:
+			steps = q.steps
+			untimed = q.get("untimed", false)
+	check(untimed, "no mission clock and no car can take the parked bikes away, on any difficulty")
 	check(steps.size() == 2 and steps[0].type == "valet" and steps[1].type == "talk_to" and steps[1].npc == "mary_mcgowan", "Mary's chapter still has the step \"valet\" and then a talk with her")

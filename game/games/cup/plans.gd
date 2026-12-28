@@ -14,7 +14,9 @@ static func trail() -> Dictionary: return {
 	"skins": [[v(24, 30), v(-13, 30), T.DECK], [v(12, -70), v(-58, -70), T.PLANK], [v(6, 62), v(27, 62), T.DECK]],
 	"gaps": [{"at": v(3, -46), "len": 11.0}],
 	"ramps": [{"at": v(-5, -46), "len": 8.0, "high": 1.5}, {"at": v(30, 62), "len": 6.0, "high": .9, "x": 4.4, "wide": 1.9}],
-	"pads": [{"at": v(-16, -46), "x": 0.0}, {"at": v(86, 18), "x": -3.6}, {"at": v(-80, -70), "x": 2.6}, {"at": v(-50, 62), "x": 3.4}, {"at": v(-100, 0), "way": 1}],
+	# Out of the hairpin, stay left for the speed strip or cross to the right for the depot roof.
+	"launch": {"at": v(10, -70), "x": 3.3, "wide": 3.0, "len": 10.5, "high": 1.8, "lift": 22.3, "roof": "depot", "reach": 23.5, "depth": 12.0},
+	"pads": [{"at": v(-16, -46), "x": 0.0}, {"at": v(86, 18), "x": -3.6}, {"at": v(-21, -70), "x": -3.0}, {"at": v(-80, -70), "x": 2.6}, {"at": v(-50, 62), "x": 3.4}, {"at": v(-100, 0), "way": 1}],
 	"crates": [{"at": v(50, 62), "row": [-.8, -.27, .27, .8]}, {"at": v(-36, 8), "row": [-.7, 0.0, .7]}, {"at": v(26, -70), "row": [-.7, 0.0, .7]}, {"at": v(-132, 0), "row": [-.6, 0.0, .6]}],
 	"creek": [v(28, -150), v(14, -100), v(-10, -78), v(2, -46), v(14, -18), v(2, 12), v(6, 30), v(6, 46), v(18, 66), v(26, 92), v(20, 150)], "creek_wide": 7.5}
 
@@ -26,7 +28,9 @@ static func street() -> Dictionary: return {
 	"cuts": [{"corners": [[74, 21, 0, 1.4, 3.2], [64, 24, 6, 1.4, 2.8], [64, 60, 6, .9, 2.8], [76, 65, 0, .9, 3.2]], "skin": T.PAVER, "verge": .5}],
 	"skins": [[v(48, -25), v(48, -2), T.PAVER], [v(0, 20), v(0, -30), T.PAVER]],
 	"ramps": [{"at": v(84, -2), "len": 7.0, "high": 1.3, "x": 0.0, "wide": 2.6}, {"at": v(64, 40), "len": 5.0, "high": 1.0, "way": 1}],
-	"pads": [{"at": v(0, 6), "x": -3.0}, {"at": v(0, -52), "x": 3.0}, {"at": v(74, -2), "x": 0.0}, {"at": v(60, 108), "x": 3.0}, {"at": v(100, 22), "x": -3.2}],
+	# The longest flight, or a crate under the hotel.
+	"launch": {"at": v(0, 14), "x": -3.45, "wide": 3.0, "len": 12.0, "high": 2.2, "lift": 25.0, "roof": "hotel", "reach": 26.5, "depth": 15.2},
+	"pads": [{"at": v(0, 20), "x": -3.45}, {"at": v(0, -52), "x": 3.0}, {"at": v(74, -2), "x": 0.0}, {"at": v(60, 108), "x": 3.0}, {"at": v(100, 22), "x": -3.2}],
 	"crates": [{"at": v(0, -20), "row": [-.8, -.27, .27, .8]}, {"at": v(80, -56), "row": [-.7, 0.0, .7]}, {"at": v(112, 22), "row": [-.7, 0.0, .7]}, {"at": v(110, 86), "row": [-.7, 0.0, .7]}]}
 
 ## Down and up through Falls Park. The river runs from north to south and falls at z = 14.
@@ -38,6 +42,8 @@ static func falls() -> Dictionary: return {
 	"skins": [[v(-42, 82), v(42, 82), T.DECK]],
 	"gaps": [{"at": v(-3, 36), "len": 12.0}],
 	"ramps": [{"at": v(6, 36), "len": 8.0, "high": 1.7}, {"at": v(100, -30), "len": 6.0, "high": .9, "x": -4.2, "wide": 1.9}],
+	# Hold the inside line out of the turn for a crate in the air. Two boosts on the road below.
+	"launch": {"at": v(-83, -7), "x": -3.3, "wide": 2.7, "len": 10.0, "high": 1.65, "lift": 21.8, "roof": "pavilion", "reach": 23.5, "depth": 12.0, "crate": true},
 	"pads": [{"at": v(18, 36), "x": 0.0}, {"at": v(100, -10), "x": 3.0}, {"at": v(-83, 20), "x": 2.8}, {"at": v(-83, 48), "x": -2.8}, {"at": v(26, -4), "x": 2.8}],
 	"walls": [[v(-83, -20), v(-83, 62), 0, "hedge"], [v(84, -24), v(40, -24), 0, "hedge"], [v(-16, 36), v(-44, 36), -1, "hedge"]],
 	"crates": [{"at": v(100, 4), "row": [-.8, -.27, .27, .8]}, {"at": v(50, -24), "row": [-.7, 0.0, .7]}, {"at": v(-58, 6), "row": [-.7, 0.0, .7]}, {"at": v(-2, 98), "row": [-.7, 0.0, .7]}],

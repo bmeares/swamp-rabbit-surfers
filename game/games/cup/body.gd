@@ -121,6 +121,9 @@ func frame(dt: float, fx: Node, calm: bool):
 	if not near or _spit > 0 or not visible: return
 	_spit = .035
 	var g := global_transform
+	if k.soaring and not calm:
+		for x in [-.68, .68]:
+			fx._add(g * Vector3(x, .34, .74), g.basis * Vector3(x, .4, 3.0), .32, .13, Color("fff1b9") if k.trick > 0 else Color("a7f3ff"), 1.5, 1.0)
 	if k.drift != 0 and k.on_ground:
 		var l: int = k.level()
 		for x in [-.55, .55]:

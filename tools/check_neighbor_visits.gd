@@ -62,7 +62,8 @@ func run():
 	var counts := {"Court Square":court,"Peace Center":8,"Ella Mae Logan Park":7,
 		"Café on the trail":6,"Greenville Water Splash Pad":24,"The Commons":12,
 		"Unity Park":2,"Linky Stone Park":2,"ONE City Plaza":8,"Sirrine Stadium":4,"NOMA Square":20,"Rock Quarry Garden":6,
-		"Passerelle Bistro":18,"Falls Cottage":10}
+		"Passerelle Bistro":18,"Falls Cottage":10,
+		"Hampton Station":10}  # three two-seat tables and two benches in hampton_yard.gd
 	for bench in reading:
 		counts[bench[2]]=counts.get(bench[2],0)+2
 	for title in counts:

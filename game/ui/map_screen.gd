@@ -11,7 +11,7 @@
 # Pan: drag (mouse or one finger). Zoom: wheel, pinch, trackpad pinch, the + / - buttons, a cluster tap.
 # Tap / click a place -> a pin with "Fast travel"; double-click travels at once. The search box and the parks
 # checklist centre the map on their pick. "You are here" marks the rider with its heading. main.gd owns the
-# travel rules (blocked during mini-games) and the terrain-height teleport; open_at() is the trailhead kiosk's
+# travel rules (including story restrictions) and the terrain-height teleport; open_at() is the trailhead kiosk's
 # close-up. Controller (Steam Deck): see "controller" below; the map takes over focus from ui/controller_ui.gd.
 # Performance: the base map (polylines, polygons, relief) is drawn once per zoom step into a
 # retained canvas item that pans / scales by transform; labels re-layout only when the view moves.
@@ -24,6 +24,9 @@ const MENUS = preload("res://ui/menus.gd")
 const HUD = preload("res://ui/hud.gd")
 const FOCUS = preload("res://world/focus.gd")
 const ART = preload("res://ui/hud_art.gd")
+const SCROLL = preload("res://ui/touch_scroll.gd")
+const PALETTE = preload("res://ui/palette.gd")
+const UNITS = preload("res://ui/units.gd")
 const INK := ART.PINE
 const TEXT := ART.PAPER
 const ACCENT := ART.HONEY
@@ -42,7 +45,7 @@ const TRAIL_CASE := INK
 const AIR := Color("d6cbaa")
 const KIND_COL := {"top": GOLD, "landmark": TEXT, "park": PARK, "food": ART.CORAL, "kiosk": ACCENT, "stop": Color("8cc6df")}
 const TOP := ["falls_park", "unity_park", "fluor_field", "swamp_rabbit_cafe", "furman_bell_tower", "paris_mountain_state_park"]
-const TOP_NAME := {"falls_park": "Falls Park", "furman_bell_tower": "Furman", "paris_mountain_state_park": "Paris Mountain"}
+const TOP_NAME := {"falls_park": "Falls Park", "swamp_rabbit_cafe": "Swamp Rabbit Cafe", "furman_bell_tower": "Furman", "paris_mountain_state_park": "Paris Mountain"}
 # Aerial (docs/CHECKPOINT-aerial.md): the graded SC RFA orthoimagery (8 m over the whole map, 2 m over the core; half
 # resolution on the mobile tier) in place of the paper relief; the main roads, the jade trail and the labels stay on
 # top, park / water / minor-road fills step aside. Saved as "map_aerial" in settings.json; no PNGs -> no toggle.
@@ -59,13 +62,13 @@ var w: Dictionary
 var world_rect: Rect2          # world XZ covered (the heightmap extent)
 var pins := []                 # [name, Vector2 xz]: the search list
 var search := LineEdit.new()
-var list := ItemList.new()
+var list: Control
 var shown := []                # pins currently in the list
 var areas := []                # [name, xz] neighbourhoods
 var park_list := []            # places.json parks
 var park_found := Callable()   # name -> bool (content.gd save state)
-var park_filter := OptionButton.new()
-var park_items := ItemList.new()
+var park_filter: Button
+var park_items: Control
 var park_count := Label.new()
 var zoom := 1.0                # 1 = the whole heightmap fits the screen
 var focus := Vector2.INF       # world XZ at the view centre; INF = the heightmap centre
@@ -89,9 +92,13 @@ var panel := PanelContainer.new()
 var legend := PanelContainer.new()
 var pin_card := PanelContainer.new()
 var pin_label := Label.new()
-var zoom_box := VBoxContainer.new()
+var zoom_box := BoxContainer.new()
 var close_x: Button
 var panel_toggle: Button
+var guide_btn: Button
+var _mission: Button
+var _room := Rect2()
+var _widgets := []
 var _drawn_k := 0.0            # px per metre the base was last drawn at
 var _label_center := Vector2.INF
 var _label_scale := 0.0
@@ -100,6 +107,7 @@ var _search_entries := []
 var _search_addresses := {}
 var _search_other := []
 var _search_loaded := false
+var _cluster_results := false
 var _lines := []               # [PackedVector2Array world, kind]
 var _polys := []               # [PackedVector2Array world, kind]
 var _focus_outlines := []      # shared focus polygon, shown softly on the wide paper map
@@ -115,6 +123,34 @@ var _tween: Tween
 var _mobile := false
 var _main: Node
 var overlay: Control           # b35: ui/map_overlay.gd (mission card, secrets)
+
+# On a phone the full objective belongs in the scrolling Guide, where it
+# can wrap without covering the map. Keep the original card for the Deck.
+class GuideOverlay extends "res://ui/map_overlay.gd":
+	var home_offset := Vector2.ZERO
+
+	# Both the tooltip and marker_at() use the same screen position. The
+	# actual world coordinate and travel target stay with the provider.
+	func _marker_px(m) -> Vector2:
+		var at := super(m)
+		return at + home_offset if m is Dictionary and m.get("_style") == "home" else at
+
+	func _draw_extra(at: Vector2, style: String, hot: bool, m: Dictionary = {}):
+		if style == "home" and home_offset != Vector2.ZERO:
+			var origin := at - home_offset
+			draw_line(origin, at, TEXT, 4, true)
+			draw_line(origin, at, INK, 1.5, true)
+			draw_circle(origin, 3, INK)
+		super(at, style, hot, m)
+
+	func _place_card():
+		if card == null or card.get_parent() != self: return
+		super()
+		map._place_mission(card)
+
+	func _process(dt: float):
+		super(dt)
+		if card.get_parent() != self: card.modulate.a = 1.0
 
 func setup(world: Dictionary, rect: Rect2, lms: Dictionary, extra := [], places := {}, found := Callable()):
 	w = world
@@ -162,7 +198,9 @@ func setup(world: Dictionary, rect: Rect2, lms: Dictionary, extra := [], places 
 	for c in [labels, marker]:
 		c.set_anchors_preset(Control.PRESET_FULL_RECT)
 		c.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		canvas.add_child(c)
+		# Let event markers sit underneath the rider and destination pin.
+		if c == marker: add_child(c)
+		else: canvas.add_child(c)
 	labels.name = "Labels"
 	labels.draw.connect(_draw_labels)
 	marker.name = "Marker"
@@ -172,9 +210,10 @@ func setup(world: Dictionary, rect: Rect2, lms: Dictionary, extra := [], places 
 	_build_pin()
 	_build_controls()
 	_build_pad()
+	_widgets = [canvas, marker, panel, legend, pin_card, zoom_box, close_x, panel_toggle, guide_btn, _mission, _aer_credit, _shade, pad_ui]
 	child_entered_tree.connect(_foreign)
 	# b35: the mission card and EXPLORE's secrets (ui/map_overlay.gd): over the paper, under the panels
-	overlay = preload("res://ui/map_overlay.gd").new()
+	overlay = GuideOverlay.new()
 	overlay.map = self
 	add_child(overlay)
 	_filter()
@@ -196,7 +235,26 @@ func _own_layer():
 	layer.layer = 8
 	(host.get_parent() if host is CanvasLayer and host.get_parent() else host).add_child(layer)
 	reparent(layer, false)
-	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	set_anchors_and_offsets_preset(Control.PRESET_TOP_LEFT)
+	get_viewport().size_changed.connect(_fit_viewport)
+	_fit_viewport()
+
+# One coordinate space for the paper, its text and pins, the controls and
+# all the other systems drawing on top of the map. A Deck switches back to
+# its regular design canvas for the pad keyboard and hints.
+func _touch_layout() -> bool:
+	return _mobile and not _pad_mode()
+
+func _fit_viewport():
+	var unit := SCROLL.dp(get_viewport()) if _touch_layout() else 1.0
+	SCROLL.scale_sheet(self, unit)
+	size = get_viewport().get_visible_rect().size / unit
+	if _mobile and pin_card.is_visible_in_tree(): _refresh_pin_text.call_deferred()
+
+func _safe_rect() -> Rect2:
+	var ins := HUD.safe_insets(get_viewport())
+	var origin := Vector2(ins[0], ins[1]) / scale
+	return Rect2(origin, size - origin - Vector2(ins[2], ins[3]) / scale)
 
 # --- side panel, legend, pin card, buttons (all in the menus theme) --------------------------------------
 
@@ -225,83 +283,259 @@ func _whats_on():
 	whats_on.text = whats_on_text(get_tree()) if has_node("/root/Events") else ""
 	whats_on.visible = whats_on.text != ""
 
+const PLACE_ROWS = preload("res://ui/map_places.gd")
+const PARK_CLASSES := ["all", "pocket", "neighborhood", "community", "regional"]
+var _shade: ColorRect
+var _search_row: HBoxContainer
+var _clear_search: Button
+var _edit_back: Button
+var _keyboard := 0.0
+var _tabs: HBoxContainer
+var _info: VBoxContainer
+var _guide: ScrollContainer
+var _weather_slot := Label.new()
+var _park_class := 0
+var _park_switch: HBoxContainer
+var _no_matches := Label.new()
+
 func _build_panel():
+	if _mobile:
+		_shade = ColorRect.new()
+		_shade.name = "Shade"
+		_shade.color = Color(INK, 0.28)
+		_shade.visible = false
+		_shade.gui_input.connect(func(event):
+			if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT and not event.pressed:
+				_close_directory())
+		add_child(_shade)
 	panel.name = "Panel"
 	panel.add_theme_stylebox_override("panel", _card_box())
 	var v := VBoxContainer.new()
 	v.name = "Side"
 	v.add_theme_constant_override("separation", 6)
-	var title := Label.new()
-	title.theme_type_variation = "Heading"
-	title.text = "Greenville"
-	ART.type(title, ART.heading(), 30, TEXT)
-	title.draw.connect(func(): ART.flower(title, Vector2(title.size.x - 16, title.size.y * 0.5), 13, GOLD))
-	v.add_child(title)
-	var sub := _caption("Swamp Rabbit Trail map", 16, GOLD)
+	var header := HBoxContainer.new()
+	header.name = "Header"
+	var title := _caption("Greenville")
+	ART.type(title, ART.heading(), 28 if _mobile else 30, TEXT)
+	title.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	title.draw.connect(func():
+		if title.size.x > title.get_minimum_size().x + 36:
+			ART.flower(title, Vector2(title.size.x - 17, title.size.y * 0.5), 12, GOLD))
+	header.add_child(title)
+	var close := Button.new()
+	close.name = "Close"
+	close.theme_type_variation = "ChipButton"
+	close.add_theme_font_size_override("font_size", 17)
+	close.text = "Back" if _mobile else "Close"
+	close.icon = ART.ICONS.texture("back", 18, GOLD)
+	close.custom_minimum_size.y = 44 if _mobile else 38
+	close.pressed.connect(_close_directory)
+	if _mobile: header.add_child(close)
+	v.add_child(header)
+	if _mobile:
+		_build_tabs()
+		v.add_child(_tabs)
+		_guide = SCROLL.new()
+		_guide.name = "GuidePage"
+		_guide.size_flags_vertical = Control.SIZE_EXPAND_FILL
+		_guide.show_position()
+		_info = VBoxContainer.new()
+		_info.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		_info.add_theme_constant_override("separation", 10)
+		_guide.add_child(_info)
+		v.add_child(_guide)
+		var heading := _caption("Swamp Rabbit Trail")
+		ART.type(heading, ART.heading(), 23, TEXT)
+		_info.add_child(heading)
+		var key := PanelContainer.new()
+		key.add_theme_stylebox_override("panel", ART.sign(TEXT, 18, 14, 12))
+		key.add_child(_legend_grid(true))
+		_info.add_child(key)
+		var tips := _caption("Drag to move the map. Pinch to zoom. Tap a name to drop a pin or a number to see nearby places.", 17)
+		tips.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		_info.add_child(tips)
+	else:
+		_info = v
+	var sub := _caption("Today in Greenville" if _mobile else "Swamp Rabbit Trail map", 16, GOLD)
+	if _mobile: ART.type(sub, ART.heading(), 23, TEXT)
 	sub.name = "Sub"
-	v.add_child(sub)
-	whats_on = Label.new()  # b40 UX: EVENTS' "On now: ..." / "Next: ..." lines, filled on open
+	_info.add_child(sub)
+	whats_on = _caption("", 15, GOLD)
 	whats_on.name = "WhatsOn"
 	whats_on.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	ART.type(whats_on, ART.body(), 15, GOLD)
 	whats_on.visible = false
-	v.add_child(whats_on)
-	var wx := Control.new()  # the weather line (weather.gd) sits here
-	wx.name = "WeatherSlot"
-	wx.custom_minimum_size.y = 16
-	wx.item_rect_changed.connect(_place_weather)
-	v.add_child(wx)
+	_info.add_child(whats_on)
+	_weather_slot.name = "WeatherSlot"
+	ART.type(_weather_slot, ART.body(), 15, TEXT)
+	_weather_slot.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	_info.add_child(_weather_slot)
 	search.name = "AddressSearch"
 	search.placeholder_text = "Search an address or place"
 	search.focus_mode = Control.FOCUS_ALL
-	search.clear_button_enabled = true
+	search.clear_button_enabled = not _mobile
+	search.custom_minimum_size.y = 48 if _mobile else 40
 	search.text_changed.connect(func(_t): _filter())
-	search.text_submitted.connect(func(_text):
-		if not shown.is_empty():
-			var selected := list.get_selected_items()
-			var i: int = selected[0] if not selected.is_empty() else 0
-			if FOCUS.contains(shown[i][1]): _request_travel(shown[i][1]))
-	v.add_child(search)
-	list.name = "Results"
-	list.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	list.custom_minimum_size.y = 52
-	list.auto_height = false
-	list.item_activated.connect(func(i): _pick(shown[i][1], shown[i][0]))
-	list.item_clicked.connect(func(i, _p, _b): _pick(shown[i][1], shown[i][0]))
+	search.text_submitted.connect(_submit_search)
+	if _mobile:
+		_search_row = HBoxContainer.new()
+		_search_row.name = "SearchBar"
+		_edit_back = _round_button("", _close_directory, "BackToMap")
+		_edit_back.icon = ART.ICONS.texture("back", 22, GOLD)
+		_edit_back.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		_edit_back.accessibility_name = "Back"
+		_edit_back.visible = false
+		_search_row.add_child(_edit_back)
+		search.size_flags_horizontal = SIZE_EXPAND_FILL
+		_search_row.add_child(search)
+		_clear_search = _round_button("×", _clear_query, "ClearSearch")
+		_clear_search.accessibility_name = "Clear search"
+		_clear_search.focus_mode = Control.FOCUS_NONE
+		_clear_search.visible = false
+		_clear_search.add_theme_stylebox_override("normal", MENUS._box(PALETTE.LEATHER, Color.TRANSPARENT, 0, 24, 0, 0))
+		_search_row.add_child(_clear_search)
+		v.add_child(_search_row)
+	else:
+		v.add_child(search)
+	list = _result_list("Results", _select_place)
 	v.add_child(list)
-	var rule := ColorRect.new()
-	rule.color = Color(ACCENT, 0.3)
-	rule.custom_minimum_size.y = 1
-	v.add_child(rule)
+	ART.type(_no_matches, ART.body(), 17, TEXT)
+	_no_matches.text = "No places found. Try a shorter name or check the street number."
+	_no_matches.name = "NoMatches"
+	_no_matches.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_no_matches.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	_no_matches.visible = false
+	v.add_child(_no_matches)
 	ART.type(park_count, ART.bold(), 16, GOLD)
-	v.add_child(park_count)
-	for cl in ["all", "pocket", "neighborhood", "community", "regional"]:
-		park_filter.add_item("Parks: " + cl)
-	park_filter.item_selected.connect(func(_i): refresh_parks())
-	v.add_child(park_filter)
-	park_items.custom_minimum_size.y = 52
-	park_items.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	park_items.item_activated.connect(func(i): _pick(_park_shown[i], park_items.get_item_text(i).substr(3)))
-	park_items.item_clicked.connect(func(i, _p, _b): _pick(_park_shown[i], park_items.get_item_text(i).substr(3)))
+	if _mobile:
+		_park_switch = HBoxContainer.new()
+		_park_switch.name = "ParkFilter"
+		var prev := PALETTE.arrow(-1, "Previous park type", 1.)
+		prev.name = "Previous"
+		prev.pressed.connect(_cycle_parks.bind(-1))
+		_park_switch.add_child(prev)
+		park_filter = Button.new()
+		park_filter.theme_type_variation = "ChipButton"
+		park_filter.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		park_filter.pressed.connect(_cycle_parks.bind(1))
+		_park_switch.add_child(park_filter)
+		var next := PALETTE.arrow(1, "Next park type", 1.)
+		next.name = "Next"
+		next.pressed.connect(_cycle_parks.bind(1))
+		_park_switch.add_child(next)
+		v.add_child(_park_switch)
+		v.add_child(park_count)
+	else:
+		var rule := ColorRect.new()
+		rule.color = Color(ACCENT, 0.3)
+		rule.custom_minimum_size.y = 1
+		v.add_child(rule)
+		v.add_child(park_count)
+		var chooser := OptionButton.new()
+		for cl in PARK_CLASSES: chooser.add_item("Parks: " + cl)
+		chooser.item_selected.connect(func(i): _park_class = i; refresh_parks())
+		v.add_child(chooser)
+		park_filter = chooser
+	park_items = _result_list("ParkResults", _select_park)
 	v.add_child(park_items)
-	var phone := Button.new()  # crowd/: call a Bike Taxi
+	var phone := Button.new()
+	phone.name = "BikeTaxi"
 	phone.text = "Call a Bike Taxi"
 	phone.add_theme_font_size_override("font_size", 18)
-	phone.alignment = HORIZONTAL_ALIGNMENT_CENTER
+	phone.custom_minimum_size.y = 46 if _mobile else 38
 	phone.pressed.connect(func():
 		if has_node("/root/Crowd"):
 			visible = false
 			get_node("/root/Crowd").open_phone())
 	v.add_child(phone)
-	var close := Button.new()
-	close.name = "Close"
-	close.add_theme_font_size_override("font_size", 18)
-	close.text = "Close (B)" if not OS.has_feature("mobile") and preload("res://ui/input_prompts.gd").pad() else "Close"
-	close.alignment = HORIZONTAL_ALIGNMENT_CENTER
-	close.pressed.connect(func(): visible = false)
-	v.add_child(close)
+	if not _mobile: v.add_child(close)
 	panel.add_child(v)
 	add_child(panel)
+	_show_tab("Places")
+
+func _build_tabs():
+	_tabs = HBoxContainer.new()
+	var group := ButtonGroup.new()
+	_tabs.name = "Sections"
+	_tabs.add_theme_constant_override("separation", 6)
+	for section in ["Places", "Parks", "Guide"]:
+		var b := Button.new()
+		b.name = section
+		b.text = section
+		b.toggle_mode = true
+		b.button_group = group
+		b.custom_minimum_size.y = 44
+		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		b.theme_type_variation = "ChipButton"
+		b.add_theme_font_size_override("font_size", 17)
+		for st in ["pressed", "hover_pressed"]:
+			b.add_theme_stylebox_override(st, MENUS._box(GOLD, GOLD, 1, 13, 10, 6))
+			b.add_theme_color_override("font_"+st+"_color", INK)
+		b.pressed.connect(_show_tab.bind(section))
+		_tabs.add_child(b)
+
+func _clear_query():
+	search.text = ""
+	_filter()
+	search.grab_focus()
+	search.edit()
+
+func _show_tab(section: String):
+	if _guide == null: return
+	for tab in _tabs.get_children():
+		tab.set_pressed_no_signal(tab.text == section)
+	_guide.visible = section == "Guide"
+	search.visible = section == "Places"
+	_search_row.visible = search.visible
+	list.visible = search.visible and not shown.is_empty()
+	_no_matches.visible = search.visible and shown.is_empty()
+	for c in [_park_switch, park_count, park_items]: c.visible = section == "Parks"
+	if section == "Guide": _guide.scroll_to_top()
+	if is_inside_tree() and close_x: _relayout()
+
+func _open_directory(section: String):
+	panel.visible = true
+	_show_tab(section)
+	_refresh_rows()
+
+func _close_directory():
+	if not _mobile:
+		visible = false
+		return
+	if search.has_focus(): search.release_focus()
+	panel.visible = false
+	if _cluster_results: _filter()
+	_relayout()
+
+func _cycle_parks(step: int):
+	_park_class = posmod(_park_class + step, PARK_CLASSES.size())
+	refresh_parks()
+
+func _result_list(n: String, choose: Callable) -> Control:
+	if _mobile:
+		var rows := PLACE_ROWS.new()
+		rows.name = n
+		rows.picked.connect(choose)
+		return rows
+	var native := ItemList.new()
+	native.name = n
+	native.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	native.custom_minimum_size.y = 52
+	native.item_activated.connect(choose)
+	native.item_clicked.connect(func(i, _p, button): if button == MOUSE_BUTTON_LEFT: choose.call(i))
+	return native
+
+func _submit_search(_text: String):
+	if shown.is_empty(): return
+	var selected: PackedInt32Array = list.get_selected_items() if list is ItemList else PackedInt32Array()
+	var i: int = selected[0] if not selected.is_empty() else 0
+	if FOCUS.contains(shown[i][1]): _request_travel(shown[i][1])
+
+func _select_place(i: int):
+	if i >= 0 and i < shown.size(): _pick(shown[i][1], shown[i][0])
+
+func _select_park(i: int):
+	if i >= 0 and i < _park_shown.size(): _pick(_park_shown[i][1], _park_shown[i][0])
 
 func _swatch(kind: String) -> Control:
 	var c := Control.new()
@@ -327,6 +561,8 @@ func _draw_swatch(c: Control, kind: String):
 				c.draw_style_box(_pill_box(), Rect2(Vector2(0, 1), Vector2(26, 14)))
 				var f := _font("pill")
 				c.draw_string(f, Vector2(8, 12), "3", HORIZONTAL_ALIGNMENT_LEFT, -1, 11, GOLD)
+			"pin":
+				ART.destination(c, m, 7)
 			"secret":
 				c.draw_circle(m, 7.0, INK, true, -1, true)
 				c.draw_arc(m, 7.0, 0.0, TAU, 24, GOLD, 1.2, true)
@@ -345,54 +581,110 @@ func _draw_swatch(c: Control, kind: String):
 
 func _build_legend():
 	legend.name = "Legend"
-	legend.add_theme_stylebox_override("panel", _card_box())
+	legend.add_theme_stylebox_override("panel", ART.sign(TEXT, 20, 16, 12))
 	legend.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	legend.add_child(_legend_grid())
+	add_child(legend)
+
+func _legend_grid(in_guide := false) -> GridContainer:
 	var g := GridContainer.new()
 	g.name = "Grid"
-	g.columns = 6 if _mobile else 4
+	g.columns = 4
 	g.add_theme_constant_override("h_separation", 8)
-	g.add_theme_constant_override("v_separation", 3)
-	for e in [["trail", "Swamp Rabbit Trail"], ["road", "Roads"], ["water", "Water"], ["park", "Parks"], ["you", "You are here"], ["cluster", "Places (tap)"], ["secret", "Secret"], ["home", "Home"], ["shortcut", "Shortcut"]]:
+	g.add_theme_constant_override("v_separation", 7 if in_guide else 3)
+	var entries := [
+		["trail", "Trail" if in_guide else "Swamp Rabbit Trail"], ["road", "Roads"],
+		["water", "Water"], ["park", "Parks"],
+		["you", "You are here"], ["cluster", "Places" if in_guide else "Places (tap)"],
+		["secret", "Secret"], ["home", "Home"],
+		["shortcut", "Shortcut"], ["pin", "Pin"],
+	]
+	for e in entries:
 		g.add_child(_swatch(e[0]))
-		var l := _caption(e[1])
+		var l := _caption(e[1], 16 if in_guide else 15, INK)
+		if in_guide: l.size_flags_horizontal = SIZE_EXPAND_FILL
 		if e[0] == "cluster": l.name = "PlacesLabel"
 		g.add_child(l)
 	if not _mobile:
-		var controls := _caption("Stick: pan · LT/RT: zoom · A: select · B: close", 15)
+		var controls := _caption("Stick: pan · LT/RT: zoom · A: select · B: close", 15, INK)
 		controls.name = "ControllerHelp"
 		g.add_child(Control.new())
 		g.add_child(controls)
-	legend.add_child(g)
-	add_child(legend)
+	return g
+
+var _pin_box := BoxContainer.new()
+var _distance := Label.new()
+var _go := Button.new()
+var _clear_pin: Button
 
 func _build_pin():
 	pin_card.name = "PinCard"
-	pin_card.add_theme_stylebox_override("panel", _card_box())
+	pin_card.add_theme_stylebox_override("panel", ART.sign(INK, 22, 12, 10))
 	pin_card.visible = false
-	var h := HBoxContainer.new()
-	h.add_theme_constant_override("separation", 12)
-	ART.type(pin_label, ART.bold(), 17, TEXT)
-	pin_label.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	h.add_child(pin_label)
-	var go := Button.new()
-	go.name = "Travel"
-	go.text = "Fast travel"
-	go.theme_type_variation = "ChipButton"
-	go.pressed.connect(func(): if pending != Vector2.INF: _request_travel(pending))
-	h.add_child(go)
-	pin_card.add_child(h)
+	_pin_box.add_theme_constant_override("separation", 8)
+	var text := VBoxContainer.new()
+	text.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	text.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	text.add_theme_constant_override("separation", 0)
+	pin_label.name = "Destination"
+	ART.type(pin_label, ART.bold(), 18, TEXT)
+	pin_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	pin_label.max_lines_visible = 3
+	pin_label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	text.add_child(pin_label)
+	_distance.name = "Distance"
+	ART.type(_distance, ART.body(), 15, PALETTE.GOLD)
+	_distance.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	text.add_child(_distance)
+	_pin_box.add_child(text)
+	var actions := HBoxContainer.new()
+	actions.add_theme_constant_override("separation", 8)
+	actions.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	_go.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_go.name = "Travel"
+	_go.text = "Travel" if _mobile else "Fast travel"
+	_go.theme_type_variation = "ChipButton"
+	_go.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	_go.custom_minimum_size = Vector2(88, 48)
+	PALETTE.primary_button(_go, 1.)
+	_go.add_theme_font_size_override("font_size", 18)
+	_go.pressed.connect(func(): if pending != Vector2.INF: _request_travel(pending))
+	actions.add_child(_go)
+	_clear_pin = _round_button("×", _set_pending.bind(Vector2.INF, ""), "ClearPin")
+	_clear_pin.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	_clear_pin.tooltip_text = "Clear pin"
+	_clear_pin.accessibility_name = "Clear pin"
+	_clear_pin.add_theme_stylebox_override("normal", MENUS._box(PALETTE.LEATHER, Color.TRANSPARENT, 0, 24, 0, 0))
+	actions.add_child(_clear_pin)
+	_pin_box.add_child(actions)
+	pin_card.add_child(_pin_box)
+	pin_card.minimum_size_changed.connect(_pin_resized)
+	if _mobile: pin_card.visibility_changed.connect(_refresh_pin_text, CONNECT_DEFERRED)
 	add_child(pin_card)
+
+# Hidden controls can keep a stale glyph atlas when rotating the phone.
+# Refresh after the pin has drawn at its new scale, even for the same place.
+func _refresh_pin_text():
+	if not pin_card.is_visible_in_tree(): return
+	await get_tree().process_frame
+	if not pin_card.is_visible_in_tree(): return
+	for control: Control in [_go, _distance]:
+		control.oversampling_with_scale = CanvasItem.OVERSAMPLING_WITH_SCALE_DISABLED
+		control.oversampling_with_scale = CanvasItem.OVERSAMPLING_WITH_SCALE_ENABLED
+		control.queue_redraw()
 
 func _round_button(t: String, f: Callable, n: String) -> Button:
 	var b := Button.new()
 	b.name = n
 	b.text = t
-	b.custom_minimum_size = Vector2(44, 44) if _mobile else Vector2(38, 38)
+	b.accessibility_name = {"Me": "Find me", "ZoomIn": "Zoom in", "ZoomOut": "Zoom out", "Home": "Home", "Aerial": "Aerial view"}.get(n, t)
+	b.custom_minimum_size = Vector2(48, 48) if _mobile else Vector2(40, 40)
+	b.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 	b.alignment = HORIZONTAL_ALIGNMENT_CENTER
 	b.focus_mode = Control.FOCUS_ALL
 	for st in ["normal", "hover", "pressed", "hover_pressed"]:
 		var sb: StyleBoxFlat = theme.get_stylebox(st, "Button").duplicate()
-		sb.set_corner_radius_all(22)
+		sb.set_corner_radius_all(24)
 		sb.content_margin_left = 0
 		sb.content_margin_right = 0
 		sb.content_margin_top = 0
@@ -409,13 +701,32 @@ func _round_button(t: String, f: Callable, n: String) -> Button:
 	b.pressed.connect(f)
 	return b
 
+func _map_button(title: String, f: Callable, n: String, icon := "") -> Button:
+	var b := _round_button(title, f, n)
+	if icon != "":
+		b.icon = ART.ICONS.texture(icon, 20, GOLD)
+	b.add_theme_font_size_override("font_size", 17)
+	b.add_theme_constant_override("h_separation", 5)
+	for st in ["normal", "hover", "pressed", "hover_pressed"]:
+		var sb: StyleBoxFlat = b.get_theme_stylebox(st)
+		sb.content_margin_left = 12
+		sb.content_margin_right = 12
+	return b
+
 func _build_controls():
 	zoom_box.name = "Zoom"
+	zoom_box.vertical = true
 	zoom_box.add_theme_constant_override("separation", 8)
 	zoom_box.add_child(_round_button("+", func(): zoom_by(1.8, _view_px_center()), "ZoomIn"))
 	zoom_box.add_child(_round_button("−", func(): zoom_by(1.0 / 1.8, _view_px_center()), "ZoomOut"))
-	zoom_box.add_child(_round_button("◎", func(): _center_on_me(), "Me"))
-	home_btn = _round_button("⌂", func(): go_home_pin(), "Home")
+	var me := _round_button("", _center_on_me, "Me")
+	me.icon = ART.ICONS.texture("unstuck", 24, GOLD)
+	me.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	me.tooltip_text = "Find me"
+	zoom_box.add_child(me)
+	home_btn = _round_button("", go_home_pin, "Home")
+	home_btn.icon = ART.ICONS.texture("cottage", 24, GOLD)
+	home_btn.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	home_btn.tooltip_text = "Home"
 	home_btn.visible = false
 	zoom_box.add_child(home_btn)
@@ -427,31 +738,62 @@ func _build_controls():
 	_aer_credit.name = "AerialCredit"
 	_aer_credit.theme_type_variation = "HudPillCaps"
 	_aer_credit.text = AERIAL_CREDIT.to_upper()
-	_aer_credit.add_theme_font_size_override("font_size", 11)
+	_aer_credit.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_aer_credit.add_theme_font_size_override("font_size", 13 if _mobile else 11)
 	_aer_credit.add_theme_color_override("font_color", Color(TEXT, 0.85))
 	_aer_credit.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_aer_credit.visible = false
 	add_child(_aer_credit)
 	add_child(zoom_box)
-	close_x = _round_button("×", func(): visible = false, "CloseX")
+	close_x = _map_button("Back", func(): visible = false, "CloseX", "back")
 	add_child(close_x)
-	panel_toggle = _round_button("⌕", func(): panel.visible = not panel.visible; _relayout(), "Search")
-	panel_toggle.add_theme_font_size_override("font_size", 22)
+	panel_toggle = _map_button("Find a place", _open_directory.bind("Places"), "Search")
+	PALETTE.primary_button(panel_toggle, 1)
+	panel_toggle.add_theme_font_size_override("font_size", 18)
+	for st in ["normal", "hover", "pressed", "hover_pressed", "focus"]:
+		var sb: StyleBoxFlat = panel_toggle.get_theme_stylebox(st)
+		sb.set_corner_radius_all(24)
+		sb.content_margin_left = 32
+		sb.content_margin_right = 10
+	panel_toggle.draw.connect(_draw_search)
 	add_child(panel_toggle)
+	guide_btn = _map_button("Guide", _open_directory.bind("Guide"), "Guide", "map")
+	add_child(guide_btn)
+	_mission = _map_button("", _open_directory.bind("Guide"), "Mission", "mission")
+	_mission.visible = false
+	_mission.alignment = HORIZONTAL_ALIGNMENT_LEFT
+	_mission.clip_text = true
+	_mission.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	add_child(_mission)
 	panel.visible = not _mobile
+
+func _draw_search():
+	var c := Vector2(21, panel_toggle.size.y / 2.0 - 2.0)
+	panel_toggle.draw_arc(c, 6.0, 0, TAU, 32, INK, 2.4, true)
+	panel_toggle.draw_line(c + Vector2(4, 4), c + Vector2(10, 10), INK, 2.4, true)
 
 # Other systems add overlays to the map (event markers, co-op friends, the loop route, the weather line):
 # keep them over the map but under the panels, and the weather line inside the side panel.
 func _foreign(n: Node):
-	if n in [canvas, panel, legend, pin_card, zoom_box, close_x, panel_toggle, _aer_credit, pad_ui]:
+	if n in _widgets:
 		return
 	if n.name == "WeatherLine" and n is Label:
 		_weather = n
-		ART.type(n, ART.body(), 15, TEXT)
-		n.clip_text = true
-		(func(): if is_instance_valid(n): move_child(n, get_child_count() - 1); _relayout()).call_deferred()
+		n.hide()
+		n.minimum_size_changed.connect(_place_weather)
+		_place_weather.call_deferred()
 	elif n is CanvasItem:
-		(func(): if is_instance_valid(n) and n.get_parent() == self: move_child(n, canvas.get_index() + 1)).call_deferred()
+		var events := get_node_or_null("/root/Events")
+		if events and n == events.overlay and n.painter.get_object() != self:
+			# Use the event overlay's painter hook so its captions take part
+			# in the same placement pass as the map names.
+			n.painter = _paint_events.bind(n.painter)
+			if _ready_data: _layout_labels.call_deferred()
+		(func():
+			if is_instance_valid(n) and n.get_parent() == self:
+				var below: Control = marker if n == overlay else canvas
+				move_child(n, below.get_index() + 1)
+		).call_deferred()
 
 # --- geometry ------------------------------------------------------------------------------------------
 
@@ -510,6 +852,9 @@ func _frame_me():
 	var free := Rect2(90, 70, size.x - _panel_w() - 180, size.y - 190)
 	var card: Control = overlay.card if is_instance_valid(overlay) and not overlay.summary().is_empty() else null
 	var covered := Rect2(card.position, Vector2(card.size.x, maxf(card.size.y, 290.0))).grow(50.0) if card else Rect2()
+	if _touch_layout() and card:
+		free = free.grow_side(SIDE_TOP, -76)
+		covered = Rect2()
 	var z := clampf(120.0 / maxf(me.distance_to(goal) * unit, 0.01), 8.0, 40.0)
 	while z >= 4.0:
 		var at := middle + (goal - me) * unit * z
@@ -573,9 +918,7 @@ func _animate_to(xz: Vector2, z: float):
 func _pick(xz: Vector2, name_: String):
 	_animate_to(xz, maxf(zoom, 9.0))
 	_set_pending(xz, name_)
-	if _mobile:
-		panel.visible = false
-		_relayout()
+	if _mobile: _close_directory()
 
 func _can_travel() -> bool:
 	if _main == null: _player()
@@ -585,8 +928,21 @@ func _request_travel(at: Vector2):
 	if _can_travel(): travel.emit(at)
 
 func _sync_travel_option():
-	var option := pin_card.find_child("Travel", true, false)
-	if option: option.visible = _can_travel()
+	var allowed := _can_travel()
+	if _go.visible != allowed:
+		_go.visible = allowed
+		_pin_detail()
+
+func _pin_detail():
+	if pending == Vector2.INF: return
+	var from := _rider_xz()
+	var parts := PackedStringArray()
+	if not _go.visible: parts.append("Finish your mission to travel")
+	if from.is_finite(): parts.append(UNITS.distance(from.distance_to(pending)) + " away")
+	var area := _area_near(pending)
+	if _go.visible and area != "" and area != pending_name: parts.append(area)
+	_distance.text = "  ·  ".join(parts)
+	_distance.visible = not parts.is_empty()
 
 func _set_pending(xz: Vector2, name_: String):
 	if xz != Vector2.INF and (not world_rect.has_point(xz) or not FOCUS.contains(xz)):
@@ -594,18 +950,78 @@ func _set_pending(xz: Vector2, name_: String):
 	pending = xz
 	pending_name = name_
 	pin_label.text = name_ if name_ != "" else "This spot"
-	pin_card.visible = xz != Vector2.INF
 	_sync_travel_option()
-	_place_pin()
+	_pin_detail()
+	_pin_resized()
 	marker.queue_redraw()
 
+func _pin_resized():
+	_place_pin()
+	if visible and _ready_data and not _gesture: _layout_labels()
+
+# On a small desktop the rider can be just underneath the mission card
+# after choosing a nearby place. Use the other top corner if it's clear.
+func _place_mission(card: Control):
+	if _gesture or not _room.has_area() or _mobile or _pad_mode() or not card.is_visible_in_tree(): return
+	var rider := _rider_xz()
+	if not rider.is_finite(): return
+	var here := Rect2(to_map(rider) - Vector2(48, 18), Vector2(96, 58))
+	var left := Rect2(_room.position, card.size)
+	var right := Rect2(Vector2(_room.end.x - _panel_w() - card.size.x, _room.position.y), card.size)
+	if left.intersects(here) and not right.intersects(here) and _room.encloses(right) and not right.intersects(zoom_box.get_rect()):
+		card.position = right.position
+	else:
+		card.position = left.position
+
 func _place_pin():
-	if pending == Vector2.INF:
+	if not is_inside_tree() or not _room.has_area(): return
+	var touch := _touch_layout()
+	var space := _room
+	pin_card.visible = pending != Vector2.INF and not _pad_search and not (touch and panel.visible)
+	if touch:
+		zoom_box.position = space.end - zoom_box.size
+		if not zoom_box.vertical and space.size.y >= 510:
+			zoom_box.position.x = space.get_center().x - zoom_box.size.x * 0.5
+	if not pin_card.visible: return
+	_clear_pin.visible = not _pad_mode()
+	space.size.x -= _panel_w()
+	if touch:
+		# On a short phone, the pin sits beside the controls. On a tall
+		# phone, put the controls above the pin and use the full width.
+		var beside := space.size.y < 510 and space.size.x > zoom_box.size.x + 320
+		if beside: space.size.x -= zoom_box.size.x + 10
+		_pin_box.vertical = space.size.x < 360 and _go.visible
+		pin_card.size = Vector2(minf(520, space.size.x), 0)
+		pin_card.position = Vector2(space.get_center().x - pin_card.size.x / 2, space.end.y - pin_card.size.y)
+		if not beside: zoom_box.position.y = pin_card.position.y - zoom_box.size.y - 10
 		return
-	pin_card.reset_size()
+	_pin_box.vertical = false
+	if zoom_box.visible: space.size.x -= zoom_box.size.x + 6
+	var w := ART.bold().get_string_size(pin_label.text, HORIZONTAL_ALIGNMENT_LEFT, -1, 18).x
+	pin_card.size = Vector2(minf(space.size.x, clampf(w + 220, 340, 560)), 0)
 	var at := to_map(pending)
 	var s := pin_card.size
-	pin_card.position = (at + Vector2(-s.x / 2, -s.y - 26)).clamp(Vector2(8, 8), size - s - Vector2(8, 8))
+	# Try above and below the pin first. On small desktop windows the
+	# mission and legend can leave just a horizontal strip between them.
+	var avoid: Array[Rect2] = []
+	for c in [legend, _aer_credit, hint_bar]:
+		if c.is_visible_in_tree(): avoid.append(c.get_rect().grow(8))
+	if is_instance_valid(overlay) and is_instance_valid(overlay.card) and overlay.card.is_visible_in_tree():
+		avoid.append(overlay.card.get_rect().grow(8))
+	var candidates := [at.y - s.y - 34, at.y + 24]
+	for rect in avoid:
+		candidates.append(rect.end.y)
+		candidates.append(rect.position.y - s.y)
+	var best := INF
+	for y in candidates:
+		var pos := Vector2(at.x - s.x / 2, y).clamp(space.position, space.end - s)
+		var box := Rect2(pos, s)
+		var cost := 1000.0 if box.grow(8).has_point(at) else 0.0
+		for rect in avoid: cost += box.intersection(rect).get_area()
+		if cost < best:
+			pin_card.position = pos
+			best = cost
+			if cost == 0: break
 
 # Anything that moves the view: base transform (redraw only on a zoom step), labels, overlays.
 func _view():
@@ -623,6 +1039,8 @@ func _view():
 	for n in [base, relief, aerial]:
 		n.scale = Vector2(r, r)
 		n.position = _view_px_center() - center() * k
+	if is_instance_valid(overlay) and is_instance_valid(overlay.card): _place_mission(overlay.card)
+	_place_pin()
 	# Keep label positions as one canvas transform during a continuous drag or
 	# pinch. Repacking every zoom event forces font shaping and canvas redraws.
 	var label_ratio := k / _label_scale if _label_scale > 0.0 else 0.0
@@ -642,46 +1060,92 @@ func _view():
 		_base_view = expanded
 		base.queue_redraw()
 	marker.queue_redraw()
-	_place_pin()
 	for c in get_children():  # foreign overlays that paint with to_map()
-		if c is CanvasItem and not c in [canvas, panel, legend, pin_card, zoom_box, close_x, panel_toggle, _aer_credit, pad_ui]:
+		if c is CanvasItem and c not in _widgets:
 			c.queue_redraw()
 	view_changed.emit()
 
 func _place_weather():
-	if is_instance_valid(_weather) and panel.has_node("Side/WeatherSlot"):
-		var slot: Control = panel.get_node("Side/WeatherSlot")
-		_weather.visible = panel.visible
-		_weather.position = slot.get_global_rect().position - get_global_rect().position
-		_weather.size = Vector2(slot.size.x, 16)
+	if is_instance_valid(_weather):
+		_weather.visible = false
+		_weather_slot.text = _weather.text
+
+func _layout_directory(room: Rect2, keyboard: float):
+	var side := panel.get_node("Side")
+	if _guide:
+		_shade.visible = panel.visible and _touch_layout()
+		_shade.size = size
+		if _shade.visible and search.visible and keyboard > 0:
+			room.end.y = minf(room.end.y, size.y - keyboard - 6)
+		# Keep at least one result reachable in landscape while typing.
+		var compact := search.visible and room.size.y < 245
+		side.get_node("Header").visible = not compact
+		side.get_node("BikeTaxi").visible = room.size.y >= 320
+		_tabs.visible = not compact
+		_edit_back.visible = compact
+		side.add_theme_constant_override("separation", 4 if compact else 6 if room.size.y < 460 else 10)
+	else:
+		side.add_theme_constant_override("separation", 4 if size.y < 640 else 6)
+		whats_on.max_lines_visible = 2 if room.size.y < 650 else 4
+		whats_on.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+		side.get_node("Sub").visible = room.size.y >= 580
+	panel.size = Vector2(minf(room.size.x, 400 if _guide else 328), room.size.y)
+	panel.position = Vector2(room.end.x - panel.size.x, room.position.y)
 
 func _relayout():
-	if not world_rect.has_area():
-		return
-	var ins := HUD.safe_insets(get_viewport())
+	if not world_rect.has_area() or not is_instance_valid(_mission): return
+	_layout_controls(_safe_rect(), _keyboard)
+
+# Safe bounds and keyboard height are in local map units. The keyboard
+# covers the bottom inset too, so intersect its top with the safe area.
+func _layout_controls(usable: Rect2, keyboard: float):
 	canvas.position = Vector2.ZERO
 	canvas.size = size
-	var m := 16.0
-	# Let both scrolling lists share the space left after the event and weather text wraps.
-	panel.get_node("Side").add_theme_constant_override("separation", 4 if size.y < 640 else 6)
-	panel.position = Vector2(size.x - ins[2] - 300 - m, ins[1] + m)
-	panel.size = Vector2(300, size.y - ins[1] - ins[3] - 2 * m)
-	close_x.position = Vector2(size.x - ins[2] - close_x.custom_minimum_size.x - m, ins[1] + m) if not panel.visible or _mobile else Vector2(-100, -100)
-	panel_toggle.visible = _mobile
-	panel_toggle.position = close_x.position - Vector2(panel_toggle.custom_minimum_size.x + 10, 0)
-	if _mobile and panel.visible:
-		close_x.position = Vector2(panel.position.x - close_x.custom_minimum_size.x - 10, ins[1] + m)
-		panel_toggle.position = close_x.position + Vector2(0, close_x.custom_minimum_size.y + 10)
-	close_x.visible = _mobile or not panel.visible
+	var touch := _touch_layout()
+	var room := usable.grow(-12 if touch else -16)
+	_aer_credit.autowrap_mode = TextServer.AUTOWRAP_OFF
+	if touch and _aer_credit.visible:
+		_aer_credit.reset_size()
+		if _aer_credit.size.x > room.size.x:
+			_aer_credit.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+			_aer_credit.size = Vector2(room.size.x, 0)
+		_aer_credit.position = Vector2(room.get_center().x - _aer_credit.size.x * 0.5, room.end.y - _aer_credit.size.y)
+		room.size.y -= _aer_credit.size.y + 6
+	_room = room
+	_layout_directory(room, keyboard)
+	close_x.visible = not panel.visible
+	if touch:
+		for button in [close_x, guide_btn]:
+			button.text = "" if room.size.x < 344 else button.accessibility_name
+			button.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER if button.text == "" else HORIZONTAL_ALIGNMENT_LEFT
+	close_x.reset_size()
+	close_x.position = room.position if touch else Vector2(room.end.x - close_x.size.x, room.position.y)
+	panel_toggle.visible = touch and not panel.visible
+	guide_btn.visible = panel_toggle.visible
+	if panel_toggle.visible:
+		guide_btn.reset_size()
+		guide_btn.position = Vector2(room.end.x - guide_btn.size.x, room.position.y)
+		var span := guide_btn.position.x - close_x.get_rect().end.x
+		panel_toggle.size = Vector2(minf(span - 16, 230), 48)
+		panel_toggle.position = Vector2(close_x.get_rect().end.x + (span - panel_toggle.size.x) / 2, room.position.y)
+	_mission.visible = panel_toggle.visible and is_instance_valid(overlay) and is_instance_valid(overlay.card) and overlay.card.visible
+	if _mission.visible:
+		_mission.text = overlay.title.text
+		_mission.accessibility_name = "Mission: " + _mission.text
+		_mission.position = room.position + Vector2(0, 56)
+		var width := ART.bold().get_string_size(_mission.text, HORIZONTAL_ALIGNMENT_LEFT, -1, 17).x + 58
+		_mission.size = Vector2(minf(width, minf(room.size.x - 58, 340)), 48)
 	_place_weather()
 	legend.reset_size()
-	legend.position = Vector2(ins[0] + m, size.y - ins[3] - legend.size.y - m)
+	legend.position = room.position if touch else Vector2(room.position.x, room.end.y - legend.size.y)
+	zoom_box.visible = not _pad_mode() and not (touch and panel.visible)
+	zoom_box.vertical = not touch or room.size.x < 272 or (room.size.y >= 338 and room.size.x > 370)
 	zoom_box.reset_size()
-	zoom_box.position = Vector2(size.x - ins[2] - _panel_w() - zoom_box.size.x - m, size.y - ins[3] - zoom_box.size.y - m)
-	if _aer_credit:  # bottom centre of the map area, clear of the legend and the zoom buttons
+	zoom_box.position = room.end - Vector2(_panel_w(), 0) - zoom_box.size
+	if not touch and _aer_credit:  # bottom centre of the map area, clear of the legend and the zoom buttons
 		_aer_credit.reset_size()
 		var cx := maxf((size.x - _panel_w() - _aer_credit.size.x) / 2.0, legend.position.x + legend.size.x + 12.0)  # right of the legend
-		_aer_credit.position = Vector2(cx, size.y - ins[3] - _aer_credit.size.y - 10)
+		_aer_credit.position = Vector2(cx, room.end.y - _aer_credit.size.y)
 	if pad_ui.visible: _layout_pad()
 	_view()
 
@@ -695,6 +1159,10 @@ func _notification(what):
 		if is_inside_tree():
 			get_viewport().disable_3d = visible
 		if not visible:
+			if _tween: _tween.kill()
+			_gesture = false
+			_zoom_token += 1
+			if _cluster_results: _filter()
 			zoom = 1.0
 			focus = Vector2.INF
 			_first_look = false
@@ -738,6 +1206,22 @@ func _input(e: InputEvent):
 	var closer: bool = e.is_action_pressed("ui_cancel") or e.is_action_pressed("pause") or e.is_action_pressed("map") \
 		or (e is InputEventJoypadButton and e.button_index in [JOY_BUTTON_B, JOY_BUTTON_START, JOY_BUTTON_LEFT_SHOULDER])
 	if not closer: return
+	# M is a map shortcut and also a common part of an address. Keep it
+	# inside the active editor, including a physical keyboard on the Deck.
+	if e is InputEventKey and e.unicode >= 32 and (_pad_search or search.is_editing()):
+		Input.action_release("map")
+		set_meta("closed_frame", Engine.get_process_frames())
+		if _pad_search: _search_key_event(e)
+		else:
+			if search.has_selection(): search.delete_text(search.get_selection_from_column(), search.get_selection_to_column())
+			search.insert_text_at_caret(char(e.unicode))
+		get_viewport().set_input_as_handled()
+		return
+	if _touch_layout() and panel.visible and e.is_action_pressed("ui_cancel"):
+		_close_directory()
+		Input.action_release("pause")
+		get_viewport().set_input_as_handled()
+		return
 	if _pad_search and (e.is_action_pressed("ui_cancel") or (e is InputEventJoypadButton and e.button_index == JOY_BUTTON_B)):
 		_close_pad_search()
 		get_viewport().set_input_as_handled()
@@ -770,6 +1254,9 @@ func pad_input(e: InputEvent) -> bool:
 		_pad_buttons[Vector2i(e.device,e.button_index)] = e.pressed
 	if _pad_search and e is InputEventKey and e.pressed:
 		return _search_key_event(e)
+	if not _pad_was and e is InputEventKey and panel.visible:
+		# Arrow keys and Tab move the caret / list focus, not the reticle.
+		ControllerUI.pad_active = false
 	if not (e is InputEventJoypadButton) or not e.pressed: return false
 	ControllerUI.pad_active = true
 	# main.gd polls actions (LB is also "map", the toggle): a button the map consumes must not reach them.
@@ -874,16 +1361,21 @@ func _defer_zoom_finish():
 
 func _tap(p: Vector2):
 	if _marker_pin(p): return
-	var label_point := p - labels.position
-	for i in range(placed.size() - 1, -1, -1):
-		var e: Dictionary = placed[i]
-		if e.r.grow(6.0).has_point(label_point):
-			if e.members.size() > 1:
-				expand(e)
-			else:
-				_set_pending(e.item.xz, e.item.text)
-			return
-	_set_pending(to_world(p), "")
+	var label_point := labels.get_transform().affine_inverse() * p
+	var hit := {}
+	var nearest := INF
+	for e in placed:
+		var r: Rect2 = e.r
+		var margin := maxf(7, (44 - r.size.y) / 2) if _touch_layout() else 6.0
+		var dot := label_point.distance_squared_to(e.at) if e.has("tip") else INF
+		if dot > 81 and not r.grow(margin).has_point(label_point): continue
+		var d := minf(dot, label_point.distance_squared_to(label_point.clamp(r.position, r.end)))
+		if d < nearest:
+			hit = e
+			nearest = d
+	if hit.is_empty(): _set_pending(to_world(p), "")
+	elif hit.members.size() > 1: expand(hit)
+	else: _set_pending(hit.item.xz, hit.item.text)
 
 # b36: a tap / the pad reticle on an overlay marker (home, a shortcut gate, a secret hint) pins it for Fast travel.
 func _marker_pin(p: Vector2) -> bool:
@@ -908,7 +1400,11 @@ func _tick_home_button(dt: float):
 	if _home_poll > 0.0 or not is_instance_valid(home_btn): return
 	_home_poll = 1.0
 	var on: bool = is_instance_valid(overlay) and overlay.has_method("home_marker") and not overlay.home_marker().is_empty()
-	if home_btn.visible != on:
+	var mission := _touch_layout() and not panel.visible and is_instance_valid(overlay) and bool(overlay.card.visible)
+	var events := get_node_or_null("/root/Events")
+	var changed: bool = events and is_instance_valid(events.overlay) and events.active != _event_ids
+	if changed: _whats_on()
+	if changed or home_btn.visible != on or _mission.visible != mission or (mission and _mission.text != overlay.title.text):
 		home_btn.visible = on
 		_relayout()
 
@@ -918,12 +1414,12 @@ func expand(e: Dictionary):
 	for m in e.members:
 		bb = bb.expand(m.xz)
 	if zoom >= ZOOM_MAX * 0.95:
+		search.text = ""
+		_cluster_results = true
 		shown = e.members.map(func(m): return [m.text, m.xz])
-		list.clear()
-		for s in shown:
-			list.add_item(s[0])
-		panel.visible = true
-		_relayout()
+		_results()
+		if _pad_mode(): _open_pad_search()
+		else: _open_directory("Places")
 		return
 	var fit := minf(size.x * 0.35 / maxf(bb.size.x * _k() / zoom, 1e-3), size.y * 0.35 / maxf(bb.size.y * _k() / zoom, 1e-3))
 	_animate_to(bb.get_center(), clampf(maxf(fit, zoom * 2.2), zoom * 1.5, ZOOM_MAX))
@@ -1297,25 +1793,137 @@ func _build_base(k: float):
 # Label box for a point in one of four positions around its dot (0 right, 1 left, 2 above, 3 below); the box
 # includes the dot, is at least 20 px tall and 50 px wide (room for a cluster pill inside it).
 func _poi_rect(it: Dictionary, at: Vector2, pos := 0) -> Rect2:
-	var h := maxf(it.h, 20.0)
-	var wd := maxf(it.w + 16.0, 50.0)
+	var h := maxf(it.h, 28.0 if _touch_layout() else 20.0)
+	var wd := maxf(it.w + 20.0, 50.0)
 	match pos:
 		1: return Rect2(at.x + 7.0 - wd, at.y - h / 2.0, wd, h)
 		2: return Rect2(at.x - wd / 2.0, at.y - h - 2.0, wd, h + 8.0)
 		3: return Rect2(at.x - wd / 2.0, at.y - 6.0, wd, h + 8.0)
 	return Rect2(at.x - 7.0, at.y - h / 2.0, wd, h)
 
+# A touch cluster has a visible, bounded footprint. Reclaim the unused
+# width of the old name, so tapping blank paper still picks that spot.
+func _cluster(entry: Dictionary, it: Dictionary, touch: bool):
+	entry.members.append(it)
+	if not touch or entry.members.size() != 2: return
+	var r: Rect2 = entry.r
+	var at: Vector2 = entry.at
+	var left := clampf(at.x - 22, r.position.x, r.end.x - 44)
+	var top := clampf(at.y - 14, r.position.y, r.end.y - 28)
+	entry.r = Rect2(left, top, 44, 28)
+
+func _reserved_labels() -> Array:
+	var avoid := []
+	for c in [panel, legend, zoom_box, panel_toggle, guide_btn, close_x, pin_card, _mission, _aer_credit, hint_bar]:
+		if c.is_visible_in_tree(): avoid.append(c.get_rect().grow(6))
+	if is_instance_valid(overlay) and is_instance_valid(overlay.card) and overlay.card.get_parent() == overlay and overlay.card.is_visible_in_tree():
+		avoid.append(overlay.card.get_rect().grow(6))
+	if pending.is_finite():
+		avoid.append(Rect2(to_map(pending) - Vector2(12, 36), Vector2(24, 42)))
+	return avoid
+
+var _home_box := Rect2()
+
+func _layout_home(avoid: Array, vis: Rect2):
+	_home_box = Rect2()
+	if not is_instance_valid(overlay): return
+	overlay.home_offset = Vector2.ZERO
+	if not home_btn.visible: return
+	var home: Dictionary = overlay.home_marker()
+	if home.is_empty(): return
+	var at := to_map(Vector2(home.pos.x, home.pos.z) if home.pos is Vector3 else home.pos)
+	var width := ART.bold().get_string_size(home.label.to_upper(), HORIZONTAL_ALIGNMENT_LEFT, -1, 17).x + 26
+	_home_box = Rect2(at - Vector2(width / 2, 15), Vector2(width, 60))
+	# When the rider stands on the cottage, put its badge to one side.
+	# A short line still marks the exact location.
+	if vis.has_point(at) and avoid.any(func(q): return q.intersects(_home_box)):
+		for shift in [Vector2(-86, 0), Vector2(86, 0), Vector2(0, -70), Vector2(0, 64)]:
+			var box := Rect2(_home_box.position + shift, _home_box.size)
+			if not vis.encloses(box) or avoid.any(func(q): return q.intersects(box)): continue
+			_home_box = box
+			overlay.home_offset = shift
+			break
+	avoid.append(_home_box)
+	overlay.queue_redraw()
+
+var _event_ids := []
+var _event_labels := []
+
+func _layout_events(avoid: Array, vis: Rect2):
+	_event_labels.clear()
+	var events := get_node_or_null("/root/Events")
+	if not events or not is_instance_valid(events.overlay): return
+	_event_ids = events.active.duplicate()
+	var font: Font = events.overlay.get_theme_default_font()
+	for id in _event_ids:
+		var mark: Dictionary = events.defs.get(id, {}).get("marker", {})
+		if mark.is_empty(): continue
+		var at := to_map(events.xz_of(mark.at, mark.get("offset")))
+		if not vis.has_point(at): continue
+		avoid.append(Rect2(at - Vector2(9, 11), Vector2(18, 22)))
+		_event_labels.append({"at": at, "text": mark.label, "r": Rect2()})
+	for note in _event_labels:
+		var width := font.get_string_size(note.text, HORIZONTAL_ALIGNMENT_LEFT, -1, 16).x + 4
+		for dy in [0, -28, 28, -56, 56]:
+			for dx in [10, -10 - width]:
+				var r := Rect2(note.at + Vector2(dx, dy - 12), Vector2(width, 24))
+				if not vis.encloses(r) or avoid.any(func(q): return q.intersects(r)): continue
+				note.r = r
+				avoid.append(r.grow(2))
+				break
+			if note.r.has_area(): break
+
+func _paint_events(o: Control, native: Callable):
+	# During live pan and zoom, the event overlay already tracks the map.
+	# Repack its names only once the gesture ends.
+	if _gesture or _event_ids != native.get_object().active:
+		native.call(o)
+		return
+	var font := o.get_theme_default_font()
+	for note in _event_labels:
+		var at: Vector2 = note.at
+		var r: Rect2 = note.r
+		if r.has_area():
+			var point := at.clamp(r.position, r.end)
+			if point.distance_to(at) > 15: o.draw_line(at, point, Color("a3283f"), 1.3, true)
+			var baseline := r.position + Vector2(2, 17)
+			o.draw_string_outline(font, baseline, note.text, HORIZONTAL_ALIGNMENT_LEFT, -1, 16, 5, TEXT)
+			o.draw_string(font, baseline, note.text, HORIZONTAL_ALIGNMENT_LEFT, -1, 16, Color("a3283f"))
+		o.draw_colored_polygon(PackedVector2Array([at + Vector2(0, -9), at + Vector2(7, 0), at + Vector2(0, 9), at + Vector2(-7, 0)]), Color("e8546b"))
+
+# At county scale several major landmarks can occupy the same few
+# pixels as the rider. A short leader can move the name onto free paper.
+# Keep the dot and the tap destination at the actual landmark.
+func _callout(it: Dictionary, at: Vector2, vis: Rect2, reserved: Array) -> bool:
+	const DIRS := [
+		Vector2.UP, Vector2.DOWN, Vector2.LEFT, Vector2.RIGHT,
+		Vector2(-0.8, -0.6), Vector2(0.8, -0.6), Vector2(-0.8, 0.6), Vector2(0.8, 0.6),
+	]
+	for distance in [26, 48, 72, 96]:
+		for dir in DIRS:
+			var tip: Vector2 = at + dir * distance
+			var pos := 1 if dir.x < 0 else 0 if dir.x > 0 else 2 if dir.y < 0 else 3
+			var r := _poi_rect(it, tip, pos)
+			if not vis.encloses(r) or reserved.any(func(q): return q.intersects(r)): continue
+			if placed.any(func(e): return e.r.grow(PAD).intersects(r)): continue
+			placed.append({"r": r, "at": at, "tip": tip, "item": it, "members": [it], "pos": pos})
+			return true
+	return false
+
 func _layout_labels():
 	placed.clear()
 	if not visible:
 		return
 	var bd := band()
-	var vis := Rect2(Vector2(-30, -30), size + Vector2(60, 60))
+	var touch := _touch_layout()
+	var vis := _room.grow(7) if _room.has_area() else Rect2(Vector2.ZERO, size)
 	var me := _player()
-	var reserved := []
+	var reserved := _reserved_labels()
 	if me:  # keep the "You are here" marker and its caption clear
 		var at := to_map(Vector2(me.global_position.x, me.global_position.z))
-		reserved.append(Rect2(at - Vector2(40, 18), Vector2(80, 58)))
+		reserved.append(Rect2(at - Vector2(48, 18), Vector2(96, 58)))
+	_layout_home(reserved, vis)
+	_layout_events(reserved, vis)
 	for it in items:  # points by priority: try four spots around the dot; clusters form where all collide
 		if it.kind == "hood" or it.band > bd or zoom < it.z:
 			continue
@@ -1329,12 +1937,13 @@ func _layout_labels():
 				hit = j
 				break
 		if hit >= 0:
-			placed[hit].members.append(it)
+			_cluster(placed[hit], it, touch)
 			continue
 		for pos in 4:
 			var r := _poi_rect(it, at, pos)
 			var clash := -1
-			if it.kind != "top" and reserved.any(func(q): return q.intersects(r)):
+			if not vis.encloses(r): continue
+			if reserved.any(func(q): return q.intersects(r)):
 				continue
 			for j in placed.size():
 				if placed[j].r.grow(PAD).intersects(r):
@@ -1344,23 +1953,30 @@ func _layout_labels():
 				placed.append({"r": r, "at": at, "item": it, "members": [it], "pos": pos})
 				done = true
 				break
-			if hit < 0:
+			# A headline place like Falls Park keeps its name and can be
+			# pinned directly, even when a dozen smaller stops surround it.
+			if hit < 0 and (not touch or placed[clash].item.kind != "top"):
 				hit = clash
+		if not done and bd == 0 and it.kind == "top":
+			done = _callout(it, at, vis, reserved)
 		if not done and hit >= 0:
-			placed[hit].members.append(it)
+			_cluster(placed[hit], it, touch)
+	var neighborhoods := {}
 	for it in items:  # neighbourhood names fill what is left, largest first
-		if it.kind != "hood":
+		if it.kind != "hood" or neighborhoods.has(it.text):
 			continue
 		var at := to_map(it.xz)
 		if not vis.has_point(at):
 			continue
 		var r := Rect2(at.x - it.w / 2.0 - 4.0, at.y - it.h / 2.0, it.w + 8.0, it.h)
+		if not vis.encloses(r): continue
 		var free := not reserved.any(func(q): return q.intersects(r))
 		for e in placed:
 			if e.r.grow(4.0).intersects(r):
 				free = false
 				break
 		if free:
+			neighborhoods[it.text] = true
 			placed.append({"r": r, "at": at, "item": it, "members": [it], "pos": -1})
 	labels.queue_redraw()
 
@@ -1395,11 +2011,23 @@ func _pill_box() -> StyleBoxFlat:
 func _draw_labels():
 	var halo := Color(TEXT, 0.96)
 	for e in placed:
+		if not e.has("tip"): continue
+		labels.draw_line(e.at, e.tip, halo, 4, true)
+		labels.draw_line(e.at, e.tip, Color(INK, 0.7), 1.5, true)
+	for e in placed:
 		var it: Dictionary = e.item
 		var at: Vector2 = e.at
 		if e.members.size() > 1:  # cluster pill, inside the lead's label box
 			var n := str(e.members.size())
 			var f := _font("pill")
+			if _touch_layout():
+				var box: Rect2 = e.r
+				labels.draw_style_box(_pill_box(), box)
+				var dots := [Vector2(9, 17), Vector2(16, 17), Vector2(12.5, 11)]
+				for i in 3:
+					labels.draw_circle(box.position + dots[i], 3, KIND_COL.get(e.members[i % e.members.size()].kind, TEXT), true, -1, true)
+				labels.draw_string(f, box.position + Vector2(19, 20), n, HORIZONTAL_ALIGNMENT_CENTER, 22, 16, GOLD)
+				continue
 			var tw := f.get_string_size(n, HORIZONTAL_ALIGNMENT_LEFT, -1, 14).x
 			var pw := maxf(tw + 26.0, 30.0)
 			var r: Rect2 = e.r
@@ -1425,6 +2053,7 @@ func _draw_labels():
 		labels.draw_circle(at + Vector2(0, 1), dr + 1.6, Color(INK, 0.45))
 		labels.draw_circle(at, dr + 1.2, Color(INK, 0.85))
 		labels.draw_circle(at, dr, col)
+		at = e.get("tip", at)
 		var p := Vector2(at.x + dr + 5.0, at.y + f.get_ascent(fs) * 0.5 - 1.5)
 		match e.pos:
 			1: p.x = at.x - dr - 5.0 - it.w
@@ -1520,7 +2149,11 @@ func _draw_party_labels(riders: Array, view: Rect2):
 				break
 		if not merged:
 			groups.append({"anchor": item.at, "off": item.off, "items": [item]})
-	var placed: Array[Rect2] = []
+	var occupied := _reserved_labels()
+	if _home_box.has_area(): occupied.append(_home_box)
+	for note in _event_labels:
+		if note.r.has_area(): occupied.append(note.r)
+	var used: Array[Rect2] = []
 	for g in groups:
 		var items: Array = g.items
 		items.sort_custom(func(a, b): return int(a.order) < int(b.order) if int(a.order) != int(b.order) else String(a.tag) < String(b.tag))
@@ -1553,14 +2186,21 @@ func _draw_party_labels(riders: Array, view: Rect2):
 			x = clampf(x, view.position.x, maxf(view.position.x, view.end.x - bw))
 			if y + bh - line_h > view.end.y: y = anchor.y - 18.0 - (bh - line_h)
 		var rect := Rect2(x - 3.0, y - 14.0, bw + 6.0, bh + 4.0)
+		# The destination pin, home or an event can be directly under the
+		# rider. Prefer the other side of the arrow in that case.
+		if occupied.any(func(r: Rect2): return r.intersects(rect)):
+			var above := Rect2(Vector2(rect.position.x, anchor.y - bh - 20), rect.size)
+			if view.encloses(above) and not occupied.any(func(r: Rect2): return r.intersects(above)):
+				rect = above
+				y = rect.position.y + 14
 		var tries := 0
-		while tries < 8 and placed.any(func(r: Rect2): return r.intersects(rect)):
+		while tries < 8 and used.any(func(r: Rect2): return r.intersects(rect)):
 			y += line_h
 			if on_view and y + bh - line_h > view.end.y:
 				y = anchor.y - 18.0 - (bh - line_h) - float(tries) * line_h
 			rect = Rect2(x - 3.0, y - 14.0, bw + 6.0, bh + 4.0)
 			tries += 1
-		placed.append(rect)
+		used.append(rect)
 		for i in lines.size():
 			var ln: Dictionary = lines[i]
 			var px := x + (bw - float(ln.w)) * 0.5
@@ -1594,6 +2234,13 @@ func _process(_dt):
 	if not visible:
 		return
 	_sync_travel_option()
+	if _guide:
+		var height := 0.0
+		if search.is_visible_in_tree() and search.has_focus() and DisplayServer.has_feature(DisplayServer.FEATURE_VIRTUAL_KEYBOARD):
+			height = maxf(0, DisplayServer.virtual_keyboard_get_height()) * size.y / maxf(1, get_window().size.y)
+		if not is_equal_approx(height, _keyboard):
+			_keyboard = height
+			_layout_directory(_room, _keyboard)
 	_tick_home_button(_dt)
 	if _pad_layout_dirty or _pad_mode() != _pad_was: _apply_pad_mode()
 	if _pad_mode() and not _pad_search: _pad_tick(_dt)
@@ -1606,30 +2253,56 @@ func _process(_dt):
 		var xz := Vector2(p.global_position.x, p.global_position.z)
 		if xz.distance_to(_me_at) > 0.5:
 			_me_at = xz
+			_pin_detail()
 			marker.queue_redraw()
 
 # --- lists -----------------------------------------------------------------------------------------------
 
 var _park_shown := []
+func _rider_xz() -> Vector2:
+	var p := _player()
+	return Vector2(p.global_position.x, p.global_position.z) if p else Vector2.INF
+
+func _refresh_rows():
+	if not list is PLACE_ROWS: return
+	var origin := _rider_xz()
+	list.fill(shown, origin, _area_near)
+	park_items.fill(_park_shown, origin, _area_near)
+
+func _results():
+	search.placeholder_text = "Nearby places" if _cluster_results else "Search an address or place"
+	if _clear_search: _clear_search.visible = _cluster_results or not search.text.is_empty()
+	_no_matches.visible = search.visible and shown.is_empty()
+	list.visible = search.visible and not shown.is_empty()
+	if list is PLACE_ROWS:
+		list.fill(shown, _rider_xz(), _area_near)
+	else:
+		list.clear()
+		for p in shown: list.add_item(p[2] if p.size() > 2 else p[0])
+
 # Parks checklist: found / total for the chosen class, found ones ticked
 var _parks_sig := ""
 func refresh_parks():
-	var cl := park_filter.get_item_text(park_filter.selected).trim_prefix("Parks: ")
+	var cl: String = PARK_CLASSES[_park_class]
 	var sel := park_list.filter(func(pk): return cl == "all" or pk["class"] == cl)
-	var sig := cl  # b39: rebuild the list only when the class or a found park changed (it ran on every map open)
+	var sig := cl
 	for pk in sel: sig += "1" if park_found.is_valid() and park_found.call(pk.name) else "0"
 	if sig == _parks_sig: return
 	_parks_sig = sig
-	park_items.clear()
-	_park_shown.clear()
+	_park_shown = []
 	var n := 0
 	for pk in sel:
 		var got: bool = park_found.is_valid() and park_found.call(pk.name)
 		n += int(got)
-		park_items.add_item(("✓  " if got else "○  ") + pk.display)
-		if got:
-			park_items.set_item_custom_fg_color(park_items.item_count - 1, GOLD)
-		_park_shown.append(Vector2(pk.c[0], pk.c[1]))
+		_park_shown.append([pk.display, Vector2(pk.c[0], pk.c[1]), str(pk["class"]).capitalize() + " park", got])
+	if park_items is PLACE_ROWS:
+		park_filter.text = cl.capitalize() + " parks"
+		park_items.fill(_park_shown, _rider_xz(), _area_near)
+	else:
+		park_items.clear()
+		for pk in _park_shown:
+			park_items.add_item(("✓  " if pk[3] else "○  ") + pk[0])
+			if pk[3]: park_items.set_item_custom_fg_color(park_items.item_count - 1, GOLD)
 	park_count.text = "Parks found %d / %d" % [n, sel.size()]
 
 func _load_search():
@@ -1664,10 +2337,17 @@ func _load_search():
 					_search_other.append(entry)
 
 func _filter():
-	list.clear()
+	_cluster_results = false
 	var query := _search_key(search.text)
 	if query.is_empty():
 		shown = pins.duplicate()
+		# Lead the directory with the same highlights that anchor the wide map.
+		if list is PLACE_ROWS:
+			for id in range(TOP.size() - 1, -1, -1):
+				var lm: Dictionary = _lms.get(TOP[id], {})
+				if lm.is_empty(): continue
+				var at := shown.find_custom(func(p): return p[0] == lm.name)
+				if at >= 0: shown.push_front(shown.pop_at(at))
 	else:
 		_load_search()
 		var matches := []
@@ -1702,8 +2382,7 @@ func _filter():
 			var at := Vector2(entry.xz[0], entry.xz[1])
 			shown.append([entry.name, at, entry.name + " · " + _area_near(at) if entry.get("kind", "") == "address" else entry.name])
 			if shown.size() >= 40: break
-	for p in shown:
-		list.add_item(p[2] if p.size() > 2 else p[0])
+	_results()
 
 # Results name their neighbourhood: the same street number exists in Greenville and Travelers Rest.
 func _area_near(xz: Vector2) -> String:
@@ -1867,7 +2546,7 @@ func _apply_pad_mode():
 	var pl := legend.find_child("PlacesLabel", true, false)
 	if pl is Label: pl.text = "Places" if _pad_was else "Places (tap)"
 	if not _pad_was: _pad_legend = false
-	legend.visible = (not _pad_was) or _pad_legend
+	legend.visible = _pad_legend if _pad_was else not _mobile
 	zoom_box.visible = not _pad_was
 	if _pad_was:
 		panel.visible = false
@@ -1876,6 +2555,14 @@ func _apply_pad_mode():
 	else:
 		panel.visible = not _mobile
 		_close_pad_search()
+	if _guide and is_instance_valid(overlay.card):
+		var parent: Control = overlay if _pad_was else _info
+		if overlay.card.get_parent() != parent:
+			overlay.card.reparent(parent, false)
+			overlay.card.custom_minimum_size.x = 0
+			parent.move_child(overlay.card, 0)
+			overlay.refresh()
+	_fit_viewport()
 	_layout_pad()
 	_relayout()
 	_update_hints()
@@ -2044,15 +2731,22 @@ func pad_back() -> bool:
 
 func _open_pad_search():
 	_pad_search = true
+	_place_pin()
 	if _pad_legend: _toggle_pad_legend(false)
 	search_pad.visible = true
 	reticle.visible = false
 	_refresh_pad_search()
-	_keys[10].grab_focus.call_deferred()  # "Q"
+	if _cluster_results:
+		pad_results.select(0)
+		pad_results.grab_focus.call_deferred()
+	else:
+		_keys[10].grab_focus.call_deferred()  # "Q"
 	_update_hints()
 
 func _close_pad_search():
+	if _pad_search and _cluster_results: _filter()
 	_pad_search = false
+	_place_pin()
 	search_pad.visible = false
 	reticle.visible = true
 	var owner := get_viewport().gui_get_focus_owner() if is_inside_tree() else null
@@ -2093,6 +2787,7 @@ func _search_key_event(e: InputEventKey) -> bool:
 
 func _refresh_pad_search():
 	search_query.text = (search.text + "_") if search.text != "" else "Type an address or place · e.g. 101 N Main"
+	if _cluster_results: search_query.text = "Nearby places"
 	search_query.add_theme_color_override("font_color", GOLD if search.text != "" else Color(TEXT, 0.55))
 	pad_results.clear()
 	for p in shown: pad_results.add_item(p[2] if p.size() > 2 else p[0])

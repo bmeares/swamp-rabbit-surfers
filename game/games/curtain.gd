@@ -60,17 +60,22 @@ func open(secs := .5):
 	closed = false
 
 ## The card before a game: name, place, one sentence, controls, and who is ready.
-func card(info: Dictionary, line: String, seats: Array):
-	var k := clampf(_rect.get_viewport_rect().size.y / 800.0, .7, 2.0)
-	_card = CenterContainer.new()
-	_card.set_anchors_preset(Control.PRESET_FULL_RECT)
-	add_child(_card)
+func card(info: Dictionary, line: String, seats: Array, touch: CanvasLayer = null):
+	var k := 1.0 if touch else clampf(_rect.get_viewport_rect().size.y / 800.0, .7, 2.0)
+	var center := CenterContainer.new()
+	center.set_anchors_preset(Control.PRESET_FULL_RECT)
+	if touch:
+		_card = touch.frame(self, 960.0, 176.0)
+		_card.add_child(center)
+	else:
+		_card = center
+		add_child(_card)
 	var p := PanelContainer.new()
 	var st := KIT.card(KIT.PAPER, int(34 * k), KIT.INK, 0, int(34 * k))
 	st.shadow_size = int(20 * k)
 	p.add_theme_stylebox_override("panel", st)
 	p.custom_minimum_size = Vector2(720, 0) * k
-	_card.add_child(p)
+	center.add_child(p)
 	var v := VBoxContainer.new()
 	v.alignment = BoxContainer.ALIGNMENT_CENTER
 	v.add_theme_constant_override("separation", int(12 * k))
@@ -88,7 +93,7 @@ func card(info: Dictionary, line: String, seats: Array):
 	v.add_child(BUTTON.row(info.how, k * 1.15, false))
 	var aids := []
 	if info.get("auto_gas", false): aids.append("Auto gas on")
-	if info.get("strong_steering", false): aids.append("Strong steering help")
+	if info.get("strong_steering", false): aids.append("The kart follows the road, you pick the lane")
 	if not aids.is_empty(): add.call(KIT.label("  ·  ".join(aids), int(21 * k), KIT.TEAL.darkened(.22)))
 	if line != "":
 		var l := KIT.label(line, int(20 * k), KIT.INK.lightened(.25))

@@ -5,6 +5,7 @@
 # ponytail: runs on the peer that is also the server (offline / host) and edits main.econ for that peer;
 # remote clients get none of this until v2 multiplayer is revived (DESIGN.md: single-player first).
 extends Node3D
+const WALLET := preload("res://ride_wallet.gd")
 const FOCUS = preload("res://world/focus.gd")
 const QUIET = preload("res://world/quiet.gd")
 const DIFF = preload("res://content/difficulty.gd")  # b39 story difficulty
@@ -454,9 +455,8 @@ func _b41_gift_names_migrate(s: Dictionary):
 func commit(text: String):
 	if multiplayer.is_server():
 		main.set_save.rpc_id(multiplayer.get_unique_id(), st(), text)
-	else:  # co-op client (net/): hand the state to the server, show the text locally
-		main.hello.rpc_id(1, st())
-		main.msg = text
+	else:
+		main.commit_guest(st(), text)
 
 func xz(v: Vector3) -> Vector2:
 	return Vector2(v.x, v.z)
@@ -2203,6 +2203,10 @@ func going_home() -> bool:
 # Route guidance (road_guidance.gd) prefers the Swamp Rabbit Trail for a step marked "guide": "trail" when its
 # current target is the goal being routed to.
 func prefers_trail(goal: Vector2) -> bool:
+	if main and main.get("lifestyle") and main.lifestyle.guide:
+		var outing: Dictionary = main.lifestyle.guide.outing
+		if outing.get("prefer_trail", false) and Vector2(outing.position.x, outing.position.z).distance_to(goal) < 3.0:
+			return true
 	for id in st().get("quests", {}):
 		if not data.quests.has(id) or int(st().quests[id].get("step", 0)) >= data.quests[id].steps.size(): continue
 		var sp := step(id)
@@ -3007,16 +3011,19 @@ func _ride_stock() -> Array:
 	for id: String in RIDES:
 		if id not in owned:
 			results.append({"ride":id,"title":RIDES[id][0],"description":RIDES[id][1],"price":main.PRICES[id],
-				"locked":id == "ebike" and "bike" not in owned})
+				"pending":WALLET.pending(main, "ride/" + id), "locked":id == "ebike" and "bike" not in owned})
 	return results
 
 func _buy_ride(id: String) -> bool:
 	if not RIDES.has(id) or not _at_window(main.me()): return false
+	if not main.reserve_order("ride/" + id, int(main.PRICES[id])): return false
 	main.buy.rpc_id(1,id)
 	return true
 
 func open_menu(rid: String):
 	if not data.restaurants.has(rid): return
+	if not multiplayer.is_server() and not main._guest_progress.updated.is_connected(_refresh_counter):
+		main._guest_progress.updated.connect(_refresh_counter)
 	var gifts: Array = friends.shop_gifts(rid) if friends else []
 	var bag: Dictionary = friends.bag() if friends else {}
 	var stock := _ride_stock() if rid == PATIO.ID and _at_window(main.me()) else []
@@ -3027,7 +3034,11 @@ func open_menu(rid: String):
 			job={"job":true,"pay":main.DELIVERY_BUCKS,"cancel":cancel,"timed":main.bakery_timed(),
 				"hint":"Keep what you’ve earned." if cancel else
 					"Earn %d Rabbit Bucks per stop."%main.DELIVERY_BUCKS}
-	menu.open(data.restaurants[rid], gifts, bag, int(st().bucks), _order_at.bind(rid), stock, _buy_ride,job,_take_bag)
+	menu.open(data.restaurants[rid], gifts, bag, WALLET.available(main, st()), _order_at.bind(rid), stock, _buy_ride,job,_take_bag)
+
+func _refresh_counter():
+	if is_instance_valid(menu) and menu.visible:
+		menu.update_balance(WALLET.available(main, st()), _ride_stock())
 
 func _take_bag(cancel:bool) -> bool:
 	if not main.at_bakery(main.me()): return false
@@ -3043,10 +3054,10 @@ func buy(rid: String, i: int) -> bool:
 	var s := st()
 	var it: Dictionary = data.restaurants[rid].menu[i]
 	var p: Node3D = main.me()
-	if s.bucks < it.price:
+	if WALLET.available(main, s) < it.price:
 		main.msg = "Need %d Rabbit Bucks." % it.price
 		return false
-	s.bucks -= int(it.price)
+	WALLET.adjust(main, s, -int(it.price))
 	if it.buff.stat == "speed":
 		p.speed_mult = 1.0 + it.buff.amount / 100.0
 	else:

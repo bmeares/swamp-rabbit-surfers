@@ -4,8 +4,8 @@
 #                               terrain.gd's far-field recipe) and, within COL_R of the rider, a 4 m HeightMapShape3D;
 #   far regions (1024 m, the control-map region grid): a 32 m grid, 2.5 m under the real surface, shown where near chunks
 #                               are not all loaded.
-# Browser terrain jobs run on the main thread with a per-frame budget, so the single-thread HTTP export
-# does not depend on WorkerThreadPool. Native runs may use workers. terrain.gd owns the node and forwards
+# Browser terrain jobs run on the main thread with a per-frame budget.
+# Native runs may use workers. terrain.gd owns the node and forwards
 # hole() / apply_season() / stream().
 extends Node3D
 
@@ -32,7 +32,9 @@ var _running := {}          # task id -> [kind, key, want_col, out Dictionary]
 var _holes := []            # [Transform3D, Vector2 half]
 var _plan_at := Vector2(1e9, 1e9)
 var _aer_seen := false
-var _grain: ImageTexture
+var _lawn: ImageTexture
+var _world
+var _season := ""
 
 func setup(terrain, focus: Vector2, radius: float) -> void:
 	T = terrain
@@ -44,8 +46,33 @@ func setup(terrain, focus: Vector2, radius: float) -> void:
 	_mat.metallic_specular = 0.0
 	_mat.albedo_texture = _make_grain()
 	_mat.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+	var city = T.get_parent()
+	if city and city.has_method("_surf"):
+		_world = city
+		if city.fx_quality == "Basic" and RenderingServer.get_current_rendering_method() == "gl_compatibility":
+			city.child_entered_tree.connect(_tile_added)
 	# blocking start: the rider must have ground the frame they appear
 	stream_now(focus)
+
+# Basic uses 64 m meadow and tree batches, measured to their centres. On
+# WebGL the two tree cards draw opaque over the mesh throughout their overlap.
+func _tile_added(tile: Node) -> void:
+	if tile.name.begins_with("tile_"):
+		tile.child_entered_tree.connect(_plant_added)
+
+func _plant_added(node: Node) -> void:
+	if not node is MultiMeshInstance3D: return
+	if node.has_meta("card"):
+		# Forest and legacy trees use different tiers. In town the 64 m
+		# card shares its centre with LOD1. The 128 m card still overlaps
+		# the smaller cells by 64 m, enough for their 45 m centre offset.
+		if _world.trees_legacy or node.name.begins_with("nature_f_"): return
+		var far := node.name.contains("_far_card_")
+		node.visibility_range_begin = _world._cmid(_world.tier) if far else _world._vis_lod1(_world.tier)[1]
+	elif node.visibility_range_end == _world.tier.ground and _world.MEADOW.has(node.get_meta("path", "")):
+		# Enter at 38 m (the old 18 - 15 = 3 m missed flowers underfoot).
+		node.visibility_range_end = 42.0
+		node.visibility_range_end_margin = 4.0
 
 # The painted lawn albedo (terrain_tex.bin, layer 0) divided by its own average, at 128 px: the brushwork as a multiplier
 # on the vertex colours (control-map layer colour lerped to the aerial), the same idea as Terrain3D's aerial tint.
@@ -53,7 +80,8 @@ func _make_grain() -> ImageTexture:
 	var im: Image = null
 	if FileAccess.file_exists("res://data/terrain_tex.bin"):
 		var tex: Array = T._noise_tex(T.MATS[0][0], T.MATS[0][1], T.MATS[0][2], 0)
-		var src: Image = (tex[0] as ImageTexture).get_image()
+		_lawn = tex[0]
+		var src: Image = _lawn.get_image()
 		if src != null and not src.is_empty():
 			im = src.duplicate()
 			if im.has_mipmaps():
@@ -88,6 +116,16 @@ func apply_season(season: String, snow: float) -> void:
 	var c: Color = T.tint(0, season, snow)
 	_mat.albedo_color = Color(c.r, c.g, c.b, 1.0).lerp(Color.WHITE, 0.35)
 
+	# The trail and river shaders can use the same painted lawn even
+	# without Terrain3D. Wait for the city to finish choosing a season.
+	if not _world or not _lawn or _world.season == "": return
+	for key in ["riverbank", "shoulder"]:
+		var edge := _world._surf(key) as ShaderMaterial
+		if edge:
+			edge.set_shader_parameter("lawn_tex", _lawn)
+			edge.set_shader_parameter("use_lawn", true)
+			edge.set_shader_parameter("lawn_tint", Vector3(c.r, c.g, c.b))
+
 func add_hole(xf: Transform3D, half: Vector2) -> void:
 	_holes.append([xf, half])
 	var r := Rect2(xf.origin.x - half.length(), xf.origin.z - half.length(), half.length() * 2.0, half.length() * 2.0)
@@ -103,6 +141,10 @@ func _exit_tree() -> void:
 # --- planning ---------------------------------------------------------------------------------------------
 
 func update(p: Vector2) -> void:
+	# The native seasonal ground update requires Terrain3D assets.
+	if _world and _world.season != _season:
+		_season = _world.season
+		apply_season(_season, 0.0)
 	_poll()
 	# spawn / teleport / a fast ride: the ground under the rider must exist this frame, not when the worker gets to it
 	var under := Vector2i((p / CH_M).floor())
@@ -308,21 +350,21 @@ func _job(kind: int, key: Vector2i, want_col: bool, holes: Array, out: Dictionar
 	var n_px := int(size_m / px)         # pixels per side
 	var g := n_px / step_px              # render cells per side
 	var stride := g + 1
-	# height grid on the 4 m pixels with a 1 sample margin (normals and the collider)
-	var fine := n_px + 3
+	# Near meshes need every heightmap pixel for their collider. A far mesh
+	# needs just its render grid plus the same one-sample border for normals.
+	var sample_px := 1 if kind == 0 else step_px
+	var sample_m := sample_px * px
+	var grid_step := step_px / sample_px
+	var fine := n_px / sample_px + 3
+	var cuts := _mesh_holes(org, size_m, sample_m, holes)
 	var hs := PackedFloat32Array()
 	hs.resize(fine * fine)
+	for j in fine:
+		var z := org.y + (j - 1) * sample_m
+		for i in fine:
+			var x := org.x + (i - 1) * sample_m
+			hs[j * fine + i] = _h(x, z, cuts)
 	var sink := FAR_DROP if kind == 1 else 0.0
-	var use_h := kind == 0
-	if use_h:
-		for j in fine:
-			var z := org.y + (j - 1) * px
-			for i in fine:
-				var x := org.x + (i - 1) * px
-				hs[j * fine + i] = _h(x, z, holes)
-	else:
-		# far: sample only the render grid (plus margin rows for normals) - 33 x 33 + ring at 32 m
-		hs.resize(0)
 	var cols := _colors(org, size_m, g, step_px, px, kind)
 	var v := PackedVector3Array(); v.resize(stride * stride)
 	var nrm := PackedVector3Array(); nrm.resize(stride * stride)
@@ -332,22 +374,11 @@ func _job(kind: int, key: Vector2i, want_col: bool, holes: Array, out: Dictionar
 		for i in stride:
 			var x := i * sp
 			var z := j * sp
-			var h: float
-			var hl: float; var hr: float; var hu: float; var hd: float
-			if use_h:
-				var fi := i * step_px + 1
-				var fj := j * step_px + 1
-				h = hs[fj * fine + fi]
-				hl = hs[fj * fine + fi - 1]; hr = hs[fj * fine + fi + 1]
-				hu = hs[(fj - 1) * fine + fi]; hd = hs[(fj + 1) * fine + fi]
-				nrm[j * stride + i] = Vector3(hl - hr, 2.0 * px, hu - hd).normalized()
-			else:
-				h = _h(org.x + x, org.y + z, holes) - sink
-				hl = _h(org.x + x - sp, org.y + z, holes); hr = _h(org.x + x + sp, org.y + z, holes)
-				hu = _h(org.x + x, org.y + z - sp, holes); hd = _h(org.x + x, org.y + z + sp, holes)
-				nrm[j * stride + i] = Vector3(hl - hr, 2.0 * sp, hu - hd).normalized()
+			var at := (j * grid_step + 1) * fine + i * grid_step + 1
+			var h := hs[at] - sink
+			nrm[j * stride + i] = Vector3(hs[at - 1] - hs[at + 1], 2.0 * sample_m, hs[at - fine] - hs[at + fine]).normalized()
 			v[j * stride + i] = Vector3(x, h, z)
-			uv[j * stride + i] = Vector2(org.x + x, org.y + z) * 0.08
+			uv[j * stride + i] = Vector2(org.x + x, org.y + z) * 0.25  # match the trail and riverbank lawn
 	var idx := PackedInt32Array(); idx.resize(g * g * 6)
 	var k := 0
 	for j in g:
@@ -365,10 +396,24 @@ func _job(kind: int, key: Vector2i, want_col: bool, holes: Array, out: Dictionar
 				m[j * (CH_PX + 1) + i] = hs[(j + 1) * fine + i + 1] / px  # the shape is scaled by px
 		out.h = m
 
-func _h(x: float, z: float, holes: Array) -> float:
-	var h: float = T._base_height(x, z)
+# The Falls Park cutouts cover only a few chunks. Test the entire sampling
+# area in each cutout's local space before walking thousands of grid points.
+func _mesh_holes(org: Vector2, size_m: float, margin: float, holes: Array) -> Array:
+	var cuts := []
+	var width := size_m + margin * 2
+	var area := AABB(Vector3(org.x - margin, 0, org.y - margin), Vector3(width, 0, width))
 	for e in holes:
-		var l: Vector3 = (e[0] as Transform3D).affine_inverse() * Vector3(x, 0, z)
+		var inv := (e[0] as Transform3D).affine_inverse()
+		var bounds := inv * area
+		var half: Vector2 = e[1]
+		if bounds.end.x >= -half.x and bounds.position.x <= half.x and bounds.end.z >= -half.y and bounds.position.z <= half.y:
+			cuts.append([inv, half])
+	return cuts
+
+func _h(x: float, z: float, cuts: Array) -> float:
+	var h: float = T._base_height(x, z)
+	for e in cuts:
+		var l: Vector3 = e[0] * Vector3(x, 0, z)
 		if absf(l.x) <= e[1].x and absf(l.z) <= e[1].y:
 			return h - HOLE_DROP
 	return h
@@ -378,6 +423,9 @@ func _colors(org: Vector2, size_m: float, g: int, step_px: int, px: float, kind:
 	var stride := g + 1
 	var cols := PackedColorArray(); cols.resize(stride * stride)
 	var rs := int(REG_M / px)
+	# The inclusive right edge returns to the neighboring region on every row.
+	# Decode each of the up to four touched regions only once per mesh job.
+	var regions := {}
 	var raw := PackedByteArray()
 	var raw_loc := Vector2i(1 << 30, 0)
 	var have_aer: bool = T._aer_ready
@@ -389,8 +437,10 @@ func _colors(org: Vector2, size_m: float, g: int, step_px: int, px: float, kind:
 			var loc := Vector2i(floori(x / REG_M), floori(z / REG_M))
 			if loc != raw_loc:
 				raw_loc = loc
-				var blob: PackedByteArray = T._ctl_blob(loc)
-				raw = blob.decompress(rs * rs * 4, FileAccess.COMPRESSION_DEFLATE) if not blob.is_empty() else PackedByteArray()
+				if not regions.has(loc):
+					var blob: PackedByteArray = T._ctl_blob(loc)
+					regions[loc] = blob.decompress(rs * rs * 4, FileAccess.COMPRESSION_DEFLATE) if not blob.is_empty() else PackedByteArray()
+				raw = regions[loc]
 			var id := 0
 			if not raw.is_empty():
 				var px_i := clampi(int((x - loc.x * REG_M) / px), 0, rs - 1)

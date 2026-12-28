@@ -39,6 +39,7 @@ func run() -> void:
 	var t := Time.get_ticks_msec() + 300000
 	while not host.world_ready and Time.get_ticks_msec() < t: await process_frame
 	var wj: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/world.json"))
+	preload("res://world/unity_trail_bridges.gd").reroute(wj)  # the trail as the game rides it over Willard Street
 	var nc := Vector2.INF
 	var nr := INF
 	if near != "":

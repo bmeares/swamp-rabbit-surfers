@@ -10,6 +10,8 @@ const SKIP_HOLD_S := 0.9
 const P = preload("res://ui/palette.gd")
 const TYPE = preload("res://ui/ui_fonts.gd")
 const ART = preload("res://ui/hud_art.gd")
+const SCROLL = preload("res://ui/touch_scroll.gd")
+const TOUCH = preload("res://ui/touch_controls.gd")
 const BAR := Color(P.INK, .79)
 var _mail := preload("res://ui/story_mail.gd").new()
 var _wait_paper: Panel
@@ -49,6 +51,11 @@ var _blips: Array[AudioStreamPlayer] = []
 var _blip_i := 0
 var _skip_t := 0.0
 var _skip_touch := false
+var _skip_finger := -1
+var _layout_size := Vector2.ZERO
+var _unit := 1.
+var _pill_unit := 1.
+var _safe := Rect2()
 var _skip_done := false
 var _bg_t0 := 0
 var _last_tick := 0
@@ -218,7 +225,7 @@ func _ready():
 	fade.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	root.add_child(fade)
 	_make_voice()
-	get_viewport().size_changed.connect(_layout)
+	get_viewport().size_changed.connect(_resize)
 	add_to_group("loading_tick")
 	_paint = RenderingServer.canvas_item_create()
 	RenderingServer.canvas_item_set_parent(_paint, dim.get_canvas_item())  # over the backdrop, under the bars, text, pill and fade
@@ -288,9 +295,33 @@ static func voice_for(speaker: String) -> float:
 	return 0.85 + float(abs(hash(speaker)) % 100) / 100.0 * 0.6  # 0.85 .. 1.45
 
 # --- layout ------------------------------------------------------------------------------------------------------
+func _resize():
+	_layout_size = Vector2.ZERO
+	_cap = -1.
+	_skip_finger = -1
+	_skip_touch = false
+	_layout()
+
+func _measure(vp: Vector2):
+	_layout_size = vp
+	var insets: Array = load("res://ui/hud.gd").safe_insets(get_viewport())
+	var start := Vector2(insets[0],insets[1])
+	_safe = Rect2(start, vp - start - Vector2(insets[2],insets[3]))
+	# The design canvas expands to several thousand units on a tall
+	# phone. Set type by reading distance and keep Skip a full touch target.
+	_pill_unit = SCROLL.dp(get_viewport()) if TOUCH.wanted() else 1.
+	_unit = maxf(1., _pill_unit*.67)
+	if vp.x < vp.y: _unit = maxf(_unit,_safe.size.x/660.)
+	_unit = minf(_unit,_safe.size.x/472.)
+	_pill_unit = maxf(_pill_unit,_unit)
+	for panel in [box,plate,caret,wait_l]: SCROLL.scale_sheet(panel,_unit)
+	SCROLL.scale_sheet(skip_pill,_pill_unit)
+	skip_pill.custom_minimum_size.y = 44. if TOUCH.wanted() else 0.
+
 func _layout():
 	if root == null: return
 	var vp := get_viewport().get_visible_rect().size
+	if vp != _layout_size: _measure(vp)
 	var bh := vp.y * .057 * letterbox * (1. - backdrop.modulate.a if backdrop.visible else 1.)
 	bars[0].position = Vector2.ZERO
 	bars[0].size = Vector2(vp.x, bh)
@@ -305,21 +336,27 @@ func _layout():
 	var cap: float = preload("res://ui/a11y_prefs.gd").caption_scale() if Engine.get_process_frames() % 30 == 0 or _cap < 0.0 else _cap
 	if cap != _cap:  # b40 UX: Settings -> Accessibility -> Caption size
 		_cap = cap
-		text_l.add_theme_font_size_override("font_size", int(25 * cap))
+		var compact := TOUCH.wanted() and vp.x > vp.y and _safe.size.y/_pill_unit < 470.
+		# On a phone held sideways, fit the longest finale lines below
+		# the faces. Keep distinct Standard, Large and Largest sizes.
+		text_l.add_theme_font_size_override("font_size", roundi(25 * (lerpf(1.,cap,.5) if compact else cap)))
+		text_l.add_theme_constant_override("line_spacing",1 if compact else 5)
 		plate_l.add_theme_font_size_override("font_size", int(22 * cap))
 		card_text.add_theme_font_size_override("font_size", int(40 * minf(cap, 1.2)))
 		letter_text.add_theme_font_size_override("font_size", int(25 * cap))
 		text_l.custom_minimum_size.y = 74 * cap
-	var w := minf(clampf(vp.x * 0.7 * maxf(1.0, cap * 0.92), 560.0, 960.0 * cap), vp.x - 48.0)
+	var width := _safe.size.x/_unit
+	var mid := _safe.get_center().x
+	var w := minf(clampf(width * (0.91 if _unit > 1. else 0.7) * maxf(1.0, cap * 0.92), 560.0, 960.0 * cap), width - 40.)
 	text_l.custom_minimum_size.x = w - 68.0
 	box.custom_minimum_size.x = w
 	box.size = Vector2(w, 0)
 	box.reset_size()
-	box.position = Vector2((vp.x - w) / 2, vp.y - maxf(bh, 12.0) * 0.45 - box.size.y - 10)
+	box.position = Vector2(mid-w*_unit*.5,_safe.end.y-maxf(bh*.45,6.*_unit)-(box.size.y+10.)*_unit).round()
 	plate.reset_size()
-	plate.position = box.position + Vector2(21, -plate.size.y + 18.)
+	plate.position = box.position + Vector2(21, -plate.size.y + 18.)*_unit
 	caret.reset_size()
-	caret.position = box.position + box.size - Vector2(42, 34)
+	caret.position = box.position + (box.size - Vector2(42, 34))*_unit
 	var cw := minf(clampf(vp.x * 0.74, 560.0, 1040.0), vp.x - 64.0)
 	card_text.custom_minimum_size.x = cw
 	card.size = Vector2(cw, 0)
@@ -332,15 +369,15 @@ func _layout():
 	letter.pivot_offset = letter.size / 2
 	letter.rotation = deg_to_rad(-1.2)
 	if wait_l.visible:
-		wait_l.custom_minimum_size.x = minf(550.,vp.x-108.)
+		wait_l.custom_minimum_size.x = minf(550.,width-108.)
 		wait_l.reset_size()
-		wait_l.position = Vector2((vp.x - wait_l.size.x) / 2, vp.y - 86. - wait_l.size.y)
-		wait_track.position = wait_l.position + Vector2(0.,wait_l.size.y+12.)
-		wait_track.size = Vector2(wait_l.size.x, 6)
-		_wait_paper.position = wait_l.position - Vector2(23.,16.)
-		_wait_paper.size = wait_l.size + Vector2(46.,55.)
+		wait_l.position = Vector2(mid-wait_l.size.x*_unit*.5,_safe.end.y-(86.+wait_l.size.y)*_unit)
+		wait_track.position = wait_l.position + Vector2(0.,wait_l.size.y+12.)*_unit
+		wait_track.size = Vector2(wait_l.size.x,6.)*_unit
+		_wait_paper.position = wait_l.position - Vector2(23.,16.)*_unit
+		_wait_paper.size = (wait_l.size + Vector2(46.,55.))*_unit
 	skip_pill.reset_size()
-	skip_pill.position = Vector2(vp.x - skip_pill.size.x - 20, 14)
+	skip_pill.position = Vector2(_safe.end.x - (skip_pill.size.x+16.)*_pill_unit, _safe.position.y+11.*_pill_unit)
 
 # --- beats -------------------------------------------------------------------------------------------------------
 # b40 UX: over the Falls Park view (the opening plays while the world build blocks the main thread, so a tween
@@ -440,7 +477,7 @@ func _paint_now():
 		var src := r.size / k
 		tex.draw_rect_region(ci, r, Rect2((ts - src) / 2.0, src), Color(1, 1, 1, backdrop.modulate.a))
 	if card.visible or letter.visible:
-		_mail.draw(ci, vp, letter_text if letter.visible else card_text, _cap, letter.visible, card_kicker.text)
+		_mail.draw(ci, vp, letter_text if letter.visible else card_text, _cap, letter.visible, card_kicker.text,_unit)
 
 func _next_card():
 	_card_i += 1
@@ -534,23 +571,23 @@ func _tick(live: bool, dt := 0.0, force := false):
 	caret.visible = box.visible and typed()
 	if caret.visible: caret.modulate.a = 0.55 + 0.45 * sin(now / 180.0)
 	if wait_track.visible and progress_src.is_valid():
-		wait_bar.size = Vector2(wait_track.size.x * clampf(float(progress_src.call()), 0.0, 1.0), 6)
+		wait_bar.size = Vector2(wait_track.size.x * clampf(float(progress_src.call()), 0.0, 1.0), wait_track.size.y)
 	skip_l.text = skip_prompt()
-	if live:
+	if live and accept_input:
 		var held := _skip_touch or Input.is_action_pressed("pause") or Input.is_action_pressed("ui_cancel")
 		_skip_t = _skip_t + step if held and not _skip_done else 0.0
 		if _skip_t >= SKIP_HOLD_S and not _skip_done:
 			_skip_done = true
 			skipped.emit()
 	_layout()
-	skip_pill.visible = not _skip_done
+	skip_pill.visible = accept_input and not _skip_done
 	skip_fill.visible = skip_pill.visible and _skip_t > 0.0
-	skip_fill.position = skip_pill.position + Vector2(16, skip_pill.size.y - 7)
-	skip_fill.size = Vector2((skip_pill.size.x - 32) * clampf(_skip_t / SKIP_HOLD_S, 0, 1), 4)
+	skip_fill.position = skip_pill.position + Vector2(16, skip_pill.size.y - 7)*_pill_unit
+	skip_fill.size = Vector2((skip_pill.size.x - 32) * clampf(_skip_t / SKIP_HOLD_S, 0, 1), 4)*_pill_unit
 	if _painting: _paint_now()
 
 func _skip_gui(e: InputEvent):
-	if e is InputEventMouseButton and e.button_index == MOUSE_BUTTON_LEFT: _skip_touch = e.pressed  # touch arrives as an emulated mouse press
+	if e is InputEventMouseButton and e.button_index == MOUSE_BUTTON_LEFT and _skip_finger < 0: _skip_touch = e.pressed
 	PROMPTS.note_event(e)
 	skip_pill.accept_event()
 
@@ -562,6 +599,16 @@ func _input(e: InputEvent):
 	var on_pill := false
 	if e is InputEventMouseButton or e is InputEventScreenTouch:
 		on_pill = skip_pill.visible and skip_pill.get_global_rect().has_point(e.position)
+	if e is InputEventScreenTouch and (on_pill or e.index == _skip_finger):
+		if e.pressed and _skip_finger < 0:
+			_skip_finger = e.index
+			_skip_touch = true
+			PROMPTS.note_event(e)
+		elif not e.pressed and e.index == _skip_finger:
+			_skip_finger = -1
+			_skip_touch = false
+		get_viewport().set_input_as_handled()
+		return
 	if on_pill: return
 	var confirm: bool = e.is_action_pressed("ui_accept") or e.is_action_pressed("use") or e.is_action_pressed("jump") \
 		or e.is_action_pressed("interact") or (e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_LEFT) \

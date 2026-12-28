@@ -3,6 +3,7 @@ render_mode diffuse_burley, specular_schlick_ggx;
 // The road. UV = metres (right of the middle, along the lap), UV2 = (half its width, what it is made of), COLOR.rgb = its color, COLOR.a = lap mark
 uniform float lap = 800.;
 uniform float night = 0.;
+uniform bool calm = false;
 varying vec3 at;
 float hash(vec2 p) { vec3 q = fract(vec3(p.xyx) * .1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
 float wash(vec2 p) { vec2 i = floor(p), f = smoothstep(vec2(0.), vec2(1.), fract(p));
@@ -51,14 +52,27 @@ void fragment() {
 		c = mix(vec3(.68, .13, .07), cream, s);
 		ROUGHNESS = .55;
 	} else if (kind == 8) {                  // boost pad: arrows that run ahead. UV = -1..1, 0..1
-		float q = fract((p.y * 3. - abs(p.x) * .55) - TIME * 2.2);
+		float q = fract((p.y * 3. + abs(p.x) * .55) - (calm ? 0. : TIME * 2.2));
 		float s = smoothstep(.0, .06, q) * (1. - smoothstep(.5, .56, q));
 		float r = max(abs(p.x), abs(p.y * 2. - 1.));
 		c = mix(vec3(.70, .16, .03), vec3(.95, .55, .08), s);
 		c = mix(c, cream * .8, smoothstep(.9, .92, r));
 		EMISSION = c * mix(.35, .8, night) * s; ROUGHNESS = .5;
+	} else if (kind == 10) {                 // blue spring ramp, three broad upward arrows and two rows of runway lights
+		float x = abs(p.x);
+		float q = p.y * 3. + x * .78;
+		float aa = min(.24, fwidth(q) * .65);
+		float arrows = band(fract(q), .39, .72, aa) * band(x, -1., .63, wx) * band(p.y, 0., .96, wy);
+		float lamps = band(x, .78, .94, wx) * band(fract(p.y * 9. - (calm ? 0. : TIME * 2.)), .1, .75, min(.25, wy * 9.));
+		float rim = max(band(x, .68, .74, wx), band(p.y, .96, 1., wy));
+		c = mix(vec3(.014, .29, .53), vec3(.025, .63, .65), p.y);
+		c = mix(c, vec3(.025, .12, .24), smoothstep(.68, .74, x));
+		c = mix(c, vec3(1., .64, .08), max(arrows, lamps));
+		c = mix(c, vec3(.98, .93, .73), rim);
+		EMISSION = c * (.2 + .45 * night + .46 * max(arrows, lamps));
+		ROUGHNESS = .55;
 	}
-	if (kind != 9 && kind != 8) {
+	if (kind < 8) {
 		float worn = .82 + .18 * wash(at.xz * 3.);
 		c = mix(c, cream, line * worn * .92);
 		float s = p.y < lap * .5 ? p.y : p.y - lap;      // the line everybody wants to see first
@@ -67,7 +81,7 @@ void fragment() {
 			c = mix(vec3(.02), vec3(.85, .8, .7), mod(q.x + q.y, 2.));
 		}
 	}
-	if (night > 0. && kind != 8 && COLOR.a > .5) {      // warm pools under the street lamps, one every 14 m, left and right in turn
+	if (night > 0. && kind != 8 && kind != 10 && COLOR.a > .5) {      // warm pools under the street lamps, one every 14 m, left and right in turn
 		float n = p.y / 28.;
 		vec2 l = vec2(p.x + half_w + 1., (fract(n + .5) - .5) * 28.);
 		vec2 r = vec2(p.x - half_w - 1., (fract(n) - .5) * 28.);

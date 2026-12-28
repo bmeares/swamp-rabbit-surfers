@@ -1,4 +1,5 @@
 extends Node3D
+const WALLET := preload("res://ride_wallet.gd")
 # Permanent sprint capacity. The cap is an implementation detail, never a player-facing target.
 const GLINT = preload("res://explore/glint.gd")
 const DISCOVERY = preload("res://explore/discovery.gd")
@@ -57,13 +58,13 @@ func buy() -> bool:
 	var price := next_price()
 	if price < 0 or main == null: return false
 	var s := st()
-	if int(s.get("bucks", 0)) < price:
+	if WALLET.available(main, s) < price:
 		main.msg = "This %s costs %d Rabbit Bucks." % [config().name, price]
 		return false
 	for i in config().prices.size():
 		var id := "%s_shop_%d" % [config().prefix, i + 1]
 		if id in owned(): continue
-		s.bucks = int(s.get("bucks", 0)) - price
+		WALLET.adjust(main, s, -price)
 		s.get_or_add("rabbit_powerup_purchases", []).append(id)
 		return grant(id)
 	return false

@@ -645,7 +645,7 @@ func _build_visual():
 		rider_lod1.position = rider.position
 		visual.add_child(rider_lod1)
 		for m: MeshInstance3D in rider.find_children("*", "MeshInstance3D", true, false):
-			m.visibility_range_end = 40.0
+			m.visibility_range_end = KIT.NEAR_END if rider.has_meta("kit") else 40.0
 		for m: MeshInstance3D in rider_lod1.find_children("*", "MeshInstance3D", true, false):
 			m.visibility_range_begin = 40.0
 			m.visibility_range_end = 400.0

@@ -94,7 +94,7 @@ const TROLLEY_STOP := Vector2(9.5, 1.4)   # the line ends beside them: so far be
 # ahead, but a wait at the stop is short). The together band widens a little with the pace (15 / 45 m) but a
 # sprint ahead on foot still shows: the group's catch-up stays under your sprint.
 const GROUP_V := 4.8                # m/s: the delegation's pace (your on-foot cruise; sprinting or wheels pull ahead)
-const CATCH_V := 5.8                # m/s: their pace when far behind you (ramps up from GROUP_V between FAR_M and CATCH_M)
+const CATCH_V := 5.15               # m/s: a sustainable jog even for the shorter strides on the long Main Street leg
 const CATCH_M := 90.0               # m: they hurry at full CATCH_V this far behind
 const TRAIL_M := 3.0                # they walk this far behind you along the line
 const CLOSE_M := 15.0               # the group within this of you along the line: together

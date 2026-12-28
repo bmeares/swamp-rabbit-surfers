@@ -105,7 +105,12 @@ func _pictures():
 		cam.kart = karts[mine[0].id] if n == 1 else order[0]
 		if n == 1: av[mine[0].id].tag.visible = false
 		eyes.append([cam, cam.kart, null, _panel(cam.kart, Rect2(Vector2.ZERO, full), full.y / 800.0) if n == 1 else null])
-		_map(Rect2(full.x - 190 * full.y / 800, full.y - 190 * full.y / 800, 176 * full.y / 800, 176 * full.y / 800))
+		var course := _map(Rect2(full.x - 190 * full.y / 800, full.y - 190 * full.y / 800, 176 * full.y / 800, 176 * full.y / 800))
+		if n == 1 and host.get("touch"):
+			var fit := _fit_touch.bind(eyes[0][3], course)
+			host.touch.area_changed.connect(fit)
+			fit.call(host.touch.area)
+			if hud: hud.visibility_changed.connect(func(): _layer.visible = hud.visible)
 		return
 	# one picture for each person here; from 5 on smaller ones, up to twelve
 	var grid := Vector2i(1, 2) if n == 2 else (Vector2i(2, 2) if n <= 4 else (Vector2i(3, 2) if n <= 6 else (Vector2i(3, 3) if n <= 9 else Vector2i(4, 3))))
@@ -159,11 +164,23 @@ func _panel(k, r: Rect2, scale: float) -> Control:
 	p.position = r.position; p.size = r.size
 	_layer.add_child(p)
 	return p
-func _map(r: Rect2):
+func _map(r: Rect2) -> Control:
 	var m := preload("res://games/cup/map.gd").new()
 	m.race = self
 	m.position = r.position; m.size = r.size
 	_layer.add_child(m)
+	return m
+
+# In a single touch view the two lower corners belong to the driver's thumbs.
+func _fit_touch(area: Rect2, panel: Control, course: Control):
+	var k := preload("res://games/touch.gd").scale_for(area)
+	panel.touch = true
+	panel.position = area.position
+	panel.size = area.size
+	panel.k = k
+	course.size = Vector2.ONE * 192 * k
+	course.position = Vector2(area.end.x, area.position.y) + Vector2(-208, 144) * k
+
 func _exit_tree():
 	get_viewport().disable_3d = false
 
@@ -209,7 +226,9 @@ func tick(dt: float):
 	elif people.size() < seats.size() and order.all(func(k): return k.seat.human() or k.done_at >= 0): _over += dt * .6      # only people are still out there: 40 s for them
 	if home.size() == judge.size() and _over > 1.0:
 		_over = maxf(_over, 23.0)
-	if _over > 25.0 or time > 420: finish()
+	# Somebody on the last lap gets to see the flag: a grown-up and a child can be half a minute apart.
+	var nearly := people.any(func(q): return karts[q.id].done_at < 0 and karts[q.id].lap == LAPS - 1)
+	if _over > (40.0 if nearly else 25.0) or time > 420: finish()
 
 func _rules(dt: float):
 	things.tick(dt)
@@ -349,7 +368,7 @@ func came_back(k):
 func keep_off(k, level: int) -> float:       # goes around whoever is right in front
 	if level == 0: return 0.0
 	for q in order:
-		if q == k or q.way != k.way: continue
+		if q == k or q.way != k.way or absf(q.pos.y - k.pos.y) > 2.0: continue
 		var ds: float = q.s - k.s
 		if ds > 1 and ds < 9 and absf(q.x - k.x) < 1.5 and k.v > q.v - 1: return 2.2 if k.x >= q.x else -2.2
 	return 0.0

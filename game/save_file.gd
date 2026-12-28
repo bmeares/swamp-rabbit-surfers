@@ -1,12 +1,26 @@
 extends RefCounted
 ## A saved game on the disk.
 
+# Every writer, including wardrobe changes and late network replies, must
+# leave a damaged profile alone. Explicit deletion or a successful reload
+# releases it. The small slot index can be rebuilt from the numbered files.
+static var _unreadable := {}
+
+static func unreadable(path: String) -> bool:
+	return _unreadable.has(path) and FileAccess.file_exists(path)
+
 # Written beside the old one first, so that a crash or an empty battery in the middle of it leaves the last good one.
 # On a full disk there is no room for that: then over the old one, whose place is not given up before the new one is in.
 static func write(path: String, save: Dictionary) -> bool:
+	if unreadable(path): return false
+	_unreadable.erase(path)
 	var bytes := JSON.stringify(save).to_utf8_buffer()
-	if _put(path + ".new", FileAccess.WRITE, bytes): return DirAccess.rename_absolute(path + ".new", path) == OK
-	DirAccess.remove_absolute(path + ".new")
+	var scratch := path + ".new"
+	if _put(scratch, FileAccess.WRITE, bytes):
+		if DirAccess.rename_absolute(scratch, path) == OK: return true
+		DirAccess.remove_absolute(scratch)
+		return false
+	if FileAccess.file_exists(scratch): DirAccess.remove_absolute(scratch)
 	var old := FileAccess.get_file_as_bytes(path) if FileAccess.file_exists(path) else PackedByteArray()
 	if old.is_empty(): return false
 	if _put(path, FileAccess.READ_WRITE, bytes): return true
@@ -24,7 +38,23 @@ static func _put(path: String, mode: int, bytes: PackedByteArray) -> bool:
 
 # The game in a file, or null.
 static func read(path: String):
-	var save = JSON.parse_string(FileAccess.get_file_as_string(path))
+	var value = _read(path)
+	if value == null and path != "user://slots.json" and FileAccess.file_exists(path):
+		_unreadable[path] = true
+	return value
+
+# A directory listing or a readiness check can read a repaired file while
+# main.save still contains startup defaults. Release the guard only once
+# the recovered profile is actually installed.
+static func activated(path: String):
+	_unreadable.erase(path)
+
+static func _read(path: String):
+	var file := FileAccess.open(path, FileAccess.READ)
+	if not file: return null
+	var json := JSON.new()
+	if json.parse(file.get_as_text()) != OK: return null
+	var save = json.data
 	if not save is Dictionary: return null
 	# Until 2.66.1 a game left through the title screen kept its clock standing still for good. Only a clock the player has
 	# stopped in the pause menu ("stopped", since then) stays where it is.

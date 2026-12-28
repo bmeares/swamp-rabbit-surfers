@@ -30,6 +30,7 @@ var cam: Camera3D
 var prev_cam: Camera3D
 var actors := {}               # speaker id -> Node3D
 var _temp: Array[Node3D] = []
+var _oven: RefCounted
 var _was_parked := false
 var _skip := false
 var _abort := false
@@ -253,14 +254,44 @@ func _run_opening():
 	_close()
 	if story and main.content and opening_quest() != "":
 		main.content.start_quest(opening_quest())
-		var way = main.content.quest_destination(opening_quest())
-		if way is Vector3 and is_instance_valid(p):      # she looks where the way leads, not at the shops behind Cameron
-			p.rotation.y = atan2(p.global_position.x - way.x, p.global_position.z - way.z)
-			p.reset_physics_interpolation()
-			p._cam_fresh = true
+		face_opening_walk(p)
 	main.msg = "Mike's oven is across Main Street. Follow the blue arrows." if story \
 		else "Welcome to Greenville! Free Play: every ride is yours. Explore anywhere."
 	await _fade_in()
+
+# Continue only restores position. Recover the opening heading on the first
+# stretch, before Mike has handed over the pizza.
+func face_opening_walk(p: Node):
+	const FIRST_RIDE = preload("res://content/first_ride.gd")
+	const CORNER := Vector2(203.02, -579.92)  # near curb at East Washington and Main
+	# Only the local rider spawned by Main has the full city and guide.
+	if not is_instance_valid(main) or main.get("world_ready") != true or not main.get("PLAYER"): return
+	if not is_instance_valid(p) or not p.is_inside_tree() or p.get_script() != main.PLAYER: return
+	if p.free_play or p.mode != "walk" or main.me() != p: return
+	var save = main.get("save")
+	if not save is Dictionary or save.get("free_play", true) or opening_quest() != FIRST_RIDE.QUEST: return
+	if save.get("tracked_world_mission", "") not in ["", FIRST_RIDE.QUEST]: return
+	var pickup: Dictionary = save.get("quests", {}).get(FIRST_RIDE.QUEST, {})
+	if int(pickup.get("step", -1)) != 0 or FIRST_RIDE.bike_lent(save): return
+	if "opening" not in save.get("cutscenes_seen", []) or FIRST_RIDE.HELLO in save.cutscenes_seen: return
+	if not main.get("content") or not main.get("lifestyle") or not main.lifestyle.get("guide"): return
+	var at := Vector2(p.global_position.x, p.global_position.z)
+	if at.distance_to(Geometry2D.get_closest_point_to_segment(at, main.STORY_START, CORNER)) > 0.3: return
+	# The oven is behind the willow oak. Sight along the blue route just past
+	# the junction, leaving room for both the trunk and the lamp on the way
+	# to the curb. Use the surveyed corner while the route graph is loading.
+	var oven = main.content.quest_destination(FIRST_RIDE.QUEST)
+	if not oven is Vector3: return
+	var road = main.lifestyle.guide.road
+	road.update(at, Vector2(oven.x, oven.z), 0.0)
+	var way: Vector2 = road.sample(18.0)[0] if road.length() >= 18.0 else at + (CORNER - main.STORY_START)
+	_face(p, Vector3(way.x, p.global_position.y, way.y))
+	p.reset_physics_interpolation()
+	p._cam_fresh = true
+	# Skip and Continue can bypass the dialogue's crowd sweep. Clear the same
+	# patch once under cover so a passing cyclist can't push her into the oak.
+	_keep_clear(true)
+	_keep_clear(false)
 
 func _world_up() -> bool:
 	return main.world_ready and not main.begin_pending and main.me() != null and not get_viewport().disable_3d
@@ -291,11 +322,15 @@ func _keep_clear(on: bool):
 
 func _close():
 	_keep_clear(false)
+	if _oven:
+		_oven.close(main.me())
+		_oven = null
 	var life = main.get("lifestyle")
 	if life and life.director: life.director.release(view.root if view else null)
 	for a in _temp:
 		if is_instance_valid(a): a.queue_free()
 	_temp.clear()
+	_bike = null
 	actors.clear()
 	for n in _hidden:
 		if is_instance_valid(n): n.visible = true
@@ -315,6 +350,7 @@ func _close():
 	phase = ""
 	playing = ""
 	if is_instance_valid(view):
+		view.clear_text()
 		view.accept_input = false
 		view.visible = false
 
@@ -359,6 +395,11 @@ func _name(id: String) -> String:
 func _cast(lines: Array, extra: Array, quest_id: String):
 	var p: Node3D = main.me()
 	_keep_clear(true)
+	if playing in ["meet:q_mike_pizza", "post:q_mike_pizza"]:
+		var oven := preload("res://content/mikes_oven.gd").new()
+		if oven.arrange(self,p):
+			_oven = oven
+			return
 	var want: Array = extra.duplicate()
 	for l in lines:
 		var s: String = l.get("speaker", "")
@@ -601,6 +642,7 @@ func _world_lines(sc: Dictionary, quest_id: String, opening := false):
 	var line_prop: Node3D
 	for l in lines:
 		if is_instance_valid(line_prop): line_prop.queue_free()
+		line_prop = null
 		if _skip or _abort: break
 		var who: String = l.get("speaker", "")
 		var actor: Node3D = _actor(who, p)
@@ -639,7 +681,8 @@ func _world_lines(sc: Dictionary, quest_id: String, opening := false):
 		for id in actors:
 			if is_instance_valid(actors[id]): _clip(actors[id], "idle")
 		if actor:
-			_face(actor, p.global_position)
+			_face(actor, p.global_position + _oven.front * 1.2 if _oven else p.global_position)
+			if _oven: _oven.hold(actor,line_prop,prop == "ear")
 			_clip(actor, str(l.get("anim", "talk")))
 		view.show_line(_name(who), who, DIFF.text(main, str(l.text)))
 		await _wait_advance()
@@ -723,6 +766,8 @@ func _trunk_line_clear(from: Vector3, to: Vector3) -> bool:
 	return true
 
 func _shot(actor: Node3D, p: Node3D, i: int, wide: bool) -> Transform3D:
+	if _oven and actor:
+		return _oven.shot(actor,p,i,wide,get_viewport().get_visible_rect().size.aspect())
 	if playing.contains("q_ty_trail_connections") and actors.has("ty_houck") and actors.has("calin_owens"):
 		return _trail_pair_shot(p)
 	var head: Vector3 = (actor.global_position if actor else p.global_position) + Vector3.UP * 1.65

@@ -15,6 +15,10 @@
 # (festival set in D: ukulele + light cajon, inside downtown or on Main St; brushes over downtown if it has none) and `Audio.music.december` (a music box plays once in the pauses of the score).
 extends Node
 
+## Only the active request can finish. Cancellation and crossfade tails
+## never turn a record over in the cottage.
+signal cue_finished(id: String)
+
 const DIR := "res://assets/v2/audio/music/"
 const GAP := Vector2(30.0, 120.0)
 const RECENT := 12            # fragments remembered (never repeated while remembered)
@@ -41,14 +45,19 @@ const SCORE_B40 := true
 const SCORE_DIR := "res://assets/v2/audio/music_b40/"
 const SCORE_XFADE := 5.0
 const SCORE_REST := Vector2(35.0, 68.0)
+const LEAVE_FADE := 1.2       # the city is put away (Party Mode, another slot): clear the air for the next scene's music
+const CLEAR_FADE := 0.2       # a third request: the oldest voice makes room this fast instead of being cut
+const FAINT := 0.05           # linear gain under which a voice can be taken over unheard
 const BOX := "layer_music_box"             # the ornament of December, 27 s
 const SCORE_DB := {"porch_day": -7.0, "porch_soft": -5.0, "keys_day": -9.0, "keys_soft": -7.0,  # files -20.5 / -25.5 LUFS
-	"trail_a": -7.0, "trail_b": -7.0, "winter": -6.5, "quiet": -5.5, "downtown": -9.0}
-const SCORE_KIN := {"porch_day": ["trail_a", "trail_b"], "porch_soft": ["quiet"], "keys_day": ["downtown"]}
+	"trail_a": -7.0, "trail_b": -7.0, "winter": -6.5, "quiet": -5.5, "downtown": -9.0,
+	"five_flowers": -7., "river_windows": -6.}
+const SCORE_KIN := {"porch_day": ["trail_a", "trail_b"], "porch_soft": ["quiet"], "keys_day": ["downtown"], "keys_soft": ["river_windows"]}
 
 static func score_kin(theme: String, h: float, season := "") -> Array:
 	var kin: Array = SCORE_KIN.get(theme, []).duplicate()
 	if theme == "porch_day":
+		if season in ["spring","summer"]: kin.push_front("five_flowers")
 		if h < 8.5 or h >= 18.0: kin.push_front("quiet")
 		if season == "winter": kin.push_front("winter")
 	return kin.filter(func(t): return ResourceLoader.exists(SCORE_DIR + t + ".ogg"))
@@ -102,6 +111,7 @@ var brushes: AudioStreamPlayer
 var parade := false           # events.gd: the Christmas parade is on (holiday_parade near Main St)
 var sp: Array[AudioStreamPlayer] = []   # story players (crossfade pair)
 var sid := ["", ""]
+var _voice_request := [0, 0]
 var sgain := [0.0, 0.0]
 var swant := [0.0, 0.0]
 var srate := [0.4, 0.4]
@@ -125,6 +135,12 @@ var _score_pos := {}          # track -> playback position when it was faded out
 var _score_elapsed := {}
 var _december_passes := 0
 var _score_pass := 0.0        # s played of the current track since it (re)started
+var _score_at := 0.0          # its playback position at the last look (_score_pass follows the mixer, not the frames)
+var _swell_db := 0.0
+var _story_talk_db := 0.0
+var _turning := false         # a record has just ended by itself: the next side starts on its first note, not in a fade
+var _world_id := 0            # the main scene the music belongs to, 0 = none
+var _left := false            # that scene is gone and no other has come yet
 var _score_rest := 0.0        # s of rest left (0 = playing)
 var _score_files := {}        # track -> loaded stream
 var _volume_paused := false
@@ -140,11 +156,15 @@ func apply_volume_settings() -> bool:
 		# Story requests can finish/cancel during silence. Do not resume an
 		# obsolete voice while the next tick reconciles the music stack.
 		for i in sp.size():
-			if sid[i] != "" and not _stack.any(func(entry): return entry.id == sid[i]):
+			if sid[i] != "" and not _stack.any(func(entry): return entry.seq == _voice_request[i]):
 				sp[i].stop()
 				sid[i] = ""
 				sgain[i] = 0.0
 				swant[i] = 0.0
+		# Nothing was heard, so a fade that was cut short by the mute has nothing left to finish.
+		if gain[1 - cur] > 0.0 and want[1 - cur] == 0.0:
+			players[1 - cur].stop()
+			gain[1 - cur] = 0.0
 		_t = 1.0  # choose the current area immediately on resuming
 		_ext_t = 0.0
 	_volume_paused = silent
@@ -290,7 +310,7 @@ func play(id: String, opts := {}) -> bool:
 	_seq += 1
 	_xf = float(opts.get("fade", 2.5))
 	_stack.append({"id": id, "path": path, "prio": int(opts.get("priority", 50)), "seq": _seq, "fade": _xf,
-		"loop": bool(opts.get("loop", not id == "finale_rise")), "db": float(opts.get("db", STORY_DB.get(id, -10.0))),"event_duck":bool(opts.get("event_duck",false))})
+		"loop": bool(opts.get("loop", not id == "finale_rise")), "db": float(opts.get("db", STORY_DB.get(id, -10.0))),"event_duck":bool(opts.get("event_duck",false)), "open": _turning})
 	return true
 
 func stop(id: String, fade := 2.5):
@@ -324,9 +344,17 @@ func _top() -> Dictionary:
 
 func _story_finished(i: int):  # a track that does not loop has ended: drop it from the stack
 	if sid[i] != "":
-		_stack = _stack.filter(func(e): return e.id != sid[i])
+		# The player can have a new request for the same cue by the time
+		# finished arrives from an outgoing voice.
+		var id: String = sid[i]
+		var active := _stack.size()
+		_stack = _stack.filter(func(e): return e.seq != _voice_request[i])
 		sid[i] = ""
 		swant[i] = 0.0
+		if _stack.size() < active:
+			_turning = true
+			cue_finished.emit(id)
+			_turning = false
 
 func _external_active() -> bool:
 	var A := get_parent()
@@ -347,12 +375,18 @@ func _external_active() -> bool:
 
 func _story_tick(dt: float, talking: bool):
 	if apply_volume_settings(): return
+	_story_talk_db = move_toward(_story_talk_db, -8.0 if talking else 0.0, dt * 24.0)
+	var clearing := -1
 	var target_duck:=_duck_to if Time.get_ticks_msec()/1000.0<_duck_until else 0.0
 	_event_duck_db=move_toward(_event_duck_db,target_duck,dt*(60.0 if target_duck<_event_duck_db else 9.0))
 	var top := _top()
 	if top.is_empty():
 		swant = [0.0, 0.0]
-	elif sid[scur] != top.id:
+	elif (sid[scur] != top.id or _voice_request[scur] != top.seq) and sp[1 - scur].playing and sgain[1 - scur] > FAINT:
+		# Browsing the shelf quickly: both voices still sound. The older one leaves first, then the new record starts.
+		clearing = 1 - scur
+		swant = [0.0, 0.0]
+	elif sid[scur] != top.id or _voice_request[scur] != top.seq:
 		var old := scur
 		scur = 1 - scur
 		swant[old] = 0.0
@@ -367,10 +401,12 @@ func _story_tick(dt: float, talking: bool):
 			sp[scur].stop()
 			sp[scur].stream = st
 			sid[scur] = top.id
+			_voice_request[scur] = top.seq
 			sdb[scur] = top.db
 			_story_event_duck[scur]=bool(top.get("event_duck",false))
 			srate[scur] = 1.0 / maxf(0.05, float(top.fade))
-			sgain[scur] = 0.0
+			sgain[scur] = 1.0 if top.get("open", false) else 0.0
+			top.open = false  # coming back after a story it fades in like everything else
 			swant[scur] = 1.0
 			sp[scur].play()
 	else:
@@ -379,8 +415,9 @@ func _story_tick(dt: float, talking: bool):
 	for i in 2:
 		if sid[i] != "" and swant[i] == 0.0 and (top.is_empty() or sid[i] != top.id):
 			srate[i] = 1.0 / maxf(0.05, _xf)
+		if i == clearing: srate[i] = 1.0 / CLEAR_FADE
 		sgain[i] = move_toward(sgain[i], swant[i], dt * srate[i])
-		sp[i].volume_db = sdb[i] + linear_to_db(maxf(sgain[i], 0.0001)) + (-8.0 if talking else 0.0) + (_event_duck_db if _story_event_duck[i] else 0.0)
+		sp[i].volume_db = sdb[i] + linear_to_db(maxf(sgain[i], 0.0001)) + _story_talk_db + (_event_duck_db if _story_event_duck[i] else 0.0)
 		if sgain[i] <= 0.0001 and swant[i] == 0.0 and sp[i].playing:
 			sp[i].stop()
 			sid[i] = ""
@@ -433,9 +470,24 @@ func _process(dt: float):
 	_process_body(dt)
 	PerfTelemetry.add(&"music", Time.get_ticks_usec() - _pt)
 
+# Requests belong to the city that made them. When it is put away nobody is left to stop them, and a parade or a
+# score kept sounding under the first song of the party.
+func _follow_world(m: Node):
+	var id := m.get_instance_id() if m else 0
+	if id == _world_id: return
+	_left = id == 0
+	if _world_id != 0:
+		_parade_on = false
+		_swell_until = 0.0
+		if not _stack.is_empty():
+			_stack.clear()
+			_xf = LEAVE_FADE
+	_world_id = id
+
 func _process_body(dt: float):
 	var A := get_parent()
 	var m: Node = A._main() if A and A.has_method("_main") else null
+	_follow_world(m)
 	if apply_volume_settings():
 		# Keep proximity-owned story requests current without starting any
 		# audio, so leaving a parade while muted does not leave it queued.
@@ -476,6 +528,7 @@ func _process_body(dt: float):
 			# The quiet breaks are for listening to the city while riding.
 			_score_rest = 0.0
 			_score_pass = 0.0
+			_score_advance()
 			want[cur] = 1.0
 		else:
 			_score_rest_tick(dt, resting or env == null)
@@ -498,13 +551,15 @@ func _process_body(dt: float):
 	var story_on: bool = not _stack.is_empty() or _ext
 	var mission_score: bool = story_on or m != null and m.get("lifestyle") != null and (not m.lifestyle.concert_return.is_empty() or (m.lifestyle.mission_music and m.lifestyle.mission_music.selected != ""))
 	var target := (-80.0 if mission_score else 0.0) + (_duck_to if now < _duck_until else 0.0) + (-10.0 if talking else 0.0)
-	duck_db = move_toward(duck_db, target, 30.0 * dt)
-	var swell := 3.0 if title or now < _swell_until else 0.0
+	if _left: target = minf(target, duck_db)  # a score hidden under a mission must not surface while it fades out
+	# Out of the way quickly, back gently: a row of coins or a short word must not pump the song.
+	duck_db = move_toward(duck_db, target, (30.0 if target < duck_db or duck_db < -24.0 else 10.0) * dt)
+	_swell_db = move_toward(_swell_db, 3.0 if title or now < _swell_until else 0.0, 1.5 * dt)
 	for i in 2:
-		gain[i] = move_toward(gain[i], want[i], dt / (SCORE_XFADE if score_on else XFADE))
+		gain[i] = move_toward(gain[i], want[i], dt / (LEAVE_FADE if _left else SCORE_XFADE if score_on else XFADE))
 		var p := players[i]
 		var base: float = BASE_DB.music_box if _box == 2 and i != cur else SCORE_DB.get(_score_name(i), -9.0) if score_on else BASE_DB.get(mood, -9.0)
-		p.volume_db = base + swell + duck_db + linear_to_db(maxf(gain[i], 0.0001))
+		p.volume_db = base + _swell_db + duck_db + linear_to_db(maxf(gain[i], 0.0001))
 		if gain[i] <= 0.0001 and p.playing and want[i] == 0.0 and not (score_on and i == cur):  # b40: a resting score keeps time
 			p.stop()
 	var ss = players[cur].stream
@@ -585,17 +640,33 @@ func _score_fade_out():
 
 func _score_switch(track: String):
 	if apply_volume_settings(): return
+	var spare := 1 - cur
+	var sounding: bool = players[spare].playing and gain[spare] > FAINT
+	if sounding and _score_name(spare) != track: return  # two pieces sound already: _score_tick asks again in a second
 	if mood != "": _score_elapsed[mood] = _score_pass
+	if sounding:
+		# Back over the boundary before the last piece had gone: it swells again from where it is.
+		var left_at: float = _score_pos.get(track, 0.0)
+		_score_fade_out()
+		cur = spare
+		want[cur] = 0.0 if _score_rest > 0.0 else 1.0
+		mood = track
+		_score_at = players[cur].get_playback_position()
+		_score_pass = _score_elapsed.get(track, 0.0) + fposmod(_score_at - left_at, maxf(1.0, players[cur].stream.get_length()))
+		return
+	var silence: bool = not players[cur].playing or gain[cur] <= FAINT
 	_score_fade_out()
-	cur = 1 - cur
+	cur = spare
 	players[cur].stream = _score_stream(track)
 	var at: float = _score_pos.get(track, -1.0)
 	if at < 0.0:  # first time: start on a bar line somewhere in the first half, so a new game does not always open the same
 		var info: Dictionary = _score_manifest().get(track, {})
-		var bar_s: float = 240.0 / float(info.get("bpm", 80))
+		var bar_s: float = 60. * float(info.get("beats_per_bar", 4)) / float(info.get("bpm", 80))
 		at = bar_s * 8.0 * float(rng.randi_range(0, maxi(0, int(float(info.get("bars", 8)) / 16.0))))
 	players[cur].play(at)
-	gain[cur] = 0.0
+	_score_at = at
+	# After a break the opening notes are heard; over another piece it fades in from nothing.
+	gain[cur] = 0.35 if silence and at == 0.0 and _score_rest <= 0.0 else 0.0
 	want[cur] = 0.0 if _score_rest > 0.0 else 1.0
 	mood = track
 	_score_pass = _score_elapsed.get(track, 0.0)
@@ -609,13 +680,27 @@ func _score_manifest() -> Dictionary:
 		_score_man = j if j is Dictionary else {}
 	return _score_man
 
+# Seconds the mixer really played since the last look. Frame time falls behind it in a hitch, and the piece then
+# faded some way into its repeat instead of on the turn.
+func _score_advance() -> float:
+	var p := players[cur]
+	if not p.playing or p.stream == null: return 0.0
+	var at := p.get_playback_position()
+	var length := maxf(1.0, p.stream.get_length())
+	var step := fposmod(at - _score_at, length)
+	_score_at = at
+	return step if step < length * 0.5 else 0.0
+
 # Give the city a turn between tunes. December adds a music box to one break in four.
 func _score_rest_tick(dt: float, hush: bool):
 	if mood == "":
 		return
 	if _box > 0: _box_tick(hush)
+	var secs: float = float(_score_manifest().get(mood, {}).get("secs", 180.0))
+	var step := _score_advance()
 	if hush:
 		want[cur] = 0.0
+		if _score_rest <= 0.0: _score_pass = fmod(_score_pass + step, secs)  # it runs on unheard in the hammock
 		return
 	if _score_rest > 0.0:
 		_score_rest -= dt
@@ -627,8 +712,7 @@ func _score_rest_tick(dt: float, hush: bool):
 			_score_pass = 0.0
 		return
 	want[cur] = 1.0
-	_score_pass += dt
-	var secs: float = float(_score_manifest().get(mood, {}).get("secs", 180.0))
+	_score_pass += step
 	if _score_pass >= secs:
 		_score_pass = 0.0
 		var piece := score_next(_score_theme, mood, score_kin(_score_theme, _score_hour, _score_season), _score_heard)
@@ -638,6 +722,7 @@ func _score_rest_tick(dt: float, hush: bool):
 			_score_now[_score_theme] = piece
 			_score_pos.erase(mood)
 			_score_pos[piece] = 0.0   # a new piece begins at its beginning
+			_score_elapsed[piece] = 0.0
 		_score_rest = rng.randf_range(SCORE_REST.x, SCORE_REST.y)
 		if december: _december_passes += 1
 		if december and _december_passes % 4 == 1:

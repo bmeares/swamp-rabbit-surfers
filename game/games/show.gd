@@ -22,6 +22,7 @@ var crew := {}
 var fx: Node3D
 var snd: Node
 var hud: CanvasLayer
+var touch: CanvasLayer
 var curtain: CanvasLayer
 var pause: CanvasLayer
 var link: Node                    # an online party (link.gd), null on the couch
@@ -66,9 +67,10 @@ func _ready():
 	pause.show_node = self
 	add_child(pause)
 	if preload("res://games/touch.gd").wanted():
-		var glass := preload("res://games/touch.gd").new()
-		glass.show_node = self
-		add_child(glass)
+		touch = preload("res://games/touch.gd").new()
+		touch.show_node = self
+		touch.area_changed.connect(hud.fit_touch)
+		add_child(touch)
 	crew = CREW.read()
 	Input.joy_connection_changed.connect(_plug)
 	curtain.close(KIT.MOSS, 0)
@@ -276,7 +278,12 @@ func play(id: String) -> bool:
 	if info.has("track"):
 		info.auto_gas = plan.get("auto_gas", false)
 		info.strong_steering = plan.get("strong_steering", false)
-		if info.auto_gas or info.keep_hints:
+		if touch and humans().size() == 1 and leader().device == SEAT.TOUCH:
+			var labels := preload("res://games/button.gd").DRIVING
+			var controls := [["lr", "Steer"]]
+			if not info.auto_gas: controls.append([labels.rt, "Drive"])
+			info.how = controls + [[labels.lt, "Brake"], [labels.rb, "Hold to drift"], [labels.x, "Use"]]
+		elif info.auto_gas or info.keep_hints:
 			var controls := [["lr", "Steer"]]
 			if not info.auto_gas: controls.append(info.how[0])
 			controls.append(["lt", "Brake"])
@@ -287,7 +294,7 @@ func play(id: String) -> bool:
 	_make_teams(info.teams)
 	set_place(null)
 	var line: String = preload("res://games/story.gd").before(self, id)
-	curtain.card(info, line, seats)
+	curtain.card(info, line, seats, touch)
 	var dice := rng.randi()
 	tell(["game", id, dice, link.rows() if link else [], line, info.keep_hints])
 	await get_tree().process_frame
@@ -335,6 +342,7 @@ func play(id: String) -> bool:
 	return await _clear(pick == "again")
 
 func _board() -> CanvasLayer:
+	if touch: hud.hide() # the live standings share space with the results
 	var board := preload("res://games/board.gd").new()
 	board.show_node = self
 	add_child(board)
@@ -356,6 +364,8 @@ func _set_stage(info: Dictionary, dice: int):
 	stage.set_meta("info", info)
 	add_child(stage)
 	stage.build()
+	if touch and not stage.split and stage.cam and seats.any(func(s): return s.device == SEAT.TOUCH):
+		touch.frame_game(stage.cam)
 	hud.set_up(stage, info)
 	hud.visible = false
 
@@ -581,7 +591,7 @@ func follow():
 				l.seats_from(m[3])
 				l.snap = []
 				set_place(null)
-				curtain.card(info, m[4], seats)
+				curtain.card(info, m[4], seats, touch)
 				await _settle(2)
 				_set_stage(info, m[2])
 			"mark": curtain.mark(m[1])

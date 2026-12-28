@@ -10,6 +10,7 @@ from concurrent.futures import ProcessPoolExecutor
 
 
 import music_astra as band
+from porch_records import RECORDS
 import numpy as np
 from scipy import signal
 from build_party_b78 import drum
@@ -66,6 +67,8 @@ SR = band.SR
 
 
 def arrange(name):
+    if name in RECORDS:
+        return RECORDS[name]()
     party = name in PARTY
     index = list(RIDES | PARTY).index(name)
     title, bpm, root, mode, solo, harmony, a, b = (RIDES | PARTY)[name]
@@ -154,6 +157,8 @@ def render(name):
                     secs=round(len(pcm)/SR,6),tp=meta['true_peak_dbfs'],gain_db=0.,loop=True)
     else:
         meta = band.render(name,song)
+    if name in RECORDS:
+        meta.update(bars=len(song.chart),beats_per_bar=song.beats)
     data = band.decode(work/path.name)
     jump = float(np.max(abs(data[0]-data[-1])))
     meta.update(loop_seam_dbfs=round(20*np.log10(max(jump,1e-10)),2),
@@ -181,21 +186,25 @@ def finish(work):
 if __name__=='__main__':
     if '--audit' in sys.argv:
         for key in RIDES | PARTY: arrange(key)
+        for factory in RECORDS.values(): factory().audit()
         sys.exit(0)
     srs_write_gate.require('River Band score')
     work = band.ROOT / 'build' / 'music' / 'river'
-    names = sys.argv[1:] or list(RIDES | PARTY)
+    names = sys.argv[1:] or list(RIDES | PARTY | RECORDS)
     with ProcessPoolExecutor(max_workers=6) as pool:
         results = dict(zip(names,pool.map(render,names)))
-    finish(work)
-    for folder,scores in [('music_b40',RIDES),('party',PARTY)]:
+    if 'race' in results:
+        finish(work)
+    for folder,scores in [('music_b40',RIDES | RECORDS),('party',PARTY)]:
+        if not results.keys() & scores.keys():
+            continue
         dest = ROOT/folder
         manifest=json.loads((dest/'manifest.json').read_text())
         for key in scores:
             if key in results:
                 (work/(key+'.ogg')).replace(dest/(key+'.ogg'))
                 manifest[key]=results[key]
-        if folder=='party':
+        if folder=='party' and 'race' in results:
             (work/'last_lap.ogg').replace(dest/'last_lap.ogg')
             for retired in ('bumper','crown_chase','shootout','pixel_picnic'):
                 manifest.pop(retired,None)

@@ -71,6 +71,7 @@ static func clean(w: Dictionary) -> Dictionary:
 	if T == null or w.is_empty(): return stats
 	stats.twins = _drop_twins(w)
 	preload("res://world/trail_landings.gd").align(w)
+	preload("res://world/unity_trail_bridges.gd").reroute(w)  # Willard Street's 2026 bridge carries the trail
 	var roads: Array = w.get("roads", [])
 	for i in roads.size():  # (appends below only add after the original range)
 		var r: Dictionary = roads[i]

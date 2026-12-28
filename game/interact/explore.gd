@@ -28,7 +28,6 @@ var profiles := {}
 var landmarks := []           # [name, Vector2]
 var page: Control             # the open pause page (journal / postcards)
 var _pause_seen: Control
-var _journal := {}            # a co-op client's own copy (the host's set_save carries no journal back)
 const NOTICE = preload("res://ui/ride_notice.gd")
 var toast: NOTICE
 var _toast_tw: Tween
@@ -103,16 +102,18 @@ func st() -> Dictionary:
 	return main.econ.get(multiplayer.get_unique_id(), main.save)
 
 # save.journal, created on first use. A new game drops it with the rest of the save.
+const BASKET = preload("res://explore/flower_basket.gd")
+
 func journal() -> Dictionary:
 	var s := st()
-	if not s.get("journal") is Dictionary:
-		s.journal = _journal if not _journal.is_empty() and not multiplayer.is_server() else {}
+	if not s.get("journal") is Dictionary: s.journal = {}
 	var j: Dictionary = s.journal
 	for k in ["species", "spots"]:
 		if not j.get(k) is Dictionary: j[k] = {}
 	for k in ["frames", "postcards"]:
 		if not j.get(k) is Array: j[k] = []
-	_journal = j
+	if not BASKET.FRAME.id in j.frames and not BASKET.last_bouquet(s).is_empty():
+		j.frames.append(BASKET.FRAME.id)
 	return j
 
 # Host / offline: through main.set_save like content.commit (writes save.json, keeps the HUD line). Co-op client: its

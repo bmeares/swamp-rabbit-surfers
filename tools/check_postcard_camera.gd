@@ -135,6 +135,7 @@ func run():
 	trip.journal().frames.append("reedy_ride")
 	trip.journal().frames.append("heritage_green")
 	trip.journal().frames.append("christmas_outing")
+	trip.journal().frames.append("pressed_flowers")
 	book.show_tab("Journal")
 	await frames()
 	book.show_tab("Postcards")

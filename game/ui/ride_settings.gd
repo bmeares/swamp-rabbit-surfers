@@ -1,6 +1,6 @@
 extends Control
-## The title and the ride card share the same settings pages. The left side
-## always stays in reach, even when a player scrolls a long page on a Deck.
+## The title and the ride card share the same settings pages. Keep the tabs
+## and Back within reach while the page scrolls, even after rotating a phone.
 const PAPER = preload("res://ui/palette.gd")
 const ICONS = preload("res://ui/icons.gd")
 const SCROLL = preload("res://ui/touch_scroll.gd")
@@ -10,7 +10,9 @@ var pages := {}
 var links := {}
 var sheet := PanelContainer.new()
 var scroll := SCROLL.new()
-var rail := VBoxContainer.new()
+var spread := BoxContainer.new()
+var rail := GridContainer.new()
+var spacer := Control.new()
 var picked := "World"
 
 func _init(menus, home: Control):
@@ -24,12 +26,12 @@ func _init(menus, home: Control):
 	sheet.name = "Sheet"
 	sheet.add_theme_stylebox_override("panel", PAPER.cover(1.,20.,28))
 	add_child(sheet)
-	var spread := HBoxContainer.new()
 	spread.add_theme_constant_override("separation",20)
 	sheet.add_child(spread)
 	rail.name = "Sections"
 	rail.custom_minimum_size.x = 190.
-	rail.add_theme_constant_override("separation",9)
+	rail.add_theme_constant_override("h_separation",9)
+	rail.add_theme_constant_override("v_separation",9)
 	rail.set_meta("pad_tabs",true)
 	spread.add_child(rail)
 	var title: Label = menus._label("Settings","Heading")
@@ -41,6 +43,7 @@ func _init(menus, home: Control):
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	if not TOUCH.wanted(): scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_AUTO
 	scroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	spread.add_child(scroll)
 	var edge := MarginContainer.new()
 	edge.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -60,6 +63,7 @@ func _init(menus, home: Control):
 		link.toggle_mode = true
 		link.button_group = group
 		link.custom_minimum_size.y = 50.
+		link.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		link.set_meta("section_icon",menus.TAB_ICONS[k])
 		link.add_theme_font_size_override("font_size",20)
 		link.add_theme_constant_override("h_separation",12)
@@ -68,7 +72,6 @@ func _init(menus, home: Control):
 		link.add_theme_stylebox_override("focus",menus._box(Color.TRANSPARENT,PAPER.PAPER,3,15))
 		links[k] = link
 		rail.add_child(link)
-	var spacer := Control.new()
 	spacer.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	rail.add_child(spacer)
 	var back: Button = menus._button("Back",_back)
@@ -76,6 +79,7 @@ func _init(menus, home: Control):
 	back.icon = ICONS.texture("arrow_left",22,PAPER.WALNUT)
 	menus._trail_button(back,1.)
 	back.custom_minimum_size.y = 50.
+	back.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	rail.add_child(back)
 	menus._populate_settings(pages,false)
 	for page in pages.values():
@@ -93,10 +97,39 @@ func _init(menus, home: Control):
 	_select(picked)
 
 func _fit():
-	var room := size - Vector2(48.,40.)
-	var body := room.min(Vector2(896.,590.)).max(sheet.get_combined_minimum_size())
+	if not is_inside_tree() or size.x <= 0. or size.y <= 0.: return
+	var safe: Array = load("res://ui/hud.gd").safe_insets(get_viewport())
+	var room := size - Vector2(safe[0] + safe[2], safe[1] + safe[3])
+	var tall := room.y > room.x
+	spread.vertical = tall
+	rail.columns = 2 if tall else 1
+	rail.get_child(0).visible = not tall
+	rail.get_child(1).visible = not tall
+	spacer.visible = not tall
+	for b in rail.get_children():
+		if b is Button: b.custom_minimum_size.y = 51. if tall else 50.
+	var use := room - Vector2(48.,40.)
+	var fit := 1.
+	var body := use.min(Vector2(896.,590.))
+	if tall:
+		# Lay out at the same width on every page so the tabs never jump
+		# when switching from e.g. Sound to Controls.
+		var w := 440.
+		for page in pages.values(): w = maxf(w, page.get_combined_minimum_size().x + 54.)
+		fit = use.x / w
+		body = Vector2(w, minf(988., use.y / fit))
+	elif TOUCH.wanted():
+		fit = minf(1.18, minf(use.x / 896., use.y / 540.))
+		body = Vector2(896., minf(590., use.y / fit))
+	else:
+		# At the largest UI scale, keep the soundtrack switch in view
+		# below all six sliders. Use the same sheet on every tab.
+		body.y = maxf(body.y, 566.)
+	body = body.max(sheet.get_combined_minimum_size())
+	fit = minf(fit, minf(use.x/body.x, use.y/body.y))
+	SCROLL.scale_sheet(sheet,fit)
 	sheet.size = body
-	sheet.position = ((size - body)*.5).round()
+	sheet.position = Vector2(safe[0], safe[1]) + ((room - body * fit)*.5).round()
 
 func _select(section: String):
 	picked = section
@@ -109,7 +142,7 @@ func _select(section: String):
 		b.icon = ICONS.texture(b.get_meta("section_icon"),25,ink,PAPER.HONEY if on else PAPER.WALNUT)
 		for state in ["","pressed_","hover_","hover_pressed_","focus_"]:
 			b.add_theme_color_override("font_"+state+"color",PAPER.WALNUT if on else PAPER.PAPER)
-	scroll.scroll_vertical = 0
+	scroll.scroll_to_top()
 	if is_visible_in_tree():
 		links[section].grab_focus()
 		_fit.call_deferred()

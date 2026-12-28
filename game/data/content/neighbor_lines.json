@@ -288,6 +288,7 @@
         {"t": "My last passenger wanted to see the lights at Falls Park. She sang the whole way there. On the way home she didn't say one word.", "at": "any", "if": "date:12-12..12-31"}
       ],
       "gift": {
+        "tomato": "I meant to save your tomato for supper. Then I walked past the salt shaker.",
         "pastry_box": "Those pastries went for a ride with me. Two passengers, three miles. I got a corner of one.",
         "wildflowers": "Your flowers rode in the basket all day. A lady asked who the lucky fellow was. I said, me."
       },
@@ -296,6 +297,7 @@
       ],
       "love": {
         "wildflowers": "@love",
+        "tomato": "Look at that. I give you a tomato, you give me a tomato. Keep this up and we'll need a longer fence.",
         "pastry_box": "Pastries. My doctor and I have an understanding. He doesn't ask, and I don't bring him any."
       },
       "about": {

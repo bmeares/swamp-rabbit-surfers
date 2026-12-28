@@ -12,6 +12,17 @@ static func imprint(canvas: CanvasItem, at: Vector2, r: float, frame: Dictionary
 	var p := Plate.new()
 	p.c = canvas
 	match str(frame.id):
+		"pressed_flowers":
+			# A hand-tied bunch on the postmark.
+			for x in [-43,0,43]:
+				var y := -46 if x == 0 else -17
+				p.stroke([x,y,-x*.24,59],ink,7)
+				for i in 6:
+					p.dot(x + 16*cos(i*PI/3.), y + 16*sin(i*PI/3.),11,accent)
+				p.dot(x,y,10,ink)
+				p.dot(x,y,5,paper)
+			p.fill([0,30,-34,15,-31,47,0,33,32,46,34,15],accent)
+			p.dot(0,31,9,ink)
 		"christmas_outing":
 			# An evergreen cut into the gold of a hanging ornament.
 			p.ring(0,-65,13,ink,7)

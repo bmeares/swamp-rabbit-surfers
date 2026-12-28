@@ -26,10 +26,11 @@ const SEATS := {
 	"bed": {"kind": "bed", "places": [Vector3(.42, .45, -.25), Vector3(-.42, .45, -.25)], "sound": "quilt", "clip": "bed"},
 	"piano": {"kind": "piano", "places": [Vector3(0, 0, .61)], "sound": "chair", "clip": "rest_keys"},
 	"record_console": {"kind": "records"},
+	"walt_tomato": {"kind": "tomato"},
 	"cat_bed": {"kind": "cat"},
 }
 const WORDS := {"seat": "F: Sit down", "bed": "F: Lie down", "piano": "F: Play the piano", "records": "F: Choose a record", "cat": "F: Pet the cat",
-	"board": "F: Look at your postcards", "table": "F: Put the flowers in a vase"}
+	"board": "F: Look at your postcards", "table": "F: Put the flowers in a vase", "tomato": "F: Pick a garden tomato"}
 const STAYING := {"seat": "F: Stand up", "bed": "F: Sleep until morning", "cat": "F: Let the cat sleep", "board": "F: Step back"}
 # Little tunes to begin with: [note, second].
 const TUNES := [
@@ -53,6 +54,9 @@ func _ready():
 	process_priority = 1                 # after the riders have moved
 
 # --- the room as it stands now -------------------------------------------------------------------------------------------
+func invalidate_prompt():
+	_near_at = Vector3.INF
+
 func survey():
 	spots.clear()
 	boxes.clear()
@@ -109,6 +113,7 @@ func nearest(p: Node3D) -> Dictionary:
 	return best
 
 func _free(s: Dictionary, p: Node3D) -> bool:
+	if s.kind == "tomato": return p == home.main.me() and not home.state().get("tomato_picked", false)
 	if s.kind in ["records", "board", "table"]: return true
 	if s.kind == "cat": return not staying.values().any(func(o): return o.spot.kind == "cat" and o.spot.uid == s.uid and o.p != p)
 	return _place(s, p) >= 0
@@ -155,6 +160,7 @@ func use(p: Node3D) -> bool:
 
 func begin(p: Node3D, spot: Dictionary, at_once := false) -> bool:
 	if spot.is_empty() or p.parked: return false
+	if spot.kind == "tomato": return p == home.main.me() and home.pick_tomato(spot)
 	if spot.kind == "records":
 		home.open_records()
 		return true

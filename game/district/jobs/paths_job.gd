@@ -4,6 +4,7 @@ extends "res://district/jobs/job.gd"
 # stays; a steeper one shows red and is refused, so you swing wider or find another line. The path to the Reedy
 # opens the river overlook. The finished district keeps the path you drew (save.district.drawn).
 const PREVIEW_S := 0.15
+const OVERLOOK_S := 3.6        # Knox's line at the overlook; when that path was the last one, the job ends after it
 var paths: Array = []          # [{p, nodes: Array[Vector2] (world), end: Vector2}]
 var path_i := 0
 var green: MeshInstance3D
@@ -17,6 +18,7 @@ var max_grade := RULES.DEFAULT_MAX_GRADE
 var hint: Array = []           # the planners' gentle line from the path's end to its flag (shown after two red tries)
 var _hint_node: MeshInstance3D
 var _path_red := 0
+var _wrap := 0.0
 
 func begin():
 	saved.merge({"red": 0})
@@ -64,6 +66,8 @@ func _redraw_green():
 
 func tick(dt: float):
 	if path_i >= paths.size():
+		_wrap -= dt
+		if _wrap > 0.0: return
 		done({"red": int(saved.red), "stars": RULES.paths_stars(int(saved.red))})
 		return
 	clock(dt)
@@ -142,7 +146,9 @@ func _connect(entry: Dictionary):
 		district.view.add_child(n); district.view.items["overlook"] = n
 		n.scale = Vector3.ONE * .05
 		n.create_tween().tween_property(n, "scale", Vector3.ONE, .9).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
-		say("Knox", "The Reedy River overlook is open. Everyone can get down here now.", 3.6)
+		finale.hud.clear_captions()   # hints for the ride are over
+		say("Knox", "The Reedy River overlook is open. Everyone can get down here now.", OVERLOOK_S)
+		if path_i == paths.size() - 1: _wrap = OVERLOOK_S
 	commit()
 	var keep := green
 	green = null

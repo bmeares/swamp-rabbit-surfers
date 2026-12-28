@@ -7,7 +7,7 @@ var stage: Node
 var _clock: Label
 var _clock_box: PanelContainer
 var _chips := {}
-var _row: HBoxContainer
+var _row: Container
 var _team := []
 var _word: Label
 var _word_t := 0.0
@@ -15,6 +15,7 @@ var _word_len := 1.0
 var hints: HBoxContainer
 var _race := false
 var _hints_t := 0.0
+var _touch := false
 var k := 1.0          # size of everything: 1 at 800 px height
 
 func _ready():
@@ -23,6 +24,13 @@ func _ready():
 	root.set_anchors_preset(Control.PRESET_FULL_RECT)
 	root.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(root)
+
+func fit_touch(area: Rect2):
+	_touch = true
+	root.set_anchors_preset(Control.PRESET_TOP_LEFT)
+	root.position = area.position
+	root.scale = Vector2.ONE * preload("res://games/touch.gd").scale_for(area)
+	root.size = area.size / root.scale
 
 func wipe():
 	for c in root.get_children(): c.queue_free()
@@ -33,10 +41,13 @@ func set_up(s: Node, info: Dictionary):
 	wipe()
 	stage = s
 	_race = info.get("race", false)
-	k = clampf(root.get_viewport_rect().size.y / 800.0, .7, 2.0)
+	k = 1.0 if _touch else clampf(root.get_viewport_rect().size.y / 800.0, .7, 2.0)
 	var top := HBoxContainer.new()
 	top.set_anchors_preset(Control.PRESET_TOP_WIDE)
 	top.offset_top = 14 * k
+	if _touch:
+		top.offset_left = 12
+		top.offset_right = -148 # leave the top-right corner for Pause
 	top.alignment = BoxContainer.ALIGNMENT_CENTER
 	top.add_theme_constant_override("separation", int(10 * k))
 	top.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -52,17 +63,27 @@ func set_up(s: Node, info: Dictionary):
 	_clock_box.visible = info.secs > 0
 	if stage.teams: _team.append(_score_box(top, 1))
 	elif not stage.split:
-		_row = HBoxContainer.new()
-		_row.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
-		_row.offset_top = -66 * k; _row.offset_bottom = -14 * k
-		_row.alignment = BoxContainer.ALIGNMENT_CENTER
-		_row.add_theme_constant_override("separation", int(8 * k))
+		if _touch:
+			# Wrap the scores below the clock. Keep both thumbs and the Pause target clear.
+			_row = HFlowContainer.new()
+			_row.set_anchors_preset(Control.PRESET_TOP_WIDE)
+			_row.offset_left = top.offset_left; _row.offset_right = top.offset_right
+			_row.offset_top = 72
+			_row.alignment = FlowContainer.ALIGNMENT_CENTER
+			_row.add_theme_constant_override("h_separation", 8)
+			_row.add_theme_constant_override("v_separation", 6)
+		else:
+			_row = HBoxContainer.new()
+			_row.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
+			_row.offset_top = -66 * k; _row.offset_bottom = -14 * k
+			_row.alignment = BoxContainer.ALIGNMENT_CENTER
+			_row.add_theme_constant_override("separation", int(8 * k))
 		_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		root.add_child(_row)
 		for q in stage.seats: _chips[q.id] = _chip(q)
 	hints = CARD.row(info.how, k)
 	hints.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
-	hints.offset_bottom = (-10 if stage.teams or stage.split else -78) * k
+	hints.offset_bottom = (-10 if _touch or stage.teams or stage.split else -78) * k
 	hints.offset_top = hints.offset_bottom - 40 * k
 	_hints_t = INF if info.get("keep_hints", false) else 9.0
 	hints.visible = not stage.split or _hints_t == INF
@@ -102,8 +123,9 @@ func _members(team: int) -> String:
 		if s.human(): names.append(s.name)
 		else: cpus += 1
 	var people := " · ".join(names)
-	if KIT.text_font().get_string_size(people, HORIZONTAL_ALIGNMENT_LEFT, -1, int(18 * k)).x > 330 * k:
-		people = "%d players" % names.size()
+	var max_width := 128.0 if _touch else 330.0 * k
+	if KIT.text_font().get_string_size(people, HORIZONTAL_ALIGNMENT_LEFT, -1, int(18 * k)).x > max_width:
+		people = "1 player" if names.size() == 1 else "%d players" % names.size()
 	if cpus: people += (" + " if people else "") + ("1 CPU" if cpus == 1 else "%d CPUs" % cpus)
 	return people
 

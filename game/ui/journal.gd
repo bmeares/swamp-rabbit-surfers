@@ -6,8 +6,10 @@ const ART = preload("res://ui/hud_art.gd")
 const P = preload("res://ui/palette.gd")
 const PROMPTS = preload("res://ui/input_prompts.gd")
 const TOUCH = preload("res://ui/touch_controls.gd")
+const BASKET = preload("res://explore/flower_basket.gd")
 
 var in_book := false
+var book: Control
 var ex: Node
 var progress: Label
 var spots_progress: Label
@@ -21,7 +23,7 @@ var _activities: VBoxContainer
 var _compact := false
 
 func _ready():
-	_compact = not in_book or get_viewport_rect().size.x < 760
+	_compact = not in_book or book.size.x < 760 or TOUCH.wanted()
 	var spread := HBoxContainer.new()
 	spread.add_theme_constant_override("separation", 10 if _compact else 18)
 	add_child(spread)
@@ -39,6 +41,7 @@ func _ready():
 		offset_bottom = -36
 	_scroll = preload("res://ui/touch_scroll.gd").new() if TOUCH.wanted() else ScrollContainer.new()
 	_scroll.name = "Pages"
+	if in_book and TOUCH.wanted(): _scroll.show_position()
 	_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	_scroll.follow_focus = true
 	_scroll.size_flags_horizontal = SIZE_EXPAND_FILL
@@ -267,12 +270,53 @@ func _trick_card(records: Dictionary):
 		if manual > 0: best.append("Manual %.1f s" % (manual / 10.0))
 		_stamp(words, "   ·   ".join(best))
 
+func _flowers():
+	var save: Dictionary = ex.st()
+	var progress = save.get("trail_finds")
+	var stems: Array = progress.stems if progress is Dictionary and progress.get("stems") is Array else []
+	var secrets := get_tree().get_first_node_in_group("secrets") if book and ex.main.free_play() else null
+	var trail: Node = secrets.finds if secrets else null
+	if stems.is_empty() and not trail: return
+	var bunch := BASKET.last_bouquet(save)
+	var count := stems.size() % BASKET.FULL
+	var guided: bool = trail and trail.guiding_flowers()
+	var words := _card(_activities, "TrailFlowers", "", guided, "leaf" if stems.is_empty() else "")
+	_name(words, "A flower ride" if bunch.is_empty() else "Pressed flowers")
+	if not stems.is_empty():
+		var plate := preload("res://ui/pressed_flowers.gd").new()
+		plate.custom_minimum_size.y = 62.
+		words.add_child(plate)
+		plate.show_bunch(stems if bunch.is_empty() else bunch)
+	var detail := "Pick five bunches by the trail to make a bouquet and a postcard frame."
+	if not bunch.is_empty(): detail = "These five are yours to keep, even if you give the bouquet away."
+	if count:
+		detail = "%d of 5 bunches. Ride through flowers beside the trail to fill your basket." % count if bunch.is_empty() else "Your latest bouquet. You have %d of 5 bunches for the next one." % count
+	var note := _text(words,detail)
+	if not book: return
+	var actions := _column(words if _compact else words.get_parent(),6)
+	actions.size_flags_horizontal = SIZE_FILL
+	actions.size_flags_vertical = SIZE_SHRINK_CENTER
+	if not bunch.is_empty():
+		var open := _button(actions,"Use frame","PressedCamera")
+		open.pressed.connect(ex.camera_from_book.bind(book,BASKET.FRAME.id))
+	if trail and (guided or (not ex.main.bakery and ex.main.map_block_reason() == "")):
+		var ride := _button(actions,"Stop directions" if guided else "Find flowers","FlowerRide")
+		ride.pressed.connect(func():
+			if ex.page != book or not is_instance_valid(trail): return
+			if guided and trail.guiding_flowers(): ex.main.lifestyle.guide.set_outing({})
+			elif not trail.start_flower_ride():
+				note.text = "No more flowers nearby today. Try again tomorrow."
+				return
+			book.close_book(false)
+			ex.main.menus.close_pause())
+
 func _refresh_activities(focus_id := ""):
 	var page_at := _scroll.scroll_vertical
 	for item in _activities.get_children():
 		_activities.remove_child(item)
 		item.queue_free()
 	var focus: Button
+	_flowers()
 	if ex.main.free_play():
 		_trick_card(ex.main.save.get("bike_tricks", {}))
 	for a in ex.minigames.entries():

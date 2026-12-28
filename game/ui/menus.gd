@@ -301,6 +301,11 @@ func _updater() -> Node:
 	return get_node_or_null("/root/GameUpdate") if is_inside_tree() else null
 
 func show_title():
+	# A departing host can send us here in the middle of a purchase. The
+	# riding panels draw above the title and would intercept its clicks.
+	if main and main.get("lifestyle") and is_instance_valid(main.lifestyle.get("panel")):
+		main.lifestyle.panel.hide()
+		main.lifestyle.close_panel()
 	if not has_node("DisplayPrefs"):
 		add_child(DISPLAY.new())
 	get_tree().paused = false
@@ -308,6 +313,8 @@ func show_title():
 		title_ui.queue_free()
 	title_ui = Control.new()
 	title_ui.name = "Title"
+	# Rasterize type at its final size, including the scaled portrait column.
+	title_ui.oversampling_with_scale = CanvasItem.OVERSAMPLING_WITH_SCALE_ENABLED
 	title_ui.theme = make_theme()
 	title_ui.set_anchors_preset(Control.PRESET_FULL_RECT)
 	# Keep the prerender behind the menu throughout world preparation.
@@ -315,6 +322,8 @@ func show_title():
 	title_ui.add_child(background)
 	var shade := _scrim()
 	shade.texture = _gradient(Vector2.RIGHT,[[0.,Color(INK,.82)],[.28,Color(INK,.7)],[.53,Color(INK,.07)],[1.,Color(INK,0.)]])
+	shade.set_meta("wide", shade.texture)
+	shade.set_meta("tall", _gradient(Vector2.DOWN,[[0.,Color(INK,0.)],[.57,Color(INK,0.)],[.77,Color(INK,.62)],[1.,INK]]))
 	title_ui.add_child(shade)
 	var box := VBoxContainer.new()
 	box.name = "Menu"
@@ -398,7 +407,7 @@ func show_title():
 	title_ui.add_child(sets)
 	title_ui.add_child(_version())
 	add_child(title_ui)
-	title_ui.resized.connect(_fit_title)
+	title_ui.resized.connect(_fit_title, CONNECT_DEFERRED)
 	_title_page(false,"Continue" if has_save else "Play")
 	refresh_title_vista()
 	if _updater(): _updater().title_ready()
@@ -448,24 +457,34 @@ func refresh_title_vista():
 	pass  # Stable prerendered title imagery replaces a partially streamed live view.
 
 func _continue_game():
+	if main.get("_choose_slot"):
+		# Continue can also come from the local lobby. Close that dialog
+		# first so the slot picker can take focus without losing the guests.
+		var lobby := title_ui.get_node_or_null("ModeChoice")
+		if lobby and lobby.get_meta("screen", "") == "play_here":
+			_close_slots(lobby, false)
+		show_slots(false)
+		return
 	main.slots()
 	var id := 1
 	if main.SAVE.begins_with("user://slot_"): id = int(main.SAVE.trim_prefix("user://slot_").trim_suffix(".json"))
 	main.select_slot(id)
 
-# b51: the title column always fits the screen (Deck 1280 x 800 at Large / Larger UI size, phones, short windows):
-# the display title steps down in size and the column moves up before anything would leave the screen. Settings
-# opens beside it at the same height.
+# Keep the title beside the rider on a wide screen. On a phone in portrait
+# use the space below the photo for a single, thumb-sized column.
 const TITLE_SIZES := [68, 60, 52, 46, 38, 32]
 func _fit_title():
 	if title_ui == null or not is_instance_valid(title_ui) or not title_ui.is_inside_tree(): return
 	var box: Control = title_ui.get_node_or_null("Menu")
 	if box == null: return
 	var vis: Vector2 = title_ui.get_viewport().get_visible_rect().size
+	var ins: Array = load("res://ui/hud.gd").safe_insets(get_viewport())
+	var room := vis - Vector2(ins[0] + ins[2], ins[1] + ins[3])
+	var tall := room.y > room.x
 	var title: Label = box.get_child(0) as Label
 	# Other controls resolve minimum sizes on a later layout pass. Measure the
 	# actual rows here, including Continue when a returning rider has a save.
-	var short := vis.y < 700
+	var short := room.y < 700
 	var gap := 6 if short else (9 if choosing_ride else 12)
 	box.add_theme_constant_override("separation",gap)
 	var rows := 0.0
@@ -478,22 +497,57 @@ func _fit_title():
 		if choosing_ride and fs > 52: continue
 		title.add_theme_font_size_override("font_size", fs)
 		height = rows + title.get_minimum_size().y
-		if height <= vis.y - inset * 2: break
-	var fit := minf(1.0,(vis.y-inset*2)/maxf(height,1.0))
-	var top := (vis.y-height*fit)*.5
+		if height <= room.y - inset * 2: break
+	var width := maxf(416., title.get_minimum_size().x)
+	var target := minf(1.18, room.x * .465 / width) if TOUCH.wanted() else 1.
+	var fit := minf(target, (room.y - inset*2) / maxf(height, 1.))
+	var top := (room.y - height*fit)*.5
+	var left := clampf(room.x * .068, 20., 88.)
+	var bg: TextureRect = title_ui.get_node("TitleBackground")
+	var shade: TextureRect = title_ui.get_node("Scrim")
+	var version: Label = title_ui.get_node("Version")
+	if tall:
+		fit = minf(room.x * .864 / width, room.y * .69 / maxf(height, 1.))
+		left = (room.x - width*fit)*.5
+		top = room.y - (height + 60.)*fit
+		# Keep the cyclist, who is on the right of the photograph, in view.
+		# The gradient reaches solid ink before the lower edge of the photo.
+		var photo_h := minf(vis.y, ins[1] + top + 114.*fit)
+		var photo_w := maxf(vis.x, photo_h * 16. / 9.)
+		bg.offset_left = (vis.x - photo_w) * .83
+		bg.offset_right = bg.offset_left + photo_w - vis.x
+		bg.offset_bottom = photo_h - vis.y
+		shade.texture = shade.get_meta("tall")
+		shade.texture.fill_to = Vector2(0., photo_h / vis.y)
+	else:
+		bg.offset_left = 0.
+		bg.offset_right = 0.
+		bg.offset_bottom = 0.
+		shade.texture = shade.get_meta("wide")
+	var label_scale := maxf(1., fit)
+	version.add_theme_font_size_override("font_size", roundi(15.*label_scale))
+	version.offset_right = -ins[2] - (left if tall else 32.)
+	version.offset_left = version.offset_right - 330.*label_scale
+	version.offset_top = -ins[3] - (44.*label_scale if tall else 70.)
+	version.offset_bottom = version.offset_top + 23.*label_scale
 	box.anchor_top = 0.0
 	box.anchor_bottom = 0.0
-	box.scale = Vector2.ONE*maxf(fit,.01)
-	box.offset_top = top
-	box.offset_bottom = top + height
-	box.offset_left = clampf(vis.x * 0.068, 20.0, 88.0)
-	box.offset_right = box.offset_left + 416.0
+	TOUCH_SCROLL.scale_sheet(box,maxf(fit,.01))
+	box.offset_top = ins[1] + top
+	box.offset_bottom = box.offset_top + height
+	box.offset_left = ins[0] + left
+	box.offset_right = box.offset_left + width
 
 func _focus_title(button := "NewGame"):
 	if title_ui == null: return
 	var b: Control = title_ui.get_node_or_null("Menu/" + button)
 	if b == null or not b.visible or (b is BaseButton and b.disabled): b = title_ui.get_node_or_null("Menu/NewGame" if choosing_ride else "Menu/Play")
-	if b: b.grab_focus.call_deferred()
+	if b: _focus_when_open.call_deferred(b)
+
+func _focus_when_open(control: Control):
+	# A quick Continue can already have detached the old scene by now.
+	if is_instance_valid(control) and control.is_inside_tree() and control.is_visible_in_tree():
+		control.grab_focus()
 
 # --- b51 Play with Friends (title) ---------------------------------------------------------------------------
 # Two plain choices. Hosting never happens on the title: a friend loads their own game and invites from Pause > Friends.
@@ -782,9 +836,15 @@ func show_slots(for_new := false, mode := ""):
 	for slot in all:
 		var id:int=slot.id;var occupied:bool=slot.exists
 		if mode!="" and not occupied and first_empty: continue
-		if mode!="" and occupied and slot.data.get("free_play",false)!=(mode=="free"): continue
+		if mode!="" and occupied and not slot.get("unreadable",false) and slot.data.get("free_play",false)!=(mode=="free"): continue
 		var row:=HBoxContainer.new();row.name="Slot%d"%id;row.add_theme_constant_override("separation",int(8*dp));body.add_child(row)
 		var choose:=_slot_button(slot,dp,compact,mode)
+		var guest: int = main.coop.slot_player(id) if main.get("coop") else 0
+		if guest > 0:
+			choose.disabled = true
+			row.add_child(choose)
+			row.add_child(_label("Player %d" % guest, ""))
+			continue
 		choose.pressed.connect(func():
 			if occupied:main.select_slot(id)
 			else:
@@ -804,7 +864,7 @@ func show_slots(for_new := false, mode := ""):
 	_footer(ui[2],dp,func():_close_slots(shade))
 	ControllerUI.focus_screen(shade)
 	var f:Control=first_empty if for_new and first_empty else first
-	if f:f.grab_focus.call_deferred()
+	if f: _focus_when_open.call_deferred(f)
 
 func _slot_button(slot: Dictionary, dp: float, compact: bool, mode := "") -> Button:
 	var SI = preload("res://ui/slot_info.gd")
@@ -866,7 +926,11 @@ func _slot_button(slot: Dictionary, dp: float, compact: bool, mode := "") -> But
 		l.add_theme_color_override("font_color", col)
 		v.add_child(l)
 		return l
-	if slot.exists:
+	if slot.get("unreadable", false):
+		line.call("SLOT %d" % slot.id, 15, ACCENT, "SmallCaps").name = "Headline"
+		line.call("Can’t read this ride", 19, TEXT).name = "Mission"
+		line.call("Save file kept", 15, Color(TEXT, .8)).name = "World"
+	elif slot.exists:
 		var d: Dictionary = SI.describe(slot)
 		line.call(d.headline.to_upper(), 15, ACCENT, "SmallCaps").name = "Headline"
 		var mi: Label = line.call(d.mission + (("  ·  " + d.step) if d.step != "" else ""), 19, TEXT)
@@ -887,11 +951,10 @@ func _confirm_delete_slot(id:int,data:Dictionary):
 	var back:=func():_close_slots(shade,false);show_slots()
 	var del:=_footer(ui[2],ui[3],back,"Delete Slot %d"%id,func():
 		if main.delete_slot(id):
-			preload("res://ui/slot_info.gd").delete_thumb("user://slot_%d.json"%id)
 			_close_slots(shade,false);show_slots()
 		else:detail.text="The slot could not be deleted. Your other slots are unchanged. Return to the title screen and try again.")
 	ControllerUI.focus_screen(shade)
-	ui[2].get_node("Footer").get_child(0).grab_focus.call_deferred()  # Back is the safe default
+	_focus_when_open.call_deferred(ui[2].get_node("Footer").get_child(0))  # Back is the safe default
 	del.add_theme_color_override("font_color",Color(1.0,0.72,0.6))
 
 # Story or Free play for an empty slot. Story continues to the difficulty picker, both to the Wardrobe.
@@ -1016,19 +1079,31 @@ func _title_chrome(on: bool):
 func start_new_game(slot_id: int, mode: String, level: int, look: Dictionary):
 	if get_tree().has_meta("coop_host_look"):get_tree().remove_meta("coop_host_look")
 	var a: Dictionary = main.PLAYER.normalize(look)
-	var path := "user://slot_%d.json" % slot_id
-	preload("res://ui/slot_info.gd").delete_thumb(path)
-	var ok: bool = main.create_slot(slot_id, mode, level) if main.has_method("create_slot") else false
-	if not ok and not FileAccess.file_exists(path): return
-	var d = JSON.parse_string(FileAccess.get_file_as_string(path))
-	if d is Dictionary:
-		d["appearance"] = a
-		d["outfit"] = a.outfit
-		if mode == "story" and level > 0: d["difficulty"] = level
-		var f := FileAccess.open(path, FileAccess.WRITE)
-		if f: f.store_string(JSON.stringify(d))
 	new_game = {}
+	# One checked write, including the outfit. An occupied slot is never a
+	# substitute for the new one, even if it appeared during the wardrobe.
+	if not main.create_slot(slot_id, mode, level, a):
+		var occupied := FileAccess.file_exists("user://slot_%d.json" % slot_id)
+		slot_problem("Slot %d is already in use. Your saved ride hasn’t changed." % slot_id if occupied else "Couldn’t save your new ride. Check your free space and try again.")
+		return
 	main.select_slot(slot_id)
+
+func slot_problem(detail: String):
+	if not title_ui: return
+	var old := title_ui.get_node_or_null("ModeChoice")
+	if old: _close_slots(old, false)
+	_title_chrome(true)
+	var ui := _slot_dialog("Game slots")
+	var shade: Control = ui[0]
+	var reason := _label(detail, "Label")
+	reason.name = "SlotProblem"
+	reason.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	ui[1].add_child(reason)
+	var back := func():
+		_close_slots(shade, false)
+		_title_page(true, "GameSlots")
+		show_slots()
+	_footer(ui[2], ui[3], back).grab_focus.call_deferred()
 
 func hide_title():
 	if title_ui:
@@ -1458,7 +1533,19 @@ func open_pause():
 # An in-tree confirm panel, not a ConfirmationDialog: Godot's embedded dialog windows never see the pad's
 # D-pad or B, so "Save and return" was unreachable on a Steam Deck. ControllerUI treats "Confirm" as a screen.
 func confirm_title():
-	confirm(pause_ui, "Return to title?", "Your progress will be saved in this game slot.", "Save and return", "Keep playing", func(): close_pause(); main.to_title())
+	confirm(pause_ui, "Return to title?", "Your progress will be saved in this game slot.", "Save and return", "Keep playing", main.to_title)
+
+func save_problem(reason: String, quitting: bool):
+	if not title_ui and not pause_ui:
+		# Open immediately, without trying to save another thumbnail to a full disk.
+		get_tree().paused = true
+		_open_pause_touch(null)
+	var host: Control = pause_ui if pause_ui else title_ui
+	if quitting:
+		confirm(host, "Progress hasn’t been saved", reason + " Quitting now will lose unsaved progress.",
+			"Quit anyway", "Stay here", main.quit_now.bind(true))
+	else:
+		confirm(host, "Your ride is still open", reason, "Try again", "Keep playing", main.to_title)
 
 func confirm(host: Control, title: String, text: String, ok_text: String, cancel_text: String, on_ok: Callable) -> Control:
 	if host == null: return null
@@ -1619,6 +1706,8 @@ static func _knob_icon(sz: int, col: Color) -> ImageTexture:
 func _touch_sized(n: Node, min_h: float) -> void:
 	for c in n.get_children():
 		if c is BaseButton or c is HSlider:
+			if TOUCH.wanted() and c is CheckButton:
+				c.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 			c.custom_minimum_size.y = maxf(c.custom_minimum_size.y, min_h)
 			if c is HSlider:
 				c.custom_minimum_size.x = 0
@@ -1695,10 +1784,21 @@ func _pause_landscape(dp: float, view: Image) -> Control:
 		info.add_child(song)
 		var refresh_song := func(): song.text = "Now playing  ·  " + audio.now_playing(main)
 		refresh_song.call()
+		# The record shelf and ambient score keep turning while paused.
+		# Check only as long as this card exists.
+		var credit := Timer.new()
+		credit.process_mode = Node.PROCESS_MODE_WHEN_PAUSED
+		credit.wait_time = .5
+		credit.autostart = true
+		credit.timeout.connect(refresh_song)
+		song.add_child(credit)
 		audio.soundtrack_changed.connect(refresh_song)
-		song.tree_exiting.connect(func(): audio.soundtrack_changed.disconnect(refresh_song))
+		audio.music_volume_changed.connect(refresh_song)
+		song.tree_exiting.connect(func():
+			audio.soundtrack_changed.disconnect(refresh_song)
+			audio.music_volume_changed.disconnect(refresh_song))
 	var layout := func():
-		var size := get_viewport().get_visible_rect().size/dp
+		var size := get_viewport().get_visible_rect().size/_pause_density()
 		card.custom_minimum_size.y = (131 if size.y>=647 else 103)*dp
 		art.visible = size.x>=610
 		wash.visible = art.visible
@@ -1706,6 +1806,9 @@ func _pause_landscape(dp: float, view: Image) -> Control:
 	get_viewport().size_changed.connect(layout)
 	card.tree_exiting.connect(func(): get_viewport().size_changed.disconnect(layout))
 	return card
+
+func _pause_density() -> float:
+	return TOUCH_SCROLL.dp(get_viewport()) if TOUCH.wanted() else 1.0
 
 func _open_pause_touch(view: Image = null) -> void:
 	var vp := get_viewport()
@@ -1719,21 +1822,29 @@ func _open_pause_touch(view: Image = null) -> void:
 	pause_ui.add_child(_vignette())
 	var margin := MarginContainer.new()
 	margin.name = "SafeArea"
-	margin.set_anchors_preset(Control.PRESET_FULL_RECT)
-	var ins: Array = load("res://ui/hud.gd").safe_insets(vp)
+	margin.set_anchors_preset(Control.PRESET_TOP_LEFT)
 	# The ride card makes room for the paused view on the right. Only the
 	# pages with sliders and key bindings need the full settings spread.
 	var mode := {"ride":true}
 	var fit := func():
-		var size := vp.get_visible_rect().size
+		# Keep the original theme and the player's scroll/focus on rotation.
+		var ratio := _pause_density()/dp
+		var size := vp.get_visible_rect().size / ratio
+		TOUCH_SCROLL.scale_sheet(margin,ratio)
+		# Store the requested edges. A direct size assignment is clamped to
+		# the previous page's minimum until its columns and labels reflow.
+		margin.offset_right = size.x
+		margin.offset_bottom = size.y
+		var ins: Array = load("res://ui/hud.gd").safe_insets(vp)
 		var max_width: float = (796. if mode.ride else 1072.)*dp
 		var max_height: float = (602. if mode.ride and not main.free_play() else 538. if mode.ride else 688.)*dp
+		if size.x < 600.*dp: max_height = size.y
 		var free := maxf(20.*dp,size.x-max_width)
 		var lead := minf(free*.5,size.x*.061) if mode.ride else free*.5
 		var top := maxf(10.*dp,(size.y-max_height)*.5)
 		var space := [lead,top,free-lead,top]
 		for k in 4:
-			margin.add_theme_constant_override(["margin_left","margin_top","margin_right","margin_bottom"][k],roundi(ins[k]+space[k]))
+			margin.add_theme_constant_override(["margin_left","margin_top","margin_right","margin_bottom"][k],roundi(ins[k]/ratio+space[k]))
 	fit.call()
 	vp.size_changed.connect(fit)
 	margin.tree_exiting.connect(func(): vp.size_changed.disconnect(fit))
@@ -1754,7 +1865,7 @@ func _open_pause_touch(view: Image = null) -> void:
 	head.name = "Header"
 	head.set_meta("pad_tabs", true)
 	var resize_head := func():
-		var room: float = vp.get_visible_rect().size.x/dp
+		var room: float = vp.get_visible_rect().size.x/_pause_density()
 		head.columns = 2 if mode.ride else (6 if room>=913. else 3 if room>=474. else 2)
 	resize_head.call()
 	vp.size_changed.connect(resize_head)
@@ -1784,6 +1895,7 @@ func _open_pause_touch(view: Image = null) -> void:
 	var sc: ScrollContainer = TOUCH_SCROLL.new()
 	sc.follow_focus = true
 	sc.name = "TouchScroll"
+	if TOUCH.wanted(): sc.show_position(dp)
 	sc.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	var pages := {}
 	var content := VBoxContainer.new()
@@ -2602,7 +2714,6 @@ func refresh_friends():
 		var leave := _button("Leave", func():
 			confirm(pause_ui, "Leave your friend's game?", "You will return to the title. Your progress is saved.", "Leave", "Keep playing", func():
 				close_friends(false)
-				close_pause()
 				main.to_title()))
 		leave.name = "LeaveCoop"
 		col.add_child(leave)

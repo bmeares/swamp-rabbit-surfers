@@ -142,7 +142,12 @@ func award(bucks: int, text: String):
 	if main.econ.has(multiplayer.get_unique_id()):
 		s.bucks = int(s.get("bucks", 0)) + bucks
 		main.set_save.rpc_id(multiplayer.get_unique_id(), s, text)
-	else:  # ponytail: a joined client can't award itself; needs a server rpc (see report hooks)
+	elif not multiplayer.is_server():
+		# The loop and tree finds run on the rider's own machine. Commit
+		# locally before showing the reward, like other trail discoveries.
+		s.bucks = int(s.get("bucks", 0)) + bucks
+		main.commit_guest(s, text)
+	else:
 		main.msg = text
 
 # Rider clip if the glb has it, else the fallback (Codex is adding swim / tread / climb_out / dive / glide).

@@ -35,6 +35,9 @@ func measure(p: Node, mode: String, sprint: bool, bonus: float) -> float:
 	return p.speed
 
 func run():
+	if FileAccess.file_exists("user://slot_2.json"):
+		quit(2)
+		return
 	LEGS = load("res://explore/rabbit_legs.gd")
 	EARS = load("res://explore/rabbit_ears.gd")
 	FREE_PLAY = load("res://content/free_play_unlocks.gd")
@@ -140,8 +143,9 @@ func run():
 	coop.set_physics_process(false)
 	var companion := Companion.new()
 	main.players.add_child(companion)
-	var member := {"rider": companion, "slot": 2, "earned": 0, "dirty": false,
+	var member := {"index": 2, "rider": companion, "slot": 2, "earned": 0, "dirty": false,
 		"save": {"bucks": 0, "rabbit_legs": ["personal_a", "personal_b", "personal_c"], "rabbit_tails": ["tail_personal"]}}
+	check(preload("res://save_file.gd").write("user://slot_2.json", member.save), "player two has an existing profile")
 	coop.members = [member]
 	coop._snapshot()
 	legs.grant("shared_world")

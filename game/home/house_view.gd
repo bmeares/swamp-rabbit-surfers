@@ -36,15 +36,24 @@ var _eye_pitch := 0.0
 var _mask := cam.cull_mask
 
 # The look of the room from outside its walls, by day and by lamp light (the decorating tool uses the same).
-static func light(night := 0.0) -> Environment:
+static func light(night := 0.0, sun: DirectionalLight3D = null) -> Environment:
 	var env := Environment.new()
 	env.background_mode = Environment.BG_COLOR
 	env.background_color = Color("313927")
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	env.tonemap_exposure = .78
 	env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
+	balance_sun(env, sun)
 	tune(env, night)
 	return env
+
+# Without outdoor shadows the sun also lights the whole room through the
+# roof. Leave headroom for pale paint and quilt details on those devices.
+static func balance_sun(env: Environment, sun: DirectionalLight3D):
+	var direct := 0.
+	if sun and sun.visible and not sun.shadow_enabled:
+		direct = clampf(sun.light_energy / 2.12, 0., 1.)
+	env.tonemap_exposure = lerpf(.78, .63, direct)
+	env.tonemap_white = lerpf(1., 2.35, direct)
 
 # lamps: 0 while she sleeps. What is left then is the moon and the last of the fire.
 static func tune(env: Environment, night: float, lamps := 1.0):
@@ -56,7 +65,7 @@ func _ready():
 	name = "HouseView"
 	cam.name = "HouseCam"
 	cam.fov = FOV
-	cam.environment = light()
+	cam.environment = light(0., home.main.env.get("sun") if home.main.env else null)
 	add_child(cam)
 	eyes = not shared() and str(home.state().get("view", "")) == "eyes"
 	_dist = DIST + (0.0 if FEEL.reduce_motion() else 1.1)   # comes a little closer while the picture opens

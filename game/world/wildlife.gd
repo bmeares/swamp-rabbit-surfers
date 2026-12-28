@@ -262,6 +262,11 @@ func sightable() -> Array:
 		if e.state != "off": out.append(["grey_squirrel", e.node])
 	for e in butterflies:
 		if e.state == "on": out.append([e.kind, e.node])
+	if is_inside_tree():
+		for visitor in get_tree().get_nodes_in_group("basket_visitors"):
+			if not visitor.is_queued_for_deletion(): out.append([visitor.kind, visitor])
+		for guide in get_tree().get_nodes_in_group("trail_rabbits"):
+			if guide.is_visible_in_tree() and not guide.is_queued_for_deletion(): out.append(["swamp_rabbit", guide])
 	for id in dogs:
 		out.append(["dog", dogs[id].node])
 	for e in rabbits:

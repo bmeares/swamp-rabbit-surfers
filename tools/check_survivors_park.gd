@@ -1,6 +1,7 @@
 extends SceneTree
 ## Launch the game with a fresh private XDG_DATA_HOME. Exercise both banks,
-## the turn on the SRT, the branch from trail 52 and the overlook in play.
+## the turn on the SRT, the branch from trail 52, the overlook and the
+## west-bank garden walk in play.
 ## Ride and walk both ways down the centre and each passing lane. The
 ## eastbound route runs through the city sidewalk at the trail 47 bend.
 ## godot --headless --path game -s ../tools/check_survivors_park.gd -- --quality=Low
@@ -148,6 +149,32 @@ func exercise(path: Array, name: String):
 			await ride(lane,name+" lane "+str(offset)+" return",mode)
 			lane.reverse()
 
+# Follow the City garden walk from the plaza through both bends to the
+# stone path. Keep these waypoints independent of the generated slabs.
+func garden_walk():
+	var approach := [Vector3(240.2,-12.71,400.7), Vector3(238.5,-12.57,404.1),
+			Vector3(235.2,-12.2,410.9), Vector3(233.5,-12.,414.3),
+			Vector3(233.,-11.9,416.), Vector3(233.,-11.84,417.8)]
+	var bends := [Vector3(232.,-11.8,419.5), Vector3(230.2,-11.6,422.9),
+			Vector3(228.2,-11.4,426.2), Vector3(226.8,-11.25,427.6),
+			Vector3(225.17,-11.15,429.45), Vector3(224.72,-11.15,430.45),
+			Vector3(224.86,-11.15,431.28), Vector3(225.33,-11.15,431.91),
+			Vector3(226.01,-11.15,432.39), Vector3(226.8,-11.15,432.43),
+			Vector3(227.43,-11.15,432.03), Vector3(230.,-11.34,429.5),
+			Vector3(233.,-11.52,427.1), Vector3(235.93,-11.75,424.7),
+			Vector3(236.81,-11.75,424.02), Vector3(237.76,-11.75,424.1),
+			Vector3(238.41,-11.75,424.7), Vector3(238.62,-11.75,425.5),
+			Vector3(238.43,-11.75,426.33), Vector3(238.04,-11.75,426.92),
+			Vector3(235.7,-11.88,428.6), Vector3(233.32,-12.,430.66),
+			Vector3(230.,-12.21,436.3), Vector3(228.5,-12.21,438.)]
+	var landing := [Vector3(234.5,-11.84,419.1), Vector3(236.,-11.84,420.3),
+			Vector3(236.9,-11.84,421.)]
+	await exercise(approach + bends, "Garden")
+	await exercise(approach + landing, "Landing")
+	var from_bends := bends.slice(0, 4)
+	from_bends.reverse()
+	await exercise(from_bends + [approach.back()] + landing, "Garden turn")
+
 func run():
 	if FileAccess.file_exists("user://slots.json"):
 		push_error("Use a fresh private XDG_DATA_HOME for this check")
@@ -215,6 +242,9 @@ func run():
 			railing(roof[i],-side,1.55,"boardwalk")
 		roof.append(top(SITE.COURT+Vector2.DOWN*6.,SITE.LEVEL))
 		await exercise(roof,"Overlook")
+		city.update_colliders([Vector3(233.,-11.84,417.8)])
+		for i in 4: await physics_frame
+		await garden_walk()
 	print("SURVIVORS RESULT samples=",samples," failures=",failures)
 	host.queue_free()
 	for i in 4: await process_frame

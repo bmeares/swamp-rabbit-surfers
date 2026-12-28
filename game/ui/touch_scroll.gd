@@ -1,7 +1,7 @@
 # ScrollContainer for phones (pause / settings menus): scrolls by dragging anywhere in it (including from a button or a
 # label, not just the thin scrollbar), with inertia, and a drag never presses the button it started on. Reads real touch
 # events (ScreenTouch / ScreenDrag) in _input before the GUI sees them; a mouse drag (desktop --touch testing) does the same.
-# The scrollbar is hidden on touch. Buttons are only cancelled once the finger has travelled DEADZONE px.
+# By default the scrollbar is hidden. Lists can show a slim position indicator.
 extends ScrollContainer
 
 const DEADZONE := 14.0
@@ -28,6 +28,34 @@ func _init():
 	vertical_scroll_mode = ScrollContainer.SCROLL_MODE_SHOW_NEVER  # drag, not a tiny bar
 	scroll_deadzone = 0
 	process_mode = Node.PROCESS_MODE_ALWAYS
+
+# Change the scale of a whole sheet while keeping text sharp on each
+# rotation. Godot can otherwise reuse the glyphs from the previous size.
+static func scale_sheet(sheet: Control, unit: float):
+	if is_equal_approx(sheet.get_meta("type_scale",0.),unit): return
+	sheet.set_meta("type_scale",unit)
+	sheet.scale = Vector2.ONE * unit
+	sheet.oversampling_with_scale = CanvasItem.OVERSAMPLING_WITH_SCALE_DISABLED
+	sheet.oversampling_with_scale = CanvasItem.OVERSAMPLING_WITH_SCALE_ENABLED
+
+# A full row can fit exactly at the edge, giving no clue that there are
+# more choices. Leave a small honey-colored thumb alongside long lists.
+func show_position(unit := 1.):
+	var bar := get_v_scroll_bar()
+	bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var width := maxi(3,roundi(4*unit))
+	var rail := StyleBoxFlat.new()
+	rail.bg_color = Color(1.,.92,.73,.12)
+	rail.content_margin_left = width
+	rail.set_corner_radius_all(width)
+	var thumb := rail.duplicate() as StyleBoxFlat
+	thumb.bg_color = Color(.98,.77,.4,.88)
+	thumb.content_margin_top = 14*unit
+	thumb.content_margin_bottom = 14*unit
+	for style in ["grabber","grabber_pressed","grabber_highlight"]:
+		bar.add_theme_stylebox_override(style,thumb)
+	for style in ["scroll","scroll_focus"]: bar.add_theme_stylebox_override(style,rail)
+	vertical_scroll_mode = ScrollContainer.SCROLL_MODE_AUTO
 
 func _inside(p: Vector2) -> bool:
 	return is_visible_in_tree() and get_global_rect().has_point(p)
@@ -58,7 +86,10 @@ func _move(i: int, p: Vector2) -> void:
 		_cancel_presses()
 	if _dragging:
 		var dt := maxf(get_process_delta_time(), 0.001)
-		var dy := (_last.x - p.x) if horizontal else (_last.y - p.y)
+		# Input arrives in viewport coordinates. The scroll bars measure
+		# local units, including when a menu scales up for portrait play.
+		var delta := get_global_transform_with_canvas().affine_inverse().basis_xform(_last - p)
+		var dy := delta.x if horizontal else delta.y
 		if horizontal: scroll_horizontal += int(round(dy))
 		else: scroll_vertical += int(round(dy))
 		_v = lerpf(_v, dy / dt, 0.5)
@@ -100,6 +131,7 @@ func _process(dt: float) -> void:
 		_v = 0.0
 
 func scroll_to_top() -> void:
+	_v = 0.0
 	scroll_vertical = 0
 
 # Design px per density-independent pixel for this viewport. Phones report their real dpi; a desktop `--touch` window

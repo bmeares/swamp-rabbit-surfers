@@ -18,6 +18,15 @@ const LIKENESS = "res://assets/characters/likeness.json"
 # role outfits keep their own colours (barista apron, trolley vest, Furman purple) unless the row sets outfit_colour
 const ROLE := ["barista", "biketaxi", "furman", "gardener", "trolley", "uniform"]
 const BADGE_AT := Vector3(0, 1.21, -0.142)  # chest front of the kit torso (Codex bodies: 0, 1.22, -0.24)
+# Godot measures visibility ranges from each instance's AABB centre. Keep both
+# rigs and their parts on one centre even as the skinned bounds change in motion.
+const CHARACTER_BOUNDS := AABB(Vector3(-1.25, -.75, -1.65), Vector3(2.5, 3.5, 3.3))
+# Players also dive forward and tread water below their origin. Keep the same
+# centre (0, 1, 0) while allowing for those poses, including the helmet.
+const RIDER_BOUNDS := AABB(Vector3(-1.25, -1.75, -2.5), Vector3(2.5, 5.5, 5.0))
+# Godot 4.8 includes both endpoints. End one binary32 step below 40 m so
+# exactly one rig draws at the boundary (see tools/check_rider.gd --render).
+const NEAR_END := 40.0 - 1.0 / (1 << 18)
 const CACHE_MAX := 320
 const CLOTHES := ["#C8553D", "#E9A23B", "#4F7F4A", "#3E6E8E", "#7A5C99", "#D97D8F", "#2F4858", "#E8D7B0", "#8C6A4A", "#5E9EA0",
 	"#B5C46A", "#A63D40", "#F2E8CF", "#6B8F71", "#3D5A80", "#EE964B", "#9C6B98", "#4A4E69"]
@@ -166,7 +175,19 @@ static func neighbor_template(path: String, far: bool) -> Dictionary:
 		var res := "res://assets/characters/town/%s.res" % family
 		if not ResourceLoader.exists(res): return template(path)
 		var stock: Resource = load(res)
-		_wardrobes[family] = [stock.template(false), stock.template(true)]
+		var near: Dictionary = stock.template(false)
+		var distant: Dictionary = stock.template(true)
+		# Some reduced hair shells cut through the scalp. The town's
+		# reduced faces omit glasses and stubble entirely. Reuse just those
+		# CPU-side parts, still merged in a single draw for crowd actors.
+		var keep := ["face_glasses", "face_stubble"]
+		if family.begins_with("rider_"):
+			keep = ["hair_crop", "hair_curls", "hair_bun", "hair_ponytail",
+				"hair_bald", "hair_tucked", "hair_cap", "hair_under_long"]
+		distant.arr = distant.arr.duplicate()
+		for key in keep:
+			if near.arr.has(key): distant.arr[key] = near.arr[key]
+		_wardrobes[family] = [near, distant]
 	return _wardrobes[family][int(far)]
 
 # One kit glb dressed for row n: pick parts (same seed -> same choices for LOD0 and LOD1), merge, tint, idle.
@@ -310,8 +331,9 @@ static func build(g: Node3D, t: Dictionary, keep: Dictionary, key_path: String, 
 		mi.material_override = material()
 		for k in tint:
 			mi.set_instance_shader_parameter(k, tint[k])
+		mi.custom_aabb = CHARACTER_BOUNDS
 		mi.visibility_range_begin = vis[0]
-		mi.visibility_range_end = vis[1]
+		mi.visibility_range_end = NEAR_END if vis[1] == 40.0 else vis[1]
 		if far:
 			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF  # LOD1 (beyond 40 m): its shadow is a few pixels
 	return merged
@@ -463,6 +485,23 @@ static func _wear_glasses(r: Node3D, id: String, build: String):
 
 static var _frames := {}
 
+static func _distant_piece(rig: String, parts: Dictionary, node: String, sculpt: String) -> ArrayMesh:
+	var key := rig + "|" + sculpt
+	if not _head_meshes.has(key):
+		var arrays := merge_arrays([parts.get(sculpt, parts[node])])
+		if node == "face_oval" and sculpt == "face_freckles" and not parts.has(sculpt):
+			# The male kit predates freckles. They have the same profile as
+			# Classic, with the expression UV centred on 14 instead of 12
+			# (sunday/face.gd). Keep the ears on their ordinary skin channel.
+			var uv: PackedVector2Array = arrays[Mesh.ARRAY_TEX_UV]
+			for i in uv.size():
+				if uv[i].x > 11.5: uv[i].x += 2.0
+			arrays[Mesh.ARRAY_TEX_UV] = uv
+		var part := mesh_of(arrays)
+		part.set_meta("preserved_head_detail", true)
+		_head_meshes[key] = part
+	return _head_meshes[key]
+
 static func apply_rider_look(r: Node3D, a: Dictionary, riding_helmet: bool, helmet_outfit: bool, w: Dictionary, helmet_col: Color):
 	var hat: bool = GEAR.hat_on(a, riding_helmet, helmet_outfit)
 	var covered: bool = helmet_outfit or riding_helmet
@@ -484,16 +523,13 @@ static func apply_rider_look(r: Node3D, a: Dictionary, riding_helmet: bool, helm
 		"hair_lift": clampf((hair.get_luminance() - 0.55) / 0.35, 0.0, 0.7), "accent_tint": Color.WHITE, "accent_replace": 0.0}
 	for mi: MeshInstance3D in r.find_children("*", "MeshInstance3D", true, false):
 		var n := String(mi.name)
+		mi.custom_aabb = RIDER_BOUNDS
 		if want.has(n) or n == "hair_under_" + str(a.hair):
+			var piece := "face_" + str(a.face) if n == face_node else n
 			if far and distant.arr.has(n):
-				var key := rig+"|"+n
-				if not _head_meshes.has(key):
-					var part := mesh_of(merge_arrays([distant.arr[n]]))
-					part.set_meta("preserved_head_detail",true)
-					_head_meshes[key] = part
-				mi.mesh = _head_meshes[key]
+				mi.mesh = _distant_piece(rig, distant.arr, n, piece)
 			elif not far:
-				var sculpt := "res://sunday/cast/%s_%s.res" % [build_name,"face_"+str(a.face) if n==face_node else n]
+				var sculpt := "res://sunday/cast/%s_%s.res" % [build_name, piece]
 				if ResourceLoader.exists(sculpt): mi.mesh = load(sculpt)
 		if (want.has(n) and (n.begins_with("face_") or n.begins_with("hair_"))) or n == "hair_under_" + str(a.hair): preserve_head_detail(mi)
 		if n.begins_with("outfit_") or n.begins_with("hair_") or n.begins_with("face_") or n.begins_with("prop_") or n == "body" or n == "helmet_riding":

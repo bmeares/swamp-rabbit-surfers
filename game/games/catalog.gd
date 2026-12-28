@@ -17,11 +17,11 @@ const GAMES := {
 }
 const CUPS := {
 	"cup_trail": {"script": "res://games/cup/race.gd", "track": "trail", "title": "Swamp Rabbit Run", "place": "Unity Park", "teams": false, "secs": 0, "music": "trail_dash", "color": "6fae45",
-		"goal": "Three laps. First across the line wins.", "how": [["rt", "Drive"], ["rb", "Hop · hold to drift"], ["x", "Use item"]]},
+		"goal": "Race three laps. Take the blue ramp to jump the depot!", "how": [["rt", "Drive"], ["rb", "Hop · hold to drift"], ["x", "Use item"]]},
 	"cup_main": {"script": "res://games/cup/race.gd", "track": "main", "title": "Main Street Dash", "place": "Downtown", "teams": false, "secs": 0, "music": "race", "color": "dd6b3f",
-		"goal": "Three laps. First across the line wins.", "how": [["rt", "Drive"], ["rb", "Hop · hold to drift"], ["x", "Use item"]]},
+		"goal": "Race three laps. Fly over the hotel or grab a crate below.", "how": [["rt", "Drive"], ["rb", "Hop · hold to drift"], ["x", "Use item"]]},
 	"cup_falls": {"script": "res://games/cup/race.gd", "track": "falls", "title": "Falls Park Plunge", "place": "Falls Park", "teams": false, "secs": 0, "music": "bulldog", "color": "2f8f8a",
-		"goal": "Three laps. First across the line wins.", "how": [["rt", "Drive"], ["rb", "Hop · hold to drift"], ["x", "Use item"]]},
+		"goal": "Race three laps. Catch a crate above Wyche Pavilion!", "how": [["rt", "Drive"], ["rb", "Hop · hold to drift"], ["x", "Use item"]]},
 }
 const STAGE_CARROTS := [5, 3, 2, 1]          # places 1, 2, 3, everybody else
 const TEAM_CARROTS := [4, 1, 2]              # won, lost, tied

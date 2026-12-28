@@ -32,6 +32,9 @@ var _bits: Array[Node] = []
 var _hands: Array = []
 var _ride := ""
 var _giving := false
+var _lens: Camera3D
+var _fov := 46.
+var _width := 1.
 var _courier: Node3D
 var _at_door := false
 const HANDOFF_M := 4.0
@@ -118,8 +121,19 @@ func use(p: Node3D) -> bool:
 	return true
 
 # --- the scene ---------------------------------------------------------------------------------------------------------
-# Places are written as (to her right, away from the door, above the sill). The camera stays on her right hand all the
-# time, under the porch roof and clear of its posts, so she is always left in the picture and he is right.
+# Keep both ends of the handoff in frame on narrow phones, including when
+# the screen rotates while a neighbor is speaking. The camera stays on the
+# porch, in front of the posts.
+static func lens_angle(fov: float, width: float, aspect: float) -> float:
+	var height := tan(deg_to_rad(fov) * .5)
+	return rad_to_deg(2. * atan(height * maxf(1., width / maxf(.33, aspect))))
+
+func _fit_lens():
+	if is_instance_valid(_lens) and is_inside_tree():
+		_lens.fov = lens_angle(_fov, _width, get_viewport().get_visible_rect().size.aspect())
+
+# Coordinates are (right, away from the door, above the sill). Keeping the
+# camera under the porch roof on her right leaves Walt on screen right.
 func _scene():
 	_clear_relay()
 	var main: Node = content.main
@@ -129,7 +143,13 @@ func _scene():
 	var side := Vector3.UP.cross(n)                          # her right hand
 	var up := Vector3.UP
 	var porch := Transform3D(Basis(side, up, n), SILL)
-	var shot := func(from: Vector3, to: Vector3, fov: float): cs.look(porch * Vector3(from.x, from.z, from.y), porch * Vector3(to.x, to.z, to.y), fov)
+	_lens = cs.cam
+	get_viewport().size_changed.connect(_fit_lens)
+	var shot := func(from: Vector3, to: Vector3, fov: float, width: float):
+		_fov = fov
+		_width = width
+		cs.look(porch * Vector3(from.x, from.z, from.y), porch * Vector3(to.x, to.z, to.y), fov)
+		_fit_lens()
 	_ride = p.mode
 	if p.mode != "walk": p.mode = "walk"
 	main._apply_play(p)
@@ -145,7 +165,7 @@ func _scene():
 	var bell := _bell(porch * Vector3(WIDE * 0.5 + 0.17, 1.18, 0.10), n)
 	_take(pizza, p.global_position - n * 0.38 + up * 1.03, n, hers, side)
 	# she rings
-	shot.call(Vector3(1.45, 3.7, 1.72), Vector3(0.12, 0.65, 1.22), 40.0)
+	shot.call(Vector3(1.45, 3.7, 1.72), Vector3(0.12, 0.65, 1.18), 40., .82)
 	await cs.pause(0.8)
 	hers.reach("L", bell.global_position + n * 0.03, -n)
 	await cs.pause(0.42)
@@ -165,7 +185,7 @@ func _scene():
 	lamp.omni_range = 5.0
 	_add(lamp)
 	lamp.global_position = porch * Vector3(0.0, 1.75, 0.35)
-	shot.call(Vector3(0.85, 0.50, 1.58), Vector3(-0.05, 1.40, 1.50), 46.0)
+	shot.call(Vector3(1.04, 0.36, 1.61), Vector3(-0.05, 1.28, 1.43), 45., .96)
 	await cs.pause(0.6)
 	_sound("door", SILL + up)
 	create_tween().tween_property(lamp, "light_energy", 1.5, 0.8).set_delay(0.15)
@@ -174,44 +194,66 @@ func _scene():
 	_doorway(n)
 	var walt: Node3D = cs.bring(WHO, porch * Vector3(0.06, 0.01, 0.30), n)
 	var his := _hold(walt.find_children("*", "Skeleton3D", true, false).front())
-	shot.call(Vector3(1.15, 2.35, 1.62), Vector3(-0.12, 0.57, 1.46), 44.0)
+	shot.call(Vector3(1.15, 2.35, 1.62), Vector3(-0.08, 0.57, 1.45), 44., 1.05)
 	if not cs.skipping(): cs._clip(walt, "wave")
 	await cs.pause(0.6)
 	await cs.say(WHO, LINES[0])
 	# from the side: the pizza changes hands, and a tomato comes back
-	shot.call(Vector3(2.0, 0.80, 1.42), Vector3(0.0, 0.88, 1.29), 50.0)
+	shot.call(Vector3(2.0, 0.80, 1.42), Vector3(0.0, 0.88, 1.29), 50., 1.06)
 	await cs.pause(0.35)
-	await _pass(pizza, walt.global_position + n * 0.38 + up * 1.02, n, hers, his, side)
+	await _pass(pizza, walt.global_position + n * .34 + up * .98 + side * .13, n, hers, his, side)
+	# Tuck the box into his right arm so his left hand can offer the gift.
+	his.reach("R", pizza.global_position + side * .038 - up * .066, n)
+	var palm := walt.global_position + n * .32 - side * .19 + up * 1.24
+	his.reach("L", palm - up * .116, n)
 	await cs.pause(0.3)
 	var tomato := _add(tomato_model())
-	var palm := walt.global_position + n * 0.36 - side * 0.12 + up * 1.17
 	tomato.global_position = palm
-	his.reach("L", palm - up * 0.05, n)
-	if not cs.skipping(): _give(tomato, palm, palm + n * 0.36, hers, n)
+	tomato.reset_physics_interpolation()
+	var treasure := p.global_position - n * .33 + up * 1.21
+	if not cs.skipping(): _give(tomato, palm, treasure, hers, his, n)
 	await cs.say(WHO, LINES[1])
 	_giving = false
 	# her face once more, with her first friend's tomato in both hands
-	var treasure := p.global_position - n * 0.34 + up * 1.13
+	his.reach("L", pizza.global_position - side * .19, n)
 	tomato.global_position = treasure
-	hers.reach("L", treasure + side * 0.05 - up * 0.03, -n)
-	hers.reach("R", treasure - side * 0.05 - up * 0.03, -n)
-	shot.call(Vector3(0.85, 0.50, 1.56), Vector3(-0.05, 1.40, 1.48), 46.0)
+	tomato.reset_physics_interpolation()
+	hers.reach("L", treasure + side * .078 - up * .090, -n)
+	hers.reach("R", treasure - side * .078 - up * .090, -n)
+	hers.pose_at_cut()
+	shot.call(Vector3(1.04, 0.36, 1.56), Vector3(-0.05, 1.23, 1.40), 46., .96)
 	if not cs.skipping(): HEARTS.rise(p, Vector3(0.0, 1.62, 0.0), cs.cam)
 	await cs.pause(2.2)
 
-# While he is still talking the tomato goes over into her hand. A quick press on the button leaves it to the next picture.
-func _give(tomato: Node3D, from: Vector3, to: Vector3, hers: RefCounted, n: Vector3):
+# Their hands meet halfway. One palm carries the fruit at all times, with
+# both supporting it for a moment before she draws it close.
+func _give(tomato: Node3D, from: Vector3, to: Vector3, hers: RefCounted, his: RefCounted, n: Vector3):
 	_giving = true
-	var t := -1.4
+	var side := Vector3.UP.cross(n)
+	var midpoint := from.lerp(to, .5) - side * .052 + Vector3.UP * .043
+	var t := -1.05
 	while _giving and t < 1.0:
-		if t < -0.35 and t + get_process_delta_time() >= -0.35: hers.reach("R", to - Vector3.UP * 0.05, -n)
-		t += get_process_delta_time() * (1.25 if t > 0.0 else 1.0)
-		tomato.global_position = from.lerp(to, smoothstep(0.0, 1.0, t))
+		t = minf(t + get_process_delta_time() / 1.45, 1.)
+		var offer := smoothstep(0., .45, t)
+		var accept := smoothstep(.54, 1., t)
+		var fruit := from.lerp(midpoint, offer).lerp(to, accept)
+		tomato.global_position = fruit
+		var extension := offer - accept
+		var hand := from.lerp(midpoint - n * .076, extension)
+		his.reach("L", hand - Vector3.UP * lerpf(.116, .086, extension), n)
+		if t > .18:
+			var catch := (midpoint + n * .076).lerp(to - side * .078, accept)
+			hers.reach("R", catch - Vector3.UP * .090, -n)
+		if t > .74: hers.reach("L", to + side * .078 - Vector3.UP * .090, -n)
 		await get_tree().process_frame
-		if not is_instance_valid(tomato): return
+		if not is_instance_valid(tomato) or not _giving: return
 	_giving = false
 
 func _done(ok: bool):
+	if is_inside_tree() and get_viewport().size_changed.is_connected(_fit_lens):
+		get_viewport().size_changed.disconnect(_fit_lens)
+	_lens = null
+	_giving = false
 	var main: Node = content.main
 	var p: Node3D = main.me()
 	for h in _hands: h.release()
@@ -265,8 +307,10 @@ func _hold(skeleton: Skeleton3D) -> RefCounted:
 # The box in front of somebody's chest, a hand on each side of it. n: out of the door.
 func _take(pizza: Node3D, at: Vector3, n: Vector3, hands: RefCounted, side: Vector3):
 	pizza.global_transform = Transform3D(Basis(side, Vector3.UP, n), at)
+	pizza.reset_physics_interpolation()
 	hands.reach("L", at + side * 0.20 + Vector3.UP * 0.02, -n)
 	hands.reach("R", at - side * 0.20 + Vector3.UP * 0.02, -n)
+	hands.pose_at_cut()
 
 func _pass(pizza: Node3D, to: Vector3, n: Vector3, hers: RefCounted, his: RefCounted, side: Vector3):
 	var from := pizza.global_position
@@ -311,11 +355,7 @@ func _bell(at: Vector3, n: Vector3) -> Node3D:
 static func tomato_model() -> Node3D:
 	var t := Node3D.new()
 	t.name = "Tomato"
-	GEAR.ball(t, 0.056, Vector3.ZERO, Color("d93a26"), Vector3(1.0, 0.84, 1.0))
-	for i in 5:
-		var a := TAU * i / 5.0
-		GEAR.box(t, Vector3(0.040, 0.005, 0.013), Vector3(cos(a) * 0.019, 0.046, sin(a) * 0.019), Color("4d7a35"), Vector3(0, -rad_to_deg(a), -14))
-	GEAR.cyl(t, 0.004, 0.005, 0.022, Vector3(0, 0.055, 0), Color("4d7a35"), Vector3(8, 0, 6), 0.0, 5)
+	t.add_child(preload("res://home/tomato_plant.gd").fruit())
 	return t
 
 func _sound(which: String, at: Vector3):

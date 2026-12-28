@@ -113,6 +113,8 @@ func commit(s: Dictionary, text := ""):
 	var uid := multiplayer.get_unique_id()
 	if main.econ.has(uid):
 		main.set_save.rpc_id(uid, s, text if text != "" else main.msg)
+	elif not multiplayer.is_server():
+		main.commit_guest(s, text)
 	else:
 		main.save = s
 		if text != "": main.msg = text

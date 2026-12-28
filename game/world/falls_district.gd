@@ -5,6 +5,7 @@
 # the Liberty Bridge are the falls model's own (assets-src/landmarks/falls_2026.py).
 extends Node3D
 class_name FallsDistrict
+const SURVIVORS = preload("res://world/survivors_park.gd")
 const REEDY_STAGE = preload("res://world/reedy_stage.gd")
 const Canopy = preload("res://world/canopy.gd")  # b40 HERO: the garden beds' shrubs use the canopy twin
 
@@ -544,7 +545,7 @@ func _build_feature(f: Dictionary) -> void:
 		"mill": preload("res://world/huguenot.gd").install(self)
 		"fountain": pass  # _build_riverplace(): fountain sits on the RiverPlace terrace
 		"steps": pass  # _build_riverplace(): stepped cascade
-		"plaza": if f.id=="cancer_survivors_plaza": preload("res://world/survivors_park.gd").install(self)
+		"plaza": if f.id=="cancer_survivors_plaza": SURVIVORS.install(self)
 		"garden":
 			if f.id=="rock_quarry_garden": preload("res://world/quarry_garden.gd").install(self)
 			elif f.id != "west_terrace_garden": _garden(p)  # the terrace at the bridge's west end is part of the falls model
@@ -1084,30 +1085,20 @@ func _bench_profile(line: Dictionary) -> Dictionary:
 		var d := P[mini(k + 1, n - 1)] - P[maxi(k - 1, 0)]
 		d = d.normalized() if d.length() > 1e-6 else Vector2.RIGHT
 		N.append(Vector2(-d.y, d.x))
-	var env := PackedFloat32Array()
-	var gd := PackedFloat32Array()  # ground just outside each edge (for the skirt walls): [k*4+0..3] = left down, left up, right down, right up
-	gd.resize(n * 4)
-	for k in n:
-		var e := _height(P[k])
-		for off: float in [-(hw + 0.45), -hw * 0.5, hw * 0.5, hw + 0.45]:
-			e = maxf(e, _height(P[k] + N[k] * float(off)))
-		env.append(e + 0.03)
-		gd[k * 4] = _height(P[k] - N[k] * (hw + 0.3))
-		gd[k * 4 + 1] = _height(P[k] - N[k] * (hw + 0.9))
-		gd[k * 4 + 2] = _height(P[k] + N[k] * (hw + 0.3))
-		gd[k * 4 + 3] = _height(P[k] + N[k] * (hw + 0.9))
-	var h := env.duplicate()
+	var pf := {"id": line.id, "kind": line.kind, "P": P, "N": N, "hw": hw, "ds": total / float(n - 1), "len": total}
+	_bench_ground(pf)
+	var env: PackedFloat32Array = pf.env
 	# a short moving average keeps the bench from tracking DEM noise, never dipping under the envelope
-	var sm := h.duplicate()
+	var h := env.duplicate()
 	for k in n:
 		var s := 0.0
 		var c := 0
 		for j in range(maxi(0, k - 3), mini(n, k + 4)):
-			s += h[j]
+			s += env[j]
 			c += 1
-		sm[k] = maxf(env[k], s / float(c))
-	h = sm
-	var pf := {"id": line.id, "kind": line.kind, "P": P, "N": N, "env": env, "h": h, "fl": env.duplicate(), "gd": gd, "hw": hw, "ds": total / float(n - 1), "len": total}
+		h[k] = maxf(env[k], s / float(c))
+	pf.h = h
+	pf.fl = env.duplicate()
 	# b39 (check_b39_world, the SRT Falls -> Unity ride): a fill-only bench that crosses or runs along a trail stood up to
 	# 1.1 m over it (a ridge across the SRT at (-96.5, -114.3), a ledge onto the trail at (-64.2, 136.4)). Where the walk's
 	# surface overlaps a trail ribbon it is held at the trail's ground, and ramps away from it at <= BENCH_TRAIL_RAMP.
@@ -1129,6 +1120,26 @@ func _bench_profile(line: Dictionary) -> Dictionary:
 		pf.cap = cap
 	_bench_regrade(pf)
 	return pf
+
+func _bench_ground(pf: Dictionary) -> void:
+	var P: PackedVector2Array = pf.P
+	var N: PackedVector2Array = pf.N
+	var hw: float = pf.hw
+	var n := P.size()
+	var env := PackedFloat32Array()
+	var gd := PackedFloat32Array()  # ground just outside each edge (for the skirt walls): [k*4+0..3] = left down, left up, right down, right up
+	gd.resize(n * 4)
+	for k in n:
+		var e := _height(P[k])
+		for off: float in [-(hw + 0.45), -hw * 0.5, hw * 0.5, hw + 0.45]:
+			e = maxf(e, _height(P[k] + N[k] * float(off)))
+		env.append(e + 0.03)
+		gd[k * 4] = _height(P[k] - N[k] * (hw + 0.3))
+		gd[k * 4 + 1] = _height(P[k] - N[k] * (hw + 0.9))
+		gd[k * 4 + 2] = _height(P[k] + N[k] * (hw + 0.3))
+		gd[k * 4 + 3] = _height(P[k] + N[k] * (hw + 0.9))
+	pf.env = env
+	pf.gd = gd
 
 func _bench_regrade(pf: Dictionary) -> void:
 	var h: PackedFloat32Array = pf.h
@@ -1219,16 +1230,14 @@ func _build_benches() -> void:
 		# Survivors Park. They lay on top of the real trail and ran into walls.
 		if line.id in REEDY_STAGE.PATHS or line.id in ["sidewalk_4090_falls_link", "gis_18_0", "gis_412_0", "gis_412_1"] or line.pts.size() < 2:
 			continue
+		# The narrow Survivors Park switchbacks have their own fit below.
+		# A second set of broad, smoothed bends would pull the stone path up.
+		if line.id == SURVIVORS.BENDS_ID: continue
 		var approach: Dictionary = REEDY_STAGE.path_line(_eugenia_tie(line))
 		if line.id=="gis_424_0":
 			# The first knot protrudes through trail 47 at the pavilion.
 			approach=line.duplicate()
 			approach.pts=line.pts.slice(1)
-		if line.id=="gis_408_0":
-			# Its last four metres left the bank and hung in the air, half
-			# a metre below the walk it meets. It ends at that walk now.
-			approach=line.duplicate()
-			approach.pts=line.pts.slice(0,-3)
 		if line.get("name", "") == LINKY_WALKS.PATH_NAME:
 			# Narrower footpaths leave room between the beds and the arbor.
 			approach = line.duplicate()
@@ -1253,12 +1262,12 @@ func _build_benches() -> void:
 				var h := lerpf(float(pf.h[2]),low,float(i-2)/float(end-2))
 				pf.h[i] = maxf(pf.env[i], h)
 	_bench_meet(profs, "gis_143_0", "gis_66_0")
-	# The walk down to the Survivors Park began on a block above the walk it
-	# leaves. Its first metres start level with that one and rise from there.
-	for pf in profs:
-		if pf.id != "gis_409_0": continue
-		for k in 8:
-			pf.h[k] = maxf(pf.env[k] + .02, lerpf(-11.77, pf.h[k], k / 8.))
+	for fit in SURVIVORS.garden_walks(profs):
+		_bench_ground(fit)
+		fit.fl = fit.h.duplicate()
+		var index := profs.find_custom(func(path): return path.id == fit.id)
+		if index < 0: profs.append(fit)
+		else: profs[index] = fit
 	REEDY_STAGE.connect_paths(profs)
 	bench_profiles = profs
 	var walk := {"walk": MB.new(), "stone": MB.new(), "garden": MB.new()}
@@ -1375,6 +1384,8 @@ func _bench_emit(pf: Dictionary, walk: MB, walls: MB) -> void:
 	var arc := 0.0
 	var max_grade := 0.0
 	var stairs := 0
+	var garden := pf.has("garden_walk")
+	var plaza: bool = pf.id in ["gis_407_0", "gis_410_0"]
 	for k in n - 1:
 		var a := P[k]
 		var b := P[k + 1]
@@ -1389,7 +1400,11 @@ func _bench_emit(pf: Dictionary, walk: MB, walls: MB) -> void:
 		var rb := _v(b + N[k + 1] * hw, yb)
 		var slope := absf(yb - ya) / seg_len
 		var steps := maxi(1, ceili(absf(yb - ya) / BENCH_RISER)) if slope > BENCH_STAIR_SLOPE else 0
-		bench_segs.append([a, b, ya, yb, hw, false, PackedVector2Array([Vector2(la.x,la.z), Vector2(ra.x,ra.z), Vector2(rb.x,rb.z), Vector2(lb.x,lb.z)]), steps])
+		var slab := [a, b, ya, yb, hw, false, PackedVector2Array([Vector2(la.x,la.z), Vector2(ra.x,ra.z), Vector2(rb.x,rb.z), Vector2(lb.x,lb.z)]), steps]
+		var gate := plaza and a.distance_squared_to(SURVIVORS.GATE) < 16.
+		if steps == 0 and (garden or gate):
+			slab.append(true)  # interpolate the actual two triangles, including the plaza overlap
+		bench_segs.append(slab)
 		if slope > BENCH_STAIR_SLOPE:
 			var cnt := maxi(1, int(ceil(absf(yb - ya) / BENCH_RISER)))
 			stairs += cnt
@@ -1434,6 +1449,14 @@ func _bench_emit(pf: Dictionary, walk: MB, walls: MB) -> void:
 			var top0 := maxf(ya, minf(up0 + 0.2, ya + 2.2))
 			var top1 := maxf(yb, minf(up1 + 0.2, yb + 2.2))
 			var mid := (e0+e1)*.5
+			# Keep the plaza exit and the garden walk's side landing open.
+			if garden or (gate and mid.distance_squared_to(SURVIVORS.GATE) < 9.):
+				top0 = ya
+				top1 = yb
+				if pf.id != SURVIVORS.SPUR_ID and side == 0 and is_equal_approx(ya, SURVIVORS.FORK_Y) \
+						and is_equal_approx(yb, SURVIVORS.FORK_Y): continue
+				bot0 = minf(bot0, SURVIVORS.garden_footing(terrain.terrain, e0) - .4)
+				bot1 = minf(bot1, SURVIVORS.garden_footing(terrain.terrain, e1) - .4)
 			var crosses_trail := false
 			if terrain.get("_trail_segs") != null:
 				for segment in terrain._trail_segs.get(terrain._cell(mid), []):
@@ -1465,15 +1488,19 @@ func _bench_emit(pf: Dictionary, walk: MB, walls: MB) -> void:
 		var k1 := 1 if ei == 0 else n - 2
 		if n < 2:
 			break
+		if garden and (pf.id != SURVIVORS.SPUR_ID or ei == 0): continue
+		if pf.id == "gis_426_0" and ei == 0: continue
 		var y_end: float = h[k0]
 		var c: Vector2 = P[k0]
 		var lft: Vector2 = c - N[k0] * hw
 		var rgt: Vector2 = c + N[k0] * hw
 		var low := minf(_ground_low(lft), minf(_ground_low(rgt), _ground_low(c)))
+		if garden:
+			low = minf(low, minf(SURVIVORS.garden_footing(terrain.terrain, lft), SURVIVORS.garden_footing(terrain.terrain, rgt)))
 		if y_end - low < 0.35:
 			continue
 		var outward := _v((P[k0] - P[k1]).normalized(), 0.0)
-		var top := y_end - 0.02
+		var top := y_end if garden else y_end - 0.02
 		var bot := low - 0.4
 		walls.quad(_v(lft, bot), _v(rgt, bot), _v(rgt, top), _v(lft, top), outward,  # MB.tri winds it to face `outward`
 			Vector2(0, bot / 1.6), Vector2(hw * 2.0 / 1.6, bot / 1.6), Vector2(hw * 2.0 / 1.6, top / 1.6), Vector2(0, top / 1.6))

@@ -112,11 +112,14 @@ func _process(dt: float):
 		confetti(Vector3(randf_range(-5, 5), 5, -1), 24, 3)
 
 func _text():
-	var k := clampf(get_viewport().get_visible_rect().size.y / 800.0, .7, 2.0)
+	var k := 1.0 if host.touch else clampf(get_viewport().get_visible_rect().size.y / 800.0, .7, 2.0)
+	var parent: Node = host.touch.frame(_ui) if host.touch else _ui
 	var v := VBoxContainer.new()
 	v.set_anchors_preset(Control.PRESET_TOP_WIDE)
 	v.offset_top = 12 * k
-	_ui.add_child(v)
+	if host.touch:
+		v.offset_left = 148; v.offset_right = -148
+	parent.add_child(v)
 	var l := KIT.label(STORY.prize(host), int(48 * k), KIT.GOLD, true, int(16 * k))
 	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -124,7 +127,7 @@ func _text():
 	var row := BUTTON.row([["a", "Go on"]], k)
 	row.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
 	row.offset_top = -54 * k; row.offset_bottom = -14 * k
-	_ui.add_child(row)
+	parent.add_child(row)
 	for s in seats:      # carrots under every name
 		var tag: Label3D = av[s.id].tag
 		tag.text = "%s  %d" % [s.name, s.carrots]

@@ -1,249 +1,224 @@
 <!DOCTYPE html>
 <html lang="en">
-	<head>
-		<meta charset="utf-8">
-		<meta name="viewport" content="width=device-width, user-scalable=no, initial-scale=1.0">
-		<title>$GODOT_PROJECT_NAME</title>
-		<style>
-html, body, #canvas {
-	margin: 0;
-	padding: 0;
-	border: 0;
-}
-
-body {
-	color: white;
-	background-color: black;
-	overflow: hidden;
-	touch-action: none;
-}
-
-#canvas {
-	display: block;
-}
-
-#canvas:focus {
-	outline: none;
-}
-
-#status, #status-splash, #status-progress {
-	position: absolute;
-	left: 0;
-	right: 0;
-}
-
-#status, #status-splash {
-	top: 0;
-	bottom: 0;
-}
-
-#status {
-	background-color: $GODOT_SPLASH_COLOR;
-	display: flex;
-	flex-direction: column;
-	justify-content: center;
-	align-items: center;
-	visibility: hidden;
-}
-
-#status-splash {
-	max-height: 100%;
-	max-width: 100%;
-	margin: auto;
-}
-
-#status-splash.show-image--false {
-	display: none;
-}
-
-#status-splash.fullsize--true {
-	height: 100%;
-	width: 100%;
-	object-fit: contain;
-}
-
-#status-splash.use-filter--false {
-	image-rendering: pixelated;
-}
-
-#status-progress, #status-notice {
-	display: none;
-}
-
-#status-text {
-	position: absolute;
-	left: 0;
-	right: 0;
-	bottom: 4%;
-	text-align: center;
-	font-family: 'Noto Sans', 'Droid Sans', Arial, sans-serif;
-	font-size: 0.95rem;
-	color: #d8cdb4;
-	letter-spacing: 0.04em;
-}
-
-#status-progress {
-	bottom: 10%;
-	width: 50%;
-	margin: 0 auto;
-}
-
-#status-notice {
-	background-color: #5b3943;
-	border-radius: 0.5rem;
-	border: 1px solid #9b3943;
-	color: #e0e0e0;
-	font-family: 'Noto Sans', 'Droid Sans', Arial, sans-serif;
-	line-height: 1.3;
-	margin: 0 2rem;
-	overflow: hidden;
-	padding: 1rem;
-	text-align: center;
-	z-index: 1;
-}
-		</style>
-		$GODOT_HEAD_INCLUDE
-	</head>
-	<body>
-		<canvas id="canvas">
-			Your browser does not support the canvas tag.
-		</canvas>
-
-		<noscript>
-			Your browser does not support JavaScript.
-		</noscript>
-
-		<div id="status">
-			<img id="status-splash" class="$GODOT_SPLASH_CLASSES" src="$GODOT_SPLASH" alt="">
-			<progress id="status-progress"></progress>
-			<div id="status-text">Swamp Rabbit Surfers: Greenville in your browser. The first load downloads the full game and may take a minute; later visits reuse the browser cache.</div>
-			<div id="status-notice"></div>
-		</div>
-
-		<script src="$GODOT_URL"></script>
-		<script>
+<head>
+	<meta charset="utf-8">
+	<meta name="viewport" content="width=device-width, initial-scale=1">
+	<meta name="theme-color" content="#122f28">
+	<title>$GODOT_PROJECT_NAME</title>
+	<style>
+		:root { color-scheme: dark; --cream: #fff6df; --sun: #ffcf77; }
+		body { margin: 0; overflow: hidden; background: #122f28; color: var(--cream); font: 1rem/1.5 system-ui, sans-serif; }
+		[hidden] { display: none !important; }
+		#canvas { display: block; touch-action: none; }
+		#canvas:focus-visible { outline: 2px solid var(--sun); outline-offset: -2px; }
+		#status {
+			position: fixed;
+			z-index: 1;
+			inset: 0;
+			display: flex;
+			overflow: auto;
+			background: linear-gradient(90deg, #0b2924f7, #0b2924cf 35%, #0b292435 72%, transparent),
+				url("$GODOT_SPLASH") center / cover no-repeat, #122f28;
+		}
+		main { width: min(32rem, 86%); margin: auto 7%; padding-block: 2rem; }
+		header { display: flex; align-items: center; gap: 1rem; font-size: .78rem; font-weight: 700; letter-spacing: .15em; text-transform: uppercase; }
+		header img { width: 4rem; height: 4rem; border-radius: 50%; border: 2px solid var(--sun); }
+		h1 { margin: .3em 0 .55em; font: bold clamp(2.5rem, 6.2vw, 5rem)/1.03 Georgia, serif; letter-spacing: -.045em; }
+		h1 em { display: block; color: var(--sun); }
+		p { margin: .5rem 0 0; }
+		#loading, #notice { max-width: 26rem; }
+		#phase, #notice-heading { font-size: 1.23rem; font-weight: 700; }
+		#phase::before {
+			display: inline-block;
+			content: "";
+			width: .7em;
+			height: .7em;
+			margin-right: .55em;
+			border: .13em solid #fff6df55;
+			border-top-color: var(--sun);
+			border-radius: 50%;
+			vertical-align: -.04em;
+		}
+		@media (prefers-reduced-motion: no-preference) {
+			#phase::before { animation: turn 1s linear infinite; }
+			@keyframes turn { to { transform: rotate(1turn); } }
+		}
+		#amount { color: var(--sun); font-variant-numeric: tabular-nums; font-weight: 600; }
+		progress { display: block; width: 100%; height: .8rem; margin-top: .75rem; border: 0; border-radius: .5rem; background: #39554e; accent-color: var(--sun); }
+		progress::-webkit-progress-bar { background: #39554e; border-radius: .5rem; }
+		progress::-webkit-progress-value { background: var(--sun); border-radius: .5rem; }
+		progress::-moz-progress-bar { background: var(--sun); border-radius: .5rem; }
+		#detail { overflow-wrap: anywhere; white-space: pre-line; }
+		button { margin-top: 1rem; padding: .7rem 1.35rem; font: inherit; font-weight: 700; border: none; border-radius: 2rem; color: #122f28; background: var(--sun); cursor: pointer; }
+		button:hover { background: var(--cream); }
+		button:focus-visible { outline: 3px solid var(--cream); outline-offset: 4px; }
+		@media (max-width: 55rem) {
+			#status { background-image: linear-gradient(0deg, #0b2924f7, #0b2924d9 57%, #0b29246b), url("$GODOT_SPLASH"); }
+			main { margin-bottom: 5vh; }
+		}
+		@media (max-height: 30rem) {
+			main { margin-block: auto; padding-block: 1rem; }
+			header img { width: 2.5rem; height: 2.5rem; }
+			h1 { font-size: 2rem; }
+			h1 em { display: inline; }
+		}
+	</style>
+	<noscript><style>#loading { display: none; }</style></noscript>
+	$GODOT_HEAD_INCLUDE
+</head>
+<body>
+	<canvas id="canvas" role="application" inert tabindex="0" aria-label="$GODOT_PROJECT_NAME" aria-describedby="controls">
+		This game requires a browser with WebGL 2.
+	</canvas>
+	<p id="controls" hidden>Use the arrow keys to choose a menu item and Enter to select it. Press Escape to go back.</p>
+	<div id="status">
+		<main>
+			<header><img src="index.icon.png" alt=""> Greenville, South Carolina</header>
+			<h1>Swamp Rabbit <em>Surfers</em></h1>
+			<noscript>Enable JavaScript and reload this page to play.</noscript>
+			<div id="loading">
+				<div id="phase" role="status">Getting ready to ride…</div>
+				<progress id="progress" aria-label="Game files loaded" hidden></progress>
+				<p id="amount" hidden></p>
+				<p id="tip">The first download includes the full game. Keep this tab open until the menu appears.</p>
+			</div>
+			<div id="notice" hidden>
+				<div role="alert">
+					<div id="notice-heading"></div>
+					<p id="detail"></p>
+				</div>
+				<button type="button" id="retry">Try again</button>
+			</div>
+		</main>
+	</div>
+	<script src="$GODOT_URL"></script>
+	<script>
 const GODOT_CONFIG = $GODOT_CONFIG;
-// ?args=--perf,--hour=18 passes user args (after the engine's `--`); ?perf=1 is shorthand for --perf
-(function () {
-	const q = new URLSearchParams(window.location.search);
-	const a = [];
-	if (q.get('args')) { a.push(...q.get('args').split(',')); }
-	if (q.get('perf')) { a.push('--perf'); }
-	if (a.length) { GODOT_CONFIG.args = (GODOT_CONFIG.args || []).concat(['--'], a); }
-}());
 const GODOT_THREADS_ENABLED = $GODOT_THREADS_ENABLED;
-// Godot 4.7 uses an audio-position worklet even for sample playback.
-// AudioWorklet is unavailable over LAN HTTP; keep gameplay usable silently.
-if (!GODOT_THREADS_ENABLED && !window.isSecureContext) {
-	GODOT_CONFIG.args = ['--audio-driver', 'Dummy', ...(GODOT_CONFIG.args || [])];
-}
-const engine = new Engine(GODOT_CONFIG);
 
-(function () {
-	const statusOverlay = document.getElementById('status');
-	const statusProgress = document.getElementById('status-progress');
-	const statusNotice = document.getElementById('status-notice');
+(async function () {
+	const byId = id => document.getElementById(id);
+	const overlay = byId('status');
+	const canvas = byId('canvas');
+	const phase = byId('phase');
+	const progress = byId('progress');
+	const amount = byId('amount');
+	const retry = byId('retry');
+	retry.onclick = () => window.location.reload();
 
-	let initializing = true;
-	let statusMode = '';
-
-	function setStatusMode(mode) {
-		if (statusMode === mode || !initializing) {
-			return;
-		}
-		if (mode === 'hidden') {
-			statusOverlay.remove();
-			initializing = false;
-			return;
-		}
-		statusOverlay.style.visibility = 'visible';
-		statusProgress.style.display = mode === 'progress' ? 'block' : 'none';
-		statusNotice.style.display = mode === 'notice' ? 'block' : 'none';
-		statusMode = mode;
+	function notice(message, closed = false) {
+		if (!byId('notice').hidden) return;
+		const started = overlay.hidden;
+		overlay.hidden = false;
+		byId('loading').hidden = true;
+		byId('notice').hidden = false;
+		byId('notice-heading').textContent = closed ? 'Thanks for riding!' : started ? 'Your ride was interrupted.' : 'The game couldn’t start.';
+		byId('detail').textContent = message;
+		retry.textContent = closed ? 'Play again' : 'Try again';
+		canvas.inert = true;
+		retry.focus();
 	}
 
-	function setStatusNotice(text) {
-		while (statusNotice.lastChild) {
-			statusNotice.removeChild(statusNotice.lastChild);
+	function onPrint(...lines) {
+		console.log(...lines);
+		if (lines[0] === 'WEB first_frame' && byId('notice').hidden) {
+			overlay.hidden = true;
+			canvas.inert = false;
+			canvas.focus({preventScroll: true});
 		}
-		const lines = text.split('\n');
-		lines.forEach((line) => {
-			statusNotice.appendChild(document.createTextNode(line));
-			statusNotice.appendChild(document.createElement('br'));
-		});
 	}
 
-	function displayFailureNotice(err) {
-		console.error(err);
-		if (err instanceof Error) {
-			setStatusNotice(err.message);
-		} else if (typeof err === 'string') {
-			setStatusNotice(err);
+	function failure(error) {
+		console.error(error);
+		const message = error?.message || String(error || 'Check your connection and try again.');
+		if (/out of memory|cannot enlarge memory|allocation failed|\bOOM\b/i.test(message)) {
+			notice('The browser ran out of memory. Close other tabs and try again, or play the downloadable edition.');
+		} else if (/failed to fetch|networkerror|\bload failed\b/i.test(message)) {
+			notice('The download stopped. Check your connection and try again.');
 		} else {
-			setStatusNotice('An unknown error occurred.');
+			notice(message);
 		}
-		setStatusMode('notice');
-		initializing = false;
 	}
 
-	// The 4.7 loader reports secure context as missing even without threads.
-	// Allow the single-thread engine over LAN HTTP while retaining other checks.
-	// Optional secure-context APIs remain subject to browser availability.
-	const missing = Engine.getMissingFeatures({
-		threads: GODOT_THREADS_ENABLED,
-	}).filter((feature) => GODOT_THREADS_ENABLED
-		|| (GODOT_CONFIG.gdextensionLibs || []).length > 0
-		|| !feature.startsWith('Secure Context -'));
+	function opening() {
+		phase.textContent = 'Opening Greenville…';
+		progress.hidden = amount.hidden = true;
+		byId('tip').textContent = 'Use the arrow keys and Enter to choose a ride, or click a menu button.';
+	}
 
-	if (missing.length !== 0) {
-		if (GODOT_CONFIG['serviceWorker'] && GODOT_CONFIG['ensureCrossOriginIsolationHeaders'] && 'serviceWorker' in navigator) {
-			let serviceWorkerRegistrationPromise;
-			try {
-				serviceWorkerRegistrationPromise = navigator.serviceWorker.getRegistration();
-			} catch (err) {
-				serviceWorkerRegistrationPromise = Promise.reject(new Error('Service worker registration failed.'));
+	function loading(current, total) {
+		if (total > 0 && current >= total) return opening();
+		if (current <= 0) {
+			progress.hidden = amount.hidden = true;
+			return;
+		}
+		if (phase.textContent !== 'Loading the game…') phase.textContent = 'Loading the game…';
+		const mb = bytes => bytes < 100000 ? '<0.1' : (bytes / 1e6).toFixed(1);
+		const percent = total > 0 ? Math.floor(current * 100 / total) : 0;
+		progress.hidden = percent < 1;
+		amount.hidden = false;
+		if (total > 0) {
+			progress.max = total;
+			progress.value = current;
+			amount.textContent = (percent ? percent + '% · ' : '') + mb(current) + ' of ' + mb(total) + ' MB';
+		} else {
+			amount.textContent = mb(current) + ' MB loaded';
+		}
+	}
+
+	// Module initialization and streaming failures can reject outside startGame().
+	const rejected = event => failure(event.reason);
+	window.addEventListener('unhandledrejection', rejected);
+	window.addEventListener('error', event => {
+		if (event.error?.name === 'RuntimeError') failure(event.error);
+	});
+	try {
+		if (typeof Engine === 'undefined') throw new Error('The game files didn’t load. Check your connection and try again.');
+		const missing = Engine.getMissingFeatures({threads: GODOT_THREADS_ENABLED});
+		if (missing.length) {
+			console.error(...missing);
+			if (missing.some(feature => feature.startsWith('WebGL2'))) {
+				notice('Enable hardware acceleration in your browser or try a desktop browser with WebGL 2.');
+			} else if (!window.isSecureContext || !window.crossOriginIsolated) {
+				notice('Open the game directly over HTTPS. This edition needs cross-origin isolation to run.');
+			} else {
+				notice(missing.join('\n'));
 			}
-			// There's a chance that installing the service worker would fix the issue
-			Promise.race([
-				serviceWorkerRegistrationPromise.then((registration) => {
-					if (registration != null) {
-						return Promise.reject(new Error('Service worker already exists.'));
-					}
-					return registration;
-				}).then(() => engine.installServiceWorker()),
-				// For some reason, `getRegistration()` can stall
-				new Promise((resolve) => {
-					setTimeout(() => resolve(), 2000);
-				}),
-			]).then(() => {
-				// Reload if there was no error.
-				window.location.reload();
-			}).catch((err) => {
-				console.error('Error while registering service worker:', err);
-			});
-		} else {
-			// Display the message as usual
-			const missingMsg = 'Error\nThe following features required to run Godot projects on the Web are missing:\n';
-			displayFailureNotice(missingMsg + missing.join('\n'));
+			return;
 		}
-	} else {
-		setStatusMode('progress');
-		engine.startGame({
-			'onProgress': function (current, total) {
-				if (current > 0 && total > 0) {
-					statusProgress.value = current;
-					statusProgress.max = total;
-					document.getElementById('status-text').textContent = 'Downloading ' + (current / 1048576).toFixed(0) + ' / ' + (total / 1048576).toFixed(0) + ' MB';
-				} else {
-					statusProgress.removeAttribute('value');
-					statusProgress.removeAttribute('max');
+		// Keep ?args=--quality=Low,--hour=18 and ?perf=1 after the engine argument separator.
+		const query = new URLSearchParams(window.location.search);
+		const args = (query.get('args') || '').split(',').filter(Boolean);
+		if (query.get('perf')) args.push('--perf');
+		if (args.length) GODOT_CONFIG.args = [...(GODOT_CONFIG.args || []), '--', ...args];
+		if (!GODOT_THREADS_ENABLED && !window.isSecureContext) {
+			GODOT_CONFIG.args = ['--audio-driver', 'Dummy', ...(GODOT_CONFIG.args || [])];
+		}
+		const engine = new Engine(GODOT_CONFIG);
+		// Only the opt-in smoke test reads this number. A DevTools heap walk can
+		// interrupt the renderer while the full city is resident.
+		if (args.includes('--web-smoke')) {
+			window.webMemoryMiB = () => engine.rtenv?.HEAPU8?.byteLength / 1048576 || null;
+		}
+		await engine.startGame({
+			onProgress: loading,
+			onPrint,
+			onPrintError(...lines) {
+				console.error(...lines);
+				if (!overlay.hidden && lines.some(line => String(line).includes('SCRIPT ERROR:'))) {
+					notice('A game file couldn’t open. Reload the page to try again.');
 				}
 			},
-		}).then(() => {
-			setStatusMode('hidden');
-		}, displayFailureNotice);
+			onExit: code => notice(code ? 'The game stopped unexpectedly. Try closing other tabs before you reload.' : '', code === 0),
+		});
+		// A streamed response may never report a total. The game signals its first rendered frame separately.
+		if (!overlay.hidden) opening();
+	} catch (error) {
+		failure(error);
+	} finally {
+		window.removeEventListener('unhandledrejection', rejected);
 	}
 }());
-		</script>
-	</body>
+	</script>
+</body>
 </html>

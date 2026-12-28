@@ -32,6 +32,10 @@ func run():
 	await host.begin(false)
 	for i in 8: await process_frame
 	var p:Node3D=host.me()
+	if not p:
+		check(false, "the Free Play world finished loading")
+		quit(1)
+		return
 	p.set_physics_process(false)
 	var w:=host.get_node("World")
 	var c:Node=host.content

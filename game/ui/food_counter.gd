@@ -2,6 +2,7 @@ extends "res://ui/service_counter.gd"
 ## One counter for restaurants, mobile vendors and Saturday Market. The same
 ## menu items and quest hooks are used when buying something here or to go.
 const FOOD = preload("res://ui/lunch_art.gd")
+const WALLET := preload("res://ride_wallet.gd")
 
 var plate: TextureRect
 var dish: Label
@@ -15,6 +16,56 @@ var _shop := ""
 func _ready():
 	name="FoodCounter"
 	super._ready()
+
+func _main() -> Node:
+	var p := get_parent()
+	while p:
+		if p.name == "Main" and "save" in p: return p
+		p = p.get_parent()
+	return null
+
+func _account(m: Node) -> Dictionary:
+	var econ = m.get("econ")
+	if econ is Dictionary and m.is_inside_tree():
+		var uid := m.multiplayer.get_unique_id()
+		if econ.has(uid): return econ[uid]
+	return m.save
+
+func _ride_pending(item: Dictionary) -> bool:
+	if item.buff.get("pending", false): return true
+	if not item.buff.has("ride"): return false
+	var m := _main()
+	return m != null and (WALLET.pending(m, "ride/" + str(item.buff.ride)) or WALLET.pending(m, "store/" + str(item.buff.ride)))
+
+func _process(dt: float):
+	super._process(dt)
+	if is_visible_in_tree(): _sync_wallet()
+
+func _sync_wallet():
+	var m := _main()
+	if m == null or not is_instance_valid(wallet): return
+	if m.get("menus") and is_instance_valid(m.menus.get("title_ui")):
+		hide()
+		return
+	var account := _account(m)
+	var available := WALLET.available(m, account)
+	var owned: Array = account.get("owned", [])
+	var changed := available != cash
+	if changed:
+		cash = available
+		wallet.text = str(cash)
+	for item in items:
+		if not item.buff.has("ride"): continue
+		var id := str(item.buff.ride)
+		var is_owned := id in owned
+		var is_pending := not is_owned and (WALLET.pending(m, "ride/" + id) or WALLET.pending(m, "store/" + id))
+		var is_locked := id == "ebike" and "bike" not in owned
+		if bool(item.buff.get("owned", false)) != is_owned or bool(item.buff.get("pending", false)) != is_pending or bool(item.buff.get("locked", false)) != is_locked:
+			item.buff.owned = is_owned
+			item.buff.pending = is_pending
+			item.buff.locked = is_locked
+			changed = true
+	if changed: _hints()
 
 func _visibility():
 	set_process(visible)
@@ -128,6 +179,24 @@ func _select(i: int):
 	_font(effect,24,313.)
 	_hints()
 
+# Keep the selected row and scroll position when an earlier purchase arrives.
+func update_balance(available: int, rides: Array):
+	cash = available
+	wallet.text = str(cash)
+	for item in items:
+		if not item.buff.has("ride"): continue
+		var id: String = item.buff.ride
+		var found := false
+		for ride in rides:
+			if ride.ride == id:
+				item.buff = ride
+				found = true
+				break
+		if not found:
+			item.buff.pending = false
+			item.buff.owned = true
+	_hints()
+
 func _hints():
 	if selected<0 or selected>=items.size() or not is_instance_valid(purchase): return
 	var item:=items[selected]
@@ -142,12 +211,17 @@ func _hints():
 	leave.text="B   Leave" if _device=="pad" else "Leave"
 	caption.text="Need %d more Rabbit Buck%s"%[shortfall,"" if shortfall==1 else "s"] if shortfall>0 else ""
 	if item.buff.get("locked",false): caption.text = "Get the city bike first."
+	var ride_owned: bool = item.buff.get("owned", false)
+	var ride_pending: bool = not ride_owned and _ride_pending(item)
+	if ride_owned or ride_pending:
+		caption.text = "This ride is yours." if ride_owned else "Waiting for the shop."
+		purchase.disabled = true
 	caption.add_theme_color_override("font_color",INK.GOLD)
 
 func _place_order():
 	if selected<0 or charged or not is_visible_in_tree() or not _order.is_valid(): return
 	var item:=items[selected]
-	if cash<item.price or item.buff.get("locked",false):
+	if cash<item.price or item.buff.get("locked",false) or _ride_pending(item) or item.buff.get("owned",false):
 		_hints()
 		return
 	charged=true

@@ -1,6 +1,7 @@
 # Shared neighborhood life: lazy interiors, home ownership and design, cafe,
 # reading and an original concert rhythm activity. Data is shared with Three.js.
 extends Node3D
+const WALLET := preload("res://ride_wallet.gd")
 const ROOM_Y := 5000.0
 var main: Node
 var catalog: Dictionary
@@ -102,6 +103,9 @@ func state() -> Dictionary:
 
 func save():
 	state()
+	if not multiplayer.is_server():
+		main.commit_guest(main.save, "")
+		return
 	if main.econ.has(1): main.econ[1].lifestyle = main.save.lifestyle
 	preload("res://save_file.gd").write(main.SAVE, main.save)
 
@@ -355,10 +359,10 @@ func close_panel():
 func buy_house(v: Dictionary):
 	var s := state()
 	if v.id in s.owned: return
-	if int(main.save.get("bucks", 0)) < int(v.price):
+	if WALLET.available(main, main.save) < int(v.price):
 		main.msg = "Save %d Rabbit Bucks to buy %s." % [v.price, v.name]
 		return
-	main.save.bucks -= int(v.price)
+	WALLET.adjust(main, main.save, -int(v.price))
 	if main.econ.has(1): main.econ[1].bucks = main.save.bucks
 	s.owned.append(v.id)
 	s.rooms[v.id] = {"palette": 0, "furniture": []}
@@ -526,7 +530,10 @@ func shop():
 
 func buy_item(it: Dictionary):
 	if main.me() == null: return
-	purchase_item.rpc_id(1, str(it.get("id", "")))
+	var id := str(it.get("id", ""))
+	var price := 0 if id in main.save.get("owned", []) else int(it.get("price", 0))
+	if not main.reserve_order("store/" + id, price): return
+	purchase_item.rpc_id(1, id)
 
 @rpc("any_peer", "call_local", "reliable")
 func purchase_item(item_id: String):
@@ -542,12 +549,12 @@ func purchase_item(item_id: String):
 	if item_id not in owned:
 		var locked: String = progression.lock_reason(item, account)
 		if locked != "":
-			main.note.rpc_id(peer, locked)
+			purchase_declined.rpc_id(peer, item_id, locked)
 			return
 		if int(account.get("bucks", 0)) < int(item.price):
-			main.note.rpc_id(peer, "Not enough Rabbit Bucks.")
+			purchase_declined.rpc_id(peer, item_id, "Not enough Rabbit Bucks.")
 			return
-		account.bucks = int(account.get("bucks", 0)) - int(item.price)
+		WALLET.adjust(main, account, -int(item.price))
 		owned.append(item_id)
 	if item.kind == "accessory":
 		_wear(account, item, true)
@@ -559,8 +566,14 @@ func purchase_item(item_id: String):
 	purchase_received.rpc_id(peer, account, item_id)
 
 @rpc("authority", "call_local", "reliable")
+func purchase_declined(item_id: String, reason: String):
+	main._guest_progress.settle("store/" + item_id)
+	main.note(reason)
+	if is_instance_valid(panel) and panel.has_method("refresh"): panel.refresh()
+
+@rpc("authority", "call_local", "reliable")
 func purchase_received(account: Dictionary, item_id: String):
-	main.set_save(account, "Added to your Greenville collection.")
+	main.set_save(account, "Added to your Greenville collection.", "store/" + item_id)
 	var p: Node = main.me()
 	if p == null: return
 	var matches: Array = catalog.store.filter(func(row): return row.id == item_id)
@@ -570,7 +583,7 @@ func purchase_received(account: Dictionary, item_id: String):
 		old_allowed = p.allowed.duplicate()
 		p.allowed = ["walk"]
 	if item.kind not in ["vehicle", "perk", "upgrade"]:
-		p.appearance = main.PLAYER.normalize(account.get("appearance", {}))
+		p.appearance = main.PLAYER.normalize(main.save.get("appearance", {}))
 		p._build_visual()
 	apply_gear()
 	progression.evaluate_unlocks()
@@ -609,7 +622,7 @@ func equip_received(account: Dictionary, text: String):
 	main.set_save(account, text)
 	var p: Node = main.me()
 	if p == null: return
-	p.appearance = main.PLAYER.normalize(account.get("appearance", {}))
+	p.appearance = main.PLAYER.normalize(main.save.get("appearance", {}))
 	p._build_visual()
 	apply_gear()
 	if is_instance_valid(panel) and panel.has_method("refresh"): panel.refresh()
@@ -653,7 +666,7 @@ func decorate():
 
 func add_furniture(it: Dictionary):
 	var r: Dictionary = state().rooms[current.id]
-	if r.furniture.size() >= 30 or int(main.save.bucks) < int(it.price):
+	if r.furniture.size() >= 30 or WALLET.available(main, main.save) < int(it.price):
 		main.msg = "Not enough Rabbit Bucks, or the room has 30 pieces."
 		return
 	var at: Vector3 = main.me().global_position - room.global_position
@@ -662,7 +675,7 @@ func add_furniture(it: Dictionary):
 		main.msg = "That space is occupied. Walk to a clear spot before placing furniture."
 		return
 	r.furniture.append(placed)
-	main.save.bucks -= int(it.price)
+	WALLET.adjust(main, main.save, -int(it.price))
 	if main.econ.has(1): main.econ[1].bucks = main.save.bucks
 	save()
 	rebuild_furniture()
@@ -701,14 +714,14 @@ func remove_last():
 	if r.furniture.is_empty(): return
 	var last: Dictionary = r.furniture.pop_back()
 	for it in catalog.furniture:
-		if it.id == last.item: main.save.bucks += int(it.price)
+		if it.id == last.item: WALLET.adjust(main, main.save, int(it.price))
 	if main.econ.has(1): main.econ[1].bucks = main.save.bucks
 	save()
 	rebuild_furniture()
 
 func order(it: Dictionary):
-	if int(main.save.bucks) < int(it.price): main.msg = "Not enough Rabbit Bucks."; return
-	main.save.bucks -= int(it.price)
+	if WALLET.available(main, main.save) < int(it.price): main.msg = "Not enough Rabbit Bucks."; return
+	WALLET.adjust(main, main.save, -int(it.price))
 	if main.econ.has(1): main.econ[1].bucks = main.save.bucks
 	var p: Node3D = main.me()
 	if it.buff.stat == "speed": p.speed_mult = 1 + float(it.buff.amount) / 100

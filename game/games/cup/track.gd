@@ -7,6 +7,7 @@ const G := 24.0
 var main: WAY
 var ways: Array = []        # [0] the lap, then the shortcuts
 var ramps := []             # {way, s, len, high, x, wide}
+var launch := {}            # spring ramp on the lap, with a building between the lip and the landing
 var gaps := []              # {way, s, len}: no road here
 var pads := []              # {way, s, x}: boost
 var crates := []            # {way, s, x, pos, back}
@@ -63,6 +64,17 @@ func _init(q: Dictionary):
 	for z in q.get("verge", []): _each(z[0], z[1], func(w, i): (w.wl if z[2] < 0 else w.wr)[i] = w.half[i] + z[3])
 	main.find_line()
 	for z in q.get("ramps", []): ramps.append(_place(z, {"len": z.len, "high": z.high, "wide": z.get("wide", 99.0)}))
+	if q.has("launch"):
+		launch = _place(q.launch, q.launch)
+		launch.lip = launch.s + launch.len
+		launch.mid = launch.lip + launch.reach
+		launch.frame = Transform3D(Basis(Vector3.UP, main.yaw(launch.mid)), main.spot(launch.mid))
+		ramps.append(launch)
+		if launch.get("crate", false):
+			var apex: float = launch.high + launch.lift * launch.lift / (2.0 * G)
+			var p := main.spot(launch.mid, -1.0)
+			p.y = main.spot(launch.lip).y + apex + .6
+			crates.append({"way": 0, "s": launch.mid, "x": -1.0, "pos": p, "back": 0.0})
 	for z in q.get("gaps", []): gaps.append(_place(z, {"len": z.len}))
 	for z in q.get("pads", []): pads.append(_place(z, {}))
 	for z in q.get("crates", []):
@@ -125,6 +137,10 @@ func _inside(o: WAY, at: Vector3, more := 0.0) -> bool:
 	return absf(q[2]) < o.half[q[0]] + more and absf(o.p[q[0]].y - at.y) < 3.0
 
 # ---- what a kart asks
+func over_gap(way: int, s: float) -> bool:
+	for g in gaps: if g.way == way and s > g.s and s < g.s + g.len: return true
+	return false
+
 ## Height of the road (with its ramps) at sample i, part t, x to the right. -INF: a hole.
 func surface(way: int, i: int, t: float, x: float) -> float:
 	var w: WAY = ways[way]
@@ -133,11 +149,28 @@ func surface(way: int, i: int, t: float, x: float) -> float:
 	var y := lerpf(w.p[i].y, w.p[j].y, t) + clampf(x, -h, h) * lerpf(w.tilt[i], w.tilt[j], t)
 	if absf(x) > h: y -= minf(.1, (absf(x) - h) * .1)
 	var s := (i + t) * w.step
-	for g in gaps: if g.way == way and s > g.s and s < g.s + g.len: return -INF
+	if over_gap(way, s): return -INF
 	for m in ramps:
-		if m.way == way and s >= m.s and s <= m.s + m.len and absf(x - m.x) <= m.wide: y += ramp_at((s - m.s) / m.len) * m.high
+		if m.way != way or s < m.s or absf(x - m.x) > m.wide: continue
+		if m.has("roof"): y += launch_height(s, x)
+		elif s <= m.s + m.len: y += ramp_at((s - m.s) / m.len) * m.high
 	return y
 static func ramp_at(t: float) -> float: return t * t * (1.6 - .6 * t)
+
+## Same profile for wheels and mesh. The short back slope lets a reversing kart roll over the lip.
+const SHOULDER := 1.35
+const BACK := 3.5
+func launch_height(s: float, x: float) -> float:
+	var d: float = s - launch.lip
+	if d > BACK or s < launch.s: return 0.0
+	var top := ramp_at((s - launch.s) / launch.len) if d <= 0 else 1.0 - d / BACK
+	return launch.high * top * clampf((launch.wide - absf(x - launch.x)) / SHOULDER, 0, 1)
+
+## Keep trees and street furniture out of the roof and its wings.
+func beside_roof(p: Vector3) -> bool:
+	if launch.is_empty(): return false
+	var local: Vector3 = launch.frame.inverse() * p
+	return absf(local.z) < launch.depth * .5 + 4.0 and absf(local.x) < 19.0
 
 func lap_s(way: int, i: int, t: float) -> float:       # how far along the lap
 	var w: WAY = ways[way]

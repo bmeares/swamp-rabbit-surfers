@@ -1,4 +1,5 @@
 extends Node
+const WALLET := preload("res://ride_wallet.gd")
 # b32 progression: permanent upgrades, worn gear stats, timed snack buffs from fictional Greenville vendors,
 # milestone unlock rules, an odometer, and the unlock toast. Data: res://data/lifestyle.json "progression".
 # Everything a save earns lives in save["progression"] {ridden_m, snacks, festivals, unlocked, photo_club};
@@ -278,8 +279,7 @@ func commit(text: String):
 	if multiplayer.is_server():
 		m.set_save.rpc_id(multiplayer.get_unique_id(), st(), text)
 	else:
-		m.hello.rpc_id(1, st())
-		m.msg = text
+		m.commit_guest(st(), text)
 
 # --- stats ---------------------------------------------------------------------------------------------
 func _add(out: Dictionary, effect: Dictionary):
@@ -351,10 +351,10 @@ func buy_snack(sn: Dictionary) -> bool:
 	var s := st()
 	var p = main().me()
 	if p == null: return false
-	if int(s.get("bucks", 0)) < int(sn.price):
+	if WALLET.available(main(), s) < int(sn.price):
 		main().msg = "%s costs %d Rabbit Bucks." % [sn.name, int(sn.price)]
 		return false
-	s.bucks = int(s.get("bucks", 0)) - int(sn.price)
+	WALLET.adjust(main(), s, -int(sn.price))
 	var pr := prog(s)
 	if sn.id not in pr.snacks: pr.snacks.append(sn.id)
 	add_buff(sn)

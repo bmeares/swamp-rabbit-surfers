@@ -113,7 +113,7 @@
       "moment_if": {"at": "kgmu_downtown_airport"}
     },
     "walt_pruitt": {
-      "loves": ["pastry_box", "wildflowers"], "likes": ["sweets", "flowers", "nature"], "dislikes": ["bubble_tea"],
+      "loves": ["pastry_box", "wildflowers", "tomato"], "likes": ["sweets", "flowers", "nature"], "dislikes": ["bubble_tea"],
       "love_line": "Wildflowers! I'll put them in the trishaw's basket for my next passenger.",
       "lines": ["The Roger C. Peace Adaptive Sports Center keeps everybody playing, whatever their body does.", "Some of my passengers haven't felt the wind on a bike in twenty years. You should see their faces.", "I taught shop class for thirty years. Now I teach people to slow down and look.", "My late wife loved the trail. Every ride I give is a little bit for her.", "Front seat's always yours, friend. Always."],
       "keepsake": {"name": "Trishaw bell", "desc": "The old brass bell from Walt's first trishaw season.", "kind": "shelf", "color": "d6a640"},

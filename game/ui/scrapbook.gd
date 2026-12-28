@@ -6,7 +6,8 @@ const P = preload("res://ui/palette.gd")
 const TABS := ["Journal", "Fish", "Postcards", "Photo requests", "Info cards", "Collection"]
 var tabs: Array = TABS.duplicate()
 var pause_area: Control
-var dp := 1.0
+const TOUCH = preload("res://ui/touch_controls.gd")
+const SCROLL = preload("res://ui/touch_scroll.gd")
 var ex: Node                 # interact/explore.gd
 var main: Node
 var tab := "Journal"
@@ -20,13 +21,20 @@ func _init(explore: Node, start_tab := ""):
 	ex = explore
 	main = explore.main if explore else null
 	name = "Scrapbook"
-	if main and main.free_play() and main.content:
-		tabs.push_front("Neighbors")
+	if main and main.free_play() and main.content and main.content.get("friends") and main.content.friends.get("whereabouts"):
+		tabs.insert(1,"Neighbors")
+		# Keep an active visit in reach. A first ride opens on things
+		# the rider can do, before any portraits have filled in.
+		if start_tab == "" and (main.content.visiting != "" or main.content.friends.whereabouts.heading_for() != ""):
+			start_tab = "Neighbors"
 	if main == null or not main.has_node("Fishing"): tabs.erase("Fish")
 	tab = start_tab if start_tab in tabs else tabs[0]
 
 func _ready():
-	set_anchors_preset(Control.PRESET_FULL_RECT)
+	set_anchors_preset(Control.PRESET_TOP_LEFT)
+	# The whole sheet, including custom-drawn pages, uses a single type
+	# scale. The pause panel's theme already includes the device density.
+	if TOUCH.wanted() and main and main.menus: theme = main.menus.touch_theme(1.0)
 	# Suppress both pointer and controller focus on the underlying pause page.
 	pause_area = get_parent().get_node_or_null("SafeArea")
 	if pause_area:
@@ -109,16 +117,12 @@ func _return_to_pause():
 
 func _place():
 	var vp := get_viewport().get_visible_rect().size
-	dp = preload("res://ui/touch_scroll.gd").dp(get_viewport()) if preload("res://ui/touch_controls.gd").wanted() else 1.0
+	var unit := SCROLL.dp(get_viewport()) if TOUCH.wanted() else 1.0
 	var inset: Array = load("res://ui/hud.gd").safe_insets(get_viewport())
-	var x := maxf(9*dp, (vp.x - 1020*dp - inset[0] - inset[2]) * .5)
-	var y := maxf(9*dp, (vp.y - 708*dp - inset[1] - inset[3]) * .5)
-	offset_left = x+inset[0]
-	offset_right = -x-inset[2]
-	offset_top = y+inset[1]
-	offset_bottom = -y-inset[3]
-	var narrow := vp.x/dp < 620 or vp.y/dp < 460
-	var sb := MENUS._box(P.WALNUT,P.PAPER,3,24,(10 if narrow else 20)*dp,(9 if narrow else 14)*dp)
+	var origin := Vector2(inset[0],inset[1])
+	var room := (vp - origin - Vector2(inset[2],inset[3])) / unit
+	var narrow := room.x < 620 or room.y < 460
+	var sb := MENUS._box(P.WALNUT,P.PAPER,3,24,10 if narrow else 20,9 if narrow else 14)
 	sb.shadow_color = Color(P.INK, .4)
 	sb.shadow_size = 14
 	sb.shadow_offset = Vector2(0,6)
@@ -127,9 +131,18 @@ func _place():
 	header.get_node("Emblem").visible = not narrow
 	header.get_node("Title").add_theme_font_size_override("font_size",23 if narrow else 32)
 	var info := header.get_node_or_null("WhatsOn")
-	if info: info.visible = not narrow and vp.x / dp > 850 and info.text != ""
+	if info: info.visible = not narrow and room.x > 850 and info.text != ""
+	header.get_node("Close").custom_minimum_size.y = 44 if TOUCH.wanted() else 0
+	var short_names := {"Photo requests":"Requests", "Info cards":"Info", "Postcards":"Photos"}
 	for k in buttons:
-		buttons[k].custom_minimum_size.y = (42 if not narrow else 36)*dp
+		var b: Button = buttons[k]
+		b.custom_minimum_size.y = 44 if TOUCH.wanted() else 42
+		b.accessibility_name = k
+		b.text = short_names.get(k,k) if room.x < 820 else k
+		b.add_theme_font_size_override("font_size",15 if narrow else 16)
+	SCROLL.scale_sheet(self,unit)
+	size = (room - Vector2(18,18)).min(Vector2(1020,708)).floor()
+	position = (origin + (room - size) * unit * .5).round()
 
 func close_book(focus_pause := true):
 	if focus_pause and is_instance_valid(current) and current.has_method("close_print") and current.close_print():
@@ -166,7 +179,11 @@ func show_tab(k: String):
 	if current and current.get_parent() == null: area.add_child(current)
 	if current:
 		current.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	if k == "Neighbors":
+	if TOUCH.wanted() and k in ["Photo requests", "Postcards"]:
+		# Their first action comes after the introduction. On a short
+		# screen, do not auto-scroll past the picture or the instructions.
+		_focus_page.call_deferred(current,buttons[k])
+	elif k == "Neighbors":
 		var first: Control = current.grid.get_child(0)
 		if main.content.visiting != "": first = current.grid.get_node(main.content.visiting)
 		_focus_page.call_deferred(current,first)
@@ -190,7 +207,7 @@ func _host(path: String, k: String) -> Control:
 	page.name = k
 	page.set("ex", ex)
 	if k == "Journal": page.set("in_book",true)
-	if k == "Postcards": page.set("book", self)
+	if k in ["Journal", "Postcards"]: page.set("book", self)
 	area.add_child(page)
 	page.add_theme_stylebox_override("panel", StyleBoxEmpty.new())
 	var c := page.find_child("Close", true, false)
@@ -201,6 +218,7 @@ func _scroll_list() -> Array:  # [ScrollContainer, VBoxContainer]
 	var sc: ScrollContainer = preload("res://ui/touch_scroll.gd").new() if preload("res://ui/touch_controls.gd").wanted() else ScrollContainer.new()
 	sc.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	sc.follow_focus = true
+	if TOUCH.wanted(): sc.show_position()
 	var v := VBoxContainer.new()
 	v.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	v.add_theme_constant_override("separation", 8)
@@ -255,7 +273,7 @@ func _requests() -> Control:
 		face.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 		face.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 		face.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-		var width: float = 86.0 if get_viewport().get_visible_rect().size.x / dp > 760 else 60.0
+		var width: float = 86.0 if size.x > 760 else 60.0
 		face.custom_minimum_size = Vector2.ONE * width
 		row.add_child(face)
 		var stack := VBoxContainer.new()
@@ -286,7 +304,7 @@ func _requests() -> Control:
 			var again := current.find_child(keep, true, false)
 			if again: _focus_page.call_deferred(current,again.find_child("Track",true,false)))
 		row.add_child(stack)
-		if get_viewport().get_visible_rect().size.x / dp < 730: stack.add_child(b)
+		if size.x < 730: stack.add_child(b)
 		else: row.add_child(b)
 		card.add_child(row)
 		v.add_child(card)
@@ -306,6 +324,7 @@ func _info_cards() -> Control:
 		var auto := CheckButton.new()
 		auto.name = "AutoCards"
 		auto.text = "Show cards as you explore"
+		if TOUCH.wanted(): auto.custom_minimum_size.y = 44
 		auto.button_pressed = not bool(cards.state().get("hidden", false))
 		auto.toggled.connect(func(on):
 			cards.state().hidden = not on

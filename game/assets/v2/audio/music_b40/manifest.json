@@ -115,5 +115,33 @@
   "sha256": "756e427577cbcde99543f2d2370c3b319d551e2813989ed369209b05a8123f07",
   "source": "River Band, tools/audio/river_band.py",
   "composition_license": "Original project composition; samples CC0"
+ },
+ "five_flowers": {
+  "title": "Five Flowers for You",
+  "secs": 150.0,
+  "bars": 80,
+  "bpm": 96,
+  "lufs": -20.5,
+  "tp": -4.2,
+  "kb": 1443,
+  "beats_per_bar": 3,
+  "loop_seam_dbfs": -53.92,
+  "sha256": "b647ae4f689a145dd4733ad40868ef21316cde4eb53f3a32b6a32d9949e607c5",
+  "source": "River Band, tools/audio/river_band.py",
+  "composition_license": "Original project composition; samples CC0"
+ },
+ "river_windows": {
+  "title": "Windows on the Reedy",
+  "secs": 160.0,
+  "bars": 48,
+  "bpm": 72,
+  "lufs": -24.5,
+  "tp": -6.9,
+  "kb": 1525,
+  "beats_per_bar": 4,
+  "loop_seam_dbfs": -97.16,
+  "sha256": "46b9008936f90d93306845eeca87f9a65325575fadbd2de95ce31ef47307ccb7",
+  "source": "River Band, tools/audio/river_band.py",
+  "composition_license": "Original project composition; samples CC0"
  }
 }

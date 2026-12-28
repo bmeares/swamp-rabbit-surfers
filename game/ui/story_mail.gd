@@ -13,6 +13,7 @@ var _bike: Texture2D
 var _last_text := ""
 var _last_size := Vector2.ZERO
 var _last_cap := .0
+var _last_scale := .0
 var _lines: Array[Dictionary] = []
 var _w := .0
 var _h := .0
@@ -48,12 +49,14 @@ func _section(text:String, at:int, face:Font, px:int, width:float, x:float, y:fl
 		y+=advance
 	return y
 
-func _layout(vp:Vector2, text:String, cap:float, note:bool):
-	if _last_size==vp and _last_text==text and _last_cap==cap: return
+func _layout(vp:Vector2, text:String, cap:float, note:bool, reading_scale:=1.):
+	if _last_size==vp and _last_text==text and _last_cap==cap and _last_scale==reading_scale: return
+	_last_scale=reading_scale
 	_last_size=vp
 	_last_text=text
 	_last_cap=cap
 	_unit=clampf(minf(vp.x/1050.,vp.y/645.),.6,1.24)
+	if reading_scale > 1.: _unit = maxf(_unit,reading_scale)
 	_w=minf(vp.x-52.*_unit,(718. if note else 813.)*_unit*minf(cap,1.16))
 	for i in 24:
 		_lines.clear()
@@ -104,8 +107,8 @@ func _post(ci:RID):
 	_bike.draw_rect(ci,rect.grow(-7.*u),false)
 	SENDER.draw_rect(ci,Rect2(42.*u,_sign_y-28.*u,56.*u,56.*u),false)
 
-func draw(ci:RID, vp:Vector2, label:Label, cap:float, note:bool, kicker: String):
-	_layout(vp,label.text,cap,note)
+func draw(ci:RID, vp:Vector2, label:Label, cap:float, note:bool, kicker: String, reading_scale:=1.):
+	_layout(vp,label.text,cap,note,reading_scale)
 	var origin:=Vector2((vp.x-_w)/2.,(vp.y-_h)*.5 if note else vp.y-_h-47.*_unit).round()
 	var a:=deg_to_rad(-1.35) if note else 0.
 	var mid:=Vector2(_w,_h)*.5

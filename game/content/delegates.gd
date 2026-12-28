@@ -17,8 +17,7 @@ const CATCH_V := 5.5         # m/s at most while catching up with the rider
 const SNAP_M := 45.0         # farther than this behind the rider: they reappear just behind (out of a long sprint)
 # b95 (owner: "make the delegates walk faster"): while the tour directs them they move on the rider's own procedural
 # gaits (player/locomotion.gd, baked on their rig), stepped at the cadence their speed needs, so feet plant instead of
-# sliding: the long-stride walk while settling into place, an easy upright jog at the tour's pace (4.8-5.8 m/s is
-# the rider's own on-foot cruise; no walking stride plants at that speed).
+# sliding: the long-stride walk while settling into place, an easy upright jog at the tour's pace.
 const LOCO = preload("res://player/locomotion.gd")
 const JOG_FROM_V := 2.2      # m/s: the jog above this, the walk below (with a little hysteresis)
 const GAIT_SCALE := Vector2(0.55, 1.6)   # cadence limits (x the clip's own): never a slow-motion jog or a frantic one
@@ -229,41 +228,55 @@ func _anim(a: Node3D) -> AnimationPlayer:
 		if ch.has_meta("anim"): return ch.get_meta("anim")
 	return null
 
-func _clip(a: Node3D, c: String):
-	var ap := _anim(a)
-	if ap and ap.has_animation(c) and ap.current_animation != c:
-		ap.play(c, 0.3)
-		if c != "walk": ap.speed_scale = 1.0
+func _animators(a: Node3D) -> Array:
+	return a.get_meta("tour_players") if a.has_meta("tour_players") else [_anim(a)]
 
-# b95: the directed delegation's gait at `v` m/s (smoothed, so a slot correction never flickers the clip): the
-# rider's walk or jog, at the cadence that plants their feet (locomotion.cadence on this body's rig). False when
-# this body has no baked gaits (the Codex fallback bodies): the caller plays its plain walk.
+func _clip(a: Node3D, c: String):
+	for ap: AnimationPlayer in _animators(a):
+		if ap and ap.has_animation(c) and ap.current_animation != c:
+			ap.play(c, 0.3)
+			if c != "walk": ap.speed_scale = 1.0
+
+# Match the distance covered this step, including the character kit's forward scale outside the rig.
+# The tour smooths movement itself. Mateo's race still smooths its playback speed here.
 func _gait(a: Node3D, v: float, dt: float) -> bool:
-	var ap := _anim(a)
+	var players := _animators(a)
+	var ap: AnimationPlayer = players[0]
 	var sk = a.get_meta("gait_skeleton") if a.has_meta("gait_skeleton") else null
 	if ap == null or not sk is Skeleton3D or not ap.has_animation("motion/run"): return false
-	var sv: float = lerpf(float(a.get_meta("gait_v", v)), v, 1.0 - exp(-8.0 * dt))
-	a.set_meta("gait_v", sv)
-	var jog: bool = sv > (JOG_FROM_V - .3 if ap.current_animation == "motion/run" else JOG_FROM_V)
+	if director != null:
+		v /= sk.global_basis.z.length()
+	else:
+		v = lerpf(float(a.get_meta("gait_v", v)), v, 1.0 - exp(-8.0 * dt))
+		a.set_meta("gait_v", v)
+	var jog := v > (JOG_FROM_V - .3 if ap.current_animation == "motion/run" else JOG_FROM_V)
 	var clip := "motion/run" if jog else "motion/walk"
-	if ap.current_animation != clip: ap.play(clip, 0.25)
-	ap.speed_scale = clampf(LOCO.cadence(sk, clip.trim_prefix("motion/"), sv), GAIT_SCALE.x, GAIT_SCALE.y)
+	var rate := clampf(LOCO.cadence(sk, clip.trim_prefix("motion/"), v), GAIT_SCALE.x, GAIT_SCALE.y)
+	for player: AnimationPlayer in players:
+		if player.current_animation != clip:
+			var phase := LOCO.transition_phase(player, clip) if director != null else -1.0
+			player.play(clip, .25)
+			if phase >= 0.0: LOCO.restore_phase(player, clip, phase)
+		player.speed_scale = rate
 	return true
 
-# b95: bake the rider's gaits onto a delegate's rig once (locomotion.install caches the library per rig).
+# The near and distant bodies share a rig. Install the cached gaits on both so the distant one walks too.
 func _install_gait(a: Node3D):
-	var ap := _anim(a)
-	if ap == null: return
-	var holder: Node = null
-	for ch in a.get_children():
-		if ch.has_meta("anim") and ch.get_meta("anim") == ap: holder = ch
-	var found: Array = holder.find_children("*", "Skeleton3D", true, false) if holder else []
-	if found.is_empty(): return
-	var sk: Skeleton3D = found[0]
-	for bone in ["hips", "spine", "neck", "head", "thigh.L", "shin.L", "foot.L", "toe.L", "upper_arm.L", "forearm.L", "hand.L"]:
-		if sk.find_bone(bone) < 0: return   # not the shared rig: keep the body's own walk
-	LOCO.install(ap, sk)
-	a.set_meta("gait_skeleton", sk)
+	var players: Array[AnimationPlayer] = []
+	for body in a.get_children():
+		if not body.has_meta("anim"): continue
+		var ap: AnimationPlayer = body.get_meta("anim")
+		if ap == null: continue
+		var found := body.find_children("*", "Skeleton3D", true, false)
+		if found.is_empty(): continue
+		var sk: Skeleton3D = found[0]
+		for bone in ["hips", "spine", "neck", "head", "thigh.L", "shin.L", "foot.L", "toe.L", "upper_arm.L", "forearm.L", "hand.L"]:
+			if sk.find_bone(bone) < 0: return   # not the shared rig: keep the body's own walk
+		LOCO.install(ap, sk)
+		if players.is_empty(): a.set_meta("gait_skeleton", sk)
+		if director == null: return
+		players.append(ap)
+	if not players.is_empty(): a.set_meta("tour_players", players)
 
 # --- A Greenville Welcome: the tour directs the group ------------------------------------------
 # The tour `by` takes the group: built here if needed (at most MAX_PEOPLE), standing round `at` facing `face`.
@@ -300,11 +313,12 @@ func undirect():
 	director = null
 	_clear()
 
-# One step toward `goal` at up to `v` m/s on real footing; true once there (within 0.35 m).
-func walk_toward(a: Node3D, goal: Vector3, v: float, dt: float) -> bool:
+# Stop within 0.35 m of a fixed goal. A moving place in the group can come that close on the inside
+# of a bend; keep stepping through it so the walker doesn't switch to idle for a frame.
+func walk_toward(a: Node3D, goal: Vector3, v: float, dt: float, moving_goal := false) -> bool:
 	if not is_instance_valid(a) or not goal.is_finite(): return true
 	var d := Vector2(goal.x - a.global_position.x, goal.z - a.global_position.z)
-	if d.length() < .35:
+	if not moving_goal and d.length() < .35:
 		_clip(a, "idle")
 		return true
 	if d.length() > SNAP_M:

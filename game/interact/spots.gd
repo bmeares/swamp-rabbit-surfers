@@ -32,10 +32,12 @@ func _ready():
 
 const PASS = preload("res://interact/green_pass.gd")
 const TONIGHT = preload("res://events/tonight.gd")
+const BASKET = preload("res://explore/flower_basket.gd")
 const RIVER_FRAME := {"kind":"frame","id":"reedy_ride","name":"Along the Reedy",
 	"border":"#194B43","rule":"#F4BC69","ink":"#FFF1CE"}
 
 func frame(id: String) -> Dictionary:
+	if id == BASKET.FRAME.id: return BASKET.FRAME
 	if id == TONIGHT.FRAME.id: return TONIGHT.FRAME
 	if id==RIVER_FRAME.id: return RIVER_FRAME
 	if id==PASS.FRAME.id: return PASS.FRAME
@@ -159,14 +161,14 @@ func _fit():
 	card.offset_bottom = card.offset_top
 
 func frame_count() -> int:
-	return 4 + list.size() # Postcard Cream, three outing rewards and the hidden spots
+	return 5 + list.size() # cream, three outings, a pressed bouquet and the hidden spots
 
 func take_suggestion(pos: Vector3) -> String:
 	# Offer the new frame the first time the camera opens at the discovery.
 	# Moving on or choosing another frame is respected on subsequent visits.
 	var id := suggested_frame
 	suggested_frame = ""
-	if id == TONIGHT.FRAME.id and id in ex.journal().frames: return id
+	if id in [TONIGHT.FRAME.id, BASKET.FRAME.id] and id in ex.journal().frames: return id
 	if id==PASS.FRAME.id and PASS.SITE.BOUNDS.has_point(Vector2(pos.x,pos.z)):return id
 	if not id.is_empty() and at(pos).get("reward",{}).get("id","")==id: return id
 	return ""

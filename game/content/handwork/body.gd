@@ -49,6 +49,11 @@ func rest(hand := ""):
 func idle() -> bool:
 	return _hands.is_empty() and _drop < .01 and _lean < .01 and _weight.L < .01 and _weight.R < .01
 
+# A cut can put a prop straight into someone's hands. Start the new shot
+# already holding it, then ease subsequent reaches normally.
+func pose_at_cut():
+	for side in _weight: _weight[side] = 1. if _hands.has(side) else 0.
+
 func release():
 	if is_instance_valid(_limbs):
 		_limbs.work = null

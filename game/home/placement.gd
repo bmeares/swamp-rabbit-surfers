@@ -1,657 +1,949 @@
 extends PanelContainer
-# b48 (Deck): the decorating editor, rebuilt controller first (it replaces the b36 bottom bar). docs/CHECKPOINT-b36-home.md
-# has the room rules; home/home.gd still owns the 3D cursor, ghost, overview camera and every placement rule.
-# Three levels, B always steps back one:
-#   BROWSE   the storage drawer on the left. D-pad up / down browses, LB / RB switch category (furniture, rugs, lamps ...,
-#            plus Wall paint and Flooring), A takes the piece (or paints), Y or D-pad right goes into the room to move
-#            what's already placed, Start opens the Cottage Catalog, B finishes.
-#   ARRANGE  a cursor in the room. D-pad / left stick moves it, A picks up the piece under it, Y turns it, X puts it away.
-#   HOLD     a piece in hand. D-pad / left stick moves it, A puts it down, Y turns it, X puts it away, LB / RB swap to the
-#            previous / next piece of the category (from storage only), B puts it back where it came from.
-#   The right stick (Z / X, the "Turn view" button) turns the overview a step either way in every level.
-# Keyboard: arrows / WASD, Enter / Space / F = A, Esc = B, Tab = Y (R also turns), Delete = X, Q / E = LB / RB, K = Start.
-# Mouse: click a drawer row, hover / click the room, right click or wheel turns. Touch: tap a row, tap a spot and tap it
-# again to place; the legend along the bottom is tappable on every device.
-# The root is a transparent full-screen PanelContainer (lifestyle.panel is typed PanelContainer); the drawer and the legend
-# sit on a plain Control inside it.
-# It is lifestyle.panel while open (a ControllerUI screen) but drives its own pad focus (manages_pad_focus): a drawer row
-# always holds focus, also while the cursor is in the room, and it is restored after every list rebuild.
+## Decorate without leaving the room. Browse the drawer, aim at a piece
+## already in the room, or carry one. Back always takes one step out.
 const P = preload("res://ui/palette.gd")
 const ART = preload("res://ui/hud_art.gd")
 const PROMPTS = preload("res://ui/input_prompts.gd")
 const MENUS = preload("res://ui/menus.gd")
+const CARD = preload("res://home/decor_card.gd")
+const ROOM = preload("res://home/room.gd")
+const SOUNDS = preload("res://home/sounds.gd")
+const SCROLL = preload("res://ui/touch_scroll.gd")
+const TOUCH = preload("res://ui/touch_controls.gd")
 enum { BROWSE, ARRANGE, HOLD }
 const WALLS := "Wall paint"
 const FLOORS := "Flooring"
+const PAIRS := "Color pairs"
+const PLACED := "In the room"
 const EMPTY := "Storage"
+const SHOP := "Shop/"
+const SECTIONS := ["Stored", "Room", "Shop", "Colors"]
+const PALETTES := [
+	["Azalea garden", "blush", "honey"],
+	["Trailside cottage", "sage", "heartpine"],
+	["Blue Ridge mist", "millblue", "grey"],
+	["Sunny kitchen", "butter", "walnut"],
+	["Paris Mountain", "pine", "whitewash"],
+	["West End loft", "clay", "redbrick"],
+]
 const DIRS := {"ui_up": Vector2i(0, -1), "ui_down": Vector2i(0, 1), "ui_left": Vector2i(-1, 0), "ui_right": Vector2i(1, 0)}
-const KB := {"a": "Enter", "b": "Esc", "x": "Del", "y": "Tab", "rotate": "R", "lb": "Q", "rb": "E", "start": "K", "dpad": "Arrows", "rs": "Z / X", "lb_rb": "Q / E", "browse": "↑ ↓"}
-
+# These are the menu buttons printed on the toolbar. Gameplay actions
+# (including Wheels and Use) may be rebound to completely different buttons.
+const PAD := {
+	JOY_BUTTON_A: "a", JOY_BUTTON_B: "b", JOY_BUTTON_X: "x", JOY_BUTTON_Y: "y",
+	JOY_BUTTON_LEFT_SHOULDER: "lb", JOY_BUTTON_RIGHT_SHOULDER: "rb",
+	JOY_BUTTON_START: "start", JOY_BUTTON_BACK: "undo", JOY_BUTTON_LEFT_STICK: "redo",
+}
+const DPAD := {
+	JOY_BUTTON_DPAD_UP: "ui_up", JOY_BUTTON_DPAD_DOWN: "ui_down",
+	JOY_BUTTON_DPAD_LEFT: "ui_left", JOY_BUTTON_DPAD_RIGHT: "ui_right",
+}
+const ACTIONS := {"ui_accept": "a", "ui_cancel": "b", "yaw_left": "lb", "yaw_right": "rb", "cycle_mode": "y", "use": "x", "pause": "start"}
+const KB := {"a": "Enter", "b": "Esc", "x": "Del", "find": "G", "y": "Tab", "rotate": "R", "start": "K", "lb_rb": "Q / E", "section": "C", "undo": "U", "redo": "I"}
 var home: Node
 var mode := BROWSE
-var from_room := false           # HOLD came from ARRANGE (a placed piece being moved), not from the drawer
-var more := false                # just put the last new piece down: until the next press Y goes back to its shelf in the shop
+var from_room := false
+var _previous_shelf := ""
+var _previous_card := ""
 var cat := ""
 var cats: Array = []
-var cards: Array = []            # [{key, kind, id, name, n, color}], parallel to list's buttons
+var cards: Array = []
 var sel := 0
 var dp := 1.0
 var side: PanelContainer
+var sections: HBoxContainer
 var list: VBoxContainer
 var scroll: ScrollContainer
 var cat_l: Label
 var cat_prev: Button
 var cat_next: Button
+var wallet: Label
 var rating_l: Label
 var preview_box: SubViewportContainer
 var viewport: SubViewport
 var cam: Camera3D
 var model: Node3D
-var swatch: ColorRect
+var sample: PanelContainer
 var name_l: Label
 var desc_l: Label
 var foot: PanelContainer
 var status_l: Label
-var bar: HFlowContainer          # the button legend (kept as "bar" for the checks)
+var bar: HFlowContainer
 var hint: Label
-var legend: Array = []           # [[glyph, label, button]] currently shown
+var camera_bar: HBoxContainer
+var undo_b: Button
+var redo_b: Button
+var guide: Control
+var legend: Array = []
 var _flash := 0.0
 var _flash_text := ""
 var _held_dir := ""
-var _dir_key := false
+var _solo_pad := 0
 var _rep := 0.0
-var _rs := false
-var _t := 0.0
 var _legend_sig := ""
 var _preview_key := ""
 var preview_controls: RefCounted
 var _preview := {}
-
-func _fit_preview():
-	if preview_controls and is_instance_valid(_preview.get("model")) and _preview.model==model:
-		preview_controls.frame_piece(cam,_preview,preview_box)
-
-var camera_bar: HBoxContainer
+var _paint_preview := false
+var _hover_room := false
+var _aim_locked := false
+var _pressing_ui := false
+var _toolbar_device := ""
+var _last_balance := -1
+var _last_count := -1
+var _guide_pose := Transform3D.IDENTITY
+var _fits_here := true
+var _focus_key := ""
+var _last_touch := {}
+var _small := false
+var _narrow := false
+var _compact_footer := false
+var _layout_waiting := false
+var _reveal_pending := false
+var _title: HBoxContainer
+var _rating: HBoxContainer
+var _bar_coin: TextureRect
+var _bar_wallet: Label
+var _changing := false
 
 func manages_pad_focus() -> bool: return true
-# main.gd skips its LB map toggle while a "shoulder_capture" node says so (LB / RB switch categories here)
 func is_capturing_shoulder_input() -> bool: return is_instance_valid(home) and home.placing == self
 
-# --- build ------------------------------------------------------------------------------------------------------------
+func _label(parent: Control, font: Font, px: int, color: Color, copy := "") -> Label:
+	var line := Label.new()
+	line.text = copy
+	ART.type(line, font, roundi(px * dp), color)
+	parent.add_child(line)
+	return line
+
+func _button(parent: Control, caption: String, action: Callable) -> Button:
+	var b := Button.new()
+	b.text = caption
+	b.theme_type_variation = "ChipButton"
+	b.focus_mode = FOCUS_NONE
+	b.mouse_default_cursor_shape = CURSOR_POINTING_HAND
+	b.custom_minimum_size = Vector2(42, 44) * dp
+	b.pressed.connect(action)
+	parent.add_child(b)
+	return b
+
 func _ready():
 	name = "HomePlacement"
 	add_to_group("shoulder_capture")
-	mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var touch: bool = preload("res://ui/touch_controls.gd").wanted()
-	dp = preload("res://ui/touch_scroll.gd").dp(get_viewport()) if touch else 1.0
-	theme = home.main.menus.touch_theme(dp)
+	mouse_filter = MOUSE_FILTER_IGNORE
 	add_theme_stylebox_override("panel", StyleBoxEmpty.new())
-	var canvas := Control.new()
-	canvas.name = "Canvas"
-	canvas.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	add_child(canvas)
-	# the drawer
+	get_viewport().size_changed.connect(_schedule_layout)
+	cat = home.decor_shelf
+	_focus_key = home.decor_card
+	if not home.held.is_empty():
+		cat = (SHOP if home.trying else "") + str(home.items[str(home.held.id)].cat)
+		mode = HOLD
+		_focus_key = ("shop:" if home.trying else "item:") + str(home.held.id)
+	_layout()
+
+# Fonts, icons and minimum sizes are in viewport units. Recreate just the
+# controls when that scale changes, keeping the active trial and shelf.
+func _build_controls(unit: float):
+	if guide:
+		preview_controls = null
+		model = null
+		remove_child(guide)
+		guide.queue_free()
+		undo_b = null
+		redo_b = null
+		_toolbar_device = ""
+		_legend_sig = ""
+	dp = unit
+	theme = home.main.menus.touch_theme(dp)
+	guide = Control.new()
+	guide.mouse_filter = MOUSE_FILTER_IGNORE
+	add_child(guide)
+	guide.draw.connect(_draw_guide)
 	side = PanelContainer.new()
 	side.name = "Drawer"
-	side.mouse_filter = Control.MOUSE_FILTER_STOP
-	side.add_theme_stylebox_override("panel", _panel_box())
-	canvas.add_child(side)
+	side.add_theme_stylebox_override("panel", P.cover(dp, 12, 20))
+	guide.add_child(side)
 	var col := VBoxContainer.new()
-	col.add_theme_constant_override("separation", 8 * dp)
+	col.add_theme_constant_override("separation", roundi(7*dp))
 	side.add_child(col)
-	var title := Label.new()
-	title.text = "Decorating"
-	title.theme_type_variation = "Heading"
-	ART.type(title,ART.heading(),roundi(25*dp),P.PAPER)
-	col.add_child(title)
-	rating_l = Label.new()
-	rating_l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	ART.type(rating_l,ART.bold(),roundi(16*dp),P.HONEY)
-	rating_l.add_theme_color_override("font_color", MENUS.ACCENT)
-	col.add_child(rating_l)
+	_title = HBoxContainer.new()
+	_title.add_theme_constant_override("separation", roundi(7*dp))
+	col.add_child(_title)
+	var flower := Control.new()
+	flower.custom_minimum_size = Vector2(26, 26) * dp
+	flower.mouse_filter = MOUSE_FILTER_IGNORE
+	flower.draw.connect(func(): ART.flower(flower, flower.size * .5, 12 * dp))
+	_title.add_child(flower)
+	_label(_title, ART.heading(), 24, P.PAPER, "Decorate").size_flags_horizontal = SIZE_EXPAND_FILL
+	var coin := TextureRect.new()
+	coin.texture = ART.ICONS.texture("bucks", roundi(22*dp), P.HONEY)
+	coin.size_flags_vertical = SIZE_SHRINK_CENTER
+	coin.visible = not home.main.free_play()
+	_title.add_child(coin)
+	wallet = _label(_title, ART.bold(), 17, P.GOLD)
+	sections = HBoxContainer.new()
+	sections.add_theme_constant_override("separation", roundi(4*dp))
+	col.add_child(sections)
+	for section in SECTIONS:
+		var b := _button(sections, section, _go_section.bind(section))
+		b.size_flags_horizontal = SIZE_EXPAND_FILL
+		b.add_theme_font_size_override("font_size", roundi(16*dp))
+		for state in ["normal", "hover", "pressed", "hover_pressed"]:
+			b.add_theme_stylebox_override(state, MENUS._box(P.LEATHER if state=="normal" else P.EDGE, P.EDGE, 1, roundi(10*dp), roundi(5*dp), 0))
 	var cat_row := HBoxContainer.new()
 	cat_row.name = "Category"
-	cat_row.add_theme_constant_override("separation", 6 * dp)
+	cat_row.add_theme_constant_override("separation", roundi(4*dp))
 	col.add_child(cat_row)
 	cat_prev = _category_arrow(-1)
 	cat_row.add_child(cat_prev)
-	cat_l = Label.new()
-	cat_l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	cat_l = _label(cat_row, ART.heading(), 18, P.GOLD)
+	cat_l.size_flags_horizontal = SIZE_EXPAND_FILL
 	cat_l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	ART.type(cat_l,ART.bold(),roundi(18*dp),P.GOLD)
-	cat_l.add_theme_color_override("font_color", MENUS.GOLD)
 	cat_l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	cat_row.add_child(cat_l)
 	cat_next = _category_arrow(1)
 	cat_row.add_child(cat_next)
-	scroll = preload("res://ui/touch_scroll.gd").new()
-	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	scroll = SCROLL.new()
+	scroll.size_flags_vertical = SIZE_EXPAND_FILL
 	scroll.follow_focus = true
+	if TOUCH.wanted(): scroll.show_position(dp)
+	else: CARD.style_scroller(scroll)
 	col.add_child(scroll)
 	list = VBoxContainer.new()
-	list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	list.add_theme_constant_override("separation", 6 * dp)
+	list.size_flags_horizontal = SIZE_EXPAND_FILL
+	list.add_theme_constant_override("separation", roundi(5*dp))
 	scroll.add_child(list)
+	# Follow selections made in the very frame a shelf opens, once the
+	# scroller knows the height of its new rows.
+	list.resized.connect(_reveal_selection)
+	scroll.resized.connect(_reveal_selection)
+	_make_sample(col)
+	_make_toolbar()
+	foot.minimum_size_changed.connect(_schedule_layout)
+	_rebuild()
+	_refresh()
+
+func _make_sample(col: VBoxContainer):
+	sample = PanelContainer.new()
+	sample.add_theme_stylebox_override("panel", MENUS._box(P.PAPER, P.OAT, 1, roundi(13*dp), roundi(8*dp), roundi(7*dp)))
+	col.add_child(sample)
+	var wrap := HBoxContainer.new()
+	wrap.add_theme_constant_override("separation", roundi(9*dp))
+	sample.add_child(wrap)
 	preview_box = SubViewportContainer.new()
 	preview_box.stretch = true
 	preview_box.resized.connect(_fit_preview)
-	preview_box.mouse_filter = Control.MOUSE_FILTER_STOP
+	preview_box.mouse_filter = MOUSE_FILTER_STOP
 	preview_box.gui_input.connect(func(event):
 		if preview_controls and preview_controls.input(event, preview_box.size.y): preview_box.accept_event())
-	preview_box.custom_minimum_size = Vector2(0, 132 * dp)
-	col.add_child(preview_box)
+	preview_box.custom_minimum_size = Vector2(112, 102) * dp
+	wrap.add_child(preview_box)
 	viewport = SubViewport.new()
 	viewport.own_world_3d = true
 	viewport.transparent_bg = true
-	viewport.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+	viewport.render_target_update_mode = SubViewport.UPDATE_WHEN_VISIBLE
+	viewport.msaa_3d = Viewport.MSAA_2X
 	preview_box.add_child(viewport)
-	var we := WorldEnvironment.new()
-	we.environment = Environment.new()
-	we.environment.background_mode = Environment.BG_CLEAR_COLOR
-	we.environment.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	we.environment.ambient_light_color = Color("fff4e0")
-	we.environment.ambient_light_energy = 0.7
-	viewport.add_child(we)
+	cam = Camera3D.new()
+	cam.environment = Environment.new()
+	cam.environment.background_mode = Environment.BG_COLOR
+	cam.environment.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+	cam.environment.ambient_light_color = Color("fff4e0")
+	cam.environment.ambient_light_energy = .66
+	viewport.add_child(cam)
 	var sun := DirectionalLight3D.new()
 	sun.rotation_degrees = Vector3(-42, -28, 0)
 	viewport.add_child(sun)
-	cam = Camera3D.new()
-	viewport.add_child(cam)
-	swatch = ColorRect.new()
-	swatch.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	swatch.set_anchors_preset(Control.PRESET_FULL_RECT)
-	swatch.offset_left = 40 * dp
-	swatch.offset_right = -40 * dp
-	swatch.offset_top = 18 * dp
-	swatch.offset_bottom = -18 * dp
-	preview_box.add_child(swatch)
-	name_l = Label.new()
+	var copy := VBoxContainer.new()
+	copy.size_flags_horizontal = SIZE_EXPAND_FILL
+	copy.size_flags_vertical = SIZE_SHRINK_CENTER
+	wrap.add_child(copy)
+	name_l = _label(copy, ART.bold(), 17, P.WALNUT)
 	name_l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	name_l.add_theme_font_size_override("font_size", int(19 * dp))
-	col.add_child(name_l)
-	desc_l = Label.new()
+	name_l.max_lines_visible = 2
+	desc_l = _label(copy, ART.body(), 16, P.LEATHER)
 	desc_l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	desc_l.max_lines_visible = 3
-	desc_l.add_theme_font_size_override("font_size", int(16 * dp))
-	desc_l.add_theme_color_override("font_color", Color(MENUS.TEXT, 0.78))
-	col.add_child(desc_l)
-	# the legend along the bottom
-	foot = PanelContainer.new()
-	foot.name = "Legend"
-	foot.mouse_filter = Control.MOUSE_FILTER_STOP
-	foot.add_theme_stylebox_override("panel", _panel_box())
-	canvas.add_child(foot)
+	desc_l.max_lines_visible = 2
+
+func _fit_preview():
+	if preview_controls and is_instance_valid(model): preview_controls.frame_piece(cam, _preview, preview_box)
+
+func _make_toolbar():
 	camera_bar = HBoxContainer.new()
 	camera_bar.name = "CameraControls"
-	canvas.add_child(camera_bar)
-	for entry in [["−", 0.18], ["+", -0.18], ["Reset view", 0.0]]:
-		var button := Button.new()
-		button.text = entry[0]
-		button.focus_mode = Control.FOCUS_NONE
-		button.custom_minimum_size = Vector2(48, 44) * dp
-		var amount: float = entry[1]
-		button.pressed.connect(func():
-			if amount == 0.0: home.reset_view()
+	camera_bar.add_theme_constant_override("separation", roundi(5*dp))
+	guide.add_child(camera_bar)
+	_history_buttons()
+	_rating = HBoxContainer.new()
+	_rating.size_flags_horizontal = SIZE_EXPAND_FILL
+	_rating.alignment = BoxContainer.ALIGNMENT_CENTER
+	_rating.add_theme_constant_override("separation", roundi(6 * dp))
+	camera_bar.add_child(_rating)
+	var star := TextureRect.new()
+	star.texture = ART.ICONS.texture("collection", roundi(20*dp), P.HONEY)
+	star.size_flags_vertical = SIZE_SHRINK_CENTER
+	_rating.add_child(star)
+	rating_l = _label(_rating, ART.bold(), 16, P.PAPER)
+	_bar_coin = TextureRect.new()
+	_bar_coin.texture = ART.ICONS.texture("bucks", roundi(20 * dp), P.HONEY)
+	_bar_coin.size_flags_vertical = SIZE_SHRINK_CENTER
+	_bar_coin.visible = false
+	_rating.add_child(_bar_coin)
+	_bar_wallet = _label(_rating, ART.bold(), 16, P.GOLD)
+	_bar_wallet.visible = false
+	for entry in [["−", "Zoom out", .18], ["+", "Zoom in", -.18], ["Reset view", "Reset view", 0.]]:
+		var amount: float = entry[2]
+		var b := _button(camera_bar, entry[0], func():
+			if amount == 0.: home.reset_view()
 			else: home.zoom_view(amount))
-		camera_bar.add_child(button)
-	var fcol := VBoxContainer.new()
-	fcol.add_theme_constant_override("separation", 4 * dp)
-	foot.add_child(fcol)
-	status_l = Label.new()
-	status_l.clip_text = true
-	status_l.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
-	status_l.add_theme_font_size_override("font_size", int(18 * dp))
-	status_l.add_theme_color_override("font_color", MENUS.GOLD)
-	fcol.add_child(status_l)
+		b.accessibility_name = entry[1]
+		if amount != 0.: b.add_theme_font_size_override("font_size", roundi(23*dp))
+	foot = PanelContainer.new()
+	foot.name = "Legend"
+	foot.add_theme_stylebox_override("panel", P.cover(dp, 10, 18))
+	guide.add_child(foot)
+	var col := VBoxContainer.new()
+	col.add_theme_constant_override("separation", roundi(5*dp))
+	foot.add_child(col)
+	var status := HBoxContainer.new()
+	status.add_theme_constant_override("separation", roundi(12*dp))
+	col.add_child(status)
+	status_l = _label(status, ART.bold(), 18, P.GOLD)
+	status_l.size_flags_horizontal = SIZE_EXPAND_FILL
+	status_l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	status_l.max_lines_visible = 2
+	status_l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	hint = _label(status, ART.body(), 15, P.OAT)
 	bar = HFlowContainer.new()
-	bar.add_theme_constant_override("h_separation", 8 * dp)
-	bar.add_theme_constant_override("v_separation", 6 * dp)
-	fcol.add_child(bar)
-	hint = Label.new()
-	hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	hint.add_theme_font_size_override("font_size", int(15 * dp))
-	hint.add_theme_color_override("font_color", Color(MENUS.TEXT, 0.7))
-	fcol.add_child(hint)
-	get_viewport().size_changed.connect(_layout)
-	foot.minimum_size_changed.connect(func(): _layout.call_deferred())
-	cat = ""
-	if not home.held.is_empty():  # begin_placement(id) from the Catalog: open on that piece, already in hand
-		cat = str(home.items[str(home.held.id)].cat)
-		mode = HOLD
-	_rebuild(str(home.held.get("id", "")))
-	_refresh()
-	_layout()
-	_layout.call_deferred()
+	bar.add_theme_constant_override("h_separation", roundi(7*dp))
+	bar.add_theme_constant_override("v_separation", roundi(4*dp))
+	col.add_child(bar)
 
-func _panel_box() -> StyleBoxFlat:
-	var sb: StyleBoxFlat = MENUS._box(Color(P.WALNUT,.97),P.OAT,2,roundi(19*dp),roundi(14*dp),roundi(10*dp))
-	sb.shadow_color = Color(0, 0, 0, 0.3)
-	sb.shadow_size = int(14 * dp)
-	return sb
+func _history_buttons():
+	if PROMPTS.device() == _toolbar_device: return
+	_toolbar_device = PROMPTS.device()
+	for button in [undo_b, redo_b]:
+		if is_instance_valid(button):
+			camera_bar.remove_child(button)
+			button.queue_free()
+	undo_b = _glyph_button("undo", "Undo", _press.bind("undo"))
+	redo_b = _glyph_button("redo", "Redo", _press.bind("redo"))
+	camera_bar.add_child(undo_b)
+	camera_bar.move_child(undo_b, 0)
+	camera_bar.add_child(redo_b)
+	camera_bar.move_child(redo_b, 1)
+
+func _schedule_layout():
+	if not _layout_waiting:
+		_layout_waiting = true
+		_layout.call_deferred()
 
 func _layout():
-	if not is_inside_tree(): return
+	_layout_waiting = false
+	if not is_inside_tree() or home.placing != self: return
 	var view := get_viewport().get_visible_rect().size
-	set_anchors_preset(Control.PRESET_TOP_LEFT)
+	var unit := SCROLL.dp(get_viewport()) if TOUCH.wanted() else 1.
+	if not guide or not is_equal_approx(unit, dp): _build_controls(unit)
+	set_anchors_preset(PRESET_TOP_LEFT)
 	position = Vector2.ZERO
 	size = view
-	var m := 14.0 * dp
-	foot.size = Vector2(view.x - 2 * m, 0)
-	foot.size.y = foot.get_combined_minimum_size().y
-	foot.position = Vector2(m, view.y - foot.size.y - m)
-	var sw := clampf(view.x * 0.305, minf(286.0 * dp, view.x*.44), 365.0 * dp)
-	side.position = Vector2(m, m)
-	side.size = Vector2(sw, maxf(200.0 * dp, foot.position.y - 2 * m))
-	camera_bar.position = Vector2(view.x - camera_bar.get_combined_minimum_size().x - m, m)
-	camera_bar.size = camera_bar.get_combined_minimum_size()
-	preview_box.visible = side.size.y > 388.0 * dp
-	preview_box.custom_minimum_size.y = clampf(side.size.y*.268,94.*dp,142.*dp)
-	desc_l.visible = side.size.y > 400.0 * dp
-	# the overview camera: centre the room in the space the drawer and the legend leave
-	if is_instance_valid(home) and is_instance_valid(home.place_cam):
-		var fov := 54.0  # a touch wider than b36's 48: the drawer and legend take a third of the screen
-		var dist: float = home.view_controls.distance if home.view_controls else 11.4
-		var px := 2.0 * dist * tan(deg_to_rad(fov) * 0.5) / maxf(1.0, view.y)
-		home.frame_overview(fov, -(sw + m) * 0.5 * px, -(foot.size.y + m) * 0.5 * px)
-	_scroll_to_sel.call_deferred()
+	var safe := preload("res://ui/hud.gd").safe_insets(get_viewport())
+	var available := view - Vector2(safe[0] + safe[2], safe[1] + safe[3])
+	# Stack the drawer only on tall screens. On a short tablet, stacking it
+	# below the room leaves barely enough room for the tabs and shelf arrows.
+	_small = available.y < 540 * dp
+	_narrow = not _small and (available.x < 720 * dp or available.y > available.x)
+	# A square screen needs the side drawer and the shorter phone footer.
+	var compact := _narrow or available.x < 530 * dp
+	if compact != _compact_footer:
+		_compact_footer = compact
+		_refresh()
+	var m := (8. if _small or _narrow else 12.) * dp
+	var start := Vector2(safe[0], safe[1]) + Vector2.ONE * m
+	var end := view - Vector2(safe[2], safe[3]) - Vector2.ONE * m
+	var width := end.x - start.x
+	hint.visible = not _narrow and not _small
+	# Reserve both lines on a phone in portrait. A wrapped instruction
+	# shouldn't move the room while a finger is choosing where to place.
+	status_l.custom_minimum_size.y = 50.*dp if _narrow else 0.
+	foot.size = Vector2(width, 0)
+	foot.position = Vector2(start.x, end.y - foot.size.y)
+	var height := foot.position.y - start.y - m
+	var sw := width if _narrow else clampf(width * .31, 279.*dp, 375.*dp)
+	if _small: sw = clampf(width - m - 274.*dp, (CARD.SHOP_ROW_WIDTH + 24.) * dp, sw)
+	var left := start.x if _narrow else start.x + sw + m
+	var right := end.x
+	# On nearly square screens give the camera buttons their own top row.
+	var full_bar := right - left < 274.*dp
+	var bar_left := start.x if full_bar else left
+	var bar_width := right - bar_left
+	var rating_min := 370. if PROMPTS.device() == "touch" else 490.
+	camera_bar.get_child(-1).text = "Reset" if bar_width < 510 * dp else "Reset view"
+	camera_bar.size = Vector2(bar_width, 0)
+	camera_bar.position = Vector2(bar_left, start.y)
+	var top := camera_bar.get_rect().end.y + m
+	var sh := minf(height * .51, 420.*dp) if _narrow else height
+	if full_bar and not _narrow: sh -= top - start.y
+	_title.visible = sh > 260.*dp
+	var show_bar_wallet := not _title.visible and bar_width > 320. * dp
+	var show_rating := not show_bar_wallet and bar_width > rating_min * dp
+	_rating.get_child(0).visible = show_rating
+	rating_l.visible = show_rating
+	if show_rating:
+		var score := int(home.rating().score)
+		rating_l.text = ("%d cozy" if bar_width < (rating_min + 70.) * dp else "%d cozy points") % score
+	_bar_coin.visible = show_bar_wallet and not home.main.free_play()
+	_bar_wallet.visible = show_bar_wallet
+	if show_bar_wallet: _bar_wallet.text = wallet.text
+	sample.visible = sh >= 454.*dp
+	preview_box.custom_minimum_size = Vector2(120, clampf(sh / dp * .19, 94., 132.)) * dp
+	side.size = Vector2(sw, sh)
+	side.position = start + Vector2(0, height - sh)
+	var bottom := (side.position.y if _narrow else foot.position.y) - m
+	if is_instance_valid(home.place_cam) and right > left and bottom > top:
+		var area := Rect2(left, top, right - left, bottom - top)
+		var bounds := AABB(Vector3(-4.66,-.28,-3.66), Vector3(9.32,3.46,7.32))
+		var offset: Vector2 = home.view_controls.frame_room(bounds, area, view, 43.)
+		home.frame_overview(43., offset.x, offset.y)
+		if home._glide < 1.: home._glide_on(0.)
+	guide.queue_redraw()
 
 func _exit_tree():
 	if is_instance_valid(home) and home.is_inside_tree() and home.placing == self: home.end_placement()
 
-# --- the drawer ---------------------------------------------------------------------------------------------------------
-# The piece in hand from storage (not one being moved) keeps its row, so its drawer doesn't vanish under it.
-func _held_new() -> String:
-	return str(home.held.get("id", "")) if not home.held.is_empty() and home.held_from.is_empty() else ""
+# A shoulder walks the shelves in order. The four sections are shortcuts
+# for a long collection, and remain in the same place as stock changes.
+func _section(shelf: String) -> String:
+	if shelf == PLACED: return "Room"
+	if shelf.begins_with(SHOP): return "Shop"
+	if shelf in [WALLS, FLOORS, PAIRS]: return "Colors"
+	return "Stored"
 
 func _cats() -> Array:
 	var have := {}
-	for e in home.storage(): have[str(e.cat)] = true
-	if _held_new() != "": have[str(home.items[_held_new()].cat)] = true
+	for item in home.storage(): have[str(item.cat)] = true
+	if not home.held.is_empty() and home.held_from.is_empty() and not home.trying:
+		have[str(home.items[home.held.id].cat)] = true
 	var out := []
-	for c in home.data.get("categories", []): if have.has(c): out.append(c)
-	for c in have: if c not in out: out.append(c)
+	for c in home.data.categories:
+		if have.has(c): out.append(c)
+	for c in have:
+		if c not in out: out.append(c)
 	if out.is_empty(): out.append(EMPTY)
-	return out + [WALLS, FLOORS]
+	out.append(PLACED)
+	for it in home.store_items():
+		var shelf := SHOP + str(it.cat)
+		if shelf not in out: out.append(shelf)
+	return out + [PAIRS, WALLS, FLOORS]
 
-func _cards_for(c: String) -> Array:
+func _cards_for(shelf: String) -> Array:
 	var out := []
-	match c:
-		EMPTY:
-			out.append({"key": "shop", "kind": "shop", "id": "", "name": "More from the shop", "n": 0})
+	var state: Dictionary = home.state()
+	match shelf:
+		PLACED:
+			for r in state.placed:
+				if home.items.has(r.id):
+					out.append({"key": "room:%d" % int(r.uid), "kind": "room", "id": r.id, "uid": int(r.uid), "name": home.items[r.id].name})
+		EMPTY: pass
+		PAIRS:
+			for pair in PALETTES:
+				var wall: Dictionary = home._pal("walls", pair[1])
+				var floor: Dictionary = home._pal("floors", pair[2])
+				out.append({"key": "pair:" + pair[1], "kind": "paint", "name": pair[0],
+					"wall": pair[1], "floor": pair[2], "colors": [Color(wall.color), Color(floor.color)],
+					"applied": state.wall == pair[1] and state.floor == pair[2]})
 		WALLS, FLOORS:
-			var h: Dictionary = home.state()
-			var k := "walls" if c == WALLS else "floors"
-			var cur := str(h.wall if c == WALLS else h.floor)
-			for e in home.data[k]:
-				out.append({"key": k + ":" + str(e.id), "kind": k, "id": str(e.id), "name": str(e.name), "n": 1 if str(e.id) == cur else 0, "color": Color(str(e.color))})
+			var walls := shelf == WALLS
+			for e in (home.data.walls if walls else home.data.floors):
+				out.append({"key": ("wall:" if walls else "floor:") + e.id, "kind": "paint",
+					"name": e.name, "wall": e.id if walls else "", "floor": "" if walls else e.id,
+					"colors": [Color(e.color)], "applied": (state.wall if walls else state.floor) == e.id})
 		_:
-			var hn := _held_new()
-			for it in home.data.items:
-				var id := str(it.id)
-				var n: int = home.stored_n(id)
-				if str(it.cat) == c and (n > 0 or id == hn): out.append({"key": "item:" + id, "kind": "item", "id": id, "name": str(it.name), "n": n})
+			var shop := shelf.begins_with(SHOP)
+			for it in (home.store_items() if shop else home.data.items):
+				if it.cat != shelf.trim_prefix(SHOP): continue
+				var n := int(home.stored_n(it.id))
+				if not home.trying and home.held_from.is_empty() and it.id == home.held.get("id"): n += 1
+				if n <= 0 and not shop: continue
+				var kind := "shop" if shop else "item"
+				var cd := {"key": kind + ":" + it.id, "kind": kind, "id": it.id, "name": it.name}
+				if n > 0: cd.tag = "×%d" % n
+				elif not home.main.free_play(): cd.price = int(it.price)
+				out.append(cd)
+	if out.is_empty():
+		out.append({"key": "visit", "kind": "visit", "id": "porch_rocker", "name": "Browse the shop"})
 	return out
 
-# Rebuild the category list and the rows; focus stays on the same piece (by id), or the nearest row if it's gone.
-func _rebuild(focus_id := ""):
-	var old_key: String = cards[sel].key if sel < cards.size() else ""
-	if focus_id != "": old_key = "item:" + focus_id
-	var old_sel := sel
-	var old_cats := cats
+func _card() -> Dictionary:
+	return cards[sel] if sel >= 0 and sel < cards.size() else {}
+
+func _rebuild(key := ""):
+	_changing = true
+	if key.is_empty(): key = _focus_key if _focus_key != "" else str(_card().get("key", ""))
+	_focus_key = ""
 	cats = _cats()
-	if cat not in cats:  # first open, or the last piece of this category went into the room: the one before it
-		var at := old_cats.find(cat)
-		cat = cats[clampi(at - 1, 0, cats.size() - 1)] if at > 0 else cats[0]
+	if cat not in cats:
+		cat = SHOP + "Furniture" if EMPTY in cats else str(cats.front())
+		sel = 0
 	cards = _cards_for(cat)
 	for c in list.get_children():
 		list.remove_child(c)
 		c.queue_free()
-	sel = clampi(old_sel, 0, maxi(0, cards.size() - 1))
+	sel = clampi(sel, 0, cards.size() - 1)
 	for i in cards.size():
-		var cd: Dictionary = cards[i]
-		if cd.key == old_key: sel = i
-		list.add_child(_row(i, cd))
-	cat_l.text = cat
+		if cards[i].key == key: sel = i
+	for i in cards.size():
+		var b := CARD.new()
+		b.name = "Row%d" % i
+		b.setup(home, scroll, dp, cards[i], i == sel)
+		b.set_meta("card", cards[i].key)
+		b.focus_entered.connect(_row_focus.bind(i))
+		b.pressed.connect(_row_pressed.bind(i))
+		list.add_child(b)
+	for b in sections.get_children():
+		var active: bool = b.text == _section(cat)
+		b.add_theme_stylebox_override("normal", MENUS._box(P.HONEY if active else P.LEATHER, P.GOLD if active else P.EDGE, 1, roundi(10*dp), roundi(5*dp), 0))
+		b.add_theme_color_override("font_color", P.INK if active else P.PAPER)
+		b.accessibility_name = b.text + (", selected" if active else "")
+	cat_l.text = cat.trim_prefix(SHOP)
+	if cards.size() > 1: cat_l.text += " ·\u00a0%d" % cards.size()
+	_preview_key = ""
+	_changing = false
 	_focus_sel()
 	_show_detail()
+	_schedule_layout()
 
-func _row(i: int, cd: Dictionary) -> Button:
-	var b := Button.new()
-	b.name = "Row%d" % i
-	b.text = str(cd.name)
-	b.alignment = HORIZONTAL_ALIGNMENT_LEFT
-	b.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
-	b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	b.custom_minimum_size = Vector2(0, 54 * dp)
-	b.focus_mode = Control.FOCUS_ALL
-	b.set_meta("card", cd.key)
-	b.add_theme_font_size_override("font_size", int(19 * dp))
-	var right := ""
-	match str(cd.kind):
-		"item": right = ("×%d" % int(cd.n)) if int(cd.n) > 0 else "in hand"
-		"walls", "floors": right = "●" if int(cd.n) > 0 else ""
-		"shop": right = "▸"
-	b.add_theme_constant_override("h_separation", int(10 * dp))
-	var tag := Label.new()
-	tag.text = right
-	tag.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	tag.add_theme_font_size_override("font_size", int(17 * dp))
-	tag.add_theme_color_override("font_color", MENUS.ACCENT)
-	tag.set_anchors_preset(Control.PRESET_CENTER_RIGHT)
-	tag.anchor_left = 1.0
-	tag.anchor_right = 1.0
-	tag.offset_left = -64 * dp
-	tag.offset_right = -14 * dp
-	tag.offset_top = -14 * dp
-	tag.offset_bottom = 14 * dp
-	tag.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	tag.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	b.add_child(tag)
-	if cd.has("color"):
-		var sw := ColorRect.new()
-		sw.color = cd.color
-		sw.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		sw.anchor_left = 1.0
-		sw.anchor_right = 1.0
-		sw.anchor_top = 0.5
-		sw.anchor_bottom = 0.5
-		sw.offset_left = -78 * dp
-		sw.offset_right = -42 * dp
-		sw.offset_top = -12 * dp
-		sw.offset_bottom = 12 * dp
-		b.add_child(sw)
-	b.pressed.connect(func(): _row_pressed(i))
-	b.focus_entered.connect(func():
-		if sel != i and i < cards.size():
-			sel = i
-			_show_detail())
-	return b
+func _row_focus(i: int):
+	if not _changing and mode == BROWSE and i != sel and i < cards.size():
+		_mark_selection(i)
+		_show_detail()
+		_refresh()
 
-func _row_pressed(i: int):  # mouse / touch on a row (pad A goes through _press)
-	if mode == HOLD:
-		_put_back()
-	mode = BROWSE
-	sel = clampi(i, 0, cards.size() - 1)
-	_activate()
+func _mark_selection(i: int):
+	if i == sel: return
+	list.get_child(sel).select(false)
+	sel = i
+	list.get_child(sel).select(true)
+
+func _row_pressed(i: int):
+	if home.placing != self or i >= cards.size(): return
+	_flash = 0.
+	_aim_locked = false
+	var pressed: Dictionary = cards[i]
+	var repeat: bool = _last_touch.get("swatch") == pressed.key
+	_return_piece()
+	_mark_selection(i)
+	_focus_sel()
+	_show_detail()
+	# Touch can try a color on the full room without committing on the
+	# first tap. The gold button or a second tap applies the preview.
+	if pressed.kind != "paint" or repeat:
+		_activate()
+		_last_touch.clear()
+	else: _last_touch = {"swatch": pressed.key}
 	_refresh()
 
 func _focus_sel():
 	if list.get_child_count() == 0: return
-	var b: Control = list.get_child(clampi(sel, 0, list.get_child_count() - 1))
-	if b.is_queued_for_deletion(): return
+	var b: Control = list.get_child(sel)
 	if b.is_visible_in_tree(): b.grab_focus()
-	_scroll_to_sel.call_deferred()
+	_reveal_selection()
+
+func _reveal_selection():
+	if _reveal_pending or not is_inside_tree(): return
+	_reveal_pending = true
+	get_tree().process_frame.connect(_scroll_to_sel, CONNECT_ONE_SHOT)
 
 func _scroll_to_sel():
+	_reveal_pending = false
 	if not is_inside_tree() or list.get_child_count() == 0: return
-	var b: Control = list.get_child(clampi(sel, 0, list.get_child_count() - 1))
-	if is_instance_valid(b) and b.is_inside_tree(): scroll.ensure_control_visible(b)
+	CARD.reveal(scroll, list.get_child(sel))
+
+func _restore_paint():
+	if _paint_preview:
+		home._apply_colors()
+		_paint_preview = false
 
 func _show_detail():
-	var cd: Dictionary = cards[sel] if sel < cards.size() else {}
-	var key: String = cd.get("key", "")
+	var cd := _card()
+	var key := str(cd.get("key", ""))
+	if key == "": return
+	if cd.kind == "paint" and mode == BROWSE:
+		home._apply_colors(cd.wall, cd.floor)
+		_paint_preview = true
+	else: _restore_paint()
 	if key == _preview_key: return
 	_preview_key = key
 	if is_instance_valid(model): model.queue_free()
 	model = null
 	preview_controls = null
-	swatch.visible = false
-	match str(cd.get("kind", "")):
-		"item":
-			var it: Dictionary = home.items[cd.id]
-			name_l.text = str(it.name)
-			desc_l.text = str(it.get("desc", ""))
-			var pv: Dictionary = home.preview(str(cd.id))
-			model = pv.model
-			viewport.add_child(model)
-			preview_controls = preload("res://home/inspect_camera.gd").new()
-			_preview = pv
-			_fit_preview()
-		"walls", "floors":
-			name_l.text = str(cd.name)
-			desc_l.text = ("Paint the walls this color." if cd.kind == "walls" else "Lay this floor.") + (" It's on now." if int(cd.n) > 0 else "")
-			swatch.visible = true
-			swatch.color = cd.color
-		"shop":
-			name_l.text = "Everything is in its place"
-			desc_l.text = "The Cottage Catalog has more. Or move what is already in the room."
+	preview_box.visible = cd.kind != "paint"
+	name_l.text = str(cd.name)
+	match cd.kind:
+		"paint":
+			var h: Dictionary = home.state()
+			var wall: Dictionary = home._pal("walls", cd.wall if cd.wall != "" else h.wall)
+			var floor: Dictionary = home._pal("floors", cd.floor if cd.floor != "" else h.floor)
+			desc_l.text = "%s walls  ·  %s" % [wall.name, floor.name]
+		"visit":
+			name_l.text = "Nothing stored" if cat == EMPTY else "Ready for furniture"
+			desc_l.text = "Visit the shop to try a piece."
 		_:
-			name_l.text = ""
-			desc_l.text = ""
+			var it: Dictionary = home.items[cd.id]
+			if cd.kind == "room" and mode == BROWSE:
+				var r: Dictionary = home.rec_by_uid(cd.uid)
+				if not r.is_empty(): home.point_at(r)
+			var spot := {"small":"Floor or table", "wall":"Wall", "rug":"Under furniture", "floor":"Floor"}
+			desc_l.text = "%s\n%d cozy points" % [spot[it.place], int(it.get("cozy", 0))]
+	if preview_box.visible:
+		_preview = home.preview(str(cd.id))
+		model = _preview.model
+		viewport.add_child(model)
+		preview_controls = preload("res://home/inspect_camera.gd").new()
+		_fit_preview()
 
-func _cat_step(step: int):
-	if cats.is_empty(): return
-	cat = cats[posmod(cats.find(cat) + step, cats.size())]
+func _change_shelf(shelf: String):
+	_return_piece()
+	cat = shelf
 	sel = 0
 	cards = []
+	scroll.scroll_vertical = 0
+	scroll._v = 0.
 	_rebuild()
+	_refresh()
+
+func _go_section(section: String):
+	_flash = 0.
+	for shelf in cats:
+		if _section(shelf) == section:
+			_change_shelf(shelf)
+			return
+
+func _cat_step(step: int):
+	_change_shelf(cats[posmod(cats.find(cat) + step, cats.size())])
 
 func _move_sel(step: int):
-	if cards.is_empty(): return
-	sel = clampi(sel + step, 0, cards.size() - 1)
+	_mark_selection(clampi(sel + step, 0, cards.size() - 1))
 	_focus_sel()
 	_show_detail()
 
 func _activate():
-	if sel >= cards.size(): return
-	var cd: Dictionary = cards[sel]
-	match str(cd.kind):
-		"item":
-			if home.hold_new(str(cd.id)):
+	var cd := _card()
+	match cd.kind:
+		"item", "shop":
+			var ready: bool = home.try_piece(cd.id) if cd.kind == "shop" else home.hold_new(cd.id)
+			if ready:
 				mode = HOLD
 				from_room = false
-		"walls":
-			home.set_colors(str(cd.id), "")
-			_say("Walls: " + str(cd.name))
-			_preview_key = ""
+		"room":
+			var r: Dictionary = home.rec_by_uid(cd.uid)
+			if not r.is_empty():
+				home.point_at(r)
+				_pick_up(false)
+		"paint":
+			home.set_colors(cd.wall, cd.floor)
+			_say(str(cd.name) + " applied")
+			SOUNDS.play(self, "quilt", -11.)
 			_rebuild()
-		"floors":
-			home.set_colors("", str(cd.id))
-			_say("Floor: " + str(cd.name))
-			_preview_key = ""
-			_rebuild()
-		"shop": _catalog("Shop")
+		"visit": _go_section("Shop")
 
-# LB / RB with a piece from storage in hand: the previous / next piece of this category.
+func _pick_up(direct: bool):
+	if home.primary():
+		mode = HOLD
+		from_room = direct
+		_restore_paint()
+	elif home.last_reason != "": _say(home.last_reason)
+
+func _return_piece():
+	if not home.held.is_empty(): home.cancel()
+	_aim_locked = false
+	mode = BROWSE
+	_previous_shelf = ""
+	_previous_card = ""
+	_hover_room = false
+	_last_touch.clear()
+	_restore_paint()
+
 func _swap_piece(step: int):
-	var items := cards.filter(func(c): return c.kind == "item")
-	if items.size() < 2: return
-	var at := 0
-	for i in items.size(): if items[i].id == str(home.held.get("id", "")): at = i
-	var nxt: Dictionary = items[posmod(at + step, items.size())]
-	home.cancel()
-	home.hold_new(str(nxt.id))
-	sel = cards.find(nxt)
+	if cards.size() < 2 or _card().kind not in ["item", "shop"]: return
+	_return_piece()
+	_mark_selection(posmod(sel + step, cards.size()))
 	_focus_sel()
 	_show_detail()
+	_activate()
 
-# --- actions ------------------------------------------------------------------------------------------------------------
-func _say(t: String):
-	_flash_text = t
-	_flash = 2.4
+func _next_in_room(step: int):
+	var pieces: Array = home.state().placed.filter(func(r): return home.items.has(r.id))
+	if pieces.is_empty(): return
+	var at := pieces.find(home.hovered())
+	if at == -1 and step < 0: at = 0
+	home.point_at(pieces[posmod(at + step, pieces.size())])
 
-func _put_back():
-	if home.cancel(): _say("Put back.")
+func _enter_room():
+	if mode == BROWSE:
+		_previous_shelf = cat
+		_previous_card = _card().key
+	_restore_paint()
+	mode = ARRANGE
+	if home.hovered().is_empty(): _next_in_room(1)
+	_follow_piece()
 
-# One press of a (logical) button, in the current level.
+# A click on the bed should show the bed in the drawer even if the player
+# was browsing lamps. Keep the old selection so Back returns to those lamps.
+func _follow_piece():
+	var piece: Dictionary = home.hovered()
+	if piece.is_empty(): return
+	var key := "room:%d" % int(piece.uid)
+	if cat != PLACED:
+		cat = PLACED
+		_rebuild(key)
+	elif _card().key != key:
+		var i := cards.find_custom(func(cd): return cd.key == key)
+		if i < 0: return
+		_mark_selection(i)
+		_focus_sel()
+		_show_detail()
+
+func _back_to_drawer():
+	mode = BROWSE
+	if _previous_shelf != "":
+		cat = _previous_shelf
+		_rebuild(_previous_card)
+		_previous_shelf = ""
+		_previous_card = ""
+	else:
+		_preview_key = ""
+		_show_detail()
+
+func _say(copy: String):
+	_flash_text = copy
+	_flash = 2.2
+
+# The selected paint is also a live preview. After undo or redo, both the
+# drawer and a return from the catalog must select the actual room finish.
+static func applied_finish(shelf: String, room: Dictionary) -> Dictionary:
+	if shelf == PAIRS:
+		for pair in PALETTES:
+			if pair[1] == room.wall and pair[2] == room.floor:
+				return {"shelf": PAIRS, "key": "pair:" + str(room.wall)}
+	if shelf == FLOORS: return {"shelf": FLOORS, "key": "floor:" + str(room.floor)}
+	return {"shelf": WALLS, "key": "wall:" + str(room.wall)}
+
+func _history(forward: bool):
+	if mode == HOLD: return
+	var source: Array = home.decor_history.future if forward else home.decor_history.past
+	if source.is_empty(): return
+	_restore_paint()
+	var result: String = home.decor_history.step(home, forward)
+	if result == "": return
+	_say(result)
+	var pick := ""
+	if cat in [PAIRS, WALLS, FLOORS]:
+		var finish := applied_finish(cat, home.state())
+		cat = finish.shelf
+		pick = finish.key
+	_rebuild(pick)
+	SOUNDS.play(self, "switch", -12., .92 if not forward else 1.08)
+
+func _place():
+	var piece: Dictionary = home.items[home.held.id]
+	var price: int = home.sample_price()
+	var moving: bool = not home.held_from.is_empty()
+	if not home.primary():
+		_say(home.last_reason)
+		return
+	var action := "Moved" if moving else "Placed"
+	_say("%s %s" % [action, piece.name] + ("  ·  −%d bucks" % price if price > 0 else ""))
+	SOUNDS.play(self, "cushion" if piece.place == "floor" else "switch", -10.)
+	mode = ARRANGE if from_room else BROWSE
+	_aim_locked = false
+	_rebuild()
+
+func _store():
+	var r: Dictionary = home.held if mode == HOLD else home.hovered()
+	if r.is_empty():
+		_say("Choose a piece to put away.")
+		return
+	var it: Dictionary = home.items[r.id]
+	if not home.store():
+		_say(home.last_reason)
+		return
+	_say(str(it.name) + " put away")
+	mode = ARRANGE if mode == ARRANGE or from_room else BROWSE
+	if mode == ARRANGE:
+		_previous_shelf = str(it.cat)
+		_previous_card = "item:" + str(it.id)
+		_rebuild()
+	else:
+		cat = str(it.cat)
+		_rebuild("item:" + str(it.id))
+
 func _press(b: String):
 	if not is_instance_valid(home) or home.placing != self: return
-	var after_piece := more
-	more = false
-	match mode:
-		BROWSE:
-			match b:
-				"a": _activate()
-				"b": _done(); return
-				"y" when after_piece: _catalog("Shop"); return
-				"y", "right": mode = ARRANGE
-				"up": _move_sel(-1)
-				"down": _move_sel(1)
-				"lb": _cat_step(-1)
-				"rb": _cat_step(1)
-				"start": _catalog(); return
-				"turn-": home.turn_view(-1)
-				"turn+": home.turn_view(1)
-				"turn": home.cycle_view()
-		ARRANGE:
-			match b:
-				"a":
-					if home.primary():
-						mode = HOLD
-						from_room = true
-					elif home.last_reason != "": _say(home.last_reason)
-				"y", "rotate":
-					home.last_reason = ""
-					home.rotate_held(1)
-					if home.last_reason != "": _say(home.last_reason)
-				"x":
-					var piece_name := str(home.status().hover)
-					var piece_id := str(home.hovered().get("id", ""))
-					if home.store():
-						_say("%s put away." % piece_name if piece_name != "" else "Put away.")
-						cat = str(home.items[piece_id].cat)  # the drawer opens where it went, on its row
-						_rebuild(piece_id)
-					elif home.last_reason != "": _say(home.last_reason)
-					else: _say("Nothing here to put away.")
-				"b": mode = BROWSE
-				"lb", "rb":
-					mode = BROWSE
-					_cat_step(-1 if b == "lb" else 1)
-				"start": _catalog(); return
-				"up", "down", "left", "right": home.move_cursor(DIRS["ui_" + b])
-				"turn-": home.turn_view(-1)
-				"turn+": home.turn_view(1)
-				"turn": home.cycle_view()
-		HOLD:
-			match b:
-				"a":
-					var id := str(home.held.get("id", ""))
-					if home.primary():
-						_say("Placed.")
-						_rebuild(id)
-						if home.held.is_empty():
+	_flash = 0.
+	_last_touch.clear()
+	if b in ["b", "lb", "rb", "left", "right", "down", "up"]: _aim_locked = false
+	_hover_room = false
+	match b:
+		"start": _catalog(); return
+		"undo", "redo": _history(b == "redo")
+		"turn-": home.turn_view(-1)
+		"turn+": home.turn_view(1)
+		"turn": home.cycle_view()
+		_:
+			match mode:
+				BROWSE:
+					match b:
+						"a": _activate()
+						"b": _done(); return
+						"y", "move", "right": _enter_room()
+						"up": _move_sel(-1)
+						"down": _move_sel(1)
+						"lb", "rb": _cat_step(-1 if b == "lb" else 1)
+						"x", "section": _go_section(SECTIONS[posmod(SECTIONS.find(_section(cat)) + 1, SECTIONS.size())])
+				ARRANGE:
+					match b:
+						"a": _pick_up(true)
+						"y", "rotate":
+							if int(home.hovered().get("wall", -1)) >= 0:
+								_pick_up(true)
+								if mode == HOLD: home.next_wall()
+							else: home.rotate_held(1)
+							if home.last_reason != "": _say(home.last_reason)
+						"x", "store": _store()
+						"b": _back_to_drawer()
+						"lb", "rb": _next_in_room(-1 if b == "lb" else 1)
+						"up", "down", "left", "right": home.move_cursor(DIRS["ui_" + b])
+				HOLD:
+					match b:
+						"a": _place()
+						"y", "rotate":
+							if home.items[home.held.id].place == "wall": home.next_wall()
+							else: home.rotate_held(1)
+						"x", "store", "find":
+							if not home.held_from.is_empty():
+								if b != "find": _store()
+							elif b != "store":
+								if not home.find_space(true): _say("Try turning it or make more space.")
+								else: _aim_locked = true
+						"b":
+							home.cancel()
 							mode = ARRANGE if from_room else BROWSE
-							more = not from_room and (home.shopping or home.storage().is_empty())
-					elif home.last_reason != "": _say(home.last_reason)
-				"y", "rotate": home.rotate_held(1)
-				"x":
-					var held_id := str(home.held.get("id", ""))
-					home.store()
-					if held_id != "": cat = str(home.items[held_id].cat)
-					_say("Put away.")
-					_rebuild(held_id)
-					mode = ARRANGE if from_room else BROWSE
-				"b":
-					var was: Dictionary = home.held_from.duplicate()
-					_put_back()
-					mode = ARRANGE if from_room else BROWSE
-					if not was.is_empty():  # the cursor goes back with it, so A picks it straight up again
-						if int(was.get("wall", -1)) >= 0: home.cursor = {"wall": int(was.wall), "u": int(was.u), "c": home._wall_to_cell(int(was.wall), int(was.u))}
-						else: home.cursor = {"wall": -1, "c": Vector2i(int(was.x), int(was.z)), "u": 0}
-				"lb", "rb": if not from_room: _swap_piece(-1 if b == "lb" else 1)
-				"start": _catalog(); return
-				"up", "down", "left", "right": home.move_cursor(DIRS["ui_" + b])
-				"turn-": home.turn_view(-1)
-				"turn+": home.turn_view(1)
-				"turn": home.cycle_view()
-	if home.held.is_empty() and mode == HOLD: mode = ARRANGE if from_room else BROWSE
+							if mode == BROWSE:
+								_preview_key = ""
+								_show_detail()
+						"lb", "rb": if not from_room: _swap_piece(-1 if b == "lb" else 1)
+						"up", "down", "left", "right": home.move_cursor(DIRS["ui_" + b])
 	_refresh()
 
-func _catalog(tab := ""):
-	var h := home
-	h.end_placement()
-	h.open_catalog(tab)
+func _catalog():
+	home.decor_shelf = cat
+	home.decor_card = str(_card().key)
+	# Keep the current piece in view when opening its full description.
+	# Mail still has priority at the stand and mailbox.
+	var tab := {"Stored":"Storage", "Room":"Rating", "Shop":"Shop", "Colors":"Room"}[_section(cat)] as String
+	if tab == "Shop":
+		home.catalog_piece = str(_card().id)
+		home.catalog_shelf = cats.filter(func(c): return c.begins_with(SHOP)).find(cat)
+	home.end_placement(true)
+	home.open_catalog(tab, true)
 
 func _done():
 	var life = home.main.lifestyle
 	home.end_placement()
 	if life: life.close_panel()
 
-# --- the legend ---------------------------------------------------------------------------------------------------------
+# Keep the primary action first and Back last. Touch uses the drawer's
+# tabs and arrows directly, so the footer needs no duplicate navigation.
 func _legend_rows() -> Array:
-	var dev := PROMPTS.device()
-	var out := []
+	var touch := PROMPTS.device() == "touch"
+	var rows := []
 	match mode:
 		BROWSE:
-			var kind: String = cards[sel].kind if sel < cards.size() else ""
-			out.append(["browse", "Browse", ""])
-			out.append(["lb_rb", "Category", "rb"])
-			out.append(["a", {"item": "Place", "walls": "Paint", "floors": "Lay floor", "shop": "Shop"}.get(kind, "Choose"), "a"])
-			out.append(["y", "More from the shop" if more else "Move things", "y"])
-			out.append(["start", "Catalog", "start"])
-			out.append(["b", "Done", "b"])
+			var cd := _card()
+			var kind: String = cd.kind
+			var primary := {"shop": "Take out" if cd.has("tag") else "Try in room", "item": "Take out", "room": "Pick up",
+				"paint": "Apply", "visit": "Shop"}
+			rows.append(["a", primary[kind], "a"])
+			if not touch:
+				var shelf_label := "Wall & floor" if _section(cat) == "Colors" else ("Shelf" if cat == PLACED else "Category")
+				rows.append(["lb_rb", shelf_label, "rb"])
+				rows.append(["section", "Next tab", "section"])
+			rows.append(["y", "Move things", "y"])
+			rows.append(["start", "Catalog", "start"])
+			rows.append(["b", "Done", "b"])
 		ARRANGE:
-			out.append(["dpad", "Move", ""])
-			out.append(["a", "Pick up", "a"])
-			out.append(["y" if dev == "pad" else "rotate", "Turn", "rotate"])
-			out.append(["x", "Put away", "x"])
-			out.append(["rs", "Turn view", "turn"])
-			out.append(["b", "Back", "b"])
+			rows.append(["a", "Pick up", "a"])
+			rows.append(["rotate", "Next wall" if int(home.hovered().get("wall", -1)) >= 0 else "Turn", "rotate"])
+			rows.append(["x", "Put away", "x"])
+			rows.append(["lb_rb", "Next" if touch and _compact_footer else "Next piece", "rb"])
+			rows.append(["b", "Browse", "b"])
 		HOLD:
-			out.append(["dpad", "Move", ""])
-			out.append(["a", "Place", "a"])
-			out.append(["y" if dev == "pad" else "rotate", "Turn", "rotate"])
-			out.append(["x", "Put away", "x"])
-			if not from_room: out.append(["lb_rb", "Swap piece", "rb"])
-			out.append(["rs", "Turn view", "turn"])
-			out.append(["b", "Cancel", "b"])
-	if dev == "touch": out = out.filter(func(r): return r[2] != "")  # touch: tap the room to move
-	return out
+			var price: int = home.sample_price()
+			rows.append(["a", "Buy & place · %d" % price if price > 0 else "Place", "a"])
+			rows.append(["rotate", "Next wall" if home.items[home.held.id].place == "wall" else "Turn", "rotate"])
+			if not home.held_from.is_empty(): rows.append(["x", "Put away", "x"])
+			else:
+				rows.append(["find", "Find spot" if _compact_footer else "Find space", "x"])
+				if cards.size() > 1 and not (touch and _compact_footer): rows.append(["lb_rb", "Swap", "rb"])
+			rows.append(["b", "Cancel", "b"])
+	return rows
 
-# The legend as plain text, e.g. "A Place · Y Move things · B Done" (checks, and the screen reader / tests).
 func legend_text() -> String:
 	var dev := PROMPTS.device()
-	return " · ".join(_legend_rows().map(func(r): return ((Glyph.pad_text(r[0]) if dev == "pad" else KB.get(r[0], "")) + " " + r[1]).strip_edges()))
+	return " · ".join(_legend_rows().map(func(r): return (("" if dev == "touch" else (Glyph.pad_text(r[0]) if dev == "pad" else KB.get(r[0], ""))) + " " + r[1]).strip_edges()))
 
 func _build_legend():
 	var rows := _legend_rows()
-	var sig := PROMPTS.device() + str(rows)
+	var dev := PROMPTS.device()
+	var sig := dev + str(rows)
 	if sig == _legend_sig: return
 	_legend_sig = sig
 	for c in bar.get_children():
 		bar.remove_child(c)
 		c.queue_free()
-	legend = []
+	legend.clear()
 	for r in rows:
-		var intent: String = r[2]
-		var b := _glyph_button(r[0], r[1], func(): if intent != "": _press(intent))
-		b.disabled = false
-		if intent == "": b.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		var b := _glyph_button(r[0], r[1], _press.bind(r[2]))
+		if r[2] == "a":
+			P.primary_button(b, dp)
+			b.add_theme_font_size_override("font_size", roundi(17 * dp))
+		b.size_flags_horizontal = SIZE_EXPAND_FILL
 		bar.add_child(b)
 		legend.append([r[0], r[1], b])
-	_layout.call_deferred()
+	_schedule_layout()
 
-# Binding hints live in the footer. Only the arrow needs horizontal
-# space here, including when the Deck is using the largest UI scale.
 func _category_arrow(direction: int) -> Button:
-	var left := direction<0
-	var b := P.arrow(direction,"Previous category" if left else "Next category",dp)
-	b.focus_mode = Control.FOCUS_NONE
-	var key := "lb" if left else "rb"
-	b.set_meta("glyph",key)
-	b.pressed.connect(func(): _press(key))
+	var b := P.arrow(direction, "Previous shelf" if direction < 0 else "Next shelf", dp)
+	b.focus_mode = FOCUS_NONE
+	b.pressed.connect(func():
+		_flash = 0.
+		_cat_step(direction))
 	return b
 
-# A legend chip: a FOCUS_NONE button (tap / click works; it never takes pad focus) with the device's glyph drawn at left.
-func _glyph_button(glyph: String, text: String, f: Callable) -> Button:
+func _glyph_button(glyph: String, caption: String, action: Callable) -> Button:
 	var b := Button.new()
-	b.focus_mode = Control.FOCUS_NONE
-	b.text = text
-	b.custom_minimum_size = Vector2(0, 46 * dp)
-	b.add_theme_font_size_override("font_size", int(17 * dp))
-	var g := Glyph.new()
-	g.kind = glyph
-	g.dp = dp
-	g.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	g.custom_minimum_size = g.want_size()
-	var blank := Image.create(maxi(1, int(g.custom_minimum_size.x)), maxi(1, int(g.custom_minimum_size.y)), false, Image.FORMAT_RGBA8)
-	b.icon = ImageTexture.create_from_image(blank)
-	b.add_theme_constant_override("h_separation", int(8 * dp))
-	g.position = Vector2(int(12 * dp), 0)
-	b.add_child(g)
-	b.resized.connect(func(): g.position = Vector2(b.get_theme_stylebox("normal").get_margin(SIDE_LEFT), (b.size.y - g.custom_minimum_size.y) * 0.5); g.size = g.custom_minimum_size)
-	b.pressed.connect(f)
+	b.focus_mode = FOCUS_NONE
+	b.mouse_default_cursor_shape = CURSOR_POINTING_HAND
+	b.text = caption
+	b.theme_type_variation = "ChipButton"
+	b.custom_minimum_size.y = roundi(46 * dp)
+	b.add_theme_font_size_override("font_size", roundi(17 * dp))
+	b.pressed.connect(action)
 	b.set_meta("glyph", glyph)
+	if PROMPTS.device() != "touch":
+		var g := Glyph.new()
+		g.kind = glyph
+		g.dp = dp
+		g.mouse_filter = MOUSE_FILTER_IGNORE
+		g.custom_minimum_size = g.want_size()
+		var blank := Image.create(int(g.custom_minimum_size.x), int(g.custom_minimum_size.y), false, Image.FORMAT_RGBA8)
+		b.icon = ImageTexture.create_from_image(blank)
+		b.add_theme_constant_override("h_separation", int(7 * dp))
+		b.add_child(g)
+		b.resized.connect(func():
+			var pad := b.get_theme_stylebox("normal").get_margin(SIDE_LEFT)
+			g.position = Vector2(pad, (b.size.y - g.custom_minimum_size.y) * .5)
+			g.size = g.custom_minimum_size)
 	return b
 
 class Glyph extends Control:
@@ -660,27 +952,20 @@ class Glyph extends Control:
 	static var _font: Font
 	const FACE := {"a": Color(0.34, 0.62, 0.3), "b": Color(0.78, 0.3, 0.26), "x": Color(0.27, 0.47, 0.8), "y": Color(0.86, 0.7, 0.24)}
 	static func pad_text(k: String) -> String:
-		return {"a": "A", "b": "B", "x": "X", "y": "Y", "rotate": "Y", "lb": "LB", "rb": "RB", "lb_rb": "LB RB", "start": "Start", "dpad": "D-pad", "browse": "D-pad", "rs": "R-stick"}.get(k, k)
+		return {"section": "X", "find": "X", "a": "A", "b": "B", "x": "X", "y": "Y", "rotate": "Y", "lb": "LB", "rb": "RB", "lb_rb": "LB RB", "start": "Start", "undo": "View", "redo": "L3"}.get(k, k)
 	func _dev() -> String: return PROMPTS.device()
 	func want_size() -> Vector2:
 		match _dev():
 			"touch": return Vector2(1, 1)
 			"pad":
-				if kind in ["a", "b", "x", "y", "rotate"]: return Vector2(30, 30) * dp
-				if kind in ["dpad", "browse"]: return Vector2(30, 30) * dp
+				if kind in ["a", "b", "x", "y", "rotate", "section", "find"]: return Vector2(30, 30) * dp
 				if kind == "lb_rb": return Vector2(86, 28) * dp
-				return Vector2(56 if kind in ["start", "rs"] else 42, 28) * dp
+				return Vector2(56 if kind in ["start", "undo"] else 42, 28) * dp
 			_:
 				var t: String = KB.get(kind, "")
 				return Vector2(maxf(30.0, 18.0 + t.length() * 9.0), 30) * dp
 	func _ready():
 		draw.connect(_paint)
-	func _process(_dt: float):
-		var w := want_size()
-		if w != custom_minimum_size:
-			custom_minimum_size = w
-			size = w
-			queue_redraw()
 	static func font() -> Font:
 		if _font == null: _font = MENUS._face(MENUS.SOURCE_SANS, {"wght": 720})
 		return _font
@@ -708,24 +993,13 @@ class Glyph extends Control:
 			_text(t, c - Vector2(0, 1 * dp), int(15 * dp), MENUS.INK)
 			return
 		match kind:
-			"a", "b", "x", "y", "rotate":
-				var k := "y" if kind == "rotate" else kind
+			"a", "b", "x", "y", "rotate", "section", "find":
+				var k := "y" if kind == "rotate" else ("x" if kind in ["section", "find"] else kind)
 				var rad := size.y * 0.5 - 1
 				draw_circle(c + Vector2(0, 1.5) * dp, rad, Color(0, 0, 0, 0.45))
 				draw_circle(c, rad, FACE[k])
 				draw_arc(c, rad - 0.5, 0, TAU, 32, Color(1, 1, 1, 0.35), 1.2 * dp, true)
 				_text(k.to_upper(), c, int(16 * dp), Color(1, 1, 1) if k != "y" else Color(0.15, 0.1, 0.05))
-			"dpad", "browse":
-				var a := size.x / 3.0
-				var col := Color(0.22, 0.2, 0.19)
-				draw_rect(Rect2(Vector2(a, 0), Vector2(a, size.y)), col)
-				draw_rect(Rect2(Vector2(0, a), Vector2(size.x, a)), col)
-				var hi := Color(1, 1, 1, 0.85)
-				if kind == "browse":
-					draw_colored_polygon(PackedVector2Array([Vector2(c.x, 2 * dp), Vector2(c.x - 4 * dp, 8 * dp), Vector2(c.x + 4 * dp, 8 * dp)]), hi)
-					draw_colored_polygon(PackedVector2Array([Vector2(c.x, size.y - 2 * dp), Vector2(c.x - 4 * dp, size.y - 8 * dp), Vector2(c.x + 4 * dp, size.y - 8 * dp)]), hi)
-				else:
-					draw_circle(c, 3 * dp, hi)
 			"lb_rb":
 				var w := (size.x - 4 * dp) * 0.5
 				_pill(Rect2(Vector2.ZERO, Vector2(w, size.y)), "LB")
@@ -733,73 +1007,193 @@ class Glyph extends Control:
 			_:
 				_pill(Rect2(Vector2.ZERO, size), pad_text(kind))
 
-# --- per frame ----------------------------------------------------------------------------------------------------------
+
 func _refresh():
 	if not is_instance_valid(home) or home.placing != self: return
-	side.modulate = Color(1, 1, 1, 1.0 if mode == BROWSE else 0.6)
-	var r: Dictionary = home.rating()
-	rating_l.text = "%s  ·  %d cozy points" % [r.tier_name, int(r.score)]
-	var s: Dictionary = home.status()
+	if mode == ARRANGE: _follow_piece()
+	var dev := PROMPTS.device()
+	var room: Dictionary = home.rating()
+	_history_buttons()
+	_last_balance = home.available_bucks()
+	_last_count = home.state().placed.size()
+	wallet.text = "Free Play" if home.main.free_play() else str(_last_balance)
+	if is_instance_valid(_bar_wallet): _bar_wallet.text = wallet.text
+	var bar_width := camera_bar.size.x
+	var rating_min := 370. if dev == "touch" else 490.
+	rating_l.text = ("%d cozy" if bar_width > 0. and bar_width < (rating_min + 70.) * dp else "%d cozy points") % int(room.score)
+	undo_b.disabled = mode == HOLD or home.decor_history.past.is_empty()
+	redo_b.disabled = mode == HOLD or home.decor_history.future.is_empty()
 	var line := ""
+	var blocked := false
+	var info: Dictionary = home.status(false)
+	_fits_here = info.ok
 	match mode:
 		BROWSE:
-			line = "Choose a piece from storage" if not cards.is_empty() and cards[0].kind == "item" else ("Pick a color" if cat in [WALLS, FLOORS] else "Nothing in storage")
+			match _card().kind:
+				"room": line = "Pick a piece to move or put away."
+				"item": line = "Choose a piece, then find a spot for it."
+				"shop":
+					line = "Try a piece anywhere in the room."
+					if _card().has("price"): line = "Try it for free. Buy it only if you like it."
+					elif _card().has("tag"):
+						var spare := int(home.stored_n(str(_card().id)))
+						line = "You have one in storage. Place it for free." if spare == 1 else "You have %d in storage. Place one for free." % spare
+				"paint":
+					if _card().applied: line = "On now  ·  " + str(_card().name)
+					else: line = "Preview  ·  %s  ·  Apply to keep it" % str(_card().name)
+				"visit":
+					if cat == EMPTY: line = "Nothing stored yet. Try something from the Shop." if _last_count == 0 else "Everything you own is in the room."
+					else: line = "Choose something for your room."
+			if _hover_room and info.hover != "": line = "Click to move  ·  " + str(info.hover)
 		ARRANGE:
-			line = str(s.hover) if s.hover != "" else "Point at a piece to move it"
+			line = "%s  ·  Pick up, turn, or put away" % info.hover if info.hover != "" else "Choose a piece or use Next piece."
 		HOLD:
-			line = str(s.held) + ("" if s.ok else "  ·  " + str(s.reason))
-	if _flash > 0.0: line = _flash_text
+			var location := "Pick a spot"
+			var c: Dictionary = home.candidate()
+			var on_surface := int(c.wall) >= 0 or int(c.on) != -1
+			if int(c.wall) >= 0: location = ["Back wall", "Left wall", "Right wall"][int(c.wall)]
+			elif int(c.on) == home.MANTEL: location = "On the mantel"
+			elif int(c.on) >= 0:
+				var surf: Dictionary = home.rec_by_uid(c.on)
+				location = "On the " + str(home.items[surf.id].name).to_lower() if not surf.is_empty() and home.items.has(surf.id) else "On a table"
+			elif dev == "touch": location = "Spot aimed  ·  Tap again or Place" if _last_touch == home.cursor else "Tap a spot, then Place"
+			elif dev == "kb": location = "Click a spot to place"
+			else: location = "Ready to place"
+			var price: int = home.sample_price()
+			if price > 0:
+				if not on_surface:
+					location = "Choose a spot, then Buy & place"
+					if _aim_locked: location = "Spot selected  ·  Buy & place to keep it"
+					elif dev == "kb": location = "Click a spot, then Buy & place"
+				else:
+					if _aim_locked: location += "  ·  Pinned, Buy & place"
+					elif dev == "kb": location += "  ·  Click to pin, then Buy & place"
+					elif dev == "touch": location += "  ·  Tap to pin, then Buy & place"
+				var shortfall := price - _last_balance
+				if shortfall > 0:
+					location = "Preview only  ·  Need %d more bucks" % shortfall
+					blocked = true
+			elif dev == "touch" and on_surface and _last_touch == home.cursor:
+				location += "  ·  Tap again or Place"
+			if not info.ok:
+				location = str(info.reason)
+				blocked = true
+			line = "%s  ·  %s" % [info.held, location]
+	if _flash > 0. and not blocked: line = _flash_text
 	status_l.text = line
-	var dev := PROMPTS.device()
-	# Movement, turning and cancel already have chips. Keep the camera
-	# hint on one line so the room has space on small screens.
+	status_l.add_theme_color_override("font_color", Color("ffac91") if blocked else P.GOLD)
 	hint.text = {
-		"pad":"D-pad to browse  ·  R stick to orbit  ·  LT / RT to zoom" if mode==BROWSE else "D-pad to move  ·  R stick to orbit  ·  Hold R3 and move to pan",
-		"touch":"Drag to orbit  ·  Pinch to zoom  ·  Use two fingers to pan",
-		"kb":"Drag to orbit  ·  Scroll to zoom  ·  Shift-drag to pan"
+		"pad": "D-pad to browse  ·  R stick to look  ·  Triggers to zoom" if mode == BROWSE else "D-pad to move  ·  R stick to look  ·  Hold R3 to pan",
+		"touch": "Drag to look  ·  Pinch to zoom",
+		"kb": "Drag to look  ·  Scroll to zoom  ·  Shift-drag to pan"
 	}[dev]
 	_build_legend()
+	bar.get_child(0).disabled = blocked
+	guide.queue_redraw()
 
-func _process(dt: float):
-	if not is_instance_valid(home) or home.placing != self: return
-	_t += dt
-	_flash = maxf(0.0, _flash - dt)
-	# The preview stays where the player turns it.
-	# held directions: the stick (no events to count) and a held D-pad repeat here; keys repeat by echo
+# The projected footprint stays legible on a rug, under furniture, and at
+# every zoom level. A cross and a front arrow keep color optional.
+func _draw_guide():
+	if not is_instance_valid(home) or home.placing != self or not is_instance_valid(home.place_cam): return
+	if mode == BROWSE and not _hover_room and _card().kind != "room": return
+	var carrying := mode == HOLD
+	var rec: Dictionary = home.candidate() if carrying else home.hovered()
+	var ok := not carrying or _fits_here
+	var tint := Color("77ecc1") if carrying else P.GOLD
+	if not ok: tint = Color("ff8669")
+	var size := Vector2.ONE * ROOM.CELL
+	var xf: Transform3D
+	var wall := false
+	if not rec.is_empty():
+		var it: Dictionary = home.items[rec.id]
+		xf = home.rec_xf(rec)
+		wall = int(rec.wall) >= 0
+		size = Vector2(float(it.w), float(it.d)) * ROOM.CELL
+		if wall: size.y = maxf(.38, it.h)
+	elif mode == ARRANGE:
+		xf = home._hl.transform
+		wall = int(home.cursor.wall) >= 0
+	else: return
+	var outline := PackedVector2Array()
+	for v in [Vector2(-1,-1), Vector2(1,-1), Vector2(1,1), Vector2(-1,1)]:
+		var p: Vector2 = v * size * .5
+		var offset := Vector3(p.x, p.y, .05) if wall else Vector3(p.x, .04, p.y)
+		var at := home.room.to_global(xf * offset) as Vector3
+		if home.place_cam.is_position_behind(at): return
+		outline.append(home.place_cam.unproject_position(at))
+	outline.append(outline[0])
+	var ink := Color(P.INK, .85)
+	guide.draw_polyline(outline, ink, 4.5*dp, true)
+	guide.draw_polyline(outline, tint, 2.4*dp, true)
+	if not ok:
+		var at := (outline[0] + outline[2]) * .5
+		guide.draw_circle(at, 11*dp, P.WALNUT, true, -1, true)
+		for sign in [-1., 1.]:
+			var d := Vector2(sign, 1) * 5 * dp
+			guide.draw_line(at - d, at + d, tint, 3*dp, true)
+	elif carrying and not wall:
+		var to := (outline[2] + outline[3]) * .5
+		var ahead := (to - (outline[0] + outline[1]) * .5).normalized() * dp
+		var side_step := ahead.orthogonal() * 7.
+		var tip := PackedVector2Array([to + side_step, to + ahead*10., to - side_step])
+		guide.draw_colored_polygon(tip, tint)
+		guide.draw_polyline(tip, ink, dp, true)
+
+func _step_dir(direction: String):
+	_held_dir = direction
+	_rep = .36
+	_press(direction.trim_prefix("ui_"))
+
+# UI actions aggregate every controller, even if a guest event was handled.
+# Read the host's physical controls for repeat, orbit, zoom and pan.
+func _poll_pad(dt: float):
+	var host := int(Engine.get_meta("coop_host_device", -1))
+	if host < 0:
+		if not Engine.get_meta("coop_pads", []).is_empty():
+			_held_dir = ""
+			return
+		host = _solo_pad
 	var held := ""
-	for a in DIRS:
-		if Input.is_action_pressed(a): held = a
-	var stick := Vector2(Input.get_joy_axis(0, JOY_AXIS_LEFT_X), Input.get_joy_axis(0, JOY_AXIS_LEFT_Y))
-	if held == "" and stick.length() > 0.5:  # in case a binding dropped the stick from the ui_ actions
+	for button in DPAD:
+		if Input.is_joy_button_pressed(host, button): held = DPAD[button]
+	var stick := Vector2(Input.get_joy_axis(host, JOY_AXIS_LEFT_X), Input.get_joy_axis(host, JOY_AXIS_LEFT_Y))
+	if held == "" and stick.length() > 0.5:
 		held = ("ui_right" if stick.x > 0.0 else "ui_left") if absf(stick.x) > absf(stick.y) else ("ui_down" if stick.y > 0.0 else "ui_up")
-	for device in Input.get_connected_joypads():
-		if Input.is_joy_button_pressed(device, JOY_BUTTON_RIGHT_STICK): held = ""
+	var pan := Input.is_joy_button_pressed(host, JOY_BUTTON_RIGHT_STICK)
+	if pan: held = ""
 	if held == "":
 		_held_dir = ""
 	elif held != _held_dir:
-		_held_dir = held
-		_dir_key = false
-		_rep = 0.36
-		_press(held.trim_prefix("ui_"))
-	elif not _dir_key:
+		_step_dir(held)
+	else:
 		_rep -= dt
 		if _rep <= 0.0:
 			_rep = 0.13
 			_press(held.trim_prefix("ui_"))
-	var look := Vector2(Input.get_axis("look_left", "look_right"), Input.get_axis("look_up", "look_down"))
+	var look := Vector2(Input.get_joy_axis(host, JOY_AXIS_RIGHT_X), Input.get_joy_axis(host, JOY_AXIS_RIGHT_Y))
 	if look.length() > 0.15: home.orbit_view(look * dt * 150.0)
-	for device in Input.get_connected_joypads():
-		var zoom := Input.get_joy_axis(device, JOY_AXIS_TRIGGER_LEFT) - Input.get_joy_axis(device, JOY_AXIS_TRIGGER_RIGHT)
-		if absf(zoom) > 0.12: home.zoom_view(zoom * dt)
-		if Input.is_joy_button_pressed(device, JOY_BUTTON_RIGHT_STICK):
-			var pan := Vector2(Input.get_joy_axis(device, JOY_AXIS_LEFT_X), Input.get_joy_axis(device, JOY_AXIS_LEFT_Y))
-			if pan.length() > 0.15: home.pan_view(pan * dt * 300.0)
+	var zoom := Input.get_joy_axis(host, JOY_AXIS_TRIGGER_LEFT) - Input.get_joy_axis(host, JOY_AXIS_TRIGGER_RIGHT)
+	if absf(zoom) > 0.12: home.zoom_view(zoom * dt)
+	if pan and stick.length() > .15: home.pan_view(stick * dt * 300.)
+
+func _process(dt: float):
+	if not is_instance_valid(home) or home.placing != self: return
+	var expired := _flash > 0. and _flash <= dt
+	_flash = maxf(0.0, _flash - dt)
+	_poll_pad(dt)
 	# focus never gets lost: a drawer row always holds it while this is the screen
 	var cui := get_node_or_null("/root/ControllerUI")
 	if cui == null or cui.screen() == self:
 		var owner := get_viewport().gui_get_focus_owner()
 		if owner == null or not owner.is_visible_in_tree() or not list.is_ancestor_of(owner) or owner.is_queued_for_deletion(): _focus_sel()
-	_refresh()
+	# Mouse and pad actions refresh directly. Only time, device changes
+	# and new gifts can affect the drawer while the player is idle.
+	if _pressing_ui and not Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT): _pressing_ui = false
+	if not _pressing_ui and (expired or _toolbar_device != PROMPTS.device() or _last_balance != home.available_bucks() or _last_count != home.state().placed.size()):
+		_refresh()
+	elif _guide_pose != home.place_cam.transform:
+		_guide_pose = home.place_cam.transform
+		guide.queue_redraw()
 
 # --- input --------------------------------------------------------------------------------------------------------------
 func _over_ui(p: Vector2) -> bool:
@@ -808,16 +1202,31 @@ func _over_ui(p: Vector2) -> bool:
 func _handled():
 	get_viewport().set_input_as_handled()
 
-func _key_button(e: InputEventKey) -> String:
-	match e.physical_keycode:
+static func command(e: InputEvent) -> String:
+	if e is InputEventJoypadButton:
+		return PAD.get(e.button_index, DPAD.get(e.button_index, ""))
+	if e is InputEventAction:
+		# Explicit actions from a virtual control are already resolved.
+		return str(e.action) if e.action in DIRS else ACTIONS.get(e.action, "")
+	if not e is InputEventKey: return ""
+	var key: Key = e.physical_keycode if e.physical_keycode != KEY_NONE else e.keycode
+	if e.ctrl_pressed or e.meta_pressed:
+		if key == KEY_Z: return "redo" if e.shift_pressed else "undo"
+		if key == KEY_Y: return "redo"
+		return ""
+	match key:
+		KEY_U: return "undo"
+		KEY_I: return "redo"
+		KEY_C: return "section"
 		KEY_W, KEY_UP: return "up"
 		KEY_S, KEY_DOWN: return "down"
 		KEY_A, KEY_LEFT: return "left"
 		KEY_D, KEY_RIGHT: return "right"
 		KEY_ENTER, KEY_KP_ENTER, KEY_SPACE, KEY_F: return "a"
 		KEY_ESCAPE, KEY_BACKSPACE: return "b"
-		KEY_DELETE: return "x"
-		KEY_TAB: return "y"
+		KEY_DELETE: return "store"
+		KEY_G: return "find"
+		KEY_TAB: return "move"
 		KEY_R: return "rotate"
 		KEY_Q: return "lb"
 		KEY_E: return "rb"
@@ -827,69 +1236,83 @@ func _key_button(e: InputEventKey) -> String:
 		KEY_HOME: return "reset"
 	return ""
 
+# A replacement Start belongs to co-op. Consume even a rejected event here
+# so guest Back cannot reach the shared lifestyle panel during a session.
+static func guest_input(main: Node, e: InputEvent) -> bool:
+	if not (e is InputEventJoypadButton or e is InputEventJoypadMotion) or e.device < 0: return false
+	var host := int(Engine.get_meta("coop_host_device", -1))
+	if e.device == host or (host < 0 and Engine.get_meta("coop_pads", []).is_empty()): return false
+	var coop = main.get("coop")
+	if coop: coop.handle_join_input(e)
+	return true
+
 func _input(e: InputEvent):
 	if not is_instance_valid(home) or home.placing != self: return
+	if guest_input(home.main, e):
+		_handled()
+		return
+	if (e is InputEventJoypadButton or e is InputEventJoypadMotion) and e.device >= 0: _solo_pad = e.device
 	PROMPTS.note_event(e)
 	# Click/tap places; dragging orbits. Middle/Shift-drag pans; wheel/pinch zooms.
 	if e is InputEventMouseButton or e is InputEventMouseMotion or e is InputEventScreenTouch or e is InputEventScreenDrag:
-		if _over_ui(e.position) and home.view_controls._drag == 0 and home.view_controls._touches.is_empty(): return
+		# Switching from a pad to the mouse changes the button glyphs.
+		# Keep the pressed button alive until its release is delivered.
+		if e is InputEventScreenTouch or (e is InputEventMouseButton and e.button_index == MOUSE_BUTTON_LEFT):
+			_pressing_ui = e.pressed and _over_ui(e.position)
+		if _over_ui(e.position) and home.view_controls._drag == 0 and home.view_controls._touches.is_empty():
+			if _hover_room:
+				_hover_room = false
+				if not _pressing_ui: _refresh()
+			return
 		if home.view_controls.input(e, get_viewport().get_visible_rect().size.y):
 			if home.view_controls.tapped:
 				if home.view_controls.tap_button == MOUSE_BUTTON_LEFT:
-					if mode == BROWSE: mode = ARRANGE
-					var before: Dictionary = home.cursor.duplicate()
-					if home.cursor_from_screen(e.position) and (not (e is InputEventScreenTouch) or before == home.cursor): _press("a")
-				elif home.view_controls.tap_button == MOUSE_BUTTON_RIGHT and mode != BROWSE: _press("rotate")
-			_layout()
+					_room_tap(e.position, e is InputEventScreenTouch)
+				elif home.view_controls.tap_button == MOUSE_BUTTON_RIGHT:
+					if mode == HOLD or (mode == ARRANGE and home.cursor_from_screen(e.position)): _press("rotate")
+			if e is InputEventScreenDrag or e is InputEventMouseButton: _schedule_layout()
 			_refresh()
 			_handled()
 			return
-		if e is InputEventMouseMotion and mode != BROWSE: home.cursor_from_screen(e.position)
+		if e is InputEventMouseMotion and e.device != InputEvent.DEVICE_ID_EMULATION:
+			# In Move things, crossing another piece or bare floor on the
+			# way to Put away must not change the deliberate selection.
+			if mode == ARRANGE or (mode == HOLD and _aim_locked): return
+			_hover_room = home.cursor_from_screen(e.position)
+			if _hover_room and mode != BROWSE: _flash = 0.
+			_refresh()
 		return
-	if e is InputEventKey:
-		var k := _key_button(e)
-		if k == "": return
-		if k == "reset":
-			if e.pressed: home.reset_view()
-			_handled()
-			return
-		if e.pressed:
-			if k in ["up", "down", "left", "right"]:
-				_held_dir = "ui_" + k
-				_dir_key = true
-				_press(k)
-			elif not e.echo:
-				_press(k)
-		if k in ["b", "start"]: _swallow_pause()
-		_handled()
-		return
-	# pad and synthetic actions (InputEventAction): read through the input map
-	var b := ""
-	if e.is_action("ui_cancel"): b = "b"
-	elif e.is_action("ui_accept"): b = "a"
-	elif e.is_action("yaw_left") or (e is InputEventJoypadButton and e.button_index == JOY_BUTTON_LEFT_SHOULDER): b = "lb"
-	elif e.is_action("yaw_right") or (e is InputEventJoypadButton and e.button_index == JOY_BUTTON_RIGHT_SHOULDER): b = "rb"
-	elif e.is_action("cycle_mode"): b = "y"
-	elif e.is_action("use"): b = "x"
-	elif e.is_action("pause"): b = "start"
-	else:
-		for a in DIRS:
-			if e.is_action(a):
-				if e.is_pressed() and not (e is InputEventJoypadMotion) and _held_dir != a:
-					_held_dir = a
-					_dir_key = false
-					_rep = 0.36
-					_press(a.trim_prefix("ui_"))
-				_handled()
-				return
+	var b := command(e)
 	if b == "":
-		if e is InputEventJoypadButton or e is InputEventJoypadMotion: _handled()  # the editor owns the pad
+		if e is InputEventJoypadButton or e is InputEventJoypadMotion: _handled()
 		return
-	if e.is_pressed() and not e.is_echo():
-		_press(b)
+	if e.is_pressed() and (not e.is_echo() or ("ui_" + b) in DIRS):
+		if b == "reset": home.reset_view()
+		elif b in DIRS: _step_dir(b)
+		else: _press(b)
 	if b in ["b", "start"]: _swallow_pause()
-	for action in ["jump", "use", "interact", "cycle_mode", "photo", "map", "pause", "read_book", "bell", "gear", "jet_down", "dive", "hammock"]: Input.action_release(action)
+	for action in ["jump", "use", "interact", "cycle_mode", "photo", "map", "pause", "read_book", "bell", "gear", "jet_down", "dive", "hammock", "quest_log", "toggle_view"]:
+		if e.is_action(action): Input.action_release(action)
 	_handled()
+
+func _room_tap(pos: Vector2, touch: bool):
+	if not home.cursor_from_screen(pos): return
+	if mode == HOLD:
+		# Only the button or a deliberate A / Enter can spend Rabbit Bucks.
+		# A tap first aims the preview, even if it was already on that tile.
+		if home.sample_price() > 0:
+			# Crossing the scene to press Buy must leave the clicked spot in place.
+			_aim_locked = true
+			_flash = 0.
+			return
+		if touch and _last_touch != home.cursor:
+			_last_touch = home.cursor.duplicate()
+			return
+		_press("a")
+	elif not home.hovered().is_empty():
+		_enter_room()
+		_press("a")
+	elif mode == ARRANGE: _say("Choose a piece or use Next piece.")
 
 func _swallow_pause():
 	if is_instance_valid(home) and home.main: home.main._pause_escape_frame = Engine.get_process_frames()

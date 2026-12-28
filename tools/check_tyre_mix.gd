@@ -10,7 +10,7 @@ func _initialize() -> void:
 	bus_ok = bus_ok and AudioServer.get_bus_effect_count(bi) == 1
 	var effect: AudioEffect = AudioServer.get_bus_effect(bi, 0) if bi >= 0 and AudioServer.get_bus_effect_count(bi) > 0 else null
 	bus_ok = bus_ok and effect is AudioEffectLowPassFilter and absf((effect as AudioEffectLowPassFilter).cutoff_hz - 1800.0) < 0.1
-	bus_ok = bus_ok and a.loops.tire_asphalt.bus == "AsphaltTyre" and a.loops.tire_grass.bus == "Vehicle"
+	bus_ok = bus_ok and a.loops.tire_asphalt.bus == "AsphaltTyre" and a.loops.tire_grass.bus == "GrassTyre"
 	var slow: float = a.tire_gain(2.0)
 	var fast: float = a.tire_gain(8.0)
 	var gain_ok: bool = fast > slow and absf(a.ASPHALT_TIRE_TRIM_DB + 10.0) < 0.001

@@ -318,7 +318,8 @@ func _checks():  # on the first frame: the autoloads are in the tree and ready
 	ok(turn == ["porch_day", "a", "b", "c", "porch_day", "a", "b"], "score companions take turns with the theme: %s" % [turn])
 	var kin_all: Array = ["porch_day", "porch_soft", "keys_day"].reduce(func(a, t): return a + MU.score_kin(t, 7.0, "winter"), [])
 	ok(["trail_a", "trail_b", "winter", "quiet", "downtown"].all(func(t): return t in kin_all and MU.SCORE_DB.has(t)), "every companion has its file, level and place: %s" % [kin_all])
-	ok(MU.score_next("keys_soft", "keys_soft", MU.score_kin("keys_soft", 23.0), []) == "keys_soft", "a theme without companions goes on")
+	ok(MU.score_next("keys_soft", "keys_soft", MU.score_kin("keys_soft", 23.0), []) == "river_windows", "downtown after dark takes turns with Windows on the Reedy")
+	ok(MU.score_next("keys_soft", "keys_soft", [], []) == "keys_soft", "a theme without companions goes on")
 	var sc_ok: bool = MU.score_track("trail", 12.0) == "porch_day" and MU.score_track("park", 23.0) == "porch_soft" and MU.score_track("downtown", 14.0) == "keys_day" \
 		and MU.score_track("downtown", 14.0, "rain") == "keys_soft" and MU.score_track("downtown", 14.0, "", true) == "porch_day" and MU.score_track("trail", 2.0, "", false, true) == "keys_day"
 	var sc_files := ["porch_day", "porch_soft", "keys_day", "keys_soft"].filter(func(t):
@@ -386,6 +387,7 @@ var A: Node
 var M: Node3D
 var P: Node3D
 var frame := 0
+var waited := 0
 
 func _mock(src: String, base := "Node3D") -> Node:
 	var g := GDScript.new()
@@ -446,6 +448,11 @@ func _process(_dt: float) -> bool:
 		quit(1 if bad else 0)
 		return false
 	frame += 1
+	# Audio listens for the bells four times a second, by the clock. Frames can pass faster than that: wait until it has
+	# heard 11:57 before noon comes, and then until it has noticed noon and the bus at the kerb.
+	if waited < 900 and (frame == 30 and not A._last.has("hour") or frame == 60 and not ("church_bell_noon" in A.played and "bus_door" in A.played)):
+		waited += 1
+		frame -= 1
 	if frame == 1:
 		A._recent.clear()  # the static tests above played church_bell_noon/bus_door; cooldowns must not block the runtime run
 	P.velocity = Vector3(0, -2, 0)

@@ -1,4 +1,5 @@
 extends PanelContainer
+const WALLET := preload("res://ride_wallet.gd")
 const PAPER = preload("res://ui/palette.gd")
 # One live model, a compact category picker and paged products; no long catalogue scroll.
 # b32: Ride kit (bike/skate/scooter add-ons) and worn accessories, permanent upgrades beside the classic
@@ -94,6 +95,11 @@ var _lens := 42.
 var _last := ""
 var _sure := ""        # what the button said before it asked "Yes, buy for 250"; "" while it is not asking
 var _category_index := {}
+var _wallet_dirty := false
+var _shown_bucks := -1
+var _shown_owned := -1
+var _shown_pending := false
+var _shown_ride := false
 const ART = preload("res://ui/hud_art.gd")
 
 func _ready():
@@ -211,9 +217,54 @@ func _ready():
 		if at >= 0: category = "Vehicles"; index = at
 	layout()
 	refresh()
+	var gp = life.main.get("_guest_progress")
+	if gp and gp.has_signal("updated") and not gp.updated.is_connected(_on_wallet_updated):
+		gp.updated.connect(_on_wallet_updated)
 	get_viewport().size_changed.connect(layout)
 	(purchase if purchase.text == RIDE else next_b).grab_focus()  # never on Buy: the A that closed the last card must not spend anything
 	ControllerUI.focus_screen(self)
+
+func _exit_tree():
+	if life != null and is_instance_valid(life.main):
+		var gp = life.main.get("_guest_progress")
+		if gp and gp.has_signal("updated") and gp.updated.is_connected(_on_wallet_updated):
+			gp.updated.disconnect(_on_wallet_updated)
+
+func _item_pending(it: Dictionary) -> bool:
+	if WALLET.pending(life.main, "store/" + str(it.id)): return true
+	return it.kind == "vehicle" and WALLET.pending(life.main, "ride/" + str(it.get("value", it.id)))
+
+func _record_wallet():
+	if life == null or not is_instance_valid(life.main): return
+	_shown_bucks = WALLET.available(life.main, life.main.save)
+	_shown_owned = life.main.save.get("owned", []).size()
+	if items.is_empty() or index < 0 or index >= items.size():
+		_shown_pending = false
+		_shown_ride = false
+		return
+	var it: Dictionary = items[index]
+	_shown_pending = _item_pending(it)
+	_shown_ride = it.kind == "vehicle" and _can_ride(str(it.get("value", it.id)))
+
+func _wallet_changed() -> bool:
+	if life == null or not is_instance_valid(life.main): return false
+	if WALLET.available(life.main, life.main.save) != _shown_bucks: return true
+	if life.main.save.get("owned", []).size() != _shown_owned: return true
+	if items.is_empty() or index < 0 or index >= items.size(): return false
+	var it: Dictionary = items[index]
+	if _item_pending(it) != _shown_pending: return true
+	return it.kind == "vehicle" and _can_ride(str(it.get("value", it.id))) != _shown_ride
+
+func _on_wallet_updated():
+	if _wallet_dirty or not is_inside_tree() or is_queued_for_deletion(): return
+	_wallet_dirty = true
+	_apply_wallet_update.call_deferred()
+
+func _apply_wallet_update():
+	if not _wallet_dirty: return
+	_wallet_dirty = false
+	if not is_inside_tree() or is_queued_for_deletion(): return
+	refresh()
 
 func _build_preview():
 	studio.name = "PreviewBox"
@@ -358,7 +409,7 @@ func _decor_items() -> Array:
 	return h.store_items().map(func(it): return {"id": it.id, "kind": "decor", "name": it.name, "price": int(it.price), "description": it.desc, "cat": it.cat})
 func _refresh_decor(it: Dictionary):
 	var h := _home()
-	var bucks: int = int(life.main.save.get("bucks",0))
+	var bucks := WALLET.available(life.main, life.main.save)
 	var n: int = h.owned_n(str(it.id))
 	var lock: String = h.lock_reason()
 	_set_tag("locked" if lock != "" else "price", int(it.price), bucks, lock != "", "Locked", n)
@@ -407,6 +458,11 @@ func _primary():
 		life.equip_item(it, not worn(it))
 	else:
 		life.buy_item(it)
+		if _item_pending(it):
+			purchase.text = "Ordering…"
+			purchase.disabled = true
+			balance.text = str(WALLET.available(life.main, life.main.save))
+			_record_wallet()
 # One place for the price tag, the balance chip and the detail colour. why = the label shown when locked.
 func _set_tag(state: String, price: int, bucks: int, is_locked: bool, why: String, owned_n := 0):
 	var dp := _dp()
@@ -419,9 +475,11 @@ func _set_tag(state: String, price: int, bucks: int, is_locked: bool, why: Strin
 func _dp() -> float:
 	return preload("res://ui/touch_scroll.gd").dp(get_viewport()) if preload("res://ui/touch_controls.gd").wanted() else 1.0
 func refresh():
+	_wallet_dirty = false
 	_sure = ""
 	preview_camera.v_offset = 0.
 	_refresh_item()
+	_record_wallet()
 	if items.is_empty(): return
 	var it: Dictionary = items[index]
 	title.text = it.name
@@ -461,7 +519,7 @@ func refresh():
 	if purchase.disabled and purchase.has_focus(): next_b.grab_focus.call_deferred()
 
 func _refresh_item():
-	if is_instance_valid(balance): balance.text = str(int(life.main.save.get("bucks", 0)))
+	if is_instance_valid(balance): balance.text = str(WALLET.available(life.main, life.main.save))
 	for k in tab_buttons: tab_buttons[k].set_pressed_no_signal(k == category)
 	items = life.catalog.store.filter(in_category) if category != "Interior Design" else _decor_items()
 	if category == "Gear":
@@ -480,7 +538,7 @@ func _refresh_item():
 		_refresh_decor(it)
 		return
 	var owned: bool = it.id in life.main.save.get("owned",[])
-	var bucks: int = int(life.main.save.get("bucks",0))
+	var bucks := WALLET.available(life.main, life.main.save)
 	var locked: String = life.progression.lock_reason(it)
 	if owned: _set_tag("owned", 0, bucks, false, "In your collection")
 	else: _set_tag("locked" if locked != "" else "price", int(it.price), bucks, locked != "", "Earned in play" if it.has("unlock") else "Locked")
@@ -499,6 +557,9 @@ func _refresh_item():
 		if owned and it.kind == "vehicle" and _can_ride(str(it.value)):
 			purchase.text = RIDE
 			purchase.disabled = false
+	if _item_pending(it):
+		purchase.text = "Ordering…"
+		purchase.disabled = true
 	if is_instance_valid(model): model.free()
 	var view: Dictionary = preload("res://ui/gear_preview.gd").build(life, it)
 	model = view.model
@@ -532,7 +593,7 @@ func _draw_lock():
 	lock_overlay.draw_circle(c + Vector2(0, r * 0.32), r * 0.12, Color("4a3d33"))
 	lock_overlay.draw_line(c + Vector2(0, r * 0.36), c + Vector2(0, r * 0.6), Color("4a3d33"), maxf(2.0, r * 0.09), true)
 func _refresh_ear(it: Dictionary):
-	var bucks: int = int(life.main.save.get("bucks",0))
+	var bucks := WALLET.available(life.main, life.main.save)
 	if it.sold_out: _set_tag("owned", 0, bucks, false, "Cart sold out")
 	else: _set_tag("price", int(it.price), bucks, false, "")
 	detail.text = "%d %s found\n%s" % [it.owned_n, {"tail":"tail", "ear":"ear", "legs":"pair"}[it.kind] + ("" if it.owned_n == 1 else "s"), str(it.description)]
@@ -569,6 +630,8 @@ func _frame_model(m: Node3D, eye: Vector3, at: Vector3):
 	preview_camera.position = c + (eye - at).normalized() * dist
 	preview_camera.look_at(c)
 func _process(dt):
+	if is_visible_in_tree() and _wallet_changed():
+		refresh()
 	if not is_instance_valid(model) or not is_visible_in_tree(): return
 	elapsed += dt
 	var key := float(Input.is_physical_key_pressed(KEY_E))-float(Input.is_physical_key_pressed(KEY_Q))

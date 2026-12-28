@@ -5,7 +5,7 @@ Uses the Immich REST API on localhost:2283 with the key from ~/immich/.env (IMMI
   smart:    CLIP text search ("waterfall with a curved suspension footbridge"), optionally inside a bbox
   metadata: by bbox / date only
 Results are written as a contact sheet + index (path, lat, lon, taken) into --out, and optionally copies of the
-originals (EXIF-rotated, max 2048 px) with --copy. Container paths (/usr/src/app/upload/...) are mapped to the host
+originals (EXIF-rotated, max 2048 px) with --copy. Container paths (/data/... or /usr/src/app/upload/...) are mapped to the host
 library root (--library, default ~/data_pool/immich).
 
 Examples:
@@ -37,6 +37,8 @@ def call(path: str, body: dict | None = None):
 
 
 def host_path(container_path: str, library: str) -> str:
+    if container_path.startswith("/data/"):
+        return os.path.join(library, container_path.removeprefix("/data/"))
     marker = "/upload/"
     i = container_path.find(marker)
     return os.path.join(library, container_path[i + len(marker):]) if i >= 0 else container_path

@@ -1,4 +1,5 @@
 extends Node3D
+const WALLET := preload("res://ride_wallet.gd")
 # b35 Swamp Rabbit ears (A Short Hike's golden feathers for Greenville). Fourteen ears: six from story missions
 # (STORY: get_tree().call_group("rabbit_ears", "grant", quest_id)), five hidden in the world (secrets.json "ears"),
 # three sold at the Ear Keeper's Cart outside Reedy Rides (rising prices; UI may also call buy()). On foot each ear
@@ -99,10 +100,10 @@ func buy() -> bool:
 	if price < 0 or main == null:
 		return false
 	var s := st()
-	if int(s.get("bucks", 0)) < price:
+	if WALLET.available(main, s) < price:
 		main.msg = "The Ear Keeper smiles: \"That one's %d Rabbit Bucks, hon.\"" % price
 		return false
-	s.bucks = int(s.get("bucks", 0)) - price
+	WALLET.adjust(main, s, -price)
 	s.get_or_add("rabbit_powerup_purchases", []).append("shop_%d" % (shop_bought() + 1))
 	grant("shop_%d" % (shop_bought() + 1))
 	return true

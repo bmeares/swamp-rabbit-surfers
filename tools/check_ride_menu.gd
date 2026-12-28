@@ -52,6 +52,24 @@ func run():
 		host.add_child(host.env)
 	host.env.load_state({"season":"spring","hour":10.25,"frozen":true})
 	await settle()
+	if load("res://ui/touch_controls.gd").wanted():
+		for mode in [true,false]:
+			root.size = Vector2i(960,600)
+			await settle()
+			host.save.free_play = mode
+			host.menus._open_pause_touch()
+			await settle()
+			var pause: Control = host.menus.pause_ui
+			var safe := pause.get_node("SafeArea") as Control
+			for page in host.menus.TOUCH_TABS:
+				pause.find_child(page+"Tab",true,false).pressed.emit()
+				for dims in [Vector2i(375,667),Vector2i(844,390),Vector2i(460,884),Vector2i(1280,800)]:
+					root.size = dims
+					await settle()
+					verify(root.get_visible_rect().grow(1.).encloses(safe.get_global_rect()),
+						"%s fits after rotating to %s" % [page,dims])
+			host.menus.close_pause()
+			await settle()
 	for cfg in [[1280,800,true],[1280,800,false],[960,600,false],[460,884,true],[844,434,true]]:
 		root.size=Vector2i(cfg[0],cfg[1])
 		await settle()

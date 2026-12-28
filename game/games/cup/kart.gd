@@ -3,8 +3,10 @@ extends Node3D
 ## Rules in drive() (60 times a second); body.gd does the looks.
 const TOP := 22.0               # m/s
 const TURN := 2.55              # rad/s at full lock: a circle of 8 m at top speed
-const G := 24.0
+const G := preload("res://games/cup/track.gd").G
 const R := .78                  # half as wide as it is
+const SPRING_SPEED := 25.5       # minimum forward momentum until clear of the building
+const STRONG := .6               # from this much help on, the stick picks a lane and the road does the rest
 const LEVELS := [.6, 1.1, 1.7]  # s of drift for blue, gold, pink sparks
 const GIFT := [.55, .95, 1.5]   # s of boost for them
 
@@ -22,6 +24,7 @@ var kick := Vector3.ZERO        # what bumps did to it, fades
 var vy := 0.0
 var air := 0.0                  # s off the ground
 var on_ground := true
+var soaring := false            # off the blue spring ramp, until the wheels touch down
 var steer := 0.0                # what the wheels do, follows the stick in .1 s
 var drift := 0                  # -1 left, 1 right
 var drift_t := 0.0
@@ -64,7 +67,7 @@ func put(way_i: int, at_s: float, side: float):
 	i = w.idx(int(floor(q))); t = q - floor(q); x = side
 	pos = w.spot(at_s, side)
 	yaw = w.yaw(at_s)
-	kick = Vector3.ZERO; vy = 0; on_ground = true; air = 0; steer = 0; drift = 0; spin = 0; turn_back = 0; rate = 0
+	kick = Vector3.ZERO; vy = 0; on_ground = true; air = 0; soaring = false; steer = 0; drift = 0; spin = 0; turn_back = 0; rate = 0
 	position = pos
 	rotation = Vector3(0, yaw, 0)
 	if is_inside_tree(): reset_physics_interpolation()
@@ -108,7 +111,8 @@ func drive(m: float, gas: float, brake: float, rb_hit: bool, rb: bool, dt: float
 	if drift == 0: top *= 1.0 - .06 * absf(steer) * clampf(v / TOP, 0, 1)
 	else: top *= .965
 	if off and boost <= 0: top *= .6
-	if brake > .1 and brake > gas:
+	var braking := brake > .1 and brake > gas
+	if braking:
 		boost = 0.0
 		if v > .3: v = maxf(0, v - 34.0 * brake * dt)
 		else: v = maxf(-7.0, v - 12.0 * brake * dt)
@@ -126,18 +130,13 @@ func drive(m: float, gas: float, brake: float, rb_hit: bool, rb: bool, dt: float
 			on_ground = false; air = 0.0
 			race.sound("hop", pos, -9, 1.25)
 	elif rb_hit and not on_ground and air > .02 and hop > .3 and trick <= 0: _do_trick()
-	if drift == 0 and rb and hop > .1 and hop < .9 and absf(m) > .3 and v > 9 and spin <= 0 and trick <= 0:
+	if drift == 0 and rb and hop > .1 and hop < .9 and absf(m) > .3 and v > 9 and spin <= 0 and trick <= 0 and not soaring:
 		drift = 1 if m > 0 else -1
 		drift_t = 0.0
 		race.sound("drift", pos, -8)
 	if drift != 0:
 		if not rb or v < 7.5 or spin > 0:
-			var l := level()
-			if l > 0 and spin <= 0 and v >= 7.5:
-				give_boost(GIFT[l - 1])
-				race.sound("boost", pos, -5, .92 + l * .06)
-				seat.rumble(.15 * l, .2 * l, .15)
-			drift = 0; drift_t = 0.0
+			_release_drift()
 		elif on_ground:
 			var was := level()
 			drift_t += dt * (.85 + .3 * steer * drift)
@@ -147,7 +146,17 @@ func drive(m: float, gas: float, brake: float, rb_hit: bool, rb: bool, dt: float
 	var turn := steer * TURN * grip
 	if drift != 0: turn = drift * (1.72 + 1.4 * steer * drift) * grip
 	if not on_ground: turn *= .55
-	turn += _help(w, gas) * grip
+	if help >= STRONG and v > 3 and spin <= 0: turn = _guide(w, turn, grip)
+	else: turn = _line_up(w, turn + _help(w, gas) * grip, grip)
+	var before: float = (i + t) * w.step
+	if soaring:
+		# Hold forward momentum until the tail clears the eaves, even under braking.
+		# Steer across the landing strip in the air. Let go to settle near the middle.
+		var r: Dictionary = track.launch
+		if before < r.mid + r.depth * .5 + 3.0: v = clampf(v, SPRING_SPEED, 32.0)
+		var aim: float = steer * (w.half[i] - 1.4)
+		var to: float = w.yaw(before) - clampf((aim - x) / (19.0 - help * 4.0), -.25, .25)
+		turn = angle_difference(to, yaw) * 8.0
 	if turn_back > 0:
 		turn_back -= dt
 		var to: float = w.yaw((i + t) * w.step)
@@ -162,10 +171,41 @@ func drive(m: float, gas: float, brake: float, rb_hit: bool, rb: bool, dt: float
 	pos += (go * v + kick) * dt
 	_where()
 	_wall(dt)
-	_ground(dt)
+	if way == 0 and w == track.main and not soaring and not track.launch.is_empty():
+		var r: Dictionary = track.launch
+		if before >= r.s and before <= r.lip and (i + t) * w.step > r.lip and v > 0 and absf(x - r.x) < r.wide - .2:
+			_launch(w, r)
+	_ground(dt, braking, before)
 	position = pos
 	rotation = Vector3(0, yaw, 0)
 	_lap(dt)
+
+func _release_drift():
+	var l := level()
+	if l > 0 and spin <= 0 and v >= 7.5:
+		give_boost(GIFT[l - 1])
+		race.sound("boost", pos, -5, .92 + l * .06)
+		seat.rumble(.15 * l, .2 * l, .15)
+	drift = 0; drift_t = 0.0
+
+## A spring at the lip. A hop or a trick just before it still gets the full jump.
+func _launch(w, r: Dictionary):
+	soaring = true
+	on_ground = false
+	air = 0.0
+	# A wheel on the sloping shoulder starts a little lower than one on the crown.
+	var low: float = w.spot(r.lip).y + r.high - pos.y
+	vy = r.lift + clampf(low * 1.1, 0, 1.7)
+	if drift != 0: _release_drift()
+	v = clampf(v, SPRING_SPEED, 32.0)
+	turn_back = 0
+	kick = Vector3.ZERO
+	var along: float = w.yaw(r.lip)
+	yaw = along + clampf(angle_difference(along, yaw), -.2, .2)
+	if trick > 0: trick = 3.0
+	race.sound("whoosh", pos, -3, .85)
+	race.burst(pos + Vector3.UP * .3, Color("ffdb72"), 9, 4)
+	seat.rumble(.18, .35, .14)
 
 ## Pulls the nose softly back when it is about to leave the road.
 func _help(w, gas: float) -> float:
@@ -176,6 +216,43 @@ func _help(w, gas: float) -> float:
 	var out := absf(q[2]) - room
 	if out <= 0: return 0.0
 	return -signf(q[2]) * minf(out * .8, 1.9) * help
+
+## What it takes to turn the nose towards a place on the road ahead, in rad/s. + = to the right.
+func _towards(w, ahead: float, side: float, from := -1.0) -> float:
+	var d: Vector3 = w.spot((from if from >= 0 else (i + t) * w.step) + ahead, side) - pos
+	return wrapf(yaw - atan2(-d.x, -d.z), -PI, PI)
+
+## Strong help, for the youngest: the stick moves the kart across the road, the kart follows the bends itself and never turns around.
+func _guide(w, turn: float, grip: float) -> float:
+	var s: float = (i + t) * w.step
+	var ahead := 5.0 + v * .36
+	var room: float = w.half[w.idx(int((s + ahead) / w.step))] - 1.1
+	var side := x + steer * 6.0
+	var r: Dictionary = track.launch
+	if way == 0 and not r.is_empty() and s > r.s - 32.0 and s < r.lip:
+		# Two lanes: a push towards the blue ramp lines up with it, a push away stays on the road.
+		if steer * r.x > .1 or absf(steer) <= .1 and absf(x - r.x) < r.wide: side = r.x
+		elif steer * r.x < -.1: side = -r.x
+	var off_by := _towards(w, ahead, clampf(side, -room, room))
+	for k in range(1, track.ways.size() if way == 0 and absf(steer) > .3 else 1):      # a push towards a shortcut takes it
+		var c = track.ways[k]
+		var to_go: float = 18.0 - fposmod(s - c.s0 + 18.0, w.length)        # < 0: past where it leaves
+		if to_go < -40 or steer * w.find(c.p[8], w.idx(int(c.s0 / w.step)))[2] <= 0: continue
+		var o: Array = c.search(pos)
+		if to_go < -12 and absf(o[2]) > c.half[o[0]]: continue
+		off_by = _towards(c, maxf(5.0, 12.0 - to_go), 0.0, (o[0] + o[1]) * c.step)
+	if drift != 0:
+		if absf(off_by) < .85: return turn
+		drift = 0; drift_t = 0.0                 # sliding away from the road: let go of it
+	return clampf(off_by * 3.4, -TURN * 1.1, TURN * 1.1) * grip
+
+## Once somebody is on the blue ramp, or about to be, late corrections no longer throw them off its side.
+func _line_up(w, turn: float, grip: float) -> float:
+	var r: Dictionary = track.launch
+	if help <= 0 or way != 0 or r.is_empty() or not on_ground or drift != 0 or spin > 0 or v < 6: return turn
+	var s: float = (i + t) * w.step
+	if s < r.s - 7.0 or s > r.lip or absf(x - r.x) > r.wide - .3: return turn
+	return lerpf(turn, clampf(_towards(w, 9.0, r.x) * 4.0, -TURN, TURN) * grip, .75 if s > r.s else .4)
 
 func _where():
 	var w = track.ways[way]
@@ -241,7 +318,7 @@ func _wall(dt: float):
 		race.burst(pos + out * R + Vector3.UP * .5, Color("fff4dc"), 10, 5)
 		seat.rumble(.5, .7, .18)
 
-func _ground(dt: float):
+func _ground(dt: float, braking: bool, before: float):
 	var y: float = track.surface(way, i, t, x)
 	if on_ground:
 		if y < pos.y - .16 - maxf(0, -climb) * dt * 1.5:       # the road is gone: fly
@@ -252,6 +329,7 @@ func _ground(dt: float):
 			climb = lerpf(climb, clampf((y - pos.y) / dt, -8, 8), .35)
 			pos.y = y
 			return
+	for g in track.gaps: if g.way == way and before <= g.s and (i + t) * track.ways[way].step > g.s: vy = maxf(vy, _leap(g))
 	air += dt
 	vy -= G * dt
 	pos.y += vy * dt
@@ -262,13 +340,22 @@ func _ground(dt: float):
 			race.sound("splash", pos)
 			seat.rumble(.4, .4, .3)
 	elif pos.y <= y:
-		if pos.y < y - 1.1 and vy < 0 and air > .3:         # too low for the far bank: into the water as well
+		# When cutting across a shoulder, the next patch of ramp can be higher than
+		# the first airborne step. Follow it up without cancelling the spring.
+		if soaring and vy > 0:
+			pos.y = y
+			return
+		# A long jump can descend over a metre in one tick. Only a real gap has a far bank.
+		if pos.y < y - 1.1 and vy < 0 and air > .3 and track.over_gap(way, before):
 			wet = 1.2
 			race.splash(Vector3(pos.x, track.water, pos.z), 26)
 			race.sound("splash", pos)
 			return
 		pos.y = y
 		on_ground = true
+		if soaring:
+			soaring = false
+			seat.rumble(.25, .2, .1)
 		climb = 0
 		if air > .3:
 			landed = 1.0
@@ -276,9 +363,19 @@ func _ground(dt: float):
 			race.puff(pos, 5)
 		if trick > 0:
 			trick = 0
-			give_boost(.75)
-			race.sound("boost", pos, -5)
+			if not braking:
+				give_boost(.75)
+				race.sound("boost", pos, -5)
 		air = 0.0
+
+## The river only catches who is really slow: at driving speed the ramp before it always carries to the far bank.
+func _leap(g: Dictionary) -> float:
+	var w = track.ways[way]
+	var along := v * dir().dot(w.ahead(g.s))
+	if along < 6: return 0.0
+	var secs: float = (g.len + 1.0) / along
+	var need: float = G * secs * .5 - (pos.y - w.spot(g.s + g.len).y) / secs
+	return minf(need, 9.5 if help >= STRONG else 6.4)
 
 ## On a friend's machine, between two messages from the host: straight on as it was going.
 func coast(dt: float):
@@ -292,7 +389,7 @@ func coast(dt: float):
 	rotation = Vector3(0, yaw, 0)
 
 func _do_trick():
-	trick = 1.6
+	trick = 3.0 if soaring else 1.6
 	race.sound("whoosh", pos, -6, 1.2)
 	race.tricked(self)
 

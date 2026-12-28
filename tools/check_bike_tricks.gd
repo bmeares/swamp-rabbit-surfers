@@ -66,6 +66,9 @@ func wheelie(r: Node, frames: int):
 	tick(r, 5)
 
 func run():
+	if FileAccess.file_exists("user://slot_9002.json") or FileAccess.file_exists("user://trick_check.json"):
+		quit(2)
+		return
 	for child in root.get_children(): child.process_mode = Node.PROCESS_MODE_DISABLED
 	var main := MainFixture.new()
 	main.name = "Main"
@@ -77,8 +80,9 @@ func run():
 	var p2 = rider(main, 2)
 	var guest = rider(main, 3)
 	# Never use a playable slot number in a standalone check.
-	var member := {"rider": p2, "save": {"bucks": 42}, "slot": 9002, "dirty": false}
-	var visitor := {"rider": guest, "save": {}, "slot": 0, "dirty": false}
+	var member := {"index": 2, "rider": p2, "save": {"bucks": 42}, "slot": 9002, "dirty": false}
+	var visitor := {"index": 3, "rider": guest, "save": {}, "slot": 0, "dirty": false}
+	check(SAVE_FILE.write("user://slot_9002.json", member.save), "player two joins from a saved slot")
 	main.coop.members.append_array([member, visitor])
 
 	p1.speed = 0.0

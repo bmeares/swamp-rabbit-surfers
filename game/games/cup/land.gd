@@ -29,6 +29,7 @@ func build(t: TRACK, l: Dictionary):
 	night = l.get("night", 0.0)
 	road_mat = ShaderMaterial.new(); road_mat.shader = preload("res://games/cup/road.gdshader")
 	road_mat.set_shader_parameter("lap", t.main.length); road_mat.set_shader_parameter("night", night)
+	road_mat.set_shader_parameter("calm", race.calm)
 	land_mat = ShaderMaterial.new(); land_mat.shader = preload("res://games/cup/land.gdshader")
 	CLAY.paint().set_shader_parameter("night", night)
 	_t0 = Time.get_ticks_msec()
@@ -40,6 +41,7 @@ func build(t: TRACK, l: Dictionary):
 	for i in t.ways.size(): for side in [-1, 1]: _verge(i, side)
 	lap_time("verge")
 	for i in t.ways.size(): for side in [-1, 1]: _walls(i, side)
+	_turns()
 	lap_time("walls")
 	_ramps()
 	for p in t.pads: _pad(p)
@@ -130,6 +132,7 @@ func _read(a: PackedFloat32Array, x: float, z: float) -> float:
 func height(x: float, z: float) -> float: return _read(h, x, z)
 func on(x: float, z: float, up := 0.0) -> Vector3: return Vector3(x, height(x, z) + up, z)
 func room(x: float, z: float) -> float:       # m free to the nearest road or river
+	if track.beside_roof(Vector3(x, 0, z)): return 0.0
 	return minf(_read(edge, x, z), _read(wet, x, z) - track.plan.get("creek_wide", 0.0) - 2.0)
 
 func _ground():
@@ -314,8 +317,31 @@ func _pad(p: Dictionary):
 		if i: var k := i * 2; ix.append_array([k - 2, k, k - 1, k - 1, k, k + 1])
 	add_mesh(v, n, c, ix, road_mat, uv, uv2)
 
+## The wall straight ahead at a hairpin tells even a first-time driver which way to turn.
+func _turns():
+	var w := track.main
+	for side in [-1, 1]:
+		var c := CLAY.new()
+		c.box(Vector3(0, -.35, 0), Vector3(.15, 2.2, .15), Color("6a4734"))
+		c.box(Vector3(0, 1.24, 0), Vector3(2.44, 1.32, .19), CREAM, null, .09)
+		c.box(Vector3(0, 1.31, .09), Vector3(2.29, 1.18, .11), KIT.INK, null, .05)
+		for x in [-.48, .48]: for y in [-1, 1]:
+			c.box(Vector3(x, 1.77 + y * .18, .18), Vector3(.78, .26, .1), CLAY.a(Color("ffc13f"), .25), null, .04, Vector3(0, 0, -side * y * .65))
+		var board := c.mesh()
+		var last := -10
+		for i in w.n:
+			if w.bend[i] * side < 1.0 / 23 or i - last < 6: continue
+			if track.side_kind[0][0 if side > 0 else 1][i] != "tube": continue
+			var p: Vector3 = _wall_point(w, i, -side)[0] - w.r[i] * side * .51
+			stamp(board, p, w.yaw(i * w.step - 6.0), 1.0, Color.WHITE, 90)
+			last = i
+
 func _ramps():
 	for r in track.ramps:
+		if r.has("roof"):
+			_spring(r)
+			preload("res://games/cup/roofs.gd").build(self, r)
+			continue
 		var w = track.ways[r.way]
 		var hw: float = minf(r.wide, w.half[int(r.s / w.step)] - .15)
 		var cl := CLAY.new()
@@ -333,6 +359,23 @@ func _ramps():
 			last = row
 		cl.quad(last[3], last[2], last[0], last[1], Color("5d3826"), Color("8d5836"))
 		KIT.put(self, cl.mesh(), Vector3.ZERO, CLAY.paint())
+
+func _spring(r: Dictionary):
+	var w := track.main
+	var v := PackedVector3Array(); var n := PackedVector3Array(); var c := PackedColorArray(); var ix := PackedInt32Array()
+	var uv := PackedVector2Array(); var uv2 := PackedVector2Array()
+	for i in 18:
+		var t := i / 16.0
+		var s: float = r.s + t * r.len if i <= 16 else r.lip + TRACK.BACK
+		for x in [-r.wide, -r.wide + TRACK.SHOULDER, r.wide - TRACK.SHOULDER, r.wide]:
+			var y := track.launch_height(s, r.x + x)
+			v.append(w.spot(s, r.x + x, y + .026))
+			n.append((Vector3.UP - w.ahead(s) * (y / r.len * 1.4)).normalized())
+			c.append(Color.WHITE)
+			uv.append(Vector2(x / r.wide, t if i <= 16 else 1.5)); uv2.append(Vector2(1, 10))
+		if i > 0: for k in range(i * 4 - 4, i * 4 - 1):
+			ix.append_array([k, k + 4, k + 1, k + 1, k + 4, k + 5])
+	add_mesh(v, n, c, ix, road_mat, uv, uv2, true).name = "Spring"
 
 func _abutments(g: Dictionary):      # the road ends in masonry on both banks
 	var w = track.ways[g.way]
@@ -778,6 +821,11 @@ func balloon(p: Vector3, size: float, a: Color, b: Color):
 	for x in [-.2, .2]: for z in [-.2, .2]: c.stick(Vector3(x, -.6, z), Vector3(x * .75, .05, z * .75), .018, Color("5b3a28"), 4)
 	var o := clay(c, p, p.x, 0.0, false)
 	o.scale = Vector3.ONE * size
+	if not race.calm:
+		var phase := [p.x]
+		live.append(func(dt: float):
+			phase[0] += dt * .25
+			o.position = p + Vector3(sin(phase[0]) * 3.0, cos(phase[0] * 1.6) * 1.7, 0))
 
 ## A vault over the road from the plan's point a to b: stone mouths, ribs, lamps, grass on top.
 func tunnel(a: Vector2, b: Vector2, high := 6.2):

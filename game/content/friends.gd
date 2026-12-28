@@ -20,6 +20,7 @@
 # HOME hooks: get_tree().call_group("home", "grant_item", id) for keepsakes (gift_info(id) describes one) and
 # call_group("home", "grant_key") once q_mike_pizza is complete (at completion and on load).
 extends Node
+const WALLET := preload("res://ride_wallet.gd")
 
 const DATA := "res://data/content/friends.json"
 const MAX := 5
@@ -398,10 +399,10 @@ func buy_gift(gid: String) -> bool:
 	var g: Dictionary = gifts.get(gid, {})
 	if g.is_empty(): return false
 	var s := st()
-	if int(s.get("bucks", 0)) < int(g.price):
+	if WALLET.available(main(), s) < int(g.price):
 		main().msg = "Need %d Rabbit Bucks." % int(g.price)
 		return false
-	s.bucks = int(s.bucks) - int(g.price)
+	WALLET.adjust(main(), s, -int(g.price))
 	add_gift(gid)
 	content.commit("%s wrapped to go · a gift for a friend (%d in your bag)" % [g.name, int(bag().get(gid, 0))])
 	return true

@@ -4,12 +4,16 @@ publish_updates.py calls write() after every release; run by hand to rebuild the
     python tools/landing_page.py [--update-root /mnt/data_pool/greenville/update] [--site /mnt/data_pool/greenville/site]
 The page is plain UTF-8 HTML. Godot captures from tools/landing/shots/ go to <site>/shots/ and the two web fonts
 from tools/landing/fonts/ (subsets of game/ui/fonts/, OFL) go to <site>/fonts/.
-Sections that describe 2.66, 2.67, 2.68 or 2.69 content appear only once the page shows that version or a later one, so a
-rebuild from an older live channel never advertises features its downloads lack.
+From 2.71, the page also includes two short original recordings in listen/.
+Keep the older template for rollbacks so a restored channel describes the game it serves.
 Deployment: python3 tools/deploy_hsna.py promote (see deploy/RELEASES.md).
 """
 import argparse,html,json,shutil
 from pathlib import Path
+if __package__:
+    from .landing import greenville
+else:
+    from landing import greenville
 ROOT=Path(__file__).resolve().parents[1]
 SHOTS=ROOT/'tools/landing/shots'
 FONTS=ROOT/'tools/landing/fonts'
@@ -20,6 +24,7 @@ TOGETHER=(2,69,0) # Local story roles and split-screen maps
 PARTY=(2,68,0)    # Party Mode made new
 OLDER=None        # gallery marker for pictures that stand in for 2.66 content on older pages
 FRESH=(2,66,0)    # installs older than this need one fresh install (new engine and launcher boundary)
+FLOWERS=(2,71,0)  # Pressed flowers, new cottage records and rooftop routes
 
 # key, label, size hint and short install notes per platform, in page order
 PLATFORMS=[('windows','Windows','Full download',
@@ -114,7 +119,7 @@ PARTY_GALLERY=[  # shot, caption, alt
     ('party-ducks','Duck Derby','Riders on big yellow ducks race down a river past rocks and a golden ring'),
     ('party-ball','Big Ball','Two players run after a beach ball as tall as they are, in front of cheering neighbors'),
 ]
-CONTROLS=[('Move, coast and brake','Left stick','W, release W, S'),('Use or talk','X','F'),('Hop','A','Space'),
+CONTROLS=[('Move, steer, coast and brake','Left stick','W/A/S/D, release W to coast'),('Use or talk','X','F'),('Hop','A','Space'),
           ('Map','LB','M'),('Switch ride','Y','Tab'),('Camera','RB','P'),('Save a postcard','RT','Enter'),('Pause','Start','Esc')]
 
 def version_key(version):
@@ -144,7 +149,10 @@ def gallery_pictures(key):
 def shot_files(version):
     """Every image the page for this version uses, srcset copies included."""
     key=version_key(version)
-    names=[hero(key)[0]]+[row[0] for row in features(key)]+[row[0] for row in gallery_pictures(key)]
+    if key >= FLOWERS:
+        names = greenville.shots()
+    else:
+        names=[hero(key)[0]]+[row[0] for row in features(key)]+[row[0] for row in gallery_pictures(key)]
     files=[]
     for name in names:
         for candidate in (f'{name}.jpg',f'{name}-720.jpg',f'{name}-960.jpg'):
@@ -274,7 +282,8 @@ def picture(name,alt,sizes,width,height,small,eager=False):
 
 # The Mac launchers of these versions embed a Tahoe-only terrain library. Their portable
 # app carries the identical game pack with a broader native deployment target.
-MAC_EDITIONS={'2.66.1':'2.66.1-mac1','2.67.0':'2.67.0-mac1','2.67.3':'2.67.3-mac1','2.68.0':'2.68.0-mac1','2.69.0':'2.69.0-mac1','2.70.0':'2.70.0-mac1'}
+MAC_EDITIONS={'2.66.1':'2.66.1-mac1','2.67.0':'2.67.0-mac1','2.67.3':'2.67.3-mac1','2.68.0':'2.68.0-mac1',
+              '2.69.0':'2.69.0-mac1','2.70.0':'2.70.0-mac1','2.71.0':'2.71.0-mac1'}
 
 def mac_download(version,launcher):
     edition=MAC_EDITIONS.get(version)
@@ -286,6 +295,9 @@ def mac_download(version,launcher):
 def render(version,notes,installers,steam_artwork=None):
     e=html.escape
     key=version_key(version)
+    if key >= FLOWERS:
+        return greenville.render(version, notes, installers, steam_artwork, SITE_URL,
+                                 PLATFORMS, mac_download, picture, CONTROLS)
     new=key>=SUNDAY
     december=key>=DECEMBER
     hero_name,hero_alt=hero(key)
@@ -477,6 +489,10 @@ def write(update_root,site,version=None,notes=None,installers=None,steam_artwork
     (site/'fonts').mkdir(parents=True,exist_ok=True)
     _copy(ROOT/'game/icon.png',site/'shots/icon.png')
     for name in shot_files(version):_copy(SHOTS/name,site/'shots'/name)
+    if version_key(version) >= FLOWERS:
+        for src, relative in greenville.assets():
+            (site/relative).parent.mkdir(parents=True, exist_ok=True)
+            _copy(src, site/relative)
     for p in sorted(FONTS.iterdir()):
         if p.suffix in ('.woff2','.txt'):_copy(p,site/'fonts'/p.name)
     (site/'index.html.next').write_text(render(version,notes or '',installers,steam_artwork),encoding='utf-8')

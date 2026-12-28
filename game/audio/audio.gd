@@ -90,6 +90,7 @@ const SOUNDTRACKS := ["Full soundtrack", "Artist recordings only", "Nature sound
 enum { FULL, ARTISTS, NATURE }
 var soundtrack := FULL
 signal soundtrack_changed
+signal music_volume_changed
 
 var vol := {"master": 1.0, "ambience": 0.8, "sfx": 0.9, "vehicle": 0.8, "music": 0.7, "ui": 0.7}
 var rain := 0.0            # 0..1 for a later weather system
@@ -468,13 +469,22 @@ func save_settings():
 	s["soundtrack"] = soundtrack
 	for k in vol:
 		s["vol_" + k] = snappedf(vol[k], 0.01)
-	FileAccess.open(SETTINGS, FileAccess.WRITE).store_string(JSON.stringify(s))
+	var file := FileAccess.open(SETTINGS, FileAccess.WRITE)
+	if file: file.store_string(JSON.stringify(s))  # a full disk: the setting still holds for this ride
 
+# A seat with a view lowers Ambience and Music itself (interact/sit.gd) and later adds the same amount back. Closing the
+# pause menu on that bench used to undo the first half only, and both stayed 5 dB too loud after she stood up.
+var _bus_set := {}           # "ambience" / "music" -> the level last set here
 func apply_volumes():
 	for k in vol:
 		var i := AudioServer.get_bus_index(VOLS[k])
 		if i >= 0:
-			AudioServer.set_bus_volume_db(i, linear_to_db(maxf(vol[k], 0.0001)))
+			var db := linear_to_db(maxf(vol[k], 0.0001))
+			var seat := 0.0
+			if k in ["ambience", "music"]:
+				if _bus_set.has(k): seat = clampf(AudioServer.get_bus_volume_db(i) - float(_bus_set[k]), -12.0, 0.0)
+				_bus_set[k] = db
+			AudioServer.set_bus_volume_db(i, db + (seat if seat < -0.01 else 0.0))
 			AudioServer.set_bus_mute(i, vol[k] <= 0.001 or (k == "music" and soundtrack == NATURE))
 	if music != null:
 		music.apply_volume_settings()
@@ -492,6 +502,8 @@ func now_playing(main: Node) -> String:
 	if life and life.backing and life.backing.playing: return "Greenville · Steve Eager"
 	if music and soundtrack == FULL and music.story_id() != "":
 		var id: String = music.story_id().get_file().get_basename()
+		if id == "pinckney": return "The Long Way Home"
+		if id == "noma": return "Under the Dogwoods"
 		return str(music._score_manifest().get(id, {}).get("title", id.capitalize()))
 	if life and life.mission_music:
 		var track: String = life.mission_music.selected
@@ -506,6 +518,7 @@ func now_playing(main: Node) -> String:
 func set_volume(k: String, v: float):
 	vol[k] = clampf(v, 0.0, 1.0)
 	apply_volumes()
+	if k in ["music","master"]: music_volume_changed.emit()
 	save_settings()
 	# A menu mutes every bus but Master and Music, so a slider changed in Settings was inaudible. Keep the bus
 	# the player is dragging at its own level for a moment so the change can be heard (and adjusted).
@@ -829,8 +842,15 @@ func _menu_audio(m: Node):
 		_menu_bus_mutes.clear()
 		apply_volumes()
 
+var _main_id := 0
 func _process_body(dt: float):
-	_menu_audio(_main())
+	var scene := _main()
+	var id := scene.get_instance_id() if scene else 0
+	if id != _main_id:
+		_main_id = id
+		_bus_set.clear()  # a seat that went away with its world lets go of the buses
+		apply_volumes()
+	_menu_audio(scene)
 	_warm_streams()
 	if not get_tree().paused:
 		_now += dt

@@ -30,6 +30,14 @@ func _draw():
 	for c in _cut: draw_polyline(c, KIT.OAT, 3 * k, true)
 	var a := _on(race.track.main.spot(0, -9))
 	draw_line(a, _on(race.track.main.spot(0, 9)), KIT.RUST, 4 * k, true)
+	var jump: Dictionary = race.track.launch
+	if not jump.is_empty():
+		var at := _on(race.track.main.spot(jump.lip, jump.x))
+		var up := (_on(race.track.main.spot(jump.lip + 4, jump.x)) - at).normalized() * k
+		var wing := up.orthogonal() * 5
+		var arrow := PackedVector2Array([at - up * 3 - wing, at + up * 3, at - up * 3 + wing])
+		draw_polyline(arrow, KIT.INK, 7 * k, true)
+		draw_polyline(arrow, Color("60e5ff"), 3.5 * k, true)
 	var l: Array = race.karts.values()
 	l.sort_custom(func(x, y): return x.place > y.place)
 	for q in l:

@@ -30,6 +30,7 @@ func run():
 	var tr: Node3D = w.terrain
 	print("colliders=", d.collision_count)
 	check_walk_coverage(d.bench_segs)
+	await check_survivors_walk(d)
 	# ---- benches: flat across, graded along, no steps > 0.12 except real stairs (<= 0.17 risers)
 	var worst_grade := 0.0
 	var worst_step := 0.0
@@ -211,3 +212,86 @@ func check_walk_coverage(segments: Array):
 	ok(is_nan(city._falls_bench_y(Vector2(4.06,0.))),"explicitly rectangular end cap")
 	ok(is_nan(city._falls_bench_y(Vector2(2.,1.03))),"no projection onto grass")
 	city.free()
+
+# The city splits one concrete walk at a short side landing. A check of
+# each centre line that skips its ends can pass with the landing missing.
+# Query the actual paving independently of the player collider and height
+# lookup. Include both passing lanes and the outsides of the hairpins.
+func check_survivors_walk(d: Node3D):
+	as_drawn(d.walk_meshes.walk, DRAWN)
+	as_drawn(d.walk_meshes.stone, DRAWN)
+	var web = w.terrain._web
+	if web:
+		var fork := Vector2(233., 417.8)
+		web.stream_now(fork)
+		as_drawn(web._chunks[Vector2i((fork / web.CH_M).floor())].mi, GROUND)
+	elif not w.terrain.use_terrain3d:
+		# The simple fallback draws 32 m triangles above 4 m collision.
+		for body in w.terrain.get_children():
+			if not body is StaticBody3D: continue
+			for mesh in body.get_children():
+				if not mesh is MeshInstance3D: continue
+				var box: AABB = mesh.global_transform * mesh.get_aabb()
+				if Rect2(box.position.x,box.position.z,box.size.x,box.size.z).intersects(Rect2(223.,399.,20.,39.)):
+					as_drawn(mesh, GROUND)
+	for i in 2: await physics_frame
+	var level := _ray_y(Vector2(233., 417.8), -10., -15.)
+	ok(absf(level + 11.84) < .25, "Survivors Park fork elevation")
+	# The two 50 cm drops in the b107 log and the end of city.Trails 408.
+	for at in [Vector2(234.1833,418.4833), Vector2(234.4893,418.8787), Vector2(237.44,421.45)]:
+		var paving := down(at, -9., -16., DRAWN)
+		ok(not paving.is_empty() and absf(paving.position.y-level) < .01
+			and absf(_ray_y(at,-9.,-16.)-level) < .01 and absf(w.ground_y(at,true)-level) < .01,
+			"Survivors Park landing missing or stepped at " + str(at))
+	# The spur stops short of the return bend. Its fill must not lift
+	# the western edge of the separate paved circle downhill.
+	var verge := Vector2(236.55,422.79)
+	ok(is_nan(w._falls_bench_y(verge)) and down(verge,-10.,-12.,DRAWN).is_empty(),
+		"Survivors Park landing runs into the return bend")
+	var circle := Vector2(241.1,416.6)
+	ok(absf(w.terrain.height(circle.x,circle.y)+17.35)<.15, "Survivors Park paved circle grade")
+	if web:
+		var base := down(circle,-9.,-25.,GROUND)
+		ok(not base.is_empty() and absf(base.position.y+17.35)<.15, "Survivors Park streamed circle grade")
+	var samples := 0
+	var bad := []
+	var worst := 0.
+	var rise := 0.
+	var cover := -INF
+	var walks := ["gis_408_0","gis_409_0","survivors_landing"]
+	for row in d.bench_report:
+		if row[0] in walks:
+			ok(row[5] == 0 and row[3] <= .06, "Survivors Park concrete walk has steps or a steep grade on " + row[0])
+	for path in d.bench_profiles:
+		if path.id not in walks: continue
+		walks.erase(path.id)
+		for side: float in [-.98,-.5,0.,.5,.98]:
+			var previous := NAN
+			for k in path.P.size()-1:
+				var a: Vector2 = path.P[k] + path.N[k] * path.hw * side
+				var b: Vector2 = path.P[k+1] + path.N[k+1] * path.hw * side
+				var steps := ceili(a.distance_to(b)/.1)
+				for j in steps:
+					var at := a.lerp(b,(j+.5)/steps)
+					samples += 1
+					var paving := down(at,-9.,-18.,DRAWN)
+					var floor_hit := down(at,-9.,-18.)
+					if paving.is_empty() or floor_hit.is_empty():
+						bad.append(at)
+						continue
+					var y: float = paving.position.y
+					var delta := maxf(absf(y-floor_hit.position.y),absf(y-w.ground_y(at,true)))
+					var dirt: float = w.terrain.height(at.x,at.y)
+					if not w.terrain.use_terrain3d:
+						var visible := down(at,-9.,-25.,GROUND)
+						if visible.is_empty(): bad.append(at)
+						else: dirt = maxf(dirt,visible.position.y)
+					var dy := 0. if is_nan(previous) else absf(y-previous)
+					if not is_finite(delta) or delta > .003 or dy > .018 or dirt > y-.003: bad.append(at)
+					worst = maxf(worst,delta)
+					rise = maxf(rise,dy)
+					cover = maxf(cover,dirt-y)
+					previous = y
+	print("SURVIVORS WALK samples=",samples," floor error=",worst," step=",rise," terrain above=",cover)
+	ok(walks.is_empty(), "Missing Survivors Park paths " + str(walks))
+	ok(samples>3200 and bad.is_empty(),"Survivors Park pavement, collision and grade at "+str(bad.slice(0,4)))

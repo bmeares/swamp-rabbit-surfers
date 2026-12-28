@@ -266,6 +266,17 @@ func road_path(from: Vector2, to: Vector2, trail := false) -> Array:
 	path.append(to)
 	return path
 
+# A way in to a friend with nothing solid on its last 25 m, as near to `dir` as there is one.
+func open_side(at: Vector2, level: float, dir: Vector2) -> Vector2:
+	for turn in [0, 45, -45, 90, -90, 135, -135, 180]:
+		var d := dir.rotated(deg_to_rad(turn))
+		var from: Vector3 = host.ground(at - d * 25.0, false, true, level)
+		if absf(from.y - level) > 3.0: continue
+		var ray := PhysicsRayQueryParameters3D.create(from + Vector3.UP * .9, Vector3(at.x, level + .9, at.y))
+		ray.exclude = [rider.get_rid()]
+		if rider.get_world_3d().direct_space_state.intersect_ray(ray).is_empty(): return d
+	return dir
+
 # A guidance-graph point 25-70 m from a friend on the trail under a bridge, at their level all the way in.
 func low_approach(at: Vector2, level: float) -> Vector2:
 	var trail_pts := {}
@@ -333,6 +344,7 @@ func convoy(label: String, strong: bool):
 			# a run-up 25 m back along the way in (a wedge assist may have set the rider down right on the friend)
 			var back: Vector2 = path[path.size() - 2] if path.size() >= 2 else xz(rider.global_position)
 			var dir := (at - back).normalized() if back.distance_to(at) > 1.0 else Vector2(0, -1)
+			dir = open_side(at, level, dir)   # Steve: the last leg of the road leads against the wall of the TD Stage
 			if xz(rider.global_position).distance_to(at) < 20.0:
 				await teleport(at - dir * 25.0, atan2(-dir.x, -dir.y), level)
 			var out := at + dir * 30.0
@@ -415,6 +427,11 @@ func dozer(label: String, strong: bool):
 	check(job != null and job.groups.size() == RULES.GROUPS, label + ": the asphalt comes up in three drainage groups", job.groups.size() if job else -1)
 	var lows: Array = job.groups.map(func(g): return g.map(func(z): return float(z.y)).min())
 	check(float(lows[0]) <= float(lows.min()) + .001, label + ": the lit zone starts at the low end", lows)
+	# The truck backs up toward a pile that is slow in coming, and "LOAD HERE" comes along.
+	var stood: Vector2 = job.truck_xz
+	job._truck_helps()
+	await physics(ceili(2.0 * Engine.physics_ticks_per_second))
+	check(job.truck_xz.distance_to(stood) > 1.0 and xz(job.bed_ring.global_position).distance_to(job._bed()) < .5, label + ": the loading ring follows the truck", [job.truck_xz.distance_to(stood), xz(job.bed_ring.global_position).distance_to(job._bed())])
 	var guard := Engine.get_physics_frames() + 60 * 300
 	var phase := "approach"
 	var target_slab: Dictionary = {}
@@ -568,8 +585,11 @@ func paths(label: String, strong: bool):
 	var job = finale.job
 	var guard := Engine.get_physics_frames() + 60 * 300
 	var steep_tried := {}
+	var line_s := 0.0      # how long Knox's line at the overlook stands on the screen
 	while finale.job == job and Engine.get_physics_frames() < guard:
-		if job.path_i >= job.paths.size(): await physics(1); continue
+		if job.path_i >= job.paths.size():
+			if finale.hud.caption.visible and "overlook is open" in finale.hud.caption.text: line_s += 1.0 / Engine.physics_ticks_per_second
+			await physics(1); continue
 		var i: int = job.path_i
 		var entry: Dictionary = job.paths[i]
 		var start: Vector2 = entry.nodes[-1]
@@ -600,6 +620,7 @@ func paths(label: String, strong: bool):
 		for k in range(1, pts.size()):
 			var a := Vector2(pts[k - 1][0], pts[k - 1][1]); var b := Vector2(pts[k][0], pts[k][1])
 			if not RULES.leg_ok(job._leg(a, b) if is_instance_valid(job.root) else RULES.leg_grade(dist.gy(a), dist.gy(b), a.distance_to(b)), RULES.DEFAULT_MAX_GRADE + .01): ok_grades = false
+	check(line_s > 3.0, label + ": the news about the overlook can be read before the job ends", snappedf(line_s, .1))
 	check(ok_grades, label + ": every drawn leg is at 1:12 or gentler")
 
 # --- after the story: the plaque's rebuild, the trick jam, the victory lap --------------------------------------------------------------
@@ -646,8 +667,9 @@ func after_story(label: String, strong: bool):
 	check(finale.job_id == "lap", label + ": riding into the gate starts the lap")
 	if finale.job_id == "lap":
 		var gone = finale.job
-		await teleport(finale.lap_start() + Vector2(260, 0))
+		rider.global_position = host.ground(finale.lap_start() + Vector2(260, 0)) + Vector3.UP * .3   # at once: teleport() waits for the place longer than the line stands
 		await physics(10)
+		check(finale.hud.caption.visible and "ride the gold ring at the gate" in finale.hud.caption.text, label + ": the reason for the abandoned lap can be read", finale.hud.caption.text)
 		check(gone.abandoned and finale.job_id == "" and finale.hud.card.text == "LAP ABANDONED" and not bool(host.save.get(RULES.SAVE_KEY, {}).get("lap", false)) and finale.lap_offered(), label + ": riding far off abandons the lap out loud; it stays offered", [gone.abandoned, finale.hud.card.text])
 	await teleport(finale.lap_start() + Vector2(0, -20))
 	await physics(20)

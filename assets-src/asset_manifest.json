@@ -4901,6 +4901,66 @@
     "source": "assets-src/buildings/warehouse_brick_4f_lod1.blend",
     "triangles": 5000
   },
+  "content/gigs/courier": {
+    "asset": "game/content/gigs/courier.glb",
+    "bytes": 83552,
+    "collision_triangles": 0,
+    "metadata": {},
+    "sha256": "caede363769c1ee444ef144995244ecc5d559de7bf8d18ebec83d4a2ccc03d0a",
+    "source": "assets-src/gigs/courier.py",
+    "textures": {},
+    "triangles": 2246
+  },
+  "content/gigs/orders": {
+    "asset": "game/content/gigs/orders.glb",
+    "bytes": 863620,
+    "collision_triangles": 0,
+    "metadata": {},
+    "sha256": "e674b34245e640d3b5b913b458737999a08943c84e5b619e5c03f38145f7ca83",
+    "source": "assets-src/gigs/orders.py",
+    "textures": {},
+    "triangles": 25536
+  },
+  "content/gigs/parcels": {
+    "asset": "game/content/gigs/parcels.glb",
+    "bytes": 245424,
+    "collision_triangles": 0,
+    "metadata": {},
+    "sha256": "ea48c3b1b6d29ab49b9b687d4fab402027f0800b5380a961a7a4c554058ef818",
+    "source": "assets-src/gigs/build.py",
+    "textures": {},
+    "triangles": 6459
+  },
+  "content/room_to_grow/art/day": {
+    "asset": "game/content/room_to_grow/art/day.glb",
+    "bytes": 466304,
+    "collision_triangles": 0,
+    "metadata": {},
+    "sha256": "342422b45f56cb508394c5686628b7a0a5a7dde1a8b7d8a2b490cba25e5781e0",
+    "source": "assets-src/room_to_grow/build.py",
+    "textures": {},
+    "triangles": 11748
+  },
+  "content/room_to_grow/art/toys": {
+    "asset": "game/content/room_to_grow/art/toys.glb",
+    "bytes": 757764,
+    "collision_triangles": 0,
+    "metadata": {},
+    "sha256": "ce26e8879a8d6dc6659100a69d88bd8a5615ddc919a61b7195843033b48e48a7",
+    "source": "assets-src/room_to_grow/build.py",
+    "textures": {},
+    "triangles": 17184
+  },
+  "content/room_to_grow/art/yard": {
+    "asset": "game/content/room_to_grow/art/yard.glb",
+    "bytes": 1342084,
+    "collision_triangles": 0,
+    "metadata": {},
+    "sha256": "0a2e06ad6f208d29623757bfed43159b8ec426bf9747ee7133e324ee49e297d9",
+    "source": "assets-src/room_to_grow/build.py",
+    "textures": {},
+    "triangles": 35229
+  },
   "foliage/crepe_myrtle_mature": {
     "asset": "game/assets/v2/foliage/crepe_myrtle_mature.glb",
     "bytes": 1108660,
@@ -19057,10 +19117,260 @@
     },
     "triangles": 1428
   },
+  "games/art/arch": {
+    "asset": "game/games/art/arch.glb",
+    "bytes": 147916,
+    "collision_triangles": 0,
+    "metadata": {},
+    "sha256": "56e9fc06c96ff5d41b96203d4ec15fba97809b91b6741aee2945c882c2878e0a",
+    "source": "assets-src/party/build.py",
+    "textures": {},
+    "triangles": 7096
+  },
+  "games/art/duck": {
+    "asset": "game/games/art/duck.glb",
+    "bytes": 134672,
+    "collision_triangles": 0,
+    "metadata": {},
+    "sha256": "72d6b0518122c6cf37b7a9381068c1132f226452099e3740b6f871ce403c1e1d",
+    "source": "assets-src/party/build.py",
+    "textures": {},
+    "triangles": 6484
+  },
+  "games/art/foam_ball": {
+    "asset": "game/games/art/foam_ball.glb",
+    "bytes": 35432,
+    "collision_triangles": 0,
+    "metadata": {},
+    "sha256": "46ef7baa106911f52ea004ba5c857af4c1533311e0122050a229aac572086857",
+    "source": "assets-src/party/build.py",
+    "textures": {},
+    "triangles": 1712
+  },
+  "games/art/foam_block": {
+    "asset": "game/games/art/foam_block.glb",
+    "bytes": 20880,
+    "collision_triangles": 0,
+    "metadata": {},
+    "sha256": "12b6934fbd7cd94b0aa64e4f49b445bacc4440cd4eb6e0ecb0285a7490665e4d",
+    "source": "assets-src/party/build.py",
+    "textures": {},
+    "triangles": 976
+  },
+  "games/art/fox": {
+    "asset": "game/games/art/fox.glb",
+    "bytes": 134596,
+    "collision_triangles": 0,
+    "metadata": {},
+    "sha256": "8d4d26e5e4aa27d71e25cb1b24ebb1669dfcf9459223afdcb05033c50d6e538e",
+    "source": "assets-src/party/build.py",
+    "textures": {},
+    "triangles": 6352
+  },
+  "games/art/golden_carrot": {
+    "asset": "game/games/art/golden_carrot.glb",
+    "bytes": 64148,
+    "collision_triangles": 0,
+    "metadata": {},
+    "sha256": "f4e0307a47b93be6365b3c82cc90596df8a28618d53c849cf636e4f26c0a4548",
+    "source": "assets-src/party/build.py",
+    "textures": {},
+    "triangles": 3100
+  },
+  "games/art/kart_1": {
+    "asset": "game/games/art/kart_1.glb",
+    "bytes": 195112,
+    "collision_triangles": 0,
+    "metadata": {},
+    "sha256": "73bc59f00ba24434604405696ff838e9e5907a6b7d45d0a8176f91558c9730c0",
+    "source": "assets-src/party/build.py",
+    "textures": {},
+    "triangles": 9264
+  },
+  "games/art/kart_2": {
+    "asset": "game/games/art/kart_2.glb",
+    "bytes": 204912,
+    "collision_triangles": 0,
+    "metadata": {},
+    "sha256": "a2e7259e67af868ca9b29b9f48c3a15dfc316155354ccc322be965bb0c3a8a8a",
+    "source": "assets-src/party/build.py",
+    "textures": {},
+    "triangles": 9712
+  },
+  "games/art/kart_3": {
+    "asset": "game/games/art/kart_3.glb",
+    "bytes": 209328,
+    "collision_triangles": 0,
+    "metadata": {},
+    "sha256": "732b86e8b6309e48afff834e73b7982b8ff150f3c57577e25511a3d65c980ef4",
+    "source": "assets-src/party/build.py",
+    "textures": {},
+    "triangles": 9944
+  },
+  "games/art/kart_4": {
+    "asset": "game/games/art/kart_4.glb",
+    "bytes": 190308,
+    "collision_triangles": 0,
+    "metadata": {},
+    "sha256": "c31bf4ff57d12397d6f4fbb7ca6bea78371b4ce4a19837d12065b274f58b627c",
+    "source": "assets-src/party/build.py",
+    "textures": {},
+    "triangles": 9052
+  },
+  "games/art/kart_5": {
+    "asset": "game/games/art/kart_5.glb",
+    "bytes": 175436,
+    "collision_triangles": 0,
+    "metadata": {},
+    "sha256": "83ebc47f897690b9a3c845eb052ce1ecd751783b3f16640d59a8eab28357f170",
+    "source": "assets-src/party/build.py",
+    "textures": {},
+    "triangles": 8328
+  },
+  "games/art/kart_6": {
+    "asset": "game/games/art/kart_6.glb",
+    "bytes": 204540,
+    "collision_triangles": 0,
+    "metadata": {},
+    "sha256": "916a848216ffe55d4e48b651500962c4ae19b002fe27f7353f77c59d75bf05aa",
+    "source": "assets-src/party/build.py",
+    "textures": {},
+    "triangles": 9744
+  },
+  "games/art/lily_1": {
+    "asset": "game/games/art/lily_1.glb",
+    "bytes": 46520,
+    "collision_triangles": 0,
+    "metadata": {},
+    "sha256": "f935e47d058b822e998c5413475789236fb7e9243b8c0dbdc6e2d0133c995395",
+    "source": "assets-src/party/build.py",
+    "textures": {},
+    "triangles": 2244
+  },
+  "games/art/lily_2": {
+    "asset": "game/games/art/lily_2.glb",
+    "bytes": 52028,
+    "collision_triangles": 0,
+    "metadata": {},
+    "sha256": "a9c5f8c04bde5c5ccc2813e316ff2890bf8d2524a91d7c3ae3c5dccc0fa437b3",
+    "source": "assets-src/party/build.py",
+    "textures": {},
+    "triangles": 2508
+  },
+  "games/art/lily_3": {
+    "asset": "game/games/art/lily_3.glb",
+    "bytes": 78388,
+    "collision_triangles": 0,
+    "metadata": {},
+    "sha256": "1427ed9fd2abc42da253e53756c3a30787c5a5777b3309b14bbf461f23b2c0ce",
+    "source": "assets-src/party/build.py",
+    "textures": {},
+    "triangles": 3770
+  },
+  "games/art/peach_crate": {
+    "asset": "game/games/art/peach_crate.glb",
+    "bytes": 99296,
+    "collision_triangles": 0,
+    "metadata": {},
+    "sha256": "39a395866d93f990a0853b23c29aac2f3d794277d1ba83d705bf7c72efc61450",
+    "source": "assets-src/party/build.py",
+    "textures": {},
+    "triangles": 4704
+  },
+  "games/art/podium": {
+    "asset": "game/games/art/podium.glb",
+    "bytes": 197684,
+    "collision_triangles": 0,
+    "metadata": {},
+    "sha256": "dff897e88567a06b6cb40fe9da98eca2ae5930f6fcff04f970918865696a4e7a",
+    "source": "assets-src/party/build.py",
+    "textures": {},
+    "triangles": 7842
+  },
+  "games/art/produce_bread": {
+    "asset": "game/games/art/produce_bread.glb",
+    "bytes": 17028,
+    "collision_triangles": 0,
+    "metadata": {},
+    "sha256": "fa2dae1c84eb08178bc7dae9c4e6213f9341b0f723da84d0483db55022a6cbfb",
+    "source": "assets-src/party/build.py",
+    "textures": {},
+    "triangles": 792
+  },
+  "games/art/produce_carrot": {
+    "asset": "game/games/art/produce_carrot.glb",
+    "bytes": 30944,
+    "collision_triangles": 0,
+    "metadata": {},
+    "sha256": "f4d6142947999e45f7c8c7ed7bc4b7137666e7340b8e05d3f5e57a2bbe2bc5b9",
+    "source": "assets-src/party/build.py",
+    "textures": {},
+    "triangles": 1468
+  },
+  "games/art/produce_corn": {
+    "asset": "game/games/art/produce_corn.glb",
+    "bytes": 62792,
+    "collision_triangles": 0,
+    "metadata": {},
+    "sha256": "ad25ef6a2d023add26690c277904c011198cf1209d099802fca7c204a11649f2",
+    "source": "assets-src/party/build.py",
+    "textures": {},
+    "triangles": 2920
+  },
+  "games/art/produce_melon": {
+    "asset": "game/games/art/produce_melon.glb",
+    "bytes": 25400,
+    "collision_triangles": 0,
+    "metadata": {},
+    "sha256": "09ec9abc4441940c532a8a90a7dd4b49e2af67999f90604248c6013aa01aee5c",
+    "source": "assets-src/party/build.py",
+    "textures": {},
+    "triangles": 1216
+  },
+  "games/art/produce_peach": {
+    "asset": "game/games/art/produce_peach.glb",
+    "bytes": 13612,
+    "collision_triangles": 0,
+    "metadata": {},
+    "sha256": "b828265a11896640ae8af5833fc479901706ae117f62bdb64b6da41e919bec19",
+    "source": "assets-src/party/build.py",
+    "textures": {},
+    "triangles": 624
+  },
+  "games/art/produce_tomato": {
+    "asset": "game/games/art/produce_tomato.glb",
+    "bytes": 19040,
+    "collision_triangles": 0,
+    "metadata": {},
+    "sha256": "2e8ac14555c1fac2bd5c10f887ea1282f5db58d9e9f473ce0dd183e2a0578da8",
+    "source": "assets-src/party/build.py",
+    "textures": {},
+    "triangles": 884
+  },
+  "games/art/rabbit": {
+    "asset": "game/games/art/rabbit.glb",
+    "bytes": 155964,
+    "collision_triangles": 0,
+    "metadata": {},
+    "sha256": "ce8365c78776a62e7dd7577272a36f8090f7d36aaf3a7e0ac9fa615722a9a1cd",
+    "source": "assets-src/party/build.py",
+    "textures": {},
+    "triangles": 7408
+  },
+  "games/art/stand": {
+    "asset": "game/games/art/stand.glb",
+    "bytes": 124528,
+    "collision_triangles": 0,
+    "metadata": {},
+    "sha256": "e8858da0e4b192096c2c4929447f63cc473701970711b979865e245a9bf36fa4",
+    "source": "assets-src/party/build.py",
+    "textures": {},
+    "triangles": 5984
+  },
   "landmarks/adaptive_sports_pavilion": {
     "asset": "game/assets/v2/landmarks/adaptive_sports_pavilion.glb",
-    "bytes": 411192,
-    "collision_triangles": 84,
+    "bytes": 460368,
+    "collision_triangles": 108,
     "metadata": {
       "collision": "Slab and columns, unobstructed wide bays; roof above traversal",
       "dimensions_m": [
@@ -19076,8 +19386,8 @@
       "reference_accuracy": "Authored game dimensions; not survey or engineering drawings",
       "representation": "Modeled open adaptive-cycling shelter; not a verified replica of the actual Commons facility"
     },
-    "sha256": "3ab31ce31af3538b32ceadcc05377da05a35bf616f78ebb16eafcd5bc83d0420",
-    "source": "assets-src/landmarks/adaptive_sports_pavilion.blend",
+    "sha256": "8c89f3ac7d14fd21db30b99a74455e839a480f6b802eece09f93c079e8191760",
+    "source": "assets-src/build_sunday_stops.py",
     "textures": {
       "albedo": {
         "file": "game/assets/v2/landmarks/trail_atlas_albedo.png",
@@ -19112,24 +19422,59 @@
         ]
       }
     },
-    "triangles": 4040
+    "triangles": 3922
   },
   "landmarks/adaptive_sports_pavilion_lod1": {
     "asset": "game/assets/v2/landmarks/adaptive_sports_pavilion_lod1.glb",
-    "bytes": 700860,
+    "bytes": 350220,
+    "collision_triangles": 108,
     "metadata": {
       "lod": 1,
       "preservation": "Exact original nodes, colliders, sign/awning primitives and all materials/maps; simplified visible shells only.",
       "source_asset": "game/assets/v2/landmarks/adaptive_sports_pavilion.glb"
     },
-    "sha256": "7e7ee1ef58981026cb16cfcccc8ae7e3aa3c923c70fbfa7584322beacb7a4017",
-    "source": "assets-src/landmarks/adaptive_sports_pavilion_lod1.blend",
-    "triangles": 3000
+    "sha256": "c21826558375064c23d879c825f05c6225b9c4c773d327dcd93c7bc7ab1e40f4",
+    "source": "assets-src/build_sunday_stops.py",
+    "textures": {
+      "albedo": {
+        "file": "game/assets/v2/landmarks/trail_atlas_albedo.png",
+        "sha256": "d592be544b3c0f96c89b2b07b59aba06a67cd03c7d9f4fcf2bd352c7c0edae2c",
+        "size": [
+          2048,
+          2048
+        ]
+      },
+      "emissive": {
+        "file": "game/assets/v2/landmarks/trail_atlas_emissive.png",
+        "sha256": "9d4654ff74ed73499551b5e6207bb8eb90132bdda403d22c74ce3992ee006fbf",
+        "size": [
+          2048,
+          2048
+        ]
+      },
+      "normal": {
+        "file": "game/assets/v2/landmarks/trail_atlas_normal.png",
+        "sha256": "bd82c776575efab551629845cf5ce10ec15daaf3bbc1fe5dc29cf29823ee8c49",
+        "size": [
+          2048,
+          2048
+        ]
+      },
+      "orm": {
+        "file": "game/assets/v2/landmarks/trail_atlas_orm.png",
+        "sha256": "3a1ea2ebeed233e79b24c75977a34c7beb335be80d48e61741c126f86e8902f8",
+        "size": [
+          2048,
+          2048
+        ]
+      }
+    },
+    "triangles": 2890
   },
   "landmarks/childrens_museum_upstate": {
     "asset": "game/assets/v2/landmarks/childrens_museum_upstate.glb",
-    "bytes": 8055492,
-    "collision_triangles": 52,
+    "bytes": 835616,
+    "collision_triangles": 64,
     "metadata": {
       "collision": "Plaza, solid building, entrance treads/terrace/ramp, sculpture solid; decorative rails/landscape visual.",
       "emission": "Window strips and twin-head entrance lamps; light/entry_light_* markers.",
@@ -19145,43 +19490,22 @@
       "modeled_limit": "Approximate exterior informed by contractor entrance photograph; original geometric sculpture, no exhibition copies or interior.",
       "reference": "https://tcmupstate.org/greenville/plan-your-visit/"
     },
-    "sha256": "f45fe58004eb83b6d863b32082a5e79077f7da48f9550a72101f14bdeb769011",
-    "source": "assets-src/landmarks/childrens_museum_upstate.blend",
-    "textures": {
-      "albedo": {
-        "file": "game/assets/v2/landmarks/childrens_museum_upstate_albedo.png",
-        "sha256": "7656bfd11922ca165d14d8f4912738613a44a0e6f40ec0906bad20fe1fa5e41e",
-        "size": [
-          4096,
-          4096
-        ]
-      },
-      "emissive": {
-        "file": "game/assets/v2/landmarks/childrens_museum_upstate_emissive.png",
-        "sha256": "ef0d13539ff03533254888c90119a2dc930cf4bed7f66acfb9f1a9f598138150",
-        "size": [
-          4096,
-          4096
-        ]
-      },
-      "normal": {
-        "file": "game/assets/v2/landmarks/childrens_museum_upstate_normal.png",
-        "sha256": "28047061bf262c8f8b87dbafb3f34c6aa9b63fdb38b46009e026af97f39b953f",
-        "size": [
-          4096,
-          4096
-        ]
-      },
-      "orm": {
-        "file": "game/assets/v2/landmarks/childrens_museum_upstate_orm.png",
-        "sha256": "4d61b3501df09d776e64aa964499b907f9217c573b6be4e641ba35d451674787",
-        "size": [
-          4096,
-          4096
-        ]
-      }
+    "sha256": "d7472295c24c642e08600a5d7cbca2217ae4da66c9ffc5f8b11113a22f2dbd83",
+    "source": "assets-src/december24/landmarks/build.py",
+    "textures": {},
+    "triangles": 12508
+  },
+  "landmarks/childrens_museum_upstate_lod1": {
+    "asset": "game/assets/v2/landmarks/childrens_museum_upstate_lod1.glb",
+    "bytes": 56144,
+    "collision_triangles": 0,
+    "metadata": {
+      "lod": 1
     },
-    "triangles": 96462
+    "sha256": "bb104ce8e7b9c0e0ea52011fbea94dc4b9c8414ee28d545d023b4599e810fb2f",
+    "source": "assets-src/december24/landmarks/build.py",
+    "textures": {},
+    "triangles": 737
   },
   "landmarks/falls_park": {
     "asset": "game/assets/v2/landmarks/falls_park.glb",
@@ -19315,7 +19639,7 @@
   },
   "landmarks/fluor_field": {
     "asset": "game/assets/v2/landmarks/fluor_field.glb",
-    "bytes": 13184152,
+    "bytes": 10731276,
     "collision_triangles": 4136,
     "metadata": {
       "center_field_distance_m": 128,
@@ -19357,47 +19681,47 @@
       "single_turf_layer": true,
       "turf_area_m2": 11755.9283
     },
-    "sha256": "73b9d43ac244bf5307b78546bb4a3ae1f3806322dc696207772632e7914e239e",
-    "source": "assets-src/landmarks/fluor_field.blend",
+    "sha256": "dc5580e12181987819b25cef0e83a1d1f97b3dc485aa344a96394410ed21bbd4",
+    "source": "assets-src/build_sunday_fluor.py",
     "textures": {
       "albedo": {
         "file": "game/assets/v2/landmarks/fluor_field_albedo.png",
-        "sha256": "d56a1834d79fb2cde323c5ffcc62285c0e856640e7803be49dd08e1e3a50d3fc",
+        "sha256": "b277db35095bd07868a82f288dc8b4b4374c386eaf6d9a3144e7e97ca1d54336",
         "size": [
-          4096,
-          4096
+          1024,
+          1024
         ]
       },
       "emissive": {
         "file": "game/assets/v2/landmarks/fluor_field_emissive.png",
-        "sha256": "89864148bd18d9dbf6787f1c71dd88ec7cdae3b3f5323da107a27eee854978c5",
+        "sha256": "028daf5c8fe61775fcf6b15af7e4e0e1a420cb9133b70e8952c935cfde3a8295",
         "size": [
-          4096,
-          4096
+          1024,
+          1024
         ]
       },
       "normal": {
         "file": "game/assets/v2/landmarks/fluor_field_normal.png",
-        "sha256": "d06e1dde19626fc905036bcb844eb15ab2ec8cf739d6a277d644f4a90dbd3124",
+        "sha256": "73b4e4326fe8adf02279f49d7a469e957c250479e40e9bd28f064f906f4cdce3",
         "size": [
-          4096,
-          4096
+          1024,
+          1024
         ]
       },
       "orm": {
         "file": "game/assets/v2/landmarks/fluor_field_orm.png",
-        "sha256": "fbee80a30fa254894eae824fb3f629eb41d517669e1fe232587beed544d2e2d2",
+        "sha256": "79f0e16cd6665f08efb927ee3ee71972eed47d9247de176872e775026be660fd",
         "size": [
-          4096,
-          4096
+          1024,
+          1024
         ]
       }
     },
-    "triangles": 144857
+    "triangles": 88879
   },
   "landmarks/furman_bell_tower": {
     "asset": "game/assets/v2/landmarks/furman_bell_tower.glb",
-    "bytes": 4269904,
+    "bytes": 1314620,
     "collision_triangles": 1548,
     "metadata": {
       "bell_godot_m": [
@@ -19435,47 +19759,14 @@
       ],
       "tower_height_m": 26.82
     },
-    "sha256": "3ebb6c3ff232a52016323c8df62f7496f55211870dc83cc30842320da4864bb3",
-    "source": "assets-src/landmarks/furman_bell_tower.blend",
-    "textures": {
-      "albedo": {
-        "file": "game/assets/v2/landmarks/furman_bell_tower_albedo.png",
-        "sha256": "339fe368b3525c5a7444a99ceac29c35894b4c2a43abf0c7bed91eecad1f488c",
-        "size": [
-          2048,
-          2048
-        ]
-      },
-      "emissive": {
-        "file": "game/assets/v2/landmarks/furman_bell_tower_emissive.png",
-        "sha256": "a6c71c5a4ae47632891388240cb48ce2cf252ec82b5d591a02d92b86bc14ce26",
-        "size": [
-          2048,
-          2048
-        ]
-      },
-      "normal": {
-        "file": "game/assets/v2/landmarks/furman_bell_tower_normal.png",
-        "sha256": "3e9be6c57824d33893042d0dc391940d0fc54465209575a7cac9c47965c954aa",
-        "size": [
-          2048,
-          2048
-        ]
-      },
-      "orm": {
-        "file": "game/assets/v2/landmarks/furman_bell_tower_orm.png",
-        "sha256": "f67c68451bbfefb0114a65e2a02a249503956a7dd0880e6deba5245515cacd08",
-        "size": [
-          2048,
-          2048
-        ]
-      }
-    },
-    "triangles": 39905
+    "sha256": "a8a6d72a2d80eeaab45a571cc9495597aae0e86d800745e0ffe3c63e7b30a6c6",
+    "source": "assets-src/december24/landmarks/build.py",
+    "textures": {},
+    "triangles": 19362
   },
   "landmarks/furman_bell_tower_lod1": {
     "asset": "game/assets/v2/landmarks/furman_bell_tower_lod1.glb",
-    "bytes": 693052,
+    "bytes": 127808,
     "collision_triangles": 780,
     "metadata": {
       "bell_godot_m": [
@@ -19513,48 +19804,15 @@
       ],
       "tower_height_m": 26.82
     },
-    "sha256": "98e5dffcca68e10aabdd8c41f4f5b94321d708fcb12a738b7842158c16fa6277",
-    "source": "assets-src/landmarks/furman_bell_tower_lod1.blend",
-    "textures": {
-      "albedo": {
-        "file": "game/assets/v2/landmarks/furman_bell_tower_albedo.png",
-        "sha256": "339fe368b3525c5a7444a99ceac29c35894b4c2a43abf0c7bed91eecad1f488c",
-        "size": [
-          2048,
-          2048
-        ]
-      },
-      "emissive": {
-        "file": "game/assets/v2/landmarks/furman_bell_tower_emissive.png",
-        "sha256": "a6c71c5a4ae47632891388240cb48ce2cf252ec82b5d591a02d92b86bc14ce26",
-        "size": [
-          2048,
-          2048
-        ]
-      },
-      "normal": {
-        "file": "game/assets/v2/landmarks/furman_bell_tower_normal.png",
-        "sha256": "3e9be6c57824d33893042d0dc391940d0fc54465209575a7cac9c47965c954aa",
-        "size": [
-          2048,
-          2048
-        ]
-      },
-      "orm": {
-        "file": "game/assets/v2/landmarks/furman_bell_tower_orm.png",
-        "sha256": "f67c68451bbfefb0114a65e2a02a249503956a7dd0880e6deba5245515cacd08",
-        "size": [
-          2048,
-          2048
-        ]
-      }
-    },
-    "triangles": 6331
+    "sha256": "eab875825a4cca8e1c9d071dec2d6795b178373b7c9450ab4d915fbbf84c367c",
+    "source": "assets-src/december24/landmarks/build.py",
+    "textures": {},
+    "triangles": 1330
   },
   "landmarks/greenville_county_museum_of_art": {
     "asset": "game/assets/v2/landmarks/greenville_county_museum_of_art.glb",
-    "bytes": 9653056,
-    "collision_triangles": 50,
+    "bytes": 721916,
+    "collision_triangles": 90,
     "metadata": {
       "collision": "Flat plaza, two solid galleries, continuous entrance stairs/landing/side ramp.",
       "emission": "Entry fixtures/path lamps and muted glazing, matching empties.",
@@ -19570,47 +19828,26 @@
       "modeled_limit": "Approximate exterior based on official 2025 entrance photo; vertical concrete panels, gray portal and small black sign. Original abstract sculpture, no collection replicas/interior.",
       "reference": "https://gcma.org/"
     },
-    "sha256": "6259a4d7a2bd167a28ce3ada5b893fa935964e0b52aadfddf81bc8ae1c6b034e",
-    "source": "assets-src/landmarks/greenville_county_museum_of_art.blend",
-    "textures": {
-      "albedo": {
-        "file": "game/assets/v2/landmarks/greenville_county_museum_of_art_albedo.png",
-        "sha256": "b803e813a5643d664270e6fdc9c2e68084d5698de77953d86daf45efd0416c19",
-        "size": [
-          4096,
-          4096
-        ]
-      },
-      "emissive": {
-        "file": "game/assets/v2/landmarks/greenville_county_museum_of_art_emissive.png",
-        "sha256": "ef0d13539ff03533254888c90119a2dc930cf4bed7f66acfb9f1a9f598138150",
-        "size": [
-          4096,
-          4096
-        ]
-      },
-      "normal": {
-        "file": "game/assets/v2/landmarks/greenville_county_museum_of_art_normal.png",
-        "sha256": "c5344887ed2bd6c1cfb4afbc3c9f9caa83db4761f14bc97d5dafceb04fddec38",
-        "size": [
-          4096,
-          4096
-        ]
-      },
-      "orm": {
-        "file": "game/assets/v2/landmarks/greenville_county_museum_of_art_orm.png",
-        "sha256": "9145afd3d7d06dd7e61c87b74dce7417040125ed039682cba5896cdc62bb6323",
-        "size": [
-          4096,
-          4096
-        ]
-      }
+    "sha256": "a92765b5d002d65622efc49b7dc4966dde65160840cfaf57ead2e6c4de1ce267",
+    "source": "assets-src/december24/landmarks/build.py",
+    "textures": {},
+    "triangles": 10531
+  },
+  "landmarks/greenville_county_museum_of_art_lod1": {
+    "asset": "game/assets/v2/landmarks/greenville_county_museum_of_art_lod1.glb",
+    "bytes": 51096,
+    "collision_triangles": 0,
+    "metadata": {
+      "lod": 1
     },
-    "triangles": 96302
+    "sha256": "f201aa90254d4a61e5e1a3d32fd861b0f489fac03050867bb422f2d18dee95e4",
+    "source": "assets-src/december24/landmarks/build.py",
+    "textures": {},
+    "triangles": 810
   },
   "landmarks/greenville_zoo_gate": {
     "asset": "game/assets/v2/landmarks/greenville_zoo_gate.glb",
-    "bytes": 1583264,
+    "bytes": 2388648,
     "collision_triangles": 180,
     "metadata": {
       "collision": "platform-colonly ramped plaza hull (8 cm, rideable), piers, frieze walls, fence runs, planters, ticket building and a turnstile rail line (the zoo side is behind the rails).",
@@ -19650,12 +19887,12 @@
         -0.09
       ]
     },
-    "sha256": "5bf9a725e9c54a99fc43a783fad05d72b9b82cb4fbb688f8980b3a1e8b92e0bb",
-    "source": "assets-src/landmarks/greenville_zoo_gate.blend",
+    "sha256": "edb445b7ab373de46f933302a8cbe3e08e3e26bee2791e234b43d4b762f0c5cd",
+    "source": "assets-src/build_sunday_zoo.py",
     "textures": {
       "albedo": {
         "file": "game/assets/v2/landmarks/greenville_zoo_gate_albedo.png",
-        "sha256": "d841b5b393e8b530f2562321b8a8e31a50a7b88f48f18c296474592567353449",
+        "sha256": "569ea549ecb0f659fcb606c91fc0fbd1769a35383e854b3ed95f7309e6a65f98",
         "size": [
           2048,
           2048
@@ -19663,7 +19900,7 @@
       },
       "emissive": {
         "file": "game/assets/v2/landmarks/greenville_zoo_gate_emissive.png",
-        "sha256": "8f3403a556f5ab0852e530db06a1a50fe4974868b0a02fe476574000c4df3473",
+        "sha256": "d3853cfaf8b5e8a4705120226772f7795a8b0481abdeff7186dc1a8e59189dcd",
         "size": [
           2048,
           2048
@@ -19671,7 +19908,7 @@
       },
       "normal": {
         "file": "game/assets/v2/landmarks/greenville_zoo_gate_normal.png",
-        "sha256": "4b80d286c34cec22985c03ec552697e029b5996884532dbf3a75f4b1ae49449a",
+        "sha256": "0658839aeee9266c44d35c8179874749b2845867a950ef703df6ddeaecdd2228",
         "size": [
           2048,
           2048
@@ -19679,18 +19916,18 @@
       },
       "orm": {
         "file": "game/assets/v2/landmarks/greenville_zoo_gate_orm.png",
-        "sha256": "548b1d613aa7622012609e7fdcf0f48609fad53e51559c16446abd437c497eb4",
+        "sha256": "0f053c7bfe39bed14a3423e42aae4aa6710768e001285c19d795453f440f60bd",
         "size": [
           2048,
           2048
         ]
       }
     },
-    "triangles": 15224
+    "triangles": 20581
   },
   "landmarks/greenville_zoo_gate_lod1": {
     "asset": "game/assets/v2/landmarks/greenville_zoo_gate_lod1.glb",
-    "bytes": 174976,
+    "bytes": 224064,
     "collision_triangles": 180,
     "metadata": {
       "collision": "platform-colonly ramped plaza hull (8 cm, rideable), piers, frieze walls, fence runs, planters, ticket building and a turnstile rail line (the zoo side is behind the rails).",
@@ -19730,12 +19967,12 @@
         -0.09
       ]
     },
-    "sha256": "8c69915bde93b2373a1a789c02a9886e96eed8fdd245054b098c234d5db095b7",
-    "source": "assets-src/landmarks/greenville_zoo_gate_lod1.blend",
+    "sha256": "f68dc3955167a22cce6d4f5e0e0542665837ee15a3fb634f05c50a38fc199f6c",
+    "source": "assets-src/build_sunday_zoo.py",
     "textures": {
       "albedo": {
         "file": "game/assets/v2/landmarks/greenville_zoo_gate_albedo.png",
-        "sha256": "d841b5b393e8b530f2562321b8a8e31a50a7b88f48f18c296474592567353449",
+        "sha256": "569ea549ecb0f659fcb606c91fc0fbd1769a35383e854b3ed95f7309e6a65f98",
         "size": [
           2048,
           2048
@@ -19743,7 +19980,7 @@
       },
       "emissive": {
         "file": "game/assets/v2/landmarks/greenville_zoo_gate_emissive.png",
-        "sha256": "8f3403a556f5ab0852e530db06a1a50fe4974868b0a02fe476574000c4df3473",
+        "sha256": "d3853cfaf8b5e8a4705120226772f7795a8b0481abdeff7186dc1a8e59189dcd",
         "size": [
           2048,
           2048
@@ -19751,7 +19988,7 @@
       },
       "normal": {
         "file": "game/assets/v2/landmarks/greenville_zoo_gate_normal.png",
-        "sha256": "4b80d286c34cec22985c03ec552697e029b5996884532dbf3a75f4b1ae49449a",
+        "sha256": "0658839aeee9266c44d35c8179874749b2845867a950ef703df6ddeaecdd2228",
         "size": [
           2048,
           2048
@@ -19759,18 +19996,18 @@
       },
       "orm": {
         "file": "game/assets/v2/landmarks/greenville_zoo_gate_orm.png",
-        "sha256": "548b1d613aa7622012609e7fdcf0f48609fad53e51559c16446abd437c497eb4",
+        "sha256": "0f053c7bfe39bed14a3423e42aae4aa6710768e001285c19d795453f440f60bd",
         "size": [
           2048,
           2048
         ]
       }
     },
-    "triangles": 1508
+    "triangles": 1926
   },
   "landmarks/hampton_station": {
     "asset": "game/assets/v2/landmarks/hampton_station.glb",
-    "bytes": 6858780,
+    "bytes": 1564456,
     "collision_triangles": 1256,
     "metadata": {
       "collision": "Solid halls/dock, flush courtyard plus front ramp to raised loading dock, planter and water-tower foot blocks. No playable building interiors.",
@@ -19802,47 +20039,14 @@
         88.76
       ]
     },
-    "sha256": "e2fb005e3d82f27441ec4a81e23133899feeb840d4e76d669fa88baae750e75f",
-    "source": "assets-src/landmarks/hampton_station.blend",
-    "textures": {
-      "albedo": {
-        "file": "game/assets/v2/landmarks/hampton_station_albedo.png",
-        "sha256": "6869b22dec20283ab586961a2f4aa4d3121d961784d8c7b678fa97fc99717b99",
-        "size": [
-          4096,
-          4096
-        ]
-      },
-      "emissive": {
-        "file": "game/assets/v2/landmarks/hampton_station_emissive.png",
-        "sha256": "c226f259d95eaee4ea58a325b6db877cde6494449a1e37fc0e9862593c177c18",
-        "size": [
-          4096,
-          4096
-        ]
-      },
-      "normal": {
-        "file": "game/assets/v2/landmarks/hampton_station_normal.png",
-        "sha256": "682efd661c4a621fecb2d94ee7779107bcbf1c3eb9571bb71660cc18b44b829f",
-        "size": [
-          4096,
-          4096
-        ]
-      },
-      "orm": {
-        "file": "game/assets/v2/landmarks/hampton_station_orm.png",
-        "sha256": "9f5083441d5d383052740941bfa1ca1491261479fd5863e4590bba325fc54444",
-        "size": [
-          4096,
-          4096
-        ]
-      }
-    },
-    "triangles": 70401
+    "sha256": "57b8da9f0a271b158242b0d1fa7e1eeddc99d4a4e043b3118d75897ef5b19369",
+    "source": "assets-src/december24/landmarks/build.py",
+    "textures": {},
+    "triangles": 20018
   },
   "landmarks/hampton_station_lod1": {
     "asset": "game/assets/v2/landmarks/hampton_station_lod1.glb",
-    "bytes": 1323364,
+    "bytes": 134816,
     "collision_triangles": 1256,
     "metadata": {
       "collision": "Solid halls/dock, flush courtyard plus front ramp to raised loading dock, planter and water-tower foot blocks. No playable building interiors.",
@@ -19874,47 +20078,14 @@
         88.76
       ]
     },
-    "sha256": "3a2ff5f740ae97754bba7fe50c6ee42beea201d3147618919e5f07809a4d0431",
-    "source": "assets-src/landmarks/hampton_station_lod1.blend",
-    "textures": {
-      "albedo": {
-        "file": "game/assets/v2/landmarks/hampton_station_albedo.png",
-        "sha256": "6869b22dec20283ab586961a2f4aa4d3121d961784d8c7b678fa97fc99717b99",
-        "size": [
-          4096,
-          4096
-        ]
-      },
-      "emissive": {
-        "file": "game/assets/v2/landmarks/hampton_station_emissive.png",
-        "sha256": "c226f259d95eaee4ea58a325b6db877cde6494449a1e37fc0e9862593c177c18",
-        "size": [
-          4096,
-          4096
-        ]
-      },
-      "normal": {
-        "file": "game/assets/v2/landmarks/hampton_station_normal.png",
-        "sha256": "682efd661c4a621fecb2d94ee7779107bcbf1c3eb9571bb71660cc18b44b829f",
-        "size": [
-          4096,
-          4096
-        ]
-      },
-      "orm": {
-        "file": "game/assets/v2/landmarks/hampton_station_orm.png",
-        "sha256": "9f5083441d5d383052740941bfa1ca1491261479fd5863e4590bba325fc54444",
-        "size": [
-          4096,
-          4096
-        ]
-      }
-    },
-    "triangles": 13029
+    "sha256": "6b753ab088e6737efdcb6af64cd6ad6606bdc4000794d7571c8aa8d65447055d",
+    "source": "assets-src/december24/landmarks/build.py",
+    "textures": {},
+    "triangles": 1039
   },
   "landmarks/hughes_main_library": {
     "asset": "game/assets/v2/landmarks/hughes_main_library.glb",
-    "bytes": 8194304,
+    "bytes": 933648,
     "collision_triangles": 518,
     "metadata": {
       "collision": "Flat plaza, solid main wing, lower rotunda glass and upper rotunda shell; porch gap outside glass remains accessible.",
@@ -19932,47 +20103,26 @@
       "modeled_limit": "Approximate exterior scaled to v1 footprint; official entrance photo informs tall columns, brick fascia and recessed clerestory. No accessible interior.",
       "reference": "https://www.greenvillelibrary.org/locations/main"
     },
-    "sha256": "7fba4dcf09368a5098dd4b3e7e06cfb0aa44ccda063981e5c8ebf3afd6805ee1",
-    "source": "assets-src/landmarks/hughes_main_library.blend",
-    "textures": {
-      "albedo": {
-        "file": "game/assets/v2/landmarks/hughes_main_library_albedo.png",
-        "sha256": "d5cbb7c590ae04b33ed70bb78b3ab38a946b6fe43cf85b3b954fe3648b2f71e6",
-        "size": [
-          4096,
-          4096
-        ]
-      },
-      "emissive": {
-        "file": "game/assets/v2/landmarks/hughes_main_library_emissive.png",
-        "sha256": "ef0d13539ff03533254888c90119a2dc930cf4bed7f66acfb9f1a9f598138150",
-        "size": [
-          4096,
-          4096
-        ]
-      },
-      "normal": {
-        "file": "game/assets/v2/landmarks/hughes_main_library_normal.png",
-        "sha256": "748842d955b3837f45f1b3f98fa9c354d58f2dd4b9590e7d11e931a52547543d",
-        "size": [
-          4096,
-          4096
-        ]
-      },
-      "orm": {
-        "file": "game/assets/v2/landmarks/hughes_main_library_orm.png",
-        "sha256": "eb3b519cc7a16b4a57ab34932e6c29c3cb75406fc6cbc6e6ece9943713e64015",
-        "size": [
-          4096,
-          4096
-        ]
-      }
+    "sha256": "7ef9e2ba3441219c1d5dcf9b403bc836870611f664075510752809ef4d6d4058",
+    "source": "assets-src/december24/landmarks/build.py",
+    "textures": {},
+    "triangles": 13110
+  },
+  "landmarks/hughes_main_library_lod1": {
+    "asset": "game/assets/v2/landmarks/hughes_main_library_lod1.glb",
+    "bytes": 73036,
+    "collision_triangles": 0,
+    "metadata": {
+      "lod": 1
     },
-    "triangles": 94637
+    "sha256": "8ce026d45f2b2f4d18cd328958dd332e621f0653cf69194742a285f2b89499c1",
+    "source": "assets-src/december24/landmarks/build.py",
+    "textures": {},
+    "triangles": 909
   },
   "landmarks/hyatt_regency": {
     "asset": "game/assets/v2/landmarks/hyatt_regency.glb",
-    "bytes": 8684384,
+    "bytes": 3521520,
     "collision_triangles": 146,
     "metadata": {
       "building_shell_m": [
@@ -20004,47 +20154,47 @@
       ],
       "revision": "c: transparent glass, dark daytime interior, floor-edge lantern bands"
     },
-    "sha256": "a5d307649d4ec1966ce0378ec0f90dc292c4f59595a93ace3b19091567d7ba5e",
-    "source": "assets-src/landmarks/hyatt_regency.blend",
+    "sha256": "aef92ff699e21ae86625bf70a99da636d4e7d5894d7922d8b85eb0987a296fd1",
+    "source": "assets-src/build_sunday_hyatt.py",
     "textures": {
       "albedo": {
         "file": "game/assets/v2/landmarks/hyatt_regency_albedo.png",
-        "sha256": "767547f79f98f401db53728704cd624e73d2bceac520955a63fd9ac1f74e9539",
+        "sha256": "11e8dd3242c26a703f56515ca2d350228b8803c9771c303c0f45c6a0d942712b",
         "size": [
-          4096,
-          4096
+          1024,
+          1024
         ]
       },
       "emissive": {
         "file": "game/assets/v2/landmarks/hyatt_regency_emissive.png",
-        "sha256": "24c6b113d4494e33ba8977b4ee21e27bd461a06c6fda0457bc2fde23732a502f",
+        "sha256": "9b03aeffcceacd1396d49f859db0885cee565b9f5aa093c7ca2d8a6dfc5c8ac4",
         "size": [
-          4096,
-          4096
+          1024,
+          1024
         ]
       },
       "normal": {
         "file": "game/assets/v2/landmarks/hyatt_regency_normal.png",
-        "sha256": "1329cb3125a33700e36d936b0392c19bf2e1357aed2a67ab842a9136f1f803bb",
+        "sha256": "aaf21c63c9a51a40790944491c34a2d77bf7977b11a8ce3db10a5862a3932cc2",
         "size": [
-          4096,
-          4096
+          1024,
+          1024
         ]
       },
       "orm": {
         "file": "game/assets/v2/landmarks/hyatt_regency_orm.png",
-        "sha256": "dc91278df76d2447481e1b331e66c15c715ce54a4d1241713008cf5e2caf1347",
+        "sha256": "b7a6bda40f8d9f7a3a1cdbcbed3b9593376c2a496bfb6e5f8c0a6f4a16afe6b1",
         "size": [
-          4096,
-          4096
+          1024,
+          1024
         ]
       }
     },
-    "triangles": 81488
+    "triangles": 28892
   },
   "landmarks/hyatt_regency_lod1": {
     "asset": "game/assets/v2/landmarks/hyatt_regency_lod1.glb",
-    "bytes": 1136852,
+    "bytes": 846764,
     "collision_triangles": 146,
     "metadata": {
       "building_shell_m": [
@@ -20076,47 +20226,47 @@
       ],
       "revision": "c: transparent glass, dark daytime interior, floor-edge lantern bands"
     },
-    "sha256": "8a86cc2aa02e1ef1c086b1e006f2c9925fdb42db01edbb03e2f096630dd4bc70",
-    "source": "assets-src/landmarks/hyatt_regency_lod1.blend",
+    "sha256": "1ff2fd1cca57ce6c2d9bc095d551ddba87beba6ba803fa7ce24ec38d799e1ccc",
+    "source": "assets-src/build_sunday_hyatt.py",
     "textures": {
       "albedo": {
         "file": "game/assets/v2/landmarks/hyatt_regency_albedo.png",
-        "sha256": "767547f79f98f401db53728704cd624e73d2bceac520955a63fd9ac1f74e9539",
+        "sha256": "11e8dd3242c26a703f56515ca2d350228b8803c9771c303c0f45c6a0d942712b",
         "size": [
-          4096,
-          4096
+          1024,
+          1024
         ]
       },
       "emissive": {
         "file": "game/assets/v2/landmarks/hyatt_regency_emissive.png",
-        "sha256": "24c6b113d4494e33ba8977b4ee21e27bd461a06c6fda0457bc2fde23732a502f",
+        "sha256": "9b03aeffcceacd1396d49f859db0885cee565b9f5aa093c7ca2d8a6dfc5c8ac4",
         "size": [
-          4096,
-          4096
+          1024,
+          1024
         ]
       },
       "normal": {
         "file": "game/assets/v2/landmarks/hyatt_regency_normal.png",
-        "sha256": "1329cb3125a33700e36d936b0392c19bf2e1357aed2a67ab842a9136f1f803bb",
+        "sha256": "aaf21c63c9a51a40790944491c34a2d77bf7977b11a8ce3db10a5862a3932cc2",
         "size": [
-          4096,
-          4096
+          1024,
+          1024
         ]
       },
       "orm": {
         "file": "game/assets/v2/landmarks/hyatt_regency_orm.png",
-        "sha256": "dc91278df76d2447481e1b331e66c15c715ce54a4d1241713008cf5e2caf1347",
+        "sha256": "b7a6bda40f8d9f7a3a1cdbcbed3b9593376c2a496bfb6e5f8c0a6f4a16afe6b1",
         "size": [
-          4096,
-          4096
+          1024,
+          1024
         ]
       }
     },
-    "triangles": 11480
+    "triangles": 7171
   },
   "landmarks/kgmu_hangar": {
     "asset": "game/assets/v2/landmarks/kgmu_hangar.glb",
-    "bytes": 1625976,
+    "bytes": 268108,
     "collision_triangles": 62,
     "metadata": {
       "clear_door_height_m": 5.7,
@@ -20131,47 +20281,14 @@
       "modeled_limit": "Original general-aviation hangar module; authored dimensions, not a surveyed individual KGMU hangar.",
       "modular": true
     },
-    "sha256": "1b934efc9fef28e23eb69d9973b229ffc515a12577aa6ae84085c7f32de2864e",
-    "source": "assets-src/landmarks/kgmu_hangar.blend",
-    "textures": {
-      "albedo": {
-        "file": "game/assets/v2/landmarks/kgmu_hangar_albedo.png",
-        "sha256": "545482ecf596792c572f2d8a5843eed9f59386a349a5d8ea3a2d5aa71d4fbcac",
-        "size": [
-          4096,
-          4096
-        ]
-      },
-      "emissive": {
-        "file": "game/assets/v2/landmarks/kgmu_hangar_emissive.png",
-        "sha256": "7bd27dc4e2c0fc2e963c783f8f4c6517883143f56a58a638068dc05ccc3cac26",
-        "size": [
-          4096,
-          4096
-        ]
-      },
-      "normal": {
-        "file": "game/assets/v2/landmarks/kgmu_hangar_normal.png",
-        "sha256": "6976369877f5badb3b591ccb6543edcb035e5eb2c373ad94500d0926910372c6",
-        "size": [
-          4096,
-          4096
-        ]
-      },
-      "orm": {
-        "file": "game/assets/v2/landmarks/kgmu_hangar_orm.png",
-        "sha256": "a8552da32ce29200006cb72a88dafd2f0cffbf66af5ed6b46b706ac24ad90789",
-        "size": [
-          4096,
-          4096
-        ]
-      }
-    },
-    "triangles": 20162
+    "sha256": "adb2a81be0ef5cf6dc9bb0ac6635ad7de695288472c4247ecc9ae013445a11bf",
+    "source": "assets-src/december24/landmarks/build.py",
+    "textures": {},
+    "triangles": 3523
   },
   "landmarks/kgmu_hangar_large": {
     "asset": "game/assets/v2/landmarks/kgmu_hangar_large.glb",
-    "bytes": 1611416,
+    "bytes": 364660,
     "collision_triangles": 62,
     "metadata": {
       "body_footprint_m": [
@@ -20190,47 +20307,38 @@
       "modeled_limit": "Original larger general-aviation module; authored dimensions, not a surveyed KGMU building.",
       "modular": true
     },
-    "sha256": "64e5773ed8040c7c871405d23a9ed6f4594f1fd42596b0618252266ee05340f7",
-    "source": "assets-src/landmarks/kgmu_hangar_large.blend",
-    "textures": {
-      "albedo": {
-        "file": "game/assets/v2/landmarks/kgmu_hangar_large_albedo.png",
-        "sha256": "545482ecf596792c572f2d8a5843eed9f59386a349a5d8ea3a2d5aa71d4fbcac",
-        "size": [
-          4096,
-          4096
-        ]
-      },
-      "emissive": {
-        "file": "game/assets/v2/landmarks/kgmu_hangar_large_emissive.png",
-        "sha256": "7bd27dc4e2c0fc2e963c783f8f4c6517883143f56a58a638068dc05ccc3cac26",
-        "size": [
-          4096,
-          4096
-        ]
-      },
-      "normal": {
-        "file": "game/assets/v2/landmarks/kgmu_hangar_large_normal.png",
-        "sha256": "6976369877f5badb3b591ccb6543edcb035e5eb2c373ad94500d0926910372c6",
-        "size": [
-          4096,
-          4096
-        ]
-      },
-      "orm": {
-        "file": "game/assets/v2/landmarks/kgmu_hangar_large_orm.png",
-        "sha256": "a8552da32ce29200006cb72a88dafd2f0cffbf66af5ed6b46b706ac24ad90789",
-        "size": [
-          4096,
-          4096
-        ]
-      }
+    "sha256": "6c58e8b82c8bf2aae56db61d0d2b2305df69526218cfbd50c01ae7fd6f6186fc",
+    "source": "assets-src/december24/landmarks/build.py",
+    "textures": {},
+    "triangles": 4759
+  },
+  "landmarks/kgmu_hangar_large_lod1": {
+    "asset": "game/assets/v2/landmarks/kgmu_hangar_large_lod1.glb",
+    "bytes": 11900,
+    "collision_triangles": 0,
+    "metadata": {
+      "lod": 1
     },
-    "triangles": 17568
+    "sha256": "7f54185d01e676984303097edd37217a2b8db070344e3f45a7dd4529ee3c8afd",
+    "source": "assets-src/december24/landmarks/build.py",
+    "textures": {},
+    "triangles": 113
+  },
+  "landmarks/kgmu_hangar_lod1": {
+    "asset": "game/assets/v2/landmarks/kgmu_hangar_lod1.glb",
+    "bytes": 11320,
+    "collision_triangles": 0,
+    "metadata": {
+      "lod": 1
+    },
+    "sha256": "2dc80e6f276529d52f29c6c28538fb50ff72e1b704ec5732d667dcc9bae03a86",
+    "source": "assets-src/december24/landmarks/build.py",
+    "textures": {},
+    "triangles": 107
   },
   "landmarks/kgmu_terminal": {
     "asset": "game/assets/v2/landmarks/kgmu_terminal.glb",
-    "bytes": 8781196,
+    "bytes": 342772,
     "collision_triangles": 38,
     "metadata": {
       "collision": "Three exterior shell volumes plus continuous apron slab.",
@@ -20243,47 +20351,26 @@
       "modeled_limit": "Approximate authored exterior from the airport public photograph; white terminal, blue columns, gabled entrance and glazed control tower. Not surveyed; no interior.",
       "reference": "https://www.greenvilledowntownairport.com/about-gmu"
     },
-    "sha256": "b654ab3165309e96fd72dfbc823bd0cd60e89b0497c2596bdb641d52d97e41f0",
-    "source": "assets-src/landmarks/kgmu_terminal.blend",
-    "textures": {
-      "albedo": {
-        "file": "game/assets/v2/landmarks/kgmu_terminal_albedo.png",
-        "sha256": "545482ecf596792c572f2d8a5843eed9f59386a349a5d8ea3a2d5aa71d4fbcac",
-        "size": [
-          4096,
-          4096
-        ]
-      },
-      "emissive": {
-        "file": "game/assets/v2/landmarks/kgmu_terminal_emissive.png",
-        "sha256": "7bd27dc4e2c0fc2e963c783f8f4c6517883143f56a58a638068dc05ccc3cac26",
-        "size": [
-          4096,
-          4096
-        ]
-      },
-      "normal": {
-        "file": "game/assets/v2/landmarks/kgmu_terminal_normal.png",
-        "sha256": "6976369877f5badb3b591ccb6543edcb035e5eb2c373ad94500d0926910372c6",
-        "size": [
-          4096,
-          4096
-        ]
-      },
-      "orm": {
-        "file": "game/assets/v2/landmarks/kgmu_terminal_orm.png",
-        "sha256": "a8552da32ce29200006cb72a88dafd2f0cffbf66af5ed6b46b706ac24ad90789",
-        "size": [
-          4096,
-          4096
-        ]
-      }
+    "sha256": "79e96fb725b6726081cfed52e8af73c8315455f0c520df033705f16516cc0169",
+    "source": "assets-src/december24/landmarks/build.py",
+    "textures": {},
+    "triangles": 5393
+  },
+  "landmarks/kgmu_terminal_lod1": {
+    "asset": "game/assets/v2/landmarks/kgmu_terminal_lod1.glb",
+    "bytes": 41052,
+    "collision_triangles": 0,
+    "metadata": {
+      "lod": 1
     },
-    "triangles": 95925
+    "sha256": "7610857d0169a96072d6f758e48c212f0b98c44aa22e057aa652b6503878faa1",
+    "source": "assets-src/december24/landmarks/build.py",
+    "textures": {},
+    "triangles": 422
   },
   "landmarks/lanneau_norwood_funderburk_house": {
     "asset": "game/assets/v2/landmarks/lanneau_norwood_funderburk_house.glb",
-    "bytes": 10146796,
+    "bytes": 3362164,
     "collision_triangles": 204,
     "metadata": {
       "confirmed": "Two-and-a-half-story brick house; projecting corner pavilions; octagonal central tower; arched windows; full-width porch, scroll posts and roof balustrade.",
@@ -20296,8 +20383,8 @@
         "https://npgallery.nps.gov/GetAsset/1e563204-afce-4298-9dd7-bce5ecc135b9/proxy/lores"
       ]
     },
-    "sha256": "9c0b4f5b4f33088fab20befde836a00ba09ebdf2503f430bd765a5dcdb8f7b43",
-    "source": "assets-src/landmarks/lanneau_norwood_funderburk_house.blend",
+    "sha256": "cbf7d9452f8461747de81e4b6421e930a527a502afaa14a1c1c6e11fc1030ffd",
+    "source": "assets-src/build_sunday_lanneau.py",
     "textures": {
       "albedo": {
         "file": "game/assets/v2/landmarks/sigal_music_museum_albedo.png",
@@ -20332,24 +20419,59 @@
         ]
       }
     },
-    "triangles": 126591
+    "triangles": 36771
   },
   "landmarks/lanneau_norwood_funderburk_house_lod1": {
     "asset": "game/assets/v2/landmarks/lanneau_norwood_funderburk_house_lod1.glb",
-    "bytes": 12053248,
+    "bytes": 1271788,
+    "collision_triangles": 204,
     "metadata": {
       "lod": 1,
       "preservation": "Exact original nodes, colliders, sign/awning primitives and all materials/maps; simplified visible shells only.",
       "source_asset": "game/assets/v2/landmarks/lanneau_norwood_funderburk_house.glb"
     },
-    "sha256": "54d1f2e2cb8bff353a72666ae79632b8da0156c9082fc13adfd7cefe388a569e",
-    "source": "assets-src/landmarks/lanneau_norwood_funderburk_house_lod1.blend",
-    "triangles": 18000
+    "sha256": "0d109388c13f41165d064f5677272bc6ec68483ea5a40ae6e82e93d4b0e45eff",
+    "source": "assets-src/build_sunday_lanneau.py",
+    "textures": {
+      "albedo": {
+        "file": "game/assets/v2/landmarks/sigal_music_museum_albedo.png",
+        "sha256": "532606814990593304c5fc5896527ca1e69dd264723739dfa7f2dcbd1499b207",
+        "size": [
+          4096,
+          4096
+        ]
+      },
+      "emissive": {
+        "file": "game/assets/v2/landmarks/sigal_music_museum_emissive.png",
+        "sha256": "ef0d13539ff03533254888c90119a2dc930cf4bed7f66acfb9f1a9f598138150",
+        "size": [
+          4096,
+          4096
+        ]
+      },
+      "normal": {
+        "file": "game/assets/v2/landmarks/sigal_music_museum_normal.png",
+        "sha256": "748842d955b3837f45f1b3f98fa9c354d58f2dd4b9590e7d11e931a52547543d",
+        "size": [
+          4096,
+          4096
+        ]
+      },
+      "orm": {
+        "file": "game/assets/v2/landmarks/sigal_music_museum_orm.png",
+        "sha256": "eb3b519cc7a16b4a57ab34932e6c29c3cb75406fc6cbc6e6ece9943713e64015",
+        "size": [
+          4096,
+          4096
+        ]
+      }
+    },
+    "triangles": 12930
   },
   "landmarks/liberty_bridge": {
     "asset": "game/assets/v2/landmarks/liberty_bridge.glb",
-    "bytes": 9979384,
-    "collision_triangles": 320,
+    "bytes": 1419680,
+    "collision_triangles": 604,
     "metadata": {
       "collision": "Continuous deck-colonly; under-bridge volume remains open. Add simple railing collision in world.",
       "deck_arc_length_m": 106,
@@ -20393,47 +20515,26 @@
       "reference": "https://www.sbp.de/en/project/liberty-bridge-greenville/",
       "reference_limit": "Authored 106 m deck per requested game footprint. Engineer lists 116 m total length; these measures are not asserted equivalent. Approximate game interpretation, not a survey."
     },
-    "sha256": "70a2439e2882e7e8669155bef1d58826d5d438c657ef2d176dbf48b6def80dac",
-    "source": "assets-src/landmarks/liberty_bridge.blend",
-    "textures": {
-      "albedo": {
-        "file": "game/assets/v2/landmarks/liberty_bridge_albedo.png",
-        "sha256": "0e9095d870964881712b0183aa943a1b487336a68c6f0ddc23a675b1855eee3d",
-        "size": [
-          4096,
-          4096
-        ]
-      },
-      "emissive": {
-        "file": "game/assets/v2/landmarks/liberty_bridge_emissive.png",
-        "sha256": "0250a1bfb95b34ed694f66825234c1ebf90b772087f85db5152a709620525cf2",
-        "size": [
-          4096,
-          4096
-        ]
-      },
-      "normal": {
-        "file": "game/assets/v2/landmarks/liberty_bridge_normal.png",
-        "sha256": "49f56d34a576ed50761fe67912e3fa1a773fd559f090e44e6097ccc2b0bff148",
-        "size": [
-          4096,
-          4096
-        ]
-      },
-      "orm": {
-        "file": "game/assets/v2/landmarks/liberty_bridge_orm.png",
-        "sha256": "d7ad83567b0db6f47c6034e067a0b8bb24c067d2e35fd88a25ce7d45e60973d0",
-        "size": [
-          4096,
-          4096
-        ]
-      }
+    "sha256": "88c2454e8c4de8b4b5f6921d9074f8268cb21b7cc5d683932501d5e84876c292",
+    "source": "assets-src/landmarks/liberty_2026.py",
+    "textures": {},
+    "triangles": 26878
+  },
+  "landmarks/liberty_bridge_lod1": {
+    "asset": "game/assets/v2/landmarks/liberty_bridge_lod1.glb",
+    "bytes": 136972,
+    "collision_triangles": 0,
+    "metadata": {
+      "lod": 1
     },
-    "triangles": 136336
+    "sha256": "98fc530d28f37ee8ab0d43572215d6cb308149315c6e5fac3865a6d332b27481",
+    "source": "assets-src/landmarks/liberty_2026.py",
+    "textures": {},
+    "triangles": 2134
   },
   "landmarks/paris_mountain_fire_tower_ruin": {
     "asset": "game/assets/v2/landmarks/paris_mountain_fire_tower_ruin.glb",
-    "bytes": 588364,
+    "bytes": 1137868,
     "collision_triangles": 72,
     "metadata": {
       "collision": "Four footing boxes, overlook slab, bench. Steel remnants and small rocks visual only.",
@@ -20474,12 +20575,12 @@
         -8.4
       ]
     },
-    "sha256": "66595d7078f7fe3fb088936fae16f34c478143e54c3719a1f9d04877adb1e5b8",
-    "source": "assets-src/landmarks/paris_mountain_fire_tower_ruin.blend",
+    "sha256": "436d0db70ebd9af823edd96e40f3b4a23e3ff2419458a2a7349a1078dc5d655b",
+    "source": "assets-src/build_sunday_lookout.py",
     "textures": {
       "albedo": {
         "file": "game/assets/v2/landmarks/paris_mountain_fire_tower_ruin_albedo.png",
-        "sha256": "aeeac00de48047ef1f1334faca7f5fd68db9999e22a0d001a736de36f43584e3",
+        "sha256": "7d794ac8c0875393732839273d26c241fcbb71055f71df82a90983c270d261fc",
         "size": [
           2048,
           2048
@@ -20502,11 +20603,11 @@
         ]
       }
     },
-    "triangles": 4602
+    "triangles": 9741
   },
   "landmarks/paris_mountain_fire_tower_ruin_lod1": {
     "asset": "game/assets/v2/landmarks/paris_mountain_fire_tower_ruin_lod1.glb",
-    "bytes": 114660,
+    "bytes": 121912,
     "collision_triangles": 72,
     "metadata": {
       "collision": "Four footing boxes, overlook slab, bench. Steel remnants and small rocks visual only.",
@@ -20547,12 +20648,12 @@
         -8.4
       ]
     },
-    "sha256": "9278d9658c2bc5c9410035ac89c008d2ee0d168a2a1ecee5ca0ff78853e26990",
-    "source": "assets-src/landmarks/paris_mountain_fire_tower_ruin_lod1.blend",
+    "sha256": "c01c170a57c0192b3290a82baddbacdbcd8f28d2daadd0671620a013af5e3073",
+    "source": "assets-src/build_sunday_lookout.py",
     "textures": {
       "albedo": {
         "file": "game/assets/v2/landmarks/paris_mountain_fire_tower_ruin_albedo.png",
-        "sha256": "aeeac00de48047ef1f1334faca7f5fd68db9999e22a0d001a736de36f43584e3",
+        "sha256": "7d794ac8c0875393732839273d26c241fcbb71055f71df82a90983c270d261fc",
         "size": [
           2048,
           2048
@@ -20575,11 +20676,11 @@
         ]
       }
     },
-    "triangles": 768
+    "triangles": 1025
   },
   "landmarks/peace_center": {
     "asset": "game/assets/v2/landmarks/peace_center.glb",
-    "bytes": 9190924,
+    "bytes": 6971520,
     "collision_triangles": 406,
     "metadata": {
       "collision": "Flat plaza and separate lobby/stage-house/upper-hall exterior solids; plaza furniture visual. No accessible interior.",
@@ -20600,47 +20701,47 @@
         "https://garvindesigngroup.com/projects/civic/peace-center/"
       ]
     },
-    "sha256": "7edbdd839cc77eb6972ad4b40ce55334d5903bd4ad77d5b97f841155a0aca537",
-    "source": "assets-src/landmarks/peace_center.blend",
+    "sha256": "80c4bb4d826db5476d6bfb7ec576f85d84b8f9f2f5dcab23aa202b05c5c67c41",
+    "source": "assets-src/build_sunday_peace.py",
     "textures": {
       "albedo": {
         "file": "game/assets/v2/landmarks/peace_center_albedo.png",
-        "sha256": "dba57667bc10c44c16dab8595aa6c65201b61c825dbd88e261f203f0c6bba758",
+        "sha256": "777b86fdee10ab8a1dd1dcd7f2cded957d73c48d99c3be5059160f15c0c90869",
         "size": [
-          4096,
-          4096
+          1024,
+          1024
         ]
       },
       "emissive": {
         "file": "game/assets/v2/landmarks/peace_center_emissive.png",
-        "sha256": "ef0d13539ff03533254888c90119a2dc930cf4bed7f66acfb9f1a9f598138150",
+        "sha256": "768eceb7fa5fa9a3a588d0e0203109f974255ee42e1203e6c331fa7e532a97b1",
         "size": [
-          4096,
-          4096
+          1024,
+          1024
         ]
       },
       "normal": {
         "file": "game/assets/v2/landmarks/peace_center_normal.png",
-        "sha256": "748842d955b3837f45f1b3f98fa9c354d58f2dd4b9590e7d11e931a52547543d",
+        "sha256": "b943ee0e85e02c8171c5dd658454b7f52c203cd21a32db6c3dee3e5403c642aa",
         "size": [
-          4096,
-          4096
+          1024,
+          1024
         ]
       },
       "orm": {
         "file": "game/assets/v2/landmarks/peace_center_orm.png",
-        "sha256": "eb3b519cc7a16b4a57ab34932e6c29c3cb75406fc6cbc6e6ece9943713e64015",
+        "sha256": "e304eedf343aa8614c0f0ad9ae7690c80b9fcb73721eba3e8864fd47c8c69809",
         "size": [
-          4096,
-          4096
+          1024,
+          1024
         ]
       }
     },
-    "triangles": 87420
+    "triangles": 53381
   },
   "landmarks/rusty_the_rabbit": {
     "asset": "game/assets/v2/landmarks/rusty_the_rabbit.glb",
-    "bytes": 7799744,
+    "bytes": 3283984,
     "collision_triangles": 92,
     "metadata": {
       "collision": "Walkable plinth-colonly; add simple nonrideable sculpture collision in world if needed.",
@@ -20652,12 +20753,12 @@
       "scale_limit": "Requested game height; not a surveyed sculpture dimension",
       "style": "Authored interpretation of Dale Rogers corten-steel rabbit, broad cupped ears and folded plate anatomy; beveled edges and weld beads"
     },
-    "sha256": "9324980edd63aa4446903110a5e50c07e85c667d4ecb137c9a0a92a6dff63aae",
-    "source": "assets-src/landmarks/rusty_the_rabbit.blend",
+    "sha256": "8960d2caa14a9aa5ecbfb2310ef2b7e9be5168e14d0c0c6be0c6686a1494c245",
+    "source": "assets-src/build_sunday_zoo.py",
     "textures": {
       "albedo": {
         "file": "game/assets/v2/landmarks/rusty_the_rabbit_albedo.png",
-        "sha256": "f38148a3818201c25bdc245955cac762ea0de5601d89a34053bc0a8c39637367",
+        "sha256": "125baf0f2be7281a2841335ac9f655cac05ebd249cda313ac534aae139b9aca3",
         "size": [
           4096,
           4096
@@ -20665,7 +20766,7 @@
       },
       "normal": {
         "file": "game/assets/v2/landmarks/rusty_the_rabbit_normal.png",
-        "sha256": "363c7a28e8d1cdd6561a226596f3ddbb828ad66a2339d58d0e3ad4037a49dcfb",
+        "sha256": "3a2de6cfb2a36d71942eed6cad9bf319512bace46a068ca452a36ea10cc54a32",
         "size": [
           4096,
           4096
@@ -20673,18 +20774,18 @@
       },
       "orm": {
         "file": "game/assets/v2/landmarks/rusty_the_rabbit_orm.png",
-        "sha256": "8915c199cd581a848ce9441aa3d3f258f8e09aa9a4a4e35f1c5fa4187af8f654",
+        "sha256": "0f77bf81bd967837bd201bf97ece9d6db79f53eacf5f31ea9c594a324481c1b3",
         "size": [
           4096,
           4096
         ]
       }
     },
-    "triangles": 74650
+    "triangles": 51418
   },
   "landmarks/sigal_music_museum": {
     "asset": "game/assets/v2/landmarks/sigal_music_museum.glb",
-    "bytes": 7849636,
+    "bytes": 1073040,
     "collision_triangles": 32,
     "metadata": {
       "collision": "Flat plaza, solid two-story shell, closed hipped roof, entrance steps/terrace/ramp.",
@@ -20701,47 +20802,26 @@
       "modeled_limit": "Approximate historic exterior with authored scroll brackets and original procedural textures; no interior or temporary colored event lighting.",
       "reference": "https://sigalmusicmuseum.org/"
     },
-    "sha256": "da5ea4f0b2cf2f942be606be446be86ba38d4c370e85e50d7c59366833c01213",
-    "source": "assets-src/landmarks/sigal_music_museum.blend",
-    "textures": {
-      "albedo": {
-        "file": "game/assets/v2/landmarks/sigal_music_museum_albedo.png",
-        "sha256": "532606814990593304c5fc5896527ca1e69dd264723739dfa7f2dcbd1499b207",
-        "size": [
-          4096,
-          4096
-        ]
-      },
-      "emissive": {
-        "file": "game/assets/v2/landmarks/sigal_music_museum_emissive.png",
-        "sha256": "ef0d13539ff03533254888c90119a2dc930cf4bed7f66acfb9f1a9f598138150",
-        "size": [
-          4096,
-          4096
-        ]
-      },
-      "normal": {
-        "file": "game/assets/v2/landmarks/sigal_music_museum_normal.png",
-        "sha256": "748842d955b3837f45f1b3f98fa9c354d58f2dd4b9590e7d11e931a52547543d",
-        "size": [
-          4096,
-          4096
-        ]
-      },
-      "orm": {
-        "file": "game/assets/v2/landmarks/sigal_music_museum_orm.png",
-        "sha256": "eb3b519cc7a16b4a57ab34932e6c29c3cb75406fc6cbc6e6ece9943713e64015",
-        "size": [
-          4096,
-          4096
-        ]
-      }
+    "sha256": "c66825dd9fef6889fb71aa16b670f778b2e27baeb7b85fcc623b5f0085b33e77",
+    "source": "assets-src/december24/landmarks/build.py",
+    "textures": {},
+    "triangles": 13525
+  },
+  "landmarks/sigal_music_museum_lod1": {
+    "asset": "game/assets/v2/landmarks/sigal_music_museum_lod1.glb",
+    "bytes": 26068,
+    "collision_triangles": 0,
+    "metadata": {
+      "lod": 1
     },
-    "triangles": 88000
+    "sha256": "052422c6f09f0490713ea77b5ab816ff679f31e1827b9d7c78b1d62a06b5271a",
+    "source": "assets-src/december24/landmarks/build.py",
+    "textures": {},
+    "triangles": 265
   },
   "landmarks/sirrine_stadium": {
     "asset": "game/assets/v2/landmarks/sirrine_stadium.glb",
-    "bytes": 9627076,
+    "bytes": 6284904,
     "collision_triangles": 4598,
     "metadata": {
       "collision": "Open three-arch portal, continuous field and stand slopes with six access ramps, solid ticket/service buildings, press box and fence with front gap. Seat planks visual only.",
@@ -20783,12 +20863,12 @@
         ]
       }
     },
-    "sha256": "98f4e1c119f45677e4611e950179f39151022cf425be4145fa92ad6ba662bc4b",
-    "source": "assets-src/landmarks/sirrine_stadium.blend",
+    "sha256": "fa3f32fafe9677526292818576dabb72e7321f87232f9c53159d6f4422a12db1",
+    "source": "assets-src/build_sunday_sirrine.py",
     "textures": {
       "albedo": {
         "file": "game/assets/v2/landmarks/sirrine_stadium_albedo.png",
-        "sha256": "1e9cc677a5ec550dab2f56cc616fc0f24f6369cd340021b18d9c446aca3cda87",
+        "sha256": "4a6d4354421daff1a8487a351dcb7ea5f0496b46beeab18fca0318466056c644",
         "size": [
           4096,
           4096
@@ -20796,7 +20876,7 @@
       },
       "emissive": {
         "file": "game/assets/v2/landmarks/sirrine_stadium_emissive.png",
-        "sha256": "12b116857feb8243c3cfbe9f990a82c32da3ce2e2cd5d5ff3bdb8a2a5a1e133a",
+        "sha256": "372941d837d6ed84c7be24d4ad0f2317bc0afd1dc3b8c2958b0d6a768977d9ec",
         "size": [
           4096,
           4096
@@ -20804,7 +20884,7 @@
       },
       "normal": {
         "file": "game/assets/v2/landmarks/sirrine_stadium_normal.png",
-        "sha256": "c03d0666042cef94fccc1bfcda4ff8534e401219c692f3ec1ba4fdc69b86cf56",
+        "sha256": "f6c84a954444e8b00a70035ca6f431c283dc0188b45a0c37151755d706d1a2b5",
         "size": [
           4096,
           4096
@@ -20812,18 +20892,18 @@
       },
       "orm": {
         "file": "game/assets/v2/landmarks/sirrine_stadium_orm.png",
-        "sha256": "2ba9ba9754bc0b1334d549cde7e4a018ced7947e962a5bd18d6c6b6b2a85472e",
+        "sha256": "10a79f47141cb236e9edca3119f9c71b5c82cd28a66ac17d0e752f609ed1bcbd",
         "size": [
           4096,
           4096
         ]
       }
     },
-    "triangles": 99384
+    "triangles": 50830
   },
   "landmarks/sirrine_stadium_lod1": {
     "asset": "game/assets/v2/landmarks/sirrine_stadium_lod1.glb",
-    "bytes": 3544096,
+    "bytes": 2067832,
     "collision_triangles": 4598,
     "metadata": {
       "collision": "Open three-arch portal, continuous field and stand slopes with six access ramps, solid ticket/service buildings, press box and fence with front gap. Seat planks visual only.",
@@ -20865,12 +20945,12 @@
         ]
       }
     },
-    "sha256": "db23ef29cbe6e04684e19d6c056ab2962edfe5a0a50bfe0517337fc0b1c63f83",
-    "source": "assets-src/landmarks/sirrine_stadium_lod1.blend",
+    "sha256": "90c886c4d8267ca888eb40ce6a7c07769fe76703b0497cb2631c526098c740ff",
+    "source": "assets-src/build_sunday_sirrine.py",
     "textures": {
       "albedo": {
         "file": "game/assets/v2/landmarks/sirrine_stadium_albedo.png",
-        "sha256": "1e9cc677a5ec550dab2f56cc616fc0f24f6369cd340021b18d9c446aca3cda87",
+        "sha256": "4a6d4354421daff1a8487a351dcb7ea5f0496b46beeab18fca0318466056c644",
         "size": [
           4096,
           4096
@@ -20878,7 +20958,7 @@
       },
       "emissive": {
         "file": "game/assets/v2/landmarks/sirrine_stadium_emissive.png",
-        "sha256": "12b116857feb8243c3cfbe9f990a82c32da3ce2e2cd5d5ff3bdb8a2a5a1e133a",
+        "sha256": "372941d837d6ed84c7be24d4ad0f2317bc0afd1dc3b8c2958b0d6a768977d9ec",
         "size": [
           4096,
           4096
@@ -20886,7 +20966,7 @@
       },
       "normal": {
         "file": "game/assets/v2/landmarks/sirrine_stadium_normal.png",
-        "sha256": "c03d0666042cef94fccc1bfcda4ff8534e401219c692f3ec1ba4fdc69b86cf56",
+        "sha256": "f6c84a954444e8b00a70035ca6f431c283dc0188b45a0c37151755d706d1a2b5",
         "size": [
           4096,
           4096
@@ -20894,18 +20974,18 @@
       },
       "orm": {
         "file": "game/assets/v2/landmarks/sirrine_stadium_orm.png",
-        "sha256": "2ba9ba9754bc0b1334d549cde7e4a018ced7947e962a5bd18d6c6b6b2a85472e",
+        "sha256": "10a79f47141cb236e9edca3119f9c71b5c82cd28a66ac17d0e752f609ed1bcbd",
         "size": [
           4096,
           4096
         ]
       }
     },
-    "triangles": 32626
+    "triangles": 15760
   },
   "landmarks/springer_street_tunnel": {
     "asset": "game/assets/v2/landmarks/springer_street_tunnel.glb",
-    "bytes": 720932,
+    "bytes": 552748,
     "collision_triangles": 168,
     "metadata": {
       "clear_height_m": 3.19,
@@ -20929,8 +21009,8 @@
         }
       }
     },
-    "sha256": "8de037249326c2adfdf16422712af0009b766c74bc35d426d87c3956eb958566",
-    "source": "assets-src/landmarks/springer_street_tunnel.blend",
+    "sha256": "ac97b0de33a5917b8cdb0d362cf7800d96fa9ae5c5c008658cf625af0c62b164",
+    "source": "assets-src/build_sunday_crossings.py",
     "textures": {
       "albedo": {
         "file": "game/assets/v2/landmarks/trail_atlas_albedo.png",
@@ -20973,23 +21053,66 @@
         ]
       }
     },
-    "triangles": 7608
+    "triangles": 7576
   },
   "landmarks/springer_street_tunnel_lod1": {
     "asset": "game/assets/v2/landmarks/springer_street_tunnel_lod1.glb",
-    "bytes": 1061392,
+    "bytes": 271176,
+    "collision_triangles": 168,
     "metadata": {
       "lod": 1,
       "preservation": "Exact original nodes, colliders, sign/awning primitives and all materials/maps; simplified visible shells only.",
       "source_asset": "game/assets/v2/landmarks/springer_street_tunnel.glb"
     },
-    "sha256": "45dee327e00bd50b2bdef26743a0b6f59f3dfcfacb1d66dd099f0f9c82e76df7",
-    "source": "assets-src/landmarks/springer_street_tunnel_lod1.blend",
-    "triangles": 3500
+    "sha256": "5e2f194d1af0850e3cf66b667512c133a5266853b193d9cf4ff5e2775b5a3271",
+    "source": "assets-src/build_sunday_crossings.py",
+    "textures": {
+      "albedo": {
+        "file": "game/assets/v2/landmarks/trail_atlas_albedo.png",
+        "sha256": "d592be544b3c0f96c89b2b07b59aba06a67cd03c7d9f4fcf2bd352c7c0edae2c",
+        "size": [
+          2048,
+          2048
+        ]
+      },
+      "emissive": {
+        "file": "game/assets/v2/landmarks/trail_atlas_emissive.png",
+        "sha256": "9d4654ff74ed73499551b5e6207bb8eb90132bdda403d22c74ce3992ee006fbf",
+        "size": [
+          2048,
+          2048
+        ]
+      },
+      "mural_atlas": {
+        "file": "game/assets/v2/landmarks/neighborhood_murals_atlas.png",
+        "sha256": "b4351c23360e991a4585c244d84dd49bbc39dc9c255d200955e439988e94ecdb",
+        "size": [
+          4096,
+          3072
+        ]
+      },
+      "normal": {
+        "file": "game/assets/v2/landmarks/trail_atlas_normal.png",
+        "sha256": "bd82c776575efab551629845cf5ce10ec15daaf3bbc1fe5dc29cf29823ee8c49",
+        "size": [
+          2048,
+          2048
+        ]
+      },
+      "orm": {
+        "file": "game/assets/v2/landmarks/trail_atlas_orm.png",
+        "sha256": "3a1ea2ebeed233e79b24c75977a34c7beb335be80d48e61741c126f86e8902f8",
+        "size": [
+          2048,
+          2048
+        ]
+      }
+    },
+    "triangles": 3404
   },
   "landmarks/srt_truss_bridge_30m": {
     "asset": "game/assets/v2/landmarks/srt_truss_bridge_30m.glb",
-    "bytes": 1713292,
+    "bytes": 812708,
     "collision_triangles": 2,
     "metadata": {
       "clear_deck_width_m": 4.2,
@@ -21003,8 +21126,8 @@
       "span_axis": "X",
       "span_m": 30
     },
-    "sha256": "3476815595e7804b0bf66622c36e5b81fa266f3c3af97224399d011206af107c",
-    "source": "assets-src/landmarks/srt_truss_bridge_30m.blend",
+    "sha256": "b05770a562dfde1596a934ac3a8cf2c76c1f8cc3301f791447152f1725f2c0d3",
+    "source": "assets-src/build_sunday_crossings.py",
     "textures": {
       "albedo": {
         "file": "game/assets/v2/landmarks/trail_atlas_albedo.png",
@@ -21039,23 +21162,58 @@
         ]
       }
     },
-    "triangles": 18940
+    "triangles": 11334
   },
   "landmarks/srt_truss_bridge_30m_lod1": {
     "asset": "game/assets/v2/landmarks/srt_truss_bridge_30m_lod1.glb",
-    "bytes": 2774072,
+    "bytes": 406704,
+    "collision_triangles": 2,
     "metadata": {
       "lod": 1,
       "preservation": "Exact original nodes, colliders, sign/awning primitives and all materials/maps; simplified visible shells only.",
       "source_asset": "game/assets/v2/landmarks/srt_truss_bridge_30m.glb"
     },
-    "sha256": "f34162790db2e1b77006aacf8b01d8279d685a3f9b79b3c3aa7370248740bd3f",
-    "source": "assets-src/landmarks/srt_truss_bridge_30m_lod1.blend",
-    "triangles": 11000
+    "sha256": "d54b6f6b55d2412e031fa14f7d9faf718ea0b68295824f6b4781946ce002019f",
+    "source": "assets-src/build_sunday_crossings.py",
+    "textures": {
+      "albedo": {
+        "file": "game/assets/v2/landmarks/trail_atlas_albedo.png",
+        "sha256": "d592be544b3c0f96c89b2b07b59aba06a67cd03c7d9f4fcf2bd352c7c0edae2c",
+        "size": [
+          2048,
+          2048
+        ]
+      },
+      "emissive": {
+        "file": "game/assets/v2/landmarks/trail_atlas_emissive.png",
+        "sha256": "9d4654ff74ed73499551b5e6207bb8eb90132bdda403d22c74ce3992ee006fbf",
+        "size": [
+          2048,
+          2048
+        ]
+      },
+      "normal": {
+        "file": "game/assets/v2/landmarks/trail_atlas_normal.png",
+        "sha256": "bd82c776575efab551629845cf5ce10ec15daaf3bbc1fe5dc29cf29823ee8c49",
+        "size": [
+          2048,
+          2048
+        ]
+      },
+      "orm": {
+        "file": "game/assets/v2/landmarks/trail_atlas_orm.png",
+        "sha256": "3a1ea2ebeed233e79b24c75977a34c7beb335be80d48e61741c126f86e8902f8",
+        "size": [
+          2048,
+          2048
+        ]
+      }
+    },
+    "triangles": 5506
   },
   "landmarks/srt_truss_bridge_60m": {
     "asset": "game/assets/v2/landmarks/srt_truss_bridge_60m.glb",
-    "bytes": 3262448,
+    "bytes": 1494700,
     "collision_triangles": 2,
     "metadata": {
       "clear_deck_width_m": 4.2,
@@ -21069,8 +21227,8 @@
       "span_axis": "X",
       "span_m": 60
     },
-    "sha256": "964dbfd9c632947c2e7082f0ae1f462458fe3685bc21cd3cb6a2549ad00d3bb6",
-    "source": "assets-src/landmarks/srt_truss_bridge_60m.blend",
+    "sha256": "7907d2a209ad8bc1a0303d1d755917cf42dcdeca15d5f24f3a31c12a38073f9b",
+    "source": "assets-src/build_sunday_crossings.py",
     "textures": {
       "albedo": {
         "file": "game/assets/v2/landmarks/trail_atlas_albedo.png",
@@ -21105,23 +21263,58 @@
         ]
       }
     },
-    "triangles": 36172
+    "triangles": 20886
   },
   "landmarks/srt_truss_bridge_60m_lod1": {
     "asset": "game/assets/v2/landmarks/srt_truss_bridge_60m_lod1.glb",
-    "bytes": 6067692,
+    "bytes": 662304,
+    "collision_triangles": 2,
     "metadata": {
       "lod": 1,
       "preservation": "Exact original nodes, colliders, sign/awning primitives and all materials/maps; simplified visible shells only.",
       "source_asset": "game/assets/v2/landmarks/srt_truss_bridge_60m.glb"
     },
-    "sha256": "383dbe14599e99581686b3622300dfaa27807ca2589b8985decdf8ddd82a5b7b",
-    "source": "assets-src/landmarks/srt_truss_bridge_60m_lod1.blend",
-    "triangles": 28000
+    "sha256": "91b39b8a64510694da48af9b74bf1bebb781681db41049695c0d8eed53d6020e",
+    "source": "assets-src/build_sunday_crossings.py",
+    "textures": {
+      "albedo": {
+        "file": "game/assets/v2/landmarks/trail_atlas_albedo.png",
+        "sha256": "d592be544b3c0f96c89b2b07b59aba06a67cd03c7d9f4fcf2bd352c7c0edae2c",
+        "size": [
+          2048,
+          2048
+        ]
+      },
+      "emissive": {
+        "file": "game/assets/v2/landmarks/trail_atlas_emissive.png",
+        "sha256": "9d4654ff74ed73499551b5e6207bb8eb90132bdda403d22c74ce3992ee006fbf",
+        "size": [
+          2048,
+          2048
+        ]
+      },
+      "normal": {
+        "file": "game/assets/v2/landmarks/trail_atlas_normal.png",
+        "sha256": "bd82c776575efab551629845cf5ce10ec15daaf3bbc1fe5dc29cf29823ee8c49",
+        "size": [
+          2048,
+          2048
+        ]
+      },
+      "orm": {
+        "file": "game/assets/v2/landmarks/trail_atlas_orm.png",
+        "sha256": "3a1ea2ebeed233e79b24c75977a34c7beb335be80d48e61741c126f86e8902f8",
+        "size": [
+          2048,
+          2048
+        ]
+      }
+    },
+    "triangles": 8938
   },
   "landmarks/swamp_rabbit_cafe": {
     "asset": "game/assets/v2/landmarks/swamp_rabbit_cafe.glb",
-    "bytes": 10610060,
+    "bytes": 5417260,
     "collision_triangles": 14,
     "metadata": {
       "collision": "Exterior grocery shell plus continuous patio floor; decorative furniture uses optional engine proximity collision.",
@@ -21134,47 +21327,47 @@
       "modeled_limit": "Authored approximate grocery/patio interpretation, not a survey; reference photograph informs timber porch, string lights, fans and picnic furniture.",
       "reference": "https://www.swamprabbitcafe.com/ourstory"
     },
-    "sha256": "61c5d977101d539ff2706e2879098866f2b2647f5fff8073fd1aba2887a1cd56",
-    "source": "assets-src/landmarks/swamp_rabbit_cafe.blend",
+    "sha256": "fbe1bda0e688b7d390ea01a189c5e3e21516dddd36f06aa89ea41c7fed43d98b",
+    "source": "assets-src/build_cafe_exterior.py",
     "textures": {
       "albedo": {
         "file": "game/assets/v2/landmarks/swamp_rabbit_cafe_albedo.png",
-        "sha256": "f7db2b8c842f6039f27ab21a23b89685012304500f3874086157d4e52a44299d",
+        "sha256": "db3b3aa35304cf8191522c38b61808d985470ad085d06d8f12d96534c2cf3e86",
         "size": [
-          4096,
-          4096
+          1024,
+          1024
         ]
       },
       "emissive": {
         "file": "game/assets/v2/landmarks/swamp_rabbit_cafe_emissive.png",
-        "sha256": "a34a133427605800fa48f350ee02855ad0ff3f7b235daeb499e9c7b4205cbb10",
+        "sha256": "56e045c8f4145f0c8c724c0501dbdb2bb141a2978d2cb204d9a03a469a8fd6d3",
         "size": [
-          4096,
-          4096
+          512,
+          512
         ]
       },
       "normal": {
         "file": "game/assets/v2/landmarks/swamp_rabbit_cafe_normal.png",
-        "sha256": "fffb5f5c31be39b7614ff42731e6ca47ba46cf689e4ca7631b0b1f333149902a",
+        "sha256": "e733da14f3a25f6c72288ddea277c7295b2d76833926116eb2511fb0081947ac",
         "size": [
-          4096,
-          4096
+          256,
+          256
         ]
       },
       "orm": {
         "file": "game/assets/v2/landmarks/swamp_rabbit_cafe_orm.png",
-        "sha256": "956e52fe0271ba8880739f4903c301ac6856bcd52c6fe19e8bb26c4777d302fb",
+        "sha256": "732ebc4f196b7666aa1053878ec92f4b789d1ff36ee39c37f1fb2a1e503cc5e1",
         "size": [
-          4096,
-          4096
+          256,
+          256
         ]
       }
     },
-    "triangles": 123040
+    "triangles": 64753
   },
   "landmarks/travelers_rest_depot": {
     "asset": "game/assets/v2/landmarks/travelers_rest_depot.glb",
-    "bytes": 2325628,
+    "bytes": 2437100,
     "collision_triangles": 216,
     "metadata": {
       "collision": "platform-colonly ramped hull (rideable, 12 cm top with 0.7 m ramps), depot and bay boxes, porch posts, ten shed posts, trail sign and kiosk boxes. Benches, racks, cart and planters are visual only.",
@@ -21208,12 +21401,12 @@
         "https://greenvillerec.com/swamprabbit/"
       ]
     },
-    "sha256": "aa8f6810fe810a60d8a9337b1ca2a003315045ac379a3a3250c39ced372db6ce",
-    "source": "assets-src/landmarks/travelers_rest_depot.blend",
+    "sha256": "fcc7c3059513ad3133555aa7edaf834b2ff28d368e8aea50c429d103a0b68fdc",
+    "source": "assets-src/build_sunday_uptrail.py",
     "textures": {
       "albedo": {
         "file": "game/assets/v2/landmarks/travelers_rest_depot_albedo.png",
-        "sha256": "4eaa7ed01fe05386615f3546374fc44f2ede38a52f31295a587ce864f7b83bec",
+        "sha256": "4b35f6bfb47e31550c9cd20160670413dad16f941a444891e81d65b4e625f43f",
         "size": [
           2048,
           2048
@@ -21229,7 +21422,7 @@
       },
       "normal": {
         "file": "game/assets/v2/landmarks/travelers_rest_depot_normal.png",
-        "sha256": "a29bd7dc93e35eb752cefc52956ca3b34d3efc6db5adbaec8b530379334f42dd",
+        "sha256": "e899b5067e2befdfd031ac49a40f50f3b3f7e9d26e414991abda04f5ce2775b2",
         "size": [
           2048,
           2048
@@ -21244,11 +21437,11 @@
         ]
       }
     },
-    "triangles": 22393
+    "triangles": 29198
   },
   "landmarks/travelers_rest_depot_lod1": {
     "asset": "game/assets/v2/landmarks/travelers_rest_depot_lod1.glb",
-    "bytes": 234624,
+    "bytes": 220156,
     "collision_triangles": 216,
     "metadata": {
       "collision": "platform-colonly ramped hull (rideable, 12 cm top with 0.7 m ramps), depot and bay boxes, porch posts, ten shed posts, trail sign and kiosk boxes. Benches, racks, cart and planters are visual only.",
@@ -21282,12 +21475,12 @@
         "https://greenvillerec.com/swamprabbit/"
       ]
     },
-    "sha256": "26230d8c9a7054fb0c95c6c9d36a3faeb2ba799efb89d8d1a68379bdd47ca12a",
-    "source": "assets-src/landmarks/travelers_rest_depot_lod1.blend",
+    "sha256": "ea8f474675c6d309c6da16939dd86583015e9dd60be13683d5899ee6e7d458ba",
+    "source": "assets-src/build_sunday_uptrail.py",
     "textures": {
       "albedo": {
         "file": "game/assets/v2/landmarks/travelers_rest_depot_albedo.png",
-        "sha256": "4eaa7ed01fe05386615f3546374fc44f2ede38a52f31295a587ce864f7b83bec",
+        "sha256": "4b35f6bfb47e31550c9cd20160670413dad16f941a444891e81d65b4e625f43f",
         "size": [
           2048,
           2048
@@ -21303,7 +21496,7 @@
       },
       "normal": {
         "file": "game/assets/v2/landmarks/travelers_rest_depot_normal.png",
-        "sha256": "a29bd7dc93e35eb752cefc52956ca3b34d3efc6db5adbaec8b530379334f42dd",
+        "sha256": "e899b5067e2befdfd031ac49a40f50f3b3f7e9d26e414991abda04f5ce2775b2",
         "size": [
           2048,
           2048
@@ -21318,11 +21511,11 @@
         ]
       }
     },
-    "triangles": 2007
+    "triangles": 2375
   },
   "landmarks/unity_park_bridge": {
     "asset": "game/assets/v2/landmarks/unity_park_bridge.glb",
-    "bytes": 12107500,
+    "bytes": 4460708,
     "collision_triangles": 200,
     "metadata": {
       "collision": "Continuous deck-colonly, open under span; world builder supplies simple side-rail collision. Authored requested dimensions.",
@@ -21341,12 +21534,12 @@
       ],
       "style": "Auro Bridge, weathering-steel portals and paired suspension cables; no invented arch"
     },
-    "sha256": "6ca471fc892066a3d27429f9d8be861e5d6f8e9dea172cab0be0688affd9f432",
-    "source": "assets-src/landmarks/unity_park_bridge.blend",
+    "sha256": "baa321b742bcacc33373b6ea079b9a352a068376a1e7fc3386b46c68baf649b3",
+    "source": "assets-src/build_sunday_unity_bridges.py",
     "textures": {
       "albedo": {
         "file": "game/assets/v2/landmarks/unity_park_bridge_albedo.png",
-        "sha256": "546c67f7d952023bf7c78e9c3d2bb5791c4ee1a8a3d03687b391e97f3e0dcbf9",
+        "sha256": "2770fa5774ecb5fddf062ca933b67367356a37e043f5fdf2c5300a564714b6cd",
         "size": [
           4096,
           4096
@@ -21370,18 +21563,18 @@
       },
       "orm": {
         "file": "game/assets/v2/landmarks/unity_park_bridge_orm.png",
-        "sha256": "caf17e9b28d1be260b3144bec2a92a99f308e85d9babfd83f48d0ed3e3a4bd23",
+        "sha256": "22e63cfb2ae2b85b5f660962330f5a8136da135bc792ae804a9113278fabd7e6",
         "size": [
           4096,
           4096
         ]
       }
     },
-    "triangles": 139412
+    "triangles": 74340
   },
   "landmarks/unity_park_bridge_west": {
     "asset": "game/assets/v2/landmarks/unity_park_bridge_west.glb",
-    "bytes": 5442152,
+    "bytes": 2615896,
     "collision_triangles": 200,
     "metadata": {
       "collision": "Continuous deck-colonly, open under span; world builder supplies simple side-rail collision. Authored requested dimensions.",
@@ -21394,8 +21587,8 @@
       ],
       "style": "Spinks Family Bridge, low Warren side truss and horizontal rails"
     },
-    "sha256": "cb109cd50d729548cab994b8bdcb02fbb69ec4bd94c10d6347296c2f0266fb03",
-    "source": "assets-src/landmarks/unity_park_bridge_west.blend",
+    "sha256": "9ef798583dbda6b0581fb6abf7bd91bf0f52c8bac9ea5692065aeae53884b7c5",
+    "source": "assets-src/build_sunday_unity_bridges.py",
     "textures": {
       "albedo": {
         "file": "game/assets/v2/landmarks/unity_atlas_albedo.png",
@@ -21422,11 +21615,11 @@
         ]
       }
     },
-    "triangles": 50720
+    "triangles": 50008
   },
   "landmarks/unity_park_observation_tower": {
     "asset": "game/assets/v2/landmarks/unity_park_observation_tower.glb",
-    "bytes": 7631956,
+    "bytes": 6462352,
     "collision_triangles": 188,
     "metadata": {
       "collision": "Plaza and observation deck only. Stairs are visual; use an elevator interaction for viewpoint access. Authored interpretation, not structural plans.",
@@ -21447,19 +21640,19 @@
         0
       ]
     },
-    "sha256": "4d0e0eac6dfc02eb7ac75f3849831bf73e795241e2c1332e87df98d52ae41f09",
-    "source": "assets-src/landmarks/unity_park_observation_tower.blend",
+    "sha256": "71d287c2d059f3d0cb7e8cf840c2debb957c831317add59f0fc47ccdf117cff6",
+    "source": "assets-src/build_sunday_honor.py",
     "textures": {
       "albedo": {
-        "file": "game/assets/v2/landmarks/unity_park_observation_tower_albedo.png",
-        "sha256": "546c67f7d952023bf7c78e9c3d2bb5791c4ee1a8a3d03687b391e97f3e0dcbf9",
+        "file": "game/assets/v2/landmarks/unity_park_bridge_albedo.png",
+        "sha256": "2770fa5774ecb5fddf062ca933b67367356a37e043f5fdf2c5300a564714b6cd",
         "size": [
           4096,
           4096
         ]
       },
       "emissive": {
-        "file": "game/assets/v2/landmarks/unity_park_observation_tower_emissive.png",
+        "file": "game/assets/v2/landmarks/unity_park_bridge_emissive.png",
         "sha256": "ec7abef7ea54cc435925d67026db36b64df0364ab4460eed99e16efd5102aebc",
         "size": [
           4096,
@@ -21467,7 +21660,7 @@
         ]
       },
       "normal": {
-        "file": "game/assets/v2/landmarks/unity_park_observation_tower_normal.png",
+        "file": "game/assets/v2/landmarks/unity_park_bridge_normal.png",
         "sha256": "5fa24db5d69c8d65fc7208390e5ac4bcc62c1891fae5b42b96e7b94b32f219bc",
         "size": [
           4096,
@@ -21475,19 +21668,19 @@
         ]
       },
       "orm": {
-        "file": "game/assets/v2/landmarks/unity_park_observation_tower_orm.png",
-        "sha256": "caf17e9b28d1be260b3144bec2a92a99f308e85d9babfd83f48d0ed3e3a4bd23",
+        "file": "game/assets/v2/landmarks/unity_park_bridge_orm.png",
+        "sha256": "22e63cfb2ae2b85b5f660962330f5a8136da135bc792ae804a9113278fabd7e6",
         "size": [
           4096,
           4096
         ]
       }
     },
-    "triangles": 85136
+    "triangles": 56952
   },
   "landmarks/unity_park_playground": {
     "asset": "game/assets/v2/landmarks/unity_park_playground.glb",
-    "bytes": 8156224,
+    "bytes": 5370688,
     "collision_triangles": 7552,
     "metadata": {
       "collision": "Reduced continuous mound grid plus three continuous slide chutes; clubhouse and equipment details decorative. Slide top/bottom empties supplied.",
@@ -21510,8 +21703,8 @@
       "revision": "2b",
       "style": "Complete tower cluster with twin tube/open slides, third mound slide, net pyramid and rope tunnel, three swing seat types, spinners, sensory music wall, benches, shade sails, mulch and blue safety zones, fencing, stepping logs and boulders"
     },
-    "sha256": "69d450010914368dc402bfeae808a51744b5d6815f21892801279769e9476f22",
-    "source": "assets-src/landmarks/unity_park_playground.blend",
+    "sha256": "0cd79f6d53e6a171a95d34fbd9570275ce1a893b6ab3b998abeefe4ec2a0bd51",
+    "source": "assets-src/build_sunday_unity_play.py",
     "textures": {
       "albedo": {
         "file": "game/assets/v2/landmarks/unity_park_playground_albedo.png",
@@ -21522,7 +21715,7 @@
         ]
       },
       "emissive": {
-        "file": "game/assets/v2/landmarks/unity_park_playground_emissive.png",
+        "file": "game/assets/v2/landmarks/liberty_bridge_emissive.png",
         "sha256": "0250a1bfb95b34ed694f66825234c1ebf90b772087f85db5152a709620525cf2",
         "size": [
           4096,
@@ -21530,7 +21723,7 @@
         ]
       },
       "normal": {
-        "file": "game/assets/v2/landmarks/unity_park_playground_normal.png",
+        "file": "game/assets/v2/landmarks/liberty_bridge_normal.png",
         "sha256": "49f56d34a576ed50761fe67912e3fa1a773fd559f090e44e6097ccc2b0bff148",
         "size": [
           4096,
@@ -21538,7 +21731,7 @@
         ]
       },
       "orm": {
-        "file": "game/assets/v2/landmarks/unity_park_playground_orm.png",
+        "file": "game/assets/v2/landmarks/liberty_bridge_orm.png",
         "sha256": "d7ad83567b0db6f47c6034e067a0b8bb24c067d2e35fd88a25ce7d45e60973d0",
         "size": [
           4096,
@@ -21546,11 +21739,11 @@
         ]
       }
     },
-    "triangles": 101650
+    "triangles": 69871
   },
   "landmarks/unity_park_splash_pad": {
     "asset": "game/assets/v2/landmarks/unity_park_splash_pad.glb",
-    "bytes": 2878324,
+    "bytes": 2940504,
     "collision_triangles": 94,
     "metadata": {
       "area_m2": 380.1327110843649,
@@ -21568,8 +21761,8 @@
       "style": "Ground jets, inset grates, pale paved pad, concentric inlays and sitting stones",
       "water": "Hide or replace water_jets with runtime particles using jet_00..41 anchors. Static jets are fallback preview geometry, not an animation."
     },
-    "sha256": "e3a5c83a75ca12c2976bc687e886bd0a1bbe3764926e52890f83d0d46c2e366a",
-    "source": "assets-src/landmarks/unity_park_splash_pad.blend",
+    "sha256": "648792d0ede6b07531cfaccd57bff45b6a0cee96defd67a2782e715a297ff764",
+    "source": "assets-src/build_sunday_unity_play.py",
     "textures": {
       "albedo": {
         "file": "game/assets/v2/landmarks/unity_park_splash_pad_albedo.png",
@@ -21604,12 +21797,12 @@
         ]
       }
     },
-    "triangles": 71612
+    "triangles": 64773
   },
   "landmarks/upcountry_history_museum": {
     "asset": "game/assets/v2/landmarks/upcountry_history_museum.glb",
-    "bytes": 6265808,
-    "collision_triangles": 38,
+    "bytes": 957852,
+    "collision_triangles": 126,
     "metadata": {
       "collision": "Flat plaza and separate museum/tower/entry-link solids.",
       "emission": "Subtle windows, canopy lights and path lamps with empties.",
@@ -21625,43 +21818,22 @@
       "modeled_limit": "Approximate exterior informed by Heritage Green archival photo. Clock hands static decorative, not simulation time. No interior.",
       "reference": "https://www.upcountryhistory.org/"
     },
-    "sha256": "3cfd87855b2a5bb3f2290ae9c5daa212111abb044b175254ee670ab44803a233",
-    "source": "assets-src/landmarks/upcountry_history_museum.blend",
-    "textures": {
-      "albedo": {
-        "file": "game/assets/v2/landmarks/upcountry_history_museum_albedo.png",
-        "sha256": "dba57667bc10c44c16dab8595aa6c65201b61c825dbd88e261f203f0c6bba758",
-        "size": [
-          4096,
-          4096
-        ]
-      },
-      "emissive": {
-        "file": "game/assets/v2/landmarks/upcountry_history_museum_emissive.png",
-        "sha256": "ef0d13539ff03533254888c90119a2dc930cf4bed7f66acfb9f1a9f598138150",
-        "size": [
-          4096,
-          4096
-        ]
-      },
-      "normal": {
-        "file": "game/assets/v2/landmarks/upcountry_history_museum_normal.png",
-        "sha256": "748842d955b3837f45f1b3f98fa9c354d58f2dd4b9590e7d11e931a52547543d",
-        "size": [
-          4096,
-          4096
-        ]
-      },
-      "orm": {
-        "file": "game/assets/v2/landmarks/upcountry_history_museum_orm.png",
-        "sha256": "eb3b519cc7a16b4a57ab34932e6c29c3cb75406fc6cbc6e6ece9943713e64015",
-        "size": [
-          4096,
-          4096
-        ]
-      }
+    "sha256": "c5bbe967c7111f2eee68459e6a1e3c116479e88824a6a95c09518f6c2f89e1bb",
+    "source": "assets-src/december24/landmarks/build.py",
+    "textures": {},
+    "triangles": 13200
+  },
+  "landmarks/upcountry_history_museum_lod1": {
+    "asset": "game/assets/v2/landmarks/upcountry_history_museum_lod1.glb",
+    "bytes": 40468,
+    "collision_triangles": 0,
+    "metadata": {
+      "lod": 1
     },
-    "triangles": 71644
+    "sha256": "744d07178c376e0be3988da886c2c9e5597bbcbfacfd5e41a197682deee54858",
+    "source": "assets-src/december24/landmarks/build.py",
+    "textures": {},
+    "triangles": 468
   },
   "npc/athletic": {
     "asset": "game/assets/v2/npc/athletic.glb",
@@ -27138,6 +27310,834 @@
       }
     },
     "triangles": 128
+  },
+  "v3/december/408_jackson": {
+    "asset": "game/assets/v3/december/408_jackson.glb",
+    "bytes": 1707584,
+    "collision_triangles": 2541,
+    "metadata": {},
+    "sha256": "79ac3b9b056702c9afbf8091b20863403ac28215e081cc55612f63249c5bedbf",
+    "source": "assets-src/downtown/december/408_jackson.py",
+    "textures": {},
+    "triangles": 13903
+  },
+  "v3/december/408_jackson_lod1": {
+    "asset": "game/assets/v3/december/408_jackson_lod1.glb",
+    "bytes": 200312,
+    "collision_triangles": 0,
+    "metadata": {
+      "lod": 1
+    },
+    "sha256": "e00b3f180279b157d47c221bcbb9982c1ac28768daf1ef8281b6d6d58d8f8479",
+    "source": "assets-src/downtown/december/408_jackson.py",
+    "textures": {},
+    "triangles": 1644
+  },
+  "v3/december/custom_house": {
+    "asset": "game/assets/v3/december/custom_house.glb",
+    "bytes": 1457640,
+    "collision_triangles": 215,
+    "metadata": {},
+    "sha256": "d069d19a82e66afbfa944c23a54a8d25b75e86e892bc6400024050031f7adfb5",
+    "source": "assets-src/downtown/december/custom_house.py",
+    "textures": {},
+    "triangles": 13872
+  },
+  "v3/december/custom_house_lod1": {
+    "asset": "game/assets/v3/december/custom_house_lod1.glb",
+    "bytes": 174796,
+    "collision_triangles": 0,
+    "metadata": {
+      "lod": 1
+    },
+    "sha256": "14d227c790be325d4b7f0d3ed10ee210f68ee51fce0c144930932f9167980aea",
+    "source": "assets-src/downtown/december/custom_house.py",
+    "textures": {},
+    "triangles": 1440
+  },
+  "v3/december/custom_house_wing": {
+    "asset": "game/assets/v3/december/custom_house_wing.glb",
+    "bytes": 363264,
+    "collision_triangles": 61,
+    "metadata": {},
+    "sha256": "fa3b1c3e1248c7fd5cd611dec68f5be359a30fc21861ad7bde2e91ecc46bfb38",
+    "source": "assets-src/downtown/december/custom_house_wing.py",
+    "textures": {},
+    "triangles": 3213
+  },
+  "v3/december/custom_house_wing_lod1": {
+    "asset": "game/assets/v3/december/custom_house_wing_lod1.glb",
+    "bytes": 33852,
+    "collision_triangles": 0,
+    "metadata": {
+      "lod": 1
+    },
+    "sha256": "cc473e07f7fc2a741cf1a9786d0eab284d41957207756999a48fc7c36c8749ef",
+    "source": "assets-src/downtown/december/custom_house_wing.py",
+    "textures": {},
+    "triangles": 270
+  },
+  "v3/december/davenport": {
+    "asset": "game/assets/v3/december/davenport.glb",
+    "bytes": 1614500,
+    "collision_triangles": 886,
+    "metadata": {},
+    "sha256": "3a3703f4aa1a4eddf151cf689912609f0f3428d401e65fc96947789ee3bbb6ac",
+    "source": "assets-src/downtown/december/davenport.py",
+    "textures": {},
+    "triangles": 14098
+  },
+  "v3/december/davenport_lod1": {
+    "asset": "game/assets/v3/december/davenport_lod1.glb",
+    "bytes": 167276,
+    "collision_triangles": 0,
+    "metadata": {
+      "lod": 1
+    },
+    "sha256": "6e9d03402934b43b23c8868c64f3cf33a7f344931d878c52a41a239068267628",
+    "source": "assets-src/downtown/december/davenport.py",
+    "textures": {},
+    "triangles": 1491
+  },
+  "v3/december/falls_tower": {
+    "asset": "game/assets/v3/december/falls_tower.glb",
+    "bytes": 1631144,
+    "collision_triangles": 50,
+    "metadata": {},
+    "sha256": "b19d8e8ae94a500b6bb324eae32591ba4d767718b0c12120acbdfe44b624960b",
+    "source": "assets-src/downtown/december/falls_tower.py",
+    "textures": {},
+    "triangles": 13646
+  },
+  "v3/december/falls_tower_lod1": {
+    "asset": "game/assets/v3/december/falls_tower_lod1.glb",
+    "bytes": 187588,
+    "collision_triangles": 0,
+    "metadata": {
+      "lod": 1
+    },
+    "sha256": "adff0b0d0095abcbdf55e0c2d77df1cd35e78a4a9dd558b6ad6881d337d1ab10",
+    "source": "assets-src/downtown/december/falls_tower.py",
+    "textures": {},
+    "triangles": 1495
+  },
+  "v3/december/landmark_building": {
+    "asset": "game/assets/v3/december/landmark_building.glb",
+    "bytes": 1724316,
+    "collision_triangles": 1409,
+    "metadata": {},
+    "sha256": "a0876c61628aa52c578aa186be5a85dd4b465176a0bfad448b39a75c3b37fa77",
+    "source": "assets-src/downtown/december/landmark_building.py",
+    "textures": {},
+    "triangles": 13999
+  },
+  "v3/december/landmark_building_lod1": {
+    "asset": "game/assets/v3/december/landmark_building_lod1.glb",
+    "bytes": 179064,
+    "collision_triangles": 0,
+    "metadata": {
+      "lod": 1
+    },
+    "sha256": "44c85fa405770586bb91c0e53601b01d7efa809e4e15dadaad049ce6bf16481a",
+    "source": "assets-src/downtown/december/landmark_building.py",
+    "textures": {},
+    "triangles": 1432
+  },
+  "v3/december/one_greenville": {
+    "asset": "game/assets/v3/december/one_greenville.glb",
+    "bytes": 2964868,
+    "collision_triangles": 1436,
+    "metadata": {},
+    "sha256": "29c4f6abade204bcb3fe8893c0a156be547ca34fb0e98388493ac6cf50d07227",
+    "source": "assets-src/downtown/december/one_greenville.py",
+    "textures": {},
+    "triangles": 22277
+  },
+  "v3/december/one_greenville_lod1": {
+    "asset": "game/assets/v3/december/one_greenville_lod1.glb",
+    "bytes": 192088,
+    "collision_triangles": 0,
+    "metadata": {
+      "lod": 1
+    },
+    "sha256": "6b8578638db4993ee7abb1c71b4a278ef0cabae9a9ccd6ff0ae8297d0e1a70e1",
+    "source": "assets-src/downtown/december/one_greenville.py",
+    "textures": {},
+    "triangles": 1498
+  },
+  "v3/december/one_insignia": {
+    "asset": "game/assets/v3/december/one_insignia.glb",
+    "bytes": 1038624,
+    "collision_triangles": 1672,
+    "metadata": {},
+    "sha256": "b742c8c2354c09fce13eba77107b64a99a352986106835f3a859c3ccc050b800",
+    "source": "assets-src/downtown/december/one_insignia.py",
+    "textures": {},
+    "triangles": 9261
+  },
+  "v3/december/one_insignia_lod1": {
+    "asset": "game/assets/v3/december/one_insignia_lod1.glb",
+    "bytes": 143844,
+    "collision_triangles": 0,
+    "metadata": {
+      "lod": 1
+    },
+    "sha256": "75b49068159abdb773205daf6bdb2a72ed9885308e83498cba08e85d48754eff",
+    "source": "assets-src/downtown/december/one_insignia.py",
+    "textures": {},
+    "triangles": 1174
+  },
+  "v3/december/statues/charles_townes_statue": {
+    "asset": "game/assets/v3/december/statues/charles_townes_statue.glb",
+    "bytes": 293516,
+    "collision_triangles": 60,
+    "metadata": {},
+    "sha256": "5a0edfaea5f235beb1cb32ba7b3a4ae635066e94c597bd7f5dbbc3a062eeba0d",
+    "source": "assets-src/downtown/december/statues.py",
+    "textures": {},
+    "triangles": 8796
+  },
+  "v3/december/statues/charles_townes_statue_lod1": {
+    "asset": "game/assets/v3/december/statues/charles_townes_statue_lod1.glb",
+    "bytes": 30932,
+    "collision_triangles": 0,
+    "metadata": {
+      "lod": 1
+    },
+    "sha256": "50ddea45a51497a15a6c9c7bfc49314137f4c3a64c2be52707ca1cb4af930219",
+    "source": "assets-src/downtown/december/statues.py",
+    "textures": {},
+    "triangles": 948
+  },
+  "v3/december/statues/max_heller_statue": {
+    "asset": "game/assets/v3/december/statues/max_heller_statue.glb",
+    "bytes": 243444,
+    "collision_triangles": 12,
+    "metadata": {},
+    "sha256": "18b50dd5547b5b578d2e3392e2ebb911c7b8faa047bf11a69e62e49af5c166f3",
+    "source": "assets-src/downtown/december/statues.py",
+    "textures": {},
+    "triangles": 7713
+  },
+  "v3/december/statues/max_heller_statue_lod1": {
+    "asset": "game/assets/v3/december/statues/max_heller_statue_lod1.glb",
+    "bytes": 24928,
+    "collision_triangles": 0,
+    "metadata": {
+      "lod": 1
+    },
+    "sha256": "6ee654c56ce907d6b132db967945af9df2036cc646c34bf65d542402c06f6a00",
+    "source": "assets-src/downtown/december/statues.py",
+    "textures": {},
+    "triangles": 775
+  },
+  "v3/december/statues/shoeless_joe_statue": {
+    "asset": "game/assets/v3/december/statues/shoeless_joe_statue.glb",
+    "bytes": 357864,
+    "collision_triangles": 68,
+    "metadata": {},
+    "sha256": "76b2e358f16d6c3b92aaadfc6a285855911630b4b29d98f15b64bb161c737776",
+    "source": "assets-src/downtown/december/statues.py",
+    "textures": {},
+    "triangles": 9184
+  },
+  "v3/december/statues/shoeless_joe_statue_lod1": {
+    "asset": "game/assets/v3/december/statues/shoeless_joe_statue_lod1.glb",
+    "bytes": 43532,
+    "collision_triangles": 0,
+    "metadata": {
+      "lod": 1
+    },
+    "sha256": "7ade603839a3d4c50e5db6cbbc14c1c5670074f3657c573002b264e546408ac0",
+    "source": "assets-src/downtown/december/statues.py",
+    "textures": {},
+    "triangles": 1411
+  },
+  "v3/december/statues/sterling_high_statue": {
+    "asset": "game/assets/v3/december/statues/sterling_high_statue.glb",
+    "bytes": 405484,
+    "collision_triangles": 132,
+    "metadata": {},
+    "sha256": "1e1a8ef23024e984dae8dbdcb5447abcf5641110e81a565f0fa445d67822cecd",
+    "source": "assets-src/downtown/december/statues.py",
+    "textures": {},
+    "triangles": 9457
+  },
+  "v3/december/statues/sterling_high_statue_lod1": {
+    "asset": "game/assets/v3/december/statues/sterling_high_statue_lod1.glb",
+    "bytes": 53512,
+    "collision_triangles": 0,
+    "metadata": {
+      "lod": 1
+    },
+    "sha256": "78430e24da269c8af9676bed7c44bce69932eb943a864c1e38220ecdfb326956",
+    "source": "assets-src/downtown/december/statues.py",
+    "textures": {},
+    "triangles": 1873
+  },
+  "v3/december/wells_fargo_center": {
+    "asset": "game/assets/v3/december/wells_fargo_center.glb",
+    "bytes": 1998140,
+    "collision_triangles": 632,
+    "metadata": {},
+    "sha256": "1b65931de9c1cb9e5903b88e31ffa0685d53af69fba0895bb620609d50ffcfcd",
+    "source": "assets-src/downtown/december/wells_fargo_center.py",
+    "textures": {},
+    "triangles": 15012
+  },
+  "v3/december/wells_fargo_center_lod1": {
+    "asset": "game/assets/v3/december/wells_fargo_center_lod1.glb",
+    "bytes": 112848,
+    "collision_triangles": 0,
+    "metadata": {
+      "lod": 1
+    },
+    "sha256": "a42993bb19feb1eeed8b9a670780b2d928210e3f56b56bf062d54872baea7a09",
+    "source": "assets-src/downtown/december/wells_fargo_center.py",
+    "textures": {},
+    "triangles": 886
+  },
+  "v3/december/wells_fargo_place": {
+    "asset": "game/assets/v3/december/wells_fargo_place.glb",
+    "bytes": 1846796,
+    "collision_triangles": 2223,
+    "metadata": {},
+    "sha256": "568b373ae3febdacd5b3ec443a21bfb15d091ba3a81c1f7f288bf4b69f9b11c9",
+    "source": "assets-src/downtown/december/wells_fargo_place.py",
+    "textures": {},
+    "triangles": 15764
+  },
+  "v3/december/wells_fargo_place_lod1": {
+    "asset": "game/assets/v3/december/wells_fargo_place_lod1.glb",
+    "bytes": 185892,
+    "collision_triangles": 0,
+    "metadata": {
+      "lod": 1
+    },
+    "sha256": "a02722a0eee365067cf8913323d85154282cb7f0b22dae573efdb4c2b420c761",
+    "source": "assets-src/downtown/december/wells_fargo_place.py",
+    "textures": {},
+    "triangles": 1510
+  },
+  "v3/falls_core": {
+    "asset": "game/assets/v3/falls_core.glb",
+    "bytes": 2428200,
+    "collision_triangles": 28430,
+    "metadata": {},
+    "sha256": "c4a106f3d0b811b40cbff2ac383f28146543813b9f9bdba54c3dbce545cf3f0f",
+    "source": "assets-src/landmarks/falls_2026.py",
+    "textures": {},
+    "triangles": 65687
+  },
+  "v3/heroes/chamber_commerce": {
+    "asset": "game/assets/v3/heroes/chamber_commerce.glb",
+    "bytes": 1118220,
+    "collision_triangles": 0,
+    "metadata": {},
+    "sha256": "0610f63246ae53df62f304e690ef03dd99de6b9a8005a0ed7a938b017e39c30f",
+    "source": "assets-src/downtown/v3_hero_facades.py",
+    "textures": {},
+    "triangles": 8613
+  },
+  "v3/heroes/city_hall": {
+    "asset": "game/assets/v3/heroes/city_hall.glb",
+    "bytes": 643852,
+    "collision_triangles": 0,
+    "metadata": {},
+    "sha256": "95f8ffe438d9fcc5c320b22eeced8e9f246d5a111a9f38bd4f15cc6c06a4093c",
+    "source": "assets-src/downtown/v3_hero_facades.py",
+    "textures": {},
+    "triangles": 5111
+  },
+  "v3/heroes/courthouse_tower": {
+    "asset": "game/assets/v3/heroes/courthouse_tower.glb",
+    "bytes": 389256,
+    "collision_triangles": 0,
+    "metadata": {},
+    "sha256": "d8b13c8aea849d565ed206080afc50e521c440e17980b6fdc3d0221bb1ef86f6",
+    "source": "assets-src/downtown/v3_hero_facades.py",
+    "textures": {},
+    "triangles": 3116
+  },
+  "v3/heroes/east_court": {
+    "asset": "game/assets/v3/heroes/east_court.glb",
+    "bytes": 1019528,
+    "collision_triangles": 0,
+    "metadata": {},
+    "sha256": "717d0c26dffa8fed14071ce1ffa7ad982b773ed5e5a5b41d23bcc7bda2bf7d01",
+    "source": "assets-src/downtown/v3_hero_facades.py",
+    "textures": {},
+    "triangles": 7572
+  },
+  "v3/heroes/m_judson": {
+    "asset": "game/assets/v3/heroes/m_judson.glb",
+    "bytes": 1640132,
+    "collision_triangles": 0,
+    "metadata": {},
+    "sha256": "14f369ef848888083eff01980f4e0e9c66a54705304287fa8e5274ed3f88990c",
+    "source": "assets-src/downtown/v3_hero_facades.py",
+    "textures": {},
+    "triangles": 12213
+  },
+  "v3/heroes/main_st_block": {
+    "asset": "game/assets/v3/heroes/main_st_block.glb",
+    "bytes": 1363100,
+    "collision_triangles": 0,
+    "metadata": {},
+    "sha256": "add8bb29587d9ceedf772e8dd0cf1567d59809f413f021632908a4a524daf2bf",
+    "source": "assets-src/downtown/v3_hero_facades.py",
+    "textures": {},
+    "triangles": 10279
+  },
+  "v3/heroes/poinsett_plaza": {
+    "asset": "game/assets/v3/heroes/poinsett_plaza.glb",
+    "bytes": 710532,
+    "collision_triangles": 0,
+    "metadata": {},
+    "sha256": "855e211819c21dad7b56e8e014655fda0472b0bb3006ab27727dfc55e58e8910",
+    "source": "assets-src/downtown/v3_hero_facades.py",
+    "textures": {},
+    "triangles": 5614
+  },
+  "v3/heroes/westin_poinsett": {
+    "asset": "game/assets/v3/heroes/westin_poinsett.glb",
+    "bytes": 2814944,
+    "collision_triangles": 0,
+    "metadata": {},
+    "sha256": "d92370572d20343a8df26aaa404859047537a9b7215c5f56785e1c61ba3e53d7",
+    "source": "assets-src/downtown/v3_hero_facades.py",
+    "textures": {},
+    "triangles": 22240
+  },
+  "v3/north/chalk_signs": {
+    "asset": "game/assets/v3/north/chalk_signs.glb",
+    "bytes": 3586732,
+    "collision_triangles": 0,
+    "metadata": {},
+    "sha256": "e8f648fb72cb1efa0173058d822bcc04c9c5b7fe45f9987002a29380ae3b6ee9",
+    "source": "assets-src/december24/north/chalk_signs.py",
+    "textures": {},
+    "triangles": 33893
+  },
+  "v3/north/scouts_window": {
+    "asset": "game/assets/v3/north/scouts_window.glb",
+    "bytes": 799612,
+    "collision_triangles": 0,
+    "metadata": {},
+    "sha256": "e5327c18510817600359cbf4a614351095cd55bf5ace6a5363693263045d614a",
+    "source": "assets-src/december24/north/shops.py",
+    "textures": {},
+    "triangles": 7591
+  },
+  "v3/north/shop_brewery": {
+    "asset": "game/assets/v3/north/shop_brewery.glb",
+    "bytes": 1872236,
+    "collision_triangles": 20,
+    "metadata": {},
+    "sha256": "80379bfe5ba26116d76c330db62d0c9453b2e203b0ed48f272ad5b5ae06d685c",
+    "source": "assets-src/december24/north/shops.py",
+    "textures": {},
+    "triangles": 17380
+  },
+  "v3/north/shop_farmhouse": {
+    "asset": "game/assets/v3/north/shop_farmhouse.glb",
+    "bytes": 1489648,
+    "collision_triangles": 20,
+    "metadata": {},
+    "sha256": "beee8b80f2211924d2b52676a825194b35d08ff7bc96ccda4ec891452c6e373e",
+    "source": "assets-src/december24/north/shops.py",
+    "textures": {},
+    "triangles": 14064
+  },
+  "v3/north/shop_pink_mamas": {
+    "asset": "game/assets/v3/north/shop_pink_mamas.glb",
+    "bytes": 1186804,
+    "collision_triangles": 20,
+    "metadata": {},
+    "sha256": "4f02090b4391df50f477accca3e4ad74a8f79ed2145d8e7581b46cd9eddef86a",
+    "source": "assets-src/december24/north/shops.py",
+    "textures": {},
+    "triangles": 11920
+  },
+  "v3/north/shop_shortfields": {
+    "asset": "game/assets/v3/north/shop_shortfields.glb",
+    "bytes": 1247720,
+    "collision_triangles": 20,
+    "metadata": {},
+    "sha256": "352d3370a244cb4324cfdf78d999938c61ee354fb51005efd90e55177b7e150b",
+    "source": "assets-src/december24/north/shops.py",
+    "textures": {},
+    "triangles": 11784
+  },
+  "v3/north/shop_sidewall": {
+    "asset": "game/assets/v3/north/shop_sidewall.glb",
+    "bytes": 1381052,
+    "collision_triangles": 20,
+    "metadata": {},
+    "sha256": "99b234ecf2722e19ba28dc6e1cd595f9080bde96adff2793b76beca4d58ffced",
+    "source": "assets-src/december24/north/shops.py",
+    "textures": {},
+    "triangles": 12787
+  },
+  "v3/north/shop_tandem": {
+    "asset": "game/assets/v3/north/shop_tandem.glb",
+    "bytes": 1270884,
+    "collision_triangles": 20,
+    "metadata": {},
+    "sha256": "90a834be62f03df38c77e3282c5345e93963c175ade8da0266295a135706374f",
+    "source": "assets-src/december24/north/shops.py",
+    "textures": {},
+    "triangles": 11982
+  },
+  "v3/north/shop_tipsy": {
+    "asset": "game/assets/v3/north/shop_tipsy.glb",
+    "bytes": 1263680,
+    "collision_triangles": 20,
+    "metadata": {},
+    "sha256": "5600f3d3ac088b5516a83815575f51580864aaeb7bdf5fa7e44043a634b07fe9",
+    "source": "assets-src/december24/north/shops.py",
+    "textures": {},
+    "triangles": 11885
+  },
+  "v3/north/shop_topsoil": {
+    "asset": "game/assets/v3/north/shop_topsoil.glb",
+    "bytes": 1341664,
+    "collision_triangles": 20,
+    "metadata": {},
+    "sha256": "3a3053eb95d98d21219c01652312edc044efdecab954c748f771609dc42aa09b",
+    "source": "assets-src/december24/north/shops.py",
+    "textures": {},
+    "triangles": 12443
+  },
+  "v3/north/shop_treehouse": {
+    "asset": "game/assets/v3/north/shop_treehouse.glb",
+    "bytes": 1254496,
+    "collision_triangles": 20,
+    "metadata": {},
+    "sha256": "54f5149be9d385b558cc9647da05fe22ae4c1a9c9b0f66bfe541fb4513dd228c",
+    "source": "assets-src/december24/north/shops.py",
+    "textures": {},
+    "triangles": 11940
+  },
+  "v3/north/shop_whistle": {
+    "asset": "game/assets/v3/north/shop_whistle.glb",
+    "bytes": 1354768,
+    "collision_triangles": 20,
+    "metadata": {},
+    "sha256": "e48c945c219eae5fce92c127d7139a27e1bcd1463d0b2d996f638e112eed9957",
+    "source": "assets-src/december24/north/shops.py",
+    "textures": {},
+    "triangles": 12717
+  },
+  "v3/town/bank_shrub": {
+    "asset": "game/assets/v3/town/bank_shrub.glb",
+    "bytes": 51804,
+    "collision_triangles": 0,
+    "metadata": {},
+    "sha256": "6a4e11d24b2cf70ad554a2217829619c49820fd228cbe9dc0e449dcfa16f6321",
+    "source": "assets-src/december24/town/bank_shrub.py",
+    "textures": {},
+    "triangles": 792
+  },
+  "v3/town/bed_plants": {
+    "asset": "game/assets/v3/town/bed_plants.glb",
+    "bytes": 98664,
+    "collision_triangles": 0,
+    "metadata": {},
+    "sha256": "8f7aaed24382b145b1c951209782cf039bcfc788ca968dfd21ffe793cad3b902",
+    "source": "assets-src/december24/town/plaza_beds.py",
+    "textures": {},
+    "triangles": 1278
+  },
+  "v3/town/hyatt_beds": {
+    "asset": "game/assets/v3/town/hyatt_beds.glb",
+    "bytes": 1051096,
+    "collision_triangles": 0,
+    "metadata": {},
+    "sha256": "a7a31a89f64df92b8797df8e7ad11c6e3369ea9707eb5407eb4ffcb7dc867cb8",
+    "source": "assets-src/december24/town/hyatt_beds.py",
+    "textures": {},
+    "triangles": 12672
+  },
+  "v3/town/lantern": {
+    "asset": "game/assets/v3/town/lantern.glb",
+    "bytes": 178608,
+    "collision_triangles": 0,
+    "metadata": {},
+    "sha256": "cc976573063d19dc8953f0fd89903085892c755832bccf9208de94e7eb08e89a",
+    "source": "assets-src/december24/town/flowers.py",
+    "textures": {},
+    "triangles": 2656
+  },
+  "v3/town/peace_beds": {
+    "asset": "game/assets/v3/town/peace_beds.glb",
+    "bytes": 799616,
+    "collision_triangles": 0,
+    "metadata": {},
+    "sha256": "9b519831803bc5ec3d6f60ed501ee091ec5bc6081265c245f410e0e314b47654",
+    "source": "assets-src/december24/town/plaza_beds.py",
+    "textures": {},
+    "triangles": 10622
+  },
+  "v3/town/planter": {
+    "asset": "game/assets/v3/town/planter.glb",
+    "bytes": 257048,
+    "collision_triangles": 0,
+    "metadata": {},
+    "sha256": "d31f2e61ce13a00c8867f396fd13c0eae24294b97055c963f77a495fafe1a808",
+    "source": "assets-src/december24/town/flowers.py",
+    "textures": {},
+    "triangles": 3000
+  },
+  "v3/unity/cafe_corner": {
+    "asset": "game/assets/v3/unity/cafe_corner.glb",
+    "bytes": 767248,
+    "collision_triangles": 10,
+    "metadata": {},
+    "sha256": "7d58471035c3d923524e15f7a87d2658ce2e36d09e089578b07b3fec0bdc0a9e",
+    "source": "assets-src/december24/unity/cafe.py",
+    "textures": {},
+    "triangles": 8235
+  },
+  "v3/unity/honor_plaza": {
+    "asset": "game/assets/v3/unity/honor_plaza.glb",
+    "bytes": 5184720,
+    "collision_triangles": 2331,
+    "metadata": {},
+    "sha256": "786c308d704e426194581c46601e637bd7c1cb861b92bb21c01ad243995832d5",
+    "source": "assets-src/december24/unity/plaza.py",
+    "textures": {},
+    "triangles": 72101
+  },
+  "v3/unity/park_lamp": {
+    "asset": "game/assets/v3/unity/park_lamp.glb",
+    "bytes": 50960,
+    "collision_triangles": 0,
+    "metadata": {},
+    "sha256": "3d299074cd246e163240ce78ee2b6748450ba8046fd6c9d6db6aed88a70e4ffc",
+    "source": "assets-src/december24/unity/lamp.py",
+    "textures": {},
+    "triangles": 874
+  },
+  "v3/unity/tower_sign": {
+    "asset": "game/assets/v3/unity/tower_sign.glb",
+    "bytes": 352068,
+    "collision_triangles": 0,
+    "metadata": {},
+    "sha256": "92bd2d242b9b1d9990cdd7a25f3e26f03a253c098bdde6475bb558ee71e25954",
+    "source": "assets-src/december24/unity/tower_sign.py",
+    "textures": {},
+    "triangles": 3176
+  },
+  "v3/unity/unity_grounds": {
+    "asset": "game/assets/v3/unity/unity_grounds.glb",
+    "bytes": 2748428,
+    "collision_triangles": 3392,
+    "metadata": {},
+    "sha256": "b142bc0f839662340f88d333c92c937807beafbd79e8feba6f53d3138129b2ba",
+    "source": "assets-src/december24/unity/grounds.py",
+    "textures": {},
+    "triangles": 39862
+  },
+  "v3/unity/unity_shelter": {
+    "asset": "game/assets/v3/unity/unity_shelter.glb",
+    "bytes": 273556,
+    "collision_triangles": 142,
+    "metadata": {},
+    "sha256": "1b205eccc35901bb00616be5b809b61f517f5191264e864e7045bde4ec369cb4",
+    "source": "assets-src/december24/unity/shelter.py",
+    "textures": {},
+    "triangles": 3820
+  },
+  "v3/zoo/aldabra_tortoise": {
+    "asset": "game/assets/v3/zoo/aldabra_tortoise.glb",
+    "bytes": 187280,
+    "collision_triangles": 0,
+    "metadata": {},
+    "sha256": "7eb05e06312b71df62a03e9b5e548b1a385e886e2afebc2526b00f760f76ae1c",
+    "source": "assets-src/wildlife/sunday_residents.py",
+    "textures": {
+      "coat": {
+        "file": "game/assets/v3/zoo/aldabra_tortoise_coat.png",
+        "sha256": "06c2c432e2a0861c5ed249264dbe04cf1c4d3d4e4d7009d250085e373fda567c",
+        "size": [
+          512,
+          512
+        ]
+      }
+    },
+    "triangles": 5048
+  },
+  "v3/zoo/american_alligator": {
+    "asset": "game/assets/v3/zoo/american_alligator.glb",
+    "bytes": 207292,
+    "collision_triangles": 0,
+    "metadata": {},
+    "sha256": "a7115125c1eb612bbaa9a35b8f3d8e1e93d7c6dc164f46523f813803c1a756a8",
+    "source": "assets-src/wildlife/sunday_residents.py",
+    "textures": {
+      "coat": {
+        "file": "game/assets/v3/zoo/american_alligator_coat.png",
+        "sha256": "a4731b5c185be58b140f991fb86437ea9ec8bd6e5fcb1d561e2625967ca1515a",
+        "size": [
+          512,
+          512
+        ]
+      }
+    },
+    "triangles": 5720
+  },
+  "v3/zoo/amur_leopard": {
+    "asset": "game/assets/v3/zoo/amur_leopard.glb",
+    "bytes": 227952,
+    "collision_triangles": 0,
+    "metadata": {},
+    "sha256": "303bb70c56574f6ec0a71c0279c701ea89f5db8b7fd2cc9b78589bbee3729362",
+    "source": "assets-src/wildlife/zoo.py",
+    "textures": {
+      "coat": {
+        "file": "game/assets/v3/zoo/amur_leopard_coat.png",
+        "sha256": "2e9f2dd2380f368e09b69f757eec0bfecd66fe56a059f08c29dce9b7f0eb4c8e",
+        "size": [
+          512,
+          512
+        ]
+      }
+    },
+    "triangles": 6156
+  },
+  "v3/zoo/chilean_flamingo": {
+    "asset": "game/assets/v3/zoo/chilean_flamingo.glb",
+    "bytes": 119176,
+    "collision_triangles": 0,
+    "metadata": {},
+    "sha256": "99c65be4070eb13a113027f5b5bee16ec8e3de12571cb5211d18a7f841287d1a",
+    "source": "assets-src/wildlife/sunday_residents.py",
+    "textures": {
+      "coat": {
+        "file": "game/assets/v3/zoo/chilean_flamingo_coat.png",
+        "sha256": "edd5cd659010b43f14337928b005a0bfbef8cd27a947b318be810d471f72b8c0",
+        "size": [
+          512,
+          512
+        ]
+      }
+    },
+    "triangles": 3160
+  },
+  "v3/zoo/giant_anteater": {
+    "asset": "game/assets/v3/zoo/giant_anteater.glb",
+    "bytes": 143712,
+    "collision_triangles": 0,
+    "metadata": {},
+    "sha256": "c047a31e0da1a01e25c26ff45fc654b3f6abfd34ad5104bcd1017f88c3a8647b",
+    "source": "assets-src/wildlife/sunday_residents.py",
+    "textures": {
+      "coat": {
+        "file": "game/assets/v3/zoo/giant_anteater_coat.png",
+        "sha256": "ec50aaec9b2cb140d4c2699348ee7d3f46c490ced486c4af16a270548e1e2762",
+        "size": [
+          512,
+          512
+        ]
+      }
+    },
+    "triangles": 3692
+  },
+  "v3/zoo/gibbon": {
+    "asset": "game/assets/v3/zoo/gibbon.glb",
+    "bytes": 172576,
+    "collision_triangles": 0,
+    "metadata": {},
+    "sha256": "47b3fd7335d25aff671a7f0d80662d21f170cba2a62190e8824591f565426321",
+    "source": "assets-src/wildlife/sunday_residents.py",
+    "textures": {
+      "coat": {
+        "file": "game/assets/v3/zoo/gibbon_coat.png",
+        "sha256": "9a34bbdbb2a694f6cd0a83aaddd68e321e76c3ad1545dce8d27d1f2c08b56852",
+        "size": [
+          512,
+          512
+        ]
+      }
+    },
+    "triangles": 4760
+  },
+  "v3/zoo/lion": {
+    "asset": "game/assets/v3/zoo/lion.glb",
+    "bytes": 284964,
+    "collision_triangles": 0,
+    "metadata": {},
+    "sha256": "d0dc815589f935a78a4aa2c456b782804cc4a5e4860bbc73c6167d30eae9b644",
+    "source": "assets-src/wildlife/sunday_residents.py",
+    "textures": {
+      "coat": {
+        "file": "game/assets/v3/zoo/lion_coat.png",
+        "sha256": "8345ec81bdebb7a76be294193cc64621d3c52308f3ec2a579b4de9c548f2be74",
+        "size": [
+          512,
+          512
+        ]
+      }
+    },
+    "triangles": 8300
+  },
+  "v3/zoo/masai_giraffe": {
+    "asset": "game/assets/v3/zoo/masai_giraffe.glb",
+    "bytes": 234684,
+    "collision_triangles": 0,
+    "metadata": {},
+    "sha256": "f312a810f90bd74221ae7ac67f30523922b0348ae933255aadfb6ec6a974bf8f",
+    "source": "assets-src/wildlife/zoo.py",
+    "textures": {
+      "coat": {
+        "file": "game/assets/v3/zoo/masai_giraffe_coat.png",
+        "sha256": "149247cbdecd91ec7ad4dfc57715f34cb2399140739e055c899ff1b713d0761d",
+        "size": [
+          512,
+          512
+        ]
+      }
+    },
+    "triangles": 6288
+  },
+  "v3/zoo/orangutan": {
+    "asset": "game/assets/v3/zoo/orangutan.glb",
+    "bytes": 234604,
+    "collision_triangles": 0,
+    "metadata": {},
+    "sha256": "f97177b4451ee6f2ce420dd4ca5472f76c0f7e1b984358c044260e9c3b9bc230",
+    "source": "assets-src/wildlife/zoo.py",
+    "textures": {
+      "coat": {
+        "file": "game/assets/v3/zoo/orangutan_coat.png",
+        "sha256": "3535ec84ffac80fbb7cfa0b5895f475ccbdcec86e15db18557a7d093273ad937",
+        "size": [
+          512,
+          512
+        ]
+      }
+    },
+    "triangles": 6498
+  },
+  "v3/zoo/red_panda": {
+    "asset": "game/assets/v3/zoo/red_panda.glb",
+    "bytes": 228748,
+    "collision_triangles": 0,
+    "metadata": {},
+    "sha256": "bed60dfbd03c809bc50442111a48061caf7ef2f212dbab7d970ad3695e985fb2",
+    "source": "assets-src/wildlife/zoo.py",
+    "textures": {
+      "coat": {
+        "file": "game/assets/v3/zoo/red_panda_coat.png",
+        "sha256": "1a03df413d3a70c59a499a7bf96dc88724de1fd6ff916e644cfcc585cbad5aee",
+        "size": [
+          512,
+          512
+        ]
+      }
+    },
+    "triangles": 6004
   },
   "vehicles/airplane": {
     "asset": "game/assets/v2/vehicles/airplane.glb",

@@ -9,6 +9,7 @@
 # the trishaw model stays for the trishaw mode. A cab further than REACH along the route starts REACH m out of sight so it
 # arrives in time.
 extends Node3D
+const WALLET := preload("res://ride_wallet.gd")
 
 const GEO = preload("res://crowd/geo.gd")
 const PLAYER = preload("res://player/player.gd")
@@ -546,7 +547,7 @@ func _finish_ride(cab: Dictionary, early: bool, teleporting := false) -> void:
 	var goodbye := "You stepped off the Bike Taxi." if early else "Arrived at %s." % job.dest_name
 	if not e.is_empty():  # host/offline economy; remote clients ride free
 		fare = mini(fare, int(e.bucks)) if not _free_ride(cab) else 0
-		e.bucks -= fare
+		WALLET.adjust(crowd.main, e, -fare)
 		if fare > 0: goodbye = "You paid %s %d Rabbit Bucks." % [_first_name(cab), fare]
 		crowd.main.set_save.rpc_id(crowd.multiplayer.get_unique_id(), e, goodbye)
 	last_fare = fare

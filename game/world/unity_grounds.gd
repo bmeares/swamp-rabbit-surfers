@@ -9,6 +9,15 @@ const PARK := Rect2(-1232, -802, 280, 230)   # no generic picnic shelter in here
 const PLAY := Vector2(-975.5, -743.9)
 const NEAR := 62.0
 const SEATS := [Vector3(-.67, .59, -1.8), Vector3(.77, .59, -1.8), Vector3(-.67, .59, 1.7), Vector3(.77, .59, 1.7)]
+const MAYBERRY_FORK := Vector2(-1073.2, -668.7)
+# The dark crescent on the SC aerial. Its first edge follows the concrete
+# walk, its back edge encloses the city's row of seven young serviceberries.
+const MAYBERRY_BED := [
+	Vector2(-1103,-662.7), Vector2(-1099.2,-665.0), Vector2(-1095.6,-666.2),
+	Vector2(-1091.2,-666.9), Vector2(-1087.7,-667.1), Vector2(-1083.5,-666.8),
+	Vector2(-1079.6,-666.0), Vector2(-1075.4,-664.5), Vector2(-1071.4,-662.4),
+	Vector2(-1067.4,-659.6), Vector2(-1073.6,-659.2), Vector2(-1082,-659.4),
+	Vector2(-1090,-659.8), Vector2(-1097.5,-660.7), Vector2(-1102.6,-661.9)]
 static var _plan := {}
 
 static func plan() -> Dictionary:
@@ -17,6 +26,142 @@ static func plan() -> Dictionary:
 
 static func keep_rings() -> Array:
 	return plan().keep.map(func(ring: Array): return PackedVector2Array(ring.map(func(p: Array): return Vector2(p[0], p[1]))))
+
+# The concrete flares along about 17 m of the asphalt, especially on the
+# upstream side (SC orthophoto). The three arms run north-west, west and
+# south-east. End both curves just inside their 4 m ribbons.
+static func mayberry_apron(arms: Array) -> PackedVector2Array:
+	var dirs := arms.duplicate()
+	dirs.sort_custom(func(a: Vector2, b: Vector2): return a.y < b.y)
+	var up: Vector2 = dirs[0]
+	var walk: Vector2 = dirs[1]
+	var down: Vector2 = dirs[2]
+	var a := up * 10.8 + up.orthogonal() * 1.98
+	var b := walk * 13.8 - walk.orthogonal() * 1.98
+	var c := walk * 7.0 + walk.orthogonal() * 1.98
+	var d := down * 6.3 - down.orthogonal() * 1.98
+	var patch := PackedVector2Array([up * 10.8 - up.orthogonal() * 1.98])
+	for i in 9:
+		patch.append(a.bezier_interpolate(a - up * 1.95, b - walk * 3.5, b, i / 8.))
+	# Cross the walk squarely so its last saw cut is a complete panel.
+	patch.append(walk * 13.8 + walk.orthogonal() * 1.98)
+	for i in 9:
+		patch.append(c.bezier_interpolate(c - walk * 2.4, d - down * 1.8, d, i / 8.))
+	patch.append(down * 6.3 + down.orthogonal() * 1.98)
+	return Transform2D(0., MAYBERRY_FORK) * patch
+
+# Looking upstream from Auro, the west bank has a second, higher line of
+# boulders and shrubs just below the trail. Follow its bend from the Mayberry
+# fork, stopping short of the bridge. Share the waterline garden's batches.
+static func _bank_path(trails: Array) -> Curve2D:
+	if trails.size() <= 17: return null
+	var line: Array = trails[17]
+	if line.size() < 5 or Vector2(line[-1][0], line[-1][1]).distance_to(MAYBERRY_FORK) > .5: return null
+	var path := Curve2D.new()
+	for i in range(1, 6):
+		path.add_point(Vector2(line[-i][0], line[-i][1]))
+	return path
+
+# Streamed fallback terrain samples every other grid point for display, but
+# keeps the fine grid for collision. Follow its two visible triangles too.
+static func _display_height(terrain, p: Vector2) -> float:
+	if not terrain._web: return terrain.height(p.x, p.y)
+	var step: float = terrain.px * terrain._web.NEAR_STEP
+	var nw := (p / step).floor() * step
+	var t := (p - nw) / step
+	var side := nw + (Vector2.RIGHT if t.x > t.y else Vector2.DOWN) * step
+	return terrain.height(nw.x, nw.y) * (1. - maxf(t.x, t.y)) \
+		+ terrain.height(side.x, side.y) * absf(t.x - t.y) \
+		+ terrain.height(nw.x + step, nw.y + step) * minf(t.x, t.y)
+
+static func auro_bank(terrain, trails: Array, groups: Dictionary, small: bool):
+	var path := _bank_path(trails)
+	if not path: return
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 7413
+	var s := 1.1
+	while s < 36.5:
+		var p := path.sample_baked(s)
+		var along := (path.sample_baked(s + .4) - path.sample_baked(s - .4)).normalized()
+		var out := along.orthogonal()
+		# The lip moves in and out by more than a metre. Find it on the
+		# graded ground, keeping the full 4 m of pavement clear.
+		var top: float = terrain.height(p.x, p.y) - .22
+		var lo := 2.9
+		var hi := 4.5
+		for i in 5:
+			var d := (lo + hi) * .5
+			var q := p + out * d
+			if terrain.height(q.x, q.y) > top: lo = d
+			else: hi = d
+		if cos(.73 * s) < .84:
+			var stone := p + out * (hi + rng.randf_range(.16, .65))
+			var size := rng.randf_range(.74, 1.27)
+			var basis := Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3(size, size * .78, size))
+			var foot := stone + out * .45
+			var y := _display_height(terrain, stone)
+			var slope := atan2(y - _display_height(terrain, foot), .45)
+			basis = basis.rotated(Vector3(along.x, 0, along.y), -slope)
+			groups.river_stone.append(Transform3D(basis, Vector3(stone.x, y, stone.y)))
+		# Breaks in the shrubs let the river show through. Thin only the
+		# fine planting on mobile, keeping the boulders in the same places.
+		var shrub := sin(s * .69) + rng.randf_range(-.68, .68) > -.25
+		var root := p + out * maxf(3.1 if shrub else 3.25, lo - .27) + along * .38
+		var scale := rng.randf_range(.61, .76) if shrub else rng.randf_range(.68, 1.)
+		var plant := Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3(scale, scale * 1.83, scale))
+		if shrub or not small:
+			var group: Array = groups.winterberry if shrub else groups.switchgrass
+			group.append(Transform3D(plant, Vector3(root.x, _display_height(terrain, root), root.y)))
+		s += rng.randf_range(.72, 1.47)
+	if small: return
+	# Low tufts along the path side of the bed, below the inventory trees.
+	for i in range(1, 8):
+		for j in 3:
+			var q: Vector2 = MAYBERRY_BED[i].lerp(MAYBERRY_BED[i + 1], (j + rng.randf()) / 3.)
+			q.y += rng.randf_range(.85, 1.7)
+			var tuft := Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3.ONE * rng.randf_range(.61, .85))
+			groups.switchgrass.append(Transform3D(tuft, Vector3(q.x, _display_height(terrain, q) + .04, q.y)))
+
+# The same shredded bark as the landing beds. Clip to the ground triangles
+# so the narrow strip at the crest stays on the bank even through the bend.
+static func add_mulch(w: Node3D, trails: Array):
+	if w.server: return
+	var path := _bank_path(trails)
+	if not path: return
+	var bank := PackedVector2Array()
+	for i in 8:
+		var s := 1. + i * 5.
+		var p := path.sample_baked(s)
+		var out := (path.sample_baked(s + .4) - path.sample_baked(s - .4)).normalized().orthogonal()
+		bank.insert(0, p + out * 2.58)
+		bank.append(p + out * 3.87)
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	st.set_color(Color("594942"))
+	for bed: PackedVector2Array in [bank, PackedVector2Array(MAYBERRY_BED)]:
+		var ids := Geometry2D.triangulate_polygon(bed)
+		for i in range(0, ids.size(), 3):
+			var tri := []
+			for j in 3:
+				tri.append([bed[ids[i+j]], 0., 0., 1., 0.]) # park_grounds kind 1, mulch
+			w._tri_terrain_grid(st, tri[0], tri[1], tri[2], .04, false, true)
+	st.generate_normals()
+	st.index()
+	var arrays := st.commit_to_arrays()
+	if w.terrain._web:
+		var verts: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+		for i in verts.size():
+			verts[i].y = _display_height(w.terrain, Vector2(verts[i].x, verts[i].z)) + .04
+		arrays[Mesh.ARRAY_VERTEX] = verts
+	var mesh := ArrayMesh.new()
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+	var patch := MeshInstance3D.new()
+	patch.name = "auro_mulch"
+	patch.mesh = mesh
+	patch.material_override = Plaza.paint()
+	patch.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	patch.visibility_range_end = 240.
+	w.add_child(patch)
 
 static func add(w: Node3D):
 	if w.server: return

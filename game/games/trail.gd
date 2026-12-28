@@ -154,11 +154,12 @@ func _pack() -> Vector3:
 	return p / maxf(1, seats.size())
 
 func _say(line: String):
-	var k := clampf(get_viewport().get_visible_rect().size.y / 800.0, .7, 2.0)
+	var k := 1.0 if host.touch else clampf(get_viewport().get_visible_rect().size.y / 800.0, .7, 2.0)
 	var c := CenterContainer.new()
 	c.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
 	c.offset_top = -170 * k; c.offset_bottom = -26 * k
-	_ui.add_child(c)
+	if host.touch: host.touch.frame(_ui, 920.0, 224.0).add_child(c)
+	else: _ui.add_child(c)
 	var p := PanelContainer.new()
 	p.add_theme_stylebox_override("panel", KIT.card(KIT.PAPER, int(26 * k), KIT.INK, 0, int(18 * k)))
 	c.add_child(p)

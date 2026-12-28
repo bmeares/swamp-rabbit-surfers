@@ -12,6 +12,8 @@ var drift := 0
 var goal := 1               # this drift is held until so many sparks
 var cut := false
 var asked := -1
+var roof_lap := -1
+var over := false
 var use := 0.0
 var item_was := ""
 var stuck := 0.0
@@ -56,6 +58,15 @@ func drive(k, race, dt: float) -> Array:
 		var j: int = w.idx(int((s + look) / step))
 		var room: float = w.half[j] - 1.2
 		var side: float = clampf(w.line[j] + aside, -room, room)
+		if k.way == 0 and not track.launch.is_empty():
+			var r: Dictionary = track.launch
+			if s >= r.s - 30.0 and s <= r.lip:
+				if roof_lap != k.lap:
+					roof_lap = k.lap
+					over = rng.randf() < [.25, .5, .7][level]
+				# Pick a lane before the ramp. The same stick, traffic and spring as a person.
+				side = lerpf(side, r.x if over else -r.x, smoothstep(r.s - 30.0, r.s - 16.0, s))
+			elif k.soaring: side = -1.0 if r.get("crate", false) and s < r.mid else 0.0
 		for q in race.dodge: # puddles and the like
 			if q.way == k.way and absf(q.s - s - look * .8) < 5 and absf(q.x - side) < 1.7 and level > 0: side += 2.4 if side >= q.x else -2.4
 		side += race.keep_off(k, level)

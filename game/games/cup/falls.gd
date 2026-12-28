@@ -47,6 +47,7 @@ func build(race: Node, land: Node3D):
 	_bridge()
 	# ---- gardens: beds, lawns, statues, benches
 	for q in [[52, -8, 6.5], [58, 34, 8.0], [66, 8, 5.0], [-34, -6, 5.0], [-36, 60, 7.0], [30, 62, 6.0], [62, 60, 6.0]]: _bed(Vector3(q[0], 0, q[1]) * t.SCALE, q[2], g)
+	for q in [[-102, 49, 6.0], [-95, 73, 4.5]]: _bed(Vector3(q[0], 0, q[1]) * t.SCALE, q[2], g)
 	l.prop("props/gazebo.glb", l.on(74 * 1.09, 26 * 1.09), .4, 1.5, 180, true)
 	l.prop("props/statue_max_heller.glb", l.on(58 * 1.09, 34 * 1.09, .2), .8, 1.8, 120)
 	l.prop("props/statue_joel_poinsett.glb", l.on(-36 * 1.09, 60 * 1.09, .2), 2.4, 1.8, 120)
@@ -58,6 +59,7 @@ func build(race: Node, land: Node3D):
 	var lamp := TOWN.lamp()
 	for q in [[100, 72], [100, 54], [100, -8], [100, -36], [38, -24], [26, 22], [10, 36], [-24, 36], [-58, 22], [-58, -16], [-83, -10], [-83, 28], [-83, 58], [-60, 82], [62, 82]]:
 		var b: Array = l.beside(v(q[0], q[1]), 1, 1.0)
+		if t.beside_roof(b[0]): continue
 		l.stamp(lamp, b[0], b[1] + PI / 2, 1.15, Color.WHITE, 110)
 	# ---- the river below
 	for q in [[-20, 44], [6, 46], [-24, 66], [2, 70], [-12, 96], [14, 104]]: l.reeds(Vector3(q[0], 0, q[1]) * t.SCALE, 20, 6.0, g)

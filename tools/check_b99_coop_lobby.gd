@@ -2,6 +2,7 @@ extends SceneTree
 var checks:=0
 var failures:=0
 class SaveStub extends Node3D:
+ var inside := false
  var director: Node
  var panel: Control
  var concert_return: Dictionary={}

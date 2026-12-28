@@ -7,7 +7,7 @@ const ACQUIRE := 1.35
 const RELEASE := 2.9   # out to the grass edge, where she passes people who walk abreast
 ## Where the trail to the Swamp Rabbit Cafe leaves the loop through the park, the straighter branch runs back to the park. Whoever
 ## comes along the river from the first point goes on to the second one, north. The way back south stays as it is.
-const TURNS := {Vector2(-1379.3,-1014.0): [Vector2(-1396.3,-999.2),Vector2(-1386.3,-1020.8)]}
+const TURNS := {Vector2(-1386.3,-1020.8): [Vector2(-1388.8004,-1019.016),Vector2(-1407.5,-1036.2)]}
 const BESIDE := .9     # m to her side of the middle while a friend rides along
 const DRAFT := 1.12    # whoever has fallen behind the friend rolls a little faster until they are together again
 const FEEL := preload("res://player/feel_prefs.gd")

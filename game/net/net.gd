@@ -178,10 +178,18 @@ static func lan_ip() -> String:
 
 # --- session --------------------------------------------------------------------------------------
 
+# Joining and hosting can start from the title, bypassing the slot picker.
+func _profile_ready(m: Node) -> bool:
+	if m.has_method("prepare_online_profile") and not m.prepare_online_profile():
+		status = "Check your storage and choose a readable ride in Game Slots."
+		return false
+	return true
+
 func host(typed_ip := "") -> Error:  # LAN (ENet, UDP 7777)
 	var m := main()
 	if m == null or online() or _busy:
 		return ERR_UNAVAILABLE
+	if not _profile_ready(m): return ERR_FILE_CORRUPT
 	var peer := ENetMultiplayerPeer.new()
 	var err := peer.create_server(PORT, MAX_PLAYERS - 1)
 	if err != OK:
@@ -200,6 +208,7 @@ func host_online() -> Error:
 	var m := main()
 	if m == null or online() or _busy:
 		return ERR_UNAVAILABLE
+	if not _profile_ready(m): return ERR_FILE_CORRUPT
 	_busy = true
 	notice = ""
 	status = "Opening an online room..."
@@ -277,8 +286,15 @@ func cancel_join():
 	if _join_probe: _join_probe.close()
 	_join_probe = null
 	if _join_peer and multiplayer.multiplayer_peer == _join_peer:
-		_join_peer.close()
 		multiplayer.multiplayer_peer = OfflineMultiplayerPeer.new()
+		_join_peer.close()
+		# The host spawns riders before it sends the first world update.
+		# A cancelled join must leave a clean title even in that interval.
+		var m := main()
+		if is_instance_valid(m) and m.menus and m.menus.title_ui:
+			for p in m.players.get_children(): p.queue_free()
+		if ev(): ev().forced = null
+		names.clear()
 	_join_peer = null
 	if is_instance_valid(_join_loading): _join_loading.queue_free()
 	_join_loading = null
@@ -292,6 +308,7 @@ func join(c: String) -> Error:
 	var m := main()
 	if m == null or online() or _busy:
 		return ERR_UNAVAILABLE
+	if not _profile_ready(m): return ERR_FILE_CORRUPT
 	notice = ""
 	var r := room_code(c)
 	if r != "":
@@ -422,25 +439,32 @@ func _client_hooks():
 		multiplayer.server_disconnected.connect(_on_host_gone)
 
 func _on_joined():
-	if not online() or (_join_peer and multiplayer.multiplayer_peer != _join_peer): return
-	_join_pending = false
-	_join_peer = null
+	if not _join_pending or not online() or multiplayer.multiplayer_peer != _join_peer: return
 	var m := main()
-	status = "Joined room %s" % room if room != "" else "Joined"
-	_patient(multiplayer.multiplayer_peer, 1)
+	status = "Waiting for the host..."
+	var peer := multiplayer.multiplayer_peer
+	_patient(peer, 1)
 	# The host's hour, weather and festivals come first.
 	var deadline := Time.get_ticks_msec() + 15000
-	while not _session_received and online() and Time.get_ticks_msec() < deadline:
+	while not _session_received and multiplayer.multiplayer_peer == peer and online() and Time.get_ticks_msec() < deadline:
 		await get_tree().process_frame
-	if not online(): return
+	if not online() or multiplayer.multiplayer_peer != peer: return
+	if not is_instance_valid(m) or not m.is_inside_tree() or m != main():
+		cancel_join()
+		return
 	if not _session_received:
 		_on_failed()
 		return
-	m.hello.rpc_id(1, m.save)
+	# Back is available on the title right up to this handoff. Keep the peer
+	# cancellable until the world and the selected save are both ready.
+	_join_pending = false
+	_join_peer = null
+	status = "Joined room %s" % room if room != "" else "Joined"
+	m.join_profile()
 	set_name_rpc.rpc_id(1, my_name)
 	if m.menus and m.menus.title_ui and m.has_method("begin") and not m.get("begin_pending"):
 		await m.begin(false, true)  # b36: title-first start-up: the client's world builds now (it never did: joining hid the title over nothing)
-		if not online(): return
+		if not online() or multiplayer.multiplayer_peer != peer or not is_instance_valid(m) or m != main(): return
 	elif m.menus:
 		m.menus.hide_title()
 	if m.env:
@@ -459,9 +483,9 @@ func _why(fallback: String) -> String:  # the most specific reason a client link
 
 func _on_failed():
 	if not online(): return
-	_join_pending = false
-	_join_peer = null
-	status = _why("Could not reach %s:%d" % [host_ip, PORT])
+	var reason := _why("Could not reach %s:%d" % [host_ip, PORT])
+	cancel_join()
+	status = reason
 	notice = status
 	print("NET join failed: %s" % status)
 	multiplayer.multiplayer_peer = OfflineMultiplayerPeer.new()
@@ -469,6 +493,8 @@ func _on_failed():
 
 func _on_host_gone():
 	if not online(): return
+	_join_pending = false
+	_join_peer = null
 	var m := main()
 	status = _why("The host left.")
 	notice = status
@@ -480,7 +506,8 @@ func _on_host_gone():
 	riding_with = null
 	names.clear()
 	if ev(): ev().forced = null
-	if m and m.has_method("_cancel_travel_transition"): m._cancel_travel_transition()
+	if not is_instance_valid(m): return
+	if m.has_method("_cancel_travel_transition"): m._cancel_travel_transition()
 	for p in m.players.get_children():
 		p.queue_free()
 	if m.menus.title_ui == null:
@@ -624,10 +651,11 @@ func send_appearance(a: Dictionary):
 	var m := main()
 	if m == null or multiplayer.multiplayer_peer == null:
 		return
-	appearance_up.rpc_id(1, a)
+	var revision: int = 0 if multiplayer.is_server() else m._guest_progress.changed_look()
+	appearance_up.rpc_id(1, a, revision)
 
 @rpc("any_peer", "call_local", "reliable")
-func appearance_up(a: Dictionary):
+func appearance_up(a: Dictionary, revision := 0):
 	if not multiplayer.is_server():
 		return
 	var m := main()
@@ -636,6 +664,7 @@ func appearance_up(a: Dictionary):
 		var look: Dictionary = m.PLAYER.normalize(a)
 		m.econ[id].appearance = look
 		m.econ[id].outfit = look.outfit
+		if id != 1: m.econ[id][m._guest_progress.LOOK_VERSION] = revision
 
 @rpc("any_peer", "call_local", "reliable")
 func chat_up(text: String):

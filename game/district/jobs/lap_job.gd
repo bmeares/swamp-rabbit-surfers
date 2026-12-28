@@ -71,8 +71,8 @@ func flying() -> bool:
 func _abandon(why: String):
 	abandoned = true
 	finale.hud.show_card("LAP ABANDONED", 2.0)
+	finale.abort_free()                      # the end of a job clears its captions, so the reason comes after it
 	finale.hud.say("Knox", why, 4.0)
-	finale.abort_free()
 
 func end():
 	if parade: parade.clear()

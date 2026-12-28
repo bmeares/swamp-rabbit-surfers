@@ -11,6 +11,12 @@ class RingWorld extends Node3D:
 	func ring_progress(_at: Vector2, _radius: float, _scenery: bool) -> float:
 		return progress
 
+class SlowGround extends RingWorld:
+	func ring_progress(_at: Vector2, _radius: float, _scenery: bool) -> float:
+		OS.delay_msec(35)
+		progress = minf(progress + .2, 1.)
+		return progress
+
 class StreetMain extends Node3D:
 	var save := {"new_slot":true}
 	func ground(point: Vector2) -> Vector3:
@@ -76,6 +82,10 @@ func run():
 	world.progress=0.0
 	create_timer(.03).timeout.connect(func(): world.progress=1.0)
 	check(await main._wait_startup_ring(world,Vector2.ZERO,48.0,false,500),"ground that finishes while waiting succeeds")
+	var loading_tiles := SlowGround.new()
+	check(await main._wait_startup_ring(loading_tiles, Vector2.ZERO, 160., false, 125),
+		"new collision tiles keep a slow start alive while measurable progress continues")
+	loading_tiles.free()
 	var saved_bytes := FileAccess.get_file_as_bytes(main.SAVE)
 	var loading: Control=main.menus.show_loading()
 	main.begin_pending=true

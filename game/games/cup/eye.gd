@@ -14,6 +14,7 @@ var _new := true
 var _end := 0.0
 var _intro := 0.0
 var _look := 0.0
+var _lift := 0.0
 
 func _ready():
 	physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
@@ -29,15 +30,29 @@ func follow(dt: float, waiting := false):
 	var p := at.origin
 	var yaw := at.basis.get_euler().y
 	if _new:
-		_yaw = yaw; _y = p.y; _new = false; _look = 0.0
+		_yaw = yaw; _y = p.y; _new = false; _look = 0.0; _lift = 0.0
 	_yaw = lerp_angle(_yaw, yaw - kart.drift * .12, 1 - exp(-10.0 * dt))
-	_y = lerpf(_y, p.y, 1 - exp(-(22.0 if p.y > _y or kart.on_ground else 7.0) * dt))
+	var follow_y := 22.0 if p.y > _y or kart.on_ground else (11.0 if kart.soaring else 7.0)
+	_y = lerpf(_y, p.y, 1 - exp(-follow_y * dt))
 	_look = lerpf(_look, clampf(kart.rate, -2.6, 2.6), 1 - exp(-6 * dt))
 	var b := Basis(Vector3.UP, _yaw)
 	var fast: float = clampf(kart.v / 22.0, 0, 1)
 	var back := BACK - (.25 if kart.boost > 0 and not calm else 0.0)
 	var eye := Vector3(p.x, _y, p.z) + b * Vector3(-_look * .16, UP, back)
 	var to := Vector3(p.x, _y, p.z) + b * Vector3(_look * .75, 1.05, -3.2 - fast)
+	# See the blue arrows over the driver's head, then the landing beyond the roof.
+	var approach := 0.0
+	var r: Dictionary = kart.track.launch
+	if kart.way == 0 and not r.is_empty():
+		approach = smoothstep(r.s - 28.0, r.s - 7.0, kart.s) * (1.0 - smoothstep(r.lip, r.lip + 12.0, kart.s))
+	var height: float = maxf(0, p.y - kart.track.main.p[kart.i].y) if kart.soaring else 0.0
+	_lift = lerpf(_lift, smoothstep(0.0, 10.0, height), 1.0 - exp(-8.0 * dt))
+	if approach > 0 or kart.soaring or _lift > .01:
+		var farther := .55 * approach + 2.55 * _lift
+		eye += b * Vector3(0, 1.12 * approach + 3.6 * _lift, farther)
+		# Keep the line of sight just above the seat even while the camera settles on descent.
+		var aim := p.y + 1.55
+		to.y = aim - (eye.y - aim) * (3.2 + fast) / (back + farther)
 	if waiting:                         # before the start it comes around from the front
 		_intro = minf(1, _intro + dt / 2.3) if not calm else 1.0
 		var q := 1.0 - smoothstep(0, 1, _intro)

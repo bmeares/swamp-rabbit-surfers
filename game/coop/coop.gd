@@ -22,6 +22,7 @@ const PLAYER = preload("res://player/player.gd")
 const FIRST_PERSON = preload("res://player/first_person_visual.gd")
 const ENV = preload("res://world/env.gd")
 const FOCUS = preload("res://world/focus.gd")
+const SAVE_FILE = preload("res://save_file.gd")
 const PREFS := "user://coop.json"
 const SEATS = preload("res://coop/seat_limits.gd")
 const COLORS = SEATS.COLORS
@@ -64,6 +65,7 @@ var _p1_tag: Label3D
 var _joy_axis_armed := {}
 var _toast_layer: CanvasLayer
 var _toast: PanelContainer
+var _save_warning := ""
 var _why_t := 0                # msec: the last "can't join now" note from a drop-in press
 var guest_wardrobe: Control
 var _wardrobe_layer: CanvasLayer
@@ -319,12 +321,17 @@ func _free_index() -> int:
 		if not members.any(func(m): return m.index == i): return i
 	return -1
 
+func slot_player(slot: int) -> int:
+	if slot > 0:
+		for member in members:
+			if int(member.slot) == slot: return int(member.index)
+	return 0
+
 func _slot_choices() -> Array:
 	var out := [{"slot": 0, "text": "Guest (nothing is saved)"}]
 	var host := int(String(main.SAVE).trim_prefix("user://slot_").trim_suffix(".json")) if String(main.SAVE).begins_with("user://slot_") else 1
-	var taken := members.map(func(m): return int(m.slot))
 	for s in main.slots():
-		if not s.exists or int(s.id) in taken: continue
+		if not s.exists or s.get("unreadable", false) or slot_player(s.id) > 0: continue
 		if int(s.id) == host: continue  # player 1's slot (on the title: the one Continue opens)
 		var d: Dictionary = s.data
 		var mode := "Free Play" if bool(d.get("free_play", false)) else "Story"
@@ -343,13 +350,17 @@ func join(device: int, slot: int) -> Dictionary:
 	var m := {"index": index, "device": device, "rider": null, "slot": slot, "save": {}, "earned": 0, "dirty": false}
 	if slot > 0:
 		var path := "user://slot_%d.json" % slot
-		var d = JSON.parse_string(FileAccess.get_file_as_string(path)) if FileAccess.file_exists(path) else null
-		if d is Dictionary and path != main.SAVE: m.save = d
-		else: m.slot = 0
+		if path == main.SAVE or slot_player(slot) > 0 or not FileAccess.file_exists(path): return {}
+		var d = SAVE_FILE.read(path)
+		if not d is Dictionary: return {}
+		m.save = d
+		SAVE_FILE.activated(path)
 	m.appearance = PLAYER.saved_look(m.save) if not m.save.is_empty() else _guest_look(index)
 	if members.is_empty():
 		_narrow_p1()
-		_host_prev = {}
+		_snapshot()
+	else:
+		_share()  # Only the riders already here earned the last part of the ride.
 	members.append(m)
 	_make_actions(index, device)
 	_publish_pads()
@@ -359,7 +370,6 @@ func join(device: int, slot: int) -> Dictionary:
 		var pend: Array = get_tree().get_meta("coop_pending", [])
 		pend.append({"device": device, "slot": m.slot, "appearance": m.appearance})
 		get_tree().set_meta("coop_pending", pend)
-	_snapshot()
 	_refresh_join()
 	return m
 
@@ -505,32 +515,42 @@ func _spawn(m: Dictionary):
 	main.msg = "Player %d joined%s." % [m.index, "" if m.slot == 0 else " (game slot %d)" % m.slot]
 	print("COOP joined player=%d device=%d slot=%d" % [m.index, m.device, m.slot])
 
-func leave(index: int):
-	_wardrobe_queue.erase(index)
-	if _wardrobe_index == index: _close_guest_wardrobe()
+func leave(index: int) -> bool:
 	for m in members.duplicate():
 		if m.index != index: continue
-		if get_tree().has_meta("coop_pending"):
-			var pending: Array = get_tree().get_meta("coop_pending", []).filter(func(entry): return int(entry.device) != int(m.device))
-			if pending.is_empty(): get_tree().remove_meta("coop_pending")
-			else: get_tree().set_meta("coop_pending", pending)
-		_save_member(m)
-		_despawn_member(m)
-		_drop_actions(index)
-		members.erase(m)
-		if main and main.me(): main.msg = "Player %d left. See you next ride!" % index
-		print("COOP left player=%d" % index)
+		_share()
+		if not _save_member(m): return false
+		_remove_member(m)
+		break
+	return true
+
+func _remove_member(m: Dictionary):
+	var index: int = m.index
+	_wardrobe_queue.erase(index)
+	if _wardrobe_index == index: _close_guest_wardrobe()
+	if get_tree().has_meta("coop_pending"):
+		var pending: Array = get_tree().get_meta("coop_pending", []).filter(func(entry): return int(entry.device) != int(m.device))
+		if pending.is_empty(): get_tree().remove_meta("coop_pending")
+		else: get_tree().set_meta("coop_pending", pending)
+	_despawn_member(m)
+	_drop_actions(index)
+	members.erase(m)
+	if main and main.me(): main.msg = "Player %d left. See you next ride!" % index
+	print("COOP left player=%d" % index)
 	_publish_pads()
 	_sync_t = 0.0
 	if members.is_empty():
 		_end()
 	_refresh_join()
 
-func leave_all():
+func leave_all() -> bool:
+	# Keep the whole party together until every slot is safe to unload.
+	if not save_profiles(): return false
 	_wardrobe_queue.clear()
 	if is_instance_valid(guest_wardrobe): _close_guest_wardrobe()
-	for m in members.duplicate(): leave(m.index)
+	for m in members.duplicate(): _remove_member(m)
 	if get_tree() and get_tree().has_meta("coop_pending"): get_tree().remove_meta("coop_pending")
+	return true
 
 func _despawn_member(member: Dictionary):
 	if is_instance_valid(member.rider):
@@ -764,6 +784,14 @@ func handle_join_input(event: InputEvent) -> bool:
 	if not event is InputEventJoypadButton or not event.pressed or event.button_index != JOY_BUTTON_START: return false
 	if event.device < 0 or event.device == host_device(): return false
 	if members.any(func(member): return int(member.device) == event.device and not member.get("disconnected", false)): return false
+	if host_device() < 0 and active():
+		# A replacement takes the empty host seat even when a private
+		# editor sees Start first. Consume this press before it can edit.
+		_input(event)
+		return true
+	if is_instance_valid(guest_wardrobe):
+		_wardrobe_foreign_input(event)
+		return true
 	var screen: Node = get_node("/root/ControllerUI").screen()
 	if screen != null and not (_setup_join_allowed(screen) or screen == join_panel):
 		_release_gameplay(event)
@@ -830,6 +858,9 @@ func _input(e: InputEvent):
 	var menu_open := screen != null
 	var setup_join_allowed := _setup_join_allowed(screen)
 	if menu_open and screen.name not in ["ConcertTrack", "ParadeTrack"]: _release_gameplay(e)
+	# A guest can finish editing while another controller joins the queue.
+	# Let the wardrobe and ControllerUI handle Start in either input order.
+	if is_instance_valid(guest_wardrobe): return
 	if dev in members.map(func(m): return m.device):
 		if is_instance_valid(join_panel) and e is InputEventJoypadButton and e.pressed and e.button_index == JOY_BUTTON_BACK:
 			for m in members:
@@ -923,8 +954,8 @@ func _drop_in_ok() -> bool:
 
 # The drop-in picker: a small panel at the top of the screen, one block per controller that pressed Start during play.
 func _refresh_toast():
-	var want := not _choosers.is_empty() and not is_instance_valid(join_panel)
-	if not want:
+	var picking := not _choosers.is_empty() and not is_instance_valid(join_panel)
+	if not picking and _save_warning.is_empty():
 		if is_instance_valid(_toast_layer): _toast_layer.visible = false
 		return
 	if not is_instance_valid(_toast_layer):
@@ -957,6 +988,15 @@ func _refresh_toast():
 	for c in lines.get_children():
 		lines.remove_child(c)
 		c.queue_free()
+	# The normal HUD is hidden on the title and in the Friends menu.
+	if not _save_warning.is_empty():
+		var warning := Label.new()
+		warning.text = _save_warning
+		warning.custom_minimum_size.x = minf(360.0, get_viewport().get_visible_rect().size.x - 56.0)
+		warning.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		warning.add_theme_color_override("font_color", TEXT)
+		lines.add_child(warning)
+	if not picking: return
 	lines.add_child(pad_row())
 	for d in _choosers:
 		var ch: Dictionary = _choosers[d]
@@ -1039,8 +1079,8 @@ func _process(dt: float):
 	if is_instance_valid(_layer) and _layer.visible != _split: _layer.visible = _split
 	if members.is_empty() or main == null: return
 	if online():
-		leave_all()
-		main.msg = "Local co-op ended: online play has one rider per device."
+		if (_save_warning.is_empty() or sync) and leave_all():
+			main.msg = "Local co-op ended: online play has one rider per device."
 		return
 	for m in members:
 		if not is_instance_valid(m.rider) and main.world_ready and main.me() != null and not main.begin_pending: _spawn(m)
@@ -1695,6 +1735,13 @@ func _ensure_map_dots():
 
 # --- shared rewards ---------------------------------------------------------------------------------------------
 
+# Called before changing the wallet. Settle even small rewards, then move the
+# baseline by the signed receipt so neither checkout nor undo counts as income.
+func exclude_order(change: int):
+	if members.is_empty() or _host_prev.is_empty(): return
+	_share()
+	_host_prev.bucks += change
+
 func _snapshot():
 	var s: Dictionary = main.save
 	var fr := {}
@@ -1702,6 +1749,7 @@ func _snapshot():
 		for id in s.friends:
 			if s.friends[id] is Dictionary: fr[id] = int(s.friends[id].get("pts", 0))
 	_host_prev = {"bucks": int(s.get("bucks", 0)), "ears": (s.get("rabbit_ears", []) as Array).duplicate() if s.get("rabbit_ears") is Array else [], "friends": fr}
+	_host_prev.profile = main.get("SAVE")
 	for key in ["rabbit_tails", "rabbit_legs"]:
 		_host_prev[key] = s[key].duplicate() if s.get(key) is Array else []
 
@@ -1717,7 +1765,8 @@ func powerup_count(rider: Node, key: String, host_count: int) -> int:
 	return host_count
 
 func _share():
-	if _host_prev.is_empty():
+	if _host_prev.is_empty(): return  # No earnings until the first join takes its snapshot.
+	if _host_prev.get("profile") != main.get("SAVE"):
 		_snapshot()
 		return
 	var s: Dictionary = main.save
@@ -1753,12 +1802,32 @@ func _share():
 				m.dirty = true
 	_snapshot()
 
-func _save_member(m: Dictionary):
-	if m.slot <= 0 or m.save.is_empty() or not m.dirty: return
-	var path := "user://slot_%d.json" % m.slot
-	if path == main.SAVE: return
-	if preload("res://save_file.gd").write(path, m.save): m.dirty = false
+func _update_save_warning():
+	var failed := PackedStringArray()
+	for m in members:
+		if m.get("save_failed", false): failed.append("Player %d (slot %d)" % [m.index, m.slot])
+	if main.msg == _save_warning: main.msg = ""
+	_save_warning = ""
+	if not failed.is_empty():
+		_save_warning = "Couldn’t save %s. Check your storage and try again." % ", ".join(failed)
+		main.msg = _save_warning
+	_refresh_toast()
 
-func save_profiles():
+func _save_member(m: Dictionary) -> bool:
+	if m.slot <= 0 or not m.dirty: return true
+	var path := "user://slot_%d.json" % m.slot
+	if m.save.is_empty() or path == main.SAVE or not FileAccess.file_exists(path) or not SAVE_FILE.write(path, m.save):
+		m.save_failed = true
+		_update_save_warning()
+		return false
+	m.dirty = false
+	if m.erase("save_failed"): _update_save_warning()
+	return true
+
+func save_profiles() -> bool:
+	if members.is_empty(): return true
 	_share()
-	for m in members: _save_member(m)
+	var ok := true
+	for m in members:
+		if not _save_member(m): ok = false
+	return ok

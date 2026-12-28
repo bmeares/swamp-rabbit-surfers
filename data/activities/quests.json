@@ -1808,6 +1808,7 @@
       "id": "q_mary_parade",
       "giver": "mary_mcgowan",
       "title": "Bike Valet",
+      "untimed": true,
       "description": "Help Mary run the festival bike valet under the S Main Street bridge in Falls Park. Tie half a ribbon to every bike that rolls in, park it wherever you like, and find it again when its owner comes back with the other half.",
       "steps": [
         {

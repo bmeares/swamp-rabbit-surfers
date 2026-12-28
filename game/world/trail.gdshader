@@ -67,6 +67,21 @@ float srt_brick_d(vec2 p) {
 	return d;
 }
 
+// Mayberry Park Trail and the loop off Auro's northeast landing are warm
+// concrete (city trail lines, OSM surface tags and the SC aerial). Cut the
+// shared junction patches at the asphalt's edge, 2 m from the SRT axes.
+float auro_across(vec2 p) {
+	if (p.y < -681. || p.y > -624.) return -100.;
+	if (p.x < -1061. && dot(p - vec2(-1139.4,-637.7), vec2(.794,-.608)) >= 0.) {
+		vec2 fork = p - vec2(-1073.2,-668.7);
+		return max(dot(fork, vec2(-.691905,.721988)), dot(fork, vec2(-.685064,.728483)));
+	}
+	if (p.x < -1012. || p.x > -970. || p.y > -641.) return -100.;
+	vec2 bend = p - vec2(-976.9,-656.8);
+	return min(dot(p - vec2(-996.2,-670.2), vec2(-.5547,.83205)),
+		min(dot(bend, vec2(-.601964,.798523)), dot(bend, vec2(-.662574,.748997))));
+}
+
 void vertex() {
 	world = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 }
@@ -84,6 +99,9 @@ void fragment() {
 	float across_aa = fwidth(across);
 	float ax = abs(across);
 	float hw = w * 0.5;
+	float auro = mode == 0 && unity > .0 ? auro_across(world.xz) : -100.;
+	// Carry the worn asphalt continuously across the plain junction fans.
+	if (UV2.x < .5 && abs(auro) < 3.) ax = abs(auro);
 	float patches = vnoise(world.xz * 0.11) * 0.6 + vnoise(world.xz * 0.37) * 0.4;
 	vec3 c;
 	float rough;
@@ -172,12 +190,16 @@ void fragment() {
 		vec2 delta = world.xz - (west ? vec2(-1162.6,-786.1) : vec2(-1033.9,-644.9));
 		float end = abs(dot(delta,axis)) - (west ? 17. : 25.5);
 		float lateral = abs(dot(delta,vec2(-axis.y,axis.x)));
-		if (end >= -.85 && end < 8. && lateral < 4.) {
+		bool landing = end >= -.85 && end < 8. && lateral < 4.;
+		if (landing || auro > 2.05) {
 			float grout = abs(fract((end + 1.)*.5) - .5)*2.;
 			float dist = min(grout, abs(lateral - 1.93));
+			// Follow the curved walk's own stationing. Leave the junction
+			// fans plain where these UVs start over.
+			if (!landing) dist = UV2.x > .5 ? abs(fract(UV.x / 2.4) - .5)*2.4 : 1.;
 			float pixel = max(.008, length(wdx) + length(wdy));
 			float join = (1. - smoothstep(.004,.014+pixel*.45,dist)) * (1.-smoothstep(.04,.24,pixel));
-			vec3 concrete = vec3(.59,.453,.315) * (.951+.093*patches);
+			vec3 concrete = (landing ? vec3(.59,.453,.315) : vec3(.73,.66,.55)) * (.951+.093*patches);
 			concrete *= mix(1.,clamp(atlas_detail(CELL_TRAIL_ASPHALT,world.xz/3.,wdx/3.,wdy/3.),.65,1.45),.129);
 			concrete *= (1.-wet*.32) * (1.-join*.36);
 			c = mix(concrete,vec3(.88,.9,.94),snow*.81);

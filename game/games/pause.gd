@@ -47,14 +47,15 @@ func open(s, why := ""):
 		get_tree().paused = true
 		show_node.tell(["pause", true])
 	show_node.snd.play("click")
-	var k := clampf(show_node.hud.root.get_viewport_rect().size.y / 800.0, .7, 2.0)
+	var k := 1.0 if show_node.touch else clampf(show_node.hud.root.get_viewport_rect().size.y / 800.0, .7, 2.0)
 	_box = ColorRect.new()
 	_box.color = Color(KIT.INK, .45)
 	_box.set_anchors_preset(Control.PRESET_FULL_RECT)
 	add_child(_box)
 	var c := CenterContainer.new()
 	c.set_anchors_preset(Control.PRESET_FULL_RECT)
-	_box.add_child(c)
+	if show_node.touch: show_node.touch.frame(_box, 640.0, 144.0).add_child(c)
+	else: _box.add_child(c)
 	var p := PanelContainer.new()
 	p.add_theme_stylebox_override("panel", KIT.card(KIT.PAPER, int(30 * k), KIT.INK, 0, int(28 * k)))
 	p.custom_minimum_size.x = 400 * k

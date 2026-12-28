@@ -15,7 +15,7 @@ class BuildHost:
 	var menus = null
 	var world_ready := false
 	signal finish
-	func _start(_joining):
+	func prepare_connection_world():
 		await finish
 		world_ready = true
 var build_host: Node

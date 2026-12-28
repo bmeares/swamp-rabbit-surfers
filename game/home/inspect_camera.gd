@@ -20,6 +20,32 @@ var _touches := {}
 var _multi := false
 var tapped := false
 var tap_button := 0
+var _room_offset := Vector2.ZERO
+
+# Fit all eight corners, including the near edge of the floor, inside the
+# rectangle left by the drawer. Each corner limits the camera shift from
+# both edges. Find the closest distance where those limits still overlap.
+func frame_room(bounds: AABB, area: Rect2, window: Vector2, fov: float) -> Vector2:
+	var focal := window.y * .5 / tan(deg_to_rad(fov) * .5)
+	var left := (area.position - window * .5) / focal
+	var right := (area.end - window * .5) / focal
+	var minimum := -Vector2.INF
+	var maximum := Vector2.INF
+	for corner in 8:
+		var p := start_pose.basis.inverse() * (bounds.get_endpoint(corner) - center)
+		var xy := Vector2(p.x, -p.y)
+		minimum = minimum.max(xy + right * p.z)
+		maximum = maximum.min(xy + left * p.z)
+	var needed := (minimum - maximum) / (right - left)
+	var scale := distance / base_distance
+	base_distance = maxf(needed.x, needed.y)
+	min_distance = maxf(3.1, base_distance * .30)
+	max_distance = base_distance * 1.8
+	distance = clampf(scale * base_distance, min_distance, max_distance)
+	start_pose.origin = center + start_pose.basis.z * base_distance
+	_room_offset = (minimum + maximum - (left + right) * base_distance) * Vector2(.5, -.5)
+	apply()
+	return _room_offset * (distance / base_distance)
 
 # Fit a model in a resizable catalog preview. A floor rug and a tall shelf
 # need different angles. Include depth when projecting the box corners.
@@ -110,7 +136,7 @@ func input(event: InputEvent, height: float) -> bool:
 			_last = event.position
 			_start = _last
 			_moved = false
-			if event.double_click: reset(); _moved = true
+			if event.double_click and not floor_pan: reset(); _moved = true
 		else:
 			tapped = _drag != 0 and not _moved
 			tap_button = event.button_index

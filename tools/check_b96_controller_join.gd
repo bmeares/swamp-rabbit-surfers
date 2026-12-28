@@ -14,6 +14,13 @@ func tap(device: int, button: int):
 		event.device=device; event.button_index=button; event.pressed=down
 		Input.parse_input_event(event)
 		await process_frame
+func accept_look(coop: Node, device: int):
+	await process_frame
+	check(is_instance_valid(coop.guest_wardrobe) and coop.guest_wardrobe.pad_device == device, "the new player chooses their own look")
+	if is_instance_valid(coop.guest_wardrobe):
+		await tap(device, JOY_BUTTON_START)
+		await process_frame
+		check(not is_instance_valid(coop.guest_wardrobe), "confirming the look returns to setup")
 func run():
 	var fixture: Script=load("res://../tools/b96_controller_join_fixture.gd")
 	for child in root.get_children():
@@ -37,9 +44,11 @@ func run():
 	await tap(0,JOY_BUTTON_A)
 	check(coop.members.size()==1 and coop.members[0].device==0 and not coop._choosers.has(0),"Free Play picker A confirms exactly one guest")
 	check(backs==0 and is_instance_valid(setup),"Free Play setup remains open throughout joining")
+	await accept_look(coop, 0)
 	for device in [7,9,11,13,15,17,19,21,23,25]:
 		await tap(device,JOY_BUTTON_START)
 		await tap(device,JOY_BUTTON_A)
+		await accept_look(coop, device)
 	check(coop.members.size()==11 and coop.members.map(func(member):return member.index)==range(2,13),"twelve distinct controllers fill twelve seats without duplicates")
 	await tap(27,JOY_BUTTON_START)
 	check(coop.members.size()==11 and backs==0,"an extra controller cannot exceed twelve seats or close the page")

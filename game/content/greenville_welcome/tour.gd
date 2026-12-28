@@ -38,11 +38,12 @@ const POSE_PITCH := .10
 const POSE_DIST := 3.4
 const POSE_WIDE := 3.5               # m from the middle of the picture to its edge
 const HOLD_UP := Vector3(0, 1.34, -.40)
-const SLOT_V := RULES.CATCH_V * 1.15 # a delegate closing on their place in the moving group (b95: was GROUP_V x 1.25)
+const SLOT_V := 5.5                  # m/s: room to catch the group without outrunning the shortest jog stride
+const SLOT_M := .65                  # lead the walker by this much so the inside of a bend allows a shorter step
 const LOST_M := 14.0                 # a delegate this far from their place (held up by the ground) steps back into it
 const LEVEL_M := 4.0                 # farther above or below than this is another level: the Main Street bridge runs 8 m over the trail
 const RACK := Vector3(0, 1.0, .78)   # the bags ride on the e-bike's rear rack
-const WAVE_M := 28.0                 # so near they see you coming
+const GREET_M := 28.0                # so near they see you coming
 const BIKE_USE_M := 3.0
 var mission: Node3D
 var root: Node3D
@@ -67,6 +68,7 @@ var _phone: Node3D
 var _capturing := false
 var _speaker_i := -1
 var _aside := 0.0                    # how far beside the line you walk
+var _pace := 0.0                     # the walkers' forward pace through bends
 var _glance_t := [0.0, 1.6]          # the two beside you look about while they walk
 var _hands: RefCounted               # yours, with your phone up at the photo
 var _my_phone: Node3D
@@ -151,6 +153,7 @@ func _start_lead():
 	s_group = 0.0
 	s_you = 0.0
 	_aside = 0.0
+	_pace = 0.0
 	phase = "lead"
 	_build_line()
 
@@ -177,7 +180,11 @@ func _walk_group(dt: float, pace := RULES.GROUP_V):
 	var p := rider()
 	var way := RULES.dir_at(leg_pts, s_you)
 	var off_line := (rider_xz() - RULES.point_at(leg_pts, s_you)).dot(Vector2(-way.y, way.x))
-	_aside = lerpf(_aside, clampf(off_line, -ASIDE_M, ASIDE_M), 1.0 - exp(-3.0 * dt))
+	# Only mirror the guide's sideways steps at their shoulder. Further back, follow the line through a zigzag.
+	var beside_weight := 1.0 - smoothstep(RULES.TRAIL_M, RULES.CLOSE_M, RULES.gap(s_you, s_group))
+	_aside = lerpf(_aside, clampf(off_line, -ASIDE_M, ASIDE_M) * beside_weight, 1.0 - exp(-3.0 * dt))
+	# Projecting the rider onto the next segment can briefly stall or jump at a corner.
+	_pace = lerpf(_pace, pace, 1.0 - exp(-8.0 * dt))
 	for i in group.size():
 		var a: Node3D = group[i]
 		var beside := i < PAIR
@@ -195,7 +202,8 @@ func _walk_group(dt: float, pace := RULES.GROUP_V):
 		if Vector2(a.global_position.x, a.global_position.z).distance_to(goal) > LOST_M:   # held up on a kerb or a slope: rejoin the group
 			a.global_position = footing(ground(goal))
 		var off := Vector2(a.global_position.x, a.global_position.z).distance_to(goal)
-		if walk(a, Vector3(goal.x, a.global_position.y, goal.y), clampf(pace + 2.0 * (off - .5), .6, SLOT_V), dt):
+		var speed := _pace * minf(off / SLOT_M, 1.0) + 2.0 * maxf(off - SLOT_M, 0.0)
+		if walk(a, Vector3(goal.x, a.global_position.y, goal.y), clampf(speed, .6, SLOT_V), dt):
 			var to: Vector3 = p.global_position if p.global_position.distance_to(a.global_position) < 12.0 else a.global_position + Vector3(dir.x, 0, dir.y)
 			face(a, to, dt)
 
@@ -487,7 +495,7 @@ func _ride(dt: float):
 		_arrive(RULES.LAST)
 
 # The delegation waits on the sidewalk before the trolley's nose, by its front door (they rode it while you fetched the
-# bags): from the street they are beside it, not behind it. They see you coming and wave, one after the other.
+# bags). They turn to greet you one after the other as you ride up.
 func _queue_at_trolley(dt: float):
 	if _trolley.is_empty(): return
 	var along := Vector2(-sin(float(_trolley.yaw)), -cos(float(_trolley.yaw)))
@@ -496,11 +504,11 @@ func _queue_at_trolley(dt: float):
 		var xz: Vector2 = middle + _trolley.sidewalk * (2.1 + (i % 2) * 1.0) + along * (RULES.NOSE_M + float(i / 2) * 1.2 + (i % 2) * .4)
 		if place(group[i], footing(ground(xz)), RULES.GROUP_V, dt):
 			var far := rider().global_position.distance_to(group[i].global_position)
-			face(group[i], rider().global_position if far < WAVE_M + 2.0 else ground(middle), dt)
+			face(group[i], rider().global_position if far < GREET_M - i * 1.5 else ground(middle), dt)
 			var speaks: bool = i == _speaker_i and mission.voices.speaking(group[i])
-			clip(group[i], "talk" if speaks else ("wave" if far < WAVE_M - i * 1.5 else "idle"))
+			clip(group[i], "talk" if speaks else "idle")
 
-# --- the end of the chapter: they wave, and the one finish card is the chapter's (ui/mission_complete.gd) -----------
+# --- the end of the chapter: the one finish card is the chapter's (ui/mission_complete.gd) ------------------------
 func _farewell():
 	var level: int = mission.level()
 	mission.record().tour = {"stars": RULES.stars(gw, level), "together": snappedf(RULES.together_avg(gw), .01),
@@ -587,7 +595,8 @@ func place(a: Node3D, goal: Vector3, speed: float, dt: float) -> bool:
 
 func walk(a: Node3D, goal: Vector3, speed: float, dt: float) -> bool:
 	var d: Node = mission.delegates()
-	return d.walk_toward(a, goal, speed, dt) if d else true
+	var moving_goal := phase == "lead" and _pace > STANDING
+	return d.walk_toward(a, goal, speed, dt, moving_goal) if d else true
 
 func face(a: Node3D, toward: Vector3, dt: float):
 	var d: Node = mission.delegates()

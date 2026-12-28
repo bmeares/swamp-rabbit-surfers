@@ -37,6 +37,7 @@ var _was_frozen := false
 var _duck := 0.0
 var _last_real := 0
 var _kind := ""
+var _pose := preload("res://player/seated_pose.gd").new()
 var _porch: Node
 var _swings: Node
 var _open_side := 1.0         # -1, 1: the side of the hammock she is seen from
@@ -72,18 +73,17 @@ func _ready():
 	caption.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	ex.ui.add_child(caption)
 
-func _is_seated() -> bool:
-	var p: Node3D = ex.rider()
-	var c: Node = ex.main.content if ex.main else null
-	return p != null and c != null and p.parked and c.get("seat_kind") != "" and not ex.photo.active
-
 func _process(dt):
 	if preload("res://ui/input_guard.gd").competition_active(ex.main):
 		if seated: _unsit(false)
 		return
 	if not ex.bind():
 		return
-	var now := _is_seated()
+	var p: Node3D = ex.rider()
+	var c: Node = ex.main.content
+	# Photo mode releases the sit camera while the rider is still on the seat.
+	_pose.sync(p,ex.main)
+	var now: bool = p != null and c != null and p.parked and c.get("seat_kind") != "" and not ex.photo.active
 	if now and not seated:
 		_sit()
 	elif not now and seated:
@@ -92,7 +92,6 @@ func _process(dt):
 		_duck_to(0.0, dt)
 		caption.modulate.a = move_toward(caption.modulate.a, 0.0, dt * 2.0)
 		return
-	var p: Node3D = ex.rider()
 	_grace -= dt
 	if _grace <= 0.0 and _polled_input():
 		stand_up()
@@ -193,6 +192,7 @@ func _sit():
 	_last_real = Time.get_ticks_usec()
 
 func _unsit(keep_view: bool):
+	if not keep_view: _pose.clear()
 	_watch(false)
 	seated = false
 	var p: Node3D = ex.rider()

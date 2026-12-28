@@ -81,6 +81,8 @@ var where: Node              # content/whereabouts.gd
 var grid := GridContainer.new()
 var scroll: ScrollContainer
 var caption := Label.new()
+var _summary := HBoxContainer.new()
+var _details := VBoxContainer.new()
 var info := Label.new()
 var count := Label.new()
 var page := PanelContainer.new()
@@ -101,7 +103,6 @@ func _init(owner_book: Control):
 	content = book.main.content
 	friends = content.friends
 	where = friends.whereabouts
-	dp = maxf(1.0,book.dp)
 	name = "Neighbors"
 	add_theme_constant_override("separation",8)
 	var row := HBoxContainer.new()
@@ -132,7 +133,12 @@ func _init(owner_book: Control):
 	add_child(spread)
 	_type(caption,ART.body(),17,P.GOLD)
 	caption.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	add_child(caption)
+	caption.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	caption.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	_summary.add_theme_constant_override("separation",10)
+	add_child(_summary)
+	_summary.add_child(caption)
+	if TOUCH.wanted(): scroll.show_position()
 	_build_page()
 	var interaction: Node = content.get_node_or_null("/root/Interact")
 	if interaction and interaction.explore:
@@ -209,7 +215,7 @@ func _build_page():
 	page.name = "Page"
 	page.custom_minimum_size.x = PAGE*dp
 	page.add_theme_stylebox_override("panel",ART.sign(P.PAPER,18,roundi(18*dp),roundi(12*dp)))
-	var column := VBoxContainer.new()
+	var column := _details
 	column.add_theme_constant_override("separation",roundi(4*dp))
 	page.add_child(column)
 	_picture.custom_minimum_size.y = 150*dp
@@ -241,7 +247,8 @@ func _build_page():
 	_go.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 	P.primary_button(_go,dp)
 	_go.add_theme_font_size_override("font_size",roundi(18*dp))
-	_go.pressed.connect(func(): _ride(selected))
+	_go.custom_minimum_size.y = 46
+	_go.pressed.connect(func(): if not selected.is_empty(): _ride(selected))
 	column.add_child(_go)
 
 func _draw_picture():
@@ -297,9 +304,12 @@ func _remembered(id: String, b: Portrait) -> String:
 	return "“%s”" % last if last != "" else ""
 
 func _fit():
-	var wide := size.x >= WIDE*dp
+	var wide: bool = size.x >= WIDE*dp and book.area.size.y >= 440.
 	page.visible = wide
-	caption.visible = not wide
+	_summary.visible = not wide
+	var action_row: Control = _details if wide else _summary
+	if _go.get_parent()!=action_row: _go.reparent(action_row,false)
+	_go.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	var room := size.x-(PAGE+14)*dp if wide else size.x
 	grid.columns = clampi(floori((room+8*dp)/((FACE+8)*dp)),1,12)
 	for b in grid.get_children(): b.custom_minimum_size.y = 128*dp

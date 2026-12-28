@@ -20,6 +20,170 @@ const REEDY := [Vector2(285.,409.6), Vector2(284.,424.1), Vector2(270.2,442.2),
 		Vector2(265.,449.1), Vector2(261.4,456.9)]
 const PATH := "res://world/market/survivors_"
 
+# The west-bank concrete garden walk (city.Trails 408 and 409, OSM
+# 818157223). The City records split at the side landing. Its original
+# survey node is common to both, before the two polylines are simplified.
+const GATE := Vector2(240.2, 400.7)
+const NORTH_BEND := Vector2(233.5, 414.3)
+const FORK := Vector2(232.96, 417.79)
+const ALONG := Vector2(-.45, .89302855)
+# Match the adjoining stone path. The maps give centre lines only. Fit
+# the landings between the plaza and the first stone riser at <= 6%.
+const WALK_HW := 1.45
+const FORK_Y := -11.84
+const UPPER := Vector2(226.75, 431.15)
+const LOWER := Vector2(237., 426.1)  # leave a half-metre verge beside the side landing
+const UPPER_Y := -11.07
+const LOWER_Y := -11.68
+const BENDS_ID := "gis_409_0"
+const SPUR_ID := "survivors_landing"
+
+# The 4 m contour mesh crosses the bends like a flight of stairs, then
+# falls five metres below the return. Fit a bank beneath the paving on
+# both the 4 m ground and the 8 m streamed display grid. Leave the trail
+# on the west and the river and pavilion to the east on their own grades.
+static func _garden_bank(img: Image, origin: Vector2, px: float):
+	var a := Vector2i(((Vector2(224., 416.) - origin) / px).ceil())
+	var b := Vector2i(((Vector2(240., 436.) - origin) / px).floor())
+	for j in range(maxi(0, a.y), mini(b.y + 1, img.get_height())):
+		for i in range(maxi(0, a.x), mini(b.x + 1, img.get_width())):
+			var p := origin + Vector2(i, j) * px
+			if p.x < 228. and p.y < 432.: continue
+			if p.x < 232. and p.y < 424.: continue
+			if p.y > 432. and absf(p.x - 232.) > .5: continue
+			# The paved circle downhill (OSM 1148927231) shares these
+			# raster cells. Retain the landing above it on stone walls.
+			if p.x >= 240. and p.y <= 424.: continue
+			if p.x >= 236. and p.y == 416.: continue
+			if p == Vector2(232., 424.): continue  # 8 m SRT verge
+			var level := FORK_Y - .40 - smoothstep(235., 244., p.x) * .7
+			level -= smoothstep(428., 436., p.y) * lerpf(1.8, .35, smoothstep(230., 240., p.x))
+			if p.x < 228.: level = UPPER_Y - .48  # just clear the outside of the bend
+			img.set_pixel(i, j, Color(level, 0., 0.))
+
+# The streamed terrain draws every second sample from the world grid.
+# The simple fallback draws every eighth, starting at the raster origin.
+# Extend the same walls to both so a saved district works on either grid.
+static func garden_footing(tr, at: Vector2) -> float:
+	return minf(_grid_y(tr, at, tr.px * 2., Vector2.ZERO), _grid_y(tr, at, tr.px * 8., tr.origin))
+
+static func _grid_y(tr, at: Vector2, cell: float, origin: Vector2) -> float:
+	var nw := origin + ((at - origin) / cell).floor() * cell
+	var t := (at - nw) / cell
+	var side := nw + (Vector2.RIGHT if t.x > t.y else Vector2.DOWN) * cell
+	return tr.height(nw.x, nw.y) * (1. - maxf(t.x,t.y)) + tr.height(side.x, side.y) * absf(t.x-t.y) \
+			+ tr.height(nw.x + cell, nw.y + cell) * minf(t.x,t.y)
+
+static func _station(p: Vector2, y: float) -> Vector3:
+	return Vector3(p.x, y, p.y)
+
+# Carry one grade through the surveyed waypoints between two level ends.
+static func _ramp(points: Array, via: Array, end: Vector2, y: float):
+	var start: Vector3 = points.back()
+	var p := Vector2(start.x, start.z)
+	var length := 0.
+	var distances := []
+	for q: Vector2 in via:
+		length += p.distance_to(q)
+		distances.append(length)
+		p = q
+	length += p.distance_to(end)
+	for i in via.size():
+		points.append(_station(via[i], lerpf(start.y, y, distances[i] / length)))
+	points.append(_station(end, y))
+
+# An arc on each surveyed hairpin keeps the inner paving edge from
+# folding over the returning lane. Keep the turn itself level.
+static func _bend(points: Array, center: Vector2, y: float, a: float, b: float, via := []):
+	for i in 9:
+		var angle := deg_to_rad(lerpf(a, b, i / 8.))
+		var p := center + Vector2.from_angle(angle) * 1.68
+		if i == 0: _ramp(points, via, p, y)
+		else: points.append(_station(p, y))
+
+static func _profile(id: String, stations: Array) -> Dictionary:
+	var pts := PackedVector2Array()
+	var h := PackedFloat32Array()
+	var length := 0.
+	for i in stations.size() - 1:
+		var a: Vector3 = stations[i]
+		var b: Vector3 = stations[i + 1]
+		var span := Vector2(b.x - a.x, b.z - a.z).length()
+		length += span
+		var count := ceili(span / 1.05)
+		for k in range(0 if i == 0 else 1, count + 1):
+			var v := a.lerp(b, float(k) / count)
+			pts.append(Vector2(v.x, v.z))
+			h.append(v.y)
+	var normals := PackedVector2Array()
+	for i in pts.size():
+		var direction := (pts[mini(i + 1, pts.size() - 1)] - pts[maxi(0, i - 1)]).normalized()
+		# Ease into the common cross-section over the last two metres.
+		# A single sharp change pinches the inside edge of the ramp.
+		if id != SPUR_ID:
+			var d := pts[i].distance_to(FORK)
+			direction = ALONG.slerp(direction, smoothstep(WALK_HW + .01, WALK_HW + 2., d))
+		normals.append(Vector2(-direction.y, direction.x))
+	if id == SPUR_ID:
+		for i in pts.size():
+			normals[i] = ALONG.slerp(normals[i], smoothstep(0., 3., pts[0].distance_to(pts[i])))
+	return {"id": id, "kind": "walk", "P": pts, "N": normals, "h": h, "hw": WALK_HW,
+		"len": length, "ds": length / (pts.size() - 1), "garden_walk": true}
+
+# Fit after the district overlap pass. The way out of the plaza and
+# the stone walk keep their original grades. Both through legs and the
+# short spur share the same level landing, including its two outer corners.
+static func garden_walks(profiles: Array) -> Array:
+	var approach: Dictionary
+	var stone: Dictionary
+	for pf in profiles:
+		if pf.id == "gis_408_0": approach = pf
+		if pf.id == "gis_426_0": stone = pf
+	if approach.is_empty() or stone.is_empty(): return []
+	# A level landing a path-width deep before the first stone riser.
+	var toe := ceili(2. * WALK_HW / stone.ds)
+	for k in toe:
+		stone.h[k] = stone.h[toe]
+		stone.fl[k] = stone.h[toe]
+	var north := []
+	for i in 8: north.append(_station(approach.P[i], approach.h[i]))
+	# Carry the approach grade 10 cm into the plaza so the surveyed
+	# entrance is on the slab even at the outer edge of the turn.
+	north[0] = north[0].lerp(north[1], -.1)
+	_ramp(north, [Vector2(235.2, 410.9), NORTH_BEND], FORK - ALONG * WALK_HW, FORK_Y)
+	north.append(_station(FORK, FORK_Y))
+	var south := [_station(FORK, FORK_Y), _station(FORK + ALONG * WALK_HW, FORK_Y)]
+	_bend(south, UPPER, UPPER_Y, -142., -321.,
+			[Vector2(231.53, 420.25), Vector2(230.2, 422.9), Vector2(228.2, 426.2)])
+	_bend(south, LOWER, LOWER_Y, -128., 45., [Vector2(231.3, 428.56)])
+	_ramp(south, [Vector2(233., 431.3)], stone.P[0], stone.h[0])
+	var arm := [_station(FORK + ALONG.orthogonal() * WALK_HW, FORK_Y),
+			_station(approach.P[-1] + (approach.P[-1] - FORK).normalized() * .12, FORK_Y)]
+	var bends := _profile(BENDS_ID, south)
+	bends.N[-1] = stone.N[0]
+	return [_profile(approach.id, north), bends, _profile(SPUR_ID, arm)]
+
+# MB.quad splits along 0-2. In either triangle, one cross-edge is level.
+# Project perpendicular to that edge to match the paving even where the
+# two ends of a slab turn through different angles.
+static func paving_y(p: Vector2, slab: Array) -> float:
+	var q: PackedVector2Array = slab[6]
+	var d := q[2] - q[0]
+	var v := p - q[0]
+	var across := q[1] - q[0]
+	if d.cross(v) * d.cross(across) < 0.: across = q[2] - q[3]
+	return lerpf(slab[2], slab[3], clampf(v.cross(across) / d.cross(across), 0., 1.))
+
+# Scatter runs before the district is built. Use its survey index after
+# the last random draw, so clearing the concrete leaves other parks alone.
+static func clear_garden_walks(world, plants: Array):
+	for i in range(plants.size()-1, -1, -1):
+		var pos: Vector3 = plants[i].origin
+		var p := Vector2(pos.x, pos.z)
+		if not Rect2(223., 400., 19., 37.).has_point(p): continue
+		if p.y < NORTH_BEND.y and Geometry2D.get_closest_point_to_segment(p, GATE, NORTH_BEND).distance_to(p) > 2.4: continue
+		if world._falls_walk_near(p, 0.): plants.remove_at(i)
+
 # Include the north ramp, the switch onto the riverside court and the
 # flared west abutment. Keep the existing trailhead kiosk on its verge.
 static func reserved(p: Vector2) -> bool:
@@ -55,6 +219,7 @@ static func grade(terrain: Node) -> void:
 	if image == null: return
 	var origin: Vector2 = terrain.origin
 	var step: float = terrain.px
+	_garden_bank(image, origin, step)
 	var clear := 7. + step*sqrt(2.)
 	var start := Vector2i(((Vector2(243., 390.) - origin) / step).floor())
 	var end := Vector2i(((Vector2(335., 476.) - origin) / step).ceil())

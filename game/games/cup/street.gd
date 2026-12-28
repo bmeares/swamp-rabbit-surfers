@@ -64,13 +64,13 @@ func build(race: Node, land: Node3D):
 			if absf(w.bend[i]) > 1.0 / 40 and w.bend[i] * side > 0: continue
 			if side < 0 and w.idx(i - from) <= w.idx(to - from): continue        # the green wall stands here
 			var p: Vector3 = w.p[i] + w.r[i] * side * ((w.wl if side < 0 else w.wr)[i] + 1.25)
-			if l._read(l.edge, p.x, p.z) < .5: continue
+			if l._read(l.edge, p.x, p.z) < .5 or t.beside_roof(p): continue
 			p.y = w.p[i].y - .05
 			if (i / 7) % 2 == int(side > 0): l.stamp(lamp, p, w.yaw(i * w.step), 1.15, Color.WHITE, 130)
 			else: l.stamp(trees[(i / 7) % 2], p, i, g.randf_range(.92, 1.15), Color.WHITE, 130, true)
 	var c := CLAY.new()
 	var k := 0
-	for q in [[v(0, 88), 9], [v(0, 14), 9], [v(30, 108), 4], [v(30, -85), 4], [v(62, -2), 5]]:
+	for q in [[v(0, 88), 9], [v(0, -60), 2], [v(30, 108), 4], [v(30, -85), 4], [v(62, -2), 5]]:
 		var s: float = w.search(Vector3(q[0].x, 0, q[0].y) * t.SCALE)[0] * w.step
 		c = CLAY.new()
 		for i in q[1]:
@@ -132,7 +132,7 @@ func _row(a: Vector2, b: Vector2, side: int):
 		var fine := true
 		for q in [Vector2(-.5, .0), Vector2(.5, .0), Vector2(-.5, 6.0), Vector2(.5, 6.0), Vector2(0, 6.0)]:
 			var o: Vector3 = p + w.f[i] * q.x * wide + r * q.y
-			if l._read(l.edge, o.x, o.z) < (1.2 if q.y > 0 else 2.0) or taken.any(func(k): return k[0].distance_to(Vector2(o.x, o.z)) < k[1]): fine = false
+			if t.beside_roof(o) or l._read(l.edge, o.x, o.z) < (1.2 if q.y > 0 else 2.0) or taken.any(func(k): return k[0].distance_to(Vector2(o.x, o.z)) < k[1]): fine = false
 		if fine:
 			p.y = w.p[i].y - .25
 			var d := -r

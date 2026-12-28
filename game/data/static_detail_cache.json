@@ -24,7 +24,7 @@
 		"res://data/content/profiles.json": "cf146def07b27efaa2f347cee8b623d3",
 		"res://data/control_4m_regions.webp.bin": "25ba8111a1b4e4f4ce0d3066fb6cbfe6",
 		"res://data/december_buildings.json": "37c31f74ce5b2e6b7a8eaf88da3e744c",
-		"res://data/downtown_far.json": "08107fd709c7508aca5a2382ccffbf29",
+		"res://data/downtown_far.json": "089d515068b01f18519a7c49ef671f02",
 		"res://data/falls_district.json": "236dc63e483c25bd42837f7b67fb538d",
 		"res://data/falls_field.bin": "ae2e0be44846e681a6dae707f69d10b4",
 		"res://data/falls_landscape.json": "24b7a9a063a33b5ba3adb0a2cbc9c59e",
@@ -35,7 +35,7 @@
 		"res://data/parking_lots.json": "41d443ff59a9583cf8a44e7e13b5dc1f",
 		"res://data/path_grade.json": "d77251181308d36f452f14be09f17a5a",
 		"res://data/places.json": "9477b501ad06a605c02c566e906b9317",
-		"res://data/prepared_city.json": "2473a7dd79be62eb5fcb8d061c4bffe9",
+		"res://data/prepared_city.json": "f96a28994b1abf8b7fa8fd6bec9f621a",
 		"res://data/railbed.json": "f060f65c882cf6284a9685e8690cf1c9",
 		"res://data/terrain_tex.bin": "9d6e32fbcf49bdde9f4bd5c492eeb9e7",
 		"res://data/texture_alias.json": "246e3ae45d19ff0f7ec460caffc5cdbf",
@@ -57,12 +57,12 @@
 		"res://world/church_bridge.gd": "bbd143bdb5e4230a9b368f346e2db624",
 		"res://world/civic_walks.gd": "5f6de8729f4d3c9abc3f3fe0eda49a1b",
 		"res://world/court_square.gdshader": "e6576c0e9dc5d0683f0ee3fed7f87ca6",
-		"res://world/deck_clean.gd": "a3c4aeacde451962c252e30c14615b0a",
+		"res://world/deck_clean.gd": "8a774db9752f36b8cdeb6ca0715812b2",
 		"res://world/downtown_plaza_details.gd": "8c7d51a154ba63771a330c9a2412187d",
 		"res://world/falls_brick.gdshader": "9970e20694f4320e1cbaeb408a273bda",
 		"res://world/falls_cascade.gdshader": "ae448c55c0457bd535b2bdaaeda3bd56",
 		"res://world/falls_cottage.gd": "18836ac2677b7a648e3ec7020f35009c",
-		"res://world/falls_district.gd": "dbd351bbe1d962f13cf6bdefd5adb255",
+		"res://world/falls_district.gd": "79ecc927c5faa5ecf99f810e9db56263",
 		"res://world/far_field.gd": "4f3de22084fbc87f126dbcbb62090188",
 		"res://world/focus.gd": "3fa6b3cc5af68e9c3f8174bc68f295f8",
 		"res://world/foot.gd": "0449cf2310389e9d7ec56acdfd2b38c8",
@@ -125,18 +125,18 @@
 		"res://world/reedy_stage.gd": "0a3f9002ef6bac0698adaddc97a74593",
 		"res://world/road.gdshader": "ca9f015fc89e690f3496222ddfb335e8",
 		"res://world/static_detail_cache.gd": "0f50fb0609550ce8d1eb726cbc341783",
-		"res://world/survivors_park.gd": "fa1c37c750a1b0fdcd1f2b8186e30647",
-		"res://world/terrain.gd": "79a59d93fd98cebe3eb3f90f595ea6fe",
+		"res://world/survivors_park.gd": "db5ee9aac0e68e8d1697aeec3058e9fe",
+		"res://world/terrain.gd": "bd930cf04916f083339403ab89588d4b",
 		"res://world/tex_alias.gd": "4a1f0071cfb7210dcf63e9b7e25bbc9f",
 		"res://world/tower_drive.gd": "da790569d4e95d584b80ce2abaa88144",
 		"res://world/trail_landings.gd": "c8743db816a6b156563f2f89b6544947",
 		"res://world/unity_destination_layout.gd": "cd9907b4a6ce4e3cc1407d352bfb2a1a",
-		"res://world/unity_grounds.gd": "f3c3ccee758d6fd0518acc7f190fc8b6",
-		"res://world/unity_trail_bridges.gd": "0c5304aaa17495a1b54804f7197af012",
+		"res://world/unity_grounds.gd": "2a54112d5fff2254e5c3c80d59215710",
+		"res://world/unity_trail_bridges.gd": "39b9e8e9196de6e577ab55650b8c41e4",
 		"res://world/welborn.gd": "b79d396905517c09c68c3a621bd2af23",
 		"res://world/west_end.gd": "2d4a5ec8f2c81021dcb79d48b1b6f6b8",
 		"res://world/west_end_pavers.gdshader": "829e0ed9e0ee9143f2794436fc96a4b6",
-		"res://world/world_builder.gd": "3bea9e0241308280f0b11385a951eda8"
+		"res://world/world_builder.gd": "902d4ba156f5ebb4d9368c6dcdb63bce"
 	},
 	"qualities": {
 		"Basic": {
@@ -157,19 +157,19 @@
 			},
 			"scenes": {
 				"bank_rails": {
-					"md5": "85a21b0ca934e6db98b5af12452ca2df",
+					"md5": "09105edaadfb830dd4eb523e80afb376",
 					"path": "res://assets/world/static_detail/basic_bank_rails.scn"
 				},
 				"falls_district": {
-					"md5": "60e80d56ee9ae212ca49dd06ebe26717",
+					"md5": "92160549b84cba64afe61494016d2cc4",
 					"path": "res://assets/world/static_detail/basic_falls_district.scn"
 				},
 				"paperclip": {
-					"md5": "b249a3fa2278fa479290f220acbedb06",
+					"md5": "df703f4b3f415be42b404dbf8212f8b9",
 					"path": "res://assets/world/static_detail/basic_paperclip.scn"
 				},
 				"plazas": {
-					"md5": "1e8ff9e285ae8b80fda5b3b4ae0de529",
+					"md5": "ca09d79b08c54a03aea39d8c1a1c159d",
 					"path": "res://assets/world/static_detail/basic_plazas.scn"
 				}
 			}
@@ -192,19 +192,19 @@
 			},
 			"scenes": {
 				"bank_rails": {
-					"md5": "690d68f022be304c718dff49ba11bc20",
+					"md5": "20a7694a4d2eb65abc1a7c08640e0ae2",
 					"path": "res://assets/world/static_detail/high_bank_rails.scn"
 				},
 				"falls_district": {
-					"md5": "0b4dd6eab8ece16f563259bbdbae67d0",
+					"md5": "fa3e183e759e5d91bc5013f5e47a04cc",
 					"path": "res://assets/world/static_detail/high_falls_district.scn"
 				},
 				"paperclip": {
-					"md5": "127d7d2432be17a7252b9325c1a35d06",
+					"md5": "d688afd35ab590dfc87fbb005124b97e",
 					"path": "res://assets/world/static_detail/high_paperclip.scn"
 				},
 				"plazas": {
-					"md5": "d79d8a3b00ce3d9bc678f7b88d7ba077",
+					"md5": "1f786a6bba6550f46e036f5bb7076421",
 					"path": "res://assets/world/static_detail/high_plazas.scn"
 				}
 			}
@@ -227,19 +227,19 @@
 			},
 			"scenes": {
 				"bank_rails": {
-					"md5": "2386e47179aef90fe008a6fce8f6ba5b",
+					"md5": "5e7891ec22610bdb98f1d0a8fc67e2f7",
 					"path": "res://assets/world/static_detail/low_bank_rails.scn"
 				},
 				"falls_district": {
-					"md5": "10c55ba791e04a2d38a6dd4b43b659b5",
+					"md5": "40f16cf34304107316d8cef210815e35",
 					"path": "res://assets/world/static_detail/low_falls_district.scn"
 				},
 				"paperclip": {
-					"md5": "2c180b70994c3521b7d2a6da69a17b95",
+					"md5": "15344d7b4613bb9ec8e71a6a33c7a37b",
 					"path": "res://assets/world/static_detail/low_paperclip.scn"
 				},
 				"plazas": {
-					"md5": "1a1bae4fe2d5d9a5f9f4d050bad0be6a",
+					"md5": "8de2e158349924b8eafb6fc3594a5765",
 					"path": "res://assets/world/static_detail/low_plazas.scn"
 				}
 			}
@@ -262,19 +262,19 @@
 			},
 			"scenes": {
 				"bank_rails": {
-					"md5": "12962ac273c95c144bef1ffec3edf7a4",
+					"md5": "9f9e5905912ac4c72d853be61a0246e5",
 					"path": "res://assets/world/static_detail/ultra_bank_rails.scn"
 				},
 				"falls_district": {
-					"md5": "81987588a933165c3068023922aa43f2",
+					"md5": "8e13b6edff1a8731bc0cfa9cb82ab51a",
 					"path": "res://assets/world/static_detail/ultra_falls_district.scn"
 				},
 				"paperclip": {
-					"md5": "23684b7177d0be3b95ab7bfbeee6587b",
+					"md5": "4c76953588d9f01eba3e394513cab26b",
 					"path": "res://assets/world/static_detail/ultra_paperclip.scn"
 				},
 				"plazas": {
-					"md5": "d33a8c6f382fb2207806a8d7b15b8d09",
+					"md5": "9bacf10a07a31a9a518da1e7e6450d0c",
 					"path": "res://assets/world/static_detail/ultra_plazas.scn"
 				}
 			}

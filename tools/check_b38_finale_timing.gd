@@ -13,6 +13,11 @@ func check(ok: bool, label: String):
 	print("B38T ", "PASS " if ok else "FAIL ", label)
 	if not ok: fails += 1
 
+# This check covers builds with the tile cache (every windowed version except web). Headless runs have it off unless
+# SRS_TILE_CACHE is set, and then measure every tile built from its source. The web edition has no tile cache: there the
+# finale can still go dark for about 1.5 s between shots (TOUR_DIP_WAIT_MS in content/cutscenes.gd).
+func _init(): OS.set_environment("SRS_TILE_CACHE", "1")   # before the world is loaded and reads it
+
 func _initialize(): call_deferred("run")
 
 func run():

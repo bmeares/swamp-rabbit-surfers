@@ -1,0 +1,164 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Swamp Rabbit Surfers · A bike ride through Greenville</title>
+<meta name="description" content="{description}">
+<meta name="theme-color" content="#fff8e8">
+<link rel="canonical" href="{site_url}">
+<link rel="icon" type="image/png" href="shots/icon.png">
+<link rel="preload" href="fonts/fraunces-display.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="fonts/page-sans.woff2" as="font" type="font/woff2" crossorigin>
+<meta property="og:type" content="website">
+<meta property="og:title" content="Swamp Rabbit Surfers">
+<meta property="og:description" content="{description}">
+<meta property="og:image" content="{og}">
+<meta property="og:image:alt" content="Two friends biking across Liberty Bridge above the Reedy River in Greenville, South Carolina.">
+<meta property="og:url" content="{site_url}">
+<meta name="twitter:card" content="summary_large_image">
+<style>{css}</style>
+</head>
+<body id="top">
+<a class="skip" href="#main">Skip to the game</a>
+{symbols}
+<header>
+ <div class="wrap bar">
+  <a href="#top" class="logo"><img src="shots/icon.png" alt="" height="48" width="48">Swamp Rabbit Surfers</a>
+  <button id="menu" class="round" type="button" aria-expanded="false" aria-controls="navigation" aria-label="Menu" hidden>{menu}{close}</button>
+  <nav id="navigation" aria-label="Main">
+   <a href="#tour">Explore</a><a href="#music">Music</a><a href="#controls">Controls</a>
+   <a href="#download" class="button small">{down} Get the game</a>
+  </nav>
+ </div>
+</header>
+<main id="main">
+ <section class="hero" aria-labelledby="name">
+  <div class="scene">
+   {first}
+   <div class="views" hidden>{slides}</div>
+   <div class="steps-photo">
+    <button type="button" data-delta="-1" aria-label="Previous scene" hidden>{back}</button>
+    <span aria-live="polite" aria-atomic="true">{location}</span>
+    <button type="button" data-delta="1" aria-label="Next scene" hidden>{next}</button>
+   </div>
+  </div>
+  <div class="wrap">
+   <div class="intro">
+    <p class="overline">{pin} Greenville, South Carolina</p>
+    <h1 id="name">Swamp Rabbit<br><em>Surfers<svg class="rays" viewBox="0 0 64 64" fill="none" aria-hidden="true">
+     <path d="M8 26 14 7M25 38l23-19M31 55l23 2" stroke="currentColor" stroke-width="8.5" stroke-linecap="round"/>
+    </svg></em></h1>
+    <p class="lede">Ride the Swamp Rabbit Trail, fill your basket with flowers, and make a little corner of Greenville your own.</p>
+    <div class="actions">
+     <a href="#download" id="hero-download" class="button orange">{down}Download free</a>
+     <a href="/play/" class="button outline">{play}Play in browser</a>
+    </div>
+    <a href="#new" class="edition">What’s new in {v} {go}</a>
+   </div>
+  </div>
+  <svg class="sprig" aria-hidden="true" viewBox="0 0 232 180">
+   <g fill="none" stroke="#537d43" stroke-width="5" stroke-linecap="round">
+    <path d="M65 190Q110 155 107 40M71 177Q77 134 43 106M84 179Q119 128 177 101"/>
+   </g>
+   <path d="M92 148Q43 80 78 69Q106 89 92 148M89 158Q126 168 154 148Q139 127 89 158M109 110Q153 111 150 68Q119 70 109 110" fill="#6b943e"/>
+   <path d="M72 172Q57 142 6 147Q29 181 72 172M105 178Q171 135 191 154Q155 183 105 178" fill="#316346"/>
+   <path d="M87 155Q86 119 78 100M112 104 140 81M76 173Q60 163 28 155M91 157 140 149" fill="none" stroke="#b1c765" stroke-linecap="round" stroke-width="2.5"/>
+   <defs><g id="daisy">
+    <g id="petals" fill="currentColor">
+     <ellipse cy="-25" rx="12.5" ry="22"/><ellipse cy="25" rx="12.5" ry="22"/>
+     <ellipse cx="-25" rx="22" ry="12.5"/><ellipse cx="25" rx="22" ry="12.5"/>
+    </g>
+    <use href="#petals" transform="rotate(45)"/>
+    <circle r="19" fill="#dc7432"/><circle cy="-2" r="17" fill="#fabb38"/>
+    <circle cx="-4" cy="-7" r="5" fill="#ffdc84"/>
+   </g>
+   </defs><use href="#daisy" transform="translate(105 49) rotate(-8)" color="#fffdf3"/>
+   <use href="#daisy" transform="translate(180 101) scale(.73) rotate(13)" color="#ff8361"/>
+   <use href="#daisy" transform="translate(43 104) scale(.54)" color="#ffe585"/>
+  </svg>
+ </section>
+ <section id="new" aria-labelledby="news">
+  <div class="wrap section">
+   <p class="overline">New in {v}</p><h2 id="news">Fresh from the trail</h2>
+   <div class="gallery">{gallery}</div>
+   {notes}
+  </div>
+ </section>
+ <section id="tour" aria-labelledby="rides">
+  <div class="wrap section">
+   <div class="ways">
+    <p class="overline">{ride} Your first day</p>
+    <h2 id="rides">Pick a ride</h2>
+    {tour}
+   </div>
+  </div>
+ </section>
+ <section id="music" aria-labelledby="record">
+  <div class="wrap section listening">
+   <div class="turntable" aria-hidden="true">
+    <div class="disc"><b></b></div>
+    <div class="sleeve">
+     <img src="listen/garden.webp" alt="" width="576" height="360" loading="lazy">
+     <span>Five Flowers for You</span>
+     <small>Swamp Rabbit Surfers</small>
+    </div>
+   </div>
+   <div class="records">
+    <p class="overline">{note} Original soundtrack</p>
+    <h2 id="record">Put a record on</h2>
+    <p>Listen to a little of each song here. Back at the cottage, the full records play while you decorate.</p>
+    <div class="playlist">{audio}</div>
+    <p id="player-error" role="status"></p>
+   </div>
+  </div>
+ </section>
+ <section id="download" aria-labelledby="downloads">
+  <div class="wrap section">
+   <p class="overline">Free download · Version {v}</p>
+   <h2 id="downloads">Get the game</h2>
+   <p class="lead">Pick your device. The small launchers download the game on first use. After that, you can play offline.</p>
+   <ul class="platforms">{downloads}</ul>
+   <div id="play">
+    <div><h3>Play in your browser</h3>
+     <p>Try the Godot edition without installing. Use a desktop browser with WebGL 2 and S3TC. Give the first download a little time. Saves stay in this browser.</p>
+    </div>
+    <a class="button pale" href="/play/">{play} Play in browser</a>
+   </div>
+  </div>
+ </section>
+ <section id="controls" aria-labelledby="guide">
+  <div class="wrap section tips">
+   <div><p class="overline">A little help</p><h2 id="guide">Before you ride</h2></div>
+   <div class="how">
+    {city_keys}
+    <details><summary>Making a flower postcard{plus}</summary>
+     <p>In Free Play, open Pause → Scrapbook → Journal and choose Find flowers. Ride through five bunches along the Swamp Rabbit Trail. Back in the Journal, choose Use frame under Pressed flowers.</p>
+     <p>Each new bouquet updates your Pressed flowers frame. Give the flowers to a friend and you can still use it, and your saved postcards keep their original flowers.</p></details>
+    <details><summary>Decorating your cottage{plus}</summary>
+     <p>Inside the cottage, press Y on a controller, press Tab on a keyboard or tap Decorate. Try Colors for a new wall and floor, or open Room to move a piece you already placed.</p>
+     <p>Shop lets you try furniture for free. If you already have a spare, the game uses it first. Otherwise, choose Buy &amp; place to keep it. Undo returns your Rabbit Bucks while you’re still decorating.</p>
+     <p>Look for Walt’s tomato plant on the mantel. If you already had a cottage, check Stored and put the pot out. Pick a ripe tomato each morning and take it to a friend in your bike basket.</p></details>
+    <details><summary>Playing together{plus}</summary><p>Press Start on a second controller to join a ride on the same screen. In Story Mode, pull up alongside your partner and press X to take the pizza.</p>
+     <p>In Party Mode, up to twelve players can join. The Greenville Cup is for local play, without opening an online room. New racers can turn on Auto gas and set Steering help to Strong. Steer onto the blue ramp with gold arrows to jump over the roof, or take the street below.</p></details>
+    {sunday_keys}
+    <details><summary>Updates and saved games{plus}</summary>
+     <p>On macOS, Linux, Steam Deck and Android, check Settings → World → Game updates. On Windows, download the latest ZIP here and extract it to a new folder.</p>
+     <p>Coming from a version before 2.66? Install the current version once to get the new engine. Keep your game data in place. On Android, install over your existing copy.</p></details>
+    <details><summary>Adding the game to Steam{plus}</summary><p>Desktop downloads include artwork and setup helpers. Close Steam, then run the helper in the Steam folder. On Steam Deck, switch to Desktop Mode first.</p>{steam}</details>
+   </div>
+  </div>
+ </section>
+</main>
+<footer>
+ <div class="wrap">
+  <div class="signoff"><a href="#top" class="logo"><img src="shots/icon.png" alt="" height="48" width="48" loading="lazy">Swamp Rabbit Surfers</a>
+   <a href="#top">Back to top ↑</a></div>
+  <p>Game captures from a stylized Greenville, South Carolina. Conversations, meeting places and Greenville Cup rooftop jumps are fictional.</p>
+  <p>Map data © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a> (ODbL). Imagery: SC RFA via Swamp Rabbit Analytics. Local map and canopy data from <a href="https://www.greenvillesc.gov/">City of Greenville, SC</a>, Greenville County GIS via <a href="https://www.bikewalkgreenville.org/">Bike Walk Greenville</a>, and <a href="https://www.mrlc.gov/">MRLC NLCD 2021</a>. Made with <a href="https://godotengine.org/">Godot Engine</a>.</p>
+ </div>
+</footer>
+<dialog aria-label="Game screenshot"><button type="button" class="round" aria-label="Close picture">{close}</button><figure></figure></dialog>
+<script>{js}</script>
+</body>
+</html>

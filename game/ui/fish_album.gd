@@ -68,7 +68,6 @@ var _shapes: Texture2D = load(SHAPES)
 func _init(owner_book: Control, fishing_: Node):
 	book = owner_book
 	fishing = fishing_
-	dp = maxf(1.0, book.dp)
 	name = "Fish"
 	add_theme_constant_override("separation", 8)
 	var row := HBoxContainer.new()
@@ -82,6 +81,7 @@ func _init(owner_book: Control, fishing_: Node):
 	add_child(row)
 	scroll = preload("res://ui/touch_scroll.gd").new() if TOUCH.wanted() else ScrollContainer.new()
 	scroll.name = "Cards"
+	if TOUCH.wanted(): scroll.show_position()
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	scroll.follow_focus = true
 	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
@@ -250,7 +250,7 @@ func _touch(id: String):
 	elif _cards[id].met: _stage.wiggle()
 
 func _fit():
-	var wide := size.x >= WIDE * dp
+	var wide: bool = size.x >= WIDE * dp and book.area.size.y >= 440.
 	page.visible = wide
 	caption.visible = not wide
 	var room := size.x - (PAGE + 14) * dp if wide else size.x
