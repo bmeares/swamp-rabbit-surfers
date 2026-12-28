@@ -500,9 +500,12 @@ func census(fill: bool, pos: Vector2):
 			continue  # the arterials have their own budget above
 		_spawn(ri, s, xz)
 
-func _narrow_busy(ri: int, dir: int) -> bool:
+func _narrow_busy(ri: int, _dir: int) -> bool:
 	if roads[ri].cls != "living_street": return false
-	return not lanes.get(ri * 2 + (0 if dir > 0 else 1), EMPTY).is_empty()
+	if not lanes.get(ri * 2, EMPTY).is_empty() or not lanes.get(ri * 2 + 1, EMPTY).is_empty(): return true
+	for o in cars:
+		if o.ri == ri and not o.dead: return true
+	return false
 
 # A spawn needs SPAWN_GAP m of clear lane both ways (same road and direction), room to the end of the road, and to be clear
 # of every junction box of its road. Returns false (no car made) when it does not fit.
@@ -990,8 +993,9 @@ func _drive(car: Dictionary, dt: float, scan := false):
 	# Extend trail-crossing pause while a pedestrian, cyclist, or rider is within 7 m of the crossing.
 	if car.tc_hold and car.pause <= maxf(0.25, dt):
 		if _crossing_busy(car.tstop_xz) and car.tc_yield_t < TC_YIELD_MAX:
+			var add := maxf(0.0, 0.5 - car.pause)
 			car.pause = 0.5
-			car.tc_yield_t += 0.5
+			car.tc_yield_t += add
 		else:
 			car.tc_hold = false
 	# trail crossings: stop TC_STOP m short of the crossing (current road + next road lookahead), 2 s, then go
@@ -1274,7 +1278,12 @@ func _next_road(car: Dictionary):
 			car.dead = true
 			_kill.append(car)
 		else:
+			var old_k: int = car.ri * 2 + (1 if car.dir > 0 else 0)
+			if lanes.has(old_k): lanes[old_k].erase(car)
 			car.dir = -car.dir  # dead end: U-turn
+			var new_k: int = car.ri * 2 + (1 if car.dir > 0 else 0)
+			if lanes.has(new_k): lanes[new_k].append(car)
+			else: lanes[new_k] = [car]
 		car.s = clampf(car.s, 0.0, l.len)
 		car.tstop_k = NOJ
 		car.tc_hold = false

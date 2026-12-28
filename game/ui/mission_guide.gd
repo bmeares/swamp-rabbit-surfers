@@ -454,13 +454,17 @@ func _process(dt):
 		own_route = true
 		var next: Vector2 = road.follow_trail(at,outing.trail)
 		aim = Vector3(next.x,p.global_position.y,next.y)
+	elif own_route:
+		_road_aim = Vector2.INF
+		road.path.clear()
+		road.destination = Vector2.INF
 	else:
 		_road_t += dt
 		if look_again or _road_t >= ROUTE_S:
 			_road_aim = road.update(at,Vector2(target.x,target.z),_road_t,p.global_position.y,target.y)
 			_road_t = 0.0
 		var same_level := absf(p.global_position.y - target.y) <= 3.5
-		if road.ready and not road._final and (distance >= 15.0 or not same_level) and _road_aim.is_finite():
+		if road.ready and road.path.size() >= 2 and not road._final and not road.looking() and (distance >= 15.0 or not same_level) and _road_aim.is_finite():
 			aim = Vector3(_road_aim.x, p.global_position.y, _road_aim.y)
 	if is_instance_valid(road_arrows): road_arrows.show()
 	_tick_arrows(dt, at)
@@ -475,20 +479,23 @@ func _process(dt):
 	if baking:
 		parcel.rotation.y=atan2(-delta.x,-delta.z)
 		parcel.position.y=1.11+.094*sin(main.clock*2.4)
-	var near: bool = distance < _near_m and not following_rider
+	var same_level_near := own_route or absf(p.global_position.y - target.y) <= 3.5
+	var near: bool = distance < _near_m and same_level_near and not following_rider
 	_there = near and near_action in ["Meet here", "Say hello"]      # a person needs no words, the button says it
 	if near and not _was_near and not _there: tell()
 	_was_near = near
 	var local: Vector3 = (p.cam.global_basis if p.cam else p.global_basis).inverse() * delta
 	if look_again:
+		var use_road_text: bool = road.ready and (following_rider or not own_route)
 		var direction := "Ahead" if absf(local.z) >= absf(local.x) and local.z < 0 else "Turn around" if absf(local.z) >= absf(local.x) else "To your right" if local.x > 0 else "To your left"
-		var how_far: String = preload("res://ui/units.gd").distance(road.remaining if road.ready else distance)
+		var how_far: String = preload("res://ui/units.gd").distance(road.remaining if use_road_text else distance)
 		var hint := _map_hint
-		_obj_dist = how_far if distance >= _near_m else near_action
+		var at_near := distance < _near_m and same_level_near
+		_obj_dist = how_far if not at_near else near_action
 		if baking and main.bakery.timed:
 			hint="%d s"%maxi(0,ceili(main.target_end-main.clock))
 			_obj_dist+=" · "+hint
-		navigation.text = "%s  ·  %s%s" % [near_action if distance < _near_m else road.instruction if road.ready else direction, how_far, (" · " + hint) if hint != "" else ""]
+		navigation.text = "%s  ·  %s%s" % [near_action if at_near else road.instruction if use_road_text else direction, how_far, (" · " + hint) if hint != "" else ""]
 	navigation.show()
 	if main.get("coop") and main.coop.split_active():
 		# A second floating arrow would cover the playfield and can glide

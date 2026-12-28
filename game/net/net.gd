@@ -389,7 +389,7 @@ func _build_then_connect(then: Callable, generation: int):
 	while is_instance_valid(m) and m.is_inside_tree() and not m.world_ready:
 		if not _join_current(generation): return
 		await get_tree().process_frame
-	if not _join_current(generation): return
+	if not is_instance_valid(m) or not m.is_inside_tree() or not _join_current(generation): return
 	if is_instance_valid(l): l.queue_free()
 	_join_loading = null
 	_joining_build = false

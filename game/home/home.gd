@@ -382,13 +382,18 @@ func offer_vase(auto_place := false) -> bool:
 	if not has_key() or owned_n(VASE.ID) > 0: return false
 	var h := state()
 	var legacy = h.get("vase")
-	var legacy_kind := str(legacy.get("kind", "")).strip_edges() if legacy is Dictionary else ""
+	var has_legacy: bool = legacy is Dictionary and not legacy.is_empty()
+	var legacy_kind := str(legacy.get("kind", "")).strip_edges() if has_legacy else ""
 	if str(h.get("vase_kind", "")).strip_edges().is_empty():
-		var resolved := legacy_kind if not legacy_kind.is_empty() else VASE.kind_for(st())
+		var resolved := ""
+		if has_legacy:
+			resolved = legacy_kind if not legacy_kind.is_empty() else "mixed"
+		else:
+			resolved = VASE.kind_for(st())
 		if not resolved.is_empty(): h.vase_kind = resolved
 	grant_item(VASE.ID, VASE.GIFT.duplicate(), auto_place)
 	if placed_n(VASE.ID) > 0:
-		if legacy is Dictionary and not legacy.is_empty():
+		if has_legacy:
 			h.vase = {}
 			commit("")
 			if inside and is_instance_valid(room): rebuild_decor()
@@ -415,21 +420,33 @@ func arrange_vase(spot: Dictionary) -> bool:
 	bag[gid] = int(bag.get(gid, 0)) - 1
 	if int(bag[gid]) <= 0: bag.erase(gid)
 	var h := state()
-	var fresh := str(h.get("bunch", "")).strip_edges()
-	if fresh.is_empty():
-		var latest: Array = VASE.BASKET.last_bouquet(st())
-		if not latest.is_empty():
-			var parts := PackedStringArray()
-			for stem in latest: parts.append(str(stem))
-			fresh = "trail " + " ".join(parts)
-	if fresh.is_empty(): fresh = "wildflowers"
+	var fresh := ""
+	if gid == "yard_flowers":
+		fresh = str(h.get("yard_bunch", "")).strip_edges()
+		if fresh.is_empty():
+			var b := str(h.get("bunch", "")).strip_edges()
+			if not b.is_empty() and not b.begins_with("trail "): fresh = b
+		if fresh.is_empty(): fresh = "mixed"
+	else:
+		fresh = str(h.get("bunch", "")).strip_edges()
+		if fresh.is_empty():
+			if h.has("bunch"):
+				fresh = "mixed"  # legacy trishaw roadside mix cleared bunch to ""
+			else:
+				var latest: Array = VASE.BASKET.last_bouquet(st())
+				if not latest.is_empty():
+					var parts := PackedStringArray()
+					for stem in latest: parts.append(str(stem))
+					fresh = "trail " + " ".join(parts)
+		if fresh.is_empty(): fresh = "mixed"
 	h.vase_kind = fresh
 	h.erase("vase")
 	var at: Vector3 = spot.node.position + Vector3(0, .36, .04)
 	rebuild_decor()
 	preload("res://home/sounds.gd").play(self, "vase", -7.0)
 	preload("res://home/rising.gd").rise(room, at, "heart", Color("e8645a"))
-	commit("Fresh trail flowers in your vase.")
+	var note := "Fresh trail flowers in your vase." if fresh.begins_with("trail ") else ("Fresh yard flowers in your vase." if gid == "yard_flowers" else "Fresh flowers in your vase.")
+	commit(note)
 	return true
 
 func _restore_gifts():

@@ -282,7 +282,7 @@ func keep_bunch():
 	row.n = int(row.n) + 1
 	friends.add_gift("wildflowers")
 	var home: Node = coop.main.get_node_or_null("Home")
-	if home: home.state().bunch = ""       # a bit of everything
+	if home: home.state().bunch = "mixed"       # a bit of everything
 	friends._toast("On the way · Friendship gift", friends.gift_name("wildflowers"))
 	friends.content.commit("")
 

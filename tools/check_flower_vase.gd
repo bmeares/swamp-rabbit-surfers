@@ -155,6 +155,39 @@ func run():
 	place = home.living.has("vase")
 	check(not place.is_empty() and _stem_meshes(place.node) == expected_summer, "seasonal stems stay intact after Undo/Redo round-trip")
 
+	# Mixed gift bag (wildflowers + yard_flowers) keeps each bouquet paired with its own gift and message.
+	var trail_kind := "trail " + " ".join(PackedStringArray(summer))
+	home.state().bunch = trail_kind
+	home.state().yard_bunch = "susan"
+	host.save.gift_bag = {"wildflowers": 1, "yard_flowers": 1}
+	place = home.living.has("vase")
+	check(home.arrange_vase(place), "first arrange spends wildflowers when carrying both flower gifts")
+	check(host.save.gift_bag.get("wildflowers", 0) == 0 and host.save.gift_bag.get("yard_flowers", 0) == 1
+		and home.state().vase_kind == trail_kind and host.msg == "Fresh trail flowers in your vase.",
+		"wildflowers arranges trail bouquet with trail toast while keeping yard_flowers intact")
+	place = home.living.has("vase")
+	check(home.arrange_vase(place), "second arrange spends yard_flowers")
+	check(host.save.gift_bag.get("yard_flowers", 0) == 0 and home.state().vase_kind == "susan"
+		and host.msg == "Fresh yard flowers in your vase.",
+		"yard_flowers arranges yard_bunch (susan) with yard-flowers toast")
+
+	# Garden cut and trishaw mixed bunch use accurate kinds and messages (never stale trail bouquet).
+	home.state().bunch = "zinnia"
+	host.save.gift_bag = {"wildflowers": 1}
+	place = home.living.has("vase")
+	check(home.arrange_vase(place) and home.state().vase_kind == "zinnia" and host.msg == "Fresh flowers in your vase.",
+		"garden cut arranges zinnia with non-trail toast")
+	home.state().bunch = "mixed"
+	host.save.gift_bag = {"wildflowers": 1}
+	place = home.living.has("vase")
+	check(home.arrange_vase(place) and home.state().vase_kind == "mixed" and host.msg == "Fresh flowers in your vase.",
+		"trishaw mixed bunch arranges mixed wildflowers instead of falling back to last trail bouquet")
+	var mixed_node := VASE.build("mixed")
+	var mixed_mesh := mixed_node.get_node_or_null("Mesh") as MeshInstance3D
+	check(mixed_mesh != null and mixed_mesh.mesh.get_aabb().size.y > 0.30,
+		"mixed wildflowers renders a full bouquet (height=%.3f m)" % [mixed_mesh.mesh.get_aabb().size.y if mixed_mesh else 0.0])
+	mixed_node.free()
+
 	# Legacy save.home.vase migration preserves displayed flowers without losing them.
 	host.save = {"free_play": false, "bucks": 500, "owned": []}
 	home.grant_key("mike")
@@ -162,6 +195,18 @@ func run():
 	check(home.offer_vase(true), "legacy active vase triggers keepsake migration")
 	check(home.state().get("vase_kind", "") == "tulip" and home.placed_n(ID) == 1 and home.state().get("vase", {}).is_empty(),
 		"legacy vase.kind migrates into vase_kind and replaces ephemeral vase without losing flowers")
+
+	# Retroactive migration (auto_place=false) of legacy kind == "" mixed wildflower vase stays full (not empty vessel).
+	host.save = {"free_play": false, "bucks": 500, "owned": []}
+	home.grant_key("mike")
+	home.state().vase = {"on": home.MANTEL, "x": 0, "z": 5, "kind": "", "left": 2}
+	check(home.offer_vase(false), "retroactive migration grants keepsake vase in Stored for legacy mixed vase")
+	var retro_kind := str(home.state().get("vase_kind", ""))
+	var retro_node := VASE.build(retro_kind)
+	var retro_mesh := retro_node.get_node_or_null("Mesh") as MeshInstance3D
+	check(retro_kind == "mixed" and home.stored_n(ID) == 1 and retro_mesh != null and retro_mesh.mesh.get_aabb().size.y > 0.30,
+		"retroactive legacy kind='' vase migrates to mixed bouquet (kind=%s height=%.3f m)" % [retro_kind, retro_mesh.mesh.get_aabb().size.y if retro_mesh else 0.0])
+	retro_node.free()
 
 	host.queue_free()
 	await frames()

@@ -90,13 +90,16 @@ func run() -> void:
 	# Extra look-point pre-queuing + terrain.gd forwarding stream_extra & camera focus
 	var remote := Vector2(-82.0, -1278.0)  # Hughes Main Library (remote from Unity Park)
 	var remote_chunk := Vector2i((remote / web.CH_M).floor())
+	var moved_cam := Vector2(-420.0, -900.0)
+	camera.position = Vector3(moved_cam.x, 30.0, moved_cam.y)
 	dw.stream_extra = [remote]
 	for _i in 45:
 		await physics_frame
-		if web._chunks.has(remote_chunk):
+		if web._chunks.has(remote_chunk) and terrain._web_at.distance_to(moved_cam) < 1.0:
 			break
 	check(web._chunks.has(remote_chunk), "WebTerrain pre-queues near chunk for stream_extra look point")
-	check(terrain._web_at.distance_to(origin) < 1.0, "terrain._terrain_tick follows active Camera3D XZ during tour")
+	check(terrain._web_at.distance_to(moved_cam) < 1.0, "terrain._terrain_tick follows moved active Camera3D XZ during tour (got %s)" % [terrain._web_at])
+	camera.position = Vector3(origin.x, 30.0, origin.y)
 	dw.stream_extra = []
 
 	# Live shader render check when not headless (e.g. --rendering-driver opengl3)

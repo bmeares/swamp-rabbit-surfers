@@ -94,6 +94,40 @@ func _initialize():
 	check(stats.alpha_step_max <= 1.8 * dt + 1e-4, "arrows fade, never pop (max opacity step %.3f/frame)" % stats.alpha_step_max)
 	check(stats.shown_max >= 6, "arrows shown along the route (max %d)" % stats.shown_max)
 	check(road.reroutes <= 4, "route not flip-flopping (%d solves in total incl. the first)" % road.reroutes)
+
+	# Regression: goal at a different elevation than the route end (e.g. Furman bell tower / Falls overlook)
+	# must still latch Final approach when the rider reaches the route end at route-end height.
+	road.path = PackedVector2Array([Vector2(0.0, 0.0), Vector2(40.0, 0.0), Vector2(80.0, 0.0)])
+	road.path_ids = PackedInt64Array([0, 1, 2])
+	road.cum = PackedFloat32Array([0.0, 40.0, 80.0])
+	road._path_y = PackedFloat32Array([10.0, 10.0, 10.0])
+	road.destination = Vector2(200.0, 0.0)
+	road._goal_y = 22.0
+	road.current_index = 1
+	road.lawn = false
+	road._final = false
+	var hi_aim: Vector2 = road.update(Vector2(78.0, 0.0), Vector2(200.0, 0.0), 0.016, 10.2, 22.0)
+	check(road._final and hi_aim.distance_to(Vector2(200.0, 0.0)) < 0.1, "elevated goal past route end latches final approach when rider is at route-end height")
+
+	# Regression: South Main bridge rider (7.3 m above an underpass route end) must NOT prematurely latch final approach.
+	road.current_index = 1
+	road._final = false
+	road._path_y = PackedFloat32Array([9.2, 9.2, 1.9])
+	road.destination = Vector2(85.0, 0.0)
+	road._goal_y = 1.9
+	var bridge_aim: Vector2 = road.update(Vector2(78.0, 0.0), Vector2(85.0, 0.0), 0.016, 9.2, 1.9)
+	check(not road._final and bridge_aim.distance_to(Vector2(85.0, 0.0)) > 1.0, "rider 7.3 m above route end does not prematurely latch final approach")
+
+	# Regression: sloped lawn paths skip vertical rejection so progress does not snap backward.
+	road.path = PackedVector2Array([Vector2(0.0, 0.0), Vector2(20.0, 0.0), Vector2(40.0, 0.0)])
+	road.path_ids = PackedInt64Array()
+	road.cum = PackedFloat32Array([0.0, 20.0, 40.0])
+	road._path_y = PackedFloat32Array([0.0, 6.0, 12.0])
+	road.lawn = true
+	road.current_index = 1
+	road._project(Vector2(30.0, 0.0), false, 0.0)
+	check(road.current_index == 1 and road.progress >= 29.0, "sloped lawn path keeps forward progress without height rejection")
+
 	guide.road.shutdown()
 	guide.road_arrows.queue_free()
 	guide.free()

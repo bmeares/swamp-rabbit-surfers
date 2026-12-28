@@ -397,6 +397,16 @@ func willard_bridge_check(tr: Node):
 			p_cleared = true
 			break
 	tr._drop(py_car)
-	ok("willard_yd", stayed_behind and cleared and p_stayed_behind and p_cleared,
-		"ped(held=%.2fs front=%.2f<=19.68 cleared=%s) player(held=%.2fs front=%.2f>=0.65 cleared=%s)" % [
-			held_s, max_front, str(cleared), p_held_s, min_front, str(p_cleared)])
+	# 5. Full TC_YIELD_MAX (8.0 s) hold duration when pedestrian stays at crossing for 15 s
+	crowd.agents.append({"kind": "trail", "xz": scx, "v": 1.4})
+	var max_car := _willard_car(tr, bridge_ri, 2.0, 1)
+	var max_held_s := 0.0
+	for _step in 900:  # 15.0 s: brakes in ~2.5 s, holds ~2.0 s stop + ~8.0 s yield = ~10.0 s, then releases
+		_step_willard(tr, max_car, dt, far_pos)
+		if max_car.v < 0.05: max_held_s += dt
+	crowd.agents.clear()
+	tr._drop(max_car)
+	var full_yield_ok: bool = max_held_s >= 9.2 and max_held_s <= 11.5
+	ok("willard_yd", stayed_behind and cleared and p_stayed_behind and p_cleared and full_yield_ok,
+		"ped(held=%.2fs front=%.2f<=19.68 cleared=%s) player(held=%.2fs front=%.2f>=0.65 cleared=%s) max_hold=%.2fs" % [
+			held_s, max_front, str(cleared), p_held_s, min_front, str(p_cleared), max_held_s])

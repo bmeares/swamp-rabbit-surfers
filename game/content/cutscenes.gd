@@ -107,8 +107,10 @@ func play(id: String, finished := Callable(), replay := false):
 	_open(id)
 	phase = "world"
 	view.set_letterbox(true)
+	var pre_streamed := false
 	if id == "post:" + FINALE_AFTER and wants_finale():  # b38: the finale's first place streams in during this scene
 		_pre_stream([scenes.finale.tour[0]])
+		pre_streamed = true
 	await _world_lines(scenes[id], id.get_slice(":", 1))
 	if not _abort:
 		await view.fade_to(1.0, 0.35)
@@ -117,10 +119,14 @@ func play(id: String, finished := Callable(), replay := false):
 			var black := view
 			view = null
 			_chain_black = true
-			get_tree().create_timer(3.0).timeout.connect(func(): if is_instance_valid(black): black.queue_free())
+			get_tree().create_timer(3.0).timeout.connect(func():
+				if is_instance_valid(black): black.queue_free()
+				if playing != "finale": _pre_stream([]))
 		else:
+			if pre_streamed: _pre_stream([])
 			await _fade_in()
 	else:
+		if pre_streamed: _pre_stream([])
 		_close()
 		_drop_view()  # b36: an aborted scene must not leave active() true (it blocked free roam after an abort)
 	if finished.is_valid(): finished.call()
@@ -372,6 +378,7 @@ func _fade_in():
 func abort():
 	_abort = true
 	_skip = true
+	_pre_stream([])
 	if view: view.advanced.emit()
 
 # Waits for confirm / skip (or `timeout` seconds of wall time, for beats that may sit under a blocked loading screen).
@@ -871,6 +878,10 @@ func _pre_stream(shots: Array):
 	if w == null or not ("stream_extra" in w): return
 	var pts: Array = []
 	for sh in shots: pts.append(Vector2(float(sh.look[0]), float(sh.look[1])))
+	if not pts.is_empty():
+		var p: Node3D = main.me()
+		if is_instance_valid(p):
+			pts.append(Vector2(p.global_position.x, p.global_position.z))
 	if w.has_method("prewarm_tour"):
 		w.prewarm_tour(pts)
 	else:
@@ -891,6 +902,23 @@ func _tour_wait_black(shot: Dictionary, cap_ms: int) -> int:
 	if boosted and is_instance_valid(w) and "pump_budget_ms" in w:
 		w.pump_budget_ms = float(w.STREAM_BUDGET_MS)
 	return Time.get_ticks_msec() - t0
+
+func _wait_rider_ring(p: Node3D, cap_ms := 6000):
+	if _abort or not is_instance_valid(p): return
+	var w: Node = main.get_node_or_null("World")
+	if w == null or not w.has_method("ring_progress"): return
+	if is_instance_valid(cam): cam.global_position = p.global_position
+	var xz := Vector2(p.global_position.x, p.global_position.z)
+	var t0 := Time.get_ticks_msec()
+	var boosted := false
+	if w.ring_progress(xz, TOUR_RING_M, true) < 0.98 and "pump_budget_ms" in w:
+		w.pump_budget_ms = float(main.COVERED_STREAM_BUDGET_MS)
+		boosted = true
+	if w.has_method("stream"): w.stream([xz])
+	while w.ring_progress(xz, TOUR_RING_M, true) < 0.98 and Time.get_ticks_msec() - t0 < cap_ms and not _abort and is_instance_valid(p):
+		await get_tree().process_frame
+	if boosted and is_instance_valid(w) and "pump_budget_ms" in w:
+		w.pump_budget_ms = float(w.STREAM_BUDGET_MS)
 
 func _play_tour(id: String):
 	var sc: Dictionary = scenes[id]
@@ -1015,9 +1043,14 @@ func _play_tour(id: String):
 	if env and not env_was.is_empty():
 		if absf(float(env.hour) - float(env_was.hour)) > 0.01: env.set_hour(float(env_was.hour))
 		env.frozen = env_was.frozen
+	if not _abort:
+		await _wait_rider_ring(p, tour_wait_ms)
 	_close()
-	main.msg = "The story is complete! Neighbors with a $ have small jobs for you."
-	await _fade_in()
+	if _abort:
+		_drop_view()
+	else:
+		main.msg = "The story is complete! Neighbors with a $ have small jobs for you."
+		await _fade_in()
 
 # --- b40 FINALE: the finale opens the festival ----------------------------------------------------------------------
 # Bennett: after Knox's ribbon-cutting, Knox declares Fall for Greenville open; Main St closes and dresses for it (the

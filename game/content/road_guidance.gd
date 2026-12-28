@@ -287,7 +287,7 @@ func _project(at: Vector2, full := false, at_y := NAN) -> Vector2:
 	if path.size() < 2:
 		off_route = INF
 		return at
-	var use_y := is_finite(at_y)
+	var use_y := is_finite(at_y) and not lawn
 	if use_y and _path_y.size() != path.size(): _fill_path_y()
 	use_y = use_y and _path_y.size() == path.size()
 	var lo := 0 if full else maxi(0, current_index - 4)
@@ -421,8 +421,12 @@ func update(at: Vector2, goal: Vector2, dt: float, at_y := NAN, goal_y := NAN) -
 	var index := current_index
 	var projected := sample(progress)[0] as Vector2
 	# latch at the route's end, or on its last leg once the rider is already nearer the goal than the route's end is
-	# (cutting across toward a beacon that sits off the graph must not be pulled back to the trail)
-	if _final or (same_level and index >= path.size()-2 and (at.distance_to(path[-1])<9 or at.distance_to(goal) < path[-1].distance_to(goal))):
+	# (cutting across toward a beacon that sits off the graph must not be pulled back to the trail).
+	# Compare height with the route end (_path_y[-1]) so goals above/below the trail end (e.g. Furman bell tower,
+	# falls overlooks) still latch, while a rider on a bridge deck above an underpass route end does not.
+	var end_y: float = _path_y[-1] if _path_y.size() == path.size() and not _path_y.is_empty() else NAN
+	var at_end_level := not (is_finite(at_y) and is_finite(end_y) and absf(at_y - end_y) > HEIGHT_MATCH_M)
+	if _final or (at_end_level and index >= path.size()-2 and (at.distance_to(path[-1])<9 or at.distance_to(goal) < path[-1].distance_to(goal))):
 		if not _final: _final_d = at.distance_to(goal)
 		_final = true
 		instruction = "Final approach · follow the beacon"

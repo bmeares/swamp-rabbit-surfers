@@ -319,7 +319,7 @@ func tell(r: Node3D, line: String):
 func put_in_bag(gift: Dictionary):
 	var friends: Node = life.main.content.friends
 	friends.add_gift(gift.id)
-	if gift.id == "yard_flowers" and life.main.has_node("Home"): life.main.get_node("Home").state().bunch = gift.thing      # for the vase on her table
+	if gift.id == "yard_flowers" and life.main.has_node("Home"): life.main.get_node("Home").state().yard_bunch = gift.thing      # for the vase at home
 	friends._toast("At the door · Friendship gift", friends.gift_name(gift.id))
 	life.main.content.commit("")
 

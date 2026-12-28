@@ -27,9 +27,9 @@ static func kind_for(save: Dictionary) -> String:
 		var bunch := str(h.get("bunch", "")).strip_edges()
 		if not bunch.is_empty(): return bunch
 		var legacy = h.get("vase")
-		if legacy is Dictionary:
+		if legacy is Dictionary and not legacy.is_empty():
 			var lk := str(legacy.get("kind", "")).strip_edges()
-			if not lk.is_empty(): return lk
+			return lk if not lk.is_empty() else "mixed"
 	return ""
 
 static func stems_for(save: Dictionary) -> PackedStringArray:
@@ -60,6 +60,8 @@ static func current_kind() -> String:
 
 static func describe(save: Dictionary) -> String:
 	var kind := kind_for(save)
+	if kind in ["mixed", "wildflowers"]:
+		return "Holding mixed wildflowers."
 	var stems := _stems_from_kind(kind)
 	if stems.is_empty(): return str(GIFT.desc)
 	var names: Array[String] = []
