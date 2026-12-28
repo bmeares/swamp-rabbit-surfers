@@ -128,6 +128,31 @@ func _initialize():
 	road._project(Vector2(30.0, 0.0), false, 0.0)
 	check(road.current_index == 1 and road.progress >= 29.0, "sloped lawn path keeps forward progress without height rejection")
 
+	# Regression: long straightened lawn shortcut (> 40 m segment + right-angle turn) must advance past the corner cleanly.
+	road.path = PackedVector2Array([Vector2(0.0, 0.0), Vector2(90.0, 0.0), Vector2(90.0, 60.0)])
+	road.path_ids = PackedInt64Array()
+	road.cum = PackedFloat32Array([0.0, 90.0, 150.0])
+	road._path_y = PackedFloat32Array([0.0, 0.0, 0.0])
+	road.lawn = true
+	road.current_index = 0
+	road.progress = 85.0
+	var corner_ok := true
+	for past in [2.0, 5.0, 10.0, 15.0]:
+		road._project(Vector2(90.0, past), false, 0.0)
+		if road.current_index != 1 or absf(road.progress - (90.0 + past)) > 0.5:
+			corner_ok = false
+	check(corner_ok, "long (>40 m) lawn shortcut advances cleanly past right-angle corner without stalling")
+
+	# Regression: Japanese Dogwood Lane under South Main bridge resolves with under-bridge height & chevron flag.
+	var jdl_id: int = road.names.find("Japanese Dogwood Lane")
+	var jdl_pt := -1
+	for pid in road._under_pts:
+		if (road.points[pid] as Vector2).distance_to(Vector2(-3.5, -72.3)) < 25.0:
+			jdl_pt = pid
+			break
+	check(jdl_id >= 0 and road._under_ids.has(jdl_id) and jdl_pt >= 0,
+		"Japanese Dogwood Lane under South Main bridge is flagged for under-bridge height resolution")
+
 	guide.road.shutdown()
 	guide.road_arrows.queue_free()
 	guide.free()

@@ -16,6 +16,7 @@ var graph := AStar2D.new()
 var trail_graph := AStar2D.new()
 const TRAIL_PENALTY := 3.0
 const TRAIL_NAMES := ["Swamp Rabbit Trail", "Falls Park"]
+const UNDER_NAMES := ["Swamp Rabbit Trail", "Falls Park", "Japanese Dogwood Lane"]
 const HEIGHT_MATCH_M := 3.5
 const GRID_M := 32.0
 const TD_STAGE_LAWN := Vector2(-74.8, -176.7)
@@ -26,6 +27,8 @@ var names: Array = []
 var points := PackedVector2Array()
 var _trail_ids := {}
 var _trail_pts := {}
+var _under_ids := {}
+var _under_pts := {}
 var _grid := {}
 var _path_y := PackedFloat32Array()
 var _origin_y := NAN
@@ -94,11 +97,13 @@ func _build():
 		_grid.get_or_add(Vector2i(floori(p.x / GRID_M), floori(p.y / GRID_M)), []).append(i)
 	for i in names.size():
 		if str(names[i]) in TRAIL_NAMES: _trail_ids[i] = true
+		if str(names[i]) in UNDER_NAMES: _under_ids[i] = true
 	for e in data.edges:
 		graph.connect_points(int(e[0]),int(e[1]))
 		streets[Vector2i(e[0],e[1])] = int(e[2])
 		streets[Vector2i(e[1],e[0])] = int(e[2])
 		if _trail_ids.has(int(e[2])): _trail_pts[int(e[0])] = true; _trail_pts[int(e[1])] = true
+		if _under_ids.has(int(e[2])): _under_pts[int(e[0])] = true; _under_pts[int(e[1])] = true
 	trail_graph.reserve_space(points.size())
 	for i in points.size(): trail_graph.add_point(i, points[i], 1.0 if _trail_pts.has(i) else TRAIL_PENALTY)
 	for e in data.edges: trail_graph.connect_points(int(e[0]),int(e[1]))
@@ -156,7 +161,7 @@ func _world() -> Node:
 	return main.get_node_or_null("World") if main else null
 
 func _point_y(id: int, w: Node) -> float:
-	return w.ground_y(points[id], _trail_pts.has(id))
+	return w.ground_y(points[id], _under_pts.has(id))
 
 func _closest_point(p: Vector2, p_y := NAN) -> int:
 	var best := graph.get_closest_point(p)
@@ -307,8 +312,8 @@ func _project(at: Vector2, full := false, at_y := NAN) -> Vector2:
 			var penalty := 0.0
 			if i < current_index:
 				penalty = 4.0 * float(current_index - i)
-			elif not full and i > current_index:
-				var ahead_m := maxf(0.0, cum[i] - cum[current_index])
+			elif not full and not lawn and i > current_index:
+				var ahead_m := maxf(0.0, cum[i] - maxf(progress, cum[current_index]))
 				if ahead_m > 40.0:
 					var extra := ahead_m - 40.0
 					penalty += extra * extra * 0.15
@@ -463,7 +468,7 @@ func is_trail_at(s: float) -> bool:
 	if path.size() < 2: return false
 	if path_ids.size() != path.size(): return on_trail
 	var i := _seg(clampf(s, 0.0, length()))
-	return _trail_ids.has(streets.get(Vector2i(path_ids[i], path_ids[i + 1]), -1))
+	return _under_ids.has(streets.get(Vector2i(path_ids[i], path_ids[i + 1]), -1))
 
 func _dist_to_path(q: Vector2, q_y := NAN) -> float:
 	var use_y := is_finite(q_y) and _path_y.size() == path.size()
