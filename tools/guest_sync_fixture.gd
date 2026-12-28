@@ -118,3 +118,15 @@ class GuestAtTitle extends MinimalGame:
 
 class HostRider extends Rider:
 	var cam: Camera3D
+
+class SlowStartupGame extends MinimalGame:
+	var waiting := false
+	var hold_frames := 0
+	func _wait_startup_ring(_world: Node, _at: Vector2, radius: float, _scenery: bool, _timeout_ms: int, _peer: MultiplayerPeer = null) -> bool:
+		if radius == STARTUP_RADIUS and hold_frames > 0:
+			waiting = true
+			var n := hold_frames
+			hold_frames = 0
+			for i in n: await get_tree().process_frame
+			waiting = false
+		return true

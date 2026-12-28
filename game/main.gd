@@ -531,7 +531,8 @@ func begin(new_game: bool, joining := false):  # b36 joining: a co-op client (ne
 	_set_loading_stage("Preparing graphics")
 	var graphics := [0.0]
 	menus.progress_src = func(): return 0.9 + 0.08 * graphics[0]
-	await WARMUP.run(get_tree(), self, func(f): graphics[0] = f)
+	var warm_abort := func() -> bool: return joining_peer != null and (not _join_alive(joining_peer) or not me())
+	await WARMUP.run(get_tree(), self, func(f): graphics[0] = f, warm_abort)
 	if _join_interrupted(joining_peer, l, true): return
 	get_viewport().disable_3d = false
 	w.pump_budget_ms = w.STREAM_BUDGET_MS
@@ -959,11 +960,14 @@ func _ground_points(t: Node3D):
 # Terrain (the falls glb's surface in its footprint), or a deck / the Springer St embankment over it, plus the ribbon drawn
 # there (world_builder.ground_y: trail, street, walk); under: a trail walker, who goes
 # through the Springer St tunnel instead of over the road embankment above it.
+func outdoor_ground(xz: Vector2, under := false, lift := true, near_y := NAN) -> Vector3:
+	var w := get_node_or_null("World")
+	return Vector3(xz.x, w.ground_y(xz, under, lift, near_y) if w else 0.0, xz.y)  # world-content round: the top of the drawn surface
+
 func ground(xz: Vector2, under := false, lift := true, near_y := NAN) -> Vector3:  # lift false: the terrain / deck under the ribbon (crowd, cars add their own); near_y: the caller's height (b40: the nearer of a deck and the trail under it)
 	if lifestyle and lifestyle.inside:
 		return Vector3(xz.x, lifestyle.ROOM_Y, xz.y)
-	var w := get_node_or_null("World")
-	return Vector3(xz.x, w.ground_y(xz, under, lift, near_y) if w else 0.0, xz.y)  # world-content round: the top of the drawn surface
+	return outdoor_ground(xz, under, lift, near_y)
 
 # KGMU: planes park on the apron nearest the airport landmark (else 120 m east of it), nose along the runway.
 func _planes(world: Node3D):
@@ -1474,11 +1478,21 @@ func delete_slot(id: int) -> bool:
 				next = other
 				fallback = loaded
 				break
+	var remaining_count := 0
+	for other in range(1, 7):
+		if other != id and FileAccess.file_exists("user://slot_%d.json" % other):
+			remaining_count += 1
+	var still_choose := _choose_slot and remaining_count > 1
+	var had_index := FileAccess.file_exists(SLOT_INDEX)
+	var prev_index = SAVE_FILE.read(SLOT_INDEX) if had_index else null
+	var next_index := {"legacy_migrated": true} if still_choose else {"active": next, "legacy_migrated": true}
 	# Resolve Continue before deleting anything. Even the last deletion needs
 	# an index so the original, untouched legacy save isn't reimported.
-	if not SAVE_FILE.write(SLOT_INDEX, {"active": next, "legacy_migrated": true}): return false
+	if not SAVE_FILE.write(SLOT_INDEX, next_index): return false
 	if DirAccess.remove_absolute(path) != OK:
-		SAVE_FILE.write(SLOT_INDEX, {"active": current, "legacy_migrated": true})
+		if not had_index: DirAccess.remove_absolute(SLOT_INDEX)
+		elif prev_index is Dictionary: SAVE_FILE.write(SLOT_INDEX, prev_index)
+		else: SAVE_FILE.write(SLOT_INDEX, {"legacy_migrated": true} if _choose_slot else {"active": current, "legacy_migrated": true})
 		return false
 	preload("res://ui/slot_info.gd").delete_thumb(path)
 	if current == id:

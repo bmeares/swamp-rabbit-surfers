@@ -254,6 +254,23 @@ func check_garden_and_snacks():
 	life.progression.magnet_claim.rpc_id(1, str(coin.id), 3.0)
 	flush()
 	require(coin.id in SF.read(ONE).get("rabbit_tokens", []), "the cookie's magnet collects a coin at a friend's place")
+	# Outdoor guest gardening and magnet pickups still work while the host is indoors.
+	var host_rider := Rider.new()
+	host_rider.name = "1"
+	h.players.add_child(host_rider)
+	h.lifestyle.enter({"id": "visit", "name": "Cafe", "kind": "cafe"})
+	var plot2: Dictionary = h.community.data.plots[1]
+	visitor.position = h.outdoor_ground(Vector2(plot2.xz[0], plot2.xz[1]))
+	c.community.request.rpc_id(1, plot2.id)
+	flush()
+	require(c.community.state(c.save).plots.has(plot2.id), "outdoor guest can garden while host is indoors")
+	var coin2: Dictionary = h.lifestyle.rabbit_tokens.tokens[1]
+	visitor.position = h.lifestyle.rabbit_tokens.position_for(coin2, true)
+	life.progression.magnet_claim.rpc_id(1, str(coin2.id), 3.0)
+	flush()
+	require(coin2.id in SF.read(ONE).get("rabbit_tokens", []), "outdoor guest magnet works while host is indoors")
+	h.lifestyle.leave()
+	host_rider.free()
 
 func check_host_loss_closes_counters():
 	await reseed(600)
@@ -278,6 +295,15 @@ func check_host_loss_closes_counters():
 	c.menus.open_store()
 	await frames()
 	require(is_instance_valid(life.panel) and life.panel.is_visible_in_tree(), "Reedy Rides open before disconnect")
+	var map_stub := Control.new()
+	map_stub.visible = true
+	c.map = map_stub
+	c.add_child(map_stub)
+	await c.menus.open_pause()
+	await frames()
+	c.menus.open_wardrobe()
+	await frames()
+	require(ui.screen() != null and ui.screen().name == "Wardrobe", "Wardrobe owns focus before disconnect")
 	b.live = false
 	b.peer_disconnected.emit(1)
 	guest.poll()
@@ -286,13 +312,18 @@ func check_host_loss_closes_counters():
 	require(not wire.online() and c.menus.title_ui != null, "host loss returns to title")
 	require(not is_instance_valid(life.panel) or not life.panel.is_visible_in_tree(), "host loss closes Reedy Rides")
 	require(not menu.visible, "host loss hides FoodCounter")
+	require(c.menus.pause_ui == null and c.menus.wardrobe_ui == null and not map_stub.visible, "host loss clears Pause, Wardrobe and Map")
 	require(not life.inside and world.visible and world.process_mode == Node.PROCESS_MODE_INHERIT, "host loss brings the city back")
 	require("bike" in SF.read(ONE).owned, "host loss saves the bike that didn't fit earlier")
+	require(ui.screen() != null and ui.screen().get_meta("screen", "") == "join_friend", "reconnect screen owns focus instead of stale Wardrobe")
 	if ui.screen() and ui.screen().get_meta("screen", "") == "join_friend":
 		var back = ui.screen().find_child("Back", true, false)
 		await click(back)
 		await frames()
 		require(ui.screen().get_meta("screen", "") != "join_friend", "mouse Back works immediately on reconnect screen")
+	c.menus.hide_title()
+	await frames()
+	require(c.menus.pause_ui == null and not paused, "hiding title after disconnect leaves no stale Pause screen")
 
 func run():
 	create_timer(45).timeout.connect(func(): quit(5))

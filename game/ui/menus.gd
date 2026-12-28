@@ -301,11 +301,29 @@ func _updater() -> Node:
 	return get_node_or_null("/root/GameUpdate") if is_inside_tree() else null
 
 func show_title():
-	# A departing host can send us here in the middle of a purchase. The
-	# riding panels draw above the title and would intercept its clicks.
+	# A departing host can send us here in the middle of a purchase or menu.
+	# Riding overlays draw above or steal pad focus from the title.
 	if main and main.get("lifestyle") and is_instance_valid(main.lifestyle.get("panel")):
 		main.lifestyle.panel.hide()
 		main.lifestyle.close_panel()
+	if is_instance_valid(wardrobe_ui):
+		wardrobe_ui.visible = false
+		wardrobe_ui.queue_free()
+		wardrobe_ui = null
+	if is_instance_valid(pause_ui):
+		pause_ui.visible = false
+		pause_ui.queue_free()
+		pause_ui = null
+	var ix := get_node_or_null("/root/Interact")
+	var ex = ix.get("explore") if ix else null
+	if ex is Node and is_instance_valid(ex.get("page")):
+		ex.page.visible = false
+		ex.page.queue_free()
+		ex.page = null
+	if ex is Node and ex.get("photo") and ex.photo.has_method("exit"):
+		ex.photo.exit(true)
+	if main and main.get("map"):
+		main.map.visible = false
 	if not has_node("DisplayPrefs"):
 		add_child(DISPLAY.new())
 	get_tree().paused = false
@@ -674,7 +692,7 @@ func show_join_friend():
 	st.text = net.status if net else ""
 	st.visible = not st.text.is_empty()
 	var go := func():
-		if net == null or net.get("_busy") or net.get("_joining_build") or net.online(): return
+		if net == null or net.get("_busy") or net.get("_joining_build") or net.online() or bool(main.get("begin_pending")): return
 		if net.room_code(code.text) == "":
 			net.status = "A room code has 5 characters. Check it with your friend."
 			return
@@ -729,11 +747,12 @@ func show_join_friend():
 	var pairing_state := {"busy": false, "back": null}
 	status_tick.wait_time = 0.1
 	status_tick.autostart = true
-	status_tick.timeout.connect(func():
+	var sync_pairing := func():
 		if not is_instance_valid(join): return
-		var busy: bool = net != null and (net.get("_busy") or net.get("_joining_build") or net.online())
+		var unwinding: bool = main != null and bool(main.get("begin_pending"))
+		var busy: bool = unwinding or (net != null and (net.get("_busy") or net.get("_joining_build") or net.online()))
 		join.disabled = busy
-		join.text = "Joining..." if busy else ("Retry" if net and net.status != "" else "Join")
+		join.text = "Please wait..." if unwinding and not (net and net.online()) else ("Joining..." if busy else ("Retry" if net and net.status != "" else "Join"))
 		lan_go.disabled = busy
 		lan_b.disabled = busy
 		del.disabled = busy
@@ -744,7 +763,8 @@ func show_join_friend():
 		elif not busy and pairing_state.busy and get_viewport().gui_get_focus_owner() == pairing_state.back: join.grab_focus()
 		pairing_state.busy = busy
 		if net: st.text = net.status
-		st.visible = not st.text.is_empty())
+		st.visible = not st.text.is_empty()
+	status_tick.timeout.connect(sync_pairing)
 	shade.add_child(status_tick)
 	pairing_state.back = _footer(ui[2], dp, func():
 		if net and net.has_method("cancel_join"): net.cancel_join()
@@ -753,8 +773,9 @@ func show_join_friend():
 	# Primary pairing action is always visible with its status and cancellation control.
 	join.custom_minimum_size.y = ceilf(48 * dp) if TOUCH.wanted() else 0.0
 	(pairing_state.back.get_parent() as HBoxContainer).add_child(join)
+	sync_pairing.call()
 	ControllerUI.focus_screen(shade)
-	(grid.get_child(0) as Control).grab_focus.call_deferred()
+	if not pairing_state.busy: (grid.get_child(0) as Control).grab_focus.call_deferred()
 
 func _slot_dialog(title: String, wide := 560.0) -> Array:
 	var shade := Control.new()
@@ -1525,7 +1546,7 @@ func open_pause():
 		view = SI.capture(main)
 		SI.show_2d(get_tree(), hidden)
 		_pausing = false
-		if not get_tree().paused or pause_ui: return  # resumed / reopened during that frame
+		if not get_tree().paused or pause_ui or title_ui: return  # resumed / reopened during that frame
 	else:
 		SI.write_meta(main)
 	_open_pause_touch(view)

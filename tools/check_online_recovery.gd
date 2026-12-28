@@ -2,6 +2,7 @@ extends "res://../tools/check_guest_sync.gd"
 # The same title, slot and network transitions as the game, with a two-node
 # world. The test never changes permissions or writes outside a disposable slot.
 const TWO := "user://slot_2.json"
+const THREE := "user://slot_3.json"
 const INDEX := "user://slots.json"
 const LEGACY := "user://save.json"
 var net: Node
@@ -115,7 +116,22 @@ func damaged_index():
 	attach_guest(load("res://../tools/startup_loading_fixture.gd").new())
 	require(not c.prepare_online_profile() and c.delete_slot(2) and c.prepare_online_profile() and int(c.save.bucks) == 100, "deleting the other ride resolves the choice too")
 	await detach_guest(true)
-	for path in [LEGACY,ONE,TWO,INDEX]: DirAccess.remove_absolute(path)
+	# Deleting one of three ambiguous slots must keep the choice unresolved across restarts.
+	for remove in [3, 1]:
+		DirAccess.remove_absolute(INDEX)
+		SF.write(ONE, {"bucks":100, "owned":[], "found":[]})
+		SF.write(TWO, {"bucks":200, "owned":[], "found":[]})
+		SF.write(THREE, {"bucks":300, "owned":[], "found":[]})
+		attach_guest(load("res://../tools/startup_loading_fixture.gd").new())
+		var idx_before = SF.read(INDEX)
+		require(c.delete_slot(remove) and not c.prepare_online_profile() and not SF.read(INDEX).has("active"), "deleting slot %d of three keeps the index unresolved" % remove)
+		await detach_guest(true)
+		attach_guest(load("res://../tools/startup_loading_fixture.gd").new())
+		c.menus._continue_game()
+		for i in 4: await process_frame
+		require(c.begin_calls.is_empty() and not c.prepare_online_profile() and c.menus.title_ui.has_node("ModeChoice"), "restarting after deleting slot %d still opens the slot picker" % remove)
+		await detach_guest(true)
+	for path in [LEGACY,ONE,TWO,THREE,INDEX]: DirAccess.remove_absolute(path)
 
 func legacy_ride():
 	var prior := {"bucks":900,"owned":[],"found":["photo:statue"],"free_play":false}
@@ -189,6 +205,59 @@ func disconnected(when: String):
 	require(c.me() == null and not net.online() and SF.read(ONE) == at_join, "no offline rider or writes on failed spawn")
 	await detach_guest()
 
+func rejoin_during_startup():
+	# Disconnect while startup is awaiting a slow operation: title stays behind
+	# the unwinding loading cover, join refuses until unwinding completes, and
+	# even a concurrent peer handoff waits and enters cleanly instead of stranding.
+	var g = stub.SlowStartupGame.new()
+	g.hold_frames = 20
+	attach_guest(g)
+	c.SAVE = ONE
+	c.save = SF.read(ONE)
+	c.menus = load("res://ui/menus.gd").new()
+	c.menus.main = c
+	c.add_child(c.menus)
+	c.menus.show_title()
+	c.env = stub.ClockForLoading.new()
+	c.add_child(c.env)
+	var world = stub.FastWorld.new()
+	world.name = "World"
+	c.add_child(world)
+	c.world_ready = true
+	c._exploration_ready = true
+	c.content._world_entities_ready = true
+	join_pair()
+	while not c.waiting: await process_frame
+	net._on_host_gone()
+	for i in 2: await process_frame
+	require(c.begin_pending and c.menus.title_ui == null and net.join("127.0.0.1") == ERR_UNAVAILABLE, "host loss during startup does not reopen title or allow overlapping join early")
+	# Simulate a second connection arriving while the first startup is still unwinding.
+	server.multiplayer_peer = OfflineMultiplayerPeer.new()
+	a.partner = null
+	b.partner = null
+	a = Pipe.new(1)
+	b = Pipe.new(2)
+	a.partner = b
+	b.partner = a
+	server.multiplayer_peer = a
+	a.peer_connected.emit(2)
+	net.wire = b
+	h.econ.erase(2)
+	var next_rider = stub.HostRider.new()
+	next_rider.name = "2"
+	c.players.add_child(next_rider)
+	net._join_generation += 1
+	net._join_pending = true
+	net._connect("127.0.0.1", net._join_generation)
+	net._on_joined()
+	flush()
+	for i in 35: await process_frame
+	require(not c.begin_pending and c.menus.title_ui == null and world.visible and not c.env.frozen and not c.get_viewport().disable_3d and net.online() and c.me() != null, "rejoin after interrupted startup settles cleanly in the live world")
+	net._on_host_gone()
+	for i in 4: await process_frame
+	require(not net.online() and c.menus.title_ui != null, "disconnecting the rejoined ride returns cleanly to the title")
+	await detach_guest()
+
 func failed_writes():
 	attach_guest(stub.GuestAtTitle.new())
 	c.menus.hide_title()
@@ -221,7 +290,7 @@ func failed_writes():
 	await detach_guest()
 
 func run():
-	for path in [ONE, TWO, LEGACY, INDEX]:
+	for path in [ONE, TWO, THREE, LEGACY, INDEX]:
 		if FileAccess.file_exists(path) or DirAccess.dir_exists_absolute(path):
 			quit(2)
 			return
@@ -244,6 +313,7 @@ func run():
 	await cancel_after_connect()
 	await disconnected("early")
 	await disconnected("waiting")
+	await rejoin_during_startup()
 	await failed_writes()
 	a.partner = null
 	b.partner = null

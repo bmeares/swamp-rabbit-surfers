@@ -187,7 +187,7 @@ func _profile_ready(m: Node) -> bool:
 
 func host(typed_ip := "") -> Error:  # LAN (ENet, UDP 7777)
 	var m := main()
-	if m == null or online() or _busy:
+	if m == null or online() or _busy or m.get("begin_pending"):
 		return ERR_UNAVAILABLE
 	if not _profile_ready(m): return ERR_FILE_CORRUPT
 	var peer := ENetMultiplayerPeer.new()
@@ -206,7 +206,7 @@ func host(typed_ip := "") -> Error:  # LAN (ENet, UDP 7777)
 # b48: the main path. Opens a room on the relay, then hosts exactly like LAN (the relay peer is the server, id 1).
 func host_online() -> Error:
 	var m := main()
-	if m == null or online() or _busy:
+	if m == null or online() or _busy or m.get("begin_pending"):
 		return ERR_UNAVAILABLE
 	if not _profile_ready(m): return ERR_FILE_CORRUPT
 	_busy = true
@@ -306,7 +306,7 @@ func cancel_join():
 
 func join(c: String) -> Error:
 	var m := main()
-	if m == null or online() or _busy:
+	if m == null or online() or _busy or m.get("begin_pending"):
 		return ERR_UNAVAILABLE
 	if not _profile_ready(m): return ERR_FILE_CORRUPT
 	notice = ""
@@ -455,6 +455,14 @@ func _on_joined():
 	if not _session_received:
 		_on_failed()
 		return
+	# Wait for an interrupted startup to finish unwinding before handing off the
+	# new connection, while keeping Back able to cancel it.
+	while is_instance_valid(m) and m == main() and bool(m.get("begin_pending")) and multiplayer.multiplayer_peer == peer and online():
+		await get_tree().process_frame
+	if not online() or multiplayer.multiplayer_peer != peer: return
+	if not is_instance_valid(m) or not m.is_inside_tree() or m != main():
+		cancel_join()
+		return
 	# Back is available on the title right up to this handoff. Keep the peer
 	# cancellable until the world and the selected save are both ready.
 	_join_pending = false
@@ -514,7 +522,7 @@ func _on_host_gone():
 	if m.has_method("_cancel_travel_transition"): m._cancel_travel_transition()
 	for p in m.players.get_children():
 		p.queue_free()
-	if m.menus.title_ui == null:
+	if m.menus.title_ui == null and not m.get("begin_pending"):
 		m.menus.show_title()
 
 # --- version handshake (SceneMultiplayer auth, before any RPC or spawn) --------------------------------

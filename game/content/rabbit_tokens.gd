@@ -65,7 +65,7 @@ func position_for(token: Dictionary, refresh := false) -> Vector3:
 	if positions.has(token.id) and not refresh: return positions[token.id]
 	var q := authored_xz(token)
 	if not q.is_finite(): return Vector3.INF
-	var at: Vector3 = life.main.ground(q) if not token.has("pos") or token.pos[1] == null else Vector3(q.x, float(token.pos[1]), q.y)
+	var at: Vector3 = (life.main.outdoor_ground(q) if life.main.has_method("outdoor_ground") else life.main.ground(q)) if not token.has("pos") or token.pos[1] == null else Vector3(q.x, float(token.pos[1]), q.y)
 	if at.is_finite(): positions[token.id] = at
 	return at
 

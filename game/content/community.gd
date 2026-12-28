@@ -215,7 +215,8 @@ func request(id: String):
 	var targets: Array = data.plots
 	var hits: Array = targets.filter(func(p): return p.id == id)
 	if hits.is_empty(): return
-	var pos: Vector3 = main.ground(Vector2(hits[0].xz[0], hits[0].xz[1]))
+	var xz := Vector2(hits[0].xz[0], hits[0].xz[1])
+	var pos: Vector3 = main.outdoor_ground(xz) if main.has_method("outdoor_ground") else main.ground(xz)
 	if Vector2(player.position.x - pos.x, player.position.z - pos.z).length() >= data.radius or absf(player.position.y - pos.y) >= 3.0: return
 	var s := state(main.econ[peer])
 	var crop := _crop(hits[0], s)
@@ -287,7 +288,7 @@ func _open_eye(her: Vector3, side: Vector3):
 	_cam.make_current()
 
 func _work(dt: float):
-	var p: Node3D = _job.p
+	var p = _job.p
 	if not is_instance_valid(p) or not visible or main.get("travel_pending") or (main.cutscenes and main.cutscenes.active()):
 		_end(true)
 		return

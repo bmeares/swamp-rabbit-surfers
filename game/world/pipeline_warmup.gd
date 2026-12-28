@@ -167,7 +167,10 @@ static func _collect(root: Node) -> Array:
 	stats.nodes = all.size()
 	return out
 
-static func _collect_async(root: Node, tree: SceneTree) -> Array:
+static func _aborted(should_abort: Callable) -> bool:
+	return should_abort.is_valid() and bool(should_abort.call())
+
+static func _collect_async(root: Node, tree: SceneTree, should_abort := Callable()) -> Array:
 	_sig_cache.clear()
 	stats = {"mi": 0, "mm": 0, "mi_nomesh": 0, "mi_skin": 0, "mi_bones": 0, "mm_bones": 0, "mm_nomesh": 0}
 	var seen := {}
@@ -175,11 +178,15 @@ static func _collect_async(root: Node, tree: SceneTree) -> Array:
 	var all := _collect_gather(root)
 	var slice_us := Time.get_ticks_usec() + 16000
 	for n in all:
+		if _aborted(should_abort):
+			break
 		if not is_instance_valid(n):
 			continue
 		_collect_node(n, seen, out)
 		if Time.get_ticks_usec() >= slice_us:
 			await tree.process_frame
+			if _aborted(should_abort):
+				break
 			slice_us = Time.get_ticks_usec() + 16000
 	stats.nodes = all.size()
 	return out
@@ -312,8 +319,8 @@ static func _spawn(rec: Array, holder: Node3D, i: int) -> Node3D:
 	return g
 
 # Awaited by main.gd behind the loading screen. No-op without a renderer.
-static func run(tree: SceneTree, root: Node, progress := Callable()) -> void:
-	if DisplayServer.get_name() == "headless" or root == null or OS.has_feature("web") or RenderingServer.get_current_rendering_method() == "gl_compatibility":  # web: WebGL compiles in the browser, ~16 s wasted
+static func run(tree: SceneTree, root: Node, progress := Callable(), should_abort := Callable()) -> void:
+	if DisplayServer.get_name() == "headless" or root == null or OS.has_feature("web") or RenderingServer.get_current_rendering_method() == "gl_compatibility" or _aborted(should_abort):  # web: WebGL compiles in the browser, ~16 s wasted
 		return
 	var viewport := root.get_viewport()
 	var prev := viewport.get_camera_3d()   # the warm-up looks through its own camera, then hands the view back
@@ -355,7 +362,7 @@ static func run(tree: SceneTree, root: Node, progress := Callable()) -> void:
 	# run on empty frames before the first sample batch.
 	viewport.disable_3d = true
 	# Crowd, weather and seasonal effects are autoloads beside Main.
-	var recs := await _collect_async(tree.root, tree)
+	var recs: Array = [] if _aborted(should_abort) else await _collect_async(tree.root, tree, should_abort)
 	_log(tree, "WARMUP stats " + str(stats))
 	var wn := root.get_node_or_null("World")
 	if wn:
@@ -379,7 +386,7 @@ static func run(tree: SceneTree, root: Node, progress := Callable()) -> void:
 	var batch := 16   # adaptive: a batch that took over 250 ms halves, under 60 ms doubles (the loading screen keeps animating)
 	# Camera/holder setup can itself compile pipelines. Previously that spent
 	# the entire deadline and the loop warmed zero combinations on a cold GPU.
-	while done < recs.size() and Time.get_ticks_msec() < deadline:
+	while done < recs.size() and Time.get_ticks_msec() < deadline and not _aborted(should_abort):
 		var tb := Time.get_ticks_msec()
 		var nodes: Array[Node3D] = []
 		for j in mini(batch, recs.size() - done):
@@ -397,6 +404,7 @@ static func run(tree: SceneTree, root: Node, progress := Callable()) -> void:
 		await RenderingServer.frame_post_draw
 		for g in nodes:
 			g.queue_free()
+		if _aborted(should_abort): break
 		if progress.is_valid(): progress.call(.8*done/recs.size())
 		var dt := Time.get_ticks_msec() - tb
 		_log(tree, "WARMUP " + str(done) + "/" + str(recs.size()) + " batch_ms " + str(dt) + " pipes " + str(_pipes() - p0) + " sources=" + str(_pipe_counts()))
@@ -410,7 +418,7 @@ static func run(tree: SceneTree, root: Node, progress := Callable()) -> void:
 	var headings := 2 if mobile else 8
 	var validated := 0
 	for heading in headings:
-		if Time.get_ticks_msec() >= deadline: break
+		if Time.get_ticks_msec() >= deadline or _aborted(should_abort): break
 		cam.global_transform = Transform3D(Basis(Vector3.UP, heading * TAU / headings) * origin.basis, origin.origin)
 		await RenderingServer.frame_post_draw
 		validated += 1
@@ -421,7 +429,7 @@ static func run(tree: SceneTree, root: Node, progress := Callable()) -> void:
 	cam.queue_free()
 	if prev != null and is_instance_valid(prev):
 		prev.make_current()
-		await RenderingServer.frame_post_draw
+		if not _aborted(should_abort): await RenderingServer.frame_post_draw
 	if saved_budget >= 0.0 and is_instance_valid(street_world) and "pump_budget_ms" in street_world:
 		street_world.pump_budget_ms = saved_budget
 	var counts := _pipe_counts()
