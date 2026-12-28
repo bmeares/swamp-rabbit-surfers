@@ -400,7 +400,9 @@ func _pick(live: Dictionary, r: Node3D):
 		var friends := get_tree().get_first_node_in_group("friends")
 		if friends: friends.add_gift("wildflowers")
 		var home := get_tree().get_first_node_in_group("home")
-		if home: home.state().bunch = "trail " + " ".join(f.stems.slice(-BASKET.FULL))
+		if home:
+			home.state().bunch = "trail " + " ".join(f.stems.slice(-BASKET.FULL))
+			if home.has_method("offer_vase"): home.offer_vase(true)
 		var ex: Node = sec.explore()
 		if ex:
 			ex.journal()

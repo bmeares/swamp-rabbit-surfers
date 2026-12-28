@@ -1543,6 +1543,8 @@ func _defer(k: Vector2i, f: Callable):
 # _pump() works through a few items at a time within STREAM_BUDGET_MS per frame (a tile's items: its deferred emitters,
 # every MultiMesh cell one item, then the commit). budget_ms < 0: everything in range at once (checks, servers).
 const STREAM_BUDGET_MS := 2.0
+const TOUR_RING_M := 160.0
+const TOUR_BUDGET_MS := 10.0  # steady pump allowance while pre-streaming tour shots without a warm tile cache
 const STREAM_REPLAN_M := 128.0  # half tile: retain queue ordering between small camera movements
 var _stream_focus_key: Array[Vector2i] = []
 var _stream_plan_radius := -1.0
@@ -1582,8 +1584,45 @@ func _stream_motion():
 		_mv_pos = Vector2(rider.global_position.x, rider.global_position.z)
 		_mv_vel = Vector2(rider.velocity.x, rider.velocity.z)
 
+func prewarm_tour(pts: Array):
+	stream_extra = pts
+	_stream_t = 0.0
+	_stream_focus_key.clear()
+	_glb_scan_due = true
+
+func _tour_uncached() -> bool:
+	for pt in stream_extra:
+		if not pt is Vector2: continue
+		var ep: Vector2 = pt
+		var lo := _tkey(ep - Vector2.ONE * TOUR_RING_M)
+		var hi := _tkey(ep + Vector2.ONE * TOUR_RING_M)
+		for tx in range(lo.x, hi.x + 1):
+			for tz in range(lo.y, hi.y + 1):
+				var k := Vector2i(tx, tz)
+				if (not _built.has(k) or (not _cur.is_empty() and _cur.k == k)) and _later.has(k) and not _cache_man.has(k) and _tile_dist(k, [ep]) < TOUR_RING_M:
+					return true
+	return false
+
+func _tour_boost() -> bool:
+	if stream_extra.is_empty():
+		return false
+	if OS.has_feature("web") or _cache_dir == "":
+		return true
+	return _tour_uncached()
+
 # The queue order of tile k at distance d from the focus points: d, scaled by the rider's heading when fast.
 func _stream_score(k: Vector2i, d: float) -> float:
+	if not stream_extra.is_empty():
+		for i in stream_extra.size():
+			var pt = stream_extra[i]
+			if pt is Vector2:
+				var ep: Vector2 = pt
+				var de := _tile_dist(k, [ep])
+				if de < TOUR_RING_M:
+					return float(i) * TOUR_RING_M + de
+		if d > TOUR_RING_M:
+			return 10000.0 + d
+		return 5000.0 + d
 	if _mv_pos == Vector2.INF or _mv_vel.length_squared() < AHEAD_MIN_V * AHEAD_MIN_V:
 		return d
 	var to := (Vector2(k) + Vector2(0.5, 0.5)) * TILE - _mv_pos
@@ -1734,7 +1773,7 @@ func _pump(budget_ms: float):
 	_cm_rot = 0
 	_cm_reap()
 	if _hurry_left > 0:
-		budget_ms = minf(budget_ms, HURRY_MS * QUIET.QUIET_MOST) if pump_budget_ms<=STREAM_BUDGET_MS*2 else budget_ms
+		budget_ms = minf(budget_ms, HURRY_MS * QUIET.QUIET_MOST) if pump_budget_ms <= STREAM_BUDGET_MS * 2 and not _tour_boost() else budget_ms
 	while Time.get_ticks_usec() - t0 < budget_ms * 1000.0:
 		if _cur.is_empty():
 			if _queue.is_empty():
@@ -2036,20 +2075,21 @@ func _focus() -> Array:
 	var focus := [Vector2(p.x, p.z)]
 	# A newly spawned rider may have physics paused while its local collision loads.
 	# Its top-level camera has not followed yet, so retain the rider as a focus too.
-	for body in f:
-		if body is Node3D and (body.is_multiplayer_authority() or server):
-			var at := Vector2(body.global_position.x, body.global_position.z)
-			if at.distance_to(focus[0]) > 1.0: focus.append(at)
-	# A fast bike, jetpack or plane should request the next tiles before its camera reaches them.
-	# Keep the current point too, so turning around never drops the ground under the rider.
-	if not f.is_empty() and f[0] is CharacterBody3D:
-		var rider: CharacterBody3D = f[0]
-		var velocity_2d := Vector2(rider.velocity.x, rider.velocity.z)
-		if velocity_2d.length_squared() > 144.0:
-			focus.append(Vector2(rider.global_position.x, rider.global_position.z) + velocity_2d.limit_length(80.0) * 2.0)
-		elif cam and str(rider.get("mode")) in ["jetpack", "plane"]:
-			var gaze := Vector2(-cam.global_basis.z.x, -cam.global_basis.z.z).normalized()
-			focus.append(Vector2(p.x, p.z) + gaze * 120.0)
+	if stream_extra.is_empty():
+		for body in f:
+			if body is Node3D and (body.is_multiplayer_authority() or server):
+				var at := Vector2(body.global_position.x, body.global_position.z)
+				if at.distance_to(focus[0]) > 1.0: focus.append(at)
+		# A fast bike, jetpack or plane should request the next tiles before its camera reaches them.
+		# Keep the current point too, so turning around never drops the ground under the rider.
+		if not f.is_empty() and f[0] is CharacterBody3D:
+			var rider: CharacterBody3D = f[0]
+			var velocity_2d := Vector2(rider.velocity.x, rider.velocity.z)
+			if velocity_2d.length_squared() > 144.0:
+				focus.append(Vector2(rider.global_position.x, rider.global_position.z) + velocity_2d.limit_length(80.0) * 2.0)
+			elif cam and str(rider.get("mode")) in ["jetpack", "plane"]:
+				var gaze := Vector2(-cam.global_basis.z.x, -cam.global_basis.z.z).normalized()
+				focus.append(Vector2(p.x, p.z) + gaze * 120.0)
 	for e in stream_extra:
 		if e is Vector2: focus.append(e)  # after the camera and rider: they keep first call on tiles
 	return focus
@@ -4065,8 +4105,10 @@ func _house(bld: Dictionary, pts: PackedVector2Array, fronts: Dictionary, alt: b
 	var a := _area(pts)
 	var t: String = bld.get("type", "")
 	var nbi := int(bld.get("nb", -1))
-	if nbi < 0:  # buildings.bin has no neighbourhood index: the hand-finished neighbourhoods resolve theirs (nb-homes)
+	if nbi < 0:  # buildings.bin has no neighbourhood index: hand-finished homes first, then any authored profile
 		nbi = _nb_home_at(c)
+		if nbi < 0:
+			nbi = _nb_at(c)
 		if nbi >= 0:
 			bld["nb"] = nbi
 	var prof: Dictionary = nb_profile(nbi)
@@ -4074,6 +4116,8 @@ func _house(bld: Dictionary, pts: PackedVector2Array, fronts: Dictionary, alt: b
 		return _nb_house(bld, pts, prof, "HAYNIE-SIRRINE")
 	if not prof.is_empty() and house_catalog and nb_polys[nbi].key in NB_HOME_KEYS:
 		return _nb_house(bld, pts, prof, nb_polys[nbi].key)
+	if _in_any_park(c):  # park shelters and structures stay extruded, never suburban houses
+		return false
 	if not (bld.get("hub") or c.distance_to(_nearest(mills, c)) < 600 or not prof.is_empty()):
 		return false
 	if not (t in HOUSE_TYPES or (t == "yes" and a >= 45 and a <= 320)):
@@ -4105,8 +4149,9 @@ func _house(bld: Dictionary, pts: PackedVector2Array, fronts: Dictionary, alt: b
 			if want in ["townhouse_row", "mixed_use"] and a >= 150:  # Codex townhouse rows / mixed-use blocks
 				var long := maxf(front_w, depth)
 				var tid := "mixed_use_3f" if want == "mixed_use" else ("townhouse_row_5" if long >= 28.0 else "townhouse_row_3")
-				if _has(_bld(tid)):
-					_kit(tid, _front_xf(c, fdir), Vector3(30 if tid.ends_with("_5") else 18, 10, 12))
+				var tbox := Vector3(30 if tid.ends_with("_5") else 18, 10, 12)
+				if _has(_bld(tid)) and front_w >= tbox.x * 0.85 and depth >= tbox.z * 0.85 and _kit_lot_clear(_front_xf(c, fdir), tbox, pts):
+					_kit(tid, _front_xf(c, fdir), tbox)
 					if tid == "mixed_use_3f":  # three shop signs, cells differ from each other and the neighbours
 						var cells := []
 						for k2 in 3:
@@ -4122,10 +4167,12 @@ func _house(bld: Dictionary, pts: PackedVector2Array, fronts: Dictionary, alt: b
 					return true
 			if want == "brick_warehouse" and _has(_bld("warehouse_brick_2f")) and a >= 150:  # Codex warehouses + ghost sign
 				var wid := "warehouse_brick_%df" % (2 if a < 400 else (3 if a < 900 else 4))
-				_kit(wid, _front_xf(c, fdir), Vector3(18, 3.8 * int(wid[-2]), 16))
-				sel_cells.get_or_add(wid, []).append(rng.randi() % 8)
-				house_counts[wid] = house_counts.get(wid, 0) + 1
-				return true
+				var wbox := Vector3(18, 3.8 * int(wid[-2]), 16)
+				if front_w >= wbox.x * 0.85 and depth >= wbox.z * 0.85 and _kit_lot_clear(_front_xf(c, fdir), wbox, pts):
+					_kit(wid, _front_xf(c, fdir), wbox)
+					sel_cells.get_or_add(wid, []).append(rng.randi() % 8)
+					house_counts[wid] = house_counts.get(wid, 0) + 1
+					return true
 			if want == "storefront" and sf_catalog:  # the real storefront tiler along this lot's own street frontage
 				var segs := []
 				for dx in range(-1, 2):
@@ -4147,10 +4194,13 @@ func _house(bld: Dictionary, pts: PackedVector2Array, fronts: Dictionary, alt: b
 			if not house_catalog.has("house_" + want):  # kit not delivered: storefront / warehouse stand-ins
 				var sub: String = STYLE_FALLBACK.get(want, "craftsman")
 				if not sub.begins_with("house_"):
-					if _has(_bld(sub)) and a >= 60:
-						_kit(sub, _front_xf(c, fdir), MILL.get(sub, Vector3(8, 6.4, 10)))
+					var sbox: Vector3 = MILL.get(sub, Vector3(8, 6.4, 10))
+					if _has(_bld(sub)) and a >= 60 and front_w >= sbox.x * 0.85 and depth >= sbox.z * 0.85 and _kit_lot_clear(_front_xf(c, fdir), sbox, pts):
+						_kit(sub, _front_xf(c, fdir), sbox)
 						house_counts["%s->%s" % [want, sub]] = house_counts.get("%s->%s" % [want, sub], 0) + 1
 						return true
+					if want in ["storefront", "brick_warehouse"]:
+						return false
 					sub = "house_craftsman"
 				house_counts["mapped_" + want] = house_counts.get("mapped_" + want, 0) + 1
 				want = sub.trim_prefix("house_")
@@ -4185,12 +4235,16 @@ func _house(bld: Dictionary, pts: PackedVector2Array, fronts: Dictionary, alt: b
 			var shift := clampf(stairs - d1, 0.0, 4.0)
 			if not prof.is_empty():  # profile setback: front of the stairs lot_setback_m behind the street edge
 				var dr := _road_dist(c)
-				shift = clampf(stairs + float(prof.get("lot_setback_m", 6)) + 3.0 - dr, -4.0, 6.0)
+				shift = clampf(stairs + float(prof.get("lot_setback_m", 6)) + 3.0 - dr, 0.0, 6.0)
 			var pf := _porch_fix(c, fdir, shift, md, pts)  # b40 POLISH2: porch and door zone off the street
 			if pf.is_empty():
 				continue  # the next style (a shallower porch may fit)
 			var xf: Transform3D = pf[0]
+			var count_before: int = kits.get(id, []).size()
 			_kit(id, xf, Vector3(body.x, md.visual_bounds_godot_m[1][1], body.y))
+			if kits.get(id, []).size() <= count_before:
+				return true
+			xf = kits[id].back()
 			house_porch.append(xf * Vector3(md.markers_godot_m.light[0], md.markers_godot_m.light[1], md.markers_godot_m.light[2]))
 			_house_spots.get_or_add(k, []).append([c, use_alt])
 			house_counts[id] = house_counts.get(id, 0) + 1
@@ -4218,6 +4272,19 @@ func _house(bld: Dictionary, pts: PackedVector2Array, fronts: Dictionary, alt: b
 	house_counts["v1_" + id] = house_counts.get("v1_" + id, 0) + 1
 	return true
 
+func _kit_lot_clear(xf: Transform3D, box: Vector3, own: PackedVector2Array) -> bool:
+	for corner in [Vector3(-box.x * 0.5, 0, -box.z * 0.5), Vector3(box.x * 0.5, 0, -box.z * 0.5),
+			Vector3(-box.x * 0.5, 0, box.z * 0.5), Vector3(box.x * 0.5, 0, box.z * 0.5)]:
+		var q3: Vector3 = xf * corner
+		var q := Vector2(q3.x, q3.z)
+		if in_carriageway(q) or _on_trail(q):
+			return false
+		for poly in bld_grid.get(_gcell(q), []):
+			if poly.size() == own.size() and poly == own: continue
+			if Geometry2D.is_point_in_polygon(q, poly):
+				return false
+	return true
+
 # b40 POLISH2: the porch stays off the street. Some lots are so shallow that the house kit's porch (and the door trigger in
 # front of it) reached over the kerb (50 of 6,884 door zones in a carriageway, tools/check_b40_doors.gd). From the planned
 # shift, the kit steps back 0.5 m at a time (up to PORCH_PUSH_MAX) until the stairs and the door zone (lifestyle DOOR_DEPTH)
@@ -4237,12 +4304,13 @@ func _porch_fix(c: Vector2, face: Vector2, shift: float, md: Dictionary, own: Pa
 		var d3: Vector3 = xf * Vector3(ent[0], ent[1], ent[2])
 		var d := Vector2(d3.x, d3.z)
 		var st3: Vector3 = xf * Vector3(ent[0], 0.0, front_z)
-		var ok := not in_carriageway(d + face * 0.75) and not in_carriageway(d + face * 1.5) and not in_carriageway(Vector2(st3.x, st3.z))
+		var ok := not in_carriageway(d + face * 0.75) and not in_carriageway(d + face * 1.5) and not in_carriageway(Vector2(st3.x, st3.z)) \
+			and not _on_trail(d + face * 0.75) and not _on_trail(Vector2(st3.x, st3.z))
 		if ok and extra > 0.0:
 			for corner in [Vector3(-body.x / 2, 0, body.y / 2), Vector3(body.x / 2, 0, body.y / 2), Vector3(-body.x / 2, 0, 0), Vector3(body.x / 2, 0, 0)]:
 				var q3: Vector3 = xf * corner
 				var q := Vector2(q3.x, q3.z)
-				if in_carriageway(q):
+				if in_carriageway(q) or _on_trail(q):
 					ok = false
 					break
 				for poly in bld_grid.get(_gcell(q), []):
@@ -4669,22 +4737,39 @@ func _lot_front(xf: Transform3D, md: Dictionary, prof: Dictionary, key: String):
 		var half: float = float(prof.get("typical_lot_width_m", 15)) / 2.0
 		var z := -(stairs + 1.2)
 		var x := -half + 1.0
+		var lx0 := INF; var lx1 := -INF
+		var rx0 := INF; var rx1 := -INF
 		while x <= half - 1.0:
 			if absf(x - sx) > 1.6:  # gap at the stairs_entry
-				props.get_or_add(fk, []).append(_on_lot_ground(xf * Transform3D(Basis(), Vector3(x, 0, z))))
+				var ft := _on_lot_ground(xf * Transform3D(Basis(), Vector3(x, 0, z)))
+				var fp := Vector2(ft.origin.x, ft.origin.z)
+				if not in_carriageway(fp, 0.8) and not _on_trail(fp) and not _in_river_water(fp, 1.0):
+					props.get_or_add(fk, []).append(ft)
+					if x < sx:
+						lx0 = minf(lx0, x); lx1 = maxf(lx1, x)
+					else:
+						rx0 = minf(rx0, x); rx1 = maxf(rx1, x)
 			x += 2.0
-		var bs := BoxShape3D.new()  # one collider per run side
-		bs.size = Vector3(half - 1.6, 1.1, 0.12)
-		_collide(bs, _on_lot_ground(xf * Transform3D(Basis(), Vector3((-half + sx - 1.6) / 2.0, 0, z))) * Transform3D(Basis(), Vector3(0, 0.55, 0)))
-		_collide(bs, _on_lot_ground(xf * Transform3D(Basis(), Vector3((half + sx + 1.6) / 2.0, 0, z))) * Transform3D(Basis(), Vector3(0, 0.55, 0)))
-		fence_runs += 1
+		if lx0 <= lx1:
+			var lbs := BoxShape3D.new()
+			lbs.size = Vector3(lx1 - lx0 + 2.0, 1.1, 0.12)
+			_collide(lbs, _on_lot_ground(xf * Transform3D(Basis(), Vector3((lx0 + lx1) * 0.5, 0, z))) * Transform3D(Basis(), Vector3(0, 0.55, 0)))
+		if rx0 <= rx1:
+			var rbs := BoxShape3D.new()
+			rbs.size = Vector3(rx1 - rx0 + 2.0, 1.1, 0.12)
+			_collide(rbs, _on_lot_ground(xf * Transform3D(Basis(), Vector3((rx0 + rx1) * 0.5, 0, z))) * Transform3D(Basis(), Vector3(0, 0.55, 0)))
+		if lx0 <= lx1 or rx0 <= rx1:
+			fence_runs += 1
 	if rng.randf() < 0.3 and _has(FOLIAGE % "shrub_round"):  # foundation plantings on ~30% of lots: 1-2 shrubs in front
 		for i in 1 + rng.randi() % 2:  # of the porch, either side of the walk
 			var sd := -1.0 if i % 2 == 0 else 1.0
 			var q := xf * Vector3(sx + sd * rng.randf_range(2.2, 4.2), 0, -(stairs + rng.randf_range(0.4, 1.0)))
 			_shrub(Vector2(q.x, q.z))
 	if prof.get("sidewalks", "one") == "none" and _has("res://assets/v2/props/mailbox_post.glb"):
-		props.get_or_add("mailbox_post", []).append(_on_lot_ground(xf * Transform3D(Basis(), Vector3(sx + 1.5, 0, -(stairs + 2.5)))))
+		var mt := _on_lot_ground(xf * Transform3D(Basis(), Vector3(sx + 1.5, 0, -(stairs + 2.5))))
+		var mp := Vector2(mt.origin.x, mt.origin.z)
+		if not in_carriageway(mp, 0.5) and not _on_trail(mp) and not _in_river_water(mp, 1.0):
+			props.get_or_add("mailbox_post", []).append(mt)
 	if rng.randf() < 0.2 and _has("res://assets/v2/props/porch_swing.glb"):
 		var pm: Array = md.markers_godot_m.porch
 		var sw := xf * Transform3D(Basis(), Vector3(pm[0] + 1.6, pm[1], pm[2]))
@@ -4694,9 +4779,10 @@ func _lot_front(xf: Transform3D, md: Dictionary, prof: Dictionary, key: String):
 # b93: a lot-front piece (fence section, mailbox) stands on the ground at its own spot, not at the house's floor level:
 # on sloping streets 296 picket sections were sunk up to 0.8 m into the front yard and 314 floated over it.
 func _on_lot_ground(t: Transform3D) -> Transform3D:
-	var y := surface_y(Vector2(t.origin.x, t.origin.z))
+	var p := Vector2(t.origin.x, t.origin.z)
+	var y := surface_y(p)
 	if is_finite(y):
-		t.origin.y = y
+		t.origin.y = y + lift_at(p)
 	return t
 
 # b93: a street-furniture transform on the drawn surface at its own spot (walk band / lane lift included).
@@ -6325,16 +6411,28 @@ const SHRUB_CAP = 14000
 func _shrub(p: Vector2):
 	_lt()
 	if nature.get("_shrubs", 0) < SHRUB_CAP and _free_spot(p):
-		nature.get_or_add(SHRUBS[rng.randi() % SHRUBS.size()], []).append(_yaw(p, rng.randf_range(0.8, 1.2)))
-		nature._shrubs = nature.get("_shrubs", 0) + 1
+		var plant := _yaw(p, rng.randf_range(0.8, 1.2))
+		if not _reserved_apron(p):
+			nature.get_or_add(SHRUBS[rng.randi() % SHRUBS.size()], []).append(plant)
+			nature._shrubs = nature.get("_shrubs", 0) + 1
 
-# Leave the Mayberry flare and the Roger C. Peace pavilion clear without
-# disturbing the scatter sequence. Only filter after consuming the yaw.
+# Leave the Mayberry flare, the Roger C. Peace pavilion and the Unity Park road
+# bridge sidewalks clear without disturbing the scatter sequence.
 const PAVILION_CENTER:=Vector2(-1219.437,-864.829)
 var _mayberry_clear := PackedVector2Array()
 func _reserved_apron(p:Vector2)->bool:
 	if p.distance_squared_to(UNITY_GROUNDS.MAYBERRY_FORK) < 16.*16.:
 		return Geometry2D.is_point_in_polygon(p, _mayberry_clear)
+	if p.distance_squared_to(Vector2(-824.5, -479.8)) < 24. * 24.:
+		var a := Vector2(-819.1, -490.0); var b := Vector2(-830.0, -469.7)
+		var dir := (b - a).normalized(); var rel := p - a
+		var u := rel.dot(dir); var v := absf(rel.x * -dir.y + rel.y * dir.x)
+		if u >= -2.0 and u <= a.distance_to(b) + 2.0 and v <= 6.8: return true
+	if p.distance_squared_to(Vector2(-1393.1, -1008.6)) < 24. * 24.:
+		var a := Vector2(-1385.5, -1015.3); var b := Vector2(-1400.7, -1001.8)
+		var dir := (b - a).normalized(); var rel := p - a
+		var u := rel.dot(dir); var v := absf(rel.x * -dir.y + rel.y * dir.x)
+		if u >= -2.0 and u <= a.distance_to(b) + 2.0 and v <= 8.5: return true
 	if p.distance_squared_to(PAVILION_CENTER)>48.: return false
 	var d:=p-PAVILION_CENTER
 	return absf(d.dot(Vector2(.859225,.511598)))<5.1 and absf(d.dot(Vector2(.511598,-.859225)))<4.3
@@ -8365,6 +8463,25 @@ var pocket_signs := 0
 var patios := 0
 var park_signs := 0
 var park_counts := {}
+var _park_grid := {}
+func _in_any_park(q: Vector2) -> bool:
+	if _park_grid.is_empty():
+		for pk in parks_zones:
+			for ring in pk.rings:
+				if ring.is_empty(): continue
+				var poly := PackedVector2Array(ring.map(_v2))
+				var r := Rect2(poly[0], Vector2.ZERO)
+				for pt in poly:
+					r = r.expand(pt)
+				for gx in range(floori(r.position.x / 256), floori(r.end.x / 256) + 1):
+					for gz in range(floori(r.position.y / 256), floori(r.end.y / 256) + 1):
+						_park_grid.get_or_add(Vector2i(gx, gz), []).append(poly)
+		_park_grid[Vector2i(1 << 20, 0)] = []
+	for poly: PackedVector2Array in _park_grid.get(Vector2i(floori(q.x / 256), floori(q.y / 256)), []):
+		if Geometry2D.is_point_in_polygon(q, poly):
+			return true
+	return false
+
 func _in_park(pk: Dictionary, q: Vector2) -> bool:
 	for ring in pk.rings:
 		if Geometry2D.is_point_in_polygon(q, PackedVector2Array(ring.map(_v2))):
@@ -9304,7 +9421,7 @@ func apply_season(s: String):
 		_falls_mats.water.set_shader_parameter("river_deep", SEASON_WATER[s])
 	if _surfs.has("shoulder"):
 		_surfs.shoulder.set_shader_parameter("tint", SEASON_MULCH[s])  # fall: leaf colour on the trail shoulders
-	if terrain.t3d and terrain.t3d.assets:
+	if terrain and ((terrain.t3d and terrain.t3d.assets) or terrain._web):
 		_season_grass = SEASON_GRASS[s]
 		_terrain_snow(maxf(_snow_last, 0.0))  # grass texture tint (+ weather snow dusting)
 
@@ -14102,7 +14219,10 @@ func _buildings(list: PackedInt32Array, roads: Array):  # footprint indices
 			continue
 		if not halls.has(bi) and bld.get("church") and not server:  # church_* module when Codex delivers; labeled steeple box until then
 			var cc := _centroid(bld.pts)
-			var np: Dictionary = nb_polys[int(bld.nb)] if int(bld.get("nb", -1)) >= 0 else {"name": ""}
+			var cnb := int(bld.get("nb", -1))
+			if cnb < 0:
+				cnb = _nb_at(cc)
+			var np: Dictionary = nb_polys[cnb] if cnb >= 0 else {"name": ""}
 			var node := _placeholder(_church_type(np.get("key", "")), _facing_xf(cc, _road_dir(cc)), Vector3(10, 9, 16), Color("#B9A58E"), "%s church" % np.name)
 			church_types[node.get_meta("module", "placeholder")] = church_types.get(node.get_meta("module", "placeholder"), 0) + 1
 			if node.has_meta("module"):
@@ -16038,7 +16158,25 @@ func _stream_glbs(focus: Array, only := -1, hyst := -1.0, sync := true):
 		_glb_scan_skip = 0
 		_glb_scan_due = false
 	var loaded0 := -1 if only >= 0 else int(stats.get("glbs_loaded", -1))
-	for i in (range(_glbs.size()) if only < 0 else [only]):
+	var order: Array = range(_glbs.size()) if only < 0 else [only]
+	if only < 0 and not stream_extra.is_empty():
+		var prio := []
+		var rest := []
+		for i in _glbs.size():
+			var e0: Array = _glbs[i]
+			var c0: Vector3 = e0[0].global_position if e0[0].is_inside_tree() else e0[0].position
+			var p0 := Vector2(c0.x, c0.z)
+			var near := false
+			for pt in stream_extra:
+				if pt is Vector2:
+					var ep: Vector2 = pt
+					if p0.distance_to(ep) < minf(float(e0[3]), TOUR_RING_M):
+						near = true
+						break
+			if near: prio.append(i)
+			else: rest.append(i)
+		order = prio + rest
+	for i in order:
 		var e: Array = _glbs[i]
 		var c: Vector3 = e[0].global_position if e[0].is_inside_tree() else e[0].position
 		var d := INF
@@ -16702,6 +16840,7 @@ func _stream_frame_budget() -> float:
 	var allowance := 3.0 if Engine.max_fps <= 60 else 2.0
 	if _hurry_left > 0: allowance = maxf(allowance, HURRY_MS)
 	if pump_budget_ms > STREAM_BUDGET_MS * 2.0: allowance = pump_budget_ms
+	elif _tour_boost(): allowance = maxf(allowance, TOUR_BUDGET_MS)
 	else: allowance *= QUIET.share()  # most of it in the pictures that carry no step of the world (world/quiet.gd)
 	return allowance
 
@@ -16709,7 +16848,8 @@ func _tile_pump_allowance(remaining: float) -> float:
 	# Urgent frames already reserve 4 ms for all streaming. Let tiles use the
 	# remainder instead of capping them at 2 ms and leaving that allowance idle.
 	var requested := maxf(pump_budget_ms, HURRY_MS) if _hurry_left > 0 else pump_budget_ms
-	if pump_budget_ms <= STREAM_BUDGET_MS * 2.0: requested *= QUIET.share()
+	if _tour_boost(): requested = maxf(requested, TOUR_BUDGET_MS)
+	elif pump_budget_ms <= STREAM_BUDGET_MS * 2.0: requested *= QUIET.share()
 	return maxf(0.0, minf(requested, remaining))
 
 func _process(dt):
@@ -16720,7 +16860,7 @@ func _process(dt):
 	var stream_start:=Time.get_ticks_usec()
 	var frame_budget := _stream_frame_budget()
 	_stream_t -= dt
-	if QUIET.due(_stream_t):
+	if QUIET.due(_stream_t) or (not stream_extra.is_empty() and _stream_t <= 0.0):
 		_stream_t = 0.25
 		PerfTelemetry.span_begin(&"stream_plan")
 		stream(_focus())
@@ -16745,6 +16885,10 @@ func _process(dt):
 		if not _dt_fill_q.is_empty(): _dt_fill(.5)
 		var maintenance_budget := frame_budget
 		_stream_lane=(_stream_lane+1)%6
+		if _tour_boost() and _stream_lane % 2 == 0 and _stream_lane != 4 and maintenance_budget > .15:
+			PerfTelemetry.span_begin(&"stream_glbs")
+			_stream_glbs(_focus(), -1, -1.0, false)
+			PerfTelemetry.span_end(&"stream_glbs")
 		match _stream_lane:
 			0: if maintenance_budget > .15: _walk_step(minf(1.0,maintenance_budget))
 			1: if maintenance_budget > .15: _free_step(minf(.5,maintenance_budget))
@@ -17008,7 +17152,7 @@ func _terrain_snow(snow: float):
 		if _surfs.get(key) is ShaderMaterial and terrain:
 			var color: Color = terrain.tint(0, season if season != "" else "summer")
 			_surfs[key].set_shader_parameter("lawn_tint", Vector3(color.r, color.g, color.b))
-	if terrain and terrain.t3d and terrain.t3d.assets:
+	if terrain and ((terrain.t3d and terrain.t3d.assets) or terrain._web):
 		terrain.apply_season(season if season != "" else "fall", snow)
 	if _berm_mat:  # the embankment's grass follows the terrain's lawn
 		_berm_mat.albedo_color = terrain.tint(0, season if season != "" else "fall", snow)

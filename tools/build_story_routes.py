@@ -39,6 +39,15 @@ way([[-830.7,-469.2],[-830.0,-469.7]], "Unity Park trail entrance")
 FALLS_PARK=[[-84.3,33.9],[-81.0,34.0],[-73.0,34.0],[-70.0,37.0],[-69.0,39.0],[-69.0,44.0],[-65.5,48.0],[-65.0,54.0],[-61.0,60.0],[-56.0,65.0],[-52.0,66.3],[-44.0,66.5],[-38.5,65.5],[-33.5,60.0],[-29.5,54.0],[-26.5,52.0],[-23.0,51.7],[-19.0,48.5],[-15.0,48.2],[-13.2,50.3]]
 assert tuple(FALLS_PARK[0]) in ids and tuple(FALLS_PARK[-1]) in ids, 'Falls Park connector ends must be S Main / SRT vertices'
 way(FALLS_PARK, "Falls Park")
+# East-bank TD Stage walk: connect Japanese Dogwood Lane via Falls Park Trail (gis_441_0) onto the TD Stage east lawn
+# so guidance reaches Steve Eager on the east bank instead of snapping to the west-bank SRT behind the stage wall.
+fd=json.loads((root/'game/data/falls_district.json').read_text())
+p441=next(p['pts'] for p in fd['paths'] if p.get('id')=='gis_441_0')
+jdl_id=ni['Japanese Dogwood Lane']
+jdl_pts={p for a,b,n in edges if n==jdl_id for p in (a,b)}
+best_d,best_j,best_i=min((math.dist(points[j],p441[i]),j,i) for j in jdl_pts for i in range(len(p441)))
+assert best_d<6.0, f'Japanese Dogwood Lane / gis_441_0 gap too wide: {best_d}'
+way([list(points[best_j])]+p441[best_i:]+[[-74.8,-176.7]], "Falls Park")
 # Keep the connected city network. Isolated paths get explicit final-approach guidance.
 adj=collections.defaultdict(list)
 for a,b,_ in edges:adj[a].append(b);adj[b].append(a)

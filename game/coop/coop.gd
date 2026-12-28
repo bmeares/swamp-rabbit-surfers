@@ -1560,13 +1560,14 @@ func _ground_patch(m: Dictionary, r: Node3D, d_p1: float):
 	var n := 33
 	var data := PackedFloat32Array()
 	data.resize(n * n)
+	var sunk: float = float(t.SUNK_Y) if "SUNK_Y" in t else -90.0
 	for z in n:
 		for x in n:
 			var wx := c.x + float(x - n / 2)
 			var wz := c.y + float(z - n / 2)
 			var h: float = t.height(wx, wz)
-			if t.has_method("opened") and t.opened(wx, wz): h = NAN
-			data[z * n + x] = h if is_finite(h) else NAN
+			if t.has_method("opened") and t.opened(wx, wz): h = sunk
+			data[z * n + x] = h if is_finite(h) else sunk
 	if not is_instance_valid(body):
 		body = StaticBody3D.new()
 		body.name = "CoopGround%d" % idx

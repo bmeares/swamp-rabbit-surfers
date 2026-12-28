@@ -327,6 +327,10 @@ static func build(it: Dictionary) -> Node3D:
 		ready.add_child(art)
 		ready.set_meta("lights",[])
 		return ready
+	if id == "trail_vase":
+		var vase: Node3D = load("res://home/flower_vase.gd").build()
+		vase.name = str(it.id)
+		return vase
 	var k = load("res://home/decor_kit.gd").new()
 	var W: float = float(it.get("w", 1)) * CELL
 	var D: float = float(it.get("d", 1)) * CELL

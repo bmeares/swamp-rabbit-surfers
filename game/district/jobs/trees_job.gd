@@ -1,6 +1,7 @@
 extends "res://district/jobs/job.gd"
 # ACT 4b · Plant the trees with Tina's daycare kids. Three children run to tree spots and wave; ride past a waving
 # child to plant their tree. Quick plants in a row build a combo. After a handful the kids and Tina plant the rest.
+const WRAP_S := 3.2
 const KID_ROWS := [
 	{"sex": "female", "age_band": "child", "body_type": "average", "outfit_colour": "#E07A5F", "hair": "ponytail"},
 	{"sex": "male", "age_band": "child", "body_type": "average", "outfit_colour": "#3D85C6", "hair": "short"},
@@ -109,7 +110,7 @@ func _grow_tree(i: int):
 	n.create_tween().tween_property(n, "scale", Vector3.ONE, 1.0).set_trans(Tween.TRANS_ELASTIC).set_ease(Tween.EASE_OUT)
 
 func _plant_the_rest():
-	_wrap = 2.2
+	_wrap = WRAP_S
 	for kid in kids:
 		if is_instance_valid(kid.marker): kid.marker.queue_free()
 		kid.spot = -1
@@ -124,6 +125,7 @@ func _plant_the_rest():
 		state.done["tree_%d" % idx] = true
 		k += 1
 	commit()
+	finale.hud.clear_captions()
 	say("Tina", "We'll plant the rest. Look at them go!", 3.0)
 	finale.cheer("Trees!")
 	sound("playground_kids_distant", null, -4.0)

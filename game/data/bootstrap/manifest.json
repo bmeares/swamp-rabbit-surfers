@@ -71,7 +71,7 @@
     "res://data/unity_landscape.json": "4efaf6623fdfafc1fb39b2fad1e7168b",
     "res://data/falls_landscape.json": "24b7a9a063a33b5ba3adb0a2cbc9c59e",
     "res://data/falls_district.json": "236dc63e483c25bd42837f7b67fb538d",
-    "res://data/world.json": "393d20066b09399c1bae2df16cd4082a",
+    "res://data/world.json": "0c76310f51f0b804d9b40ed5b73af45e",
     "res://data/buildings.bin": "7a2f67f36bb4446f6babd19d91cb0922",
     "res://data/landmarks.json": "b7ca90d10a9442f73650c9300022f6dd",
     "res://data/places.json": "9477b501ad06a605c02c566e906b9317",
@@ -82,7 +82,7 @@
     "res://data/trees_inventory.bin": "9992bfe7e0a0bc57821d4f823bf5c86a",
     "res://data/content/profiles.json": "cf146def07b27efaa2f347cee8b623d3",
     "res://data/content/nb_footprints.json": "c377910ba8334bb1cc3245742b8cc07b",
-    "res://data/path_grade.json": "d77251181308d36f452f14be09f17a5a",
+    "res://data/path_grade.json": "97d22243e83b3de3c43402fce7c35ef2",
     "res://data/walk_twins.json": "3bf824bf99bee841424f82f8c6312aeb",
     "res://data/parking_lots.json": "41d443ff59a9583cf8a44e7e13b5dc1f",
     "res://data/trees_aerial.bin": "cd137d1bd7e7a4dd1a61f91926e3a9b6",
@@ -98,15 +98,15 @@
     "res://assets/v3/heroes/poinsett_plaza.glb": "4a40669a4dfa012ccf58102d06cc0914",
     "res://data/v3_hero_facades.json": "7d436cdd09a5acfaa7c3e435682a3ac1",
     "res://data/december_buildings.json": "37c31f74ce5b2e6b7a8eaf88da3e744c",
-    "res://data/downtown_far.json": "089d515068b01f18519a7c49ef671f02",
-    "res://data/prepared_city.json": "f96a28994b1abf8b7fa8fd6bec9f621a",
+    "res://data/downtown_far.json": "1fa5b9a23aa09aabb8958f9d4be179b2",
+    "res://data/prepared_city.json": "b4e4d574bd03a41fc901e4eae50b9957",
     "res://world/far_field.gd": "4f3de22084fbc87f126dbcbb62090188",
     "res://world/hero_massing.gdshader": "8c2abbdef7b8bcd5bf0e3a2130419505",
     "res://world/hero_masonry.gdshader": "207b4be9628a7a5b8be330d29f252cdf",
     "res://world/downtown_plaza_details.gd": "8c7d51a154ba63771a330c9a2412187d",
     "res://world/road.gdshader": "ca9f015fc89e690f3496222ddfb335e8",
-    "res://world/world_builder.gd": "902d4ba156f5ebb4d9368c6dcdb63bce",
-    "res://world/terrain.gd": "bd930cf04916f083339403ab89588d4b",
+    "res://world/world_builder.gd": "3f3538e11e7ddb3b3d77109a5a17df88",
+    "res://world/terrain.gd": "33888324111146e7ce7beacc63bbd533",
     "res://assets/v3/business_signs/business_signs.json": "15846665a52021945763e7ee0af2321b",
     "res://world/paperclip.gd": "ca7c8af4d455280c74795528a172a359",
     "res://world/static_detail_cache.gd": "0f50fb0609550ce8d1eb726cbc341783",
@@ -127,7 +127,7 @@
     "res://world/deck_clean.gd": "8a774db9752f36b8cdeb6ca0715812b2",
     "res://world/focus.gd": "3fa6b3cc5af68e9c3f8174bc68f295f8",
     "res://world/bridge_timber.gdshader": "5a397ee4e2f56bb8df852035c970dc20",
-    "res://world/unity_trail_bridges.gd": "39b9e8e9196de6e577ab55650b8c41e4",
+    "res://world/unity_trail_bridges.gd": "94bf1b03f6c80710285e5cb52b584e85",
     "res://world/falls_brick.gdshader": "9970e20694f4320e1cbaeb408a273bda",
     "res://world/landmark_signs.gd": "33bfd72680190759081edd8f2f76adbb",
     "res://world/honor_plaza.gd": "057dd949e51a040aaba0322b68f90e16",
@@ -139,7 +139,7 @@
     "res://world/unity_destination_layout.gd": "cd9907b4a6ce4e3cc1407d352bfb2a1a"
   },
   "cache": {
-    "version": "2.71.0",
+    "version": "2.72.0",
     "bc_version": "bc2",
     "cache_version": "world2",
     "signature_entries": 142,
@@ -290,30 +290,30 @@
     "qualities": {
       "Basic": {
         "density": 0.22,
-        "header": "25e90f6449924ed2e890dab430120d0c.bin",
-        "landmarks": "25e90f6449924ed2e890dab430120d0c.lm",
-        "sha256": "4449eaccd32cfaae41d1f9a44e2849ad5358e8ad1ed4deed7ceaccd35c8f7127",
+        "header": "6bbcfb5f1d24db79daa6ff31e757fe70.bin",
+        "landmarks": "6bbcfb5f1d24db79daa6ff31e757fe70.lm",
+        "sha256": "0258d90bc25f8c1d6080f2e9fd0f157ad5dea850b2a0cc8f8df2f35b6852bfad",
         "landmarks_sha256": "afe2ab0b823facd64581cdb7cca41ce5e0c167262246186eb687b61d74cc5223"
       },
       "Low": {
         "density": 0.5,
-        "header": "a7f0e38ec17b19c7d54108821c54c3b8.bin",
-        "landmarks": "a7f0e38ec17b19c7d54108821c54c3b8.lm",
-        "sha256": "66641275a5d3b97f76f2724b9a1bdfb67414e420e261c99737debed01410cee2",
+        "header": "caa9d1e6262b579aa71f031b970f29a1.bin",
+        "landmarks": "caa9d1e6262b579aa71f031b970f29a1.lm",
+        "sha256": "0d9c4cb4884c20e04a68a33a09f34e2bd63999a408079b62bf1114fbb3689881",
         "landmarks_sha256": "afe2ab0b823facd64581cdb7cca41ce5e0c167262246186eb687b61d74cc5223"
       },
       "High": {
         "density": 1.0,
-        "header": "bc4724731bcd3c1e52da4dbc66ca9b0d.bin",
-        "landmarks": "bc4724731bcd3c1e52da4dbc66ca9b0d.lm",
-        "sha256": "5f642037c0da557181484c2b1485040ee2767bf01431f2fbec0f9c7e2883a7f7",
+        "header": "9693646991f51e1af7deac51cfcbca59.bin",
+        "landmarks": "9693646991f51e1af7deac51cfcbca59.lm",
+        "sha256": "3199406851edca48ad3cbd4eb34d51cdf2cb418359f925a7c960f9cee725f53c",
         "landmarks_sha256": "afe2ab0b823facd64581cdb7cca41ce5e0c167262246186eb687b61d74cc5223"
       },
       "Ultra": {
         "density": 1.0,
-        "header": "4063525af00a5deff997724a7fe0d0e0.bin",
-        "landmarks": "4063525af00a5deff997724a7fe0d0e0.lm",
-        "sha256": "2d089c383447e020f8c61df49f0b0cfee25bcc1cbe5d42e8384156af1a4b2175",
+        "header": "08159eaa5498e47e58afce17ecc1abd0.bin",
+        "landmarks": "08159eaa5498e47e58afce17ecc1abd0.lm",
+        "sha256": "b23fdd9966d485b31e69e9278411077e4ce203c8bd6164f348e5c8cf5f61f371",
         "landmarks_sha256": "afe2ab0b823facd64581cdb7cca41ce5e0c167262246186eb687b61d74cc5223"
       }
     }

@@ -64,7 +64,7 @@
       "moment_if": {"at": "falls_park", "when": "morning"}
     },
     "dale_whitlock": {
-      "loves": ["bread", "jam"], "likes": ["baked", "southern", "coffee"], "dislikes": ["bubble_tea", "ice_cream"],
+      "loves": ["bread", "jam", "tomato"], "likes": ["baked", "southern", "coffee"], "dislikes": ["bubble_tea", "ice_cream"],
       "love_line": "Bread and blackberry jam. That's my mama's kitchen right there.",
       "lines": ["Judson Mill ran from 1912. My daddy worked the spinning room, and I carried his lunch pail.", "Mill villages had their own ball teams. Textile league baseball. Shoeless Joe came out of that world.", "When the whistle quit for good, the quiet was the loudest thing I ever heard.", "They make apartments and studios in the old mills now. I'm glad. The bricks deserve company.", "You listen like folks used to. Porch listening. Don't lose that."],
       "keepsake": {"name": "Wooden bobbin", "desc": "A spinning-room bobbin from Judson Mill, worn smooth by hands.", "kind": "shelf", "color": "a87a45"},
@@ -83,7 +83,7 @@
       "moment_if": {"at": ["furman_lake", "furman_bell_tower"]}
     },
     "june_okafor": {
-      "loves": ["honey", "flowers"], "likes": ["sweets", "baked", "flowers"], "dislikes": ["coffee_beans"],
+      "loves": ["honey", "flowers", "tomato"], "likes": ["sweets", "baked", "flowers"], "dislikes": ["coffee_beans"],
       "love_line": "Honey! I'm putting this in a lavender latte tomorrow and naming it after you.",
       "lines": ["The Swamp Rabbit Cafe sits right on the trail. Half my regulars arrive by bike.", "Please don't bring me coffee beans. I smell coffee for eight hours a day. I dream in espresso.", "I deliver by bike because the trail is faster than traffic. Also, it's way prettier.", "I want to open my own little bakery someday. Biscuits and honey, nothing fancy, everything good.", "You're not a customer anymore. You're a regular. That's the highest honor I give."],
       "keepsake": {"name": "Swamp Rabbit mug", "desc": "June's favorite chipped mug. 'It's lucky. Don't wash the chip.'", "kind": "shelf", "color": "6aa86a"},
@@ -218,7 +218,7 @@
       "moment": ["Okay okay okay. Watch. I've been practicing this for weeks.", "I did it! Did you see it? I've never landed that with anyone watching!", "You're good luck, you know that? Stick around."]
     },
     "odessa_pike": {
-      "loves": ["flowers", "jam"], "likes": ["flowers", "sweets", "local"], "dislikes": ["peaches", "greens"],
+      "loves": ["flowers", "jam", "tomato"], "likes": ["flowers", "sweets", "local"], "dislikes": ["peaches", "greens"],
       "love_line": "Flowers! I grow food all week. Nobody ever brings the farmer flowers.",
       "lines": ["The Saturday Market fills Main Street every Saturday morning in season.", "Don't bring me peaches, sugar. I've got two thousand of 'em on trees at home.", "My granddaddy farmed this land. Then my daddy. Now me, and my daughter after.", "I want to teach a gardening class at Unity Park someday. Kids should know where tomatoes come from.", "You'll always get the best heirlooms from me. First pick."],
       "keepsake": {"name": "Heirloom seed packet", "desc": "Seeds from Odessa's great-grandmother's tomato line, labeled by hand.", "kind": "shelf", "color": "c8483c"},
@@ -334,7 +334,7 @@
       "moment_if": {"at": "liberty_bridge"}
     },
     "hattie_sims": {
-      "loves": ["flowers", "pastry_box"], "likes": ["flowers", "baked", "sweets"], "dislikes": ["greens"],
+      "loves": ["flowers", "pastry_box", "tomato"], "likes": ["flowers", "baked", "sweets"], "dislikes": ["greens"],
       "love_line": "Zinnias! My mama grew these by the porch.",
       "lines": ["Poe Mill opened in the 1890s. The whistle told us when to wake, eat and sleep.", "Don't bring me greens, child. I've got a garden full of collards.", "I've grown tomatoes in this same patch for sixty years. The dirt knows me.", "I want my garden to feed the neighbors after I'm gone. My grandson says he'll keep it.", "You're welcome in my garden anytime. Mind the tomatoes."],
       "keepsake": {"name": "Seed jar", "desc": "A jar of Hattie's saved seeds, labeled in pencil.", "kind": "shelf", "color": "6aa86a"},

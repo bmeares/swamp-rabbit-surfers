@@ -19,11 +19,34 @@ const FAR_DROP := 2.5
 const HOLE_DROP := 40.0     # a hole (the falls glb brings its own gorge) sinks the ground under the rect
 const PER_FRAME := 2
 const MAX_JOBS := 3
+const EXTRA_R := 320.0      # near-chunk pre-queue radius around cutscene/tour look points
+const TERRAIN_SHADER := """shader_type spatial;
+render_mode cull_back;
+
+uniform sampler2D grain_tex : source_color, filter_linear_mipmap, repeat_enable;
+uniform vec3 season_tint : source_color = vec3(1.0);
+global uniform float weather_snow;
+
+varying vec3 wn;
+
+void vertex() {
+	wn = normalize((MODEL_MATRIX * vec4(NORMAL, 0.0)).xyz);
+}
+
+void fragment() {
+	vec3 base = COLOR.rgb * texture(grain_tex, UV).rgb * season_tint;
+	float up = clamp(normalize(wn).y, 0.0, 1.0);
+	float snow = clamp(weather_snow, 0.0, 1.0) * smoothstep(0.35, 0.85, up) * 0.82;
+	ALBEDO = mix(base, vec3(0.86, 0.88, 0.92), snow);
+	ROUGHNESS = 1.0;
+	SPECULAR = 0.0;
+}
+"""
 
 var T                       # terrain.gd node
 var near_r := 1100.0
 var col_r := 520.0
-var _mat: StandardMaterial3D
+var _mat: ShaderMaterial
 var _chunks := {}           # Vector2i -> {node, body, col}
 var _far := {}              # Vector2i region -> MeshInstance3D
 var _pending := {}          # key -> true (queued or running)
@@ -31,21 +54,20 @@ var _queue: Array = []      # [kind, key, want_col]
 var _running := {}          # task id -> [kind, key, want_col, out Dictionary]
 var _holes := []            # [Transform3D, Vector2 half]
 var _plan_at := Vector2(1e9, 1e9)
+var _extra_key: Array[Vector2i] = []
 var _aer_seen := false
 var _lawn: ImageTexture
 var _world
-var _season := ""
 
 func setup(terrain, focus: Vector2, radius: float) -> void:
 	T = terrain
 	near_r = clampf(radius * 0.7, 700.0, 1200.0)
 	name = "WebTerrain"
-	_mat = StandardMaterial3D.new()
-	_mat.vertex_color_use_as_albedo = true
-	_mat.roughness = 1.0
-	_mat.metallic_specular = 0.0
-	_mat.albedo_texture = _make_grain()
-	_mat.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+	var sh := Shader.new()
+	sh.code = TERRAIN_SHADER
+	_mat = ShaderMaterial.new()
+	_mat.shader = sh
+	_mat.set_shader_parameter("grain_tex", _make_grain())
 	var city = T.get_parent()
 	if city and city.has_method("_surf"):
 		_world = city
@@ -110,11 +132,11 @@ func _make_grain() -> ImageTexture:
 	im.generate_mipmaps()
 	return ImageTexture.create_from_image(im)
 
-func apply_season(season: String, snow: float) -> void:
+func apply_season(season: String, _snow := 0.0) -> void:
 	if _mat == null:
 		return
-	var c: Color = T.tint(0, season, snow)
-	_mat.albedo_color = Color(c.r, c.g, c.b, 1.0).lerp(Color.WHITE, 0.35)
+	var c: Color = T.tint(0, season, 0.0)
+	_mat.set_shader_parameter("season_tint", Color(c.r, c.g, c.b, 1.0).lerp(Color.WHITE, 0.35))
 
 	# The trail and river shaders can use the same painted lawn even
 	# without Terrain3D. Wait for the city to finish choosing a season.
@@ -140,24 +162,25 @@ func _exit_tree() -> void:
 
 # --- planning ---------------------------------------------------------------------------------------------
 
-func update(p: Vector2) -> void:
-	# The native seasonal ground update requires Terrain3D assets.
-	if _world and _world.season != _season:
-		_season = _world.season
-		apply_season(_season, 0.0)
+func update(p: Vector2, extra: Array = []) -> void:
 	_poll()
 	# spawn / teleport / a fast ride: the ground under the rider must exist this frame, not when the worker gets to it
 	var under := Vector2i((p / CH_M).floor())
 	if not (_chunks.has(under) and _chunks[under].col):
-		stream_now(p, 48.0)
+		stream_now(p, 48.0, extra)
 	if not _aer_seen and T._aer_ready:
 		_aer_seen = true
 		for key in _chunks.keys():
 			_request(0, key, _chunks[key].col, true)
 		for loc in _far.keys():
 			_request(1, loc, false, true)
-	if p.distance_to(_plan_at) >= 48.0:
-		_plan(p)
+	var extra_key: Array[Vector2i] = []
+	for pt in extra:
+		if pt is Vector2:
+			extra_key.append(Vector2i((pt / CH_M).floor()))
+	if p.distance_to(_plan_at) >= 48.0 or extra_key != _extra_key:
+		_extra_key = extra_key
+		_plan(p, extra)
 	if OS.has_feature("web"):
 		var started := Time.get_ticks_usec()
 		var done := 0
@@ -177,14 +200,34 @@ func update(p: Vector2) -> void:
 		var id := WorkerThreadPool.add_task(_job.bind(j[0], j[1], j[2], _holes.duplicate(), out), false, "web terrain")
 		_running[id] = [j[0], j[1], j[2], out]
 
-func _plan(p: Vector2) -> void:
+func _plan(p: Vector2, extra: Array = []) -> void:
 	_plan_at = p
 	var lo := Vector2i(((p - Vector2.ONE * near_r) / CH_M).floor())
 	var hi := Vector2i(((p + Vector2.ONE * near_r) / CH_M).floor())
 	var want: Array = []
+	var extra_want: Array = []
+	var extra_seen := {}
+	for pt in extra:
+		if not pt is Vector2:
+			continue
+		var ep: Vector2 = pt
+		var elo := Vector2i(((ep - Vector2.ONE * EXTRA_R) / CH_M).floor())
+		var ehi := Vector2i(((ep + Vector2.ONE * EXTRA_R) / CH_M).floor())
+		for j in range(elo.y, ehi.y + 1):
+			for i in range(elo.x, ehi.x + 1):
+				var key := Vector2i(i, j)
+				if extra_seen.has(key):
+					continue
+				var r := Rect2(Vector2(key) * CH_M, Vector2.ONE * CH_M)
+				var de := ep.distance_to(ep.clamp(r.position, r.end))
+				if de < EXTRA_R:
+					extra_seen[key] = true
+					extra_want.append([de, key])
 	for j in range(lo.y, hi.y + 1):
 		for i in range(lo.x, hi.x + 1):
 			var key := Vector2i(i, j)
+			if extra_seen.has(key):
+				continue
 			var r := Rect2(Vector2(key) * CH_M, Vector2.ONE * CH_M)
 			var d := p.distance_to(p.clamp(r.position, r.end))
 			if d < near_r:
@@ -197,10 +240,23 @@ func _plan(p: Vector2) -> void:
 			_request(0, key, col, false)
 		elif col and not _chunks[key].col:
 			_request(0, key, true, true)
+	# Push extra look-point chunks in reverse distance order so nearest tour chunks build first.
+	extra_want.sort()
+	for idx in range(extra_want.size() - 1, -1, -1):
+		var key: Vector2i = extra_want[idx][1]
+		if not _chunks.has(key) or not _chunks[key].col:
+			_request(0, key, true, true)
 	for key in _chunks.keys():
 		var r := Rect2(Vector2(key) * CH_M, Vector2.ONE * CH_M)
-		var d := p.distance_to(p.clamp(r.position, r.end))
-		if d > near_r + HYST:
+		var keep := p.distance_to(p.clamp(r.position, r.end)) <= near_r + HYST
+		if not keep:
+			for pt in extra:
+				if pt is Vector2:
+					var ep: Vector2 = pt
+					if ep.distance_to(ep.clamp(r.position, r.end)) <= EXTRA_R + HYST:
+						keep = true
+						break
+		if not keep:
 			_free_chunk(key)
 	# far regions
 	var far_r: float = T.FAR_END
@@ -231,6 +287,13 @@ func _far_visibility() -> void:
 func _request(kind: int, key: Vector2i, want_col: bool, force: bool) -> void:
 	var id := "%d/%d/%d" % [kind, key.x, key.y]
 	if _pending.has(id):
+		if force:
+			for idx in _queue.size():
+				var e: Array = _queue[idx]
+				if e[0] == kind and e[1] == key:
+					_queue.remove_at(idx)
+					_queue.push_front([kind, key, e[2] or want_col])
+					break
 		return
 	_pending[id] = true
 	if force:
@@ -239,8 +302,8 @@ func _request(kind: int, key: Vector2i, want_col: bool, force: bool) -> void:
 		_queue.append([kind, key, want_col])
 
 # Blocking build of everything within r of p (start of the game, teleports): the collider must exist before the rider.
-func stream_now(p: Vector2, r := 260.0) -> void:
-	_plan(p)
+func stream_now(p: Vector2, r := 260.0, extra: Array = []) -> void:
+	_plan(p, extra)
 	var lo := Vector2i(((p - Vector2.ONE * r) / CH_M).floor())
 	var hi := Vector2i(((p + Vector2.ONE * r) / CH_M).floor())
 	for j in range(lo.y, hi.y + 1):

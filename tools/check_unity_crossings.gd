@@ -112,12 +112,12 @@ func approaches(site: Array, trail: Dictionary, space: PhysicsDirectSpaceState3D
 				count += 1
 	check(trail.ramps.size() == 3 and error < .02,
 		"%s three bank paths, %d floor samples, error %.3f m" % [site[0],count,error])
-	# Willard has two road approaches. Hudson ends on the south-bank
-	# path in this world data. Keep the north road free of steep ledges.
+	# Both Willard and Hudson carry two road approaches; keep north and
+	# south approaches free of steep ledges.
 	var a: Vector2 = site[3]
 	var b: Vector2 = site[4]
 	var worst := 0.
-	for end: Vector2 in ([a,b] if site[1] == 0 else [a]):
+	for end: Vector2 in [a,b]:
 		var heading := b.direction_to(a) if end == a else a.direction_to(b)
 		for offset: float in [-1.5,0.,1.5]:
 			var origin := end + heading.orthogonal()*offset

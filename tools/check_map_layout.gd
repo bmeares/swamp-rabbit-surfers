@@ -234,6 +234,21 @@ func sheet():
 		else: check(false, "park filter in reach")
 		if map.panel.visible: await tap(back)
 		check(map.visible and not map.panel.visible, "Back returns to the map")
+	else:
+		var all_places := map.panel.find_child("AllPlaces", true, false) as Button
+		check(all_places != null and not all_places.visible, "AllPlaces starts hidden in the full directory")
+		var z0: float = map.zoom
+		map.zoom = map.ZOOM_MAX
+		map.expand({"members": [{"text": "Unity Park", "xz": Vector2(-470, -120)}, {"text": "Falls Park", "xz": Vector2(-160, 45)}]})
+		await frames()
+		check(all_places != null and all_places.is_visible_in_tree() and map.shown.size() == 2, "expanding a group at maximum zoom reveals AllPlaces on desktop")
+		if all_places and all_places.is_visible_in_tree():
+			target(all_places)
+			await tap(all_places)
+			check(not all_places.visible and map.shown.size() == map.pins.size(), "AllPlaces restores the full directory and hides itself")
+		map.zoom = z0
+		map._view()
+		await frames()
 
 func travel():
 	if touch: await tap(map.panel_toggle)

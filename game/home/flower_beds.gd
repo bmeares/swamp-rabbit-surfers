@@ -189,7 +189,7 @@ func _open_eye(i: int, side: Vector3):
 
 func _process(dt: float):
 	if _job.is_empty(): return
-	var p: Node3D = _job.p
+	var p = _job.p
 	if not is_instance_valid(p) or not is_visible_in_tree() or home.main.get("travel_pending") or (home.main.cutscenes and home.main.cutscenes.active()):
 		_end(true)
 		return

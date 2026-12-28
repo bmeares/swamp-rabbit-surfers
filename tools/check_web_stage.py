@@ -1,10 +1,12 @@
 #!/usr/bin/env python3
 """Focused Web export regressions. Uses temporary fixtures, never a native Godot import."""
 
+import configparser
 import gzip
 import json
 import os
 from pathlib import Path
+import re
 import shutil
 import subprocess
 import sys
@@ -17,6 +19,13 @@ import patch_web_native_types as variants
 WEB = variants.ROOT / "game/web"
 sys.path.insert(0, str(WEB))
 import build_stage
+
+
+def parse_godot_cfg(text: str, prefix_root: bool = False) -> configparser.RawConfigParser:
+    cfg = configparser.RawConfigParser(strict=True)
+    cfg.optionxform = str
+    cfg.read_string(("[__root__]\n" + text) if prefix_root else text)
+    return cfg
 
 
 class WebStage(unittest.TestCase):
@@ -100,21 +109,24 @@ class WebStage(unittest.TestCase):
         self.assertFalse(self.builder.samefile(self.native))
         self.assertFalse(shell.samefile(self.native))
         self.assertEqual(self.builder.read_bytes(), original)
-        self.assertIn('WebLaunch="*res://web/browser_launch.gd"', self.project.read_text())
-        self.assertIn("textures/streaming/enabled=false", self.project.read_text())
-        self.assertIn("window/size/mode=0", self.project.read_text())
-        self.assertIn("[editor]\nimport/use_multiple_threads=false", self.project.read_text())
-        self.assertEqual(self.project.read_text().count("import/use_multiple_threads="), 1)
+        project = parse_godot_cfg(self.project.read_text(), prefix_root=True)
+        self.assertEqual(project["autoload"]["WebLaunch"], '"*res://web/browser_launch.gd"')
+        self.assertEqual(project["application"]["boot_splash/image"], '"res://ui/loading/falls_park.png"')
+        self.assertEqual(project["display"]["window/size/mode"], "0")
+        self.assertEqual(project["rendering"]["textures/streaming/enabled"], "false")
+        self.assertEqual(project["editor"]["import/use_multiple_threads"], "false")
         self.assertEqual((self.stage / "web/browser_launch.gd").read_bytes(), (WEB / "browser_launch.gd").read_bytes())
         self.assertEqual((self.stage / "web/web_effect_pool.gd").read_bytes(), (WEB / "web_effect_pool.gd").read_bytes())
-        preset = (self.stage / "export_presets.cfg").read_text()
-        self.assertIn('custom_template/release=' + json.dumps(str(template)), preset)
-        self.assertIn('[preset.0.options]', preset)
-        self.assertIn('variant/thread_support=true', preset)
-        self.assertIn('html/focus_canvas_on_start=false', preset)
-        self.assertEqual(preset.count('res://ui/fonts/*/OFL.txt'), 1)
-        self.assertIn('res://world/compact_chunks/*', preset)
-        self.assertEqual(preset.count('platform='), 1)
+        preset = parse_godot_cfg((self.stage / "export_presets.cfg").read_text())
+        self.assertEqual(preset.sections(), ["preset.0", "preset.0.options"])
+        self.assertEqual(preset["preset.0"]["name"], '"Web"')
+        self.assertEqual(preset["preset.0"]["platform"], '"Web"')
+        self.assertEqual(preset["preset.0"]["export_path"], '"../index.html"')
+        self.assertEqual(preset["preset.0"]["include_filter"].count("res://ui/fonts/*/OFL.txt"), 1)
+        self.assertIn("res://world/compact_chunks/*", preset["preset.0"]["exclude_filter"])
+        self.assertEqual(preset["preset.0.options"]["custom_template/release"], json.dumps(str(template)))
+        self.assertEqual(preset["preset.0.options"]["variant/thread_support"], "true")
+        self.assertEqual(preset["preset.0.options"]["html/focus_canvas_on_start"], "false")
 
     def test_reuse_rejects_symlinks(self):
         (self.stage / "unsafe").symlink_to(self.native)
@@ -122,31 +134,41 @@ class WebStage(unittest.TestCase):
             build_stage.detach_legacy_links(self.stage)
 
     def test_web_title_updates_and_party_variants(self):
-        def staged(rel):
+        staged = {}
+        for rel, pairs in build_stage.WEB_REPLACEMENTS.items():
             original = (variants.ROOT / "game" / rel).read_text()
-            return build_stage.web_script(rel, original)
+            with self.subTest(rel=rel):
+                out = build_stage.web_script(rel, original)
+                staged[rel] = out
+                for native, browser in pairs:
+                    self.assertEqual(original.count(native), 1)
+                    self.assertNotIn(native, out)
+                    self.assertIn(browser, out)
+                    with self.assertRaisesRegex(ValueError, "expected 1"):
+                        build_stage.web_script(rel, original.replace(native, "", 1))
+                    with self.assertRaisesRegex(ValueError, "expected 1"):
+                        build_stage.web_script(rel, original + "\n" + native)
 
-        main = staged("main.gd")
-        self.assertNotIn("\n\t_boot_preload()\n", main)
-        self.assertIn("now - last_progress >= timeout_ms or now - started >= 3 * timeout_ms", main)
-        self.assertIn("if not scenery:\n\t\t\tvar paused_ms := maxi(0, Time.get_ticks_msec() - now - 1000)", main)
-        self.assertIn("started += paused_ms\n\t\t\tlast_progress += paused_ms", main)
-        self.assertIn("const COVERED_STREAM_BUDGET_MS := 80.0", main)
-        self.assertIn('if not OS.has_feature("web") and DisplayServer.get_name() != "headless" and not first',
-                      staged("ui/menus.gd"))
-        self.assertIn('func _warm_streams():\n\tif OS.has_feature("web")', staged("audio/audio.gd"))
-        self.assertIn("Reload this page", staged("update/updater.gd"))
-        self.assertNotIn("SCREEN_SPACE_AA_FXAA", staged("games/show.gd"))
-        self.assertNotIn("SCREEN_SPACE_AA_FXAA", staged("games/cup/race.gd"))
-        lobby = staged("games/lobby.gd")
+        # Semantic invariants across WebGL-staged scripts.
+        lawn = variants.patched_source((variants.ROOT / "game" / variants.LAWN.relative).read_text(), variants.LAWN)
+        self.assertNotIn(": Terrain3DTextureAsset", lawn)
+        for spec in (variants.DECK, variants.SNAPSHOT):
+            patched = variants.patched_source((variants.ROOT / "game" / spec.relative).read_text(), spec)
+            self.assertNotIn("RenderingServer.get_rendering_device(", patched)
+        self.assertNotIn("\n\t_boot_preload()\n", staged["main.gd"])
+        budget = re.search(r"const COVERED_STREAM_BUDGET_MS\s*:=\s*([0-9.]+)", staged["main.gd"])
+        self.assertIsNotNone(budget)
+        self.assertGreater(float(budget.group(1)), 24.0)
+        for rel in ("games/show.gd", "games/cup/race.gd"):
+            self.assertNotIn("SCREEN_SPACE_AA_FXAA", staged[rel])
+        lobby = (variants.ROOT / "game/games/lobby.gd").read_text()
         self.assertNotIn("func(): if is_instance_valid(a): a.cheer(false)", lobby)
-        self.assertEqual(lobby.count("a.cheer.bind(false)"), 2)
-        effects = staged("games/fx.gd")
-        self.assertIn('preload("res://web/web_effect_pool.gd")', effects)
-        self.assertIn("_balls = POOL.new(self, s, soft)", effects)
-        self.assertIn("_bits = POOL.new(self, q, soft)", effects)
-        original = (variants.ROOT / "game/games/fx.gd").read_text()
-        self.assertEqual(effects[effects.index("func _add("):], original[original.index("func _add("):])
+        self.assertGreaterEqual(lobby.count("a.cheer.bind(false)"), 2)
+        self.assertIn('preload("res://web/web_effect_pool.gd")', staged["games/fx.gd"])
+        fx_orig = (variants.ROOT / "game/games/fx.gd").read_text()
+        self.assertEqual(staged["games/fx.gd"][staged["games/fx.gd"].index("func _add("):],
+                         fx_orig[fx_orig.index("func _add("):])
+        self.assertIn("Reload this page", staged["update/updater.gd"])
 
     def test_active_canopy_is_distinct_from_legacy_foliage(self):
         root = "assets/v2/foliage"

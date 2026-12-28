@@ -377,14 +377,18 @@
       ],
       "gift": {
         "honey": "The honey's gone. I'd say I shared it. I'd be lying.",
-        "flowers": "Your flowers are by the register in a syrup bottle. Three people asked who they're from. I said, a regular."
+        "flowers": "Your flowers are by the register in a syrup bottle. Three people asked who they're from. I said, a regular.",
+        "tomato": "I put thick slices of your tomato on a fresh biscuit for lunch. Best meal I've had all month.",
+        "wildflowers": "Your wildflowers spent the whole morning by the tip jar. Everybody kept asking where I bought them."
       },
       "gift_any": [
         "I put {that} on the shelf behind the counter. The good shelf. Nobody else touches it."
       ],
       "love": {
         "honey": "@love",
-        "flowers": "Flowers? I'm usually the one who hands people nice things. This is strange. I like it."
+        "flowers": "Flowers? I'm usually the one who hands people nice things. This is strange. I like it.",
+        "tomato": "A garden tomato! Oh, this is going straight on a warm biscuit with butter the second my shift ends.",
+        "wildflowers": "Trail wildflowers! They look like somebody bottled up a whole sunny ride and handed it across the counter."
       },
       "about": {
         "bev_tolliver": {"t": "If you ride up to Travelers Rest, say hi to Bev at the bike shop. She'll act grumpy. Watch her eyebrows.", "at": "any"},
@@ -1022,15 +1026,19 @@
       ],
       "gift": {
         "bread": "That bread lasted two days. It would've lasted three if I'd kept the lid on the jam.",
-        "jam": "I put that jam on a biscuit, shut my eyes, and there was my mama, telling me to use a plate."
+        "jam": "I put that jam on a biscuit, shut my eyes, and there was my mama, telling me to use a plate.",
+        "tomato": "I ate your tomato right on the porch with a pocketknife and salt. Took me back fifty years."
       },
       "gift_any": [
         "I put {that} in my daddy's lunch pail. That's where the good things go."
       ],
       "love": {
-        "bread": "Fresh bread. Smell that. I'm going to stand here and smell it a minute. Don't wait on me.",
+        "bread": [
+          "Fresh bread. Smell that. I'm going to stand here and smell it a minute. Don't wait on me.",
+          "@love"
+        ],
         "jam": "Blackberry. My mama put up three dozen jars every July. I got to lick the spoon. One time.",
-        "any": "@love"
+        "tomato": "Now that's a proper tomato, young'un. Still warm from the sun. Pass me a salt shaker."
       },
       "about": {
         "hattie_sims": {"t": "Hattie's from Poe Mill and I'm from Judson. We don't agree on who had the better ball team. It's only been sixty years.", "at": "any"},
@@ -1634,14 +1642,18 @@
       ],
       "gift": {
         "flowers": "Your flowers are on the kitchen table. My husband asked who from. I'm letting him wonder.",
-        "jam": "We opened your jam at breakfast and finished it at breakfast. It never had a chance."
+        "jam": "We opened your jam at breakfast and finished it at breakfast. It never had a chance.",
+        "tomato": "I sliced your tomato onto a plate with salt and pepper. My husband didn't even get a piece.",
+        "wildflowers": "Your trail wildflowers are in a canning jar by the sink. They made washing greens feel like a holiday."
       },
       "gift_any": [
         "I drove home with {that} on the front seat, buckled in."
       ],
       "love": {
         "flowers": "@love",
-        "jam": "Jam I didn't have to stir! Sugar, you have no idea."
+        "jam": "Jam I didn't have to stir! Sugar, you have no idea.",
+        "tomato": "A real garden tomato! Feel the weight on that one, sugar. You grew it right.",
+        "wildflowers": "Wildflowers right off the trail! Sugar, you've got an eye for the pretty things folks ride right past."
       },
       "about": {
         "hattie_sims": "Hattie Sims and I traded tomato seeds. Hers came in bigger. I've told her it was the weather.",
@@ -1821,14 +1833,16 @@
       ],
       "gift": {
         "flowers": "Your flowers are in my dressing room. It's a broom closet. It's never looked better.",
-        "pastry_box": "I had one of your pastries before the show and one after. Never during, darling. Never during."
+        "pastry_box": "I had one of your pastries before the show and one after. Never during, darling. Never during.",
+        "wildflowers": "I tucked your wildflowers into a teacup by the ticket window. Three patrons asked if it was opening night."
       },
       "gift_any": [
         "I told the whole box office about {that}. We gave you a round of applause. You'd gone home by then."
       ],
       "love": {
         "flowers": "@love",
-        "pastry_box": "Pastries! Little ones! Oh, it's just like a cast party."
+        "pastry_box": "Pastries! Little ones! Oh, it's just like a cast party.",
+        "wildflowers": "Wildflowers, darling! Not a florist in town could arrange a bouquet with half this much charm."
       },
       "about": {
         "cab_hannah": "Hannah pedals that taxi like she's making an entrance. I told her, one day you'll use the stage door. She thought I was joking.",
@@ -2195,14 +2209,18 @@
       ],
       "gift": {
         "flowers": "Your flowers are by the porch in my mama's pitcher. Everybody slows down to look.",
-        "pastry_box": "I had one of your pastries with the grandbabies and one after they went home. The second one was better."
+        "pastry_box": "I had one of your pastries with the grandbabies and one after they went home. The second one was better.",
+        "tomato": "Your tomato made the best sandwich I've had all week. White bread, mayonnaise and a pinch of salt.",
+        "wildflowers": "I set your wildflowers in a jelly glass on the windowsill. Every hummingbird on the block stopped to look."
       },
       "gift_any": [
         "I set {that} in the kitchen window. That window's for things I like."
       ],
       "love": {
         "flowers": "@love",
-        "pastry_box": "Pastries! Child, I don't bake for just one anymore. Come here and let me look at you."
+        "pastry_box": "Pastries! Child, I don't bake for just one anymore. Come here and let me look at you.",
+        "tomato": "Well look at that tomato, child. Red right down to the shoulders. You've got good dirt.",
+        "wildflowers": "Wildflowers! Oh, child, they still smell like morning sun. Put them right here in my hands."
       },
       "about": {
         "dale_whitlock": {"t": "Dale Whitlock says Judson had the better ball team. He can say it. Saying is free.", "at": "any"},
@@ -2319,14 +2337,16 @@
       ],
       "gift": {
         "river_stone": "I'm matching a glaze to your stone. It's going to take a while. The stone's being very patient.",
-        "flowers": "Your flowers are in a vase I'd given up on. It turns out it was waiting for them."
+        "flowers": "Your flowers are in a vase I'd given up on. It turns out it was waiting for them.",
+        "wildflowers": "Your wildflowers are sitting on my worktable in a crooked little jug. They make the whole studio brighter."
       },
       "gift_any": [
         "I made a little dish exactly the right size for {that}. I didn't plan to. My hands did it."
       ],
       "love": {
         "river_stone": "@love",
-        "flowers": "Flowers! I'm going to make them a vase before they find out I don't have one."
+        "flowers": "Flowers! I'm going to make them a vase before they find out I don't have one.",
+        "wildflowers": "Wildflowers! Look at those colors together. You just handed me my next three glaze tests."
       },
       "about": {
         "june_okafor": "June says my mugs lean. They don't lean. They're paying attention.",
@@ -2902,14 +2922,16 @@
       ],
       "gift": {
         "flowers": "I tied your flowers to the handlebars. I got two compliments and a proposal.",
-        "pastry_box": "I had one of your pastries before rehearsal. I'm playing a tree. It was a very lively tree."
+        "pastry_box": "I had one of your pastries before rehearsal. I'm playing a tree. It was a very lively tree.",
+        "wildflowers": "Your wildflowers rode up front with me all evening. Two folks asked if I was pedaling a parade float."
       },
       "gift_any": [
         "I pedaled home in waltz time because of {that}. It takes longer."
       ],
       "love": {
         "flowers": "@love",
-        "pastry_box": "Pastries! I can't eat before rehearsal. When's rehearsal? Tomorrow? Then we're fine."
+        "pastry_box": "Pastries! I can't eat before rehearsal. When's rehearsal? Tomorrow? Then we're fine.",
+        "wildflowers": "Wildflowers for the cab! Wait till you see how good these look bouncing along in the basket."
       },
       "about": {
         "louise_farr": {"t": "Louise at the Peace Center says I'll use the stage door one day. I laughed. She didn't.", "at": "any"},
@@ -3164,14 +3186,16 @@
       ],
       "gift": {
         "flowers": "I gave one of your flowers to everybody in my study group and kept the yellow one.",
-        "honey": "I had your honey in my tea, and the next morning I passed a quiz. I can't prove it was the honey."
+        "honey": "I had your honey in my tea, and the next morning I passed a quiz. I can't prove it was the honey.",
+        "wildflowers": "I put your wildflowers beside my textbooks last night. Studying is way easier when the desk looks happy."
       },
       "gift_any": [
         "I had a bad day yesterday, and then I remembered {that}. So it was a medium day."
       ],
       "love": {
         "flowers": "@love",
-        "honey": "Honey! For my throat, my tea and my soul. Two of those are medical."
+        "honey": "Honey! For my throat, my tea and my soul. Two of those are medical.",
+        "wildflowers": "Wildflowers! You always know how to brighten up a long shift. I'm putting these right where I can see them."
       },
       "about": {
         "elena_rivera": "Elena's a nurse, too. I asked her for the secret. She said, socks. Good socks.",

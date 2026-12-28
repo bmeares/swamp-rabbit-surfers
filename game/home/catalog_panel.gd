@@ -53,6 +53,8 @@ var right: VBoxContainer
 var actions: VBoxContainer
 var purchase_row: HBoxContainer
 var room_actions: HBoxContainer
+var room_status: Label
+var _room_note := ""
 var top: HBoxContainer
 var rule: ColorRect
 var bucks_l: Label
@@ -184,6 +186,12 @@ func _ready():
 			action.custom_minimum_size.y = 44 * _unit
 			action.pressed.connect(_history.bind(forward))
 			room_actions.add_child(action)
+	room_status = Label.new()
+	room_status.name = "RoomStatus"
+	room_status.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	ART.type(room_status, ART.bold(), roundi(15 * _unit), P.GOLD)
+	room_status.visible = false
+	left.add_child(room_status)
 	shop_bar = HBoxContainer.new()
 	shop_bar.name = "Shelf"
 	shop_bar.add_theme_constant_override("separation",roundi(6*_unit))
@@ -502,6 +510,7 @@ func refresh():
 			_: hint_l.text = "Q / E tabs · Z / X %s · Enter choose · Esc %s" % [verb, exit_label]
 		list_position = 0
 		_bought = ""
+		_room_note = ""
 		focus_id = sel   # empty on a new tab, the remembered piece when she comes back to its shelf
 		detail_scroll.scroll_vertical = 0
 		_last_tab = tab
@@ -510,6 +519,8 @@ func refresh():
 	if room_actions.visible:
 		room_actions.get_child(1).disabled = home.decor_history.past.is_empty()
 		room_actions.get_child(2).disabled = home.decor_history.future.is_empty()
+	room_status.text = _room_note
+	room_status.visible = room_actions.visible and not _room_note.is_empty()
 	report.visible = tab=="Rating"
 	for b in tabs_row.get_children(): b.set_pressed_no_signal(b.get_meta("catalog_tab") == tab)
 	_balance()
@@ -572,6 +583,7 @@ func refresh():
 	_restore_list.call_deferred(focus_id, list_position)
 
 func _finish(wall: String, floor_id: String):
+	_room_note = ""
 	home.set_colors(wall, floor_id)
 	if back_to_decorating:
 		home.decor_shelf = EDITOR.WALLS if wall != "" else EDITOR.FLOORS
@@ -579,7 +591,9 @@ func _finish(wall: String, floor_id: String):
 	refresh()
 
 func _history(forward: bool):
-	if home.decor_history.step(home, forward).is_empty(): return
+	var receipt: String = home.decor_history.step(home, forward)
+	if receipt.is_empty(): return
+	_room_note = receipt
 	if back_to_decorating and home.decor_shelf in [EDITOR.PAIRS, EDITOR.WALLS, EDITOR.FLOORS]:
 		var finish := EDITOR.applied_finish(home.decor_shelf, home.state())
 		home.decor_shelf = finish.shelf

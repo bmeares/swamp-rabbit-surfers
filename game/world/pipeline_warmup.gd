@@ -350,8 +350,9 @@ static func run(tree: SceneTree, root: Node, progress := Callable(), should_abor
 	if not mobile and stage and stage.has_method("show_transform"):
 		stage.show_transform()
 	var street_world := root.get_node_or_null("World")
-	if street_world:
-		await preload("res://world/story_pipeline_warmup.gd").run(tree, root, street_world, cam)
+	if street_world and not _aborted(should_abort):
+		var story_warmup = preload("res://world/story_pipeline_warmup.gd")
+		await story_warmup.run(tree, root, street_world, cam, story_warmup.PREPARE_TIMEOUT_MS, should_abort)
 	# Pause distant tile streaming during warmup so collect and sample batches do
 	# not compete with 24 ms pump frames or free tiles mid-collection.
 	var saved_budget := -1.0

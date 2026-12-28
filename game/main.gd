@@ -361,10 +361,15 @@ func _startup_scripts() -> Array:
 
 func prepare_connection_world():
 	# Build the shared city before connecting. begin() adds the Story systems.
-	if has_node("World"): return
+	# Serialize concurrent calls so cancelling a join during prep and retrying
+	# awaits the active build instead of creating a second World node.
+	while _connection_world_pending and is_inside_tree():
+		await get_tree().process_frame
+	if has_node("World") or not is_inside_tree(): return
 	_connection_world_pending = true
 	await _boot_wait()
-	await _start(true)
+	if is_inside_tree() and not has_node("World"):
+		await _start(true)
 	_connection_world_pending = false
 
 func _boot_wait():
@@ -439,6 +444,10 @@ func begin(new_game: bool, joining := false):  # b36 joining: a co-op client (ne
 	await get_tree().process_frame
 	await get_tree().process_frame
 	if _join_interrupted(joining_peer, l): return
+	# Wait for any cancelled join's city prep before checking whether World exists.
+	while _connection_world_pending and is_inside_tree():
+		if _join_interrupted(joining_peer, l): return
+		await get_tree().process_frame
 	# Build after the player chooses Continue / New Game so startup remains
 	# interactive while the renderer and world assets initialize.
 	if not has_node("World"):

@@ -20,7 +20,7 @@ func _friends() -> Node:
 	return get_tree().get_first_node_in_group("friends")
 
 func carrying() -> bool:
-	if not vase().is_empty(): return false
+	if not vase().is_empty() or home.placed_n(home.VASE.ID) > 0: return false
 	var friends := _friends()
 	return friends != null and int(friends.bag().get("wildflowers", 0)) > 0
 
@@ -28,7 +28,7 @@ func carrying() -> bool:
 # with the shelf full the vase stands between the two in the middle.
 func tables() -> Array:
 	var out: Array = []
-	if not vase().is_empty(): return out
+	if not vase().is_empty() or home.placed_n(home.VASE.ID) > 0: return out
 	var tops := [home.MANTEL]
 	for r in home.state().placed:
 		if home.is_surface(r): tops.append(int(r.uid))
@@ -85,7 +85,7 @@ func draw():
 	if is_instance_valid(_node): _node.queue_free()
 	_node = null
 	var v := vase()
-	if v.is_empty() or not is_instance_valid(home.room): return
+	if v.is_empty() or home.placed_n(home.VASE.ID) > 0 or not is_instance_valid(home.room): return
 	var on := int(v.on)
 	var cells: Array = home.surface_cells(on)
 	var here := Vector2i(int(v.x), int(v.z))

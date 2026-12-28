@@ -11,6 +11,7 @@ const SLOPE_COST := 3.0        # m of way for a metre up or down: rather along a
 const EAGER := 1.35            # pulls the search toward the goal: a good way soon, not the best one late
 const MAX_LOOKS := 9000
 const AROUND := [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1), Vector2i(1, 1), Vector2i(1, -1), Vector2i(-1, 1), Vector2i(-1, -1)]
+const TD_STAGE = preload("res://world/td_stage.gd")
 
 var world: Node
 var swim: Object
@@ -105,16 +106,25 @@ func _point(c: Vector2i) -> Vector2:
 func _half(q: Vector2) -> Vector2i:
 	return Vector2i(((q - from) / (CELL * 0.5)).round())
 
+static func _in_td_stage(q: Vector2) -> bool:
+	var f := TD_STAGE.FWD.normalized()
+	var s := Vector2(-f.y, f.x)
+	var d := q - (TD_STAGE.CENTER - f * TD_STAGE.DECK_BACK)
+	var a := d.dot(f) / (TD_STAGE.DECK_A + 1.0)
+	var b := d.dot(s) / (TD_STAGE.DECK_B + 1.0)
+	return a * a + b * b <= 1.0
+
 # The height of the ground there, NAN where nobody can walk. Looked at once.
 func _look(h: Vector2i) -> float:
 	var known: Variant = _y.get(h)
 	if known != null: return known
 	var q := from + Vector2(h) * CELL * 0.5
-	var y: float = world.ground_y(q)
-	for poly: PackedVector2Array in world.bld_grid.get(world._gcell(q), []):
-		if not Geometry2D.is_point_in_polygon(q, poly): continue
-		if not world.lm_keep.has(poly) and (world.dt_authored_footprints.has(poly) or not world._under_landmark(q)): y = NAN  # a house
-		elif not world.in_carriageway(q): _dear[h] = true
+	var y: float = NAN if _in_td_stage(q) else world.ground_y(q)
+	if is_finite(y):
+		for poly: PackedVector2Array in world.bld_grid.get(world._gcell(q), []):
+			if not Geometry2D.is_point_in_polygon(q, poly): continue
+			if not world.lm_keep.has(poly) and (world.dt_authored_footprints.has(poly) or not world._under_landmark(q)): y = NAN  # a house
+			elif not world.in_carriageway(q): _dear[h] = true
 	if swim and is_finite(y):
 		var water: Dictionary = swim.still_water_at(q)
 		if water.kind == "drop" or (water.kind != "none" and water.depth > WET and y < water.surface + 0.4): y = NAN

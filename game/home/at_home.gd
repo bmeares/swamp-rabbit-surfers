@@ -27,10 +27,11 @@ const SEATS := {
 	"piano": {"kind": "piano", "places": [Vector3(0, 0, .61)], "sound": "chair", "clip": "rest_keys"},
 	"record_console": {"kind": "records"},
 	"walt_tomato": {"kind": "tomato"},
+	"trail_vase": {"kind": "vase"},
 	"cat_bed": {"kind": "cat"},
 }
 const WORDS := {"seat": "F: Sit down", "bed": "F: Lie down", "piano": "F: Play the piano", "records": "F: Choose a record", "cat": "F: Pet the cat",
-	"board": "F: Look at your postcards", "table": "F: Put the flowers in a vase", "tomato": "F: Pick a garden tomato"}
+	"board": "F: Look at your postcards", "table": "F: Put the flowers in a vase", "tomato": "F: Pick a garden tomato", "vase": "F: Arrange your bouquet"}
 const STAYING := {"seat": "F: Stand up", "bed": "F: Sleep until morning", "cat": "F: Let the cat sleep", "board": "F: Step back"}
 # Little tunes to begin with: [note, second].
 const TUNES := [
@@ -114,6 +115,7 @@ func nearest(p: Node3D) -> Dictionary:
 
 func _free(s: Dictionary, p: Node3D) -> bool:
 	if s.kind == "tomato": return p == home.main.me() and not home.state().get("tomato_picked", false)
+	if s.kind == "vase": return p == home.main.me() and home.can_arrange_vase()
 	if s.kind in ["records", "board", "table"]: return true
 	if s.kind == "cat": return not staying.values().any(func(o): return o.spot.kind == "cat" and o.spot.uid == s.uid and o.p != p)
 	return _place(s, p) >= 0
@@ -161,6 +163,7 @@ func use(p: Node3D) -> bool:
 func begin(p: Node3D, spot: Dictionary, at_once := false) -> bool:
 	if spot.is_empty() or p.parked: return false
 	if spot.kind == "tomato": return p == home.main.me() and home.pick_tomato(spot)
+	if spot.kind == "vase": return p == home.main.me() and home.arrange_vase(spot)
 	if spot.kind == "records":
 		home.open_records()
 		return true

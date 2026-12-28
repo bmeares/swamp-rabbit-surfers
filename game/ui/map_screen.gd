@@ -288,6 +288,7 @@ const PARK_CLASSES := ["all", "pocket", "neighborhood", "community", "regional"]
 var _shade: ColorRect
 var _search_row: HBoxContainer
 var _clear_search: Button
+var _all_places: Button
 var _edit_back: Button
 var _keyboard := 0.0
 var _tabs: HBoxContainer
@@ -397,6 +398,15 @@ func _build_panel():
 		v.add_child(_search_row)
 	else:
 		v.add_child(search)
+		_all_places = Button.new()
+		_all_places.name = "AllPlaces"
+		_all_places.text = "Show all places"
+		_all_places.icon = ART.ICONS.texture("back", 16, GOLD)
+		_all_places.theme_type_variation = "ChipButton"
+		_all_places.custom_minimum_size.y = 34
+		_all_places.visible = false
+		_all_places.pressed.connect(_leave_nearby)
+		v.add_child(_all_places)
 	list = _result_list("Results", _select_place)
 	v.add_child(list)
 	ART.type(_no_matches, ART.body(), 17, TEXT)
@@ -479,6 +489,12 @@ func _clear_query():
 	_filter()
 	search.grab_focus()
 	search.edit()
+
+func _leave_nearby():
+	search.text = ""
+	_filter()
+	if list.visible: list.grab_focus()
+	else: search.grab_focus()
 
 func _show_tab(section: String):
 	if _guide == null: return
@@ -2272,6 +2288,7 @@ func _refresh_rows():
 func _results():
 	search.placeholder_text = "Nearby places" if _cluster_results else "Search an address or place"
 	if _clear_search: _clear_search.visible = _cluster_results or not search.text.is_empty()
+	if _all_places: _all_places.visible = _cluster_results and search.visible
 	_no_matches.visible = search.visible and shown.is_empty()
 	list.visible = search.visible and not shown.is_empty()
 	if list is PLACE_ROWS:

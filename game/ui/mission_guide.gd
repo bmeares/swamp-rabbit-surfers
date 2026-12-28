@@ -72,6 +72,7 @@ var _line_text := ""          # what the quiet line was last laid out for: words
 var _line_view := Vector2.ZERO
 const ROUTE_S := 0.1          # the route is followed ten times a second; the arrows glide in between
 var _road_t := 0.0
+var _road_aim := Vector2.INF
 var _resting := false         # hidden and faded out: nothing to do before it may show again
 
 func _ready():
@@ -328,6 +329,7 @@ func refresh_destination():
 	objective_key = ""
 	road.destination = Vector2.INF
 	road.path.clear()
+	_road_aim = Vector2.INF
 	arrows.clear()
 	if is_instance_valid(beacon): beacon.visible=false
 	_obj_dist = ""
@@ -440,10 +442,12 @@ func _process(dt):
 		arrows.clear()
 		road.path.clear()
 		road.destination = Vector2.INF
+		_road_aim = Vector2.INF
 		_obj_dist = ""
 		navigation.hide()
 		return
 	var at := Vector2(p.global_position.x,p.global_position.z)
+	var distance := at.distance_to(Vector2(target.x,target.z))
 	var aim := target
 	var following_rider := not baking and personal and outing.has("trail")
 	if following_rider:
@@ -453,12 +457,14 @@ func _process(dt):
 	else:
 		_road_t += dt
 		if look_again or _road_t >= ROUTE_S:
-			road.update(at,Vector2(target.x,target.z),_road_t)
+			_road_aim = road.update(at,Vector2(target.x,target.z),_road_t,p.global_position.y,target.y)
 			_road_t = 0.0
+		var same_level := absf(p.global_position.y - target.y) <= 3.5
+		if road.ready and not road._final and (distance >= 15.0 or not same_level) and _road_aim.is_finite():
+			aim = Vector3(_road_aim.x, p.global_position.y, _road_aim.y)
 	if is_instance_valid(road_arrows): road_arrows.show()
 	_tick_arrows(dt, at)
 	var delta: Vector3 = aim - p.global_position
-	var distance := at.distance_to(Vector2(target.x,target.z))
 	if beacon.global_position != target: beacon.global_position = target
 	beacon.visible = (baking or outing.is_empty()) and distance > 3.5 and not (main.content and main.content.flight.flying())   # in the air the gold ring is the mark
 	parcel.visible=baking
@@ -619,8 +625,9 @@ func _free_slot() -> int:
 		if not taken.has(i): return i
 	return -1
 
-func _ground(xz: Vector2) -> Vector3:
-	return main.ground(xz) if main and main.has_method("ground") else Vector3(xz.x, 0.0, xz.y)
+func _ground(xz: Vector2, under := false) -> Vector3:
+	if main == null or not main.has_method("ground"): return Vector3(xz.x, 0.0, xz.y)
+	return main.ground(xz, true) if under else main.ground(xz)
 
 # b33 QA: the route runs on street centre lines, so the chevrons sat on the double yellow and the paint cut through
 # them. On a carriageway they move to the right-hand lane (US traffic side) when the whole chevron still fits on the
@@ -678,10 +685,12 @@ func _arrow_target(s: float) -> Array:
 	var smp: Array = road.sample(s, 3.0)
 	var xz: Vector2 = smp[0]
 	var d: Vector2 = smp[1]
-	xz += Vector2(-d.y, d.x) * _lane_offset(xz, d)
-	var c := _ground(xz)
-	var f := _ground(xz + d * 1.1)
-	var b := _ground(xz - d * 1.1)
+	var under: bool = road.is_trail_at(s)
+	if not under:
+		xz += Vector2(-d.y, d.x) * _lane_offset(xz, d)
+	var c := _ground(xz, under)
+	var f := _ground(xz + d * 1.1, under)
+	var b := _ground(xz - d * 1.1, under)
 	var dy := f.y - b.y
 	var fwd := Vector3(d.x, dy / 2.2 if absf(dy) < 0.6 and absf((f.y + b.y) * 0.5 - c.y) < 0.25 else 0.0, d.y).normalized()
 	var right := fwd.cross(Vector3.UP).normalized()
@@ -711,7 +720,9 @@ func _tick_arrows(dt: float, at: Vector2):
 	_arrow_k = arrow_k
 	var was_s := _arrow_s
 	var window := Vector3i(0, -1, _arrow_ver)  # none wanted
-	var near_goal := not target.is_finite() or at.distance_to(Vector2(target.x, target.z)) < 15.0
+	var p: Node3D = main.me() if main and main.has_method("me") else null
+	var same_level := p == null or absf(p.global_position.y - target.y) <= 3.5
+	var near_goal := not target.is_finite() or (same_level and at.distance_to(Vector2(target.x, target.z)) < 15.0)
 	if road.ready and road.path.size() >= 2 and not near_goal and not own_route and (not road.has_method("show_arrows") or road.show_arrows(_diff_level())):  # b39 Hard: lighter arrows
 		if road.version != _arrow_ver:
 			_arrow_ver = road.version

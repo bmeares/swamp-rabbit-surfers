@@ -11,7 +11,7 @@ import tempfile
 
 import landing_page as page
 
-VERSION = "2.71.0"
+VERSION = "2.72.0"
 ORIGIN = page.SITE_URL
 INSTALLERS = {platform: f"{ORIGIN}update/releases/{VERSION}/swamp_rabbit_surfers-{VERSION}{suffix}"
               for platform, suffix in [("linux", "-linux.tar.gz"), ("windows", "-windows.zip"),
@@ -67,7 +67,7 @@ def stage(dest):
         assert "dl-" + platform in catalog.ids, platform
         assert INSTALLERS[platform] in catalog.refs
     assert page.mac_download(VERSION, INSTALLERS["macos"]) in catalog.refs
-    assert "2.71.0-mac1" in text and STEAM["url"] in catalog.refs
+    assert "2.72.0-mac1" in text and STEAM["url"] in catalog.refs
     assert "/play/" in catalog.refs and NOTES in text
     assert len(catalog.clips) == 2
     for ref in catalog.refs:

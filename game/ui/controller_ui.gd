@@ -339,13 +339,13 @@ func fit(root: Node):
 	if r.size.y < view.y - 1.0:
 		if r.end.y > view.y - m: shift.y = -minf(r.end.y - (view.y - m), maxf(0.0, r.position.y - m))
 		if r.position.y < m: shift.y = m - r.position.y
-	elif r.position.y > 0.0: shift.y = -r.position.y
-	elif r.end.y < view.y: shift.y = view.y - r.end.y
+	elif not (r.position.y <= 1.0 and r.end.y >= view.y - 1.0):
+		shift.y = -r.position.y if r.position.y > 0.0 else view.y - r.end.y
 	if r.size.x < view.x - 1.0:
 		if r.end.x > view.x - m: shift.x = -minf(r.end.x - (view.x - m), maxf(0.0, r.position.x - m))
 		if r.position.x < m: shift.x = m - r.position.x
-	elif r.position.x > 0.0: shift.x = -r.position.x
-	elif r.end.x < view.x: shift.x = view.x - r.end.x
+	elif not (r.position.x <= 1.0 and r.end.x >= view.x - 1.0):
+		shift.x = -r.position.x if r.position.x > 0.0 else view.x - r.end.x
 	if shift != Vector2.ZERO: c.global_position += shift
 
 # Legacy menus that are a bare column of buttons (fast travel, Bike Taxi) get the

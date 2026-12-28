@@ -7,6 +7,7 @@
 extends SceneTree
 
 const GEO = preload("res://crowd/geo.gd")
+const BRIDGES = preload("res://world/unity_trail_bridges.gd")
 
 class Stub extends Node3D:
 	var wj := {}
@@ -236,5 +237,166 @@ func _initialize():
 	ok("deck", deck_off == 0, "%d car samples on the S Main arch deck, %d on any other road %s" % [deck_on, deck_off, deck_info])
 	ok("stationary", max_still <= 20.0, "longest stand-still %.1f s (limit 20)" % max_still)
 	ok("speed", mean_v >= 2.0 and min_cars >= 5, "mean speed %.2f m/s (floor 2.0), %d..%d cars" % [mean_v, min_cars, max_cars])
+	willard_bridge_check(tr)
 	print("CHECK ", "FAIL" if bad > 0 else "PASS")
 	quit(1 if bad > 0 else 0)
+
+func _willard_car(tr: Node, ri: int, s: float, dir: int) -> Dictionary:
+	var l: Dictionary = tr.roads[ri].line
+	var f0: Vector2 = GEO.tangent(l, s) * dir
+	var car := {"ri": ri, "s": s, "dir": dir, "v": 0.0, "tstop_k": tr.NOJ, "tstop_xz": Vector2.INF, "tc_hold": false, "tc_yield_t": 0.0,
+		"pause": 0.0, "xz": Vector2.ZERO, "yaw": 0.0, "model": "sedan", "paint": tr.PAINTS[0],
+		"node": null, "blocked": 0.0, "honked": false, "wheel": 0.0, "target": 0.0, "id": 900001 + tr.cars.size(),
+		"jsig": -1, "ji": 0, "holds": [], "jdone": tr.NOJ, "jwait": 0.0, "nxt": null,
+		"stall": 0.0, "obsb": false, "prox": null, "dead": false, "force": false, "room": INF, "far_dt": 0.0, "nscan": 0}
+	tr._enter(car, ri)
+	car.v = car.v0
+	car.xz = GEO.at(l, s) + GEO.right(f0) * car.lane
+	car.yaw = GEO.yaw(f0)
+	tr.cars.append(car)
+	return car
+
+func _willard_station(tr: Node, car: Dictionary) -> float:
+	var axis := BRIDGES.WILLARD_A.direction_to(BRIDGES.WILLARD_B)
+	var c := GEO.at(tr.roads[car.ri].line, car.s)
+	return (c - BRIDGES.WILLARD_A).dot(axis)
+
+func _step_willard(tr: Node, car: Dictionary, dt: float, rider_pos: Vector2):
+	tr._now += dt
+	tr._frame += 1
+	tr._pos = rider_pos
+	tr._rebuild(rider_pos)
+	tr._drive(car, dt, true)
+
+func willard_bridge_check(tr: Node):
+	var bridge_ri := -1
+	var north_ri := -1
+	var south_ri := -1
+	for ri in tr.roads.size():
+		var pts: PackedVector2Array = tr.roads[ri].line.pts
+		if BRIDGES.is_willard_bridge(pts):
+			bridge_ri = ri
+		elif pts[0].is_equal_approx(BRIDGES.WILLARD_A) or pts[-1].is_equal_approx(BRIDGES.WILLARD_A):
+			north_ri = ri
+		elif pts[0].is_equal_approx(BRIDGES.WILLARD_B) or pts[-1].is_equal_approx(BRIDGES.WILLARD_B):
+			south_ri = ri
+	var rev_pts := PackedVector2Array([BRIDGES.WILLARD_B, BRIDGES.WILLARD_A])
+	var segs_ok := bridge_ri >= 0 and north_ri >= 0 and south_ri >= 0 and BRIDGES.is_willard_bridge(rev_pts)
+	var bridge_ok: bool = segs_ok and not tr.bad(bridge_ri) and not tr.bad(north_ri) and not tr.bad(south_ri)
+	ok("willard_ok", bridge_ok, "bridge ri=%d (bad=%s), north ri=%d, south ri=%d" % [
+		bridge_ri, str(tr.bad(bridge_ri)) if bridge_ri >= 0 else "?", north_ri, south_ri])
+	if not bridge_ok:
+		return
+	for c in tr.cars.duplicate():
+		tr._drop(c)
+	crowd.agents.clear()
+	var far_pos := Vector2(-1250.0, -1200.0)
+	p.global_position = main.ground(far_pos) + Vector3.UP * 0.2
+	var dt := 1.0 / 60.0
+	var half_y: float = tr.CAR_HALF.y
+	# 1. Southbound traversal: north_ri -> bridge_ri -> south_ri
+	var nl: Dictionary = tr.roads[north_ri].line
+	var sb_car := _willard_car(tr, north_ri, nl.len - 40.0, 1)
+	var sb_visited := {sb_car.ri: true}
+	var sb_uturns := 0
+	var sb_stops := []
+	var sb_stopped := false
+	for _step in 1500:
+		_step_willard(tr, sb_car, dt, far_pos)
+		sb_visited[sb_car.ri] = true
+		if sb_car.dir != 1: sb_uturns += 1
+		var st := _willard_station(tr, sb_car)
+		if sb_car.v < 0.05:
+			if not sb_stopped:
+				sb_stopped = true
+				sb_stops.append({"ri": sb_car.ri, "station": st, "front": st + half_y, "dur": 0.0})
+			sb_stops[-1].dur += dt
+			sb_stops[-1].front = maxf(sb_stops[-1].front, st + half_y)
+		else:
+			sb_stopped = false
+		if sb_car.ri == south_ri and sb_car.s >= 30.0:
+			break
+	var sb_pass: bool = sb_visited.has(north_ri) and sb_visited.has(bridge_ri) and sb_visited.has(south_ri) \
+		and sb_uturns == 0 and sb_stops.size() == 2 \
+		and sb_stops[0].ri == north_ri and sb_stops[0].dur >= 1.8 and sb_stops[0].front <= -6.40 \
+		and sb_stops[1].ri == bridge_ri and sb_stops[1].dur >= 1.8 and sb_stops[1].front <= 19.68
+	ok("willard_sb", sb_pass, "visited=%s uturns=%d stops=%d %s" % [
+		str(sb_visited.keys()), sb_uturns, sb_stops.size(),
+		"" if sb_stops.size() < 2 else "north(front=%.2f<= -6.40 dur=%.2fs) bridge(front=%.2f<=19.68 dur=%.2fs)" % [
+			sb_stops[0].front, sb_stops[0].dur, sb_stops[1].front, sb_stops[1].dur]])
+	tr._drop(sb_car)
+	# 2. Northbound traversal: south_ri -> bridge_ri -> north_ri
+	var nb_car := _willard_car(tr, south_ri, 28.0, -1)
+	var nb_visited := {nb_car.ri: true}
+	var nb_uturns := 0
+	var nb_stops := []
+	var nb_stopped := false
+	for _step in 1500:
+		_step_willard(tr, nb_car, dt, far_pos)
+		nb_visited[nb_car.ri] = true
+		if nb_car.dir != -1: nb_uturns += 1
+		var st := _willard_station(tr, nb_car)
+		if nb_car.v < 0.05:
+			if not nb_stopped:
+				nb_stopped = true
+				nb_stops.append({"ri": nb_car.ri, "station": st, "front": st - half_y, "dur": 0.0})
+			nb_stops[-1].dur += dt
+			nb_stops[-1].front = minf(nb_stops[-1].front, st - half_y)
+		else:
+			nb_stopped = false
+		if nb_car.ri == north_ri and nb_car.s <= nl.len - 30.0:
+			break
+	var nb_pass: bool = nb_visited.has(south_ri) and nb_visited.has(bridge_ri) and nb_visited.has(north_ri) \
+		and nb_uturns == 0 and nb_stops.size() == 2 \
+		and nb_stops[0].ri == south_ri and nb_stops[0].dur >= 1.8 and nb_stops[0].front >= 25.73 \
+		and nb_stops[1].ri == bridge_ri and nb_stops[1].dur >= 1.8 and nb_stops[1].front >= 0.65
+	ok("willard_nb", nb_pass, "visited=%s uturns=%d stops=%d %s" % [
+		str(nb_visited.keys()), nb_uturns, nb_stops.size(),
+		"" if nb_stops.size() < 2 else "south(front=%.2f>=25.73 dur=%.2fs) bridge(front=%.2f>=0.65 dur=%.2fs)" % [
+			nb_stops[0].front, nb_stops[0].dur, nb_stops[1].front, nb_stops[1].dur]])
+	tr._drop(nb_car)
+	# 3. Yielding at trail crossing while a trail pedestrian is within 7 m, then proceeding once clear
+	var scx := GEO.at(tr.roads[south_ri].line, tr.tcross(south_ri)[0])
+	crowd.agents.append({"kind": "trail", "xz": scx, "v": 1.4})
+	var y_car := _willard_car(tr, bridge_ri, 2.0, 1)
+	var held_s := 0.0
+	var max_front := -INF
+	for _step in 420:  # 7.0 s with pedestrian at crossing (brakes in ~2.5 s, holds >= 4.0 s)
+		_step_willard(tr, y_car, dt, far_pos)
+		var st := _willard_station(tr, y_car)
+		if y_car.v < 0.05:
+			held_s += dt
+			max_front = maxf(max_front, st + half_y)
+	var stayed_behind: bool = y_car.ri == bridge_ri and y_car.v < 0.05 and held_s >= 3.5 and y_car.tc_yield_t >= 1.5 and max_front <= 19.68
+	crowd.agents.clear()
+	var cleared := false
+	for _step in 480:  # up to 8.0 s after pedestrian leaves
+		_step_willard(tr, y_car, dt, far_pos)
+		if y_car.ri == south_ri and y_car.s >= 15.0:
+			cleared = true
+			break
+	tr._drop(y_car)
+	# 4. Yielding to player rider at north crossing (NB on bridge), then proceeding once player leaves
+	var ncx := GEO.at(tr.roads[north_ri].line, tr.tcross(north_ri)[0])
+	p.global_position = main.ground(ncx) + Vector3.UP * 0.2
+	var py_car := _willard_car(tr, bridge_ri, tr.roads[bridge_ri].line.len - 2.0, -1)
+	var p_held_s := 0.0
+	var min_front := INF
+	for _step in 420:  # 7.0 s with player at crossing (brakes in ~2.7 s, holds >= 4.0 s)
+		_step_willard(tr, py_car, dt, ncx)
+		var st := _willard_station(tr, py_car)
+		if py_car.v < 0.05:
+			p_held_s += dt
+			min_front = minf(min_front, st - half_y)
+	var p_stayed_behind: bool = py_car.ri == bridge_ri and py_car.v < 0.05 and p_held_s >= 3.5 and py_car.tc_yield_t >= 1.5 and min_front >= 0.65
+	p.global_position = main.ground(far_pos) + Vector3.UP * 0.2
+	var p_cleared := false
+	for _step in 480:
+		_step_willard(tr, py_car, dt, far_pos)
+		if py_car.ri == north_ri and py_car.s <= nl.len - 15.0:
+			p_cleared = true
+			break
+	tr._drop(py_car)
+	ok("willard_yd", stayed_behind and cleared and p_stayed_behind and p_cleared,
+		"ped(held=%.2fs front=%.2f<=19.68 cleared=%s) player(held=%.2fs front=%.2f>=0.65 cleared=%s)" % [
+			held_s, max_front, str(cleared), p_held_s, min_front, str(p_cleared)])

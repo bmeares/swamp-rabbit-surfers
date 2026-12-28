@@ -332,7 +332,7 @@ func join(c: String) -> Error:
 
 func _needs_build() -> bool:
 	var m := main()
-	return m.menus and m.menus.title_ui and not m.has_node("World") and m.has_method("_start")
+	return m.menus and m.menus.title_ui and m.has_method("_start") and (not m.has_node("World") or bool(m.get("_connection_world_pending")))
 
 # Online: ask the relay first (room there? same version? room for one more?), so a typo or an old build never
 # waits through the world build; then build, then join.
@@ -385,7 +385,8 @@ func _build_then_connect(then: Callable, generation: int):
 	await get_tree().process_frame
 	if not _join_current(generation): return
 	await m.prepare_connection_world()
-	while not m.world_ready:
+	if not _join_current(generation): return
+	while is_instance_valid(m) and m.is_inside_tree() and not m.world_ready:
 		if not _join_current(generation): return
 		await get_tree().process_frame
 	if not _join_current(generation): return

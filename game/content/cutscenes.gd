@@ -871,7 +871,26 @@ func _pre_stream(shots: Array):
 	if w == null or not ("stream_extra" in w): return
 	var pts: Array = []
 	for sh in shots: pts.append(Vector2(float(sh.look[0]), float(sh.look[1])))
-	w.stream_extra = pts
+	if w.has_method("prewarm_tour"):
+		w.prewarm_tour(pts)
+	else:
+		w.stream_extra = pts
+
+func _tour_wait_black(shot: Dictionary, cap_ms: int) -> int:
+	var w: Node = main.get_node_or_null("World")
+	var t0 := Time.get_ticks_msec()
+	var boosted := false
+	if w:
+		if not _tour_ready(shot) and "pump_budget_ms" in w:
+			w.pump_budget_ms = float(main.COVERED_STREAM_BUDGET_MS)
+			boosted = true
+		if w.has_method("stream") and w.has_method("_focus"):
+			w.stream(w._focus())
+	while not _tour_ready(shot) and Time.get_ticks_msec() - t0 < cap_ms and not _skip and not _abort:
+		await get_tree().process_frame
+	if boosted and is_instance_valid(w) and "pump_budget_ms" in w:
+		w.pump_budget_ms = float(w.STREAM_BUDGET_MS)
+	return Time.get_ticks_msec() - t0
 
 func _play_tour(id: String):
 	var sc: Dictionary = scenes[id]
@@ -920,13 +939,10 @@ func _play_tour(id: String):
 		cam.fov = float(shot.get("fov", 55.0))
 		cam.global_transform = tour_pose(shot, 0.0)
 		_tour_kids(shot)
-		_pre_stream([shot])  # keep this shot's own area streaming (the camera now sits here)
+		_pre_stream([shot, shots[i + 1]] if i + 1 < shots.size() else [shot])  # keep this shot's area + preserve pre-built next shot
 		# under the dip (or the first black): normally ready at once, because the previous shot streamed this area ahead
-		var t0 := Time.get_ticks_msec()
 		var cap := tour_wait_ms if i == 0 else TOUR_DIP_WAIT_MS
-		while not _tour_ready(shot) and Time.get_ticks_msec() - t0 < cap and not _skip and not _abort:
-			await get_tree().process_frame
-		entry.wait_ms = Time.get_ticks_msec() - t0
+		entry.wait_ms = await _tour_wait_black(shot, cap)
 		for k in 3:  # a few frames so freshly built tiles and LODs settle under the black
 			await get_tree().process_frame
 		if _skip or _abort: break
@@ -934,7 +950,7 @@ func _play_tour(id: String):
 		var secs := float(shot.get("secs", 8.0))
 		view.fade_to(0.0, TOUR_DIP_IN if i > 0 else 0.7)
 		entry.shown = true
-		_pre_stream([shot, shots[i + 1]] if i + 1 < shots.size() else [shot])  # stream the next shot's area during this one
+		var chained := false
 		var done := [false]
 		var cb := func(): done[0] = true
 		view.advanced.connect(cb)
@@ -949,6 +965,9 @@ func _play_tour(id: String):
 			el += dt
 			cam.global_transform = tour_pose(shot, el / secs)
 			_tick_kids(dt)
+			if not chained and i + 2 < shots.size() and _tour_ready(shots[i + 1]):
+				chained = true
+				_pre_stream([shot, shots[i + 1], shots[i + 2]])
 			if done[0] and view.typed() and el > 1.5: break
 			if el >= secs and view.typed() and el >= 2.0 + str(shot.text).length() / 22.0:
 				# b38: never cut into a half-loaded place: hold this shot a little longer until the next one is ready
@@ -990,6 +1009,7 @@ func _play_tour(id: String):
 			await _play_epilogue(ep, who, env, env_was)
 	elif not _abort:
 		await view.fade_to(1.0, 0.3)
+	_pre_stream([])
 	_music_stop()
 	view.set_dim(0.0)
 	if env and not env_was.is_empty():
@@ -1052,12 +1072,11 @@ func _play_epilogue(ep: Dictionary, who: String, env, env_was: Dictionary):
 	cam.global_transform = tour_pose(ep, 0.0)
 	_pre_stream([ep])
 	_music_stop()  # the finale cue rings out (its last chord has played); Audio.music's festival set follows
-	var t0 := Time.get_ticks_msec()
-	while not _tour_ready(ep) and Time.get_ticks_msec() - t0 < TOUR_DIP_WAIT_MS and not _skip and not _abort:
-		await get_tree().process_frame
-	entry.wait_ms = Time.get_ticks_msec() - t0
+	entry.wait_ms = await _tour_wait_black(ep, TOUR_DIP_WAIT_MS)
 	for f in 3: await get_tree().process_frame
-	if _skip or _abort: return
+	if _skip or _abort:
+		_pre_stream([])
+		return
 	view.show_line(_name(who), who, DIFF.text(main, str(ep.text)), false)
 	view.fade_to(0.0, EPI_FADE_IN)
 	entry.shown = true
@@ -1077,6 +1096,7 @@ func _play_epilogue(ep: Dictionary, who: String, env, env_was: Dictionary):
 		if el >= secs and view.typed() and el >= 2.0 + str(ep.text).length() / 22.0: break
 	if view.advanced.is_connected(cb): view.advanced.disconnect(cb)
 	view.clear_text()
+	_pre_stream([])
 	if not _abort: await view.fade_to(1.0, 0.9)
 	tour_shot = ""
 

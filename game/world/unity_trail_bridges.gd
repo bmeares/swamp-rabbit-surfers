@@ -123,6 +123,11 @@ static func bank_drop(p: Vector2) -> float:
 	var offset := p.distance_to(Geometry2D.get_closest_point_to_segment(p,a,b))
 	return .35 * (1. - smoothstep(6., 10., offset))
 
+static func is_willard_bridge(pts: PackedVector2Array) -> bool:
+	if pts.size() < 2: return false
+	return (pts[0].is_equal_approx(WILLARD_A) and pts[-1].is_equal_approx(WILLARD_B)) \
+		or (pts[0].is_equal_approx(WILLARD_B) and pts[-1].is_equal_approx(WILLARD_A))
+
 static func road_profile(street: String, pts: PackedVector2Array) -> Dictionary:
 	if street == "Willard Street":
 		if pts[0].is_equal_approx(WILLARD_A) and pts[-1].is_equal_approx(WILLARD_B):
@@ -146,6 +151,8 @@ static func road_profile(street: String, pts: PackedVector2Array) -> Dictionary:
 		pts[0] = HUDSON_A
 		pts[1] = HUDSON_B
 		return {"hw":4., "y":[HUDSON_Y, HUDSON_Y], "walk_m":HUDSON_WALK, "thick":.55}
+	elif pts.size() >= 2 and pts[0].is_equal_approx(HUDSON_B):
+		pts[1] = HUDSON_B + HUDSON_A.direction_to(HUDSON_B)*pts[1].distance_to(HUDSON_B)
 	return NO_PROFILE
 
 # HeightMapShape3D and Terrain3D split a square on opposite diagonals.
@@ -204,7 +211,7 @@ static func _channel(terrain: Node, centre: Vector2, flow: Vector2, a: Vector2, 
 	var axis := a.direction_to(b)
 	var west := a == WILLARD_A
 	var length := a.distance_to(b)
-	var bounds := Rect2(a, Vector2.ZERO).expand(b).grow(24.)
+	var bounds := Rect2(a, Vector2.ZERO).expand(b).grow(24. if west else 28.)
 	var upstream := WILLARD_BEND.direction_to(WILLARD_UPSTREAM)
 	if west: bounds = bounds.expand(WILLARD_BEND + upstream*INLET_LENGTH - Vector2(8.,8.))
 	var lo := Vector2i(((bounds.position-terrain.origin)/px).floor())
@@ -225,6 +232,18 @@ static func _channel(terrain: Node, centre: Vector2, flow: Vector2, a: Vector2, 
 			var weight := smoothstep(-8.,-3.,rise) * (1.-smoothstep(12. if west else 17.,23.,rise))
 			weight *= 1. - smoothstep(6.5 if west else 7., 10., from_road)
 			y = lerpf(y,level + rise*(.012 if west else .055),weight)
+			# Grade Hudson's south approach from the level abutment across the
+			# south-bank trail and smoothly up onto the hillside (< 8% grade,
+			# keeping the crossing trail's cross-slope below 4%).
+			if not west:
+				var south := u - length
+				if south > -2.:
+					var sr := maxf(0., south)
+					var s_target := level + .062 * (sr * sr / 10. if sr < 5. else sr - 2.5)
+					if south > 14.: s_target = minf(s_target, old)
+					var s_weight := smoothstep(-2., 0., south) * (1. - smoothstep(20., 26., south))
+					s_weight *= 1. - smoothstep(7., 10., from_road)
+					y = lerpf(y, s_target, s_weight)
 			# Hold the inside of the sharp Hagins turn at the dry-bank
 			# elevation, including where the 8 m grid spans the corner.
 			if not west:

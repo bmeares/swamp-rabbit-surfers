@@ -111,9 +111,6 @@ WEB_REPLACEMENTS = {
         'Viewport.SCREEN_SPACE_AA_DISABLED',
     ),),
     "games/cup/race.gd": (("Viewport.SCREEN_SPACE_AA_FXAA", "Viewport.SCREEN_SPACE_AA_DISABLED"),),
-    # A player can start the match before the cheer timer expires. A bound
-    # method disconnects on object free, avoiding a freed lambda capture.
-    "games/lobby.gd": (("func(): if is_instance_valid(a): a.cheer(false)", "a.cheer.bind(false)"),),
     # The WebGL MultiMesh path can draw corrupt particle geometry at midfield
     # even with a zero-initialized buffer. Only replace the two render pools.
     "games/fx.gd": (
@@ -127,7 +124,10 @@ WEB_REPLACEMENTS = {
 
 def web_script(rel, text):
     for native, browser in WEB_REPLACEMENTS[rel]:
-        text = text.replace(native, browser)
+        count = text.count(native)
+        if count != 1:
+            raise ValueError(f"web replacement anchor in {rel} matched {count} times (expected 1): {native!r}")
+        text = text.replace(native, browser, 1)
     return text
 
 

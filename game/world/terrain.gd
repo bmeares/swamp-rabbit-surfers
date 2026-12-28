@@ -632,7 +632,7 @@ func _carve_river_spans() -> void:
 # sources can be remapped to bytecode, so their source MD5 comes from the real
 # global-cache bake manifest when FileAccess cannot see the original script.
 static func startup_sources() -> Array[String]:
-	return [STARTUP_SCRIPT, HM + ".json", HM + (".rgba.bin" if FileAccess.file_exists(HM + ".rgba.bin") else ".bin"),
+	return [STARTUP_SCRIPT, "res://world/unity_trail_bridges.gd", HM + ".json", HM + (".rgba.bin" if FileAccess.file_exists(HM + ".rgba.bin") else ".bin"),
 		"res://data/world.json", "res://interact/lakes.json", "res://data/path_grade.json"]
 
 static func startup_source_hashes() -> Dictionary:
@@ -641,10 +641,11 @@ static func startup_source_hashes() -> Dictionary:
 	for source: String in startup_sources():
 		if FileAccess.file_exists(source):
 			result[source] = FileAccess.get_md5(source)
-		elif source == STARTUP_SCRIPT:
-			var value: Variant = JSON.parse_string(FileAccess.get_file_as_string(STARTUP_BOOTSTRAP)) if FileAccess.file_exists(STARTUP_BOOTSTRAP) else null
-			if value is Dictionary:
-				bootstrap = value.get("files", {})
+		elif source.ends_with(".gd"):
+			if bootstrap.is_empty():
+				var value: Variant = JSON.parse_string(FileAccess.get_file_as_string(STARTUP_BOOTSTRAP)) if FileAccess.file_exists(STARTUP_BOOTSTRAP) else null
+				if value is Dictionary:
+					bootstrap = value.get("files", {})
 			result[source] = bootstrap.get(source, "")
 		else:
 			result[source] = ""
@@ -1790,10 +1791,19 @@ func _terrain_tick():
 		_aerial_poll()
 		PerfTelemetry.add(&"terrain_aerial", Time.get_ticks_usec() - ta)
 	if _web:
-		var wf := get_tree().get_nodes_in_group("collide_focus")
-		if wf:
-			_web_at = Vector2(wf[0].global_position.x, wf[0].global_position.z)
-		_web.update(_web_at)
+		var world := get_parent()
+		var main_node := world.get_parent() if world else null
+		var cs = main_node.get("cutscenes") if main_node else null
+		var extra: Array = world.get("stream_extra") if world and world.get("stream_extra") is Array else []
+		var use_cam: bool = (cs != null and cs.has_method("active") and cs.active()) or not extra.is_empty()
+		var active_cam := get_viewport().get_camera_3d() if use_cam and get_viewport() else null
+		if active_cam:
+			_web_at = Vector2(active_cam.global_position.x, active_cam.global_position.z)
+		else:
+			var wf := get_tree().get_nodes_in_group("collide_focus")
+			if wf:
+				_web_at = Vector2(wf[0].global_position.x, wf[0].global_position.z)
+		_web.update(_web_at, extra)
 	if cam:
 		if cam.current:  # belt and braces: the proxy never renders
 			cam.clear_current(false)

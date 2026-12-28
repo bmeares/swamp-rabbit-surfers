@@ -238,28 +238,44 @@ def mill_query(lms):
     return f"[out:json][timeout:120];({boxes});out geom;"
 
 
+DRIVABLE_HIGHWAYS = {"motorway", "trunk", "primary", "secondary", "tertiary", "unclassified", "residential", "living_street"}
+
+
 def convert(osm):
     w = {"origin": [LAT0, LON0], "bands": [] if SCALE_1TO1 else BANDS, "scale_1to1": SCALE_1TO1, "roads": [], "trail": [], "river": [],
          "buildings": [], "parks": [], "water": [],
          "srt": [], "runways": [], "aprons": []}  # srt: indices into trail of the SRT relation's ways, in member order (mile markers)
-    trail_ids, seen = set(), set()
+    way_hw = {el["id"]: el.get("tags", {}).get("highway", "") for el in osm["elements"] if el["type"] == "way"}
+    trail_ids, srt_seen, seen = set(), set(), set()
     for el in osm["elements"]:
-        if el["type"] == "relation":  # route=bicycle: take member way geometry as trail
+        if el["type"] == "relation":  # route=bicycle: only non-drivable ways / SRT members become trail; never swallow drivable streets
+            is_srt = el.get("tags", {}).get("name") == "Swamp Rabbit Trail"
             for m in el.get("members", []):
-                if m["type"] == "way" and "geometry" in m and m["ref"] not in trail_ids and inside(m):
-                    trail_ids.add(m["ref"])
-                    if el.get("tags", {}).get("name") == "Swamp Rabbit Trail":
-                        w["srt"].append(len(w["trail"]))
-                    w["trail"].append([project(p["lat"], p["lon"]) for p in m["geometry"]])
+                if m["type"] != "way" or "geometry" not in m or not inside(m):
+                    continue
+                ref = m["ref"]
+                drivable = way_hw.get(ref, "") in DRIVABLE_HIGHWAYS
+                if not is_srt and drivable:
+                    continue
+                if ref in trail_ids or ref in srt_seen:
+                    continue
+                if drivable:
+                    srt_seen.add(ref)
+                else:
+                    trail_ids.add(ref)
+                if is_srt:
+                    w["srt"].append(len(w["trail"]))
+                w["trail"].append([project(p["lat"], p["lon"]) for p in m["geometry"]])
     for el in osm["elements"]:
         if el["type"] != "way" or "geometry" not in el:
             continue
         t, pts = el.get("tags", {}), [project(p["lat"], p["lon"]) for p in el["geometry"]]
-        if "Swamp Rabbit" in t.get("name", ""):
+        drivable = t.get("highway", "") in DRIVABLE_HIGHWAYS
+        if "Swamp Rabbit" in t.get("name", "") and not drivable:
             if el["id"] not in trail_ids:
                 trail_ids.add(el["id"])
                 w["trail"].append(pts)
-        elif el["id"] in trail_ids:
+        elif el["id"] in trail_ids and not drivable:
             pass
         elif t.get("aeroway") == "runway":
             w["runways"].append({"ref": t.get("ref", ""), "width": num(t.get("width")) or 30.0, "pts": pts})
@@ -458,6 +474,82 @@ def furman_only():
     n = furman_college_way(world)
     if n:
         json.dump(world, open(OUT, "w"), separators=(",", ":"))
+    return n
+
+
+SOUTH_HUDSON_WAY = 421540033
+SOUTH_HUDSON_ENDPOINTS = ([-830.0, -469.7], [-968.0, -230.7])  # HUDSON_B -> Birnie St / N Markley St junction
+
+
+def _nb_at(point, places_path=None):
+    """Neighborhood index for a world [x, z] point, matching neighborhoods()."""
+    p = places_path or os.path.join(os.path.dirname(OUT), "places.json")
+    if not os.path.exists(p):
+        return -1
+    nbs = json.load(open(p)).get("neighborhoods", [])
+    if not nbs:
+        return -1
+    from shapely import STRtree
+    from shapely.geometry import MultiPolygon, Point, Polygon
+    geoms = [MultiPolygon([Polygon(r) for r in nb["rings"]]).buffer(0) for nb in nbs]
+    tree = STRtree(geoms)
+    pt = Point(point[0], point[1])
+    hit = tree.query(pt, "within")
+    if len(hit):
+        return int(min(hit, key=lambda i: geoms[i].area))
+    near = tree.query_nearest(pt, max_distance=150.0)
+    return int(near[0]) if len(near) else -1
+
+
+def south_hudson_way(world, cache=CACHE_V2, places_path=None):
+    """Restore South Hudson Street south of the Reedy River (OSM way 421540033), which a route=bicycle relation
+    (Augusta Road Bike Boulevard) previously swallowed in convert(). Projects from overpass_v2.json, pins HUDSON_B
+    and the Birnie St / N Markley St junction, assigns nb, and appends idempotently without reordering existing roads."""
+    a, b = SOUTH_HUDSON_ENDPOINTS
+    for r in world.get("roads", []):
+        pts = r.get("pts") or []
+        if len(pts) >= 2 and (
+            (math.dist(pts[0], a) < 1.0 and math.dist(pts[-1], b) < 1.0)
+            or (math.dist(pts[0], b) < 1.0 and math.dist(pts[-1], a) < 1.0)
+        ):
+            return 0.0
+    if not os.path.exists(cache):
+        return 0.0
+    osm = json.load(open(cache))
+    el = next(
+        (e for e in osm.get("elements", []) if e.get("type") == "way" and e.get("id") == SOUTH_HUDSON_WAY and "geometry" in e),
+        None,
+    )
+    if el is None:
+        return 0.0
+    pts = [project(p["lat"], p["lon"]) for p in el["geometry"]]
+    if len(pts) < 2:
+        return 0.0
+    if math.dist(pts[0], b) < math.dist(pts[0], a):
+        pts.reverse()
+    if math.dist(pts[0], a) > 3.0 or math.dist(pts[-1], b) > 3.0:
+        return 0.0
+    pts[0] = list(a)
+    pts[-1] = list(b)
+    t = el.get("tags", {})
+    nb = _nb_at(pts[len(pts) // 2], places_path)
+    if nb < 0:
+        nb = next((r.get("nb", -1) for r in world.get("roads", []) if r.get("name") == "South Hudson Street" and r.get("nb", -1) >= 0), -1)
+    road = {"class": t.get("highway", "tertiary"), "name": t.get("name", "South Hudson Street"), "pts": pts, "nb": nb}
+    if t.get("bridge"):
+        road["bridge"] = t["bridge"]
+    if str(t.get("layer", "0")).lstrip("-").isdigit() and int(t.get("layer", "0")) != 0:
+        road["layer"] = int(t["layer"])
+    world["roads"].append(road)
+    return round(sum(math.dist(p, q) for p, q in zip(pts, pts[1:])), 1)
+
+
+def south_hudson_only(out_path=OUT, places_path=None):
+    """Patch world.json with south_hudson_way() without a full rebuild (no Overpass)."""
+    world = json.load(open(out_path))
+    n = south_hudson_way(world, places_path=places_path)
+    if n:
+        json.dump(world, open(out_path, "w"), separators=(",", ":"))
     return n
 
 
@@ -2212,6 +2304,7 @@ if __name__ == "__main__":
     ap.add_argument("--paperclip-only", action="store_true", help="regenerate only the Paperclip heightmap cells and railbed profile")
     ap.add_argument("--paperclip-candidate-dir", help="with --paperclip-only, write candidate files here instead of game/data")
     ap.add_argument("--furman-only", action="store_true", help="b33: add Furman College Way to the existing world.json only")
+    ap.add_argument("--south-hudson-only", action="store_true", help="restore South Hudson Street (OSM way 421540033) in the existing world.json only")
     ap.add_argument("--clean-water-buildings-only", action="store_true", help="remove inland-water footprints from existing world/building data, without fetching or rebuilding terrain")
     args = ap.parse_args()
     SCALE_1TO1 = args.one
@@ -2237,6 +2330,9 @@ if __name__ == "__main__":
         sys.exit(0)
     if args.furman_only:
         print("furman college way m", furman_only())
+        sys.exit(0)
+    if args.south_hudson_only:
+        print("south hudson street m", south_hudson_only())
         sys.exit(0)
     if args.paperclip_only:
         print("paperclip", paperclip_only(args.paperclip_candidate_dir))

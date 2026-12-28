@@ -360,11 +360,20 @@ func _oldest(id: String, cats: Array, except := []) -> Dictionary:
 	return best
 
 # Yesterday's gift: about exactly that thing, else what this person says about any present.
+func _gift_fallback(id: String, gift: String) -> String:
+	if gift in ["wildflowers", "yard_flowers"] and "flowers" in friends.npc_row(id).get("loves", []):
+		return "flowers"
+	return ""
+
 func _thanks(id: String) -> Array:
 	var r: Dictionary = friends.rec(id)
 	var got := str(r.get("got", ""))
 	if got == "" or int(r.get("gift_day", -1)) == friends.today(): return []
-	var lines: Array = sheet(id).get("gift", []).filter(func(l): return l.of == got)
+	var gift_lines: Array = sheet(id).get("gift", [])
+	var lines: Array = gift_lines.filter(func(l): return l.of == got)
+	if lines.is_empty():
+		var alt := _gift_fallback(id, got)
+		if alt != "": lines = gift_lines.filter(func(l): return l.of == alt)
 	if lines.is_empty(): lines = sheet(id).get("gift_any", [])
 	var that := str(words.get(got, "that present"))
 	return lines.map(func(l):
@@ -385,11 +394,18 @@ func one_more(id: String) -> Dictionary:
 # --- gifts, hellos in passing, goodbyes, the Bike Taxi -------------------------------------------------------------------------
 # What they say at once to a loved gift, about exactly that gift; "" when nothing fits (the general thanks stands alone then).
 # "any" = a sentence of theirs that fits every gift they love: it takes turns with the other one.
-func love_line(id: String, gift: String) -> String:
-	var told := said(id)
+func _pick_love(id: String, keys: Array, told: Array) -> Dictionary:
 	var best := {}
 	for l in sheet(id).get("love", []):
-		if l.of in [gift, "any"] and (best.is_empty() or told.find(l.key) < told.find(best.key)): best = l
+		if l.of in keys and (best.is_empty() or told.find(l.key) < told.find(best.key)): best = l
+	return best
+
+func love_line(id: String, gift: String) -> String:
+	var told := said(id)
+	var best := _pick_love(id, [gift, "any"], told)
+	if best.is_empty():
+		var alt := _gift_fallback(id, gift)
+		if alt != "": best = _pick_love(id, [alt], told)
 	if best.is_empty(): return ""
 	say(id, best)
 	return best.t

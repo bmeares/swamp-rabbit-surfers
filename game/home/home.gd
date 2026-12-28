@@ -53,6 +53,7 @@ const WALK_END := 6.88                    # the front walk ends at the sidewalk'
 const MAILBOX := Vector3(STEP_X + 1.2, 0.0, 8.85)  # on the strip of grass between the sidewalk and the street
 const MANTEL := -2
 const TOMATO := preload("res://home/tomato_plant.gd")
+const VASE := preload("res://home/flower_vase.gd")
 
 var main: Node
 var data: Dictionary = {}
@@ -338,6 +339,12 @@ func _gift_item(id: String, info: Dictionary):
 	if id == TOMATO.ID:
 		it.kit = "tomato_plant"
 		it.h = .53
+	elif id == VASE.ID:
+		it.kit = "trail_vase"
+		it.h = .46
+		it.gville = true
+		it.tags = ["keepsake", "plant"]
+		it.desc = VASE.describe(st())
 	if not items.has(id): data.items.append(it)
 	items[id] = it
 
@@ -371,11 +378,66 @@ func pick_tomato(spot: Dictionary) -> bool:
 	commit("Garden tomato in your gift bag. Who would like one?")
 	return true
 
+func offer_vase(auto_place := false) -> bool:
+	if not has_key() or owned_n(VASE.ID) > 0: return false
+	var h := state()
+	var legacy = h.get("vase")
+	var legacy_kind := str(legacy.get("kind", "")).strip_edges() if legacy is Dictionary else ""
+	if str(h.get("vase_kind", "")).strip_edges().is_empty():
+		var resolved := legacy_kind if not legacy_kind.is_empty() else VASE.kind_for(st())
+		if not resolved.is_empty(): h.vase_kind = resolved
+	grant_item(VASE.ID, VASE.GIFT.duplicate(), auto_place)
+	if placed_n(VASE.ID) > 0:
+		if legacy is Dictionary and not legacy.is_empty():
+			h.vase = {}
+			commit("")
+			if inside and is_instance_valid(room): rebuild_decor()
+	else:
+		_toasts.append(["Cottage keepsake", "Trail flower vase", "It’s in Stored at your cottage. Set it out to keep your bouquet on display."])
+	return true
+
+func _flower_gift_id() -> String:
+	var bag = st().get("gift_bag")
+	if not bag is Dictionary: return ""
+	if int(bag.get("wildflowers", 0)) > 0: return "wildflowers"
+	if int(bag.get("yard_flowers", 0)) > 0: return "yard_flowers"
+	return ""
+
+func can_arrange_vase() -> bool:
+	return _flower_gift_id() != ""
+
+func arrange_vase(spot: Dictionary) -> bool:
+	if not inside or spot.is_empty() or str(spot.get("kind", "")) != "vase" or not is_instance_valid(spot.get("node")): return false
+	if spot != living.has("vase"): return false
+	var gid := _flower_gift_id()
+	if gid == "": return false
+	var bag: Dictionary = st().gift_bag
+	bag[gid] = int(bag.get(gid, 0)) - 1
+	if int(bag[gid]) <= 0: bag.erase(gid)
+	var h := state()
+	var fresh := str(h.get("bunch", "")).strip_edges()
+	if fresh.is_empty():
+		var latest: Array = VASE.BASKET.last_bouquet(st())
+		if not latest.is_empty():
+			var parts := PackedStringArray()
+			for stem in latest: parts.append(str(stem))
+			fresh = "trail " + " ".join(parts)
+	if fresh.is_empty(): fresh = "wildflowers"
+	h.vase_kind = fresh
+	h.erase("vase")
+	var at: Vector3 = spot.node.position + Vector3(0, .36, .04)
+	rebuild_decor()
+	preload("res://home/sounds.gd").play(self, "vase", -7.0)
+	preload("res://home/rising.gd").rise(room, at, "heart", Color("e8645a"))
+	commit("Fresh trail flowers in your vase.")
+	return true
+
 func _restore_gifts():
 	var g = state().get("gifts")
 	if g is Dictionary:
 		for id in g:
 			if not items.has(id): _gift_item(str(id), g[id])
+	if items.has(VASE.ID): items[VASE.ID].desc = VASE.describe(st())
 
 # What she brings home from the missions (content/world_missions.gd keeps the list) gets a place in her cottage.
 const ON_THE_WALL := ["souvenir_community_ride", "souvenir_unity_map", "souvenir_west_end_print", "souvenir_cleanville_kit", "souvenir_reedy_relay_map", "souvenir_srt_unity_banner"]
@@ -475,6 +537,9 @@ func _slow_tick():
 	_restore_gifts()
 	if not has_key() and _key_due(): grant_key("free_play" if main.free_play() else "mike")
 	if has_key() and not main.begin_pending: offer_tomato(false)
+	var legacy_vase = state().get("vase")
+	if has_key() and not main.begin_pending and (not VASE.BASKET.last_bouquet(st()).is_empty() or (legacy_vase is Dictionary and not legacy_vase.is_empty())):
+		offer_vase(false)
 	if has_key() and int(state().get("site", 1)) < SITE_V:  # an older slot loaded after start-up (_ready did the first)
 		state().site = SITE_V
 		_toasts.append(["Your cottage", "Now on %s" % STREET_SHORT, "Closer to Main Street, in %s. Look for ⌂ on the map." % HOOD])
@@ -1188,6 +1253,7 @@ func rec_xf(r: Dictionary) -> Transform3D:
 
 func rebuild_decor():
 	if not is_instance_valid(room): return
+	_restore_gifts()
 	_last_aim.clear()
 	for c in room.decor_root.get_children(): c.free()
 	nodes.clear()

@@ -205,7 +205,10 @@ func _process(dt: float):
 	if _job.step != "read" and ControllerUI.blocks_gameplay(): return
 	_job.t += dt
 	var t: float = _job.t
-	var box: Node3D = _job.box
+	var box = _job.get("box")
+	if not is_instance_valid(box):
+		_end(true)
+		return
 	match str(_job.step):
 		"come": _come(p, box, t)
 		"pull": _pull(p, box, dt)
@@ -334,10 +337,13 @@ func _read():
 func _folded():
 	_page = null
 	if _job.is_empty() or not is_inside_tree(): return
-	var p: Node3D = _job.p
+	var p = _job.p
+	if not is_instance_valid(p):
+		_end(true)
+		return
 	var gift = _job.get("gift")
 	_to("stand")
-	_body.rest()
+	if _body: _body.rest()
 	if is_instance_valid(gift):
 		var away := create_tween()
 		if gift.has_meta("cookie"):          # three bites
@@ -380,18 +386,19 @@ func _end(broken := false):
 			p.cam.make_current()
 		_cam.queue_free()
 	_cam = null
+	var box = job.get("box")
 	if job.has("letter"):                    # an emptied box folds away, the ribbon with it
-		var box: Node3D = job.box
 		_pile.erase(job.day)
-		box.shine(0.0)
-		var gone := create_tween()
-		gone.tween_property(box, "scale", Vector3(1.05, .02, 1.05), .22).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_IN)
-		gone.tween_callback(box.queue_free)
+		if is_instance_valid(box):
+			box.shine(0.0)
+			var gone := create_tween()
+			gone.tween_property(box, "scale", Vector3(1.05, .02, 1.05), .22).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_IN)
+			gone.tween_callback(box.queue_free)
 		home.main.msg = str(job.get("after", ""))
-	elif is_instance_valid(job.box):         # she got up before it was open: the bow is as good as new
+	elif is_instance_valid(box):         # she got up before it was open: the bow is as good as new
 		_pile.erase(job.day)
-		job.box.queue_free()
-	yard.look()
+		box.queue_free()
+	if is_instance_valid(yard): yard.look()
 
 func _exit_tree():
 	if not _job.is_empty(): _end(true)

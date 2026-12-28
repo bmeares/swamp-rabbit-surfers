@@ -63,7 +63,7 @@ Run the deep checks for the area you changed:
 | rhythm (concert) | check_b39_rhythm, check_b36_stage, check_b38_finale_timing |
 | clothes | check_skirt (legs stay under skirts in every clip and ride, near and far; ~30 s), check_guest_wardrobe, check_sunday |
 | UI | check_touch_tutorial, check_clipboard_pose, check_b40_tutorial (`-- --touch` exercises the real Android Jump button), check_b39_ui, check_b35_ui, check_b33_deck_ui, check_b36_collection_fit, check_b36_map_close, check_b31_map_pad |
-| saves | check_b39_save (multi-process: share `SRS_DATA_HOME`), check_b16_slot_reload |
+| saves | check_save_recovery, check_online_sync, check_b39_save (multi-process: share `SRS_DATA_HOME`), check_b16_slot_reload |
 | starting the game | check_draw_thread (when a Steam Deck restarts once and when the drawing thread is switched off), check_b84_terrain_startup, check_startup_loading, check_pipeline_seed, check_city_tile_seed, check_input_guard |
 | world, geometry | audit_geometry.gd (b47: ranked overlaps / skins / ground z-fights / colliders with coordinates; `cd game && godot --headless --path . -s res://../tools/audit_geometry.gd -- [--city] [--build-cache]`, ~3 min, report in build/b47/geometry/audit.json), check_b39_world, check_b38_bridges, check_b36_crossings, check_b36_landmark_gaps, check_world (slow: `--timeout=900`), check_spawn_dry (`--timeout=900`, ~460 s), game/district/tests/check_npc_dry.gd (`--timeout=300`), check_terrain |
 | district | game/district/tests/check_b36_district.gd (`--timeout=300`), check_b36_district_api (`--timeout=300 --fps`) |
@@ -359,4 +359,6 @@ Data drift found along the way (not check bugs, left for the owners):
 | check_city_tile_seed.gd | dec26 | prepared city tile seed metadata and lookup (`game/world/city_tile_seed.gd`) | KEEP-DEEP | renamed from the old party-tile seed check | <5s |
 | check_city_tile_generator.py | dec26 | verifies a completed packed city tile bake (`--report`, `--provenance`) | KEEP-DEEP | `# SRS-CHECK: input`; run right after `bake_city_tiles.gd` | <5s |
 | party/play_check.sh | dec26 | all 6 Party games + 3 Greenville Cup tracks with 2, 8 and 12 guests | KEEP-DEEP | 27 headless runs (`party/play_check.gd`) | ~3m |
+| check_online_sync.gd | 2.72 | online guest wallet, in-flight purchases/rewards, wardrobe look sync, Reedy Rides/FoodCounter cross-holds, indoor-host outdoor garden/magnet sync, host loss cleanup | KEEP-DEEP | merges check_guest_sync, check_guest_rewards, and check_counter_sync using guest_sync_fixture.gd | ~10s |
+| check_save_recovery.gd | 2.72 | save-slot safety, unreadable/damaged index recovery, legacy migration, join cancel/disconnect/rejoin recovery, serialized prepare_connection_world(), co-op SUNK_Y ground patch | KEEP-DEEP | merges check_slot_safety and check_online_recovery using guest_sync_fixture.gd | ~15s |
 | party/net_check.sh | dec26 | local relay + host + guest online Party round-trip (`--from-title` optional) | WEB/NET | drives `party/net_check.gd` against `server/relay/relay.py` | ~40s |

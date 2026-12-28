@@ -20,6 +20,7 @@ extends Node3D
 
 const GEO = preload("res://crowd/geo.gd")
 const CHURCH = preload("res://world/church_bridge.gd")
+const UNITY_BRIDGES = preload("res://world/unity_trail_bridges.gd")
 const CATALOG = "res://assets/v2/vehicles/ambient_vehicle_catalog.json"
 const BUDGET := {"High": 110, "Low": 52, "Basic": 16}  # build 3: 2x (downtown and neighbourhood streets)
 const ARTERIALS := ["Augusta Street", "Augusta Road", "Church Street", "Academy Street", "Laurens Road", "Pleasantburg Drive", "Wade Hampton Boulevard", "Poinsett Highway"]
@@ -35,6 +36,8 @@ const NEAR_HZ := 30.0            # b39: between NEAR_R and MID_R
 const MM_MAX := 260              # far-car instances
 const MM_HZ := 10.0
 const SRT_UNDERPASS := Vector2(-38.4, -27.0)  # S Main St over the SRT at RiverPlace
+const TC_STOP := 6.6             # m before a trail crossing centre: keeps front bumper behind Willard's stop bars and crosswalks
+const TC_YIELD_MAX := 8.0        # s max extra yield pause while a pedestrian, cyclist, or rider is within 7 m of a crossing
 const DT_STOP := 8.0             # m before a downtown junction: behind its crosswalk
 const DOWNTOWN := 1500.0
 const AUDIO_CARS := 6            # the nearest cars heard
@@ -283,6 +286,9 @@ static func busy(h: float, downtown: bool) -> float:
 func bad(ri: int) -> bool:
 	if _bad.has(ri): return _bad[ri]
 	var l: Dictionary = roads[ri].line
+	if UNITY_BRIDGES.is_willard_bridge(l.pts):
+		_bad[ri] = false
+		return false
 	var near := 0
 	var n := 0
 	var s := 0.0
@@ -494,11 +500,18 @@ func census(fill: bool, pos: Vector2):
 			continue  # the arterials have their own budget above
 		_spawn(ri, s, xz)
 
+func _narrow_busy(ri: int, dir: int) -> bool:
+	if roads[ri].cls != "living_street": return false
+	return not lanes.get(ri * 2 + (0 if dir > 0 else 1), EMPTY).is_empty()
+
 # A spawn needs SPAWN_GAP m of clear lane both ways (same road and direction), room to the end of the road, and to be clear
 # of every junction box of its road. Returns false (no car made) when it does not fit.
 func _spawn(ri: int, s: float, xz: Vector2) -> bool:
 	var l: Dictionary = roads[ri].line
 	var dir := 1 if roads[ri].get("divided",false) or rng.randf() < 0.5 else -1
+	if _narrow_busy(ri, dir):
+		stats.spawn_refused += 1
+		return false
 	var gap: float = ART_GAP if roads[ri].art else SPAWN_GAP
 	if ((l.len - s) if dir > 0 else s) < gap:
 		stats.spawn_refused += 1
@@ -512,7 +525,8 @@ func _spawn(ri: int, s: float, xz: Vector2) -> bool:
 			stats.spawn_refused += 1
 			return false
 	var names := models.keys()
-	var car := {"ri": ri, "s": s, "dir": dir, "v": 0.0, "tstop": -1.0, "pause": 0.0, "xz": xz, "yaw": 0.0,
+	var car := {"ri": ri, "s": s, "dir": dir, "v": 0.0, "tstop_k": NOJ, "tstop_xz": Vector2.INF, "tc_hold": false, "tc_yield_t": 0.0,
+		"pause": 0.0, "xz": xz, "yaw": 0.0,
 		"model": names[rng.randi() % names.size()] if not names.is_empty() else "", "paint": PAINTS[rng.randi() % PAINTS.size()],
 		"node": null, "blocked": 0.0, "honked": false, "wheel": 0.0, "target": 0.0, "id": rng.randi(),
 		"jsig": -1, "ji": 0, "holds": [], "jdone": NOJ, "jwait": 0.0, "nxt": null,
@@ -970,18 +984,51 @@ func _drive(car: Dictionary, dt: float, scan := false):
 		break
 	if not waiting:
 		car.jwait = 0.0
-	# trail crossings: stop 6 m short of the corridor, 2 s, then go
-	var tc := tcross(car.ri)
-	if tc.size() > 0 and car.pause <= 0.0:
-		for sx in tc:
+	# Clear remembered trail crossing once well past it (so a car looping back stops again).
+	if car.tstop_k != NOJ and not car.tc_hold and car.xz.distance_squared_to(car.tstop_xz) > 25.0 * 25.0:
+		car.tstop_k = NOJ
+	# Extend trail-crossing pause while a pedestrian, cyclist, or rider is within 7 m of the crossing.
+	if car.tc_hold and car.pause <= maxf(0.25, dt):
+		if _crossing_busy(car.tstop_xz) and car.tc_yield_t < TC_YIELD_MAX:
+			car.pause = 0.5
+			car.tc_yield_t += 0.5
+		else:
+			car.tc_hold = false
+	# trail crossings: stop TC_STOP m short of the crossing (current road + next road lookahead), 2 s, then go
+	if car.pause <= 0.0:
+		var best_ahead := INF
+		var best_k := NOJ
+		var best_xz := Vector2.ZERO
+		for sx in tcross(car.ri):
 			var ahead: float = (sx - s) * dir
-			if ahead > 0.0 and ahead < 60.0 and absf(car.tstop - sx) > 0.1:
-				var tg := ahead - 6.0
-				if tg < 1.2 and v < 1.0:
-					car.tstop = sx
-					car.pause = 2.0
-				elif tg < stop_gap:
-					stop_gap = tg
+			if ahead > 0.0 and ahead < 60.0 and ahead < best_ahead:
+				var cxz := GEO.at(l, sx)
+				var ck := vkey(cxz)
+				if ck != car.tstop_k:
+					best_ahead = ahead
+					best_k = ck
+					best_xz = cxz
+		if nx != null and nx.ri >= 0 and rem < 60.0:
+			var nl: Dictionary = roads[nx.ri].line
+			for sx in tcross(nx.ri):
+				var ahead: float = rem + (sx - nx.s0) * nx.dir
+				if ahead > 0.0 and ahead < 60.0 and ahead < best_ahead:
+					var cxz := GEO.at(nl, sx)
+					var ck := vkey(cxz)
+					if ck != car.tstop_k:
+						best_ahead = ahead
+						best_k = ck
+						best_xz = cxz
+		if best_ahead < INF:
+			var tg := best_ahead - TC_STOP
+			if tg < 1.2 and v < 1.0:
+				car.tstop_k = best_k
+				car.tstop_xz = best_xz
+				car.tc_hold = true
+				car.tc_yield_t = 0.0
+				car.pause = 2.0
+			elif tg < stop_gap:
+				stop_gap = tg
 	# b40 ROBUST: the room this car has ahead (leader's bumper or its stop line): a holder that is about to stop with its tail in
 	# a junction box is not "clearing" it (_clearing; check_traffic's overlaps at E McBee Ave / the living street off it)
 	car.room = 0.0 if car.pause > 0.0 or car.obsb else minf(lead_d - CAR_LEN if lead != null else INF, stop_gap)  # obsb: a parked car / person ahead
@@ -1195,7 +1242,11 @@ func _plan(car: Dictionary):
 		if x[0] == car.ri: return false
 		var dest: Dictionary = roads[x[0]]
 		if dest.get("divided",false) and x[1]==dest.line.pts.size()-1: return false
-		return not bad(x[0]))
+		if bad(x[0]): return false
+		if dest.cls == "living_street":
+			var d := 1 if x[1] == 0 else (-1 if x[1] == dest.line.pts.size() - 1 else 0)
+			if d != 0 and _narrow_busy(x[0], d): return false
+		return true)
 	if opts.is_empty() or _closed(end):  # A junction inside a closed street is a dead end.
 		car.nxt = {"ri": -1}  # dead end: U-turn
 		return
@@ -1211,6 +1262,10 @@ func _next_road(car: Dictionary):
 		_plan(car)
 	var nx: Dictionary = car.nxt
 	car.nxt = null
+	if nx.ri >= 0 and _narrow_busy(nx.ri, nx.dir):
+		_plan(car)
+		nx = car.nxt
+		car.nxt = null
 	if nx.ri < 0:
 		var l: Dictionary = roads[car.ri].line
 		# A closure on a divided road has no reverse lane. Let the
@@ -1221,6 +1276,8 @@ func _next_road(car: Dictionary):
 		else:
 			car.dir = -car.dir  # dead end: U-turn
 		car.s = clampf(car.s, 0.0, l.len)
+		car.tstop_k = NOJ
+		car.tc_hold = false
 		return
 	var okey: int = car.ri * 2 + (1 if car.dir > 0 else 0)
 	if lanes.has(okey):
@@ -1231,7 +1288,6 @@ func _next_road(car: Dictionary):
 	if lanes.has(nkey): lanes[nkey].append(car)
 	else: lanes[nkey] = [car]
 	car.s = nx.s0
-	car.tstop = car.s
 	car.force = false
 	car.stall = 0.0
 
@@ -1303,6 +1359,19 @@ func _waiting(j: Vector2) -> bool:
 		if (a.kind == "sidewalk" or a.kind == "") and a.xz.distance_squared_to(j) < 49.0:
 			return true
 	return j.distance_squared_to(crowd.player_xz()) < 49.0
+
+# Someone on foot, on a bike, or a rider/mover within 7 m of a trail crossing: hold before entering.
+func _crossing_busy(at: Vector2) -> bool:
+	for o: Array in _movers:
+		if o[0].distance_squared_to(at) < 49.0:
+			return true
+	if crowd:
+		for a in crowd.agents:
+			if a.kind in ["trail", "sidewalk", "bike"] and a.xz.distance_squared_to(at) < 49.0:
+				return true
+		if at.distance_squared_to(crowd.player_xz()) < 49.0:
+			return true
+	return false
 
 # The nearest cars within AUDIO_R: a rolling loop pitched by speed and a low engine hum, on the Vehicle bus (4 Hz).
 func _audio(dt: float, pos: Vector2):

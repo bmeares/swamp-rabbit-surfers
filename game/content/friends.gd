@@ -347,6 +347,8 @@ func give(id: String, gid: String) -> Dictionary:
 		line = small_talk.love_line(id, gid)     # about exactly this gift
 		if line == "": line = _reaction("love_again" if gid in loved else ("love" if knows_real(id) else "love_first"), gid, int(r.gifts))
 		if gid not in loved: loved.append(gid)
+		for k in gifts.get(gid, {}).get("tags", []):
+			if k in npc_row(id).get("loves", []) and k not in loved: loved.append(k)
 	else: line = _reaction(tier, gid, int(r.gifts))
 	var amount := int(points.get("gift_" + tier, 8))
 	add(id, amount, "gift")

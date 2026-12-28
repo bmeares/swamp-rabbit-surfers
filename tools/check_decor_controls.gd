@@ -83,10 +83,12 @@ func touch_paint():
 	check_catalog_paint(panel, "Colors in landscape")
 	check(panel.hint_l.text.contains("wall paint") and panel.room_actions.get_theme_constant("separation") > 0, "Colors tab has wall-paint guidance and spaced action buttons")
 	check(root.gui_get_focus_owner() == panel.page_focus(), "opening Colors focuses the current wall")
+	check(not panel.room_status.visible, "opening Colors starts without an undo receipt")
 	for forward in [false, true]:
 		await press(panel.room_actions.get_child(2 if forward else 1))
 		await frames(5)
 		check_catalog_paint(panel, "Redo" if forward else "Undo")
+		check(panel.room_status.visible and panel.room_status.text.contains("Redid" if forward else "Undid"), "Colors " + ("Redo" if forward else "Undo") + " shows receipt text")
 		if not forward:
 			var walls_heading: Control = panel.list.get_child(0)
 			check(panel.scroll.get_global_rect().grow(1.).encloses(walls_heading.get_global_rect()), "Colors Undo to first wall keeps the Walls heading visible")
@@ -236,7 +238,9 @@ func mouse_and_paint():
 		await press(editor.bar.get_child(-2))
 		await frames(4)
 		var panel: Control = host.lifestyle.panel
+		check(not panel.room_status.visible, "Colors tab clears receipt before history step")
 		await press(panel.room_actions.get_child(2 if forward else 1))
+		check(panel.room_status.visible and panel.room_status.text.contains("Redid" if forward else "Undid"), "Colors " + ("Redo" if forward else "Undo") + " displays receipt text")
 		await press(panel.close)
 		await frames(5)
 		editor = home.placing
@@ -250,9 +254,11 @@ func mouse_and_paint():
 	await key(KEY_K)
 	await pad(JOY_BUTTON_BACK)
 	check([state.wall, state.floor] == original, "View undoes paint on the catalog Colors page")
+	check(host.lifestyle.panel.room_status.visible and host.lifestyle.panel.room_status.text.contains("Undid"), "View shows Undid receipt on catalog Colors page")
 	check_catalog_paint(host.lifestyle.panel, "View")
 	await pad(JOY_BUTTON_LEFT_STICK)
 	check([state.wall, state.floor] == painted, "L3 redoes paint on the catalog Colors page")
+	check(host.lifestyle.panel.room_status.visible and host.lifestyle.panel.room_status.text.contains("Redid"), "L3 shows Redid receipt on catalog Colors page")
 	check_catalog_paint(host.lifestyle.panel, "L3")
 	await key(KEY_Z, true)
 	await press(host.lifestyle.panel.room_actions.get_child(0))
