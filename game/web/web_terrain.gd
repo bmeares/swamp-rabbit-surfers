@@ -1,6 +1,6 @@
 # Web tier terrain (game/web). Terrain3D is a GDExtension and its only web binary is single-threaded, which the
 # threaded web template cannot load, so the browser build streams the same heightmap as plain meshes + HeightMapShape3D:
-#   near chunks (CH_M = 256 m): 8 m render grid with vertex colours (control-map layer colour lerped to the SC aerial,
+#   near chunks (CH_M = 256 m): 8 m grid (4 m at streets) with vertex colours (control-map layer colour lerped to the SC aerial,
 #                               terrain.gd's far-field recipe) and, within COL_R of the rider, a 4 m HeightMapShape3D;
 #   far regions (1024 m, the control-map region grid): a 32 m grid, 2.5 m under the real surface, shown where near chunks
 #                               are not all loaded.
@@ -58,6 +58,7 @@ var _extra_key: Array[Vector2i] = []
 var _aer_seen := false
 var _lawn: ImageTexture
 var _world
+var _road_segments := {}  # Vector2i chunk -> packed endpoint pairs (x, z, reach)
 
 func setup(terrain, focus: Vector2, radius: float) -> void:
 	T = terrain
@@ -71,6 +72,7 @@ func setup(terrain, focus: Vector2, radius: float) -> void:
 	var city = T.get_parent()
 	if city and city.has_method("_surf"):
 		_world = city
+		_index_roads(city)
 		if city.fx_quality == "Basic" and RenderingServer.get_current_rendering_method() == "gl_compatibility":
 			city.child_entered_tree.connect(_tile_added)
 	# blocking start: the rider must have ground the frame they appear
@@ -403,7 +405,118 @@ func _free_chunk(key: Vector2i) -> void:
 		c.node.queue_free()
 	_chunks.erase(key)
 
+# Build before the first blocking terrain job. The city's packed street index
+# isn't available until later in startup. Workers only read these segments.
+func _index_roads(city) -> void:
+	var data: Dictionary = city.world_json
+	if data.is_empty():
+		data = JSON.parse_string(FileAccess.get_file_as_string("res://data/world.json"))
+	var roads: Array = data.get("roads", [])
+	# Native software Vulkan shares this terrain. Refine the drive without
+	# adding a road to the city data used by vehicles or navigation.
+	if not OS.has_feature("web"):
+		roads = roads + [preload("res://world/memorial_hospital.gd").terrain_strip()]
+		roads.append_array(preload("res://world/spinning_yard.gd").terrain_strips())
+	for road in roads:
+		if not city.ROAD_W.has(road["class"]): continue
+		var radius: float = road.get("width_m", city.ROAD_W[road["class"]]) * 0.5
+		if road.get("name") in city.MAIN: radius = 8.5
+		# Include the cell's half diagonal plus room for joins at bends.
+		var reach: float = radius + NEAR_STEP * T.px
+		var pad: Vector2 = Vector2.ONE * (reach + NEAR_STEP * T.px)
+		var pts: Array = road.pts
+		for i in range(1, pts.size()):
+			var a := Vector2(pts[i-1][0], pts[i-1][1])
+			var b := Vector2(pts[i][0], pts[i][1])
+			# A neighbouring cell can split an edge on this chunk's border.
+			var lo := Vector2i(((a.min(b) - pad) / CH_M).floor())
+			var hi := Vector2i(((a.max(b) + pad) / CH_M).floor())
+			for y in range(lo.y, hi.y + 1):
+				for x in range(lo.x, hi.x + 1):
+					var key := Vector2i(x, y)
+					if not _road_segments.has(key): _road_segments[key] = PackedVector3Array()
+					var pairs: PackedVector3Array = _road_segments[key]
+					pairs.append(Vector3(a.x, a.y, reach))
+					pairs.append(Vector3(b.x, b.y, reach))
+
 # --- worker: numbers only ---------------------------------------------------------------------------------
+
+# A one-cell border makes both jobs choose identical edge midpoints when
+# the road runs alongside or across a chunk boundary.
+func _road_cells(segments: PackedVector3Array, org: Vector2, g: int, sp: float) -> PackedByteArray:
+	var cells := PackedByteArray()
+	cells.resize((g + 2) * (g + 2))
+	var start := org - Vector2.ONE * sp * 0.5
+	for s in range(0, segments.size(), 2):
+		var a := Vector2(segments[s].x, segments[s].y)
+		var b := Vector2(segments[s+1].x, segments[s+1].y)
+		var radius := segments[s].z
+		var lo := Vector2i(((a.min(b) - Vector2.ONE * radius - start) / sp).ceil()).max(Vector2i.ZERO)
+		var hi := Vector2i(((a.max(b) + Vector2.ONE * radius - start) / sp).floor()).min(Vector2i.ONE * (g + 1))
+		for j in range(lo.y, hi.y + 1):
+			for i in range(lo.x, hi.x + 1):
+				var k := j * (g + 2) + i
+				if cells[k]: continue
+				var p := start + Vector2(i, j) * sp
+				if p.distance_squared_to(Geometry2D.get_closest_point_to_segment(p, a, b)) <= radius * radius:
+					cells[k] = 1
+	return cells
+
+# Restore the skipped survey knots along streets. Use the same NW-SE
+# diagonal as terrain.height() in all four subcells, including NE and SW.
+# On the transition to grass only the edges touching a split cell need
+# midpoints. Both cells share the same vertex on each such edge.
+func _road_grid(cells: PackedByteArray, g: int, hs: PackedFloat32Array, fine: int, px: float,
+		v: PackedVector3Array, nrm: PackedVector3Array, uv: PackedVector2Array, cols: PackedColorArray) -> PackedInt32Array:
+	var mid := PackedInt32Array()
+	mid.resize(hs.size())
+	var midpoint := func(k: int, a: int, b: int) -> int:
+		if mid[k]: return mid[k]
+		mid[k] = v.size()
+		var p := (v[a] + v[b]) * 0.5
+		p.y = hs[k]
+		v.append(p)
+		nrm.append(Vector3(hs[k-1] - hs[k+1], 2.0 * px, hs[k-fine] - hs[k+fine]).normalized())
+		uv.append((uv[a] + uv[b]) * 0.5)
+		cols.append(cols[a].lerp(cols[b], 0.5))
+		return mid[k]
+
+	var idx := PackedInt32Array()
+	var stride := g + 1
+	var row := g + 2
+	for j in g:
+		for i in g:
+			var cell := (j + 1) * row + i + 1
+			var nw := j * stride + i
+			var ne := nw + 1
+			var sw := nw + stride
+			var se := sw + 1
+			var split := cells[cell] != 0
+			if not (split or cells[cell-1] or cells[cell+1] or cells[cell-row] or cells[cell+row]):
+				idx.append_array(PackedInt32Array([nw,ne,se, nw,se,sw]))
+				continue
+			# hs includes one extra sample on all sides for normals.
+			var at := (j * 2 + 2) * fine + i * 2 + 2
+			var center: int = midpoint.call(at, nw, se)
+			var north: int = midpoint.call(at-fine, nw, ne) if split or cells[cell-row] else 0
+			var east: int = midpoint.call(at+1, ne, se) if split or cells[cell+1] else 0
+			var south: int = midpoint.call(at+fine, sw, se) if split or cells[cell+row] else 0
+			var west: int = midpoint.call(at-1, nw, sw) if split or cells[cell-1] else 0
+			_road_half(idx, nw, ne, se, north, east, center)
+			_road_half(idx, se, sw, nw, south, west, center)
+	return idx
+
+# A coarse triangle a-b-c with a midpoint m on its diagonal a-c.
+# Only newly appended vertices can be midpoints, so zero means unsplit.
+func _road_half(idx: PackedInt32Array, a: int, b: int, c: int, ab: int, bc: int, m: int) -> void:
+	if ab and bc:
+		idx.append_array(PackedInt32Array([a,ab,m, ab,b,bc, ab,bc,m, m,bc,c]))
+	elif ab:
+		idx.append_array(PackedInt32Array([a,ab,m, ab,b,m, b,c,m]))
+	elif bc:
+		idx.append_array(PackedInt32Array([a,b,m, b,bc,m, bc,c,m]))
+	else:
+		idx.append_array(PackedInt32Array([a,b,m, b,c,m]))
 
 func _job(kind: int, key: Vector2i, want_col: bool, holes: Array, out: Dictionary) -> void:
 	var px: float = T.px
@@ -442,15 +555,20 @@ func _job(kind: int, key: Vector2i, want_col: bool, holes: Array, out: Dictionar
 			nrm[j * stride + i] = Vector3(hs[at - 1] - hs[at + 1], 2.0 * sample_m, hs[at - fine] - hs[at + fine]).normalized()
 			v[j * stride + i] = Vector3(x, h, z)
 			uv[j * stride + i] = Vector2(org.x + x, org.y + z) * 0.25  # match the trail and riverbank lawn
-	var idx := PackedInt32Array(); idx.resize(g * g * 6)
-	var k := 0
-	for j in g:
-		for i in g:
-			var a := j * stride + i
-			# the height() diagonal: nw-ne-se and nw-se-sw
-			idx[k] = a; idx[k + 1] = a + 1; idx[k + 2] = a + stride + 1
-			idx[k + 3] = a; idx[k + 4] = a + stride + 1; idx[k + 5] = a + stride
-			k += 6
+	var idx: PackedInt32Array
+	if kind == 0 and grid_step == 2 and _road_segments.has(key):
+		var cells := _road_cells(_road_segments[key], org, g, sp)
+		idx = _road_grid(cells, g, hs, fine, px, v, nrm, uv, cols)
+	else:
+		idx.resize(g * g * 6)
+		var k := 0
+		for j in g:
+			for i in g:
+				var a := j * stride + i
+				# the height() diagonal: nw-ne-se and nw-se-sw
+				idx[k] = a; idx[k + 1] = a + 1; idx[k + 2] = a + stride + 1
+				idx[k + 3] = a; idx[k + 4] = a + stride + 1; idx[k + 5] = a + stride
+				k += 6
 	out.v = v; out.n = nrm; out.c = cols; out.uv = uv; out.i = idx
 	if kind == 0 and want_col:
 		var m := PackedFloat32Array(); m.resize((CH_PX + 1) * (CH_PX + 1))

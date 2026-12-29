@@ -1,5 +1,48 @@
 # tools/osm
 
+## Rebuilding the release map
+
+Run from the repository root with the archived map inputs in place. The
+release uses the full-scale road network with a curated building catalog.
+Some older copies of that catalog still use compressed coordinates north of
+the city. The alignment step recognizes complete rings in the original
+`cache/overpass_v2.json` extract and puts them in the road survey's frame.
+It keeps their order and tags each moved building with its OpenStreetMap way.
+The visit catalog ties a saved porch to that way even when another building
+now stands at the old coordinates.
+
+For a read-only check, run
+`python3 tools/osm/align_footprints.py --visits game/data/content/door_ids_272.json`.
+It compares tagged rings with the survey, checks migrated visits and verifies
+that the binary matches the line-oriented catalog. To migrate an older copy,
+keep a backup of both `game/data/buildings.json` and `game/data/buildings.bin`,
+then add `--write`. The migration uses
+[Greenville County building codes](https://www.gcgis.org/website/Docs/databasedesign_dist.pdf#page=37)
+and height estimates only for a unique parcel match covering at least 70% of
+each outline. Explicit building types and heights take priority.
+
+After moving lots, rebuild the surrounding layers in order.
+
+```sh
+python3 tools/bake_residential.py --write
+python3 tools/build_corridor_buildings.py --write
+python3 tools/build_parking.py --corridors --write
+python3 tools/build_arterial_trees.py --write
+python3 tools/check_residential.py
+python3 tools/check_corridor_parking.py
+```
+
+After changing the accepted path grades or a crossing in `crossings/`, run
+`python3 tools/osm/road_spans.py --write`. Run it again without `--write` to
+check the overlay. If a road moved in plan, also run
+`python3 tools/build_story_routes.py --write` so directions follow the new
+approaches. In Godot, use `tools/check_city_crossings.gd` for clearance above
+and below the decks, `tools/check_world.gd` for trail grades, and
+`tools/check_residential.gd` for door continuity. Regenerate prepared city
+data, static detail and startup caches after the source checks pass.
+
+## Extracting a new map
+
 v2 (default, `--scale-1to1`): 1:1 over 34.80..34.98 N, -82.50..-82.33 W in the TM frame of `data/geo/frame.json`
 (pyproj), buildings everywhere + aeroway runways/aprons (KGMU 01/19; a 1525 x 30 m strip at 10 deg if OSM has none),
 cache `cache/overpass_v2.json`. County layers from tools/bwg win where present: `buildings.geojson` (OSM only where no

@@ -60,7 +60,9 @@ func run(s) -> void:
 		var dy: float = p.cam_xf.origin.y - p.global_position.y
 		var CAN = load("res://world/canopy.gd")
 		var mat_on := true
-		for m in CAN.mats.values(): mat_on = mat_on and float(m.get_shader_parameter("clear_on")) == 1.0
+		for m in CAN.mats.values():
+			if m.has_meta("flower_bed"): continue
+			mat_on = mat_on and float(m.get_shader_parameter("clear_on")) == 1.0
 		s.check(p._canopy_dip == 0.0 and p._canopy_duck == 0.0 and (p._canopy_cap < 0.0 or p._canopy_cap >= float(p.CAM_DIST.get(p.mode, 4.5)) * (1.0 - p.CANOPY_PULL) - 0.01),
 			"under a %s: no dip, no duck, arm %.1f m, lens %.1f m up" % [w.tree_species[tree], p._cam_arm, dy])
 		s.check(CAN.mats.is_empty() or mat_on, "canopy clearance on for the follow cam (%d materials)" % CAN.mats.size())

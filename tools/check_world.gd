@@ -170,6 +170,17 @@ func _on_terrain(w: Node3D, geo: Array, k: String) -> int:
 				worst = maxf(worst, maxf(w.Y.roads - w.PED_RIBBON_DROP - 0.005 - d, d - (w.Y.trail + 0.02)))
 			elif k == "trail":  # the ribbon, a trail junction patch 2 cm over it, or (b36) its ramp down to a road crossing at Y.roads
 				var off := maxf(w.Y.roads - 0.005 - d, d - (w.Y.trail + 0.02))
+				# The step-free park entries meet the low concrete paths.
+				# Check that profile directly, including the 4 mm join fans.
+				var at := Vector2(v.x, v.z)
+				if d < w.Y.roads - .005 and w.SURVIVORS.near_entry(at):
+					var ramp: float = w.SURVIVORS.entry_lift(at, w.Y.trail)
+					off = minf(absf(d - ramp), absf(d - (ramp - .004)))
+				# At the five Falls Park trail-to-walk joins, the ribbon eases smoothly over 3 m
+				# onto the authored concrete paving instead of stepping off a 20 cm cliff.
+				if off > 0.01 and w.falls != null and w.FALLS_APPROACH.has_point(at) and w._falls_join_distance(at) < w.FALLS_RUNOUT:
+					var jy: float = w._falls_trail_join_y(at, w.surface_y(at, true) + w.Y.trail)
+					off = minf(absf(v.y - jy), absf(v.y - (jy - .004)))
 				# where it ends at an authored path (2.68.0) its last points lie on that path, never more than the lip away
 				if off > 0.01 and off < w.SEAM_LIP + 0.1 and _on_path_edge(w, v): off = 0.0
 				worst = maxf(worst, off)
@@ -306,9 +317,13 @@ func _frame_proxy(w: Node3D) -> int:
 	var xz: Vector2 = at.call(0.0)
 	pl.global_position = m.ground(xz) + Vector3.UP * 0.2
 	w.stream([xz], -1)  # arrive: the tiles round the start built, as after a fast travel
-	for i in 600:   # the crowd has no player to look round before it has booted
-		await process_frame
-		if i >= 30 and crowd.player != null: break
+	# A fast headless loop can advance 600 frames before the boot worker
+	# installs the sidewalk, trail and bike indices. Use the game's gate.
+	await crowd.ensure_ready(m)
+	for i in 30: await physics_frame
+	if crowd.player != pl:
+		push_error("The crowd has no player for the frame test")
+		return 1
 	crowd.census(true)
 	for i in 180:  # the crowd's pool warms up (its glbs instantiate 2 a frame)
 		await process_frame
@@ -493,7 +508,7 @@ func _initialize():
 	var ch: Array = []
 	var dt: Array = []
 	var n_bld := 0
-	var d_attr := {"src": 0, "church": 0, "nb": 0}  # b36: the compacted footprints (2.13.0+) carry no src / church / nb
+	var d_attr := {"county": 0, "church": 0, "nb": 0}
 	var bf := FileAccess.open("res://data/buildings.json", FileAccess.READ)  # one footprint per line (tools/osm)
 	while not bf.eof_reached():
 		var line := bf.get_line()
@@ -501,7 +516,7 @@ func _initialize():
 			continue
 		var b: Dictionary = JSON.parse_string(line)
 		n_bld += 1
-		d_attr.src += int(b.get("src") != null)
+		d_attr.county += int(b.get("src") == "county")
 		d_attr.church += int(b.get("church", false) == true)
 		d_attr.nb += int(b.get("nb", -1) != null and int(b.get("nb", -1)) >= 0)
 		if b.get("src") == "county" and b.height:
@@ -660,7 +675,7 @@ func _initialize():
 		or w.kit.keys().any(func(k): return not k.begins_with("storefront_")))
 	_trace(bad, 589)
 	# round H: heights (county feet -> m at export), houses v2, porch pool, terminal footprint, windsock, tower collider
-	# b36: the compacted buildings.json no longer carries "src" (county heights are folded in), so ch can be empty
+	# b36: the compacted buildings.json omits county source tags (county heights are folded in), so ch can be empty
 	if ch.is_empty(): ch = dt.duplicate()
 	print("county building heights: median %.1f m, max %.1f m (n=%d); downtown median %.1f m (n=%d)" % [ch[ch.size() / 2] if ch else 0.0, ch[-1] if ch else 0.0, ch.size(), dt[dt.size() / 2] if dt else 0.0, dt.size()])
 	bad += int(ch.is_empty() or ch[-1] > 120.0 or dt[dt.size() / 2] >= 15.0)
@@ -672,7 +687,7 @@ func _initialize():
 	# b36: the terminal sits on a county footprint only when the footprints carry src == "county" (the compacted data does not:
 	# it falls back to the apron edge, which _kgmu handles)
 	print("footprint attributes in buildings.json: %s of %d" % [d_attr, n_bld])
-	bad += int(w.house_counts.keys().filter(func(k): return k.begins_with("house_")).is_empty() or w.windsocks.is_empty() or (d_attr.src > 0 and not w.kgmu_counts.has("terminal_footprint_m2")) or w.house_porch.is_empty())
+	bad += int(w.house_counts.keys().filter(func(k): return k.begins_with("house_")).is_empty() or w.windsocks.is_empty() or (d_attr.county > 0 and not w.kgmu_counts.has("terminal_footprint_m2")) or w.house_porch.is_empty())
 	_trace(bad, 599)
 	# round I: foam cell, lamps, street props, large hangars, landmark light empties, seasons, dogwood, leaf litter
 	var lamps := {"main_st": w.props.get("lamp_post_main_st", []).size(), "cobra": w.props.get("lamp_post_cobra", []).size(), "v1": w.props.get("lamp_post", []).size()}
@@ -823,12 +838,19 @@ func _initialize():
 	var to_road: Vector2 = w._road_dir(Vector2(ln.position.x, ln.position.z))
 	print("lanneau_norwood_funderburk_house glb=%s heading_rot_y=%.3f front=%s road_dir=%s dot=%.2f" % [lglb, ln.rotation.y,
 		Vector2(fwd.x, fwd.z).snappedf(0.01), to_road.snappedf(0.01), Vector2(fwd.x, fwd.z).dot(to_road)])
-	var mills_v2: bool = ResourceLoader.exists("res://assets/v2/buildings/mill_main_3f.glb")
-	var mains := str(w.stats.get("mill_modules", "")).contains("mill_main") and str(w.stats.get("mill_modules", "")).contains("mill_tower")
-	bad += int(mills_v2 and not mains)
+	# These sites replace the repeated wing kits. Require both distances and a
+	# solid building for each site, without a second kit in the same parcel.
+	for id in ["brandon_mill", "woodside_mill", "monaghan_mill", "mills_mill", "american_spinning_mill"]:
+		var site: Node = w.get_node_or_null("TextileMills/" + id)
+		var complete: bool = site != null and site.has_node("near") and site.has_node("far") \
+			and not site.find_children("*", "CollisionShape3D", true, false).is_empty() and not w.mill_done.has(id)
+		if not complete: print("Missing or duplicated mill: ", id)
+		bad += int(not complete)
+	if not w.mill_done.is_empty():
+		var modules := str(w.stats.get("mill_modules", ""))
+		bad += int(not modules.contains("mill_main") or not modules.contains("mill_tower"))
 	_trace(bad, 720)
-	# b36: 4 mills (Brandon, Woodside, Monaghan, Mills Mill) use mill kits (Huguenot Mill moved to authored world/huguenot.gd)
-	bad += int(not lglb) + int(Vector2(fwd.x, fwd.z).dot(to_road) < 0.7) + int(w.mill_done.size() < (5 if d_attr.src > 0 else 4)) + int(str(w.stats.get("houses", "")).length() < 10)
+	bad += int(not lglb) + int(Vector2(fwd.x, fwd.z).dot(to_road) < 0.7) + int(w.stats.get("textile_mills", 0) != 5) + int(str(w.stats.get("houses", "")).length() < 10)
 	_trace(bad, 721)
 	# trail group 3 (codex-0110): truss bridges at SRT water crossings (deck carries the ground, rails collide), bollard
 	# gates at road crossings, trailhead kiosks, the adaptive sports pavilion with its spare trishaws, the Springer glb
@@ -1286,28 +1308,34 @@ func _world_content(w: Node3D) -> int:
 	var worst := [0.0, Vector2.ZERO]
 	for rl0 in (rb.get("lines", []) if rb else []):  # the graded chains (tools/osm railbed_grade)
 		var line := PackedVector2Array(rl0.map(func(q): return Vector2(q[0], q[1])))
-		if true:
-			var pts := []
-			for i in line.size() - 1:
-				var a: Vector2 = line[i]
-				var b: Vector2 = line[i + 1]
-				var L := a.distance_to(b)
-				var t := 0.0
-				while t < L:
-					pts.append(a.lerp(b, t / L))
-					t += 2.0
-			for i in range(0, pts.size() - 10):
-				var a: Vector2 = pts[i]
-				var b: Vector2 = pts[i + 10]
-				if a.distance_to(b) < 15.0 or not _grade_ok(w, a, rb) or not _grade_ok(w, b, rb):
-					continue
-				var g := absf(w.terrain.height(b.x, b.y) - w.terrain.height(a.x, a.y)) / a.distance_to(b)
-				gr.append(g)
-				if g > 0.04:
-					var ck := Vector2i((a / 250.0).floor()) * 250
-					steep[ck] = steep.get(ck, 0) + 1
-				if g > worst[0]:
-					worst = [g, a]
+		# Carry the station across vertices. Restarting every segment made
+		# ten steps as short as 15 m, and discarded the tightest bends.
+		var pts := PackedVector2Array()
+		var next := 0.0
+		for i in line.size() - 1:
+			var length := line[i].distance_to(line[i + 1])
+			while next < length:
+				pts.append(line[i].lerp(line[i + 1], next / length))
+				next += 2.0
+			next -= length
+		var heights := PackedFloat32Array()
+		for p in pts:
+			if not _grade_ok(w, p, rb):
+				heights.append(NAN)
+				continue
+			var h: float = w.ground_y(p, true)
+			bad += int(not is_finite(h))
+			heights.append(h)
+		for i in range(pts.size() - 10):
+			if is_nan(heights[i]) or is_nan(heights[i + 10]): continue
+			var a := pts[i]
+			var g := absf(heights[i + 10] - heights[i]) / 20.0
+			gr.append(g)
+			if g > 0.04:
+				var ck := Vector2i((a / 250.0).floor()) * 250
+				steep[ck] = steep.get(ck, 0) + 1
+			if g > worst[0]:
+				worst = [g, a]
 	gr.sort()
 	var p99: float = gr[int(gr.size() * 0.99)] if gr else 1.0
 	var p50: float = gr[gr.size() / 2] if gr else 1.0
@@ -1319,16 +1347,21 @@ func _world_content(w: Node3D) -> int:
 	bad += int(rb == null or gr.size() < 5000 or p99 > 0.04 or worst[0] > 0.2)
 	_trace(bad, 1097)
 	# C11. the carved river never under a street or the trail: every car path point and trail point within 25 m of the
-	# river stands above the water there (the river ribbon: terrain at the river line + Y.river)
+	# river stands above the water there. Measure the ribbon and its deck, including the water beneath bridges.
 	var below := []
 	var nchk := 0
 	var rgrid := {}  # 32 m cell -> river segments
 	for rl: PackedVector2Array in w._river_lines:
 		for i in rl.size() - 1:
-			for c in [w._cell(rl[i]), w._cell(rl[i + 1]), w._cell((rl[i] + rl[i + 1]) / 2.0)]:
-				rgrid.get_or_add(c, []).append([rl[i], rl[i + 1]])
+			# A single segment can span many cells between survey points.
+			var lo: Vector2i = w._cell(rl[i].min(rl[i+1]))
+			var hi: Vector2i = w._cell(rl[i].max(rl[i+1]))
+			for x in range(lo.x, hi.x + 1):
+				for z in range(lo.y, hi.y + 1):
+					rgrid.get_or_add(Vector2i(x, z), []).append([rl[i], rl[i + 1]])
 	for r in w._passes.filter(func(P): return P[0].begins_with("roads_") or P[0] == "main_st" or P[0] == "trail"):
-		for line: PackedVector2Array in r[1]:
+		for li in r[1].size():
+			var line: PackedVector2Array = r[1][li]
 			for q in line:
 				var best := INF
 				var wy := 0.0
@@ -1338,12 +1371,15 @@ func _world_content(w: Node3D) -> int:
 							var c := Geometry2D.get_closest_point_to_segment(q, sg[0], sg[1])
 							if c.distance_to(q) < best:
 								best = c.distance_to(q)
-								wy = w.terrain.height(c.x, c.y) + w.Y.river if not w._at_crossing(sg[0], sg[1]) else -INF  # a gap: under the street
+								wy = -INF if w.river_piece_cut(sg[0], sg[1], c, w.RIVER_CUT_PIECE) else w.river_water_y(sg[0], sg[1], c)
 				if best > 25.0 or w._in_falls(q):
 					continue
 				nchk += 1
-				if w.ground_y(q, r[0] == "trail") < wy and w._on_bridge(q) < 0 and is_nan(w.bridge_deck_top(q)):
-					below.append("%s %s ground %.2f water %.2f terrain %.2f" % [r[0], q.snappedf(0.1), w.ground_y(q, r[0] == "trail"), wy, w.terrain.height(q.x, q.y)])
+				var y: float = w.ground_y(q, r[0] == "trail")
+				if r[0].begins_with("roads_") and r[5][li] < -0.5:
+					y = w.bridge_deck_top(q)
+				if not is_finite(y) or y < wy:
+					below.append("%s %s ground %.2f water %.2f terrain %.2f" % [r[0], q.snappedf(0.1), y, wy, w.terrain.height(q.x, q.y)])
 	print("river: %d street / trail points within 25 m of the Reedy, below its water %d %s; river ribbon gaps under street crossings %d" % [nchk, below.size(), below.slice(0, 6), w.river_gaps])
 	bad += int(nchk < 50 or below.size() > 0 or w.river_gaps == 0)
 	_trace(bad, 1125)
@@ -1368,8 +1404,8 @@ func _world_content(w: Node3D) -> int:
 	_trace(bad, 1141)
 	return bad
 
-func _grade_ok(w: Node3D, p: Vector2, rb) -> bool:  # a railbed sample point outside the exceptions and the at-grade / bridge spots
-	if rb == null or w._on_bridge(p, 6.0) >= 0 or (w.falls != null and p.distance_to(Vector2(w.falls.origin.x, w.falls.origin.z)) < 170.0):
+func _grade_ok(w: Node3D, p: Vector2, rb) -> bool:  # a railbed sample point outside the authored exceptions
+	if rb == null or (w.falls != null and p.distance_to(Vector2(w.falls.origin.x, w.falls.origin.z)) < 170.0):
 		return false  # the falls: the gorge's own ground (glb, natural round it)
 	for e in rb.except:
 		var c := Vector2(e.c[0], e.c[1])

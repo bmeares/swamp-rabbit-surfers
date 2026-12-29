@@ -19,14 +19,18 @@ func run():
 	main = load("res://main.tscn").instantiate()
 	root.add_child(main)
 	await process_frame
-	var deadline := Time.get_ticks_msec() + 240000
-	while not main.world_ready and Time.get_ticks_msec() < deadline: await process_frame
-	var nt := 0
-	while (main.menus == null or main.menus.title_ui == null) and nt < 600:
-		await process_frame
-		nt += 1
-	if main.menus and main.menus.title_ui: main.menus.hide_title()
+	# The title loads without a world. Start offline play before waiting
+	# for its buildings and the active player.
 	main._offline()
+	await process_frame
+	if main.menus and main.menus.title_ui: main.menus.hide_title()
+	var deadline := Time.get_ticks_msec() + 240000
+	while not (main.world_ready and main.me() != null):
+		if Time.get_ticks_msec() >= deadline:
+			push_error("Door check timed out before the city and rider loaded")
+			quit(1)
+			return
+		await process_frame
 	for i in 10: await physics_frame
 	var w: Node = main.get_node("World")
 	var life = main.lifestyle
@@ -120,7 +124,7 @@ func _facade_dist(w: Node, q: Vector2, id: String) -> float:
 			best = minf(best, q.distance_to(Geometry2D.get_closest_point_to_segment(q, poly[i], poly[(i + 1) % poly.size()])))
 	return best
 
-var _ent_cache := []
+var _ent_cache := {}
 func _near_house_entrance(w: Node, q: Vector2) -> bool:
 	if _ent_cache.is_empty():
 		for id in w.kits:
@@ -130,7 +134,11 @@ func _near_house_entrance(w: Node, q: Vector2) -> bool:
 			var ent: Array = md.get("markers_godot_m", {}).get("entrance", [0, 0, 0])
 			for xf: Transform3D in w.kits[id]:
 				var d: Vector3 = xf * Vector3(ent[0], ent[1], ent[2])
-				_ent_cache.append(Vector2(d.x, d.z))
-	for e in _ent_cache:
-		if (e as Vector2).distance_to(q) < 0.3: return true
+				var point := Vector2(d.x, d.z)
+				_ent_cache.get_or_add(Vector2i(point.floor()), []).append(point)
+	var cell := Vector2i(q.floor())
+	for dx in range(-1, 2):
+		for dz in range(-1, 2):
+			for e: Vector2 in _ent_cache.get(cell + Vector2i(dx, dz), []):
+				if e.distance_to(q) < 0.3: return true
 	return false

@@ -19,6 +19,7 @@
 extends Node3D
 
 const GEO = preload("res://crowd/geo.gd")
+const ROAD_SPANS = preload("res://world/road_spans.gd")
 const CHURCH = preload("res://world/church_bridge.gd")
 const UNITY_BRIDGES = preload("res://world/unity_trail_bridges.gd")
 const CATALOG = "res://assets/v2/vehicles/ambient_vehicle_catalog.json"
@@ -36,6 +37,10 @@ const NEAR_HZ := 30.0            # b39: between NEAR_R and MID_R
 const MM_MAX := 260              # far-car instances
 const MM_HZ := 10.0
 const SRT_UNDERPASS := Vector2(-38.4, -27.0)  # S Main St over the SRT at RiverPlace
+# At the south map edge, I-85 spans both Parkins Mill Road and the SRT.
+const I85_SPANS := ["33418,49289|34080,49148", "34078,48988|33410,49118"]  # world_builder.gd
+const PARKINS_MILL := "36274,40816|34010,51904"
+const I85_UNDERPASS := Rect2(3364., 4886., 36., 52.)
 const TC_STOP := 6.6             # m before a trail crossing centre: keeps front bumper behind Willard's stop bars and crosswalks
 const TC_YIELD_MAX := 8.0        # s max extra yield pause while a pedestrian, cyclist, or rider is within 7 m of a crossing
 const DT_STOP := 8.0             # m before a downtown junction: behind its crosswalk
@@ -80,6 +85,7 @@ static func contact_bounds(car: Dictionary) -> Vector3:
 
 const CAR_CLEARANCE := 0.55
 const V := {"motorway": 22.0, "residential": 11.0, "unclassified": 10.0, "living_street": 5.0, "tertiary": 13.0, "secondary": 13.0, "primary": 13.0, "trunk": 13.0}
+const ARTERIAL_SECTION := preload("res://world/arterial_section.gd")
 const ROAD_W := {"motorway": 14.0, "trunk": 12.0, "primary": 10.0, "secondary": 9.0, "tertiary": 8.0, "residential": 6.0, "unclassified": 6.0, "living_street": 5.0}  # world_builder.ROAD_W
 const MAIN := ["North Main Street", "South Main Street"]
 # River blue, persimmon, honey, jade, paper, sage, brick, periwinkle, apricot and sea glass.
@@ -114,7 +120,7 @@ var _voices := []                   # [roll, hum] AudioStreamPlayer3D pairs, mov
 var _audio_t := 0.0
 var _now := 0.0
 var _pos := Vector2.ZERO
-var lanes := {}       # ri * 2 + (dir > 0) -> Array of cars, rebuilt every tick (leader search)
+var lanes := {}       # two slots per road, symmetric on one-way freeways (see _lane_key)
 var by_id := {}
 var bins := {}        # CAR_BIN m cells -> cars, rebuilt every tick (the physical-proximity backstop)
 var jl := {}          # junction vkey -> {g: group, c: [car ids]} (reservation)
@@ -132,7 +138,31 @@ static func scan_stride(ticks: int) -> int:
 static func vkey(p: Vector2) -> Vector2i:
 	return Vector2i(roundi(p.x * 10.0), roundi(p.y * 10.0))
 
-static func build_road_graph(raw_roads: Array, ms: Vector3, index_fn: Callable) -> Dictionary:
+# Keep queues clear of every arm of a widened intersection. At a
+# shallow Y even the two narrower arms can converge before the curb.
+static func _wide_reach(graph: Array, wide: Dictionary, arms: Array, ri: int, vi: int) -> float:
+	var reach := 0.0
+	for arm in arms:
+		reach = maxf(reach, wide.get(arm[0], 0.0))
+	if reach == 0.0 or wide.has(ri): return reach
+	var pts: PackedVector2Array = graph[ri].line.pts
+	if vi != 0 and vi != pts.size() - 1: return reach
+	var a := (pts[1 if vi == 0 else -2] - pts[vi]).normalized()
+	for arm in arms:
+		if arm[0] == ri or wide.has(arm[0]): continue
+		var road: Dictionary = graph[arm[0]]
+		var other: PackedVector2Array = road.line.pts
+		if arm[1] != 0 and arm[1] != other.size() - 1: continue
+		var b := (other[1 if arm[1] == 0 else -2] - other[arm[1]]).normalized()
+		if a.dot(b) <= 0.5: continue
+		# Offset between each lane and its road axis, plus a car width.
+		# Limit extrapolation beyond the first straight segment.
+		var span: float = (ROAD_W[graph[ri].cls] + ROAD_W[road.cls]) * .25 + 2.0 * CAR_HALF.x
+		reach = maxf(reach, span / maxf(.4, absf(a.cross(b))))
+	return reach
+
+static func build_road_graph(raw_roads: Array, ms: Vector3, index_fn: Callable,
+		spans: Dictionary = ROAD_SPANS.survey().get("spans", {})) -> Dictionary:
 	var out_roads := []
 	var out_adj := {}
 	var out_inter := {}
@@ -140,10 +170,23 @@ static func build_road_graph(raw_roads: Array, ms: Vector3, index_fn: Callable) 
 	var out_art_roads := PackedInt32Array()
 	var out_art_grid := {}
 	var ms2 := Vector2(ms.x, ms.z)
+	var survey := ARTERIAL_SECTION.survey()
+	var sections: Dictionary = survey.get("two_way", {})
+	var paint: Dictionary = survey.get("ways", {})
+	var one_way_hw: Dictionary = survey.get("one_way_hw", {})
+	var lower := {}
+	var fitted_lanes := {}
+	var routes := ROAD_SPANS.ribbons(spans, true)
+	for entry: Dictionary in spans.values():
+		fitted_lanes.merge(entry.get("lanes", {}))
+		for way: String in entry.under: lower[way] = true
+	var wide := {}
 	for r in raw_roads:
 		if not V.has(r["class"]):
 			continue  # no cars on cycleways or pedestrian streets
 		var l := GEO.line(r.pts)
+		var way := ROAD_SPANS.key(l.pts[0], l.pts[-1])
+		if routes.has(way): l = GEO.line(routes[way])
 		var nm: String = r.get("name", "")
 		var is_main: bool = nm in MAIN and l.pts[0].distance_to(ms2) < 1500.0  # world_builder is_main
 		var art: bool = r["class"] in ["motorway", "trunk"]
@@ -155,6 +198,14 @@ static func build_road_graph(raw_roads: Array, ms: Vector3, index_fn: Callable) 
 		out_roads.append({"line": l, "cls": r["class"], "main": is_main, "art": art,
 			"divided": CHURCH.divided(nm,l.pts), "down": r["class"] != "motorway" and l.pts[l.pts.size() / 2].distance_to(ms2) < DOWNTOWN})
 		var ri := out_roads.size() - 1
+		var section := ARTERIAL_SECTION.find(sections, r, l.pts)
+		if not section.is_empty():
+			out_roads[ri].lane = ARTERIAL_SECTION.traffic_lane(section)
+			wide[ri] = section[3] * 0.5
+			if out_roads[ri].lane >= 2.8:
+				if l.pts[0] in ARTERIAL_SECTION.TAPER_ENDS: out_roads[ri].taper = 0.0
+				elif l.pts[-1] in ARTERIAL_SECTION.TAPER_ENDS: out_roads[ri].taper = l.len
+		if out_roads[ri].divided: out_roads[ri].lane = CHURCH.OUTER_LANE
 		if art:
 			out_art_roads.append(ri)
 			for i in l.pts.size() - 1:
@@ -166,7 +217,35 @@ static func build_road_graph(raw_roads: Array, ms: Vector3, index_fn: Callable) 
 				var cell := Vector2i(floori(mx / ART_CELL), floori(mz / ART_CELL))
 				if not out_art_grid.has(cell): out_art_grid[cell] = []
 				out_art_grid[cell].append([ri, l.cum[i], l.cum[i + 1], mx, mz, seg_len])
-		var deck: bool = str(r.get("bridge", "")) in ["yes", "viaduct", "movable", "covered"]
+		# Numeric profiles are OSM oneway=yes in this exact vertex order.
+		# Shared turn lanes and surveyed two-way streets remain reversible.
+		if r["class"] in ["motorway", "trunk", "primary", "secondary"] and not OS.has_feature("web"):
+			var key: String = r["class"] + "|" + way
+			var profile = paint.get(key)
+			var count := int(profile) if profile in [2.0, 3.0, 4.0] else 0
+			if count > 0 or one_way_hw.has(key):
+				var hw: float = one_way_hw.get(key, ROAD_W[r["class"]] * .5)
+				if spans.has(way):
+					hw = spans[way].hw
+					count = int(spans[way].get("paint", 1)) - 4
+				elif way in I85_SPANS: count = 3
+				out_roads[ri].divided = true
+				if r["class"] == "motorway" and hw >= 2.6: out_roads[ri].parallel = true
+				out_roads[ri].lane = (hw - .3) * (1. - 1. / count) if count in [2, 3, 4] else hw * .5
+		if lower.has(way): out_roads[ri].under_span = true
+		if lower.has(way) or way == PARKINS_MILL: out_roads[ri].lower_key = way
+		if spans.has(way):
+			out_roads[ri].below = spans[way].under
+			out_roads[ri].overpass = true
+		elif way in I85_SPANS: out_roads[ri].below = [PARKINS_MILL]
+		if fitted_lanes.has(way):
+			var lane: Array = fitted_lanes[way]
+			out_roads[ri].lane = lane[0]
+			out_roads[ri].fitted_span = true
+			if lane.size() > 1: out_roads[ri].narrow_at = l.len - lane[1]
+		if way == ROAD_SPANS.HILLSIDE and spans.has(way):
+			out_roads[ri].lane = 1.43  # clear the cycle buffer at 2.44 m
+		var deck: bool = spans.has(way) or str(r.get("bridge", "")) in ["yes", "viaduct", "movable", "covered"]
 		for vi in l.pts.size():
 			if deck and vi > 0 and vi < l.pts.size() - 1: continue  # b38: a bridge deck joins the graph at its two ends only, never mid-deck (the street below shares no node with it)
 			var k := vkey(l.pts[vi])
@@ -179,6 +258,17 @@ static func build_road_graph(raw_roads: Array, ms: Vector3, index_fn: Callable) 
 		for vi in l.pts.size():
 			var e: Array = out_adj.get(vkey(l.pts[vi]), EMPTY)
 			var interior: bool = vi > 0 and vi < l.pts.size() - 1
+			if interior and out_roads[ri].get("overpass",false): continue
+			# Continue through a change in width on the narrower offset.
+			# Two freeway lanes feed one traffic stream at East North.
+			if vi == l.pts.size() - 1 and e.size() == 2 and out_roads[ri].divided:
+				var other: Array = e[1] if e[0][0] == ri else e[0]
+				var road: Dictionary = out_roads[ri]
+				var dest: Dictionary = out_roads[other[0]]
+				if other[1] == 0 and dest.divided and road.has("lane") and dest.has("lane"):
+					if road.has("parallel") and not dest.has("parallel"): road.merge_lane = dest.lane
+					if road.lane > dest.lane: road.end_lane = dest.lane
+					if road.lane < dest.lane: dest.start_lane = road.lane
 			var is_inter := e.size() >= 3
 			if not is_inter and e.size() == 2:
 				if interior:
@@ -189,6 +279,22 @@ static func build_road_graph(raw_roads: Array, ms: Vector3, index_fn: Callable) 
 							is_inter = true
 							break
 			if is_inter:
+				var reach := _wide_reach(out_roads, wide, e, ri, vi)
+				# At a skew T (Congaree at Haywood) the new outside lane
+				# can clip the nose of a car waiting on the side street.
+				if not interior and e.size() == 2:
+					var arm: Array = e[1] if e[0][0] == ri else e[0]
+					var through: Dictionary = out_roads[arm[0]]
+					if through.divided and through.lane > ROAD_W[through.cls] * .25:
+						var a := GEO.tangent(l, l.cum[vi])
+						var b := GEO.tangent(through.line, through.line.cum[arm[1]])
+						var side: float = ROAD_W[out_roads[ri].cls] * .25 + CAR_HALF.x
+						var gap: float = (through.lane + CAR_HALF.x + side * absf(a.dot(b))) / maxf(.4, absf(a.cross(b)))
+						if gap + CAR_HALF.y + 1.5 > DT_STOP: reach = maxf(reach, gap)
+				if reach > 0.0:
+					# Include the car nose and 1.5 m stop-line tolerance.
+					var stops: Dictionary = out_roads[ri].get_or_add("stops", {})
+					stops[out.size()] = reach + CAR_HALF.y + 1.5
 				out.append(l.cum[vi])
 				keys.append(vkey(l.pts[vi]))
 		out_inter[ri] = out
@@ -310,6 +416,7 @@ func bad(ri: int) -> bool:
 
 func tcross(ri: int) -> PackedFloat32Array:
 	if _tcross.has(ri): return _tcross[ri]
+	if roads[ri].get("overpass", false): return PackedFloat32Array()
 	var l: Dictionary = roads[ri].line
 	var out := PackedFloat32Array()
 	for i in l.pts.size() - 1:
@@ -317,7 +424,12 @@ func tcross(ri: int) -> PackedFloat32Array:
 		for k in range(0, e.size(), 2):
 			var tl: Dictionary = crowd.lines.trail[e[k]]
 			var x = Geometry2D.segment_intersects_segment(l.pts[i], l.pts[i + 1], tl.pts[e[k + 1]], tl.pts[e[k + 1] + 1])
-			if x != null and x.distance_to(SRT_UNDERPASS) > 15.0:  # (RiverPlace: the SRT passes under S Main St, no stop)
+			if x != null and x.distance_to(SRT_UNDERPASS) > 15.0:  # grade-separated SRT crossings: no stop
+				if I85_UNDERPASS.has_point(x) and roads[ri].cls == "motorway": continue
+				if preload("res://world/laurens_trail.gd").above_road(x): continue
+				if preload("res://world/woodruff_trail.gd").above_road(x): continue
+				if preload("res://world/verdae_trail.gd").above_road(x): continue
+				if preload("res://world/verdae_trail.gd").under_i85(x) and roads[ri].cls == "motorway": continue
 				out.append(l.cum[i] + l.pts[i].distance_to(x))
 	out.sort()
 	_tcross[ri] = out
@@ -507,11 +619,17 @@ func _narrow_busy(ri: int, _dir: int) -> bool:
 		if o.ri == ri and not o.dead: return true
 	return false
 
+# On surveyed freeways both streams run forward. Reuse the old reverse
+# slot for the left lane (negative offset) and track its own leaders.
+static func _lane_key(ri: int, dir: int, inner: bool) -> int:
+	return ri * 2 + int(dir > 0 and not inner)
+
 # A spawn needs SPAWN_GAP m of clear lane both ways (same road and direction), room to the end of the road, and to be clear
 # of every junction box of its road. Returns false (no car made) when it does not fit.
 func _spawn(ri: int, s: float, xz: Vector2) -> bool:
 	var l: Dictionary = roads[ri].line
 	var dir := 1 if roads[ri].get("divided",false) or rng.randf() < 0.5 else -1
+	var inner: bool = roads[ri].get("parallel", false) and rng.randf() < .5
 	if _narrow_busy(ri, dir):
 		stats.spawn_refused += 1
 		return false
@@ -521,10 +639,15 @@ func _spawn(ri: int, s: float, xz: Vector2) -> bool:
 		return false
 	for o in cars:
 		if o.ri == ri and o.dir == dir and absf(o.s - s) < gap:
+			if (o.lane < 0.) != inner and not (roads[ri].has("merge_lane") and l.len - s < LOOK): continue
 			stats.spawn_refused += 1
 			return false
-	for sx in inter[ri]:
-		if absf(sx - s) < JOUT + 4.0:
+	var stops = roads[ri].get("stops")
+	for k in inter[ri].size():
+		var sx: float = inter[ri][k]
+		var clearance := JOUT + 4.0
+		if stops != null: clearance = maxf(clearance, stops.get(k, 0.0))
+		if absf(sx - s) < clearance:
 			stats.spawn_refused += 1
 			return false
 	var names := models.keys()
@@ -534,10 +657,10 @@ func _spawn(ri: int, s: float, xz: Vector2) -> bool:
 		"node": null, "blocked": 0.0, "honked": false, "wheel": 0.0, "target": 0.0, "id": rng.randi(),
 		"jsig": -1, "ji": 0, "holds": [], "jdone": NOJ, "jwait": 0.0, "nxt": null,
 		"stall": 0.0, "obsb": false, "prox": null, "dead": false, "force": false, "room": INF, "far_dt": 0.0, "nscan": 0}
-	_enter(car, ri)
+	_enter(car, ri, inner)
 	car.v = car.v0
 	var f0: Vector2 = GEO.tangent(l, s) * dir  # in its lane and heading at once (a far car is next driven up to 0.1 s later)
-	car.xz = GEO.at(l, s) + GEO.right(f0) * car.lane
+	car.xz = GEO.at(l, s) + GEO.right(f0) * _lane_at(car, s)
 	car.yaw = GEO.yaw(f0)
 	cars.append(car)
 	return true
@@ -548,12 +671,28 @@ func _has_main(cl: Vector2i) -> bool:
 		if roads[e[k]].main: return true
 	return false
 
-func _enter(car: Dictionary, ri: int):
+func _enter(car: Dictionary, ri: int, inner := false):
 	var r: Dictionary = roads[ri]
 	car.ri = ri
 	car.v0 = rng.randf_range(6.0, 8.0) if r.main else minf(13.0, V[r.cls]) * rng.randf_range(0.85, 1.0)
-	car.lane = CHURCH.OUTER_LANE if r.get("divided",false) else (1.8 if r.main else ROAD_W[r.cls] / 4.0)
+	car.lane = r.get("lane", 1.8 if r.main else ROAD_W[r.cls] / 4.0)
+	if inner: car.lane = -car.lane
 	car.target = car.v0
+
+func _lane_at(car: Dictionary, s: float) -> float:
+	var road: Dictionary = roads[car.ri]
+	if road.has("narrow_at"):
+		return car.lane * (.5 + .5 * smoothstep(0., ARTERIAL_SECTION.TAPER_M, road.narrow_at - s))
+	if road.has("merge_lane") and car.lane < 0.:
+		# Allow 25 m of shared leader lookahead before moving across.
+		return lerpf(road.merge_lane, car.lane, smoothstep(0., LOOK - 25., road.line.len - s))
+	if road.has("start_lane") or road.has("end_lane"):
+		var run := minf(ARTERIAL_SECTION.TAPER_M, road.line.len * .5)
+		var start := s < run
+		var joint: float = road.get("start_lane" if start else "end_lane", absf(car.lane))
+		return lerpf(signf(car.lane) * joint, car.lane, smoothstep(0., run, s if start else road.line.len - s))
+	if not road.has("taper"): return car.lane
+	return car.lane * (.5 + .5 * smoothstep(0.0, ARTERIAL_SECTION.TAPER_M, absf(s - road.taper)))
 
 func _drop(car: Dictionary):
 	_release(car)
@@ -660,10 +799,13 @@ func tick(dt: float, pos: Vector2):
 	PerfTelemetry.add(&"tr_rebuild", _t2 - _t1)
 	PerfTelemetry.add(&"tr_audio", _t3 - _t2)
 	var hz := Engine.physics_ticks_per_second
+	# The same player sets the visual LOD for every car in this tick.
+	var viewer: Vector2 = crowd.player_xz() if not cars.is_empty() else Vector2.INF
 	for car in cars:  # cars out of sight update at FAR_HZ, accumulating their actual elapsed time
 		if car.dead:
 			continue
-		var d2: float = car.xz.distance_squared_to(pos)
+		var xz: Vector2 = car.xz
+		var d2 := xz.distance_squared_to(pos)
 		var rate := 0.0  # 0 = every frame (within MID_R, or anyone with a node inside the detail radius)
 		if car.node == null and d2 > FAR_R * FAR_R:
 			rate = FAR_HZ
@@ -676,12 +818,12 @@ func tick(dt: float, pos: Vector2):
 			if far_due(_frame, int(car.id) % 6, hz, rate):
 				# b39: its obstacle scan stays at 10 Hz (every third 30 Hz step, every second 20 Hz step)
 				car.nscan = (car.nscan + 1) % (3 if rate == NEAR_HZ else (2 if rate == MID_HZ else 1))
-				_drive(car, car.far_dt, car.nscan == 0)
+				_drive(car, car.far_dt, car.nscan == 0, viewer)
 				car.far_dt = 0.0
 		else:
 			var elapsed: float = dt + car.far_dt
 			car.far_dt = 0.0
-			_drive(car, elapsed)
+			_drive(car, elapsed, false, viewer)
 	if not _kill.is_empty():
 		for c in _kill:
 			_drop(c)
@@ -717,15 +859,16 @@ func _rebuild(pos: Vector2):
 	if crowd.trolley and crowd.trolley.t.has("xz") and crowd.trolley.t.node.visible: _movers.append([crowd.trolley.t.xz, false, crowd.trolley.t.node.global_position.y, 3.0])
 	for cab in crowd.pedicab.cabs:
 		_movers.append([cab.xz, false, cab.node.global_position.y if is_instance_valid(cab.get("node")) else NAN, 1.8])
-	# lane lists for the leader search (a lane = one road in one direction)
+	# Lane lists for the leader search, including both forward freeway lanes.
 	lanes = {}
 	bins = {}
 	by_id.clear()
 	for c in cars:
-		var cell := Vector2i(floori(c.xz.x / CAR_BIN), floori(c.xz.y / CAR_BIN))
+		var at: Vector2 = c.xz
+		var cell := Vector2i(floori(at.x / CAR_BIN), floori(at.y / CAR_BIN))
 		if bins.has(cell): bins[cell].append(c)
 		else: bins[cell] = [c]
-		var key: int = c.ri * 2 + (1 if c.dir > 0 else 0)
+		var key := _lane_key(c.ri, c.dir, c.lane < 0.)
 		if lanes.has(key): lanes[key].append(c)
 		else: lanes[key] = [c]
 		by_id[c.id] = c
@@ -823,7 +966,7 @@ func _stop_for_closure(car: Dictionary, dt: float) -> bool:
 	for i in range(1, steps + 1):
 		var at_s := clampf(float(car.s) + int(car.dir) * reach * i / steps, 0.0, float(path.len))
 		var forward: Vector2 = GEO.tangent(path, at_s) * int(car.dir)
-		var point: Vector2 = GEO.at(path, at_s) + GEO.right(forward) * float(car.lane)
+		var point: Vector2 = GEO.at(path, at_s) + GEO.right(forward) * _lane_at(car, at_s)
 		if _closed(point):
 			car.v = 0.0
 			car.target = 0.0
@@ -832,7 +975,7 @@ func _stop_for_closure(car: Dictionary, dt: float) -> bool:
 			return true
 	return false
 
-func _drive(car: Dictionary, dt: float, scan := false):
+func _drive(car: Dictionary, dt: float, scan := false, viewer := Vector2.INF):
 	if _stop_for_closure(car, dt): return
 	if _down_t > 0.0 and car.xz.distance_squared_to(_down_xz) < DOWN_R * DOWN_R and _body_level(car, _down_y, 1.8):
 		car.v = 0.0
@@ -842,7 +985,7 @@ func _drive(car: Dictionary, dt: float, scan := false):
 	var r: Dictionary = roads[car.ri]
 	var l: Dictionary = r.line
 	var dir: int = car.dir
-	var sig: int = car.ri * 2 + (1 if dir > 0 else 0)
+	var sig := _lane_key(car.ri, dir, car.lane < 0.)
 	var sig0 := sig
 	if scan or (_frame + car.id) % scan_stride(Engine.physics_ticks_per_second) == 0:  # obstacle scan at 10 Hz per near car
 		var here: Vector2 = car.xz
@@ -907,9 +1050,16 @@ func _drive(car: Dictionary, dt: float, scan := false):
 		if (d > 0.0 or (d == 0.0 and o.id < car.id)) and d < lead_d:
 			lead_d = d
 			lead = o
+	# Stagger both lanes before their paths converge, including far updates.
+	if rem < LOOK and r.has("merge_lane"):
+		for o in lanes.get(sig ^ 1, EMPTY):
+			var d: float = o.s - s
+			if (d > 0. or (d == 0. and o.id < car.id)) and d < lead_d:
+				lead_d = d
+				lead = o
 	var nx = car.nxt
 	if lead == null and nx != null and nx.ri >= 0 and rem < LOOK:
-		for o in lanes.get(nx.ri * 2 + (1 if nx.dir > 0 else 0), EMPTY):
+		for o in lanes.get(_lane_key(nx.ri, nx.dir, nx.inner), EMPTY):
 			var d: float = (o.s - nx.s0) * nx.dir
 			if d > -CAR_LEN * 0.5 and rem + maxf(d, 0.0) < lead_d:
 				lead_d = rem + maxf(d, 0.0)
@@ -963,16 +1113,20 @@ func _drive(car: Dictionary, dt: float, scan := false):
 		if ahead <= 0.0:  # behind or at the centre and not held: it has cleared this box (spawns keep out of them)
 			k += dir
 			continue
-		var line_gap := ahead - DT_STOP
+		var stop: float = r.stops.get(k, DT_STOP) if r.has("stops") else DT_STOP
+		var line_gap := ahead - stop
 		var need_pause: bool = r.down and car.jdone != jk
 		if need_pause:  # downtown: a full stop behind the crosswalk, 2-4 s (more while people wait), then ask for the box
 			stop_gap = line_gap
 			if line_gap < 1.2 and v < 1.0 and car.pause <= 0.0:
 				car.jdone = jk
 				car.pause = rng.randf_range(2.0, 4.0) + (2.0 if _waiting(GEO.at(l, sx)) else 0.0)
-		elif ahead < DT_STOP + v * v / 10.0 + 1.5:  # decide while a firm stop (5 m/s2) is still possible
+		elif ahead < stop + v * v / 10.0 + 1.5:  # decide while a firm stop (5 m/s2) is still possible
 			var exit_ok: bool = lead == null or lead.v > 3.0 or lead_d - CAR_LEN > ahead + JOUT + 1.0
-			if car.force or _try_lock(car, jk, group, exit_ok, l, sx):
+			# Two queued approaches can time out together. At a wide
+			# junction still acquire the box before forcing a turn.
+			var forced: bool = car.force and stop == DT_STOP
+			if forced or _try_lock(car, jk, group, exit_ok or car.force, l, sx):
 				car.jwait = 0.0
 			else:
 				stop_gap = line_gap
@@ -1084,14 +1238,17 @@ func _drive(car: Dictionary, dt: float, scan := false):
 		l = r.line
 	var moved := ds != 0.0 or sig != sig0
 	if moved:
-		var f2: Vector2 = GEO.tangent(l, car.s) * car.dir
-		car.xz = GEO.at(l, car.s) + GEO.right(f2) * car.lane
+		var path := GEO.frame(l, car.s)
+		var f2: Vector2 = path.x * car.dir
+		car.xz = path.origin + GEO.right(f2) * _lane_at(car, car.s)
 		car.yaw = GEO.yaw(f2)
-	var dpl: float = car.xz.distance_squared_to(crowd.player_xz())
+	var at: Vector2 = car.xz
+	if viewer == Vector2.INF: viewer = crowd.player_xz()
+	var dpl := at.distance_squared_to(viewer)
 	if car.node and dpl > NODE_FREE_R * NODE_FREE_R and not PerfTelemetry.deckcpu_off:
 		_unnode(car)  # b40 DECKCPU: far again: back to the pool, an instanced model (_far_mm) as for any car this far
 	elif car.node == null and dpl < NODE_R * NODE_R or car.node and moved:  # a car that stands still costs nothing to draw
-		_visual(car, ds)
+		_visual(car, ds, viewer)
 
 # b40 DECKCPU (Deck Ultra CPU): a car keeps its model node only while it is near; a node used to stay with its car until the
 # car left the 330 m ring, so a ride through town left dozens of full models (two glbs, skeletons) moving at 20 Hz far
@@ -1120,6 +1277,11 @@ func _proximity(car: Dictionary, f: Vector2):
 				var dd: Vector2 = o.xz - car.xz
 				var fwd := dd.dot(f)
 				if fwd > 0.3 and fwd < best and absf(dd.dot(rt)) < 2.4:
+					# Horizontal bins can see cars below the deck or its fitted approaches.
+					var a: Dictionary = roads[car.ri]
+					var b: Dictionary = roads[o.ri]
+					if a.has("lower_key") and (b.has("fitted_span") or a.lower_key in b.get("below", EMPTY)): continue
+					if b.has("lower_key") and (a.has("fitted_span") or b.lower_key in a.get("below", EMPTY)): continue
 					best = fwd
 					hit = o
 	return hit
@@ -1259,7 +1421,8 @@ func _plan(car: Dictionary):
 	var ndir: int = 1 if o[1] == 0 or roads[o[0]].get("divided",false) else (-1 if o[1] == nl.pts.size() - 1 else (1 if rng.randf() < 0.5 else -1))
 	var t_out: Vector2 = GEO.tangent(l, l.len if car.dir > 0 else 0.0) * car.dir
 	var t_in: Vector2 = GEO.tangent(nl, nl.cum[o[1]]) * ndir
-	car.nxt = {"ri": o[0], "dir": ndir, "s0": nl.cum[o[1]], "slow": t_out.dot(t_in) < 0.8, "straight": t_out.dot(t_in) > 0.94}
+	var inner: bool = car.get("lane", 0.) < 0. and roads[o[0]].get("parallel", false)
+	car.nxt = {"ri": o[0], "dir": ndir, "inner": inner, "s0": nl.cum[o[1]], "slow": t_out.dot(t_in) < 0.8, "straight": t_out.dot(t_in) > 0.94}
 
 func _next_road(car: Dictionary):
 	if car.nxt == null:
@@ -1288,19 +1451,19 @@ func _next_road(car: Dictionary):
 		car.tstop_k = NOJ
 		car.tc_hold = false
 		return
-	var okey: int = car.ri * 2 + (1 if car.dir > 0 else 0)
+	var okey := _lane_key(car.ri, car.dir, car.lane < 0.)
 	if lanes.has(okey):
 		lanes[okey].erase(car)
-	_enter(car, nx.ri)
+	_enter(car, nx.ri, nx.inner)
 	car.dir = nx.dir
-	var nkey: int = car.ri * 2 + (1 if car.dir > 0 else 0)
+	var nkey := _lane_key(car.ri, car.dir, nx.inner)
 	if lanes.has(nkey): lanes[nkey].append(car)
 	else: lanes[nkey] = [car]
 	car.s = nx.s0
 	car.force = false
 	car.stall = 0.0
 
-func _visual(car: Dictionary, distance: float):
+func _visual(car: Dictionary, distance: float, viewer := Vector2.INF):
 	var placed: bool = car.node == null
 	if placed:
 		if car.model == "": return
@@ -1310,9 +1473,10 @@ func _visual(car: Dictionary, distance: float):
 		for m in car.node.get_meta("mats"):
 			m.set_shader_parameter("paint", car.paint)
 	var n: Node3D = car.node
-	var dp: float = car.xz.distance_to(crowd.player_xz())
+	var at: Vector2 = car.xz
+	var dp := at.distance_to(crowd.player_xz() if viewer == Vector2.INF else viewer)
 	# ground re-sampled every metre (perf round), every 3 m past MID_R (b40 DECKCPU: a far car's height error is sub-pixel)
-	n.transform = Transform3D(Basis(Vector3.UP, car.yaw), Vector3(car.xz.x, _gy(car, 1.0 if dp < MID_R or PerfTelemetry.deckcpu_off else 3.0), car.xz.y))  # main.ground: the street surface (ribbon lift incl.)
+	n.transform = Transform3D(Basis(Vector3.UP, car.yaw), Vector3(at.x, _gy(car, 1.0 if dp < MID_R or PerfTelemetry.deckcpu_off else 3.0), at.y))  # main.ground: the street surface (ribbon lift incl.)
 	if placed:
 		n.reset_physics_interpolation()  # a pooled car may have last been on another street
 	car.wheel += distance
@@ -1542,7 +1706,11 @@ func _gy(car: Dictionary, thresh: float) -> float:  # the road surface under a c
 		car.gxz = car.xz
 		var base_y: float = crowd.main.ground(car.xz, false, false).y
 		var world: Node = crowd.main.get_node_or_null("World")
-		var bridge_y: float = world.bridge_road_y(car.xz, false) if world else -INF
+		# A horizontal deck probe can also hit the interstate from the street below.
+		var below: bool = car.has("ri") and (
+			(I85_UNDERPASS.has_point(car.xz) and roads[car.ri].cls == "tertiary") or
+			roads[car.ri].get("under_span", false))
+		var bridge_y: float = world.bridge_road_y(car.xz, false) if world and not below else -INF
 		# The road ribbon sits at world.Y.roads (4.5 cm above grade), with +1.3 cm on Main.
 		var main_st: bool = car.has("ri") and roads[car.ri].get("main", false)
 		var road_y: float = float(world.Y.roads) if world and world.get("Y") != null else 0.045

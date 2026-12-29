@@ -6,6 +6,7 @@
 extends Node3D
 class_name FallsDistrict
 const SURVIVORS = preload("res://world/survivors_park.gd")
+const ONE = preload("res://world/one_city_plaza.gd")
 const REEDY_STAGE = preload("res://world/reedy_stage.gd")
 const Canopy = preload("res://world/canopy.gd")  # b40 HERO: the garden beds' shrubs use the canopy twin
 
@@ -55,7 +56,10 @@ func _make_materials() -> void:
 	mats.rail = _mat(Color("202c2c"), 0.78)
 	mats.white = _mat(Color("e2e1d9"), 0.9)
 	mats.parapet = _mat(Color("c9c7bf"), 0.96)  # b37: the S Main arch parapet: plain concrete
-	mats.flower = _mat(Color("d75d86"), 1.0)
+	mats.flower = _mat(Color.WHITE, 1.0)
+	mats.flower.vertex_color_use_as_albedo = true
+	mats.flower.vertex_color_is_srgb = true
+	mats.flower.cull_mode = BaseMaterial3D.CULL_DISABLED
 	mats.shrub = _mat(Color("506842"), 1.0)
 	mats.water = _mat(Color("70a8aa"), 0.35)
 	mats.concrete = _tex_mat("res://assets/v3/concrete_riverplace.png", Color(1, 1, 1), 0.96, false)
@@ -143,9 +147,17 @@ func _build_bridge_landings() -> void:
 	_tier_srt(T.srt, walk, walls, rails)
 	_tier_brick = null
 	for st: Dictionary in T.stairs:
-		stairs_top[st.id] = _tier_stairs(st, walk, walls, rails)
+		_tier_stairs(st, walk, walls, rails)
+		stairs_top[st.id] = tier_segs.back()
+	var shelf := PackedVector3Array()
+	var landing := {}
 	for p: Dictionary in T.paths:
-		_tier_path(p, stairs_top, walk, walls, rails)
+		if p.id == "falls_west_deck_landing":
+			landing = p
+		else:
+			_tier_path(p, stairs_top, walk, walls, rails, shelf)
+	if not landing.is_empty():
+		_west_landing(landing, shelf, walk, walls)
 	_emit(walk, "falls_tier_concrete", mats.concrete, true, false)
 	var brick_mat := ShaderMaterial.new()
 	brick_mat.shader = load("res://world/falls_brick.gdshader")
@@ -189,7 +201,7 @@ func _build_bridge_landings() -> void:
 
 # One strip of level-across surface with edge walls. P/N: centre line + unit left normals (xz); ys: surface y per sample.
 func _tier_strip(P: PackedVector2Array, N: PackedVector2Array, ys: PackedFloat32Array, hw: float, walk: MB, walls: MB, rails: MB,
-		parapet := 0.0, uphill_cap := 3.8, stairs := false) -> void:
+		parapet := 0.0, uphill_cap := 3.8, stairs := false, passage := Vector2.ZERO) -> void:
 	var n := P.size()
 	var arc := 0.0
 	var gin := PackedFloat32Array()
@@ -244,6 +256,8 @@ func _tier_strip(P: PackedVector2Array, N: PackedVector2Array, ys: PackedFloat32
 				else:
 					top[j] = y + parapet
 					bot[j] = y - 0.3
+			if k < passage.x:  # lintel above the path, with the cheek and handrail intact above
+				bot = [passage.y, passage.y]
 			var mid := (e0+e1)*.5
 			var crosses_trail := false
 			if terrain.get("_trail_segs") != null:
@@ -299,8 +313,8 @@ func _tier_strip(P: PackedVector2Array, N: PackedVector2Array, ys: PackedFloat32
 				prev = k
 
 # Where a walk comes down the bank onto the SRT slab (world xz, half width along the slab edge): a ramp instead of the
-# retaining wall. [-13, 45.9]: where tools/build_story_routes.py FALLS_PARK crosses the slab's west edge.
-const BANK_RAMPS := [[Vector2(-13.0, 45.9), 2.0]]
+# retaining wall. Keep the original opening and include the turn at (-15, 48.2) in build_story_routes.py FALLS_PARK.
+const BANK_RAMPS := [[Vector2(-13.0, 45.9), 2.0], [Vector2(-15.0, 48.2), 2.0]]
 const BANK_RAMP_RUN := 2.5
 var _rail_col: MB  # b36: invisible boxes along the tier guard rails
 var _rail_pending := []  # [from, to, y, outward] per rail bay, filtered once every walk is registered
@@ -332,9 +346,15 @@ func _tier_profile(pts: Array, hw: float) -> Dictionary:  # densify to ~1 m, end
 		N.append(Vector2(-d.y, d.x))
 	return {"P": P, "N": N}
 
-func _tier_register(P: PackedVector2Array, ys_ground: PackedFloat32Array, hw: float, core: bool) -> void:
+func _tier_register(P: PackedVector2Array, ys_ground: PackedFloat32Array, hw: float, core: bool, treads := false, normals := PackedVector2Array(), overhead := 0) -> void:
 	for k in P.size() - 1:
-		var seg := [P[k], P[k + 1], ys_ground[k], ys_ground[k + 1], hw, core]
+		# Each riser is at the start of its tread. A linear ramp puts feet up to a step below the mesh.
+		var seg := [P[k], P[k + 1], ys_ground[k + 1 if treads else k], ys_ground[k + 1], hw, core]
+		if not normals.is_empty():
+			var a := normals[k] * hw
+			var b := normals[k + 1] * hw
+			seg.append_array([PackedVector2Array([P[k] - a, P[k] + a, P[k + 1] + b, P[k + 1] - b]), 0, true])
+			if k < overhead: seg.append(true)  # e[9]: another path passes below
 		bench_segs.append(seg)
 		tier_segs.append(seg)
 
@@ -386,6 +406,14 @@ func _tier_srt(S: Dictionary, walk: MB, walls: MB, rails: MB) -> void:
 				continue
 			var w := 1.0 - float(j) / 10.0
 			h[kk] = lerpf(h[kk], pin, w * w * (3.0 - 2.0 * w))
+		if side == "south_out_world":
+			# The spur meets the slab on a bias. Grade the last six metres
+			# down to its finished level, keeping the first part of the bend
+			# and its river rail. The asphalt still drapes over the bed.
+			var bed: float = _height(PO[-1]) - terrain.Y.trail
+			var start := maxi(0, n - 8)
+			for k in range(start + 1, n):
+				h[k] = lerpf(h[start], bed, minf(float(k - start) / 4.0, 1.0))
 		var yo := h.duplicate()
 		for k in n:
 			yo[k] += lift
@@ -393,8 +421,8 @@ func _tier_srt(S: Dictionary, walk: MB, walls: MB, rails: MB) -> void:
 		_tier_register(PO, h, hw, false)
 		tier_report[side] = {"pin": snappedf(pin, 0.01), "end_env": snappedf(env[pin_k], 0.01)}
 
-# One stair: flights of treads (n > 0) and landings (n == 0). Returns the world y of the last tread surface.
-func _tier_stairs(st: Dictionary, walk: MB, walls: MB, rails: MB) -> float:
+# One stair: flights of treads (n > 0) and landings (n == 0). The final registered segment is the top tread.
+func _tier_stairs(st: Dictionary, walk: MB, walls: MB, rails: MB) -> void:
 	var w := float(st.width)
 	var oy := falls.origin.y
 	var last_y := 0.0
@@ -408,6 +436,7 @@ func _tier_stairs(st: Dictionary, walk: MB, walls: MB, rails: MB) -> float:
 		var y1: float = oy + float(f.y1)
 		var d := (b - a).normalized()
 		var nrm := Vector2(-d.y, d.x)
+		var passage: Vector2 = f.get("passage", Vector2.ZERO)
 		var cnt := maxi(1, n)
 		var P := PackedVector2Array()
 		var N := PackedVector2Array()
@@ -416,18 +445,21 @@ func _tier_stairs(st: Dictionary, walk: MB, walls: MB, rails: MB) -> float:
 			var u := float(k) / float(cnt)
 			P.append(a.lerp(b, u))
 			N.append(nrm)
-			ys.append(lerpf(y0, y1, u) + (0.0 if n == 0 else 0.0))
-		_tier_register(P, ys, w*.5, true)
+			ys.append(lerpf(y0, y1, u))
+		if f.has("miter_a"): N[0] = f.miter_a
+		if f.has("miter_b"): N[-1] = f.miter_b
+		_tier_register(P, ys, w * .5, true, n > 0 and st.id in ["west_srt_to_shelf", "main_bridge_falls_tower_stairs"],
+			N if passage.x > 0 or f.has("miter_a") or f.has("miter_b") else PackedVector2Array(), int(passage.x))
 		if f.has("front"):
 			_tier_foot(f.front, b, d, w, y0, walk, walls)
 		elif n == 0:
-			var la := _v(a - nrm * w * 0.5, y0)
-			var ra := _v(a + nrm * w * 0.5, y0)
-			var lb := _v(b - nrm * w * 0.5, y0)
-			var rb := _v(b + nrm * w * 0.5, y0)
+			var la := _v(a - N[0] * w * 0.5, y0)
+			var ra := _v(a + N[0] * w * 0.5, y0)
+			var lb := _v(b - N[1] * w * 0.5, y0)
+			var rb := _v(b + N[1] * w * 0.5, y0)
 			walk.quad(la, ra, rb, lb, Vector3.UP, Vector2(la.x, la.z) * TIER_UV, Vector2(ra.x, ra.z) * TIER_UV, Vector2(rb.x, rb.z) * TIER_UV, Vector2(lb.x, lb.z) * TIER_UV)
 			var ysl := PackedFloat32Array([y0, y0])
-			_tier_strip(PackedVector2Array([a, b]), PackedVector2Array([nrm, nrm]), ysl, w * 0.5, MB.new(), walls, rails, TIER_PARAPET, 3.0, true)
+			_tier_strip(P, N, ysl, w * 0.5, MB.new(), walls, rails, TIER_PARAPET, 3.0, true, passage)
 		else:
 			var riser := (y1 - y0) / float(n)
 			rise_max = maxf(rise_max, riser)
@@ -448,7 +480,7 @@ func _tier_stairs(st: Dictionary, walk: MB, walls: MB, rails: MB) -> float:
 			var ysw := PackedFloat32Array()
 			for k in cnt + 1:
 				ysw.append(y0 + riser * float(k))
-			_tier_strip(P, N, ysw, w * 0.5, MB.new(), walls, rails, TIER_PARAPET, 3.2, true)
+			_tier_strip(P, N, ysw, w * 0.5, MB.new(), walls, rails, TIER_PARAPET, 3.2, true, passage)
 			# handrail posts every 4th step on both sides (top of the cheek wall), one bar between them
 			for si in 2:
 				var s := -1.0 if si == 0 else 1.0
@@ -463,7 +495,6 @@ func _tier_stairs(st: Dictionary, walk: MB, walls: MB, rails: MB) -> float:
 					prev = bar
 		last_y = y1
 	tier_report[st.id] = {"steps": steps_total, "max_riser": snappedf(rise_max, 0.001), "top_y": snappedf(last_y, 0.01)}
-	return last_y
 
 # The lowest step of a stair: a deep one, from the edge of the slab it rises from (front: its two corners there) to b, where the
 # flight begins. The two cheek walls end above it, each with a face of its own.
@@ -480,8 +511,8 @@ func _tier_foot(front: Array, b: Vector2, d: Vector2, w: float, y: float, walk: 
 	for e: Array in [[l1 - nrm * 0.32, l1], [r1, r1 + nrm * 0.32]]:
 		walls.quad(_v(e[0], y - 0.5), _v(e[1], y - 0.5), _v(e[1], y + TIER_PARAPET - 0.16), _v(e[0], y + TIER_PARAPET - 0.16), _v(-d, 0.0), Vector2(0, 0), Vector2(0.2, 0), Vector2(0.2, 0.5), Vector2(0, 0.5))
 
-# A short authored walk between stairs and a neighbouring path: linear grade, level across.
-func _tier_path(p: Dictionary, stairs_top: Dictionary, walk: MB, walls: MB, rails: MB) -> void:
+# A short authored walk between stairs and a neighbouring path, level across.
+func _tier_path(p: Dictionary, stairs_top: Dictionary, walk: MB, walls: MB, rails: MB, shelf: PackedVector3Array) -> void:
 	var hw := float(p.width_m) * 0.5
 	var wpts: Array = []
 	for q in p.pts:  # authored in the core's local frame
@@ -491,7 +522,13 @@ func _tier_path(p: Dictionary, stairs_top: Dictionary, walk: MB, walls: MB, rail
 	var P: PackedVector2Array = pr.P
 	var N: PackedVector2Array = pr.N
 	var n := P.size()
-	var y_a: float = falls.origin.y + float(p.y_start) if p.has("y_start") else float(stairs_top.get(p.get("from_stairs", ""), falls.origin.y + float(p.y_end_nat)))
+	var west: bool = p.id == "falls_west_shelf_link"
+	if west:
+		# Start on the back edge of the last tread. The survey line starts a quarter metre inside it.
+		var last: Array = stairs_top[p.from_stairs]
+		P[0] = last[1]
+		N[0] = ((last[0] as Vector2) - P[0]).normalized().orthogonal()
+	var y_a: float = falls.origin.y + float(p.y_start) if p.has("y_start") else float(stairs_top[p.from_stairs][3])
 	var y_b: float = falls.origin.y + float(p.y_end_nat) + FALLS_WALK_LIFT_T
 	if p.has("join_world"):
 		var jy := _bench_y_near(Vector2(float(p.join_world[0]), float(p.join_world[1])), 4.0)
@@ -505,10 +542,96 @@ func _tier_path(p: Dictionary, stairs_top: Dictionary, walk: MB, walls: MB, rail
 	for k in n:
 		if k > 0:
 			acc += P[k - 1].distance_to(P[k])
-		ys.append(lerpf(y_a, y_b, acc / maxf(tot, 0.01)))
+		if west:
+			# Reach the amphitheatre apron before its outer arc crosses the slab. The bank rises
+			# to the apron at the park model's rim and used to show through the last two panels.
+			ys.append(minf(y_b, maxf(y_a + .08 * acc, y_b - .138 * (tot - acc - 1.25))))
+			shelf.append(_v(P[k] - N[k] * hw, ys[k]))
+		elif p.id == "falls_east_left_fork":
+			# The lodge walk crosses at an angle. Slip under its edge, like the apron at the stage.
+			ys.append(lerpf(y_a, y_b - .018, minf(1., acc / (tot - 2.5))))
+		else:
+			ys.append(lerpf(y_a, y_b, acc / maxf(tot, 0.01)))
 	_tier_strip(P, N, ys, hw, walk, walls, rails, 0.0, 3.0)
-	_tier_register(P, ys, hw, true)
+	_tier_register(P, ys, hw, true, false, N if west else PackedVector2Array())
 	tier_report[p.id] = {"y_a": snappedf(y_a, 0.01), "y_b": snappedf(y_b, 0.01), "len": snappedf(tot, 0.1), "grade": snappedf(absf(y_b - y_a) / maxf(tot, 0.01), 0.001)}
+
+# Join the three edges once. A rectangular strip here lay over the shelf at one corner,
+# under it at the other, and ended a step above the flagstones along its terrace side.
+func _west_landing(p: Dictionary, shelf: PackedVector3Array, walk: MB, walls: MB) -> void:
+	var L: GDScript = terrain.LIBERTY
+	var hw := float(p.width_m) * .5
+	var deck: Vector3 = falls * L.at(L.WEST)
+	var edge: Vector3 = falls.basis * L.out(L.WEST) * hw
+	# WT_B and the flagstone level at the uphill end of WT_A--WT_B in falls_2026.py.
+	var corner := _v(_lw(57.45, 14.85), 4.69)
+	var rim := PackedVector3Array([deck - edge, deck + edge, corner])
+	var mid := _lw(p.pts[1][0], p.pts[1][1])
+	var end := _lw(p.pts[-1][0], p.pts[-1][1])
+	var along := (end - mid).normalized()
+	# Reuse the shelf's vertices in reverse order so every edge is shared.
+	for at in shelf:
+		if absf(along.cross(Vector2(at.x, at.z) - mid)) < hw + .1:
+			rim.insert(3, at)
+	var start := Vector2(deck.x, deck.z)
+	var length := start.distance_to(mid) + mid.distance_to(end)
+	var top := _bench_y_near(end, hw)
+	var center := _v(mid, lerpf(deck.y, top, start.distance_to(mid) / length))
+	tier_report[p.id] = {"y_a": deck.y, "y_b": top, "len": length, "grade": (top - deck.y) / length}
+	for i in rim.size():
+		var a := rim[i]
+		var b := rim[(i + 1) % rim.size()]
+		var u := Vector2(a.x, a.z)
+		var v := Vector2(b.x, b.z)
+		_landing_face(walk, a, b, center)
+		if i == 2 or i == rim.size() - 1:
+			walls.quad(a, b, b + Vector3.DOWN, a + Vector3.DOWN, (b - a).cross(Vector3.UP),
+				Vector2.ZERO, Vector2(u.distance_to(v), 0), Vector2(u.distance_to(v), 1), Vector2.DOWN)
+	_west_garden(shelf, rim[3], corner)
+
+# Each face in this junction lies on its own plane. Keep the floor query,
+# collision and surface identical even at the two tight inside corners.
+func _landing_face(mesh: MB, a: Vector3, b: Vector3, c: Vector3) -> void:
+	var u := Vector2(a.x, a.z)
+	var v := Vector2(b.x, b.z)
+	var w := Vector2(c.x, c.z)
+	mesh.tri(a, b, c, Vector3.UP, u * TIER_UV, v * TIER_UV, w * TIER_UV)
+	bench_segs.append([u, v, a.y, b.y, maxf(.1, u.distance_to(w)), true,
+		PackedVector2Array([u, v, w]), 0, Plane(a, b, c)])
+
+# The approach passes a planted bank on the uphill side of the flagstone
+# terrace. The survey dips by up to a metre between the path and the raised
+# bed. Meet the soil edge in falls_2026.west_terrace, then taper into the bank.
+func _west_garden(shelf: PackedVector3Array, start: Vector3, corner: Vector3) -> void:
+	var soil := MB.new()
+	var border := MB.new()
+	var tip := Vector3(-54.806, 5.04, 73.205)
+	var back := Vector3(-56.208, 5.04, 72.67)
+	_landing_face(soil, corner, tip, back)
+	_landing_face(soil, corner, back, start)
+	_garden_border(border,corner,start)
+	for i in range(shelf.find(start) + 1, shelf.size()):
+		var a := shelf[i-1]
+		var b := shelf[i]
+		var q := Vector2(b.x, b.z) + Vector2(-.45, 1.37)
+		var bank := _ground(q, -.04)
+		_landing_face(soil, a, back, b)
+		_landing_face(soil, b, back, bank)
+		_garden_border(border,a,b)
+		back = bank
+	_emit(soil, "west_terrace_planting", _mat(Color("453c2b"),.99), true, false, false)
+	_emit(border, "west_terrace_edging", mats.stone, false, false, false)
+
+# A low garden edge on the soil side. Follow each grade break and leave
+# the full concrete width and the bridge approach clear.
+func _garden_border(border: MB, a: Vector3, b: Vector3) -> void:
+	var offset := Vector3.UP.cross(b-a).normalized()*.097 + Vector3.DOWN*.023
+	var n := ceili(a.distance_to(b)/.51)
+	for i in n:
+		var p := a.lerp(b,float(i)/n)+offset
+		var q := a.lerp(b,float(i+1)/n)+offset
+		var gap := (q-p).normalized()*.009
+		border.beam(p+gap,q-gap,.18,.142)
 
 const FALLS_WALK_LIFT_T := 0.055
 
@@ -594,45 +717,17 @@ func _grand_bohemian(p: Vector2, footprint: Array) -> void:
 	# arcade that steps down the steep Reedy bank. The top floor and roofs stay
 	# level while each pier follows the local 4 m DEM.
 	var floor_y := 4.5
-	var wings := [
-		[60.0, 120.0, 38.0, 27.0, 17.0, 28.0],
-		[103.0, 121.0, 48.0, 31.0, 18.0, 32.0],
-		[144.5, 120.0, 35.0, 24.0, 16.5, 27.5],
-	]
 	# Bennett: the hotel is not on stilts, it stands on a tall solid foundation. One solid stone podium fills the
 	# whole OSM footprint from the lodge floor down to the bank on every side (stepped where the bank falls away).
 	_bohemian_podium(footprint, floor_y)
 	# b36 (Bennett: "the texture on the Grand Bohemian keeps glitching (brick and gray flashes) ... gaps in corners / walls"):
-	# the three wing boxes stood over the irregular OSM footprint (corners hanging past the podium's edge = open slits
-	# underneath) and each stone base box shared its four side planes with the wing box above it (z-fighting stone / timber).
-	# Now the lodge walls are the footprint itself extruded from the podium's top (the same planes as the podium wall below,
-	# so they meet with no seam): a stone course to floor + 3 m, timber above to one eave line, a flat cap closing the top,
-	# and the three gabled roofs sized to the footprint under each wing. No two faces share a plane.
+	# the lodge walls are the exact OSM footprint extruded from the podium's top (same planes as the podium wall below,
+	# watertight with no seam), capped at eave - 0.10 m. The fitted stylized facade, multi-layered pitched roof, gables,
+	# dormers and tall stone chimneys live in the single-draw baked river_lodge / river_lodge_far meshes so no two visible
+	# faces ever share a plane.
 	_bohemian_lodge(footprint, floor_y, BOHEMIAN_EAVE)
-	var fx0 := INF
-	var fx1 := -INF
-	for q in footprint:
-		fx0 = minf(fx0, float(q[0])); fx1 = maxf(fx1, float(q[0]))
-	# b36: one hip roof built on the footprint itself (the old per-wing rectangles overhung the irregular walls by
-	# metres and left dark wedges at the west corner): every wall edge slopes up from a 0.6 m eave to an inset ridge
-	# plateau. Falls back to the wing rectangles only if the inset ring can't be formed.
-	if not _bohemian_roof(footprint, BOHEMIAN_EAVE):
-		for wing in wings:
-			var wx0 := maxf(float(wing[0]) - float(wing[2]) * 0.5, fx0 + 0.6)
-			var wx1 := minf(float(wing[0]) + float(wing[2]) * 0.5, fx1 - 0.6)
-			var cx: float = (wx0 + wx1) * 0.5
-			var wing_w: float = wx1 - wx0
-			var roof_top: float = wing[5]
-			var zr := _poly_z_range(footprint, cx - wing_w * 0.3, cx + wing_w * 0.3)
-			var cz := (zr.x + zr.y) * 0.5
-			var depth := zr.y - zr.x
-			_gable_roof(cx, cz, wing_w + 1.2, depth + 1.2, BOHEMIAN_EAVE, roof_top)
-			_roof_collision("bohemian_roof_collision", Vector3(cx, (BOHEMIAN_EAVE + roof_top) * 0.5, cz),
-				Vector3(wing_w + 1.2, roof_top - BOHEMIAN_EAVE, depth + 1.2))
-	# Copper chimney caps and the stepped river porch are part of the
-	# measured lodge detail mesh. Keep masonry solid up to the flues.
-	for chimney_x in [78.0,125.0]:
-		_box("bohemian_stone_chimney", Vector3(chimney_x,20.39,122.),Vector3(1.84,9.16,1.84),mats.wallstone)
+	# Lightweight inset shadow-only + collision proxy matching the new fitted roofs and chimneys.
+	_bohemian_roof_proxy(BOHEMIAN_EAVE)
 
 const BOHEMIAN_EAVE := 17.0
 # z extent [min, max] of a footprint polygon over the x range [x0, x1] (the intersection of its scanlines' spans).
@@ -694,11 +789,12 @@ func _bohemian_lodge(footprint: Array, floor_y: float, eave: float) -> void:
 	var cap := MB.new()
 	var idx := Geometry2D.triangulate_polygon(poly)
 	for t in range(0, idx.size() - 2, 3):
-		cap.tri(_v(poly[idx[t]], eave), _v(poly[idx[t + 1]], eave), _v(poly[idx[t + 2]], eave), Vector3.UP)
+		cap.tri(_v(poly[idx[t]], eave - 0.10), _v(poly[idx[t + 1]], eave - 0.10), _v(poly[idx[t + 2]], eave - 0.10), Vector3.UP)
 	_emit(stone, "bohemian_stone_course", mats.stone, true, true)
 	_emit(timber, "bohemian_lodge_walls", mats.wood, true, true)
 	# The two opaque profiles follow this exact footprint, with the same
-	# 4.50 m lobby floor and eave line. One draw per viewing distance.
+	# 4.50 m lobby floor and eave line, plus the fitted skyline roof, gables,
+	# dormers and tall stone chimneys. One draw per viewing distance.
 	var swap := 118. if quality in ["Basic","Low"] else 208.
 	for distant in [false,true]:
 		var skin := MeshInstance3D.new()
@@ -711,6 +807,34 @@ func _bohemian_lodge(footprint: Array, floor_y: float, eave: float) -> void:
 			skin.visibility_range_end = swap
 		add_child(skin)
 	_emit(cap, "bohemian_lodge_cap", mats.roof, true, true)
+
+# Inset shadow-only + trimesh collision proxy matching the fitted Grand Bohemian
+# roofs and four stone chimneys. Draws zero color pixels so it can never z-fight
+# with the single-draw baked river_lodge / river_lodge_far meshes.
+func _bohemian_roof_proxy(eave: float) -> void:
+	var m := MB.new()
+	var add_ew := func(x0: float, x1: float, zn: float, zs: float, zr: float, ye: float, yr: float) -> void:
+		m.quad(Vector3(x0, ye, zn), Vector3(x1, ye, zn), Vector3(x1, yr, zr), Vector3(x0, yr, zr), Vector3(0.0, 1.0, -0.7))
+		m.quad(Vector3(x1, ye, zs), Vector3(x0, ye, zs), Vector3(x0, yr, zr), Vector3(x1, yr, zr), Vector3(0.0, 1.0, 0.7))
+		m.tri(Vector3(x0, ye, zs), Vector3(x0, ye, zn), Vector3(x0, yr, zr), Vector3.LEFT)
+		m.tri(Vector3(x1, ye, zn), Vector3(x1, ye, zs), Vector3(x1, yr, zr), Vector3.RIGHT)
+	var add_ns := func(xw: float, xe: float, xc: float, zn: float, zs: float, ye: float, yr: float) -> void:
+		m.quad(Vector3(xw, ye, zn), Vector3(xw, ye, zs), Vector3(xc, yr, zs), Vector3(xc, yr, zn), Vector3(-0.7, 1.0, 0.0))
+		m.quad(Vector3(xe, ye, zs), Vector3(xe, ye, zn), Vector3(xc, yr, zn), Vector3(xc, yr, zs), Vector3(0.7, 1.0, 0.0))
+		m.tri(Vector3(xw, ye, zn), Vector3(xe, ye, zn), Vector3(xc, yr, zn), Vector3.FORWARD)
+		m.tri(Vector3(xe, ye, zs), Vector3(xw, ye, zs), Vector3(xc, yr, zs), Vector3.BACK)
+	# Inset 0.22 m below the visible baked roof slopes to avoid self-shadow acne.
+	add_ew.call(45.2, 130.8, 100.0, 128.0, 114.0, eave + 0.05, 26.60)
+	add_ns.call(115.2, 146.0, 130.6, 101.2, 145.6, eave + 0.05, 29.15)
+	add_ew.call(130.6, 158.9, 102.4, 127.8, 115.1, eave + 0.05, 27.05)
+	add_ew.call(143.5, 158.3, 127.4, 143.2, 135.3, eave + 0.05, 23.38)
+	for ch in [[56.8, 107.6, 1.9, 1.6, 31.0], [53.8, 120.8, 1.6, 1.5, 28.8], [87.5, 114.0, 1.9, 1.7, 29.6], [130.6, 121.0, 2.3, 1.9, 32.8]]:
+		var h: float = float(ch[4]) - (eave + 0.5)
+		m.box(Vector3(float(ch[0]), eave + 0.5 + h * 0.5, float(ch[1])), Vector3(float(ch[2]), h, float(ch[3])))
+	var mi := _emit(m, "bohemian_roof_shadow_proxy", mats.roof, true, true, true)
+	if mi:
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
+	print("BOHEMIAN_ROOF skyline_proxy_tris=%d" % m.count)
 
 const BOHEMIAN_ROOF_OVERHANG := 0.6
 const BOHEMIAN_ROOF_RISE := 7.5
@@ -853,28 +977,61 @@ func _garden(p: Vector2) -> void:
 		var q := p+Vector2(cos(angle)*8.5,sin(angle)*5.9)
 		_box("garden_stone_edge",_ground(q,.19),Vector3(1.15,.35,.52),mats.stone)
 
+# Small sprays of cupped blooms. Their stems reach back into the shrub even
+# where the bank falls steeply away from the stone at the bridge landing.
+func _garden_spray() -> ArrayMesh:
+	var spray := MB.new()
+	for i in 4:
+		var dir := Vector3(cos(i*2.1), 0, sin(i*2.1))
+		var center := Vector3.UP*.035 if i == 3 else dir*.06
+		var up := (Vector3.UP + dir*(.15 if i == 3 else .89)).normalized()
+		var right := up.cross(dir).normalized()
+		spray.st.set_color(Color("436832"))
+		spray.quad(Vector3(-.005,-.18,0), Vector3(.005,-.18,0), center+right*.005, center-right*.005, dir)
+		for k in 5:
+			var d := right.rotated(up, k*TAU/5.)
+			var n := up.cross(d)
+			var tip := center + d*.045 + up*.016
+			spray.st.set_color(Color("fff0bd"))
+			spray.tri(center, center+d*.014+n*.01, center+d*.014-n*.01, up)
+			spray.st.set_color(Color.WHITE)
+			spray.quad(center+d*.012+n*.011, center+d*.012-n*.011, tip-n*.016, tip+n*.016, up)
+	return spray.commit()
+
+func _garden_flower(blooms: MultiMesh, index: int, center: Vector3, scale: float) -> void:
+	var rot := Basis(Vector3.UP, index*2.4).scaled(Vector3.ONE*(.8+.09*(index%5)))
+	blooms.set_instance_transform(index, Transform3D(rot, center+Vector3.UP*.463*scale))
+	var shades := [Color("c52261"), Color("fff2db"), Color("e83977"), Color("fc7ea2")]
+	blooms.set_instance_color(index, shades[(index/6)%shades.size()])
+
 func _build_planting() -> void:
-	# Low garden beds keep a clear stone centre and place small coloured blooms
-	# among shrubs, as in the west terrace reference rather than bare pink dots.
-	var flower := SphereMesh.new()
-	flower.radius = .045
-	flower.height = .09
-	flower.radial_segments = 6
-	flower.rings = 3
 	var shrub := SphereMesh.new()
 	shrub.radius = .34
 	shrub.height = .4
 	shrub.radial_segments = 5
 	shrub.rings = 2
 	var anchors: Array = plan.seasonal_flower_anchors
+	# Finish the existing curved bed up to the foot of the bridge. Keep
+	# these out of the walking lane, including the turn onto the flagstones.
+	var upper_bed := [
+		Vector2(-55.38,71.84),Vector2(-55.29,72.36),Vector2(-55.86,72.05),
+		Vector2(-55.83,72.63),Vector2(-56.39,72.27),Vector2(-56.39,72.76),
+		Vector2(-57.03,72.33),Vector2(-57.68,72.51),Vector2(-58.27,72.61),
+		Vector2(-58.83,72.74),Vector2(-59.45,72.85),Vector2(-59.99,72.95),
+		Vector2(-60.57,73.04)]
+	for k in 11:
+		var mid := Vector2(-55.53,73.15).lerp(Vector2(-57.25,78.11), k/10.)
+		upper_bed.append(mid + Vector2(-.17 if k%2 else .06,0))
+		upper_bed.append(mid + Vector2(-.61,.02))
 	var blooms := MultiMesh.new()
 	blooms.transform_format = MultiMesh.TRANSFORM_3D
-	blooms.mesh = flower
-	blooms.instance_count = anchors.size()*128
+	blooms.use_colors = true
+	blooms.mesh = _garden_spray()
+	blooms.instance_count = anchors.size()*128 + upper_bed.size()*4
 	var bushes := MultiMesh.new()
 	bushes.transform_format = MultiMesh.TRANSFORM_3D
 	bushes.mesh = shrub
-	bushes.instance_count = anchors.size()*64
+	bushes.instance_count = anchors.size()*64 + upper_bed.size()
 	# b40 HERO (CANOPY follow-up): the beds' shrubs are CANOPY's opaque round-shrub twin when the canopy is on (it matches
 	# the planted banks and darkens at night), scaled to the old 0.68 m spheres' size; else the plain spheres as before
 	var shrub_mat: Material = mats.shrub
@@ -889,7 +1046,7 @@ func _build_planting() -> void:
 			var mesh: Mesh = (ms[0] as MeshInstance3D).mesh
 			var bb := mesh.get_aabb()
 			bushes.mesh = mesh
-			shrub_mat = Canopy.material(cp, "")
+			shrub_mat = Canopy.material(cp, "", true)
 			shrub_k = 0.85 / maxf(maxf(bb.size.x, bb.size.z), 0.01)
 			shrub_lift = -bb.position.y * shrub_k
 		scn.free()
@@ -909,9 +1066,20 @@ func _build_planting() -> void:
 			bushes.set_instance_transform(shrub_index,Transform3D(Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3.ONE * scale * shrub_k),_ground(p,shrub_lift * scale)))
 			shrub_index += 1
 			for k in 2:
-				var q := p+Vector2(rng.randf_range(-.2,.2),rng.randf_range(-.2,.2))
-				blooms.set_instance_transform(flower_index,Transform3D(Basis(),_ground(q,.42+rng.randf()*.08)))
+				var branch := Vector3(rng.randf_range(-.18,.18), rng.randf_range(-.03,.03), rng.randf_range(-.18,.18))
+				_garden_flower(blooms, flower_index, _ground(p)+branch*scale, scale)
 				flower_index += 1
+	for p: Vector2 in upper_bed:
+		var scale := rng.randf_range(.88,1.24)
+		var basis := Basis(Vector3.UP, rng.randf()*TAU).scaled(Vector3.ONE*scale*shrub_k)
+		var base := _ground(p)
+		bushes.set_instance_transform(shrub_index, Transform3D(basis,base + Vector3.UP*(shrub_lift*scale-.04)))
+		shrub_index += 1
+		for j in 4:
+			var branch := Vector3(.155 if j%2 else -.155, -.03, .133 if j<2 else -.133)
+			branch += Vector3(rng.randf_range(-.037,.037),rng.randf_range(-.017,.017),rng.randf_range(-.04,.04))
+			_garden_flower(blooms, flower_index, base+branch*scale, scale)
+			flower_index += 1
 	var shrub_inst := MultiMeshInstance3D.new()
 	shrub_inst.name = "garden_shrub_beds"
 	shrub_inst.multimesh = bushes
@@ -1026,7 +1194,13 @@ func _emit(mb: MB, label: String, material: Material, collide := true, backface 
 		var body := StaticBody3D.new()
 		body.name = label + "_collision"
 		var cs := CollisionShape3D.new()
-		cs.shape = mesh.create_trimesh_shape()
+		# Keep the temporary TriangleMesh and its BVH off the retained visual.
+		cs.shape = mesh.duplicate().create_trimesh_shape()
+		if label in ["gis_garden_walks", "gis_walk_walks"]:
+			var faces: PackedVector3Array = cs.shape.get_faces()
+			for i in faces.size():
+				faces[i] = LINKY_WALKS.support(faces[i], terrain.terrain) if label == "gis_garden_walks" else SURVIVORS.falls_support(faces[i])
+			cs.shape.set_faces(faces)
 		cs.shape.backface_collision = backface
 		body.add_child(cs)
 		add_child(body)
@@ -1243,6 +1417,7 @@ func _build_benches() -> void:
 			approach = line.duplicate()
 			approach.kind = "garden"
 			approach.width_m = 1.94
+			approach.pts = LINKY_WALKS.approach(approach, .97 + BENCH_MARGIN)
 		var pf := _bench_profile(approach)
 		if not pf.is_empty():
 			profs.append(pf)
@@ -1250,6 +1425,16 @@ func _build_benches() -> void:
 		profs.append(_bench_profile(link))
 	_bench_sync(profs)
 	for pf in profs:  # b37: after the sync (it raises the walks where they overlap others), hold the deck's end level
+		if pf.id in [LINKY_WALKS.EAST_LEG, LINKY_WALKS.WEST_LEG, "linky_entry"]:
+			LINKY_WALKS.seat(pf)
+			_bench_ground(pf)
+		if pf.id == "gis_319_0" and terrain.has_method("bridge_deck_top"):
+			# The southern spur joins the paved trail, 20 cm above the bed.
+			# Carry that level back at walking grade across the angled join.
+			var level: float = pf.h[-1] + terrain.Y.trail
+			for k in range(pf.h.size() - 1, -1, -1):
+				pf.h[k] = maxf(pf.h[k], level)
+				if pf.P[k].distance_to(pf.P[-1]) >= 5.4: level -= BENCH_G * pf.ds
 		if pf.id in ["gis_272_0", "gis_19_0"]:
 			_eugenia_end_level(pf, pf.id == "gis_272_0")
 		# The garden house sits at the foot of the bank. Leave the first
@@ -1262,7 +1447,7 @@ func _build_benches() -> void:
 				var h := lerpf(float(pf.h[2]),low,float(i-2)/float(end-2))
 				pf.h[i] = maxf(pf.env[i], h)
 	_bench_meet(profs, "gis_143_0", "gis_66_0")
-	for fit in SURVIVORS.garden_walks(profs):
+	for fit in SURVIVORS.garden_walks(profs) + SURVIVORS.leap_walks(profs) + SURVIVORS.lawn_walks(profs):
 		_bench_ground(fit)
 		fit.fl = fit.h.duplicate()
 		var index := profs.find_custom(func(path): return path.id == fit.id)
@@ -1274,8 +1459,10 @@ func _build_benches() -> void:
 	var garden := ShaderMaterial.new()
 	garden.shader = preload("res://world/market/garden_pavers.gdshader")
 	garden.set_shader_parameter("center", LINKY_WALKS.RING)
+	garden.set_shader_parameter("landing", LINKY_WALKS.LANDING)
 	var finishes := {"walk": mats.walk, "stone": mats.stone, "garden": garden}
 	var walls := MB.new()
+	_garden_landing(walk.garden, walls)
 	for pf in profs:
 		_bench_emit(pf, walk[pf.kind], walls)
 	for kind in walk:
@@ -1374,6 +1561,24 @@ func _eugenia_end_level(pf: Dictionary, at_end: bool) -> void:
 	pf.fl = fl
 	_bench_regrade(pf)
 
+func _garden_landing(paving: MB, walls: MB) -> void:
+	var hub := _v(LINKY_WALKS.LANDING, LINKY_WALKS.LEVEL)
+	var rim := LINKY_WALKS.rim(.97 + BENCH_MARGIN)
+	for i in rim.size() - 1:
+		_landing_face(paving, rim[i], rim[i + 1], hub)
+	for i in rim.size():
+		# Leave both path mouths open. Skirt the rest below the paving.
+		if i == 1 or i == rim.size() - 3:
+			continue
+		var a := LINKY_WALKS.support(rim[i], terrain.terrain)
+		var b := LINKY_WALKS.support(rim[(i + 1) % rim.size()], terrain.terrain)
+		var normal := ((a + b) * .5 - hub) * Vector3(1, 0, 1)
+		if i == rim.size() - 1:
+			normal = -_v(LINKY_WALKS.ALONG.orthogonal(), 0.)
+		var length := a.distance_to(b)
+		walls.quad(a + Vector3.DOWN * .68, b + Vector3.DOWN * .68, b, a,
+			normal.normalized(), Vector2.ZERO, Vector2(length, 0.), Vector2(length, .68), Vector2(0., .68))
+
 func _bench_emit(pf: Dictionary, walk: MB, walls: MB) -> void:
 	var P: PackedVector2Array = pf.P
 	var N: PackedVector2Array = pf.N
@@ -1385,7 +1590,7 @@ func _bench_emit(pf: Dictionary, walk: MB, walls: MB) -> void:
 	var max_grade := 0.0
 	var stairs := 0
 	var garden := pf.has("garden_walk")
-	var plaza: bool = pf.id in ["gis_407_0", "gis_410_0"]
+	var park := garden or pf.has("park_walk")
 	for k in n - 1:
 		var a := P[k]
 		var b := P[k + 1]
@@ -1398,11 +1603,15 @@ func _bench_emit(pf: Dictionary, walk: MB, walls: MB) -> void:
 		var ra := _v(a + N[k] * hw, ya)
 		var lb := _v(b - N[k + 1] * hw, yb)
 		var rb := _v(b + N[k + 1] * hw, yb)
+		if pf.id == "survivors_west" and k == 0:
+			# Extend support beneath the asphalt. Even the exposed 4 cm
+			# edge kicked a passing tyre up into the air at riding speed.
+			var run_in := _v(a.direction_to(b) * -1.6, -.10)
+			walk.quad(la+run_in, ra+run_in, ra, la, Vector3.UP)
 		var slope := absf(yb - ya) / seg_len
 		var steps := maxi(1, ceili(absf(yb - ya) / BENCH_RISER)) if slope > BENCH_STAIR_SLOPE else 0
 		var slab := [a, b, ya, yb, hw, false, PackedVector2Array([Vector2(la.x,la.z), Vector2(ra.x,ra.z), Vector2(rb.x,rb.z), Vector2(lb.x,lb.z)]), steps]
-		var gate := plaza and a.distance_squared_to(SURVIVORS.GATE) < 16.
-		if steps == 0 and (garden or gate):
+		if steps == 0 and park:
 			slab.append(true)  # interpolate the actual two triangles, including the plaza overlap
 		bench_segs.append(slab)
 		if slope > BENCH_STAIR_SLOPE:
@@ -1449,8 +1658,12 @@ func _bench_emit(pf: Dictionary, walk: MB, walls: MB) -> void:
 			var top0 := maxf(ya, minf(up0 + 0.2, ya + 2.2))
 			var top1 := maxf(yb, minf(up1 + 0.2, yb + 2.2))
 			var mid := (e0+e1)*.5
-			# Keep the plaza exit and the garden walk's side landing open.
-			if garden or (gate and mid.distance_squared_to(SURVIVORS.GATE) < 9.):
+			# Keep the bank below the paving where the park paths meet along their sides.
+			var linky: bool = pf.id == "linky_entry" or (pf.id in [LINKY_WALKS.EAST_LEG, LINKY_WALKS.WEST_LEG] and mid.distance_squared_to(LINKY_WALKS.LANDING) < 36.)
+			if linky:
+				top0 = LINKY_WALKS.support(_v(e0, ya), terrain.terrain).y
+				top1 = LINKY_WALKS.support(_v(e1, yb), terrain.terrain).y
+			if park or (pf.id == "gis_5_0" and k >= n-4) or (pf.id == "gis_413_0" and k >= n-5):
 				top0 = ya
 				top1 = yb
 				if pf.id != SURVIVORS.SPUR_ID and side == 0 and is_equal_approx(ya, SURVIVORS.FORK_Y) \
@@ -1460,12 +1673,21 @@ func _bench_emit(pf: Dictionary, walk: MB, walls: MB) -> void:
 			var crosses_trail := false
 			if terrain.get("_trail_segs") != null:
 				for segment in terrain._trail_segs.get(terrain._cell(mid), []):
-					if Geometry2D.segment_intersects_segment(e0,e1,segment[0],segment[1]) != null or Geometry2D.get_closest_point_to_segment(mid,segment[0],segment[1]).distance_to(mid)<1.0:
+					var distance := Geometry2D.get_closest_point_to_segment(mid, segment[0], segment[1]).distance_to(mid)
+					# Along the full width of the greenway the wall holds up the
+					# concrete. Its upper courses used to cross the riding line.
+					if distance < 2.45 and pf.id in ["gis_314_0", "gis_142_0", "gis_2_0"]:
+						top0 = ya
+						top1 = yb
+					if distance < 1.0 or Geometry2D.segment_intersects_segment(e0,e1,segment[0],segment[1]) != null:
 						crosses_trail = true
 						break
 			if mid.distance_squared_to(REEDY_STAGE.CENTER)<135.: continue
 			# A flush timber landing meets the park side of this walk.
 			if pf.id=="gis_414_0" and mid.distance_squared_to(Vector2(319.9623,440.8666))<4.: continue
+			if pf.id == "gis_5_0" and k >= n-6:
+				top0 = SURVIVORS.falls_support(_v(e0, ya)).y
+				top1 = SURVIVORS.falls_support(_v(e1, yb)).y
 			if crosses_trail: continue  # pedestrian joins need openings through retaining walls
 			# b33: GIS walks that pass under S Main St's bridge (gis_20_0 at its east abutment) raised their bank walls
 			# through the deck into the traffic lanes. In a carriageway a wall stays under the street surface.
@@ -2526,18 +2748,34 @@ func _build_downtown_lights():
 	# Batched, night-only bulbs keep draw calls constant on phones.
 	var bulbs := MB.new()
 	var wire := MB.new()
-	for s in range(0,45):
-		var c := Vector2(110.0,-625.0).lerp(Vector2(178.0,-808.0),float(s)/44)
-		var n := Vector2(.936,.352)
-		var y := _height(c)+6.5
-		var previous := Vector3.ZERO
-		for i in 13:
-			var q := c+n*(float(i)-6.0)
-			var h := y-.7*(1.0-pow((float(i)-6.0)/6.0,2))
-			var v := _v(q,h)
-			if i>0: wire.beam(previous,v,.015,.015)
-			previous=v
-			bulbs.bulb(v,Vector3(.05,.07,.05))
+	# String lights on N Laurens. At the plaza there is no east wall for
+	# 48 metres. Hang those ends from a carrier between the two corners.
+	var carrier := Vector3.ZERO
+	for station in range(-82, 94, 4):
+		var v := float(station)
+		var west := -25.1 if v < -30. else (-28. if v < -17. else -20.65)
+		if v >= -5.5 and v <= 14.9: west = -23.2  # recessed glass atrium at 101 N Main
+		var east := -9.0 if v < -18. else -8.45
+		if v >= 30.:
+			west = -19.25
+			if v >= 62. and v <= 66.: east = -6.1
+		var a := ONE.point(west, v)
+		var b := ONE.point(east, v)
+		var y := _height(a.lerp(b, .5)) + 6.75
+		if v >= -18. and v <= 30.:
+			var t := (v+18.)/48.
+			y = lerpf(_height(ONE.point(east,-18.)), _height(ONE.point(east,30.)), t) + 7.25 - 2.8*t*(1.-t)
+			var pin := _v(b, y)
+			if carrier != Vector3.ZERO: wire.beam(carrier,pin,.034,.034)
+			carrier = pin
+		var previous := _v(a, y)
+		var count := roundi(a.distance_to(b))
+		for i in range(1, count+1):
+			var t := float(i)/count
+			var joint := _v(a.lerp(b,t), y-2.4*t*(1.-t))
+			wire.beam(previous, joint, .019, .019)
+			previous = joint
+			if i < count: bulbs.bulb(joint-Vector3.UP*.053, Vector3(.05,.07,.05))
 	# Warm miniature bulbs spiral around mature Main Street trunks. One mesh per 160 m, and none beyond 300 m: nobody sees them there.
 	var trunks := {}
 	var main_segments := []
@@ -2602,10 +2840,33 @@ func _build_main_bridge_stairs() -> void:
 		var heights := [lower_y, mid_y, mid_y, upper_y, upper_y]
 		var counts := [half, 0, steps - half, 0]
 		var flights := []
-		for k in 4:
+		if side > 0:
+			# Stop the rise short of the turn. Both flat legs share one mitred edge,
+			# so neither parapet crosses the other leg or the last few treads.
+			points.insert(3, top - axis * 1.7)
+			heights.insert(3, upper_y)
+			counts.append(0)
+		for k in counts.size():
 			var a: Vector3 = falls.affine_inverse() * Vector3(points[k].x, 0, points[k].y)
 			var b: Vector3 = falls.affine_inverse() * Vector3(points[k+1].x, 0, points[k+1].y)
 			flights.append({"a": [a.x, a.z], "b": [b.x, b.z], "y0": heights[k] - falls.origin.y, "y1": heights[k+1] - falls.origin.y, "n": counts[k]})
+		if side > 0:
+			var miter := -(axis - across).orthogonal() / (1.0 - axis.dot(across))
+			flights[3].miter_b = miter
+			flights[4].miter_a = miter
+			# The east-bank walk runs beneath the landing and the first 3.6 m
+			# of the upper flight. Close the soffit and both ends of the opening.
+			var soffit := mid_y - 0.24
+			var run := hi.distance_to(points[3]) / float(steps - half)
+			var bays := ceili(4.0 / run)
+			flights[1].passage = Vector2(1, soffit)
+			flights[2].passage = Vector2(bays, soffit)
+			var end := hi + axis * (run * bays)
+			var edge := axis.orthogonal() * 1.4
+			walls.quad(_v(lo - edge, soffit), _v(lo + edge, soffit), _v(end + edge, soffit), _v(end - edge, soffit), Vector3.DOWN)
+			for at: Vector2 in [lo, end]:
+				var base := minf(_height(at - edge), _height(at + edge)) - 0.6
+				walls.quad(_v(at - edge, base), _v(at + edge, base), _v(at + edge, soffit), _v(at - edge, soffit), _v(axis if at == lo else -axis, 0.0))
 		var id := "main_bridge_eugenia_stairs" if side < 0 else "main_bridge_falls_tower_stairs"
 		_tier_stairs({"id": id, "width": 2.8, "flights": flights}, walk, walls, rails)
 		tier_report[id]["bottom"] = [bottom.x, lower_y, bottom.y]

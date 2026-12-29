@@ -2,7 +2,7 @@
 
 Explore Greenville, South Carolina, by bike. Follow the story, wander the greenway, or invite friends for Party Mode. [Ride with Mary, try the outdoor music garden, and save a postcard](docs/sunday-rides.md).
 
-[Download the game](https://swamprabbitsurfers.com/) or [play the Godot browser edition](https://swamprabbitsurfers.com/play/).
+[Download the game](https://swamprabbitsurfers.com/) for Windows, macOS, Linux, Steam Deck or Android.
 Production hosting and publishing instructions are in [deploy/README.md](deploy/README.md).
 
 ## Open it
@@ -62,12 +62,10 @@ Also worth a look: talk to residents (F), the quest log (J), a Cafe meal, a hamm
 
 ## Known gaps
 
-- The browser edition is older than the downloads and lacks what 2.66, 2.67 and 2.68 added.
 - The Mac app is ad hoc signed and not notarized; the Windows app is unsigned. The Intel Mac build is not tested on a device.
 - Party Mode works on one screen with a controller each, and online: in the party's lobby press RB for a room, or type a friend's room code into Play with Friends -> Join a friend online on the title. The Greenville Cup is for one screen only.
-- Houses outside downtown and Hampton-Pinckney still use the neighborhood kit.
-- Cancer Survivors Park has one half-meter ledge where two mapped paths meet; a rider gets past it.
-- The Reedy under the Willard St crossing in Unity Park and the East Unity trail bridge beside S Hudson St sit on fill, so the ground under those bridges is grass.
+- Many homes use neighborhood-specific models fitted to mapped building footprints. Their colors, windows and porches are approximate. Some industrial sites and buildings outside the city still have simple walls and roofs.
+- Steep streets can meet the ground abruptly, especially near freeway ramps. On hillside lots, part of a foundation may extend into the slope.
 - Springer St tunnel: the trail spur to it is synthetic (no OSM or BWG way goes through). It leaves the Swamp Rabbit Trail at South Church St and ends 14 m past the north portal.
 - Food truck vendors, menus, Saturday Market stalls and what people say when they open their front door are fictional.
 
@@ -178,12 +176,18 @@ the PNG directly; without the file the terrain is untinted.
 
 ## Regenerate the world
 
+For the current release map, follow the [map rebuild order](tools/osm/README.md).
+The northern lots, visit IDs and named storefronts depend on the original
+footprint catalog. A new Overpass extract can change those identities.
+
+### Starting a new survey
+
 `python3 tools/osm/osm_to_world.py` (v2 default `--scale-1to1`; `--v1` for the old corridor map) rebuilds
 `game/data/world.json` (everything but the footprints) + `game/data/buildings.json` (one footprint per line) +
 `game/data/heightmap_4m.{bin,json}` (from `data/elevation/`), writes
 `data/geo/restaurants.geojson`, and fills landmark x/z/headings in
-`game/data/landmarks.json`. It uses `tools/osm/cache/overpass.json` if present; delete that file to refetch
-from Overpass. Map projection and trail compression are explained in `tools/osm/README.md`. A hand-set
+`game/data/landmarks.json`. It reads `tools/osm/cache/overpass_v2.json` for the current map
+and `overpass.json` for v1. Save the original extract before requesting a fresh one. A hand-set
 `heading_deg` (non-zero, no `heading_auto`) in landmarks.json is kept on rerun.
 
 ## Repo layout and ownership
@@ -235,6 +239,8 @@ Release 2.46.0 adds a saved left-stick / touch-joystick turn slider (60% by defa
 and a photo-mode **Wide angle · Gameplay view** button matching the 65° gameplay lens. Free Play starts
 without the story intro. Lake beds now sit below their shared render/swim surface; swimming has slower
 strokes and a wider bank-climb reach, and swimming reads the bound rider’s controls.
+
+Release **2.73.0 (b115)** takes you through three downtown plazas. Follow the water under the canopy at ONE City Plaza, rub Il Porcellino’s nose for luck at Poinsett Plaza, and take the steps to the shade sails at Camperdown. In Unity Park, Rusty faces the Reedy. The ride beyond Main Street passes mill villages, neighborhood porches, Greenlink stops and overhead signals. Try the [Greenville reference guide](docs/greenville-reference-routes.md) to match a view in the game to a real street.
 
 Release **2.70.0 (b112)** fixes the streaks on Duck Derby’s river and removes the looping crowd sound in Party Mode. Ride up to a storefront in Free Play and steer away from a stop. Open **Scrapbook → Journal → Activities** to find your next trick challenge. See [the release notes](docs/CHECKPOINT-b112-release.md).
 

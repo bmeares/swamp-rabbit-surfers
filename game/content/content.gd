@@ -104,6 +104,7 @@ var async_init := false
 var _world_entities_preparing := false
 const CYCLE_SIGN = preload("res://world/market/cycle_post.res")
 const TRANSIT_SIGN = preload("res://world/market/greenlink_stop.res")
+const GREENLINK_STOPS = preload("res://content/greenlink_stops.gd")
 var _breakfast: MeshInstance3D
 var _wander_tick := 0
 var _trucks_key := Vector3i(-1, -1, -1)
@@ -134,6 +135,7 @@ var patio: PATIO
 var seat_kind := ""       # "bench" / "swing" / "porch" / "hammock" while seated (interact/sit.gd watches from it)
 var seat_name := ""       # what the rider sits on, for the sit-and-watch caption
 const TERRACE := preload("res://world/court_terrace.gd")
+const POINSETT = preload("res://world/poinsett_plaza.gd")
 var _meeting_places: Node3D
 var _seat_count := -1
 var _seat_anchors := -1
@@ -652,7 +654,9 @@ func _spawn_npcs_async():
 
 func _spawn_spread(gen: int):
 	var st := _npc_begin()
-	while not _npc_build_step(st, Time.get_ticks_usec() + SPAWN_STEP_US, true):
+	# Physics frames still fire at time_scale 0. Keep the current residents in
+	# the photo, even if the hour changed just before the camera opened.
+	while photo_cam != null or not _npc_build_step(st, Time.get_ticks_usec() + SPAWN_STEP_US, true):
 		await get_tree().physics_frame
 		if gen != _spawn_gen or not is_inside_tree():  # a newer respawn (or the content going away) wins
 			for id in st.new: st.new[id].free()
@@ -1013,15 +1017,18 @@ func _ground_cached(node: Node3D, at: Vector2, walker := false, route := Vector2
 
 # The trail and garden continue under Academy. The two Greenlink routes
 # follow its decks while routes across Church Street pass underneath.
-# A point a bus length along the route must also be on the bridge. Look in
-# both directions to handle the first and last metres of either approach.
+# Require alignment and a second point along the route. On Townes a whole
+# bus fits across the width of Academy while travelling below it.
 func _bus_road_y(at: Vector2, route: Vector2) -> float:
 	var city := main.get_node_or_null("World") if main else null
 	if city and city.has_method("bridge_road_y") and route.length_squared()>.01:
-		var deck: float = city.bridge_road_y(at)
+		var heading := route.normalized()
+		var deck: float = city.bridge_road_y(at, true, heading)
 		if is_finite(deck):
-			var ahead := route.normalized() * (BUS_HALF.y * 2.)
-			if is_finite(city.bridge_road_y(at+ahead)) or is_finite(city.bridge_road_y(at-ahead)):
+			# Measure from the centre to the bumper. On North Church the
+			# entire span is shorter than twice the length of a bus.
+			var ahead := heading * BUS_HALF.y
+			if is_finite(city.bridge_road_y(at+ahead, true, heading)) or is_finite(city.bridge_road_y(at-ahead, true, heading)):
 				return deck
 	return main.ground(at).y
 
@@ -1647,13 +1654,17 @@ func nearby_speaker(p: Node3D) -> String:
 		if d < distance:
 			distance = d
 			near = id
-	if near != "" and distance > TALK_FIRST * TALK_FIRST and (near_restaurant(p.global_position) != "" or near_bcycle(p.global_position) != "" or _by_the_water(p)): return ""
+	if near != "" and distance > TALK_FIRST * TALK_FIRST and (near_restaurant(p.global_position) != "" or near_bcycle(p.global_position) != "" or _by_the_water(p) or _by_shortcut_kiosk(p)): return ""
 	return near
 
 # She stands still at the bank with a rod, or by Frank's fence: beside a neighbor she can fish as well as talk (interact/fishing/).
 func _by_the_water(p: Node3D) -> bool:
 	var fishing := main.get_node_or_null("Fishing")
 	return fishing != null and fishing.wants_f(p)
+
+func _by_shortcut_kiosk(p: Node3D) -> bool:
+	var sc := main.get_node_or_null("ExploreSecrets/Shortcuts")
+	return sc != null and sc.has_method("near_kiosk_action") and sc.near_kiosk_action(p)
 
 var _seat_look := Vector3.INF  # where somebody stood at the last look round for a seat, how far from there none is in reach, and what was found
 var _seat_free := 0.0
@@ -1741,6 +1752,7 @@ func _lift(p: Node3D) -> Array:
 
 func npc_prompt(p: Node3D) -> String:
 	if talk.visible or menu.visible or p == null or sitting: return ""
+	if POINSETT.can_reach(p): return "F to rub Il Porcellino’s nose for luck"
 	if not p.get("parked"):
 		if _chute(p,true)>=0: return "F to climb up and slide"
 		var stop:=PASS.nearest(main,p.global_position)
@@ -3393,8 +3405,7 @@ func _bus_add_stop(entry: Dictionary, stop_idx: int) -> void:
 	var pts: PackedVector2Array = entry.pts
 	var cum: PackedFloat32Array = entry.cum
 	var s: Array = r.stops[stop_idx]
-	# A compact, physical transit sign keeps stop information at eye level.
-	# The project's bus livery is documented, but its stop-sign design is not.
+	# Shared stops use one curbside sign with the route colors and stop ID.
 	var stop_at: Array = _pt(pts, cum, s[0])
 	var stop_i := clampi(cum.bsearch(float(s[0])) - 1, 0, pts.size() - 2)
 	var along: Vector2 = (pts[stop_i + 1] - pts[stop_i]).normalized()
@@ -3438,24 +3449,7 @@ func _buses_async():
 			slice_us = Time.get_ticks_usec() + 10000
 
 func _bus_stop_sign(route_id: String, stop_idx: int, at: Vector3, toward_road: Vector2, routes: Array) -> void:
-	var sign := Node3D.new()
-	sign.name = "BusStop_%s_%d" % [route_id, stop_idx]
-	sign.position = at
-	sign.basis = Basis.looking_at(Vector3(toward_road.x, 0.0, toward_road.y), Vector3.UP)
-	var pole := MeshInstance3D.new()
-	pole.mesh = TRANSIT_SIGN
-	sign.add_child(pole)
-	for face: float in [-1.,1.]:
-		var words := Label3D.new()
-		words.text = "\n".join(routes)
-		words.font = preload("res://ui/ui_fonts.gd").bold()
-		words.font_size = 64
-		words.pixel_size = .00328 / routes.size()
-		words.outline_size = 0
-		words.modulate = Color("135144")
-		words.position = Vector3(0.,2.,face*.045)
-		if face < 0.: words.rotation.y = PI
-		sign.add_child(words)
+	var sign := GREENLINK_STOPS.build_stop(main, route_id, stop_idx, at, toward_road, routes)
 	add_child(sign)
 	stop_signs.append(sign)
 
@@ -3466,17 +3460,9 @@ func _sync_stop_quality() -> void:
 	# At 720p the 0.6 m plate is only a few pixels high at 120 m; the
 	# lettering stops being legible much sooner. Keep both fully visible near
 	# the rider, and restore the uncapped range when quality changes live.
-	var parts_range := 75.0 if tier == "Basic" else 120.0 if tier == "Low" else 0.0
-	var text_range := 16.0 if tier == "Basic" else 24.0 if tier == "Low" else 0.0
-	for sign in stop_signs:
-		if not is_instance_valid(sign): continue
-		for part in sign.get_children():
-			if part is Label3D:
-				part.visibility_range_end = text_range
-			elif part is GeometryInstance3D:
-				part.visibility_range_end = parts_range
+	var ranges := GREENLINK_STOPS.apply_quality(stop_signs, tier)
 	print("CONTENT bus stops tier=%s roots=%d physical_range=%.0fm text_range=%.0fm" % [
-		tier, stop_signs.size(), parts_range, text_range])
+		tier, stop_signs.size(), float(ranges.parts_range), float(ranges.text_range)])
 
 func _pt(pts: PackedVector2Array, cum: PackedFloat32Array, s: float) -> Array:
 	var i := clampi(cum.bsearch(s) - 1, 0, pts.size() - 2)
@@ -3865,6 +3851,10 @@ func use(p: Node3D) -> bool:
 	if sitting:  # get up from a bench / picnic seat
 		stand_up(p)
 		return true
+	if POINSETT.can_reach(p):
+		POINSETT.rub(wb)
+		main.msg = "A little Greenville luck for the road!"
+		return true
 	var index := _chute(p,true)
 	if index>=0:
 		sliding=Chute.start(p,wb.slides[index],index)
@@ -3977,7 +3967,8 @@ func _physics_process_body(dt):
 	var p: Node3D = main.me()
 	if p == null:
 		return
-	_wander(dt)
+	if dt > 0.0:  # a zero-length walking step would reset the resident's facing
+		_wander(dt)
 	var competitive := preload("res://ui/input_guard.gd").competition_active(main)
 	if riding and not competitive:
 		p.global_position = riding.node.global_position + Vector3.UP * 1.5

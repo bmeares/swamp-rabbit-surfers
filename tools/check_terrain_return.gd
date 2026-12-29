@@ -71,9 +71,24 @@ func run():
 			verify(before[k]==restored,"control image restored exactly in region %s" % [k])
 		verify(ground.opened(LEDGE.x,LEDGE.z) and not solid(LEDGE),"no invisible terrain inside the rocks on return")
 		verify(not ground.opened(LEDGE.x+100.,LEDGE.z),"untouched shore remains solid")
+		if ground._slots and size == 2050.:
+			# Change course twice before a budgeted swap can run. With a
+			# 2050 m radius the eastward move queues a drop of the west
+			# landing. The next teleport must cancel it before flushing.
+			ground.stream(Vector2(800.,96.))
+			var west := Vector2(-2400.25,420.25)
+			ground.cam.position = Vector3(west.x,0.,west.y)
+			ground.stream(west)
+			await frames(3)
+			var landing := Vector3(west.x,ground.height(west.x,west.y),west.y)
+			var query := PhysicsRayQueryParameters3D.create(landing + Vector3.UP * 8.,landing + Vector3.DOWN * 8.)
+			var result := root.world_3d.direct_space_state.intersect_ray(query)
+			verify(ground._active_regions.has(Vector2i(-3,0)), "reversing course keeps the landing region loaded")
+			verify(result.get("collider") == terrain and absf(result.position.y - landing.y) < 1.1,
+				"collision matches the ground after reversing course")
 		ground.queue_free()
 		await frames()
 	OS.remove_logger(logged)
-	verify(not logged.invalid,"collision was never rebuilt over the empty old ring")
+	verify(not logged.invalid,"collision never read an empty terrain slot")
 	print("TERRAIN RETURN checks=",checks," failed=",failed)
 	quit(1 if failed else 0)

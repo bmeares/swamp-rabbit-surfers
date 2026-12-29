@@ -4,6 +4,10 @@
 //   2 downtown (class markings, at least a double yellow centre on two-way streets, a curb band),
 //   3 / 4 sidewalk with its curb side at V = 0 / V = 1 (Main St: brick tree band along the curb);
 //   5 one-way carriageway, -3 on the matching bridge. -2 is the undivided viaduct.
+//   6..8 surveyed one-way (2..4 lanes), 9..11 reversed in the ribbon, 12 shared center lane.
+//   14..17 two-way, total lanes in units digit. Odd counts have a shared left lane.
+//   25/27 extra forward lane, 35/37 extra backward lane (reversed when chained).
+//   Add 40 over the opening 18 metres of a wider odd-lane section.
 //   UV2.y = ribbon width in m. Polygons (junction patches, curb extensions) carry world xz in UV and code 0.
 // mode 0 road (centre: 0 none, 1 dashed yellow, 2 double yellow; lanes per direction 1 / 2; edge: white edge lines),
 // mode 1 continental crosswalk (bars along the traffic, spaced along the walk), mode 2 brick crosswalk with white borders,
@@ -41,6 +45,7 @@ uniform vec3 white : source_color = vec3(0.9, 0.9, 0.86);
 uniform vec3 concrete : source_color = vec3(0.70, 0.68, 0.63);  // aerial sidewalk median (0.72, 0.69, 0.63)
 uniform vec3 brick : source_color = vec3(0.58, 0.27, 0.19);
 uniform vec3 brick_alt : source_color = vec3(0.66, 0.35, 0.23);
+global uniform float night;
 global uniform float weather_wetness;
 global uniform float weather_snow;
 
@@ -120,9 +125,18 @@ void fragment() {
 	float snow = clamp(weather_snow, 0.0, 1.0);
 	// -2 is Church Street's profiled four-lane viaduct. Negative codes
 	// still select the CPU deck profile; paint remains visible on its top.
-	bool divided = mode == 0 && (UV2.x < -2.5 || UV2.x > 4.5);
+	int marking = int(floor(UV2.x + 0.5));
+	float taper = 0.0;
+	if (mode == 0 && marking >= 55) {
+		marking -= 40;
+		taper = 1.0 - smoothstep(0.0, 18.0, UV.x);
+	}
+	bool surveyed = mode == 0 && marking >= 6;
+	bool two_way = surveyed && marking >= 14;
+	bool shared_center = surveyed && (marking == 12 || marking == 15 || marking == 17);
+	bool divided = mode == 0 && (UV2.x < -2.5 || (marking >= 5 && marking <= 11));
 	bool viaduct = mode == 0 && UV2.x < -1.5;
-	float code = viaduct ? 2.0 : floor(UV2.x + 0.5);
+	float code = surveyed ? 1.0 : (viaduct ? 2.0 : float(marking));
 	if (divided) lanes = 1;
 	else if (viaduct) lanes = 2;
 	float w = max(UV2.y, 0.5);
@@ -137,8 +151,29 @@ void fragment() {
 	if (mode == 3 || mode == 5) {  // sidewalk or ONE City Plaza's gray paving
 		vec2 wuv = world.xz;
 		c = (mode == 5 ? vec3(0.70, 0.70, 0.68) : concrete) * (0.95 + 0.08 * patches);
-		c *= mode == 5 ? grain(CELL_CONCRETE, wuv / 3.2, wdx / 3.2, wdy / 3.2, 0.9) : grain(CELL_CONCRETE, wuv / 2.6, wdx / 2.6, wdy / 2.6, 0.42);
-		if (code > 0.5) {
+		c *= mode == 5 ? grain(CELL_CONCRETE, wuv / 3.2, wdx / 3.2, wdy / 3.2, one_plaza ? .16 : .9) : grain(CELL_CONCRETE, wuv / 2.6, wdx / 2.6, wdy / 2.6, 0.42);
+		if (mode == 5 && one_plaza) {
+			// Silver granite thresholds and a darker woven field along
+			// Coffee Street. The pattern stays aligned across tile edges.
+			vec2 p = court_axes(wuv - vec2(164.,-716.));
+			vec2 pitch = vec2(.63,.72);
+			vec2 bond = running_bond(p.yx*pitch, court_axes(wdx).yx*pitch,
+				court_axes(wdy).yx*pitch, vec2(.036,.062));
+			float weave = grid(p.x + p.y*.125, 4.7, .52);
+			float banding = grid(p.y, 3.8, .32);
+			float threshold = smoothstep(59.8, 60.3, p.x);
+			vec3 color = mix(vec3(.244,.251,.264),vec3(.374,.373,.37),bond.x);
+			color += .069 * (weave + banding*.56 + threshold);
+			float u = p.x-47.;
+			float side = p.y-10.84+.093*u+.00464*u*u;
+			// Darker, narrow coursing below the shade. The six rows of
+			// lamps share a pool of warm light at each crossbeam.
+			float canopy = 1.-smoothstep(2.65,3.18,abs(side)+max(abs(u)-16.,0.)*.96);
+			c *= color * (1.43 - .4*bond.y) * (1.-.245*canopy);
+			float row = mod(u,6.48)-3.24;
+			float lit = canopy * (1.-smoothstep(.65,4.72,length(vec2(side*.72,row))));
+			EMISSION = vec3(.245,.162,.083) * (night * lit);
+		} else if (code > 0.5) {
 			c = mix(c, c * 0.78, max(grid(UV.x, 1.5, 0.03), grid(across, max(w * 0.5, 1.5), 0.03) * step(3.0, w)));
 		}
 		if (code > 2.5 && !one_plaza && !laurens) {  // Main St: a brick band along the curb (tree wells and lamps stand in it)
@@ -210,7 +245,15 @@ void fragment() {
 		float edgef = UV2.y < 0.01 ? 1.0 : 1.0 - smoothstep(hw - 0.9, hw - 0.1, ax);
 		c = mix(gutter, asphalt, edgef);
 		float lane_w = mode == 4 ? 3.5 : hw / float(max(lanes, 1));
-		float in_lane = mod(ax, max(lane_w, 0.5)) / max(lane_w, 0.5);
+		float lane_pos = ax;
+		if (surveyed) {
+			int count = two_way ? marking % 10 : (shared_center ? 3 : (marking >= 9 ? marking - 7 : marking - 4));
+			lane_w = (w - 0.6) / float(count);
+			// Move each half of the paint in by half a lane where the
+			// center lane closes. The asphalt itself retains its full width.
+			lane_pos = across + hw - 0.3 + sign(across) * taper * 0.5 * lane_w;
+		}
+		float in_lane = mod(lane_pos, max(lane_w, 0.5)) / max(lane_w, 0.5);
 		c = mix(c, worn, 0.4 * (1.0 - smoothstep(0.1, 0.35, abs(in_lane - 0.5))) * edgef * step(ax, mode == 4 ? 3.5 : hw));
 		c *= 0.94 + 0.12 * patches;
 		// photo grain: trail asphalt on cycleways (kind 9), else worn street asphalt with cracked patches where the noise is high
@@ -238,7 +281,22 @@ void fragment() {
 				cl = 2.0;
 			}
 			float yl = 0.0;
-			if (divided) {
+			float median_side = marking >= 9 ? -across : across;
+			// Positive across is left of the way. An extra forward lane
+			// shifts the opposing-traffic boundary half a lane to the left.
+			float split = marking >= 30 ? -0.5 * lane_w : (marking >= 20 ? 0.5 * lane_w : 0.0);
+			if (shared_center) {
+				// Two-way center lane. Each boundary is solid on the travel
+				// side and broken on the inside (MUTCD Fig. 3B-7).
+				float d = ax - 0.5 * lane_w * (1.0 - taper);
+				yl = clamp(band_aa(d, 0.06, 0.18, across_aa) +
+					band_aa(d, -0.18, -0.06, across_aa) * dashes_aa(UV.x, 3.048, 12.192, along_aa), 0.0, 1.0);
+			} else if (two_way) {
+				float d = across - split * (1.0 - taper);
+				yl = clamp(band_aa(d, 0.08, 0.2, across_aa) + band_aa(d, -0.2, -0.08, across_aa), 0.0, 1.0);
+			} else if (surveyed) {
+				yl = band_aa(median_side, hw - 0.36, hw - 0.24, across_aa);
+			} else if (divided) {
 				// UV.y = 1 faces the median. The two lanes travel together.
 				yl = band_aa(across, hw - 0.47, hw - 0.33, across_aa);
 			} else if (cl > 1.5) {
@@ -251,7 +309,18 @@ void fragment() {
 			paint = yl;
 			pc = yellow;
 			float wl = 0.0;
-			if (divided) {
+			if (surveyed && (divided || two_way)) {
+				// Nearest interior lane boundary, excluding the two shoulders.
+				float divider = clamp(floor(lane_pos / lane_w + 0.5) * lane_w, lane_w, w - 0.6 - lane_w);
+				wl = band_aa(two_way ? -ax - taper * 0.5 * lane_w : median_side, -hw + 0.24, -hw + 0.36, across_aa);
+				// The yellow boundary (both boundaries for a shared turn
+				// lane) replaces the white divider at that lane index.
+				float boundary = divider + 0.3 - hw;
+				if (!two_way || (abs(boundary - split) > 0.75 * lane_w &&
+						(taper < 0.5 || abs(boundary) > lane_w))) {
+					wl = max(wl, band_aa(lane_pos - divider, -0.06, 0.06, across_aa) * dashes_aa(UV.x, 3.048, 12.192, along_aa));
+				}
+			} else if (divided) {
 				wl = max(band_aa(across, -hw + 0.33, -hw + 0.47, across_aa),
 					band_aa(across, -0.075, 0.075, across_aa) * dashes_aa(UV.x, 3.048, 12.192, along_aa));
 			} else if (mode == 4) {

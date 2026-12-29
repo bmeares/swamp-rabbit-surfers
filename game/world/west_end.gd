@@ -1,9 +1,8 @@
-extends RefCounted
+extends "res://world/civic_mesh.gd"
 # District 356 / Field Street. Original geometry from the landscape architect's
 # project photographs: https://seamonwhiteside.com/408-jackson/ . All paving
 # follows the registered street surface; decorations add no blocking hulls.
 const STREET := [Vector2(-676,449.5),Vector2(-650,442.7),Vector2(-609.7,432.1),Vector2(-574.9,424.3),Vector2(-556.3,420.8),Vector2(-531.4,416.7),Vector2(-524.2,417.2),Vector2(-511.3,415.6)]
-const STEEL := Color("263c38")
 const STONE := Color("d5c4a5")
 const BRICK := Color("98583f")
 
@@ -153,71 +152,8 @@ static func paving_lift(p: Vector2) -> float:
 		station+=ab.length()
 	return NAN
 
-static func material() -> StandardMaterial3D:
-	var mat:=StandardMaterial3D.new()
-	mat.vertex_color_use_as_albedo=true
-	mat.roughness=.85
-	mat.cull_mode=BaseMaterial3D.CULL_DISABLED
-	return mat
-
-static func emit(root: Node3D, st: SurfaceTool, title: String, mat: Material, distance: float) -> MeshInstance3D:
-	var node:=MeshInstance3D.new()
-	node.name=title
-	node.mesh=st.commit()
-	node.material_override=mat
-	node.visibility_range_end=distance
-	root.add_child(node)
-	return node
-
-static func quad(st: SurfaceTool, a: Vector3, b: Vector3, c: Vector3, d: Vector3, tint: Color, uvs: Array=[]):
-	var normal:=(b-a).cross(c-a).normalized()
-	var vertices:=[a,b,c,d]
-	for i in [0,2,1,0,3,2]:
-		st.set_normal(normal)
-		st.set_color(tint)
-		st.set_uv(uvs[i] if not uvs.is_empty() else Vector2.ZERO)
-		st.add_vertex(vertices[i])
-
-static func box(st: SurfaceTool, at: Vector3, size: Vector3, tint: Color):
-	var x:=Vector3(size.x*.5,0,0)
-	var y:=Vector3(0,size.y*.5,0)
-	var z:=Vector3(0,0,size.z*.5)
-	quad(st,at-x-y-z,at+x-y-z,at+x+y-z,at-x+y-z,tint)
-	quad(st,at+x-y+z,at-x-y+z,at-x+y+z,at+x+y+z,tint)
-	quad(st,at-x-y+z,at-x-y-z,at-x+y-z,at-x+y+z,tint)
-	quad(st,at+x-y-z,at+x-y+z,at+x+y+z,at+x+y-z,tint)
-	quad(st,at-x+y-z,at+x+y-z,at+x+y+z,at-x+y+z,tint)
-	quad(st,at-x-y+z,at+x-y+z,at+x-y-z,at-x-y-z,tint)
-
-static func beam(st: SurfaceTool, a: Vector3, b: Vector3, width: float, tint: Color):
-	var along:=(b-a).normalized()
-	var across:=along.cross(Vector3.UP)
-	if across.length_squared()<.01: across=Vector3.RIGHT
-	across=across.normalized()*width*.5
-	var up:=along.cross(across).normalized()*width*.5
-	quad(st,a-across-up,b-across-up,b+across-up,a+across-up,tint)
-	quad(st,a+across+up,b+across+up,b-across+up,a-across+up,tint)
-	quad(st,a-across+up,b-across+up,b-across-up,a-across-up,tint)
-	quad(st,a+across-up,b+across-up,b+across+up,a+across+up,tint)
-
 static func gateway_label(root: Node3D, at: Vector3, yaw: float):
 	# Each approach sees a front face; a double-sided label mirrors its back.
 	var normal := Basis(Vector3.UP,yaw) * Vector3.BACK
 	for side in [1.0,-1.0]:
 		label(root,"DISTRICT 356",at+normal*.015*side,yaw+(PI if side<0 else 0.0),.022,Color("b5d3bf"),"District356_gateway")
-
-static func label(root: Node3D, title: String, at: Vector3, yaw: float, pixel: float, tint: Color, node_name: String):
-	var sign:=Label3D.new()
-	sign.name=node_name
-	sign.text=title
-	sign.font_size=88
-	sign.pixel_size=pixel
-	sign.position=at
-	sign.rotation.y=yaw
-	sign.modulate=tint
-	sign.outline_size=5
-	sign.outline_modulate=Color("263431")
-	sign.shaded=true
-	sign.visibility_range_end=350
-	sign.double_sided=false
-	root.add_child(sign)

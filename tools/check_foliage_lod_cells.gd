@@ -19,7 +19,7 @@ func _initialize():
 	var card_spec: Array = world._specs[1]
 	var card_count := 0
 	for tile_key in world._mms.keys():
-		var entries: Array = world._mms[tile_key]
+		var entries: Array = world._mms_unpack(tile_key)
 		for i in range(0, entries.size(), 3):
 			var spec: Array = world._specs[entries[i]]
 			if spec[0] == "nature_probe_card":

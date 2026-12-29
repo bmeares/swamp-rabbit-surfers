@@ -20,6 +20,19 @@ const DROP_Z := 48.0           # upriver of here (the falls' frame) the river ru
 const SWIM_DEPTH := SWIMMER.SWIM_DEPTH
 const GRID := 64.0
 
+# The sheer face in falls_core.glb meets the deep pool without a shelf.
+# The half-metre height grid interpolates its top across open water.
+# This inset follows the water mesh clear of the granite, in world XZ.
+const PLUNGE_EDGE := Rect2(12.5, 61.5, 11.1, 8.6)
+const PLUNGE_LEVEL := -10.90  # falls_2026.py POOL
+var _plunge_water := PackedVector2Array([
+	Vector2(12.6, 61.6), Vector2(13.51, 61.6), Vector2(13.96, 62.43), Vector2(14.23, 66.08),
+	Vector2(14.8, 67.18), Vector2(15.92, 68.49), Vector2(16.4, 68.83), Vector2(16.77, 68.92),
+	Vector2(17.9, 68.91), Vector2(20.73, 68.7), Vector2(21.08, 68.57), Vector2(21.62, 68.22),
+	Vector2(22.21, 67.34), Vector2(23.07, 65.19), Vector2(23.55, 66.2), Vector2(23.55, 70),
+	Vector2(12.6, 70),
+])
+
 var ix: Node
 var mine: RefCounted = SWIMMER.new(self, null)
 var swimming: bool:            # player 1
@@ -172,10 +185,13 @@ func water_at(at: Vector2) -> Dictionary:
 		var l := _local(at)
 		if FIELD.inside(l):
 			var pool := _falls_water(l)
-			if pool.is_empty():
-				return none
-			if pool.level > POOL_BELOW:
+			if not pool.is_empty() and pool.level > POOL_BELOW:
 				none.kind = "drop"
+				return none
+			if PLUNGE_EDGE.has_point(at) and (pool.is_empty() or pool.depth <= SWIM_DEPTH) \
+					and Geometry2D.is_point_in_polygon(at, _plunge_water):
+				pool = {"level": PLUNGE_LEVEL, "depth": PLUNGE_LEVEL - (_falls.origin.y + FIELD.ground(l))}
+			if pool.is_empty():
 				return none
 			return {"depth": pool.depth, "surface": pool.level, "current": Vector2(0, POOL_FLOW), "kind": "pool"}
 		if _drop(at):

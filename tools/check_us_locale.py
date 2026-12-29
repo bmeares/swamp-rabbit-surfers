@@ -32,6 +32,7 @@ METRIC = re.compile(r"(?:\d|%[0-9.]*[dfs]|\})(?: ?(?:km|cm|kg|kph|km/h|°C)| (?:
 
 # Real proper names spelled the British way (places, streets, businesses): kept exactly as the real thing.
 ALLOW = [r"Grey St(?:reet|\.)?", r"Harbour River", r"Fork & Plough", r"Fork and Plough", r"(?:Greenville|Furman|Gunter|Little|Children's) Theatre",
+	r"CHILDREN'S THEATRE",
 	r"Centre Stage", r"Earle Health Centre", r"Real Estate Centre", r"Greystone", r"Sulphur Springs", r"Cuppa Jones",
 	r"Peace Center", r"Theatre (?:Company|Greenville)"]
 ALLOW_RE = re.compile("|".join(ALLOW))

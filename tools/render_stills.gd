@@ -21,10 +21,62 @@ var hide_ui := false  # true after the title_screen shot (that one is the untouc
 var follow := Callable()  # per-frame camera update (the moving trolley)
 var benchmark_output_size := Vector2i.ZERO
 var spike_trace := false
+var wait_for_city := false
+var clear_foreground := false
+var city_radius := 350.0
 
 func frames(n: int):
 	for i in n:
 		await process_frame
+
+# A long jump can finish the time-based settle while only the coarse city is
+# visible. For reference captures, check the same local ring as Continue,
+# then finish the nearby shopfronts, independent of GPU and disk speed.
+func prepare_look(eye: Vector3, target: Vector3) -> bool:
+	var mid := eye.lerp(target, 0.5)
+	var center := Vector2(mid.x, mid.z)
+	var radius := clampf(eye.distance_to(target) * .5 + 40., 105., 200.)
+	# Long road approaches need the distant blocks as well as the subject.
+	# Never request tiles beyond the selected quality tier's stream radius.
+	radius = minf(w.tier.stream, maxf(radius, city_radius))
+	var was_disabled := root.disable_3d
+	var budget: float = w.pump_budget_ms
+	root.disable_3d = true
+	# main also streams around the player each frame. Keep both requests
+	# on the same tile and on the same side of every visibility threshold.
+	var anchor := Vector3(center.x, g(center).y + .1, center.y)
+	p.global_position = anchor
+	p.reset_physics_interpolation()
+	w.pump_budget_ms = 300.
+	var deadline := Time.get_ticks_msec() + 240000
+	var ready := false
+	for i in 4800:
+		# A parked rider can still be nudged aside by the world. Even a
+		# two-metre drift can leave a distant building outside the load radius.
+		p.global_position = anchor
+		w.stream_focus = center
+		w.set_detail_bubble(center, 150.)
+		w.terrain.stream(center)
+		w.stream([center])
+		if i == 90:
+			w._stream_glbs([center])
+		await process_frame
+		if i > 1 and w.ring_progress(center, radius, true) >= .999:
+			ready = true
+			break
+		if Time.get_ticks_msec() > deadline: break
+	if ready:
+		w.set_detail_bubble(center, 150.)
+		w._dt_fill(-1.)
+		w._dt_stream([center], true)
+		w._detail_mm_update(true)
+		if w.terrain.get("_web"): w.terrain._web.stream_now(center)
+	else:
+		push_warning("Capture at %s still loading after %d frames (ground %.3f, scenery %.3f)" % [
+			center, Engine.get_process_frames(), w.ring_progress(center, radius, false), w.ring_progress(center, radius, true)])
+	w.pump_budget_ms = budget
+	root.disable_3d = was_disabled
+	return ready
 
 func settle(secs := SETTLE_S):
 	var t := Time.get_ticks_msec() + secs * 1000.0
@@ -58,6 +110,28 @@ func _pre_draw():  # hide every HUD/menu layer right before the frame draws (mai
 			if is_instance_valid(c):
 				c.visible = true
 		hidden.clear()
+
+# For survey pairs, keep a passing cyclist or floating collectible out of
+# the lens. Do this after simulation has updated visibility for this frame.
+func survey_shot(name: String):
+	await RenderingServer.frame_pre_draw
+	var hidden: Array[Node3D] = []
+	var finds := main.get_node_or_null("ExploreSecrets/TrailFinds") as Node3D
+	if finds != null and finds.visible:
+		hidden.append(finds)
+	var crowd := root.get_node_or_null("Crowd")
+	if crowd:
+		for a in crowd.agents:
+			var body := a.node as Node3D
+			if is_instance_valid(body) and body.is_visible_in_tree() and body.global_position.distance_squared_to(cam.global_position) < 9.:
+				hidden.append(body)
+	for obj in hidden:
+		obj.hide()
+	await RenderingServer.frame_post_draw
+	shot(name)
+	for obj in hidden:
+		if is_instance_valid(obj):
+			obj.show()
 
 func shot(name: String):
 	var img := root.get_viewport().get_texture().get_image()
@@ -600,7 +674,9 @@ func pose(at: Vector3, look: Vector3, fov := 70.0):
 	cam.make_current()
 
 func state(season: String, hour: float, weather := "clear"):
-	main.env.load_state({"season": season, "hour": hour, "frozen": true})
+	# load_state defaults to day zero. Preserve the requested calendar date.
+	var calendar_override := OS.get_environment("SRS_SEASON_DATE") != "" or OS.get_environment("SRS_SEASON_EVENT") != ""
+	main.env.load_state({"day":main.env.day if calendar_override else 0, "season": season, "hour": hour, "frozen": true})
 	root.get_node("Weather").force(weather)
 
 func nearest_line_point(lines: Array, q: Vector2) -> Array:  # [point, unit tangent]
@@ -670,6 +746,13 @@ func _initialize():
 			physics_interpolation = true
 		elif a == "--tile-inventory":
 			tile_inventory = true
+		elif a == "--wait-for-city":
+			wait_for_city = true
+		elif a == "--clear-foreground":
+			clear_foreground = true
+		elif a.begins_with("--city-radius="):  # --city-radius=520 for long street views
+			wait_for_city = true
+			city_radius = float(a.trim_prefix("--city-radius="))
 		elif a.begins_with("--look="):  # debug views: name:x,y,z:lx,ly,lz[:fov[:season[:hour]]] ; separated (world xz, y above ground)
 			looks = a.trim_prefix("--look=").split(";")
 		elif a.begins_with("--quality="):  # the desktop tier to render at (user://settings.json, as the Settings menu writes it)
@@ -783,6 +866,11 @@ func _initialize():
 	print("CONTINUE to play %d ms" % (Time.get_ticks_msec() - tc))
 	hide_ui = true
 	await frames(5)
+	# Continue restores the slot clock after Seasonal's first frame. Reapply
+	# the capture date here, before visiting any of the comparison cameras.
+	if OS.get_environment("SRS_SEASON_DATE") != "" or OS.get_environment("SRS_SEASON_EVENT") != "":
+		call_group("seasonal_events","_apply_env_override")
+		print("RENDER calendar ",root.get_node("Events").date_text())
 	p = main.me()
 	p.parked = true
 	p.visual.visible = false
@@ -821,11 +909,23 @@ func _initialize():
 			for l in wl0.lamp_pool:
 				l.light_energy = 4.0
 				l.omni_attenuation = 1.0
-		await settle()
+		if wait_for_city:
+			if not await prepare_look(at, lk_look):
+				push_error("Incomplete city around %s, skipping the capture" % f[0])
+				quit(1)
+				return
+			pose(at, lk_look, cam.fov)
+			p.reset_physics_interpolation()
+			await frames(6)
+		else:
+			await settle()
 		var wl: Node = main.get_node_or_null("World")
 		if wl:
 			print("RENDER look %s: lit lamps %d cobras %d porches %d night_on %s" % [f[0], wl.lit_lamps, wl.lit_cobras, wl.lit_porches, wl.night_on])
-		shot("look_" + f[0])
+		if clear_foreground:
+			await survey_shot("look_" + f[0])
+		else:
+			shot("look_" + f[0])
 		if tl:
 			tl.queue_free()
 	if not looks.is_empty() and "none" in only:

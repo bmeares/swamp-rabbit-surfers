@@ -283,9 +283,10 @@ func _dims_of(path: String, cat: String) -> AABB:
 # The tile's kit modules for the boxes: [category, AABB, transforms, instance indices] per spec (one tier per module).
 func _kit_specs(k: Vector2i) -> Array:
 	var out := []
-	var e: Array = w._mms.get(k, [])
-	for i in range(0, e.size(), 3):
-		var spec: Array = w._specs[e[i]]
+	var tile: Dictionary = w._mms.get(k, {})
+	var cells: PackedInt32Array = tile.get("cells", PackedInt32Array())
+	for i in range(0, cells.size(), w.MM_STRIDE):
+		var spec: Array = w._specs[cells[i]]
 		var cat: String = spec[2]
 		if not cat in ["buildings", "houses", "mills"]:
 			continue
@@ -293,7 +294,7 @@ func _kit_specs(k: Vector2i) -> Array:
 		if not n.begins_with("kitlod1_"):
 			if w._hands_over(n) or PART_PREFIXES.any(func(p): return n.begins_with(p)):
 				continue  # the LOD1 sibling stands for it / a sign, awning or door
-		out.append([cat, _dims_of(spec[1], cat), spec[8], e[i + 2]])
+		out.append([cat, _dims_of(spec[1], cat), spec[8], tile.indices.slice(cells[i + 3], cells[i + 4])])
 	return out
 
 # --- worker ----------------------------------------------------------------------------------------------------------
@@ -302,22 +303,23 @@ func _job(k: Vector2i, kits: Array, out: Array) -> void:
 	var groups := {}  # family key -> [card mesh or null, material or null, card id, PackedFloat32Array, count]
 	var arr_ok := _combined != null
 	var comb := [null, null, "", PackedFloat32Array(), 0]  # every family with an array layer: 12 floats + custom (layer)
-	var e: Array = w._mms.get(k, [])
-	for i in range(0, e.size(), 3):
-		var spec: Array = w._specs[e[i]]
+	var tile: Dictionary = w._mms.get(k, {})
+	var cells: PackedInt32Array = tile.get("cells", PackedInt32Array())
+	for i in range(0, cells.size(), w.MM_STRIDE):
+		var spec: Array = w._specs[cells[i]]
 		var n: String = spec[0]
 		if not n.ends_with("_far_card"):
 			continue
 		var ts: Array = spec[8]
 		var layer: int = _layer_of_mat.get(spec[5].get_instance_id(), -1) if arr_ok and spec[5] else -1
 		if layer >= 0:
-			for ix: int in e[i + 2]:
-				_put_c(comb, ts[ix], layer)
+			for j in range(cells[i + 3], cells[i + 4]):
+				_put_c(comb, ts[tile.indices[j]], layer)
 			continue
 		var g: Array = groups.get_or_add(n, [spec[4], spec[5], "", PackedFloat32Array(), 0])
-		for ix: int in e[i + 2]:
-			_put(g, ts[ix])
-	var forest_ok: bool = w._ta.has(k) if w._ta_ready else not w._canopy.is_empty()
+		for j in range(cells[i + 3], cells[i + 4]):
+			_put(g, ts[tile.indices[j]])
+	var forest_ok: bool = (w._ta.has(k) or w.ArterialCanopy.has_tile(k)) if w._ta_ready else not w._canopy.is_empty()
 	if forest_ok:
 		var ids: Dictionary = w._forest_gen(k)[0]
 		for id: String in ids:
@@ -354,9 +356,13 @@ func _job(k: Vector2i, kits: Array, out: Array) -> void:
 			var look: Array = w.dt_looks.get(bd.slug, [DT_COL, fposmod(float(bd.position[0]) * 0.113, 1.0)])
 			st.set_color(look[0])
 			for ring in bd.footprint:
-				var pts := PackedVector2Array()
-				for q in ring:
-					pts.append(Vector2(q[0], q[1]))
+				var pts: PackedVector2Array
+				if ring is PackedVector2Array:
+					pts = ring
+				else:
+					pts = PackedVector2Array()
+					for q in ring:
+						pts.append(Vector2(q[0], q[1]))
 				if pts.size() >= 3:
 					w._box(st, pts, float(bd.get("height_m", 10.0)), look[1])
 					n_dt += 1
@@ -502,7 +508,7 @@ func _boxes_job(s: Vector2i, out: Array) -> void:
 			var off: PackedInt32Array = b.off
 			for i in off.size() - 1:
 				st.set_color(b.col[i])
-				w._box(st, b.pts.slice(off[i], off[i + 1]), b.h[i], b.seed[i])
+				w._box(st, b.pts.slice(off[i], off[i + 1]), b.h[i], b.seed[i], b.col[i])
 				n += 1
 	if n == 0:
 		out.append([])

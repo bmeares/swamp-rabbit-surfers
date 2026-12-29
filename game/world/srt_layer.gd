@@ -150,17 +150,24 @@ func _mesh_tile(k: Vector2i) -> void:
 			continue
 		var hw: float = s[3] * 0.5
 		var side: Vector2 = (b - a).orthogonal().normalized() * hw  # left of the direction (v = 1 on the left, as _ribbon_emit)
-		var unity_near: bool=under and w.UNITY_TRAIL_BRIDGES.near(w._unity_trail_bridges,a,b)
-		var n := ceili(L / (.5 if unity_near else PIECE))
+		var fitted_near: bool = under and w._near_trail_deck(a,b)
+		var n := ceili(L / (.5 if fitted_near else PIECE))
 		var ya := 0.0
 		for i in n + 1:
 			var t := float(i) / n
 			var q := a.lerp(b, t)
 			var y: float = w.surface_y(q, under) + up
+			var site: Dictionary = w._overpass_at(q) if under else w.OVERPASSES.NONE
+			if not site.is_empty():
+				var approach: float = w.OVERPASSES.end_lift(site, q, w.Y.trail)
+				if approach >= 0.: y += approach - w.Y.trail
+			elif fitted_near and w.CLEVELAND_CROSSINGS.PARK.has_point(q):
+				var approach: float = w.CLEVELAND_CROSSINGS.end_lift(q)
+				if approach >= 0.: y += approach - w.Y.trail
 			if i > 0:
 				var mid := a.lerp(b, (float(i) - 0.5) / n)
-				var unity_deck: bool=under and not is_nan(w.UNITY_TRAIL_BRIDGES.floor_y(w._unity_trail_bridges,mid))
-				var skip: bool = unity_deck or (clip and (w._on_bridge(mid) >= 0 or w._on_span(mid, 3.5, b - a))) or (under and w.in_tunnel(mid)) or (xing and w._trail_x_core(mid))
+				var fitted_deck: bool = fitted_near and not is_nan(w._trail_deck_y(mid))
+				var skip: bool = fitted_deck or (clip and (w._on_bridge(mid) >= 0 or w._on_span(mid, 3.5, b - a))) or (under and w.in_tunnel(mid)) or (xing and w._trail_x_core(mid))
 				if not skip:
 					var p0 := a.lerp(b, float(i - 1) / n)
 					var u0: float = s[2] + L * float(i - 1) / n

@@ -163,11 +163,55 @@ static func add_mulch(w: Node3D, trails: Array):
 	patch.visibility_range_end = 240.
 	w.add_child(patch)
 
+# The drawn approaches meet the trail 20 cm above the terrain collider.
+# Bring the collision mesh down to the terrain at each trail opening
+# over its last few metres. Keep the original paving and bridge ends.
+# Each pair marks the ends of a trailing edge in unity_grounds.glb.
+const TRAIL_EDGES := {
+	"spinx_floor": [
+		[Vector2(-1183.70,-773.44), Vector2(-1180.85,-775.95)],
+		[Vector2(-1175.87,-761.35), Vector2(-1172.71,-763.49)],
+		[Vector2(-1149.24,-793.57), Vector2(-1146.49,-796.62)],
+		[Vector2(-1157.36,-800.48), Vector2(-1154.73,-803.76)],
+	],
+	"auro_floor": [
+		[Vector2(-1070.84,-642.28), Vector2(-1072.72,-638.53)],
+		[Vector2(-995.82,-667.63), Vector2(-999.18,-669.87)],
+		[Vector2(-1004.23,-648.28), Vector2(-1001.04,-650.68)],
+	],
+}
+
+static func _trail_support(w: Node3D, grounds: Node3D):
+	var paving := PackedVector3Array()
+	for key in TRAIL_EDGES:
+		var body := grounds.get_node(key) as StaticBody3D
+		for shape: CollisionShape3D in body.find_children("*", "CollisionShape3D", true, false):
+			var slab := shape.shape as ConcavePolygonShape3D
+			var faces := slab.get_faces()
+			var xf := body.transform * shape.transform
+			paving.append_array(xf * faces)
+			for i in faces.size():
+				var v := xf * faces[i]
+				var q := Vector2(v.x, v.z)
+				var dist := INF
+				for edge in TRAIL_EDGES[key]:
+					dist = minf(dist, q.distance_to(Geometry2D.get_closest_point_to_segment(q, edge[0], edge[1])))
+				if dist < 3.6:
+					var bed: float = w.terrain.height(q.x, q.y)
+					faces[i].y -= maxf(0., v.y - bed + .01) * (1. - smoothstep(.15, 3.6, dist))
+			var support := slab.duplicate() as ConcavePolygonShape3D
+			support.set_faces(faces)
+			shape.shape = support
+	var top := TriangleMesh.new()
+	top.create_from_faces(paving)
+	w._unity_paving = top
+
 static func add(w: Node3D):
 	if w.server: return
 	var grounds: Node3D = load(HOME + "unity_grounds.glb").instantiate()
 	grounds.name = "unity_grounds"
 	_show(grounds, NEAR, 260.0)
+	_trail_support(w, grounds)
 	# The last metres of the walk round the playground lie in the frame of market/unity_walk.res and share its material.
 	var join := grounds.get_node("play_walk_join") as MeshInstance3D
 	join.material_override = load("res://world/market/unity_walk.res").surface_get_material(0)

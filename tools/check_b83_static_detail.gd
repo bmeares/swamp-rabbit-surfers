@@ -52,7 +52,7 @@ func run():
 	check(not hit.is_empty() and absf(hit.position.y-1.2)<.0001,"cooked deck has working real physics at its visible top")
 	var manifest: Dictionary={"version":cache.VERSION,"inputs":{},"qualities":{"Ultra":{"density":1.0,"profile":{"tier":"test"},"scenes":{}}}}
 	for path: String in cache.INPUTS+cache.REQUIRED: manifest.inputs[path]=FileAccess.get_md5(path)
-	for key: String in ["falls_district","bank_rails","plazas"]: manifest.qualities.Ultra.scenes[key]=cook.records.falls_district
+	for key: String in cache.REQUIRED_GROUPS: manifest.qualities.Ultra.scenes[key]=cook.records.falls_district
 	var path: String="user://static_fixture.json";FileAccess.open(path,FileAccess.WRITE).store_string(JSON.stringify(manifest))
 	var out: Dictionary={};cache._validate(path,"Ultra",1.0,out,{"tier":"test"});check(out.has("scenes"),"complete exact source, output and profile signatures validate")
 	out={};cache._validate(path,"Ultra",.5,out);check(out.get("reason")=="quality recipe","density mismatch falls back")

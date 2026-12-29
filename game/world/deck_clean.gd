@@ -71,10 +71,15 @@ static func clean(w: Dictionary) -> Dictionary:
 	if T == null or w.is_empty(): return stats
 	stats.twins = _drop_twins(w)
 	preload("res://world/trail_landings.gd").align(w)
+	preload("res://world/laurens_trail.gd").reroute(w)
+	preload("res://world/verdae_trail.gd").reroute(w)
 	preload("res://world/unity_trail_bridges.gd").reroute(w)  # Willard Street's 2026 bridge carries the trail
+	preload("res://world/reedy_road_bridges.gd").split_roads(w)
 	var roads: Array = w.get("roads", [])
 	for i in roads.size():  # (appends below only add after the original range)
 		var r: Dictionary = roads[i]
+		if r.get("name", "") == "Hammett Street" and not OS.has_feature("web"):
+			preload("res://world/spinning_yard.gd").trim_hammett(r.pts)
 		if r.get("bridge", "") == "yes" or r.get("name", "") == "South Main Street": continue
 		var res := _pieces(T, r.pts)
 		if int(res[1]) == 0: continue

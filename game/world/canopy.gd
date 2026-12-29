@@ -146,9 +146,10 @@ static func _row(sp: String, s: String) -> Array:
 	var r: Array = PALETTE.get(s, {}).get(sp, SUMMER[sp])
 	return r
 
-static func material(path: String, s: String) -> ShaderMaterial:
-	if mats.has(path):
-		return mats[path]
+static func material(path: String, s: String, flower_bed := false) -> ShaderMaterial:
+	var key := path + ":bed" if flower_bed else path
+	if mats.has(key):
+		return mats[key]
 	var m := ShaderMaterial.new()
 	m.shader = load(SHADER)
 	var sp := _base(_sp(_id(path)))
@@ -157,9 +158,22 @@ static func material(path: String, s: String) -> ShaderMaterial:
 	m.set_shader_parameter("bark_detail", 0.07 if sp == "crepe_myrtle" else 0.18)
 	m.set_shader_parameter("bark_peel", 1.0 if sp == "river_birch" else 0.0)
 	m.set_meta("canopy_sp", sp)
-	mats[path] = m
+	if flower_bed:
+		m.set_meta("flower_bed", true)
+	mats[key] = m
 	_paint(m, sp, s if s != "" else season)
 	return m
+
+# Poinsett's lacebark elms use the limbed tree mesh. Keep the grey,
+# exfoliating bark separate from the street oaks sharing that mesh.
+static func lacebark(path: String) -> ShaderMaterial:
+	var key := path + ":lacebark"
+	if not mats.has(key):
+		var m := material(path,"").duplicate() as ShaderMaterial
+		m.set_shader_parameter("bark_color", Color("938571"))
+		m.set_shader_parameter("lacebark", true)
+		mats[key] = m
+	return mats[key]
 
 static func _paint(m: ShaderMaterial, sp: String, s: String):
 	var r := _row(sp, s)

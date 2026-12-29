@@ -135,6 +135,10 @@ def start(tmp):
     (srv/'play-releases/20261125T192459Z').mkdir(parents=True)
     (srv/'play-releases/20261125T192459Z/index.html').write_text('<!doctype html>play\n')
     (srv/'play').symlink_to('play-releases/20261125T192459Z')
+    (srv/'play/index.wasm').write_bytes(b'old engine')
+    (srv/'trail-releases/test').mkdir(parents=True)
+    (srv/'trail-releases/test/index.html').write_text('test site')
+    (srv/'site/new').symlink_to('../trail-releases/test')
     (tmp/'acme/.well-known/acme-challenge').mkdir(parents=True)
     (tmp/'acme/.well-known/acme-challenge/token123').write_text('token123.thumb\n')
     nginx_config(tmp)
@@ -308,12 +312,29 @@ class Proxy(unittest.TestCase):
         self.assertTrue(result.stdout.startswith('HTTP/2 200'), result.stdout)
         self.assertEqual(out.read_bytes(), data)
 
-    def test_site_play_relay_and_redirects_preserved(self):
-        status, headers, body = get('/play/')
-        self.assertEqual((status, body), (200, b'<!doctype html>play\n'))
-        self.assertEqual(headers['cross-origin-embedder-policy'], 'require-corp')
-        self.assertEqual(headers['cross-origin-opener-policy'], 'same-origin')
-        self.assertEqual(get('/play')[0:2][0], 308)
+    def test_browser_bookmarks_and_retired_assets(self):
+        for path in ('/play', '/play/', '/play/index.html', '/v2', '/v2/', '/v2/index.html',
+                     '/greenville/v2/', '/greenville/play', '/greenville/play/index.html'):
+            for query in ('', '?source=bookmark'):
+                status, headers, _ = get(path + query)
+                self.assertEqual((status, headers.get('location')), (302, f'https://{SITE}/{query}'), path)
+                self.assertEqual(headers['cache-control'], 'no-cache')
+        for path in ('/play/index.js', '/play/index.pck.gz', '/play/index.wasm',
+                     '/play/index.service.worker.js', '/greenville/index.wasm', '/greenville/play/index.pck'):
+            status, headers, _ = get(path)
+            self.assertEqual(status, 410, path)
+            self.assertNotIn('location', headers)
+        self.assertEqual(upstream_requests(self.mark), [])
+
+    def test_unlinked_site_is_separate(self):
+        self.assertEqual(get('/new')[0], 301)
+        status, headers, body = get('/new/')
+        self.assertEqual((status, body), (200, b'test site'))
+        self.assertEqual(headers['x-robots-tag'], 'noindex')
+        self.assertNotIn('x-robots-tag', get('/')[1])
+        self.assertNotIn('x-robots-tag', get('/update/stable-abi6.json')[1])
+
+    def test_site_relay_and_redirects_preserved(self):
         status, headers, body = get('/relay/health')
         self.assertEqual((status, body), (200, b'{"ok":true}'))
         self.assertEqual(S['relay'][-1]['path'], '/health')
@@ -446,6 +467,9 @@ class Publish(unittest.TestCase):
 
         out = self.deploy('promote', '--execute', '--notified-bennett', 'test: told Bennett')
         self.assertIn('Promoted 2 channels', out)
+        self.assertEqual(get('/new/')[2], b'test site')
+        self.assertEqual((srv/'play/index.wasm').read_bytes(), b'old engine')
+        self.assertNotRegex(get('/')[2], rb'/(?:play|new|v2)/')
         backups = sorted((srv/'release-meta').glob('channels-*'))
         # Only the fixture's pre-existing channel was live; it is saved, and (never pruned) still served.
         self.assertEqual([p.name for p in backups[-1].iterdir()], ['stable-abi6.json'])

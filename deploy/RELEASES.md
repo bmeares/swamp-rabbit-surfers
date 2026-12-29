@@ -20,7 +20,7 @@ streams the response unchanged. Status, `Content-Length`, `Content-Range`, HEAD 
 through, with no temp files and no cache. Only `Host`, a fixed `User-Agent`, `Range` and `If-Range`
 go upstream. No cookies, credentials, client addresses or query strings are sent. Signatures, URLs,
 sizes and sha256 values in the channels are unchanged.
-The web game and relay at `/play/` and `/relay/` have separate deployments.
+The multiplayer relay at `/relay/` is deployed separately.
 
 The GitHub asset CDN accepts explicit offsets such as `bytes=1000-` and
 `bytes=0-1`. For a suffix such as `bytes=-65536` it can return HTTP 501.
@@ -77,9 +77,9 @@ full-copy deploy cannot run by accident.
 | `github [--tag T] [--latest T]` | Creates a draft release, uploads the missing assets (smallest first), re-reads and checks every asset, then publishes with `make_latest=false`. It refuses if an existing asset differs or is partial, and never clobbers or deletes. Resumable. |
 | `promote` | Runs `verify` first, then checks free disk (2 GiB must remain). Adds the small files with `--ignore-existing`, then hashes them on hsna; any difference stops it before channels change. Then it requires every referenced URL to answer publicly (HEAD 200 with the signed length, Range 206, no redirect). Only then does it save the live channels to `release-meta/channels-<UTC>/`, rename in metadata, channels and site (content-compared, `--delay-updates`), and re-check the served channels. |
 | `check-live [--full]` | Read only. Every channel and artifact URL at `https://swamprabbitsurfers.com/update/`. |
-| `web --web-build DIR` | A new `play-releases/<UTC>` plus an atomic `play` symlink switch. Earlier releases are kept. |
 
-Tests (offline; run both before any deployment):
+For landing page changes, run `python3 tools/check_landing_page.py` locally.
+Run both offline release tests before any deployment.
 
 ```bash
 python3 deploy/tests/test_release_hosting.py   # unit tests + read-only checks of the real archive
@@ -98,7 +98,8 @@ private CA; `objects.githubusercontent.com` presents an untrusted certificate. T
 - upstream `Set-Cookie`, Azure headers and `X-Accel-Redirect` never reach the client
 - a slow 48 MiB download leaves no open temp file (a deliberately buffering config fails this check)
 - only GET and HEAD are allowed, and dotfiles are never served
-- `/play` and its COOP/COEP headers, `/relay`, www and HTTP redirects, and the ACME webroot still work
+- old browser bookmarks redirect to downloads, archived assets are unavailable and the unlinked test site stays separate
+- `/relay`, www and HTTP redirects, and the ACME webroot still work
 - the full `github` → `verify --full` → `promote` → `check-live --full` cycle works, including the
   failure paths: interrupted upload, corrupt file on hsna, asset missing on GitHub, and an attempt
   without the Bennett notice
@@ -155,7 +156,8 @@ pruning, makes a file GitHub-only.
    curl -sS --max-redirs 0 -r 0-1 -D - -o /dev/null "$U" # 206, Content-Range bytes 0-1/<size>
    curl -sS --max-redirs 0 "$U" | sha256sum              # = archive sha256
    curl -sSI https://swamprabbitsurfers.com/update/releases/2.38.0/nope.pck   # 404
-   curl -sS https://swamprabbitsurfers.com/relay/health; curl -sSI https://swamprabbitsurfers.com/play/
+   curl -sS https://swamprabbitsurfers.com/relay/health
+   curl -sSI https://swamprabbitsurfers.com/play/  # 302 to /
    ```
    Also check `/var/log/nginx/swamprabbitsurfers.error.log` for new resolver, TLS or oversized header errors. Keep the header buffer at 16 KiB in both proxy locations. The first live GitHub redirect used 5,731 bytes, which exceeded the default on hsna. Leave body buffering off.
 6. **Promote.** `python3 tools/deploy_hsna.py promote --execute --notified-bennett "<date, channel>"`.
@@ -193,10 +195,24 @@ for f in "$S"/stable*.json; do n=$(basename "$f"); cp -p "$f" "update/.$n.rollba
 Clients do not install an older version than they already have, so roll channels back only to stop a
 release from spreading, then publish a fixed higher version.
 
-**Web.** `bash game/web/export_web.sh`, notify Bennett, then
-`bash tools/deploy_godot_web.sh --execute --notified-bennett "..."`. Today only
-`play-releases/20261125T192459Z` exists on hsna, so there is no earlier web build to roll back to
-until a second release is published. Each web release adds about 626 MB.
+## Godot Web retirement
+
+Keep `play` and `play-releases/` intact on hsna. The exported preset disables progressive
+web apps. Old engine and worker URLs return 410. Local exports remain available for testing.
+
+1. Before promotion, save `site/index.html` and the active HTTPS site file outside the web root.
+   Diff the live file against `deploy/swamprabbitsurfers-https.conf`. Preserve any host-specific
+   changes and leave the HTTP site, relay and update proxy alone.
+2. Install the HTTPS file using the backup, test and reload procedure in step 4 above.
+   Promote the native download page through the normal release flow. The legacy host snippet
+   is separate. Its older redirects through `/play/` also reach the download page.
+3. Check `/play`, `/play/`, `/play/index.html`, `/v2` and `/v2/` without following redirects.
+   Expect 302 to `/` with the query preserved. Expect 410 on `/play/index.wasm` and
+   `/play/index.pck`. Check the download links on `/`, the separate test deployment,
+   `/relay/health`, an update Range request and `check-live`.
+4. To undo the routing change, restore the saved HTTPS file, run `nginx -t` and reload nginx.
+   Restore the saved page atomically only if its downloads match the active channels.
+   The archived game and the test deployment need no symlink changes.
 
 ## Later: moving to a Nanode 1 GB / 25 GB (separate approval)
 
@@ -204,7 +220,7 @@ A fresh host needs only these:
 
 - nginx with these two site files, and acme.sh with the HTTP-01 webroot
 - the relay (`deploy/srs-relay.service`, `server/relay/relay.py`)
-- `site/` (1 MB) and `play-releases/<current>` (626 MB)
+- `site/` and the test release targeted by `site/new`
 - `promote`'s small set (about 250 MB)
 
 Everything else streams from GitHub. Run the full gate list against the new host, by pointing

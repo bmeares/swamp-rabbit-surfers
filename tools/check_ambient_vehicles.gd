@@ -27,6 +27,10 @@ func _initialize():
 func run():
 	var traffic: Node = load("res://crowd/traffic.gd").new()
 	var world: Node = load("res://world/world_builder.gd").new()
+	# The fixture has no World child. Traffic's standalone fallback must
+	# put the tires on the same ribbons that a real world would draw.
+	var street_y: float = world.Y.roads
+	var main_y: float = street_y + world.MAIN_ST_LIFT
 	var observer := Observer.new()
 	root.add_child(observer)
 	observer.add_child(observer.main)
@@ -51,7 +55,7 @@ func run():
 		var meshes: Array = car.node.find_children("*", "MeshInstance3D", true, false)
 		var rigs: Array = car.node.get_meta("skels")
 		check(meshes.size() == 2 and rigs.size() == 2 and meshes[1].mesh == src[0], model + " parked and moving LOD1")
-		check(absf(car.node.position.y - .025) < .001, model + " street contact")
+		check(absf(car.node.position.y - street_y) < .001, model + " street contact")
 		for i in 2:
 			var mesh: ArrayMesh = meshes[i].mesh
 			var box := mesh.get_aabb()
@@ -83,7 +87,7 @@ func run():
 		car.ri = 1
 		car.paint = traffic.PAINTS[3]
 		traffic._visual(car, 0.)
-		check(car.node == reused and absf(car.node.position.y - .038) < .001, model + " pooled Main Street placement")
+		check(car.node == reused and absf(car.node.position.y - main_y) < .001, model + " pooled Main Street placement")
 		for mat in car.node.get_meta("mats"):
 			check(mat.get_shader_parameter("paint") == car.paint, model + " pooled repaint")
 	observer.free()

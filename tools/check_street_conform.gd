@@ -78,6 +78,33 @@ func run():
 	assert(synthetic_actual == synthetic_expected,"T junction conform changed")
 	print("T_JUNCTION exact baseline_ms=",synthetic_old_us/1000.0," optimized_ms=",synthetic_new_us/1000.0)
 	synthetic_baseline.free()
+	# The two points are >1 mm apart but round to the same seam key.
+	# p appears first, yet its first triangle has no partner on edge a-b.
+	# Only shared indices make its later partner visible at the first visit.
+	var a := Vector3(-1,0,1)
+	var b := Vector3(3,0,1)
+	var p := Vector3(1.00045,0,1.00045)
+	var q := Vector3(0.99955,0,0.99955)
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	st.set_color(w._street_col("sidewalk"))
+	var flat := {&"miss":[]}
+	for point: Vector3 in [a,b,Vector3(0,0,4),p,Vector3(1,0,0),Vector3(2,0,0),q,a,Vector3.ZERO,p,b,Vector3(3,0,0)]:
+		flat[Vector2(point.x,point.z)] = 0.0
+		st.set_uv(Vector2(point.x,point.z))
+		st.set_uv2(Vector2(2,0))
+		st.add_vertex(point)
+	st.generate_normals()
+	for indexed in [false,true]:
+		if indexed: st.index()
+		var result: Array = w._walk_conform_arrays(st.commit_to_arrays(),"test",{},flat)
+		var first: PackedVector3Array = result[Mesh.ARRAY_VERTEX].slice(0,6)
+		var winner := p if indexed else q
+		var other := q if indexed else p
+		winner.y = w.Y.sidewalk
+		other.y = w.Y.sidewalk
+		assert(first.has(winner) and not first.has(other) and flat[&"miss"].is_empty(),"edge partner order changed")
+	print("PASS corner and shared-index seam order")
 	for arg in OS.get_cmdline_user_args():
 		if not arg.begins_with("--fixture="): continue
 		var fixture = FileAccess.open(arg.trim_prefix("--fixture="),FileAccess.READ).get_var()

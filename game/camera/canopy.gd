@@ -200,6 +200,9 @@ static func set_clearance(on: bool, arm: float) -> void:
 	if c == _clear[0] and absf(l - _clear[1]) < 0.2 and n == _clear[2] and r == _clear[3]: return
 	_clear = [c, l, n, r]
 	for m: ShaderMaterial in WORLD_CANOPY.mats.values():
+		# The ankle-high beds sit below the rider. Clearing their leaves
+		# would leave the separate flower heads floating in the air.
+		if m.has_meta("flower_bed"): continue
 		m.set_shader_parameter("clear_on", c)
 		m.set_shader_parameter("clear_len", l)
 		m.set_shader_parameter("clear_ray", r)

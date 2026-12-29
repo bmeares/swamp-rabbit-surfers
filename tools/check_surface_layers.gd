@@ -64,6 +64,9 @@ func _initialize():
 		check((fv.size()==3)==(bump<=w.PARKING_PLANAR_ERROR),"only bounded near-planar parking collapses to one triangle")
 	flat.bump=0.0
 	w._parking_surfaces()
+	# A ray grazes a distant lot vertex at this porch flag. The closest
+	# projected edge of the surveyed lot is over 16 m away.
+	check(not w._on_parking(Vector2(981.27478, 949.62146)), "Grass at a porch was marked as parking")
 	var holes := 0
 	for h in w._parking_holes.values(): holes += h.size()
 	check(w.road_stats.parking_surfaces>800 and holes>100,"real county lot pavement: %d lots, %d islands" % [w.road_stats.parking_surfaces,holes])

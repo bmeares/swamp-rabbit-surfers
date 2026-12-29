@@ -27681,23 +27681,23 @@
   },
   "v3/heroes/main_st_block": {
     "asset": "game/assets/v3/heroes/main_st_block.glb",
-    "bytes": 1363100,
+    "bytes": 834664,
     "collision_triangles": 0,
     "metadata": {},
-    "sha256": "add8bb29587d9ceedf772e8dd0cf1567d59809f413f021632908a4a524daf2bf",
+    "sha256": "eeb7f002f43084d620b9091fa32ff1bc30d81674eaec619862c860d1f40516d4",
     "source": "assets-src/downtown/v3_hero_facades.py",
     "textures": {},
-    "triangles": 10279
+    "triangles": 6311
   },
   "v3/heroes/poinsett_plaza": {
     "asset": "game/assets/v3/heroes/poinsett_plaza.glb",
-    "bytes": 710532,
+    "bytes": 785780,
     "collision_triangles": 0,
     "metadata": {},
-    "sha256": "855e211819c21dad7b56e8e014655fda0472b0bb3006ab27727dfc55e58e8910",
+    "sha256": "9a0eefc7f6f4926d01add039e20615e679ab5dfdc897bdb850ac6746bb1eb5da",
     "source": "assets-src/downtown/v3_hero_facades.py",
     "textures": {},
-    "triangles": 5614
+    "triangles": 6220
   },
   "v3/heroes/westin_poinsett": {
     "asset": "game/assets/v3/heroes/westin_poinsett.glb",

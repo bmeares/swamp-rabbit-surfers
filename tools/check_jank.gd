@@ -583,7 +583,9 @@ func _core_bridge_probe():
 	for k in 5:
 		var a: float = lerpf(bridge.EAST, bridge.WEST, (k + .5) / 5.0)
 		for s: float in [-1.5, 0.0, 1.5]:
-			var q: Vector3 = world.falls * bridge.at(a, s, bridge.deck_y(a))
+			# Liberty.at includes the rising deck. Its third argument is
+			# additional height above the walking surface.
+			var q: Vector3 = world.falls * bridge.at(a, s)
 			_sample("core_bridge", "bridge_%d_%.1f" % [k, s], Vector2(q.x, q.z), q.y, 0.05)
 			coverage["core_bridge_probe_points"] += 1
 
@@ -597,6 +599,13 @@ func _road_trail_sweep():
 	var segment_count := 0
 	var patch_count := 0
 	var line_no := 0
+	# A deck and the route under it can share XZ. Match the exact way
+	# used to draw the ribbon so only the elevated line takes its profile.
+	var profiles := {}
+	for rec: Array in world._osm_bridge_lines:
+		if rec[6].is_empty(): continue
+		profiles[world._pg_key(rec[0][0],rec[0][-1])] = rec
+	coverage["profiled_road_samples"] = 0
 	for pass_data in world._passes:
 		var kind: String = pass_data[0]
 		if not (kind.begins_with("roads_") or kind in ["trail", "main_st"]):
@@ -625,6 +634,9 @@ func _road_trail_sweep():
 		for li in lines.size():
 			var line: PackedVector2Array = lines[li]
 			var half_width: float = widths[li] * 0.5
+			var deck: Array = []
+			if kind.begins_with("roads_") and pass_data[5][li] < -.5 and line.size() >= 2:
+				deck = profiles.get(world._pg_key(line[0],line[-1]), [])
 			for si in line.size() - 1:
 				var a: Vector2 = line[si]
 				var b: Vector2 = line[si + 1]
@@ -636,7 +648,12 @@ func _road_trail_sweep():
 				var prior_y := NAN
 				for j in steps + 1:
 					var mid := a.lerp(b, float(j) / steps)
-					var centre_y: float = world.ground_y(mid)
+					var centre_y: float
+					if deck.is_empty():
+						centre_y = world.ground_y(mid)
+					else:
+						var u: float = deck[2][si] + length * float(j) / steps
+						centre_y = world._bridge_deck_y(deck, u, mid) + world.Y.roads
 					if is_finite(prior_y) and is_finite(centre_y):
 						var grade: float = absf(centre_y - prior_y) / (length / steps)
 						if grade > 0.12 and kind != "trail" and not _excluded(mid):
@@ -656,7 +673,12 @@ func _road_trail_sweep():
 							coverage["road_plan_points_excluded"] = int(coverage.get("road_plan_points_excluded", 0)) + 1
 							continue
 						var key := Vector2i((p / BUCKET).floor())
-						cells.get_or_add(key, []).append([kind, "%d_%d_%d_%.1f" % [line_no, si, j, offset], p, world.ground_y(p)])
+						var surface: float = world.ground_y(p) if deck.is_empty() else centre_y
+						var sample_kind: String = kind
+						if not deck.is_empty():
+							coverage["profiled_road_samples"] += 1
+							sample_kind += "_deck"
+						cells.get_or_add(key, []).append([sample_kind, "%d_%d_%d_%.1f" % [line_no, si, j, offset], p, surface])
 			line_no += 1
 	print("JANK_ROAD_PLAN segments=%d patches=%d cells=%d" % [segment_count, patch_count, cells.size()])
 	coverage["road_trail_segments"] = segment_count

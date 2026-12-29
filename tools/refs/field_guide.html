@@ -1,0 +1,719 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<title>Greenville field guide · Swamp Rabbit Surfers</title>
+<style>
+*{box-sizing:border-box}
+:root{--ink:#153c36;--teal:#126251;--paper:#fffef8;--sub:#52655e;--line:#d6dfd6;--rust:#ac4727}
+body{margin:0;background:var(--paper);color:var(--ink);font:15px/1.45 system-ui,sans-serif}
+button,select,input,a{font:inherit;color:inherit;touch-action:manipulation}
+a{color:var(--teal);text-underline-offset:.2em}
+button,select,input:not([type=range]){border:1px solid #c6d1c9;border-radius:7px;padding:8px 12px;background:var(--paper)}
+button,a,select,summary{cursor:pointer}
+button:hover,select:hover{background:#ecf3ea}
+button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,canvas:focus-visible{outline:3px solid #cb5b2f;outline-offset:2px}
+h1,h2,p,figure{margin:0}
+h1,h2{font:600 24px/1.12 Georgia,serif;letter-spacing:-.6px}
+h2{font-size:30px;text-wrap:balance}
+small,.help{font-size:13px;color:var(--sub)}
+.cap{font-size:11px;font-weight:760;letter-spacing:.14em;text-transform:uppercase}
+header,.row,.tools,.steps,.sources{display:flex;align-items:center;gap:8px}
+header{height:76px;padding:0 24px;gap:14px;border-bottom:1px solid var(--line)}
+header svg{background:var(--teal);color:#fff7dd;padding:7px;border-radius:50%;flex-shrink:0}
+header .cap{color:var(--teal);font-size:10px}
+header small{margin-left:auto}
+main{display:grid;grid-template-columns:minmax(0,1fr) clamp(380px,35%,560px);height:calc(100dvh - 76px)}
+#field{position:relative;overflow:hidden;background:#eae7d6;min-height:320px}
+#map{display:block;position:absolute;width:100%;height:100%;touch-action:none;cursor:crosshair}
+#map.moving{cursor:grabbing}
+#search,.tools,#legend,.dock{position:absolute;box-shadow:0 3px 13px #192c2321;border-radius:10px;background:var(--paper)}
+#search{top:18px;left:18px;width:min(394px,calc(100% - 96px));padding:5px}
+#q{min-width:40px;flex:1;border:0;padding:9px 10px}
+#search button{font-weight:600;border:0}
+#results{max-height:min(310px,32vh);overflow:auto}
+#results button{border-radius:4px;width:100%;display:flex;justify-content:space-between;gap:12px;text-align:left;font-size:14px}
+#results small{margin-left:auto;font-weight:400;text-transform:capitalize}
+#results button:focus-visible{outline-offset:-2px}
+.tools{flex-direction:column;right:18px;top:18px;gap:0;padding:4px}
+.tools button{width:41px;height:40px;padding:0;border:0;font-size:20px;line-height:1}
+.tools button+button{border-top:1px solid var(--line)}
+#legend{bottom:22px;left:18px;padding:9px 14px;display:flex;gap:14px;font-size:12px;font-weight:600}
+#legend span:before{content:"";display:inline-block;margin-right:6px;background:#167855;width:15px;height:3px;vertical-align:middle}
+#legend span+span:before{background:#20568b;width:9px;height:9px;border-radius:50%}
+#legend span:last-child:before{background:#cb532c}
+.dock{bottom:69px;left:18px;padding:4px;display:flex;gap:2px;font-size:13px}
+.dock button{border:0;font-weight:600}
+.dock [aria-pressed=true]{color:#fff;background:var(--teal)}
+#scale{position:absolute;right:17px;bottom:23px;display:flex;flex-direction:column;align-items:center;font-size:11px;font-weight:650;text-shadow:1px 1px #fff,-1px -1px #fff;pointer-events:none}
+#scale i{height:6px;border:2px solid currentColor;border-top:none}
+aside{padding:22px 24px;overflow:auto;scrollbar-gutter:stable;border-left:1px solid var(--line)}
+.steps{margin-bottom:19px}
+.steps button{padding:7px 11px;font-weight:bold}
+#stops{min-width:0;flex:1;font-size:14px}
+#scope{color:var(--rust);margin-bottom:7px}
+#cue{margin:9px 0 8px;line-height:1.5}
+#ref{display:inline-block;font-size:14px;font-weight:600}
+#ref[hidden],[hidden]{display:none!important}
+#pair{margin:16px 0 10px}
+#images{position:relative;width:100%;aspect-ratio:3/2;border-radius:10px;overflow:hidden;background:#d2dbcf}
+#images img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;display:block}
+#new{clip-path:inset(0 0 0 var(--x,45%))}
+#divider{position:absolute;top:0;left:var(--x,45%);height:100%;border-left:2px solid white;filter:drop-shadow(0 1px 3px #0005);pointer-events:none}
+#divider:after{content:"↔";background:white;position:absolute;top:50%;transform:translate(-54%,-50%);padding:4px 7px;border-radius:20px;font-weight:bold}
+#swipe{position:absolute;inset:0;width:100%;height:100%;margin:0;opacity:0;cursor:ew-resize}
+#images:focus-within{outline:3px solid var(--rust);outline-offset:3px}
+figcaption{font-size:13px;justify-content:space-between;margin-top:5px}
+figcaption button{border:0;border-radius:5px;font-size:12px;padding:5px 9px}
+#pair:fullscreen{background:#18342d;display:flex;flex-direction:column;align-items:center;justify-content:center;margin:0;padding:12px}
+#pair:fullscreen #images{width:min(100%,calc((100vh - 70px) * 1.5))}
+#pair:fullscreen figcaption{color:white;width:min(100%,calc((100vh - 70px) * 1.5))}
+#pair:fullscreen button{color:var(--ink)}
+#comparison input[type=file]{display:block;margin:4px 0 10px;padding:7px;width:100%;font-size:13px}
+#comparison input::file-selector-button{cursor:pointer}
+#comparison .row{flex-wrap:wrap}
+#useLens,#usePin{font-size:13px;margin:0 0 8px}
+#comparison .help{margin:8px 0}
+#comparison label,#settings label{display:block;font-weight:600}
+#settings{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:9px;align-items:end;margin-top:12px}
+#settings input{display:block;width:100%;padding:7px;margin-top:4px;font-weight:400}
+#settings button{grid-column:1/-1}
+#images.cover img{object-fit:cover}
+#images img{background:#d2dbcf}
+section.info{padding-top:15px;margin-top:17px;border-top:1px solid var(--line)}
+#coords{font-variant-numeric:tabular-nums;margin:3px 0 12px;font-size:14px}
+.sources{flex-wrap:wrap;gap:6px;margin-bottom:8px}
+.sources a{font-size:13px;font-weight:650;background:#e8f0e8;border-radius:6px;padding:8px 10px;text-decoration:none}
+.sources a:hover{text-decoration:underline}
+#aerials{display:flex;align-items:center;gap:8px;margin-bottom:10px}
+#aerials select{padding:6px 8px;font-size:14px}
+#aerials a{font-size:14px;font-weight:600}
+details{margin-top:16px;font-size:13px}
+summary{font-size:14px;font-weight:630;padding:5px 0}
+code{font:12px/1.55 ui-monospace,monospace;overflow-wrap:anywhere;user-select:all;display:block;padding:10px;margin:5px 0;background:#f2f3eb;border-radius:6px}
+.copy{padding:6px 10px;font-size:13px}
+footer{margin:24px 0 6px;color:var(--sub);font-size:12px}
+@media(max-width:850px){
+header{height:65px;padding:0 15px;gap:10px}header small{display:none}h1{font-size:21px}
+main{height:auto;display:flex;flex-direction:column}#field{height:50dvh;max-height:560px}
+aside{padding:18px;border-left:0;overflow:visible}#legend{display:none}
+.dock{left:10px;bottom:12px;font-size:12px}.dock button{padding:6px 9px}
+#search{top:12px;left:10px;width:calc(100% - 80px)}.tools{right:10px;top:12px}
+#scale{bottom:14px;right:9px}#results{max-height:22vh}
+}
+</style>
+<header>
+<svg width="43" height="43" viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M3 7l8-3 10 4 8-3v20l-8 3-10-4-8 3zM11 4v20M21 8v20"/><path stroke="#eccc73" stroke-width="3" d="M4 19C10 6 20 26 28 13"/></svg>
+<div><div class="cap">Swamp Rabbit Surfers</div><h1>Greenville field guide</h1></div>
+<small id="inventory"></small>
+</header>
+<main>
+<section id="field" aria-label="City map">
+<canvas id="map" tabindex="0" aria-label="Greenville, north up. Use arrow keys to pan, plus and minus to zoom. Enter places the camera at the centre."></canvas>
+<form id="search" role="search">
+<div class="row"><input id="q" type="search" autocomplete="off" placeholder="Street, place or camera" aria-label="Street, landmark, camera or latitude and longitude"><button>Find</button></div>
+<div id="results"></div>
+</form>
+<div class="tools"><button id="plus" title="Zoom in" aria-label="Zoom in">+</button><button id="minus" title="Zoom out" aria-label="Zoom out">−</button><button id="locate" title="Return to camera" aria-label="Return to camera">◎</button><button id="all" title="See the whole route" aria-label="See the whole route">⛶</button></div>
+<div class="dock"><button id="place" aria-pressed="true">Place camera</button><button id="aim" aria-pressed="false">Aim at point</button></div>
+<div id="legend"><span>Swamp Rabbit Trail</span><span>Reference</span><span>Camera</span></div>
+<div id="scale"><span></span><i></i></div>
+</section>
+<aside>
+<div class="steps"><button aria-label="Previous view" id="prev">←</button><select id="stops" aria-label="Choose a camera"></select><button aria-label="Next view" id="next">→</button></div>
+<div id="scope" class="cap"></div>
+<h2 id="heading" aria-live="polite"></h2>
+<p id="cue"></p>
+<a id="ref" target="_blank" rel="noreferrer"></a>
+<div class="sources" id="photos" hidden></div>
+<figure id="pair" hidden>
+<div id="images">
+<img id="old" alt="Before changes"><img id="new" alt="Current build"><i id="divider"></i>
+<input id="swipe" type="range" min="0" max="100" value="45" aria-label="Move the comparison divider. Before on the left, current on the right.">
+</div>
+<figcaption class="row"><span id="left">Before</span><button id="expand">Full screen</button><span id="right">Current</span></figcaption>
+</figure>
+<details id="comparison"><summary>Compare a local photo</summary>
+<p>Pick a photo to put beside this view. You can also open a Godot capture from your computer. Both files stay in this tab.</p>
+<label>Reference photo<input type="file" id="photo" accept="image/jpeg,image/png,image/webp"></label>
+<div id="photoInfo" role="status"></div>
+<button id="usePin" hidden>Place camera at photo</button>
+<button id="useLens" hidden></button>
+<label>Game capture<input type="file" id="still" accept="image/jpeg,image/png,image/webp"></label>
+<div id="stillInfo" role="status"></div>
+<div class="row"><button id="resetFiles">Clear files</button>
+<label><input type="checkbox" id="crop"> Fill the frame</label></div>
+<p class="help">Location is optional. Place a camera on the map and aim at a feature in the photo. If the JPEG includes lens data, try the estimated angle. Cropping and digital zoom can change it.</p>
+</details>
+<section class="info"><div class="cap">Find nearby imagery</div>
+<p id="coords"></p>
+<div id="aerials">
+<select id="year" aria-label="Aerial year">
+<option>2026</option><option>2024</option><option>2023</option><option>2019</option>
+<option>2013</option><option>2008</option><option>1997</option>
+</select>
+<a id="aerial" target="_blank" rel="noreferrer"></a>
+</div>
+<div class="sources">
+<a id="county" target="_blank" rel="noreferrer">County obliques ↗</a>
+<a id="pano" target="_blank" rel="noreferrer">Street View ↗</a>
+<a id="mapi" target="_blank" rel="noreferrer">Mapillary ↗</a>
+</div>
+<p class="help">Check dates and camera direction at the source. Coverage varies. Use photos for observation and build original scenery.</p>
+</section>
+<section class="info">
+<div class="cap">Match this view in Godot</div>
+<code id="look"></code><button class="copy" data-copy="look">Copy camera</button>
+<details><summary>Adjust the camera</summary>
+<form id="settings">
+<label>Lens (°)<input id="lens" type="number" min="15" max="110" step="any" required></label>
+<label>Eye (m)<input id="eyeY" type="number" min="0.1" max="100" step="any" required></label>
+<label>Aim (m)<input id="targetY" type="number" min="-50" max="150" step="any" required></label>
+<button>Apply to a custom camera</button>
+</form>
+<p class="help">Lens is the vertical field of view. Use a smaller value to zoom in. Heights are measured above the ground at each point. Capture the new view in Godot to check the match.</p>
+</details>
+<details><summary>Search your local photo library</summary>
+<p>Search a box extending 50 m from this pin with the local Immich tool. Location alone cannot tell us which way a camera faced.</p>
+<code id="local"></code><button class="copy" data-copy="local">Copy search</button></details>
+<details><summary>Set up a new view</summary>
+<p>Drag to pan or use the zoom buttons. Select a blue marker for a reference. For a custom view, place the camera on a street and aim at a shop, porch or junction. Search also accepts latitude and longitude. The orange wedge shows viewing direction.</p>
+<p>Run the still capture from the repository root with the game assets available. Choose an empty output folder and a scratch save profile.</p>
+<code id="command"></code><button class="copy" data-copy="command">Copy capture command</button></details>
+</section>
+<footer>North is up. The local map uses the game’s street and trail geometry. <span id="footprints"></span>Street data © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">OpenStreetMap contributors</a>. Only opening a source sends that location to the provider.</footer>
+</aside>
+</main>
+<script>
+"use strict";
+/* LOCAL_PHOTO */
+const data = /* LOCAL_MAP */ null;
+const $ = id => document.getElementById(id);
+const canvas = $("map"), ctx = canvas.getContext("2d"), views = data.views;
+const pad = n => String(n).padStart(2, "0");
+const clamp = (n, a, b) => Math.max(a, Math.min(n,b));
+const aliases = {
+  tr_main:"Travelers Rest · Main Street", tr_trail:"Travelers Rest · Trail", furman:"Furman University",
+  woodside_north:"Woodside Avenue", east_eighth:"East 8th Street", perry:"The Anchorage", pendleton:"Pendleton Street",
+  shelter:"1200 Pendleton Street", pendleton_east:"East of the Village", marquette:"Augusta at Marquette",
+  augusta:"Augusta Road shops", mauldin:"Augusta at Mauldin", stone_school:"Stone Academy", earle:"East Earle Street",
+  chick_springs:"Wade Hampton at Chick Springs", karen:"Wade Hampton at Karen", expo:"Pleasantburg at Eisenhower",
+  tower:"Downtown Airport", washington:"Laurens at Washington", eastover:"Eastover", nicholtown:"Nicholtown streets",
+  center:"Nicholtown Community Center", webster:"Laurens at Webster", laurens:"Laurens Road", haywood:"Haywood Road",
+  verdae:"Verdae Boulevard"
+};
+const title = v => v.title || aliases[v.id] || v.anchor || v.road;
+const streets = data.names.map(name=>({name,lines:[]}));
+let cx = 0, cz = 0, zoom = 1, width = 1, height = 1;
+let index = 0, selected, street = -1, aiming = false, dirty = false;
+const toPixel = (x,z) => [(x-cx)*zoom+width/2,(z-cz)*zoom+height/2];
+const toWorld = (a,b) => [cx+(a-width/2)/zoom,cz+(b-height/2)/zoom];
+function GPS(x,z) {
+  const u=x/10000, v=z/10000, p=[1,u,v,u*u,u*v,v*v,u**3,u*u*v,u*v*v,v**3];
+  return data.proj.map(row=>row.reduce((s,c,i)=>s+c*p[i],0));
+}
+function fromGPS(lat,lon) {
+  let x=0, z=0;
+  for(let j=0;j<4;j++) {
+    const [a,b]=GPS(x,z);
+    x+=(lon-b)*91450;
+    z-=(lat-a)*111000;
+  }
+  return [x,z];
+}
+function geometry(coords,closed=false) {
+  const path=new Path2D();
+  let l=Infinity, t=Infinity, r=-Infinity, b=-Infinity;
+  for(let i=0;i<coords.length;i+=2) {
+    const x=coords[i], z=coords[i+1];
+    if(i===0) path.moveTo(x,z); else path.lineTo(x,z);
+    l=Math.min(l,x);t=Math.min(t,z);r=Math.max(r,x);b=Math.max(b,z);
+  }
+  if(closed)path.closePath();
+  return {path,l,r,t,b,coords};
+}
+const areas=["parks","water","river","trail"].map((key,i)=>data[key].map(row=>geometry(row,i<2)));
+const roads=data.roads.map(([id,kind,...xy])=>{
+  const rec={id,kind,...geometry(xy)};
+  if(id>=0)streets[id].lines.push(rec);
+  return rec;
+}).sort((a,b)=>a.kind-b.kind);
+const blocks = new Map();
+function block(x,z) {
+  const key=x+","+z;
+  if(!data.outlines[key])return null;
+  if(!blocks.has(key)){
+    const bytes=Uint8Array.from(atob(data.outlines[key]),c=>c.charCodeAt(0));
+    const view=new DataView(bytes.buffer), path=new Path2D();
+    let cursor=0;
+    function read(){const n=view.getInt16(cursor,true);cursor+=2;return n}
+    while(cursor<bytes.length){
+      const n=read();
+      for(let i=0;i<n;i++){
+        const u=x*data.tile+read()*.5, v=z*data.tile+read()*.5;
+        if(i===0)path.moveTo(u,v);else path.lineTo(u,v);
+      }
+      path.closePath();
+    }
+    if(blocks.size>=350)blocks.delete(blocks.keys().next().value);
+    blocks.set(key,path);
+  }
+  return blocks.get(key);
+}
+function update(){
+  if(!dirty){dirty=true;requestAnimationFrame(paint)}
+}
+function paint(){
+  dirty=false;
+  const scale=canvas.width/width;
+  ctx.setTransform(scale,0,0,scale,0,0);
+  ctx.clearRect(0,0,width,height);
+  ctx.save();ctx.translate(width/2,height/2);ctx.scale(zoom,zoom);ctx.translate(-cx,-cz);
+  const [l,t]=toWorld(-20,-20),[r,b]=toWorld(width+20,height+20);
+  const inside=o=>o.r>=l&&o.l<=r&&o.t<=b&&o.b>=t;
+  ctx.lineJoin="round";ctx.lineCap="round";
+  for(let i=0;i<3;i++){
+    ctx.fillStyle=i===0?"#c5dab4":"#aad6da";
+    ctx.strokeStyle="#99c7ce";ctx.lineWidth=Math.max(2/zoom,9);
+    for(const item of areas[i])if(inside(item)){
+      if(i<2)ctx.fill(item.path);else ctx.stroke(item.path);
+    }
+  }
+  if(zoom>.32){
+    ctx.fillStyle="#cfc7b6";ctx.strokeStyle="#c3b9a4";ctx.lineWidth=.6/zoom;
+    const tile=data.tile;
+    for(let x=Math.floor(l/tile)-1;x<=Math.floor(r/tile)+1;x++){
+      for(let z=Math.floor(t/tile)-1;z<=Math.floor(b/tile)+1;z++){
+        const path=block(x,z);
+        if(path){ctx.fill(path);if(zoom>1)ctx.stroke(path)}
+      }
+    }
+  }
+  const here=roads.filter(o=>inside(o)&&(zoom>.052||o.kind<3||o.id===street));
+  for(let pass=0;pass<2;pass++){
+    for(const road of here){
+      const major=road.kind<3;
+      const w=Math.max(major?2.1:.8,(major?11:6)*zoom);
+      ctx.lineWidth=(w+(pass===0?1.25:0))/zoom;
+      ctx.strokeStyle=pass===0?"#d3cdbb":major?"#fffcef":"#fffcf5";
+      ctx.stroke(road.path);
+    }
+  }
+  for(const road of here)if(street>=0 && road.id===street){
+    ctx.lineWidth=Math.max(4/zoom,4);ctx.strokeStyle="#e3aa55";ctx.stroke(road.path);
+  }
+  ctx.strokeStyle="#21795b";ctx.lineWidth=Math.max(2.4/zoom,3.2);
+  for(const trail of areas[3])if(inside(trail))ctx.stroke(trail.path);
+  ctx.restore();
+  const [x,,z]=selected.eye,[tx,,tz]=selected.target;
+  const [px,py]=toPixel(x,z),[ax,ay]=toPixel(tx,tz);
+  // Godot holds the vertical field of view. Draw the horizontal half-angle
+  // for the 1080 × 720 frame used by the capture command.
+  const angle=Math.atan2(ay-py,ax-px), fov=Math.atan(1.5*Math.tan(selected.fov*Math.PI/360));
+  const d=Math.max(46,Math.hypot(px-ax,py-ay));
+  ctx.beginPath();ctx.moveTo(px,py);ctx.arc(px,py,d,angle-fov,angle+fov);ctx.closePath();
+  ctx.fillStyle="#dc643534";ctx.strokeStyle="#c45a2eaa";ctx.lineWidth=1;ctx.fill();ctx.stroke();
+  ctx.beginPath();ctx.moveTo(px,py);ctx.lineTo(ax,ay);ctx.setLineDash([4,4]);ctx.stroke();ctx.setLineDash([]);
+  const labels=[{x:px,y:py,w:22,h:22}], printed=new Set();
+  const overlap=(a,b)=>Math.abs(a.x-b.x)<(a.w+b.w)/2 && Math.abs(a.y-b.y)<(a.h+b.h)/2;
+  function label(text,x,y,angle,major){
+    ctx.font=(major?"650 12px":"500 11px")+" system-ui";
+    const w=ctx.measureText(text).width;
+    const box={x,y,w:Math.abs(Math.cos(angle))*w+29,h:Math.abs(Math.sin(angle))*w+23};
+    if(x<box.w/2 || x>width-box.w/2 || y<box.h/2 || y>height-box.h/2 || labels.some(o=>overlap(box,o)))return;
+    labels.push(box);printed.add(text);ctx.save();ctx.translate(x,y);ctx.rotate(angle);
+    ctx.textAlign="center";ctx.textBaseline="middle";ctx.lineWidth=3.2;ctx.lineJoin="round";
+    ctx.strokeStyle="#faf8ed";ctx.fillStyle=major?"#243f3a":"#5e655b";
+    ctx.strokeText(text,0,0);ctx.fillText(text,0,0);ctx.restore();
+  }
+  if(zoom<.23){
+    for(const [name,x,z] of [["Greenville",0,-490],["Travelers Rest",-3640,-13400],["Furman",-3660,-9010],["West Greenville",-2510,-210],["Nicholtown",2420,542],["Paris Mountain",704,-11115],["Downtown Airport",4676,-317]]){
+      label(name,...toPixel(x,z),0,true);
+    }
+  }
+  if(zoom>.13)for(const road of here){
+    if(road.id<0 || (road.kind>2 && zoom<.55))continue;
+    const name=streets[road.id].name;
+    if(printed.has(name))continue;
+    const a=road.coords;
+    let best=0, point;
+    for(let i=2;i<a.length;i+=2){
+      const [x0,y0]=toPixel(a[i-2],a[i-1]), [x1,y1]=toPixel(a[i],a[i+1]);
+      const length=Math.hypot(x1-x0,y1-y0), x=(x0+x1)/2, y=(y0+y1)/2;
+      if(x<0 || x>width || y<0 || y>height || length<=best) continue;
+      best=length;point=[x,y,Math.atan2((y1-y0)*Math.sign(x1-x0||1),Math.abs(x1-x0))];
+    }
+    if(point && best>Math.min(name.length*4,55))label(name,...point,road.kind<3);
+  }
+  function pin(x,y,r,color){
+    ctx.beginPath();ctx.arc(x,y,r,0,Math.PI*2);ctx.fillStyle=color;ctx.fill();ctx.strokeStyle="#fffef7";ctx.lineWidth=2;ctx.stroke();
+  }
+  views.forEach(v=>{if(v!==selected)pin(...toPixel(v.eye[0],v.eye[2]),zoom<.1?4:6,"#20568b")});
+  pin(ax,ay,4,"#ac4820");pin(px,py,8,"#ce5129");
+  const span=[1,2,5,10,20,50,100,200,500,1000,2000,5000].filter(n=>n*zoom<79).pop()||1;
+  $("scale").firstElementChild.textContent=span>=1000?span/1000+" km":span+" m";
+  $("scale").lastElementChild.style.width=(span*zoom)+"px";
+}
+// Local files are temporary object URLs. Never put a filename, photo or
+// embedded location into the URL fragment, a saved catalog or browser storage.
+const files={photo:null,still:null};
+let fix=null, lensPhoto=null;
+function inRegion(lat,lon){return lat>=34.78&&lat<=34.98&&lon>=-82.5&&lon<=-82.3}
+function showPair(v){
+  const left=files.photo||v.before, right=files.still||v.after||(files.photo?v.before:null);
+  const compare=left&&right;
+  $("pair").hidden=!left&&!right;
+  $("left").textContent=files.photo?"Local photo":"Before";
+  $("right").textContent=files.still?"Local capture":v.after?"Current":"Before";
+  for(const [id,path,label] of [["old",left,$("left")],["new",right,$("right")]]){
+    const img=$(id);
+    img.hidden=!path;
+    if(path){img.src=path;img.alt=label.textContent+" · "+title(v)}
+    else img.removeAttribute("src");
+    label.hidden=!path;
+  }
+  $("swipe").hidden=$("divider").hidden=!compare;
+  $("swipe").setAttribute("aria-label","Compare "+$("left").textContent+" on the left with "+$("right").textContent+" on the right");
+  $("images").style.setProperty("--x",compare?$("swipe").value+"%":"0%");
+}
+function forget(id){
+  if(files[id])URL.revokeObjectURL(files[id]);
+  files[id]=null;
+  $(id+"Info").textContent="";
+  if(id==="photo"){
+    fix=lensPhoto=null;
+    $("usePin").hidden=$("useLens").hidden=true;
+  }
+}
+function lensEstimate(){
+  if(!lensPhoto)return null;
+  const {mm,width,height}=lensPhoto;
+  const fov=photoFov(mm,width,height,$("crop").checked);
+  $("useLens").hidden=!fov;
+  if(fov)$("useLens").textContent="Use "+fov+"° view · "+mm+" mm equiv.";
+  return fov;
+}
+async function chooseFile(id){
+  const file=$(id).files[0], message=$(id+"Info");
+  forget(id);
+  showPair(selected);
+  if(!file)return;
+  if(!["image/jpeg","image/png","image/webp"].includes(file.type)){
+    message.textContent="Choose a JPEG, PNG or WebP image.";
+    return;
+  }
+  const url=URL.createObjectURL(file);
+  try{
+    const test=new Image();
+    test.src=url;
+    await test.decode();
+    const camera=id==="photo" && file.type==="image/jpeg" ?
+      photoExif(await file.slice(0,1024*1024).arrayBuffer()) : null;
+    if($(id).files[0]!==file)return;
+    files[id]=url;
+    showPair(selected);
+    if(id!=="photo")return;
+    if(camera?.mm){
+      lensPhoto={mm:camera.mm,width:test.naturalWidth,height:test.naturalHeight};
+      lensEstimate();
+    }
+    const location=camera?.location;
+    if(!location || !inRegion(location.lat,location.lon)){
+      message.textContent=location?"This photo is outside the map.":"No local GPS point found. Place the camera by hand.";
+      return;
+    }
+    fix=location;
+    $("usePin").hidden=false;
+    message.textContent=fix.bearing===null?"Location found. Aim by hand.":"Location and true bearing found. Check the direction on the map.";
+  }catch{
+    if($(id).files[0]===file)message.textContent="Could not open that image.";
+  }finally{
+    if(files[id]!==url)URL.revokeObjectURL(url);
+  }
+}
+for(const id of Object.keys(files))$(id).onchange=()=>chooseFile(id);
+$("resetFiles").onclick=()=>{
+  for(const id of Object.keys(files)){$(id).value="";forget(id)}
+  $("crop").checked=false;
+  $("images").classList.remove("cover");
+  showPair(selected);
+};
+$("crop").onchange=()=>{
+  $("images").classList.toggle("cover",$("crop").checked);
+  lensEstimate();
+};
+$("useLens").onclick=()=>{
+  const fov=lensEstimate();
+  if(fov)fieldView(selected.eye,selected.target,fov,title(selected),
+    "Lens estimate applied. Check the framing with a new game capture.");
+};
+$("usePin").onclick=()=>{
+  if(!fix)return;
+  const [x,z]=fromGPS(fix.lat,fix.lon);
+  custom(x,z);
+  if(fix.bearing!==null){
+    const a=fix.bearing*Math.PI/180;
+    // Project a second point due along the true bearing. The local map grid
+    // is slightly rotated with respect to geographic north.
+    custom(...fromGPS(fix.lat+42*Math.cos(a)/111000,
+      fix.lon+42*Math.sin(a)/(111320*Math.cos(fix.lat*Math.PI/180))),true);
+  }
+  locate();
+};
+$("swipe").oninput=()=> $("images").style.setProperty("--x",$("swipe").value+"%");
+$("expand").hidden=!document.fullscreenEnabled;
+$("expand").onclick=()=>document.fullscreenElement?document.exitFullscreen():$("pair").requestFullscreen();
+document.onfullscreenchange=()=> $("expand").textContent=document.fullscreenElement?"Exit full screen":"Full screen";
+let aerialYear="2026";
+function aerialLink(){
+  // The city's advertised 2026 extent includes blank margins. Use county
+  // photography beyond the central coverage, including Travelers Rest.
+  const [x,,z]=selected.eye, [u,,v]=selected.target;
+  const [lat,lon]=GPS((x+u)/2,(z+v)/2);
+  const years=$("year");
+  const city=lat>34.78 && lat<34.916 && lon>-82.449 && lon< -82.275 &&
+    (lat<34.897 || lon< -82.334);
+  years.options[0].disabled=!city;
+  years.value=aerialYear==="2026" && !city ? "2024" : aerialYear;
+  // Convert the view midpoint to Web Mercator. Compensate for its local
+  // scale so the same 240 m window opens at each date.
+  const rad=Math.PI/180, R=6378137, d=120/Math.cos(lat*rad);
+  const east=R*lon*rad, north=R*Math.asinh(Math.tan(lat*rad));
+  const box=[east-d,north-d,east+d,north+d].map(n=>n.toFixed(2)).join(",");
+  const countyId=({"2024":"2024MDS","2019":"2019M"})[years.value] || years.value;
+  const latest=years.value==="2026";
+  const service=latest ?
+    "https://citygis.greenvillesc.gov/arcgis/rest/services/CityImagery/2026_Pictometry_SP/MapServer/export" :
+    "https://www.gcgis.org/arcgisim/rest/services/Imagery/ORTHO"+countyId+"/ImageServer/exportImage";
+  $("aerial").textContent=(latest?"City":"County")+" aerial · 240 m square ↗";
+  $("aerial").href=service+"?bbox="+box+
+    "&bboxSR=3857&imageSR=3857&size=960,960&format=jpg&f=image";
+}
+$("year").onchange=()=>{aerialYear=$("year").value;aerialLink()};
+function describe(v){
+  selected=v;
+  const [x,,z]=v.eye, [tx,,tz]=v.target;
+  const [lat,lon]=GPS(x,z), coords=lat.toFixed(6)+","+lon.toFixed(6);
+  const [lat2,lon2]=GPS(tx,tz);
+  const heading=Math.round(Math.atan2((lon2-lon)*Math.cos(lat*Math.PI/180),lat2-lat)*180/Math.PI+360)%360;
+  const [a,b]=GPS(x-50,z+50),[c,d]=GPS(x+50,z-50);
+  $("heading").textContent=title(v);
+  $("cue").textContent=v.cue;
+  $("scope").textContent=v.ref?pad(index+1)+" / "+views.length+" · "+v.scope+" reference":"Custom camera";
+  $("stops").value=v.ref?v.id:"";
+  $("coords").textContent=coords.replace(",",", ")+" · "+heading+"° "+["N","NE","E","SE","S","SW","W","NW"][Math.round(heading/45)%8];
+  $("county").href="https://www.gcgis.org/Apps/ObliqueViewer/?ll="+coords;
+  aerialLink();
+  $("pano").href="https://www.google.com/maps/@?api=1&map_action=pano&viewpoint="+encodeURIComponent(coords)+"&heading="+heading;
+  $("mapi").href="https://www.mapillary.com/app/?lat="+lat.toFixed(6)+"&lng="+lon.toFixed(6)+"&z=17&focus=map";
+  $("ref").hidden=!v.ref;
+  $("photos").hidden=!v.photos?.length;
+  $("photos").replaceChildren(...(v.photos||[]).map(key=>{
+    const source=data.sources[key], link=document.createElement("a");
+    link.href=source.url;
+    link.target="_blank";
+    link.rel="noreferrer";
+    link.textContent=source.title+" ↗";
+    return link;
+  }));
+  if(v.ref){
+    const [key,page]=v.ref.split(":"), source=data.sources[key];
+    $("ref").textContent=source.title+(page?" · PDF p. "+page:"")+" ↗";
+    $("ref").href=source.url+(page?"#page="+page:"");
+  }
+  $("look").textContent=v.look;
+  $("lens").value=v.fov;
+  $("eyeY").value=v.eye[1];
+  $("targetY").value=v.target[1];
+  $("local").textContent="python3 tools/refs/immich_search.py metadata --bbox "+[a,b,c,d].map(v=>v.toFixed(6)).join(",")+" --out build/greenville-reference-study/local/"+v.id;
+  $("command").textContent='out=$(mktemp -d) && mkdir -p "$out/views" && XDG_DATA_HOME="$out/data" XDG_CONFIG_HOME="$out/config" XDG_CACHE_HOME="$out/cache" SRS_SEASON_DATE=2026-07-14@14 godot --path game --windowed --resolution 1080x720 -s ../tools/render_stills.gd -- --today=2026-07-14 --quality=High --output-size=1080x720 --only=none --wait-for-city --city-radius=520 --clear-foreground --out="$out/views" --look="'+v.look+'"';
+  showPair(v);
+  update();
+}
+function locate(){
+  const [x,,z]=selected.eye, [u,,v]=selected.target;
+  cx=(x+u)*.5;cz=(z+v)*.5;
+  zoom=clamp(Math.min(width,height)/Math.max(240,Math.hypot(u-x,v-z)*2.1),.22,3.5);
+  update();
+}
+function select(i){
+  index=(i+views.length)%views.length;
+  const v=views[index];
+  setMode(false);street=data.names.indexOf(v.road);
+  describe(v);locate();
+  location.hash=v.id;
+}
+function setMode(value){
+  aiming=value;
+  $("place").setAttribute("aria-pressed",String(!value));
+  $("aim").setAttribute("aria-pressed",String(value));
+}
+function near(x,z,only=-1){
+  let best=Infinity,result;
+  for(const road of (only<0?roads:streets[only].lines)){
+    if(road.id<0||road.l>x+best||road.r<x-best||road.t>z+best||road.b<z-best)continue;
+    const a=road.coords;
+    for(let i=2;i<a.length;i+=2){
+      const u=a[i-2],v=a[i-1],dx=a[i]-u,dz=a[i+1]-v,len=Math.hypot(dx,dz);
+      if(!len)continue;
+      const t=clamp(((x-u)*dx+(z-v)*dz)/(len*len),0,1);
+      const px=u+t*dx,pz=v+t*dz,d=Math.hypot(px-x,pz-z);
+      if(d<best){
+        best=d;
+        result={id:road.id,d,px,pz,dx:dx/len,dz:dz/len};
+      }
+    }
+  }
+  return result;
+}
+function custom(x,z,aim=false,name="",id=-1){
+  const n=near(x,z,id);
+  let eye=[x,1.65,z], target=[x+n.dx*42,2.2,z+n.dz*42];
+  if(aim){
+    if(Math.hypot(x-selected.eye[0],z-selected.eye[2])<1)return;
+    eye=selected.eye.slice();target=[x,2.2,z];name=title(selected);
+  }else{
+    street=n.d<100?n.id:-1;
+    setMode(true);
+  }
+  const round=p=>p.map(n=>Math.round(n*100)/100);
+  eye=round(eye);target=round(target);
+  const fov=aim?selected.fov:50;
+  const road=name||(street>=0?streets[street].name:"Map pin");
+  const cue=aim?"Compare the wall line, tree height and width of the road in this direction.":"Aim at the feature you want to check. Select a blue pin to return to a matched reference.";
+  fieldView(eye,target,fov,road,cue);
+}
+function fieldView(eye,target,fov,road,cue){
+  describe({eye,target,fov,id:"field",road,cue,look:["field",eye.join(","),target.join(","),fov,"summer",14].join(":")});
+  if(location.hash)history.replaceState(null,"",location.pathname+location.search);
+}
+$("settings").onsubmit=e=>{
+  e.preventDefault();
+  const eye=selected.eye.slice(),target=selected.target.slice();
+  eye[1]=$("eyeY").valueAsNumber;
+  target[1]=$("targetY").valueAsNumber;
+  fieldView(eye,target,$("lens").valueAsNumber,title(selected),"Capture this view, then open the new still under Compare a local photo.");
+};
+function overview(){
+  cx=200;cz=-4340;zoom=Math.max(.01,Math.min((width-110)/16400,(height-122)/21400));update();
+}
+function magnify(f,x=width/2,y=height/2){
+  const [wx,wz]=toWorld(x,y);
+  zoom=clamp(zoom*f,.009,16);
+  cx=wx-(x-width/2)/zoom;cz=wz-(y-height/2)/zoom;
+  update();
+}
+function clickMap(x,y){
+  let closest=13,choice=-1;
+  views.forEach((v,i)=>{
+    const [px,py]=toPixel(v.eye[0],v.eye[2]),dist=Math.hypot(px-x,py-y);
+    if(dist<closest){choice=i;closest=dist}
+  });
+  if(choice>=0)return select(choice);
+  const [u,v]=toWorld(x,y);
+  if(u>=-9600&&u<=9600&&v>=-15600&&v<=7500)custom(u,v,aiming);
+}
+const pos=e=>{const r=canvas.getBoundingClientRect();return [e.clientX-r.left,e.clientY-r.top]};
+let drag;
+canvas.onpointerdown=e=>{
+  if(drag)return;
+  $("results").replaceChildren();
+  const [x,y]=pos(e);
+  drag={x,y,cx,cz,id:e.pointerId,moved:false};
+  canvas.setPointerCapture(e.pointerId);
+};
+canvas.onpointermove=e=>{
+  if(!drag||drag.id!==e.pointerId)return;
+  const [x,y]=pos(e);
+  if(!drag.moved&&Math.hypot(x-drag.x,y-drag.y)<5)return;
+  drag.moved=true;canvas.classList.add("moving");
+  cx=drag.cx+(drag.x-x)/zoom;cz=drag.cz+(drag.y-y)/zoom;update();
+};
+canvas.onpointerup=e=>{
+  if(drag?.id===e.pointerId&&!drag.moved)clickMap(...pos(e));
+  if(drag?.id===e.pointerId){canvas.classList.remove("moving");drag=null}
+};
+canvas.onpointercancel=()=>{canvas.classList.remove("moving");drag=null};
+canvas.addEventListener("wheel",e=>{e.preventDefault();magnify(Math.exp(-clamp(e.deltaY,-200,200)*.0035),...pos(e))},{passive:false});
+canvas.onkeydown=e=>{
+  const step=60/zoom;
+  switch(e.key){
+    case "ArrowLeft":cx-=step;break;
+    case "ArrowRight":cx+=step;break;
+    case "ArrowUp":cz-=step;break;
+    case "ArrowDown":cz+=step;break;
+    case "Enter":clickMap(width*.5,height*.5);break;
+    case "+":case "=":magnify(1.6);break;
+    case "-":magnify(1/1.6);break;
+    default:return;
+  }
+  update();e.preventDefault();
+};
+$("place").onclick=()=>setMode(false);$("aim").onclick=()=>setMode(true);
+$("all").onclick=overview;$("locate").onclick=locate;
+$("plus").onclick=()=>magnify(1.75);$("minus").onclick=()=>magnify(1/1.75);
+$("prev").onclick=()=>select(index-1);$("next").onclick=()=>select(index+1);
+$("stops").add(new Option("Custom camera","",false,false));
+$("stops").options[0].disabled=true;
+views.forEach((v,i)=>$("stops").add(new Option(pad(i+1)+" · "+title(v),v.id)));
+$("stops").onchange=()=>select(views.findIndex(v=>v.id===$("stops").value));
+window.onhashchange=()=>{
+  const i=views.findIndex(v=>"#"+v.id===location.hash);
+  if(i!==-1&&selected!==views[i])select(i);
+};
+const normalize=s=>s.toLowerCase().replace(/['.]/g,"").replace(/[^a-z0-9]+/g," ").trim();
+const places=[
+  ...views.map((v,i)=>({name:title(v),kind:"camera",run:()=>select(i)})),
+  ...streets.map(({name,lines},i)=>({name,kind:"street",run:()=>{
+    const line=lines.reduce((b,r)=>r.coords.length>b.coords.length?r:b);
+    const {px,pz}=near((line.l+line.r)/2,(line.b+line.t)/2,i);
+    custom(px,pz,false,name,i);locate();
+  }})),
+  ...data.places.map(([name,kind,x,z])=>({name,kind,run:()=>{custom(x,z,false,name);locate()}}))
+];
+for(const p of places)p.key=normalize(p.name);
+function search(){
+  const term=$("q").value, key=normalize(term), results=$("results");
+  results.replaceChildren();
+  if(!key)return;
+  let list=places.filter(p=>p.key.includes(key));
+  const rank=p=>(p.key===key?0:p.key.startsWith(key)?1:2)+(p.kind==="camera"?-.5:0);
+  list.sort((a,b)=>rank(a)-rank(b)||a.name.length-b.name.length);
+  const [lat,lon]=term.trim().split(/\s*,\s*|\s+/).map(Number);
+  if(inRegion(lat,lon))list.unshift({name:lat+", "+lon,kind:"map point",run:()=>{custom(...fromGPS(lat,lon));locate()}});
+  for(const p of list.slice(0,10)){
+    const btn=document.createElement("button"),tag=document.createElement("small");
+    btn.type="button";btn.textContent=p.name;tag.textContent=p.kind;btn.append(tag);
+    btn.onclick=()=>{results.replaceChildren();$("q").value="";p.run();canvas.focus({preventScroll:true})};
+    results.append(btn);
+  }
+  if(!list.length){const hint=document.createElement("p");hint.className="help";hint.textContent="Try a shorter name or paste local latitude, longitude.";results.append(hint)}
+}
+$("q").oninput=search;
+$("search").onsubmit=e=>{e.preventDefault();$("results").querySelector("button")?.click()};
+$("search").onkeydown=e=>{if(e.key==="Escape")$("results").replaceChildren()};
+for(const button of document.querySelectorAll(".copy")){
+  button.onclick=async()=>{
+    const block=$(button.dataset.copy), label=button.textContent;
+    try{await navigator.clipboard.writeText(block.textContent);button.textContent="Copied"}
+    catch{
+      const range=document.createRange();range.selectNodeContents(block);
+      const selection=getSelection();selection.removeAllRanges();selection.addRange(range);
+      button.textContent="Selected · press Copy";
+    }
+    setTimeout(()=>button.textContent=label,1800);
+  };
+}
+function resize(){
+  width=canvas.clientWidth;height=canvas.clientHeight;
+  const ratio=Math.min(2,devicePixelRatio||1);
+  canvas.width=width*ratio;canvas.height=height*ratio;update();
+}
+resize();new ResizeObserver(resize).observe(canvas);
+$("inventory").textContent=data.names.length.toLocaleString()+" streets · "+data.places.length.toLocaleString()+" places · "+views.length+" cameras";
+if(Object.keys(data.outlines).length)$("footprints").textContent="Building outlines from Greenville County GIS. ";
+const initial=views.findIndex(v=>v.id===(location.hash.slice(1)||"pendleton"));
+select(initial===-1?0:initial);
+</script>
+</html>

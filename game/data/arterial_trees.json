@@ -1,0 +1,21 @@
+{
+ "file": "res://data/arterial_trees.bin",
+ "format": "zlib(ART1, u32 ntiles, ntiles x <hhII tx tz first count, records <HHB x z (1/256 m in 256 m tile) attr)",
+ "attr": "bit0 evergreen, bits1-2 size 0..2 (young/medium/mature), bits3-4 stratum (0 island, 1 verge, 2 skyline, 3 wood_edge), bits5-7 variation",
+ "count": 14446,
+ "tiles": 795,
+ "bytes": 81778,
+ "compressed_bytes": 59749,
+ "strata": {
+  "island": 2616,
+  "verge": 3750,
+  "skyline": 3098,
+  "wood_edge": 4982
+ },
+ "sizes": {
+  "young": 5577,
+  "medium": 6709,
+  "mature": 2160
+ },
+ "source": "SC RFA z17 orthoimagery (1 m leaf-off, public domain) crown recovery + NLCD 2021 TCC/Land Cover (USFS/MRLC, public domain) + Greenville County GIS buildings/parking/zoning/parks + OSM arterials (ODbL)"
+}

@@ -2,6 +2,8 @@ extends SceneTree
 ## Project map points to a reachable stretch of the same frontage. This
 ## runs offline against the actual model footprints, parking and sidewalks.
 ## godot --headless --path game -s ../tools/bake_street_access.gd -- --write
+## Add --repair-frontages to retain existing markers and only move enclosed boards.
+## Add --repair-arterial-stops to reseat existing Greenlink stops on widened roads.
 const FILE := "res://data/content/street_access.json"
 const TERRACE = preload("res://world/court_terrace.gd")
 const FOCUS = preload("res://world/focus.gd")
@@ -33,9 +35,22 @@ func run():
 	print("ACCESS city loaded ",w.tree_spots.size()," trees ",w.stats.quality)
 	inventory()
 	if details: survey()
-	transit()
-	restaurants()
-	markers()
+	if "--repair-arterial-stops" in args:
+		repair_arterial_stops()
+		if movement.is_empty():
+			print("ACCESS no stops moved, missing ",misses)
+			quit(1 if misses else 0)
+			return
+	elif "--repair-frontages" in args:
+		repair_frontages()
+		if movement.is_empty():
+			print("ACCESS no boards moved, missing ",misses)
+			quit(1 if misses else 0)
+			return
+	else:
+		transit()
+		restaurants()
+		markers()
 	movement.sort()
 	print("ACCESS service points ",results.restaurants.size()," signs ",signs.size()," stops ",results.stops.size(),
 		" median offset ",movement[movement.size()/2]," max ",movement.back()," missing ",misses)
@@ -287,3 +302,150 @@ func survey():
 			candidate.append([slope+.008*d+.002*q.distance_to(Vector2(-127.,134.)),q,h,d])
 	candidate.sort_custom(func(a,b):return a[0]<b[0])
 	print("PITCH ",candidate.slice(0,18))
+
+# A new shell can enclose a formerly clear counter. Only move those boards,
+# preserving other frontage edits, shared transit plates and marker positions.
+func repair_frontages():
+	results = JSON.parse_string(FileAccess.get_file_as_string(FILE))
+	var custom := preload("res://world/north_town.gd").boards()
+	var affected := {}
+	for key in results.stops:
+		var row: Array = results.stops[key]
+		if row.size() > 1: occupy(v(row), 5.0)
+	for row in results.bcycle: occupy(v(row), 2.5)
+	for row in results.hammocks.values(): occupy(v(row), 2.5)
+	for key in ["traffic_signal", "stop_sign", "trail_sign", "gallery_sign"]:
+		for xf: Transform3D in w.props.get(key, []): occupy(xz(xf.origin), .6)
+	for id in results.restaurants:
+		var p := v(custom.get(id, results.restaurants[id]))
+		var ring: PackedVector2Array = w._poly_at(p)
+		# A centre outside a wall can still put the easel through it.
+		if ring.is_empty():
+			for axis: Vector2 in OPEN:
+				ring = w._poly_at(p + axis * .35)
+				if not ring.is_empty(): break
+		if ring.is_empty() or id in custom or id == "passerelle_bistro":
+			occupy(p, 2.)
+		else:
+			affected[id] = ring
+	for id in affected:
+		var src := v(results.restaurants[id])
+		var ring: PackedVector2Array = affected[id]
+		var walks: Array = w._walk_segs_near(src, 40.)
+		var best := INF
+		var spot := Vector2.INF
+		# Stay just outside this same footprint. Favor street-facing edges,
+		# nearby sidewalks and the shortest move along a shared shop row.
+		for i in ring.size():
+			var a := ring[i-1]
+			var b := ring[i]
+			var along := a.direction_to(b)
+			var outward := along.orthogonal()
+			if Geometry2D.is_point_in_polygon((a+b)*.5 + outward*.05, ring): outward = -outward
+			var closest := Geometry2D.get_closest_point_to_segment(src,a,b)
+			for step: float in [0.,1.5,-1.5,3.,-3.,5.,-5.,8.,-8.]:
+				var edge := Geometry2D.get_closest_point_to_segment(closest+along*step,a,b)
+				for offset: float in [1.2,1.9,2.6]:
+					var q := (edge+outward*offset).snapped(Vector2(.01,.01))
+					var score := src.distance_to(q) + minf(5.,absf(on_path(q,walks)+.1))
+					if score >= best or score > 40.: continue
+					var road: Vector2 = w._road_dir(q)
+					score += (1. - outward.dot(road))*3.
+					if score >= best or not FOCUS.contains(q) or not open(q,.86): continue
+					if not open(q+outward*.96,.45) or w.in_carriageway(src.lerp(q,.5),.25): continue
+					spot = q
+					best = score
+		if spot == Vector2.INF:
+			print("NO_FRONTAGE ", id)
+			misses += 1
+			continue
+		results.restaurants[id] = snap(spot,w._road_dir(spot).orthogonal())
+		occupy(spot, 2.)
+		movement.append(src.distance_to(spot))
+		if details: print("REPAIR ",id," ",JSON.stringify(results.restaurants[id]))
+
+
+# A wider road can engulf a Greenlink post or its concrete landing pad.
+# Restrict this repair to the affected physical signs. Shared-stop aliases,
+# route lists, facing, the timetable and all non-transit edits stay intact.
+func _at_wide_curb(p: Vector2, margin: float) -> bool:
+	for seg in w._cws(w._gcell(p)):
+		if seg[2] < 6.: continue
+		if w._arterial_paint.get(seg[3], {}).get(w._paint_key(seg[0], seg[1]), 0) < 14: continue
+		if p.distance_to(Geometry2D.get_closest_point_to_segment(p, seg[0], seg[1])) < seg[2] + margin:
+			return true
+	return false
+
+func _stop_fits(spot: Vector2, back: Vector2, kit: Dictionary) -> bool:
+	if not open(spot, .70) or w._in_jhull([spot]): return false
+	# Check the existing Greenlink kit's audited slot, including room
+	# behind the post for its landing pad, bin, shelter or bench.
+	var slot: Array = kit.get("slot", [0., .55])
+	var half := Vector2(.85, .65)
+	var rise := .35
+	match kit.get("tier", "basic"):
+		"shelter":
+			half = Vector2(1.65, .80)
+			rise = .42
+		"bench", "solstop":
+			half = Vector2(1.05, .42)
+			rise = .45
+		_:
+			if not kit.get("pad", false): return true
+	var right := back.orthogonal()
+	var center: Vector2 = spot + right * slot[0] + back * slot[1]
+	var low := INF
+	var high := -INF
+	for dx: float in [-half.x, 0., half.x]:
+		for dz: float in [-half.y, 0., half.y]:
+			var p := center + right * dx + back * dz
+			if not open(p, .45) or w._in_jhull([p]): return false
+			var h: float = w.terrain.height(p.x, p.y)
+			low = minf(low, h)
+			high = maxf(high, h)
+	return high - low <= rise
+
+func repair_arterial_stops():
+	results = JSON.parse_string(FileAccess.get_file_as_string(FILE))
+	var kits: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/content/greenlink_stops.json")).stops
+	for row in results.restaurants.values(): occupy(v(row), 2.)
+	for row in results.bcycle: occupy(v(row), 2.5)
+	for row in results.hammocks.values(): occupy(v(row), 2.5)
+	for kind in ["traffic_signal", "stop_sign", "trail_sign"]:
+		for xf: Transform3D in w.props.get(kind, []): occupy(xz(xf.origin), .6)
+	if "_wire_signals" in w:
+		for sites in w._wire_signals.values():
+			for site in sites:
+				for p: Vector3 in site.posts: occupy(xz(p), .55)
+	var affected := []
+	for key in results.stops:
+		var row: Array = results.stops[key]
+		if row.size() == 1: continue
+		if _at_wide_curb(v(row), .65 if kits[key].get("pad", false) else .35):
+			affected.append(key)
+		else: occupy(v(row), .85)
+	for key in affected:
+		var row: Array = results.stops[key]
+		var old := v(row)
+		var back := -Vector2(sin(row[2]), cos(row[2]))
+		var walks: Array = w._walk_segs_near(old, 16.)
+		var best := INF
+		var spot := Vector2.INF
+		for shift: float in [0., .75, -.75, 1.5, -1.5, 2.5, -2.5, 4., -4., 6., -6.]:
+			for step in range(1, 41):
+				var score := step * .25 + absf(shift) * 1.5
+				if score >= best: break
+				var p := (old + back * (step * .25) + back.orthogonal() * shift).snapped(Vector2.ONE * .01)
+				score += minf(3., absf(on_path(p, walks) + .24) * 2.)
+				if score >= best or not _stop_fits(p, back, kits[key]): continue
+				spot = p
+				best = score
+		if not spot.is_finite():
+			print("NO_CURB ", key, " ", old)
+			misses += 1
+			continue
+		row[0] = snappedf(spot.x, .01)
+		row[1] = snappedf(spot.y, .01)
+		movement.append(old.distance_to(spot))
+		occupy(spot, .85)
+		print("CURB ", key, " ", old, " -> ", spot)

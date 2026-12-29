@@ -22,7 +22,8 @@ var cubes := BoxMesh.new().get_mesh_arrays()
 
 func _initialize():
 	material.shader = load(DEST+"ironwork.gdshader")
-	for item in ["trail_shelter","valet","delivery_cycle","pizzeria","bistro","shade","reading_bench","plaza_tree"]:
+	for item in ["trail_shelter","valet","delivery_cycle","pizzeria","bistro","one_bistro","one_table","shade","reading_bench","plaza_tree"]:
+		if "--one" in OS.get_cmdline_user_args() and item not in ["one_bistro","one_table","shade"]: continue
 		surface = SurfaceTool.new()
 		surface.begin(Mesh.PRIMITIVE_TRIANGLES)
 		xf = Transform3D.IDENTITY
@@ -30,7 +31,12 @@ func _initialize():
 		call(item)
 		surface.index()
 		var mesh: ArrayMesh = load("res://../tools/bake_valet.gd").outward(surface.commit())
-		mesh.surface_set_material(0,material)
+		if item in ["shade", "one_bistro", "one_table"]:
+			var mesh_metal := ShaderMaterial.new()
+			mesh_metal.shader = load(DEST+"plaza_screen.gdshader")
+			mesh.surface_set_material(0,mesh_metal)
+		else:
+			mesh.surface_set_material(0,material)
 		var tris := mesh.surface_get_array_index_len(0)/3
 		print("PLACE ",item," faces=",tris," ",mesh.get_aabb())
 		valid = valid and tris>0 and tris<12000
@@ -295,31 +301,38 @@ func pizzeria():
 		disk(c+Z*.012,.158,Color("ffda72"),18,Z)
 		for j in 5: disk(c+Z*.024+U.rotated(Z,j*TAU/5)*.107,.031,BRICK,6,Z)
 
-func bistro():
-	# Yellow steel folding chairs at ONE. Seat height and the offset from
+func one_bistro():
+	bistro(true)
+
+func one_table():
+	bistro(true,false)
+
+func bistro(at_one := false, refreshments := true):
+	# Blue after the 2025 repaint at ONE. The district café retains its yellow set. Seat height and the offset from
 	# the table match the sit markers in meeting_places.gd.
-	var yellow := Color("ffc928")
-	var oxide := Color("c57614")
-	var lemon := Color("ffda43")
-	rise(Vector3.ZERO,[[0.,.254],[.038,.256,oxide],[.065,.16,yellow],
-		[.101,.044,yellow],[.732,.035,yellow],[.748,.418,oxide],[.785,.427,yellow]],14)
-	disk(U*.785,.427,lemon,22)
+	var enamel := Color("237cbb") if at_one else Color("ffc928")
+	var oxide := Color("174781") if at_one else Color("c57614")
+	var top := Color("318dd4") if at_one else Color("ffda43")
+	rise(Vector3.ZERO,[[0.,.254],[.038,.256,oxide],[.065,.16,enamel],
+		[.101,.044,enamel],[.732,.035,enamel],[.748,.418,oxide],[.785,.427,enamel]],14)
+	disk(U*.785,.427,top,22)
 	for i in 2:
 		xf = Transform3D(Basis(U,PI*i),Vector3(0,0,.837*(1-2*i)))
 		for s in [-1,1]:
 			var x: float = s*.232
-			pipe(Vector3(x,0,-.23),Vector3(x,.551,.188),.016,yellow)
-			pipe(Vector3(x,.517,.176),Vector3(x,.891,.253),.017,yellow)
-			pipe(Vector3(x,.012,.265),Vector3(x,.491,-.217),.016,yellow)
+			pipe(Vector3(x,0,-.23),Vector3(x,.551,.188),.016,enamel)
+			pipe(Vector3(x,.517,.176),Vector3(x,.891,.253),.017,enamel)
+			pipe(Vector3(x,.012,.265),Vector3(x,.491,-.217),.016,enamel)
 			pipe(Vector3(x,.446,-.214),Vector3(x,.446,.19),.016,oxide)
 			sphere(Vector3(x,.264,-.012),Vector3.ONE*.034,BRASS)
 		for k in 5:
-			plank(Vector3(0,.474,(k-2)*.091),Vector3(.463,.029,.077),yellow)
+			plank(Vector3(0,.474,(k-2)*.091),Vector3(.463,.029,.077),enamel)
 		for k in 3:
-			plank(Vector3(0,.686+k*.083,.21+k*.016),Vector3(.456,.071,.027),lemon,Basis(X,.19))
+			plank(Vector3(0,.686+k*.083,.21+k*.016),Vector3(.456,.071,.027),top,Basis(X,.19))
 		for z in [-.229,.256]:
-			pipe(Vector3(-.229,.043,z),Vector3(.229,.043,z),.015,yellow)
+			pipe(Vector3(-.229,.043,z),Vector3(.229,.043,z),.015,enamel)
 	xf = Transform3D.IDENTITY
+	if not refreshments: return
 	for p in [Vector3(-.233,.786,-.098),Vector3(.19,.786,.112)]:
 		rise(p,[[0.,.092],[.017,.096,CREAM],[.026,.054,CREAM],[.123,.073,CREAM],[.137,.073,BRASS]],10)
 		disk(p+U*.132,.068,CEDAR,10)
@@ -332,50 +345,68 @@ func bistro():
 		var d := Z.rotated(U,TAU*k/5.)
 		petunia(Vector3(.0,1.006,-.077)+d*.092,.054,d,PETALS[k%5])
 
-func roof_point(s: float,t: float) -> Vector3:
-	# Tensioned fabric of metal mesh on an arc. The return rolls gently at
-	# the two ends instead of terminating in an exposed rectangular sheet.
-	var edge := maxf(0.,absf(s)-7.5)
-	var w := sqrt(maxf(.0,1.-.99*edge*edge))
-	return Vector3(s,4.521+.173*cos(.359*s)+.343*t*t*w-.18*t,
-			t*2.172*w+1.32*(cos(s*.19)-.69))
+const ONE = preload("res://world/one_city_plaza.gd")
+
+func roof_point(s: float, t: float) -> Vector3:
+	# The Banker Wire specification is 20 by 125 feet. The two long rails
+	# come together around a shallow bow at each end of the sail.
+	var edge := maxf(0., absf(s)-16.05)/3.
+	var w := sqrt(maxf(.0001,1.-edge*edge))
+	return Vector3(s, 4.455 + ONE.GRADE*s + .19*cos(s*.16) + w*(.34-.55*t*t-.12*t),
+		t*3.045*w + ONE.sweep(s))
 
 func shade():
-	var pewter := Color("605f54")
-	for i in 4:
-		var s := (i-1.5)*4.8
+	var pewter := Color("a0abb5")
+	var iron := Color("202632")
+	for s: float in ONE.MASTS:
 		var mid := roof_point(s,0.)
-		for t in [-.48,.48]:
-			var p := Vector3(s,0.,mid.z+t)
-			rise(p,[[-.38,.121],[.16,.121,INK],[.205,.091,BRASS],
-				[mid.y+.59,.089,IRON],[mid.y+.65,.103,INK]],9)
-			var a := p+U*(mid.y-1.)
-			for d in [-1,1]: pipe(a,roof_point(s+d*.75,t*1.56),.055,INK)
-		pipe(mid+U*.038-Z*2.11,mid+U*.038+Z*2.11,.061,pewter)
-		taper(mid-U*.112,mid-U*.169,.106,.115,7,CREAM,.1,.91)
-	# The porous woven appearance from ground level comes from spaced, opaque
-	# ribbons. No alpha, sort dependence or glass render pass on the handheld.
-	for i in range(36):
-		var a := -8.5 + i*17./36.
-		var b := -8.5 + (i+1)*17./36.
-		for band in 23:
-			var t := float(band)*2./23.-1.
-			var tone1 := Color("bdbaa3") if band%3 else Color("a5a897")
-			tone(tone1,.0,.53)
+		for side: float in [-1.,1.]:
+			var p := Vector3(s,0.,mid.z + side*ONE.MAST_HALF)
+			var y := ONE.GRADE*s
+			rise(p,[[y-.26,.134],[y+.08,.134,iron],[y+.14,.11,IRON],
+				[mid.y+1.01,.108,iron],[mid.y+1.03,.111,INK]],9)
+			for d: float in [-1.,1.]:
+				pipe(p+U*(mid.y-.36), roof_point(s+d*.83,side*.53)-U*.11,.051,pewter)
+		# Transverse beam and a row of small, warm downlights.
+		for j in 8:
+			var t := j*.25-1.
+			var p := roof_point(s,t)-U*.175
+			var q := roof_point(s,t+.25)-U*.175
+			rail(p,q,.12,.136,pewter)
+			var c := (p+q)*.5-U*.042
+			taper(c,c-U*.152,.066,.08,6,IRON)
+			disk(c-U*.156,.067,CREAM,7,-U,.93)
+	# Each narrow screen has a folded lip and a gap to the next one.
+	# The metal weave is shaded separately from the supports.
+	var length := 19.05
+	for i in 40:
+		var a := -length + 2.*length*i/40.
+		var b := -length + 2.*length*(i+1)/40.
+		for band in 10:
+			var t := band*.2-1.
 			var p := roof_point(a,t)
 			var q := roof_point(b,t)
-			var h := roof_point(a,t+.062)
-			quad(p,q,roof_point(b,t+.062),h,(h-p).cross(q-p))
-		for side in [-1.,1.]:
-			pipe(roof_point(a,side),roof_point(b,side),.058,pewter,6)
-			pipe(roof_point(a,side*.45),roof_point(b,side*.45),.043,IRON,5)
-		if i%3==0 and i>0:
-			for j in 4: pipe(roof_point(a,j*.5-1.),roof_point(a,j*.5-.5),.033,IRON,5)
-	# Cream totem at the plaza end, lettered in the runtime type system.
-	var board := Vector3(7.387,2.976,roof_point(7.2,0).z+.485)
-	plank(board,Vector3(.334,1.962,.599),Color("f7e8ca"))
-	plank(board-U*.967,Vector3(.358,.095,.636),BRASS)
-	plank(board+Vector3(.171,.779,0),Vector3(.035,.181,.19),INK,Basis(X,PI/4.))
+			var r := roof_point(b,t+.186)-U*.18
+			var h := roof_point(a,t+.186)-U*.18
+			# Negative UV.x marks the woven stainless panels.
+			tone(Color("b2b6bb") if band%2 else Color("a3a9af"),-1.,.83)
+			quad(p,q,r,h,(h-p).cross(q-p))
+			tone(Color("646f81"),.0,.69)
+			quad(h,r,r+U*.034,h+U*.034,U.cross(r-h))
+		for side: float in [-1.,1.]:
+			pipe(roof_point(a,side),roof_point(b,side),.062,pewter,6)
+		if i%2 == 1:
+			for j in 10:
+				var t := j*.2-1.
+				pipe(roof_point(a,t), roof_point(a,t+.186)-U*.18,.027,IRON,4)
+	# The blade and silver return at the Main Street end. The lettering
+	# uses the game's live type system beside this mesh.
+	var board := Vector3(ONE.TOTEM.x, 3.25, ONE.sweep(ONE.MASTS[-1])+ONE.TOTEM.y)
+	plank(board,Vector3(.265,2.02,.59),Color("f2f1ec"))
+	for rise_y: float in [-.78,.78]:
+		pipe(board+U*rise_y-X*.36,board+U*rise_y,.064,iron)
+	plank(board+Vector3(.142,.767,0),Vector3(.023,.118,.53),iron,Basis(X,-.79))
+
 
 func reading_bench():
 	# Deep-green loop arms, cast legs, sapele slats and brass carriage bolts.

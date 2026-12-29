@@ -95,8 +95,8 @@
       "area_m2": 1834.62,
       "anchor_in_footprint": true,
       "anchor_to_centroid_m": 10.1,
-      "triangles": 10279,
-      "bytes": 1363100,
+      "triangles": 6311,
+      "bytes": 834664,
       "court_square": true,
       "osm_way_id": 45091922,
       "split_status": "OSM building way clipped to City massing; shared way vertices",
@@ -117,16 +117,18 @@
         14.5,
         -447.163
       ],
-      "height_m": 44.28,
+      "height_m": 45.16,
       "area_m2": 1743.0,
       "anchor_in_footprint": true,
       "anchor_to_centroid_m": 0.18,
-      "triangles": 5614,
-      "bytes": 710532,
+      "triangles": 6220,
+      "bytes": 785780,
       "court_square": true,
       "osm_way_id": 45091921,
       "split_status": "OSM building way clipped to City massing; shared way vertices",
-      "height_status": "Source stepped roofs starting at 44.28 m; raised core and tiny rooftop elements retained from original source"
+      "ridge_height_m": 60.35,
+      "mast_height_m": 67.25,
+      "height_status": "104 S Main. Stepped limestone crown over City ridge at 60.07 m. Mast height estimated from photographs."
     },
     {
       "id": "city_hall",

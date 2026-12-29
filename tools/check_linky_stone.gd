@@ -55,6 +55,25 @@ func run():
 	check(not sp.inside(place,host.ground(Vector2(-243.,-390.7),true)),"the river greenway is outside the discovery")
 	var roof: float = w.terrain.height(gate.x,gate.y) + park.ARCH_LIFT + 2.63
 	check(roof-p.y>2.2,"arbor has riding headroom")
+	var kiosks: Array = w.kiosks.filter(func(item): return item[2] == place.name)
+	check(kiosks.size() == 1, "one map board by the garden entrance")
+	if kiosks.size() == 1:
+		var board: Vector2 = kiosks[0][1]
+		check(is_nan(w._falls_bench_y(board)), "map board leaves the arbor path clear")
+		check(absf(kiosks[0][0].y - host.ground(board, true).y) < .15, "read the map below the viaduct")
+	var legs := 0
+	for walk in w.get_node("FallsDistrict").bench_profiles:
+		if walk.id not in [walks.EAST_LEG, walks.WEST_LEG]: continue
+		var steepest := 0.
+		for k in range(1, walk.P.size()):
+			steepest = maxf(steepest, absf(walk.h[k] - walk.h[k-1]) / walk.P[k].distance_to(walk.P[k-1]))
+		check(steepest < .06, "step-free walk to the brick landing from " + walk.id)
+		var end: Vector2 = walk.P[-1] if walk.id == walks.EAST_LEG else walk.P[0]
+		for k in 10:
+			var q := end.lerp(walks.LANDING, k / 10.)
+			check(is_finite(w._falls_bench_y(q)), "continuous paving at %s" % q)
+		legs += 1
+	check(legs == 2, "both garden paths meet the greenway")
 	for s in walks.connections():
 		var holes := 0
 		for i in range(1,s.pts.size()):

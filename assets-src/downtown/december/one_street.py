@@ -1,5 +1,6 @@
 """The street level of ONE Greenville, wall by wall."""
 from onewf_street import *  # noqa: F401,F403
+from historic import letters
 from one_greenville import (TAN, TAN2, JOINT, CLAY, BOX, BOX2, SKYGLASS, TEAL, PALE, PALE2, STRIP, FIN, FIN2, LINE,
                             RIB, RIB2, ROSE, ROSE2, CEDAR, CEDAR2, CREAM, BRONZE, IVORY, ROOF, ROOF2, RIM, PANEL,
                             SW, SE, NE, NW, LINK, TIP_W, N2, N3, N4, N5, TIP_E, POD_S, POD_E, GLASS_W, GLASS_E, s_at)
@@ -529,10 +530,10 @@ def plaza(b):
     k.poly(((0, g, .42), (.75, g, 0), (.45, 4.35, 0), (0, 4.35, .42)), PANEL, light=.86)
     doors(b, k, .8, k.width-.35, g+.02, 4.35, 0, 53, leaves=3, recess=.3, top=.7, step=False, colour="3d3633")
     k.quad(k.width-.35, k.width, -1.2, 4.35, .02, "3d3633")
-    disc_x = k.width/2
-    shingle(b, k, disc_x, 4.70, .43, "flower", CORAL, .30)
-    for i in range(6):
-        k.quad(.55+.52*i-.05+(.25 if i > 2 else 0), .55+.52*i+.05+(.25 if i > 2 else 0), 4.62, 4.72, .43, "ffe2a8", LAMP)
+    # The same green fascia turns the corner over both doors. Plain text
+    # in the game's typeface, visible in the view from the blue tables.
+    for tri in letters("ANTHROPOLOGIE", 670):
+        k.poly([(k.width*.5+u*3.76, 4.55+v*.31, .433) for u,v in tri], "201f1d")
     north_side(b, nn, g)
 
 
@@ -547,6 +548,8 @@ def north_side(b, nn, g):
     w.poly(((0, 5.15, 0), (W, 5.15, 0), (W, 5.15, .30), (0, 5.15, .30)), IVORY, light=.64)
     head = 5.15
     w.quad(0, 12.0, 4.35, head, .02, PANEL)
+    for tri in letters("ANTHROPOLOGIE", 670):
+        w.poly([(8.05+u*5.04, 4.55+v*.37, .052) for u,v in tri], "201f1d")
     display(b, w, .35, 3.75, g+.25, 4.35, 0, "flowers", 54, split=2, transom=.9, frame="3d3633", riser="3d3633")
     w.quad(0, .35, -1.2, 4.35, .02, "3d3633")
     w.quad(3.75, 4.1, -1.2, 4.35, .02, PANEL)
@@ -556,22 +559,39 @@ def north_side(b, nn, g):
     w.poly(((4.1, 4.35, -.35), (11.9, 4.35, -.35), (11.9, 4.35, 0), (4.1, 4.35, 0)), PANEL, light=.62)
     w.side(4.1, 0, -.35).quad(0, .35, -1.2, 4.35, 0, PANEL)
     w.side(11.9, -.35, 0).quad(0, .35, -1.2, 4.35, 0, PANEL)
-    w.quad(11.9, 13.2, -1.2, head, 0, ROSE)
-    display(b, w, 13.2, 19.6, g+.05, head, 0, None, 58)
-    w.quad(19.6, 25.6, -1.2, head, 0, "e9d3b0", STONE)
+    # The green shop wraps the point. Its long windows have pale rails,
+    # with the display set back behind them and a dark base at the pavement.
+    w.quad(11.9, 13.2, -1.2, head, 0, PANEL)
+    w.quad(19.6, 25.6, -1.2, head, 0, PANEL, light=(.96, .96, 1.08, 1.08))
     bench(b, w, 20.6, 23.0, .20, g-.12)
     planter(b, w, 24.4, .46, g-.18, 1.5, .5, key=20, spots=CORAL)
     globe(b, w, 20.2, 2.95+g*.2)
     globe(b, w, 25.1, 2.95+g*.2)
-    display(b, w, 25.6, 32.4, g-.05, head, 0, None, 59)
-    w.quad(32.4, 33.6, -1.2, head, 0, ROSE)
+    for a, c, y, theme, key in ((13.2, 19.6, g+.05, "dresses", 58), (25.6, 32.4, g-.05, "plants", 59)):
+        sill = y+.56
+        w.quad(a, c, -1.2, y, .02, GRANITE)
+        w.bar(a-.03, c+.03, y-.08, y+.02, -.02, .13, RIMC, ends="tb")
+        w.reveal(a, c, y, head, 0, -.10, BRONZE)
+        # Paired bronze panels below each dress form, one solid plinth below the pots.
+        # Keep the face at the original glass line for the street collision bake.
+        panels = 6 if theme == "dresses" else 1
+        for i in range(panels):
+            w.quad(a+(c-a)*i/panels, a+(c-a)*(i+1)/panels, .46, sill, -.10, BRONZE, light=.92 if i % 2 else 1.)
+        w.reveal(a, c, sill, head, -.10, -1.08, WARM, sill=WOOD)
+        w.quad(a, c, sill, head, -1.08, "bedaca", SHOP, lit(key))
+        stock(b, w, a+.2, c-.2, sill+.01, -.60, theme, key)
+        if theme == "plants":
+            # The kit's hanging pot has a short cord. Continue it to this taller head.
+            x, z = world(w, b.o, a+.2+(c-a-.4)*.30, -.55)
+            rod(b.m, (x, sill+2.21, z), (x, head, z), .012, WOOD2, b.o, 3)
+        for rail in (3.48, 4.35):
+            w.bar(a, c, rail-.03, rail+.03, -.17, -.10, IVORY, ends="tb")
+    w.quad(32.4, 33.6, -1.2, head, 0, PANEL)
     display(b, w, 33.6, 40.4, g-.1, head, 0, None, 60)
     w.quad(40.4, 42.5, -1.2, head, 0, ROSE)
     doors(b, w, 42.5, 44.9, g-.25, 4.2, 0, 61, recess=.7, colour=CEDAR2, ground=g-.38)
     w.quad(42.5, 44.9, 4.2, head, 0, ROSE)
     w.quad(44.9, W, -1.2, head, 0, ROSE)
-    awning(b, w, 13.3, 19.5, 4.45, .85, 1.2, (TEALC, MILK), n=9)
-    awning(b, w, 25.7, 32.3, 4.45, .85, 1.2, (MUSTARD, MILK), n=9)
     awning(b, w, 33.7, 40.3, 4.45, .85, 1.2, (CORAL, MILK), n=9)
     tableset(b, w, 16.4, .72, g-.05, MUSTARD)
 

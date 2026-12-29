@@ -181,7 +181,22 @@ func _prepare_entries():
 	# neighbourhood houses: the door is the kit's entrance marker, on the porch, facing the street
 	var house_doors: Array = []
 	var house_grid := {}
-	var serial := 0
+	# Save files store the day's visits by door ID. Even unrelated street
+	# edits can change the kit order. Freeze the 2.72.0 porch positions
+	# (index = former serial, X/Z in decimetres) and key new doors by lot.
+	# When a footprint moved with the 1:1 map correction, its optional
+	# third field identifies the original OSM way. Never give its serial
+	# to another house at the old coordinates or on an adjacent lot.
+	var original: Array = JSON.parse_string(FileAccess.get_file_as_string("res://data/content/door_ids_272.json"))
+	var by_door := {}
+	var by_way := {}
+	for i in original.size():
+		var prior: Array = original[i]
+		if prior.size() == 3:
+			by_way[prior[2]] = i
+		else:
+			by_door[Vector2i(prior[0], prior[1])] = i
+	var ways: Dictionary = w.house_ways if "house_ways" in w else {}
 	for id in w.kits:
 		if not str(id).begins_with("house_"): continue
 		var md: Dictionary = w.house_catalog.get(id,{})
@@ -192,11 +207,15 @@ func _prepare_entries():
 			var door: Vector3 = xf * Vector3(ent[0], ent[1], ent[2])
 			var f: Vector3 = -xf.basis.z
 			var n := Vector2(f.x, f.z).normalized()
-			var rec := [Vector2(door.x, door.z), n, door.y, serial, id]
+			var key := Vector2i(roundi(door.x*10.), roundi(door.z*10.))
+			var way: String = ways.get(Vector2(xf.origin.x, xf.origin.z), "")
+			var serial: int = by_way.get(way, -1) if way != "" else by_door.get(key, -1)
+			var visit := "house_%d" % serial if serial >= 0 else "house_lot_%d_%d" % [
+				roundi(xf.origin.x*10.), roundi(xf.origin.z*10.)]
+			var rec := [Vector2(door.x, door.z), n, door.y, visit, id]
 			house_doors.append(rec)
 			var hc := Vector2i(floori(door.x / 16.0), floori(door.z / 16.0))
 			house_grid.get_or_add(hc, []).append(rec)
-			serial += 1
 	var named := {}
 	for v in catalog.homes + catalog.venues:
 		var q := Vector2(float(v.x), float(v.z))
@@ -229,7 +248,7 @@ func _prepare_entries():
 			_index_entry(r)
 	for h in house_doors:
 		if named.has(h[3]): continue
-		_index_entry(_door_rec({"id":"house_%d" % h[3],"name":"Neighborhood house","kind":"visit","kit":h[4]}, h[0], h[1], h[2]))
+		_index_entry(_door_rec({"id":h[3],"name":"Neighborhood house","kind":"visit","kit":h[4]}, h[0], h[1], h[2]))
 	# Street doors downtown, the painted ones that are no shop. She does not go in: content/doorstep.gd.
 	for b in w.dt_list:
 		var at: Array = doorstep.street_doors.get(b.slug, [])

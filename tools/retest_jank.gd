@@ -34,6 +34,10 @@ func _initialize():
 	world.set_process(false)
 	world.set_physics_process(false)
 	world.pump_budget_ms = 10000.0
+	# Load the same surrounding tiles and trail decks as a rider. The 32 m
+	# buckets below group samples and are not the world's 256 m tile keys.
+	world.tier = world.tier.duplicate()
+	world.tier.stream = 180.0
 	var groups := {}
 	for item in input.offenders:
 		if not item.issue in ["fall_through", "high_collider", "missing_collider"]:
@@ -53,9 +57,7 @@ func _initialize():
 		var at := Vector2(key) * 32.0 + Vector2.ONE * 16.0
 		world.terrain.cam.global_position = Vector3(at.x, world.terrain.height(at.x, at.y) + 2.0, at.y)
 		world.terrain.stream(at)
-		world._stream_glbs([at], -1, -1.0, true)
-		for tile in [world._cell(at), world._cell(at + Vector2(16,16)), world._cell(at - Vector2(16,16))]:
-			if not world._built.has(tile): world._build_tile(tile)
+		world.stream([at], -1)
 		world._walk_step(10000.0)
 		world.update_colliders([world.terrain.cam.global_position])
 		for frame in 4:
@@ -67,6 +69,9 @@ func _initialize():
 			if current_surface:
 				if item.type == "park" or item.type == "landmark_pad":
 					expected = world.surface_y(p)
+				elif str(item.type).begins_with("roads_") and str(item.type).ends_with("_deck"):
+					var top: float = world.bridge_deck_top(p)
+					if is_finite(top): expected = top
 				elif str(item.type).begins_with("roads_") or item.type in ["trail", "main_street"]:
 					expected = world.ground_y(p)
 			var reg: Vector2i = Vector2i((p / world.terrain._reg_m).floor())

@@ -285,6 +285,22 @@ func paving_joins():
 					gaps += 1
 	check(ends.size()==6 and gaps==0,"Six paved approaches, %d gaps to the draped trail" % gaps)
 
+# Run after paving_joins, which tests the bare ribbon before crosswalk cuts.
+func willard_rider_lift():
+	for i in [4,5,75]: city._index_line(city.world_json.trail[i],3.,true)
+	city._trail_crossings(city.world_json)
+	var lift := 0.
+	for p: Vector2 in [Bridges.WILLARD_JOIN,Bridges._willard(21.,4.97)]:
+		lift = maxf(lift,absf(city.lift_at(p,true)))
+	var bank := Bridges.WILLARD_JOIN.move_toward(Bridges.WILLARD_NORTH,10.)
+	check(lift < .001 and is_equal_approx(city.lift_at(bank,true),city.Y.trail),
+		"no extra rider lift on Willard landings, normal lift on bank trail")
+	var cross := Bridges._willard(22.62,2.6)
+	var paint: float = city.terrain.height(cross.x,cross.y) + city.Y.roads + city.CROSSWALK_ROAD_LIFT
+	var paving := Bridges.floor_y(city._unity_trail_bridges,cross)
+	check(paint > paving and absf(paving + city.lift_at(cross,true) - paint) < .001,
+		"only lift from the landing to the overlapping crosswalk")
+
 func run():
 	city = load("res://world/world_builder.gd").new()
 	city.world_json = JSON.parse_string(FileAccess.get_file_as_string("res://data/world.json"))
@@ -304,11 +320,11 @@ func run():
 	# Use the collision shapes which would be activated by the tile streamer.
 	var body := StaticBody3D.new()
 	root.add_child(body)
-	for cols: Array in city._cols.values():
-		for i in range(0,cols.size(),2):
+	for cols: Dictionary in city._cols.values():
+		for i in cols.shapes.size():
 			var shape := CollisionShape3D.new()
-			shape.shape = cols[i]
-			shape.transform = cols[i+1]
+			shape.shape = city._cols_shapes[cols.shapes[i]]
+			shape.transform = city._col_transform(cols.columns, i)
 			body.add_child(shape)
 	for trail: Dictionary in city._unity_trail_bridges:
 		body.add_child(Bridges.build(trail,"UnityBridge"))
@@ -328,6 +344,7 @@ func run():
 	paving_joins()
 	bank_trail("Downstream Hudson",w.trail[25],1,120)
 	bank_trail("Upstream Willard",w.trail[75],-2,60)
+	willard_rider_lift()
 	body.free()
 	city.terrain.free()
 	city.free()

@@ -2,11 +2,11 @@
 """Data checks for game/data/path_grade.json (tools/osm/path_grade.py) against world.json and the heightmap, no Godot:
 
   * the overlay was cut for this heightmap and this world.json (sizes, sidewalk count and ends, bridge keys);
-  * every bridge deck meets the terrain at both ends within 5 cm of the approach road's drape (flush, no step);
-  * every deck's grade <= 9 %, and River St's girders (deck - 1.22 m) clear the SRT by >= 2.4 m;
-  * the trail beneath each OSM deck has >= 4 m of passage under the slab (>= 2.4 m under River St's girders);
-  * the landmark decks (Unity Park) have terrain within 5 cm of the deck end top at both ends;
-  * no trail step > 20 % (2 m samples) in the graded stretches outside the documented exception zones.
+  * each road profile meets the raster within 12 cm at its endpoints and has grade <= 9 %;
+  * base trail clearance >= 3 m under the slab, >= 2.4 m under River Street's shallow girders.
+    South Church's short decks and the underlying trail are both regraded in the engine.
+  * Unity Park bridge ends meet their individual baked landing heights within 6 cm;
+  * report trail steps > 20 % at 2 m intervals outside the documented exception zones.
 
 Run from the repo root:  python3 tools/check_path_grade.py     (exit 0 = PASS)
 """
@@ -40,7 +40,6 @@ def main():
         E[j, i] = h
     recs = P.merged_roads(world["roads"])
     keys = {P.key_of(r["pts"][0], r["pts"][-1]) for r, _ in recs}
-    trail_lines = [P.LineString(l) for l in world["trail"]] if hasattr(P, "LineString") else None
     from shapely.geometry import LineString, Point
     trail_lines = [LineString(l) for l in world["trail"]]
     for b in doc["bridges"]:
@@ -57,7 +56,12 @@ def main():
             check(abs(ground - yy) < 0.12, "%s: deck %s %.2f vs terrain %.2f (flush within 12 cm)" % (tag, label, yy, ground))
         L = LineString(road["pts"])
         least = 99.0
+        # At the trail, falls_district.gd::_river_st_bridge uses a 12 cm
+        # web below the 37 cm slab. The full-height beams stop on either side.
+        depth = b["thick"] + (0.12 if b["name"] == "River Street" else 0.0)
         for t in trail_lines:
+            if L.distance(t) >= b["deck_hw"] - 1.0:
+                continue
             for s in np.arange(0.0, t.length, 1.0):
                 q = t.interpolate(s)
                 if L.distance(q) < b["deck_hw"] - 1.0:
@@ -65,22 +69,22 @@ def main():
                     if ub < 3.0 or ub > b["len"] - 3.0:
                         continue
                     deck = float(np.interp(ub, u, y))
-                    girder = 1.22 if b["name"] == "River Street" else b["thick"]
-                    least = min(least, deck - girder - (R.at(q.x, q.y, E) + 0.2))
+                    least = min(least, deck - depth - (R.at(q.x, q.y, E) + 0.2))
         if least < 90:
             need = 2.4 if b["name"] == "River Street" else 3.0
-            if b["name"] == "South Church Street" and b["len"] < 100:
-                # the Camperdown gorge pair: the road lips are only 2.6 m over the SRT's floor; better than the old deck (0.8 m), not
-                # rideable (needs a raised deck or a deeper cut): reported, not failed
-                print("WARN  %s: passage under the deck over the trail %.2f m (< %.1f m: gorge, see report)" % (tag, least, need))
+            if b["key"] in {"2272,3123|2138,3507", "2223,3540|2369,3160"}:
+                # church_bridge.gd changes both the southern abutments and
+                # the bed. check_b40_srt_bridges.gd probes the final colliders.
+                print("WARN  %s: %.2f m before the Church Street runtime grades" % (tag, least))
             else:
                 check(least >= need, "%s: passage under the deck over the trail %.2f m >= %.1f m" % (tag, least, need))
-    for d in P.span_decks():
+    for d in P.span_deck_levels(R, world, P.span_decks()):
         c, ax, hs = np.array(d["c"]), np.array(d["ax"]), d["hs"]
-        e0, e1 = c - ax * hs, c + ax * hs
-        T = max(R.at(*e0, R.h), R.at(*e1, R.h))
-        for label, e in (("west", e0), ("east", e1)):
-            check(abs(R.at(e[0], e[1], E) - T) < 0.06, "%s %s end: terrain %.2f vs deck end top %.2f" % (d["id"], label, R.at(e[0], e[1], E), T))
+        levels = doc["span_decks"][d["id"]]["t"]
+        check(levels == [round(d["T0"], 3), round(d["T1"], 3)], "%s: landing levels match both banks" % d["id"])
+        for label, e, top in (("-X", c - ax * hs, levels[0]), ("+X", c + ax * hs, levels[1])):
+            ground = R.at(*e, E)
+            check(abs(ground - top) < 0.06, "%s %s end: terrain %.2f vs deck end top %.2f" % (d["id"], label, ground, top))
     riv = [LineString(l) for l in world["river"] if len(l) > 1]
     steep = 0
     for l in world["trail"]:

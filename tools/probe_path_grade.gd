@@ -2,7 +2,7 @@
 # Run from game/ with an isolated XDG_DATA_HOME:  godot --headless --path . -s ../tools/probe_path_grade.gd
 #   -- --report=PATH writes the numbers as JSON; --skip-trail-scan skips the whole-trail grade scan.
 # Prints PATH_GRADE lines and PASS / FAIL (rendered deck, collider and profile agree within 5 cm; the landmark decks meet
-# trail ribbon, terrain collider and ground_y within 6 cm; no trail step > 12 % within the graded stretches).
+# trail ribbon, paved landings, rider and ground_y within 6 cm; no trail step > 12 % within the graded stretches).
 extends SceneTree
 
 var world: Node3D
@@ -49,19 +49,24 @@ func _top(tris: Array, p: Vector2, below := INF) -> float:  # highest rendered t
 			best = maxf(best, y)
 	return best
 
-func _ray(p: Vector2, y_from: float, y_to: float) -> float:
+func _hit(p: Vector2, y_from: float, y_to: float) -> Dictionary:
 	var q := PhysicsRayQueryParameters3D.create(Vector3(p.x, y_from, p.y), Vector3(p.x, y_to, p.y))
 	q.collision_mask = 1
-	var hit: Dictionary = root.get_world_3d().direct_space_state.intersect_ray(q)
+	return root.get_world_3d().direct_space_state.intersect_ray(q)
+
+func _ray(p: Vector2, y_from: float, y_to: float) -> float:
+	var hit := _hit(p, y_from, y_to)
 	return hit.position.y if hit else -INF
 
 func _ready_world(center: Vector2) -> void:
+	world.stream_focus = center
 	world.terrain.cam.global_position = Vector3(center.x, world.ground_y(center) + 3.0, center.y)
 	world.terrain.stream(center)
 	world.stream([center], -1.0)
 	world.update_colliders([world.terrain.cam.global_position])
-	if world.terrain.t3d:
-		world.terrain.t3d.get_collision().update(true)
+	# Terrain3D can still be over the previous bridge on a long jump.
+	# Use the same snap guard as the live terrain while the new ring loads.
+	world.terrain._collide_rebuild()
 	for f in 12:
 		await physics_frame
 	world.update_colliders([world.terrain.cam.global_position])
@@ -154,6 +159,30 @@ func _academy() -> void:
 			_fail("bridge from %s" % first[0])
 	report["bridges"] = rows
 
+# The trail turns at several landings. Follow each opening across the
+# outer edge of the paving too, where an axis ray can miss the trail.
+func _landing_steps(c: Vector2, hs: float) -> float:
+	var worst := 0.0
+	for edges: Array in world.UNITY_GROUNDS.TRAIL_EDGES.values():
+		for edge in edges:
+			var a: Vector2 = edge[0]
+			var b: Vector2 = edge[1]
+			if c.distance_to((a + b) * .5) > hs + 24.0:
+				continue
+			var normal := a.direction_to(b).orthogonal()
+			for fraction in [.25, .5, .75]:
+				var prev := NAN
+				for j in range(-6, 7):
+					var p := a.lerp(b, fraction) + normal * (.1 * j)
+					var y: float = world.ground_y(p)
+					var floor_y := _ray(p, y + .5, y - 1.)
+					if not is_finite(floor_y):
+						_fail("missing trail support at %s" % p)
+					elif is_finite(prev):
+						worst = maxf(worst, absf(floor_y - prev))
+					prev = floor_y
+	return worst
+
 func _unity() -> void:
 	var rows := []
 	for g: Array in world._span_geo:
@@ -165,6 +194,14 @@ func _unity() -> void:
 		var tris := []
 		for m in _meshes("trail"):
 			tris.append_array(_tris(m, rect))
+		var paving := []
+		for prefix in ["auro_landings", "spinx_landings"]:
+			for m in _meshes(prefix):
+				paving.append_array(_tris(m, rect))
+		var lip := _landing_steps(c, hs)
+		var landed := [0, 0]
+		var worst_paving := 0.0
+		var worst_rider := 0.0
 		var worst_ribbon := 0.0
 		var worst_step := 0.0
 		var prev := NAN
@@ -174,20 +211,37 @@ func _unity() -> void:
 			var p := c + ax * t
 			var over := absf(t) - hs
 			var gy: float = world.ground_y(p)
-			var phys := _ray(p, gy + 3.0, gy - 6.0)
+			var hit := _hit(p, gy + 3.0, gy - 6.0)
+			var phys: float = hit.position.y if hit else -INF
 			var ribbon := _top(tris, p, gy + 0.5)
-			if over > 0.05:  # the approaches: ribbon, ground_y and the terrain collider under the visual lift
+			if not hit:
+				_fail("missing landmark support at %s" % p)
+			elif over > 0.05:
+				# The two plaza floors are already at paving height. A terrain
+				# hit instead supports a draped ribbon above the collision bed.
+				var panel := _top(paving, p, gy + 0.5)
+				var on_panel: bool = hit.collider.name in ["auro_floor", "spinx_floor"]
+				if on_panel != is_finite(panel):
+					_fail("landing mesh/collider mismatch at %s (%s)" % [p, hit.collider.name])
+				if on_panel and is_finite(panel):
+					landed[int(t > 0.0)] += 1
+					worst_paving = maxf(worst_paving, maxf(absf(phys - panel), absf(gy - panel)))
 				if is_finite(ribbon):
 					worst_ribbon = maxf(worst_ribbon, absf(ribbon - gy))
-				if is_finite(phys):
-					var lift: float = world.lift_at(p)
-					if absf((phys + lift) - gy) > 0.06:
-						worst_ribbon = maxf(worst_ribbon, absf((phys + lift) - gy))
+				var supported: float = phys if on_panel else phys + world.lift_at(p)
+				worst_ribbon = maxf(worst_ribbon, absf(supported - gy))
+				var rider: float = phys + world.rider_lift(p, phys)
+				worst_rider = maxf(worst_rider, absf(rider - gy))
+				if is_finite(panel) or is_finite(ribbon):
+					worst_rider = maxf(worst_rider, absf(rider - maxf(panel, ribbon)))
 			if is_finite(prev) and is_finite(phys):
 				worst_step = maxf(worst_step, absf(phys - prev))
 			prev = phys
 			lines.append("%.1f:%.3f/%.3f/%.3f" % [t, gy, phys, ribbon if is_finite(ribbon) else -99.0])
 			t += 1.0
+		if 0 in landed:
+			_fail("missing paved approach at %s" % c)
+		print("PATH_GRADE landing samples ", landed, " worst paving %.3f m, rider %.3f m, outer step %.3f m" % [worst_paving, worst_rider, lip])
 		# the deck ends meet the terrain: the collider just outside vs just inside
 		var end_gap := 0.0
 		for sgn in [-1.0, 1.0]:
@@ -211,10 +265,11 @@ func _unity() -> void:
 					best_q = q
 			axis_off = maxf(axis_off, absf((best_q - c).dot(az)))
 		rows.append({"centre": [c.x, c.y], "half_span": hs, "trail_axis_offset_m": axis_off, "deck_end_top": g[3], "worst_ribbon_vs_ground_m": worst_ribbon,
+			"landing_samples": landed, "worst_outer_step_m": lip, "worst_paving_m": worst_paving, "worst_rider_m": worst_rider,
 			"worst_1m_collider_step_m": worst_step, "end_collider_gap_m": end_gap, "samples": lines})
 		print("PATH_GRADE landmark deck (%.0f,%.0f) span %.0f: end top %.3f, ribbon/ground diff %.3f m, worst 1 m collider step %.3f m, end gap %.3f m, trail off the axis at the ends %.2f m" % [
 			c.x, c.y, hs * 2.0, g[3], worst_ribbon, worst_step, end_gap, axis_off])
-		if worst_ribbon > 0.06 or end_gap > 0.08 or axis_off > 0.15:
+		if worst_ribbon > 0.06 or worst_paving > 0.06 or worst_rider > 0.06 or lip > 0.06 or end_gap > 0.08 or axis_off > 0.15:
 			_fail("landmark deck at %s" % c)
 	report["landmark_decks"] = rows
 
@@ -317,7 +372,10 @@ func _initialize() -> void:
 	world = load("res://world/world_builder.gd").new()
 	root.add_child(world)
 	await process_frame
-	world.set_physics_process(false)  # its own update_colliders (round the title focus) would drop the tiles this probe loads far away
+	# The probe drives both streaming and collision at the surveyed decks.
+	# A simultaneous title-camera stream would evict them after each jump.
+	world.set_process(false)
+	world.set_physics_process(false)
 	print("PATH_GRADE data: ", {"edits": world._pg.get("edits", 0), "bridges": world._pg.get("bridges", {}).size(),
 		"road_hw": world._pg.get("road_hw", {}).size(), "span_decks": world._span_geo.size(), "osm_decks": world._osm_bridge_lines.size()})
 	_sidewalks()

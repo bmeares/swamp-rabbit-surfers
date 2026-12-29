@@ -10,7 +10,9 @@ const WELBORN = preload("res://world/welborn.gd")
 const RACK = preload("res://world/market/delivery_cycle.res")
 const OVEN = preload("res://world/market/pizzeria.res")
 const TOWN = preload("res://world/town_flowers.gd")	# the lamp with its basket, the planter
-const BISTRO = preload("res://world/market/bistro.res")
+const ONE = preload("res://world/one_city_plaza.gd")
+const EMPTY_TABLE = preload("res://world/market/one_table.res")
+const BISTRO = preload("res://world/market/one_bistro.res")
 const SHADE = preload("res://world/market/shade.res")
 const BENCH = preload("res://world/market/reading_bench.res")
 const BORDER = preload("res://world/market/plaza_tree.res")
@@ -30,6 +32,8 @@ func _ready():
 	_washington()
 	_park()
 	_plaza()
+	preload("res://world/camperdown_plaza.gd").add_seats(seats)
+	preload("res://world/poinsett_plaza.gd").add_seats(seats)
 	preload("res://world/court_terrace.gd").new().build(self)
 	_reading()
 	_concert_terrace()
@@ -274,6 +278,10 @@ func _grove(at: Vector2, kind: PackedScene, yaw: float, height: float) -> MeshIn
 	var border := _at("PlazaGarden",BORDER,at,yaw,false,125.)
 	_solid(border,Vector3(0,.142,0),Vector3(2.74,.31,2.74))
 	_solid(border,Vector3(0,1.88,0),Vector3(.376,3.75,.376))
+	_tree(border,kind,height)
+	return border
+
+func _tree(border: Node3D, kind: PackedScene, height: float):
 	var tree := kind.instantiate() as Node3D
 	var paint := Canopy.material(kind.resource_path,Canopy.season)
 	var h := Canopy.limbed_height(kind.resource_path.get_file().get_basename())
@@ -283,44 +291,66 @@ func _grove(at: Vector2, kind: PackedScene, yaw: float, height: float) -> MeshIn
 		part.material_override = paint
 		part.visibility_range_end = 167.
 	border.add_child(tree)
-	return border
 
 func _plaza():
-	# ONE City Plaza is east of Methodical, on the same axis as the plaza's
-	# overhead lamps. Leave the north-south walking line and the quest ring free.
-	var origin := Vector2(164.,-716.)
-	var east := Vector2(.936,.352).normalized()
-	var south := Vector2(-east.y,east.x)
-	var center := origin-east*7.62-south*4.54
-	var yaw := -east.angle()
-	var roof := _at("OneCityPlaza",SHADE,center,yaw,false,140.)
-	for i in 4:
-		var x := (i-1.5)*4.8
-		var z := 1.32*(cos(x*.19)-.69)
-		for side in [-1.,1.]:
-			_solid(roof,Vector3(x,2.22,z+side*.48),Vector3(.17,4.7,.17))
+	# The eastern end is the entrance from Main. Keep the line down the
+	# middle of the plaza clear on the way to Tina and Methodical.
+	var yaw := -ONE.EAST.angle()
+	var roof := _at("OneCityPlaza",SHADE,ONE.point(ONE.SHADE_U,ONE.SHADE_V),yaw,false,185.)
+	for x: float in ONE.MASTS:
+		for side: float in [-1.,1.]:
+			var pos := Vector3(x,2.5+x*ONE.GRADE,ONE.sweep(x)+side*ONE.MAST_HALF)
+			_solid(roof,pos,Vector3(.22,5.55,.22))
 	for k in 3:
 		var label := Label3D.new()
 		label.font = Fonts.bold()
 		label.text = ["ONE","CITY","PLAZA"][k]
 		label.font_size = 78
-		label.modulate = Color("322d23")
+		label.modulate = Color("28272a")
 		label.outline_size = 0
-		label.pixel_size = .0042 if k==0 else .00147
-		label.position = Vector3(7.565,[3.132,2.528,2.382][k],-.161)
+		label.double_sided = false
+		label.pixel_size = .0056 if k==0 else .00164
+		label.position = Vector3(ONE.TOTEM.x+.14,[3.35,2.75,2.59][k],ONE.sweep(ONE.MASTS[-1])+ONE.TOTEM.y)
 		label.rotation.y = PI/2.
 		if k==0: label.rotate_object_local(Vector3.BACK,-PI/2.)
-		label.visibility_range_end = 51.
+		label.visibility_range_end = 64.
 		roof.add_child(label)
-	for i in 3:
-		var x := (i-1)*4.8
-		var offset := east*x+south*(1.32*(cos(x*.19)-.69))
-		var table := _at("CoffeeTable"+str(i),BISTRO,center+offset,yaw+i*.322,false,68.)
+	for i in ONE.TABLES.size():
+		var uv: Vector2 = ONE.TABLES[i]
+		var mesh: Mesh = BISTRO if i in [0,2,4,6,9,12] else EMPTY_TABLE
+		var angle := yaw+sin(i*1.75)*.43
+		var table := _at("CoffeeTable"+str(i),mesh,ONE.point(uv.x,uv.y),angle,false,92.)
 		_solid(table,Vector3(0,.342,0),Vector3(.47,.734,.47))
-		_seat(table,Vector3(0,.513,.837),0.,"ONE City Plaza")
-		_seat(table,Vector3(0,.513,-.837),PI,"ONE City Plaza")
-	_grove(origin-east*3.87+south*1.92,MYRTLE,.77,8.6)
-	_grove(origin-east*10.22-south*9.125,MAPLE,1.69,10.1)
-	_grove(origin-east*7.663+south*9.13,DOGWOOD,-.741,7.2)
-	_grove(origin+east*4.217+south*5.857,MAPLE,.168,8.95)
-	_bench("ONE City Plaza",origin-east*4.86+south*4.1,yaw+.126)
+		_seat(table,Vector3(0,.513,.837),0.,ONE.TITLE)
+		_seat(table,Vector3(0,.513,-.837),PI,ONE.TITLE)
+	for uv: Vector2 in ONE.BENCHES:
+		_bench(ONE.TITLE,ONE.point(uv.x,uv.y),yaw)
+	_grove(ONE.point(-9.,9.5),DOGWOOD,-.741,7.2)
+	_grove(ONE.point(-6.,-8.3),MAPLE,1.69,9.4)
+	_grove(ONE.point(2.2,6.4),MYRTLE,.168,7.95)
+	var trees := ONE.trees()
+	for i in trees.size():
+		var uv := trees[i]
+		var base := Node3D.new()
+		base.position = city.ground(ONE.point(uv.x,uv.y))
+		base.rotation.y = i*2.33
+		add_child(base)
+		_tree(base,MAPLE,8.82+.64*sin(i*4.2))
+	# Carved letters follow the curve of the low, round seat facing Main.
+	var center: Vector3 = city.ground(ONE.point(ONE.LAWN.x,ONE.LAWN.y))
+	var title := "ONE CITY PLAZA"
+	for i in title.length():
+		if title[i]==" ": continue
+		var letter := Label3D.new()
+		letter.font = Fonts.bold()
+		letter.text = title[i]
+		letter.font_size = 72
+		letter.pixel_size = .0032
+		letter.outline_size = 0
+		letter.modulate = Color("38302a")
+		letter.double_sided = false
+		var angle := (i-(title.length()-1)*.5)*.042
+		letter.rotation.y = yaw+PI/2.+angle
+		letter.position = center+letter.basis.z*(ONE.LAWN_RADIUS-.042)+U*.218
+		letter.visibility_range_end = 40.
+		add_child(letter)

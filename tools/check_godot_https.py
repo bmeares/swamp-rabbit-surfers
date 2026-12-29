@@ -2,13 +2,13 @@
 """Verify the deployed threaded Godot export, cross-origin isolation and audio.
 
 Run:
-    python3 tools/check_godot_https.py https://swamprabbitsurfers.com/play
+    python3 tools/check_godot_https.py https://localhost:8443
 Requires Playwright Chromium. Uses a fresh browser profile without secure-origin flags.
 """
 import argparse
 from pathlib import Path
 ap = argparse.ArgumentParser()
-ap.add_argument("origin", nargs="?", default="https://swamprabbitsurfers.com/play", help="deployed HTTPS URL")
+ap.add_argument("origin", help="HTTPS URL of a test export")
 ap.add_argument("--evidence-dir", default="build/community-check")
 ap.add_argument("--quality", choices=["Basic", "Low", "High", "Ultra"], default="Low")
 a = ap.parse_args()

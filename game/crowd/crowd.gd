@@ -8,6 +8,11 @@
 # own crowds once multiplayer v2 returns.
 extends Node3D
 
+const OVERPASSES = preload("res://world/laurens_trail.gd")
+const VERDAE = preload("res://world/verdae_trail.gd")
+const SURVIVORS = preload("res://world/survivors_park.gd")
+const ROAD_SPANS := preload("res://world/road_spans.gd")
+const PLAZA = preload("res://crowd/plaza_crowd.gd")
 const GEO = preload("res://crowd/geo.gd")
 const CONTENT = preload("res://content/content.gd")  # static npc_body(): the NPC library dresser
 const PLAYER = preload("res://player/player.gd")      # WHEEL_R, rider paths
@@ -227,7 +232,7 @@ func _reset_boot_state():
 	_census_t = 0.
 	_classify_t = 0.
 	_nodes = 0
-	for spatial in [crossings,furniture_grid,door_grid,_hot_cache,_hood_cache,_spawn_memo,_zones]:
+	for spatial in [crossings,furniture_grid,door_grid,_here,_hot_cache,_hood_cache,_spawn_memo,_zones]:
 		spatial.clear()
 	main = null
 	_load_done = false
@@ -315,7 +320,18 @@ static func _worker_build_boot(w: Dictionary, ms: Vector3, traffic_script: Scrip
 			break
 	var ls := {}
 	ls.trail = w.trail.map(func(l): return GEO.line(l))
-	ls.sidewalk = w.get("sidewalks", []).map(func(l): return GEO.line(GEO.around(l, TOWNES)))
+	for route: Dictionary in ls.trail:
+		if route.pts.size() < 2: continue
+		if OVERPASSES.access(route.pts) or VERDAE.access(route.pts):
+			route.lane_limit = .55
+		elif OVERPASSES.haywood_line(route.pts):
+			route.lane_limit = 1.25
+	# This worker can start on the title, before World owns a terrain sampler.
+	var spans: Dictionary = ROAD_SPANS.survey().get("spans", {})
+	var near := {}
+	var walks := ROAD_SPANS.fit_walks(w.get("sidewalks", []), w.roads, spans, near)
+	ls.sidewalk = walks.map(func(l): return GEO.line(GEO.around(l, TOWNES)))
+	for i in near: ls.sidewalk[i].span = near[i]
 	ls.bike = []
 	for l in pl.get("bike_lanes", []):
 		ls.bike.append(GEO.line(l))
@@ -329,13 +345,15 @@ static func _worker_build_boot(w: Dictionary, ms: Vector3, traffic_script: Scrip
 			for part in parts:
 				ls.bike.append(GEO.line(part.map(func(c): return GEO.tm(c[1], c[0]))))
 	var rg := {}
+	var routes := ROAD_SPANS.ribbons(spans, true)
 	for r in w.roads:
 		if r["class"] == "cycleway":
 			ls.bike.append(GEO.line(r.pts))
 		if r["class"] in CROSS_CLASSES:
-			for i in r.pts.size() - 1:
-				var a := Vector2(r.pts[i][0], r.pts[i][1])
-				var b := Vector2(r.pts[i + 1][0], r.pts[i + 1][1])
+			var pts: Array = routes.get(ROAD_SPANS.key(r.pts[0], r.pts[-1]), r.pts)
+			for i in pts.size() - 1:
+				var a := Vector2(pts[i][0], pts[i][1])
+				var b := Vector2(pts[i + 1][0], pts[i + 1][1])
 				var dist := a.distance_to(b)
 				var denom := maxf(dist, 0.01)
 				var seen := {}
@@ -350,7 +368,7 @@ static func _worker_build_boot(w: Dictionary, ms: Vector3, traffic_script: Scrip
 	for kind in ls:
 		gr[kind] = _index_lines(ls[kind])
 	var t2 := Time.get_ticks_usec()
-	var tr: Dictionary = traffic_script.build_road_graph(w.roads, ms, _index_lines)
+	var tr: Dictionary = traffic_script.build_road_graph(w.roads, ms, _index_lines, spans)
 	var t3 := Time.get_ticks_usec()
 	out.places = pl
 	out.profiles = pr
@@ -417,6 +435,24 @@ func _step_boot(synchronous := false) -> void:
 			patios.append(_patio(Vector2(q[0], q[1])) if patio == Vector3.INF else [Vector2(patio.x, patio.z), true, 0.0])
 		for f in places.get("ambient_food", []):
 			patios.append(_patio(Vector2(f.xz[0], f.xz[1])))
+		# Standalone diners need the ordering point. Both data sources can
+		# refer to the same branch by the survey point inside its walls.
+		var counters: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/content/street_access.json")).restaurants
+		counters.merge(preload("res://world/north_town.gd").boards(), true)
+		var by_site := {}
+		for id in counters:
+			if not places.restaurants.has(id): continue
+			var src: Array = places.restaurants[id]
+			# The two surveys round independently to the nearest decimetre.
+			var origin := Vector2i((Vector2(src[0],src[1])*10.).round())
+			for x in range(-1,2):
+				for z in range(-1,2):
+					by_site[origin + Vector2i(x,z)] = Vector2(counters[id][0],counters[id][1])
+		for seat in patios:
+			if not seat[1]: seat[0] = by_site.get(Vector2i((seat[0]*10.).round()),seat[0])
+		patios = patios.filter(func(q): return not PLAZA.furnished(q[0]))
+		# A private sidewalk. Keep it out of the random spawn and patio grids.
+		lines.sidewalk.append(PLAZA.route())
 		_boot_timing.patios_ms = (Time.get_ticks_usec() - p_t0) / 1000.0
 		_boot_stage = 2
 		PerfTelemetry.add(&"crowd_setup", Time.get_ticks_usec() - step_t0)
@@ -578,6 +614,9 @@ func _crossings(kind: String, li: int) -> PackedFloat32Array:
 		for s in road_grid.get(_cell(a), []) + (road_grid.get(_cell(b), []) if _cell(a) != _cell(b) else []):
 			var x = Geometry2D.segment_intersects_segment(a, b, s[0], s[1])
 			if x != null:
+				# A road above or below the walk is not a crossing to wait for.
+				if l.has("span") and is_instance_valid(_world) and not _world._bridge_probe(x).is_empty(): continue
+				if kind == "trail" and (OVERPASSES.above_road(x) or VERDAE.above_road(x) or VERDAE.under_i85(x)): continue
 				var sx: float = l.cum[i] + a.distance_to(x)
 				if out.is_empty() or absf(out[-1] - sx) > 5.0:
 					out.append(sx)
@@ -862,7 +901,7 @@ func _step(a: Dictionary, sdt: float, dt: float, ctx: Array, far_a: bool):
 	if a.shop != null:
 		_move_shop(a, sdt)
 	elif a.kind != "":
-		_move_line(a, by_line.get(_line_key(a), []) if not far_a else [], sdt, pos, far_a)
+		_move_line(a, by_line.get(_line_key(a), []) if not far_a or a.cat == "plaza" else [], sdt, pos, far_a)
 	else:
 		_move_free(a, sdt)
 	if a.hidden:  # just went through a shop door
@@ -875,27 +914,36 @@ func _step(a: Dictionary, sdt: float, dt: float, ctx: Array, far_a: bool):
 		if a.shop_t <= 0.0:
 			a.shop_t = rng.randf_range(12.0, 40.0) if a.type != "browser" else rng.randf_range(30.0, 80.0)
 			_try_shop(a)
-	var d: float = a.xz.distance_to(pos)
+	var xz: Vector2 = a.xz
+	var d := xz.distance_to(pos)
 	a.dp = d
-	if a.node != null:
-		a.node.visible = d <= NPC_RENDER_RADIUS
+	var node: Node3D = a.node
+	if node != null:
+		node.visible = d <= NPC_RENDER_RADIUS
 	var fine_radius: float = ctx[0]
-	if d < fine_radius and a.node == null and (ctx[1] > 0 or not pool.get(_shelf(a), []).is_empty()) and (_nodes < roundi(NODE_CAP[quality] * MOBILE_SCALE) or d < 18.0):
+	if d < fine_radius and node == null and (ctx[1] > 0 or not pool.get(_shelf(a), []).is_empty()) and (_nodes < roundi(NODE_CAP[quality] * MOBILE_SCALE) or d < 18.0):
 		if pool.get(_shelf(a), []).is_empty():
 			ctx[1] -= 1
 		_take(a)
-	elif (fine_radius < 1.0 or d >= fine_radius + 10.0) and a.node != null:
+		node = a.node
+	elif (fine_radius < 1.0 or d >= fine_radius + 10.0) and node != null:
 		_give(a)
+		node = null
 	# the ground under the agent: re-sampled once it has moved 0.75 m (perf round: a terrain sample per agent per
 	# frame); trail: through the Springer tunnel
-	if a.xz.distance_squared_to(a.get("gxz", Vector2.INF)) > 0.5625:
-		a.gxz = a.xz
+	if xz.distance_squared_to(a.get("gxz", Vector2.INF)) > 0.5625:
+		a.gxz = xz
 		var gy0 = a.get("gy")  # b40 BRIDGES: its own height, so a deck over the trail (the Auro over the SRT) never lifts it up onto it
-		a.gy = main.ground(a.xz, a.kind == "trail", a.kind == "", float(gy0) - SURF_Y[a.kind] if gy0 != null else NAN).y + SURF_Y[a.kind]  # on a line: its own ribbon's lift (cheaper than a surface search)
+		var surface: float = PLAZA.ONE.HEIGHT if a.cat == "plaza" and a.kind == "sidewalk" else SURF_Y[a.kind]
+		# Trail 58 is on physical paving and timber at the overlook. Ease
+		# out its usual 20 cm ribbon lift before the two western joints.
+		if a.kind == "trail" and a.li == SURVIVORS.LEAP_TRAIL and SURVIVORS.LEAP_CORRIDOR.has_point(xz):
+			surface *= 1. - smoothstep(205., 213., xz.x)
+		a.gy = main.ground(xz, a.kind == "trail", a.kind == "", float(gy0) - surface if gy0 != null else NAN).y + surface
 	var y: float = a.gy + a.get("lift", 0.0)  # a.gy: the drawn surface under the agent (ribbon lift incl.)
-	if a.node:
-		a.node.position = Vector3(a.xz.x, y, a.xz.y)
-		a.node.rotation.y = a.yaw + a.turned
+	if node:
+		node.position = Vector3(xz.x, y, xz.y)
+		node.rotation.y = a.yaw + a.turned
 		_pose(a, dt, d)
 	else:
 		_far_write(a, y)
@@ -967,13 +1015,22 @@ func _begin_census(who: int):
 		var at: Vector2 = a.xz
 		if a.parent == null and at.distance_to(_spots[_nearest(at)]) > RING + 20.0:
 			despawn(a)
-		elif alone or _nearest(at) == who:
+		elif alone or _nearest(PLAZA.CENTER if a.cat == "plaza" else at) == who:
 			have.get_or_add(a.cat, []).append(a)
 	_spawn_memo.clear()
 	var want := targets(pos)
 	if not alone:
 		for cat in want: want[cat] = ceili(want[cat] * 0.5)
-	_census = {"pos": pos, "want": want, "have": have, "cats": KINDS.duplicate()}
+	# One plaza even in split-screen. Its visitors come out of the nearer
+	# rider's existing sidewalk allowance, including the two on the stone.
+	var cats := KINDS.duplicate()
+	if alone or _nearest(PLAZA.CENTER) == who:
+		want.plaza = PLAZA.visitors(self, pos, want.sidewalk)
+		want.sidewalk -= want.plaza
+		if want.plaza or have.has("plaza"):
+			cats.push_front("plaza")
+			_spawn_memo.plaza = have.get("plaza", []).duplicate()
+	_census = {"pos": pos, "want": want, "have": have, "cats": cats}
 
 func _census_part(fill := false):
 	var cat: String = _census.cats.pop_back()
@@ -986,7 +1043,7 @@ func _census_part(fill := false):
 		var extra := n_have - want
 		for a in have:
 			if extra <= 0: break
-			if a.parent == null and a.dead == false and (fill or a.xz.distance_to(pos) > NEAR * 0.6):
+			if a.parent == null and a.dead == false and (fill or a.xz.distance_to(pos) > NEAR * 0.6 or (cat == "plaza" and want == 0)):
 				extra -= 1 + (agents.filter(func(k): return is_same(k.parent, a)).size() if a.type == "parent" else 0)
 				despawn(a)
 				n_have -= 1
@@ -1007,7 +1064,7 @@ func _fill_place(budget_us: int, covered: bool):
 		_arrival.want = _census.want
 		_arrival.have = {}
 		for cat in _census.have: _arrival.have[cat] = _census.have[cat].size()
-		_arrival.cats = KINDS.duplicate()
+		_arrival.cats = _census.cats
 		_arrival.tries = 0
 		_census = {}
 		return
@@ -1151,7 +1208,9 @@ func _breed(type: String, start: int) -> String:
 	return best
 
 func spawn(cat: String, pos: Vector2, rmin: float, rmax := RING):
-	if cat in ["trail", "sidewalk", "bike"]:
+	if cat == "plaza":
+		PLAZA.spawn(self, pos, rmin, rmax)
+	elif cat in ["trail", "sidewalk", "bike"]:
 		var cells := _cells_now(cat, pos, rmin, rmax)
 		if cells.is_empty():
 			return
@@ -1170,11 +1229,26 @@ func spawn(cat: String, pos: Vector2, rmin: float, rmax := RING):
 			if cat == "sidewalk" and rng.randf() > {"both": 1.0, "one": 0.6, "none": 0.0}.get(hood(xz).get("sidewalks", "one"), 0.6):
 				continue
 			var type := ("dog" if rng.randf() < DOG_SIDEWALK else "ped") if cat == "sidewalk" else ("cyclist" if cat == "bike" else _pick_trail())
+			var floor_y := NAN
+			var span_dir := 0
+			if l.has("span"):
+				span_dir = 1 if rng.randf() < 0.5 else -1
+				var f := GEO.tangent(l, s) * span_dir
+				var step := _span_step(l, xz, f, LANE.sidewalk)
+				if step.x == -INF: continue
+				floor_y = step.x
+				if is_finite(floor_y):
+					xz += GEO.right(f) * step.y
+					if xz.distance_to(pos) > rmax or xz.distance_to(pos) < rmin: continue
+				type = "ped" # a dog at heel needs another 55 cm beyond the walker
 			var a := _agent(type, cat, xz)
+			if is_finite(floor_y):
+				a.gxz = xz
+				a.gy = floor_y
 			a.kind = cat
 			a.li = ent[k]
 			a.s = s
-			a.dir = 1 if rng.randf() < 0.5 else -1
+			a.dir = span_dir if span_dir else (1 if rng.randf() < 0.5 else -1)
 			a.lane = LANE[cat] * (LANE_FAST / LANE.trail if cat == "trail" and type in WHEELED else 1.0)
 			return
 	elif cat == "shop":  # a window shopper: 1.7 m off a storefront door, facing the glass
@@ -1232,7 +1306,15 @@ func spawn(cat: String, pos: Vector2, rmin: float, rmax := RING):
 		if q[1] and _spawn_memo.has("patio"):
 			near.erase(q)
 		# a table set seats two (one agent, one pooled visual); no set: one diner on a stool near the door
-		var a := _agent("table" if q[1] else "diner", cat, q[0] if q[1] else q[0] + Vector2.from_angle(rng.randf() * TAU) * rng.randf_range(3.0, 7.0))
+		var at: Vector2 = q[0]
+		if not q[1]:
+			var offset := Vector2.from_angle(rng.randf() * TAU) * rng.randf_range(3.0, 7.0)
+			for side in 4:
+				at = q[0] + offset
+				if _yard_ok(at): break
+				if side == 3: return
+				offset = offset.orthogonal()
+		var a := _agent("table" if q[1] else "diner", cat, at)
 		if q[1]: a.yaw = q[2]
 		a.v0 = 0.0
 		a.v = 0.0
@@ -1382,16 +1464,22 @@ func _furniture_offset(a: Dictionary, at: Vector2, f: Vector2, off: float, dt: f
 	var right := GEO.right(f)
 	var target := 0.0
 	var nearest := INF
-	var c := _cell(at)
-	for dx in range(-1, 2):
-		for dz in range(-1, 2):
-			for entry in furniture_grid.get(c + Vector2i(dx, dz), []):
+	# Ahead by at most 2.2 m, laterally by lane + shift and up to 1.2 m
+	# clearance. Visit the intersecting cells in the original x/z order.
+	var lane: float = a.lane + a.shift
+	var reach := Vector2.ONE * (absf(lane) + 3.5)
+	# A repeated vertex has no tangent. Preserve the full lookup for it.
+	var lo := _cell(at - reach) if f != Vector2.ZERO else _cell(at) - Vector2i.ONE
+	var hi := _cell(at + reach) if f != Vector2.ZERO else _cell(at) + Vector2i.ONE
+	for x in range(lo.x, hi.x + 1):
+		for z in range(lo.y, hi.y + 1):
+			for entry in furniture_grid.get(Vector2i(x, z), []):
 				var rel: Vector2 = entry[0] - at
 				var ahead := rel.dot(f)
 				if ahead < -0.9 or ahead > 2.2: continue
 				var lateral := rel.dot(right)
 				var clear: float = float(entry[1]) + 0.6 # 0.4 m gap plus 0.2 m person radius
-				if absf(lateral - (a.lane + a.shift)) >= clear or absf(ahead) >= nearest: continue
+				if absf(lateral - lane) >= clear or absf(ahead) >= nearest: continue
 				var left := lateral - clear
 				var right_off := lateral + clear
 				var chosen := left if absf(left - off) <= absf(right_off - off) + 0.01 else right_off
@@ -1399,6 +1487,39 @@ func _furniture_offset(a: Dictionary, at: Vector2, f: Vector2, off: float, dt: f
 				nearest = absf(ahead)
 	a.furniture_off = move_toward(float(a.furniture_off), target, dt * 1.8)
 	return a.furniture_off
+
+# For the few walks near overpasses, resolve the centreline before applying
+# lane / furniture avoidance. Return (feet height, lateral step). NAN leaves
+# ordinary ground sampling alone, -INF is a dead end at a low soffit or pier.
+func _span_step(l: Dictionary, at: Vector2, f: Vector2, off: float) -> Vector2:
+	var ordinary := Vector2(NAN, off)
+	if not is_instance_valid(_world): _world = main.get_node_or_null("World")
+	if not _world: return ordinary
+	var hit: Array = _world._bridge_probe(at, 1., false, 1. if l.span == "" else .001)
+	if hit.is_empty(): return ordinary
+	var rec: Array = _world._osm_bridge_lines[hit[0]]
+	# Use the builder's original survey key even where a rendered deck
+	# extends onto an approach. A route may encounter several bridges.
+	if rec[12] == "": return ordinary
+	var pts: PackedVector2Array = rec[0]
+	var top: float = _world._bridge_deck_y(rec, hit[1], at) + _world.Y.roads
+	var walk: float = (rec[10].x if hit[2] > 0. else rec[10].y) - .25 # parapet
+	if (l.span != "" and walk > 0. and absf(f.dot(pts[0].direction_to(pts[-1]))) > .8
+			and absf(hit[3] - rec[4] - walk * .5) < .1):
+		var room := maxf(0., walk * .5 - .34) # body radius plus a little slack on bends
+		return Vector2(top + .10, clampf(off, -room, room))
+	var q := at + GEO.right(f) * off
+	var foot: float = _world.ground_y(q, false, false) + SURF_Y.sidewalk
+	if top - .02 - rec[11] - foot < 2.25: return Vector2(-INF, 0.)
+	# Under Church the survey climbs an abutment. Stop before a >35% grade.
+	for p: Vector2 in [q - f * .6, q + f * .6]:
+		if absf(_world.terrain.height(p.x, p.y) + SURF_Y.sidewalk - foot) > .21:
+			return Vector2(-INF, 0.)
+	# A 1.1 x 1.4 m column has a .89 m corner radius. Leave .3 m for the body.
+	for pier in rec[8]:
+		for col in pier.cols:
+			if q.distance_squared_to(Vector2(col[0], col[1])) < 1.44: return Vector2(-INF, 0.)
+	return Vector2(foot, off)
 
 func _next_sidewalk(a: Dictionary, end: Vector2, incoming: Vector2) -> bool:
 	var seen := {}
@@ -1414,12 +1535,13 @@ func _next_sidewalk(a: Dictionary, end: Vector2, incoming: Vector2) -> bool:
 				if li == a.li or seen.has(li): continue
 				seen[li] = true
 				var l: Dictionary = lines.sidewalk[li]
-				if l.len < 3.0: continue
+				if l.len < 3.0 or (l.has("span") and a.type == "dog"): continue
 				for d in [1, -1]:
 					var s: float = 0.0 if d == 1 else l.len
 					var q: Vector2 = GEO.at(l, s)
 					if q.distance_to(end) > 0.22: continue
 					var out: Vector2 = GEO.tangent(l, s) * d
+					if l.has("span") and _span_step(l, q, out, a.lane + a.furniture_off).x == -INF: continue
 					var alignment := incoming.dot(out)
 					if alignment < -0.15: continue # backtracking is the dead-end fallback
 					var score: float = alignment * 3.0 + minf(l.len, 50.0) / 50.0
@@ -1437,6 +1559,11 @@ func _next_sidewalk(a: Dictionary, end: Vector2, incoming: Vector2) -> bool:
 	a.rang.clear()
 	return true
 
+func _turn_back(a: Dictionary):
+	a.turn_from = a.yaw
+	a.turn_left = 0.4
+	a.v = 0.
+
 func _move_line(a: Dictionary, mates: Array, dt: float, ppos: Vector2, far := false):  # far: beyond NEAR + 20 m, unseen: no passing, bells or furniture avoidance
 	if _world == null or not is_instance_valid(_world):
 		_world = main.get_node_or_null("World")
@@ -1451,13 +1578,19 @@ func _move_line(a: Dictionary, mates: Array, dt: float, ppos: Vector2, far := fa
 			a.furniture_off = -a.furniture_off
 			a.rang.clear()
 		return
-	var f: Vector2 = GEO.tangent(l, a.s) * a.dir
 	var target: float = a.v0
 	var pass_ := 0.0
-	for b in mates:  # same line: overtake slower same-direction agents on their left, ring first on wheels
-		if is_same(b, a) or b.dir != a.dir: continue  # identity (== on Dictionaries compares every field: O(n^2) deep)
-		var ahead: float = (b.s - a.s) * a.dir
-		if ahead > 0.0 and ahead < 12.0 and b.v < a.v0 - 0.3:
+	var start: float = a.s
+	var dir: int = a.dir
+	var circuit: bool = a.cat == "plaza"
+	for b: Dictionary in mates:  # same line: overtake slower same-direction agents on their left, ring first on wheels
+		var ahead: float = (float(b.s) - start) * dir
+		if circuit:
+			if is_same(b, a) or b.dir != dir: continue
+			# Even a small difference in pace catches up on a circuit.
+			if fposmod(ahead, l.len) < 2.5: target = minf(target, b.v)
+			continue
+		if ahead > 0.0 and ahead < 12.0 and b.dir == dir and b.v < a.v0 - 0.3:
 			pass_ = -1.4 - a.lane + b.lane - 0.4 if a.kind == "trail" else 0.0
 			if a.type in ["cyclist", "ebike"] and not a.rang.has(b.id) and ahead < 10.0:
 				a.rang[b.id] = true
@@ -1471,7 +1604,7 @@ func _move_line(a: Dictionary, mates: Array, dt: float, ppos: Vector2, far := fa
 	# Trail users on the 4 m Swamp Rabbit Trail smoothly step toward the edge or slow early when a rider
 	# approaches, so joggers and walkers neither clip through a bike nor jump abruptly.
 	if a.kind == "trail" and not far:
-		target = _trail_yield(a, l, f, dt, ppos, target)
+		target = _trail_yield(a, l, dt, ppos, target)
 	else:
 		a.aside = 0.0
 		a.aside_dir = 0
@@ -1492,28 +1625,49 @@ func _move_line(a: Dictionary, mates: Array, dt: float, ppos: Vector2, far := fa
 	a.v = move_toward(a.v, target, dt * (2.5 if a.type in WHEELED else 3.0))
 	a.s += a.v * a.dir * dt
 	if a.s < 0.0 or a.s > l.len:
-		a.s = clampf(a.s, 0.0, l.len)
-		if a.kind == "sidewalk":
+		if a.cat == "plaza":
+			a.s = wrapf(a.s, 0., l.len)
+		elif a.kind == "sidewalk":
+			a.s = clampf(a.s, 0.0, l.len)
 			var end: Vector2 = GEO.at(l, a.s)
 			var incoming: Vector2 = GEO.tangent(l, a.s) * a.dir
 			if _next_sidewalk(a, end, incoming):
 				l = lines.sidewalk[a.li]
 			else: # a genuine dead end: turn in place over 0.4 s, then walk back
-				a.turn_from = a.yaw
-				a.turn_left = 0.4
-				a.v = 0.0
+				_turn_back(a)
 				return
 		else:
+			a.s = clampf(a.s, 0.0, l.len)
 			a.dir = -a.dir
 			a.rang.clear()
-	f = GEO.tangent(l, a.s) * a.dir
-	var at: Vector2 = GEO.at(l, a.s)
+	var path := GEO.frame(l, a.s)
+	var f: Vector2 = path.x * a.dir
+	var at := path.origin
 	var off: float = a.lane + a.shift + float(a.aside)
 	if a.kind == "trail" and _world and "trail_gates" in _world and not _world.trail_gates.is_empty():
 		off *= clampf((_world.gate_dist(at) - 1.0) / 5.0, 0.0, 1.0)  # bollard gates at road crossings: single file through the passage
-	if a.kind == "sidewalk" and not far:
+	# Keep passing cyclists inside the Haywood rails and narrow access paths.
+	if l.has("lane_limit"): off = clampf(off, -l.lane_limit, l.lane_limit)
+	# The open-trail dodge would take a walker through a boardwalk rail.
+	# Keep the surveyed line and the usual passing lanes between guards.
+	if a.kind == "trail" and a.li == SURVIVORS.LEAP_TRAIL and SURVIVORS.LEAP_CORRIDOR.has_point(at):
+		off = lerpf(off, clampf(off, -LANE.trail, LANE.trail), smoothstep(214., 222., at.x))
+	# The plaza circuit already clears the fixed furniture on both sides.
+	if a.kind == "sidewalk" and not far and a.cat != "plaza":
 		off += _furniture_offset(a, at, f, off, dt)
+	if l.has("span"):
+		var step := _span_step(l, at, f, off)
+		if step.x == -INF:
+			a.s = clampf(a.s - a.v * a.dir * dt, 0., l.len)
+			_turn_back(a)
+			return
+		off = step.y
+		if is_finite(step.x):
+			a.gy = step.x
+			a.gxz = at + GEO.right(f) * off
 	var next_xz: Vector2 = at + GEO.right(f) * off
+	if a.kind == "sidewalk" and PLAZA.MAIN.has_point(at):
+		next_xz = PLAZA.main_walk(at, f, off, a.type == "dog")
 	if a.kind == "sidewalk" and a.corner_left > 0.0:
 		a.corner_left = maxf(0.0, float(a.corner_left) - dt)
 		a.xz = a.corner_from.lerp(next_xz, 1.0 - float(a.corner_left) / 0.4)
@@ -1525,7 +1679,7 @@ func _move_line(a: Dictionary, mates: Array, dt: float, ppos: Vector2, far := fa
 		a.t = rng.randf_range(2, 6)
 		a.coast = rng.randf() < 0.35
 
-func _trail_yield(a: Dictionary, l: Dictionary, f: Vector2, dt: float, ppos: Vector2, target: float) -> float:
+func _trail_yield(a: Dictionary, l: Dictionary, dt: float, ppos: Vector2, target: float) -> float:
 	var axz: Vector2 = a.xz
 	var best_xz := ppos
 	var best_v := Vector2.ZERO
@@ -1543,13 +1697,15 @@ func _trail_yield(a: Dictionary, l: Dictionary, f: Vector2, dt: float, ppos: Vec
 		a.aside = move_toward(float(a.aside), 0.0, dt * 1.1)
 		if absf(float(a.aside)) < 0.05: a.aside_dir = 0
 		return target
-	var right: Vector2 = GEO.right(f)
+	var path := GEO.frame(l, a.s)
+	var f: Vector2 = path.x * a.dir
+	var right := GEO.right(f)
 	var rel: Vector2 = best_xz - axz
 	var along: float = rel.dot(f)
 	var lat: float = rel.dot(right)
 	var closing: float = maxf(0.0, float(a.v) - best_v.dot(f))
 	var look: float = clampf(4.8 + closing * 0.7, 5.2, 11.5)
-	var at: Vector2 = GEO.at(l, a.s)
+	var at := path.origin
 	var base_off: float = float(a.lane) + float(a.shift)
 	var rider_off: float = (best_xz - at).dot(right)
 	if along > -1.3 and along < look and (absf(rider_off - base_off) < 1.45 or absf(lat) < 1.35):
@@ -1635,6 +1791,8 @@ func _yard_ok(q: Vector2) -> bool:
 	return _world._poly_at(q).is_empty() and not _world._under_landmark(q) and not _world._on_street(q)
 
 func _try_shop(a: Dictionary):
+	if a.kind == "sidewalk" and lines.sidewalk[a.li].has("span") and is_instance_valid(_world):
+		if not _world._bridge_probe(a.xz, 2., false, SHOP_DOOR_R).is_empty(): return
 	if not _doors_built:
 		_ensure_doors()
 	var best: Array = []
@@ -1735,8 +1893,10 @@ func _audio(ev: String, at: Vector3, pitch := 1.0):
 
 func _take(a: Dictionary):
 	var t0 := Time.get_ticks_usec()
-	var arr: Array = pool.get(_shelf(a), [])
-	var n: Node3D = arr.pop_back() if not arr.is_empty() else build(a.type, a.breed)
+	var shelf := _shelf(a)
+	var arr: Array = pool.get(shelf, [])
+	var tint: Color = a.col if shelf == "fountain" else Color.TRANSPARENT
+	var n: Node3D = arr.pop_back() if not arr.is_empty() else build(a.type, a.breed, tint)
 	if a.type == "dog": _lead(n, a.breed)
 	if not n.is_inside_tree(): add_child(n)
 	a.node = n
@@ -1754,13 +1914,14 @@ func _give(a: Dictionary):
 		var dog: Node3D = n.get_meta("dog")
 		n.remove_child(dog)
 		pool.get_or_add(_kennel(a.breed), []).append(dog)
-	if not pool.has(_shelf(a)): pool[_shelf(a)] = []
-	pool[_shelf(a)].append(n)
+	pool.get_or_add(_shelf(a), []).append(n)
 
 # Where a body waits until somebody needs it. Dogs wait by themselves, each breed in its own place: whoever walks one gets the
 # same breed back.
 static func _kennel(breed: String) -> String: return "kennel of " + breed
-static func _shelf(a: Dictionary) -> String: return _kennel(a.breed) if a.type == "yarddog" else a.type
+static func _shelf(a: Dictionary) -> String:
+	if a.type == "diner" and a.get("cat") == "plaza": return "fountain"
+	return _kennel(a.breed) if a.type == "yarddog" else a.type
 
 func _lead(n: Node3D, breed: String):
 	var there: Array = pool.get(_kennel(breed), [])
@@ -1860,7 +2021,7 @@ static func pick_look(n: Dictionary) -> Dictionary:
 		n.face = "oval"
 	return n
 
-func build(type: String, breed := "dog") -> Node3D:
+func build(type: String, breed := "dog", fountain_colour := Color.TRANSPARENT) -> Node3D:
 	stats.built += 1
 	var n: Node3D
 	var styles := {"walker": ["casual", "hoodie", "sundress"], "ped": ["casual", "business", "sundress", "hoodie"], "dog": ["casual", "hoodie"],
@@ -1893,12 +2054,19 @@ func build(type: String, breed := "dog") -> Node3D:
 		return n
 	if type in NPC_TYPES:
 		var age := "child" if type == "kid" else ("senior" if type in ["walker", "ped", "diner"] and rng.randf() < 0.15 else "adult")
+		# The fountain step needs the trouser outfits. The long skirt hangs through its stone cap.
+		var fountain := type == "diner" and fountain_colour.a > 0.
+		if fountain: styles.diner = ["casual", "business", "hoodie"]
 		var nd := npc_dict(styles[type][rng.randi() % styles[type].size()], age)
+		if fountain: nd.outfit_colour = fountain_colour
 		n = _npc(nd)
 		var hip: float = {"child": 0.3551, "senior": 0.5655}.get(age, 0.58 if nd.sex == "male" else 0.5452)
 		if type == "diner":
 			n.set_meta("lift", HIP - hip)
 			n.set_meta("clip", "sit")
+			if fountain:
+				PLAZA.sit(n, hip)
+				return n
 			var stool := MeshInstance3D.new()
 			stool.mesh = preload("res://world/market/stool.res")
 			stool.position = Vector3(0,hip-HIP,.05)
@@ -2034,11 +2202,12 @@ func _pose(a: Dictionary, dt: float, d := 0.0):
 			"cyclist", "ebike", "trishaw": clip = "coast" if not moving or a.coast else "pedal"
 			_: clip = "walk" if moving else "idle"
 	if a.hold != "": clip = a.hold
-	for ap: AnimationPlayer in n.get_meta("aps"):
+	var players: Array = n.get_meta("aps")
+	for ap: AnimationPlayer in players:
 		if a.type == "skater":
 			if moving and a.hold == "" and a.v > PLAYER.MODES.skates.speed * 1.12: clip = "motion/skate_sprint"
 			ap.speed_scale = clampf(a.v / (PLAYER.SKATE_SPRINT_REF if clip == "motion/skate_sprint" else PLAYER.SKATE_REF), 0.55, 1.35) if clip in ["motion/skate", "motion/skate_sprint"] else 1.0
-		if ap.has_animation(clip) and ap.current_animation != clip:
+		if ap.current_animation != clip and ap.has_animation(clip):
 			ap.play(clip, 0.3)
 	if n.has_meta("dog"):
 		var dog: Node3D = n.get_meta("dog")
@@ -2051,7 +2220,7 @@ func _pose(a: Dictionary, dt: float, d := 0.0):
 		var yr: float = wrapf(a.yaw - a.get("yaw_last", a.yaw), -PI, PI) / maxf(dt, 1e-4)
 		a.yaw_last = a.yaw
 		a.bar = lerpf(a.get("bar", 0.0), clampf(atan2(1.05 * yr, maxf(a.v, 1.0)), -0.6, 0.6), clampf(dt * 8.0, 0.0, 1.0))
-		var ap: AnimationPlayer = n.get_meta("aps")[0] if not n.get_meta("aps").is_empty() else null
+		var ap: AnimationPlayer = players[0] if not players.is_empty() else null
 		var ph: float = TAU * ap.current_animation_position if ap and ap.current_animation == "pedal" else PI / 2
 		var rigs: Array = n.get_meta("vrigs")
 		if n.has_meta("touring_fit"):
@@ -2092,7 +2261,7 @@ func push_out(xz: Vector2, r: float, y := 0.0) -> Vector2:
 	var out := Vector2.ZERO
 	var contact = preload("res://player/vehicle_contact.gd")
 	for a in agents:
-		if a.type == "table" or a.hidden:
+		if a.type == "table" or a.hidden or a.cat == "plaza":
 			continue
 		if not contact.overlaps_height(y, float(a.get("gy", y)) + float(a.get("lift", 0.0)), 1.8): continue
 		var ar: float = 0.45 if a.type in WHEELED else 0.3

@@ -1701,10 +1701,9 @@ func _ride_height(dt: float):
 		return
 	var want := 0.0
 	var w: Node = _world_node()
-	if w and w.has_method("lift_at") and is_on_floor() and mode != "plane":
+	if w and w.has_method("rider_lift") and is_on_floor() and mode != "plane":
 		var xz := Vector2(global_position.x, global_position.z)
-		if absf(global_position.y - w.surface_y(xz)) < 0.12:
-			want = w.lift_at(xz)
+		want = w.rider_lift(xz, global_position.y)
 	ground_lift = move_toward(ground_lift, want, dt * 1.5)
 	_step_smooth = move_toward(_step_smooth, 0.0, dt * 1.5)
 	visual.position.y = ground_lift + _step_smooth

@@ -150,7 +150,7 @@ def shot_files(version):
     """Every image the page for this version uses, srcset copies included."""
     key=version_key(version)
     if key >= FLOWERS:
-        names = greenville.shots()
+        names = greenville.shots(key)
     else:
         names=[hero(key)[0]]+[row[0] for row in features(key)]+[row[0] for row in gallery_pictures(key)]
     files=[]
@@ -227,11 +227,6 @@ font:680 1.05rem/1.2 var(--sans);text-decoration:none;border:2px solid var(--pap
 .facts p{margin:.35rem 0}
 .band a{color:var(--gold)}
 .band .btn.primary{color:var(--ink)}
-.play{display:flex;flex-wrap:wrap;gap:1rem 2rem;align-items:center;justify-content:space-between;margin:2.2rem 0 0;padding:1.4rem;
-border:3px solid var(--paper);border-radius:24px}
-.play h3{font-size:1.6rem}
-.play p{margin:.4rem 0 0;color:var(--oat);max-width:40rem;font-size:.97rem}
-.play .btn{flex:none}
 /* features */
 .section{padding:clamp(2.5rem,7vw,4.5rem) 0}
 .section>.wrap>.caps{color:var(--moss);margin:0 0 .4rem}
@@ -283,7 +278,8 @@ def picture(name,alt,sizes,width,height,small,eager=False):
 # The Mac launchers of these versions embed a Tahoe-only terrain library. Their portable
 # app carries the identical game pack with a broader native deployment target.
 MAC_EDITIONS={'2.66.1':'2.66.1-mac1','2.67.0':'2.67.0-mac1','2.67.3':'2.67.3-mac1','2.68.0':'2.68.0-mac1',
-              '2.69.0':'2.69.0-mac1','2.70.0':'2.70.0-mac1','2.71.0':'2.71.0-mac1','2.72.0':'2.72.0-mac1'}
+              '2.69.0':'2.69.0-mac1','2.70.0':'2.70.0-mac1','2.71.0':'2.71.0-mac1','2.72.0':'2.72.0-mac1',
+              '2.73.0':'2.73.0-mac1'}
 
 def mac_download(version,launcher):
     edition=MAC_EDITIONS.get(version)
@@ -297,7 +293,7 @@ def render(version,notes,installers,steam_artwork=None):
     key=version_key(version)
     if key >= FLOWERS:
         return greenville.render(version, notes, installers, steam_artwork, SITE_URL,
-                                 PLATFORMS, mac_download, picture, CONTROLS)
+                                 PLATFORMS, mac_download, picture, CONTROLS, key)
     new=key>=SUNDAY
     december=key>=DECEMBER
     hero_name,hero_alt=hero(key)
@@ -317,7 +313,7 @@ def render(version,notes,installers,steam_artwork=None):
                      f'<h3>{e(label)}</h3><p class="hint">{e(hint)}</p><ul>'+''.join(f'<li>{e(s)}</li>' for s in steps)+'</ul>'
                      f'<a class="btn primary" href="{e(url)}" aria-label="Download for {e(label)}">Download</a><span class="file">{e(filename)}</span>{alternate}</li>')
     downloads=(f'<ul class="platforms">{"".join(cards)}</ul>' if cards else
-               '<p class="intro">Downloads will be back shortly. You can play in your browser right now.</p>')
+               '<p class="intro">Downloads will be back shortly.</p>')
     systems=', '.join(label for k,label,*_ in PLATFORMS if installers.get(k))
     fresh=''
     if key>=FRESH:
@@ -364,7 +360,7 @@ def render(version,notes,installers,steam_artwork=None):
           'Bike, skate and scoot the Swamp Rabbit Trail, Main Street and Falls Park, help out around town, and watch the days and seasons go by.')
     description='A relaxed open-world ride through Greenville, South Carolina.'
     og=SITE_URL+f'shots/{hero_name}.jpg'
-    jump=('<a href="#download">Download</a><a href="#play">Play in a browser</a><a href="#tour">Tour</a>'
+    jump=('<a href="#download">Download</a><a href="#tour">Tour</a>'
           +('<a href="#controls">Controls</a>' if controls else '')+('<a href="#new">What’s new</a>' if whatsnew else ''))
     return f'''<!doctype html>
 <html lang="en">
@@ -398,7 +394,7 @@ def render(version,notes,installers,steam_artwork=None):
 <p class="caps">Greenville, South Carolina</p>
 <h1>Swamp Rabbit Surfers</h1>
 <p class="lede">{e(lede)}</p>
-<div class="actions"><a class="btn primary" id="hero-download" href="#download">Download</a><a class="btn" href="/play/">Play in your browser</a></div>
+<div class="actions"><a class="btn primary" id="hero-download" href="#download">Download</a></div>
 <p class="meta">Version {e(version)}{(' · '+e(systems)) if systems else ''}</p>
 <nav class="jump" aria-label="On this page">{jump}</nav>
 </div>
@@ -414,9 +410,6 @@ def render(version,notes,installers,steam_artwork=None):
 <div><h3>Updates</h3><p>macOS, Linux, Steam Deck and Android install a small launcher that downloads the game data on first launch. After that the game works offline. Find updates in Settings → Game updates or the pause menu.</p></div>
 <div><h3>Steam</h3>{steam}</div>
 </div>
-<div class="play" id="play"><div><h3>Play in your browser</h3>
-<p>Play the Godot browser edition without installing. A desktop browser with WebGL 2 and S3TC texture support works best. The first download is large and loading may take a minute. Browser saves stay in that browser.{' The browser edition is older, so what is new here is only in the downloads.' if december else ''}</p></div>
-<a class="btn primary" href="/play/">Play the browser edition</a></div>
 </div></section>
 <section class="section" id="tour" aria-labelledby="tour-title"><div class="wrap">
 <p class="caps">A tour of Greenville</p>

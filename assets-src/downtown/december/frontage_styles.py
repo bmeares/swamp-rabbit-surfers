@@ -21,7 +21,7 @@ Numbers a recipe can rely on in `s` (local metres, y from the building's base):
 import math
 
 from frontage_parts import (BOOKS, BRICK, COLOURS, FAN, FLUTE, FRET, LAMP, NEON, OFFICE, PAINT, SHOP, STONE, WINDOW,  # noqa: F401
-                            Front, Hole, arc, hexa, mix, seed_of)
+                            Front, Hole, arc, hexa, letters, mix, seed_of)
 
 RECIPES = {}
 
@@ -656,6 +656,12 @@ def front(f, s):
         h = first[min(len(first) - 1, int(seed_of(f.key, "cat") * len(first)))]
         f.cat(h.x + h.w * .18, h.y + .02, .05, s.cat if isinstance(s.cat, str) else "c98a4f")
     draw_shop(f, s)
+    # The Anchorage has lettering running down the exposed corner pier.
+    if s.vertical_sign and not f.low:
+        text, x, height, width = s.vertical_sign
+        for triangle in letters(text, 760):
+            f.poly([(x + v * width, top - .32 - (u + .5) * height, .025)
+                    for u, v in triangle], s.ink, PAINT, light=1.04)
     if s.wall_sign and not f.low:
         # Painted straight on the bricks a long time ago.
         space = [q[0] for q in rows if q[2] == max(0, s.floors - 2)]

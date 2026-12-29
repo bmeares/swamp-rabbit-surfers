@@ -19,6 +19,20 @@ VIEWS = (
     ('hero-party', 'Party Mode', 'Two riders at a checkered starting line under strings of pennants.'),
     ('two-riders', 'On the trail', 'Two friends pedal through the fall colors.'),
 )
+PLAZAS = (
+    ('one-city', 'ONE City Plaza', 'Two neighbors sit beside the long fountain opposite blue café chairs under the canopy.'),
+    ('poinsett', 'Poinsett Plaza', 'Water streams from the bronze boar’s polished snout into the basin under the trees.'),
+    ('camperdown', 'Camperdown Plaza', 'White sails stretch above a cluster of colorful textile spools in the plaza.'),
+)
+
+
+def views(key):
+    if key < (2, 73, 0):
+        return VIEWS
+    # Alternate city stops and rides, with Liberty Bridge first on every release.
+    return (VIEWS[0], PLAZAS[0], VIEWS[1], PLAZAS[1], VIEWS[2], PLAZAS[2], VIEWS[3])
+
+
 FEATURES = (
     ('bouquet', 'Pressed flowers', 'Pick five bunches along the trail. They’ll frame your postcards, even after you give the bouquet to a friend.',
      'A postcard from Unity Park, framed with the five flowers picked on the ride.'),
@@ -45,8 +59,8 @@ SUNDAY_KEYS = (
     ('Open the ride book', 'Start', 'M'),
 )
 
-def shots():
-    return [r[0] for r in VIEWS + FEATURES + MODES]
+def shots(key):
+    return [r[0] for r in views(key) + FEATURES + MODES]
 
 
 def assets():
@@ -105,11 +119,12 @@ def controls(title, keys, note):
     <tbody>{rows}</tbody></table><p>{note}</p></details>"""
 
 
-def render(version, notes, installers, artwork, site_url, platforms, mac_download, picture, keys):
+def render(version, notes, installers, artwork, site_url, platforms, mac_download, picture, keys, version_key):
     v = escape(version)
-    hero, location, alt = VIEWS[0]
+    scenes = views(version_key)
+    hero, location, alt = scenes[0]
     first = picture(hero, alt, '(min-width: 52rem) 68vw, 100vw', 1920, 1200, 960, True)
-    slides = ''.join(f'<span data-file="{name}" data-description="{text}">{label}</span>' for name, label, text in VIEWS)
+    slides = ''.join(f'<span data-file="{name}" data-description="{text}">{label}</span>' for name, label, text in scenes)
     gallery = ''.join(f"""
     <article><a class="print" href="shots/{shot}.jpg" aria-label="Enlarge {title.lower()}">
         {picture(shot, text,'(min-width: 65rem) 25rem, (min-width: 45rem) 33vw, 100vw',1280,800,720)}
@@ -141,7 +156,7 @@ def render(version, notes, installers, artwork, site_url, platforms, mac_downloa
         <div class="steps">{instructions}{extra}</div>
         <a class="button small" href="{escape(link)}" aria-label="Download for {escape(label)}">{icon('down')}Download</a>
         </li>""")
-    systems = ''.join(downloads) or '<li>Downloads are being updated. You can still play in a browser.</li>'
+    systems = ''.join(downloads) or '<li>Downloads are being updated. Please check back soon.</li>'
     steam = ''
     if artwork and artwork.get('url'):
         steam = f'<p><a href="{escape(artwork["url"])}">Get Steam artwork and setup helpers</a> for an existing copy. Extract the Steam folder into the game folder.</p>'
@@ -156,4 +171,4 @@ def render(version, notes, installers, artwork, site_url, platforms, mac_downloa
         site_url=site_url, og=f'{site_url}shots/{hero}.jpg', first=first, location=location, slides=slides,
         gallery=gallery, tour=tour, downloads=systems, notes=notes_html, audio=audio(), city_keys=city_keys,
         sunday_keys=sunday_keys, steam=steam,
-        **{name: icon(name) for name in ('menu', 'play', 'ride', 'down', 'left', 'pin', 'next', 'back', 'go', 'close', 'note', 'plus')})
+        **{name: icon(name) for name in ('menu', 'ride', 'down', 'left', 'pin', 'next', 'back', 'go', 'close', 'note', 'plus')})

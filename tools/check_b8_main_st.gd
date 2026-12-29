@@ -46,5 +46,12 @@ func run():
       fails.append({"at":str(before),"hits":hits});break
      moves+=1
  print("B8_MAIN_ST moves=",moves," failures=",JSON.stringify(fails))
- FileAccess.open("res://../build/b8-qa/main-st.json",FileAccess.WRITE).store_string(JSON.stringify(fails," "))
+ var report := ProjectSettings.globalize_path("res://../build/b8-qa/main-st.json")
+ DirAccess.make_dir_recursive_absolute(report.get_base_dir())
+ var file := FileAccess.open(report,FileAccess.WRITE)
+ if file == null:
+  push_error("Could not write " + report)
+  quit(1)
+  return
+ file.store_string(JSON.stringify(fails," "))
  quit(int(not fails.is_empty()))

@@ -38,8 +38,7 @@ func run() -> void:
 	w = host.get_node("World")
 	var t := Time.get_ticks_msec() + 300000
 	while not host.world_ready and Time.get_ticks_msec() < t: await process_frame
-	var wj: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/world.json"))
-	preload("res://world/unity_trail_bridges.gd").reroute(wj)  # the trail as the game rides it over Willard Street
+	var wj: Dictionary = host.wj  # Sample the cleaned trail the player rides, including aligned bridge approaches.
 	var nc := Vector2.INF
 	var nr := INF
 	if near != "":

@@ -182,7 +182,10 @@ func tick(dt: float):
 			if ex != Vector3.INF:
 				leave(ex, ex.y - q.surface > BANK_MAX * 0.5)
 				return
-			if qn.depth < SWIM_DEPTH * 0.5 and throttle > 0.1:
+			# The plunge pool ends at a sheer wall. Only a checked exit above
+			# can land here. A blind step into the wall would leave us below it.
+			var cliff: bool = q.kind == "pool" and water.PLUNGE_EDGE.has_point(here)
+			if qn.depth < SWIM_DEPTH * 0.5 and throttle > 0.1 and not cliff:
 				pass  # wading up a gentle shelf: keep going (the next frame's step leaves the water)
 			else:
 				next = here  # a wall higher than LEDGE_MAX (or backing into the shallows): hold on

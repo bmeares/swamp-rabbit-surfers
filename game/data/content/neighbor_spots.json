@@ -19,6 +19,11 @@
     {"at": [-19.13, 3.38, 97.06], "look": [8, 58], "note": "West part, at the rail to the falls"},
     {"at": [2.54, 2.57, 103.39], "look": [5, 150], "note": "Over the river, at the mast side's rail, downstream"}
   ],
+  "brandon_mill": [
+    {"at": [-2754.64, 25.64, 134.97], "look": [-2746, 131], "for": ["nico_vance"], "note": "Outside the east mill wall, clear of the travel landing"},
+    {"at": [-2752.68, 25.64, 139.04], "look": [-2744, 135], "for": ["dale_whitlock"], "note": "By the mill entrance, facing away from the brickwork"},
+    {"at": [-2751.23, 25.64, 142.07], "look": [-2742, 138], "for": ["tomas_ruiz"], "note": "South of Dale along the mill wall"}
+  ],
   "furman_lake": [
     {"at": [-3552.3, 27.4, -9132.9], "look": [-3553, -9118], "for": ["frank_duckett"], "note": "South shore below the bell tower, beside his own rod (interact/fishing/lender.gd). The middle of this place is under water"},
     {"at": [-3544.6, 27.4, -9140.6], "look": [-3528, -9131], "for": ["priya_natarajan", "quinn_delgado"], "note": "South shore, eastern side"},

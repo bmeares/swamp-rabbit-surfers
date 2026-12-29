@@ -100,7 +100,7 @@ func _mm_positions(m: MultiMeshInstance3D, tile_key: Vector2i) -> Array:
 		return _mm_pos[id]
 	if not _tile_idx.has(tile_key):
 		var d := {}
-		var e: Array = world._mms.get(tile_key, [])
+		var e: Array = world._mms_unpack(tile_key)
 		for i in range(0, e.size(), 3):
 			var spec: Array = world._specs[e[i]]
 			var cell: Vector2i = e[i + 1]
@@ -193,7 +193,7 @@ func sample(t: float, cam: Transform3D, fov_deg: float) -> void:
 						_mark(now, Vector3i(1, roundi(float(b.position[0]) * 2.0), roundi(float(b.position[2]) * 2.0)), 1, "fardt")
 				elif g.has_meta("kit_far"):
 					var cat := String(g.name).trim_prefix("buildings_kitfar_").rsplit("_", true, 2)[0]
-					var e: Array = world._mms.get(k, [])
+					var e: Array = world._mms_unpack(k)
 					for i in range(0, e.size(), 3):
 						var spec: Array = world._specs[e[i]]
 						if spec[2] != cat:

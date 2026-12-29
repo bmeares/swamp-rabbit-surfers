@@ -57,11 +57,11 @@ func run():
 		stream._apply(0,key,true,chunk)
 	var body := StaticBody3D.new()
 	stream.add_child(body)
-	for cols: Array in city._cols.values():
-		for i in range(0,cols.size(),2):
+	for cols: Dictionary in city._cols.values():
+		for i in cols.shapes.size():
 			var shape := CollisionShape3D.new()
-			shape.shape = cols[i]
-			shape.transform = cols[i+1]
+			shape.shape = city._cols_shapes[cols.shapes[i]]
+			shape.transform = city._col_transform(cols.columns, i)
 			body.add_child(shape)
 	await physics_frame
 	await physics_frame

@@ -280,6 +280,17 @@ func water():
 	for at in [Vector2(20, 74), Vector2(14, 68), Vector2(26, 72), Vector2(32, 72), Vector2(24, 76), Vector2(8, 92), Vector2(5, 100), Vector2(4, 110), Vector2(3, 120.5), Vector2(2.1, 130)]:
 		if depth.call(at) <= swim.SWIM_DEPTH: deep.append("%s %.2f m" % [pt(at), depth.call(at)])
 	check(deep.is_empty(), "the pool and the river below can be swum; too shallow: %s" % ", ".join(deep))
+	# Half-metre samples straddle the steep granite. Check both sides against the model.
+	for at in [Vector2(14.475, 67.075), Vector2(18.35, 69.075), Vector2(13.89, 62.894)]:
+		var drawn := down(at, 3.0, -16.0, WET)
+		var bed := down(at, 3.0, -16.0)
+		var pool: Dictionary = swim.water_at(at)
+		check(drawn and drawn.collider.name == "water" and bed and drawn.position.y - bed.position.y > swim.SWIM_DEPTH \
+			and pool.kind == "pool" and pool.depth > swim.SWIM_DEPTH and absf(pool.surface - drawn.position.y) < 0.12,
+			"deep water against the granite at %s" % pt(at))
+	for at in [Vector2(20.15, 45.15), Vector2(16.6, 60.2)]:
+		check(down(at, 3.0, -16.0, WET).is_empty() and swim.water_at(at).kind == "none",
+			"dry ledge on the mapped river line at %s" % pt(at))
 	# from the pool one can swim about: how much of it is deep, in one piece
 	var open := {}
 	var todo := [Vector2i(40, 148)]

@@ -9,8 +9,6 @@ import math
 from pathlib import Path
 import re
 
-from PIL import Image, ImageDraw, ImageFont
-
 ROOT = Path(__file__).resolve().parents[1]
 SEARCH = ROOT / "game/data/search_index.json"
 RESTAURANTS = ROOT / "game/data/content/restaurants.json"
@@ -61,6 +59,31 @@ def real_businesses():
     return sorted(by_id.values(), key=lambda row: row["source_id"])
 
 
+def sign_boards(inventory):
+    """Identify the physical boards independently of a run's paint kit and draw order."""
+    boards = {}
+    for row in inventory["frontages"]:
+        module, cx, cz = row["key"].split("|")
+        x, z = int(cx), int(cz)
+        if module != row["module"] or any(
+                abs(coord - cm / 100) > .0051
+                for coord, cm in zip(row["origin_xz"], (x, z), strict=True)):
+            raise ValueError(f"Invalid frontage key {row['key']}")
+        key = f"storefront|{x}|{z}"
+        if key in boards:
+            raise ValueError(f"Duplicate frontage at {key}")
+        boards[key] = {"key": key, **{field: row[field] for field in (
+            "origin_xz", "front_xz", "sign_xz", "sign_y")}}
+    if len(boards) != inventory["frontage_count"]:
+        raise ValueError("Incomplete storefront survey")
+    return [boards[key] for key in sorted(boards)]
+
+
+def board_digest(boards):
+    data = json.dumps(boards, sort_keys=True, separators=(",", ":"), allow_nan=False)
+    return hashlib.sha256(data.encode()).hexdigest()
+
+
 def assign(frontages, records, radius):
     grid = defaultdict(list)
     for record in records:
@@ -83,7 +106,7 @@ def assign(frontages, records, radius):
             continue
         used_frontages.add(key)
         used_businesses.add(sid)
-        matches.append({"frontage_key": key, "module": frontage["module"],
+        matches.append({"frontage_key": key,
                         "frontage_xz": frontage["sign_xz"], "source_id": sid,
                         "label": record["label"], "xz": record["xz"],
                         "distance_m": round(distance, 6)})
@@ -93,6 +116,8 @@ def assign(frontages, records, radius):
 
 
 def font_for(draw, label):
+    from PIL import ImageFont
+
     for size in range(57, 17, -2):
         font = ImageFont.truetype(str(FONT), size)
         bounds = draw.textbbox((0, 0), label, font=font)
@@ -102,6 +127,8 @@ def font_for(draw, label):
 
 
 def bake_page(page, cells, out):
+    from PIL import Image, ImageDraw
+
     image = Image.new("RGB", (PAGE_PX, PAGE_PX), (18, 25, 23))
     emission = Image.new("RGB", image.size, (0, 0, 0))
     draw, glow = ImageDraw.Draw(image), ImageDraw.Draw(emission)
@@ -133,14 +160,18 @@ def main():
     parser.add_argument("--frontages", type=Path, required=True)
     parser.add_argument("--out", type=Path, default=DEFAULT_OUT)
     parser.add_argument("--max-m", type=float, default=25.0)
+    parser.add_argument("--reuse-atlas", action="store_true",
+                        help="Refresh only assignments in --out, retaining the verified pages and UVs.")
     args = parser.parse_args()
     if not 0 < args.max_m <= 25:
         parser.error("--max-m must be within (0,25]")
     inventory = json.loads(args.frontages.read_text())
-    frontages = inventory["frontages"]
-    keys = [row["key"] for row in frontages]
-    if len(keys) != len(set(keys)):
-        raise ValueError("frontage keys are not unique")
+    if inventory["builder_sha256"] != digest(ROOT / "game/world/world_builder.gd"):
+        raise ValueError("Re-probe frontages with the current world builder")
+    if inventory["search_sha256"] != digest(SEARCH) or inventory["catalog_sha256"] != digest(
+            ROOT / "game/assets/v2/buildings/storefront_catalog.json"):
+        raise ValueError("Re-probe frontages with the current search and storefront catalogs")
+    frontages = sign_boards(inventory)
     records = real_businesses()
     matches, unmatched = assign(frontages, records, args.max_m)
     by_id = {row["source_id"]: row for row in records}
@@ -148,6 +179,16 @@ def main():
     if reserved not in by_id:
         raise ValueError("Reedy Rides source ID absent from search index")
     selected = sorted({row["source_id"] for row in matches} | {reserved})
+    if args.reuse_atlas:
+        previous = json.loads((args.out / "business_signs.json").read_text())
+        selected = sorted({row["source_id"] for row in previous["cells"]})
+        if reserved not in selected or not set(selected) <= by_id.keys():
+            raise ValueError("Atlas contains missing or retired business IDs")
+        # Choose nearest pairs from the full inventory first. Leave a blank
+        # board if its winning business has no lettering on the shipped pages.
+        available = set(selected)
+        unmatched = sorted(unmatched + [m["frontage_key"] for m in matches if m["source_id"] not in available])
+        matches = [m for m in matches if m["source_id"] in available]
     args.out.mkdir(parents=True, exist_ok=True)
     cells = []
     for ordinal, sid in enumerate(selected):
@@ -159,17 +200,33 @@ def main():
     for match in matches:
         match["page"] = cell_by_id[match["source_id"]]["page"]
         match["cell"] = cell_by_id[match["source_id"]]["cell"]
-    pages = [bake_page(page, [row for row in cells if row["page"] == page], args.out)
-             for page in range(math.ceil(len(cells) / (COLS * ROWS)))]
+    page_count = math.ceil(len(cells) / (COLS * ROWS))
+    if args.reuse_atlas:
+        pages = previous["pages"]
+        if cells != previous["cells"] or [p["index"] for p in pages] != list(range(page_count)):
+            raise ValueError("Business labels, coordinates or atlas layout changed")
+        for page in pages:
+            stem = f"business_signs_{page['index']:03d}"
+            if (page["atlas"], page["emissive"]) != (stem + ".png", stem + "_emissive.png"):
+                raise ValueError("Unexpected atlas page names")
+            for kind in ("atlas", "emissive"):
+                if digest(args.out / page[kind]) != page[kind + "_sha256"]:
+                    raise ValueError(f"Modified atlas asset: {page[kind]}")
+    else:
+        pages = [bake_page(page, [row for row in cells if row["page"] == page], args.out)
+                 for page in range(page_count)]
     catalog = {"schema_version": 2, "max_distance_m": args.max_m,
                "source_sha256": {"search_index": digest(SEARCH), "restaurants": digest(RESTAURANTS),
-                                  "frontages": digest(args.frontages), "generator": digest(Path(__file__))},
+                                  "frontages": board_digest(frontages), "generator": digest(Path(__file__))},
                "source_builder_sha256": inventory["builder_sha256"],
                "source_storefront_catalog_sha256": inventory["catalog_sha256"],
                "source_frontage_count": len(frontages), "candidate_business_count": len(records),
                "pages": pages, "cells": cells, "assignments": matches,
                "unmatched_frontage_keys": unmatched, "reserved_source_ids": [reserved]}
-    (args.out / "business_signs.json").write_text(json.dumps(catalog, indent=2, ensure_ascii=False) + "\n")
+    # Release staging trees can hard-link the source catalog.
+    tmp = args.out / "business_signs.json.tmp"
+    tmp.write_text(json.dumps(catalog, indent=2, ensure_ascii=False) + "\n")
+    tmp.replace(args.out / "business_signs.json")
     print(f"BUSINESS_SIGNS frontages={len(frontages)} matched={len(matches)} "
           f"unmatched={len(unmatched)} pages={len(pages)} records={len(records)}")
 

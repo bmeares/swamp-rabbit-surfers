@@ -1811,7 +1811,30 @@ func _paris_hub() -> Vector3:
 	var lon0 := -82.40113
 	return Vector3((lon - lon0) * m_lat * cos(deg_to_rad(lat0)), 1.0, -(lat - lat0) * m_lat)
 
-func _travel_open_xz(requested: Vector2) -> Vector2:
+# Map travel picks its landing before the destination streams in. Test the
+# player capsule at teleport's one-metre drop height against nearby upright
+# boxes in the same tile records used by _cols_emit, including porch roofs.
+func _map_box_overlap(world: Node, at: Vector2) -> bool:
+	var center := ground(at) + Vector3.UP * 1.9
+	var lo: Vector2i = world._tkey(at - Vector2.ONE * 16.0)
+	var hi: Vector2i = world._tkey(at + Vector2.ONE * 16.0)
+	for x in range(lo.x, hi.x + 1):
+		for z in range(lo.y, hi.y + 1):
+			var cols = world._cols.get(Vector2i(x, z))
+			if cols == null: continue
+			for i in cols.shapes.size():
+				var shape = world._cols_shapes[cols.shapes[i]]
+				if not shape is BoxShape3D: continue
+				var xf: Transform3D = world._col_transform(cols.columns, i)
+				if xf.origin.distance_squared_to(center) > 256.0: continue
+				if absf(xf.basis.y.normalized().y) < .999: continue
+				var local := xf.affine_inverse() * center
+				var gap: Vector3 = (local.abs() - shape.size * .5) * xf.basis.get_scale().abs()
+				gap.y -= .55  # half the straight section of the 1.8 m capsule
+				if gap.max(Vector3.ZERO).length_squared() < .37 * .37: return true
+	return false
+
+func _travel_open_xz(requested: Vector2, map_pin := false) -> Vector2:
 	var world := get_node_or_null("World")
 	if world == null: return Vector2.INF
 	var safe := func(at: Vector2) -> Vector2: return at if world._in_falls(at) else world.safe_spawn(at)
@@ -1831,6 +1854,11 @@ func _travel_open_xz(requested: Vector2) -> Vector2:
 		if world.falls != null and REEDY_FIELD.distance(world._falls_at(at)) < 20.0 and not _park_open(world, at): return false
 		if world._in_falls(at): return true
 		if not world._poly_at(at).is_empty() or world._under_landmark(at) and at.distance_to(furman_entry) > 1.0: return false
+		if map_pin:
+			for i in 8:
+				var edge := at + Vector2.from_angle(i * TAU / 8.0) * .4
+				if not world._poly_at(edge).is_empty(): return false
+			if _map_box_overlap(world, at): return false
 		return is_finite(world.ground_y(at)) and world.terrain.normal(at.x, at.y).y > 0.65
 	if clear.call(q): return q
 	# For arbitrary map pins inside another landmark hull, find an open point
@@ -1931,6 +1959,10 @@ const MILL_WALK := Vector3(-118.519,0.,-272.614)
 
 func near_travel_point(pos: Vector3) -> bool:
 	if lm.has("huguenot_mill") and _flat(pos,MILL_WALK)<TRAVEL_RADIUS: return true
+	# Keep discovery at the mill centers. The travel prompts belong on
+	# the approaches where safe_spawn lands a rider beside the masonry.
+	if lm.has("brandon_mill") and _flat(pos, Vector3(-2753.76, 0, 136.80)) < TRAVEL_RADIUS: return true
+	if lm.has("woodside_mill") and _flat(pos, Vector3(-2478.97, 0, -794.59)) < TRAVEL_RADIUS: return true
 	var world := get_node_or_null("World")
 	if world:
 		for t: Transform3D in world.props.get("trail_sign", []):
@@ -2185,7 +2217,7 @@ func map_travel(xz: Vector2):
 		teleport.rpc_id(id, get_node("World").elevators.filter(func(e): return Vector2(e[1].x, e[1].z).distance_to(xz) < 0.5)[0][1] + Vector3.UP * 0.2, true)
 		note.rpc_id(id, "Honor Tower, observation deck")
 	else:  # world-content round: a business or any point inside a building lands outside its street door (never trapped)
-		var at: Vector2 = _travel_open_xz(xz)
+		var at: Vector2 = _travel_open_xz(xz, true)
 		if at.is_finite():
 			_cancel_travel_game(id)
 			teleport.rpc_id(id, Vector3(at.x, 0, at.y))

@@ -158,7 +158,7 @@ def osm_footprint(way_id, transform):
 COURT_SQUARE = {"east_court", "westin_poinsett", "m_judson", "chamber_commerce", "main_st_block", "poinsett_plaza", "city_hall", "courthouse_tower"}
 
 
-def main(historic_only=False):
+def main(historic_only=False, only=None):
     source = json.loads(CATALOG.read_text())
     by_slug = {b["slug"]: b for b in source["buildings"]}
     frame = json.loads(FRAME.read_text())
@@ -168,6 +168,8 @@ def main(historic_only=False):
     OUT.mkdir(parents=True, exist_ok=True)
     entries = []
     for ident, slug, style, reference, anchor in HEROES:
+        if only and ident != only:
+            continue
         if historic_only and ident not in COURT_SQUARE:
             continue
         b = by_slug[slug]
@@ -179,7 +181,7 @@ def main(historic_only=False):
         if ident in ways:
             # OSM has three separate ways with shared vertices. Westin and
             # the unnamed Main St block share the City's combined massing;
-            # UBS maps to its own separate City massing.
+            # the Poinsett Plaza offices have their own City massing.
             merged = max((Polygon(r).buffer(0) for r in b["footprint"] if len(r) >= 4), key=lambda p: p.area)
             skin_footprint = merged.intersection(osm_footprint(ways[ident], transform))
             if skin_footprint.geom_type != "Polygon" or not skin_footprint.covers(Point(anchor)):
@@ -187,7 +189,7 @@ def main(historic_only=False):
         # Catalog max-min includes the 3 m underground skirt and tiny rooftop
         # elements. Skin the actual outer roof, retaining source setbacks/core.
         body_roofs = {"east_court":12.47,"main_st_block":13.0, "westin_poinsett":45.86,
-                      "poinsett_plaza":44.28, "wells_fargo_center":36.14, "chamber_commerce":40.11,
+                      "wells_fargo_center":36.14, "chamber_commerce":40.11,
                       "city_hall":45.11, "courthouse_tower":30.32}
         height_override = body_roofs.get(ident)
         if ident in COURT_SQUARE:
@@ -224,12 +226,15 @@ def main(historic_only=False):
             entry["height_status"] = "Former Chamber, now Liberty Building. City roof 40.11 m, top of mechanical equipment 43.05 m."
         if ident == "courthouse_tower":
             entry["height_status"] = "West half of 130 S Main. Tower eaves 30.32 m, plant 33.02 m."
-        if ident == "poinsett_plaza": entry["height_status"] = "Source stepped roofs starting at 44.28 m; raised core and tiny rooftop elements retained from original source"
+        if ident == "poinsett_plaza":
+            from poinsett_tower import EAVE, RIDGE, MAST
+            entry.update(height_m=EAVE, ridge_height_m=RIDGE, mast_height_m=MAST,
+                         height_status="104 S Main. Stepped limestone crown over City ridge at 60.07 m. Mast height estimated from photographs.")
         entries.append(entry)
         print(f"{ident}: {slug}, anchor inside footprint ({distance:.1f} m to model centroid), {count} tris, {size} bytes")
     if MANIFEST.exists():
         prev = json.loads(MANIFEST.read_text()).get("entries", [])
-        if historic_only:
+        if historic_only or only:
             # Keep independently authored models and their manifest order.
             replacements = {e["id"]:e for e in entries}
             entries = [replacements.pop(e["id"], e) for e in prev]
@@ -239,7 +244,7 @@ def main(historic_only=False):
             entries.extend(e for e in prev if e.get("builder") and e["id"] not in ours)
     tmp = MANIFEST.with_suffix(".json.tmp")
     tmp.write_text(json.dumps({"version": 1, "source": "authored geometry over City downtown massing",
-                               "entries": entries}, indent=2) + "\n")
+                               "entries": entries}, indent=2, ensure_ascii=False) + "\n")
     tmp.replace(MANIFEST)
     print("manifest:", MANIFEST)
 
@@ -247,5 +252,6 @@ def main(historic_only=False):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--historic", action="store_true", help="Only build the Court Square group")
+    parser.add_argument("--only", choices=sorted(COURT_SQUARE), help="Rebuild one measured facade and its catalog row")
     args = parser.parse_args()
-    main(args.historic)
+    main(args.historic, args.only)

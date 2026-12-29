@@ -195,25 +195,14 @@ class CommandLine(Fixture):
         self.assertIn('required', out)
         self.run_tool('--web-build', 'build/current-web-godot', expect=2)
 
-    def test_web_gate(self):
-        build = self.tmp/'web'
-        build.mkdir()
-        for name in ('index.html', 'index.js', 'index.wasm', 'index.pck'):
-            (build/name).write_text(name)
-        out = self.run_tool('web', '--web-build', str(build), *self.common())
-        self.assertIn('DRY RUN', out)
+    def test_godot_web_publishing_retired(self):
+        args = [*self.common(), '--execute', '--notified-bennett', 'unit test notice']
+        self.run_tool('web', '--web-build', 'build/current-web-godot', *args, expect=2)
+        result = subprocess.run(['bash', str(ROOT/'tools/deploy_godot_web.sh'), *args],
+                                capture_output=True, text=True)
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn('retired', result.stderr)
         self.assertFalse((self.tmp/'remote').exists())
-        out = self.run_tool('web', '--web-build', str(build), *self.common(), '--execute', expect=1)
-        self.assertIn('tell Bennett', out)
-        self.assertFalse((self.tmp/'remote').exists())
-        (self.tmp/'remote').mkdir()
-        out = self.run_tool('web', '--web-build', str(build), *self.common(), '--execute',
-                            '--notified-bennett', 'unit test notice')
-        play = self.tmp/'remote/play'
-        self.assertTrue(play.is_symlink())
-        self.assertEqual((play/'index.wasm').read_text(), 'index.wasm')
-        audit = [json.loads(l) for l in (self.tmp/'work/audit.log').read_text().splitlines()]
-        self.assertEqual(audit[-1]['notified_bennett'], 'unit test notice')
 
     def test_plan_offline(self):
         out = self.run_tool('plan', *self.common(), '--small-max', '100000')
@@ -221,6 +210,43 @@ class CommandLine(Fixture):
         self.assertEqual(plan['referenced_artifacts'], 12)   # 5 per release + 2 installer files
         self.assertIn('releases/1.1.0/linux-content.pck', plan['served_from_github'])
         self.assertIn('hsna keeps', out)
+
+    def test_trail_release_is_isolated_and_reversible(self):
+        build = self.tmp/'trail-web'
+        for name in ('index.html', 'assets/view-1.js', 'assets/index-1.js', 'ride/forest.hdr',
+                     'ride/cyclist.glb', 'ride/bike.glb', 'ride/CREDITS.txt', 'local.log',
+                     'ride/city/atlas.bin', 'ride/city/search.bin', 'ride/falls/ground.bin',
+                     'ride/falls/park.glb', 'ride/downtown/city.json', 'ride/grove/grove.json',
+                     'ride/sights/srt_truss_bridge_30m.glb', 'ride/hd/rock-color.webp', 'ride/hd/sky.webp',
+                     'ride/photos/falls.webp'):
+            path = build/name
+            path.parent.mkdir(exist_ok=True, parents=True)
+            path.write_text(name)
+            path.chmod(0o600)
+        root = self.tmp/'trail-remote'
+        args = ['trail', '--web-build', str(build), '--work', str(self.tmp/'trail-work'),
+                '--host', '', '--remote-root', str(root)]
+        self.assertIn('DRY RUN', self.run_tool(*args))
+        self.assertIn('tell Bennett', self.run_tool(*args, '--execute', expect=1))
+        self.assertFalse(root.exists())
+        (root/'site').mkdir(parents=True)
+        (root/'site/index.html').write_text('landing')
+        (root/'play').symlink_to('play-releases/old')
+        live = root/'site/new'
+        args.extend(['--execute', '--notified-bennett', 'unit test notice'])
+        self.run_tool(*args)
+        audit = [json.loads(line) for line in (self.tmp/'trail-work/audit.log').read_text().splitlines()]
+        self.assertEqual(audit[-1]['notified_bennett'], 'unit test notice')
+        self.assertTrue(live.is_symlink())
+        self.assertFalse((live/'local.log').exists())
+        self.assertEqual((live/'ride/bike.glb').stat().st_mode & 0o777, 0o644)
+        previous = live.resolve()
+        (build/'index.html').write_text('second')
+        self.run_tool(*args)
+        self.assertEqual((live/'index.html').read_text(), 'second')
+        self.assertEqual((previous/'index.html').read_text(), 'index.html')
+        self.assertEqual((root/'site/index.html').read_text(), 'landing')
+        self.assertEqual(str((root/'play').readlink()), 'play-releases/old')
 
 
 @unittest.skipUnless((ARCHIVE/'stable-abi6.json').is_file() and (LIVE/'stable-abi6.json').is_file()

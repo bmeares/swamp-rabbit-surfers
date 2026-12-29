@@ -62,6 +62,8 @@ var _final_d := 0.0
 # only chosen when a route is solved, and once chosen it stays for this stop as long as she is anywhere near, so the
 # arrows never swing between the lawn and the street.
 const LAWN_WAY = preload("res://content/lawn_way.gd")
+const OVERPASSES = preload("res://world/laurens_trail.gd")
+const VERDAE = preload("res://world/verdae_trail.gd")
 const LAWN_M := 260.0          # no farther than this
 const LAWN_DETOUR := 1.8       # the road is this many times longer than the straight line ...
 const LAWN_DETOUR_M := 40.0    # ... plus this much
@@ -78,6 +80,8 @@ func _init():
 func _build():
 	var data: Dictionary = JSON.parse_string(preload("res://packed_json.gd").read("res://data/story_routes.json").get_string_from_utf8())
 	preload("res://world/unity_trail_bridges.gd").reroute_guide(data)  # over Willard Street's 2026 bridge
+	OVERPASSES.reroute_guide(data)
+	VERDAE.reroute_guide(data)
 	graph.reserve_space(data.points.size()+96)
 	for i in data.points.size():
 		var p := Vector2(data.points[i][0],data.points[i][1])
@@ -227,6 +231,10 @@ func _seek_lawn(at: Vector2, goal: Vector2, ease: float):
 		by_road = at.distance_to(path[0]) + path[-1].distance_to(goal)
 		for i in path.size() - 1: by_road += path[i].distance_to(path[i + 1])
 	if by_road <= (straight * LAWN_DETOUR + LAWN_DETOUR_M) * ease: return
+	# The lawn search sees flat, walkable asphalt under a trail bridge.
+	# Keep the bridge route between opposite sides of Haywood or Laurens.
+	for id in path_ids:
+		if _under_pts.has(id) and (OVERPASSES.above_road(points[id]) or VERDAE.above_road(points[id])): return
 	var main := _main()
 	var w: Node = main.get_node_or_null("World") if main else null
 	if w == null or not w.has_method("ground_y"): return

@@ -4,10 +4,19 @@ extends RefCounted
 const VERSION := 1
 const MANIFEST := "res://data/static_detail_cache.json"
 const DIRECTORY := "res://assets/world/static_detail"
+const REQUIRED_GROUPS := ["falls_district","bank_rails","plazas","corridors"]
 const INPUTS := [
+	"res://world/road_spans.gd", "res://world/bridge_sections.gd", "res://data/content/road_spans.json",
+	"res://ui/ui_fonts.gd", "res://ui/fonts/sourcesans3/SourceSans3.ttf",
+	"res://world/duke_library.gd",
+	"res://world/spinning_yard.gd", "res://world/spinning_rail.gdshader",
+	"res://world/pinehurst.gd",
+	"res://world/marquette.gd", "res://world/haywood_stripes.gdshader",
+	"res://world/motor_mile.gd", "res://world/expo_drive.gd", "res://world/memorial_hospital.gd", "res://world/memorial_hospital.gdshader", "res://world/haywood_mall.gd", "res://world/wade_hampton.gd", "res://world/sunrift.gd", "res://world/gather_gvl.gd", "res://world/cu_icar.gd", "res://world/reedy_road_bridges.gd", "res://world/sc_childrens_theatre.gd", "res://world/legacy_park.gd", "res://world/trailblazer_park.gd", "res://world/shoeless_joe_museum.gd", "res://world/mcpherson_park.gd", "res://world/furman_gardens.gd", "res://world/conestee_preserve.gd", "res://world/paris_mountain_park.gd", "res://world/kroc_sports_park.gd", "res://world/gateway_park_tr.gd", "res://world/pickwick.gdshader", "res://data/corridor_buildings.bin",
 	"res://world/passerelle.gd", "res://world/market/passerelle.gdshader", "res://world/market/passerelle.res", "res://world/market/passerelle_far.res", "res://world/market/passerelle_solid.res", "res://world/falls_cottage.gd", "res://world/market/falls_cottage.gdshader", "res://world/market/falls_cottage.res", "res://world/market/falls_cottage_far.res", "res://world/market/falls_cottage_solid.res",
 	
 	"res://world/survivors_park.gd", "res://world/market/survivors_pavilion.res", "res://world/market/survivors_pavilion_far.res", "res://world/market/survivors_park.gdshader",
+	"res://world/market/survivors_leap.res", "res://world/market/survivors_leap_far.res",
 	
 	"res://world/quarry_garden.gd", "res://world/market/quarry_walk.res", "res://world/market/quarry_stone.res", "res://world/market/quarry_water.res", "res://world/market/quarry_borders.res", "res://world/market/quarry_meadow.res", "res://world/market/quarry_azaleas.res", "res://world/market/quarry_collision.res", "res://world/market/quarry_leaf.gdshader", "res://world/market/quarry_water.gdshader", "res://world/market/quarry_stone.gdshader",
 	
@@ -15,7 +24,15 @@ const INPUTS := [
 	
 	"res://world/reedy_stage.gd", "res://world/market/reedy_circle.res", "res://world/market/reedy_circle_collision.res", "res://world/market/ironwork.gdshader",
 	"res://world/static_detail_cache.gd", "res://world/falls_district.gd", "res://world/linky_walks.gd", "res://world/market/garden_pavers.gdshader", "res://world/market/river_lodge.res", "res://world/market/river_lodge_far.res", "res://world/market/lodge.gdshader", "res://world/market/riverwalk.gdshader", "res://world/paperclip.gd",
-	"res://world/downtown_plaza_details.gd", "res://world/west_end.gd", "res://world/camperdown_plaza.gd",
+	"res://world/pendleton.gd", "res://world/pendleton.gdshader",
+	"res://world/one_city_plaza.gd", "res://world/one_city_plaza.gdshader",
+	"res://world/downtown_plaza_details.gd", "res://world/civic_mesh.gd", "res://world/west_end.gd", "res://world/camperdown_plaza.gd", "res://world/camperdown_fronts.gd",
+	"res://world/poinsett_plaza.gd", "res://world/poinsett_plaza.gdshader",
+	"res://world/poinsett_fronts.gd", "res://world/court_square.gdshader",
+	"res://world/poinsett_spring.gd",
+	"res://assets/v3/poinsett_boar/porcellino.glb", "res://assets/v3/poinsett_boar/porcellino_far.glb",
+	"res://world/camperdown_pavers.gdshader", "res://world/camperdown_totems.gdshader",
+	"res://ui/fonts/fraunces/Fraunces.ttf", "res://world/market/charcoal_shade.res", "res://world/market/one_table.res", "res://assets/v2/foliage/canopy/willow_oak_limbed_young_lod1.glb",
 	"res://world/canopy.gd", "res://world/canopy.gdshader", "res://world/reedy_field.gd", "res://data/falls_field.bin", "res://world/liberty.gd",
 	"res://world/falls_cascade.gdshader", "res://world/tex_alias.gd", "res://data/terrain_tex.bin",
 	"res://assets/v2/foliage/canopy/shrub_round.glb", "res://assets/v3/falls_core.glb", "res://assets/v2/downtown/downtown_catalog.json",
@@ -56,7 +73,7 @@ static func _validate(path: String, q: String, density: float, out: Dictionary, 
 		out.reason="runtime profile";return
 	for source: String in INPUTS+REQUIRED:
 		if not data.get("inputs",{}).has(source): out.reason="incomplete signature: "+source;return
-	for key: String in ["falls_district","bank_rails","plazas"]:
+	for key: String in REQUIRED_GROUPS:
 		if not recipe.get("scenes",{}).has(key): out.reason="incomplete authored recipe: "+key;return
 	var bootstrap=JSON.parse_string(FileAccess.get_file_as_string("res://data/bootstrap/manifest.json")) if FileAccess.file_exists("res://data/bootstrap/manifest.json") else {}
 	for source: String in data.get("inputs",{}):
@@ -97,6 +114,8 @@ static func _clear_owners(node: Node) -> void:
 	for child: Node in node.get_children(): _clear_owners(child)
 
 static func _owners(node: Node, root: Node, source: Node) -> void:
+	# The bundle owns every copied child. Reinstancing a nested GLB would add its children twice.
+	node.scene_file_path = ""
 	for group: StringName in source.get_groups():
 		if node.is_in_group(group): node.remove_from_group(group)
 		node.add_to_group(group,true)
@@ -131,7 +150,7 @@ static func bind_falls(world: Node, nodes: Array, state: Dictionary) -> void:
 		var shrubs:=node.find_child("garden_shrub_beds",true,false) as MultiMeshInstance3D
 		if shrubs and shrubs.material_override is ShaderMaterial and shrubs.material_override.has_meta("canopy_sp"):
 			var canopy: Script=load("res://world/canopy.gd")
-			shrubs.material_override=canopy.material(canopy.src("res://assets/v2/foliage/shrub_round.glb"),"")
+			shrubs.material_override=canopy.material(canopy.src("res://assets/v2/foliage/shrub_round.glb"),"",true)
 
 class NightBinding:
 	extends Node
@@ -148,9 +167,14 @@ class NightBinding:
 
 static func bind_plaza(world: Node, nodes: Array) -> void:
 	var environment: Node=world.get_parent().get("env") if world.get_parent() else null
-	if environment == null: return
 	for node: Node in nodes:
-		if node.name != "CamperdownPlaza": continue
+		if node.name != "CamperdownPlaza" and node.name != "PoinsettPlaza": continue
+		var grove := node.get_node_or_null("Plaza_grove" if node.name == "CamperdownPlaza" else "Courtyard_elms") as MultiMeshInstance3D
+		if grove:
+			var canopy: Script = load("res://world/canopy.gd")
+			var path := "res://assets/v2/foliage/canopy/willow_oak_limbed_young_lod1.glb"
+			grove.material_override = canopy.lacebark(path) if node.name == "PoinsettPlaza" else canopy.material(path,"")
+		if environment == null or node.name != "CamperdownPlaza": continue
 		var binding:=NightBinding.new();binding.environment=environment
 		var bobbins:=node.find_child("Common_Thread_illuminated_bobbins",true,false) as MeshInstance3D
 		var shades:=node.find_child("GuildWorks_fabric_shades",true,false) as MeshInstance3D

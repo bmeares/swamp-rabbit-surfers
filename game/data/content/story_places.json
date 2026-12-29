@@ -621,8 +621,37 @@
     "underpass": true,
     "note": "Trail shoulder inside the Main Street underpass, on the trail bed rather than the street deck."
   },
+  "poinsett_plaza": {
+    "name": "Poinsett Plaza",
+    "map": true,
+    "xz": [118.68, -420.68],
+    "face_xz": [103.15, -426.69],
+    "note": "Level pedestrian entrance at 104 South Main, between the two rows of trees."
+  },
+  "il_porcellino": {
+    "name": "Il Porcellino",
+    "alias": "Il Porcino bronze wild boar fountain",
+    "xz": [120.81, -424.31],
+    "face_xz": [118.95, -425.2],
+    "note": "Approach the polished snout from the Main Street side of Poinsett Plaza."
+  },
+  "poinsett_spring": {
+    "name": "Poinsett’s Spring",
+    "alias": "Poinsett Spring granite basin",
+    "xz": [118.1, -414.6],
+    "face_xz": [120.0, -412.56],
+    "note": "On the west sidewalk, just south of the Poinsett Plaza crossing."
+  },
+  "camperdown_plaza": {
+    "name": "Camperdown Plaza",
+    "map": true,
+    "xz": [76.8, -115.0],
+    "face_xz": [89.0, -121.0],
+    "note": "Inside the Main Street approach, facing the white sails and Common Thread."
+  },
   "tina_one_city_plaza": {
     "name": "One City Plaza · Tina Belge",
+    "alias": "Piazza Bergamo",
     "xz": [
       164.0,
       -716.0

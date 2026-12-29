@@ -1,8 +1,23 @@
 {
 	"inputs": {
-		"res://data/hero_massing_cull.json": "62c41c13f25f6ff8c2b7435c9d541eed",
-		"res://data/v3_hero_facades.json": "7d436cdd09a5acfaa7c3e435682a3ac1",
-		"res://world/world_builder.gd": "3f3538e11e7ddb3b3d77109a5a17df88"
+		"res://assets/v2/downtown/downtown_catalog.json": "edb38fb8cbf000c3898e7f6e181a01c4",
+		"res://assets/v2/downtown/dt_p0875_m0804_lod1.glb": "67f490a3aeccb2a2c7fa48ac6cfac42a",
+		"res://data/heightmap_4m.json": "e43a9fda7e86578006427432cfe21115",
+		"res://data/heightmap_4m.rgba.bin": "6f4ba57261866abf63102ce3b0ba4cdd",
+		"res://data/hero_massing_cull.json": "a2b1696bb61a1891863aa048a75ad1d8",
+		"res://data/path_grade.json": "23d211de3faf8929a5bec4b479959ee5",
+		"res://data/v3_hero_facades.json": "1a9b13898ba78ea8d49afc57dceb42e2",
+		"res://data/world.json": "0c76310f51f0b804d9b40ed5b73af45e",
+		"res://interact/lakes.json": "ccf752cfe01a4e2139b0657d8e0cb964",
+		"res://world/civic_mesh.gd": "17e8b946af733e781298c185c64406b2",
+		"res://world/cleveland_crossings.gd": "ea78ede32d59b059598e109893c445ce",
+		"res://world/reedy_road_bridges.gd": "42fd782b4980825bdcea1d0ffbc3d7e3",
+		"res://world/richland_creek.gd": "a167fa0862ca4dcaee80a4ed7da86c31",
+		"res://world/terrain.gd": "683afdea5fa02137ba173e4e9f381b03",
+		"res://world/trail_decks.gd": "58f50eb35feb18170907ba18accbfaab",
+		"res://world/unity_trail_bridges.gd": "58e2261ffceb4e54f4300aee4ac0ea3f",
+		"res://world/wellness_arena.gd": "1c0c3940f9ab08c955eef36a61893b27",
+		"res://world/world_builder.gd": "1133ad699ce73201784a77dabd6aa451"
 	},
 	"scenes": {
 		"res://assets/v2/downtown/dt_m1033_p0215.glb": {
@@ -46,12 +61,12 @@
 			"source_md5": "215a1403c9c02b0f8205322506e07d6b"
 		},
 		"res://assets/v2/downtown/dt_p0072_m0447.glb": {
-			"output_md5": "2a394ca485263754a2816eb4ff3f05f5",
+			"output_md5": "a12e8f15f15cac5eb6f8b13d49e44d16",
 			"path": "res://assets/v3/prepared_city/dt_p0072_m0447.scn",
 			"source_md5": "e1028add29257ac7ad675219a59a5204"
 		},
 		"res://assets/v2/downtown/dt_p0072_m0447_lod1.glb": {
-			"output_md5": "8c154ff98f891c79faa8250abdab11ec",
+			"output_md5": "104d002e9a0714672cd7d6f650d6594a",
 			"path": "res://assets/v3/prepared_city/dt_p0072_m0447_lod1.scn",
 			"source_md5": "ddd66afc7e306a97dcbb687acb7ee606"
 		},
@@ -84,6 +99,12 @@
 			"output_md5": "694ffe8d213832904a111cb327c822aa",
 			"path": "res://assets/v3/prepared_city/dt_p0154_m0374_lod1.scn",
 			"source_md5": "0c2f2e0b4e6b1f22879893a920f5a334"
+		},
+		"res://assets/v2/downtown/dt_p0875_m0804.glb": {
+			"native_only": true,
+			"output_md5": "efc1ebb1a0c73a1d037cdef1b49fc979",
+			"path": "res://assets/v3/prepared_city/dt_p0875_m0804.scn",
+			"source_md5": "4561b5aa666bb2b5e8aa9abdd1da0826"
 		}
 	},
 	"version": 1

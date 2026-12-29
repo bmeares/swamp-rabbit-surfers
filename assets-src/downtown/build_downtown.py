@@ -405,8 +405,36 @@ def skirt_tris(fp_local):
     return prism_tris(fp_local.simplify(0.05).buffer(0), -SKIRT, 0.02, None)
 
 
-def pack(T, col, base_y, seed, grade_y):
+def canal_tower(T, uv, uv2, seed):
+    """101 N Main above the Methodical podium. The City mesh spans several buildings.
+    Project just the outer tower walls onto the same bays in both LODs and the far tile.
+    The measured roof corners are local XZ, clockwise from the plaza's north end.
+    """
+    corners = np.array([[43.266, -34.043], [35.176, -12.931], [-16.927, -32.401], [-9.555, -53.008]])
+    # The shaft starts at local y=12.87; LOD1 also splits it horizontally at y=20.93.
+    low = T[:, :, 1].min(1)
+    shaft = (low > 12.8) & (low < 22) & (np.ptp(T[:, :, 1], axis=1) > 5)
+    # P. Hughes, Wikimedia Commons: Greenville - 101 N. Main St.jpg (ends: 14 strips, sides: 36).
+    for side, bays in enumerate((14, 36, 14, 36)):
+        start = corners[side]
+        edge = corners[(side + 1) % 4] - start
+        delta = T[:, :, [0, 2]] - start
+        distance = delta @ np.array([-edge[1], edge[0]]) / np.linalg.norm(edge)
+        wall = shaft & (np.abs(distance).max(1) < .06)
+        along = delta[wall] @ edge / (edge @ edge)
+        if not len(along) or abs(along.min()) > .003 or abs(along.max() - 1) > .003:
+            raise ValueError("Recheck the Canal tower elevations against the survey")
+        # Negative face ID selects fluted office walls in building.gdshader. Apply
+        # before welding so a shared podium corner keeps its own original mapping.
+        uv[wall, :, 0] = seed - (side + 2)
+        uv[wall, :, 1] = along * bays
+        uv2[wall] = [32.68, 86.41]
+
+
+def pack(T, col, base_y, seed, grade_y, canal=False):
     uv, uv2, nr = facet_uvs(T, base_y, seed, grade_y)
+    if canal:
+        canal_tower(T, uv, uv2, seed)
     pos = T.reshape(-1, 3)
     nrm = nr.reshape(-1, 3)
     uvv = uv.reshape(-1, 2)
@@ -578,6 +606,16 @@ def main():
         base_slug = slugify(nm) if nm else "dt_%s%04d_%s%04d" % ("m" if c.x < 0 else "p", abs(round(c.x)), "m" if c.y < 0 else "p", abs(round(c.y)))
         names_used[base_slug] += 1
         slug = base_slug if names_used[base_slug] == 1 else "%s_%d" % (base_slug, names_used[base_slug])
+        if slug == "dt_p0105_m0696":
+            # The upper bay over North Laurens projects 1.77 m beyond the ground floor.
+            # Keep the detailed survey and its origin. Use the street wall for the skirt,
+            # collision, LOD1 and the catalogue consumed by the Three.js frontage kit.
+            mask = Polygon([(125.9, -665.5), (128.73, -673.3), (132., -672.), (129., -664.)])
+            corrected = max(polys_of(fp.difference(mask)), key=lambda p: p.area).simplify(.05)
+            if not 10.7 < fp.area - corrected.area < 11.3:
+                raise ValueError("Recheck North Laurens ground floor against the new survey")
+            fp = bd["fp"] = corrected
+            fpl = saff.translate(fp, -c.x, -c.y)
         height = float(T[:, :, 1].max())
         seed = h01(slug, "seed")
         pal = TALL if height > 18.0 else LOW
@@ -592,9 +630,12 @@ def main():
         ring0 = np.asarray(polys_of(fp)[0].exterior.coords) if polys_of(fp) else np.zeros((1, 2))
         tmin = float(th(ring0[:, 0], ring0[:, 1]).min())
         grade_y = min(max(base_y, tmin), base_y + 0.5 * height)
-        m0 = pack(L0, col, base_y, seed, grade_y)
+        canal = slug == "dt_p0105_m0696"
+        m0 = pack(L0, col, base_y, seed, grade_y, canal)
         m1 = pack(L1, col, base_y, seed, grade_y)
         coll = {"name": slug + "_hull-colonly", "pos": m1["pos"], "idx": m1["idx"], "collision_only": True}
+        if canal:  # keep the exact surveyed hull, including its original index buffer
+            m1 = pack(L1, col, base_y, seed, grade_y, canal=True)
         glb.write(os.path.join(OUT, slug + ".glb"), [dict(m0, name=slug), coll])
         glb.write(os.path.join(OUT, slug + "_lod1.glb"), [dict(m1, name=slug + "_lod1")])
         k = (math.floor(c.x / TILE), math.floor(c.y / TILE))

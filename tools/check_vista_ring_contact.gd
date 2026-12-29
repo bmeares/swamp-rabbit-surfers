@@ -15,6 +15,15 @@ func _initialize():
 	root.add_child(camera)
 	camera.global_position = Vector3(at.x, terrain.height(at.x, at.y) + 20.0, at.y)
 	camera.make_current()
+	# Sector contents come from the asynchronous decoder. A fixed frame
+	# count can sample an empty index before the first tree is ready.
+	var deadline := Time.get_ticks_msec() + 30000
+	while vista._ring_near.is_empty() and Time.get_ticks_msec() < deadline:
+		await process_frame
+	if vista._ring_near.is_empty():
+		push_error("Vista ring trunk data did not load")
+		quit(1)
+		return
 	var closest := Vector2.INF
 	var nearest := INF
 	var key := Vector2i.ZERO

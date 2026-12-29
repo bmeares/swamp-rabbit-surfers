@@ -1,0 +1,5003 @@
+{
+  "sources": {
+    "pavilion_lawn": {
+      "title": "Random Connections · pavilion paths and waterfall",
+      "url": "https://www.randomconnections.com/cancer-survivors-park-and-downtown-revisited/"
+    },
+    "cafe_lawn": {
+      "title": "Greenville · Swamp Rabbit Café lawn from above (2026)",
+      "url": "https://citygis.greenvillesc.gov/arcgis/rest/services/CityImagery/2026_Pictometry_SP/MapServer/export?bbox=-9175183.33%2C4146096.91%2C-9175020.22%2C4146260.83&bboxSR=3857&imageSR=3857&size=960%2C960&format=jpg&f=image"
+    },
+    "linky_garden": {
+      "title": "Kidding Around Greenville · garden photographs",
+      "url": "https://kiddingaroundgreenville.com/childrens-garden-linky-stone-park"
+    },
+    "linky_greenway": {
+      "title": "Greenville · Linky Stone east entrance from above (2026)",
+      "url": "https://citygis.greenvillesc.gov/arcgis/rest/services/CityImagery/2026_Pictometry_SP/MapServer/export?bbox=-9173175.61%2C4143315.13%2C-9173075.80%2C4143415.40&bboxSR=3857&imageSR=3857&size=960%2C960&format=jpg&f=image"
+    },
+    "river_fork": {
+      "title": "Greenville · River Street at Reedy View Drive from above (2026)",
+      "url": "https://citygis.greenvillesc.gov/arcgis/rest/services/CityImagery/2026_Pictometry_SP/MapServer/export?bbox=-9173169.52%2C4143198.98%2C-9172989.38%2C4143379.94&bboxSR=3857&imageSR=3857&size=960%2C960&format=jpg&f=image"
+    },
+    "woodruff_over": {
+      "title": "Greenville · Woodruff rail bridge from above (2026)",
+      "url": "https://citygis.greenvillesc.gov/arcgis/rest/services/CityImagery/2026_Pictometry_SP/MapServer/export?bbox=-9166671.03%2C4140937.93%2C-9166422.63%2C4141187.18&bboxSR=3857&imageSR=3857&size=960%2C960&format=jpg&f=image"
+    },
+    "creek_mouth": {
+      "title": "Greenville · Richland Creek and the Reedy River from above (2026)",
+      "url": "https://citygis.greenvillesc.gov/arcgis/rest/services/CityImagery/2026_Pictometry_SP/MapServer/export?bbox=-9171446.05%2C4142742.83%2C-9171187.98%2C4143002.00&bboxSR=3857&imageSR=3857&size=960%2C960&format=jpg&f=image"
+    },
+    "haywood_under": {
+      "title": "Greenville · Haywood Road and the Green Line from above (2026)",
+      "url": "https://citygis.greenvillesc.gov/arcgis/rest/services/CityImagery/2026_Pictometry_SP/MapServer/export?bbox=-9166992.12%2C4141285.29%2C-9166595.17%2C4141683.62&bboxSR=3857&imageSR=3857&size=960%2C960&format=jpg&f=image"
+    },
+    "laurens_top": {
+      "title": "Greenville · Laurens Road and the trail from above (2026)",
+      "url": "https://citygis.greenvillesc.gov/arcgis/rest/services/CityImagery/2026_Pictometry_SP/MapServer/export?bbox=-9170703.44%2C4143577.82%2C-9170362.54%2C4143920.12&bboxSR=3857&imageSR=3857&size=960%2C960&format=jpg&f=image"
+    },
+    "green_line_bridges": {
+      "title": "Carolina TEA · Laurens and Haywood bridges",
+      "url": "https://www.carolina-tea.com/projects/srt-value-engineering"
+    },
+    "paperclip": {
+      "title": "Greenville · Paperclip from above (2026)",
+      "url": "https://citygis.greenvillesc.gov/arcgis/rest/services/CityImagery/2026_Pictometry_SP/MapServer/export?bbox=-9170977.32%2C4143533.85%2C-9170733.83%2C4143778.36&bboxSR=3857&imageSR=3857&size=960%2C960&format=jpg&f=image"
+    },
+    "tech_truss": {
+      "title": "Femme au foyer · route photos from the college",
+      "url": "https://femmeaufoyer2011.blogspot.com/2017/06/SRT-GTC-to-Cleveland-Park.html"
+    },
+    "gpats_faris": {
+      "title": "GPATS · trail crossing on East Faris",
+      "url": "https://gpats.org/documents/City%20of%20Greenville%20Intersection%20Safety%20Analysis%20-%20Final.pdf"
+    },
+    "richland": {
+      "title": "Greenville · Richland Creek at Cleveland Park Drive from above (2026)",
+      "url": "https://citygis.greenvillesc.gov/arcgis/rest/services/CityImagery/2026_Pictometry_SP/MapServer/export?bbox=-9171387.62%2C4142818.63%2C-9171236.67%2C4142970.22&bboxSR=3857&imageSR=3857&size=960%2C960&format=jpg&f=image"
+    },
+    "cleveland_twins": {
+      "title": "Greenville · Cleveland Park double bridge from above (2026)",
+      "url": "https://citygis.greenvillesc.gov/arcgis/rest/services/CityImagery/2026_Pictometry_SP/MapServer/export?bbox=-9171566.56%2C4142638.92%2C-9171401.01%2C4142805.18&bboxSR=3857&imageSR=3857&size=960%2C960&format=jpg&f=image"
+    },
+    "springer": {
+      "title": "Haynie-Sirrine neighborhood plan · existing tunnel",
+      "url": "https://meerschaum.io/files/pdf/2024-Haynie-Sirrine-Neighborhood-Plan.pdf"
+    },
+    "little_creek": {
+      "title": "Greenville · Little Creek from above (2026)",
+      "url": "https://citygis.greenvillesc.gov/arcgis/rest/services/CityImagery/2026_Pictometry_SP/MapServer/export?bbox=-9177625.07%2C4150513.31%2C-9177457.06%2C4150682.22&bboxSR=3857&imageSR=3857&size=960%2C960&format=jpg&f=image"
+    },
+    "hampton_station": {
+      "title": "Greenville · Hampton Station from above (2026)",
+      "url": "https://citygis.greenvillesc.gov/arcgis/rest/services/CityImagery/2026_Pictometry_SP/MapServer/export?bbox=-9174799.72%2C4145514.85%2C-9174395.59%2C4145920.94&bboxSR=3857&imageSR=3857&size=960%2C960&format=jpg&f=image"
+    },
+    "pete_hollis": {
+      "title": "Greenville · Pete Hollis Boulevard from above (2026)",
+      "url": "https://citygis.greenvillesc.gov/arcgis/rest/services/CityImagery/2026_Pictometry_SP/MapServer/export?bbox=-9174685.31%2C4145673.85%2C-9174183.78%2C4146177.80&bboxSR=3857&imageSR=3857&size=960%2C960&format=jpg&f=image"
+    },
+    "mall_walk_photo9": {
+      "title": "Wilson & Company · Belk exterior",
+      "url": "https://wilsoncompany.net/products/belk-department-store-greenville-sc/"
+    },
+    "stone_exit_photo8": {
+      "title": "AARoads · interchange (2021)",
+      "url": "https://www.interstate-guide.com/i-385-sc/"
+    },
+    "townes_photo7": {
+      "title": "Greenville Journal · road diet corridor",
+      "url": "https://greenvillejournal.com/government/road-diet-planned-on-townes-street-in-downtown-greenville/"
+    },
+    "cedar_photo6": {
+      "title": "Tom Taylor · under Cedar Lane (2010)",
+      "url": "https://www.randomconnections.com/chasing-the-swamp-rabbit-illegally/"
+    },
+    "duncan_photo5": {
+      "title": "Tom Taylor · West Duncan before paving (2010)",
+      "url": "https://www.randomconnections.com/swamp-rabbit-revisited/"
+    },
+    "duncan_photo4": {
+      "title": "BikeTripper · West Duncan underpass",
+      "url": "https://www.biketripper.net/south-carolina/swamp-rabbit-trail.htm"
+    },
+    "washington_truss_photo3": {
+      "title": "SCDOT · West Washington before construction, figures 4–5",
+      "url": "https://www.scdot.org/content/dam/scdot-legacy/business/pdf/bridge-package-31/attachment-b/environmental/5.%20P044048%20-%20S-147%20over%20Reedy%20River%20PCE_final.pdf"
+    },
+    "woodland_bank_photo0": {
+      "title": "Carolina Parks & Play · approaches from Brooks’ Playground",
+      "url": "https://carolinaparksandplay.com/project/brooks-park-at-cleveland-park/"
+    },
+    "spinning_gable": {
+      "title": "Wikimedia Commons · before renovation",
+      "url": "https://commons.wikimedia.org/wiki/File:American_Spinning_Mill_No._2.jpg"
+    },
+    "spinning_air": {
+      "title": "Greenville · mill from above (2026)",
+      "url": "https://citygis.greenvillesc.gov/arcgis/rest/services/CityImagery/2026_Pictometry_SP/MapServer/export?bbox=-9174197.22%2C4146597.30%2C-9173710.24%2C4147086.59&bboxSR=3857&imageSR=3857&size=960%2C960&format=jpg&f=image"
+    },
+    "spinning_plan": {
+      "title": "Greenville County · historic site plan",
+      "url": "https://www.greenvillecounty.org/Council/_Agenda/Meetings%20of%202022/County%20Council%20Regular%20Meetings/2022.04.05/American%20Spinning%20Mill%20attachments.pdf"
+    },
+    "spinning": {
+      "title": "Darrohn Engineering · mill elevations and courtyard",
+      "url": "https://darrohnengineering.com/project/american-spinning-mill/"
+    },
+    "leap_walk": {
+      "title": "Tom Taylor · the boardwalk in 2016",
+      "url": "https://www.randomconnections.com/cancer-survivors-park-new-boardwalk/"
+    },
+    "leap": {
+      "title": "Cancer Survivors Park · Leap of Faith Overlook",
+      "url": "https://cancersurvivorspark.org/turning-points-and-reflection-areas/"
+    },
+    "tr_tandem": {
+      "title": "Tandem · window and canopy",
+      "url": "https://b3197143.assetcdn.net/2.0/3197143/wp-content/uploads/2016/12/tandem.jpg?lossy=0&strip=1&webp=1"
+    },
+    "tr_topsoil": {
+      "title": "Topsoil · storefront",
+      "url": "https://www.topsoilrestaurant.com/about"
+    },
+    "tr_shortfields": {
+      "title": "Shortfields · porch and patio",
+      "url": "https://travelersrest.shortfields.com/"
+    },
+    "tr_photo": {
+      "title": "Travelers Rest · Main Street photos",
+      "url": "https://www.lovetoexploremore.com/things-to-do-in-travelers-rest-sc/"
+    },
+    "sunrift_front": {
+      "title": "Sunrift Adventures · the old cotton gin",
+      "url": "https://sunrift.com/?page_id=73"
+    },
+    "tr_shops_s": {
+      "title": "Greenville County · South Main at TReehouse and Sidewall (2024)",
+      "url": "https://www.gcgis.org/arcgisim/rest/services/Imagery/ORTHO2024MDS/ImageServer/exportImage?bbox=-9177428.84%2C4159114.16%2C-9177282.63%2C4159261.15&bboxSR=3857&imageSR=3857&size=1080%2C1080&format=jpg&f=image"
+    },
+    "tr_shops_n": {
+      "title": "Greenville County · South Main at Center Street (2024)",
+      "url": "https://www.gcgis.org/arcgisim/rest/services/Imagery/ORTHO2024MDS/ImageServer/exportImage?bbox=-9177611.75%2C4159286.72%2C-9177380.25%2C4159519.47&bboxSR=3857&imageSR=3857&size=1080%2C1080&format=jpg&f=image"
+    },
+    "vaughn": {
+      "title": "Furman University · the plaza",
+      "url": "https://www.furman.edu/thriving-communities-initiatives/joseph-vaughn-day/plaza/"
+    },
+    "west_washington_river": {
+      "title": "Greenville · West Washington before construction (2024)",
+      "url": "https://citygis.greenvillesc.gov/arcgis/rest/services/CityImagery/2024_Pictometry_SP/MapServer/export?bbox=-9175051.834981002%2C4145502.108361102%2C-9174871.834981002%2C4145682.108361102&bboxSR=3857&imageSR=3857&size=1250%2C1250&format=jpg&f=image"
+    },
+    "woodland": {
+      "title": "Greenville · Woodland Way at the Reedy from above (2026)",
+      "url": "https://citygis.greenvillesc.gov/arcgis/rest/services/CityImagery/2026_Pictometry_SP/MapServer/export?bbox=-9171234.35%2C4142157.17%2C-9170930.03%2C4142462.77&bboxSR=3857&imageSR=3857&size=960%2C960&format=jpg&f=image"
+    },
+    "nix": {
+      "title": "Greenville County · Nix Circle (2024)",
+      "url": "https://www.gcgis.org/arcgisim/rest/services/Imagery/ORTHO2024MDS/ImageServer/exportImage?bbox=-9177426.75%2C4148043.43%2C-9177071.31%2C4148400.75&bboxSR=3857&imageSR=3857&size=960%2C960&format=jpg&f=image"
+    },
+    "berea": {
+      "title": "Greenville County · Berea Forest Circle (2024)",
+      "url": "https://www.gcgis.org/arcgisim/rest/services/Imagery/ORTHO2024MDS/ImageServer/exportImage?bbox=-9177907.48%2C4150160.82%2C-9177551.99%2C4150518.23&bboxSR=3857&imageSR=3857&size=960%2C960&format=jpg&f=image"
+    },
+    "duncan_chapel": {
+      "title": "Greenville County · Duncan Chapel Road (2024)",
+      "url": "https://www.gcgis.org/arcgisim/rest/services/Imagery/ORTHO2024MDS/ImageServer/exportImage?bbox=-9177555.24%2C4152449.07%2C-9177199.67%2C4152806.54&bboxSR=3857&imageSR=3857&size=960%2C960&format=jpg&f=image"
+    },
+    "cherrydale_lane": {
+      "title": "Greenville County · Cherrydale Alumni Lane (2024)",
+      "url": "https://www.gcgis.org/arcgisim/rest/services/Imagery/ORTHO2024MDS/ImageServer/exportImage?bbox=-9177382.33%2C4152626.58%2C-9177026.75%2C4152984.05&bboxSR=3857&imageSR=3857&size=960%2C960&format=jpg&f=image"
+    },
+    "duke": {
+      "title": "Furman University · library tour",
+      "url": "https://www.furman.edu/virtual-campus-tour/james-b-duke-library/"
+    },
+    "sunrift": {
+      "title": "Greenville County · North Main (2024)",
+      "url": "https://www.gcgis.org/arcgisim/rest/services/Imagery/ORTHO2024MDS/ImageServer/exportImage?bbox=-9177781.21%2C4159369.91%2C-9177425.43%2C4159727.61&bboxSR=3857&imageSR=3857&size=960%2C960&format=jpg&f=image"
+    },
+    "hampton_north": {
+      "title": "Greenville · Hampton Avenue Extension from above (2026)",
+      "url": "https://citygis.greenvillesc.gov/arcgis/rest/services/CityImagery/2026_Pictometry_SP/MapServer/export?bbox=-9175230.78%2C4145931.80%2C-9174926.47%2C4146237.61&bboxSR=3857&imageSR=3857&size=960%2C960&format=jpg&f=image"
+    },
+    "cedar": {
+      "title": "Greenville · Cedar Lane Road from above (2026)",
+      "url": "https://citygis.greenvillesc.gov/arcgis/rest/services/CityImagery/2026_Pictometry_SP/MapServer/export?bbox=-9175245.44%2C4146154.38%2C-9174941.12%2C4146460.20&bboxSR=3857&imageSR=3857&size=960%2C960&format=jpg&f=image"
+    },
+    "watkins": {
+      "title": "Greenville · Watkins Bridge from above (2026)",
+      "url": "https://citygis.greenvillesc.gov/arcgis/rest/services/CityImagery/2026_Pictometry_SP/MapServer/export?bbox=-9178258.95%2C4151631.34%2C-9177954.57%2C4151937.40&bboxSR=3857&imageSR=3857&size=960%2C960&format=jpg&f=image"
+    },
+    "poinsett_hwy": {
+      "title": "Greenville County · Furman approach (2024)",
+      "url": "https://www.gcgis.org/arcgisim/rest/services/Imagery/ORTHO2024MDS/ImageServer/exportImage?bbox=-9176504.31509933%2C4153579.000485703%2C-9176309.446592279%2C4153774.8768270467&bboxSR=3857&imageSR=3857&format=jpg&size=960%2C960&f=image"
+    },
+    "duncan": {
+      "title": "Esri World Imagery · West Duncan",
+      "url": "https://services.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/export?bbox=-9177673.044126127%2C4155717.759730577%2C-9177405.075146154%2C4155987.168978756&bboxSR=3857&imageSR=3857&size=840%2C840&format=jpg&f=image"
+    },
+    "us25_poinsett": {
+      "title": "Esri World Imagery · Poinsett Highway",
+      "url": "https://services.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/export?bbox=-9177177.026316963%2C4156512.16360841%2C-9176787.203935646%2C4156904.0417658472&bboxSR=3857&imageSR=3857&size=840%2C840&format=jpg&f=image"
+    },
+    "us25_main": {
+      "title": "Esri World Imagery · South Main",
+      "url": "https://services.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/export?bbox=-9177246.073630624%2C4157748.403483967%2C-9176904.944981707%2C4158091.336590988&bboxSR=3857&imageSR=3857&size=840%2C840&format=jpg&f=image"
+    },
+    "south_85": {
+      "title": "Greenville · I-85 at Laurens from above (2026)",
+      "url": "https://citygis.greenvillesc.gov/arcgis/rest/services/CityImagery/2026_Pictometry_SP/MapServer/export?bbox=-9165853.62%2C4138399.91%2C-9165493.25%2C4138761.45&bboxSR=3857&imageSR=3857&size=960%2C960&format=jpg&f=image"
+    },
+    "patewood": {
+      "title": "Greenville · Patewood Drive from above (2026)",
+      "url": "https://citygis.greenvillesc.gov/arcgis/rest/services/CityImagery/2026_Pictometry_SP/MapServer/export?bbox=-9164541.00%2C4143122.51%2C-9164236.47%2C4143427.96&bboxSR=3857&imageSR=3857&size=960%2C960&format=jpg&f=image"
+    },
+    "hillside": {
+      "title": "Greenville · Hillside Drive from above (2026)",
+      "url": "https://citygis.greenvillesc.gov/arcgis/rest/services/CityImagery/2026_Pictometry_SP/MapServer/export?bbox=-9170367.406972442%2C4143943.354224064%2C-9170192.079930546%2C4144119.395812773&bboxSR=3857&imageSR=3857&size=864%2C864&format=jpg&f=image"
+    },
+    "mcdaniel": {
+      "title": "Greenville · McDaniel and the trail from above (2026)",
+      "url": "https://citygis.greenvillesc.gov/arcgis/rest/services/CityImagery/2026_Pictometry_SP/MapServer/export?bbox=-9172030.306235928%2C4142256.2862772555%2C-9171847.728450488%2C4142439.6629369296&bboxSR=3857&imageSR=3857&size=1200%2C1200&format=jpg&f=image"
+    },
+    "townes": {
+      "title": "Greenville · Academy and Townes from above (2026)",
+      "url": "https://citygis.greenvillesc.gov/arcgis/rest/services/CityImagery/2026_Pictometry_SP/MapServer/export?bbox=-9172566.981277226%2C4144436.420810858%2C-9172384.376761556%2C4144619.841622326&bboxSR=3857&imageSR=3857&size=750%2C750&format=jpg&f=image"
+    },
+    "lodge": {
+      "title": "Grand Bohemian Lodge · hotel gallery",
+      "url": "https://www.marriott.com/en-us/hotels/gspak-grand-bohemian-lodge-greenville-autograph-collection/photos/"
+    },
+    "mall_entry": {
+      "title": "Haywood Mall · entrance photograph",
+      "url": "https://commons.wikimedia.org/wiki/File:Haywood_Entrance.jpg"
+    },
+    "mall_lot": {
+      "title": "Greenville · Haywood Mall from above (2026)",
+      "url": "https://citygis.greenvillesc.gov/arcgis/rest/services/CityImagery/2026_Pictometry_SP/MapServer/export?bbox=-9165554.89%2C4143134.23%2C-9164933.70%2C4143757.39&bboxSR=3857&imageSR=3857&size=960%2C960&format=jpg&f=image"
+    },
+    "prisma": {
+      "title": "Prisma Health Upstate · arrival",
+      "url": "https://traumanurses.org/_resources/documents/traumacon/2022/presentations/THU-1400-Kennedy.pdf"
+    },
+    "gmh": {
+      "title": "Greenville Memorial · north wing",
+      "url": "https://ilpqc.org/wp-content/docs/July%202018%20IPLARC%20Wave%201%20Teams%20Launch%20Call_FINAL_7.16.18.pdf"
+    },
+    "arena_west": {
+      "title": "Nicolas Henderson · west entrance",
+      "url": "https://commons.wikimedia.org/wiki/File:Bon_Secours_Wellness_Arena,_Greenville,_SC_(28062988682).jpg"
+    },
+    "stone_i": {
+      "title": "Greenville 2026 aerial · Exit 42",
+      "url": "https://citygis.greenvillesc.gov/arcgis/rest/services/CityImagery/2026_Pictometry_SP/MapServer/export?bbox=-9171098.99005714%2C4143876.240840594%2C-9170758.095678467%2C4144218.56433042&bboxSR=3857&imageSR=3857&size=840%2C840&format=jpg&f=image"
+    },
+    "clock": {
+      "title": "The Clock Drive-In · restaurant and sign",
+      "url": "https://clockdrivein.com/"
+    },
+    "coffee_wade": {
+      "title": "Bridge City Coffee · Wade Hampton flagship",
+      "url": "https://www.bridgecity.coffee/pages/flagship"
+    },
+    "gmu_tower_loop": {
+      "title": "Greenville Downtown Airport · 100 Tower Drive entrance",
+      "url": "https://www.greenvilledowntownairport.com/"
+    },
+    "gcc_ext": {
+      "title": "VisitGreenvilleSC · Greenville Convention Center exterior",
+      "url": "https://assets.simpleviewinc.com/simpleview/image/upload/crm/greenville/Greenville-Convention-Center-3a4229c55056a36_3a422e40-5056-a36f-233c6f270703ffe1.jpg"
+    },
+    "gcc_woodside": {
+      "title": "Greenville Convention Center · Our Story exterior gallery",
+      "url": "https://meetgcc.com/our-story/"
+    },
+    "nissan": {
+      "title": "Crown Nissan · exterior photos",
+      "url": "https://www.loc8nearme.com/south-carolina/greenville/crown-nissan-of-greenville/4484762/photos/"
+    },
+    "toyota": {
+      "title": "Toyota of Greenville · dealer gallery",
+      "url": "https://exploresetoyota.com/dealers/toyota-of-greenville/"
+    },
+    "rental": {
+      "title": "Best Rent A Car · exterior",
+      "url": "https://s5.localdatacdn.com/sc/greenville/4485184/original/LRyWCyFahe.jpg"
+    },
+    "spring": {
+      "title": "Poinsett’s Spring · marker and photographs",
+      "url": "https://www.hmdb.org/m.asp?m=259664"
+    },
+    "poinsett_court": {
+      "title": "Poinsett Plaza from Main Street",
+      "url": "https://commons.wikimedia.org/wiki/File:Greenville_-_Poinsett_Plaza_02.jpg"
+    },
+    "porcellino": {
+      "title": "Il Porcellino · Greenville",
+      "url": "https://commons.wikimedia.org/wiki/File:Greenville_-_Il_Porcellino.jpg"
+    },
+    "interval": {
+      "title": "Interval Mountain · Greenville",
+      "url": "https://commons.wikimedia.org/wiki/File:Greenville_-_Interval_Mountain_Sculpture.jpg"
+    },
+    "camp_stairs": {
+      "title": "Urban Land Institute · Camperdown gallery",
+      "url": "https://uli.secure-platform.com/a/gallery/rounds/136/details/8665"
+    },
+    "camp_sails": {
+      "title": "GuildWorks · custom fabric canopies",
+      "url": "https://www.guildworks.com/portfolio/camperdown"
+    },
+    "camp_pavers": {
+      "title": "Unilock · courtyard paving and trees",
+      "url": "https://commercial.unilock.com/projects/urban-plazas/camperdown-plaza/"
+    },
+    "camp_thread": {
+      "title": "Deedee Morrison · Common Thread",
+      "url": "https://www.deedeemorrisonsculpture.com/commonthreadgreenville"
+    },
+    "pendleton": {
+      "title": "Pendleton 1200 block · 2025 photo",
+      "url": "https://commons.wikimedia.org/wiki/File:Greenville_-_Pendleton_Street_06.jpg"
+    },
+    "center": {
+      "title": "City · Nicholtown renovation · undated exterior",
+      "url": "https://www.greenvillesc.gov/nicholtown-community-center-renovation"
+    },
+    "earle": {
+      "title": "City · Earle district · undated color photo",
+      "url": "https://www.greenvillesc.gov/colonel-elias-earle-historic-district"
+    },
+    "survey": {
+      "title": "City / WLA · 2018 survey (2017 fieldwork)",
+      "url": "https://static1.squarespace.com/static/5787d5cb6b8f5b162da30f36/t/6321fe503239e47947bac9df/1663172210812/GreenvilleCity2018.pdf"
+    },
+    "cityview": {
+      "title": "County · 2019 City View plan",
+      "url": "https://www.greenvillecounty.org/Council/_Agenda/Meetings%20of%202019/County%20Council/2019.04.02/City%20View%20Community%20Plan.pdf"
+    },
+    "woodside": {
+      "title": "Woodside · c. 1930 postcard",
+      "url": "https://commons.wikimedia.org/wiki/File:Greenville_-_Woodside_Cotton_Mills_01.jpg"
+    },
+    "monaghan": {
+      "title": "Monaghan · 2012 photo",
+      "url": "https://commons.wikimedia.org/wiki/File:Monaghan_Mill_in_Greenville,_SC_(front_facade).JPG"
+    },
+    "brandon": {
+      "title": "Brandon · 2020 photo",
+      "url": "https://commons.wikimedia.org/wiki/File:Brandon_Mill_-_Greenville.jpg"
+    },
+    "mills": {
+      "title": "Mills Mill · 2012 photo",
+      "url": "https://commons.wikimedia.org/wiki/File:Mill%27s_Mill.jpg"
+    },
+    "sullivan": {
+      "title": "City / Clemson · Greater Sullivan draft inventory · undated",
+      "url": "https://content.civicplus.com/api/assets/d6d0cb7d-2893-44bb-9408-0dc33e8a1285"
+    },
+    "wade": {
+      "title": "City · 2019 Wade Hampton plan",
+      "url": "https://content.civicplus.com/api/assets/sc-greenville/d6502876-1d15-4944-aa29-da0222208c3e"
+    },
+    "pleasant": {
+      "title": "City · 2004 Pleasantburg plan",
+      "url": "https://content.civicplus.com/api/assets/sc-greenville/d1228c90-090d-4214-b920-a4a3841a7a13"
+    },
+    "laurens": {
+      "title": "GPATS · 2022 Realizing Laurens Road",
+      "url": "https://gpats.org/documents/2022-09-DRAFT-LaurensRoad_compressed02.pdf"
+    },
+    "augusta": {
+      "title": "City · 2011 Augusta plan",
+      "url": "https://content.civicplus.com/api/assets/sc-greenville/0ac52e20-4608-433d-b60d-6cdbfb8061b9"
+    },
+    "augusta_now": {
+      "title": "City · Augusta improvements · undated",
+      "url": "https://www.greenvillesc.gov/augusta-street-improvements"
+    },
+    "trail": {
+      "title": "TrailLink · north corridor · uploaded 2022",
+      "url": "https://www.traillink.com/trail-photo/prisma-health-swamp-rabbit-trail_205303/"
+    },
+    "tr_trail": {
+      "title": "Travelers Rest trail · 2019 photo",
+      "url": "https://commons.wikimedia.org/wiki/File:Swamp_Rabbit_Trail,_Travelers_Rest,_SC_June_2019.jpg"
+    },
+    "tr_main": {
+      "title": "US 276 at Poinsett · 2019 photo",
+      "url": "https://commons.wikimedia.org/wiki/File:U.S._Route_276_@_Poinsett_Highway_in_Travelers_Rest,_SC_June_2019_1.jpg"
+    },
+    "nichol": {
+      "title": "City · 2004 Nicholtown circulation map",
+      "url": "https://content.civicplus.com/api/assets/b7dc7176-7f04-4883-8a72-4bb0efdee83e"
+    },
+    "one_seats": {
+      "title": "ONE City Plaza · April 2026",
+      "url": "https://commons.wikimedia.org/wiki/File:Greenville_-_ONE_City_Plaza_03.jpg"
+    },
+    "rusty": {
+      "title": "City · public art at Unity Park",
+      "url": "https://www.greenvillesc.gov/art-in-the-park"
+    },
+    "one_city": {
+      "title": "Main Street entrance · April 2026",
+      "url": "https://commons.wikimedia.org/wiki/File:Greenville_-_ONE_City_Plaza_02.jpg"
+    },
+    "one_garden": {
+      "title": "Civitas · paving and water garden · 2014",
+      "url": "https://worldlandscapearchitect.com/one-city-plaza-greenville-south-carolina-civitas/"
+    },
+    "one_west": {
+      "title": "Equip Studio · Methodical Coffee Downtown",
+      "url": "https://www.equipstudio.com/portfolio/methodical-coffee/"
+    },
+    "one_101": {
+      "title": "101 N Main · office tower",
+      "url": "https://commons.wikimedia.org/wiki/File:Greenville_-_101_N._Main_St.jpg"
+    },
+    "falls_walks": {
+      "title": "SC Trails · Falls Park paths",
+      "url": "https://www.sctrails.net/trails/trail/falls-park-on-the-reedy"
+    },
+    "falls": {
+      "title": "Falls Park overlook and paths",
+      "url": "https://nohomejustroam.com/why-you-need-to-visit-falls-park-on-the-reedy-in-greenville-sc/"
+    },
+    "cleveland": {
+      "title": "City · Cleveland Park playground renovation",
+      "url": "https://www.greenvillesc.gov/cleveland-park-playground-renovations"
+    },
+    "cleveland_little": {
+      "title": "Kidding Around · reopening photographs · October 2026",
+      "url": "https://kiddingaroundgreenville.com/cleveland-park"
+    },
+    "verdae_bridge_open": {
+      "title": "Greenville Journal · Verdae Pedestrian Bridge opening (Nov 2026)",
+      "url": "https://greenvillejournal.com/news/swamp-rabbit-trail-pedestrian-bridge-opens-over-verdae-boulevard/"
+    },
+    "verdae_bridge_2026": {
+      "title": "Greenville · Verdae Pedestrian Bridge from above (2026)",
+      "url": "https://citygis.greenvillesc.gov/arcgis/rest/services/CityImagery/2026_Pictometry_SP/MapServer/export?bbox=-9165675.030692276%2C4139286.0145723172%2C-9165138.90298679%2C4139821.9817386824&bboxSR=3857&imageSR=3857&size=1250%2C1250&format=jpg&f=image"
+    },
+    "laurel_creek_2026": {
+      "title": "Greenville · Laurel Creek Pedestrian Bridge from above (2026)",
+      "url": "https://citygis.greenvillesc.gov/arcgis/rest/services/CityImagery/2026_Pictometry_SP/MapServer/export?bbox=-9165164.481779305%2C4139141.3443408133%2C-9164994.018776443%2C4139312.3435102203&bboxSR=3857&imageSR=3857&size=1000%2C1000&format=jpg&f=image"
+    },
+    "i85_underpass_2026": {
+      "title": "Greenville · I-85 Laurel Creek Green Line underpass from above (2026)",
+      "url": "https://citygis.greenvillesc.gov/arcgis/rest/services/CityImagery/2026_Pictometry_SP/MapServer/export?bbox=-9165004.159694104%2C4138730.55894562%2C-9164772.820958829%2C4138962.6174920183&bboxSR=3857&imageSR=3857&size=1000%2C1000&format=jpg&f=image"
+    },
+    "millennium_end_2026": {
+      "title": "Greenville · CU-ICAR and Millennium Boulevard trailhead from above (2026)",
+      "url": "https://citygis.greenvillesc.gov/arcgis/rest/services/CityImagery/2026_Pictometry_SP/MapServer/export?bbox=-9164590.783882154%2C4138323.267592943%2C-9164322.91695811%2C4138591.9473359645&bboxSR=3857&imageSR=3857&size=1000%2C1000&format=jpg&f=image"
+    },
+    "gather_gvl_2026": {
+      "title": "Greenville · Gather GVL from above (2026)",
+      "url": "https://citygis.greenvillesc.gov/arcgis/rest/services/CityImagery/2026_Pictometry_SP/MapServer/export?bbox=-9173538.54%2C4142433.82%2C-9173318.94%2C4142653.42&bboxSR=3857&imageSR=3857&size=960%2C960&format=jpg&f=image"
+    },
+    "scct_2026": {
+      "title": "Greenville · South Carolina Children's Theatre from above (2026)",
+      "url": "https://citygis.greenvillesc.gov/arcgis/rest/services/CityImagery/2026_Pictometry_SP/MapServer/export?bbox=-9173470.38%2C4142340.90%2C-9173250.78%2C4142560.50&bboxSR=3857&imageSR=3857&size=960%2C960&format=jpg&f=image"
+    },
+    "shoeless_joe_2026": {
+      "title": "Greenville · Shoeless Joe Jackson Museum from above (2026)",
+      "url": "https://citygis.greenvillesc.gov/arcgis/rest/services/CityImagery/2026_Pictometry_SP/MapServer/export?bbox=-9173762.44%2C4142230.82%2C-9173567.24%2C4142426.02&bboxSR=3857&imageSR=3857&size=960%2C960&format=jpg&f=image"
+    },
+    "mcpherson_2026": {
+      "title": "Greenville · McPherson Park from above (2026)",
+      "url": "https://citygis.greenvillesc.gov/arcgis/rest/services/CityImagery/2026_Pictometry_SP/MapServer/export?bbox=-9172286.15%2C4144353.64%2C-9171944.55%2C4144695.24&bboxSR=3857&imageSR=3857&size=960%2C960&format=jpg&f=image"
+    },
+    "legacy_park_2026": {
+      "title": "Greenville · Legacy Park from above (2026)",
+      "url": "https://citygis.greenvillesc.gov/arcgis/rest/services/CityImagery/2026_Pictometry_SP/MapServer/export?bbox=-9165343.97%2C4140566.97%2C-9164953.57%2C4140957.37&bboxSR=3857&imageSR=3857&size=960%2C960&format=jpg&f=image"
+    },
+    "cu_icar_2026": {
+      "title": "Greenville · CU-ICAR campus from above (2026)",
+      "url": "https://citygis.greenvillesc.gov/arcgis/rest/services/CityImagery/2026_Pictometry_SP/MapServer/export?bbox=-9164938.23%2C4138109.92%2C-9164401.43%2C4138646.72&bboxSR=3857&imageSR=3857&size=960%2C960&format=jpg&f=image"
+    },
+    "westfield_bridge_2026": {
+      "title": "Greenville · Westfield Street Reedy River bridge from above (2026)",
+      "url": "https://citygis.greenvillesc.gov/arcgis/rest/services/CityImagery/2026_Pictometry_SP/MapServer/export?bbox=-9173604.34%2C4143198.01%2C-9173360.34%2C4143442.01&bboxSR=3857&imageSR=3857&size=960%2C960&format=jpg&f=image"
+    },
+    "wbr_bridge_2024": {
+      "title": "Greenville County · West Blue Ridge Drive Reedy River bridge (2024)",
+      "url": "https://www.gcgis.org/arcgisim/rest/services/Imagery/ORTHO2024MDS/ImageServer/exportImage?bbox=-9176076.38%2C4147047.47%2C-9175759.18%2C4147364.67&bboxSR=3857&imageSR=3857&size=960%2C960&format=jpg&f=image"
+    },
+    "sulphur_bridge_2024": {
+      "title": "Greenville County · Sulphur Springs Road Reedy River bridge (2024)",
+      "url": "https://www.gcgis.org/arcgisim/rest/services/Imagery/ORTHO2024MDS/ImageServer/exportImage?bbox=-9177454.40%2C4149297.79%2C-9177137.20%2C4149614.99&bboxSR=3857&imageSR=3857&size=960%2C960&format=jpg&f=image"
+    },
+    "trailblazer_2024": {
+      "title": "Greenville County · Trailblazer Park from above (2024)",
+      "url": "https://www.gcgis.org/arcgisim/rest/services/Imagery/ORTHO2024MDS/ImageServer/exportImage?bbox=-9177739.22%2C4157499.84%2C-9177373.22%2C4157865.84&bboxSR=3857&imageSR=3857&size=960%2C960&format=jpg&f=image"
+    },
+    "furman_peace_2024": {
+      "title": "Greenville County · Furman Place of Peace from above (2024)",
+      "url": "https://www.gcgis.org/arcgisim/rest/services/Imagery/ORTHO2024MDS/ImageServer/exportImage?bbox=-9176931.10%2C4153988.09%2C-9176662.70%2C4154256.49&bboxSR=3857&imageSR=3857&size=960%2C960&format=jpg&f=image"
+    },
+    "furman_rose_2024": {
+      "title": "Greenville County · Janie Earle Furman Rose Garden from above (2024)",
+      "url": "https://www.gcgis.org/arcgisim/rest/services/Imagery/ORTHO2024MDS/ImageServer/exportImage?bbox=-9177315.95%2C4153582.85%2C-9177047.55%2C4153851.25&bboxSR=3857&imageSR=3857&size=960%2C960&format=jpg&f=image"
+    },
+    "conestee_2024": {
+      "title": "Greenville County · Conestee Nature Preserve north boardwalk (2024)",
+      "url": "https://www.gcgis.org/arcgisim/rest/services/Imagery/ORTHO2024MDS/ImageServer/exportImage?bbox=-9168896.95%2C4134899.36%2C-9168555.35%2C4135240.96&bboxSR=3857&imageSR=3857&size=960%2C960&format=jpg&f=image"
+    },
+    "paris_bathhouse_2024": {
+      "title": "Greenville County · Paris Mountain State Park Lake Placid bathhouse and piers (2024)",
+      "url": "https://www.gcgis.org/arcgisim/rest/services/Imagery/ORTHO2024MDS/ImageServer/exportImage?bbox=-9169513.571216008%2C4153919.328306458%2C-9169269.824200163%2C4154164.0275071035&bboxSR=3857&imageSR=3857&size=1024,1024&format=jpg&f=image"
+    },
+    "paris_dam_2024": {
+      "title": "Greenville County · Paris Mountain State Park Lake Placid Dam and Shelter #1 (2024)",
+      "url": "https://www.gcgis.org/arcgisim/rest/services/Imagery/ORTHO2024MDS/ImageServer/exportImage?bbox=-9169123.680967549%2C4153980.3974052924%2C-9168928.650581837%2C4154249.5846468667&bboxSR=3857&imageSR=3857&size=1024,1024&format=jpg&f=image"
+    },
+    "paris_sc_picture": {
+      "title": "SC Picture Project · Paris Mountain State Park CCC Bathhouse and Dam photos",
+      "url": "https://www.scpictureproject.org/greenville-county/paris-mountain-state-park.html"
+    },
+    "kroc_complex_2026": {
+      "title": "Greenville · Kroc Tennis Center and Kroc Park from above (2026)",
+      "url": "https://citygis.greenvillesc.gov/arcgis/rest/services/CityImagery/2026_Pictometry_SP/MapServer/export?bbox=-9174003.43675644%2C4143093.774208328%2C-9173416.491023779%2C4143680.719940987&bboxSR=3857&imageSR=3857&size=1400%2C1400&format=jpg&f=image"
+    },
+    "gateway_tr_2024": {
+      "title": "Greenville County · Gateway Park Travelers Rest from above (2024)",
+      "url": "https://www.gcgis.org/arcgisim/rest/services/Imagery/ORTHO2024MDS/ImageServer/exportImage?bbox=-9177709.362543847%2C4159519.3285852293%2C-9177209.787386157%2C4160021.5803744975&bboxSR=3857&imageSR=3857&size=1280,1280&format=jpg&f=image"
+    }
+  },
+  "features": {
+    "Pavilion edge": {
+      "xz": [
+        321.7,
+        466.8
+      ],
+      "ref": "pavilion_lawn"
+    },
+    "Turning Point descent": {
+      "xz": [
+        222.5,
+        420
+      ],
+      "ref": "leap"
+    },
+    "Garden brick paving": {
+      "xz": [
+        -220.95,
+        -381.45
+      ],
+      "ref": "linky_greenway"
+    },
+    "Garden map board": {
+      "xz": [
+        -246.72,
+        -397.575
+      ],
+      "ref": "linky_greenway"
+    },
+    "Café lawn tables": {
+      "xz": [
+        -1842,
+        -2672
+      ],
+      "ref": "cafe_lawn"
+    },
+    "Children’s Garden arbor": {
+      "xz": [
+        -243.18,
+        -403.66
+      ],
+      "ref": "linky_garden"
+    },
+    "Linky Stone east entrance": {
+      "xz": [
+        -221.9,
+        -379.5
+      ],
+      "ref": "linky_greenway"
+    },
+    "River Street lower path": {
+      "xz": [
+        -168,
+        -298
+      ],
+      "ref": "river_fork"
+    },
+    "River Street crossing": {
+      "xz": [
+        -197.6,
+        -320
+      ],
+      "ref": "river_fork"
+    },
+    "Woodruff bridge abutment": {
+      "xz": [
+        5183,
+        1499
+      ],
+      "ref": "woodruff_over"
+    },
+    "Woodruff bridge rail": {
+      "xz": [
+        5196.2,
+        1520.6
+      ],
+      "ref": "woodruff_over"
+    },
+    "American Spinning entry": {
+      "xz": [
+        -996.43,
+        -3089.59
+      ],
+      "ref": "spinning_plan:38"
+    },
+    "American Spinning pool": {
+      "xz": [
+        -989.94,
+        -3178.11
+      ],
+      "ref": "spinning"
+    },
+    "Richland Creek gravel bar": {
+      "xz": [
+        1256,
+        35
+      ],
+      "ref": "creek_mouth"
+    },
+    "Haywood Road clearance": {
+      "xz": [
+        4978,
+        1155
+      ],
+      "ref": "haywood_under"
+    },
+    "Haywood south landing": {
+      "xz": [
+        5010,
+        1213
+      ],
+      "ref": "green_line_bridges"
+    },
+    "Laurens east landing": {
+      "xz": [
+        1955,
+        -711.4
+      ],
+      "ref": "laurens_top"
+    },
+    "Laurens Road truss": {
+      "xz": [
+        1905.79,
+        -696.3
+      ],
+      "ref": "green_line_bridges"
+    },
+    "Paperclip first bend": {
+      "xz": [
+        1666,
+        -620.6
+      ],
+      "ref": "paperclip"
+    },
+    "Tech truss · south span": {
+      "xz": [
+        2058,
+        2060.4
+      ],
+      "ref": "tech_truss"
+    },
+    "Faris south curb": {
+      "xz": [
+        1850.2,
+        1668.8
+      ],
+      "ref": "gpats_faris:48"
+    },
+    "Richland Creek east landing": {
+      "xz": [
+        1276.8,
+        7.45
+      ],
+      "ref": "richland"
+    },
+    "Cleveland Park upstream fork": {
+      "xz": [
+        1131,
+        161
+      ],
+      "ref": "cleveland_twins"
+    },
+    "Cleveland Park south landing": {
+      "xz": [
+        1129,
+        157
+      ],
+      "ref": "cleveland_twins"
+    },
+    "Springer west entrance": {
+      "xz": [
+        22.9,
+        815.1
+      ],
+      "ref": "springer:47"
+    },
+    "Little Creek and the Green Line": {
+      "xz": [
+        -3849.8,
+        -6294.5
+      ],
+      "ref": "little_creek"
+    },
+    "Hampton Station drive at the trail": {
+      "xz": [
+        -1421.1,
+        -2310.4
+      ],
+      "ref": "hampton_station"
+    },
+    "Pete Hollis over the trail": {
+      "xz": [
+        -1300.3,
+        -2501.1
+      ],
+      "ref": "pete_hollis"
+    },
+    "Spinning room · railway wall": {
+      "xz": [
+        -974,
+        -3130
+      ],
+      "ref": "spinning_plan:38"
+    },
+    "American Spinning south office": {
+      "xz": [
+        -998,
+        -3121.5
+      ],
+      "ref": "spinning"
+    },
+    "Leap of Faith turn": {
+      "xz": [
+        273,
+        519
+      ],
+      "ref": "leap_walk"
+    },
+    "Leap of Faith rail": {
+      "xz": [
+        273,
+        520
+      ],
+      "ref": "leap"
+    },
+    "Sunrift steps": {
+      "xz": [
+        -3885,
+        -13593
+      ],
+      "ref": "sunrift_front"
+    },
+    "Haywood Mall · Belk corner": {
+      "xz": [
+        6297,
+        -386
+      ],
+      "ref": "mall_lot"
+    },
+    "Joseph Vaughn statue": {
+      "xz": [
+        -3416.08,
+        -8756.74
+      ],
+      "ref": "vaughn"
+    },
+    "West Washington crossing": {
+      "xz": [
+        -1731.8,
+        -2199.5
+      ],
+      "ref": "west_washington_river"
+    },
+    "Woodland Way river span": {
+      "xz": [
+        1454.1,
+        481
+      ],
+      "ref": "woodland"
+    },
+    "Woodland Way west landing": {
+      "xz": [
+        1441.3,
+        486.5
+      ],
+      "ref": "woodland"
+    },
+    "Nix Circle west approach": {
+      "xz": [
+        -3651.9,
+        -4386.9
+      ],
+      "ref": "nix"
+    },
+    "Berea Forest bend": {
+      "xz": [
+        -4005.7,
+        -6085.4
+      ],
+      "ref": "berea"
+    },
+    "Duncan Chapel approach": {
+      "xz": [
+        -3689.1,
+        -7932.2
+      ],
+      "ref": "duncan_chapel"
+    },
+    "Cherrydale lane bend": {
+      "xz": [
+        -3569.6,
+        -8105.3
+      ],
+      "ref": "cherrydale_lane"
+    },
+    "Duke Library entrance": {
+      "xz": [
+        -3440.18,
+        -8764.77
+      ],
+      "ref": "duke"
+    },
+    "Sunrift courtyard": {
+      "xz": [
+        -3898,
+        -13609
+      ],
+      "ref": "sunrift"
+    },
+    "Hampton over the Reedy": {
+      "xz": [
+        -1828.4,
+        -2609
+      ],
+      "ref": "hampton_north"
+    },
+    "Cedar Lane over the trail": {
+      "xz": [
+        -1851.7,
+        -2785.4
+      ],
+      "ref": "cedar"
+    },
+    "Watkins west approach": {
+      "xz": [
+        -4327.4,
+        -7255.3
+      ],
+      "ref": "watkins"
+    },
+    "Poinsett by Furman": {
+      "xz": [
+        -2926,
+        -8810
+      ],
+      "ref": "poinsett_hwy"
+    },
+    "West Duncan over the trail": {
+      "xz": [
+        -3849.4,
+        -10589.5
+      ],
+      "ref": "duncan"
+    },
+    "US 25 above Poinsett": {
+      "xz": [
+        -3394,
+        -11286
+      ],
+      "ref": "us25_poinsett"
+    },
+    "US 25 above South Main": {
+      "xz": [
+        -3469.7,
+        -12283.7
+      ],
+      "ref": "us25_main"
+    },
+    "I-85 over Laurens": {
+      "xz": [
+        5896.7,
+        3534.6
+      ],
+      "ref": "south_85"
+    },
+    "Patewood over Frontage": {
+      "xz": [
+        6970.7,
+        -339.1
+      ],
+      "ref": "patewood"
+    },
+    "Hillside south approach": {
+      "xz": [
+        2091.5,
+        -904.2
+      ],
+      "ref": "hillside"
+    },
+    "McDaniel trail underpass": {
+      "xz": [
+        749.1,
+        468.4
+      ],
+      "ref": "mcdaniel"
+    },
+    "Academy over Townes": {
+      "xz": [
+        308.4,
+        -1329
+      ],
+      "ref": "townes"
+    },
+    "Lodge river gable": {
+      "xz": [
+        95,
+        114
+      ],
+      "ref": "lodge"
+    },
+    "Mall portico": {
+      "xz": [
+        6198,
+        -379
+      ],
+      "ref": "mall_entry"
+    },
+    "Mall south frontage": {
+      "xz": [
+        6215,
+        -395
+      ],
+      "ref": "mall_lot"
+    },
+    "Memorial Entrance 4": {
+      "xz": [
+        -1073.81,
+        2935.73
+      ],
+      "ref": "prisma:4"
+    },
+    "Memorial north wing": {
+      "xz": [
+        -1060,
+        2940
+      ],
+      "ref": "gmh:18"
+    },
+    "Arena glass lobby": {
+      "xz": [
+        864,
+        -739
+      ],
+      "ref": "arena_west"
+    },
+    "Tower Drive gateway": {
+      "xz": [
+        4178,
+        -548.5
+      ],
+      "ref": "gcc_woodside"
+    },
+    "Woodside entrance": {
+      "xz": [
+        4119.45,
+        -707.69
+      ],
+      "ref": "gcc_woodside"
+    },
+    "Convention center atrium": {
+      "xz": [
+        4246.25,
+        -661.26
+      ],
+      "ref": "gcc_ext"
+    },
+    "GMU entrance sign": {
+      "xz": [
+        4473.5,
+        -546.5
+      ],
+      "ref": "gmu_tower_loop"
+    },
+    "GMU display plane": {
+      "xz": [
+        4524.5,
+        -601
+      ],
+      "ref": "gmu_tower_loop"
+    },
+    "Verdae Pedestrian Bridge": {
+      "xz": [
+        6081.8,
+        2735.6
+      ],
+      "ref": "verdae_bridge_open"
+    },
+    "Verdae north viaduct": {
+      "xz": [
+        6077.3,
+        2691.9
+      ],
+      "ref": "verdae_bridge_2026"
+    },
+    "Laurel Creek Pedestrian Bridge": {
+      "xz": [
+        6388.4,
+        3000.7
+      ],
+      "ref": "laurel_creek_2026"
+    },
+    "I-85 Green Line underpass": {
+      "xz": [
+        6550.4,
+        3314.2
+      ],
+      "ref": "i85_underpass_2026"
+    },
+    "Millennium Boulevard trailhead": {
+      "xz": [
+        6902.6,
+        3630.0
+      ],
+      "ref": "millennium_end_2026"
+    },
+    "Verdae south abutment": {
+      "xz": [
+        6080.4,
+        2754.1
+      ],
+      "ref": "verdae_bridge_2026"
+    },
+    "Gather GVL": {
+      "xz": [
+        -474.0,
+        290.0
+      ],
+      "ref": "gather_gvl_2026"
+    },
+    "McPherson Park miniature golf": {
+      "xz": [
+        556.0,
+        -1346.0
+      ],
+      "ref": "mcpherson_2026"
+    },
+    "Legacy Park pond": {
+      "xz": [
+        6320.0,
+        1735.0
+      ],
+      "ref": "legacy_park_2026"
+    },
+    "CU-ICAR Carroll Campbell GEC": {
+      "xz": [
+        6742.0,
+        3655.0
+      ],
+      "ref": "cu_icar_2026"
+    },
+    "Westfield Street bridge": {
+      "xz": [
+        -518.0,
+        -345.0
+      ],
+      "ref": "westfield_bridge_2026"
+    },
+    "West Blue Ridge Drive bridge": {
+      "xz": [
+        -2517.5,
+        -3523.0
+      ],
+      "ref": "wbr_bridge_2024"
+    },
+    "Sulphur Springs Road bridge": {
+      "xz": [
+        -3649.5,
+        -5363.4
+      ],
+      "ref": "sulphur_bridge_2024"
+    },
+    "Furman Place of Peace": {
+      "xz": [
+        -3238.2,
+        -9176.4
+      ],
+      "ref": "furman_peace_2024"
+    },
+    "Janie Earle Furman Rose Garden": {
+      "xz": [
+        -3554.0,
+        -8845.4
+      ],
+      "ref": "furman_rose_2024"
+    },
+    "Conestee wetland boardwalk": {
+      "xz": [
+        3394.0,
+        6403.5
+      ],
+      "ref": "conestee_2024"
+    },
+    "Paris Mountain CCC Bathhouse": {
+      "xz": [
+        2867.3,
+        -9072.0
+      ],
+      "ref": "paris_bathhouse_2024"
+    },
+    "Lake Placid Stone Dam": {
+      "xz": [
+        3149.5,
+        -9217.5
+      ],
+      "ref": "paris_dam_2024"
+    },
+    "Kroc Park soccer field": {
+      "xz": [
+        -704.0,
+        -310.0
+      ],
+      "ref": "kroc_complex_2026"
+    },
+    "Kroc Tennis Center": {
+      "xz": [
+        -626.0,
+        -515.0
+      ],
+      "ref": "kroc_complex_2026"
+    },
+    "Gateway Park pump track": {
+      "xz": [
+        -3881.0,
+        -13868.0
+      ],
+      "ref": "gateway_tr_2024"
+    }
+  },
+  "walks": {
+    "American Spinning yard": [
+      [
+        [
+          -1036,
+          -3143
+        ],
+        [
+          -1021.27,
+          -3155.56
+        ],
+        [
+          -1011,
+          -3164
+        ]
+      ],
+      [
+        [
+          -1017.95,
+          -3043.9
+        ],
+        [
+          -1009.13,
+          -3055.17
+        ],
+        [
+          -991,
+          -3078
+        ]
+      ]
+    ],
+    "Survivors boardwalk": [
+      [
+        [
+          226.3,
+          520.2
+        ],
+        [
+          229.4,
+          518.6
+        ],
+        [
+          236.1,
+          517.1
+        ],
+        [
+          242.9,
+          517.9
+        ],
+        [
+          252.8,
+          521.5
+        ],
+        [
+          260.4,
+          523.0
+        ],
+        [
+          268.0,
+          524.0
+        ],
+        [
+          269.2,
+          522.7
+        ],
+        [
+          269.3,
+          520.7
+        ],
+        [
+          267.7,
+          519.3
+        ],
+        [
+          259.4,
+          518.3
+        ],
+        [
+          254.9,
+          517.2
+        ],
+        [
+          246.6,
+          513.3
+        ],
+        [
+          242.3,
+          511.9
+        ],
+        [
+          237.7,
+          511.2
+        ]
+      ]
+    ],
+    "Haywood Mall stop": [
+      [
+        [
+          6339,
+          -321
+        ],
+        [
+          6334.28,
+          -324.89
+        ],
+        [
+          6330.5,
+          -311.2
+        ],
+        [
+          6327.2,
+          -319
+        ],
+        [
+          6297.5,
+          -386
+        ],
+        [
+          6272,
+          -394
+        ],
+        [
+          6242,
+          -400
+        ],
+        [
+          6214.5,
+          -380
+        ],
+        [
+          6198,
+          -379
+        ]
+      ],
+      [
+        [
+          6228,
+          -330
+        ],
+        [
+          6224,
+          -366
+        ],
+        [
+          6198,
+          -379
+        ]
+      ]
+    ],
+    "Hospital forecourt": [
+      [
+        [
+          -1146,
+          2904
+        ],
+        [
+          -1090.43,
+          2921.56
+        ],
+        [
+          -1073.81,
+          2935.73
+        ]
+      ]
+    ],
+    "Arena forecourt": [
+      [
+        [
+          828,
+          -716
+        ],
+        [
+          845,
+          -710
+        ],
+        [
+          852,
+          -725
+        ],
+        [
+          855,
+          -736
+        ]
+      ]
+    ],
+    "Poinsett Plaza": [
+      [
+        [
+          122.29,
+          -419.18
+        ],
+        [
+          113.21,
+          -422.85
+        ],
+        [
+          102.93,
+          -426.92
+        ]
+      ],
+      [
+        [
+          122.1,
+          -422.15
+        ],
+        [
+          120.81,
+          -424.31
+        ]
+      ],
+      [
+        [
+          104.91,
+          -426.15
+        ],
+        [
+          104.9,
+          -422.5
+        ]
+      ]
+    ],
+    "Camperdown Plaza": [
+      [
+        [
+          35,
+          -127.65
+        ],
+        [
+          52,
+          -121.7
+        ],
+        [
+          80,
+          -111.85
+        ],
+        [
+          86.9,
+          -132
+        ],
+        [
+          97,
+          -157
+        ],
+        [
+          104.75,
+          -177.45
+        ],
+        [
+          110,
+          -198
+        ]
+      ]
+    ],
+    "ONE City Plaza": [
+      [
+        [
+          142.4,
+          -709.7
+        ],
+        [
+          193.88,
+          -690.34
+        ],
+        [
+          200.52,
+          -688.11
+        ],
+        [
+          206.44,
+          -686.24
+        ],
+        [
+          211.68,
+          -685.12
+        ],
+        [
+          224.31,
+          -680.34
+        ]
+      ],
+      [
+        [
+          147.29,
+          -722.71
+        ],
+        [
+          164.58,
+          -714.71
+        ],
+        [
+          169.14,
+          -709.79
+        ],
+        [
+          168.61,
+          -699.84
+        ]
+      ]
+    ],
+    "Falls Park Trail": [
+      [
+        [
+          -29.1,
+          72.34
+        ],
+        [
+          -44.99,
+          69.54
+        ],
+        [
+          -54.24,
+          69.85
+        ],
+        [
+          -61.29,
+          71.13
+        ]
+      ],
+      [
+        [
+          -54.24,
+          69.85
+        ],
+        [
+          -51.48,
+          74.4
+        ]
+      ]
+    ],
+    "SRT": [
+      [
+        [
+          6007.7,
+          2576.2
+        ],
+        [
+          6029.9,
+          2616.3
+        ],
+        [
+          6032.8,
+          2620.5
+        ],
+        [
+          6077.3,
+          2691.9
+        ],
+        [
+          6080.6,
+          2697.4
+        ],
+        [
+          6082.1,
+          2700.8
+        ],
+        [
+          6083.4,
+          2705.2
+        ],
+        [
+          6083.7,
+          2712.8
+        ],
+        [
+          6083.1,
+          2717.2
+        ],
+        [
+          6080.4,
+          2754.1
+        ],
+        [
+          6079.8,
+          2762.5
+        ],
+        [
+          6080.8,
+          2769.2
+        ],
+        [
+          6082.8,
+          2775.6
+        ],
+        [
+          6088.2,
+          2782.2
+        ],
+        [
+          6095.9,
+          2787.5
+        ],
+        [
+          6151.9,
+          2813.9
+        ],
+        [
+          6178.6,
+          2826.1
+        ],
+        [
+          6202.7,
+          2841.2
+        ],
+        [
+          6223.7,
+          2860.4
+        ],
+        [
+          6267.3,
+          2897.3
+        ],
+        [
+          6376.8,
+          2989.2
+        ],
+        [
+          6400.0,
+          3012.3
+        ],
+        [
+          6423.4,
+          3035.8
+        ],
+        [
+          6449.5,
+          3073.5
+        ],
+        [
+          6479.4,
+          3120.4
+        ],
+        [
+          6506.5,
+          3188.3
+        ],
+        [
+          6534.6,
+          3271.8
+        ],
+        [
+          6546.7,
+          3304.8
+        ],
+        [
+          6553.0,
+          3320.4
+        ],
+        [
+          6571.0,
+          3360.3
+        ],
+        [
+          6603.9,
+          3412.9
+        ],
+        [
+          6641.1,
+          3457.4
+        ],
+        [
+          6681.6,
+          3495.1
+        ],
+        [
+          6728.7,
+          3529.0
+        ],
+        [
+          6765.1,
+          3550.4
+        ],
+        [
+          6824.5,
+          3584.7
+        ],
+        [
+          6894.2,
+          3624.0
+        ],
+        [
+          6902.6,
+          3630.0
+        ]
+      ]
+    ],
+    "Trailblazer Park walk": [
+      [
+        [
+          -3890.0,
+          -12115.0
+        ],
+        [
+          -3860.0,
+          -12085.0
+        ],
+        [
+          -3835.0,
+          -12040.0
+        ]
+      ]
+    ],
+    "Furman Lake path": [
+      [
+        [
+          -3260.0,
+          -9200.0
+        ],
+        [
+          -3246.0,
+          -9188.0
+        ],
+        [
+          -3235.0,
+          -9165.0
+        ]
+      ]
+    ],
+    "Legacy Park walk": [
+      [
+        [
+          6290.0,
+          1690.0
+        ],
+        [
+          6330.0,
+          1785.0
+        ],
+        [
+          6365.0,
+          1825.0
+        ]
+      ]
+    ],
+    "Lake Placid Loop Trail": [
+      [
+        [
+          2854.0,
+          -9172.0
+        ],
+        [
+          2960.0,
+          -9220.0
+        ],
+        [
+          3169.0,
+          -9228.5
+        ]
+      ]
+    ],
+    "Kroc Tennis Center Drive": [
+      [
+        [
+          -676.0,
+          -458.0
+        ],
+        [
+          -666.0,
+          -496.0
+        ],
+        [
+          -654.0,
+          -524.0
+        ]
+      ]
+    ],
+    "Gateway Park path": [
+      [
+        [
+          -3855.0,
+          -13825.0
+        ],
+        [
+          -3800.0,
+          -13785.0
+        ],
+        [
+          -3755.0,
+          -13745.0
+        ]
+      ]
+    ]
+  },
+  "quick": [
+    "tr_main",
+    "furman",
+    "east_eighth",
+    "pendleton",
+    "brandon",
+    "sullivan",
+    "mills",
+    "earle",
+    "chick_springs",
+    "center",
+    "eastover",
+    "laurens",
+    "verdae",
+    "augusta",
+    "one_cover",
+    "falls_landing"
+  ],
+  "views": [
+    {
+      "id": "tr_main",
+      "road": "South Main Street",
+      "eye": [
+        -3714.3,
+        1.65,
+        -13395.9
+      ],
+      "target": [
+        -3680.3,
+        2,
+        -13352.6
+      ],
+      "fov": 49,
+      "ref": "tr_main",
+      "scope": "junction",
+      "cue": "South Poinsett junction. Brick-red crosswalk between white lines, suspended lights, low shopfronts below wires."
+    },
+    {
+      "id": "sunrift_corner",
+      "title": "Travelers Rest · Sunrift from the trail",
+      "road": "SRT",
+      "eye": [
+        -3892,
+        1.8,
+        -13569
+      ],
+      "target": [
+        -3885,
+        2.8,
+        -13593
+      ],
+      "fov": 54,
+      "ref": "sunrift_front",
+      "scope": "site",
+      "anchor": "Sunrift steps",
+      "cue": "Find the paddles above the door and the kayaks under the eaves. Compare how the steps meet the paved approach and how far the long roof runs beside the trail."
+    },
+    {
+      "id": "sunrift",
+      "title": "Travelers Rest · Sunrift",
+      "road": "North Main Street",
+      "eye": [
+        -3932,
+        1.65,
+        -13600.6
+      ],
+      "target": [
+        -3898,
+        3.2,
+        -13609
+      ],
+      "fov": 54,
+      "ref": "sunrift",
+      "scope": "site",
+      "anchor": "Sunrift courtyard",
+      "cue": "Check the footprint of the old cotton gin and the gap between the store and North Main Street."
+    },
+    {
+      "id": "tr_brewhouse",
+      "title": "Travelers Rest · Shortfields and Swamp Rabbit Brewery",
+      "road": "South Main Street",
+      "eye": [
+        -3813.0,
+        1.85,
+        -13478.0
+      ],
+      "target": [
+        -3799.0,
+        2.5,
+        -13491.0
+      ],
+      "fov": 66,
+      "ref": "tr_shops_n",
+      "scope": "site",
+      "photos": [
+        "tr_shortfields",
+        "tr_photo"
+      ],
+      "cue": "Find Shortfields’ open timber truss, then the brewery’s orange letters against pale brick. Check the gap between the roofs."
+    },
+    {
+      "id": "tr_treehouse",
+      "title": "Travelers Rest · TReehouse Café & Studio",
+      "road": "South Main Street",
+      "eye": [
+        -3676.0,
+        1.85,
+        -13346.0
+      ],
+      "target": [
+        -3690.0,
+        2.2,
+        -13341.0
+      ],
+      "fov": 58,
+      "ref": "tr_shops_s",
+      "scope": "site",
+      "photos": [
+        "tr_photo"
+      ],
+      "cue": "Look for the blue upper story, shutters and dark awning above the café windows. Follow the long roof away from Main."
+    },
+    {
+      "id": "tr_pink_mamas",
+      "title": "Travelers Rest · Topsoil and Pink Mama’s",
+      "road": "South Main Street",
+      "eye": [
+        -3774.5,
+        1.8,
+        -13440.5
+      ],
+      "target": [
+        -3783.0,
+        2.3,
+        -13441.8
+      ],
+      "fov": 70,
+      "ref": "tr_shops_n",
+      "detail": true,
+      "scope": "site",
+      "photos": [
+        "tr_topsoil",
+        "tr_photo"
+      ],
+      "cue": "Compare the dark windows and green lettering on Topsoil’s cream brick with the pink door and white posts next door."
+    },
+    {
+      "id": "tr_pizza",
+      "title": "Travelers Rest · Sidewall Pizza",
+      "road": "South Main Street",
+      "eye": [
+        -3668.3,
+        1.85,
+        -13281.7
+      ],
+      "target": [
+        -3676.0,
+        2.3,
+        -13285.1
+      ],
+      "fov": 58,
+      "ref": "tr_shops_s",
+      "detail": true,
+      "scope": "site",
+      "photos": [
+        "tr_photo"
+      ],
+      "cue": "Check the dark teal frontage and white projecting sign against the angle of the sidewalk."
+    },
+    {
+      "id": "tr_post_office",
+      "title": "Travelers Rest · Tandem at Center Street",
+      "road": "South Main Street",
+      "eye": [
+        -3874.8,
+        1.8,
+        -13548.0
+      ],
+      "target": [
+        -3866.3,
+        2.4,
+        -13548.6
+      ],
+      "fov": 61,
+      "ref": "tr_shops_n",
+      "detail": true,
+      "scope": "site",
+      "photos": [
+        "tr_tandem",
+        "tr_photo"
+      ],
+      "cue": "Look for the yellow bus window beside Tandem’s red brick, paired white windows and raised lettering at Center Street."
+    },
+    {
+      "id": "tr_trail",
+      "road": "SRT",
+      "eye": [
+        -3853.7,
+        1.65,
+        -13489.4
+      ],
+      "target": [
+        -3890.1,
+        2,
+        -13531.3
+      ],
+      "fov": 53,
+      "ref": "tr_trail",
+      "scope": "context",
+      "cue": "Narrow asphalt and lawn between buildings under canopy. Verify the brick gateway location before using that detail."
+    },
+    {
+      "id": "us25_main",
+      "title": "Travelers Rest · South Main under US 25",
+      "road": "South Main Street",
+      "eye": [
+        -3463.4,
+        1.65,
+        -12240.3
+      ],
+      "target": [
+        -3469.7,
+        3.8,
+        -12283.7
+      ],
+      "fov": 52,
+      "ref": "us25_main",
+      "scope": "site",
+      "anchor": "US 25 above South Main",
+      "cue": "Compare the supports on the shoulders of South Main with the skew of the US 25 span above it."
+    },
+    {
+      "id": "us25_poinsett",
+      "title": "Travelers Rest · Poinsett under US 25",
+      "road": "Poinsett Highway",
+      "eye": [
+        -3415.8,
+        1.65,
+        -11328.8
+      ],
+      "target": [
+        -3394,
+        3.4,
+        -11286
+      ],
+      "fov": 54,
+      "ref": "us25_poinsett",
+      "scope": "site",
+      "anchor": "US 25 above Poinsett",
+      "cue": "Check where the long northbound span crosses the median. Follow the two Poinsett carriageways beneath it."
+    },
+    {
+      "id": "duncan",
+      "title": "Swamp Rabbit Trail · West Duncan",
+      "road": "SRT",
+      "eye": [
+        -3855.2,
+        1.65,
+        -10619.3
+      ],
+      "target": [
+        -3849.4,
+        2.5,
+        -10589.5
+      ],
+      "fov": 56,
+      "ref": "duncan",
+      "scope": "site",
+      "anchor": "West Duncan over the trail",
+      "photos": [
+        "duncan_photo4",
+        "duncan_photo5"
+      ],
+      "cue": "Look down the straight trail and check the angle of the bridge, the abutments and the opening between them."
+    },
+    {
+      "id": "poinsett_hwy",
+      "title": "Furman · Poinsett Highway",
+      "road": "Poinsett Highway",
+      "eye": [
+        -2924,
+        1.65,
+        -8862
+      ],
+      "target": [
+        -2926,
+        1.4,
+        -8810
+      ],
+      "fov": 53,
+      "ref": "poinsett_hwy",
+      "scope": "site",
+      "anchor": "Poinsett by Furman",
+      "cue": "Check the open road and the gap between the carriageways. The paved access underneath is represented by an embankment in the game."
+    },
+    {
+      "id": "vaughn",
+      "title": "Furman · Joseph Vaughn Plaza",
+      "road": "Joseph Vaughn Plaza",
+      "eye": [
+        -3412.3,
+        1.86,
+        -8754.0
+      ],
+      "target": [
+        -3416.08,
+        1.6,
+        -8756.74
+      ],
+      "fov": 54,
+      "ref": "vaughn",
+      "scope": "site",
+      "anchor": "Joseph Vaughn statue",
+      "detail": true,
+      "cue": "Look for the bronze figure stepping down from the plinth, beside the flower beds on the library steps."
+    },
+    {
+      "id": "duke_library",
+      "title": "Furman · James B. Duke Library",
+      "road": "Joseph Vaughn Plaza",
+      "eye": [
+        -3409.47,
+        1.7,
+        -8743.26
+      ],
+      "target": [
+        -3440.18,
+        6.5,
+        -8764.77
+      ],
+      "fov": 59,
+      "ref": "duke",
+      "scope": "site",
+      "anchor": "Duke Library entrance",
+      "cue": "Face the library from Joseph Vaughn Plaza. Compare the central entrance, the flanking wings and the width of the plaza."
+    },
+    {
+      "id": "cherrydale_lane",
+      "title": "Furman · Cherrydale Alumni Lane",
+      "road": "Cherrydale Alumni Lane",
+      "eye": [
+        -3589.6,
+        1.65,
+        -8060.9
+      ],
+      "target": [
+        -3569.6,
+        2,
+        -8105.3
+      ],
+      "fov": 56,
+      "ref": "cherrydale_lane",
+      "scope": "site",
+      "anchor": "Cherrydale lane bend",
+      "cue": "Follow the bend toward campus. Check the tree line where the road used to run through buildings in the game."
+    },
+    {
+      "id": "furman",
+      "road": "SRT",
+      "eye": [
+        -3803.5,
+        1.65,
+        -9195.7
+      ],
+      "target": [
+        -3816.7,
+        2,
+        -9093.5
+      ],
+      "fov": 49,
+      "ref": "trail",
+      "scope": "context",
+      "cue": "Furman stretch. Check the long vanishing point, narrow verges and dense trunks. Photo shows leaf-off conditions somewhere on the north corridor."
+    },
+    {
+      "id": "duncan_chapel",
+      "title": "Furman · Duncan Chapel Road",
+      "road": "Duncan Chapel Road",
+      "eye": [
+        -3749.7,
+        1.65,
+        -7980.5
+      ],
+      "target": [
+        -3689.1,
+        2,
+        -7932.2
+      ],
+      "fov": 54,
+      "ref": "duncan_chapel",
+      "scope": "site",
+      "anchor": "Duncan Chapel approach",
+      "cue": "Compare the open lane and setbacks near Furman. Use the aerial to follow the road through the trees."
+    },
+    {
+      "id": "watkins",
+      "title": "Watkins Bridge Road · Reedy River",
+      "road": "Watkins Bridge Road",
+      "eye": [
+        -4352.6,
+        1.65,
+        -7236.9
+      ],
+      "target": [
+        -4327.4,
+        1.65,
+        -7255.3
+      ],
+      "fov": 52,
+      "ref": "watkins",
+      "scope": "site",
+      "anchor": "Watkins west approach",
+      "cue": "Trace the line of the road across the Reedy. Check the width of the verge and which side carries the path."
+    },
+    {
+      "id": "cedar",
+      "title": "Swamp Rabbit Trail · Cedar Lane",
+      "road": "SRT",
+      "eye": [
+        -1858.1,
+        1.65,
+        -2752.3
+      ],
+      "target": [
+        -1851.7,
+        2.6,
+        -2785.4
+      ],
+      "fov": 56,
+      "ref": "cedar",
+      "scope": "site",
+      "anchor": "Cedar Lane over the trail",
+      "photos": [
+        "cedar_photo6"
+      ],
+      "cue": "Follow the curve of the trail beside the Reedy. Check that Cedar Lane passes over both."
+    },
+    {
+      "id": "spinning",
+      "title": "Hammett Street · American Spinning Mill",
+      "road": "Hammett Street",
+      "eye": [
+        -1085.3,
+        1.72,
+        -3139.7
+      ],
+      "target": [
+        -998,
+        8,
+        -3121.5
+      ],
+      "fov": 48,
+      "ref": "spinning",
+      "scope": "site",
+      "anchor": "American Spinning south office",
+      "photos": [
+        "spinning_air",
+        "spinning_gable",
+        "spinning_plan:38"
+      ],
+      "cue": "Compare the four tall rows of brick arches and the low office at the end of the mill. The white stair cap sits above the office. Look for the water tower in front of the long west wall."
+    },
+    {
+      "id": "mill_court",
+      "title": "American Spinning · courtyard",
+      "road": "American Spinning yard",
+      "eye": [
+        -1021.27,
+        1.76,
+        -3155.56
+      ],
+      "target": [
+        -989.94,
+        1.5,
+        -3178.11
+      ],
+      "fov": 55,
+      "ref": "spinning",
+      "scope": "site",
+      "anchor": "American Spinning pool",
+      "cue": "Find the small pool between the old boiler house and the yard. Match the base of the water tower and the chimney against the windows."
+    },
+    {
+      "id": "mill_walk",
+      "title": "American Spinning · trail approach",
+      "road": "American Spinning yard",
+      "eye": [
+        -1009.13,
+        1.72,
+        -3055.17
+      ],
+      "target": [
+        -996.43,
+        6,
+        -3089.59
+      ],
+      "fov": 60,
+      "ref": "spinning_plan:38",
+      "scope": "site",
+      "anchor": "American Spinning entry",
+      "cue": "Follow the approach past the low office and check how the railway side and the parking area line up with the plan on page 38."
+    },
+    {
+      "id": "spinning_rail",
+      "title": "SRT spur · railway side of American Spinning",
+      "road": "SRT",
+      "eye": [
+        -1017.95,
+        1.8,
+        -3043.9
+      ],
+      "target": [
+        -974,
+        8,
+        -3130
+      ],
+      "fov": 51,
+      "ref": "spinning_plan:38",
+      "scope": "site",
+      "anchor": "Spinning room · railway wall",
+      "photos": [
+        "spinning",
+        "spinning_air"
+      ],
+      "cue": "Look across the railway from the spur. Use the historic plan to find the south office at the near end and the low sheds at the far end. Count the tapered supports along the track side."
+    },
+    {
+      "id": "cafe_lawn",
+      "title": "Swamp Rabbit Café · Coffee Bar lawn",
+      "road": "SRT",
+      "eye": [
+        -1828.95,
+        1.72,
+        -2657.0
+      ],
+      "target": [
+        -1842,
+        1.18,
+        -2672
+      ],
+      "fov": 61,
+      "ref": "cafe_lawn",
+      "scope": "site",
+      "anchor": "Café lawn tables",
+      "cue": "From the south bend, follow the curved walk to the Coffee Bar. The tables sit on the lawn between the walk and the brick entrance."
+    },
+    {
+      "id": "pete_hollis",
+      "title": "Pete Hollis · rail viaduct",
+      "road": "SRT",
+      "eye": [
+        -1309.4,
+        1.8,
+        -2447.2
+      ],
+      "target": [
+        -1300.3,
+        5.4,
+        -2501.1
+      ],
+      "fov": 65,
+      "ref": "pete_hollis",
+      "scope": "site",
+      "anchor": "Pete Hollis over the trail",
+      "cue": "Look along the turn toward the rail yard. The bike path and tracks run below a single high viaduct. Compare where its two carriageways join over the trail."
+    },
+    {
+      "id": "hampton_station",
+      "title": "Hampton Station · the rise from the tracks",
+      "road": "SRT",
+      "eye": [
+        -1457.4,
+        1.7,
+        -2293.9
+      ],
+      "target": [
+        -1421.1,
+        1.8,
+        -2310.4
+      ],
+      "fov": 56,
+      "ref": "hampton_station",
+      "scope": "site",
+      "anchor": "Hampton Station drive at the trail",
+      "cue": "Follow the rightward bend up the old railway bed toward the level service drive. Check the slope and the gravel beside the buildings."
+    },
+    {
+      "id": "little_creek",
+      "title": "Little Creek · west of Delta Drive",
+      "road": "SRT",
+      "eye": [
+        -3853.5,
+        1.65,
+        -6311.5
+      ],
+      "target": [
+        -3849.8,
+        1.2,
+        -6294.5
+      ],
+      "fov": 57,
+      "ref": "little_creek",
+      "scope": "site",
+      "anchor": "Little Creek and the Green Line",
+      "cue": "Trace the creek from the open field to the woods. Check that the trail holds the straight grade of the railway across the low ground."
+    },
+    {
+      "id": "hampton",
+      "title": "Hampton Avenue Extension · riverside",
+      "road": "SRT",
+      "eye": [
+        -1831.8,
+        1.65,
+        -2640.5
+      ],
+      "target": [
+        -1828.4,
+        3,
+        -2609
+      ],
+      "fov": 56,
+      "ref": "hampton_north",
+      "scope": "site",
+      "anchor": "Hampton over the Reedy",
+      "cue": "Look left from the trail toward the bridge. Check the position of the rails along the outside of the crossing."
+    },
+    {
+      "id": "berea",
+      "title": "Berea Forest Circle",
+      "road": "Berea Forest Circle",
+      "eye": [
+        -3962.2,
+        1.65,
+        -6044.2
+      ],
+      "target": [
+        -4005.7,
+        1.8,
+        -6085.4
+      ],
+      "fov": 54,
+      "ref": "berea",
+      "scope": "site",
+      "anchor": "Berea Forest bend",
+      "cue": "Follow the curve. Compare the spacing of the houses, trees and side yards along the street."
+    },
+    {
+      "id": "nix_circle",
+      "title": "Nix Circle",
+      "road": "Nix Circle",
+      "eye": [
+        -3587.5,
+        1.65,
+        -4322.7
+      ],
+      "target": [
+        -3651.9,
+        1.9,
+        -4386.9
+      ],
+      "fov": 54,
+      "ref": "nix",
+      "scope": "site",
+      "anchor": "Nix Circle west approach",
+      "cue": "Check the width of the roadway at the turn and the distance from the curb to the nearest roof."
+    },
+    {
+      "id": "washington_truss",
+      "title": "West Washington · beside the truss",
+      "road": "SRT",
+      "eye": [
+        -1708.1,
+        1.65,
+        -2182.5
+      ],
+      "target": [
+        -1731.8,
+        2.48,
+        -2199.5
+      ],
+      "fov": 59,
+      "ref": "west_washington_river",
+      "scope": "site",
+      "anchor": "West Washington crossing",
+      "photos": [
+        "washington_truss_photo3:21"
+      ],
+      "cue": "Ride toward the Reedy. Check the open strip between the trail truss on the right and the two traffic lanes on the left. Switch to 2026 to see the road under construction."
+    },
+    {
+      "id": "monaghan",
+      "road": "Haynesworth Street",
+      "eye": [
+        -2179.7,
+        1.65,
+        -2257
+      ],
+      "target": [
+        -2106.7,
+        6,
+        -2354.3
+      ],
+      "fov": 43,
+      "ref": "monaghan",
+      "scope": "site",
+      "anchor": "Monaghan Mill",
+      "cue": "Fenced grass foreground, brick piers and repeated tall arched panes. Compare massing from this side approach."
+    },
+    {
+      "id": "woodside_north",
+      "road": "Woodside Avenue",
+      "eye": [
+        -2413.9,
+        1.65,
+        -1535
+      ],
+      "target": [
+        -2396.4,
+        2,
+        -1609.4
+      ],
+      "fov": 48,
+      "ref": "cityview:34",
+      "scope": "street",
+      "cue": "Left photo, looking north. Suspended lights, low shops close to pavement and sparse trees through the junction."
+    },
+    {
+      "id": "east_eighth",
+      "road": "East 8th Street",
+      "eye": [
+        -2127.1,
+        1.65,
+        -1380.2
+      ],
+      "target": [
+        -2175,
+        2,
+        -1376
+      ],
+      "fov": 48,
+      "ref": "cityview:24",
+      "scope": "context",
+      "cue": "Woodside village. Small detached houses, shallow roofs, porches, low fences and gaps. Verify this specific block separately."
+    },
+    {
+      "id": "woodside",
+      "road": "Woodside Avenue",
+      "eye": [
+        -2590.7,
+        1.65,
+        -866.9
+      ],
+      "target": [
+        -2471,
+        5.5,
+        -812.4
+      ],
+      "fov": 46,
+      "ref": "woodside",
+      "scope": "historical",
+      "anchor": "Woodside Mill",
+      "cue": "Long mill volume and regular vertical window bays. Historic illustration only. Verify present roofline, towers and landscaping separately."
+    },
+    {
+      "id": "perry",
+      "road": "Village of West Greenville Plaza",
+      "eye": [
+        -2588.1,
+        1.65,
+        -234.2
+      ],
+      "target": [
+        -2612.6,
+        3,
+        -242
+      ],
+      "fov": 51,
+      "ref": "survey:121",
+      "scope": "site",
+      "anchor": "Anchorage",
+      "cue": "Upper photo. Tall blue corner, vertical lettering and a painted side wall adjoining a short storefront."
+    },
+    {
+      "id": "pendleton",
+      "road": "Pendleton Street",
+      "eye": [
+        -2560.3,
+        1.65,
+        -212.6
+      ],
+      "target": [
+        -2534.9,
+        2.35,
+        -217
+      ],
+      "fov": 38,
+      "ref": "pendleton",
+      "scope": "street",
+      "cue": "Short connected storefronts, varied painted parapets, curb parking, hanging planters and a double yellow line."
+    },
+    {
+      "id": "shelter",
+      "road": "Pendleton Street",
+      "eye": [
+        -2386.7,
+        1.65,
+        -137.9
+      ],
+      "target": [
+        -2356.2,
+        2.4,
+        -163.1
+      ],
+      "fov": 54,
+      "ref": "survey:111",
+      "scope": "site",
+      "anchor": "1200 Pendleton Street",
+      "cue": "Long single-story wings, raised center portico and broad lawn behind a utility pole."
+    },
+    {
+      "id": "burdette",
+      "road": "Burdette Street",
+      "eye": [
+        -2265.8,
+        1.65,
+        18.2
+      ],
+      "target": [
+        -2263.1,
+        3.2,
+        -3.6
+      ],
+      "fov": 55,
+      "ref": "survey:110",
+      "scope": "site",
+      "anchor": "31 Burdette Street",
+      "cue": "White textured base, steps, compact square tower and wires cutting the sky."
+    },
+    {
+      "id": "brandon",
+      "road": "Draper Street",
+      "eye": [
+        -2741.6,
+        1.65,
+        105.8
+      ],
+      "target": [
+        -2767.6,
+        5.5,
+        141.6
+      ],
+      "fov": 53,
+      "ref": "brandon",
+      "scope": "site",
+      "anchor": "Brandon Mill",
+      "cue": "Tall red brick corner, inset multi-pane windows, dark fence and thin planted strip."
+    },
+    {
+      "id": "pendleton_east",
+      "road": "Pendleton Street",
+      "eye": [
+        -1360.9,
+        1.65,
+        257
+      ],
+      "target": [
+        -1350.5,
+        2.6,
+        289.1
+      ],
+      "fov": 48,
+      "ref": "survey:113",
+      "scope": "site",
+      "anchor": "715 Pendleton Street",
+      "cue": "Deep entrance glazing between dark wall and red pier. Clipped hedge and mature shade."
+    },
+    {
+      "id": "marquette",
+      "road": "Augusta Street",
+      "eye": [
+        -415.4,
+        1.65,
+        1095.5
+      ],
+      "target": [
+        -437.9,
+        2.3,
+        1122.3
+      ],
+      "fov": 49,
+      "ref": "survey:114",
+      "scope": "site",
+      "anchor": "720 Augusta Street",
+      "cue": "Bright low storefront with angled corner door, stepped side parapet and shallow sidewalk."
+    },
+    {
+      "id": "burns",
+      "road": "Burns Street",
+      "eye": [
+        -576.2,
+        1.65,
+        1015.9
+      ],
+      "target": [
+        -591.6,
+        2,
+        1073.6
+      ],
+      "fov": 48,
+      "ref": "sullivan:20",
+      "scope": "street",
+      "cue": "Figure III.4. Grass opening between detached houses, sidewalk and trees behind. Check spacing only, lot occupancy may have changed."
+    },
+    {
+      "id": "sullivan",
+      "road": "Sullivan Street",
+      "eye": [
+        -728,
+        1.65,
+        1127.4
+      ],
+      "target": [
+        -790,
+        2.6,
+        1124
+      ],
+      "fov": 48,
+      "ref": "sullivan:20",
+      "scope": "street",
+      "cue": "Figure III.3. Closely spaced light homes, matching setbacks, shallow grassy edge, overhead wires."
+    },
+    {
+      "id": "mills",
+      "road": "Mills Avenue",
+      "eye": [
+        -763.2,
+        1.65,
+        1969.9
+      ],
+      "target": [
+        -876.4,
+        5.5,
+        1991.3
+      ],
+      "fov": 44,
+      "ref": "mills",
+      "scope": "site",
+      "anchor": "Mills Mill",
+      "cue": "Brick tower above long wings, rows of windows, iron fence and parking between mill and road."
+    },
+    {
+      "id": "augusta",
+      "road": "Augusta Street",
+      "eye": [
+        964.8,
+        1.65,
+        2553.2
+      ],
+      "target": [
+        1034.9,
+        2,
+        2598.3
+      ],
+      "fov": 47,
+      "ref": "augusta_now",
+      "scope": "street",
+      "cue": "Commercial strip. Banner and aerial show signal wires, utility poles, low retail and paved forecourts. Check date before scoring utilities."
+    },
+    {
+      "id": "pickwick",
+      "road": "Augusta Street",
+      "eye": [
+        1930.9,
+        1.65,
+        4204.9
+      ],
+      "target": [
+        1983.9,
+        2.8,
+        4189.2
+      ],
+      "fov": 50,
+      "ref": "augusta:34",
+      "scope": "site",
+      "anchor": "Pickwick Soda Fountain",
+      "cue": "Existing aerial only. Long diagonal retail footprint set back behind a paved apron at Mauldin. Check placement only."
+    },
+    {
+      "id": "mauldin",
+      "road": "Augusta Street",
+      "eye": [
+        1906.3,
+        1.65,
+        4169.2
+      ],
+      "target": [
+        1947.6,
+        2,
+        4252.1
+      ],
+      "fov": 50,
+      "ref": "augusta:27",
+      "scope": "junction",
+      "cue": "Upper aerial only. Large skewed junction, turn pockets and striped islands. Ignore proposed lower panel."
+    },
+    {
+      "id": "mountainview",
+      "road": "West Mountainview Avenue",
+      "eye": [
+        -36,
+        1.65,
+        -2808
+      ],
+      "target": [
+        -29.3,
+        3.5,
+        -2852
+      ],
+      "fov": 49,
+      "ref": "survey:118",
+      "scope": "site",
+      "anchor": "230 West Mountainview Avenue",
+      "cue": "Large canopy overlaps a brick two-story facade. Walk and steps split the sloping lawn."
+    },
+    {
+      "id": "buist",
+      "road": "Buist Avenue",
+      "eye": [
+        420.7,
+        1.65,
+        -2531.2
+      ],
+      "target": [
+        398,
+        3.2,
+        -2501.1
+      ],
+      "fov": 51,
+      "ref": "survey:116",
+      "scope": "site",
+      "anchor": "115 Buist Avenue",
+      "cue": "Dark brick gable, high arched side windows and a much lower flat-roof wing."
+    },
+    {
+      "id": "ashley",
+      "road": "Ashley Avenue",
+      "eye": [
+        752.6,
+        1.65,
+        -2320.7
+      ],
+      "target": [
+        784.3,
+        3.3,
+        -2337.9
+      ],
+      "fov": 48,
+      "ref": "survey:117",
+      "scope": "site",
+      "anchor": "6 Ashley Avenue",
+      "cue": "Deep two-story porch glimpsed behind mature trees and dense shrubs above the street."
+    },
+    {
+      "id": "randall",
+      "road": "Randall Street",
+      "eye": [
+        126.2,
+        1.65,
+        -2273.5
+      ],
+      "target": [
+        130.2,
+        2.8,
+        -2221.5
+      ],
+      "fov": 45,
+      "ref": "survey:129",
+      "scope": "site",
+      "anchor": "219 Randall Street",
+      "cue": "Light siding, tall exposed end chimney, dark shutters and shade down to the hedges."
+    },
+    {
+      "id": "stone_school",
+      "road": "Randall Street",
+      "eye": [
+        369.7,
+        1.65,
+        -2247
+      ],
+      "target": [
+        357.3,
+        3.3,
+        -2206.9
+      ],
+      "fov": 54,
+      "ref": "survey:119",
+      "scope": "site",
+      "anchor": "115 Randall Street",
+      "cue": "Brick school, paired pale entry surrounds, low basement windows and a broad paved approach."
+    },
+    {
+      "id": "earle",
+      "road": "East Earle Street",
+      "eye": [
+        838.2,
+        1.65,
+        -1870.4
+      ],
+      "target": [
+        879,
+        2.8,
+        -1875
+      ],
+      "fov": 47.5,
+      "ref": "earle",
+      "scope": "context",
+      "cue": "District color photo. Mature shade over a grass strip and sidewalk, iron fence, deep setback and tall pale columns."
+    },
+    {
+      "id": "pinehurst",
+      "road": "Pinehurst Drive",
+      "eye": [
+        1352.7,
+        1.65,
+        -3559.5
+      ],
+      "target": [
+        1337.7,
+        2.6,
+        -3586.1
+      ],
+      "fov": 50,
+      "ref": "survey:115",
+      "scope": "site",
+      "anchor": "36 Pinehurst Drive",
+      "cue": "Low dark eaves set up a grassy slope, chunky shrubs and driveway dipping toward covered parking."
+    },
+    {
+      "id": "chick_springs",
+      "road": "Wade Hampton Boulevard",
+      "eye": [
+        1824.8,
+        1.65,
+        -2230.8
+      ],
+      "target": [
+        1893.6,
+        2,
+        -2289.5
+      ],
+      "fov": 48,
+      "ref": "wade:34",
+      "scope": "junction",
+      "cue": "Bottom photo. Long rising multilane sightline, suspended signals and a narrow grass strip beside the sidewalk."
+    },
+    {
+      "id": "wellington",
+      "road": "Wellington Avenue",
+      "eye": [
+        1919.7,
+        1.65,
+        -2545.7
+      ],
+      "target": [
+        1852.7,
+        2,
+        -2632.9
+      ],
+      "fov": 49,
+      "ref": "wade:40",
+      "scope": "street",
+      "cue": "Side street. Cracked pavement edge, grass wedge and parked vehicles beside an open lot."
+    },
+    {
+      "id": "wade_coffee",
+      "title": "Bridge City Coffee · flagship",
+      "road": "Wade Hampton Boulevard",
+      "eye": [
+        2888.44,
+        1.65,
+        -3061.24
+      ],
+      "target": [
+        2931,
+        3,
+        -3031.4
+      ],
+      "fov": 41,
+      "ref": "coffee_wade",
+      "scope": "site",
+      "anchor": "1520 Wade Hampton Boulevard",
+      "cue": "Match the freestanding café to its setback. Look for the front glazing and the drive alongside the shop."
+    },
+    {
+      "id": "clock_drive",
+      "title": "The Clock Drive-In",
+      "road": "Wade Hampton Boulevard",
+      "eye": [
+        3594.1,
+        1.65,
+        -3615.4
+      ],
+      "target": [
+        3630.3,
+        3.1,
+        -3592.1
+      ],
+      "fov": 37,
+      "ref": "clock",
+      "scope": "site",
+      "anchor": "The Clock Drive-In",
+      "cue": "Look for the tall clock on its flared base, low red brick, long windows and the white canopies over the parking bays."
+    },
+    {
+      "id": "karen",
+      "road": "Wade Hampton Boulevard",
+      "eye": [
+        2795.7,
+        1.65,
+        -2991.3
+      ],
+      "target": [
+        2883.6,
+        2,
+        -3057.5
+      ],
+      "fov": 49,
+      "ref": "wade:38",
+      "scope": "junction",
+      "cue": "Broad asphalt, utility lines and a billboard over a corner lot with a deep strip center setback."
+    },
+    {
+      "id": "expo",
+      "road": "North Pleasantburg Drive",
+      "eye": [
+        3917.3,
+        1.65,
+        -754.8
+      ],
+      "target": [
+        3937.2,
+        2,
+        -804.6
+      ],
+      "fov": 50,
+      "ref": "pleasant:30",
+      "scope": "junction",
+      "cue": "Left aerial, Eisenhower junction. Wide road, paved vehicle lots, low businesses and a tree band. Check layout only."
+    },
+    {
+      "id": "tower",
+      "road": "Tower Drive",
+      "eye": [
+        3994.1,
+        1.65,
+        -514
+      ],
+      "target": [
+        4104,
+        2,
+        -520
+      ],
+      "fov": 49,
+      "ref": "pleasant:31",
+      "scope": "street",
+      "cue": "Small upper left before photo only. Grassy margin and vegetation screen the convention complex. Recheck current clearance."
+    },
+    {
+      "id": "tower_east",
+      "title": "Tower Drive · gateway",
+      "road": "Tower Drive",
+      "eye": [
+        4120.0,
+        1.65,
+        -522.0
+      ],
+      "target": [
+        4178,
+        3,
+        -548.5
+      ],
+      "fov": 54,
+      "ref": "gcc_woodside",
+      "scope": "street",
+      "anchor": "Tower Drive gateway",
+      "cue": "Check the low brick and stone monument at the fork and how far back the hall sits across the lawn."
+    },
+    {
+      "id": "eisenhower_gcc",
+      "title": "Eisenhower · Woodside entrance",
+      "road": "Eisenhower Drive",
+      "eye": [
+        4065.0,
+        1.65,
+        -670.0
+      ],
+      "target": [
+        4119.45,
+        5.25,
+        -707.69
+      ],
+      "fov": 52,
+      "ref": "gcc_woodside",
+      "scope": "site",
+      "anchor": "Woodside entrance",
+      "cue": "Look across the circular arrival plaza toward the pale walls and glass entry. Compare the path, wall lettering and planter ring."
+    },
+    {
+      "id": "expo_front",
+      "title": "Exposition Drive · main entrance",
+      "road": "Exposition Drive",
+      "eye": [
+        4296.0,
+        1.65,
+        -633.0
+      ],
+      "target": [
+        4246.25,
+        4.8,
+        -661.26
+      ],
+      "fov": 54,
+      "ref": "gcc_ext",
+      "scope": "site",
+      "anchor": "Convention center atrium",
+      "cue": "Match the tall glass lobby, thin horizontal louvers and deep white overhang. Check where the brick piers meet the loading wing."
+    },
+    {
+      "id": "tower_gmu",
+      "title": "Downtown airport · Tower Drive",
+      "road": "Tower Drive",
+      "eye": [
+        4458.0,
+        1.65,
+        -544.0
+      ],
+      "target": [
+        4473.5,
+        2.38,
+        -546.5
+      ],
+      "fov": 50,
+      "ref": "gmu_tower_loop",
+      "scope": "site",
+      "anchor": "GMU entrance sign",
+      "cue": "Find the blue sign in the traffic island, then line up the flags and control tower behind it."
+    },
+    {
+      "id": "gmu_ramp",
+      "title": "Downtown airport · north ramp",
+      "road": "Tower Drive",
+      "eye": [
+        4498.0,
+        1.65,
+        -576.0
+      ],
+      "target": [
+        4524.5,
+        1.89,
+        -601
+      ],
+      "fov": 54,
+      "ref": "gmu_tower_loop",
+      "scope": "site",
+      "anchor": "GMU display plane",
+      "cue": "Check the low hangars with blue trim and the view toward the small plane inside the north loop."
+    },
+    {
+      "id": "washington",
+      "road": "Laurens Road",
+      "eye": [
+        2006.2,
+        1.65,
+        -644.2
+      ],
+      "target": [
+        2059.9,
+        2,
+        -622
+      ],
+      "fov": 49,
+      "ref": "laurens:26",
+      "scope": "street",
+      "cue": "Node 1 near East Washington. Grass bank against a narrow sidewalk, trees and several open lanes."
+    },
+    {
+      "id": "arden",
+      "road": "Arden Street",
+      "eye": [
+        2261.4,
+        1.65,
+        -64.5
+      ],
+      "target": [
+        2234.8,
+        2.8,
+        -78.4
+      ],
+      "fov": 50,
+      "ref": "survey:133",
+      "scope": "site",
+      "anchor": "20 Arden Street",
+      "cue": "Upper photo. Steep gables, mottled stone and a dormer under broad tree limbs."
+    },
+    {
+      "id": "eastover",
+      "road": "Arden Street",
+      "eye": [
+        2350.7,
+        1.65,
+        -107.8
+      ],
+      "target": [
+        2379.4,
+        2.5,
+        -90.2
+      ],
+      "fov": 51,
+      "ref": "survey:132",
+      "scope": "site",
+      "anchor": "1 Arden Street",
+      "cue": "Upper photo. Broad bungalow gable shading a recessed porch with solid piers and a lawn."
+    },
+    {
+      "id": "nicholtown",
+      "road": "Rebecca Street",
+      "eye": [
+        2075.1,
+        1.63,
+        333
+      ],
+      "target": [
+        2065.8,
+        2,
+        259.7
+      ],
+      "fov": 47,
+      "ref": "nichol:11",
+      "scope": "map",
+      "cue": "Circulation diagram only. Verify actual sidewalk gaps, house rhythm and tree cover on this approach with newer ground photos."
+    },
+    {
+      "id": "center",
+      "road": "Rebecca Street",
+      "eye": [
+        2074.5,
+        1.65,
+        517.5
+      ],
+      "target": [
+        2042.6,
+        2.05,
+        531.4
+      ],
+      "fov": 48,
+      "ref": "center",
+      "scope": "site",
+      "anchor": "112 Rebecca Street",
+      "cue": "Second image. Thin dark projecting roof, warm soffit, glazed corner, lime panel and ramp rails."
+    },
+    {
+      "id": "webster",
+      "road": "Laurens Road",
+      "eye": [
+        3111.1,
+        1.65,
+        -44.6
+      ],
+      "target": [
+        3199.4,
+        2,
+        15
+      ],
+      "fov": 47,
+      "ref": "laurens:26",
+      "scope": "street",
+      "cue": "Node 2 near Webster. Signals over a broad strip with narrow unbuffered walks and frequent driveways."
+    },
+    {
+      "id": "paperclip",
+      "title": "Paperclip · switchbacks",
+      "road": "SRT",
+      "eye": [
+        1664.8,
+        1.7,
+        -634.6
+      ],
+      "target": [
+        1666,
+        2,
+        -620.6
+      ],
+      "fov": 63,
+      "ref": "paperclip",
+      "scope": "site",
+      "anchor": "Paperclip first bend",
+      "cue": "Use the aerial to trace the three legs uphill. At the turn compare the ribbon of asphalt with the timber fence and the retaining wall."
+    },
+    {
+      "id": "laurens_under",
+      "title": "Laurens Road · under the Green Line",
+      "road": "Laurens Road",
+      "eye": [
+        1865.3,
+        1.72,
+        -720.6
+      ],
+      "target": [
+        1905.79,
+        5.8,
+        -696.3
+      ],
+      "fov": 66,
+      "ref": "green_line_bridges",
+      "scope": "site",
+      "anchor": "Laurens Road truss",
+      "cue": "Look for one long steel span over the traffic lanes and shorter concrete spans over the slopes. Compare the clearance at both curbs."
+    },
+    {
+      "id": "laurens_top",
+      "title": "Green Line · over Laurens Road",
+      "road": "SRT",
+      "eye": [
+        1812.8,
+        1.77,
+        -668
+      ],
+      "target": [
+        1955,
+        1.8,
+        -711.4
+      ],
+      "fov": 54,
+      "ref": "laurens_top",
+      "scope": "site",
+      "anchor": "Laurens east landing",
+      "cue": "Follow the rise toward the truss from the Paperclip side. Look at the two ends of the straight crossing on the aerial and the angle the path makes with the road."
+    },
+    {
+      "id": "haywood_srt",
+      "title": "Green Line · over Haywood Road",
+      "road": "SRT",
+      "eye": [
+        5034.9,
+        1.72,
+        1254.1
+      ],
+      "target": [
+        5010,
+        2.3,
+        1213
+      ],
+      "fov": 63,
+      "ref": "green_line_bridges",
+      "scope": "site",
+      "anchor": "Haywood south landing",
+      "cue": "Look northwest from the fork. Follow the climb between the railings and pick out the steel truss above the road. Compare the span with Laurens Road."
+    },
+    {
+      "id": "haywood_under",
+      "title": "Haywood Road · below the trail",
+      "road": "Haywood Road",
+      "eye": [
+        4951,
+        1.74,
+        1184
+      ],
+      "target": [
+        4978,
+        3,
+        1155
+      ],
+      "fov": 60,
+      "ref": "haywood_under",
+      "scope": "site",
+      "anchor": "Haywood Road clearance",
+      "cue": "Follow the diagonal steel span above the road. Trace the two widely separated access paths to the sidewalks in the aerial."
+    },
+    {
+      "id": "woodruff_over",
+      "title": "Green Line · Woodruff Road",
+      "road": "SRT",
+      "eye": [
+        5168,
+        1.7,
+        1481.5
+      ],
+      "target": [
+        5196.2,
+        1.97,
+        1520.6
+      ],
+      "fov": 58,
+      "ref": "woodruff_over",
+      "scope": "site",
+      "anchor": "Woodruff bridge rail",
+      "cue": "Look down the former rail bed and compare the green girders with the much taller truss at Haywood. Use the aerial to follow the span across both sidewalks."
+    },
+    {
+      "id": "woodruff_under",
+      "title": "Woodruff Road · Green Line bridge",
+      "road": "Woodruff Road",
+      "eye": [
+        5159,
+        1.7,
+        1515.6
+      ],
+      "target": [
+        5183,
+        5.1,
+        1499
+      ],
+      "fov": 61,
+      "ref": "woodruff_over",
+      "scope": "site",
+      "anchor": "Woodruff bridge abutment",
+      "cue": "Compare the five lanes beneath the bridge and the sloping concrete wing walls at the sides of the cut."
+    },
+    {
+      "id": "laurens",
+      "road": "Laurens Road",
+      "eye": [
+        3916.6,
+        1.65,
+        497.2
+      ],
+      "target": [
+        3960,
+        2.8,
+        536
+      ],
+      "fov": 45,
+      "ref": "laurens:27",
+      "scope": "street",
+      "cue": "Node 3 east of Pleasantburg. Long curb cuts, freestanding signs and low shops behind surface lots."
+    },
+    {
+      "id": "hillside",
+      "title": "Hillside · buffered bike lane",
+      "road": "Hillside Drive",
+      "eye": [
+        2060.5,
+        1.65,
+        -870.5
+      ],
+      "target": [
+        2091.5,
+        1.35,
+        -904.2
+      ],
+      "fov": 51,
+      "ref": "hillside",
+      "scope": "site",
+      "anchor": "Hillside south approach",
+      "cue": "Follow the white buffer toward the southeast edge of the crossing. Check the width of the cycle lane between the stripe and the rail."
+    },
+    {
+      "id": "stone_exit",
+      "title": "Exit 42 · under I-385",
+      "road": "Laurens Road",
+      "eye": [
+        1614.5,
+        1.65,
+        -897.3
+      ],
+      "target": [
+        1586,
+        4.6,
+        -928
+      ],
+      "fov": 57,
+      "ref": "stone_i",
+      "scope": "junction",
+      "photos": [
+        "stone_exit_photo8"
+      ],
+      "cue": "Look beneath both spans from Laurens Road toward East Stone. Follow the line of the lower street past the columns. The aerial establishes the crossing and approaches."
+    },
+    {
+      "id": "rental",
+      "title": "Laurens · rental lot",
+      "road": "Laurens Road",
+      "eye": [
+        3938,
+        1.65,
+        522
+      ],
+      "target": [
+        3975.6,
+        2.6,
+        517.9
+      ],
+      "fov": 47,
+      "ref": "rental",
+      "scope": "site",
+      "anchor": "1701 Laurens Road",
+      "cue": "Locate the paired posts in the low sign, the planted edge and the white office behind it."
+    },
+    {
+      "id": "mall_stop",
+      "title": "Haywood Mall · bus stop",
+      "road": "Haywood Mall stop",
+      "eye": [
+        6339,
+        1.65,
+        -321
+      ],
+      "target": [
+        6215,
+        7,
+        -395
+      ],
+      "fov": 58,
+      "ref": "mall_lot",
+      "scope": "site",
+      "anchor": "Mall south frontage",
+      "cue": "Find the main entrance across the parking aisles. Follow the curve of the frontage towards the parking deck."
+    },
+    {
+      "id": "mall_walk",
+      "title": "Haywood Mall · walk from Greenlink",
+      "road": "Haywood Mall stop",
+      "eye": [
+        6330.3,
+        1.7,
+        -314.3
+      ],
+      "target": [
+        6297,
+        4.5,
+        -386
+      ],
+      "fov": 57,
+      "ref": "mall_lot",
+      "scope": "site",
+      "anchor": "Haywood Mall · Belk corner",
+      "photos": [
+        "mall_walk_photo9"
+      ],
+      "cue": "Follow the marked crossing from the shelter into the parking aisles. At the brick corner turn left for the main entrance."
+    },
+    {
+      "id": "mall_entry",
+      "title": "Haywood Mall · entrance",
+      "road": "Haywood Mall stop",
+      "eye": [
+        6224,
+        1.65,
+        -366
+      ],
+      "target": [
+        6198,
+        5.2,
+        -379
+      ],
+      "fov": 52,
+      "ref": "mall_entry",
+      "scope": "site",
+      "anchor": "Mall portico",
+      "cue": "Compare the height of the gable with the glazed entrance and the stepped brick walls on each side."
+    },
+    {
+      "id": "patewood",
+      "title": "Frontage Road · below Patewood",
+      "road": "Frontage Road",
+      "eye": [
+        7005.9,
+        1.65,
+        -301.7
+      ],
+      "target": [
+        6970.7,
+        3,
+        -339.1
+      ],
+      "fov": 52,
+      "ref": "patewood",
+      "scope": "site",
+      "anchor": "Patewood over Frontage",
+      "cue": "Follow Frontage Road as it crosses under Patewood beside I-385. Check the space between the outside girder, pier and road."
+    },
+    {
+      "id": "haywood",
+      "road": "Laurens Road",
+      "eye": [
+        4714.3,
+        1.65,
+        1363.8
+      ],
+      "target": [
+        4756.9,
+        2,
+        1434.2
+      ],
+      "fov": 49,
+      "ref": "laurens:28",
+      "scope": "street",
+      "cue": "Node 5. Deep forecourts and car lots open the skyline near Haywood. Compare frontage depth."
+    },
+    {
+      "id": "verdae",
+      "road": "Laurens Road",
+      "eye": [
+        5487.4,
+        1.65,
+        2837.6
+      ],
+      "target": [
+        5511.3,
+        2,
+        2906
+      ],
+      "fov": 49,
+      "ref": "laurens:28",
+      "scope": "street",
+      "cue": "Node 5. Large blocks, interrupted roadside grass and a wide crossing near Verdae. Check road width and parking scale."
+    },
+    {
+      "id": "motor_mile",
+      "title": "Motor Mile · showroom",
+      "road": "Laurens Road",
+      "eye": [
+        5484,
+        1.65,
+        2848
+      ],
+      "target": [
+        5382.6,
+        5,
+        2921.6
+      ],
+      "fov": 38,
+      "ref": "toyota",
+      "scope": "site",
+      "anchor": "2686 Laurens Road",
+      "cue": "Line up the glass showroom with the tall pale entry and the low horizontal stripe. Check the width of the forecourt."
+    },
+    {
+      "id": "south_85",
+      "title": "Laurens · below I-85",
+      "road": "Laurens Road",
+      "eye": [
+        5844.9,
+        1.65,
+        3476.0
+      ],
+      "target": [
+        5896.7,
+        3.6,
+        3534.6
+      ],
+      "fov": 52,
+      "ref": "south_85",
+      "scope": "site",
+      "anchor": "I-85 over Laurens",
+      "cue": "Line up the two separate interstate decks above the divided road. Compare the median openings with the aerial view."
+    },
+    {
+      "id": "motor_south",
+      "title": "Motor Mile · service bays",
+      "road": "Laurens Road",
+      "eye": [
+        5583,
+        1.65,
+        3047
+      ],
+      "target": [
+        5474.9,
+        4.25,
+        3079.3
+      ],
+      "fov": 39,
+      "ref": "nissan",
+      "scope": "site",
+      "anchor": "2712 Laurens Road",
+      "cue": "Compare the raised silver and red panels above the cars with the garage bays and the service entrance."
+    },
+    {
+      "id": "memorial",
+      "title": "Greenville Memorial · north wing",
+      "road": "Hospital forecourt",
+      "eye": [
+        -1146,
+        1.65,
+        2904
+      ],
+      "target": [
+        -1060,
+        8,
+        2940
+      ],
+      "fov": 48,
+      "ref": "gmh:18",
+      "scope": "site",
+      "anchor": "Memorial north wing",
+      "cue": "Check the long brick wing above the entrance, the pale bands at the windows and the stepped roofline."
+    },
+    {
+      "id": "memorial_entry",
+      "title": "Greenville Memorial · Entrance 4",
+      "road": "Hospital forecourt",
+      "eye": [
+        -1090.43,
+        1.65,
+        2921.56
+      ],
+      "target": [
+        -1073.81,
+        4,
+        2935.73
+      ],
+      "fov": 61,
+      "ref": "prisma:4",
+      "scope": "site",
+      "anchor": "Memorial Entrance 4",
+      "cue": "Use the bottom photo. Find the brick island between the lanes, the cream piers, the entrance doors and the skylights."
+    },
+    {
+      "id": "rusty",
+      "title": "Unity Park · Rusty",
+      "road": "SRT",
+      "eye": [
+        -1300.15,
+        1.68,
+        -944.2
+      ],
+      "target": [
+        -1301.3,
+        2.2,
+        -955.2
+      ],
+      "fov": 39,
+      "ref": "rusty",
+      "scope": "site",
+      "cue": "From the greenway beside the Reedy River, check the ears, snout and the direction the rabbit faces."
+    },
+    {
+      "id": "townes",
+      "title": "Townes · below Academy",
+      "road": "Townes Street",
+      "eye": [
+        299.3,
+        1.65,
+        -1294.4
+      ],
+      "target": [
+        308.4,
+        3.25,
+        -1329
+      ],
+      "fov": 53,
+      "ref": "townes",
+      "scope": "site",
+      "anchor": "Academy over Townes",
+      "photos": [
+        "townes_photo7"
+      ],
+      "cue": "Follow the lower street north. Compare the slight skew of the bridge with the bend in Academy and the sidewalks on either side."
+    },
+    {
+      "id": "one_entry",
+      "title": "ONE City Plaza · Main entrance",
+      "road": "North Main Street",
+      "eye": [
+        237.52,
+        1.78,
+        -672.86
+      ],
+      "target": [
+        219.44,
+        7.37,
+        -681.05
+      ],
+      "fov": 55,
+      "ref": "one_city",
+      "scope": "site",
+      "cue": "Look up at the two rows of masts above the woven metal roof. Compare their height against the shops on the plaza."
+    },
+    {
+      "id": "arena_entry",
+      "title": "Bon Secours Wellness Arena",
+      "road": "Arena forecourt",
+      "eye": [
+        845,
+        1.8,
+        -710
+      ],
+      "target": [
+        864,
+        8,
+        -739
+      ],
+      "fov": 53,
+      "ref": "arena_west",
+      "scope": "site",
+      "anchor": "Arena glass lobby",
+      "cue": "Line up the curved white sign band and the window bays below it. Check the location of the concert doors and the box office."
+    },
+    {
+      "id": "one_cover",
+      "title": "Under the canopy",
+      "road": "ONE City Plaza",
+      "eye": [
+        219.13,
+        1.7,
+        -683.62
+      ],
+      "target": [
+        186.09,
+        3.6,
+        -695.19
+      ],
+      "fov": 59,
+      "ref": "one_seats",
+      "scope": "site",
+      "cue": "Follow the two rows of paired masts toward Laurens. Look for folded silver screens, the blue tables and the opening beside the stone channel."
+    },
+    {
+      "id": "one_rill",
+      "title": "Water garden",
+      "road": "ONE City Plaza",
+      "eye": [
+        205.98,
+        1.73,
+        -679.91
+      ],
+      "target": [
+        185.86,
+        2.2,
+        -691.75
+      ],
+      "fov": 49,
+      "ref": "one_garden",
+      "scope": "site",
+      "cue": "Check the rounded granite end, low cascade, benches, and line of tree wells against the long green frontage."
+    },
+    {
+      "id": "one_north",
+      "title": "North storefronts",
+      "road": "ONE City Plaza",
+      "eye": [
+        186.83,
+        1.67,
+        -685.41
+      ],
+      "target": [
+        195.12,
+        5,
+        -702.16
+      ],
+      "fov": 59,
+      "ref": "one_city",
+      "scope": "site",
+      "cue": "Look across the water garden toward the red balconies and low shopfronts on the north side."
+    },
+    {
+      "id": "one_cafe",
+      "title": "Methodical Coffee",
+      "road": "ONE City Plaza",
+      "eye": [
+        158.85,
+        1.75,
+        -713.66
+      ],
+      "target": [
+        141.89,
+        3.8,
+        -725.38
+      ],
+      "fov": 60,
+      "ref": "one_west",
+      "scope": "site",
+      "cue": "Check the recessed two-story glass entry, steel fixings, mezzanine, folding sign and planter."
+    },
+    {
+      "id": "one_canal",
+      "title": "101 N Main",
+      "road": "ONE City Plaza",
+      "eye": [
+        185.56,
+        1.69,
+        -693.79
+      ],
+      "target": [
+        176.34,
+        7.88,
+        -700.25
+      ],
+      "fov": 68,
+      "ref": "one_101",
+      "scope": "site",
+      "cue": "Follow the dark window bands above the limestone and glass podium. Check that they continue across the tower."
+    },
+    {
+      "id": "poinsett",
+      "title": "Poinsett Plaza · entrance",
+      "road": "Poinsett Plaza",
+      "eye": [
+        122.29,
+        1.72,
+        -419.18
+      ],
+      "target": [
+        102.93,
+        3.54,
+        -426.92
+      ],
+      "fov": 62,
+      "ref": "poinsett_court",
+      "scope": "site",
+      "cue": "Look along the double row of trees toward the pale lobby. Keep the shaded café on the left and the bronze fountain on the right."
+    },
+    {
+      "id": "porcellino",
+      "title": "Il Porcellino",
+      "road": "Poinsett Plaza",
+      "eye": [
+        122.1,
+        1.6,
+        -422.15
+      ],
+      "target": [
+        118.95,
+        1.12,
+        -425.2
+      ],
+      "fov": 47,
+      "detail": true,
+      "ref": "porcellino",
+      "scope": "site",
+      "cue": "Compare the polished snout, the low stone base, the animals around the feet and the direction of the water trickle."
+    },
+    {
+      "id": "interval",
+      "title": "Interval Mountain",
+      "road": "Poinsett Plaza",
+      "eye": [
+        104.9,
+        1.68,
+        -422.5
+      ],
+      "target": [
+        111.72,
+        2.3,
+        -431.53
+      ],
+      "fov": 55,
+      "ref": "interval",
+      "scope": "site",
+      "cue": "Look for the two silver planes rising above a curved flower bed. Plantings change with the season."
+    },
+    {
+      "id": "poinsett_cafe",
+      "title": "Maestro · terrace",
+      "road": "Poinsett Plaza",
+      "eye": [
+        119.56,
+        1.78,
+        -420.7
+      ],
+      "target": [
+        106.6,
+        3.63,
+        -417.3
+      ],
+      "fov": 62,
+      "ref": "poinsett_court",
+      "scope": "site",
+      "cue": "Use the left side of the Main Street photo to check the charcoal parasols, tables and window bays from inside the court."
+    },
+    {
+      "id": "spring",
+      "title": "Poinsett’s Spring",
+      "road": "Poinsett Plaza",
+      "eye": [
+        118.1,
+        1.55,
+        -414.6
+      ],
+      "target": [
+        120,
+        1.05,
+        -412.56
+      ],
+      "fov": 49,
+      "ref": "spring",
+      "scope": "site",
+      "detail": true,
+      "cue": "Look for a granite arch, the 1820 carving and the basin facing the sidewalk. The dedication is on the street side."
+    },
+    {
+      "id": "camp_steps",
+      "title": "Camperdown · Main Street",
+      "road": "Camperdown Plaza",
+      "eye": [
+        34.8,
+        1.85,
+        -127.7
+      ],
+      "target": [
+        52,
+        2,
+        -121.7
+      ],
+      "fov": 58,
+      "ref": "camp_stairs",
+      "scope": "site",
+      "cue": "Walk up from Main. Check the stair flights, weathering steel, cutout stars and the clear landing at the top."
+    },
+    {
+      "id": "camp_sails",
+      "title": "Camperdown · shade sails",
+      "road": "Camperdown Plaza",
+      "eye": [
+        77,
+        1.76,
+        -115
+      ],
+      "target": [
+        90,
+        3.25,
+        -123
+      ],
+      "fov": 68,
+      "ref": "camp_sails",
+      "scope": "site",
+      "cue": "Compare the white sails, alternating high and low corners, and the gap over the open plaza."
+    },
+    {
+      "id": "camp_art",
+      "title": "Common Thread",
+      "road": "Camperdown Plaza",
+      "eye": [
+        82,
+        1.9,
+        -113
+      ],
+      "target": [
+        89,
+        2.2,
+        -117
+      ],
+      "fov": 66,
+      "detail": true,
+      "ref": "camp_thread",
+      "scope": "site",
+      "cue": "Look for the textile forms and compare their proportions and spacing to the artist’s photographs."
+    },
+    {
+      "id": "camp_grove",
+      "title": "Camperdown · Broad Street",
+      "road": "Camperdown Plaza",
+      "eye": [
+        104.5,
+        1.85,
+        -176.2
+      ],
+      "target": [
+        97,
+        1.85,
+        -144
+      ],
+      "fov": 64,
+      "ref": "camp_pavers",
+      "scope": "site",
+      "cue": "Check the paving pattern, regular tree wells and café seating along the approach from Broad Street."
+    },
+    {
+      "id": "falls_shelf",
+      "title": "Falls Park · west stairs",
+      "road": "Falls Park Trail",
+      "eye": [
+        -28.98,
+        1.68,
+        72.4
+      ],
+      "target": [
+        -51.4,
+        1.78,
+        70.31
+      ],
+      "fov": 56,
+      "ref": "falls_walks",
+      "scope": "context",
+      "cue": "At the foot of the stairs, look for a continuous climb from the trail to the shelf. Check the landings against the game path plan."
+    },
+    {
+      "id": "river_lodge",
+      "title": "Falls Park · lodge skyline",
+      "road": "Falls Park Trail",
+      "eye": [
+        -28.98,
+        1.68,
+        72.4
+      ],
+      "target": [
+        95,
+        8,
+        114
+      ],
+      "fov": 55,
+      "ref": "lodge",
+      "scope": "site",
+      "anchor": "Lodge river gable",
+      "cue": "Look across the river for the tallest gable and the clustered chimneys. Count the small dormers along the sloping roof."
+    },
+    {
+      "id": "falls_landing",
+      "title": "Falls Park · terrace",
+      "road": "Falls Park Trail",
+      "eye": [
+        -58.3,
+        1.7,
+        70.4
+      ],
+      "target": [
+        -38,
+        1.8,
+        79
+      ],
+      "fov": 57,
+      "ref": "falls",
+      "scope": "context",
+      "cue": "Follow the paved walk from the west terrace to the landing of Liberty Bridge. Check rail height and the turn onto the deck."
+    },
+    {
+      "id": "linky_garden",
+      "title": "Linky Stone Park · Children’s Garden",
+      "road": "SRT",
+      "eye": [
+        -242.9,
+        1.71,
+        -390.6
+      ],
+      "target": [
+        -243.18,
+        2.25,
+        -403.66
+      ],
+      "fov": 64,
+      "ref": "linky_garden",
+      "scope": "site",
+      "anchor": "Children’s Garden arbor",
+      "cue": "Follow the short entrance path from the sidewalk to the garden. Check the arbor from the approach, and the space between the entrance and the cottage."
+    },
+    {
+      "id": "garden_kiosk",
+      "title": "Linky Stone Park · below Academy",
+      "road": "SRT",
+      "eye": [
+        -248.75,
+        1.64,
+        -394.08
+      ],
+      "target": [
+        -246.72,
+        1.56,
+        -397.575
+      ],
+      "fov": 50,
+      "ref": "linky_greenway",
+      "scope": "site",
+      "anchor": "Garden map board",
+      "detail": true,
+      "cue": "Find the gap between the timber rails by the striped pier. The game adds a trail map here so the garden entrance stays open."
+    },
+    {
+      "id": "garden_landing",
+      "title": "Linky Stone Park · brick landing",
+      "road": "SRT",
+      "eye": [
+        -222.8,
+        1.7,
+        -378.0
+      ],
+      "target": [
+        -220.95,
+        1.32,
+        -381.45
+      ],
+      "fov": 70,
+      "ref": "linky_greenway",
+      "scope": "site",
+      "anchor": "Garden brick paving",
+      "detail": true,
+      "cue": "Look for the brick half-circle at the split. Follow the path on the river side around the trees. The other branch leads to the arbor."
+    },
+    {
+      "id": "linky_greenway",
+      "title": "Linky Stone Park · Reedy View Drive",
+      "road": "SRT",
+      "eye": [
+        -235,
+        1.74,
+        -386
+      ],
+      "target": [
+        -221.9,
+        1.0,
+        -379.5
+      ],
+      "fov": 63,
+      "ref": "linky_greenway",
+      "scope": "site",
+      "anchor": "Linky Stone east entrance",
+      "cue": "Find the two garden paths converging at a half circle on the river side of the trail. Compare the edge of the pavers and the slope down to River Street."
+    },
+    {
+      "id": "river_fork",
+      "title": "River Street · upper branch",
+      "road": "SRT",
+      "eye": [
+        -201.8,
+        1.72,
+        -343.5
+      ],
+      "target": [
+        -197.6,
+        1.7,
+        -320
+      ],
+      "fov": 58,
+      "ref": "river_fork",
+      "scope": "site",
+      "anchor": "River Street crossing",
+      "cue": "Use the tree and the retaining bank to line up this climb toward the crossing beside Reedy View Drive. The other branch follows the river below."
+    },
+    {
+      "id": "river_low",
+      "title": "River Street · riverbank",
+      "road": "SRT",
+      "eye": [
+        -180.23,
+        1.72,
+        -320.6
+      ],
+      "target": [
+        -168,
+        1.55,
+        -298
+      ],
+      "fov": 62,
+      "ref": "river_fork",
+      "scope": "site",
+      "anchor": "River Street lower path",
+      "cue": "Stay with the river under the bridge. Check the gap below the girders and the bank between the two paths."
+    },
+    {
+      "id": "mcdaniel",
+      "title": "Cleveland Park · McDaniel Avenue",
+      "road": "SRT",
+      "eye": [
+        712.1,
+        1.65,
+        475.6
+      ],
+      "target": [
+        749.1,
+        2.5,
+        468.4
+      ],
+      "fov": 52,
+      "ref": "mcdaniel",
+      "scope": "site",
+      "anchor": "McDaniel trail underpass",
+      "cue": "Trace the trail on the south bank and check where it bends under McDaniel beside the Reedy."
+    },
+    {
+      "id": "springer",
+      "title": "Springer Street · under Church Street",
+      "road": "SRT",
+      "eye": [
+        73.8,
+        1.7,
+        836.3
+      ],
+      "target": [
+        22.9,
+        1.8,
+        815.1
+      ],
+      "fov": 52,
+      "ref": "springer:47",
+      "scope": "site",
+      "anchor": "Springer west entrance",
+      "cue": "Use the top picture on page 47. Line up the flat lintel, dark green rail above the opening and yellow post. The lower pictures show ideas for other treatments."
+    },
+    {
+      "id": "turning_point",
+      "title": "Cancer Survivors Park · Turning Point Plaza",
+      "road": "SRT",
+      "eye": [
+        229.2,
+        1.69,
+        409.5
+      ],
+      "target": [
+        222.5,
+        1.16,
+        420
+      ],
+      "fov": 65,
+      "ref": "leap",
+      "scope": "site",
+      "anchor": "Turning Point descent",
+      "cue": "Look toward the plaza where the three routes meet. Compare the gradient along the paved approach with the one down to the riverside walk."
+    },
+    {
+      "id": "pavilion_lawn",
+      "title": "Cancer Survivors Park · pavilion fork",
+      "road": "SRT",
+      "eye": [
+        309.5,
+        1.68,
+        466.3
+      ],
+      "target": [
+        321.7,
+        1.02,
+        466.8
+      ],
+      "fov": 65,
+      "ref": "pavilion_lawn",
+      "scope": "site",
+      "anchor": "Pavilion edge",
+      "cue": "Trace the longer path around the lawn and the short flight beside the pavilion. Use the photo walk to check which fork has steps."
+    },
+    {
+      "id": "leap",
+      "title": "Cancer Survivors Park · Leap of Faith Overlook",
+      "road": "Survivors boardwalk",
+      "eye": [
+        254,
+        1.7,
+        516.4
+      ],
+      "target": [
+        273,
+        1.0,
+        520
+      ],
+      "fov": 62,
+      "ref": "leap",
+      "scope": "site",
+      "anchor": "Leap of Faith rail",
+      "cue": "Follow the lower leg out to the bend. Check the timber rail along the drop and where the second leg turns back toward the hill."
+    },
+    {
+      "id": "leap_upper",
+      "title": "Cancer Survivors Park · upper boardwalk",
+      "road": "Survivors boardwalk",
+      "eye": [
+        256,
+        1.7,
+        522.2
+      ],
+      "target": [
+        273,
+        1.0,
+        519
+      ],
+      "fov": 62,
+      "ref": "leap_walk",
+      "scope": "site",
+      "anchor": "Leap of Faith turn",
+      "cue": "Compare the handrails, crossboards and the gap between the two approaches with the opening photographs from 2016."
+    },
+    {
+      "id": "woodland",
+      "title": "Cleveland Park · Woodland Way",
+      "road": "Woodland Way",
+      "eye": [
+        1416,
+        1.65,
+        490.5
+      ],
+      "target": [
+        1441.3,
+        1.8,
+        486.5
+      ],
+      "fov": 52,
+      "ref": "woodland",
+      "scope": "site",
+      "anchor": "Woodland Way west landing",
+      "cue": "Find the walk on the north side of the Reedy crossing. Beyond the bridge the trail meets the road at street level."
+    },
+    {
+      "id": "woodland_bank",
+      "title": "Cleveland Park · upstream bank",
+      "road": "SRT",
+      "eye": [
+        1451.3,
+        1.7,
+        455.9
+      ],
+      "target": [
+        1454.1,
+        2.9,
+        481
+      ],
+      "fov": 56,
+      "ref": "woodland",
+      "scope": "site",
+      "anchor": "Woodland Way river span",
+      "photos": [
+        "woodland_bank_photo0"
+      ],
+      "cue": "Compare the length of the span and the height of the rail above the bank. The trail rises to cross the road beside the river."
+    },
+    {
+      "id": "woodland_river",
+      "title": "Cleveland Park · river under Woodland Way",
+      "road": "SRT",
+      "eye": [
+        1479.2,
+        1.7,
+        499
+      ],
+      "target": [
+        1454.1,
+        2.9,
+        481
+      ],
+      "fov": 56,
+      "ref": "woodland",
+      "scope": "site",
+      "anchor": "Woodland Way river span",
+      "cue": "Look from the trail toward the bridge and check that the water flows under the span."
+    },
+    {
+      "id": "cleveland_twins",
+      "title": "Cleveland Park · twin Reedy crossings",
+      "road": "SRT",
+      "eye": [
+        1116.1,
+        1.85,
+        126.5
+      ],
+      "target": [
+        1129,
+        2.2,
+        157
+      ],
+      "fov": 70,
+      "ref": "cleveland_twins",
+      "scope": "site",
+      "anchor": "Cleveland Park south landing",
+      "cue": "From the fork on the north bank, follow the pair of separate spans to the south landing. Check the gap over the river between them."
+    },
+    {
+      "id": "cleveland_bank",
+      "title": "Cleveland Park · south bank",
+      "road": "SRT",
+      "eye": [
+        1106,
+        1.7,
+        178
+      ],
+      "target": [
+        1131,
+        1.65,
+        161
+      ],
+      "fov": 59,
+      "ref": "cleveland_twins",
+      "scope": "site",
+      "anchor": "Cleveland Park upstream fork",
+      "cue": "Keep the river on your left and look for the branch onto the nearer deck. Check the bend and the bank wall at the fork."
+    },
+    {
+      "id": "richland",
+      "title": "Cleveland Park Drive · Richland Creek",
+      "road": "SRT",
+      "eye": [
+        1254.3,
+        1.7,
+        2.1
+      ],
+      "target": [
+        1276.8,
+        1.55,
+        7.45
+      ],
+      "fov": 60,
+      "ref": "richland",
+      "scope": "site",
+      "anchor": "Richland Creek east landing",
+      "cue": "Look along the creek crossing beside the road. Follow the trail over its own deck toward the slight right bend."
+    },
+    {
+      "id": "faris",
+      "title": "East Faris Road · signal crossing",
+      "road": "SRT",
+      "eye": [
+        1849.4,
+        1.72,
+        1644.7
+      ],
+      "target": [
+        1850.2,
+        1.7,
+        1668.8
+      ],
+      "fov": 64,
+      "ref": "gpats_faris:48",
+      "scope": "site",
+      "anchor": "Faris south curb",
+      "cue": "Line up the turn into the marked road crossing with the approach and exit photographs on pages 48 and 49. Check the height of the path against the street."
+    },
+    {
+      "id": "tech_truss",
+      "title": "Greenville Tech · truss approach",
+      "road": "SRT",
+      "eye": [
+        2030.8,
+        1.7,
+        2015.7
+      ],
+      "target": [
+        2058,
+        1.8,
+        2060.4
+      ],
+      "fov": 54,
+      "ref": "tech_truss",
+      "scope": "site",
+      "anchor": "Tech truss · south span",
+      "cue": "Compare how the path curves into the steel truss and levels out at the first bay. Use the view across the river at the college."
+    },
+    {
+      "id": "creek_mouth",
+      "title": "Richland Creek · looking downstream",
+      "road": "SRT",
+      "eye": [
+        1265.2,
+        1.75,
+        4.6
+      ],
+      "target": [
+        1256,
+        1.3,
+        35
+      ],
+      "fov": 60,
+      "ref": "creek_mouth",
+      "scope": "site",
+      "anchor": "Richland Creek gravel bar",
+      "cue": "Face south from the trail bridge. Follow the narrow channel past the gravel shoulder to the trees at the Reedy River."
+    },
+    {
+      "id": "cleveland",
+      "title": "Cleveland Park · zoo entry",
+      "road": "SRT",
+      "eye": [
+        1381.18,
+        1.72,
+        -122.48
+      ],
+      "target": [
+        1365.34,
+        3.01,
+        -129.54
+      ],
+      "fov": 42,
+      "ref": "cleveland",
+      "scope": "site",
+      "cue": "Compare the play tower and tube slides at the zoo entrance with the city project. The other play areas remain separate."
+    },
+    {
+      "id": "cleveland_little",
+      "title": "Cleveland Park · east play area",
+      "road": "SRT",
+      "eye": [
+        1409.8,
+        1.68,
+        -150.7
+      ],
+      "target": [
+        1401,
+        1.82,
+        -167.4
+      ],
+      "fov": 48,
+      "ref": "cleveland_little",
+      "scope": "site",
+      "cue": "Check the lower play features and sheltered edge seen from the greenway."
+    },
+    {
+      "id": "verdae_under",
+      "title": "Verdae Boulevard · Pedestrian Bridge",
+      "road": "Verdae Boulevard",
+      "eye": [
+        6040.0,
+        1.72,
+        2746.0
+      ],
+      "target": [
+        6081.8,
+        5.2,
+        2735.6
+      ],
+      "fov": 56,
+      "ref": "verdae_bridge_open",
+      "scope": "site",
+      "anchor": "Verdae Pedestrian Bridge",
+      "cue": "Compare the weathering-steel Contech pony truss spanning all four lanes of Verdae Boulevard, the curved north MSE retaining wall, and the stepped concrete south wing walls against the November 2026 opening photos."
+    },
+    {
+      "id": "verdae_top",
+      "title": "Green Line · Verdae Pedestrian Bridge",
+      "road": "SRT",
+      "eye": [
+        6083.3,
+        1.72,
+        2714.0
+      ],
+      "target": [
+        6080.4,
+        2.0,
+        2754.1
+      ],
+      "fov": 65,
+      "ref": "verdae_bridge_2026",
+      "scope": "site",
+      "anchor": "Verdae south abutment",
+      "cue": "Line up the transition from the asphalt approach with white posts and cable rails into the concrete-decked Corten truss spanning Verdae Boulevard."
+    },
+    {
+      "id": "laurel_creek_srt",
+      "title": "Green Line · Laurel Creek Bridge",
+      "road": "SRT",
+      "eye": [
+        6365.0,
+        1.72,
+        2979.3
+      ],
+      "target": [
+        6388.4,
+        1.6,
+        3000.7
+      ],
+      "fov": 62,
+      "ref": "laurel_creek_2026",
+      "scope": "site",
+      "anchor": "Laurel Creek Pedestrian Bridge",
+      "cue": "Compare the 33 m weathering-steel truss crossing the wooded Laurel Creek ravine south of Verdae Boulevard."
+    },
+    {
+      "id": "i85_laurel_srt",
+      "title": "Green Line · I-85 underpass",
+      "road": "SRT",
+      "eye": [
+        6536.0,
+        1.72,
+        3275.5
+      ],
+      "target": [
+        6550.4,
+        2.5,
+        3314.2
+      ],
+      "fov": 68,
+      "ref": "i85_underpass_2026",
+      "scope": "site",
+      "anchor": "I-85 Green Line underpass",
+      "cue": "Follow the trail centered between the twin rows of I-85 bridge piers beneath both interstate decks toward CU-ICAR."
+    },
+    {
+      "id": "millennium_srt",
+      "title": "Green Line · CU-ICAR to Millennium Boulevard",
+      "road": "SRT",
+      "eye": [
+        6865.0,
+        1.72,
+        3607.5
+      ],
+      "target": [
+        6902.6,
+        1.6,
+        3630.0
+      ],
+      "fov": 62,
+      "ref": "millennium_end_2026",
+      "scope": "site",
+      "anchor": "Millennium Boulevard trailhead",
+      "cue": "Check the paved extension past the CU-ICAR campus meeting the north sidewalk of Millennium Boulevard."
+    },
+    {
+      "id": "gather_gvl",
+      "title": "West End · Gather GVL shipping-container food hall",
+      "road": "Augusta Street",
+      "eye": [
+        -436.5,
+        1.72,
+        306.2
+      ],
+      "target": [
+        -474.0,
+        4.2,
+        290.0
+      ],
+      "fov": 58,
+      "ref": "gather_gvl_2026",
+      "scope": "site",
+      "anchor": "Gather GVL",
+      "cue": "Compare the two-story stacked corrugated containers, central Astroturf courtyard, silver gabled beer-garden pavilion, and Augusta Street marquee."
+    },
+    {
+      "id": "sc_childrens_theatre",
+      "title": "West End · South Carolina Children's Theatre",
+      "road": "Augusta Street",
+      "eye": [
+        -457.6,
+        1.72,
+        343.8
+      ],
+      "target": [
+        -433.7,
+        4.5,
+        349.0
+      ],
+      "fov": 58,
+      "ref": "scct_2026",
+      "scope": "site",
+      "anchor": "South Carolina Children's Theatre",
+      "cue": "Check the pleated sandblasted precast curtain lobby with colored spandrels, curved north rotunda, and three angled facade monoliths."
+    },
+    {
+      "id": "shoeless_joe_museum",
+      "title": "West End · Shoeless Joe Jackson Museum",
+      "road": "District 356",
+      "eye": [
+        -660.9,
+        1.68,
+        454.9
+      ],
+      "target": [
+        -666.2,
+        3.0,
+        468.9
+      ],
+      "fov": 56,
+      "ref": "shoeless_joe_2026",
+      "scope": "site",
+      "anchor": "Shoeless Joe Jackson Museum and Baseball Library",
+      "cue": "Verify the 1940 red-brick bungalow with nested double gable, striped barrel awning, front lawn flagpole, SC Historical Marker, and rear Baseball Library annex."
+    },
+    {
+      "id": "mcpherson_park",
+      "title": "North Main · McPherson Park Sears Rec Center and Mini Golf",
+      "road": "East Park Avenue",
+      "eye": [
+        624.7,
+        1.72,
+        -1388.9
+      ],
+      "target": [
+        627.5,
+        2.8,
+        -1362.5
+      ],
+      "fov": 60,
+      "ref": "mcpherson_2026",
+      "scope": "site",
+      "anchor": "Sears Shelter and Log Cabin",
+      "cue": "Line up the 1941 WPA Sears Recreation Center rotunda, Historic Log Cabin, stone picnic shelters, and the 18-hole miniature golf green layout."
+    },
+    {
+      "id": "legacy_park",
+      "title": "Verdae · Legacy Park pond and pavilion",
+      "road": "Legacy Park walk",
+      "eye": [
+        6330.0,
+        1.72,
+        1785.0
+      ],
+      "target": [
+        6320.0,
+        2.4,
+        1735.0
+      ],
+      "fov": 60,
+      "ref": "legacy_park_2026",
+      "scope": "site",
+      "anchor": "Legacy Park pond",
+      "cue": "Check the pond overlook deck, twin water fountains, octagonal cabana pavilion, and surrounding Verdae greenway lawn."
+    },
+    {
+      "id": "cu_icar_campus",
+      "title": "Verdae · CU-ICAR automotive research campus",
+      "road": "Millennium Boulevard",
+      "eye": [
+        6733.2,
+        1.72,
+        3722.0
+      ],
+      "target": [
+        6742.0,
+        5.5,
+        3655.0
+      ],
+      "fov": 60,
+      "ref": "cu_icar_2026",
+      "scope": "site",
+      "anchor": "CU-ICAR Carroll Campbell GEC",
+      "cue": "Compare the Carroll Campbell Graduate Engineering Center, skybridge, Center for Emerging Technologies, and stepped entry plaza against the campus grid."
+    },
+    {
+      "id": "westfield_bridge",
+      "title": "West End · Westfield Street bridge over the Reedy River",
+      "road": "Westfield Street",
+      "eye": [
+        -524.1,
+        1.72,
+        -332.7
+      ],
+      "target": [
+        -518.0,
+        2.0,
+        -345.0
+      ],
+      "fov": 60,
+      "ref": "westfield_bridge_2026",
+      "scope": "site",
+      "anchor": "Westfield Street bridge",
+      "cue": "Verify the open Reedy River channel beneath the Westfield Street deck with raised concrete sidewalks and clean riverbank transitions."
+    },
+    {
+      "id": "west_blue_ridge_bridge",
+      "title": "North Reedy · West Blue Ridge Drive bridge",
+      "road": "West Blue Ridge Drive",
+      "eye": [
+        -2519.7,
+        1.72,
+        -3502.5
+      ],
+      "target": [
+        -2517.5,
+        2.0,
+        -3523.0
+      ],
+      "fov": 60,
+      "ref": "wbr_bridge_2024",
+      "scope": "site",
+      "anchor": "West Blue Ridge Drive bridge",
+      "cue": "Check the two-bent concrete highway span carrying West Blue Ridge Drive clear over the Reedy River channel."
+    },
+    {
+      "id": "sulphur_springs_bridge",
+      "title": "North Reedy · Sulphur Springs Road bridge",
+      "road": "Sulphur Springs Road",
+      "eye": [
+        -3624.0,
+        1.72,
+        -5364.8
+      ],
+      "target": [
+        -3649.5,
+        2.2,
+        -5363.4
+      ],
+      "fov": 60,
+      "ref": "sulphur_bridge_2024",
+      "scope": "site",
+      "anchor": "Sulphur Springs Road bridge",
+      "cue": "Check the open Reedy River crossing and guardrails on Sulphur Springs Road just west of the Swamp Rabbit Trail."
+    },
+    {
+      "id": "trailblazer_park",
+      "title": "Travelers Rest · Trailblazer Park amphitheater and market pavilion",
+      "road": "Trailblazer Park walk",
+      "eye": [
+        -3890.0,
+        1.72,
+        -12115.0
+      ],
+      "target": [
+        -3860.9,
+        3.8,
+        -12057.6
+      ],
+      "fov": 60,
+      "ref": "trailblazer_2024",
+      "scope": "site",
+      "anchor": "Trailblazer Park",
+      "cue": "Compare the twin cantilevered shade-sail amphitheater stage, tiered lawn seating, and raised-clerestory Travelers Rest Farmers Market pavilion."
+    },
+    {
+      "id": "furman_place_of_peace",
+      "title": "Furman Lake · Place of Peace Japanese Temple",
+      "road": "Furman Lake path",
+      "eye": [
+        -3250.0,
+        1.72,
+        -9190.8
+      ],
+      "target": [
+        -3238.2,
+        3.0,
+        -9176.4
+      ],
+      "fov": 54,
+      "ref": "furman_peace_2024",
+      "scope": "site",
+      "anchor": "Furman Place of Peace",
+      "cue": "Check the 1984 Nagoya irimoya triple-tier roof, engawa veranda, Zen gravel garden, and granite stone lanterns beside Furman Lake."
+    },
+    {
+      "id": "furman_rose_garden",
+      "title": "Furman · Janie Earle Furman Rose Garden",
+      "road": "Mary Peace Sterling Circle",
+      "eye": [
+        -3523.6,
+        1.72,
+        -8826.0
+      ],
+      "target": [
+        -3554.0,
+        2.5,
+        -8845.4
+      ],
+      "fov": 56,
+      "ref": "furman_rose_2024",
+      "scope": "site",
+      "anchor": "Janie Earle Furman Rose Garden",
+      "cue": "Line up the Georgian brick rose parterres, antique white wrought-iron gazebo, reflecting pool fountain, and flanking white arched pergolas."
+    },
+    {
+      "id": "conestee_preserve",
+      "title": "Conestee · Lake Conestee wetland boardwalk and gateway",
+      "road": "SRT",
+      "eye": [
+        3373.1,
+        1.72,
+        6408.6
+      ],
+      "target": [
+        3394.0,
+        3.2,
+        6403.5
+      ],
+      "fov": 58,
+      "ref": "conestee_2024",
+      "scope": "site",
+      "anchor": "Conestee wetland boardwalk",
+      "cue": "Compare the stone-and-timber Conestee Nature Preserve welcome arch and cedar wetland boardwalk leading to the covered observation shelter."
+    },
+    {
+      "id": "paris_mountain_bathhouse",
+      "title": "Paris Mountain · Lake Placid 1936 CCC Bathhouse and swim piers",
+      "road": "Lake Placid Loop Trail",
+      "eye": [
+        2854.0,
+        1.72,
+        -9172.0
+      ],
+      "target": [
+        2867.3,
+        4.0,
+        -9072.0
+      ],
+      "fov": 58,
+      "ref": "paris_bathhouse_2024",
+      "photos": [
+        "paris_sc_picture"
+      ],
+      "scope": "site",
+      "anchor": "Paris Mountain CCC Bathhouse",
+      "cue": "Compare the 1936 CCC rubble-stone Bathhouse colonnade, shake gables, sandy swim beach, kayak and swim piers, and floating platform against the county aerial and archival photos."
+    },
+    {
+      "id": "paris_mountain_dam",
+      "title": "Paris Mountain · Lake Placid Stone Dam D-1399 and spillway bridge",
+      "road": "Lake Placid Loop Trail",
+      "eye": [
+        3169.0,
+        1.72,
+        -9228.5
+      ],
+      "target": [
+        3149.5,
+        2.8,
+        -9217.5
+      ],
+      "fov": 56,
+      "ref": "paris_dam_2024",
+      "photos": [
+        "paris_sc_picture"
+      ],
+      "scope": "site",
+      "anchor": "Lake Placid Stone Dam",
+      "cue": "Check the battered granite stone dam wall, recessed spillway waterfall cascade, and downstream wooden Lake Placid Trail footbridge."
+    },
+    {
+      "id": "kroc_park_srt_fields",
+      "title": "West End · Kroc Park soccer field and basketball court from SRT",
+      "road": "SRT",
+      "eye": [
+        -717.9,
+        1.72,
+        -401.6
+      ],
+      "target": [
+        -704.0,
+        2.2,
+        -310.0
+      ],
+      "fov": 62,
+      "ref": "kroc_complex_2026",
+      "scope": "site",
+      "anchor": "Kroc Park soccer field",
+      "cue": "Compare the Kroc Park wayfinding monument, striped emerald soccer field, twin bleachers, basketball court, and floodlight stanchions south of the trail."
+    },
+    {
+      "id": "kroc_tennis_center",
+      "title": "West End · Kroc Tennis Center courts and clubhouse",
+      "road": "Kroc Tennis Center Drive",
+      "eye": [
+        -666.0,
+        1.72,
+        -496.0
+      ],
+      "target": [
+        -626.0,
+        3.2,
+        -515.0
+      ],
+      "fov": 62,
+      "ref": "kroc_complex_2026",
+      "scope": "site",
+      "anchor": "Kroc Tennis Center",
+      "cue": "Check the hip-roofed Tennis House clubhouse, 16 outdoor blue hard and Har-Tru clay courts, stadium grandstands, and chain-link fences."
+    },
+    {
+      "id": "gateway_park_tr",
+      "title": "Travelers Rest · Gateway Park pump track and ballfield",
+      "road": "Gateway Park path",
+      "eye": [
+        -3855.0,
+        1.72,
+        -13825.0
+      ],
+      "target": [
+        -3881.0,
+        2.2,
+        -13868.0
+      ],
+      "fov": 62,
+      "ref": "gateway_tr_2024",
+      "scope": "site",
+      "anchor": "Gateway Park pump track",
+      "cue": "Compare the Travelers Rest bike pump track berms, baseball diamond, concession pavilion, twin blue tennis courts, and basketball court."
+    }
+  ]
+}

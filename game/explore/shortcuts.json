@@ -106,17 +106,18 @@
     {
       "id": "bridge_cleveland_park",
       "type": "repair",
+      "flush_ends": true,
       "name": "Cleveland Park footbridge",
       "place": "Cleveland Park, across the Reedy",
       "a": [
-        949.0,
+        942.6,
         "ground",
-        247.3
+        239.7
       ],
       "b": [
-        967.0,
+        963.5,
         "ground",
-        268.7
+        265.1
       ],
       "a_name": "Cleveland Park Drive",
       "b_name": "the Swamp Rabbit Trail",

@@ -15,6 +15,7 @@ uniform vec3 bark_color : source_color = vec3(0.35, 0.29, 0.24);
 // Close detail fades before the full-tree/LOD1 handoff; no alpha or added geometry.
 uniform float bark_detail = 0.16;
 uniform float bark_peel = 0.0;
+uniform bool lacebark = false;
 varying vec3 detail_pos;
 uniform float top_light = 0.35;      // tops brighter / warmer, undersides darker (the A Short Hike puff read)
 uniform float ao_strength = 0.75;
@@ -131,9 +132,19 @@ void fragment() {
 	} else {
 		c = bark_color * (0.6 + 0.4 * aov) * (0.92 + 0.16 * varv);
 		if (close_detail > 0.0 && grain_filter > 0.0) {
-			float grooves = sin(detail_pos.x * 43.0 + sin(detail_pos.z * 31.0) + detail_pos.y * 1.7);
-			float peel = sin(detail_pos.y * 26.0 + sin(detail_pos.x * 11.0 + detail_pos.z * 13.0));
-			c *= 1.0 + mix(grooves, peel, bark_peel) * bark_detail * grain_filter * close_detail;
+			if (lacebark) {
+				// Small irregular flakes expose patches of the pale inner bark.
+				vec3 v = detail_pos * vec3(41., 26., 44.);
+				vec3 patchwork = sin(v + 1.32*sin(v.yzx*.61)) * cos(v.zxy*.72);
+				float spot = dot(patchwork, vec3(.53,.62,.46));
+				vec3 flecks = mix(vec3(.63,.71,.74),vec3(1.48,1.15,.85),smoothstep(-.06,.11,spot));
+				flecks = mix(flecks,vec3(1.72,1.68,1.52),smoothstep(.51,.65,spot));
+				c *= mix(vec3(1.),flecks,grain_filter*close_detail);
+			} else {
+				float grooves = sin(detail_pos.x * 43.0 + sin(detail_pos.z * 31.0) + detail_pos.y * 1.7);
+				float peel = sin(detail_pos.y * 26.0 + sin(detail_pos.x * 11.0 + detail_pos.z * 13.0));
+				c *= 1.0 + mix(grooves, peel, bark_peel) * bark_detail * grain_filter * close_detail;
+			}
 		}
 		ROUGHNESS = 0.95;
 	}

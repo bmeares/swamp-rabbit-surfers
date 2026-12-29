@@ -252,6 +252,17 @@ func sheet():
 
 func travel():
 	if touch: await tap(map.panel_toggle)
+	for query in ["One City Plaza", "Piazza Bergamo"]:
+		map.search.text = query
+		map.search.text_changed.emit(query)
+		check(not map.shown.is_empty() and map.shown[0][1] == Vector2(164, -716), query + " finds Tina's plaza")
+	var courts := {"Camperdown Plaza":Vector2(76.8,-115.),"Poinsett Plaza":Vector2(118.68,-420.68),
+		"Il Porcellino":Vector2(120.81,-424.31),"Il Porcino":Vector2(120.81,-424.31),
+		"Poinsett Spring":Vector2(118.1,-414.6)}
+	for query in courts:
+		map.search.text = query
+		map.search.text_changed.emit(query)
+		check(not map.shown.is_empty() and map.shown[0][1] == courts[query], query + " finds the pedestrian approach")
 	map.search.text = "Swamp Rabbit Cafe"
 	map.search.text_changed.emit(map.search.text)
 	await frames()

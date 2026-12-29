@@ -685,44 +685,6 @@ def city_hall(f,side):
         f.text("G",w*.76,39.16,.49,1.06,1.06,GILT)
 
 
-def plaza_tower(f,side):
-    """Limestone piers, recessed office bays and the McBee entrance."""
-    w=f.width
-    f.pane(0,w,-.5,44.28,.068,"d2b99b",STONE)
-    n=6 if w<40 else 10
-    pitch=(w-1.42)/n
-    for i in range(n):
-        a=.71+pitch*i+.29
-        b=a+pitch-.58
-        seed=room_id(side,i,0)
-        if side==0 and i in (2,3):
-            entry(f,a,b,2.58,6.35,seed)
-        else:
-            f.pane(a,b,1.5,6.65,.15,GLAZE,SHOP,seed)
-        for j in range(9):
-            y=7.78+3.8*j
-            band_window(f,a,b,y,y+2.34,room_id(side,i,j+1),BRONZE)
-            for c in (a+.88,b-.88):
-                f.pane(c-.044,c+.044,y,y+2.34,.163,BLACK)
-            f.pane(a,b,y+2.34,y+2.66,.147,"a48872")
-        if i:
-            c=a-.29
-            f.box(c-.184,c+.184,.79,42.28,.096,.394,SILL,STONE)
-            f.box(c-.302,c+.302,6.93,7.26,.129,.51,CREAM)
-            f.box(c-.302,c+.302,41.93,42.47,.129,.51,BISQUE)
-        f.pane(a,b,42.59,43.26,.13,"927964",FRET,1.)
-    for y,h,d,c in [(7.21,7.42,.35,RECESS),(7.42,7.56,.57,SILL),
-                    (38.02,38.28,.319,RECESS),(41.74,42.03,.336,BISQUE),
-                    (42.03,42.35,.49,SILL),(43.37,43.68,.54,SILL),(43.98,44.28,.315,BISQUE)]:
-        f.course(y,h,d,c)
-    for x in (.35,w-.35):
-        f.box(x-.38,x+.38,.06,43.85,.08,.54,BISQUE,STONE)
-    if side==0:
-        canopy(f,w*.5,11.03,6.42,"POINSETT PLAZA")
-        for x in (w*.5-6.14,w*.5+6.14):
-            lantern(f,x,5.22,.68,1.8)
-
-
 def striped_awning(f,a,b,height,colour):
     # Curved canvas and a scalloped valance, narrow cream tape on each seam.
     spans=max(3,int((b-a)/.399)) | 1
@@ -740,8 +702,7 @@ def striped_awning(f,a,b,height,colour):
 
 
 def main_block(f,side):
-    """South Main shops and the recessed patio. Side zero is the party wall
-    shared with the Westin, so retain only a backing surface there."""
+    """South Main shops. The first four sides adjoin the Westin."""
     w=f.width
     if w<.68: return
     top=9.64 if side in (0,1,2,3,11,12,13) else 12.89
@@ -749,9 +710,14 @@ def main_block(f,side):
         top=9.69
     if side in (0,1,2,3):
         return
-    public=side in (7,8,9,10,11,12)
-    cloth={7:"355342",8:"973b31",9:"283e4e",10:"8b3430",11:"39554a",12:"30353e"}
-    brick={7:"88503f",8:"a7674b",9:"87523e",10:"b77b54",11:"723e2e",12:"984c39"}
+    if side in (9,10,11):
+        # The three inner walls belong to 104 S Main. Keep the limestone
+        # shell at distance. world/poinsett_fronts.gd adds the recessed lobby.
+        f.pane(0,w,-.16,top,.07,"e5dbc9",STONE)
+        return
+    public=side in (7,8,12)
+    cloth={7:"355342",8:"973b31",12:"30353e"}
+    brick={7:"88503f",8:"a7674b",12:"984c39"}
     f.pane(0,w,-.16,top,.07,brick.get(side,BROWN),BRICK)
     count=max(2,round(w/4.95))
     step=(w-.48)/count
@@ -898,6 +864,14 @@ def court_block(mesh_factory, building, ident, footprint):
                "poinsett_plaza":(67.0,-478.5)}
     start = min(range(len(ring)), key=lambda i: math.dist(ring[i],anchors[ident]))
     ring = ring[start:]+ring[:start]
+    if ident == "poinsett_plaza":
+        from poinsett_tower import tower
+        tower(mesh, pos, ring)
+        return [mesh.glb_mesh(ident)], round(poly.area, 2)
+    if ident=="main_st_block":
+        patio = [(123.03,-432.38),(107.55,-438.22),(99.60,-417.64),(115.18,-411.48)]
+        if len(ring)<13 or any(math.dist(ring[i+9],p)>.3 for i,p in enumerate(patio)):
+            raise ValueError("Recheck Poinsett courtyard wall indices against City geometry")
     if ident=="westin_poinsett":
         # Split the long north wall at the actual roof step on dt_p0088_m0416.
         # The occupied floor plate, rear wing and service annex have different
@@ -930,7 +904,7 @@ def court_block(mesh_factory, building, ident, footprint):
         else:
             draw = {"east_court":east_court,"courthouse_tower":courtroom_tower, "chamber_commerce":chamber,
                     "m_judson":courthouse, "main_st_block":main_block,
-                    "city_hall":city_hall, "poinsett_plaza":plaza_tower}
+                    "city_hall":city_hall}
             draw[ident](face,side)
     parts = [mesh.glb_mesh(ident)]
     if ident == "westin_poinsett":

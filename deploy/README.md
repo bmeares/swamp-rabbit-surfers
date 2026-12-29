@@ -1,7 +1,8 @@
 # swamprabbitsurfers.com on hsna
 
-Public site: https://swamprabbitsurfers.com/; optional Godot game: /play/.
-The www hostname and HTTP redirect to the canonical HTTPS domain. Three.js /v2/ redirects to /play/.
+The [public site](https://swamprabbitsurfers.com/) offers native downloads.
+HTTP and www redirect to canonical HTTPS. Old `/play` and `/v2` bookmarks return
+302 to the download page. The retired Godot Web files return 410.
 
 SSH: `ssh bmeares@hsna` over Tailscale. NGINX configurations are in
 `/etc/nginx/sites-available/swamprabbitsurfers-{http,https}.conf`, with symlinks in sites-enabled.
@@ -26,28 +27,39 @@ python3 tools/deploy_hsna.py promote                               # dry run; th
 python3 tools/deploy_hsna.py check-live
 ```
 
-A fresh browser build from current game source:
-
-```bash
-bash game/web/export_web.sh
-bash tools/deploy_godot_web.sh                                     # dry run; then --execute --notified-bennett "..."
-```
-
-The web staging default preserves the full world, current gameplay and music, with WebGL texture
-caps and the heightmap terrain fallback. The old inner-city crop is only used when build_stage.py
-runs without --full-content. Native Vulkan effects and direct ENet/UDP are browser limitations.
-Native and browser online rooms use `wss://swamprabbitsurfers.com/relay/` on hsna.
-
 Promotion verifies GitHub, adds small files, proves every channel URL publicly, saves the live channels
 in `release-meta/channels-<UTC>/`, and only then replaces channels and page files. Nothing is deleted.
-Browser releases go in `play-releases/<UTC timestamp>` and switch using the `play` symlink. Keep the previous
-release for rollback. Never rsync the full update archive to this Linode: it does not fit. No full repository
-or signing key is needed there. Tests: `deploy/tests/test_release_hosting.py`, `deploy/tests/test_release_proxy.py`.
+Keep the historical `play` symlink and `play-releases/` outside the site for rollback.
+Never rsync the full update archive to this Linode. No full repository or signing key is needed there.
+Online rooms use `wss://swamprabbitsurfers.com/relay/` on hsna.
+
+## Separate test deployment
+
+Keep this site unlinked. nginx sends `X-Robots-Tag: noindex` on the test path.
+Run from the repository root with the game's asset archive present.
+
+```bash
+(cd trail && npm ci && npm run build && npm test)
+python3 tools/deploy_hsna.py trail                           # dry run
+python3 tools/deploy_hsna.py trail --execute --notified-bennett "..."
+curl -fsSI https://swamprabbitsurfers.com/new/  # 200, X-Robots-Tag: noindex
+```
+
+This stages the selected site files under `trail-releases/<UTC timestamp>/`, then moves
+a new symlink into `site/new` atomically. The existing nginx static site serves that
+directory. To roll back, run these commands on hsna with a previous release label.
+
+```bash
+cd /srv/swamp-rabbit-surfers
+test -s "trail-releases/$label/index.html" &&
+  ln -s "../trail-releases/$label" trail-releases/rollback.next &&
+  mv -Tf trail-releases/rollback.next site/new
+```
 
 ## Existing installed clients
 
 Version 2.62.7 (installer ABI 6) uses `swamprabbitsurfers.com` for installers, first-run content,
-updates, browser play and online rooms. ABI 5 and earlier launchers pin their original update host
+updates and online rooms. ABI 5 and earlier launchers pin their original update host
 and reject redirects. Players on those builds install the current version from the download page.
 Save slots and settings keep their existing paths.
 

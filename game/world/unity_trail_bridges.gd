@@ -1,4 +1,4 @@
-extends RefCounted
+extends "res://world/trail_decks.gd"
 # The two short Reedy crossings meet turning trail junctions. A generic 30 m
 # truss ran past those banks and fenced the main SRT off at its side. Fit each
 # crossing to its real banks, then carry every connecting trail onto its deck
@@ -386,37 +386,6 @@ static func recipe(spec: Array, trails: Array, terrain: Node) -> Dictionary:
 	var rec := {"a":a, "b":b, "ya":ya, "yb":yb, "ramps":ramps, "quads":[], "bounds":Rect2(a,b-a).abs()}
 	_paving(rec,terrain)
 	return rec
-
-static func floor_y(records: Array, at: Vector2) -> float:
-	var best := NAN
-	for rec: Dictionary in records:
-		if not rec.bounds.has_point(at): continue
-		var high := Vector3(at.x,rec.ya+APPROACH,at.y)
-		var low := high - Vector3.UP*APPROACH*2.
-		# Use exactly the same diagonal as the deck and ride collider.
-		# Projecting onto each centreline separately misses the outsides
-		# of turns and can leave sub-millimetre gaps at grade stations.
-		for quad: Dictionary in rec.quads:
-			if not quad.bounds.has_point(at): continue
-			var v: PackedVector3Array = quad.points
-			var hit = Geometry3D.segment_intersects_triangle(high,low,v[0],v[3],v[1])
-			if hit == null: hit = Geometry3D.segment_intersects_triangle(high,low,v[0],v[2],v[3])
-			if hit != null: best = hit.y if is_nan(best) else maxf(best,hit.y)
-	return best
-
-static func near(records: Array, a: Vector2,b: Vector2) -> bool:
-	for rec: Dictionary in records:
-		if Geometry2D.get_closest_point_to_segment(rec.bounds.get_center(),a,b).distance_to(rec.bounds.get_center())<45: return true
-	return false
-
-static func _beam(st: SurfaceTool,body: StaticBody3D,a: Vector3,b: Vector3,width: float,depth: float,solid:=true):
-	var mesh:=BoxMesh.new();mesh.size=Vector3(width,depth,a.distance_to(b))
-	var direction: Vector3=(b-a).normalized()
-	var xf:=Transform3D(Basis.looking_at(direction,Vector3.FORWARD if absf(direction.y)>.95 else Vector3.UP),(a+b)*.5)
-	st.append_from(mesh,0,xf)
-	if solid:
-		var shape:=CollisionShape3D.new();shape.shape=BoxShape3D.new();shape.shape.size=mesh.size
-		shape.transform=xf;body.add_child(shape)
 
 # Use mitres only at the actual bends. Interpolate them over the
 # half-metre grade samples, or the inside edge folds back over itself.

@@ -1516,7 +1516,6 @@ func _prepare():
 	var story_places: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/content/story_places.json"))
 	for id in story_places:
 		var v: Dictionary = story_places[id]
-		_search_other.append({"name": v.name, "key": _search_key(v.name), "kind": "landmark", "xz": v.xz})
 		if v.get("map", false): _add(v.name,Vector2(v.xz[0],v.xz[1]),"landmark",78.0,1)
 	var garden: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/community.json"))
 	_add(garden.name, Vector2(garden.center[0], garden.center[1]), "landmark", 85.0, 1)
@@ -2328,7 +2327,9 @@ func _load_search():
 	var story_places: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/content/story_places.json"))
 	for id in story_places:
 		var v: Dictionary = story_places[id]
-		_search_other.append({"name": v.name, "key": _search_key(v.name), "kind": "landmark", "xz": v.xz})
+		var place := str(v.name)
+		if v.has("alias"): place += " " + v.alias
+		_search_other.append({"name": v.name, "key": _search_key(place), "kind": "landmark", "xz": v.xz})
 	var garden: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/community.json"))
 	_search_other.append({"name": garden.name, "key": _search_key(garden.name), "kind": "landmark", "xz": garden.center})
 	var data := preload("res://packed_json.gd").read("res://data/search_index.json")
@@ -2341,7 +2342,20 @@ func _load_search():
 			_search_entries = index.get("entries", [])
 			var now := {}  # a landmark is where it stands in the game; the index was made before many of them moved
 			for l in JSON.parse_string(FileAccess.get_file_as_string("res://data/landmarks.json")): now[l.name] = [l.x, l.z]
+			# The search index uses the surveyed building centre. Resolve the
+			# branch by its original coordinates, even for chains sharing a name.
+			var counters := {}
+			var original: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/places.json")).restaurants
+			var served: Dictionary = hoods.get("restaurants", {})
+			for id in original:
+				if served.has(id):
+					counters[Vector2(original[id][0], original[id][1])] = served[id]
 			for entry in _search_entries:
+				# The old highway entry points to a vertex of the closed
+				# courtyard outline. Use the walkable Main Street entrance.
+				if entry.kind == "street" and entry.name == "Poinsett Plaza": continue
+				if entry.get("source", "") == "authored restaurants.json":
+					entry.xz = counters.get(Vector2(entry.xz[0], entry.xz[1]), entry.xz)
 				if entry.get("source", "") == "landmarks.json" and now.has(entry.name): entry.xz = now[entry.name]
 				if entry.name == "Reedy Rides":
 					var venues: Array = JSON.parse_string(FileAccess.get_file_as_string("res://data/lifestyle.json")).venues

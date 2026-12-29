@@ -58,16 +58,27 @@ static func _aside(q: Vector2, spot: Array) -> Vector2:
 	return spot[0] + out * spot[2]
 
 static func seg(l: Dictionary, s: float) -> int:
-	return clampi(l.cum.bsearch(s) - 1, 0, l.pts.size() - 2)
+	var cum: PackedFloat32Array = l.cum
+	return clampi(cum.bsearch(s) - 1, 0, cum.size() - 2)
+
+static func _point(pts: PackedVector2Array, cum: PackedFloat32Array, i: int, s: float) -> Vector2:
+	var d := cum[i + 1] - cum[i]
+	return pts[i].lerp(pts[i + 1], clampf((s - cum[i]) / maxf(d, 0.001), 0, 1))
 
 static func at(l: Dictionary, s: float) -> Vector2:
-	var i := seg(l, s)
-	var d: float = l.cum[i + 1] - l.cum[i]
-	return l.pts[i].lerp(l.pts[i + 1], clampf((s - l.cum[i]) / maxf(d, 0.001), 0, 1))
+	return _point(l.pts, l.cum, seg(l, s), s)
 
 static func tangent(l: Dictionary, s: float) -> Vector2:
 	var i := seg(l, s)
-	return (l.pts[i + 1] - l.pts[i]).normalized()
+	var pts: PackedVector2Array = l.pts
+	return (pts[i + 1] - pts[i]).normalized()
+
+# A moving agent needs both at and tangent. Locate the segment just once.
+static func frame(l: Dictionary, s: float) -> Transform2D:
+	var i := seg(l, s)
+	var pts: PackedVector2Array = l.pts
+	var f := (pts[i + 1] - pts[i]).normalized()
+	return Transform2D(f, right(f), _point(pts, l.cum, i, s))
 
 # Right-hand normal of travel direction f (Godot x/z): facing north (0,-1) -> east (1,0).
 static func right(f: Vector2) -> Vector2:

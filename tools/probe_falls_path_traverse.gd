@@ -61,6 +61,17 @@ func routes() -> Array:
 		var stair: bool = d.plan.tiers.stairs.any(func(s): return s.id == e[0])
 		out.append({"id": e[0], "kind": "stair" if stair else "walk", "points": e[1]})
 		if stair: out.append({"id": e[0] + "_down", "kind": "stair", "points": back(e[1])})
+		if e[0] in ["gis_21_0", "gis_319_0"]:
+			out.append({"id": e[0] + "_back", "kind": "walk", "points": back(e[1])})
+	# The bridge stair is built from the street grade, outside the park plan.
+	# Follow both flights, the bend and the opening in the balustrade.
+	var east: Dictionary = d.tier_report.main_bridge_falls_tower_stairs
+	var steps := [Vector2(east.bottom[0], east.bottom[2])]
+	for seg in d.tier_segs:
+		if steps[-1].distance_to(seg[0]) < .01: steps.append(seg[1])
+	check(steps[-1].distance_to(Vector2(east.entrance[0], east.entrance[2])) < .01, "east stair reaches the sidewalk")
+	out.append({"id": "main_east_up", "kind": "stair", "points": steps})
+	out.append({"id": "main_east_down", "kind": "stair", "points": back(steps)})
 	var L: GDScript = w.LIBERTY
 	var deck := []
 	for i in 56: deck.append(at_world_v(L.at(lerpf(L.EAST, L.WEST, i / 55.0))))

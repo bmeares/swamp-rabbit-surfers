@@ -464,8 +464,8 @@
     {
       "name": "food_truck",
       "path": "game/assets/v2/props/food_truck.glb",
-      "sha256": "dc34c48043b78f9573ea80f188b718e0cf7b0dbcaf305ca92a42329e0e4e6390",
-      "triangles": 6094,
+      "sha256": "650661ae5e2682e17aa81e3196efa2fa8d520644092a66c2effca6d09e1ad4e6",
+      "triangles": 9892,
       "visual_bounds_godot_m": [
         [
           -1.4299999475479126,
@@ -480,25 +480,25 @@
       ],
       "markers_godot_m": {
         "counter": [
-          1.649999976158142,
-          1.399999976158142,
-          0.550000011920929
-        ],
-        "light": [
-          1.7999999523162842,
-          2.3499999046325684,
-          0.550000011920929
+          1.65,
+          1.4,
+          0.55
         ],
         "service": [
-          2.299999952316284,
+          2.3,
           0,
-          0.550000011920929
+          0.55
+        ],
+        "light": [
+          1.8,
+          2.35,
+          0.55
         ]
       },
       "colliders": 1,
       "textures": {
         "albedo": "game/assets/v2/props/street_prop_atlas_albedo.png",
-        "normal": "game/assets/v2/props/street_prop_atlas_normal.png",
+        "normal": "game/assets/v2/landmarks/trail_atlas_normal.png",
         "orm": "game/assets/v2/props/street_prop_atlas_orm.png",
         "emissive": "game/assets/v2/props/street_prop_atlas_emissive.png"
       },
@@ -511,19 +511,36 @@
         ],
         "service_projection_m": 0.9,
         "collision": "Coarse closed truck body; shelf/hatch visual. Static prop, wheels not animated.",
-        "sign": "Generic TACOS food descriptor."
+        "sign": "Generic peach badge in relief, no lettering."
+      },
+      "variants": {
+        "food_truck_1": {
+          "motif": "dog",
+          "sha256": "a245a8ae8ac85dbb623e4cb12594e1ac0590743063ba3f15766b1f7c2af057bf",
+          "triangles": 9572
+        },
+        "food_truck_2": {
+          "motif": "scoops",
+          "sha256": "d2870509c406175bbe02b3b3f3499cfbf36a2190c4518266e6082019bc16d79a",
+          "triangles": 8876
+        },
+        "food_truck_3": {
+          "motif": "crepe",
+          "sha256": "c3f2b193309950a8f754332e713a7eba66723951674ba192276b4ef1dee68f92",
+          "triangles": 8736
+        }
       }
     },
     {
       "name": "market_tent",
       "path": "game/assets/v2/props/market_tent.glb",
-      "sha256": "bc244f880b4d315bf2904fc6ce4eed8dd74993c4df2afd3726f33443aa4c2882",
-      "triangles": 2384,
+      "sha256": "64507c0ee00ba0376cc2f0eecc9e625e60906ce03fc8a3ec31a71637aaf87620",
+      "triangles": 9444,
       "visual_bounds_godot_m": [
         [
           -1.5499999523162842,
           0.0,
-          -1.558000087738037
+          -1.5579999685287476
         ],
         [
           1.5499999523162842,
@@ -534,19 +551,19 @@
       "markers_godot_m": {
         "counter": [
           0,
-          0.8799999952316284,
-          0.44999998807907104
+          0.88,
+          0.45
         ],
         "service": [
           0,
           0,
-          -2.049999952316284
+          -2.05
         ]
       },
       "colliders": 1,
       "textures": {
         "albedo": "game/assets/v2/props/street_prop_atlas_albedo.png",
-        "normal": "game/assets/v2/props/street_prop_atlas_normal.png",
+        "normal": "game/assets/v2/landmarks/trail_atlas_normal.png",
         "orm": "game/assets/v2/props/street_prop_atlas_orm.png",
         "emissive": "game/assets/v2/props/street_prop_atlas_emissive.png"
       },
@@ -558,7 +575,44 @@
           3.1
         ],
         "collision": "Four closed legs plus table in one collider; open aisle and canopy overhead.",
-        "sign": "Generic PRODUCE market descriptor."
+        "sign": "Generic peach badge in relief, no lettering."
+      },
+      "variants": {
+        "market_tent_1": {
+          "motif": "bee",
+          "sha256": "d84e8760f97276df19e6aa0b9591fdf4187f2a45a029104be4e5012b4e3bf7a2",
+          "triangles": 8766
+        },
+        "market_tent_2": {
+          "motif": "carrot",
+          "sha256": "df7c0dda8e49ebe1e0bbeb3a76f3725dda2ca1345e8a499fc5205905923a7cb4",
+          "triangles": 7430
+        },
+        "market_tent_3": {
+          "motif": "loaf",
+          "sha256": "c432ef7a0b4d706c904e3e87ad9d36cb2d06b870ad19628d7f4a75b1ef27d602",
+          "triangles": 7616
+        },
+        "market_tent_4": {
+          "motif": "pickle",
+          "sha256": "0bff8bf8437f89366e20fe836007cbea3341f558a082a15dc3f9760df060471a",
+          "triangles": 9014
+        },
+        "market_tent_5": {
+          "motif": "daisy",
+          "sha256": "a5f017edec9e9909043029d7f82979233e3284e165f185eb8acc989c431d1f71",
+          "triangles": 9462
+        },
+        "market_tent_6": {
+          "motif": "wedge",
+          "sha256": "6ef853cdad424333568b8a496f2df6156d9155138babc0baa29bbda96eb71d18",
+          "triangles": 6563
+        },
+        "market_tent_7": {
+          "motif": "berry",
+          "sha256": "84276f9b106b7fd069121c1d031e716f6835431cb4e490632608a17e112a46c2",
+          "triangles": 9217
+        }
       }
     },
     {

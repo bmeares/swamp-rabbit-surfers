@@ -9,6 +9,10 @@ const LOTS := "res://data/content/mill_village.json"
 const RACKS := [Vector2(19.1,-6.2),Vector2(36.9,-6.)]
 const REPAIR := Vector2(48.9,-6.7)
 const POST := Vector2(52.9,-8.6)
+const LAWN_PATH := [
+	Vector2(47.9,26.0), Vector2(49.4,27.5), Vector2(51.4,31.2),
+	Vector2(52.4,38.2), Vector2(56.2,43.4), Vector2(60.0,47.5), Vector2(65.4,51.6)
+]
 const SEATS := [Vector2(25.7,-.84),Vector2(31.5,-.84),Vector2(49.1,-.82)]
 const RAIL := [Vector2(38.,.5), Vector2(52.,.5),Vector2(52.,18.3),Vector2(37.,18.3),Vector2(37.,13.3)]
 const SHADE := [Vector2(25.9,-7.2),Vector2(34.8,1.17),Vector2(46.2,-6.93),
@@ -149,6 +153,14 @@ const ENTRIES := [
 	[Vector2(9.25,48.6),Vector2(9.21,60.05),Vector2(13.28,71.31),4.49,.539],
 ]
 const BOUNDS := Rect2(-1941.,-2781.,111.,160.)
+static func beside_lawn_path(p: Vector2) -> bool:
+	var q := plan(p)
+	for i in LAWN_PATH.size() - 1:
+		var foot := Geometry2D.get_closest_point_to_segment(q, LAWN_PATH[i], LAWN_PATH[i + 1])
+		if foot.distance_squared_to(q) < 2.0 * 2.0:
+			return true
+	return false
+
 static func paving(p: Vector2) -> float:
 	var q:=plan(p)
 	for row in PADS:

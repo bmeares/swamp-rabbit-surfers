@@ -198,7 +198,7 @@ func check_walk_coverage(segments: Array):
 		if seg.size() <= 6: continue
 		for side in [.01,.21,.5,.79,.99]:
 			var a: Vector2 = seg[6][0].lerp(seg[6][1],side)
-			var b: Vector2 = seg[6][3].lerp(seg[6][2],side)
+			var b: Vector2 = seg[6][-1].lerp(seg[6][2],side)  # both ends coincide on a triangular landing
 			for pos in [.005,.15,.5,.85,.995]:
 				count += 1
 				var q := a.lerp(b,pos)

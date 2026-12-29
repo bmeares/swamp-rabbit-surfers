@@ -32,11 +32,20 @@ static func bake(world: Node, output_path := "res://../web3/public/data/native_s
 					ring.append([q.x,q.z])
 				boxes.append({"pts":ring,"bottom":bx.origin.y-half.y,"top":bx.origin.y+half.y})
 			items.append({"id":id,"source":world._bld(id).trim_prefix("res://assets/"),"matrix":[xf.basis.x.x,xf.basis.x.y,xf.basis.x.z,0,xf.basis.y.x,xf.basis.y.y,xf.basis.y.z,0,xf.basis.z.x,xf.basis.z.y,xf.basis.z.z,0,xf.origin.x,xf.origin.y,xf.origin.z,1],"boxes":boxes})
+	# Keep the original JSON precision and audit fields in the export.
+	# Only paths can be overridden by the December catalog at runtime.
+	var catalog := {}
+	if FileAccess.file_exists(world.DT_CAT):
+		for entry in JSON.parse_string(FileAccess.get_file_as_string(world.DT_CAT)).buildings:
+			catalog[entry.slug] = entry
 	for b: Dictionary in world.dt_list:
 		if world.dt_skip.has(b.slug): continue
 		var p: Array = b.position
 		if p[0] < -2304 or p[0] > 1536 or p[2] < -2304 or p[2] > 1024: continue
-		city.append(b)
+		var entry: Dictionary = catalog.get(b.slug, b)
+		entry.path = b.path
+		entry.lod1 = b.lod1
+		city.append(entry)
 	var path: String = output_path
 	FileAccess.open(path, FileAccess.WRITE).store_string(JSON.stringify({"barriers":barriers,"kits":items,"city":city,"landmarks":landmarks}))
 	print("NATIVE SCENERY kits=",items.size()," city=",city.size())

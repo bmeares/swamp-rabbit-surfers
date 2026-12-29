@@ -11,13 +11,13 @@ import tempfile
 
 import landing_page as page
 
-VERSION = "2.72.0"
+VERSION = "2.73.0"
 ORIGIN = page.SITE_URL
 INSTALLERS = {platform: f"{ORIGIN}update/releases/{VERSION}/swamp_rabbit_surfers-{VERSION}{suffix}"
               for platform, suffix in [("linux", "-linux.tar.gz"), ("windows", "-windows.zip"),
                                       ("macos", "-macos.zip"), ("android", ".apk")]}
 STEAM = {"url": f"{ORIGIN}update/releases/{VERSION}/swamp_rabbit_surfers-steam-artwork.zip"}
-NOTES = "Press the flowers you find along the trail, try out new furniture, and take a shortcut over the Poinsett Hotel."
+NOTES = "Meet Il Porcellino in Poinsett Plaza, ride the Green Line over Haywood Road and follow Richland Creek to the Reedy."
 
 
 class Index(html.parser.HTMLParser):
@@ -50,7 +50,7 @@ def stage(dest):
     page.write(root, dest, VERSION, NOTES, INSTALLERS, STEAM)
     text = (dest / "index.html").read_text()
     catalog = Index(text)
-    assert {"music", "tour", "download", "play", "controls", "new", "hero-download"} <= catalog.ids
+    assert {"music", "tour", "download", "controls", "new", "hero-download"} <= catalog.ids
     assert "Five Flowers for You" in text and "Windows on the Reedy" in text
     assert "falls away to their right." in text and "to their left." not in text
     assert "in warm light under the trees." in text and "under a blue sky." not in text
@@ -62,13 +62,20 @@ def stage(dest):
     for credit in ("Imagery: SC RFA via Swamp Rabbit Analytics", "City of Greenville, SC",
                    "Greenville County GIS", "Bike Walk Greenville", "MRLC NLCD 2021"):
         assert credit in text, credit
-    assert "older" not in re.sub(r"<style>.*?</style>", "", text, flags=re.S).split('id="play"')[-1].split("</section>")[0]
+    for rendered in (text, page.render(VERSION, "", {}), page.render("2.70.0", "", {})):
+        assert not re.search(r'/(?:play|v2|new)\b|three\.js|browser edition|play in (?:your |a )?browser',
+                             rendered, re.I), "browser game promoted on the download page"
     for platform in INSTALLERS:
         assert "dl-" + platform in catalog.ids, platform
         assert INSTALLERS[platform] in catalog.refs
     assert page.mac_download(VERSION, INSTALLERS["macos"]) in catalog.refs
-    assert "2.72.0-mac1" in text and STEAM["url"] in catalog.refs
-    assert "/play/" in catalog.refs and NOTES in text
+    assert VERSION + "-mac1" in text and STEAM["url"] in catalog.refs
+    assert NOTES in text
+    previous = page.render("2.72.0", "", {})
+    for shot in ("one-city", "poinsett", "camperdown"):
+        assert f'data-file="{shot}"' in text and f'data-file="{shot}"' not in previous
+        for suffix in (".jpg", "-720.jpg"):
+            assert (dest / "shots" / (shot + suffix)).stat().st_size
     assert len(catalog.clips) == 2
     for ref in catalog.refs:
         if ref.startswith("#"):
@@ -122,7 +129,8 @@ def exercise(folder):
                 assert site.locator("#hero-download").get_attribute("href") == "#dl-" + suggested
             else:
                 assert site.locator("#hero-download").get_attribute("href") == "#download"
-            for name in ("By the river", "Party Mode", "On the trail", "Liberty Bridge"):
+            for name in ("ONE City Plaza", "By the river", "Poinsett Plaza", "Party Mode",
+                         "Camperdown Plaza", "On the trail", "Liberty Bridge"):
                 site.locator(".steps-photo button").last.click()
                 assert site.locator(".steps-photo span").inner_text() == name
                 site.locator(".scene > img").evaluate("image => image.decode()")

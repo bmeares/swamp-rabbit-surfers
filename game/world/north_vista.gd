@@ -65,10 +65,10 @@ static func _decode_ring(out: Array):
 			return
 		var key := Vector2i(floori(x / RING_CELL), floori(z / RING_CELL))
 		if not points.has(key):
-			points[key] = [[], [], []]
+			points[key] = [PackedVector3Array(), PackedVector3Array(), PackedVector3Array()]
 		points[key][kind - 3 if kind >= 3 else kind].append(Vector3(x, scale, z))
 		if kind >= 3:
-			near.get_or_add(key, []).append(Vector2(x, z))
+			near.get_or_add(key, PackedVector2Array()).append(Vector2(x, z))
 	out.append([points,near,count])
 
 func _load_ring():
@@ -114,7 +114,7 @@ func _load_road_fades():
 		var key := Vector2i(floori(x / RING_CELL), floori(z / RING_CELL))
 		_ring_roads.get_or_add(key, []).append([Vector2(x, z), Vector2(raw.decode_float(q + 8), raw.decode_float(q + 12)), raw.decode_float(q + 16)])
 		if not _ring_points.has(key):
-			_ring_points[key] = [[], [], []]
+			_ring_points[key] = [PackedVector3Array(), PackedVector3Array(), PackedVector3Array()]
 	_road_fade_material = ShaderMaterial.new()
 	_road_fade_material.shader = load("res://world/vista_road.gdshader")
 	print("VISTA_RING road_fades=%d" % count)
@@ -156,7 +156,9 @@ func _process_body(_delta: float):
 			_ring_at = Vector2.INF
 			print("VISTA_RING worker_records=",data[2]," sectors=",_ring_points.size())
 		_ring_decode_out.clear()
-	if _ring_points.is_empty():
+	# Road fades can already have registered empty sectors. Do not
+	# activate them until the worker has supplied their trees and trunks.
+	if _ring_decode_task >= 0 or _ring_points.is_empty():
 		return
 	var cam := get_viewport().get_camera_3d()
 	if cam == null:
@@ -186,7 +188,7 @@ func _build_ring_sector(key: Vector2i):
 	add_child(sector)
 	_ring_active[key] = sector
 	for kind in 3:
-		var points: Array = _ring_points[key][kind]
+		var points: PackedVector3Array = _ring_points[key][kind]
 		if points.is_empty():
 			continue
 		var mm := MultiMesh.new()

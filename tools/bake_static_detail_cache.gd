@@ -33,7 +33,7 @@ func run():
 		for q: String in existing.qualities:
 			var out: Dictionary={};cache._validate(manifest_path,q,float(existing.qualities[q].density),out)
 			if not out.has("scenes"): fail(str(out.get("reason","Invalid static detail")));return
-			if not ["falls_district","bank_rails","plazas"].all(func(key): return out.scenes.has(key)):
+			if not cache.REQUIRED_GROUPS.all(func(key): return out.scenes.has(key)):
 				fail("Incomplete static-detail quality "+q);return
 		print("STATIC_DETAIL_CHECK PASS qualities=",existing.qualities.size());quit();return
 	if "--write" not in args and OS.get_environment("SRS_ALLOW_DATA_WRITE")!="1": fail("Generator requires --write; see docs/TESTING.md");return
@@ -57,7 +57,7 @@ func run():
 		world.stream_focus=Vector2.ZERO;world.detail_cook_dir=directory;host.add_child(world)
 		await world.build();world.set_process(false)
 		var records: Dictionary=world._static_detail.records
-		if not ["falls_district","bank_rails","plazas"].all(func(key): return records.has(key)):
+		if not cache.REQUIRED_GROUPS.all(func(key): return records.has(key)):
 			host.free();fail("Incomplete authored bake for "+q);return
 		for path: String in data.inputs:
 			if FileAccess.get_md5(path)!=data.inputs[path]: host.free();fail("Source changed during static-detail bake: "+path);return

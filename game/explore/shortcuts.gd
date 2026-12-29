@@ -47,9 +47,13 @@ func _ready():
 		defs[d.id] = d
 		order.append(d.id)
 	var pl = JSON.parse_string(FileAccess.get_file_as_string("res://data/places.json")) if FileAccess.file_exists("res://data/places.json") else null
+	var w := main.get_node_or_null("World") if main else null
 	if pl is Dictionary:
-		for b in pl.get("bcycle", []):
-			_docks[str(b.name)] = Vector2(float(b.xz[0]), float(b.xz[1]))
+		var bs: Array = pl.get("bcycle", [])
+		for i in bs.size():
+			var b: Dictionary = bs[i]
+			var dock: Node3D = w.get_node_or_null("bcycle_%d" % i) if w else null
+			_docks[str(b.name)] = Vector2(dock.position.x, dock.position.z) if dock else Vector2(float(b.xz[0]), float(b.xz[1]))
 
 # --- state ----------------------------------------------------------------------------------------------
 
@@ -161,7 +165,8 @@ func top_post(id: String) -> float:  # a long zip off a rounded summit starts fr
 static func cable_at(c: Array, u: float) -> Vector3:
 	return (c[0] as Vector3).lerp(c[1], u) + Vector3.DOWN * float(c[2]) * 4.0 * u * (1.0 - u)
 
-# BCycle Express kiosk beside a real station: 6 m off the dock on open, dry ground out of the carriageway.
+# BCycle Express kiosk beside a real placed station: outside the station's e-bike rental radius (6 m + USE_R)
+# and other F-prompt zones, on open, dry, level ground clear of carriageways, buildings, trees and tile colliders.
 func kiosk(id: String, i: int) -> Vector3:
 	var nm: String = defs[id].docks[i]
 	if not _docks.has(nm): return Vector3.INF
@@ -169,20 +174,97 @@ func kiosk(id: String, i: int) -> Vector3:
 	var w := main.get_node_or_null("World")
 	var sp: Dictionary = main.content.story_places if main.get("content") and main.content else {}
 	var g0: float = main.ground(c).y
-	for r in [6.0, 7.5, 9.0]:
-		for k in 8:
-			var q: Vector2 = c + Vector2.from_angle(TAU * k / 8.0 + 0.4) * r
-			if w and w.has_method("in_carriageway") and w.in_carriageway(q, 1.0): continue
-			var near_story := false
-			for row in sp.values():
-				if row is Dictionary and row.get("xz") is Array and row.xz.size() >= 2 and q.distance_to(Vector2(float(row.xz[0]), float(row.xz[1]))) < 5.5:
-					near_story = true; break
-			if near_story: continue
-			var g: Vector3 = main.ground(q)
-			if absf(g.y - g0) > 1.2: continue
-			if not _clear(g): continue
-			return g
-	return main.ground(c + Vector2(6, 0))
+	for pass_idx in 2:
+		var strict: bool = pass_idx == 0
+		var max_dy := 1.2 if strict else 1.8
+		var radii := [8.8, 9.6, 10.8, 12.0, 14.0] if strict else [8.8, 9.6, 10.8, 12.0, 14.0, 16.0]
+		for r in radii:
+			for k in 16:
+				var q: Vector2 = c + Vector2.from_angle(TAU * k / 16.0 + 0.4) * r
+				var g: Vector3 = main.ground(q)
+				if _kiosk_spot_ok(w, q, g, g0, max_dy, sp, strict):
+					return g
+	return main.ground(c + Vector2(8.8, 0))
+
+func _kiosk_spot_ok(w: Node, q: Vector2, g: Vector3, g0: float, max_dy: float, sp: Dictionary, strict: bool) -> bool:
+	if not g.is_finite() or absf(g.y - g0) > max_dy: return false
+	if w and w.has_method("in_carriageway") and w.in_carriageway(q, 1.0): return false
+	var ix := _ix()
+	if ix and ix.get("swim") and ix.swim:
+		var wt: Dictionary = ix.swim.water_at(q)
+		if wt.kind != "none" and float(wt.get("depth", 0.0)) >= 0.3: return false
+	for d_xz: Vector2 in _docks.values():
+		if q.distance_to(d_xz) < 6.0 + USE_R: return false  # keep Express USE_R disjoint from BCycle e-bike rental (content.USE_R = 6.0)
+	for row in sp.values():
+		if row is Dictionary and row.get("xz") is Array and row.xz.size() >= 2 and q.distance_to(Vector2(float(row.xz[0]), float(row.xz[1]))) < 7.2:
+			return false
+	if main.get("content") and main.content and main.content.get("places") is Dictionary:
+		for rxy in main.content.places.get("restaurants", {}).values():
+			if rxy is Array and rxy.size() >= 2 and q.distance_to(Vector2(float(rxy[0]), float(rxy[1]))) < 6.0 + USE_R:
+				return false
+		for hxy in main.content.places.get("hammock_spots", {}).values():
+			if hxy is Array and hxy.size() >= 2 and q.distance_to(Vector2(float(hxy[0]), float(hxy[1]))) < 6.5:
+				return false
+	var tr: float = float(main.TRAVEL_RADIUS) + USE_R if main.get("TRAVEL_RADIUS") != null else 7.6
+	if main.get("lm") is Dictionary:
+		for lp in main.lm.values():
+			if lp is Vector3 and q.distance_to(Vector2(lp.x, lp.z)) < tr: return false
+	if w and w.get("props") is Dictionary:
+		for ts in w.props.get("trail_sign", []):
+			if ts is Transform3D and q.distance_to(Vector2(ts.origin.x, ts.origin.z)) < tr: return false
+	if w and w.get("kiosks") is Array:
+		for e in w.kiosks:
+			if e is Array and e.size() > 0 and e[0] is Vector3 and q.distance_to(Vector2(e[0].x, e[0].z)) < 2.5 + USE_R:
+				return false
+	if w and w.get("seats") is Array:
+		for e in w.seats:
+			if e is Array and e.size() > 0 and e[0] is Vector3 and q.distance_to(Vector2(e[0].x, e[0].z)) < 4.2:
+				return false
+	if main.get("content") and main.content and main.content.get("stands") is Dictionary:
+		for list in main.content.stands.values():
+			if not (list is Array): continue
+			for s in list:
+				if s is Dictionary and s.get("at") is Array and s.at.size() >= 3 and q.distance_to(Vector2(float(s.at[0]), float(s.at[2]))) < 7.2:
+					return false
+	if w:
+		if strict and w.has_method("_free_spot") and not w._free_spot(q, false): return false
+		if w.has_method("_poly_at") and w.has_method("_under_landmark"):
+			for j in 8:
+				var edge := q + Vector2.from_angle(TAU * j / 8.0) * 0.55
+				if not w._poly_at(edge).is_empty() or (strict and w._under_landmark(edge)): return false
+		if w.has_method("trees_near") and not w.trees_near(q, 1.2).is_empty(): return false
+		if not _cols_clear(w, g, 0.5): return false
+	return _clear(g)
+
+# Check deferred tile colliders (world_builder._cols) so kiosks resolved before a tile streams still clear props/walls.
+func _cols_clear(w: Node, at: Vector3, r := 0.5) -> bool:
+	if not (w.get("_cols") is Dictionary) or not (w.get("_cols_shapes") is Array) or not w.has_method("_tkey"):
+		return true
+	var center := at + Vector3.UP * 1.05
+	var q := Vector2(at.x, at.z)
+	var lo: Vector2i = w._tkey(q - Vector2.ONE * 16.0)
+	var hi: Vector2i = w._tkey(q + Vector2.ONE * 16.0)
+	for x in range(lo.x, hi.x + 1):
+		for z in range(lo.y, hi.y + 1):
+			var cols = w._cols.get(Vector2i(x, z))
+			if cols == null: continue
+			for i in cols.shapes.size():
+				var shape = w._cols_shapes[cols.shapes[i]]
+				var xf: Transform3D = w._col_transform(cols.columns, i)
+				if xf.origin.distance_squared_to(center) > 400.0: continue
+				var local := xf.affine_inverse() * center
+				var sc := xf.basis.get_scale().abs()
+				if shape is BoxShape3D:
+					var box: BoxShape3D = shape
+					var gap: Vector3 = (local.abs() - box.size * 0.5) * sc
+					gap.y -= 0.40
+					if gap.max(Vector3.ZERO).length_squared() < r * r: return false
+				elif shape is CylinderShape3D:
+					var cyl: CylinderShape3D = shape
+					var hr: float = Vector2(local.x * sc.x, local.z * sc.z).length() - cyl.radius * maxf(sc.x, sc.z)
+					var vy: float = maxf(0.0, absf(local.y) * sc.y - cyl.height * 0.5 * sc.y - 0.40)
+					if maxf(0.0, hr) * maxf(0.0, hr) + vy * vy < r * r: return false
+	return true
 
 func _clear(at: Vector3) -> bool:
 	var q := PhysicsShapeQueryParameters3D.new()
@@ -232,7 +314,7 @@ func _process(dt: float):
 	if not ride.is_empty(): return
 	_tick -= dt
 	var here := Vector2(p.global_position.x, p.global_position.z)
-	if _tick <= 0.0:
+	if not main.travel_pending and _tick <= 0.0:
 		_tick = 0.5
 		_stream(here)
 	if preload("res://ui/input_guard.gd").competition_active(main): return
@@ -327,6 +409,15 @@ func _prompt_for(id: String, p: Node3D):
 				else:
 					offer("Checked in here. Now check in at %s." % other)
 				return
+
+func near_kiosk_action(p: Node3D) -> bool:
+	if p == null or not ride.is_empty(): return false
+	for id in order:
+		if defs[id].type != "dock" or not is_instance_valid(built.get(id)): continue
+		for i in 2:
+			if _near(p, pt(id, "kiosk_a" if i == 0 else "kiosk_b")):
+				return is_open(id) or not (str(defs[id].docks[i]) in state().docks)
+	return false
 
 # --- the BCycle Express ---------------------------------------------------------------------------------
 
@@ -609,7 +700,13 @@ func _build_bridge(n: Node3D, id: String):
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var arch := clampf(L * 0.04, 0.3, 1.2)
-	var deck_at := func(u: float) -> Vector3: return a.lerp(b, u) + Vector3.UP * (0.12 + arch * 4.0 * u * (1.0 - u))
+	# The Cleveland Park shortcut joins pavement on both banks. Meet the
+	# riding surface with the top of the plank and leave room to turn off
+	# the trail without clipping a post. The gate in the meadow sits higher.
+	var flush: bool = d.get("flush_ends", false)
+	var base := -0.04 if flush else 0.12
+	var inset := 0.8 / L if flush else 0.0
+	var deck_at := func(u: float) -> Vector3: return a.lerp(b, u) + Vector3.UP * (base + arch * 4.0 * u * (1.0 - u))
 	var planks := int(L / 0.32)
 	for i in planks:
 		var u := (i + 0.5) / planks
@@ -633,9 +730,11 @@ func _build_bridge(n: Node3D, id: String):
 			var p0: Vector3 = deck_at.call(u0) + side * s * (DECK_W * 0.5)
 			var p1: Vector3 = deck_at.call(u1) + side * s * (DECK_W * 0.5)
 			_seg(st, p0 + Vector3.DOWN * 0.12, p1 + Vector3.DOWN * 0.12, 0.09, WOOD_D, 4)
+			if i == 0: p0 = deck_at.call(inset) + side * s * (DECK_W * 0.5)
+			if i == segs - 1: p1 = deck_at.call(1.0 - inset) + side * s * (DECK_W * 0.5)
 			_seg(st, p0 + Vector3.UP * 1.0, p1 + Vector3.UP * 1.0, 0.045, WOOD, 4)
 			_seg(st, p0, p0 + Vector3.UP * 1.05, 0.05, WOOD_D, 4)
-		var pe: Vector3 = deck_at.call(1.0) + side * s * (DECK_W * 0.5)
+		var pe: Vector3 = deck_at.call(1.0 - inset) + side * s * (DECK_W * 0.5)
 		if not broken: _seg(st, pe, pe + Vector3.UP * 1.05, 0.05, WOOD_D, 4)
 	if locked:  # the gate leaf, padlocked, near end a
 		var g: Vector3 = deck_at.call(0.12)
@@ -662,8 +761,11 @@ func _build_bridge(n: Node3D, id: String):
 		if up.y < 0.0: up = -up
 		var xf := Transform3D(Basis(side, up, -ff).orthonormalized(), (p0 + p1) * 0.5 + up * -0.04)
 		_box_body(n, "deck_%d" % i, xf, Vector3(DECK_W, 0.16, p0.distance_to(p1) + 0.06))
+		if i == 0: p0 = deck_at.call(inset)
+		if i == cn - 1: p1 = deck_at.call(1.0 - inset)
+		var rail_center := (p0 + p1) * 0.5 + up * 0.51
 		for s in [-1.0, 1.0]:
-			_box_body(n, "rail_%d" % i, Transform3D(xf.basis, xf.origin + side * s * (DECK_W * 0.5 + 0.05) + up * 0.55), Vector3(0.1, 1.05, p0.distance_to(p1)))
+			_box_body(n, "rail_%d" % i, Transform3D(xf.basis, rail_center + side * s * (DECK_W * 0.5 + 0.05)), Vector3(0.1, 1.05, p0.distance_to(p1)))
 	if locked:
 		var g: Vector3 = deck_at.call(0.12)
 		_box_body(n, "gate_leaf", Transform3D(Basis(side, Vector3.UP, -f).orthonormalized(), g + Vector3.UP * 0.75), Vector3(DECK_W + 0.2, 1.5, 0.12))

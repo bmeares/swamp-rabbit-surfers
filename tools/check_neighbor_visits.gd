@@ -61,8 +61,10 @@ func run():
 	var reading = preload("res://world/heritage_green.gd").BENCHES
 	var counts := {"Court Square":court,"Peace Center":8,"Ella Mae Logan Park":7,
 		"Café on the trail":6,"Greenville Water Splash Pad":24,"The Commons":12,
-		"Unity Park":2,"Linky Stone Park":2,"ONE City Plaza":8,"Sirrine Stadium":4,"NOMA Square":20,"Rock Quarry Garden":6,
+		"Unity Park":2,"Linky Stone Park":2,"ONE City Plaza":32,"Sirrine Stadium":4,"NOMA Square":20,"Rock Quarry Garden":6,
 		"Passerelle Bistro":18,"Falls Cottage":10,
+		"Camperdown Plaza":16,
+		"Poinsett Plaza":12,
 		"Hampton Station":10}  # three two-seat tables and two benches in hampton_yard.gd
 	for bench in reading:
 		counts[bench[2]]=counts.get(bench[2],0)+2
@@ -79,9 +81,9 @@ func run():
 		player.global_position=point-Vector3.UP*.58
 		var match_seat:Array=content._near_plaza_seat(player)
 		var valid:bool=point.is_finite() and seat in content.seats() and not match_seat.is_empty() and match_seat[0]==point
-		if seat[2] in ["Falls Cottage","Passerelle Bistro"]:
-			# The six balcony seats sit directly over the cafe. Verify a
-			# real walkable floor at the chair, including the floor height.
+		if seat[2] in ["Falls Cottage","Passerelle Bistro","Poinsett Plaza","Camperdown Plaza"]:
+			# Check the authored floors under both balconies and the
+			# plazas. The terrain alone dips below some of these chairs.
 			var ray:=PhysicsRayQueryParameters3D.create(point-Vector3.UP*.19,point-Vector3.UP*.9)
 			ray.exclude=[player.get_rid()]
 			var floor_hit:Dictionary=player.get_world_3d().direct_space_state.intersect_ray(ray)
@@ -90,6 +92,12 @@ func run():
 		elif seat[2] not in ["Peace Center","Ella Mae Logan Park","Café on the trail"]:
 			valid=valid and city._poly_at(Vector2(point.x,point.z)).is_empty()
 		check(valid,seat[2]+" seat is reachable at "+str(point))
+	var arrival: Array = content.story_places.il_porcellino.xz
+	player.global_position = host.ground(Vector2(arrival[0],arrival[1]))
+	check("Il Porcellino" in content.npc_prompt(player), "the nose is in reach from the map arrival")
+	check(content.use(player) and city.has_node("PoinsettPlaza/Il_Porcellino/Good_luck"), "rub the nose at the bronze")
+	player.global_position = host.ground(Vector2(117.48,-425.76))
+	check("Il Porcellino" not in content.npc_prompt(player), "the plinth blocks an approach from behind")
 	player.global_position=start_pos
 	var chair: Array = stops.seats[4]
 	player.mode = "bike"
@@ -205,8 +213,49 @@ func run():
 	host.save.free_play = false
 	check(not content.guide_visit(first),"Story keeps its mission guidance")
 	host.save.free_play = true
+	await check_plaza(player, stops)
 	root.remove_child(host)
 	host.queue_free()
 	await frames()
 	print("VISITS DONE checks=%d failures=%d" % [checks,failures])
 	quit(1 if failures else 0)
+
+# A pin can be in open ground yet behind a bench back, or on the other
+# side of a new planter. Load the physical district before testing clearance.
+func check_plaza(player: CharacterBody3D, stops: Node):
+	const ONE = preload("res://world/one_city_plaza.gd")
+	player.select_vehicle("walk")
+	await host.teleport(host.ground(ONE.point(21.,12.8)),true)
+	await frames(16)
+	var space := player.get_world_3d().direct_space_state
+	var body := CapsuleShape3D.new()
+	body.radius = .35
+	body.height = 1.8
+	var query := PhysicsShapeQueryParameters3D.new()
+	query.shape = body
+	query.exclude = [player.get_rid()]
+	query.collision_mask = player.collision_mask
+	for seat in stops.seats:
+		if seat[2] != ONE.TITLE: continue
+		var p := Vector2(seat[0].x,seat[0].z)
+		# Approach benches from the front. The high backs are solid.
+		for bench: Vector2 in ONE.BENCHES:
+			if p.distance_to(ONE.point(bench.x,bench.y)) < 1.: p += ONE.SOUTH*.52
+		query.transform = Transform3D(Basis.IDENTITY,host.ground(p)+Vector3.UP*.98)
+		check(space.intersect_shape(query,1).is_empty(),"clear seat approach at "+str(p))
+	# Walk from the Laurens end between the rill and the masts, then
+	# out through the bollards onto the sidewalk on Main.
+	var route := [Vector2(-15,13.5), Vector2(37,13.5), Vector2(44,13.25),
+		Vector2(50.2,12.92), Vector2(55.5,12.12), Vector2(69,12.15)]
+	for i in range(1,route.size()):
+		var a: Vector2 = route[i-1]
+		var b: Vector2 = route[i]
+		var steps := ceili(a.distance_to(b)*4)
+		for j in range(steps+1):
+			var uv := a.lerp(b,float(j)/steps)
+			var p := ONE.point(uv.x,uv.y)
+			query.transform = Transform3D(Basis.IDENTITY,host.ground(p)+Vector3.UP*.98)
+			if not space.intersect_shape(query,1).is_empty():
+				check(false,"blocked crossing at "+str(p))
+				return
+	check(true,"North Laurens to Main is open")

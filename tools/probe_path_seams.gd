@@ -28,10 +28,9 @@ func _tris(mesh: MeshInstance3D, rect: Rect2) -> Array:
 
 func _in_road(p: Vector2) -> float:  # how deep p sits inside a registered carriageway polygon (m), 0 when outside
 	var best := 0.0
-	for id: int in world._walk_road_grid.get(world._gcell(p), []):
-		var rec: Array = world._walk_road_polys[id]
-		var poly: PackedVector2Array = rec[0]
-		if rec[1].has_point(p) and Geometry2D.is_point_in_polygon(p, poly):
+	for id: int in world._walk_road_indices(world._gcell(p)):
+		var poly: PackedVector2Array = world._walk_road_poly(id)
+		if world._surface_bounds(poly).has_point(p) and Geometry2D.is_point_in_polygon(p, poly):
 			var d := INF
 			for i in poly.size():
 				d = minf(d, p.distance_to(Geometry2D.get_closest_point_to_segment(p, poly[i], poly[(i + 1) % poly.size()])))

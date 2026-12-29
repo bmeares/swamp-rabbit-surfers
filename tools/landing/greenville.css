@@ -35,10 +35,7 @@ img{display:block;width:100%;height:auto}
 .button:hover,.round:hover{background:#2d694d}
 .button.orange{background:var(--tomato);box-shadow:0 4px 0 #932e1b;color:white}
 .button.orange:hover{background:#b83b22}
-.button.outline{background:var(--cream);border-color:var(--green);color:var(--green)}
-.button.outline:hover{background:#e6efda}
-.button.pale{color:var(--pine);background:#ffd068}
-.button.pale:hover,.toggle:hover{background:#ffe19c}
+.toggle:hover{background:#ffe19c}
 .button:active,.round:active{transform:translateY(2px)}
 .skip{position:fixed;top:-10rem;left:1rem;z-index:5;background:white;color:#123d32;padding:.75rem}
 .skip:focus{top:1rem}
@@ -151,7 +148,7 @@ details p{padding-bottom:1rem}
 .platforms{list-style:none;padding:0;border-bottom:1px solid var(--soft)}
 .platforms li{position:relative;display:grid;grid-template-columns:minmax(15.6rem,1fr) 1.32fr auto;gap:1.25rem;align-items:center;border-top:1px solid var(--soft);padding-block:1.7rem}
 .platform{gap:.85rem}
-.platform h3,#play h3{font-size:1.48rem}
+.platform h3{font-size:1.48rem}
 .device{display:grid;place-items:center;background:#e0ebd3;border-radius:50%;width:2.86rem;height:2.86rem;flex:none;color:var(--green)}
 .platform p,.steps{line-height:1.4;font-size:1rem}
 .platform p{margin-top:.22rem}
@@ -159,9 +156,6 @@ details p{padding-bottom:1rem}
 .steps a{display:block;color:var(--moss);font-weight:660;margin-top:.25rem}
 .platforms .suggested .device{background:#ffd273}
 .platforms .suggested .button{background:var(--red)}
-#play{display:flex;align-items:center;gap:2rem;justify-content:space-between;margin-top:2.2rem;padding:clamp(1.45rem,3vw,2.4rem);background:var(--green);border-radius:1.6rem;color:var(--cream)}
-#play h3{color:white}
-#play p{max-width:38rem;line-height:1.4;margin-top:.4rem}
 #controls{background:var(--paper)}
 .tips{display:grid;grid-template-columns:38% 1fr;gap:6%}
 .how details{border-bottom:1px solid var(--soft)}
@@ -260,7 +254,6 @@ dialog::backdrop{background:#061d17ed}
  .platforms li{grid-template-columns:1fr auto;gap:.94rem}
  .platforms .steps{grid-area:2/1/3/-1;font-size:1.06rem}
  .platform h3{font-size:1.43rem}
- #play{flex-direction:column;align-items:flex-start;gap:1.4rem}
  .how{width:100%}
 }
 @media(max-width:30rem){
@@ -279,8 +272,7 @@ dialog::backdrop{background:#061d17ed}
  .track h3{font-size:1.12rem}
  .track p{font-size:.975rem}
  .platforms li{display:flex;flex-direction:column;align-items:start;gap:1rem}
- .platforms .button,#play .button{width:100%}
- #play{padding:1.3rem}
+ .platforms .button{width:100%}
  table{font-size:.96rem}
  .sleeve{width:70%}
 }

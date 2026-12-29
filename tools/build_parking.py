@@ -2,18 +2,27 @@
 """Project data/geo/parking.geojson (county lots / decks, WGS84) into the game frame for the parked-car scatter
 (world_builder._parked_lots): game/data/parking_lots.json = [{"k": "lot"|"garage"|"other", "ring": [[x, z], ...]}], the
 outer ring and interior islands of every polygon whose centroid is within R metres of the Main Street landmark, area 250 m2 or more.
-Run: python3 tools/build_parking.py"""
+Run: python3 tools/build_parking.py --write
+For the independent outer survey only (never regenerate the central lot stream):
+python3 tools/build_parking.py --corridors --write"""
 import json, math
 from pyproj import Transformer
 from shapely.geometry import Polygon
 from shapely import make_valid
 from shapely.strtree import STRtree
 
-import os as _o, sys as _s; _s.path.insert(0, _o.path.join(_o.path.dirname(_o.path.abspath(__file__)), ".")); import srs_write_gate; srs_write_gate.require("game/data/parking_lots.json")  # b36: real data build only with --write (docs/TESTING.md)
+import os as _o, sys as _s; _s.path.insert(0, _o.path.join(_o.path.dirname(_o.path.abspath(__file__)), ".")); import srs_write_gate; srs_write_gate.require("game/data/corridor_parking.json" if "--corridors" in _s.argv else "game/data/parking_lots.json")  # b36: real data build only with --write (docs/TESTING.md)
 R = 2200.0
 frame = json.load(open('data/geo/frame.json'))
 tr = Transformer.from_crs("EPSG:4326", frame['projection'], always_xy=True)
 mst = next(l for l in json.load(open('game/data/landmarks.json')) if l['id'] == 'main_street')
+if "--corridors" in _s.argv:
+    from corridor_parking import generate
+    corridors = generate(json.load(open('game/data/parking_lots.json')), mst, R)
+    with open('game/data/corridor_parking.json', 'w') as output:
+        json.dump(corridors, output, separators=(',', ':'))
+    raise SystemExit(0)
+
 out = []
 for f in json.load(open('data/geo/parking.geojson'))['features']:
     g = f['geometry']

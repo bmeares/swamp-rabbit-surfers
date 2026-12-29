@@ -6,9 +6,9 @@
     verify      archive, GitHub API digests and anonymous GitHub downloads (read-only)
     promote     channels, manifests, SHA256SUMS and small patches to hsna, after verify
     check-live  every channel and artifact URL on https://swamprabbitsurfers.com/update/ (read-only)
-    web         a completed threaded Godot web export to /play/
+    trail       a completed Three.js trail build to /new/
 
-github, promote and web only print what they would do unless given --execute together with
+github, promote and trail only print what they would do unless given --execute together with
 --notified-bennett '<when and how Bennett was told>'. Nothing here deletes or prunes remote files,
 rsyncs the release archive or writes it. See deploy/RELEASES.md for the runbook.
 """
@@ -309,25 +309,34 @@ def cmd_promote(args):
     shutil.rmtree(root)
 
 
-def cmd_web(args):
+def cmd_trail(args):
     build = args.web_build.resolve()
-    for name in ('index.html', 'index.js', 'index.wasm', 'index.pck'):
+    for name in ('index.html', 'ride/cyclist.glb', 'ride/bike.glb', 'ride/forest.hdr', 'ride/CREDITS.txt',
+                 'ride/city/atlas.bin', 'ride/city/search.bin', 'ride/falls/ground.bin',
+                 'ride/falls/park.glb', 'ride/downtown/city.json', 'ride/grove/grove.json',
+                 'ride/sights/srt_truss_bridge_30m.glb', 'ride/hd/rock-color.webp', 'ride/hd/sky.webp',
+                 'ride/photos/falls.webp'):
         if not (build/name).is_file():
-            raise SystemExit(f'Missing {build/name}')
+            raise ReleaseError(f'Missing {build/name}')
+    if not any((build/'assets').glob('view-*.js')) or not any((build/'assets').glob('index-*.js')):
+        raise ReleaseError('Missing bundled Three.js or menu code')
     target = Target(args.host, args.remote_root)
-    label = datetime.datetime.now(datetime.timezone.utc).strftime('%Y%m%dT%H%M%SZ')
-    dest = f'{target.root}/play-releases/{label}'
-    say(f'Web release {build} -> {target.dest("play-releases/" + label)}; play switches to it atomically; '
-        f'earlier play-releases stay for rollback')
-    if not gate(args, f'web release {label}'):
+    label = datetime.datetime.now(datetime.timezone.utc).strftime('%Y%m%dT%H%M%S.%fZ')
+    release = f'trail-releases/{label}'
+    say(f'Trail release {build} -> {target.dest(release)}. Only site/new will switch.')
+    if not gate(args, f'trail release {label}'):
         return
-    target.run(f'mkdir -p {shlex.quote(dest)}')
-    target.rsync('-rtz', '--exclude=*.br', '--include=index.*', '--exclude=*', f'{build}/',
-                 f'{target.host + ":" if target.host else ""}{dest}/')
+    # Stage outside the web root. Never replace an unrelated file or a real directory.
     root = shlex.quote(target.root)
-    target.run(f'set -e; cd {root}; if [ -d play ] && [ ! -L play ]; then mv play play-before-atomic-releases; fi; '
-               f'ln -sfn play-releases/{label} play.next; mv -Tf play.next play')
-    say(f'Published {args.base.removesuffix("update/")}play/ ({label})')
+    check = ('test -d site && { test ! -e site/new || test -L site/new; } || '
+             '{ echo "Expected site/ and an unused /new or a release link" >&2; exit 1; }')
+    target.run(f'set -e; cd {root}; {check}; mkdir -p trail-releases; mkdir {release}')
+    target.rsync('-rt', '--chmod=D755,F644', '--include=/index.html', '--include=/assets/***',
+                 '--include=/ride/***', '--exclude=*', f'{build}/', target.dest(release + '/'))
+    target.run(f'set -e; cd {root}; {check}; test -s {release}/index.html; '
+               f'ln -s ../{release} trail-releases/{label}.next; '
+               f'mv -Tf trail-releases/{label}.next site/new')
+    say(f'Published {args.base.removesuffix("update/")}new/ ({label})')
 
 
 def main():
@@ -367,9 +376,9 @@ def main():
     sub.set_defaults(run=cmd_promote)
     sub = commands.add_parser('check-live', parents=[common], help='every public URL (read only)')
     sub.set_defaults(run=cmd_check_live)
-    sub = commands.add_parser('web', parents=[common], help='a Godot web export to /play/')
-    sub.add_argument('--web-build', type=Path, required=True)
-    sub.set_defaults(run=cmd_web)
+    sub = commands.add_parser('trail', parents=[common], help='a Three.js trail build to /new/')
+    sub.add_argument('--web-build', type=Path, default=ROOT/'build/trail-web')
+    sub.set_defaults(run=cmd_trail)
     args = parser.parse_args()
     try:
         args.run(args)

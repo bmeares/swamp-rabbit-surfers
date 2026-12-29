@@ -129,7 +129,7 @@ func _road_clip_context(world: Node3D, p: Vector2) -> Dictionary:
 	var cell: Vector2i = world._gcell(p)
 	for x in range(cell.x - 1, cell.x + 2):
 		for z in range(cell.y - 1, cell.y + 2):
-			for i: int in world._cw.get(Vector2i(x, z), PackedInt32Array()):
+			for i: int in world._cw_indices(Vector2i(x, z)):
 				if seen.has(i):
 					continue
 				seen[i] = true
@@ -150,11 +150,11 @@ func _road_clip_context(world: Node3D, p: Vector2) -> Dictionary:
 	var seen_polys := {}
 	for x in range(cell.x - 1, cell.x + 2):
 		for z in range(cell.y - 1, cell.y + 2):
-			for index: int in world._walk_road_grid.get(Vector2i(x, z), []):
+			for index: int in world._walk_road_indices(Vector2i(x, z)):
 				if seen_polys.has(index):
 					continue
 				seen_polys[index] = true
-				var poly: PackedVector2Array = world._walk_road_polys[index][0]
+				var poly: PackedVector2Array = world._walk_road_poly(index)
 				var edge_distance := INF
 				for k in poly.size():
 					edge_distance = minf(edge_distance,
@@ -173,8 +173,11 @@ func _road_clip_context(world: Node3D, p: Vector2) -> Dictionary:
 				var a: Vector2 = line[si]
 				var b: Vector2 = line[si + 1]
 				if p.distance_to(Geometry2D.get_closest_point_to_segment(p, a, b)) < 9.0:
+					var hw: float = pass_rec[2][li] * 0.5
+					var ja: Array = world._join(line, si, hw)
+					var jb: Array = world._join(line, si + 1, hw)
 					source_outline.append({"pass_line": li, "segment": si, "a": a, "b": b,
-						"four_outline_vertices": pass_rec[6][li][si]})
+						"four_outline_vertices": PackedVector2Array([ja[2], jb[0], jb[1], ja[3]])})
 	return {"packed": world._packed, "on_street": world._on_street(p),
 		"nearest": nearest.slice(0, 10), "clip_polygons_at_point": clips.size(),
 		"clip_polygons_containing_point": inside,

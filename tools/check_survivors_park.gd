@@ -1,7 +1,7 @@
 extends SceneTree
 ## Launch the game with a fresh private XDG_DATA_HOME. Exercise both banks,
 ## the turn on the SRT, the branch from trail 52, the overlook and the
-## west-bank garden walk in play.
+## west-bank garden walk, Church Street approaches and lawn loop in play.
 ## Ride and walk both ways down the centre and each passing lane. The
 ## eastbound route runs through the city sidewalk at the trail 47 bend.
 ## godot --headless --path game -s ../tools/check_survivors_park.gd -- --quality=Low
@@ -245,6 +245,23 @@ func run():
 		city.update_colliders([Vector3(233.,-11.84,417.8)])
 		for i in 4: await physics_frame
 		await garden_walk()
+		# Stay on the mapped approaches and around the lawn. The
+		# shorter line beside the pavilion (trail 50) is a staircase.
+		var trail = root.get_node("Crowd").lines.trail
+		for test in [["Church",trail[58].pts.slice(0,11)],
+				["Plaza",trail[58].pts.slice(26)],
+				["Lawn",trail[49].pts + trail[55].pts.slice(1) + trail[54].pts.slice(1) + trail[53].pts.slice(1)]]:
+			var route := []
+			for p: Vector2 in test[1]: route.append(top(p,city.ground_y(p,true)))
+			city.update_colliders(route)
+			for j in 4: await physics_frame
+			await exercise(route,test[0])
+		# Sample across the first riser of each flight on the direct path.
+		for foot in [Vector3(319.3,-11.59,464.6), Vector3(322.65,-10.855,458.7)]:
+			var low := floor_hit(foot + Vector3.BACK*.25)
+			var high := floor_hit(foot + Vector3.FORWARD*.25)
+			check(not low.is_empty() and not high.is_empty() and high.position.y-low.position.y > .10,
+					"missing stair beside pavilion at "+str(foot))
 	print("SURVIVORS RESULT samples=",samples," failures=",failures)
 	host.queue_free()
 	for i in 4: await process_frame

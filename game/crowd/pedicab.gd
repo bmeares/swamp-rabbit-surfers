@@ -11,6 +11,7 @@
 extends Node3D
 const WALLET := preload("res://ride_wallet.gd")
 
+const ROAD_SPANS := preload("res://world/road_spans.gd")
 const GEO = preload("res://crowd/geo.gd")
 const PLAYER = preload("res://player/player.gd")
 const PROMPTS=preload("res://ui/input_prompts.gd")
@@ -206,10 +207,11 @@ func _graph():  # lazily: roads + trail chains within RADIUS, vertex keys shared
 			ids[k] = ids.size()
 			astar.add_point(ids[k], p)
 		return ids[k]
+	var routes := ROAD_SPANS.ribbons(ROAD_SPANS.survey().get("spans", {}), true)
 	for r in crowd.main.wj.roads:
 		if r["class"] in ["motorway", "trunk"] or Vector2(r.pts[0][0], r.pts[0][1]).length() > RADIUS: continue
 		var prev := -1
-		for q in r.pts:
+		for q in routes.get(ROAD_SPANS.key(r.pts[0], r.pts[-1]), r.pts):
 			var id: int = add.call(Vector2(q[0], q[1]))
 			if prev >= 0 and prev != id: astar.connect_points(prev, id)
 			prev = id

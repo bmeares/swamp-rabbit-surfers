@@ -16,7 +16,7 @@ func run():
  methods=w._tile_items(k).map(func(f): return f.get_method())
  check(methods==[&"_cache_load",&"_mms_emit"],"cached tiles restore ground then canopy without duplicating cached emitters")
  w._specs=[["props_bench","","props",[],null,null,null,null,[]],["nature_oak_card","","trees",[],null,null,null,null,[]],["nature_oak_mature","","trees",[],null,null,null,null,[]]]
- w._mms[k]=[0,k,PackedInt32Array([0]),1,k,PackedInt32Array([0]),2,k,PackedInt32Array([0])]
+ w._mms[k]={"cells":PackedInt32Array([0,0,0,0,1, 1,0,0,1,2, 2,0,0,2,3]),"indices":PackedInt32Array([0,0,0])}
  var calls: Array=w._mms_emit(k)
  var names: Array=calls.map(func(f): return f.get_bound_arguments()[0][0])
  check(names==["nature_oak_card","nature_oak_mature","props_bench"],"coarse and detailed canopy both precede furniture")

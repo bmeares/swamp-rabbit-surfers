@@ -30,13 +30,15 @@ func run():
  w.set_process(false)
  w.set_physics_process(false)
  w.pump_budget_ms = 10000
+ # Use the same synchronous tile and trail loading as retest_jank.
+ w.tier = w.tier.duplicate()
+ w.tier.stream = 180.0
  var records := []
  for point in selected:
   var at := Vector2(point.x,point.z)
   w.terrain.cam.global_position = Vector3(at.x,point.expected_y+2,at.y)
   w.terrain.stream(at)
-  w._stream_glbs([at],-1,-1,true)
-  if not w._built.has(w._cell(at)): w._build_tile(w._cell(at))
+  w.stream([at],-1)
   w._walk_step(10000)
   w.update_colliders([w.terrain.cam.global_position])
   for i in 4: await physics_frame

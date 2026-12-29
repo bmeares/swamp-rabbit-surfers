@@ -17,6 +17,7 @@ func _initialize():
 	var facing_ok := 0
 	var old_on := 0
 	var wrong := []
+	var seen := {}
 	for k in w._main_signal_specs:
 		for spec: Array in w._main_signal_specs[k]:
 			var xf: Transform3D = spec[0]
@@ -31,11 +32,16 @@ func _initialize():
 			var on: bool = w.on_road(tip)
 			var st: bool = w._on_street(tip)
 			var off: bool = not w._on_street(pole)
-			# the head faces the oncoming traffic: the traffic drives along +local Z (toward the pole line), so the road ahead of
-			# the pole toward -Z is where it comes from; the label direction matches (facing.y > 0: outward is south = "N MAIN ST")
-			var fz := Vector2(xf.basis.z.x, xf.basis.z.z)  # travel direction of the approach
-			var north: bool = fz.y < 0.0
-			var lbl_ok: bool = (spec[1] == "N MAIN ST") == north
+			# +Z is the direction of travel. Check it against the actual
+			# junction independently of the text on the cross-street board.
+			var fz := Vector2(xf.basis.z.x, xf.basis.z.z)
+			var junction: Vector2 = spec[2]
+			var lbl_ok: bool = (junction - mid).dot(fz) > 0.0 and not spec[1].is_empty()
+			for row in [[Vector2(149.2,-461.6), "McBee Av"], [Vector2(269.6,-779.5), "North St"], [Vector2(231.3,-676.3), "Coffee St"]]:
+				if junction.distance_to(row[0]) < .5:
+					var side := "E. " if fz.y < 0.0 or row[1] == "Coffee St" else "W. "
+					lbl_ok = lbl_ok and spec[1] == side + row[1]
+					seen[spec[1]] = true
 			old_on += int(w._on_street(back))
 			tip_on += int(on)
 			tip_street += int(st)
@@ -47,6 +53,43 @@ func _initialize():
 	for l in wrong:
 		print("  bad ", l)
 	var ok := n > 0 and tip_on == n and tip_street == n and pole_off == n and facing_ok == n
+	for name in ["E. McBee Av", "W. McBee Av", "E. North St", "W. North St", "E. Coffee St"]:
+		if not seen.has(name):
+			print("Missing signal: ", name)
+			ok = false
+	var corners := 0
+	var blades_ok := true
+	var atlas: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(w.STREET_NAMES.INDEX))
+	var sheet := Vector2(atlas.atlas_size[0], atlas.atlas_size[1])
+	for k in w._street_blades:
+		var specs: Array = w._street_blades[k]
+		var signs: MeshInstance3D = w.STREET_NAMES.batch(specs, 100.)
+		if not signs:
+			blades_ok = false
+			continue
+		# Resolve every rendered glyph back to its rectangle on the source
+		# atlas, including both faces and both street names on the post.
+		var uv: PackedVector2Array = signs.mesh.surface_get_arrays(0)[Mesh.ARRAY_TEX_UV]
+		var i := 0
+		for s in specs:
+			for axis in [1, 3]:
+				for side in 2:
+					for id in atlas.rows[s[axis]][1]:
+						var piece: Array = atlas.pieces[int(id)]
+						var p := Vector2(piece[0], piece[1])
+						var end := p + Vector2(piece[2], atlas.height)
+						blades_ok = blades_ok and end.x <= sheet.x and end.y <= sheet.y and i + 2 < uv.size()
+						blades_ok = blades_ok and (uv[i] * sheet).distance_to(p) < .5 and (uv[i+2] * sheet).distance_to(end) < .5
+						i += 6
+		blades_ok = blades_ok and i == uv.size()
+		signs.free()
+		for s in specs:
+			corners += 1
+			blades_ok = blades_ok and s[1] != s[3] and absf(s[2].cross(s[4])) >= .48
+	print("STREET_NAMES signed corners=%d batches=%d Main sample=%s" % [corners, w._street_blades.size(), seen])
+	ok = ok and corners > 100 and corners == w.sign_stats.signed_corners and blades_ok
+	ok = _check_wires(w,atlas.rows) and ok
+	if not OS.has_feature("web"): ok = _check_outer(w) and ok
 	# --- parked cars
 	var ps: Dictionary = w.parked_stats
 	# Each group of six deliberately leaves two adjacent stalls open for people crossing.
@@ -118,3 +161,69 @@ func _obb(a: Array, b: Array) -> bool:
 		if absf(d.dot(ax)) >= r - 0.02:
 			return false
 	return true
+
+# Check the world-space position of every support and lens, including the
+# inboard brackets used when a far-side post is behind a T intersection.
+func _check_wires(w: Node3D, names: Dictionary) -> bool:
+	var crossings := 0
+	var heads := 0
+	var chick := {}
+	var minimum := INF
+	var good := true
+	for sites: Array in w._wire_signals.values():
+		for site: Dictionary in sites:
+			crossings += 1
+			for post: Vector3 in site.posts:
+				var p := Vector2(post.x,post.z)
+				if w.in_carriageway(p,.24) or w._in_jhull([p]) or w._on_trail(p) or not w._poly_at(p).is_empty():
+					print("Signal support obstructs a route or building ",p)
+					good = false
+			for span: Array in site.spans:
+				var face: Vector2 = span[0]
+				var a: Vector3 = site.posts[span[1]]
+				var b: Vector3 = site.posts[span[2]]
+				var blade: Vector3 = a.lerp(b,span[5])
+				good = good and names.has(span[4])
+				if site.junction.distance_to(Vector2(1867.1,-2266.7)) < 1.:
+					chick[span[4]] = chick.get(span[4],0) + span[3].size()
+				for t: float in span[3]:
+					heads += 1
+					var hit := a.lerp(b,t)
+					var p: Vector2 = Vector2(hit.x,hit.z) + face*span[7]
+					var gap: float = site.level - 4.*t*(1.-t)*w.WIRE_SIGNALS.SAG - w.WIRE_SIGNALS.DROP - w.surface_y(p)
+					minimum = minf(minimum,gap)
+					var clear := Vector2(hit.x-blade.x,hit.z-blade.z).length() > 2.
+					if not clear or not w.in_carriageway(p) or face.dot(site.junction-p) < 1.5 or gap < 4.99:
+						print("Bad wire signal on ",span[4]," at ",p," clearance ",gap)
+						good = false
+	print("WIRE_SIGNALS crossings=%d heads=%d clearance=%.3f m Chick Springs=%s" % [crossings,heads,minimum,chick])
+	return good and crossings == w.sign_stats.get("cable_crossings",0) and chick == {"Chick Springs Road":7,"Wade Hampton Boulevard":2}
+
+# A divided road can have four OSM signal nodes in a single intersection.
+# Each reviewed junction gets one overhead assembly and no upright heads.
+func _check_outer(w: Node3D) -> bool:
+	var seen := {}
+	for sites: Array in w._wire_signals.values():
+		for site: Dictionary in sites:
+			if not site.has("bars"): continue
+			var p: Vector2 = site.junction
+			if seen.has(p) or site.bars.size() != 2: return false
+			seen[p] = true
+			for post: Vector3 in site.posts:
+				for dx in [-.25, .25]:
+					for dz in [-.25, .25]:
+						if w._in_jhull([Vector2(post.x+dx,post.z+dz)]):
+							print("Pole base touches junction at ",post)
+							return false
+			for xf: Transform3D in w.props.get("traffic_signal", []):
+				if p.distance_to(Vector2(xf.origin.x,xf.origin.z)) < 28.:
+					print("Duplicate roadside signal at ", xf.origin)
+					return false
+			for bar: PackedVector3Array in site.bars:
+				if bar.size() < 4 or bar.size() % 2: return false
+				for point: Vector3 in bar:
+					var q := Vector2(point.x,point.z)
+					if not w.in_carriageway(q,-.3) or absf(point.y-w.surface_y(q)-w.Y.roads-w.CROSSWALK_ROAD_LIFT) > .005:
+						print("Stop bar misses pavement at ",point)
+						return false
+	return seen.size() == w.WIRE_SIGNALS.OUTER.size()

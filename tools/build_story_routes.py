@@ -8,6 +8,10 @@ import json,math,collections
 import os as _o, sys as _s; _s.path.insert(0, _o.path.join(_o.path.dirname(_o.path.abspath(__file__)), ".")); import srs_write_gate; srs_write_gate.require("game/data/story_routes.json")  # b36: real data build only with --write (docs/TESTING.md)
 root=Path(__file__).resolve().parents[1]
 w=json.loads((root/'game/data/world.json').read_text())
+# A relocated road and both approaches move together. The trail keeps
+# its separate guide vertices even when the two cross on the map.
+spans=json.loads((root/'game/data/content/road_spans.json').read_text())['spans']
+routes={key:line for s in spans.values() if s.get('reroute') for key,line in s['ribbons'].items()}
 points=[];ids={};edges=[];names=[];ni={}
 def node(p):
  k=tuple(round(v,1) for v in p)
@@ -25,7 +29,9 @@ def way(pts,name):
    prev=at
 for r in w['roads']:
  if r['class'] not in ['motorway','motorway_link','trunk','trunk_link','construction','proposed']:
-  way(r['pts'],r['name'] or 'Local street')
+  p=r['pts']
+  key='%d,%d|%d,%d'%tuple(round(v*10) for pt in (p[0],p[-1]) for v in pt)
+  way(routes.get(key,p),r['name'] or 'Local street')
 for pts in w['trail']:way(pts,'Swamp Rabbit Trail')
 # The independently surveyed trail meets the Unity entrance street within 0.86m.
 # Join this known at-grade entrance explicitly; never infer crossing junctions.

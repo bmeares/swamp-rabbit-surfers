@@ -1,15 +1,14 @@
-Swamp Rabbit Surfers — Godot browser edition
-============================================
+Swamp Rabbit Surfers — local Godot Web export
+=============================================
 
-Play at https://swamprabbitsurfers.com/play/ in a desktop browser with WebGL 2
+Open the local export in a desktop browser with WebGL 2
 and S3TC texture support. The first visit loads the full game. Keep the tab open
 until the menu appears. Use the arrow keys and Enter or click a menu button.
 Choose Play, then Story Mode, Free Play or Party Mode. In the party lobby,
 Enter joins the keyboard or marks you ready. Move with W, A, S and D.
 
-Saves live in this browser's site storage. Reload the page for updates. Native
-downloads at https://swamprabbitsurfers.com/ suit devices with limited browser
-memory. The web edition uses smaller textures and streams ground and collisions
+Saves live in this browser's site storage. Reload the page for updates.
+The web edition uses smaller textures and streams ground and collisions
 from the same heightmap as the native game. Native Terrain3D, Vulkan effects and
 direct UDP/LAN multiplayer are unavailable. Online rooms use secure WebSockets.
 

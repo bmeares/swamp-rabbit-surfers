@@ -19,7 +19,7 @@ uniform float night_energy = 1.7;
 // Street-facing wall normal (xz) and pavement height for a frontage uphill of the block's base.
 uniform vec3 frontage_grade = vec3(0.0);
 
-varying flat vec2 wall_id;   // seed, wall length
+varying flat vec2 wall_id;   // seed, wall length or negative corridor face code
 varying flat vec4 grid;      // bay width, number of bays, bays per house or shop, facing
 varying flat vec4 tall;      // ground floor, storey, wall height, bend of an arch
 varying flat vec4 pane;      // half width, half height, centre above the floor, half distance of a pair
@@ -28,7 +28,14 @@ varying flat vec4 coat2;     // the neighbour's colour in a row of shops, style 
 varying flat vec4 wood;      // joinery colour, 1 / camera distance to the wall plane
 varying vec4 at;             // metres along the wall, metres above grade, then the camera's foot point in the same measure
 
-// style: 0 masonry, 1 shops, 2 cottage, 3 slab with ribbons, 4 balconies, 5 workshop, 6 slab with tall strips, 9 roof, 10 underside
+// style: 0 masonry, 1 shops, 2 cottage, 3 slab with ribbons, 4 balconies, 5 workshop, 6 slab with tall strips, 7 fluted tower, 9 roof, 10 underside
+
+// How much of a pixel lies on the inner side of an edge: d = metres outside it, i = 1 / pixel size.
+float cover(float d, float i) {
+	return clamp(0.5 - d * i, 0.0, 1.0);
+}
+
+#include "res://world/corridor_fronts.gdshaderinc"
 
 float courses(float wide, float high) {
 	return floor(wide * 50.0 + 0.5) + high * 0.05;
@@ -38,12 +45,25 @@ void vertex() {
 	wall_id = vec2(fract(UV.x), floor(UV.x));
 	float seed = wall_id.x;
 	float L = max(wall_id.y, 1.0);
+	// Only new survey shells carry both a use code and a 12-bit style seed.
+	bool graded = false;
+	if (COLOR.a > 0.12 && COLOR.a < 0.88 && fract(seed * 4096.0) == 0.0) {
+		graded = UV.y <= -1.0;
+		wall_id.y = -corridor_face(floor(COLOR.a * 255.0 + 0.5), NORMAL.xz);
+	}
 	vec3 wpos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	float base_y = UV2.x;
 	if (dot(NORMAL.xz, frontage_grade.xy) > .98 && UV2.y > frontage_grade.z) {
 		base_y = max(base_y, frontage_grade.z);
 	}
 	float H = UV2.y - base_y;
+	// Survey walls keep the full height for bay selection (foot.gd).
+	// UV2 holds vertex height above the local sill and full wall height.
+	// Negative along-wall UV marks this layout, leaving old tiles valid.
+	if (graded) {
+		base_y = wpos.y - UV2.x;
+		H = UV2.y;
+	}
 	float part = max(-H, 0.0);              // foot.gd: 1 plinth, 2 hedge, 3 flower bed, 4 doorstep, 5 walk
 	H = part > 0.0 ? 9.0 : H;
 	vec4 r = fract(seed * vec4(7.13, 13.37, 31.7, 53.9));
@@ -74,6 +94,7 @@ void vertex() {
 	bool cottage = low && !workshop && (shed || r.x < 0.6);
 	bool flats = !modern && H > 10.0 && r.x > 0.66;
 	bool shop = !cottage && !workshop && !modern && !flats && r.w < 0.7;
+	if (graded) { H = UV2.x < 0.0 ? UV2.x + UV2.y : UV2.x; }
 	bool pairs = r.y > 0.55;
 	float bay = pairs ? 3.1 : 2.3;
 	vec4 p = pairs ? vec4(0.5, 1.02, 1.92, 0.6) : vec4(0.56, 1.02, 1.92, 0.0);
@@ -98,6 +119,12 @@ void vertex() {
 	} else if (flats) {
 		storey = 3.25; bay = 3.7; p = vec4(0.5, 0.98, 1.85, 0.56); style = 4.0; unit = 3.0;
 	}
+	// Keep the entrance grid shared with foot.gd while changing the openings.
+	if (wall_id.y == -5.0 || wall_id.y == -13.0) {
+		p = vec4(bay * 0.5 - 0.19, 0.86, 1.93, 0.0);
+	} else if (wall_id.y == -6.0 || wall_id.y == -14.0) {
+		p = vec4(0.62, 1.37, 2.05, 0.0);
+	}
 	if (!brick && style != 2.0) { joint = mix(joint, 1.0, 0.45); }   // painted brick
 	// whole floors: up to 18 m the storeys stretch a little so that they fill the wall
 	if (!workshop) {
@@ -110,16 +137,20 @@ void vertex() {
 	float n = floor((even - 0.2) / bay);
 	// Center the entrance in five bays on the uphill frontage. In four it
 	// falls half behind the neighboring restaurant's modeled shopfront.
-	if (base_y > UV2.x && n == 4.0) { n = 5.0; }
-	if (style == 1.0 && n >= unit) { n = floor(n / unit + 0.5) * unit; }
-	if (L < 4.0 && H > 14.0) { n = 0.0; }
+	if (!graded && base_y > UV2.x && n == 4.0) { n = 5.0; }
+	bool rollup = graded && (wall_id.y == -2.0 || wall_id.y == -10.0);
+	if ((style == 1.0 || rollup) && n >= unit) { n = floor(n / unit + 0.5) * unit; }
+	if (L < 4.0 && (graded ? UV2.y : H) > 14.0) { n = 0.0; }
 	unit = min(unit, max(n, 1.0));
 	bay = (even - 0.1) / max(n, 1.0);
 	float start = L > 12.0 ? 0.8 : 0.3;
+	// Keep the last doorstep on the wall. Match foot.gd at the step.
+	if (graded && mod(n - 1.0, unit) == floor(unit * .5) && (n - .5) * bay + start + .85 > L) { start = .1; }
 	if (style == 3.0) { p.x = bay * 0.5 - 0.05; }
 	if (style == 5.0) { p.x = min(p.x, bay * 0.5 - 0.4); }
 	grid = vec4(bay, n, unit, floor(NORMAL.x * 16.0 + 0.5) * 29.0 + floor(NORMAL.z * 16.0 + 0.5) * 5.0);
 	tall = vec4(ground, storey, H, brick && style < 6.0 && (r.z < 0.55 || style == 5.0) ? 0.2 / (p.x * p.x) : 0.0);
+	if (wall_id.y == -6.0 || wall_id.y == -14.0) { tall.w = 1.48; }
 	pane = p;
 	float j = fract(r.y * 7.0);
 	wood = vec4(j < 0.38 ? vec3(0.018, 0.080, 0.082) : (j < 0.66 ? vec3(0.018, 0.062, 0.040) : (j < 0.84 && !brick ? vec3(0.17, 0.040, 0.026) : vec3(0.024, 0.050, 0.088))), 0.0);
@@ -139,8 +170,14 @@ void vertex() {
 		vec3 d = CAMERA_POSITION_WORLD - wpos;
 		vec2 fn = normalize(NORMAL.xz);
 		float up = wpos.y - base_y;
-		at = vec4(UV.y - start, up, UV.y - start + dot(d.xz, vec2(-fn.y, fn.x)), up + d.y);
+		float along = (graded ? -1.0 - UV.y : UV.y) - start;
+		at = vec4(along, up, along + dot(d.xz, vec2(-fn.y, fn.x)), up + d.y);
 		wood.w = 1.0 / max(abs(dot(d.xz, fn)), 0.3);
+		// build_downtown.canal_tower encodes a negative face ID and distance in bays.
+		if (UV.x < -1.0) {
+			coat2.w = 7.99;
+			at.xz += vec2(start);
+		}
 	}
 	if (part > 0.0) {
 		at = vec4(UV.y, wpos.y - UV2.x, wpos.x, wpos.z);
@@ -162,11 +199,6 @@ float tuft(vec2 p) {                        // little round leaf bunches: 1 in t
 		best = max(best, (0.7 + 0.3 * h.y) * (1.0 - (1.15 + 0.7 * h.x) * length((o + 0.08 + 0.84 * h.yx - f) * vec2(0.85, 1.1))));
 	}
 	return best;
-}
-
-// How much of a pixel lies on the inner side of an edge: d = metres outside it, i = 1 / pixel size.
-float cover(float d, float i) {
-	return clamp(0.5 - d * i, 0.0, 1.0);
 }
 
 void fragment() {
@@ -224,6 +256,41 @@ void fragment() {
 		ALBEDO = c;
 		ROUGHNESS = 0.95;
 		SPECULAR = 0.25;
+	} else if (style == 7.0) {
+		// 101 N Main. The limestone piers run straight past the dark spandrels.
+		// Put the glass a little behind the edge, so the reveals turn with the rider.
+		float crown = tall.z - at.y;
+		float band = cover(4.95 - crown, ip.y) * cover(-at.y, ip.y);
+		vec2 scale = vec2(1.0, 12.0 / (tall.z - 4.95));
+		vec2 cell = at.xy * scale;
+		vec2 footprint = px * scale;
+		vec2 f = fract(cell) - 0.5;
+		float fine = 1.0 - smoothstep(0.25, 0.85, max(footprint.x, footprint.y));
+		float opening = cover(abs(f.x) - 0.225, ip.x);
+		float reveal = clamp((at.x - at.z) * wood.w * 0.115, -0.3, 0.3);
+		float pane_x = max(abs(f.x), abs(f.x + reveal));
+		float pane_y = cover(abs(f.y) - 0.275, 1.0 / footprint.y);
+		float glass = cover(pane_x - 0.193, ip.x) * pane_y;
+		vec3 stone = mix(vec3(0.69, 0.64, 0.56), vec3(0.96, 0.91, 0.82), clamp(at.y / tall.z, 0.0, 1.0));
+		float rim = cover(abs(abs(f.x) - 0.25) - 0.024, ip.x);
+		vec3 pier = stone * (1.0 + 0.11 * rim * fine);
+		vec3 sky = mix(vec3(0.037, 0.080, 0.126), vec3(0.125, 0.205, 0.285),
+			clamp(0.5 + f.y * 1.25 + (at.y - at.w) * wood.w * 0.45, 0.0, 1.0));
+		sky *= 0.84 + 0.32 * fract(dot(floor(cell), vec2(0.618, 0.377)) + seed);
+		vec3 slot = vec3(0.017, 0.025, 0.040);
+		vec3 facade = mix(pier, slot, opening) + (sky - slot) * glass;
+		facade = mix(mix(stone, vec3(0.047, 0.074, 0.106), 0.45), facade, fine);
+		// Broad plain cap, recessed shadow line and a slender projecting lip.
+		float shadow = cover(abs(crown - 4.52) - 0.40, ip.y);
+		float lip = cover(abs(crown - 4.67) - 0.11, ip.y);
+		vec3 cap = mix(stone, slot, shadow) + lip * stone * 0.62;
+		ALBEDO = mix(cap, facade, band);
+		if (night > 0.0) {
+			vec3 room = nw_cell(floor(cell) + vec2(41.0 * wall_id.y, 0.0), seed, lit_share);
+			EMISSION = mix(nw_avg(lit_share) * 0.21, room * glass, fine) * night_energy * band;
+		}
+		ROUGHNESS = 0.89 - 0.45 * band * mix(0.21, glass, fine);
+		SPECULAR = 0.25;
 	} else if (style > 8.5) {
 		float cloud = sin(at.x * 0.31 + seed * 40.0) * sin(at.y * 0.23 + seed * 17.0);
 		ALBEDO = coat.rgb * grain * (1.0 + 0.10 * cloud) * (style > 9.5 ? vec3(0.42, 0.36, 0.42) : vec3(1.0));
@@ -252,7 +319,7 @@ void fragment() {
 		bool deck = style == 4.0 && !street && fract((col + floor(seed * 16.0)) * 0.5) > 0.25;
 		// its opening
 		vec4 o = pane;
-		float bend = (who < 0.7 || style > 1.5) && !door && !shop ? tall.w : 0.0;
+		float bend = (who < 0.7 || style > 1.5 || wall_id.y == -6.0 || wall_id.y == -14.0) && !door && !shop ? tall.w : 0.0;
 		if (shop) { o = vec4(grid.x * 0.5 - 0.2, tall.x * 0.5 - 0.88, tall.x * 0.5 - 0.27, 0.0); }
 		if (deck) { o.y = 1.22; o.z = 1.32; }
 		if (door) { o = vec4(style == 5.0 ? 1.25 : 0.56, 1.36, 1.36, 0.0); }
@@ -452,6 +519,9 @@ void fragment() {
 			vec3 room = nw_cell(vec2(col, row) + plane_cell, seed, lit_share) * clamp(0.9 + 0.2 * up, 0.0, 1.1) * (1.0 - 0.45 * cloth);
 			if (shop) { room = nw_cell(vec2(floor(seed * 64.0), unit), seed * 3.1, 0.7) * clamp(0.6 + 0.3 * up, 0.0, 1.1) * room_shade + lit * nw_avg(0.5); }
 			lights += mix(room, nw_avg(shop ? 0.5 : lit_share), far) * glass * night_energy;
+		}
+		if (wall_id.y < 0.0) {
+			corridor_front(-wall_id.y, seed, grid, tall, at.xy, ip, c, lights);
 		}
 		ALBEDO = c;
 		EMISSION = lights;

@@ -19,6 +19,10 @@ func run():
 	var w = host.get_node("World")
 	var t := Time.get_ticks_msec() + 300000
 	while not host.world_ready and Time.get_ticks_msec() < t: await process_frame
+	if not host.world_ready:
+		printerr("B40S FAIL: timed out before the footprint index was ready")
+		quit(1)
+		return
 	print("B40S removed by the builder: %d" % w.srt_bld_removed.size())
 	for i in w.srt_bld_removed.size(): print("B40S   removed at (%.1f, %.1f) %s" % [w.srt_bld_removed[i].x, w.srt_bld_removed[i].y, w.srt_bld_info[i] if i < w.srt_bld_info.size() else ""])
 	var dt_set := {}

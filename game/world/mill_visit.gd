@@ -69,6 +69,45 @@ static func _join_trail(site: Node3D,city):
 					v.set_uv(Vector2(1.,0.))
 					v.add_vertex(vertex)
 			last=strip
+	# Curved footpath from the Coffee Bar yard across the lawn to the south
+	# trail bend (OSM way 118218288, City of Greenville 2026 Pictometry).
+	var spur := PLAN.LAWN_PATH
+	var curve := PackedVector2Array()
+	for k in spur.size()-1:
+		var a:Vector2=spur[k]
+		var b:Vector2=spur[k+1]
+		var p0:Vector2=spur[maxi(0,k-1)]
+		var p3:Vector2=spur[mini(spur.size()-1,k+2)]
+		var sub := maxi(2,ceili(a.distance_to(b)/.9))
+		for s in sub:
+			var t := float(s)/sub
+			var t2 := t*t
+			var t3 := t2*t
+			curve.append(.5*((2.*a)+(-p0+b)*t+(2.*p0-5.*a+4.*b-p3)*t2+(-p0+3.*a-3.*b+p3)*t3))
+	curve.append(spur[spur.size()-1])
+	last = PackedVector3Array()
+	for i in curve.size():
+		var f := float(i)/maxf(1.,curve.size()-1)
+		var c:Vector2=curve[i]
+		var a:Vector2=curve[maxi(0,i-1)]
+		var b:Vector2=curve[mini(curve.size()-1,i+1)]
+		# Right-hand perpendicular matches the brick walk's Godot CW front-face winding.
+		var side := -(b-a).normalized().orthogonal()
+		var hw := .82+.26*pow(smoothstep(.82,1.,f),2.)
+		var strip := PackedVector3Array()
+		for j in 7:
+			var q := c+side*(j/3.-1.)*hw
+			var raw := PLAN.foot(q,.052)
+			var y:float=city.ground(PLAN.world(q),true,false).y-PLAN.BASE.y
+			raw.y = lerpf(raw.y,y+.062,smoothstep(0.,.14,f))
+			strip.append(raw)
+			if i*j==0: continue
+			for vertex in [last[j-1],strip[j-1],raw,last[j-1],raw,last[j]]:
+				v.set_normal(Vector3.UP)
+				v.set_color(Color("c5af94").srgb_to_linear())
+				v.set_uv(Vector2(5.,0.))
+				v.add_vertex(vertex)
+		last = strip
 	v.index()
 	var join:=MeshInstance3D.new()
 	join.mesh=v.commit()
@@ -76,6 +115,43 @@ static func _join_trail(site: Node3D,city):
 	join.visibility_range_end=194.
 	join.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	site.add_child(join)
+
+const LAWN_TABLES := [
+	[Vector2(-1841.5,-2691.5), .15],
+	[Vector2(-1839.2,-2679.8), PI*.48],
+	[Vector2(-1839.0,-2673.8), PI*.52],
+	[Vector2(-1843.8,-2677.8), PI*.45],
+]
+
+static func _lawn_tables(site: Node3D, parent):
+	var path := "res://assets/v2/props/picnic_table.glb"
+	if not ResourceLoader.exists(path): return
+	var scene: PackedScene = load(path)
+	var body := StaticBody3D.new()
+	body.name = "LawnTables"
+	site.add_child(body)
+	var inv := site.transform.affine_inverse()
+	for entry: Array in LAWN_TABLES:
+		var world_xz: Vector2 = entry[0]
+		var yaw: float = entry[1]
+		var ground: Vector3 = parent.city.ground(world_xz, true)
+		var wxf := Transform3D(Basis(Vector3.UP, yaw), ground - Vector3.UP * .08)
+		var lxf := inv * wxf
+		var tbl := scene.instantiate() as Node3D
+		tbl.transform = lxf
+		for part in tbl.find_children("*", "MeshInstance3D", true, false):
+			part.visibility_range_end = 145.
+		for c in tbl.find_children("*", "CollisionObject3D", true, false):
+			c.free()
+		site.add_child(tbl)
+		var shape := BoxShape3D.new()
+		shape.size = Vector3(2.25, .71, 1.73)
+		var col := CollisionShape3D.new()
+		col.shape = shape
+		col.transform = lxf * Transform3D(Basis.IDENTITY, Vector3(0., .355, 0.))
+		body.add_child(col)
+		for z: float in [-.73, .73]:
+			parent.seats.append([wxf * Vector3(0., .49, z), yaw + (0. if z > 0. else PI), "Café on the trail"])
 
 static func build(parent):
 	var site := Node3D.new()
@@ -92,6 +168,7 @@ static func build(parent):
 		if model.name=="mill_ground": model.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		site.add_child(model)
 	_join_trail(site,parent.city)
+	_lawn_tables(site,parent)
 	# December 2026: boards, door and window on the coffee bar's bare walls, a garden bed on the lawn (assets-src/december24/unity/cafe.py)
 	var corner_scene: PackedScene = load("res://assets/v3/unity/cafe_corner.glb") as PackedScene if ResourceLoader.exists("res://assets/v3/unity/cafe_corner.glb") else null
 	if corner_scene != null:

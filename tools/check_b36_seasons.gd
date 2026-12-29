@@ -483,10 +483,21 @@ func bridge_ends(id: String, a: Vector3, b: Vector3):
 		var w := water(Vector2(at.x, at.z))
 		if w.kind != "none" and float(w.depth) > 0.3: bad.append("%s in %s" % [k[0], w.kind])
 		if main.get_node("World").in_carriageway(Vector2(at.x, at.z), 0.0): bad.append(k[0] + " in a street")
-	var mid := a.lerp(b, 0.5)
-	var wm := water(Vector2(mid.x, mid.z))
 	check(bad.is_empty(), "%s: both ends on dry banks %s" % [id, str(bad)])
-	check(wm.kind == "river" or wm.kind == "pool", "%s: it crosses the Reedy (%s at mid-span)" % [id, wm.kind])
+	# The Cleveland Park Drive approach is longer than the trail approach.
+	# Check a continuous crossing of the 14 m channel, wherever it falls
+	# between the two dry landings. A single wet point can graze a bank.
+	var start := Vector2(a.x, a.z)
+	var end := Vector2(b.x, b.z)
+	var samples := ceili(start.distance_to(end) / .25)
+	var run := 0
+	var longest := 0
+	for i in samples:
+		var kind: String = water(start.lerp(end, (i + .5) / samples)).kind
+		run = run + 1 if kind in ["river", "pool"] else 0
+		longest = maxi(run, longest)
+	var width := start.distance_to(end) * longest / maxi(1, samples)
+	check(width >= 13.5, "%s: it crosses the Reedy (%.2f m over water)" % [id, width])
 	report.append("%s: %.1f m span, ends %s / %s" % [id, a.distance_to(b), str(a), str(b)])
 
 func dock_case(id: String):

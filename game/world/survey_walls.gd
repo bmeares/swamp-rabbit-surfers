@@ -56,8 +56,9 @@ func _survey_shape(ring: PackedVector2Array, b: Dictionary, measured: bool) -> C
 	var faces := PackedVector3Array()
 	if measured:
 		# tools/bake_storefront_walls.gd measures the primary surveyed ring.
-		var base: Array = b.footprint[0]
-		if ring.size() != base.size() or not ring[0].is_equal_approx(Vector2(base[0][0], base[0][1])): return null
+		var base = b.footprint[0]
+		var p0: Vector2 = base[0] if base is PackedVector2Array else Vector2(base[0][0], base[0][1])
+		if ring.size() != base.size() or not ring[0].is_equal_approx(p0): return null
 		for span in storefronts.get(b.slug, []):
 			var i := int(span[0])
 			var a := ring[i-1]

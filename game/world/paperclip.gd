@@ -49,6 +49,10 @@ static func _v(q) -> Vector2:
 func bed(p: Vector2) -> float:
 	if not ok or not rect.has_point(p):
 		return NAN
+	# Do not let a penultimate segment's clamped endpoint extend
+	# the deck query beyond its square upper end.
+	if (p - pts[-1]).dot(pts[-1] - pts[-2]) > 0.:
+		return NAN
 	var cell: PackedInt32Array = grid.get(Vector2i(floori(p.x / 4.0), floori(p.y / 4.0)), PackedInt32Array())
 	var best := HW * HW
 	var y := NAN
@@ -240,6 +244,22 @@ func _cut(w: Dictionary, terrain, road_w: Dictionary) -> void:
 				max_dy = maxf(max_dy, old - tgt)
 	stats.cut_px = n
 	stats.max_cut = snappedf(max_dy, 0.01)
+
+# At the top, _cut's lowest sample inside STRICT can be 8 m back down
+# the ramp. That left an 84 cm drop just past the final collider. Tie the
+# local terrain triangles into the last deck plane after trail levelling,
+# without lifting the nearby carriageway or changing the hairpin grade.
+func land_upper_end(terrain) -> void:
+	var axis := pts[-2].direction_to(pts[-1])
+	var center := Vector2i((pts[-1] - terrain.origin) / terrain.px)
+	for j in range(center.y - 3, center.y + 4):
+		for i in range(center.x - 3, center.x + 4):
+			var q: Vector2 = terrain.origin + Vector2(i, j) * terrain.px - pts[-1]
+			var s := q.dot(axis)
+			if s < -7. or s > 8. or absf(q.cross(axis)) > 6.5: continue
+			var target := ys[-1] + grade * minf(s, 2.) * (1. - smoothstep(2., 7., s))
+			var old: float = terrain.img.get_pixel(i, j).r
+			terrain.img.set_pixel(i, j, Color(lerpf(old, target, smoothstep(-7., -4., s)), 0., 0.))
 
 # Tree / ground cover / prop keep-out rings over the deck (world_builder lm_keep), one per ~10 m.
 func keep_rings() -> Array:

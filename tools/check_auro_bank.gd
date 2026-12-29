@@ -49,10 +49,14 @@ func run():
 	if samples == 0 or dips > 0:
 		push_error("Rider drops below the surface inside the flare")
 		errors += 1
-	# Empty waterline isolates the new upper bank in the real batches.
+	# Even an empty river survey includes Little Creek. The real batches
+	# also add Willard and Hudson. Compare Auro's own planting by tier
+	# and check that the full batch includes that exact contribution.
 	city._unity_waterline = city._unity_river_garden([])
 	var full: Dictionary = city._unity_waterline
-	var small := full.duplicate(true)
+	var auro := {"winterberry": [], "river_stone": [], "switchgrass": []}
+	var small := auro.duplicate(true)
+	Grounds.auro_bank(city.terrain, trails, auro, false)
 	city._unity_banks(trails)
 	if city._specs.size() != 3 or not city._unity_waterline.is_empty():
 		push_error("Auro planting failed to join the three waterline batches")
@@ -74,10 +78,13 @@ func run():
 	if bark_verts.is_empty() or worst > .005:
 		push_error("Auro mulch failed to follow the terrain")
 		errors += 1
-	if small.river_stone != full.river_stone or small.winterberry != full.winterberry or not small.switchgrass.is_empty():
+	if small.river_stone != auro.river_stone or small.winterberry != auro.winterberry or not small.switchgrass.is_empty():
 		push_error("Auro bank moved between quality tiers")
 		errors += 1
 	for id in full:
+		if auro[id].is_empty() or full[id].slice(-auro[id].size()) != auro[id]:
+			push_error("Missing or displaced Auro %s in the waterline batch" % id)
+			errors += 1
 		var key := "res://world/market/%s.res" % id
 		var source: Array = city._mm_source(key, "", null)
 		var mesh: Mesh = source[0]
@@ -105,7 +112,7 @@ func run():
 			if bottom > .01 or top < .08:
 				push_error("%s at %s misses ground or is buried (%.2f..%.2f)" % [id, t.origin, bottom, top])
 				errors += 1
-		print("AURO ", id, " high=", full[id].size(), " small=", small[id].size(),
+		print("AURO ", id, " batch=", full[id].size(), " high=", auro[id].size(), " small=", small[id].size(),
 			" margin_m=%.3f" % margin, " tris=", mesh.get_faces().size() / 3 * full[id].size())
 		if full[id].is_empty() or margin < .20:
 			push_error("Missing %s or too close to the riding surface" % id)

@@ -16,7 +16,9 @@ func _initialize() -> void:
 	for row in inventory.frontages:
 		var id: String = row.module
 		var xz: Array = row.origin_xz
-		by_module.get_or_add(id, []).append(Transform3D(Basis(), Vector3(float(xz[0]), 0, float(xz[1]))))
+		var back := -Vector3(row.front_xz[0], 0, row.front_xz[1])
+		var basis := Basis(Vector3.UP.cross(back), Vector3.UP, back)
+		by_module.get_or_add(id, []).append(Transform3D(basis, Vector3(float(xz[0]), 0, float(xz[1]))))
 	for id in by_module:
 		var ts: Array = by_module[id]
 		world.sf_cells[id] = []

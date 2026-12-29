@@ -13,6 +13,27 @@ static var _shops: Array = JSON.parse_string(FileAccess.get_file_as_string(HOME 
 static func keep_rings() -> Array:
 	return _shops.map(func(s: Dictionary): return PackedVector2Array(s.ring.map(func(p: Array): return Vector2(p[0], p[1]))))
 
+# The shop stands in the front bay of a mapped building. Match its centre
+# (Pink Mama's and Topsoil share an edge), then cut through to the street.
+# Keep a side bay only if a full shop window and door fit beside the model.
+static func frontage(pts: PackedVector2Array) -> PackedVector2Array:
+	if Rect2(-3950, -13650, 400, 650).has_point(pts[0]):
+		for s: Dictionary in _shops:
+			var shop := Transform2D(-s.yaw, Vector2(s.x, s.z))
+			if not Geometry2D.is_point_in_polygon(shop * Vector2(0, -s.deep * .5), pts):
+				continue
+			var bounds := Rect2()
+			for p in shop.inverse() * pts:
+				bounds = bounds.expand(p)
+			var half_width: float = s.wide * .5 + .5
+			var left := -half_width if bounds.position.x < -half_width - 5. else bounds.position.x - 1.
+			var right := half_width if bounds.end.x > half_width + 5. else bounds.end.x + 1.
+			var back: float = -s.deep - .65  # beyond the rear eave and keep ring
+			var front := bounds.end.y + 1.
+			return shop * PackedVector2Array([Vector2(left, back), Vector2(right, back),
+				Vector2(right, front), Vector2(left, front)])
+	return PackedVector2Array()
+
 # Where to order: beside the shop's own door. The others keep the place of data/content/street_access.json, but for these few,
 # which stood at a neighbor's window.
 const BOARDS := {
@@ -56,4 +77,6 @@ static func add(w: Node3D):
 			else:
 				m.visibility_range_end = NEAR
 		w.add_child(shop)
+		if w.has_method("_track_site_meshes"):
+			w._track_site_meshes(shop, HOME + s.model + ".glb")
 		w._pool_mark(shop.transform * Vector3(0, 2.9, 1.0))

@@ -60,6 +60,13 @@ func _dry_context(world: Node,loader: RefCounted,viewport: SubViewport,finger: S
 	for item: Array in renamed: item[0].name=item[1]
 	wet_original.name="FallsDistrict";world.falls_bench_register(old_benches);world.world_json=old_json
 	original_holder.free();cooked_holder.free()
+const ROOTS := {
+	"falls_district":["FallsDistrict"],
+	"paperclip":["paperclip"],
+	"corridors":["DukeLibrary","PinehurstHouse","Marquette","Pickwick","MotorMile","ExpoDrive","GreenvilleMemorial","HaywoodMall","WadeHampton","SunriftAdventures","SpinningYard"],
+	"plazas":["Downtown_plaza_landmarks","PoinsettPlaza","WestEnd","CamperdownPlaza","CamperdownFronts","WestGreenvillePlaza"],
+}
+
 func run(world: Node,records: Dictionary) -> bool:
 	var helper: Script=load("res://world/static_detail_cache.gd")
 	var finger: Script=load("res://../tools/static_detail_fingerprint.gd")
@@ -75,7 +82,11 @@ func run(world: Node,records: Dictionary) -> bool:
 		var bank_end:=world.get_node("srt_bridge_0").get_index()
 		var bank_start: int=bank_end-group.get("nodes",[]).size()
 		for child: Node in world.get_children():
-			if key=="falls_district" and child.name=="FallsDistrict" or key=="paperclip" and child.name=="paperclip" or key=="bank_rails" and child.get_index()>=bank_start and child.get_index()<bank_end or key=="plazas" and child.name in ["Downtown_plaza_landmarks","WestEnd","CamperdownPlaza"]: original.append(child)
+			if key=="bank_rails":
+				if child.get_index()>=bank_start and child.get_index()<bank_end:
+					original.append(child)
+			elif child.name in ROOTS.get(key,[]):
+				original.append(child)
 		check(original.size()==group.get("nodes",[]).size(),key+" root count/hierarchy")
 		for index in mini(original.size(),group.get("nodes",[]).size()):
 			world._mob_node(group.nodes[index])

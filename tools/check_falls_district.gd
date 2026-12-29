@@ -16,6 +16,8 @@ func run():
 	swim_level()
 	plan()
 	built()
+	paving()
+	river_walks()
 	done()
 
 func parts():
@@ -109,3 +111,69 @@ func built():
 		if r is Dictionary and (r.get("grade", 0.0) > 0.14 or r.get("max_riser", 0.0) > 0.18): steep.append(id)
 	check(D.tier_report.has("west_srt_to_shelf") and steep.is_empty(), "no path is too steep to ride, no step too high to climb; %s" % ", ".join(steep))
 	check(w.stats.get("falls_water_found", false) and w.stats.get("falls_cascade_sheets", false) and w._bench_segs.size() > 1000, "the world knows the falls' water and %d pieces of path" % w._bench_segs.size())
+
+# Test the seams between paths too. A metre between rays can miss the whole lip of an overlapping slab.
+func paving():
+	var errors := []
+	var risers := 0
+	for route in [
+		["west stair", Vector2(-26.7,72.8), Vector2(-45.4,69.47)],
+		["shelf", Vector2(-45.4,69.47), Vector2(-56.,70.)],
+		["apron", Vector2(-56.,70.), Vector2(-61.3,71.1)],
+		["landing", Vector2(-51.8,73.95), Vector2(-54.24,69.85)],
+		["flagstones", Vector2(-54.24,69.85), Vector2(-54.1,74.6)],
+		["bank", Vector2(-16.9,48.34), Vector2(-15.,48.2)],
+		["brick", Vector2(-15.,48.2), Vector2(-13.2,50.3)],
+		["lodge", Vector2(56.8,61.9), Vector2(58.25,59.9)]]:
+		var a: Vector2 = route[1]
+		var b: Vector2 = route[2]
+		var count := ceili(a.distance_to(b) / .04)
+		var last := NAN
+		for i in count + 1:
+			var at := a.lerp(b, float(i) / count)
+			var y: float = w.ground_y(at)
+			var hit := down(at, y + .7, y - .7)
+			var bank: bool = route[0] in ["bank", "brick"]
+			if not hit or hit.collider.name == "falls_tier_walls_collision" or (not bank and hit.collider.name == "falls_park_ground"):
+				errors.append("%s has no paving at %s" % [route[0], pt(at)])
+				break
+			var step := absf(hit.position.y - last)
+			var stair: bool = route[0] == "west stair"
+			if stair and step > .13: risers += 1
+			# The trail's bed under the first step is 23 cm below its concrete.
+			var on_walk := not bank and (not stair or at.x < -29.6)
+			var off: bool = on_walk and hit.collider.name == "falls_tier_concrete_collision" and absf(hit.position.y - y) > .01
+			# At the model boundary the bank changes from park ground to Terrain3D.
+			var limit := .21 if stair else (.18 if bank else .035)
+			if step > limit or off:
+				errors.append("%s at %s, step %.3f, height error %.3f" % [route[0], pt(at), step, hit.position.y - y])
+				break
+			last = hit.position.y
+	check(risers == 39 and errors.is_empty(), "%d risers across the two flights, landing errors [%s]" % [risers, ", ".join(errors)])
+
+# The bridge has two floors here. A downward ray on its own misses the side walls.
+func river_walks():
+	var crossing := Vector2(16.6, -58.1)
+	var low: float = w.ground_y(crossing, false, true, 2.7)
+	var high: float = w.ground_y(crossing, false, true, 6.)
+	var floor_hit := down(crossing, low + .2, low - .2)
+	var tread := down(crossing, high + .2, high - .2)
+	check(high - low > 2.5 and floor_hit.get("collider") == D.get_node("gis_walk_walks_collision")
+		and tread.get("collider") == D.get_node("Main_Street_bridge_stair_treads_collision")
+		and absf(tread.position.y - high) < .01, "east walk and bridge stair have distinct, solid heights")
+	for path in D.bench_profiles:
+		if path.id not in ["gis_21_0", "gis_319_0"]: continue
+		var clear := true
+		var worst_step := 0.
+		var last := NAN
+		for k in path.P.size() - 1:
+			for j in 30:
+				var at: Vector2 = path.P[k].lerp(path.P[k + 1], (j + .5) / 30.)
+				var y: float = w.ground_y(at, false, true, path.h[k])
+				var hit := down(at, y + 2.2, y - .2)
+				if not hit or absf(hit.position.y - y) > .04:
+					clear = false
+					continue
+				if is_finite(last): worst_step = maxf(worst_step, absf(hit.position.y - last))
+				last = hit.position.y
+		check(clear and worst_step < .04, "%s is clear with a maximum lip of %.3f m" % [path.id, worst_step])

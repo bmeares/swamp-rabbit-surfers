@@ -18,6 +18,28 @@ func check(ok: bool, description: String):
 		failures += 1
 		push_error(description)
 
+# The courtyard road is behind Rusty. Check the GLB's front marker against
+# the actual Reedy centerline, including after a new map import.
+func check_rusty(asset: Node3D, landmarks: Array) -> void:
+	var marker: Node3D = asset.find_child("front_reference",true,false)
+	check(marker != null, "Rusty front marker")
+	if marker == null: return
+	var lm: Dictionary = landmarks.filter(func(row): return row.id == RABBIT).front()
+	var base := Vector2(lm.x,lm.z)
+	var point := Vector2.INF
+	var world: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/world.json"))
+	for line in world.river:
+		for i in range(1, line.size()):
+			var a := Vector2(line[i-1][0],line[i-1][1])
+			var b := Vector2(line[i][0],line[i][1])
+			var q := Geometry2D.get_closest_point_to_segment(base,a,b)
+			if q.distance_squared_to(base) < point.distance_squared_to(base):
+				point = q
+	var front := Vector2(marker.position.x,marker.position.z).rotated(deg_to_rad(lm.heading_deg))
+	var alignment := front.normalized().dot(base.direction_to(point))
+	print("Rusty toward Reedy ",point," alignment ",alignment)
+	check(not lm.get("heading_auto",false) and alignment > .99, "Rusty should face the river")
+
 func _initialize():
 	run.call_deferred()
 
@@ -38,7 +60,9 @@ func run():
 		var asset: Node3D = load(DIR + id + ".glb").instantiate()
 		var collisions := asset.find_children("*","CollisionShape3D",true,false)
 		check(collisions.size() == (1 if id == RABBIT else 15), id + " collision count")
-		if id != RABBIT:
+		if id == RABBIT:
+			check_rusty(asset, landmarks)
+		else:
 			for marker in ["sign", "bench_0", "ticket_window", "entrance", "uplight_5", "lamp_5"]:
 				check(asset.find_child(marker,true,false) != null, id + " " + marker)
 		if id == GATE:

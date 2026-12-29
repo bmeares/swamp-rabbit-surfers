@@ -199,7 +199,7 @@ func _initialize():
 		near = minf(near, p.global_position.z)
 	Input.action_release("move_forward")
 	Input.action_release("sprint")
-	ok("lip", pool_in and near < 71.0 and near > 52.0 and top < -7.0, "the pool under the falls: swim=%s; 12 s sprinting against the falls reached z %.1f (their brink is at 50) and height %.1f (brink -2.6, pool %.1f), still swimming=%s" % [
+	ok("lip", pool_in and s.swimming and near < 71.0 and near > 52.0 and top < -7.0, "the pool under the falls: swim=%s; 12 s sprinting against the falls reached z %.1f (their brink is at 50) and height %.1f (brink -2.6, pool %.1f), still swimming=%s" % [
 		pool_in, near, top, s.water_at(POOL[0]).surface, s.swimming])
 	# dropped in from 3 m, under the Liberty Bridge too, the rider must fall into the water and swim; nothing may hold it up
 	var drops := []
@@ -284,7 +284,19 @@ func _initialize():
 	print("FAIL %d" % bad if bad else "PASS")
 	quit(1 if bad else 0)
 
-func real(secs: float):  # real seconds of process frames (photo mode stops physics frames)
+# Sitting, sightings and discovery cards use engine time. At --fixed-fps,
+# a second of process deltas can take much more or less than a wall second.
+func game_seconds(secs: float) -> float:
+	if Engine.is_in_physics_frame():
+		await process_frame
+	var elapsed := 0.0
+	while elapsed + 0.000001 < secs:
+		# process_frame fires before nodes consume this frame's delta.
+		elapsed += main.get_process_delta_time()
+		await process_frame
+	return elapsed
+
+func real(secs: float):  # photo mode uses wall time while Engine.time_scale is zero
 	var t := Time.get_ticks_msec() + int(secs * 1000.0)
 	while Time.get_ticks_msec() < t:
 		await process_frame
@@ -309,6 +321,12 @@ func disk_journal() -> Dictionary:
 	var d = JSON.parse_string(FileAccess.get_file_as_string("user://save.json"))
 	return d.get("journal", {}) if d is Dictionary else {}
 
+func resident_poses(c: Node) -> Dictionary:
+	var poses := {}
+	for npc in c.npcs.values():
+		poses[npc.get_instance_id()] = npc.global_transform
+	return poses
+
 func _explore(w: Node3D):
 	var ex: Node = ix.explore
 	var c: Node = main.content
@@ -319,7 +337,8 @@ func _explore(w: Node3D):
 	await put(main.lm.liberty_bridge + Vector3.UP * 0.3)
 	main.env.frozen = false
 	main.env.set_hour(17.5)
-	await frames(3)  # content respawns the residents on the hour change
+	await frames(3)  # begin the hourly respawn, which spans multiple physics frames
+	var residents: Dictionary = c.npcs.duplicate()
 	var entered: bool = ph.enter()
 	if not entered:
 		var blocking = root.get_node("ControllerUI").screen()
@@ -337,15 +356,16 @@ func _explore(w: Node3D):
 	var h0: float = main.env.hour
 	await eased(ph, 0.0)  # the 0.7 s ease down: waited on (a real-time tween; a fixed 0.9 s read 0.74 under box load)
 	var ts := Engine.time_scale
-	# The scheduled cast can change while the clock eases to a halt.
-	var npc: Node3D = c.npcs.values()[0]
-	var n_at := npc.global_position
+	# The camera may catch a schedule change in progress. Keep the same
+	# residents through the ease, then hold every pose and both clocks.
+	var poses := resident_poses(c)
 	var clock0: float = main.clock
 	await real(0.6)
-	var still: bool = main.env.hour == h0 and main.env.frozen and is_instance_valid(npc) and npc.global_position == n_at and main.clock == clock0 and p.parked
+	var same_cast: bool = not residents.is_empty() and c.npcs == residents
+	var held: bool = resident_poses(c) == poses
+	var still: bool = main.env.hour == h0 and main.env.frozen and same_cast and held and main.clock == clock0 and p.parked
 	if not still:
-		print("Photo hold: ",[main.env.hour,h0,main.env.frozen,is_instance_valid(npc),
-			npc.global_position if is_instance_valid(npc) else null,n_at,main.clock,clock0,p.parked])
+		print("Photo hold: ", [main.env.hour, h0, main.env.frozen, same_cast, held, main.clock, clock0, p.parked])
 	var initial_mm: float = ph.focal
 	var initial_fov: float = ph.cam.fov if ph.cam else 0.0  # not entered: a FAIL line below, not a script error
 	Input.action_press("photo_zoom_in")
@@ -392,15 +412,11 @@ func _explore(w: Node3D):
 	var sat: bool = c.seat_kind == "bench" and sit.seated and p.parked and p.hold_clip == "sit" and root.get_camera_3d() == sit.cam
 	var mi := AudioServer.get_bus_index("Music")
 	var b0: float = AudioServer.get_bus_volume_db(mi) if mi >= 0 else 0.0
-	await real(2.0)
+	await game_seconds(2.0)
 	var early: bool = not sit.watching and not main.env.frozen
-	await real(1.6)
+	await game_seconds(1.6)
 	var hw0: float = main.env.hour
-	var gs := 0.0  # game seconds of process frames (under load Godot slows the game clock below wall time)
-	var tw0 := Time.get_ticks_msec()
-	while Time.get_ticks_msec() - tw0 < 1500:
-		await process_frame
-		gs += main.get_process_delta_time()
+	var gs := await game_seconds(1.5)
 	var hw1: float = main.env.hour
 	var rate: float = (hw1 - hw0) * main.env.secs_per_hour(hw0) / gs
 	var ducked: float = (AudioServer.get_bus_volume_db(mi) - b0) if mi >= 0 else sit.DUCK_DB
@@ -410,11 +426,7 @@ func _explore(w: Node3D):
 	await press("move_forward")
 	await process_frame
 	var hs0: float = main.env.hour
-	var gs1 := 0.0
-	var ts0 := Time.get_ticks_msec()
-	while Time.get_ticks_msec() - ts0 < 1200:
-		await process_frame
-		gs1 += main.get_process_delta_time()
+	var gs1 := await game_seconds(1.2)
 	var rate1: float = (main.env.hour - hs0) * main.env.secs_per_hour(hs0) / gs1
 	var up: bool = c.seat_kind == "" and not c.sitting and not sit.seated and not sit.watching and not p.parked and p.hold_clip == "" and not main.env.frozen \
 		and sit.stands == 1 and rate1 > 0.5 and rate1 < 1.5 and (mi < 0 or absf(AudioServer.get_bus_volume_db(mi) - b0) < 0.3)
@@ -424,7 +436,7 @@ func _explore(w: Node3D):
 	await process_frame
 	await process_frame
 	var hammock_ok: bool = sit.seated and c.seat_kind == "hammock"
-	await real(0.8)
+	await game_seconds(0.8)
 	var hcap: String = sit.caption.text
 	await press("jump")
 	await process_frame
@@ -447,7 +459,10 @@ func _explore(w: Node3D):
 	var fw := Vector2(-p.global_basis.z.x, -p.global_basis.z.z).normalized()
 	var here: Vector2 = ix.xz(p.global_position)
 	var duck: Dictionary = wl.ducks[0]
-	duck.merge({"state": "on", "pos": here + fw * 6.0, "dir": Vector2.ZERO, "y": w.terrain.height(rp[0].x, rp[0].y) + 0.185}, true)
+	# Reset the pooled mallard's drift from its previous stretch of water.
+	duck.merge({"state": "on", "pos": here + fw * 6.0, "dir": Vector2.ZERO, "y": w.terrain.height(rp[0].x, rp[0].y) + 0.185,
+		"offset": Vector2.ZERO, "target": Vector2.ZERO, "follow": null, "rest": 0.0, "check": 0.0, "t": 0.0}, true)
+	duck.node.global_position = Vector3(duck.pos.x, duck.y, duck.pos.y)
 	duck.node.visible = true
 	var sq: Dictionary = wl.squirrels[0]
 	sq.merge({"state": "sit", "pos": here - fw * 7.5}, true)
@@ -463,9 +478,9 @@ func _explore(w: Node3D):
 	cam.look_at(Vector3(duck.pos.x, duck.y, duck.pos.y))
 	cam.make_current()
 	var s0: int = j.species.size()
-	await real(1.0)
+	var looked := await game_seconds(1.0)
 	var early_j: bool = not j.species.has("mallard")
-	await real(0.9)
+	await game_seconds(1.9 - looked)
 	dj = disk_journal()
 	var m: Dictionary = j.species.get("mallard", {})
 	cam.queue_free()
@@ -485,28 +500,28 @@ func _explore(w: Node3D):
 	sp.shown = 0
 	var tun: Dictionary = sp.list.filter(func(x): return x.id == "springer_tunnel")[0]
 	await put(main.ground(Vector2(tower.x + 3.0, tower.z)) + Vector3.UP * 0.2)
-	await real(0.6)
+	await game_seconds(0.6)
 	var base_no: bool = not j.spots.has("honor_tower_top")
 	await put(w.elevators[0][1] + Vector3.UP * 0.2)
-	await real(0.8)
+	var deck_time := await game_seconds(0.8)
 	var card_up: bool = sp.card.visible and sp.card.get_node("Box/Title").text == "Top of Honor Tower" and sp.card.get_node("Box/Kicker").text == "HIDDEN SPOT  ·  1 OF 9" \
 		and sp.card.get_node("Box/Lore").text == tower.lore and sp.card.get_node("Box/Reward").text == "POSTCARD FRAME UNLOCKED  ·  UNITY MEADOW" \
 		and sp.card.get_node("Box/Title").get_theme_font("font").base_font.resource_path == main.menus.FRAUNCES
-	await real(3.2)
+	await game_seconds(4.0 - deck_time)
 	var card_gone: bool = not sp.card.visible
 	await put(main.ground(Vector2(tower.x + 40.0, tower.z)) + Vector3.UP * 0.2)
 	await put(w.elevators[0][1] + Vector3.UP * 0.2)
-	await real(0.6)
+	await game_seconds(0.6)
 	var once: bool = sp.shown == 1 and j.spots.size() == 1
 	# Cross town via the travel flow so the embankment is collidable before
 	# gravity resumes. Setting a transform directly can drop through an unloaded tile.
 	var road: Vector3 = main.ground(Vector2(tun.x,tun.z))
 	await main.teleport(road + Vector3.UP*.2,true)
-	await real(.6)
+	await game_seconds(.6)
 	var road_no: bool = not j.spots.has("springer_tunnel") and absf(p.global_position.y-road.y)<.65
 	print("TUNNEL road ",road," after travel ",p.global_position," floor ",main.ground(Vector2(tun.x,tun.z),true))
 	await put(main.ground(Vector2(tun.x, tun.z), true) + Vector3.UP * 0.2)  # the tunnel floor
-	await real(0.6)
+	await game_seconds(0.6)
 	dj = disk_journal()
 	var sp_ok: bool = base_no and card_up and card_gone and once and road_no and j.spots.has("springer_tunnel") and j.frames == ["unity_meadow", "tunnel_lamp"] \
 		and dj.get("spots", {}).has("honor_tower_top") and dj.get("frames", []) == ["unity_meadow", "tunnel_lamp"] and ph.frames().size() == 3 \

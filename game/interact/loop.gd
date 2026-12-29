@@ -168,6 +168,10 @@ func _signs():
 		var pos := back + dir.orthogonal() * 3.0
 		if absf(ix.main.ground(pos).y - ix.main.ground(back).y) > 0.5:  # not down in the rocks below the Falls Park overlook: across the trail, on its bricks
 			pos = back - dir.orthogonal() * 2.3
+		# At Cancer Survivors Park the usual offset lands in the middle
+		# of the lawn path. Use the grass outside the pavilion instead.
+		if pos.distance_squared_to(Vector2(311.7,466.)) < 4.:
+			pos = Vector2(313.2,463.4)
 		var text := "Three Parks Loop\n%s\n%.1f mi ahead" % [PARKS[k][0], absf(cum[cp_idx[k]] - cum[i]) / MI]
 		signs.append([_sign(pos, -dir, text), text])
 

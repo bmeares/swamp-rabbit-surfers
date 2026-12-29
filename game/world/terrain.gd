@@ -427,6 +427,7 @@ func _init(use_prepared := false):
 	if raw.is_empty():
 		raw = FileAccess.get_file_as_bytes(HM + ".bin").decompress(int(meta.bytes), FileAccess.COMPRESSION_DEFLATE)
 	img = Image.create_from_data(int(meta.cols), int(meta.rows), false, Image.FORMAT_RH, raw)
+	raw = PackedByteArray()  # Release the shared buffer before the first set_pixel would copy the entire raster.
 	px = meta.px_m
 	# ponytail: pixel centers are really at top_left + px/2; Terrain3D vertices sit on multiples of px,
 	# so the whole terrain is taken 2 m north-west of true (well under the 4 m contour interpolation noise).
@@ -468,14 +469,13 @@ const DECK_PADS := [
 	# SRT's own centreline, which this walk's level is tied to (a cut there lowered the trail, the walk and the deck 0.38 m).
 	["cut", Vector2(-86.4, -110.6), Vector2(-83.9, -107.7), 1.8, 2.37, 2.59, 3.0],
 	["cut", Vector2(-83.9, -107.7), Vector2(-79.5, -104.1), 1.8, 2.59, 2.90],
-	["level", Vector2(1109.7, 133.7), Vector2(1128.0, 157.5), 2.0],              # srt_bridge_2: 27 samples, 0.85 m over
 	["level", Vector2(1689.5, 885.8), Vector2(1675.8, 912.5), 2.0],              # srt_bridge_3: 144 samples, 1.30 m
 	["level", Vector2(2041.4, 2029.6), Vector2(2055.6, 2056.0), 2.0],            # srt_bridge_4: 28 samples, 0.29 m
 	["level", Vector2(268.2, 420.4), Vector2(289.1, 441.9), 2.0],                # srt_bridge_6: 7 samples, 0.87 m
 	["level", Vector2(-2005.7, -3059.7), Vector2(-1984.3, -3003.6), 2.0],        # srt_bridge_7: 135 samples, 1.24 m
 	["level", Vector2(-1813.7, -2092.2), Vector2(-1816.1, -2062.3), 2.0],        # srt_bridge_8: 95 samples, 1.27 m
 	["level", Vector2(-1735.8, -2213.2), Vector2(-1716.0, -2190.6), 2.0],        # srt_bridge_9: 92 samples, 0.87 m
-	["cut", Vector2(-1161.5, -787.4), Vector2(-1154.9, -795.1), 2.0, 5.60, 6.05, 3.0],  # Unity Park's Spinks deck, its east third: 18 samples, 0.09 m
+	["cut", Vector2(-1161.5, -787.4), Vector2(-1154.9, -795.1), 2.0, 5.60, 6.16, 3.0],  # Spinks east third. Keep the cut below the deck without banking trail 11 at the junction.
 	["cut", Vector2(475.8, -359.4), Vector2(477.8, -365.0), 8.5, 15.60, 15.76, 3.0]]    # road bridge 3's north end: 3 samples, 0.05 m
 const DECK_PAD_REACH := 5.7  # a 4 m cell's diagonal: every pixel that shapes the ground inside the deck's width
 const DECK_END_PAD := 4.0    # the level abutment pad round a truss's end (beyond its half width)
@@ -513,6 +513,8 @@ func grade_deck_pads() -> void:
 	# The same grading pass can refill Unity's short river crossings.
 	if "--no-river-spans" not in OS.get_cmdline_user_args():
 		preload("res://world/unity_trail_bridges.gd").grade(self)
+		preload("res://world/cleveland_crossings.gd").grade(self)
+		preload("res://world/reedy_road_bridges.gd").grade(self)
 
 # b93: the Reedy keeps its channel under the decks that span it. The DEM's river carve (tools/osm river_carve) leaves
 # every crossing's ground in place (right for a street on its fill), and two raster edits above then cover the channel:
@@ -632,7 +634,7 @@ func _carve_river_spans() -> void:
 # sources can be remapped to bytecode, so their source MD5 comes from the real
 # global-cache bake manifest when FileAccess cannot see the original script.
 static func startup_sources() -> Array[String]:
-	return [STARTUP_SCRIPT, "res://world/unity_trail_bridges.gd", HM + ".json", HM + (".rgba.bin" if FileAccess.file_exists(HM + ".rgba.bin") else ".bin"),
+	return [STARTUP_SCRIPT, "res://world/trail_decks.gd", "res://world/unity_trail_bridges.gd", "res://world/cleveland_crossings.gd", "res://world/reedy_road_bridges.gd", "res://world/richland_creek.gd", HM + ".json", HM + (".rgba.bin" if FileAccess.file_exists(HM + ".rgba.bin") else ".bin"),
 		"res://data/world.json", "res://interact/lakes.json", "res://data/path_grade.json"]
 
 static func startup_source_hashes() -> Dictionary:
@@ -916,7 +918,9 @@ func _grade_s_main_bridge() -> void:
 
 const S_MAIN_VALLEY_SIDE := 25.0
 func _s_main_valley() -> void:
-	var src := img.duplicate() as Image
+	# Sample the original banks throughout. Stage only the changed cells, not a second citywide image.
+	var edits := PackedVector3Array()
+	var src := img
 	var w := src.get_width()
 	var h := src.get_height()
 	var sample := func(q: Vector2) -> float:
@@ -943,7 +947,9 @@ func _s_main_valley() -> void:
 			var old := src.get_pixel(i, j).r
 			# the fill only comes down (a bank higher than the line between the sides keeps its shape near the edges)
 			var edge := smoothstep(S_MAIN_VALLEY_SIDE - 4.0, S_MAIN_VALLEY_SIDE, absf(a.y))
-			img.set_pixel(i, j, Color(lerpf(minf(old, valley), old, edge), 0.0, 0.0))
+			edits.append(Vector3(i, j, lerpf(minf(old, valley), old, edge)))
+	for edit in edits:
+		img.set_pixel(int(edit.x), int(edit.y), Color(edit.z, 0.0, 0.0))
 
 # The contour interpolation left isolated 4 m spikes beside the SRT bridge west
 # of Unity Park. A bounded 5x5 median plus gentle Gaussian removes the jagged
@@ -1525,6 +1531,10 @@ func stream(p: Vector2):
 	if p.distance_to(_stream_at) < 64.0:
 		return
 	_stream_at = p
+	if _slots:
+		# Replan from the regions actually loaded. A queued drop may now
+		# be under the rider, and a queued load may need to run immediately.
+		_slot_q.clear()
 	var changed := false
 	var b39 := not PerfTelemetry.b39_off
 	var added: Array[Vector2i] = []
@@ -2114,11 +2124,6 @@ func _is_on(loc: Vector2i) -> bool:
 func _slot_want(loc: Vector2i, live: bool, d: float):
 	if not _slot_regs.has(loc):
 		return
-	for e in _slot_q:
-		if e[0] == loc:
-			e[1] = live
-			e[2] = d
-			return
 	_slot_q.append([loc, live, d])
 	if live and d < SLOT_SYNC_M:
 		_slot_sync = true
