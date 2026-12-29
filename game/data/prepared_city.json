@@ -17,7 +17,7 @@
 		"res://world/trail_decks.gd": "58f50eb35feb18170907ba18accbfaab",
 		"res://world/unity_trail_bridges.gd": "58e2261ffceb4e54f4300aee4ac0ea3f",
 		"res://world/wellness_arena.gd": "1c0c3940f9ab08c955eef36a61893b27",
-		"res://world/world_builder.gd": "1133ad699ce73201784a77dabd6aa451"
+		"res://world/world_builder.gd": "4bcf8e849d905902613a8aed74f3f64a"
 	},
 	"scenes": {
 		"res://assets/v2/downtown/dt_m1033_p0215.glb": {
