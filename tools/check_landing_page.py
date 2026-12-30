@@ -59,9 +59,11 @@ def stage(dest):
     assert "Each new bouquet updates your Pressed flowers frame." in text
     assert "Settings → World → Game updates." in text
     assert "W/A/S/D, release W to coast" in text
-    for credit in ("Imagery: SC RFA via Swamp Rabbit Analytics", "City of Greenville, SC",
-                   "Greenville County GIS", "Bike Walk Greenville", "MRLC NLCD 2021"):
+    for credit in ("Imagery: SC RFA.", "City of Greenville, SC",
+                   "Greenville County GIS", "MRLC NLCD 2021"):
         assert credit in text, credit
+    for removed in ("Bike Walk Greenville", "bikewalkgreenville", "Swamp Rabbit Analytics", "swamprabbitanalytics"):
+        assert removed.lower() not in text.lower(), removed
     for rendered in (text, page.render(VERSION, "", {}), page.render("2.70.0", "", {})):
         assert not re.search(r'/(?:play|v2|new)\b|three\.js|browser edition|play in (?:your |a )?browser',
                              rendered, re.I), "browser game promoted on the download page"
