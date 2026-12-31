@@ -43,3 +43,15 @@ The signed feeds and download page went live at 01:56 EST. Before promotion all 
 A fresh Linux launcher fetched the signed channel byte for byte. The exported Linux game passed the live HTTPS check, downloaded 771,361,296 bytes, verified the SHA-256 and selected the new pack atomically in an isolated profile. The source-tree check initially timed out during startup. After allowing a frame to finish before making the request, it passed the full download in 33 seconds with the original eight-second manifest timeout. This timing change affects only the test harness.
 
 The previous channels are in `/srv/swamp-rabbit-surfers/release-meta/channels-20261231T065608Z/` on the update host. The [release runbook](../deploy/RELEASES.md) covers rollback. Restoring the previous feeds stops distribution to more players. Clients already on 2.74.0 keep their installed version.
+
+## Steam Deck installer revision · December 31, 2026
+
+The [revised desktop downloads](https://github.com/bmeares/swamp-rabbit-surfers/releases/tag/installers-2.74.0-deck3) went live at 02:49 EST from [51d4489b](https://github.com/bmeares/swamp-rabbit-surfers/commit/51d4489b965023be286697359139dc3b3b329a72). Bennett requested publication and received the rollout and rollback notice in the development chat at 02:36 EST. All three council members approved the installer and the hosting checks.
+
+The Linux archive includes **Install Swamp Rabbit Surfers.desktop**. The native shortcut and artwork installer passed KDialog and Zenity checks with isolated Steam profiles on a virtual display. A physical Deck playtest is still outstanding. The signed feeds keep the existing game versions, data, patches and Android download. The full Mac app remains the default. The original GitHub release still has all 13 original assets.
+
+The release commit passed 19 hosting tests, 16 proxy tests and 41 pipeline tests. The 2.38.0 Linux canary passed HEAD, range and full checksum checks. All seven new GitHub assets passed full anonymous download verification. The public Linux archive matched the tested copy byte for byte. Its SHA-256 is `e7d5a98e2c2e4665e94a06057bc8e208885223885600b864f36a0c2bbf8fe125`.
+
+All six public feeds matched their signed copies before and after promotion. All 128 prior URLs, all 111 active URLs and the 21 superseded download URLs passed HEAD and range checks. The homepage and three short links matched staging. The relay returned 200, nginx configuration checks passed and the host retained 8.2 GiB free. A fresh Linux launcher cached the revised feed byte for byte. The game reported 2.74.0 as current and verified a full 771,361,296-byte content download in an isolated profile.
+
+To roll back this installer revision, use the [channel rollback procedure](../deploy/RELEASES.md) with `/srv/swamp-rabbit-surfers/release-meta/channels-20261231T074903Z/`. The pre-revision homepage, short links and archive feeds are in `build/deck-installer/rollout/before/` on the build host. Restore the matching page and links with the feeds. The earlier 01:56 backup predates the game release.
