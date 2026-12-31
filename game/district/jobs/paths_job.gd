@@ -3,6 +3,7 @@ extends "res://district/jobs/job.gd"
 # you ride, a leg every few meters. A leg at 1:12 or gentler (the steepest a wheelchair ramp may be) turns green and
 # stays; a steeper one shows red and is refused, so you swing wider or find another line. The path to the Reedy
 # opens the river overlook. The finished district keeps the path you drew (save.district.drawn).
+const WIDTH := 3.0
 const PREVIEW_S := 0.15
 const OVERLOOK_S := 3.6        # Knox's line at the overlook; when that path was the last one, the job ends after it
 var paths: Array = []          # [{p, nodes: Array[Vector2] (world), end: Vector2}]
@@ -65,7 +66,7 @@ func _show_hint():
 
 func _redraw_green():
 	if green: green.queue_free()
-	green = PROPS.ribbon(paths[path_i].nodes, 3.0, Color("d3c4a6"), district.view.park_drape(.2), 0.0)
+	green = PROPS.ribbon(paths[path_i].nodes, WIDTH, Color("d3c4a6"), district.view.park_drape(.2), 0.0)
 	root.add_child(green)
 
 func tick(dt: float):
@@ -89,6 +90,7 @@ func tick(dt: float):
 	if _returning:
 		if d > RULES.NODE_STEP: return
 		_returning = false
+		return
 	var near_end := here.distance_to(entry.end) < RULES.END_R
 	if near_end and last.distance_to(entry.end) <= RULES.END_R:  # the overlook's own landing meets the path
 		entry.nodes.append(entry.end)
@@ -99,9 +101,22 @@ func tick(dt: float):
 	if target != here and not RULES.leg_ok(grade, max_grade):  # the flag itself is up a bank: keep laying toward the rider
 		target = here
 		grade = _leg(last, target)
+	# Preserve a planned bend when the bike is already within the width
+	# of the walk. Cutting that corner can put the next leg over the limit.
+	var on_bend := false
+	if target == here and d >= 2.5:
+		for point: Vector2 in hint:
+			if here.distance_to(point) > WIDTH*.5 or last.distance_to(point) > RULES.NODE_MAX: continue
+			if point.distance_to(entry.end) >= last.distance_to(entry.end): continue
+			var slope := _leg(last, point)
+			if RULES.leg_ok(slope,max_grade):
+				target = point
+				grade = slope
+				on_bend = true
+				break
 	var run: float = target.distance_to(last)
 	steep = not RULES.leg_ok(grade, max_grade)
-	if run >= RULES.NODE_STEP or near_end:
+	if on_bend or run >= RULES.NODE_STEP or near_end:
 		if not steep and run > 0.5:
 			entry.nodes.append(target)
 			_start.global_position = ground(target)
@@ -111,7 +126,7 @@ func tick(dt: float):
 			if target == entry.end: _connect(entry)
 			return
 	_preview -= dt
-	if steep and run >= 2.0 and _preview <= 0.0:
+	if steep and run >= 3.0 and _preview <= 0.0:
 		_preview = PREVIEW_S
 		_show_red(last, here)
 	elif not steep:

@@ -413,6 +413,12 @@ static func building(spec: Dictionary) -> Node3D:
 	var det := begin()   # vertex-coloured details (slabs, stairs, gardens)
 	var glo := begin()   # night glow
 	var rail := begin()  # glass rails
+	var landing := Vector2.INF
+	var landing_y := -INF
+	for part in spec.get("parts", []):
+		if part.t != "stair": continue
+		landing = Vector2(part.center[0],part.center[1]) - pad + Vector2.from_angle(deg_to_rad(part.a1))*float(part.r)
+		landing_y = float(part.rise)
 	var plinth := 4.0  # the north block drops over six meters from Falls to Calvin
 	for p in spec.get("parts", []):
 		var t := str(p.t)
@@ -438,7 +444,9 @@ static func building(spec: Dictionary) -> Node3D:
 					cap(det, g, y - th * 0.5, acc.darkened(0.04) if conf else CEDAR, Vector2.ZERO, true, false)
 				_band(det, g, y - th * 0.5, y + th * 0.5, FASCIA if t != "cornice" else wall.darkened(0.15))
 				if t == "terrace":
-					_band(rail, g, y + th * 0.5, y + th * 0.5 + 1.05, Color(0.6, 0.75, 0.8))
+					var top := y + th*.5
+					var gap := landing if is_equal_approx(top,landing_y) else Vector2.INF
+					_band(rail,g,top,top+1.05,Color(0.6, 0.75, 0.8),gap)
 					_band(det, _grow_poly(g, .035), y - th * .5, y - th * .5 + .16, CEDAR.darkened(.2))
 					for j in g.size():
 						var a := g[j]
@@ -446,8 +454,9 @@ static func building(spec: Dictionary) -> Node3D:
 						var bays := maxi(1,ceili(a.distance_to(b)/3.2))
 						for k in bays:
 							var q := a.lerp(b,float(k)/bays)
+							if q.distance_to(gap) < 2.5: continue
 							box(det,Vector3(q.x,y+th*.5+.52,q.y),Vector3(.09,1.05,.09),Color("37484d"))
-					_band(det, g, y + th * 0.5 + 1.0, y + th * 0.5 + 1.1, Color("3a4246"))
+					_band(det,g,top+1.0,top+1.1,Color("3a4246"),gap)
 					var ins := _grow_poly(poly, float(p.get("grow", 0.4)) * 0.5)
 					_band(glo, ins, y - th * 0.5 - 0.05, y - th * 0.5, Color(1, 0.85, 0.65, 1))  # soffit downlights
 				if t == "roof":
@@ -492,7 +501,7 @@ static func building(spec: Dictionary) -> Node3D:
 					var q := c + Vector2(cos(a), sin(a)) * r
 					var h := rise * float(i + 1) / n
 					var bas := Basis(Vector3.UP, -a)
-					box(det, Vector3(q.x, h*.5-1.0,q.y), Vector3(w,h+2.0,(r+w*.5)*absf(a1-a0)/n+.02), LIME.darkened(.06 * (i%2)),bas)
+					box(det, Vector3(q.x, h*.5-1.0,q.y), Vector3(w,h+2.0,(r+w*.5)*absf(a1-a0)/n+.02), LIME.darkened(.15 + .07 * (i%2)),bas)
 					var outside := q + Vector2.from_angle(a)*(w*.5-.13)
 					if i%3 == 0: prism(det,Vector3(outside.x,h-.04,outside.y),.045,1.05,Color("304049"))
 					var slope := atan2(rise,(r+w*.5)*absf(a1-a0))
@@ -622,11 +631,12 @@ static func park_pavilion(size: Vector3) -> Node3D:
 	return node
 
 # A vertical band (wall strip) round a polygon between y0 and y1.
-static func _band(st: SurfaceTool, poly: PackedVector2Array, y0: float, y1: float, col: Color):
+static func _band(st: SurfaceTool, poly: PackedVector2Array, y0: float, y1: float, col: Color, gap := Vector2.INF):
 	poly = _orient_ccw(poly)
 	for i in poly.size():
 		var a := poly[i]
 		var b := poly[(i + 1) % poly.size()]
+		if gap.is_finite() and Geometry2D.get_closest_point_to_segment(gap,a,b).distance_to(gap) < 2.5: continue
 		var d := b - a
 		if d.length() < 0.01: continue
 		var n := Vector3(d.y, 0, -d.x).normalized()
@@ -875,38 +885,41 @@ static func overlook(w: float, d: float, drop := 3.0) -> Node3D:
 	for side in [[Vector3(0, 0.65, -d * 0.5), Vector3(w, 0.08, 0.1)], [Vector3(-w * 0.5, 0.65, 0), Vector3(0.1, 0.08, d)], [Vector3(w * 0.5, 0.65, 0), Vector3(0.1, 0.08, d)]]:
 		soft(st, side[0], side[1], Color("2c3530"))
 		soft(st, side[0] + Vector3(0, 0.45, 0), side[1], Color("2c3530"))
+	for side in [-1,1]:
+		for j in range(1,6):
+			soft(st,Vector3(side*w*.5,.65,d*(j/5.0-.5)),Vector3(.09,1.1,.09),Color("2c3530"))
 	for i in 9:
 		soft(st, Vector3(-w * 0.5 + i * w / 8.0, 0.65, -d * 0.5), Vector3(0.08, 1.1, 0.08), Color("2c3530"))
 	root.add_child(mesh_node(st, vc_mat(), "deck"))
 	return root
 
-static func ramp(w: float, d: float, drop: float, spaces: int) -> Node3D:
-	# the garage entrance: a slab sloping down along local -X, side walls, a lit portal with a P sign
+static func ramp(w: float, d: float, spaces: int) -> Node3D:
+	# A closed rolling gate at the foot of the garage approach. Its sill and
+	# wing walls extend below grade, even on the downhill side of Calvin.
 	var root := Node3D.new()
 	root.name = "garage_ramp"
 	var st := begin()
-	var conc := Color("a7a39b")
-	var n := 6
-	for i in n:
-		var x0 := w * 0.5 - i * w / n
-		var y0 := -drop * float(i) / n
-		box(st, Vector3(x0 - w / n * 0.5, y0 - 0.2, 0), Vector3(w / n + 0.05, 0.4, d), Color("4a4b4c"))
-	for z in [-d * 0.5 - 0.2, d * 0.5 + 0.2]:
-		box(st, Vector3(0, 0.3 - drop * 0.5, z), Vector3(w, drop + 0.6, 0.4), conc)
-	box(st, Vector3(-w * 0.5, 0.6, 0), Vector3(0.6, 1.2, d + 0.8), conc)  # the portal head
-	box(st, Vector3(-w * 0.5, -drop * 0.5, 0), Vector3(0.6, drop, d * 0.9), Color(0.05, 0.06, 0.07))  # the dark mouth
+	var edge := -w * .5
+	var slope := atan2(.54,w)
+	box(st,Vector3(0,-.87,0),Vector3(w,1.2,d),Color("4a4b4c"),Basis(Vector3.FORWARD,slope))
+	for side in [-1.,1.]:
+		box(st,Vector3(0,-.48,side*(d*.5+.2)),Vector3(w,2,.4),LIME)
+		box(st,Vector3(edge,1.4,side*d*.5),Vector3(1.15,5,.74),LIME)
+	box(st,Vector3(edge,1.25,0),Vector3(.6,4.5,d),Color("293940"))
+	for i in 13: box(st,Vector3(edge+.32,i*.22,0),Vector3(.08,.055,d-.68),Color("516069"))
+	box(st,Vector3(edge,3.32,0),Vector3(1.4,1.05,d+.9),Color("1f3e5a"))
 	root.add_child(mesh_node(st, vc_mat(), "ramp"))
 	var g := begin()
-	box(g, Vector3(-w * 0.5 + 0.35, 0.6, 0), Vector3(0.1, 0.5, d * 0.6), Color(1, 1, 1, 1))
+	box(g, Vector3(edge+.73,3.32,0),Vector3(.1,.8,d*.69), Color(1, 1, 1, 1))
 	root.add_child(mesh_node(g, glow_mat(Color(0.6, 0.85, 1.0), 1.6, 0.4), "portal_light", false))
 	var p := Label3D.new()
-	p.text = "P  %s spaces" % String.num_int64(spaces)
+	p.text = "P  %s spaces" % preload("res://ui/units.gd").comma(spaces)
 	p.font_size = 56
 	p.pixel_size = 0.008
 	p.modulate = Color("1f3e5a")
 	p.outline_modulate = Color("f1ead8")
 	p.outline_size = 10
-	p.position = Vector3(-w * 0.5 + 0.45, 0.65, 0)
+	p.position = Vector3(edge+.82,3.32,0)
 	p.rotation.y = PI * 0.5
 	root.add_child(p)
 	return root

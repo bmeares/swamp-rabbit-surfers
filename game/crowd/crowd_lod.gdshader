@@ -8,6 +8,7 @@ shader_type spatial;
 render_mode cull_back, specular_disabled, shadows_disabled;
 
 uniform bool skating = false;
+uniform float glide_limit = 0.9;
 uniform float now = 0.0;
 uniform float leg_amp = 0.65;
 uniform float arm_amp = 0.55;
@@ -90,7 +91,7 @@ void vertex() {
 	} else {
 		p.y += abs(sin(ph)) * 0.025 * moving;
 	}
-	p.z -= clamp(now - INSTANCE_CUSTOM.z, 0.0, 0.9) * spd;   // model -Z is forward
+	p.z -= clamp(now - INSTANCE_CUSTOM.z, 0.0, glide_limit) * spd;   // model -Z is forward
 	VERTEX = p;
 }
 

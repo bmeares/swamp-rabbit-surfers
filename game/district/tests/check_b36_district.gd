@@ -252,7 +252,7 @@ func run():
 	check(w.district_hidden("cars", q_lot) and w.district_hidden("buildings", dist.olds[0].xz) and w.district_hidden("lamps", dist.poles[0].xz), "the lot, its cars, lamps and old buildings are gone from the World")
 	print("B36D lawn shade trees: ", dist.view.lawn_trees)
 	check(dist.view.lawn_trees >= 8, "the lawns carry shade trees (%d)" % dist.view.lawn_trees)
-	check(not dist.view.items.has("sign") and dist.view.items.has("plaque") and dist.view.items.has("overlook"), "the sign is replaced by the district plaque; the overlook stands")
+	check(not dist.view.items.has("sign") and dist.view.items.has("plaque") and dist.view.items.has("overlook") and dist.view.items.has("ramp"), "the plaque, overlook and garage entrance remain after the build")
 	var nb := 0
 	for id in dist.state().placed:
 		if dist.view.items.has("bld_" + str(id)): nb += 1

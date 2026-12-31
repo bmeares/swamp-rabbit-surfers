@@ -1175,6 +1175,7 @@ func _place_festival_crowd(id: String):
 	if path.size() > 1:
 		node.material_override = ShaderMaterial.new()
 		node.material_override.shader = preload("res://crowd/crowd_lod.gdshader")
+		node.material_override.set_shader_parameter("glide_limit", 3.2)
 	root3d.add_child(node)
 	festival_crowds[id] = node
 	var rng := RandomNumberGenerator.new()
@@ -1416,7 +1417,16 @@ func _update_festival_walkers():
 		for i in route.agents.size():
 			var a: Dictionary = route.agents[i]
 			var o: Vector3 = festival_crowd_xforms[id][i].origin
-			if cam and not changed and (_walk_tick + i) % 3 != 0 and eye.distance_squared_to(Vector2(o.x,o.z)) > WALK_MID * WALK_MID: continue
+			if cam and not changed:
+				var d2 := eye.distance_squared_to(Vector2(o.x,o.z))
+				# A distant straightaway needs only one CPU sample every three
+				# seconds. Keep the turn cadence at both ends of the street.
+				var stride := 12 if d2 > near_r * near_r else 3
+				if d2 > WALK_MID * WALK_MID and (_walk_tick + i) % stride != 0:
+					var half := _walk_run(route.length) + PI * float(a.lane)
+					var at := fposmod(a.phase,half)
+					if stride == 3 or (at > 4.0 and at < half-PI*float(a.lane)-4.0): continue
+					if (_walk_tick + i) % 3 != 0: continue
 			var elapsed := 0.0 if changed and not far else maxf(0.0, _clock - float(a.stamp))
 			a.phase = float(a.phase) + elapsed * float(a.speed)
 			a.stamp = _clock
@@ -1757,7 +1767,7 @@ func _process(dt: float):
 
 func _process_body(dt: float):
 	_clock += dt
-	if _skaters:
+	if is_instance_valid(_skaters):
 		var eye := get_viewport().get_camera_3d()
 		if eye and eye.global_position.distance_squared_to(_skaters.global_position) < 200.0 * 200.0:
 			_skate_laps()

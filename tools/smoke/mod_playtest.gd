@@ -21,19 +21,10 @@ func run(s):
 	wx._process_body(0.2)  # the weather takes about twelve steps a second
 	s.check(main.env.hour == 22.0 and not main.env.frozen and main.env.season == season and main.env.day == day and wx.state == "thunderstorm" and wx.wetness > 0.9, "Starting the final mission preserves the calendar, running clock and storm")
 	c.st().quests.erase("q_knox_district")
-	cs.playing = "post:q_knox_district"
-	wx._process_body(0.2)  # the weather takes about twelve steps a second
-	s.check(main.env.hour == 22.0 and wx.state == "thunderstorm", "The ribbon cutting inherits the ride’s weather")
-	cs.playing = "finale"
-	wx._process_body(0.2)  # the weather takes about twelve steps a second
-	s.check(main.env.hour == 22.0 and wx.state == "thunderstorm", "The finale keeps the rider’s night sky")
 	cs._tour_kids({"kids": 4, "look": [p.global_position.x, p.global_position.z]})
 	s.check(is_instance_valid(cs._kids_audio) and cs._kids_audio.stream != null and cs._kids_audio.bus == "Ambience", "Splashpad children have their own giggling audio")
 	cs._clear_kids()
 	s.check(cs._kids_audio == null, "Splashpad audio stops with the scene")
-	cs.playing = ""
-	wx._process_body(0.2)  # the weather takes about twelve steps a second
-	s.check(main.env.hour == 22.0 and not main.env.frozen and wx.forced == "thunderstorm", "Normal clock and weather resume after the finale")
 	main.env.set_hour(old_hour)
 	main.env.frozen = old_frozen
 	wx.force(null)

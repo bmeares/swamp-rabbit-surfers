@@ -3,7 +3,7 @@ extends Node3D
 # animate its pieces, district/jobs/).
 #   "before"  the real lot (the World's own cars, lamps and buildings stay) + pay kiosks + the "Future home" sign
 #   "site"    construction: the lot closed and empty (the World's cars hidden: drivers use the nearby garages),
-#             hoarding round the two blocks (Webster St stays open) and a "Lot closed for construction" sign, what is
+#             hoarding round two blocks until Webster St closes and a "Lot closed for construction" sign, what is
 #             left of the lot (poles, kiosks, old buildings, asphalt),
 #             torn-up dirt, the garage bays, whatever is built, cranes
 #   "built"   the finished district: buildings, skybridge, garage ramp, plaza, lawns, trees, paths, lamps, benches, the
@@ -83,6 +83,7 @@ func build(p: String, d: Dictionary, mode_on := false):
 	_buildings(d)
 	_park(d, p == "built")
 	if p == "built":
+		_ramp()
 		_finished_extras(d)
 	elif str(d.stage) == "dig":
 		_cranes(d)
@@ -647,9 +648,10 @@ static func _ring_area(ring: PackedVector2Array) -> float:
 func _ramp():
 	var rp: Dictionary = district.data.garage.ramp
 	var q: Vector2 = district.to_world_uv(Vector2(float(rp.u), float(rp.v)))
-	var n := KIT.ramp(float(rp.size[0]), float(rp.size[1]), 3.6, int(district.data.garage.spaces))
+	var n := KIT.ramp(float(rp.size[0]), float(rp.size[1]), int(district.data.garage.spaces))
 	var b: Basis = district.frame.basis.rotated(Vector3.UP, deg_to_rad(float(rp.rot)))
-	n.transform = Transform3D(b, Vector3(q.x, gy(district.to_world_uv(Vector2(float(rp.u) + float(rp.size[0]) * 0.5, float(rp.v)))) + 0.05, q.y))
+	n.transform = Transform3D(b, Vector3(q.x, gy(q) + .55, q.y))
+	_box_collider(n.transform * Transform3D(Basis.IDENTITY, Vector3(-float(rp.size[0])*.5,1.4,0)),Vector3(.65,5.2,float(rp.size[1])+.8),"garage_gate")
 	_add(n, "ramp", 700.0)
 
 # --- buildings ---------------------------------------------------------------------------------------------------------
@@ -940,7 +942,13 @@ func overlook_node() -> Node3D:
 	# Run the boardwalk out from the trailhead. Its open side sits level
 	# with the path and its piles reach down the sloping riverbank.
 	var back: Vector2 = district.to_world_uv(Vector2(float(o.u), float(o.v) - float(o.size[1]) * .5))
-	var dir := (q - back).normalized()
+	# At the crest the bank also falls across the trail. Fan the deck
+	# downhill so neither corner of the opening gets buried.
+	var across: Vector2 = (q - back).normalized().orthogonal()
+	var forward := (q - back).normalized()
+	var grade := Vector2(gy(back-across*2)-gy(back+across*2),gy(back-forward*2)-gy(back+forward*2))
+	var dir := (forward + across * clampf(grade.x/maxf(.1,grade.y),-.9,.9)).normalized()
+	q = back + dir * float(o.size[1]) * .5
 	var n := KIT.overlook(float(o.size[0]), float(o.size[1]), 6.0)
 	n.position = Vector3(q.x, park_ground(back, _ground_lift + .08) - .21, q.y)
 	n.rotation.y = atan2(-dir.x, -dir.y)

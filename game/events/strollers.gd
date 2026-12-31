@@ -65,7 +65,6 @@ func _take(id: String, index: int):
 	var mm: MultiMesh = events.festival_crowds[id].multimesh
 	mm.set_instance_color(index, Color(COATS[best.coat]))
 	mm.set_instance_transform(index, hidden(events.festival_crowd_xforms[id][index]))
-	mm.reset_instance_physics_interpolation(index)       # at once: it would shrink for a moment
 	best.node.global_transform = _now(best)
 	best.node.visible = true
 	if best.anim:
@@ -80,7 +79,6 @@ func _release(c: Dictionary):
 		agent.erase("cast")
 		if events.festival_crowds.has(c.id) and events.festival_crowd_xforms.has(c.id):
 			events.festival_crowds[c.id].multimesh.set_instance_transform(c.index, events.festival_crowd_xforms[c.id][c.index])
-			events.festival_crowds[c.id].multimesh.reset_instance_physics_interpolation(c.index)
 	c.id = ""
 	c.node.visible = false
 	if c.anim: c.anim.active = false

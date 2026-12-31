@@ -417,12 +417,15 @@ static func gentle_line(start: Vector2, goal: Vector2, height: Callable, step :=
 	var hi := Vector2(maxf(start.x, goal.x), maxf(start.y, goal.y)) + Vector2.ONE * margin
 	var w := int(ceil((hi.x - lo.x) / step)) + 1; var h := int(ceil((hi.y - lo.y) / step)) + 1
 	var cell := func(q: Vector2) -> Vector2i: return Vector2i(clampi(roundi((q.x - lo.x) / step), 0, w - 1), clampi(roundi((q.y - lo.y) / step), 0, h - 1))
-	var pos := func(c: Vector2i) -> Vector2: return lo + Vector2(c) * step
-	var heights := {}
-	var y := func(c: Vector2i) -> float:
-		if not heights.has(c): heights[c] = float(height.call(pos.call(c)))
-		return heights[c]
 	var a: Vector2i = cell.call(start); var b: Vector2i = cell.call(goal)
+	var pos := func(c: Vector2i) -> Vector2:
+		if c == a: return start
+		if c == b: return goal
+		return lo + Vector2(c) * step
+	var heights := {}
+	var y := func(point: Vector2) -> float:
+		if not heights.has(point): heights[point] = float(height.call(point))
+		return heights[point]
 	var open := [[0.0, a]]; var cost := {a: 0.0}; var came := {}
 	var dirs := [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1), Vector2i(1, 1), Vector2i(1, -1), Vector2i(-1, 1), Vector2i(-1, -1)]
 	var guard := 0
@@ -441,12 +444,17 @@ static func gentle_line(start: Vector2, goal: Vector2, height: Callable, step :=
 		for d in dirs:
 			var nb: Vector2i = cur + d
 			if nb.x < 0 or nb.y < 0 or nb.x >= w or nb.y >= h: continue
-			var run := Vector2(d).length() * step
-			if not leg_ok(leg_grade(y.call(cur), y.call(nb), run), max_grade - 0.006): continue
+			var from: Vector2 = pos.call(cur)
+			var to: Vector2 = pos.call(nb)
+			var run := from.distance_to(to)
 			var c := float(cost[cur]) + run
-			if c < float(cost.get(nb, INF)):
-				cost[nb] = c; came[nb] = cur
-				open.append([c + (pos.call(nb) as Vector2).distance_to(goal), nb])
+			if c >= float(cost.get(nb, INF)): continue
+			# Match the ride's midpoint check. An average can hide a steep bank.
+			var mid: float = y.call(from.lerp(to,.5))
+			if not leg_ok(leg_grade(y.call(from),mid,run*.5),max_grade): continue
+			if not leg_ok(leg_grade(mid,y.call(to),run*.5),max_grade): continue
+			cost[nb] = c; came[nb] = cur
+			open.append([c + to.distance_to(goal), nb])
 	return []
 
 static func paths_stars(red_tries: int) -> int:

@@ -92,9 +92,10 @@ func view(target: Vector3, yaw: float, dist: float, pitch: float, dt := 0.0, sna
 	cam.global_position = _cam_pos
 	cam.look_at(_cam_target, Vector3.UP)
 	# A local work lamp keeps the task readable after dark without changing the city clock.
-	work_light.visible = district.main.env.night > .01
+	var env = district.main.get("env") if district.main else null
+	work_light.visible = env != null and env.night > .01
 	if work_light.visible:
-		work_light.light_energy = 6.0 * district.main.env.night
+		work_light.light_energy = 6.0 * env.night
 		work_light.omni_range = maxf(50.0, dist * .91)
 		work_light.global_position = _cam_target + Vector3.UP * work_light.omni_range * .38
 

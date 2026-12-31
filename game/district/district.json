@@ -26,8 +26,8 @@
     {"t": "stone", "rect": [86, 64, 91.5, 72], "y": [0, 18]},
     {"t": "stone", "rect": [36, 24, 41, 29], "y": [0, 18]},
     {"t": "stone", "rect": [104, -12, 112, -4], "y": [0, 18]},
-    {"t": "cafe", "pts": [[64, 96], [74, 100], [86, 95]], "y": [0, 5], "label": "Tenant"},
-    {"t": "stair", "center": [80, 82], "r": 16, "a0": 70, "a1": 20, "rise": 7.1, "width": 4}
+    {"t": "cafe", "pts": [[64, 96], [74, 100], [78.5, 98.12]], "y": [0, 5], "label": "Tenant"},
+    {"t": "stair", "center": [76.5, 81], "r": 18.5, "a0": 75, "a1": 40, "rise": 7.1, "width": 4}
    ],
    "people": 1200, "people_label": "conference guests",
    "fact": "The Grand Ballroom is the big central hall; the curved glass pre-function floors wrap it with terraces over the park."},

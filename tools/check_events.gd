@@ -128,7 +128,7 @@ func _initialize():
 	var rink_camera := Camera3D.new()
 	root.add_child(rink_camera)
 	rink_camera.make_current()
-	rink_camera.position = skaters.global_position + Vector3(-1, 3, 4)
+	rink_camera.position = ev.ground(ev.xz_of(ev.defs.ice_on_main.place.point,ev.defs.ice_on_main.place.get("offset"))) + Vector3(-1, 3, 4)
 	if not ev.ablate_event_cast and ev._near_cast_cap() > 0:
 		for i in ev._near_cast_cap(): ev._sync_nearby_cast()
 		var old_slots := {}
