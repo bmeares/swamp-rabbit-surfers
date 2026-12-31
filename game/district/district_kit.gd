@@ -357,9 +357,7 @@ static func _orient_ccw(poly: PackedVector2Array) -> PackedVector2Array:
 # Walls of an extruded polygon (local x = u, z = v), facade UVs, plus a top cap.
 static func extrude(st: SurfaceTool, poly: PackedVector2Array, y0: float, y1: float, col: Color, seed: float, h0: float, top := true):
 	var H := y1 - y0 + h0
-	var c := Vector2.ZERO
-	for q in poly: c += q
-	c /= maxf(1.0, poly.size())
+	poly = _orient_ccw(poly)
 	var along := 0.0
 	for i in poly.size():
 		var a := poly[i]
@@ -368,8 +366,6 @@ static func extrude(st: SurfaceTool, poly: PackedVector2Array, y0: float, y1: fl
 		var L := d.length()
 		if L < 0.01: continue
 		var n := Vector3(d.y, 0, -d.x).normalized()
-		var mid := (a + b) * 0.5 - c
-		if n.dot(Vector3(mid.x, 0, mid.y)) < 0.0: n = -n
 		var q := [Vector3(a.x, y0, a.y), Vector3(b.x, y0, b.y), Vector3(b.x, y1, b.y), Vector3(a.x, y1, a.y)]
 		var uv := [Vector2(along, h0), Vector2(along + L, h0), Vector2(along + L, H), Vector2(along, H)]
 		along = fmod(along + L, 997.0) if L < 1.5 else 0.0  # curves share one window run; straight walls restart
@@ -385,6 +381,7 @@ static func extrude(st: SurfaceTool, poly: PackedVector2Array, y0: float, y1: fl
 # uvs = false for the vertex-coloured detail meshes (boxes and prisms there carry no UVs; mixing them is an error)
 static func cap(st: SurfaceTool, poly: PackedVector2Array, y: float, col: Color, uv2 := Vector2.ZERO, down := false, uvs := true):
 	var tri := Geometry2D.triangulate_polygon(poly)
+	if down: tri.reverse()
 	for k in tri:
 		st.set_normal(Vector3.DOWN if down else Vector3.UP)
 		st.set_color(col)
@@ -412,10 +409,11 @@ static func building(spec: Dictionary) -> Node3D:
 	var fac := begin()   # punched windows
 	var cur := begin()   # curtain wall / glass bands
 	var sto := begin()   # limestone with slit windows
+	var trim := begin()  # cosmetic trim has no collision
 	var det := begin()   # vertex-coloured details (slabs, stairs, gardens)
 	var glo := begin()   # night glow
 	var rail := begin()  # glass rails
-	var plinth := 2.5
+	var plinth := 4.0  # the north block drops over six meters from Falls to Calvin
 	for p in spec.get("parts", []):
 		var t := str(p.t)
 		var poly := _part_poly(p, pad)
@@ -427,7 +425,7 @@ static func building(spec: Dictionary) -> Node3D:
 				if y0 <= 0.01: y0 = -plinth
 				var st: SurfaceTool = {"glass": cur, "curtain": cur, "stone": sto, "facade": fac}[t]
 				var col := LIME if t == "stone" else wall
-				extrude(st, poly, y0, y1, col, seed + (0.37 if t == "stone" else 0.0), y0 if y0 < 0.0 else y0)
+				extrude(st, poly, y0, y1, col, seed + (0.37 if t == "stone" else 0.0), y0)
 			"terrace", "roof", "cornice":
 				var y := float(p.y)
 				var g := _grow_poly(poly, float(p.get("grow", 0.4)))
@@ -435,11 +433,20 @@ static func building(spec: Dictionary) -> Node3D:
 				var th := (1.0 if conf else 0.7) if t != "cornice" else 1.0
 				var top_col := PAVER if t == "terrace" else (Color("8f908c") if t == "roof" else wall.darkened(0.2))
 				if conf and t != "cornice": top_col = acc.lightened(0.3) if t == "terrace" else acc.lightened(0.12)
-				cap(det, g, y + th * 0.5, top_col, Vector2.ZERO, false, false)
-				cap(det, g, y - th * 0.5, (acc.darkened(0.04) if conf else CEDAR) if t != "cornice" else wall.darkened(0.3), Vector2.ZERO, true, false)
+				if t != "cornice":  # the homes surround two open garden courts
+					cap(det, g, y + th * 0.5, top_col, Vector2.ZERO, false, false)
+					cap(det, g, y - th * 0.5, acc.darkened(0.04) if conf else CEDAR, Vector2.ZERO, true, false)
 				_band(det, g, y - th * 0.5, y + th * 0.5, FASCIA if t != "cornice" else wall.darkened(0.15))
 				if t == "terrace":
 					_band(rail, g, y + th * 0.5, y + th * 0.5 + 1.05, Color(0.6, 0.75, 0.8))
+					_band(det, _grow_poly(g, .035), y - th * .5, y - th * .5 + .16, CEDAR.darkened(.2))
+					for j in g.size():
+						var a := g[j]
+						var b := g[(j+1)%g.size()]
+						var bays := maxi(1,ceili(a.distance_to(b)/3.2))
+						for k in bays:
+							var q := a.lerp(b,float(k)/bays)
+							box(det,Vector3(q.x,y+th*.5+.52,q.y),Vector3(.09,1.05,.09),Color("37484d"))
 					_band(det, g, y + th * 0.5 + 1.0, y + th * 0.5 + 1.1, Color("3a4246"))
 					var ins := _grow_poly(poly, float(p.get("grow", 0.4)) * 0.5)
 					_band(glo, ins, y - th * 0.5 - 0.05, y - th * 0.5, Color(1, 0.85, 0.65, 1))  # soffit downlights
@@ -461,14 +468,17 @@ static func building(spec: Dictionary) -> Node3D:
 					var m := (a + b) * 0.5 + o * 1.6
 					var bas := Basis(Vector3.UP, atan2(-d.y, d.x))
 					var L := a.distance_to(b)
-					box(det, Vector3(m.x, float(y[1]) - 0.6, m.y), Vector3(L, 0.25, 3.0), CEDAR, bas)
-					box(glo, Vector3(m.x - o.x * 1.4, 2.2, m.y - o.y * 1.4), Vector3(L * 0.95, 2.8, 0.1), Color(1, 0.8, 0.55, 1), bas)
-					for k in int(L / 4.0):
-						var tq := a.lerp(b, (k + 0.5) / maxf(1.0, int(L / 4.0))) + o * 4.5
-						prism(det, Vector3(tq.x, 0, tq.y), 0.05, 0.75, Color("2f3436"), 5)
-						prism(det, Vector3(tq.x, 0.75, tq.y), 0.45, 0.05, Color("e9e4d8"), 8)
-						prism(det, Vector3(tq.x, 0.8, tq.y), 0.03, 1.6, Color("2f3436"), 4)
-						blob(det, Vector3(tq.x, 2.5, tq.y), Vector3(1.0, 0.25, 1.0), Color("f1ead8"))  # umbrella
+					# Thin cedar soffit, bronze fascia and pendant lamps. The actual
+					# curved glass stays visible behind it, even with the lights on.
+					box(det, Vector3(m.x, float(y[1])-.6, m.y), Vector3(L,.22,3.0), CEDAR, bas)
+					var edge := m + o*1.5
+					box(det, Vector3(edge.x,4.41,edge.y),Vector3(L,.42,.14), Color("285052"),bas)
+					for k in maxi(1,int(L/2.6)):
+						var q := a.lerp(b,(k+.5)/maxi(1,int(L/2.6))) + o*2.45
+						prism(det, Vector3(q.x,3.83,q.y),.035,.5,Color("283a41"))
+						prism(glo, Vector3(q.x,3.69,q.y),.17,.17,Color("ffdf99"),8,.11)
+					var post := a.lerp(b,.07) + o*2.7
+					box(det,Vector3(post.x,1.5,post.y),Vector3(.19,5.6,.19),Color("294049"),bas)
 			"stair":
 				var c := Vector2(float(p.center[0]), float(p.center[1])) - pad
 				var r := float(p.r)
@@ -476,13 +486,17 @@ static func building(spec: Dictionary) -> Node3D:
 				var a1 := deg_to_rad(float(p.a1))
 				var rise := float(p.rise)
 				var w := float(p.get("width", 4.0))
-				var n := 14
+				var n := 32
 				for i in n:
 					var a := lerpf(a0, a1, (i + 0.5) / n)
 					var q := c + Vector2(cos(a), sin(a)) * r
 					var h := rise * float(i + 1) / n
 					var bas := Basis(Vector3.UP, -a)
-					box(det, Vector3(q.x, h * 0.5 - 0.25, q.y), Vector3(w, h + 0.5, r * absf(a1 - a0) / n + 0.1), LIME.darkened(0.04 * (i % 2)), bas)
+					box(det, Vector3(q.x, h*.5-1.0,q.y), Vector3(w,h+2.0,(r+w*.5)*absf(a1-a0)/n+.02), LIME.darkened(.06 * (i%2)),bas)
+					var outside := q + Vector2.from_angle(a)*(w*.5-.13)
+					if i%3 == 0: prism(det,Vector3(outside.x,h-.04,outside.y),.045,1.05,Color("304049"))
+					var slope := atan2(rise,(r+w*.5)*absf(a1-a0))
+					box(det,Vector3(outside.x,h+1.0,outside.y),Vector3(.11,.1,(r+w*.5)*absf(a1-a0)/n/cos(slope)+.025),Color("304049"),bas*Basis(Vector3.RIGHT,slope))
 			"court":
 				var r: Array = p.rect
 				var cc := (Vector2(r[0], r[1]) + Vector2(r[2], r[3])) * 0.5 - pad
@@ -496,30 +510,126 @@ static func building(spec: Dictionary) -> Node3D:
 				cap(det, poly, y + 0.3, Color("8f908c"), Vector2.ZERO, false, false)
 				_band(glo, poly, y - 1.4, y - 0.9, Color(1.0, 0.86, 0.66, 1.0))
 				_band(det, poly, y - 0.9, y + 0.6, acc.lightened(0.2))
+	_roof_and_bays(spec, pad, trim, glo)
+	root.add_child(mesh_node(trim, vc_mat(), "trim", false))
 	root.add_child(mesh_node(fac, facade_mat(spec, "facade"), "facade"))
 	root.add_child(mesh_node(cur, facade_mat(spec, "curtain"), "curtain"))
 	root.add_child(mesh_node(sto, facade_mat(spec, "stone"), "stone"))
 	root.add_child(mesh_node(det, vc_mat(), "detail"))
 	root.add_child(mesh_node(glo, glow_mat(Color(1.0, 0.8, 0.55), 1.6, 0.0), "glow", false))
-	root.add_child(mesh_node(rail, flat_mat(Color(0.62, 0.78, 0.84), 0.45), "rails", false))
+	root.add_child(mesh_node(rail, flat_mat(Color(0.32, 0.55, 0.64), 0.35), "rails", false))
 	for c in root.get_children():
 		if c is MeshInstance3D and (c.mesh == null or c.mesh.get_surface_count() == 0):
 			c.free()
 	return root
 
+# Keep projecting metalwork separate from the walkable terraces.
+static func _roof_and_bays(spec: Dictionary, pad: Vector2, st: SurfaceTool, lights: SurfaceTool):
+	var ink := Color("29404a")
+	var h := float(spec.height)
+	match str(spec.kind):
+		"office":
+			var rect: Array = spec.parts[0].rect
+			var depth: float = rect[3]-rect[1]
+			var half: float = (rect[2]-rect[0])*.5
+			# Full-height bronze fins on the glazed ends, with a recessed lantern roof.
+			for side in [-1,1]:
+				for x in range(-int(half)+1,int(half),3):
+					box(st,Vector3(x,(h-4)*.5+1,side*(depth*.5+.2)),Vector3(.24,h-6,.55),ink)
+				for y in range(5,int(h)-5,4):
+					box(st,Vector3(0,y,side*(depth*.5+.22)),Vector3(half*2+.6,.23,.72),Color("ae9271"))
+			box(st,Vector3(0,h+1.4,0),Vector3(half*1.25,2.2,depth*.4),ink)
+			for i in 5:
+				box(st,Vector3(0,h+.65+i*.42,0),Vector3(half*1.31,.12,depth*.4+.36),Color("899799"))
+		"residential":
+			for side in [-1,1]:
+				for k in 12:
+					var x := 12.0+k*9.25-pad.x
+					var z := (-46.5 if side < 0 else -12.0)-pad.y
+					for floor_i in range(1,5):
+						var y := 4.35 + 3.2*(floor_i-1)
+						var at := Vector3(x,y,z+side*.44)
+						box(st,at,Vector3(4.65,.22,1.0),FASCIA)
+						box(st,at+Vector3(0,.95,side*.5),Vector3(4.65,.09,.09),ink)
+						for post in 6:
+							box(st,at+Vector3(-2.27+post*.91,.5,side*.5),Vector3(.075,.92,.07),ink)
+		"conference":
+			if str(spec.id) != "grand_ballroom": return
+			# Clerestory monitors above the ballroom core and a screened service court.
+			for i in 5:
+				var c := Vector3(66-pad.x,21.50,14+i*9-pad.y)
+				box(st,c,Vector3(31,1.05,3.6),ink)
+				box(st,c+Vector3(0,.6,0),Vector3(31.6,.22,4.2),FASCIA)
+				for k in 8:
+					box(lights,c+Vector3((k-3.5)*3.8,0,1.82),Vector3(3.5,.63,.06),Color(.15,.28,.31,.38))
+		"tower":
+			var axis := Vector2(32.1,45.6).normalized()
+			var frame := Basis(Vector3.UP, -axis.angle())
+			for side in [-1,1]:
+				for k in 12:
+					var at: Vector2 = axis*((k-5.5)*4.55) + axis.orthogonal()*side*8.32
+					box(st,Vector3(at.x,18.2,at.y),Vector3(.26,24,.5),CEDAR,frame)
+
+# The park kiosk sits on a slope. Columns extend through the low edge,
+# with the colonnade and seating on the walkable terrain around the counter.
+static func park_pavilion(size: Vector3) -> Node3D:
+	var node := Node3D.new()
+	node.name = "pavilion"
+	var st := begin()
+	var glow := begin()
+	var ink := Color("224044")
+	var h := size.y
+	var w := size.x - 5.0
+	var d := size.z - 6.0
+	box(st,Vector3(0,(h-2.5)*.5,0),Vector3(w,h+2.5,d),Color("294857"))
+	box(st,Vector3(0,h,0),Vector3(size.x+1,.44,size.z+1),CEDAR)
+	box(st,Vector3(0,h+.26,0),Vector3(size.x+1.3,.18,size.z+1.3),ink)
+	for i in 16:
+		box(st,Vector3(0,h-.34,lerpf(-size.z*.5,size.z*.5,i/15.0)),Vector3(size.x+.6,.28,.16),CEDAR.darkened(.26))
+	for side in [-1,1]:
+		for z in [-1,1]:
+			var q := Vector3(side*(size.x*.5-.45),0,z*(size.z*.5-.45))
+			box(st,q+Vector3.UP*1.2,Vector3(.4,7,.4),LIME)
+			box(st,q+Vector3.UP*3.7,Vector3(.56,.23,.56),ink)
+		for axis in 2:
+			var span := w if axis == 0 else d
+			var wall := (d if axis == 0 else w)*.5
+			var basis := Basis(Vector3.UP, axis*PI*.5 + (PI if side < 0 else 0.0))
+			var count := 5 if axis == 0 else 7
+			for i in count:
+				var along := span*((i+.5)/count-.5)
+				# Grade rises along both axes, from the northwest corner.
+				var local := basis * Vector3(along,0,wall)
+				var ledge := 1.12 + local.x * .05 + local.z * .06
+				var mid := (3.85 + ledge) * .5
+				box(glow,basis*Vector3(along,mid,wall+.06),Vector3(span/count-.13,3.85-ledge,.10),Color(.26,.47,.55,.55 if i%3 else .34),basis)
+				box(st,basis*Vector3(along,ledge,wall+.22),Vector3(span/count,.18,.55),CEDAR,basis)
+				for k in 5:
+					var slat := along+span/count*(k-2)*.2
+					box(st,basis*Vector3(slat,(ledge-2.1)*.5,wall+.04),Vector3(span/count*.17,ledge+2,.10),CEDAR.darkened(.18),basis)
+			box(st,basis*Vector3(0,4.22,wall+.21),Vector3(span+.36,.74,.46),ink,basis)
+			var sign := Label3D.new()
+			sign.text = "R I V E R   C A F É"
+			sign.font_size = 72
+			sign.pixel_size = .007
+			sign.modulate = Color("fff0c9")
+			sign.outline_size = 0
+			sign.transform = Transform3D(basis,basis*Vector3(0,4.22,wall+.46))
+			sign.visibility_range_end = 105
+			node.add_child(sign)
+	node.add_child(mesh_node(st,vc_mat(),"cedar"))
+	node.add_child(mesh_node(glow,glow_mat(Color("ffce82"),1.6),"windows",false))
+	return node
+
 # A vertical band (wall strip) round a polygon between y0 and y1.
 static func _band(st: SurfaceTool, poly: PackedVector2Array, y0: float, y1: float, col: Color):
-	var c := Vector2.ZERO
-	for q in poly: c += q
-	c /= maxf(1.0, poly.size())
+	poly = _orient_ccw(poly)
 	for i in poly.size():
 		var a := poly[i]
 		var b := poly[(i + 1) % poly.size()]
 		var d := b - a
 		if d.length() < 0.01: continue
 		var n := Vector3(d.y, 0, -d.x).normalized()
-		var mid := (a + b) * 0.5 - c
-		if n.dot(Vector3(mid.x, 0, mid.y)) < 0.0: n = -n
 		var q := [Vector3(a.x, y0, a.y), Vector3(b.x, y0, b.y), Vector3(b.x, y1, b.y), Vector3(a.x, y1, a.y)]
 		for k in [0, 1, 2, 0, 2, 3]:
 			st.set_normal(n)
@@ -770,7 +880,7 @@ static func overlook(w: float, d: float, drop := 3.0) -> Node3D:
 	root.add_child(mesh_node(st, vc_mat(), "deck"))
 	return root
 
-static func ramp(w: float, d: float, drop: float) -> Node3D:
+static func ramp(w: float, d: float, drop: float, spaces: int) -> Node3D:
 	# the garage entrance: a slab sloping down along local -X, side walls, a lit portal with a P sign
 	var root := Node3D.new()
 	root.name = "garage_ramp"
@@ -790,7 +900,7 @@ static func ramp(w: float, d: float, drop: float) -> Node3D:
 	box(g, Vector3(-w * 0.5 + 0.35, 0.6, 0), Vector3(0.1, 0.5, d * 0.6), Color(1, 1, 1, 1))
 	root.add_child(mesh_node(g, glow_mat(Color(0.6, 0.85, 1.0), 1.6, 0.4), "portal_light", false))
 	var p := Label3D.new()
-	p.text = "P  1,420 spaces"
+	p.text = "P  %s spaces" % String.num_int64(spaces)
 	p.font_size = 56
 	p.pixel_size = 0.008
 	p.modulate = Color("1f3e5a")
@@ -909,7 +1019,7 @@ static func dust(amount := 40, size := 2.2, col := Color(0.78, 0.7, 0.58, 0.55))
 # All face +Z locally, are cheap vertex-coloured meshes, and keep their moving part as a child node.
 static func _beam(st: SurfaceTool, a: Vector3, b: Vector3, t: float, col: Color):
 	var d := b - a
-	box(st, (a + b) * 0.5, Vector3(t, t, d.length()), col, Basis.looking_at(d.normalized(), Vector3.UP))
+	box(st, (a + b) * 0.5, Vector3(t, t, d.length()), col, Basis.looking_at(d.normalized(), Vector3.RIGHT if absf(d.normalized().y) > .99 else Vector3.UP))
 
 # A crawler crane with a lattice boom and a steel ball on a chain: child "swing" is the pivot at the boom tip (rotation.x > 0
 # pulls the ball back, < 0 swings it forward). The ball hangs 12 m below the pivot and reaches about 13 m ahead of the machine.

@@ -240,6 +240,8 @@ and a photo-mode **Wide angle · Gameplay view** button matching the 65° gamepl
 without the story intro. Lake beds now sit below their shared render/swim surface; swimming has slower
 strokes and a wider bank-climb reach, and swimming reads the bound rider’s controls.
 
+Release **2.74.0 (b116)** rebuilds the Falls Park Conference District finale. Work the crane in the light and weather you rode in with, connect the terrace to the river overlook, and return to a park that follows the paths you drew. Look for a smoother crowd on Main Street and skaters circling a level rink at Ice on Main.
+
 Release **2.73.0 (b115)** takes you through three downtown plazas. Follow the water under the canopy at ONE City Plaza, rub Il Porcellino’s nose for luck at Poinsett Plaza, and take the steps to the shade sails at Camperdown. In Unity Park, Rusty faces the Reedy. The ride beyond Main Street passes mill villages, neighborhood porches, Greenlink stops and overhead signals. Try the [Greenville reference guide](docs/greenville-reference-routes.md) to match a view in the game to a real street.
 
 Release **2.70.0 (b112)** fixes the streaks on Duck Derby’s river and removes the looping crowd sound in Party Mode. Ride up to a storefront in Free Play and steer away from a stop. Open **Scrapbook → Journal → Activities** to find your next trick challenge. See [the release notes](docs/CHECKPOINT-b112-release.md).

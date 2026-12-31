@@ -560,7 +560,7 @@
             92.0,
             0.55
           ],
-          "secs": 9.0,
+          "secs": 10.0,
           "text": "For more than forty years, a four-lane highway bridge ran right over these falls. Most people driving across never knew they were here.",
           "fov": 42,
           "level": true
@@ -582,7 +582,7 @@
             85.0,
             24.32
           ],
-          "secs": 9.0,
+          "secs": 10.0,
           "text": "In 2002 Greenville took the Camperdown Bridge down and built Falls Park and the Liberty Bridge instead: a bridge just for people.",
           "fov": 51,
           "level": true
@@ -604,7 +604,7 @@
             -346.0,
             2.25
           ],
-          "secs": 9.0,
+          "secs": 10.0,
           "text": "Main Street used to carry four lanes of traffic. In the 1970s the city cut it to two, planted trees and widened the sidewalks, so people could stay awhile.",
           "fov": 57,
           "level": true
@@ -646,7 +646,7 @@
             -659.0,
             2.5
           ],
-          "secs": 9.0,
+          "secs": 10.0,
           "text": "The Swamp Rabbit Trail turned an old railroad into about twenty-two miles of trail. You can ride it to work, to school, or out for ice cream."
         },
         {
@@ -666,7 +666,7 @@
             -665.0,
             22.5
           ],
-          "secs": 9.0,
+          "secs": 10.0,
           "text": "Unity Park opened in 2022. It took in Mayberry Park, built in 1925 for Black children, and made a long-promised park whole, for everyone.",
           "fov": 47,
           "level": true
@@ -709,8 +709,8 @@
             149.0,
             85.0
           ],
-          "secs": 9.0,
-          "text": "And where six acres of cars sat in the sun, there's the Falls Park Conference District: the cars underground, the people on the riverfront."
+          "secs": 10.0,
+          "text": "Remember the parking lot behind the Grand Bohemian? You put the cars underground and gave us room for a park."
         },
         {
           "id": "district_park",
@@ -729,30 +729,10 @@
             108.0,
             23.0
           ],
-          "secs": 10.0,
-          "text": "This redevelopment will emphasize thoughtful design that complements downtown's beloved riverfront environment, enhancing the pedestrian experience along the Reedy River and integrating seamlessly into the surrounding conference district.",
+          "secs": 11.0,
+          "text": "See those paths between the trees? You picked the way down to the river. Tomorrow somebody will take that walk for the first time.",
           "fov": 49,
           "level": true
-        },
-        {
-          "id": "library",
-          "look": [
-            -82.1,
-            -1277.6,
-            6.0
-          ],
-          "from": [
-            -126.0,
-            -1290.0,
-            3.0
-          ],
-          "to": [
-            -117.0,
-            -1287.0,
-            3.0
-          ],
-          "secs": 8.0,
-          "text": "The Hughes Main Library on Heritage Green is free and open to everyone, with museums right next door."
         },
         {
           "id": "falls_wide",
@@ -771,7 +751,7 @@
             138.0,
             22.96
           ],
-          "secs": 10.0,
+          "secs": 11.0,
           "text": "Greenville is special because it builds for people: places to walk, to ride, to play and to sit by the river.",
           "fov": 49,
           "level": true
@@ -827,7 +807,6 @@
         ],
         "ahead": 55.0,
         "look_up": 2.0,
-        "evening_hour": 19.8,
         "secs": 10.0,
         "text": "And down on Main Street, the festival's already going. Go find something good to eat."
       }

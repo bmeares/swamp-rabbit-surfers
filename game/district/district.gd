@@ -479,6 +479,14 @@ func refresh_world(s := {}):
 	var d: Dictionary = s if not s.is_empty() else state()
 	_ensure_site()
 	var pres := presentation(d)
+	# Old automatic completions only populated the buildings. Fill in the public
+	# space on load, keeping custom routes and earned medals intact.
+	if pres == "built":
+		for l in data.park.lawns: d.done[l.id] = true
+		for i in data.park.trees.size(): d.done["tree_%d" % i] = true
+		for path in data.park.paths: d.paths[path.id] = path.nodes.size() - 1
+		d.done.overlook = true
+		for bay in data.garage.sections: d.dig[bay.id] = 1.0
 	if pres == "before":
 		_host_set({})
 	else:

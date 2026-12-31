@@ -37,7 +37,6 @@ var snow_cover := 0.0            # gradual light dusting on roads, roofs and fol
 var crowd_mult := 1.0
 var wx_seed := 20260925
 var forced = null          # state name, or null for the daily plan
-var _final_weather := {}  # clock and override borrowed by the last mission
 var remote := false        # client: the host's snapshot drives us
 var transition_s := 180.0
 var hour := 12.0           # standalone clock (no env)
@@ -227,34 +226,6 @@ func _process(dt: float):
 	_process_body(dt)
 	PerfTelemetry.add(&"weather", Time.get_ticks_usec() - _pt)
 
-# Keep the final chapter, its queued conclusion and the whole finale in the same sunny afternoon.
-# Restore the normal clock and weather override once the scene chain has finished.
-func _final_daylight():
-	var m := get_tree().root.get_node_or_null("Main")
-	var locked := false
-	if m and m.get("content"):
-		var c = m.content
-		var cs = m.get("cutscenes")
-		locked = c.st().quests.has("q_knox_district")
-		if cs:
-			locked = locked or cs.playing in ["pre:q_knox_district", "post:q_knox_district", "finale"]
-			locked = locked or (c.quest_completed("q_knox_district") and cs.wants_finale())
-	var e := env()
-	if locked and e:
-		if _final_weather.is_empty():
-			_final_weather = {"hour": e.hour, "frozen": e.frozen, "forced": forced}
-		if absf(e.hour - 14.0) > 0.001: e.set_hour(14.0)
-		e.frozen = true
-		force("clear")
-		_flash_left = 0.0
-		if flash: flash.visible = false
-	elif not _final_weather.is_empty():
-		if e:
-			e.set_hour(float(_final_weather.hour))
-			e.frozen = _final_weather.frozen
-		forced = _final_weather.forced
-		_final_weather.clear()
-
 const STEP := 0.08  # rain, fog and wetness change over seconds: about twelve steps a second; only a flash of lightning needs every picture
 var _step_dt := 0.0
 var _at_once := false  # somebody just chose the weather: the next picture shows it
@@ -268,7 +239,6 @@ func _process_body(dt: float):
 	dt = _step_dt
 	_step_dt = 0.0
 	_at_once = false
-	if not remote: _final_daylight()
 	var h := now_hour()
 	if not remote:
 		var s: String = forced if forced != null else planned(h)

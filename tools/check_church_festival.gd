@@ -68,6 +68,9 @@ func run():
 	events._place_festival_crowd("test_festival")
 	var mm: MultiMesh = events.festival_crowds.test_festival.multimesh
 	var camera:=Camera3D.new();root.add_child(camera);camera.make_current()
+	var spawn: Array = events.festival_crowd_xforms.test_festival.duplicate()
+	events._update_festival_walkers()
+	check(spawn == events.festival_crowd_xforms.test_festival, "a walker starts on the same circuit as the first update")
 	var covered := true
 	for second in [0.0,4.0,120.0,300.0]:
 		events._clock=second

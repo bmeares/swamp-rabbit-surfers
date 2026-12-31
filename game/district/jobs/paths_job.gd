@@ -13,7 +13,8 @@ var flag: Node3D
 var grade := 0.0
 var steep := false
 var _preview := 0.0
-var _hinted := false
+var _returning := true
+var _start: Node3D
 var max_grade := RULES.DEFAULT_MAX_GRADE
 var hint: Array = []           # the planners' gentle line from the path's end to its flag (shown after two red tries)
 var _hint_node: MeshInstance3D
@@ -44,8 +45,11 @@ func _start_path():
 	flag.add_child(PROPS.beacon(PROPS.GOLD)); flag.add_child(PROPS.ring(RULES.END_R * .7))
 	var label := PROPS.tag(flag, str(entry.p.end_label), 8.4)
 	label.visibility_range_end = 400.0
-	var start := add(PROPS.ring(2.4, PROPS.GREEN), entry.nodes[-1])
-	start.name = "path_start"
+	_start = add(PROPS.ring(2.8, PROPS.GREEN), entry.nodes[-1])
+	_start.name = "path_start"
+	_returning = true
+	steep = false
+	_preview = 0.0
 	_redraw_green()
 	hint = RULES.gentle_line(entry.nodes[-1], entry.end, Callable(district, "gy"), 4.0, max_grade)
 	_path_red = 0
@@ -61,7 +65,7 @@ func _show_hint():
 
 func _redraw_green():
 	if green: green.queue_free()
-	green = PROPS.ribbon(paths[path_i].nodes, 3.0, Color("d3c4a6"), Callable(district, "gy"), .2)
+	green = PROPS.ribbon(paths[path_i].nodes, 3.0, Color("d3c4a6"), district.view.park_drape(.2), 0.0)
 	root.add_child(green)
 
 func tick(dt: float):
@@ -76,12 +80,21 @@ func tick(dt: float):
 	var here := rider_xz()
 	if not on_ground_ride(): return
 	var d := here.distance_to(last)
+	# Starting the next path, resuming a save or missing a turn must never
+	# paint a long shortcut back across the park from wherever the rider is.
+	if d > RULES.NODE_MAX:
+		_returning = true
+		_clear_red()
+		steep = false
+	if _returning:
+		if d > RULES.NODE_STEP: return
+		_returning = false
 	var near_end := here.distance_to(entry.end) < RULES.END_R
 	if near_end and last.distance_to(entry.end) <= RULES.END_R:  # the overlook's own landing meets the path
 		entry.nodes.append(entry.end)
 		_connect(entry)
 		return
-	var target: Vector2 = entry.end if near_end and last.distance_to(entry.end) < RULES.NODE_MAX * 2.5 else here
+	var target: Vector2 = entry.end if near_end and last.distance_to(entry.end) <= RULES.NODE_MAX else here
 	grade = _leg(last, target)
 	if target != here and not RULES.leg_ok(grade, max_grade):  # the flag itself is up a bank: keep laying toward the rider
 		target = here
@@ -91,6 +104,7 @@ func tick(dt: float):
 	if run >= RULES.NODE_STEP or near_end:
 		if not steep and run > 0.5:
 			entry.nodes.append(target)
+			_start.global_position = ground(target)
 			saved.drawn[entry.p.id] = entry.nodes.map(func(q): return [snappedf(q.x, .01), snappedf(q.y, .01)])
 			_redraw_green()
 			_clear_red()
@@ -102,9 +116,6 @@ func tick(dt: float):
 		_show_red(last, here)
 	elif not steep:
 		_clear_red()
-	if d > RULES.NODE_MAX and not _hinted:
-		_hinted = true
-		say("", "Go back to the end of the green path and try a gentler line.", 4.2)
 
 # Rise over run of a leg, the steeper of its two halves (so a dip in the middle still counts).
 func _leg(a: Vector2, b: Vector2) -> float:
@@ -115,7 +126,7 @@ func _leg(a: Vector2, b: Vector2) -> float:
 func _show_red(a: Vector2, b: Vector2):
 	var fresh := red == null
 	if red: red.queue_free()
-	red = PROPS.ribbon([a, b], 2.4, PROPS.RED, Callable(district, "gy"), .26)
+	red = PROPS.ribbon([a, b], 2.4, PROPS.RED, district.view.park_drape(.26), 0.0)
 	root.add_child(red)
 	if fresh:
 		saved.red = int(saved.red) + 1
@@ -128,7 +139,6 @@ func _show_red(a: Vector2, b: Vector2):
 func _clear_red():
 	if red: red.queue_free()
 	red = null
-	_hinted = false
 
 func _connect(entry: Dictionary):
 	var p: Dictionary = entry.p
@@ -150,16 +160,21 @@ func _connect(entry: Dictionary):
 		say("Knox", "The Reedy River overlook is open. Everyone can get down here now.", OVERLOOK_S)
 		if path_i == paths.size() - 1: _wrap = OVERLOOK_S
 	commit()
+	_clear_red()
+	if _hint_node: _hint_node.queue_free()
+	_hint_node = null
+	flag.queue_free()
+	flag = null
 	var keep := green
 	green = null
 	if keep: keep.reparent(district.view)  # the drawn path stays until the view is rebuilt from the save
-	for c in root.get_children():
-		if c.name == "path_start": c.queue_free()
+	_start.queue_free()
 	path_i += 1
 	if path_i < paths.size(): _start_path()
 
 func marks() -> Array:
 	if path_i >= paths.size(): return []
+	if _returning: return [mark(paths[path_i].nodes[-1], "Start here", "Ride to the green ring")]
 	return [mark(paths[path_i].end, str(paths[path_i].p.end_label), "Ride there; the path follows you")]
 
 func instruction() -> String:
@@ -168,5 +183,6 @@ func instruction() -> String:
 
 func readout() -> String:
 	if path_i >= paths.size(): return ""
-	if steep: return "Too steep: ease round the slope"
+	if _returning: return "Ride to the green ring to lay the path"
+	if steep: return "Too steep · turn across the slope"
 	return "Path %d of %d" % [district.data.park.paths.size() - paths.size() + path_i + 1, district.data.park.paths.size()]

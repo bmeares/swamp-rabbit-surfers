@@ -45,10 +45,10 @@ func _ready():
 	gauge = Control.new(); gauge.custom_minimum_size = Vector2(360, 46); gauge.visible = false; gauge.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	gauge.draw.connect(_draw_gauge); block.add_child(gauge)
 	card = Label.new(); card.visible = false; card.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; card.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	card.set_anchors_preset(Control.PRESET_CENTER); card.size = Vector2(760, 150); card.position = Vector2(-380, -214)   # clear of the readout above it at text size Large
+	card.set_anchors_preset(Control.PRESET_CENTER); card.size = Vector2(680, 120); card.position = Vector2(-340, -192)   # clear of the readout above it at text size Large
 	card.pivot_offset = card.size * .5; card.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	card.add_theme_font_size_override("font_size", 50); card.add_theme_color_override("font_color", PROPS.CREAM)
-	card.add_theme_color_override("font_outline_color", PROPS.DARK); card.add_theme_constant_override("outline_size", 16)
+	card.add_theme_font_size_override("font_size", 40); card.add_theme_color_override("font_color", PROPS.CREAM)
+	card.add_theme_color_override("font_outline_color", PROPS.DARK); card.add_theme_constant_override("outline_size", 11)
 	card.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	root.add_child(card)
 

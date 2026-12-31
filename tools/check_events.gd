@@ -125,6 +125,27 @@ func _initialize():
 	var rink_crowd: Node = ev.festival_crowds.get("ice_on_main")
 	var skaters: MultiMeshInstance3D = rink_crowd.get_node_or_null("IceOnMainSkaters") if rink_crowd else null
 	ok("rink skaters",skaters != null and skaters.multimesh.instance_count == 14,"%d skaters on rink" % [skaters.multimesh.instance_count if skaters else 0])
+	var rink_camera := Camera3D.new()
+	root.add_child(rink_camera)
+	rink_camera.make_current()
+	rink_camera.position = skaters.global_position + Vector3(-1, 3, 4)
+	if not ev.ablate_event_cast and ev._near_cast_cap() > 0:
+		for i in ev._near_cast_cap(): ev._sync_nearby_cast()
+		var old_slots := {}
+		for actor in ev.festival_cast.ice_on_main:
+			if actor.visible: old_slots[actor.get_meta("spectator")] = actor
+		rink_camera.position.x += 2.0
+		ev._sync_nearby_cast()
+		var shared := 0
+		var stable := true
+		for actor in ev.festival_cast.ice_on_main:
+			if not actor.visible: continue
+			var index: int = actor.get_meta("spectator")
+			if not old_slots.has(index): continue
+			shared += 1
+			stable = stable and old_slots[index] == actor
+		ok("rink cast",shared > 1 and stable,"%d spectators keep their actors as distance order changes" % shared)
+	rink_camera.queue_free()
 	# a plain March weekday
 	await at(3, nth(year_for(3), 3, 3, 2), 12.0)
 	ok("march", (au == null or not au.ballgames) and ev.active.is_empty() and ev.banner == "" and ev.closed.is_empty() and root.get_tree().get_nodes_in_group("event_prop").filter(func(n): return not n.is_queued_for_deletion()).is_empty(), "%s  active=%s" % [ev.date_text(), ev.active])

@@ -51,12 +51,17 @@ func _take(id: String, index: int):
 	var agent: Dictionary = events.festival_walkers[id].agents[index]
 	var best := {}
 	for c in _cast:
-		if c.id == "" and (best.is_empty() or c.coat == agent.get("coat", -1)): best = c
+		if c.id != "": continue
+		if agent.has("last_actor") and c.coat != agent.last_actor.coat: continue
+		if best.is_empty(): best = c
+		if is_same(c, agent.get("last_actor")):
+			best = c
+			break
 	if best.is_empty(): return
 	best.id = id
 	best.index = index
 	agent.cast = best
-	agent.coat = best.coat
+	agent.last_actor = best
 	var mm: MultiMesh = events.festival_crowds[id].multimesh
 	mm.set_instance_color(index, Color(COATS[best.coat]))
 	mm.set_instance_transform(index, hidden(events.festival_crowd_xforms[id][index]))
@@ -102,7 +107,7 @@ func _process(dt: float):
 			for c in _cast: c.node.queue_free()
 			_cast.clear()
 		return
-	var ease_ := 1.0 - exp(-dt * 7.0)
+	var ease_ := 1.0 - exp(-dt * 12.0)
 	for c in _cast:
 		if c.id == "": continue
 		if not events.festival_walkers.has(c.id) or not events.festival_crowd_xforms.has(c.id):
@@ -112,7 +117,8 @@ func _process(dt: float):
 		var node: Node3D = c.node
 		var was := node.global_transform
 		var turned := was.basis.get_rotation_quaternion().slerp(want.basis.get_rotation_quaternion(), ease_)
-		var step := want.origin if was.origin.distance_squared_to(want.origin) > 4.0 else was.origin.lerp(want.origin, minf(1.0, ease_ * 2.0))
+		var step := want.origin
+		step.y = lerpf(was.origin.y, want.origin.y, ease_)
 		node.global_transform = Transform3D(Basis(turned), step)
 	if _cast.size() < _wanted: _hire()
 

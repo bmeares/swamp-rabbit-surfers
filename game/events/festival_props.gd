@@ -228,10 +228,19 @@ static func build(kind: String, size: Vector3) -> Node3D:
 				for x in [-0.9,0.0,0.9]: _box(st,Vector3(x,0.74,-0.07),Vector3(0.34,0.64,0.04),Color("#D9784E"))
 				for x in [-1.05,1.05]: _box(st,Vector3(x,0.28,0),Vector3(0.13,0.55,0.4),Color("#7D8586"))
 			"ice_rink":
-				_box(st,Vector3(0,0.02,0),Vector3(30,0.04,15),Color("#C8DFE3"))
-				for x in [-15.0,15.0]: _box(st,Vector3(x,0.48,0),Vector3(0.12,0.92,15),Color("#E9E7DD"))
-				for z in [-7.5,7.5]: _box(st,Vector3(0,0.48,z),Vector3(30,0.92,0.12),Color("#E9E7DD"))
-				for x in [-15.0,15.0]: _box(st,Vector3(x,0.76,0),Vector3(0.13,0.13,15),Color("#547985"))
+				_box(st,Vector3(0,.02,0),Vector3(30,.04,15),Color("#B6DBEA"))
+				for side: float in [-1.,1.]:
+					for rail in [[.5,.92,.14,"#F5F1E2"],[.15,.17,.16,"#D9A049"],[.98,.12,.23,"#31667A"]]:
+						var paint := Color(rail[3])
+						_box(st,Vector3(side*15,rail[0],0),Vector3(rail[2],rail[1],15),paint)
+						for x in [-9.,9.]:
+							_box(st,Vector3(x,rail[0],side*7.5),Vector3(12,rail[1],rail[2]),paint)
+					for x in [-15.,-12.,-9.,-6.,-3.,3.,6.,9.,12.,15.]:
+						_box(st,Vector3(x,.53,side*7.5),Vector3(.12,1.04,.24),Color("#31667A"))
+					_box(st,Vector3(7.5*side,.045,0),Vector3(.1,.01,15),Color("#78A7BE"))
+				for z in [-5.,5.]: _box(st,Vector3(0,.045,z),Vector3(.12,.01,5),Color("#CB827B"))
+				_cylinder(st,Vector3(0,.05,0),2.5,.015,Vector3.UP,Color("#78A7BE"),40)
+				_cylinder(st,Vector3(0,.06,0),2.35,.015,Vector3.UP,Color("#D2E9F1"),40)
 			"parade_float": _float(st)
 			"marcher": _marcher(st)
 			"string_lights": _string(st,lit,size)

@@ -17,6 +17,7 @@ var saved: Dictionary
 var state: Dictionary            # the district state this job builds on (the save's, or a replay's scratch copy)
 var machine := false
 var cam: Camera3D
+var work_light: OmniLight3D
 var elapsed := 0.0
 var finished := false
 var _cam_target := Vector3.INF
@@ -66,6 +67,10 @@ func _enter_machine():
 	p.visible = false
 	cam = Camera3D.new(); cam.name = "FinaleCam"; cam.fov = 52.0; cam.far = 3000.0
 	root.add_child(cam); cam.make_current()
+	work_light = OmniLight3D.new()
+	work_light.light_color = Color("ffedcf")
+	work_light.omni_attenuation = .55
+	root.add_child(work_light)
 
 func _leave_machine():
 	var p := rider()
@@ -86,6 +91,12 @@ func view(target: Vector3, yaw: float, dist: float, pitch: float, dt := 0.0, sna
 	_cam_target = target if not _cam_target.is_finite() else _cam_target.lerp(target, k)
 	cam.global_position = _cam_pos
 	cam.look_at(_cam_target, Vector3.UP)
+	# A local work lamp keeps the task readable after dark without changing the city clock.
+	work_light.visible = district.main.env.night > .01
+	if work_light.visible:
+		work_light.light_energy = 6.0 * district.main.env.night
+		work_light.omni_range = maxf(50.0, dist * .91)
+		work_light.global_position = _cam_target + Vector3.UP * work_light.omni_range * .38
 
 # Screen-relative movement for a machine (x right, y up the screen), from the movement actions.
 func move_input() -> Vector2:

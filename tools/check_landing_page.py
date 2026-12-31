@@ -11,13 +11,13 @@ import tempfile
 
 import landing_page as page
 
-VERSION = "2.73.0"
+VERSION = "2.74.0"
 ORIGIN = page.SITE_URL
 INSTALLERS = {platform: f"{ORIGIN}update/releases/{VERSION}/swamp_rabbit_surfers-{VERSION}{suffix}"
               for platform, suffix in [("linux", "-linux.tar.gz"), ("windows", "-windows.zip"),
                                       ("macos", "-macos.zip"), ("android", ".apk")]}
 STEAM = {"url": f"{ORIGIN}update/releases/{VERSION}/swamp_rabbit_surfers-steam-artwork.zip"}
-NOTES = "Meet Il Porcellino in Poinsett Plaza, ride the Green Line over Haywood Road and follow Richland Creek to the Reedy."
+NOTES = "Build the Falls Park Conference District and skate with friends at Ice on Main."
 
 
 class Index(html.parser.HTMLParser):

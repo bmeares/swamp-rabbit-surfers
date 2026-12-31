@@ -279,7 +279,7 @@ def picture(name,alt,sizes,width,height,small,eager=False):
 # app carries the identical game pack with a broader native deployment target.
 MAC_EDITIONS={'2.66.1':'2.66.1-mac1','2.67.0':'2.67.0-mac1','2.67.3':'2.67.3-mac1','2.68.0':'2.68.0-mac1',
               '2.69.0':'2.69.0-mac1','2.70.0':'2.70.0-mac1','2.71.0':'2.71.0-mac1','2.72.0':'2.72.0-mac1',
-              '2.73.0':'2.73.0-mac1'}
+              '2.73.0':'2.73.0-mac1', '2.74.0':'2.74.0-mac1'}
 
 def mac_download(version,launcher):
     edition=MAC_EDITIONS.get(version)

@@ -7,6 +7,7 @@
 shader_type spatial;
 render_mode cull_back, specular_disabled, shadows_disabled;
 
+uniform bool skating = false;
 uniform float now = 0.0;
 uniform float leg_amp = 0.65;
 uniform float arm_amp = 0.55;
@@ -79,7 +80,16 @@ void vertex() {
 		if (corgi && UV.y > 2.5) p = mix(vec3(0.0, 0.3, 0.17), p, 0.3);
 		if (corgi) p.y -= 0.1 * smoothstep(0.0, 0.22, p.y);
 	}
-	p.y += abs(sin(ph)) * 0.025 * moving;
+	if (skating) {
+		// Push off one blade at a time, keep the supporting foot on the ice.
+		float push = max(0.0, sin(ph) * sign(limb));
+		float reach = max(UV2.y - p.y, 0.0);
+		p.x += sign(limb) * reach * (abs(limb) > 1.5 ? -0.6 : 0.37 * push);
+		p.z -= 0.19 * max(p.y - 0.95, 0.0);
+		p.y -= 0.023 * abs(sin(ph)) * max(0.0, 1.0 - p.y);
+	} else {
+		p.y += abs(sin(ph)) * 0.025 * moving;
+	}
 	p.z -= clamp(now - INSTANCE_CUSTOM.z, 0.0, 0.9) * spd;   // model -Z is forward
 	VERTEX = p;
 }

@@ -66,6 +66,7 @@ var festival_crowd_xforms := {}      # original transforms for near-cast replace
 var festival_seat_xforms := {}       # Fluor Field terrace transforms for the same cast pool
 var festival_cast := {}             # id -> reusable, dressed cast nodes
 var festival_cast_indices := {}     # previous MultiMesh indices hidden by cast
+var _skaters: MultiMeshInstance3D
 var festival_walkers := {}  # path, lane and pace; cheap shader limbs, no skeletons
 var strollers: Node3D  # the walkers beside her as dressed neighbors (events/strollers.gd)
 var _walk_t := 0.0
@@ -319,7 +320,7 @@ func story_held() -> Array:
 	return []
 
 # Starts (or extends) the hold now: until the end of today, and never less than STORY_MIN_H game hours from `from_h`
-# (the hour the scene started; the finale borrows daylight and restores the clock afterwards).
+# (the hour the scene started).
 func hold_story_festival(id: String, from_h := -1.0) -> bool:
 	if not defs.has(id): return false
 	var h := now_hour() if from_h < 0.0 else from_h
@@ -453,6 +454,7 @@ func _populate_active():
 
 func _take_down(id: String):
 	for n in props.get(id, []):
+		if n.has_meta("rink"): n.hide()  # ground queries must see the hill on a same-frame rebuild
 		_fw_t.erase(n.get_instance_id())
 		n.queue_free()
 	for burst in root3d.get_children():
@@ -940,17 +942,38 @@ func _performer(n: Node3D, i: int):
 # into the lawn), with a plinth down to the lowest ground under it so no edge floats.
 func _rink_deck(c: Vector2) -> Dictionary:
 	var lo := INF
-	var sum := 0.0
-	var n := 0
-	for ix in 7:
-		for iz in 4:
-			var h: float = ground(c + Vector2(-15.0 + 5.0 * ix, -7.5 + 5.0 * iz)).y
-			if is_nan(h) or is_inf(h): continue
+	var high := -INF
+	# The entire sheet has to clear the hill, including the uphill boards.
+	for ix in 17:
+		for iz in 9:
+			var h: float = ground(c + Vector2((ix - 8) * 1.9375, (iz - 4) * 2.0)).y
+			if not is_finite(h): continue
 			lo = minf(lo, h)
-			sum += h
-			n += 1
-	if n == 0: return {}
-	return {"top": sum / n + 0.05, "low": lo - 0.35}
+			high = maxf(high, h)
+	if not is_finite(high): return {}
+	return {"top": high + .10, "low": lo - .35}
+
+func _rink_gate(rink: Node3D, side: float, mat: Material):
+	# The boarding platform meets the ice flush and dips into the lawn. Use
+	# the same mesh for the running surface and its collision on both slopes.
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for col in 6:
+		var pts := []
+		for corner in [Vector2(0,0), Vector2(1,0), Vector2(1,1), Vector2(0,1)]:
+			var pt := Vector3(col - 3.0 + corner.x, 0, side * (8.0 + corner.y * 6.0))
+			if corner.y > 0.0:
+				var far := rink.to_global(pt)
+				pt.y = ground(Vector2(far.x, far.z)).y - far.y - .1
+			pts.append(pt)
+		for i in ([0,1,2,0,2,3] if side > 0 else [0,2,1,0,3,2]):
+			st.add_vertex(pts[i])
+	st.generate_normals()
+	var ramp := MeshInstance3D.new()
+	ramp.mesh = st.commit()
+	ramp.material_override = mat
+	rink.add_child(ramp)
+	ramp.create_trimesh_collision()
 
 func _rink_plinth(rink_node: Node3D, deck: Dictionary):
 	var h: float = deck.top - deck.low
@@ -961,7 +984,7 @@ func _rink_plinth(rink_node: Node3D, deck: Dictionary):
 	mi.mesh = bm
 	mi.position.y = -h * 0.5
 	var mat := StandardMaterial3D.new()
-	mat.albedo_color = Color("#B9B5A8")
+	mat.albedo_color = Color("#5D7886")
 	mat.roughness = 0.95
 	mi.material_override = mat
 	rink_node.add_child(mi)
@@ -974,6 +997,8 @@ func _rink_plinth(rink_node: Node3D, deck: Dictionary):
 	body.position.y = -h * 0.5
 	body.add_child(cs)
 	rink_node.add_child(body)
+	for side in [-1.0, 1.0]: _rink_gate(rink_node, side, mat)
+
 func _place(id: String):
 	var e: Dictionary = defs[id]
 	xf_owner = id
@@ -1103,6 +1128,7 @@ func _batch_props(id: String):
 		i += 1
 
 func _drop_crowd(id: String):
+	if id == "ice_on_main": _skaters = null
 	if festival_crowds.has(id):
 		festival_crowds[id].queue_free()
 		festival_crowds.erase(id)
@@ -1136,12 +1162,14 @@ func _place_festival_crowd(id: String):
 	mm.use_colors = true
 	mm.mesh = FESTIVAL_PROPS.crowd_mesh()
 	if path.size() > 1:
-		var lod: Dictionary = preload("res://crowd/crowd_lod.gd").kinds()
-		mm.mesh = lod.walk[0]
+		mm.mesh = preload("res://crowd/crowd_lod.gd").person()
 		mm.use_custom_data = true
 	mm.instance_count = count
 	var node := MultiMeshInstance3D.new()
 	node.name = "EventCrowd_%s" % id
+	# These batches update on render ticks. Physics interpolation would also blend
+	# their visibility scale, shader timestamps and wardrobe codes between samples.
+	node.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 	node.multimesh = mm
 	node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	if path.size() > 1:
@@ -1158,6 +1186,7 @@ func _place_festival_crowd(id: String):
 	var jazz_stage: Node3D = props.get(id,[]).filter(func(n): return n.get_meta("kind") == "stage").front() if id == "jazz_fest" else null
 	var crowd_xforms := []
 	var walkers := []
+	var route := {"path":path, "length":length, "cum":cum_len(path), "agents":walkers}
 	for i in count:
 		var q: Vector2
 		var facing: Vector2
@@ -1198,13 +1227,23 @@ func _place_festival_crowd(id: String):
 			xf = _xf(q,facing)
 			mm.set_instance_custom_data(i,Color(float(i)*.7,float(i%150),0.0,0.0))
 		elif path.size() > 1:
-			var sample: Array = path_at(path, (i+0.5) * length / count)
-			facing = sample[1]
+			# Two circuits inside the stalls. Both directions start on their actual lane.
+			var lane := 1.65 if i % 4 < 2 else 3.1
+			var run := _walk_run(length)
+			var half := run + PI * lane
+			# Break up the rows without letting a faster walker catch a slower one.
+			var phase := (i + rng.randf_range(-.55,1.55)) * half / count + (half if i % 2 else 0.0)
+			var agent := {"phase":phase, "lane":lane, "offset":rng.randf_range(-.26,.26), "speed":(0.93 if lane < 2.0 else 1.16), "stamp":_clock}
+			walkers.append(agent)
+			xf = _walk_pose(route, agent)
+			mm.set_instance_custom_data(i,Color(float(i)*.7,float(i%150),_clock,agent.speed))
+		elif id == "ice_on_main":
+			# Pairs along the two long boards, out of the skaters' lane and clear of the gates.
+			var c := xz_of(e.place.point,e.place.get("offset"))
 			var side := 1.0 if i % 2 == 0 else -1.0
-			q = sample[0] + facing.orthogonal() * side * rng.randf_range(1.4,5.0) + facing * rng.randf_range(-1.2,1.2)
-			xf = _xf(q,facing)
-			walkers.append({"s": (i+0.5)*length/count, "lane": side*rng.randf_range(1.4,4.5), "speed": rng.randf_range(.75,1.25), "dir": side,
-				"phase": (i+0.5)*length/count, "stamp": _clock})
+			var x := (float(i / 4) - 2.5) * 3.9 + (2.4 if i >= 12 else -2.4) + (.65 if i % 4 < 2 else -.65)
+			q = c + Vector2(x, side * rng.randf_range(8.8,9.5))
+			xf = _xf(q, Vector2(-x * .35, -side * 8.0).normalized())
 		else:
 			var c := xz_of(e.place.point,e.place.get("offset"))
 			var angle := TAU * (i + rng.randf_range(-0.25,0.25)) / count
@@ -1212,7 +1251,7 @@ func _place_festival_crowd(id: String):
 			q = c + Vector2.from_angle(angle) * radius
 			facing = (c-q).normalized()
 			xf = _xf(q,facing)
-		xf.basis = xf.basis.scaled(Vector3.ONE * rng.randf_range(0.88,1.12))
+		if walkers.is_empty(): xf.basis = xf.basis.scaled(Vector3.ONE * rng.randf_range(0.88,1.12))
 		mm.set_instance_transform(i,xf)
 		crowd_xforms.append(xf)
 		mm.set_instance_color(i,palette[rng.randi_range(0,palette.size()-1)])
@@ -1228,25 +1267,28 @@ func _place_festival_crowd(id: String):
 			bounds = bounds.expand(Vector3(route_point.x, _gy(route_point), route_point.y))
 		mm.custom_aabb = bounds.grow(8.0)
 	festival_crowd_xforms[id] = crowd_xforms
-	if not walkers.is_empty(): festival_walkers[id] = {"path":path,"length":length,"agents":walkers}
+	if not walkers.is_empty(): festival_walkers[id] = route
 	festival_cast_indices[id] = []
 	if id == "ice_on_main":
-		var rink := MultiMesh.new()
-		rink.transform_format = MultiMesh.TRANSFORM_3D
-		rink.use_colors = true
-		rink.mesh = mm.mesh
-		rink.instance_count = 14
-		var skaters := MultiMeshInstance3D.new()
-		skaters.name = "IceOnMainSkaters"
-		skaters.multimesh = rink
-		node.add_child(skaters)
-		var c := xz_of(e.place.point,e.place.get("offset"))
-		for i in rink.instance_count:
-			var q := c + Vector2(rng.randf_range(-11.0,11.0),rng.randf_range(-4.7,4.7))
-			var xf := _xf(q,Vector2.from_angle(TAU*i/rink.instance_count))
-			xf.origin.y = _rink_deck(c).get("top", xf.origin.y) + 0.06
-			rink.set_instance_transform(i,xf)
-			rink.set_instance_color(i,palette[i%palette.size()])
+		var deck := _rink(id)
+		if deck:
+			var rink := MultiMesh.new()
+			rink.transform_format = MultiMesh.TRANSFORM_3D
+			rink.use_colors = true
+			rink.use_custom_data = true
+			rink.mesh = preload("res://crowd/crowd_lod.gd").person(true)
+			rink.instance_count = 14
+			rink.custom_aabb = AABB(Vector3(-15,0,-7.5),Vector3(30,2.5,15))
+			_skaters = MultiMeshInstance3D.new()
+			_skaters.name = "IceOnMainSkaters"
+			_skaters.multimesh = rink
+			_skaters.material_override = preload("res://crowd/crowd_lod.gd").material(.21,.36,2.6)
+			_skaters.material_override.set_shader_parameter("skating",true)
+			node.add_child(_skaters)
+			_skaters.global_position = deck.global_position
+			for i in rink.instance_count:
+				rink.set_instance_color(i,palette[i%palette.size()])
+			_skate_laps()
 	if id == "drive_game_night":
 		var seats := MultiMesh.new()
 		seats.transform_format = MultiMesh.TRANSFORM_3D
@@ -1299,7 +1341,53 @@ func kerb_hw(q: Vector2) -> float:
 	var hw: float = w.main_hw_at(q) if w and w.has_method("main_hw_at") else 0.0
 	return hw if hw > 2.0 else 8.5
 
-const WALK_NEAR := 260.0  # b40 perf: walkers farther than this from the camera stand still (no path/ground work)
+# Straightaways joined by half circles, parameterized in meters for constant speed.
+# The return leg uses the opposite lane. A turn never flips someone in place.
+static func _circuit(phase: float, run: float, radius: float) -> Array:
+	var half := run + PI * radius
+	var s := fposmod(phase, 2.0 * half)
+	var sign_ := 1.0 if s < half else -1.0
+	if s >= half: s -= half
+	var a := maxf(0.0, s - run) / radius
+	var point := Vector2(minf(s, run) - run * .5 + radius * sin(a), radius * cos(a))
+	return [point * sign_, Vector2(cos(a), -sin(a)) * sign_]
+
+func _skate_laps():
+	var rink := _skaters.multimesh
+	# The two groups glide at different speeds. Space each group evenly along its own lap.
+	for i in rink.instance_count:
+		var outer := i % 2 == 0
+		var r := 5.35 if outer else 3.45
+		var stage := _clock * (3.7 if outer else 2.9) + (32.0 + TAU * r) * (i / 2 + (0.0 if outer else .45)) / 7.0
+		var lap := _circuit(stage, 16.0, r)
+		var at: Vector2 = lap[0]
+		var forward: Vector2 = lap[1]
+		var bank := -.09 * smoothstep(7.8, 9.3, absf(at.x)) + .04 * sin(_clock * 2.6 + i * 1.7)
+		var pose := Basis(Vector3.UP,atan2(-forward.x,-forward.y)) * Basis(Vector3.FORWARD,bank)
+		rink.set_instance_transform(i,Transform3D(pose,Vector3(at.x,.05,at.y)))
+		rink.set_instance_custom_data(i,Color(i*1.7,(i*47)%150,_clock,1))
+	# Positions are already evaluated every frame. Only the limb animation uses the clock.
+	_skaters.material_override.set_shader_parameter("now",_clock)
+
+static func _walk_run(length: float) -> float:
+	return maxf(0.0, length - 12.0)
+
+func _walk_pose(route: Dictionary, agent: Dictionary) -> Transform3D:
+	var run := _walk_run(route.length)
+	var lap := _circuit(agent.phase, run, agent.lane)
+	var offset: Vector2 = lap[0]
+	# Fade each sideways offset through zero on the hairpins.
+	var facing: Vector2 = lap[1]
+	offset.y += float(agent.offset) * facing.x
+	var s := float(route.length) * .5 + offset.x
+	var center: Vector2 = _path_at_fast(route.path, s, route.cum)[0]
+	# A central difference eases the lateral offset round polyline corners.
+	var a: Vector2 = _path_at_fast(route.path, s - 3.0, route.cum)[0]
+	var b: Vector2 = _path_at_fast(route.path, s + 3.0, route.cum)[0]
+	var along := (b-a).normalized()
+	return _xf_moving(center + along.orthogonal()*offset.y, along*facing.x + along.orthogonal()*facing.y)
+
+const WALK_NEAR := 260.0  # freeze a street when the camera leaves its neighborhood
 const WALK_NEAR_TIER := {"Basic": 120.0, "Low": 170.0}  # FESTPERF: Deck/Android freeze the far crowd sooner
 const WALK_MID := 70.0   # FESTPERF: beyond this, a walker's path is resampled every 3rd tick (0.75 s; the shader glides it)
 var _walk_tick := 0
@@ -1314,38 +1402,27 @@ func _update_festival_walkers():
 	var eye := Vector2(cam.global_position.x, cam.global_position.z) if cam else Vector2.INF
 	var near_r: float = WALK_NEAR_TIER.get(ENV.load_quality(), WALK_NEAR)
 	_walk_tick += 1
-	var mid_turn := _walk_tick % 3 == 0
 	for id in festival_walkers:
 		var route: Dictionary = festival_walkers[id]
 		var mm: MultiMesh = festival_crowds[id].multimesh
+		var box := mm.custom_aabb
+		var street := Rect2(Vector2(box.position.x,box.position.z), Vector2(box.size.x,box.size.z))
+		var far := cam != null and not street.grow(near_r).has_point(eye)
+		# Stop the whole circuit together. Freezing individuals piles the moving
+		# walkers up at the edge of the camera bubble on a long visit.
+		if far and route.get("far",false): continue
+		var changed: bool = far != route.get("far",false)
+		route.far = far
 		for i in route.agents.size():
 			var a: Dictionary = route.agents[i]
-			var elapsed := maxf(0.0, _clock - float(a.get("stamp", _clock)))
-			if cam:
-				var o: Vector3 = festival_crowd_xforms[id][i].origin
-				var d2 := eye.distance_squared_to(Vector2(o.x, o.z))
-				if d2 > near_r * near_r:
-					if not a.get("far", false):  # freeze it where it is (speed 0: the shader stops extrapolating)
-						a.far = true
-						mm.set_instance_custom_data(i, Color(float(i)*.7, float(i%150), _clock, 0.0))
-					a.stamp = _clock
-					continue
-				if d2 > WALK_MID * WALK_MID and not mid_turn and not a.get("far", false): continue
-				a.far = false
-			# Ping-pong along the closed street, turning at its ends without teleporting.
-			# Resume from the frozen route position. Absolute calendar time made
-			# people jump dozens of metres when the player approached them again.
-			a.phase = float(a.get("phase", a.s)) + elapsed * float(a.speed) * float(a.dir)
+			var o: Vector3 = festival_crowd_xforms[id][i].origin
+			if cam and not changed and (_walk_tick + i) % 3 != 0 and eye.distance_squared_to(Vector2(o.x,o.z)) > WALK_MID * WALK_MID: continue
+			var elapsed := 0.0 if changed and not far else maxf(0.0, _clock - float(a.stamp))
+			a.phase = float(a.phase) + elapsed * float(a.speed)
 			a.stamp = _clock
-			var distance := fposmod(float(a.phase), 2.0*float(route.length))
-			var reverse := distance > float(route.length)
-			if not route.has("cum"): route.cum = cum_len(route.path)
-			var sample: Array = _path_at_fast(route.path, 2.0*float(route.length)-distance if reverse else distance, route.cum)
-			var tangent: Vector2 = sample[1]
-			var facing: Vector2 = tangent * float(a.dir) * (-1.0 if reverse else 1.0)
-			var xf := _xf_moving(sample[0] + tangent.orthogonal()*float(a.lane), facing)
+			var xf := _walk_pose(route, a)
 			mm.set_instance_transform(i,xf if not a.has("cast") else strollers.hidden(xf))
-			mm.set_instance_custom_data(i,Color(float(i)*.7,float(i%150),_clock,float(a.speed)))
+			mm.set_instance_custom_data(i,Color(float(i)*.7,float(i%150),_clock,0.0 if far else float(a.speed)))
 			festival_crowd_xforms[id][i] = xf
 
 # Festival food-tent steam remains; ambient crowd sound beds are disabled.
@@ -1454,13 +1531,15 @@ func _sync_nearby_cast():
 				mm = fans.multimesh
 				source = festival_seat_xforms[id]
 		if source.is_empty(): continue
-		for index in festival_cast_indices.get(id,[]):
-			mm.set_instance_transform(index,source[index])
+		var previous: Array = festival_cast_indices.get(id,[])
 		var near := []
 		for i in source.size():
 			var q: Vector3 = source[i].origin
 			var d := eye.distance_squared_to(q)
-			if d < 30.0*30.0: near.append([d,i])
+			# Leave a few meters of hysteresis when the nearest two spectators trade places.
+			if d > 33.0 * 33.0: continue
+			var distance := sqrt(d) - (3.0 if i in previous else 0.0)
+			if distance < 30.0: near.append([distance,i])
 		near.sort_custom(func(a,b): return a[0] < b[0])
 		if not near.is_empty() and festival_cast.get(id, []).size() < _near_cast_cap():
 			# One or two people at a time: all 48 in one frame stopped the ride for a tenth of a second on a Steam Deck. The
@@ -1471,6 +1550,7 @@ func _sync_nearby_cast():
 				var slot := cast.size()
 				var n := Node3D.new()
 				n.name = "EventCast_%s_%02d" % [id,slot]
+				n.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 				var data := {"id":"event_cast_%s_%02d" % [id,slot], "body_type":["average","slim","athletic","sturdy"][slot%4],
 					"sex":"female" if slot%2 == 0 else "male", "age_band":"adult", "outfit_style":"casual", "outfit":"festival_%s_%d" % [id,slot]}
 				if id=="drive_game_night":
@@ -1484,23 +1564,36 @@ func _sync_nearby_cast():
 				root3d.add_child(n)
 				cast.append(n)
 			if cast.size() < _near_cast_cap(): _cast_t = 0.05
+		# The index belongs to the spectator, independent of the camera's distance
+		# ranking. Reassign only vacated slots and never interpolate across the crowd.
+		var pool: Array = festival_cast.get(id, [])
+		var pending := []
+		for k in mini(near.size(), pool.size()): pending.append(near[k][1])
 		var selected := []
-		for slot in festival_cast.get(id,[]).size():
-			var n: Node3D = festival_cast[id][slot]
-			if slot < near.size():
-				var index: int = near[slot][1]
-				if id=="drive_game_night":
-					var seat:MeshInstance3D=n.get_child(0)
-					var look:ArrayMesh=SEATED_LOOKS[_seat_look(index)]
-					if seat.mesh!=look: seat.mesh=look
-				n.global_transform = source[index]
-				n.visible = true
-				# Keep the batched person until a replacement has renderable
-				# geometry; wardrobe/model loading must never erase attendance.
-				if not n.find_children("*", "MeshInstance3D", true, false).is_empty():
-					mm.set_instance_transform(index,Transform3D(Basis.IDENTITY.scaled(Vector3.ZERO),source[index].origin))
-					selected.append(index)
-			else: n.visible = false
+		var available := []
+		for n: Node3D in pool:
+			var old := int(n.get_meta("spectator", -1))
+			if old in pending:
+				selected.append(old)
+				pending.erase(old)
+				continue
+			if old >= 0:
+				mm.set_instance_transform(old,source[old])
+				n.remove_meta("spectator")
+				n.visible = false
+			available.append(n)
+		for k in pending.size():
+			var n: Node3D = available[k]
+			var index: int = pending[k]
+			if id == "drive_game_night":
+				var seat: MeshInstance3D = n.get_child(0)
+				seat.mesh = SEATED_LOOKS[_seat_look(index)]
+			if n.find_children("*", "MeshInstance3D", true, false).is_empty(): continue
+			n.global_transform = source[index]
+			n.set_meta("spectator", index)
+			n.visible = true
+			mm.set_instance_transform(index,Transform3D(Basis.from_scale(Vector3.ONE * .001),source[index].origin))
+			selected.append(index)
 		festival_cast_indices[id] = selected
 
 func _lm_xf(place: String) -> Transform3D:  # the landmark glb's world transform (else landmarks.json pose)
@@ -1664,6 +1757,10 @@ func _process(dt: float):
 
 func _process_body(dt: float):
 	_clock += dt
+	if _skaters:
+		var eye := get_viewport().get_camera_3d()
+		if eye and eye.global_position.distance_squared_to(_skaters.global_position) < 200.0 * 200.0:
+			_skate_laps()
 	_walk_t -= dt
 	for j in juggles:
 		if is_instance_valid(j) and j.is_visible_in_tree(): j.rotation.z = _clock * 5.5
@@ -1676,6 +1773,7 @@ func _process_body(dt: float):
 			if strollers == null:
 				strollers = preload("res://events/strollers.gd").new()
 				strollers.name = "Strollers"
+				strollers.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 				strollers.events = self
 				root3d.add_child(strollers)
 			strollers.look()

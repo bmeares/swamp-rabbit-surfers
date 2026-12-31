@@ -151,6 +151,7 @@ func stage(id: String, act: Callable, done: Callable):
 	_lend_panel()
 	prev_cam = get_viewport().get_camera_3d()
 	cam = Camera3D.new()
+	cam.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 	cam.far = 4000.0
 	main.add_child(cam)
 	cam.global_transform = prev_cam.global_transform if prev_cam else p.global_transform
@@ -305,8 +306,6 @@ func _world_up() -> bool:
 # --- shared -----------------------------------------------------------------------------------------------------------
 func _open(id: String):
 	playing = id
-	var weather := get_node_or_null("/root/Weather")
-	if weather and not weather.remote: weather._final_daylight()
 	_skip = false
 	_abort = false
 	view = PLAYER.new()
@@ -640,6 +639,7 @@ func _world_lines(sc: Dictionary, quest_id: String, opening := false):
 	_cast(lines, sc.get("actors", []), quest_id)
 	prev_cam = get_viewport().get_camera_3d()
 	cam = Camera3D.new()
+	cam.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 	cam.fov = 50
 	main.add_child(cam)
 	cam.global_transform = prev_cam.global_transform if prev_cam else p.global_transform
@@ -826,7 +826,7 @@ func _trail_pair_shot(p: Node3D) -> Transform3D:
 # --- b35: the finale ------------------------------------------------------------------------------------------------
 # Bennett: after Knox White, a full finale cinematic: a camera tour of real Greenville in the game world (Falls Park and
 # the Liberty Bridge, Main Street, the Peace Center, the Swamp Rabbit Trail at Unity Park, Unity Park, kids at the Unity
-# Park splash pad, the Hughes Main Library), Knox in subtitles only (no voice blips), a music swell, a gentle credits
+# Park splash pad, the new district), Knox in subtitles only (no voice blips), a music swell, a gentle credits
 # card, then back to free roam. Each shot cuts through black while the world streams in round its look point (the
 # world builder streams round the current camera), then the camera glides from `from` to `to` while the line shows.
 # The rider stays parked where the scene began and is never moved. Hold to skip; confirm moves to the next shot.
@@ -938,18 +938,16 @@ func _play_tour(id: String):
 		_chain_black = false
 	if view.fade.color.a < 0.99: await view.fade_to(1.0, 0.5)
 	var env = main.get("env")
-	var env_was := {"hour": float(env.hour), "frozen": bool(env.frozen)} if env else {}
-	if env:  # the finale stays in the same sunny afternoon as the last mission
-		env.set_hour(14.0)
-		env.frozen = true
+	# Hold the light where the rider left it. The mission itself runs on the city clock.
+	var was_frozen: bool = env.frozen if env else false
+	if env: env.frozen = true
 	# b40 FINALE: Knox has just declared Fall for Greenville open: Main St closes and dresses now, under the black, so the
 	# props, crowds and the instant closure (no cars driving out on camera) are in place before anything is shown
 	if str(sc.get("festival", "")) != "":
-		var weather := get_node_or_null("/root/Weather")
-		var from_h := float(weather._final_weather.get("hour", env_was.get("hour", -1.0))) if weather else float(env_was.get("hour", -1.0))
-		_open_festival(str(sc.festival), from_h)
+		_open_festival(str(sc.festival), float(env.hour) if env else -1.0)
 	prev_cam = get_viewport().get_camera_3d()
 	cam = Camera3D.new()
+	cam.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 	cam.fov = 55
 	cam.far = 4000.0
 	main.add_child(cam)
@@ -1034,15 +1032,13 @@ func _play_tour(id: String):
 		await view.fade_to(1.0, 0.9 if ep.is_empty() or _skip or _abort else EPI_DIP_OUT)
 		tour_shot = ""
 		if not ep.is_empty() and not (_skip or _abort):
-			await _play_epilogue(ep, who, env, env_was)
+			await _play_epilogue(ep, who)
 	elif not _abort:
 		await view.fade_to(1.0, 0.3)
 	_pre_stream([])
 	_music_stop()
 	view.set_dim(0.0)
-	if env and not env_was.is_empty():
-		if absf(float(env.hour) - float(env_was.hour)) > 0.01: env.set_hour(float(env_was.hour))
-		env.frozen = env_was.frozen
+	if env: env.frozen = was_frozen
 	if not _abort:
 		await _wait_rider_ring(p, tour_wait_ms)
 	_close()
@@ -1055,7 +1051,7 @@ func _play_tour(id: String):
 # --- b40 FINALE: the finale opens the festival ----------------------------------------------------------------------
 # Bennett: after Knox's ribbon-cutting, Knox declares Fall for Greenville open; Main St closes and dresses for it (the
 # Events API holds the real event for the rest of that game day, whatever the calendar says: Events.hold_story_festival),
-# and after the credits the closing shot glides down the festival street in daylight while the
+# and after the credits the closing shot glides down the festival street while the
 # finale cue rings out and the festival music takes over. Then free roam, with the festival (and its taste tour) on.
 const EPI_DIP_OUT := 0.45
 const EPI_FADE_IN := 0.6
@@ -1096,12 +1092,11 @@ func epilogue_shot(sc: Dictionary) -> Dictionary:
 	out.look = [k.x, k.y, float(ep.get("look_up", 2.0))]
 	return out
 
-func _play_epilogue(ep: Dictionary, who: String, env, env_was: Dictionary):
+func _play_epilogue(ep: Dictionary, who: String):
 	var entry := {"id": str(ep.get("id", "festival")), "wait_ms": 0, "hold_ms": 0, "shown": false}
 	tour_log.append(entry)
 	tour_shot = entry.id
 	view.set_dim(0.0)
-	if env: env.set_hour(14.0)  # the closing festival shot stays in the sunny afternoon
 	cam.global_transform = tour_pose(ep, 0.0)
 	_pre_stream([ep])
 	_music_stop()  # the finale cue rings out (its last chord has played); Audio.music's festival set follows

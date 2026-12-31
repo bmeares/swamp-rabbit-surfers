@@ -62,7 +62,7 @@ void fragment() {
 		vec3 wallc = mix(base, base * 0.86, slab * 0.6);
 		wallc = mix(wallc, trim_col, cap * 0.8);
 		wallc = mix(wallc, base * 0.62, step(h, 0.6));
-		vec3 glass = mix(glass_col, sky_col, 0.4 * clamp(fract(g.y) + 0.1 * wn.x, 0.0, 1.0));
+		vec3 glass = mix(glass_col, sky_col, 0.27 * clamp(fract(g.y) + 0.15 * wn.x, 0.0, 1.0));
 		float gl = clamp(mix(pane, 0.55 * pane_frac.x * pane_frac.y * upper, far) + lob, 0.0, 1.0);
 		c = mix(wallc, glass, gl);
 		rough = mix(0.82, 0.18, gl);

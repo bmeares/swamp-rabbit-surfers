@@ -68,13 +68,14 @@ func build(p: String, d: Dictionary, mode_on := false):
 	body = StaticBody3D.new()
 	body.name = "colliders"
 	add_child(body)
+	_gate_pick()
 	if p == "before":
 		_kiosks(d)
 		_sign()
 		_islands()
 		return
 	if p == "site":
-		_hoarding(str(d.stage) == "park")
+		_hoarding(str(d.stage) == "park", district.STAGES.find(str(d.stage)) >= district.STAGES.find("conference"))
 		_sign()
 		_closed_sign()
 		_lot_remains(d)
@@ -83,7 +84,7 @@ func build(p: String, d: Dictionary, mode_on := false):
 	_park(d, p == "built")
 	if p == "built":
 		_finished_extras(d)
-	elif (str(d.stage) in ["dig", "build"] or mode_on) and str(d.stage) != "clear":  # b37: no tower cranes over the demolition
+	elif str(d.stage) == "dig":
 		_cranes(d)
 
 func _add(n: Node3D, id := "", vis_end := 0.0) -> Node3D:
@@ -194,14 +195,15 @@ var _fence := []               # the panels and their colliders
 func open_park_side():
 	if pres == "site": _hoarding(true)
 
-func _hoarding(park := false):
+func _hoarding(park := false, street_closed := false):
 	for part in _fence:
 		if is_instance_valid(part): part.queue_free()
 	_fence.clear()
 	var down := (func(xz: Vector2) -> bool: return district.to_local_uv(xz).y > PARK_SIDE_V) if park else Callable()
 	fence_segs.clear()
-	_gate_pick()
-	for poly: PackedVector2Array in blocks_local():
+	# Once Webster closes, take its two inner fences down before raising the halls.
+	var blocks := [district.ring_local] if park or street_closed else blocks_local()
+	for poly: PackedVector2Array in blocks:
 		var pts := []
 		for q in poly: pts.append(district.to_world_uv(q))
 		var h := KIT.hoarding(pts, Callable(self, "gy"), gate_xz, GATE_R, down)
@@ -260,7 +262,8 @@ func _lot_remains(d: Dictionary):
 	# the whole site turns to dirt once the lot is cleared; before that, asphalt patches show what is left
 	if stage_i >= 1:
 		var st := KIT.begin()
-		for poly: PackedVector2Array in blocks_local():
+		var blocks := [district.ring_local] if stage_i >= 2 else blocks_local()
+		for poly: PackedVector2Array in blocks:
 			var w := PackedVector2Array()
 			for q in poly: w.append(district.to_world_uv(q))
 			KIT.drape_poly(st, w, Callable(self, "gy"), _ground_lift + 0.1, Color.WHITE, 3.0)  # finer and a little higher: no grass through it
@@ -269,6 +272,14 @@ func _lot_remains(d: Dictionary):
 		_index_site(_add(dirt, "", 1200.0))
 		_site_dressing()
 	else:
+		# A continuous base inside the fence instead of isolated square tiles
+		# sticking out over the curb. Each removable patch sits just above it.
+		var base := KIT.begin()
+		for poly in blocks_local():
+			var ring := PackedVector2Array()
+			for q in poly: ring.append(district.to_world_uv(q))
+			KIT.drape_poly(base, ring, park_drape(.09), 0.0, ASPHALT.darkened(.09), 2.2)
+		_add(KIT.mesh_node(base, KIT.vc_mat(.95), "lot_base", false))
 		for pa in district.patches:
 			_add(_patch(pa, d.done.has(pa.id)), pa.id, 900.0)
 		for p in district.poles:
@@ -462,10 +473,15 @@ static func heap(st: SurfaceTool, at: Vector3, size: Vector3, seed: int, shade: 
 
 func _patch(pa: Dictionary, torn: bool) -> Node3D:
 	var st := KIT.begin()
-	var xf: Transform3D = district.frame
-	var r: Array = pa.rect
-	# torn up: clear over the lot's own asphalt and lawns, and fine enough to follow them (it only showed through in shards)
-	KIT.drape_rect(st, xf, r, Callable(self, "gy"), _ground_lift + (0.1 if torn else 0.0), Color.WHITE if torn else ASPHALT, 2.0 if torn else 5.5)
+	var r: Array = pa.rect.duplicate()
+	if r[1] >= 0: r[1] = maxf(r[1],9.0)
+	else: r[3] = minf(r[3],-9.0)
+	var parts := _inside_fence(r)
+	var surface := park_drape(.21 if torn else .15)
+	for part in parts:
+		var ring := PackedVector2Array()
+		for q in part: ring.append(district.to_world_uv(q))
+		KIT.drape_poly(st, ring, surface, 0.0, Color.WHITE if torn else ASPHALT, 1.5)
 	var mi := KIT.mesh_node(st, earth_mat() if torn else KIT.vc_mat(0.95), "patch", false)
 	var n := Node3D.new()
 	n.name = pa.id
@@ -476,15 +492,18 @@ func _patch(pa: Dictionary, torn: bool) -> Node3D:
 		while u < r[2] - 0.5:
 			for v0 in [r[1] + 2.0, r[1] + 13.0]:
 				if v0 + 4.6 > r[3]: continue
-				var a: Vector2 = district.to_world_uv(Vector2(u, v0))
-				var b: Vector2 = district.to_world_uv(Vector2(u, v0 + 4.6))
-				KIT.ribbon(s2, [a, b], 0.12, Callable(self, "gy"), _ground_lift + 0.02, STRIPE, 4.0)
+				var stripe := PackedVector2Array([Vector2(u, v0), Vector2(u, v0 + 4.6)])
+				for part in parts:
+					for line in Geometry2D.intersect_polyline_with_polygon(stripe, part):
+						if line.size() < 2: continue
+						KIT.ribbon(s2, [district.to_world_uv(line[0]), district.to_world_uv(line[-1])], .12, surface, .035, STRIPE, 1.2)
 			u += 2.7
 		n.add_child(KIT.mesh_node(s2, KIT.vc_mat(0.9), "stripes", false))
 	else:
 		var s3 := KIT.begin()  # a few chunks of broken asphalt
 		for k in 3:
 			var c: Vector2 = district.to_world_uv(Vector2(lerpf(r[0], r[2], 0.25 + 0.25 * k), lerpf(r[1], r[3], 0.3 + 0.2 * k)))
+			if not Geometry2D.is_point_in_polygon(c, district.ring): continue
 			SHAPES.brick(s3, Vector3(1.5 - k * 0.3, 0.26, 1.1), Vector3(c.x, gy(c) + 0.12, c.y), ASPHALT.darkened(0.1), Vector3(0.12 * (k - 1), k * 0.9, 0.1), 0.05)
 		n.add_child(KIT.mesh_node(s3, KIT.vc_mat(), "chunks", false))
 	return n
@@ -573,11 +592,11 @@ func dig_node(g: Dictionary, f: float) -> Node3D:
 		for part in _bay_parts(r):
 			var w := PackedVector2Array()
 			for q in part: w.append(district.to_world_uv(q))
-			KIT.drape_poly(st, w, Callable(self, "gy"), _ground_lift + 0.01, DECK, 3.0)
+			KIT.drape_poly(st, w, park_drape(.08), 0.0, DECK, 1.5)
 			var u: float = r[0] + 4.0
 			while u < r[2] - 2.0:  # the deck's expansion joints
 				for line in Geometry2D.intersect_polyline_with_polygon(PackedVector2Array([Vector2(u, r[1] + 0.5), Vector2(u, r[3] - 0.5)]), part):
-					if line.size() > 1: KIT.ribbon(s2, [district.to_world_uv(line[0]), district.to_world_uv(line[-1])], 0.15, Callable(self, "gy"), _ground_lift + 0.03, DECK.darkened(0.25), 6.0)
+					if line.size() > 1: KIT.ribbon(s2, [district.to_world_uv(line[0]), district.to_world_uv(line[-1])], 0.15, park_drape(.12), 0.0, DECK.darkened(0.25), 1.5)
 				u += 8.0
 		n.add_child(KIT.mesh_node(s2, KIT.vc_mat(), "joints", false))
 	else:
@@ -628,7 +647,7 @@ static func _ring_area(ring: PackedVector2Array) -> float:
 func _ramp():
 	var rp: Dictionary = district.data.garage.ramp
 	var q: Vector2 = district.to_world_uv(Vector2(float(rp.u), float(rp.v)))
-	var n := KIT.ramp(float(rp.size[0]), float(rp.size[1]), 3.6)
+	var n := KIT.ramp(float(rp.size[0]), float(rp.size[1]), 3.6, int(district.data.garage.spaces))
 	var b: Basis = district.frame.basis.rotated(Vector3.UP, deg_to_rad(float(rp.rot)))
 	n.transform = Transform3D(b, Vector3(q.x, gy(district.to_world_uv(Vector2(float(rp.u) + float(rp.size[0]) * 0.5, float(rp.v)))) + 0.05, q.y))
 	_add(n, "ramp", 700.0)
@@ -803,8 +822,18 @@ func _plaza():
 	var w := PackedVector2Array()
 	for q in district.data.park.plaza: w.append(district.to_world_uv(KIT_v2(q)))
 	var st := KIT.begin()
-	KIT.drape_poly(st, w, park_drape(_ground_lift + 0.03), 0.0, PAVING, 2.0)
-	_add(KIT.mesh_node(st, KIT.vc_mat(0.85), "plaza", false), "plaza", 1200.0)
+	var surface := park_drape(.13)
+	KIT.drape_poly(st, w, surface, 0.0, PAVING, 1.0)
+	# The entrance walk joins the terrace to the first point of both rider paths.
+	KIT.ribbon(st, [district.to_world_uv(Vector2(100,104)), district.to_world_uv(Vector2(100,118))], 4.8, surface, .035, PAVING, 1.0)
+	var patio := PackedVector2Array()
+	for q in [Vector2(115,110),Vector2(133,110),Vector2(133,138),Vector2(115,138)]:
+		patio.append(district.to_world_uv(q))
+	KIT.drape_poly(st, patio, surface, .05, PAVING, 1.0)
+	KIT.ribbon(st,[district.to_world_uv(Vector2(112,103)),district.to_world_uv(Vector2(118,111))],3.6,surface,.09,PAVING,1.0)
+	var brick := ShaderMaterial.new()
+	brick.shader = preload("res://district/terrace.gdshader")
+	_add(KIT.mesh_node(st, brick, "plaza", false), "plaza", 1200.0)
 
 static func KIT_v2(a) -> Vector2:
 	return Vector2(float(a[0]), float(a[1]))
@@ -908,10 +937,12 @@ func drawn_path_node(p: Dictionary, pts: Array) -> Node3D:
 func overlook_node() -> Node3D:
 	var o: Dictionary = district.data.park.overlook
 	var q: Vector2 = district.to_world_uv(Vector2(float(o.u), float(o.v)))
-	var look := KIT_v2(o.look_at)
-	var dir := (look - q).normalized()
-	var n := KIT.overlook(float(o.size[0]), float(o.size[1]), 3.5)
-	n.position = Vector3(q.x, gy(q) + 0.45, q.y)
+	# Run the boardwalk out from the trailhead. Its open side sits level
+	# with the path and its piles reach down the sloping riverbank.
+	var back: Vector2 = district.to_world_uv(Vector2(float(o.u), float(o.v) - float(o.size[1]) * .5))
+	var dir := (q - back).normalized()
+	var n := KIT.overlook(float(o.size[0]), float(o.size[1]), 6.0)
+	n.position = Vector3(q.x, park_ground(back, _ground_lift + .08) - .21, q.y)
 	n.rotation.y = atan2(-dir.x, -dir.y)
 	var lbl := Label3D.new()
 	lbl.text = str(o.name)
@@ -922,7 +953,7 @@ func overlook_node() -> Node3D:
 	lbl.outline_size = 8
 	lbl.position = Vector3(0, 1.5, float(o.size[1]) * 0.5)
 	n.add_child(lbl)
-	_box_collider(Transform3D(n.basis, n.position + Vector3(0, -0.15, 0)), Vector3(float(o.size[0]), 0.5, float(o.size[1])), "overlook")
+	_box_collider(Transform3D(n.basis, n.position + Vector3(0, -.04, 0)), Vector3(float(o.size[0]), 0.5, float(o.size[1])), "overlook")
 	return n
 
 # --- construction and the finished extras ------------------------------------------------------------------------------
@@ -937,25 +968,39 @@ func _cranes(d: Dictionary):
 
 func _finished_extras(d: Dictionary):
 	var data: Dictionary = district.data
-	# park lamps every ~14 m along the laid paths, a bench every other lamp, two at the overlook
+	# Fixtures follow the saved ride, including curves where the rider went
+	# around a slope. Space them by distance, never by the number of samples.
 	var lamps := []
-	for p in data.park.paths:
-		for k in range(1, p.nodes.size()):
-			var a: Vector2 = district.to_world_uv(KIT_v2(p.nodes[k - 1]))
-			var b: Vector2 = district.to_world_uv(KIT_v2(p.nodes[k]))
-			var L := a.distance_to(b)
-			var n := maxi(1, int(L / 14.0))
-			for i in n:
-				var t := (i + 0.5) / n
-				var side := Vector2(-(b - a).y, (b - a).x).normalized() * 2.4 * (1.0 if i % 2 == 0 else -1.0)
-				lamps.append([a.lerp(b, t) + side, (b - a).normalized(), i % 2 == 0, -side.normalized()])
+	var walks := []
+	for path in data.park.paths:
+		var points := _walk_points(d, path)
+		walks.append(points)
+		var distance := 8.0
+		var index := 0
+		for k in range(1, points.size()):
+			var a: Vector2 = points[k-1]
+			var delta: Vector2 = points[k] - a
+			var along := delta.normalized()
+			while distance < delta.length():
+				var side := along.orthogonal() * (1.0 if index % 2 else -1.0)
+				var q := a + along * distance + side * 2.65
+				# Leave the street crossing and the far river bank free of furniture.
+				if Geometry2D.is_point_in_polygon(q, district.ring) and lamps.size() < 24:
+					lamps.append([q, along, index % 2 == 0, -side])
+				distance += 15.0
+				index += 1
+			distance -= delta.length()
 	var posts := []
 	var benches := []
 	for l in lamps:
 		var q: Vector2 = l[0]
+		if not _beside_walk(q, walks, 2.1): continue
+		if posts.any(func(xf): return xf.origin.distance_squared_to(Vector3(q.x,gy(q),q.y)) < 36.0): continue
 		posts.append(Transform3D(Basis.IDENTITY, Vector3(q.x, gy(q), q.y)))
 		if l[2]:  # a bench beside it, looking at the path, its flower pots at both ends
 			var bq: Vector2 = q + l[1] * 3.6 - l[3] * 0.5
+			if not Geometry2D.is_point_in_polygon(bq, district.ring): continue
+			if not _beside_walk(bq, walks, 2.6) or not _beside_walk(bq + l[1]*1.8, walks, 2.3) or not _beside_walk(bq - l[1]*1.8, walks, 2.3): continue
 			var seat := Transform3D(Basis(Vector3.UP, atan2(l[3].x, l[3].y)), Vector3(bq.x, gy(bq), bq.y))
 			benches.append(seat)
 			_box_collider(seat * Transform3D(Basis.IDENTITY, Vector3(0, 0.45, 0)), Vector3(3.6, 0.9, 0.8), "park_bench")
@@ -965,30 +1010,24 @@ func _finished_extras(d: Dictionary):
 	var pv: Dictionary = data.park.get("pavilion", {})
 	if not pv.is_empty():
 		var pr: Array = pv.rect
-		var pst := KIT.begin()
-		var pglo := KIT.begin()
-		var pc := Vector2((pr[0] + pr[2]) * 0.5, (pr[1] + pr[3]) * 0.5)
-		var pw: Vector2 = district.to_world_uv(pc)
+		var center := Vector2((pr[0] + pr[2]) * .5, (pr[1] + pr[3]) * .5)
+		var pw: Vector2 = district.to_world_uv(center)
 		var y0 := gy(pw)
-		var sz := Vector3(pr[2] - pr[0], float(pv.height), pr[3] - pr[1])
-		KIT.box(pst, Vector3(0, sz.y * 0.5, 0), Vector3(sz.x - 1.0, sz.y, sz.z - 1.0), Color(0.3, 0.42, 0.48))
-		KIT.box(pst, Vector3(0, sz.y + 0.3, 0), Vector3(sz.x + 1.6, 0.6, sz.z + 1.6), KIT.CEDAR)
-		KIT.box(pst, Vector3(0, sz.y + 0.62, 0), Vector3(sz.x + 1.4, 0.08, sz.z + 1.4), Color("8f908c"))
-		for cx in [-0.5, 0.5]:
-			for cz in [-0.5, 0.5]:
-				KIT.box(pst, Vector3(cx * (sz.x - 0.6), sz.y * 0.5, cz * (sz.z - 0.6)), Vector3(0.6, sz.y, 0.6), KIT.LIME)
-		KIT.box(pglo, Vector3(0, sz.y * 0.5, 0), Vector3(sz.x - 1.1, sz.y * 0.7, sz.z - 1.1), Color(1, 0.8, 0.55, 1))
-		var pn := Node3D.new()
-		pn.name = "pavilion"
+		var sz := Vector3(pr[2]-pr[0], float(pv.height), pr[3]-pr[1])
+		var pn := KIT.park_pavilion(sz)
 		pn.transform = Transform3D(district.frame.basis, Vector3(pw.x, y0, pw.y))
-		pn.add_child(KIT.mesh_node(pst, KIT.vc_mat(0.6), "pavilion"))
-		pn.add_child(KIT.mesh_node(pglo, KIT.glow_mat(Color(1.0, 0.78, 0.5), 0.5), "pavilion_glow", false))
 		_add(pn, "pavilion", 600.0)
-		_box_collider(Transform3D(district.frame.basis, Vector3(pw.x, y0 + sz.y * 0.5, pw.y)), sz, "pavilion")
+		# A shaded walk runs around the kiosk. Only the counter and its posts are solid.
+		_box_collider(pn.transform * Transform3D(Basis.IDENTITY,Vector3(0,1,0)), Vector3(sz.x-5.0,7.0,sz.z-6.0), "pavilion")
+		for x in [-1,1]:
+			for z in [-1,1]:
+				var foot := Vector3(x*(sz.x*.5-.45),1,z*(sz.z*.5-.45))
+				_box_collider(pn.transform * Transform3D(Basis.IDENTITY,foot),Vector3(.4,7,.4),"pavilion_post")
 	var rocks := []
 	var tables := []
 	for b in data.park.get("boulders", []):
 		var q: Vector2 = district.to_world_uv(KIT_v2(b))
+		if not _beside_walk(q, walks, 3.2): continue
 		var turn: float = q.x * 1.7
 		rocks.append(Transform3D(Basis(Vector3.UP, turn).scaled(Vector3(1.5, 1.05, 1.2)), Vector3(q.x, gy(q) + 0.25, q.y)))
 		rocks.append(Transform3D(Basis(Vector3.UP, turn + 2.0).scaled(Vector3(0.8, 0.6, 0.7)), Vector3(q.x + 1.7, gy(q + Vector2(1.7, 0.9)) + 0.12, q.y + 0.9)))
@@ -996,9 +1035,8 @@ func _finished_extras(d: Dictionary):
 		var pr: Array = pv.rect
 		for k in 3:
 			var tq: Vector2 = district.to_world_uv(Vector2(lerpf(pr[0], pr[2], 0.2 + 0.3 * k), pr[3] + 3.0))
-			tables.append(Transform3D(Basis(Vector3.UP, k * 0.9), Vector3(tq.x, gy(tq) + _ground_lift, tq.y)))
+			tables.append(Transform3D(Basis(Vector3.UP, k * 0.9), Vector3(tq.x, gy(tq) + .18, tq.y)))
 	_set_out(_site_thing("boulder"), rocks, "boulders", 400.0, KIT.vc_mat(0.95))
-	_set_out(BISTRO, tables, "cafe_tables", 160.0)
 	# a district plaque where the "Future home" sign stood
 	var q: Vector2 = district.sign_xz()
 	var s: Dictionary = data.before.sign
@@ -1007,28 +1045,51 @@ func _finished_extras(d: Dictionary):
 	var f := Vector2(float(s.face[0]), float(s.face[1])).normalized()
 	n.rotation.y = atan2(f.x, f.y)
 	_add(n, "plaque", 300.0)
-	# planters along Webster St between the blocks
+	# Frame the cafe rather than leaving planters inside the ballroom.
 	var planters := []
-	for u in [24.0, 64.0, 104.0, 128.0]:
-		for v in [-10.0, 10.0]:
-			var c: Vector2 = district.to_world_uv(Vector2(u, v))
-			planters.append(Transform3D(district.frame.basis, Vector3(c.x, gy(c), c.y)))
+	for pt in [Vector2(56,102), Vector2(62,103), Vector2(89,101), Vector2(96,99), Vector2(106,99), Vector2(112,99)]:
+		var c: Vector2 = district.to_world_uv(pt)
+		if not _beside_walk(c, walks, 2.5): continue
+		planters.append(Transform3D(district.frame.basis, Vector3(c.x, gy(c)+.12, c.y)))
+	for pt in [Vector2(66,102), Vector2(72,103), Vector2(79,103), Vector2(85,101)]:
+		var tq: Vector2 = district.to_world_uv(pt)
+		if _beside_walk(tq, walks, 3.0):
+			tables.append(Transform3D(district.frame.basis, Vector3(tq.x, gy(tq)+.13, tq.y)))
+	_set_out(BISTRO, tables, "cafe_tables", 160.0)
 	_set_out(TOWN.PLANTER, planters, "planters", 350.0)
-	_lawn_planting(d)
+	_lawn_planting(d, walks)
+
+func _walk_points(d: Dictionary, path: Dictionary) -> PackedVector2Array:
+	var points := PackedVector2Array()
+	var drawn = d.drawn.get(path.id) if d.get("drawn") is Dictionary else null
+	if drawn is Array and drawn.size() >= 2:
+		for q in drawn: points.append(KIT_v2(q))
+	else:
+		for q in path.nodes: points.append(district.to_world_uv(KIT_v2(q)))
+	return points
+
+static func _beside_walk(q: Vector2, walks: Array, clearance: float) -> bool:
+	for path in walks:
+		for i in range(1, path.size()):
+			if Geometry2D.get_closest_point_to_segment(q,path[i-1],path[i]).distance_to(q) < clearance: return false
+	return true
 
 # b36 resume (Bennett: never sparse): the finished Open Park gets the planting of the FPCC drawings: shade trees through
 # the lawns (on a jittered 11 m grid, clear of the paths, the planned trees and the lawn edges), shrub borders and
-# flower beds along each lawn's edge, and mowing stripes.
+# flower beds along each lawn's edge.
 var lawn_trees := 0  # shade trees planted through the lawns (checks read it)
-func _lawn_planting(d: Dictionary):
+func _lawn_planting(d: Dictionary, walks: Array):
 	var data: Dictionary = district.data
 	var beds := KIT.begin()
-	var stripes := KIT.begin()
 	var avoid := PackedVector2Array()
 	for t in data.park.trees: avoid.append(KIT_v2(t))
 	var legs := []
-	for pth in data.park.paths:
-		for k in range(1, pth.nodes.size()): legs.append([KIT_v2(pth.nodes[k - 1]), KIT_v2(pth.nodes[k])])
+	for path in walks:
+		for k in range(1, path.size()): legs.append([district.to_local_uv(path[k-1]), district.to_local_uv(path[k])])
+	var pavilion: Array = data.park.pavilion.rect
+	var shade := Rect2(pavilion[0], pavilion[1], pavilion[2]-pavilion[0], pavilion[3]-pavilion[1]+4.0).grow(2.5)
+	legs.append([Vector2(112,103),Vector2(118,111)])
+	legs.append([Vector2(100,104),Vector2(100,118)])
 	var ov: Dictionary = data.park.overlook
 	avoid.append(Vector2(float(ov.u), float(ov.v)))
 	var n_tree := 0
@@ -1045,7 +1106,7 @@ func _lawn_planting(d: Dictionary):
 				var h := absi(hash(Vector2i(roundi(u), roundi(v))))
 				var q := Vector2(u + float(h % 7) - 3.0, v + float((h / 7) % 7) - 3.0)
 				v += 11.0
-				if not Geometry2D.is_point_in_polygon(q, poly) or _edge_dist(q, poly) < 3.2: continue
+				if shade.has_point(q) or not Geometry2D.is_point_in_polygon(q, poly) or _edge_dist(q, poly) < 3.2: continue
 				var ok := true
 				for a in avoid:
 					if a.distance_to(q) < 6.5: ok = false
@@ -1075,7 +1136,7 @@ func _lawn_planting(d: Dictionary):
 				var near_path := false
 				for lg in legs:
 					if Geometry2D.get_closest_point_to_segment(q, lg[0], lg[1]).distance_to(q) < 3.5: near_path = true
-				if near_path: continue
+				if near_path or shade.has_point(q): continue
 				var w: Vector2 = district.to_world_uv(q)
 				var y := gy(w) + _ground_lift
 				var hh := absi(hash(Vector2i(roundi(q.x * 3.0), roundi(q.y * 3.0))))
@@ -1085,25 +1146,8 @@ func _lawn_planting(d: Dictionary):
 				else: green.append(bush)
 		_shrubs("shrub_round", green, "%s_shrubs" % l.id)
 		_shrubs("shrub_flowering", flowering, "%s_flowers" % l.id)
-		# mowing stripes: wide alternate bands a shade lighter, across the lawn along u
-		var su := lb.position.x
-		var band := 0
-		while su < lb.end.x:
-			if band % 2 == 0:
-				var rect := PackedVector2Array([Vector2(su, lb.position.y), Vector2(su + 4.0, lb.position.y), Vector2(su + 4.0, lb.end.y), Vector2(su, lb.end.y)])
-				for part in Geometry2D.intersect_polygons(poly, rect):
-					var wp := PackedVector2Array()
-					for q in part: wp.append(district.to_world_uv(q))
-					KIT.drape_poly(stripes, wp, Callable(self, "gy"), _ground_lift + 0.05, Color.WHITE, 4.0)
-			su += 4.0
-			band += 1
 	lawn_trees = n_tree
 	_add(KIT.mesh_node(beds, KIT.vc_mat(0.9), "lawn_beds", false), "", 450.0)
-	var pale := StandardMaterial3D.new()  # a breath of light over the grass, so the blades still show in the bands
-	pale.albedo_color = Color(1.0, 1.0, 0.8, 0.07)
-	pale.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	pale.roughness = 0.95
-	_add(KIT.mesh_node(stripes, pale, "lawn_stripes", false), "", 700.0)
 
 static func _edge_dist(q: Vector2, poly: PackedVector2Array) -> float:
 	var best := INF

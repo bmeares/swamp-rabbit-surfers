@@ -43,6 +43,7 @@ func _spawn_kid(i: int):
 # The kid runs to the next spot in the queue and waves there.
 func _send(kid: Dictionary):
 	if is_instance_valid(kid.marker): kid.marker.queue_free()
+	if kid.get("run"): kid.run.kill()
 	kid.spot = -1
 	var taken: Array = kids.map(func(k): return k.spot)
 	var free: Array = queue.filter(func(i): return i not in taken)
@@ -58,9 +59,12 @@ func _send(kid: Dictionary):
 	finale.content._clip(node, "walk")
 	var secs := clampf(from.distance_to(to) / 5.0, .4, 3.0)
 	var tw := node.create_tween()
-	tw.tween_property(node, "global_position", ground(to + d.normalized().orthogonal() * 1.4), secs)
+	kid.run = tw
+	var stand := to + d.normalized().orthogonal() * 1.4
+	tw.tween_method(func(at: Vector2): node.global_position = ground(at), from, stand, secs)
 	tw.tween_callback(func():
 		if not is_instance_valid(node): return
+		node.rotation.y = atan2(stand.x - to.x, stand.y - to.y)
 		finale.content._clip(node, "wave"))
 	kid.spot = next
 	kid.marker = add(PROPS.tree_spot(), to)

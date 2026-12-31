@@ -85,7 +85,7 @@ static func puff(st: SurfaceTool, at: Vector3, radius: Vector3, region: float, s
 					pos.z += d.z*.016
 				_v(st,pos,(d/radius).normalized(),dye,limb,pivot)
 
-static func person() -> ArrayMesh:
+static func person(skating := false) -> ArrayMesh:
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	for s: float in [1.,-1.]:
@@ -94,7 +94,14 @@ static func person() -> ArrayMesh:
 		seg(st,Vector3(.112*s,.991,0),Vector3(.137*s,.092,0),.119,.082,5,1.,s,leg)
 		puff(st,Vector3(.137*s,.081,-.057),Vector3(.122,.081,.205),4.,5,s,leg)
 		seg(st,Vector3(.204*s,1.422,0),Vector3(.284*s,1.137,0),.101,.083,5,0.,-2.*s,arm)
-		seg(st,Vector3(.284*s,1.153,0),Vector3(.314*s,.812,-.033),.073,.062,4,2.,-2.*s,arm)
+		seg(st,Vector3(.284*s,1.153,0),Vector3(.314*s,.812,-.033),.073,.062,4,0. if skating else 2.,-2.*s,arm)
+		if skating:
+			puff(st,Vector3(.314*s,.822,-.033),Vector3(.09,.11,.09),5.,6,-2.*s,arm)
+			seg(st,Vector3(.137*s,.018,-.22),Vector3(.137*s,.018,.09),.024,.024,5,5.,s,leg)
+	if skating:
+		puff(st,Vector3(0,1.855,0),Vector3(.304,.2,.31),0.,10)
+		puff(st,Vector3(0,2.05,0),Vector3.ONE*.075,10.,6)
+		puff(st,Vector3(0,1.429,0),Vector3(.263,.088,.25),10.,9)
 	puff(st,Vector3(0,1.21,0),Vector3(.295,.327,.221),0.,7,0.,Vector2.ZERO,0.)
 	puff(st,Vector3(0,1.653,-.008),Vector3(.28,.302,.274),2.,8,0.,Vector2.ZERO,3.)
 	puff(st,Vector3(0,1.665,.141),Vector3(.29,.208,.152),3.,6)

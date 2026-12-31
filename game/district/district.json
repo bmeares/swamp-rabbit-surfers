@@ -14,7 +14,7 @@
  "buildings": [
   {"id": "grand_ballroom", "name": "Conference Center: Grand Ballroom", "short": "Grand Ballroom", "kind": "conference", "stage": "conference",
    "pad": {"u": 64, "v": 44, "rot": 0}, "height": 22,
-   "wall": "d8ccb4", "accent": "b8814f", "glass": "6a96ac", "win": [1.8, 5.0], "lit": 0.7,
+   "wall": "d8ccb4", "accent": "b8814f", "glass": "25495a", "win": [1.8, 5.0], "lit": 0.7,
    "parts": [
     {"t": "glass", "pts": [[36, -11], [118, -11], [118, 10], [92, 10], [92, 84], [86, 95], [74, 100], [64, 96], [63.5, 84.5], [32, 38], [30, 23], [36, 23]], "y": [0, 6.6], "round": 6},
     {"t": "terrace", "pts": [[36, -11], [118, -11], [118, 10], [92, 10], [92, 84], [86, 95], [74, 100], [64, 96], [63.5, 84.5], [32, 38], [30, 23], [36, 23]], "y": 6.6, "grow": 3.0, "round": 6},
@@ -27,13 +27,13 @@
     {"t": "stone", "rect": [36, 24, 41, 29], "y": [0, 18]},
     {"t": "stone", "rect": [104, -12, 112, -4], "y": [0, 18]},
     {"t": "cafe", "pts": [[64, 96], [74, 100], [86, 95]], "y": [0, 5], "label": "Tenant"},
-    {"t": "stair", "center": [80, 82], "r": 16, "a0": 70, "a1": 20, "rise": 6, "width": 4}
+    {"t": "stair", "center": [80, 82], "r": 16, "a0": 70, "a1": 20, "rise": 7.1, "width": 4}
    ],
    "people": 1200, "people_label": "conference guests",
    "fact": "The Grand Ballroom is the big central hall; the curved glass pre-function floors wrap it with terraces over the park."},
   {"id": "junior_ballroom", "name": "Conference Center: Junior Ballroom", "short": "Junior Ballroom", "kind": "conference", "stage": "conference",
    "pad": {"u": 21.75, "v": 5.75, "rot": 0}, "height": 17,
-   "wall": "d8ccb4", "accent": "b8814f", "glass": "6a96ac", "win": [1.8, 5.0], "lit": 0.7,
+   "wall": "d8ccb4", "accent": "b8814f", "glass": "25495a", "win": [1.8, 5.0], "lit": 0.7,
    "parts": [
     {"t": "glass", "rect": [8, -11, 35.5, 22.5], "y": [0, 5.5]},
     {"t": "terrace", "rect": [8, -11, 35.5, 22.5], "y": 5.5, "grow": 1.2},

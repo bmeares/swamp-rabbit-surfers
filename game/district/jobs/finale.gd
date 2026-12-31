@@ -292,7 +292,7 @@ func _task_finished(cur: Dictionary):
 	var qs: Dictionary = content.st().quests[RULES.QUEST]
 	var index := int(qs.step)
 	content.advance(RULES.QUEST)
-	_crew_spot = Vector2.INF
+	crew_hide()
 	if task == "park" and content.st().quests.has(RULES.QUEST):
 		hud.show_card("THE DISTRICT IS BUILT", 2.6, PROPS.GOLD)
 		hud.say("Knox", "Come find me for the ribbon. Bring everybody.", 4.0)
@@ -302,7 +302,7 @@ func _task_finished(cur: Dictionary):
 func _after_convoy():
 	if content.st().quests.has(RULES.QUEST) and content.step(RULES.QUEST).get("task", "") == "convoy":
 		content.advance(RULES.QUEST)
-	_crew_spot = Vector2.INF
+	crew_hide()
 
 # The finished district: built, the hoarding down, the medal paid once per level (district.json meter.medals.bucks).
 func _open_district():
@@ -350,7 +350,7 @@ func start_free(opts := {}) -> bool:
 func _end_free():
 	var d := district()
 	free_run = {}
-	_crew_spot = Vector2.INF
+	crew_hide()
 	if d: d.refresh_world()
 
 # Leave a rebuild early (the district stays as it was).
@@ -457,14 +457,12 @@ func crew_hide():
 
 func _place_crew():
 	if not _crew_spot.is_finite(): return
-	var ids: Array = _crew.keys()
-	ids.sort_custom(func(a, b): return CREW_SHOW.find(a) < CREW_SHOW.find(b))
 	var face := (_crew_face - _crew_spot).normalized() if _crew_face.distance_to(_crew_spot) > .1 else Vector2(0, -1)
 	var side := face.orthogonal()
-	for i in ids.size():
-		var n: Node3D = _crew[ids[i]]
+	for i in CREW_SHOW.size():
+		var n: Node3D = _crew.get(CREW_SHOW[i])
 		if not is_instance_valid(n): continue
-		var off := (float(i) - float(ids.size() - 1) * .5) * 1.7
+		var off := (float(i) - float(CREW_SHOW.size() - 1) * .5) * 1.7
 		var at := _crew_spot + side * off - face * absf(off) * .18
 		n.visible = true
 		n.global_position = ground(at)

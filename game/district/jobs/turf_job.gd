@@ -26,8 +26,9 @@ func begin():
 		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; mi.visibility_range_end = 600.0
 		var pts: Array = []
 		for q in poly: pts.append(uv(q))
-		root.add_child(PROPS.ribbon(pts, .9, PROPS.GOLD, Callable(district, "gy"), .3, true))
-		var entry := {"l": l, "cells": cells, "covered": {}, "mi": mi, "verts": PackedVector3Array(), "idx": PackedInt32Array(), "dirty": false, "poly": poly}
+		var border := PROPS.ribbon(pts, .9, PROPS.GOLD, district.view.park_drape(.30), 0.0, true)
+		root.add_child(border)
+		var entry := {"l": l, "border": border, "cells": cells, "covered": {}, "mi": mi, "verts": PackedVector3Array(), "idx": PackedInt32Array(), "dirty": false, "poly": poly}
 		lawns.append(entry)
 		for i in covered: _show_cell(entry, int(i))
 		flush(entry)
@@ -121,6 +122,7 @@ func _lawn_done(entry: Dictionary):
 	state.done[l.id] = true
 	saved.cov.erase(l.id)
 	entry.mi.queue_free()
+	entry.border.queue_free()
 	var n: Node3D = district.view.lawn_node(l)
 	district.view.add_child(n); district.view.items[str(l.id)] = n
 	n.position.y = -.12                             # it settles up out of the earth (its mesh lies in world meters, so never scale it)

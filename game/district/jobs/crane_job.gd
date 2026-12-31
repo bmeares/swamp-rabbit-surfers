@@ -4,7 +4,8 @@ extends "res://district/jobs/job.gd"
 # and, from Medium up, wind gusts shove it (the flags stream first). A centered, square drop is a GOLD FIT (the old
 # plan-placement medal); an off drop still seats and is nudged onto the plan with fewer stars. Then the building
 # stacks up floor by floor while the crew cheers. Three drops a visit, swaying more each time.
-const HANG_M := 16.0           # m the load hangs above the ground
+const JIB := 76.0
+const HANG_M := 12.0           # m the load hangs above the ground
 const CHECK_S := 0.2           # s between live fit readouts
 var drops: Array = []
 var di := 0
@@ -28,7 +29,9 @@ var gust_t := 0.0
 var live_fit := 0.0
 var _check := 0.0
 var drop_base := 0
-var shadow: MeshInstance3D    # the load's footprint projected on the ground: gold when centered and square
+var shadow: MeshInstance3D    # the load's footprint projected on the ground: green when centered and square
+var _slab_center: Vector2
+var _reach := 1.0
 var _shadow_ok: StandardMaterial3D
 var _shadow_off: StandardMaterial3D
 
@@ -41,14 +44,14 @@ func begin():
 	for id in RULES.DROPS.get(task, []):
 		if not state.placed.has(id): drops.append(id)
 	if drops.is_empty(): return
-	crane = KIT.crane(54.0, 60.0); root.add_child(crane)
+	crane = KIT.crane(54.0, JIB); root.add_child(crane)
 	crane.get_node("slew/hook").hide()      # the load hangs from its own
-	var cm := BoxMesh.new(); cm.size = Vector3(.16, 1.0, .16)
+	var cm := BoxMesh.new(); cm.size = Vector3(.24, 1.0, .24)
 	cable = MeshInstance3D.new(); cable.mesh = cm; cable.material_override = PROPS.unshaded(Color("3b3d3f")); root.add_child(cable)
 	for k in 2:
 		var f: Node3D = PROPS.flag(); root.add_child(f); flags.append(f)
 	_next_drop()
-	say("", "Onto the gold outline · %s to lower" % load("res://ui/input_prompts.gd").action("use"), 4.5)
+	say("", "Line up until green · %s to lower" % load("res://ui/input_prompts.gd").action("use"), 4.5)
 
 func _next_drop():
 	var id: String = drops[di]
@@ -56,7 +59,8 @@ func _next_drop():
 	pad = Vector2(float(spec.pad.u), float(spec.pad.v)); pad_rot = float(spec.pad.rot)
 	var fb: Rect2 = KIT.footprint_bounds(spec)
 	size = maxf(fb.size.x, fb.size.y)
-	var centre_uv := pad + fb.get_center()
+	_slab_center = fb.get_center()
+	var centre_uv := pad + _slab_center
 	var start_dir := Vector2(1, 0).rotated(0.9 + 1.7 * (drop_base + di))
 	hook = uv(pad) + start_dir * (size * .45 + 10.0)  # the hook carries the building's plan origin (its pad point)
 	if outline: outline.queue_free()
@@ -64,23 +68,49 @@ func _next_drop():
 	for poly in KIT.footprints(spec):
 		var pts: Array = []
 		for c in poly: pts.append(uv(pad + (c as Vector2).rotated(deg_to_rad(pad_rot))))
-		outline.add_child(PROPS.ribbon(pts, 1.3, PROPS.GOLD, Callable(district, "gy"), .4, true))
+		outline.add_child(PROPS.ribbon(pts, 1.3, PROPS.GOLD, district.view.park_drape(.32), 0.0, true))
 	var tag_at: Vector2 = uv(centre_uv)
 	var label := PROPS.tag(outline, str(spec.short), 3.0)
 	label.position = ground(tag_at) + Vector3.UP * 3.0
 	if load_node: load_node.queue_free()
-	load_node = KIT.building(spec); root.add_child(load_node)
+	load_node = _rigged_slab(fb); root.add_child(load_node)
 	if shadow: shadow.queue_free()
-	if _shadow_ok == null: _shadow_ok = PROPS.unshaded(PROPS.GOLD); _shadow_off = PROPS.unshaded(Color(1, 1, 1))
+	if _shadow_ok == null: _shadow_ok = PROPS.unshaded(PROPS.GREEN); _shadow_off = PROPS.unshaded(Color(1, 1, 1))
 	shadow = PROPS.outline(KIT.footprints(spec), 1.0); root.add_child(shadow)
-	var side := uv(centre_uv) + Vector2(-1, 0.4).normalized() * (size * .6 + 14.0)
+	# Work from the service lane beside the pad. Keep the mast out of the halls.
+	var side := uv(Vector2(126, 3))
 	crane.global_position = ground(side)
 	for k in flags.size():
 		(flags[k] as Node3D).global_position = ground(uv(centre_uv) + Vector2(1, 0).rotated(k * PI + .5) * (size * .55 + 6.0))
 	lowering = -1.0
 	if shadow: shadow.visible = true
 	gust = Vector2.ZERO; gust_t = RULES.GUST_EVERY * .6
+	gust_warn = 0.0
+	_check = 0.0
+	_place_load(HANG_M)
+	_frame(0.0)
 	finale.crew_watch(side + Vector2(0, 1).rotated(.6) * 12.0, uv(centre_uv))
+
+# A real floor plate with edge formwork and four slings, in the footprint
+# used for scoring. The building grows from the plate after touchdown.
+func _rigged_slab(bounds: Rect2) -> Node3D:
+	var st := KIT.begin()
+	var apex := Vector3(_slab_center.x, 8.0, _slab_center.y)
+	var plates := KIT.footprints(spec)
+	for poly in plates:
+		KIT._band(st, poly, 0, 1.45, Color("b88447"))
+		KIT.cap(st, poly, 1.45, Color("e5d8bc"), Vector2.ZERO, false, false)
+		KIT.cap(st, poly, 0, Color("79766e"), Vector2.ZERO, true, false)
+	for corner in [bounds.position, bounds.end, Vector2(bounds.end.x,bounds.position.y), Vector2(bounds.position.x,bounds.end.y)]:
+		var anchor := Vector2.INF
+		for poly in plates:
+			for q: Vector2 in poly:
+				if q.distance_squared_to(corner) < anchor.distance_squared_to(corner): anchor = q
+		var foot := Vector3(anchor.x,1.45,anchor.y)
+		KIT._beam(st,foot,apex,.15,Color("353b42"))
+		KIT.box(st,foot,Vector3.ONE * 1.25,PROPS.GOLD)
+	KIT.box(st,apex,Vector3(1.8,1.4,1.8),PROPS.GOLD)
+	return KIT.mesh_node(st, KIT.vc_mat(), "floor_plate", false)
 
 func _load_xz() -> Vector2:
 	return hook + RULES.sway(t, level, drop_base + di) + gust
@@ -151,29 +181,32 @@ func _place_load(lift: float):
 	var at: Vector2 = district.to_local_uv(_load_xz())
 	var xf: Transform3D = district.view.building_xf(spec, at.x, at.y, pad_rot + _twist())
 	load_node.global_transform = xf
-	load_node.scale = Vector3(1.0, 1.0 / float(RULES.storeys(float(spec.height))), 1.0)
 	load_node.global_position.y = xf.origin.y + lift
-	var fc: Vector2 = KIT.footprint_bounds(spec).get_center()
-	var centre: Vector3 = xf * Vector3(fc.x, 0, fc.y)
-	var top := Vector3(centre.x, load_node.global_position.y + float(spec.height) / RULES.storeys(float(spec.height)) + .5, centre.z)
-	# the cable runs up to the hook, so it leans the way the load swings
+	var centre: Vector3 = xf * Vector3(_slab_center.x, 0, _slab_center.y)
+	var top := centre + Vector3.UP * (lift + 8.0)
 	var lean: Vector2 = Vector2(centre.x, centre.z) - _load_xz() + hook
-	var hook_at := Vector3(lean.x, top.y + 16.0, lean.y)
-	cable.global_position = (top + hook_at) * .5
-	cable.look_at(hook_at, Vector3.RIGHT if absf((hook_at - top).normalized().y) < .99 else Vector3.FORWARD)
-	cable.rotate_object_local(Vector3.RIGHT, PI * .5)
-	cable.scale = Vector3(1, top.distance_to(hook_at), 1)
+	var slew: Node3D = crane.get_node("slew")
+	var hook_at := Vector3(lean.x, slew.global_position.y, lean.y)
+	var d := lean - Vector2(crane.global_position.x, crane.global_position.z)
+	slew.rotation.y = atan2(-d.y, d.x)
+	# Extend only if needed. The trolley can travel back in along the boom.
+	if d.length() + 2.0 > _reach * JIB:
+		_reach = (d.length() + 2.0) / JIB
+		for part in ["jib", "stays", "beacon"]: slew.get_node(part).scale.x = _reach
+	var span := hook_at - top
+	var basis := Basis(Quaternion(Vector3.UP, span.normalized()))
+	basis.y = span
+	cable.global_transform = Transform3D(basis, (top + hook_at) * .5)
 	cable.visible = lift > .2
-	shadow.global_transform = Transform3D(xf.basis, Vector3(xf.origin.x, gy(Vector2(centre.x, centre.z)) + .35, xf.origin.z))
+	shadow.global_transform = Transform3D(xf.basis, Vector3(xf.origin.x, xf.origin.y + 2.2, xf.origin.z))
 	var squared: bool = district.to_local_uv(_load_xz()).distance_to(pad) <= RULES.MAGNET_M and absf(_twist()) <= RULES.SQUARE_DEG
 	shadow.material_override = _shadow_ok if squared else _shadow_off
-	var slew: Node3D = crane.get_node("slew")
-	var d := Vector2(top.x, top.z) - Vector2(crane.global_position.x, crane.global_position.z)
-	slew.rotation.y = atan2(-d.y, d.x)
 
 func _frame(dt: float):
-	var c: Vector3 = ground(uv(pad + KIT.footprint_bounds(spec).get_center()))
-	view(c.lerp(crane.global_position, .2), 0.35, size * 1.35 + 70.0, 36.0, dt)  # the whole outline, the load and the tower
+	var c := ground(uv(pad + _slab_center))
+	var load_at := load_node.global_transform * Vector3(_slab_center.x,0,_slab_center.y) if load_node else c
+	var focus := c.lerp(load_at,.45)
+	view(focus, .35, size * 1.28 + 26.0 + c.distance_to(load_at) * 1.1, 62.0, dt)
 
 func _touchdown():
 	lowering = -1.0
@@ -255,4 +288,4 @@ func readout() -> String:
 	if di >= drops.size(): return ""
 	var wind := " · wind!" if gust_warn > 0.0 or gust.length() > .5 else ""
 	var count: int = RULES.DROPS[task].size()
-	return "Load %d of %d · fits %d%%%s" % [count - drops.size() + di + 1, count, roundi(live_fit * 100.0), wind]
+	return "Load %d of %d · %d%% aligned%s" % [count - drops.size() + di + 1, count, roundi(live_fit * 100.0), wind]

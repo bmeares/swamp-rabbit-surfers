@@ -16,6 +16,9 @@ var _last_beat := -1
 var _quarter := -1.0
 var _rising := 0.0            # s left of the garage-rising finale
 
+var _heading := 0.0
+var _turn: Tween
+
 func _init():
 	machine = true
 
@@ -46,11 +49,17 @@ func _bay_xz() -> Vector2:
 
 func _place():
 	var r: Array = _section(order[bi]).rect
-	var edge := uv(Vector2(r[2] + 3.0, (r[1] + r[3]) * .5))
+	var edge := uv(Vector2(r[0] - 3.0 if r[2] > 125.0 else r[2] + 3.0, (r[1] + r[3]) * .5))
 	var c := _bay_xz()
-	var tw := excavator.create_tween()
-	tw.tween_property(excavator, "global_position", ground(edge), .9 if bi > 0 else .01)
-	excavator.rotation.y = atan2((c - edge).x, (c - edge).y)
+	if _turn: _turn.kill()
+	_heading = atan2((c - edge).x, (c - edge).y)
+	if bi == 0:
+		excavator.global_position = ground(edge)
+		excavator.rotation.y = _heading
+	else:
+		_turn = excavator.create_tween().set_parallel().set_trans(Tween.TRANS_SINE)
+		_turn.tween_property(excavator, "global_position", ground(edge), .9)
+		_turn.tween_property(excavator, "rotation:y", lerp_angle(excavator.rotation.y, _heading, 1.0), .55)
 	var side := (c - edge).normalized().orthogonal()
 	var tx := edge + side * 9.0
 	truck.global_position = ground(tx)
@@ -79,7 +88,7 @@ func tick(dt: float):
 	finale.hud.set_gauge("beat", fposmod(t, beat) / beat, float(RULES.lv(level, RULES.BEAT_WINDOW)) * 2.0 / beat)
 	var c := _bay_xz()
 	var ex := Vector2(excavator.global_position.x, excavator.global_position.z)
-	view(ground(ex.lerp(c, .45)) + Vector3.UP * 1.0, excavator.rotation.y + PI + 0.7, 40.0, 38.0, dt)
+	view(ground(ex.lerp(c, .45)) + Vector3.UP * 1.0, _heading + PI + 0.7, 40.0, 38.0, dt)
 	if Input.is_action_just_pressed("use"): _scoop()
 	elif Input.is_action_just_pressed("jump"): _dump()
 
@@ -105,9 +114,11 @@ func _dump():
 	saved.loads = int(saved.loads) + 1
 	if scoop_on and dump_on: saved.on_beat = int(saved.on_beat) + 1
 	var tw := arm.create_tween()
-	excavator.rotation.y += .6
+	_turn = excavator.create_tween().set_trans(Tween.TRANS_SINE)
+	var home := lerp_angle(excavator.rotation.y, _heading, 1.0)
+	_turn.tween_property(excavator, "rotation:y", home + .95, .18)
+	_turn.tween_property(excavator, "rotation:y", home, .29)
 	tw.tween_property(arm, "rotation:x", -.5, .15); tw.tween_property(arm, "rotation:x", 0.0, .2)
-	tw.parallel().tween_property(excavator, "rotation:y", excavator.rotation.y - .6, .3)
 	var top := truck.global_position + Vector3.UP * 4.0
 	if scoop_on and dump_on:
 		pop(top, "ON THE BEAT!", PROPS.GOLD, .8)
@@ -150,10 +161,10 @@ func _garage_rises():
 			deck.global_transform = Transform3D(district.frame.basis, ground(c) + Vector3.UP * (-9.0 + k * .2))
 			var tw := deck.create_tween()
 			tw.tween_interval(.25 * k + .1 * district.data.garage.sections.find(s))
-			tw.tween_property(deck, "global_position:y", gy(c) - 5.4 + k * 2.6, .7).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
-			tw.tween_interval(1.0)
+			tw.tween_property(deck, "global_position:y", gy(c) + .9 + k * 2.6, .7).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+			tw.tween_interval(.52)
 			tw.tween_property(deck, "global_position:y", gy(c) - 9.0, .6)
-	pop(ground(uv(Vector2(110, 40))) + Vector3.UP * 14.0, "1,250 SPACES!", PROPS.GOLD, 1.6)
+	pop(ground(uv(Vector2(110, 40))) + Vector3.UP * 14.0, "%s SPACES!" % String.num_int64(int(district.data.garage.spaces)), PROPS.GOLD, 1.6)
 	say("Knox", "The cars go below. The people get the riverfront.", 3.0)
 	sound("quest_complete")
 
