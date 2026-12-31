@@ -138,12 +138,22 @@ def render(version, notes, installers, artwork, site_url, platforms, mac_downloa
         {picture(shot, text,'(min-width: 65rem) 42rem, (min-width: 50rem) 52vw, 100vw',1280,800,720)}
         <span class="expand">{icon('zoom')}</span></a>
     </details>""" for i, (shot, label, body, text) in enumerate(MODES))
+    # The original 2.74.0 tarball and older releases predate the Desktop Mode installer.
+    deck_installer = version_key > (2, 74, 0) or (
+        version_key == (2, 74, 0) and '/update/installers/' in (installers.get('linux') or ''))
     downloads = []
     for system, label, size, help_text in platforms:
         link = installers.get(system)
         if not link:
             continue
         extra = ''
+        if system == 'linux':
+            help_text = (
+                'On Deck, switch to Desktop Mode. Extract the whole folder and move it to Home → Games.',
+                'Double-click the Install Swamp Rabbit Surfers icon.' if deck_installer else
+                'In Steam, add launch.sh as a Non-Steam Game.',
+                'Outside Steam, run launch.sh.')
+            extra = '<a href="#steam-setup">Steam Deck setup steps</a>'
         if system == 'macos' and mac_download(version, link) != link:
             size = 'Full download · Intel and Apple silicon'
             extra = f'<a class="alternate" href="{escape(link)}">Small launcher for macOS Tahoe or later</a>'
@@ -157,6 +167,18 @@ def render(version, notes, installers, artwork, site_url, platforms, mac_downloa
         <a class="button small" href="{escape(link)}" aria-label="Download for {escape(label)}">{icon('down')}Download</a>
         </li>""")
     systems = ''.join(downloads) or '<li>Downloads are being updated. Please check back soon.</li>'
+    if deck_installer:
+        deck_steps = (
+            '<p>Double-click the <strong>Install Swamp Rabbit Surfers.desktop</strong> icon. '
+            'The .desktop ending may be hidden. If you see a rename box, press Escape and double-click the picture above the name. '
+            'If KDE asks whether to trust the file, choose Execute or Continue for a download you trust.</p>'
+            '<p>Choose <strong>Add to Steam</strong> to install the game shortcut and artwork. '
+            'If prompted, save any open games, choose Steam → Exit, wait for Steam to close and select Try Again.</p>')
+    else:
+        deck_steps = (
+            '<p>In Steam, choose Games → Add a Non-Steam Game → Browse. Choose All Files, select '
+            '<strong>launch.sh</strong> in the extracted folder and click Add Selected Programs. '
+            'You can rename the shortcut from launch.sh to Swamp Rabbit Surfers in Properties.</p>')
     steam = ''
     if artwork and artwork.get('url'):
         steam = f'<p><a href="{escape(artwork["url"])}">Get Steam artwork and setup helpers</a> for an existing copy. Extract the Steam folder into the game folder.</p>'
@@ -170,5 +192,5 @@ def render(version, notes, installers, artwork, site_url, platforms, mac_downloa
         js=(HERE / 'greenville.js').read_text(encoding='utf-8'), symbols=symbols(), v=v, description=copy,
         site_url=site_url, og=f'{site_url}shots/{hero}.jpg', first=first, location=location, slides=slides,
         gallery=gallery, tour=tour, downloads=systems, notes=notes_html, audio=audio(), city_keys=city_keys,
-        sunday_keys=sunday_keys, steam=steam,
+        sunday_keys=sunday_keys, steam=steam, deck_steps=deck_steps,
         **{name: icon(name) for name in ('menu', 'ride', 'down', 'left', 'pin', 'next', 'back', 'go', 'close', 'note', 'plus')})

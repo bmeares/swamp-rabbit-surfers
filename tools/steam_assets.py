@@ -13,9 +13,11 @@ ART = {
     name: name for name in ("portrait.png", "wide.png", "hero.png", "logo.png", "icon.png")
 }
 ART_SOURCE = ROOT / "assets-src/steam/sunday"
+DECK = ROOT / "tools/steamdeck"
+INSTALLER = "Install Swamp Rabbit Surfers.desktop"
 
 
-def stage(destination: Path) -> Path:
+def stage(destination: Path, *, linux_version=None) -> Path:
     manifest = json.loads((ART_SOURCE / "manifest.json").read_text())
     for source in [*ART.values(), "logo-position.json"]:
         actual = hashlib.sha256((ART_SOURCE / source).read_bytes()).hexdigest()
@@ -39,6 +41,15 @@ def stage(destination: Path) -> Path:
     for name in ("add-to-steam.sh", "add-to-steam.command"):
         (folder / name).write_text(shell_helper)
         (folder / name).chmod(0o755)
+    if (destination / "launch.sh").is_file():
+        # Both the full export and the thin launcher stage this folder.
+        for source, target in [(DECK / INSTALLER, destination / INSTALLER),
+                               (DECK / "install.sh", folder / "install.sh")]:
+            shutil.copyfile(source, target)
+            target.chmod(0o755)
+        if linux_version:
+            readme = (DECK / "README.txt").read_text(encoding="utf-8").format(version=linux_version)
+            (destination / "README.txt").write_text(readme, encoding="utf-8")
     (folder / "add-to-steam.bat").write_text(
         '@echo off\r\npy -3 -I "%~dp0add_to_steam.py" install %*\r\n'
         'if errorlevel 1 pause\r\n'
@@ -56,7 +67,9 @@ def stage(destination: Path) -> Path:
     }
     (folder / "metadata.json").write_text(json.dumps(metadata, indent=2) + "\n")
     (folder / "README.txt").write_text(
-        "Install shortcut and artwork automatically:\n"
+        f"On Linux or Steam Deck, open {INSTALLER} in the game folder if available. "
+        "See the README there for Desktop Mode instructions.\n\n"
+        "Other ways to add the shortcut and artwork:\n"
         "1. Sign in to Steam once, then exit Steam completely. On Steam Deck, use Desktop Mode.\n"
         "2. Linux/Steam Deck: run bash Steam/add-to-steam.sh from the game folder. "
         "macOS: open Steam/add-to-steam.command. Windows: open Steam/add-to-steam.bat. Python 3 is required.\n"

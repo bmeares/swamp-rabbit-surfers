@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Install Swamp Rabbit Surfers
+Comment=Add the native game and its artwork to your Steam library
+Icon=applications-games
+Terminal=false
+StartupNotify=false
+Categories=Game;
+Exec=/bin/bash -c "gui=\\"\\$(dirname -- \\"\\$1\\")/Steam/install.sh\\"; if test -s \\"\\$gui\\" && test -r \\"\\$gui\\"; then exec /bin/bash \\"\\$gui\\"; fi; msg='Extract the whole download first. Keep this icon beside the Steam folder.'; kdialog --error \\"\\$msg\\" || zenity --error --text=\\"\\$msg\\" || notify-send 'Swamp Rabbit Surfers' \\"\\$msg\\"" install %k

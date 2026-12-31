@@ -283,7 +283,10 @@ MAC_EDITIONS={'2.66.1':'2.66.1-mac1','2.67.0':'2.67.0-mac1','2.67.3':'2.67.3-mac
 
 def mac_download(version,launcher):
     edition=MAC_EDITIONS.get(version)
-    if edition and launcher==SITE_URL+f'update/releases/{version}/swamp_rabbit_surfers-{version}-macos.zip':
+    # Artwork and Deck setup revisions repackage the same small Mac launcher.
+    filename=f'/swamp_rabbit_surfers-{version}-macos.zip'
+    if edition and launcher and (launcher==SITE_URL+f'update/releases/{version}'+filename or
+                    (launcher.startswith(SITE_URL+f'update/installers/{version}-') and launcher.endswith(filename))):
         return SITE_URL+f'update/installers/{edition}/swamp_rabbit_surfers-{version}-macos-universal.zip'
     return launcher
 

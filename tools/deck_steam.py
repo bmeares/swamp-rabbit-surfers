@@ -6,7 +6,7 @@
   python3 -I deck_steam.py art --src <dir with portrait.png wide.png hero.png logo.png> [--name ...]
   python3 -I Steam/add_to_steam.py install [--game-dir <game folder>] [--steam-dir <Steam folder>]
 
-The shortcut is found by name (appname) or by an exe containing "SwampRabbitSurfers". Its appid is READ from
+The shortcut is found by name, then by game launcher. Custom --name targets only that name. Its appid is READ from
 shortcuts.vdf (Steam has stored a random appid there since 2023; the classic crc32(exe + name) | 0x80000000 is only
 used when this script has to add a new shortcut, and is printed for reference). Grid art is named after that appid:
   portrait.png -> <appid>p.png   wide.png -> <appid>.png   hero.png -> <appid>_hero.png   logo.png -> <appid>_logo.png
@@ -88,17 +88,37 @@ def load(user):
 	if not os.path.exists(p):
 		return p, {'shortcuts': {}}
 	d = open(p, 'rb').read()
-	root, _ = parse(d)
+	try:
+		root, _ = parse(d)
+	except (IndexError, ValueError, struct.error) as error:
+		raise SystemExit('Could not read shortcuts.vdf. Check your Non-Steam games in Steam before trying again.') from error
 	if dump(root) != d:
 		raise SystemExit('shortcuts.vdf does not round-trip; not touching it')
 	return p, root
 
 
-def find(root, name):
+def fields(entry):
+	# Steam and other shortcut tools use both AppName/Exe and appname/exe.
+	return {key.lower(): value for key, value in entry.items()}
+
+
+def find(root, name, exe=None):
+	current = legacy = None
 	for k, s in root['shortcuts'].items():
-		if s.get('appname') == name or 'SwampRabbitSurfers' in s.get('exe', ''):
+		values = fields(s)
+		if values.get('appname') == name:
 			return k, s
-	return None, None
+		if name != NAME:
+			continue
+		# Recognize a manually added launcher, even if Steam called it "launch.sh".
+		# Never claim other shortcuts just because a parent folder contains the game name.
+		target = values.get('exe', '').strip('"')
+		if exe and target == exe:
+			current = k, s
+		elif target.replace('\\', '/').endswith(('/SwampRabbitSurfers/launch.sh',
+				'/SwampRabbitSurfers/swamp_rabbit_surfers.x86_64', '/SwampRabbitSurfers/swamp_rabbit_surfers.exe')):
+			legacy = k, s
+	return current or legacy or (None, None)
 
 
 def classic_appid(exe, name):
@@ -197,42 +217,54 @@ def main(argv=None):
 	stamp = time.strftime('%Y%m%dT%H%M%S') + '-' + str(time.time_ns() % 1000000000)
 	for user in us:
 		p, root = load(user)
-		k, s = find(root, a.name)
+		k, s = find(root, a.name, a.exe)
+		values = fields(s or {})
+		appid = values.get('appid')
+		can_assign_id = appid is None and a.cmd in ('install', 'ensure')
+		if s is not None and not isinstance(appid, int) and not can_assign_id:
+			raise SystemExit('Invalid Steam shortcut ID. Check the game shortcut in Steam before trying again.')
 		uid = os.path.basename(user)
 		if a.cmd == 'info':
 			if s is None:
 				print('SHORTCUT user=%s none' % uid); continue
 			print('SHORTCUT user=%s idx=%s appid=%d classic_crc_appid=%d exe=%s start=%s icon=%s' % (
-				uid, k, s['appid'], classic_appid(s.get('exe', ''), s.get('appname', '')), s.get('exe'), s.get('StartDir'), s.get('icon')))
-			for f in sorted(glob.glob('%s/config/grid/%d*' % (user, s['appid']))):
+				uid, k, appid, classic_appid(values.get('exe', ''), values.get('appname', '')),
+				values.get('exe'), values.get('startdir'), values.get('icon')))
+			for f in sorted(glob.glob('%s/config/grid/%d*' % (glob.escape(user), appid))):
 				print('  GRID %s %s' % (os.path.basename(f), ('-> ' + os.readlink(f)) if os.path.islink(f) else os.path.getsize(f)))
 		if a.cmd in ('ensure', 'install'):
 			exe = '"%s"' % a.exe
-			want = {'appname': a.name, 'exe': exe, 'StartDir': a.start_dir, 'icon': a.icon or ''}
+			if appid is None:
+				appid = classic_appid(exe, a.name)
+				if any(fields(other).get('appid') == appid for other in root['shortcuts'].values()):
+					raise SystemExit('Another Steam shortcut uses this ID. Choose a different game folder and try again.')
+			want = {'appid': appid, 'appname': a.name, 'exe': exe, 'StartDir': a.start_dir, 'icon': a.icon or ''}
 			if s is None:
 				k = str(max([int(x) for x in root['shortcuts']] + [-1]) + 1)
-				s = {'appid': classic_appid(exe, a.name), 'appname': a.name, 'exe': exe, 'StartDir': a.start_dir, 'icon': a.icon or '',
+				s = {**want,
 					'ShortcutPath': '', 'LaunchOptions': '', 'IsHidden': 0, 'AllowDesktopConfig': 1, 'AllowOverlay': 1, 'OpenVR': 0,
 					'Devkit': 0, 'DevkitGameID': '', 'DevkitOverrideAppID': 0, 'LastPlayTime': 0, 'FlatpakAppID': '', 'sortas': '', 'tags': {}}
 				root['shortcuts'][k] = s
 				changed = ['new']
 			else:
+				spelling = {f.lower(): f for f in s}
+				want = {spelling.get(f.lower(), f): v for f, v in want.items()}
 				changed = [f for f, v in want.items() if s.get(f) != v]
 				for f in changed:
 					s[f] = want[f]
 			if not changed:
-				print('SHORTCUT user=%s appid=%d UNCHANGED' % (uid, s['appid']))
+				print('SHORTCUT user=%s appid=%d UNCHANGED' % (uid, appid))
 			else:
 				require_steam_closed()
 				if os.path.exists(p):
 					shutil.copy2(p, p + '.bak.deck-' + stamp)
 				write_atomic(p, dump(root))
-				print('SHORTCUT user=%s appid=%d CHANGED %s' % (uid, s['appid'], changed))
+				print('SHORTCUT user=%s appid=%d CHANGED %s' % (uid, appid, changed))
 		if a.cmd in ('art', 'install'):
 			if s is None:
 				print('ART user=%s: no shortcut, skipped' % uid); continue
 			grid = user + '/config/grid'
-			position_path = Path(grid) / ('%d.json' % s['appid'])
+			position_path = Path(grid) / ('%d.json' % appid)
 			current_position = json.loads(position_path.read_text()) if position and position_path.exists() else {}
 			updated_position = dict(current_position, **position) if position else None
 			os.makedirs(grid, exist_ok=True)
@@ -241,11 +273,11 @@ def main(argv=None):
 				sp = os.path.join(a.src, src)
 				if not os.path.exists(sp):
 					print('ART missing %s, slot kept' % sp); continue
-				base = pat.format(a=s['appid'])
+				base = pat.format(a=appid)
 				stem = base[:-4]
 				require_steam_closed()
 				unchanged = False
-				for old in glob.glob(grid + '/' + stem + '.*'):
+				for old in glob.glob(glob.escape(grid) + '/' + stem + '.*'):
 					if os.path.splitext(old)[0] != grid + '/' + stem:
 						continue
 					if Path(old).suffix.lower() not in ('.png', '.jpg', '.jpeg', '.webp', '.gif', '.tga'):

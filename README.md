@@ -5,6 +5,25 @@ Explore Greenville, South Carolina, by bike. Follow the story, wander the greenw
 [Download the game](https://swamprabbitsurfers.com/) for Windows, macOS, Linux, Steam Deck or Android.
 Production hosting and publishing instructions are in [deploy/README.md](deploy/README.md).
 
+## Steam Deck and Linux
+
+1. On Deck, press **Steam → Power → Switch to Desktop**. Sign in to Steam once.
+2. In Dolphin, right-click the download with the left trigger and choose **Extract → Extract Here**.
+   Move the entire `SwampRabbitSurfers` folder to a permanent home, such as `Home/Games`.
+3. Inside that folder, double-click the **Install Swamp Rabbit Surfers** icon. KDE may hide the
+   `.desktop` ending. If you see a rename box, press Escape and double-click the picture above the name.
+   Choose **Execute** or **Continue** if prompted and you trust the download.
+4. Choose **Add to Steam**. If prompted, save open games, choose **Steam → Exit**, wait for Steam
+   to close and select **Try Again**. Setup adds the native shortcut and artwork for each local Steam profile.
+5. Choose **Return to Gaming Mode → Library → Non-Steam → Swamp Rabbit Surfers**, or reopen Steam on Linux.
+   Stay online for the first game download. Leave Proton off.
+
+Keep the folder in place. If you move it, run the installer again. Automatic setup needs Python 3,
+`pgrep`, and KDialog or Zenity. For older downloads or manual setup, use **Steam → Games → Add a
+Non-Steam Game → Browse**, choose **All Files** and select `launch.sh`. The shortcut may be named
+`launch.sh`. For artwork and backups, see `Steam/README.txt` or exit Steam and run
+`bash Steam/add-to-steam.sh` from the game folder.
+
 ## Open it
 
 1. Install Godot 4.8 stable (standard build, not .NET).
@@ -211,10 +230,6 @@ to set the balance. `goto story:mikes_pizza` travels to a named place. `help` li
 Mission jumps without a step stop before the NPC without starting the mission. An explicit step stages that active step without opening a minigame. Mission steps start at 1. State edits save to the current slot; the first edit keeps its original file
 as `<slot>.console-backup` in the save folder. Story jumps set earlier chapters complete and reset
 later chapters so dialogue and objectives follow the chosen chapter. Use a separate slot for recording.
-
-Desktop download archives include a `Steam/` folder with the existing cover, portrait, hero and icon,
-portable shortcut metadata, and instructions. On Linux/Steam Deck, exit Steam and run
-`bash Steam/add-to-steam.sh` inside the extracted game folder, then restart Steam.
 
 The engine and export templates are pinned to **Godot 4.8 stable** in `.godot-version` and checked by release tools.
 Godot 4.8 supports mip-level texture streaming.

@@ -72,6 +72,16 @@ def stage(dest):
         assert INSTALLERS[platform] in catalog.refs
     assert page.mac_download(VERSION, INSTALLERS["macos"]) in catalog.refs
     assert VERSION + "-mac1" in text and STEAM["url"] in catalog.refs
+    assert 'Install Swamp Rabbit Surfers.desktop' not in text and 'Add a Non-Steam Game' in text
+    revised = {key: url.replace(f'releases/{VERSION}/', f'installers/{VERSION}-deck1/')
+               for key, url in INSTALLERS.items()}
+    revision = page.render(VERSION, "", revised)
+    assert page.mac_download(VERSION, INSTALLERS["macos"]) in revision
+    for download in (revision, page.render("2.74.1", "", {"linux": "game-linux.tar.gz"})):
+        assert 'Install Swamp Rabbit Surfers.desktop' in download
+        assert 'href="#steam-setup"' in download and '<details id="steam-setup">' in download
+    assert 'dl-linux' not in page.render(VERSION, "", {"linux": None})
+    assert 'url=/' in page.desktop_shortcut(VERSION, None, "macos")
     assert NOTES in text
     previous = page.render("2.72.0", "", {})
     for shot in ("one-city", "poinsett", "camperdown"):

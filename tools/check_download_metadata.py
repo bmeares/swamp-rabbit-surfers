@@ -8,7 +8,7 @@ import shutil
 import subprocess
 import tempfile
 import zipfile
-from steam_assets import stage, add_to_zip
+from steam_assets import ART_SOURCE, stage, add_to_zip
 
 ROOT = Path(__file__).resolve().parents[1]
 with tempfile.TemporaryDirectory(prefix="srs-download-check-") as temporary:
@@ -19,9 +19,11 @@ with tempfile.TemporaryDirectory(prefix="srs-download-check-") as temporary:
     assert metadata["name"] == "Swamp Rabbit Surfers"
     assert all((folder / name).is_file() for name in metadata["artwork"].values())
     provenance = json.loads((folder / "artwork-source.json").read_text())
-    assert set(metadata["artwork"].values()) | {metadata["logo_position"]} == set(provenance["sha256"])
+    shipped = set(metadata["artwork"].values()) | {metadata["logo_position"]}
+    assert shipped == {name for name in provenance["sha256"] if not name.startswith("raw/")}
     for name, digest in provenance["sha256"].items():
-        assert hashlib.sha256((folder / name).read_bytes()).hexdigest() == digest
+        source = folder if name in shipped else ART_SOURCE
+        assert hashlib.sha256((source / name).read_bytes()).hexdigest() == digest
     (folder / "cover.png").write_bytes(b"retired AI artwork")
     stage(directory)
     assert not (folder / "cover.png").exists()

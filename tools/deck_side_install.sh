@@ -19,8 +19,7 @@
 # Self-update guard: the updater (game/update/updater.gd) only offers/mounts a pack newer than the bundled version, so the
 # test build carries a version far above any published one (default 2.99.48). Online co-op compares version strings
 # exactly, so two players need the same test build. The wrappers also clear updates3/active.json in the TEST user dir.
-# The shortcut helper is a copy of tools/deck_steam.py whose find() matches the exact name only (the original also matches
-# any exe containing "SwampRabbitSurfers", which would rewrite the real shortcut).
+# The shortcut helper matches a custom --name exactly, keeping this test build separate.
 set -euo pipefail
 REPO="$(cd "$(dirname "$0")/.." && pwd)"
 ROOT=${SRS_SIDE_ROOT:-/mnt/data_pool/srs-scratch/deck-side}
@@ -121,10 +120,7 @@ EOF
 	rsync -a --delete --exclude launch.sh --exclude launch-safe.sh "$SRC/" "$DECK:$G/"
 	scp -q "$SRC/launch.sh" "$DECK:$G/launch-real.sh"
 	# shortcut helper: exact-name match only, so the real shortcut is never selected
-	local tmp; tmp=$(mktemp -d)
-	sed "s/if s.get('appname') == name or 'SwampRabbitSurfers' in s.get('exe', ''):/if s.get('appname') == name:/" "$REPO/tools/deck_steam.py" > "$tmp/deck_steam_side.py"
-	grep -q "if s.get('appname') == name:$" "$tmp/deck_steam_side.py" || { echo "deck_steam.py find() changed; refusing"; exit 1; }
-	scp -q "$tmp/deck_steam_side.py" "$DECK:$H/deck_steam_side.py"; rm -rf "$tmp"
+	scp -q "$REPO/tools/deck_steam.py" "$DECK:$H/deck_steam_side.py"
 	ssh "$DECK" bash -s -- "$(printf "%q " "$G" "$H" "$NAME" "$ver" "$LABEL")" <<'EOF'
 set -euo pipefail
 G=$1 H=$2 NAME=$3 VER=$4 LABEL=$5

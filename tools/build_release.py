@@ -106,8 +106,7 @@ finally:
 android_job.result()
 for file in [raw,raw.with_suffix('.apk.idsig')]:file.unlink(missing_ok=True)
 for name in ['launch.sh','launch-safe.sh']:shutil.copy2(ROOT/'tools/steamdeck'/name, OUT/'linux'/name)
-(OUT/'linux/README.txt').write_text(f'Swamp Rabbit Surfers {VERSION}\nRun ./launch.sh. Steam Deck: ./launch.sh --deck-basic\nSix independent Story / Free Play slots; legacy saves are preserved.\nStart: pause. X: use. LB: mission map. D-pad right / L3: Actions.\nSee the accompanying release checkpoint for platform validation details.\n')
-stage_steam(OUT/'linux')
+stage_steam(OUT/'linux', linux_version=VERSION)
 stage_linux_seed(OUT/'linux')
 archive=OUT/f'swamp_rabbit_surfers-{VERSION}-linux.tar.gz'
 with tarfile.open(archive,'w:gz') as tar:tar.add(OUT/'linux',arcname='SwampRabbitSurfers')

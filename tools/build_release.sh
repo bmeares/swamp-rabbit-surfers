@@ -45,6 +45,8 @@ if [ "$what" = all ] || [ "$what" = linux ]; then
   godot --headless --path . --export-release Linux "$BUILD_OUT/linux/swamp_rabbit_surfers.x86_64" >/tmp/srs-build-linux.log 2>&1 || { echo "linux FAILED (see /tmp/srs-build-linux.log)"; exit 1; }
   cp "$SRC/tools/steamdeck/launch.sh" "$SRC/tools/steamdeck/launch-safe.sh" "$BUILD_OUT/linux/"
   python3 "$SRC/tools/steam_assets.py" "$BUILD_OUT/linux"
+  # Raw exports can target a different commit from the working tree.
+  sed 's/ {version}//' "$SRC/tools/steamdeck/README.txt" > "$BUILD_OUT/linux/README.txt"
   echo "linux done"
 fi
 if [ "$what" = all ] || [ "$what" = macos ]; then

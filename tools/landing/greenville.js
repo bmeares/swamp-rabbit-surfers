@@ -33,6 +33,12 @@
     one('.platform p', match).prepend(hint);
   }
 
+  const openSetup = () => { one('#steam-setup').open = true; };
+  const followSetupLink = () => { if (location.hash === '#steam-setup') openSetup(); };
+  one('a[href="#steam-setup"]')?.addEventListener('click', openSetup);
+  window.addEventListener('hashchange', followSetupLink);
+  followSetupLink();
+
   const views = all('.views span');
   const photo = one('.scene > img');
   let scene = 0;

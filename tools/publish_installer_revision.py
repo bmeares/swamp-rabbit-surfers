@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Repackage Steam artwork without changing game content or published releases.
+"""Repackage Steam artwork and setup helpers without changing game content or published releases.
 
 Prepare locally with --build b66 --revision steam1. Review the archives, then
 publish that prepared revision with the same arguments plus --publish.
@@ -18,7 +18,7 @@ import zipfile
 
 import landing_page
 from publish_updates import BASE, ROOT, channel_name, digest, read_payload, sign, verify
-from steam_assets import ART_SOURCE, add_to_zip, stage as stage_art
+from steam_assets import ART_SOURCE, DECK, INSTALLER, add_to_zip, stage as stage_art
 
 
 def original_files(archive):
@@ -61,12 +61,16 @@ def prepare(args, payload, out):
                 with tarfile.open(archive) as src: src.extractall(work, filter='data')
                 roots = [p for p in work.iterdir() if p.is_dir()]
                 assert len(roots) == 1
-                stage_art(roots[0])
+                stage_art(roots[0], linux_version=payload['version'])
+                # The only setup files outside Steam/ are the Linux entry point and guide.
+                before[f'{roots[0].name}/{INSTALLER}'] = digest(DECK / INSTALLER)
+                guide = (DECK / 'README.txt').read_text(encoding='utf-8').format(version=payload['version'])
+                before[f'{roots[0].name}/README.txt'] = hashlib.sha256(guide.encode()).hexdigest()
                 with tarfile.open(target, 'w:gz') as dst: dst.add(roots[0], arcname=roots[0].name)
         else:
             shutil.copy2(archive, target)
             add_to_zip(target, 'SwampRabbitSurfers/' if platform == 'windows' else '')
-        assert original_files(target) == before, f'Non-artwork game files changed: {platform}'
+        assert original_files(target) == before, f'Unexpected game file changes: {platform}'
         records[platform] = {'file': target.name, 'bytes': target.stat().st_size, 'sha256': digest(target)}
         print(f'INSTALLER_REVISION PASS {platform}: original game files unchanged', flush=True)
     art = out / 'swamp_rabbit_surfers-steam-artwork.zip'
@@ -75,6 +79,8 @@ def prepare(args, payload, out):
               'base_installers': payload['installers'], 'platforms': payload['platforms'],
               'files': records, 'artwork': {'file': art.name, 'bytes': art.stat().st_size, 'sha256': digest(art)},
               'sources': {p: digest(ROOT / p) for p in ['tools/deck_steam.py', 'tools/steam_assets.py',
+                                                        f'tools/steamdeck/{INSTALLER}', 'tools/steamdeck/install.sh',
+                                                        'tools/steamdeck/README.txt',
                                                         str(ART_SOURCE.relative_to(ROOT) / 'manifest.json')]}}
     (out / 'revision.json').write_text(json.dumps(record, indent=2) + '\n')
     (out / 'SHA256SUMS').write_text(''.join(f'{digest(p)}  {p.name}\n'

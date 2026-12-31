@@ -7,6 +7,7 @@ from unittest.mock import patch
 import json
 import os
 import plistlib
+import shutil
 import subprocess
 import tempfile
 
@@ -22,11 +23,11 @@ def snapshot(directory):
 
 with tempfile.TemporaryDirectory(prefix="srs-steam-check-") as temporary:
     root = Path(temporary)
-    game = root / "Game folder with spaces"
+    game = root / "Alan's Games & Rides [2] $game"
     game.mkdir()
     (game / "launch.sh").write_text("#!/bin/sh\n")
     artwork = stage(game)
-    steam = root / "Steam test"
+    steam = root / "Steam test [one]"
     config = steam / "userdata/12345/config"
     config.mkdir(parents=True)
     path = config / "shortcuts.vdf"
@@ -135,5 +136,64 @@ with tempfile.TemporaryDirectory(prefix="srs-steam-check-") as temporary:
     subprocess.run(["bash", str(artwork / "add-to-steam.sh"), "--steam-dir", str(steam)],
                    env=environment, check=True, capture_output=True, text=True)
     assert snapshot(steam) == before
+
+    # Drive the packaged GUI with isolated commands and a separate home. No display or Steam required.
+    for file in ("swamp_rabbit_surfers.pck", "libterrain.linux.release.x86_64.so", "swamp_rabbit_surfers.x86_64"):
+        (game / file).write_bytes(b"fixture")
+    for file in ("launch.sh", "swamp_rabbit_surfers.x86_64"):
+        (game / file).chmod(0o755)
+    for command in ("bash", "dirname"):
+        (fake_bin / command).symlink_to(shutil.which(command))
+    home = root / "Desktop Mode"
+    home.mkdir()
+    data = home / ".local/share"
+    user = data / "Steam/userdata/12345"
+    process_check.write_text('#!/bin/bash\nexit 2\n')
+    dialog = fake_bin / "kdialog"
+    dialog.write_text('''#!/bin/bash
+echo "$*"
+case "$*" in
+    *"$CANCEL"*) exit 1 ;;
+    *"Try Again"*) /bin/rm -f "$HOME/running" ;;
+esac
+''')
+    dialog.chmod(0o755)
+
+    def install(cancel="never cancel", status=0):
+        result = subprocess.run(["/bin/bash", str(artwork / "install.sh")], cwd=root, timeout=10,
+                                env=dict(HOME=str(home), PATH=str(fake_bin), XDG_DATA_HOME=str(data), CANCEL=cancel),
+                                capture_output=True, text=True)
+        assert result.returncode == status, result
+        return result.stdout
+
+    assert "Python 3" in install(status=1)
+    (fake_bin / "python3").symlink_to(helper.sys.executable)
+    assert "sign in once" in install("Try Again")
+    config = user / "config"
+    config.mkdir(parents=True)
+    unrelated = {"appid": 777, "appname": "Other", "exe": '"/Games/SwampRabbitSurfersTools/play.sh"'}
+    manual = {"AppID": 888, "AppName": "launch.sh", "Exe": f'"{game}/launch.sh"', "tags": {"0": "Favorites"}}
+    shortcuts = {"shortcuts": {"0": unrelated, "1": manual}}
+    assert helper.find(shortcuts, "Swamp Rabbit Surfers (test)", str(game / "launch.sh")) == (None, None)
+    (config / "shortcuts.vdf").write_bytes(helper.dump(shortcuts))
+    before = snapshot(user)
+    assert str(game) in install("Add to Steam") and snapshot(user) == before
+    assert "verify that Steam has closed" in install("Try Again", status=1) and snapshot(user) == before
+    process_check.write_text('#!/bin/bash\ntest -e "$HOME/running"\n')
+    (home / "running").touch()
+    assert "still running" in install("Try Again") and snapshot(user) == before
+    result = install()
+    assert "Try Again" in result and "Library → Non-Steam" in result
+    entries = helper.load(str(user))[1]["shortcuts"]
+    assert len(entries) == 2 and entries["0"] == unrelated
+    assert entries["1"]["AppID"] == 888 and entries["1"]["tags"] == manual["tags"]
+    assert entries["1"]["AppName"] == helper.NAME and "appname" not in entries["1"]
+    assert entries["1"]["icon"] == str(artwork / "icon.png")
+    assert all((config / "grid" / pattern.format(a=888)).exists() for pattern in helper.ART.values())
+    before = snapshot(user)
+    dialog.rename(fake_bin / "zenity")
+    assert "--info" in install() and snapshot(user) == before
+    (artwork / "hero.png").unlink()
+    assert "hero.png" in install(status=1) and snapshot(user) == before
 
 print("STEAM_SHORTCUTS PASS preserved appids/custom fields, unrelated entries/art, backups, idempotent install, running-Steam refusal, new profiles, native/Flatpak roots, Mac/Windows targets")

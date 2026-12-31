@@ -64,6 +64,7 @@ with tempfile.TemporaryDirectory(prefix='srs-installer-revision-check-') as temp
     with tarfile.open(linux, 'w:gz') as archive:
         for name, data in {
             'SwampRabbitSurfers/launch.sh': b'#!/bin/sh\nexec ./game\n',
+            'SwampRabbitSurfers/README.txt': b'Old setup guide',
             'SwampRabbitSurfers/game': b'native-linux-executable',
             'SwampRabbitSurfers/game.pck': b'original-linux-bootstrap-pack',
             'SwampRabbitSurfers/Steam/portrait.png': b'old artwork',
@@ -133,9 +134,16 @@ with tempfile.TemporaryDirectory(prefix='srs-installer-revision-check-') as temp
         assert payload == original_payload
         record = json.loads((out / 'revision.json').read_text())
         for name, before in non_art_before.items():
-            assert publisher.original_files(out / name) == before
+            after = publisher.original_files(out / name)
+            if name == linux.name:
+                assert after.pop('SwampRabbitSurfers/' + publisher.INSTALLER) == publisher.digest(publisher.DECK / publisher.INSTALLER)
+                assert after.pop('SwampRabbitSurfers/README.txt') != before.pop('SwampRabbitSurfers/README.txt')
+            assert after == before
         with tarfile.open(out / linux.name) as archive:
             assert archive.getmember('SwampRabbitSurfers/launch.sh').mode & 0o111
+            assert archive.getmember('SwampRabbitSurfers/' + publisher.INSTALLER).mode & 0o111
+            assert archive.getmember('SwampRabbitSurfers/Steam/install.sh').mode & 0o111
+            assert b'Non-Steam' in archive.extractfile('SwampRabbitSurfers/README.txt').read()
         with zipfile.ZipFile(mac) as before, zipfile.ZipFile(out / mac.name) as after:
             for entry in before.infolist():
                 if not entry.filename.startswith('Steam/'):
