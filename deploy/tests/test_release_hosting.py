@@ -264,18 +264,41 @@ class RealArchive(unittest.TestCase):
         candidates = (m for m in manifests if json.loads(json.loads(m.read_text())['payload']).get('abi') == 7)
         return max(candidates, key=lambda m: tuple(map(int, m.parent.name.split('.'))))
 
+    def installer_manifest(self):
+        # A revision replaces installer pointers on every older channel. Later game
+        # releases refresh the top-level links but retain that revision on older ABIs.
+        legacy = self.inv.payloads['stable-abi6.json']
+        if 'installer_revision' not in legacy:
+            return None
+        url = legacy['installer_files']['linux']['url']
+        tag, _ = rh.tag_for(url.removeprefix(rh.ORIGIN))
+        path = self.inv.directory(tag) / 'manifest.json'
+        revision = rh.verify_envelope(path.read_text())
+        self.assertEqual(tag, f"installers-{revision['version']}-{revision['installer_revision']}")
+        return revision
+
+    @staticmethod
+    def apply_installers(payload, revision):
+        for field in ('installer_revision', 'installer_files', 'steam_artwork'):
+            payload[field] = revision[field]
+        for platform, data in payload['platforms'].items():
+            data['installer'] = revision['installers'][platform]
+
     def test_channels_preserve_migration_snapshot(self):
         # LIVE was captured at the GitHub migration. Upgrading the engine changes
         # only the fresh-install notice and installer pointers on older channels.
         versions = {'stable.json': '2.19.1', 'stable-abi3.json': '2.33.0', 'stable-abi4.json': '2.61.0',
                     'stable-abi5.json': '2.62.6', 'stable-abi6.json': '2.62.8'}
         current = self.inv.payloads.get('stable-abi7.json')
+        revision = self.installer_manifest()
         for name in versions:
             original = (LIVE/name).read_text()
             if not current:
                 self.assertEqual(self.inv.channels[name], original, name)
                 continue
             expected = rh.verify_envelope(original)
+            if revision:
+                self.apply_installers(expected, revision)
             links = current['installers']
             expected.update(installer_abi=7, installers=links, message={
                 'id': 'fresh-install-abi7', 'severity': 'critical', 'link_label': 'Download',
@@ -287,18 +310,33 @@ class RealArchive(unittest.TestCase):
             self.assertEqual(current['abi'], 7)
             manifest = self.latest_abi7()
             versions['stable-abi7.json'] = manifest.parent.name
-            self.assertEqual(self.inv.channels['stable-abi7.json'], manifest.read_text())
+            if current.get('installer_revision'):
+                self.assertEqual(current, revision)
+                expected = rh.verify_envelope(manifest.read_text())
+                self.assertEqual(expected['installers']['android'], revision['installers']['android'])
+                self.apply_installers(expected, revision)
+                expected['installers'] = revision['installers']
+                self.assertEqual(current, expected)
+            else:
+                self.assertEqual(self.inv.channels['stable-abi7.json'], manifest.read_text())
         self.assertEqual({n: p['version'] for n, p in self.inv.payloads.items()}, versions)
 
     def test_urls_match_live_list(self):
         live = {u.strip().split('/update/', 1)[1] for u in (LIVE/'urls').read_text().split() if u.strip()}
         self.assertEqual(len(live), 117)
         if 'stable-abi7.json' in self.inv.channels:
-            # The old Windows ZIP was only an installer. All legacy patch and content URLs survive.
-            live.remove('releases/2.62.8/swamp_rabbit_surfers-2.62.8-windows.zip')
-            manifest = rh.verify_envelope(self.latest_abi7().read_text())
+            revision = self.installer_manifest()
+            if revision:
+                live = {p for p in live if p.endswith(('-content.pck', '-content.zip', '.patch.zip'))}
+                self.assertEqual(len(live), 99)  # All original game payloads and patches survive.
+                live.update(url.removeprefix(rh.ORIGIN) for url in revision['installers'].values())
+                live.add(revision['steam_artwork']['url'].removeprefix(rh.ORIGIN))
+            else:
+                live.remove('releases/2.62.8/swamp_rabbit_surfers-2.62.8-windows.zip')
+            manifest = self.inv.payloads['stable-abi7.json']
             live.update(url.removeprefix(rh.ORIGIN) for url, _, _ in rh.referenced_urls(manifest))
-            self.assertEqual(len(live), 124 + sum(len(p.get('patches', [])) for p in manifest['platforms'].values()))
+            if not revision:
+                self.assertEqual(len(live), 124 + sum(len(p.get('patches', [])) for p in manifest['platforms'].values()))
             version = manifest['version']
             edition = landing_page.MAC_EDITIONS.get(version)
             if edition:
@@ -315,11 +353,16 @@ class RealArchive(unittest.TestCase):
                 self.assertLess(size, 2 << 30, f'{tag}/{name}')
         local = rh.local_files(self.inv)
         self.assertLessEqual(sum(local.values()), 256 << 20)
+        revision = self.installer_manifest()
+        directory = (f"installers/{revision['version']}-{revision['installer_revision']}"
+                     if revision else 'installers/2.38.0-steam1')
         for path in ('releases/2.62.8/manifest.json', 'releases/2.62.8/SHA256SUMS',
-                     'releases/2.62.8/linux-from-2.62.7.patch.zip', 'installers/2.38.0-steam1/SHA256SUMS'):
+                     'releases/2.62.8/linux-from-2.62.7.patch.zip', f'{directory}/SHA256SUMS'):
             self.assertIn(path, local)
         self.assertTrue(all(size <= 16 << 20 for p, size in local.items() if p.rsplit('/', 1)[1] not in rh.METADATA))
-        self.assertIn('releases/2.38.0/swamp_rabbit_surfers-2.38.0.apk', set(self.inv.artifacts) - set(local))
+        apk = (revision['installers']['android'].removeprefix(rh.ORIGIN) if revision else
+               'releases/2.38.0/swamp_rabbit_surfers-2.38.0.apk')
+        self.assertIn(apk, set(self.inv.artifacts) - set(local))
 
 
 if __name__ == '__main__':
