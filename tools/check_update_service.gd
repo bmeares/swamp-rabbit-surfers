@@ -2,6 +2,10 @@ extends SceneTree
 # Uses an isolated XDG_DATA_HOME. Never point this probe at a player's saves.
 func _initialize(): call_deferred("run")
 func run():
+	# Let one frame finish before starting the eight-second HTTP timer.
+	# A cold source checkout can spend longer than that loading the autoloads.
+	await process_frame
+	await process_frame
 	var update: Node = root.get_node("GameUpdate")
 	update.check_now()
 	while update.checking: await process_frame
