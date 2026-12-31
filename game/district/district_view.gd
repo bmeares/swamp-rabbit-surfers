@@ -648,11 +648,18 @@ static func _ring_area(ring: PackedVector2Array) -> float:
 func _ramp():
 	var rp: Dictionary = district.data.garage.ramp
 	var q: Vector2 = district.to_world_uv(Vector2(float(rp.u), float(rp.v)))
-	var n := KIT.ramp(float(rp.size[0]), float(rp.size[1]), int(district.data.garage.spaces))
+	var w := float(rp.size[0])
 	var b: Basis = district.frame.basis.rotated(Vector3.UP, deg_to_rad(float(rp.rot)))
-	n.transform = Transform3D(b, Vector3(q.x, gy(q) + .55, q.y))
-	_box_collider(n.transform * Transform3D(Basis.IDENTITY, Vector3(-float(rp.size[0])*.5,1.4,0)),Vector3(.65,5.2,float(rp.size[1])+.8),"garage_gate")
+	var xf := Transform3D(b, Vector3(q.x, gy(q) + .55, q.y))
+	var driveway_height := func(local: Vector2) -> float:
+		var pt := xf * Vector3(local.x, 0, local.y)
+		var ground := park_ground(Vector2(pt.x, pt.z), .055) - xf.origin.y
+		var deck := -.54 * (local.x / w + .5)
+		return lerpf(maxf(deck, ground), ground, smoothstep(-w*.2, w*.5, local.x))
+	var n := KIT.ramp(w, float(rp.size[1]), int(district.data.garage.spaces), driveway_height)
+	n.transform = xf
 	_add(n, "ramp", 700.0)
+	add_colliders(n)
 
 # --- buildings ---------------------------------------------------------------------------------------------------------
 func building_xf(sp: Dictionary, u: float, v: float, rot: float) -> Transform3D:
@@ -686,7 +693,7 @@ func _buildings(d: Dictionary):
 # Static trimesh colliders from the building's solid meshes (walls, slabs, stairs; not glow or rails).
 func add_colliders(n: Node3D):
 	for c in n.get_children():
-		if c is MeshInstance3D and c.name in ["facade", "curtain", "stone", "detail"] and c.mesh:
+		if c is MeshInstance3D and c.name in ["facade", "curtain", "stone", "detail", "ramp"] and c.mesh:
 			var cs := CollisionShape3D.new()
 			cs.name = "%s_%s" % [n.name, c.name]
 			cs.shape = c.mesh.create_trimesh_shape()

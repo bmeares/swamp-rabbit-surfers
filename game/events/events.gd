@@ -1777,7 +1777,8 @@ func _process_body(dt: float):
 	for id in festival_walkers:
 		festival_crowds[id].material_override.set_shader_parameter("now",_clock)
 	if QUIET.due(_walk_t):
-		_walk_t = .25
+		# Keep the quarter-second cadence across frame boundaries without a catch-up burst.
+		_walk_t = .25 + maxf(_walk_t, -.125)
 		_update_festival_walkers()
 		if not ablate_event_population and not ablate_event_cast and not festival_walkers.is_empty():
 			if strollers == null:

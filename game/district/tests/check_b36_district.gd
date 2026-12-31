@@ -252,7 +252,7 @@ func run():
 	check(w.district_hidden("cars", q_lot) and w.district_hidden("buildings", dist.olds[0].xz) and w.district_hidden("lamps", dist.poles[0].xz), "the lot, its cars, lamps and old buildings are gone from the World")
 	print("B36D lawn shade trees: ", dist.view.lawn_trees)
 	check(dist.view.lawn_trees >= 8, "the lawns carry shade trees (%d)" % dist.view.lawn_trees)
-	check(not dist.view.items.has("sign") and dist.view.items.has("plaque") and dist.view.items.has("overlook") and dist.view.items.has("ramp"), "the plaque, overlook and garage entrance remain after the build")
+	check(not dist.view.items.has("sign") and dist.view.items.has("plaque") and dist.view.items.has("overlook"), "the plaque and overlook remain after the build")
 	var nb := 0
 	for id in dist.state().placed:
 		if dist.view.items.has("bld_" + str(id)): nb += 1
@@ -263,6 +263,14 @@ func run():
 	var gb: Vector3 = w3(Vector2(68, 34), 80.0)
 	var hit: Dictionary = main.get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(gb, gb + Vector3.DOWN * 120.0))
 	check(not hit.is_empty() and hit.position.y > dist.gy(Vector2(gb.x, gb.z)) + 10.0, "the Grand Ballroom has a solid roof (%s)" % (str(hit.position.y) if not hit.is_empty() else "no hit"))
+	# At the mouth of the garage the terrain falls away below the paved surface.
+	var ramp: Node3D = dist.view.items.get("ramp")
+	check(is_instance_valid(ramp), "the garage entrance remains after the build")
+	if ramp:
+		var origin := ramp.to_global(Vector3(0, .2, 0))
+		for target in [Vector3.DOWN, Vector3(0, .2, -5), Vector3(0, .2, 5), Vector3(-12, .2, 0)]:
+			hit = main.get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(origin, ramp.to_global(target)))
+			check(hit.get("collider") == dist.view.body, "garage driveway, side walls and gate are solid toward %s" % target)
 	if render:
 		main.env.set_hour(15.5)
 		look(w3(Vector2(160, 190), 90.0), w3(Vector2(70, 30)), 50.0)

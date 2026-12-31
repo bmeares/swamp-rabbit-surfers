@@ -446,17 +446,8 @@ static func building(spec: Dictionary) -> Node3D:
 				if t == "terrace":
 					var top := y + th*.5
 					var gap := landing if is_equal_approx(top,landing_y) else Vector2.INF
-					_band(rail,g,top,top+1.05,Color(0.6, 0.75, 0.8),gap)
+					_terrace_rail(rail, det, g, top, gap)
 					_band(det, _grow_poly(g, .035), y - th * .5, y - th * .5 + .16, CEDAR.darkened(.2))
-					for j in g.size():
-						var a := g[j]
-						var b := g[(j+1)%g.size()]
-						var bays := maxi(1,ceili(a.distance_to(b)/3.2))
-						for k in bays:
-							var q := a.lerp(b,float(k)/bays)
-							if q.distance_to(gap) < 2.5: continue
-							box(det,Vector3(q.x,y+th*.5+.52,q.y),Vector3(.09,1.05,.09),Color("37484d"))
-					_band(det,g,top+1.0,top+1.1,Color("3a4246"),gap)
 					var ins := _grow_poly(poly, float(p.get("grow", 0.4)) * 0.5)
 					_band(glo, ins, y - th * 0.5 - 0.05, y - th * 0.5, Color(1, 0.85, 0.65, 1))  # soffit downlights
 				if t == "roof":
@@ -631,20 +622,40 @@ static func park_pavilion(size: Vector3) -> Node3D:
 	return node
 
 # A vertical band (wall strip) round a polygon between y0 and y1.
-static func _band(st: SurfaceTool, poly: PackedVector2Array, y0: float, y1: float, col: Color, gap := Vector2.INF):
+static func _band(st: SurfaceTool, poly: PackedVector2Array, y0: float, y1: float, col: Color):
 	poly = _orient_ccw(poly)
 	for i in poly.size():
-		var a := poly[i]
-		var b := poly[(i + 1) % poly.size()]
-		if gap.is_finite() and Geometry2D.get_closest_point_to_segment(gap,a,b).distance_to(gap) < 2.5: continue
-		var d := b - a
-		if d.length() < 0.01: continue
-		var n := Vector3(d.y, 0, -d.x).normalized()
-		var q := [Vector3(a.x, y0, a.y), Vector3(b.x, y0, b.y), Vector3(b.x, y1, b.y), Vector3(a.x, y1, a.y)]
-		for k in [0, 1, 2, 0, 2, 3]:
-			st.set_normal(n)
-			st.set_color(col)
-			st.add_vertex(q[k])
+		_panel(st, poly[i], poly[(i + 1) % poly.size()], y0, y1, col)
+
+static func _panel(st: SurfaceTool, a: Vector2, b: Vector2, y0: float, y1: float, col: Color):
+	var d := b - a
+	if d.length() < 0.01: return
+	var n := Vector3(d.y, 0, -d.x).normalized()
+	var q := [Vector3(a.x, y0, a.y), Vector3(b.x, y0, b.y), Vector3(b.x, y1, b.y), Vector3(a.x, y1, a.y)]
+	for k in [0, 1, 2, 0, 2, 3]:
+		st.set_normal(n)
+		st.set_color(col)
+		st.add_vertex(q[k])
+
+# Leave just the stair landing open. Glass, cap and posts all use the same panel ends.
+static func _terrace_rail(rail: SurfaceTool, det: SurfaceTool, poly: PackedVector2Array, top: float, gap: Vector2):
+	poly = _orient_ccw(poly)
+	var posts := {}
+	for j in poly.size():
+		var a := poly[j]
+		var b := poly[(j + 1) % poly.size()]
+		var bays := maxi(1, ceili(a.distance_to(b) / 3.2))
+		var start := a
+		for k in range(1, bays + 1):
+			var end := b if k == bays else a.lerp(b, float(k) / bays)
+			if not gap.is_finite() or start.lerp(end, .5).distance_to(gap) >= 2.5:
+				_panel(rail, start, end, top, top + 1.05, Color(.6, .75, .8))
+				_panel(det, start, end, top + 1.0, top + 1.1, Color("3a4246"))
+				posts[start] = true
+				posts[end] = true
+			start = end
+	for q in posts:
+		box(det, Vector3(q.x, top + .52, q.y), Vector3(.09, 1.05, .09), Color("37484d"))
 
 # The ghost: the base footprints extruded to a third of the height (placement preview).
 static func ghost(spec: Dictionary, ok: bool) -> MeshInstance3D:
@@ -893,15 +904,15 @@ static func overlook(w: float, d: float, drop := 3.0) -> Node3D:
 	root.add_child(mesh_node(st, vc_mat(), "deck"))
 	return root
 
-static func ramp(w: float, d: float, spaces: int) -> Node3D:
+static func ramp(w: float, d: float, spaces: int, driveway_height: Callable) -> Node3D:
 	# A closed rolling gate at the foot of the garage approach. Its sill and
 	# wing walls extend below grade, even on the downhill side of Calvin.
 	var root := Node3D.new()
 	root.name = "garage_ramp"
 	var st := begin()
 	var edge := -w * .5
-	var slope := atan2(.54,w)
-	box(st,Vector3(0,-.87,0),Vector3(w,1.2,d),Color("4a4b4c"),Basis(Vector3.FORWARD,slope))
+	# Continue from the gate to the curb on Calvin, following the street's cross slope.
+	drape_rect(st, Transform3D.IDENTITY, [edge, -d*.5, w*.5 + 14.0, d*.5], driveway_height, 0.0, Color("4a4b4c"), 1.0)
 	for side in [-1.,1.]:
 		box(st,Vector3(0,-.48,side*(d*.5+.2)),Vector3(w,2,.4),LIME)
 		box(st,Vector3(edge,1.4,side*d*.5),Vector3(1.15,5,.74),LIME)
